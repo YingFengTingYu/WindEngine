@@ -1,6 +1,4 @@
-using System;
 using System.IO;
-using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEngine;
@@ -36,30 +34,19 @@ internal sealed class WindPlayerContent : BuildPlayerProcessor
 
     private static int WarnAboutMissingShaders(string path)
     {
-        const string effectType = "wind.effect";
         int missing = 0;
         using var archive = new ContentArchive(path);
-        foreach (var catalogName in archive.Names.Where(name => name.EndsWith(".catalog", StringComparison.OrdinalIgnoreCase)))
+        foreach (var entry in archive.ReadEffects())
         {
-            using var stream = archive.OpenRead(catalogName);
-            var catalog = AssetMetadata.ReadCatalog(stream);
-            if (!catalog.Resources.Any(resource => resource.Type == effectType)) continue;
-
-            using var package = new AssetPackage(catalog.Package, catalogName, archive);
-            foreach (var resource in package.Descriptors.Where(resource => resource.Type == effectType))
+            foreach (var technique in entry.Effect.Techniques)
+            foreach (var pass in technique.Passes)
             {
-                using var payload = package.Acquire(resource);
-                var effect = WindFxDocument.Read(payload.Bytes);
-                foreach (var technique in effect.Techniques)
-                foreach (var pass in technique.Passes)
-                {
-                    if (pass.Shaders.Count == 0) continue;
-                    var shaderPath = UnityRenderDevice.EffectShaderPath(effect, technique, pass);
-                    if (Resources.Load<Shader>(shaderPath)) continue;
-                    Debug.LogWarning($"Missing Unity shader for WindFX '{resource.Id}' " +
-                        $"({catalogName}, bundle '{package.GetBundle(resource.Id.Name)}'). Expected Resources/{shaderPath}.shader");
-                    missing++;
-                }
+                if (pass.Shaders.Count == 0) continue;
+                var shaderPath = UnityRenderDevice.EffectShaderPath(entry.Effect, technique, pass);
+                if (Resources.Load<Shader>(shaderPath)) continue;
+                Debug.LogWarning($"Missing Unity shader for WindFX '{entry.Resource}' " +
+                    $"({entry.Catalog}, bundle '{entry.Bundle}'). Expected Resources/{shaderPath}.shader");
+                missing++;
             }
         }
         return missing;

@@ -55,6 +55,7 @@ public sealed class AssetPackage : IResourcePackage
     internal IReadOnlyList<string> Dependencies(string resource) => records[resource].Dependencies;
 
     public string GetBundle(string resource) => records[resource].Bundle;
+    internal string GetBlobBundleFile(string resource) => bundles[records[resource].BlobBundle].Hash + ".bundle";
 
     public ResourcePayload Acquire(ResourceDescriptor descriptor) => Acquire(descriptor, null);
 

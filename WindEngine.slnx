@@ -26,6 +26,7 @@
         <Project Path="src/platforms/WindEngine.Platforms.Uwp/WindEngine.Platforms.Uwp.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.Web/WindEngine.Platforms.Web.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.Windows/WindEngine.Platforms.Windows.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.Godot/WindEngine.Platforms.Godot.csproj" />
     </Folder>
     <Folder Name="/Animations/">
         <Project Path="src/animations/WindEngine.Spine/WindEngine.Spine.csproj" />

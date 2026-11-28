@@ -18,6 +18,25 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
     private bool closed;
     public IEnumerable<string> Names => entries.Keys;
 
+    /// <summary>Reads only effects, including those in optional bundles present in this archive.</summary>
+    public IEnumerable<(string Catalog, string Bundle, ResourceId Resource, WindFxDocument Effect)> ReadEffects()
+    {
+        foreach (var name in Names.Where(n => n.EndsWith(".catalog", StringComparison.OrdinalIgnoreCase)))
+        {
+            using var stream = OpenRead(name);
+            var catalog = AssetMetadata.ReadCatalog(stream);
+            if (!catalog.Resources.Any(r => r.Type == "wind.effect")) continue;
+            using var package = new AssetPackage(catalog.Package, name, this);
+            foreach (var descriptor in package.Descriptors.Where(r => r.Type == "wind.effect"))
+            {
+                var bundle = package.GetBundle(descriptor.Id.Name);
+                if (!entries.ContainsKey(package.GetBlobBundleFile(descriptor.Id.Name))) continue;
+                using var payload = package.Acquire(descriptor);
+                yield return (name, bundle, descriptor.Id, WindFxDocument.Read(payload.Bytes));
+            }
+        }
+    }
+
     public ContentArchive(string path)
     {
         source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);

@@ -1,0 +1,27 @@
+namespace WindEngine.UI
+{
+    // 页面内共享同一实例的节点构成一组，方向导航返回该组时恢复最后的焦点。
+    public sealed class UiNavigationGroup
+    {
+        public UiNavigationGroup(UiNavigationGroup parent = null)
+        {
+            Parent = parent;
+        }
+
+        public UiNavigationGroup Parent { get; }
+        internal UiNode LastFocusedNode { get; set; }
+
+        internal bool Contains(UiNode node)
+        {
+            for (UiNavigationGroup group = node?.Navigation.Group; group != null; group = group.Parent)
+            {
+                if (group == this)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+}

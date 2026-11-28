@@ -1,0 +1,53 @@
+<Project>
+  <ItemGroup Condition="'$(WindCommunity)' == 'true'">
+    <IlcArg Include="--jitpath:$(WindPublishRoot)host/clrjit_unix_$(WindArch)_x64.dll" />
+  </ItemGroup>
+  <Target Name="SetupOSSpecificProps" DependsOnTargets="$(IlcDynamicBuildPropertyDependencies)">
+    <PropertyGroup>
+      <_WindGC>WorkstationGC</_WindGC>
+      <_WindGC Condition="'$(ServerGarbageCollection)' == 'true' Or '$(IlcLinkServerGC)' == 'true'">ServerGC</_WindGC>
+      <_WindEvents>disabled</_WindEvents>
+      <_WindEvents Condition="'$(EventSourceSupport)' == 'true'">enabled</_WindEvents>
+      <_WindStandalone>disabled</_WindStandalone>
+      <_WindStandalone Condition="'$(IlcStandaloneGCSupport)' == 'true'">enabled</_WindStandalone>
+      <_WindSort>Disabled</_WindSort>
+      <_WindSort Condition="'$(OptimizationPreference)' == 'Speed' Or '$(IlcEnableVxsort)' == 'true'">Enabled</_WindSort>
+    </PropertyGroup>
+    <ItemGroup>
+      <_WindShim Include="System.Native;System.IO.Compression.Native;System.Net.Security.Native;System.Security.Cryptography.Native.OpenSsl" />
+      <_WindShim Include="System.Globalization.Native" Condition="'$(InvariantGlobalization)' != 'true'" />
+      <DirectPInvoke Include="@(_WindShim)" />
+      <NativeLibrary Include="@(_WindShim->'$(IlcFrameworkNativePath)lib%(Identity).a')" />
+      <NativeLibrary Include="$(IlcSdkPath)libbootstrapper.o;$(IlcSdkPath)libRuntime.$(_WindGC).a;$(IlcSdkPath)libeventpipe-$(_WindEvents).a;$(IlcSdkPath)libstandalonegc-$(_WindStandalone).a;$(IlcSdkPath)libaotminipal.a;$(IlcSdkPath)libstdc++compat.a" />
+      <NativeLibrary Include="$(IlcSdkPath)libRuntime.Vxsort$(_WindSort).a" Condition="'$(WindArch)' == 'x64'" />
+      <NativeLibrary Include="$(IlcFrameworkNativePath)libz.a;$(IlcFrameworkNativePath)libbrotlienc.a;$(IlcFrameworkNativePath)libbrotlidec.a;$(IlcFrameworkNativePath)libbrotlicommon.a" />
+    </ItemGroup>
+  </Target>
+  <Target Name="LinkNative" DependsOnTargets="$(LinkNativeDependsOn)">
+    <Error Condition="'$(NativeLib)' != '' Or '$(StaticExecutable)' == 'true' Or '$(StaticICULinking)' == 'true' Or '$(StaticOpenSslLinking)' == 'true'" Text="This WindEngine Linux package builds dynamic ELF executables." />
+    <Error Condition="'@(LinkerArg)' != ''" Text="Use WindLldArg for direct ELF linker options. Clang driver arguments cannot be forwarded to ld.lld." />
+    <PropertyGroup>
+      <_WindLib>$(WindPublishRoot)syslib/</_WindLib>
+    </PropertyGroup>
+    <ItemGroup>
+      <_WindLink Include="-pie;--gc-sections;--eh-frame-hdr;--build-id=sha1;--as-needed;-z;relro;-z;now;--export-dynamic;--dynamic-linker;$(WindInterpreter)" />
+      <_WindLink Include="-z;stack-size=$(IlcDefaultStackSize)" Condition="'$(IlcDefaultStackSize)' != ''" />
+      <_WindLink Include="--strip-debug" Condition="'$(NativeDebugSymbols)' != 'true'" />
+      <_WindLink Include="--version-script=&quot;$(ExportsFile)&quot;" Condition="Exists('$(ExportsFile)')" />
+      <_WindLink Include="-T;&quot;$(NativeIntermediateOutputPath)wind-sections.ld&quot;;-o;&quot;$(NativeBinary)&quot;;-L&quot;$(_WindLib)&quot;" />
+      <_WindLink Include="&quot;$(_WindLib)Scrt1.o&quot;;&quot;$(_WindLib)crti.o&quot;;&quot;$(_WindLib)crtbeginS.o&quot;;&quot;$(NativeObject)&quot;;--start-group" />
+      <_WindLink Include="@(NativeLibrary->'&quot;%(FullPath)&quot;')" />
+      <_WindLink Include="-l:libpthread.so.0;-l:librt.so.1;-l:libdl.so.2;-l:libm.so.6;-l:libc.so.6;-l:libc_nonshared.a" Condition="'$(WindMusl)' != 'true'" />
+      <_WindLink Include="-l:$([System.IO.Path]::GetFileName('$(WindInterpreter)'))" Condition="'$(WindMusl)' != 'true'" />
+      <_WindLink Include="-l:libc.so" Condition="'$(WindMusl)' == 'true'" />
+      <_WindLink Include="-l:libssl.so.3;-l:libcrypto.so.3" Condition="'$(WindPublishTarget)' == 'linux-loongarch64'" />
+      <_WindLink Include="-l:libatomic.so.1" Condition="'$(WindCommunity)' == 'true'" />
+      <_WindLink Include="-l:libgcc.a;-l:libgcc_s.so.1;--end-group;&quot;$(_WindLib)crtendS.o&quot;;&quot;$(_WindLib)crtn.o&quot;" />
+      <_WindLink Include="@(WindLldArg)" />
+    </ItemGroup>
+    <MakeDir Directories="$(NativeOutputPath)" />
+    <WriteLinesToFile File="$(NativeIntermediateOutputPath)wind-sections.ld" Lines="OVERWRITE_SECTIONS { __modules : { KEEP(*(__modules)) } }" Overwrite="true" />
+    <WriteLinesToFile File="$(NativeIntermediateOutputPath)wind-link.rsp" Lines="@(_WindLink)" Overwrite="true" />
+    <Exec Command="&quot;$(WindPublishRoot)host/ld.lld.exe&quot; @&quot;$(NativeIntermediateOutputPath)wind-link.rsp&quot;" />
+  </Target>
+</Project>

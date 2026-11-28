@@ -1,0 +1,22 @@
+<Project>
+  <PropertyGroup>
+    <NativeBinaryExt>.nro</NativeBinaryExt>
+    <NativeBinary>$(NativeOutputPath)$(TargetName).nro</NativeBinary>
+  </PropertyGroup>
+  <Import Project="$(WindPublishRoot)runtime/Libnx.NativeAOT.targets" />
+  <Import Project="$(WindPublishRoot)runtime/Libnx.PartialNativeLibraries.targets" />
+  <ItemGroup>
+    <DirectPInvoke Include="__Internal" />
+    <RuntimeHostConfigurationOption Include="System.GC.RegionRange" Value="536870912" />
+  </ItemGroup>
+  <Target Name="SetupOSSpecificProps" DependsOnTargets="$(IlcDynamicBuildPropertyDependencies)" />
+  <Target Name="LinkNative" DependsOnTargets="$(LinkNativeDependsOn)">
+    <MakeDir Directories="$(NativeOutputPath)" />
+    <Error Condition="!Exists('$(WindSwitchNativeRoot)main.c') Or !Exists('$(WindDeko3dNativeRoot)Native/deko3d.c')" Text="Reference WindEngine.Platforms.Switch to supply the native game host." />
+    <PropertyGroup>
+      <_WindTitle Condition="'$(WindSwitchTitle)' == ''">$(AssemblyName)</_WindTitle>
+      <_WindTitle Condition="'$(WindSwitchTitle)' != ''">$(WindSwitchTitle)</_WindTitle>
+    </PropertyGroup>
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)package-switch.ps1&quot; -Object &quot;$(NativeObject)&quot; -Output &quot;$(NativeBinary)&quot; -Assets &quot;$(TargetDir)wind-assets&quot; -Platform &quot;$(WindSwitchNativeRoot).&quot; -Deko &quot;$(WindDeko3dNativeRoot).&quot; -Title &quot;$(_WindTitle)&quot; -Author &quot;$(WindSwitchAuthor)&quot; -Version &quot;$(WindSwitchPackageVersion)&quot; -Icon &quot;$(WindSwitchIcon)&quot; -ApplicationId &quot;$(WindSwitchApplicationId)&quot; -SaveSize &quot;$(WindSwitchUserSaveBytes)&quot; -JournalSize &quot;$(WindSwitchUserSaveJournalBytes)&quot;" />
+  </Target>
+</Project>

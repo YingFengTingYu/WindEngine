@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <PackageLicenseFile>licenses/Spine/LICENSE</PackageLicenseFile>
+        <Description>Optional Spine 4.3 animation, resource loader and independent RenderEffect shaders.</Description>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
+        <None Update="compiled/*.catalog;compiled/*.bundle" Link="wind-assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Pack="true" PackagePath="assets/%(Filename)%(Extension)" />
+        <None Update="buildTransitive/*.targets" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
+    </ItemGroup>
+</Project>

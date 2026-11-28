@@ -1,0 +1,224 @@
+namespace WindEngine
+{
+    public sealed class FontCatalog : IDisposable
+    {
+        private readonly StbFontData data;
+        private readonly RenderContext render;
+        private readonly ResourceManager resources;
+        private readonly EngineResources engineResources;
+        private readonly Localization localization;
+        private readonly List<ResourceLease<FontAsset>> leases = new();
+        private readonly List<(TrueTypeFont Font, string Culture)> fonts = new();
+        private readonly Dictionary<int, StbFontFace[]> fallbackChains = new();
+        private bool disposed;
+        public string Culture { get; private set; } = "zh-CN";
+
+        public FontCatalog(RenderContext render, ResourceManager resources, Localization localization = null)
+        {
+            this.render = render;
+            this.resources = resources;
+            data = new StbFontData(render);
+            engineResources = new EngineResources(resources);
+            this.localization = localization;
+            if (localization != null)
+            {
+                Culture = localization.Culture;
+                localization.Changed += OnCultureChanged;
+            }
+        }
+
+        // A null culture follows Localization; an explicit culture stays fixed for this font.
+        public TrueTypeFont Create(float size, int stroke = 0, string culture = null)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (!float.IsFinite(size) || size <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(size));
+            }
+
+            StbFontFace[] faces = GetFallbacks(culture ?? Culture);
+            TrueTypeFont font = new(size, stroke, null, data, _ => null, faces);
+            Track(font, culture);
+            return font;
+        }
+
+        public TrueTypeFont Create(ResourceRef<FontAsset> resource, float size, int stroke = 0, string culture = null)
+        {
+            ValidateReference(resource);
+            ResourceLease<FontAsset> lease = resource.Load();
+            return CreateCustom(lease, null, _ => lease.Value, size, stroke, culture);
+        }
+
+        public TrueTypeFont Create(ResourceRef<FontStyle> resource, float defaultSize = 16, string culture = null)
+        {
+            ValidateReference(resource);
+            ResourceLease<FontStyle> lease = resource.Load();
+            return CreateCustom(lease, lease.Value.Definition, id => id == null ? null : lease.Value.Fonts[id], defaultSize, 0, culture);
+        }
+
+        private void ValidateReference<T>(ResourceRef<T> resource)
+            where T : class
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            ArgumentNullException.ThrowIfNull(resource);
+            if (!ReferenceEquals(resource.Manager, resources))
+            {
+                throw new ArgumentException("The font belongs to another application.", nameof(resource));
+            }
+        }
+
+        private TrueTypeFont CreateCustom(IDisposable lease, FontStyleDefinition definition, Func<string, FontAsset> resolve, float size, int stroke, string culture)
+        {
+            StbFontData customData = new(render);
+            try
+            {
+                TrueTypeFont font = new(size, stroke, definition, customData, id =>
+                {
+                    FontAsset asset = resolve(id);
+                    return asset == null ? null : customData.LoadResidentFace(asset.Bytes, asset.FaceIndex);
+                }, GetFallbacks(culture ?? Culture));
+                Track(font, culture, customData, lease);
+                return font;
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, () =>
+                {
+                    DisposalBatch cleanup = new();
+                    cleanup.Dispose(customData);
+                    cleanup.Dispose(lease);
+                    cleanup.ThrowIfFailed();
+                });
+            }
+        }
+
+        private void Track(TrueTypeFont font, string culture, StbFontData customData = null, IDisposable lease = null)
+        {
+            fonts.Add((font, culture));
+            font.OnDisposed = () =>
+            {
+                fonts.Remove((font, culture));
+                DisposalBatch cleanup = new();
+                cleanup.Dispose(customData);
+                cleanup.Dispose(lease);
+                cleanup.ThrowIfFailed();
+            };
+        }
+
+        public void SetCulture(string culture)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            ArgumentNullException.ThrowIfNull(culture);
+            if (culture == Culture)
+            {
+                return;
+            }
+
+            StbFontFace[] faces = fonts.Count == 0 ? null : GetFallbacks(culture);
+            Culture = culture;
+            foreach ((TrueTypeFont font, string fixedCulture) in fonts)
+            {
+                if (fixedCulture == null)
+                {
+                    font.ReplaceFallbackFaces(faces);
+                }
+                else
+                {
+                    font.ClearLayoutCache();
+                }
+            }
+        }
+
+        private void OnCultureChanged() => SetCulture(localization.Culture);
+        private StbFontFace[] GetFallbacks(string culture)
+        {
+            int faceIndex = GetCjkFaceIndex(culture);
+            if (fallbackChains.TryGetValue(faceIndex, out StbFontFace[] cached))
+            {
+                return cached;
+            }
+
+            if (leases.Count == 0)
+            {
+                List<ResourceLease<FontAsset>> acquired = new();
+                try
+                {
+                    acquired.Add(engineResources.NotoSansCjk.Load());
+                    acquired.Add(engineResources.NotoSansSymbols2.Load());
+                    acquired.Add(engineResources.NotoEmoji.Load());
+                    leases.AddRange(acquired);
+                }
+                catch
+                {
+                    foreach (ResourceLease<FontAsset> lease in acquired)
+                    {
+                        lease.Dispose();
+                    }
+
+                    throw;
+                }
+            }
+
+            StbFontFace[] faces = [data.LoadResidentFace(leases[0].Value.Bytes, faceIndex), data.LoadResidentFace(leases[1].Value.Bytes), data.LoadResidentFace(leases[2].Value.Bytes)];
+            fallbackChains.Add(faceIndex, faces);
+            return faces;
+        }
+
+        private static int GetCjkFaceIndex(string culture)
+        {
+            string name = culture.Replace('_', '-').ToLowerInvariant();
+            if (name == "ja" || name.StartsWith("ja-"))
+            {
+                return 0;
+            }
+
+            if (name == "ko" || name.StartsWith("ko-"))
+            {
+                return 1;
+            }
+
+            if (name is "zh-hk" or "zh-mo" || name.StartsWith("zh-hant-hk"))
+            {
+                return 4;
+            }
+
+            if (name == "zh-tw" || name.StartsWith("zh-hant"))
+            {
+                return 3;
+            }
+
+            return 2;
+        }
+
+        public void Dispose()
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            if (localization != null)
+            {
+                localization.Changed -= OnCultureChanged;
+            }
+
+            disposed = true;
+            DisposalBatch cleanup = new();
+            foreach ((TrueTypeFont font, _) in fonts.ToArray())
+            {
+                cleanup.Dispose(font);
+            }
+
+            cleanup.Dispose(data);
+            foreach (ResourceLease<FontAsset> lease in leases)
+            {
+                cleanup.Dispose(lease);
+            }
+
+            fonts.Clear();
+            leases.Clear();
+            fallbackChains.Clear();
+            cleanup.ThrowIfFailed();
+        }
+    }
+}

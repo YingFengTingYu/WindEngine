@@ -1,0 +1,71 @@
+<!doctype html>
+<html>
+    <body>
+        <div id="stage"><canvas id="canvas" tabindex="0"></canvas></div>
+        <script type="module">
+            import bootsharp, { Program } from '/samples/Hello.Web/bin/hello-web/index.mjs';
+            import { createBrowserHost } from '/samples/Hello.Web/wwwroot/wind/wind-browser.mjs';
+            window.windTestState = { done: false, error: null, probe: false, pumps: 0 };
+            const state = window.windTestState;
+            const oldLog = console.log;
+            console.log = (...args) => {
+                if (args.join(' ').includes('PASS AppLoop:')) state.probe = true;
+                oldLog(...args);
+            };
+            const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            let host;
+            try {
+                const runtime = await bootsharp.boot();
+                const backend = new URL(location.href).searchParams.get('backend') || 'webgl';
+                const raf = window.requestAnimationFrame;
+                window.requestAnimationFrame = () => 0;
+                host = await createBrowserHost({
+                    canvas: document.querySelector('canvas'),
+                    settingsKey: 'wind.loop.test',
+                    backend,
+                    memory: () => runtime.localHeapViewU8?.() || runtime.Module.HEAPU8,
+                });
+                Program.getBridge = () => host.bridge;
+                const session = Program.create(backend, host.size.width, host.size.height);
+                const proxy = new Proxy(session, {
+                    get(target, name) {
+                        if (name === 'pumpLoop')
+                            return () => {
+                                state.pumps++;
+                                return target.pumpLoop();
+                            };
+                        return Reflect.get(target, name);
+                    },
+                });
+                host.attach(proxy);
+                const deadline = performance.now() + 15000;
+                while (!state.probe && performance.now() < deadline) await sleep(20);
+                if (!state.probe) throw Error('Continuation stalled while animation frames were paused.');
+                await sleep(50);
+                const before = state.pumps;
+                host.bridge.requestLoopPump();
+                host.bridge.requestLoopPump();
+                host.bridge.requestLoopPump();
+                await sleep(50);
+                if (state.pumps !== before + 1) throw Error('Browser wake requests were not coalesced.');
+                window.requestAnimationFrame = raf;
+                for (let frame = 0; frame < 3; frame++) {
+                    session.frame(1 / 60);
+                    await sleep(25);
+                }
+                const beforeDispose = state.pumps;
+                host.bridge.requestLoopPump();
+                host.dispose();
+                host.bridge.requestLoopPump();
+                await sleep(50);
+                if (state.pumps !== beforeDispose) throw Error('Browser pumped after disposal.');
+                state.done = true;
+            } catch (error) {
+                state.error = error.stack || String(error);
+                console.error(error);
+            } finally {
+                host?.dispose();
+            }
+        </script>
+    </body>
+</html>

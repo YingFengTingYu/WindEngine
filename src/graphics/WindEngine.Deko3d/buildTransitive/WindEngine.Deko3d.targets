@@ -1,0 +1,5 @@
+<Project>
+    <PropertyGroup>
+        <WindDeko3dNativeRoot>$(MSBuildThisFileDirectory)../native/</WindDeko3dNativeRoot>
+    </PropertyGroup>
+</Project>

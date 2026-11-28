@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<plist version="1.0">
+    <dict>
+        <key>CFBundleIdentifier</key>
+        <string>org.windengine.hello.legacy</string>
+        <key>CFBundleExecutable</key>
+        <string>HelloLegacy</string>
+        <key>CFBundleName</key>
+        <string>WindEngine</string>
+        <key>CFBundleDisplayName</key>
+        <string>WindEngine</string>
+        <key>CFBundleVersion</key>
+        <string>1</string>
+        <key>CFBundleShortVersionString</key>
+        <string>0.1.0</string>
+        <key>CFBundlePackageType</key>
+        <string>APPL</string>
+        <key>MinimumOSVersion</key>
+        <string>7.0</string>
+        <key>UIDeviceFamily</key>
+        <array>
+            <integer>1</integer>
+            <integer>2</integer>
+        </array>
+        <key>UISupportedInterfaceOrientations</key>
+        <array>
+            <string>UIInterfaceOrientationLandscapeLeft</string>
+            <string>UIInterfaceOrientationLandscapeRight</string>
+        </array>
+        <key>UIRequiresFullScreen</key>
+        <true />
+    </dict>
+</plist>

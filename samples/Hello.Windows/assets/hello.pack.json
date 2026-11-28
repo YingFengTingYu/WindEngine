@@ -1,0 +1,19 @@
+{
+    "package": "hello",
+    "namespace": "WindEngine.Samples",
+    "class": "HelloResources",
+    "resources": [
+        {
+            "id": "Symbols",
+            "group": "fonts",
+            "type": "wind.font",
+            "source": "../../../assets/fonts/NotoSansSymbols2-Regular.ttf"
+        },
+        {
+            "id": "Title",
+            "group": "styles",
+            "type": "wind.fontstyle",
+            "source": "title.json"
+        }
+    ]
+}

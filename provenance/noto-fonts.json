@@ -1,0 +1,38 @@
+[
+    {
+        "file": "assets/fonts/NotoSansCJK-Regular.ttc",
+        "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/OTC/NotoSansCJK-Regular.ttc",
+        "sha256": "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a",
+        "bytes": 19484784
+    },
+    {
+        "file": "licenses/components/Noto/NotoSansCJK-OFL.txt",
+        "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/LICENSE",
+        "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+        "bytes": 4301
+    },
+    {
+        "file": "assets/fonts/NotoSansSymbols2-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosanssymbols2/NotoSansSymbols2-Regular.ttf",
+        "sha256": "7d5fb73b7ca67a6798101741f5d280a3d016a56a197afcd4199dbb57b4b82a21",
+        "bytes": 1233128
+    },
+    {
+        "file": "licenses/components/Noto/NotoSansSymbols2-OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosanssymbols2/OFL.txt",
+        "sha256": "b118dd41337806a5d4797052c77caf3bd096aed783e5eb21b4d11154351e1ac0",
+        "bytes": 4383
+    },
+    {
+        "file": "assets/fonts/NotoEmoji-Variable.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/notoemoji/NotoEmoji[wght].ttf",
+        "sha256": "de6c18832938afc99caf132b39d6a30a19bac7f2e812e28db2535b4608d27551",
+        "bytes": 1982596
+    },
+    {
+        "file": "licenses/components/Noto/NotoEmoji-OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/notoemoji/OFL.txt",
+        "sha256": "500bb1ccf43df7bbb522112f9133a52b16e1c35e809632f5d8609b179152de5b",
+        "bytes": 4330
+    }
+]

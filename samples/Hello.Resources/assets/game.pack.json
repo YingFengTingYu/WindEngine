@@ -1,0 +1,19 @@
+{
+    "package": "game",
+    "namespace": "Hello.Resources",
+    "class": "GameResources",
+    "resources": [
+        {
+            "id": "Chinese",
+            "group": "localization",
+            "type": "wind.localization",
+            "source": "zh-CN.txt"
+        },
+        {
+            "id": "Settings",
+            "group": "data",
+            "type": "wind.binary",
+            "source": "settings.json"
+        }
+    ]
+}

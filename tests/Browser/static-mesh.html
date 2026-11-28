@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>WindEngine browser mesh readback</title>
+<pre id="results"></pre>
+<script type="module">
+    import { probeStaticMesh } from './static-mesh.mjs';
+    import { probeWebGLSkin } from './webgl-skin.mjs';
+    import { probeWebGPUSkinning } from './webgpu-skin.mjs';
+    const log = document.getElementById('results');
+    for (const backend of ['webgl', 'webgl1', 'webgpu']) {
+        try {
+            log.textContent += backend + ' ' + JSON.stringify(await probeStaticMesh(backend)) + '\n';
+            const skin = backend === 'webgpu' ? await probeWebGPUSkinning() : await probeWebGLSkin(backend === 'webgl1');
+            log.textContent += backend + ' skin ' + JSON.stringify(skin) + '\n';
+        } catch (error) {
+            log.textContent += backend + ' FAILED ' + error.message + '\n';
+        }
+    }
+</script>
+</html>

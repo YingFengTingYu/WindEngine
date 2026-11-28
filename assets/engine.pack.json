@@ -1,0 +1,25 @@
+{
+    "package": "engine",
+    "namespace": "WindEngine",
+    "class": "EngineResources",
+    "resources": [
+        {
+            "id": "NotoSansCjk",
+            "group": "engine_fonts",
+            "type": "wind.font",
+            "source": "fonts/NotoSansCJK-Regular.ttc"
+        },
+        {
+            "id": "NotoSansSymbols2",
+            "group": "engine_fonts",
+            "type": "wind.font",
+            "source": "fonts/NotoSansSymbols2-Regular.ttf"
+        },
+        {
+            "id": "NotoEmoji",
+            "group": "engine_fonts",
+            "type": "wind.font",
+            "source": "fonts/NotoEmoji-Variable.ttf"
+        }
+    ]
+}

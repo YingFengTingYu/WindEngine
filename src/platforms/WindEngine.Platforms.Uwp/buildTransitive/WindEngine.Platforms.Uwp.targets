@@ -1,0 +1,11 @@
+<Project>
+    <ItemGroup Condition="'$(WindUwpPublish)' == 'true'">
+        <LinkerArg Include="/APPCONTAINER" />
+    </ItemGroup>
+    <Target Name="WindUwpPackage" DependsOnTargets="Publish">
+        <Error Condition="!Exists('$(WindUwpManifest)')" Text="Set WindUwpManifest to the game's Package.appxmanifest." />
+        <Error Condition="'$(WindUwpAssets)' != '' and !Exists('$(WindUwpAssets)')" Text="The configured MSIX Assets directory does not exist: $(WindUwpAssets)" />
+        <Error Condition="'$(WindUwpAssets)$(_WindUwpGeneratedIcons)' == ''" Text="Set WindUwpAssets or configure an app icon for uwp." />
+        <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildThisFileDirectory)../native/package.ps1&quot; -PublishDirectory &quot;$(PublishDir)&quot; -Manifest &quot;$(WindUwpManifest)&quot; -Assets &quot;$(WindUwpAssets)&quot; -GeneratedIcons &quot;$(_WindUwpGeneratedIcons)&quot; -RuntimeIdentifier &quot;$(RuntimeIdentifier)&quot; -Output &quot;$(WindUwpOutput)&quot;" />
+    </Target>
+</Project>

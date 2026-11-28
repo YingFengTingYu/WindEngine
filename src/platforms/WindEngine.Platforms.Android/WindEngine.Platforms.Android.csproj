@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0-android</TargetFramework>
+        <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
+    </PropertyGroup>
+    <ItemGroup>
+        <None Update="buildTransitive/*" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
+        <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Vulkan/WindEngine.Vulkan.csproj" />
+    </ItemGroup>
+</Project>

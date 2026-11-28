@@ -1,0 +1,4 @@
+<Project>
+    <Import Project="build/Licenses.targets" />
+    <Import Project="build/AssetFiles.targets" Condition="'$(WindEngineAssetFilesImported)' != 'true'" />
+</Project>

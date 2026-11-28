@@ -1,0 +1,107 @@
+using System.Net;
+using System.Text.Json;
+using WindEngine.Assets;
+using WindEngine.Build;
+
+internal static class AssetDeliveryTests
+{
+    internal static async Task Run()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        var storage = WindEngine.GameStorage.InDirectory(root.FullName);
+        var cache = storage.ContentDirectory;
+        string name = "sample.catalog";
+        var uri = new Uri("https://game.invalid/art/");
+        using var manifest = JsonDocument.Parse("""{"package":"sample","bundles":{"startup":["home"],"rules":[{"match":".+","name":"$0"}]}}""");
+        try
+        {
+            AssetCatalog Build(byte value)
+            {
+                using var builder = new AssetBundleBuilder(manifest.RootElement);
+                builder.Add(new("Home","home","wind.binary",1,new byte[] {value}));
+                builder.Add(new("Skin","skin","wind.binary",1,new byte[] {2}));
+                builder.Write(Path.Combine(root.FullName,name));
+                using var package = new AssetPackage("sample",name,new LooseAssetStorage(root.FullName));
+                return package.Catalog;
+            }
+            using var gameManifest = JsonDocument.Parse("""{"package":"game","imports":["sample:Skin"]}""");
+            using (var builder = new AssetBundleBuilder(gameManifest.RootElement))
+            {
+                builder.Add(new("Title","game","wind.binary",1,new byte[] {7}, Dependencies:["sample:Skin"]));
+                builder.Write(Path.Combine(root.FullName,"game.catalog"));
+            }
+            var initial = Build(1);
+            var boot = initial.Bundles.Single(b => b.Name == "home").Hash + ".bundle";
+            int ownerThread = Environment.CurrentManagedThreadId;
+            var restricted = new LooseAssetStorage(file =>
+            {
+                if (Environment.CurrentManagedThreadId != ownerThread) throw new Exception("Worker accessed the installation.");
+                return File.OpenRead(Path.Combine(root.FullName, file));
+            });
+            using (var localOnly = await AssetDelivery.OpenAsync("sample", name, restricted, null, AssetNetworkPolicy.Offline))
+                await localOnly.PrepareAsync(["skin"]);
+
+            var remote = new Files(root.FullName);
+            using var client = new HttpClient(remote);
+            var local = new LooseAssetStorage(file => file == boot || file == name
+                ? File.OpenRead(Path.Combine(root.FullName,file)) : throw new FileNotFoundException(file)) { WorkerSafe = true };
+            using var old = await AssetDelivery.OpenAsync("sample",name,local,cache,AssetNetworkPolicy.OnDemand,client,uri);
+            if (remote.Requests.Count != 0) throw new Exception("Installed startup required network.");
+            await Task.WhenAll(old.PrepareAsync(["skin"]),old.PrepareAsync(["skin"]));
+            if (remote.Requests.Count != 1) throw new Exception("Repeated download.");
+            string stage = Path.Combine(root.FullName, "bootstrap");
+            PortableContent.Stage(root.FullName, stage, startupOnly:true);
+            string skinFile = initial.Bundles.Single(b => b.Name == "skin").Hash + ".bundle";
+            if (!File.Exists(Path.Combine(stage, skinFile))) throw new Exception("Startup stage omitted an imported asset.");
+            var importCache = Path.Combine(root.FullName, "import-cache");
+            using var imported = await AssetDelivery.OpenAsync("sample", name, local, importCache, AssetNetworkPolicy.OnDemand, client, uri);
+            using var game = await AssetDelivery.OpenAsync("game", "game.catalog", new LooseAssetStorage(root.FullName), importCache,
+                AssetNetworkPolicy.OnDemand, client, uri, importedPackages:[imported]);
+            if (!File.Exists(Path.Combine(importCache, skinFile))) throw new Exception("Native startup omitted an imported asset.");
+            using var held = new LooseAssetStorage(root.FullName).OpenRead(boot);
+            int requestsBeforeUpdate = remote.Requests.Count;
+            using var oldCatalog = old.OpenRead(name);
+            if (oldCatalog.CanWrite) throw new Exception();
+            Build(3);
+            using var updated = await storage.OpenContentAsync("sample",name,local,AssetNetworkPolicy.CheckForUpdates,client,uri);
+            await updated.PrepareAsync(["skin"]);
+            if (remote.Requests.Count != requestsBeforeUpdate + 2 || !File.Exists(Path.Combine(cache,name))) throw new Exception("Expected only catalog and changed startup bundle.");
+            Build(4);
+            remote.Corrupt = true;
+            try { await AssetDelivery.OpenAsync("sample",name,local,cache,AssetNetworkPolicy.CheckForUpdates,client,uri); throw new Exception("Accepted corruption."); }
+            catch (InvalidDataException) { }
+            Directory.CreateDirectory(storage.CacheDirectory);
+            Directory.Delete(storage.CacheDirectory, true);
+            using var offline = await storage.OpenContentAsync("sample",name,null,AssetNetworkPolicy.Offline);
+            await offline.PrepareAsync(["skin"]);
+            if (offline.Catalog.Resources[0].Blob != updated.Catalog.Resources[0].Blob || old.Catalog.Resources[0].Blob == updated.Catalog.Resources[0].Blob)
+                throw new Exception("Lost old snapshot or replaced the last verified catalog.");
+            // An incomplete cached file must go through download verification before it can be used again.
+            File.WriteAllBytes(Path.Combine(cache, skinFile), [0]);
+            using var retry = await AssetDelivery.OpenAsync("sample",name,local,cache,AssetNetworkPolicy.OnDemand,client,uri);
+            try { await retry.PrepareAsync(["skin"]); throw new Exception("Accepted corrupt replacement."); }
+            catch (InvalidDataException) { }
+            remote.Corrupt = false;
+            await retry.PrepareAsync(["skin"]);
+            File.Delete(Path.Combine(cache, skinFile));
+            await retry.PrepareAsync(["skin"]);
+            using var restored = retry.OpenRead(skinFile);
+            if (restored.Length != initial.Bundles.Single(b => b.Name == "skin").Length) throw new Exception("Truncated cache was not repaired.");
+        }
+        finally { root.Delete(true); }
+    }
+
+    private sealed class Files(string dir) : HttpMessageHandler
+    {
+        internal readonly List<string> Requests = [];
+        internal bool Corrupt;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken cancellation)
+        {
+            var name = Path.GetFileName(request.RequestUri.AbsolutePath);
+            lock (Requests) Requests.Add(name);
+            var bytes = File.ReadAllBytes(Path.Combine(dir,name));
+            if (Corrupt && name.EndsWith(".bundle",StringComparison.Ordinal)) bytes[^1] ^= 1;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) });
+        }
+    }
+}

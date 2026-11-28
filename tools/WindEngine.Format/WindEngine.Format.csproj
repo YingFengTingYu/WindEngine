@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <FormatSdkDirectory>$(MSBuildToolsPath)/DotnetTools/dotnet-format</FormatSdkDirectory>
+    </PropertyGroup>
+    <ItemGroup>
+        <Reference Include="$(FormatSdkDirectory)/Microsoft.CodeAnalysis.dll" />
+        <Reference Include="$(FormatSdkDirectory)/Microsoft.CodeAnalysis.CSharp.dll" />
+        <Reference Include="$(FormatSdkDirectory)/Microsoft.CodeAnalysis.Workspaces.dll" />
+        <Reference Include="$(FormatSdkDirectory)/Microsoft.CodeAnalysis.CSharp.Workspaces.dll" />
+        <Reference Include="$(FormatSdkDirectory)/System.Composition.*.dll" />
+    </ItemGroup>
+</Project>

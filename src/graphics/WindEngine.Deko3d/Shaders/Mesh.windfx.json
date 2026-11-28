@@ -1,0 +1,56 @@
+{
+    "Name": "Deko3dMesh",
+    "Language": "slang",
+    "Source": "Mesh.slang",
+    "Parameters": [
+        {
+            "Name": "Row0",
+            "Type": "Vector4"
+        },
+        {
+            "Name": "Row1",
+            "Type": "Vector4"
+        },
+        {
+            "Name": "Row2",
+            "Type": "Vector4"
+        },
+        {
+            "Name": "Row3",
+            "Type": "Vector4"
+        },
+        {
+            "Name": "Tint",
+            "Type": "Vector4"
+        },
+        {
+            "Name": "UvRegion",
+            "Type": "Vector4"
+        },
+        {
+            "Name": "Sampling",
+            "Type": "Vector4"
+        }
+    ],
+    "Techniques": [
+        {
+            "Name": "Default",
+            "Passes": [
+                {
+                    "Name": "Mesh",
+                    "VertexEntry": "VSMain",
+                    "FragmentEntry": "PSMain"
+                }
+            ]
+        }
+    ],
+    "Targets": [
+        {
+            "Backend": "deko3d",
+            "Format": "dksh",
+            "Compiler": "slang-uam",
+            "Profile": "maxwell",
+            "CodeKind": "Binary"
+        }
+    ]
+}

@@ -1,0 +1,44 @@
+<Project>
+    <PropertyGroup>
+        <_WindDesktopContentSupported Condition="
+            ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and
+            '$(WindUwpPublish)' != 'true' and '$(WindSwitchPublish)' != 'true' and '$(WindOpenHarmonyPublish)' != 'true' and
+            ('$(TargetPlatformIdentifier)' == '' or '$(TargetPlatformIdentifier)' == 'Windows') and
+            ('$(RuntimeIdentifier)' == '' or $([System.Text.RegularExpressions.Regex]::IsMatch('$(RuntimeIdentifier)', '^(win([0-9.]+)?|linux)-')))">true</_WindDesktopContentSupported>
+        <!-- A RID-less, platform-neutral application can also run on macOS. -->
+        <WindEnginePublishContentArchive Condition="'$(WindEnginePublishContentArchive)' == '' and '$(_WindDesktopContentSupported)' == 'true' and
+            ('$(RuntimeIdentifier)' != '' or '$(TargetPlatformIdentifier)' == 'Windows')">true</WindEnginePublishContentArchive>
+        <WindEnginePublishContentArchive Condition="'$(WindEnginePublishContentArchive)' == ''">false</WindEnginePublishContentArchive>
+    </PropertyGroup>
+
+    <Target Name="_WindEngineCollectArchiveInputs">
+        <PropertyGroup>
+            <_WindArchiveDir>$(IntermediateOutputPath)wind/publish</_WindArchiveDir>
+            <_WindArchiveList>$(_WindArchiveDir)/inputs.list</_WindArchiveList>
+            <_WindArchive>$(_WindArchiveDir)/Game.content</_WindArchive>
+        </PropertyGroup>
+        <ItemGroup>
+            <_WindArchiveInput Include="@(ResolvedFileToPublish)"
+                Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.RelativePath)', '^wind-assets[/\\][^/\\]+\.(catalog|bundle)$'))" />
+        </ItemGroup>
+        <MakeDir Directories="$(_WindArchiveDir)" Condition="'@(_WindArchiveInput)' != ''" />
+        <WriteLinesToFile File="$(_WindArchiveList)" Lines="@(_WindArchiveInput->'%(RelativePath)|%(FullPath)')"
+            Overwrite="true" WriteOnlyWhenDifferent="true" Condition="'@(_WindArchiveInput)' != ''" />
+    </Target>
+
+    <Target Name="_WindEngineBuildPublishArchive" DependsOnTargets="_WindEngineCollectArchiveInputs"
+            Condition="'@(_WindArchiveInput)' != ''"
+            Inputs="$(_WindArchiveList);@(_WindArchiveInput);$(WindEnginePackDll);$(MSBuildThisFileFullPath)" Outputs="$(_WindArchive)">
+        <Exec Command="&quot;$(WindEngineDotNet)&quot; &quot;$(WindEnginePackDll)&quot; publish-content &quot;$(_WindArchiveList)&quot; &quot;$(_WindArchive)&quot;" />
+    </Target>
+
+    <Target Name="WindEnginePublishContent" AfterTargets="ComputeResolvedFilesToPublishList"
+            Condition="'$(WindEnginePublishContentArchive)' == 'true' and '$(_WindDesktopContentSupported)' == 'true'"
+            DependsOnTargets="_WindEngineCollectArchiveInputs;_WindEngineBuildPublishArchive">
+        <ItemGroup Condition="'@(_WindArchiveInput)' != ''">
+            <ResolvedFileToPublish Remove="@(_WindArchiveInput)" />
+            <ResolvedFileToPublish Include="$(_WindArchive)" RelativePath="Game.content" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+            <FileWrites Include="$(_WindArchive);$(_WindArchiveList)" />
+        </ItemGroup>
+    </Target>
+</Project>

@@ -1,0 +1,192 @@
+using System.Diagnostics;
+
+namespace WindEngine.Platforms.Switch
+{
+    public sealed class SwitchHost : IGraphicsDriverHost, IDisposable
+    {
+        private readonly SwitchInputSource input = new();
+        private readonly SwitchTextInputHandler textInput = new();
+        private readonly SwitchGraphicsBackend backend;
+        private readonly SwitchAudioEngine audio;
+        private readonly AppLoop loop = new();
+        private readonly AutoResetEvent loopWake = new(false);
+        private SoftwareCursor cursor;
+        private readonly SwitchAccountUserData accountSave;
+        private bool disposed;
+        public App Application { get; private set; }
+        public SwitchHostOptions Options { get; }
+        public nint WindowHandle => 0;
+        public int BackBufferWidth => 1280;
+        public int BackBufferHeight => 720;
+        public int DisplayWidth => BackBufferWidth;
+        public int DisplayHeight => BackBufferHeight;
+        public bool IsFullScreen => true;
+        public bool IsRenderThread => this.loop.CheckAccess();
+
+        public SwitchHost(Func<AppHostServices, App> createApp, SwitchHostOptions options, SwitchGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        {
+            ArgumentNullException.ThrowIfNull(createApp);
+            Options = options ?? throw new ArgumentNullException(nameof(options));
+            if (options.LogicalWidth < 1 || options.LogicalHeight < 1 || string.IsNullOrWhiteSpace(options.StorageDirectory))
+            {
+                throw new ArgumentException("Logical dimensions and a game-specific storage directory are required.", nameof(options));
+            }
+
+            // libnx forwards stderr to the debug console. The Unix default listener requires syslog.
+            if (Trace.Listeners["Default"] is DefaultTraceListener defaultListener)
+            {
+                Trace.Listeners.Remove(defaultListener);
+                Trace.Listeners.Add(new TextWriterTraceListener(Console.Error, "Default"));
+            }
+
+            // The runtime PAL maps POSIX absolute paths onto the SD card.
+            string storageDirectory = options.StorageDirectory.StartsWith("sdmc:/", StringComparison.Ordinal)
+                ? options.StorageDirectory[5..] : options.StorageDirectory;
+            Directory.CreateDirectory(storageDirectory);
+            try
+            {
+                GameUserData user = options.SaveMode switch
+                {
+                    SwitchSaveMode.Account => accountSave = new SwitchAccountUserData(),
+                    SwitchSaveMode.DevelopmentSd => new FixedSizeUserData(Path.Combine(storageDirectory, "userdata", "save.bin"), options.DevelopmentSaveBytes),
+                    _ => throw new ArgumentOutOfRangeException(nameof(options.SaveMode))
+                };
+                var storage = new GameStorage(user, Path.Combine(storageDirectory, "cache"), Path.Combine(storageDirectory, "content"));
+                registry ??= new UserDataRegistry(user, options.SaveMode == SwitchSaveMode.DevelopmentSd
+                    ? new SwitchRegistry(Path.Combine(storageDirectory, "settings.json")) : null);
+                GraphicsBackend requested = options.GraphicsBackend;
+                if (requested == GraphicsBackend.Auto && Enum.TryParse(registry.GetString("graphics.backend"), true, out GraphicsBackend saved))
+                    requested = saved;
+                this.loop.SetWakeCallback(() => this.loopWake.Set());
+                this.backend = (drivers ?? SwitchGraphicsDrivers.CreateDefault()).Create(this, requested);
+                if (options.EnableAudio)
+                {
+                    this.audio = SwitchAudioEngine.TryCreate();
+                }
+
+                this.textInput.UsesHardwareKeyboard = () => this.input.HardwareKeyboardUsed;
+                this.input.HardwareTextInput += this.textInput.ReceiveHardwareText;
+                this.input.HardwareKeyRepeat += OnKeyRepeat;
+                Application = createApp(new(this.backend.Driver, this.input, registry, SetCursor, this.textInput, this.audio, musicDecoders, this.loop) { Storage = storage, ResourceFilesWorkerSafe = true, OpenResourceFile = static path => File.OpenRead("/romfs/" + Path.GetFileName(path)) });
+                this.cursor = new SoftwareCursor(Application.Render);
+                Application.Resize(BackBufferWidth, BackBufferHeight, options.LogicalWidth, options.LogicalHeight);
+                Application.Cursor.Refresh();
+                Application.Initialize();
+            }
+            catch (Exception error)
+            {
+                Exception failure = DisposalBatch.Preserve(error, Dispose);
+                if (ReferenceEquals(failure, error)) throw;
+                throw failure;
+            }
+        }
+
+        public void Run()
+        {
+            AssertRenderThread();
+            Stopwatch timer = Stopwatch.StartNew();
+            double previous = timer.Elapsed.TotalSeconds;
+            while (!this.disposed && !Application.ExitRequested && SwitchNative.Poll(out SwitchNative.InputSnapshot snapshot, out int active) != 0)
+            {
+                bool focused = active != 0;
+                this.input.Update(snapshot, focused);
+                for (int slot = 1; slot < InputGamePadFrame.Capacity; slot++)
+                {
+                    SwitchNative.PollAdditional(out SwitchNative.InputSnapshot pad, active, slot);
+                    this.input.UpdateAdditional(slot, pad, focused);
+                }
+                Application.SetActive(focused);
+                this.audio?.SetActive(focused);
+                double current = timer.Elapsed.TotalSeconds;
+                Application.Tick(TimeSpan.FromSeconds(Math.Max(0, current - previous)));
+                previous = current;
+                this.input.PumpHardwareText();
+                if (focused || Application.RunWhenInactive)
+                {
+                    if (this.input.MouseAvailable)
+                    {
+                        this.cursor.Draw(this.input.GetMouseState().Position);
+                    }
+
+                    this.backend.Present();
+                }
+                else
+                {
+                    Application.Registry.Flush();
+                    if (this.loopWake.WaitOne(16))
+                    {
+                        this.loop.Pump();
+                    }
+                }
+
+                bool reopenKeyboard = (snapshot.Buttons & (1UL << 10)) != 0;
+                if (focused && this.textInput.Pump(reopenKeyboard, value =>
+                {
+                    Application.SetActive(value);
+                    this.audio?.SetActive(value);
+                }))
+                {
+                    SwitchNative.ResetInput();
+                    this.input.SuppressUntilReleased();
+                    Application.Input.Reset();
+                    previous = timer.Elapsed.TotalSeconds;
+                }
+
+                this.audio?.CheckHealth();
+            }
+        }
+
+        private void OnKeyRepeat(KeyCode key)
+        {
+            using AppLoop.Scope scope = this.loop.Enter();
+            Application.UI.HandleKeyDown(key);
+        }
+        private void SetCursor(CursorRequest request) => this.cursor?.Set(request);
+        private void AssertRenderThread()
+        {
+            if (!IsRenderThread)
+            {
+                throw new InvalidOperationException("Switch rendering must run on the host thread.");
+            }
+        }
+
+        public void InvokeOnRenderThread(Action action) => this.loop.Invoke(action);
+
+        public T InvokeOnRenderThread<T>(Func<T> action) => this.loop.Invoke(action);
+
+        public void SetPreferredWindowSize(int width, int height)
+        {
+        }
+
+        public void SetFullScreen(bool fullScreen)
+        {
+        }
+
+        public void ToggleFullScreen()
+        {
+        }
+
+        public void Dispose()
+        {
+            if (this.disposed)
+            {
+                return;
+            }
+
+            this.disposed = true;
+            DisposalBatch cleanup = new();
+            this.input.HardwareTextInput -= this.textInput.ReceiveHardwareText;
+            this.input.HardwareKeyRepeat -= OnKeyRepeat;
+            cleanup.Run(() => this.textInput.StopTextInput());
+            cleanup.Run(() => this.cursor?.Dispose());
+            this.cursor = null;
+            cleanup.Run(() => Application?.Dispose());
+            cleanup.Dispose(this.loop);
+            cleanup.Dispose(this.loopWake);
+            cleanup.Run(() => this.audio?.Dispose());
+            cleanup.Run(() => this.backend?.Dispose());
+            cleanup.Dispose(this.accountSave);
+            cleanup.ThrowIfFailed("Platform host cleanup failed.");
+        }
+    }
+}

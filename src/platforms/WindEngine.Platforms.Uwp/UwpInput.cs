@@ -1,0 +1,249 @@
+using WindEngine;
+using System.Runtime.CompilerServices;
+using System.Text;
+using Windows.Devices.Input;
+using Windows.Gaming.Input;
+using Windows.UI.Core;
+using Windows.UI.Input;
+
+namespace WindEngine.Platforms.Uwp
+{
+    internal sealed class UwpInput : IInputSource, ITextInputHandler, IDisposable
+    {
+        private readonly Func<double> scale;
+        private readonly CoreWindow window;
+        private readonly HashSet<KeyCode> keys = [];
+        private readonly Queue<InputEvent> events = new();
+        private readonly Dictionary<int, InputPoint> touches = [];
+        private readonly List<InputTouch> stationaryTouches = [];
+        private readonly ConditionalWeakTable<Gamepad, GamepadId> gamepadIds = new();
+        private InputMouseState mouse = new(new InputPoint(-1, -1), default, default, 0);
+        private int nextGamepadId;
+        private bool textInputEnabled;
+        public UwpInput(CoreWindow window, Func<double> scale)
+        {
+            this.scale = scale;
+            this.window = window;
+            int touchCount = (int)new TouchCapabilities().Contacts;
+            MaximumTouchCount = touchCount > 0 ? touchCount : null;
+            window.KeyDown += OnKeyDown;
+            window.KeyUp += OnKeyUp;
+            window.CharacterReceived += OnCharacterReceived;
+            window.PointerEntered += OnPointerMoved;
+            window.PointerPressed += OnPointerPressed;
+            window.PointerMoved += OnPointerMoved;
+            window.PointerReleased += OnPointerReleased;
+            window.PointerWheelChanged += OnPointerWheel;
+            window.PointerExited += OnPointerCancelled;
+            window.PointerCaptureLost += OnPointerCancelled;
+        }
+
+        private void OnKeyDown(CoreWindow sender, KeyEventArgs args) => SetKey(args, true);
+        private void OnKeyUp(CoreWindow sender, KeyEventArgs args) => SetKey(args, false);
+        private void OnCharacterReceived(CoreWindow sender, CharacterReceivedEventArgs args)
+        {
+            if (Enabled && Rune.TryCreate((int)args.KeyCode, out Rune character) && !Rune.IsControl(character))
+            {
+                TextInput?.Invoke(this, new TextInputReceivedEventArgs(character.ToString()));
+                args.Handled = true;
+            }
+        }
+
+        private void OnPointerMoved(CoreWindow sender, PointerEventArgs args) => HandlePointer(args.CurrentPoint, InputTouchState.Moved);
+        private void OnPointerPressed(CoreWindow sender, PointerEventArgs args) => HandlePointer(args.CurrentPoint, InputTouchState.Pressed);
+        private void OnPointerReleased(CoreWindow sender, PointerEventArgs args) => HandlePointer(args.CurrentPoint, InputTouchState.Released);
+        private void OnPointerWheel(CoreWindow sender, PointerEventArgs args) => HandlePointer(args.CurrentPoint, InputTouchState.Moved, true);
+        private void OnPointerCancelled(CoreWindow sender, PointerEventArgs args) => CancelPointer(args.CurrentPoint);
+        public void Dispose()
+        {
+            window.KeyDown -= OnKeyDown;
+            window.KeyUp -= OnKeyUp;
+            window.CharacterReceived -= OnCharacterReceived;
+            window.PointerEntered -= OnPointerMoved;
+            window.PointerPressed -= OnPointerPressed;
+            window.PointerMoved -= OnPointerMoved;
+            window.PointerReleased -= OnPointerReleased;
+            window.PointerWheelChanged -= OnPointerWheel;
+            window.PointerExited -= OnPointerCancelled;
+            window.PointerCaptureLost -= OnPointerCancelled;
+            StopTextInput();
+            Reset();
+        }
+
+        public int? MaximumTouchCount { get; }
+        public bool SupportsOrderedInput => true;
+        public bool Enabled => textInputEnabled;
+        public int VirtualKeyboardHeight => 0;
+
+        public event EventHandler<TextInputReceivedEventArgs>? TextInput;
+        public event EventHandler<TextCompositionEventArgs> TextComposition
+        {
+            add
+            {
+            }
+
+            remove
+            {
+            }
+        }
+
+        public void StartTextInput(TextInputState state) => textInputEnabled = true;
+        public void UpdateTextInputState(TextInputState state)
+        {
+        }
+
+        public void StopTextInput() => textInputEnabled = false;
+        public InputKeyboardState GetKeyboardState() => new(keys);
+        public InputMouseState GetMouseState() => mouse;
+        public bool TryDequeueInputEvent(out InputEvent inputEvent) => events.TryDequeue(out inputEvent);
+        public InputGamePadState GetGamePadState() => GetGamePadPair().Primary;
+        public InputGamePadPair GetGamePadPair() => GetGamePads().Pair;
+        public InputGamePadFrame GetGamePads()
+        {
+            IReadOnlyList<Gamepad> gamepads = Gamepad.Gamepads;
+            InputGamePadFrame frame = default;
+            for (int i = 0; i < Math.Min(gamepads.Count, InputGamePadFrame.Capacity); i++) frame[i] = ReadGamepad(gamepads[i]);
+            return frame;
+        }
+
+        public IReadOnlyList<InputTouch> GetTouchState()
+        {
+            stationaryTouches.Clear();
+            foreach ((int id, InputPoint position) in touches)
+            {
+                stationaryTouches.Add(new InputTouch(id, position, position, true, InputTouchState.Moved));
+            }
+
+            return stationaryTouches;
+        }
+
+        public void SetTouchDisplaySize(int width, int height)
+        {
+        }
+
+        public void Reset()
+        {
+            touches.Clear();
+            keys.Clear();
+            mouse = mouse with
+            {
+                LeftButton = InputButtonState.Released,
+                RightButton = InputButtonState.Released
+            };
+            events.Clear();
+            events.Enqueue(new InputEvent { Kind = InputEventKind.Reset, MouseState = mouse });
+        }
+
+        private void SetKey(KeyEventArgs args, bool down)
+        {
+            // Both enums use Windows virtual-key values. Gamepad buttons come from Windows.Gaming.Input.
+            int virtualKey = (int)args.VirtualKey;
+            if (virtualKey is < 8 or > 254 || virtualKey is >= 195 and <= 218)
+            {
+                return;
+            }
+
+            KeyCode key = virtualKey switch
+            {
+                162 or 163 => KeyCode.Control,
+                164 or 165 => KeyCode.Menu,
+                _ => (KeyCode)virtualKey
+            };
+            bool changed = down ? keys.Add(key) : keys.Remove(key);
+            if (changed)
+            {
+                events.Enqueue(InputEvent.Keyboard(GetKeyboardState()));
+            }
+        }
+
+        private void HandlePointer(PointerPoint point, InputTouchState state, bool wheelChanged = false)
+        {
+            double dpiScale = scale();
+            InputPoint position = new((float)(point.Position.X * dpiScale), (float)(point.Position.Y * dpiScale));
+            if (point.PointerDevice.PointerDeviceType == PointerDeviceType.Mouse)
+            {
+                CancelTouches();
+                PointerPointProperties properties = point.Properties;
+                mouse = new InputMouseState(position, properties.IsLeftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, properties.IsRightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, unchecked(mouse.ScrollWheelValue + (wheelChanged && !properties.IsHorizontalMouseWheel ? properties.MouseWheelDelta : 0)));
+                events.Enqueue(InputEvent.Mouse(mouse));
+                return;
+            }
+
+            int id = unchecked((int)point.PointerId);
+            if (state == InputTouchState.Pressed && point.IsInContact)
+            {
+                CancelMouse();
+                touches[id] = position;
+                events.Enqueue(InputEvent.Touch(new InputTouch(id, position, default, false, state)));
+            }
+            else if (touches.TryGetValue(id, out InputPoint previous))
+            {
+                if (state == InputTouchState.Moved)
+                {
+                    touches[id] = position;
+                }
+                else
+                {
+                    touches.Remove(id);
+                }
+
+                events.Enqueue(InputEvent.Touch(new InputTouch(id, position, previous, true, state)));
+            }
+        }
+
+        private void CancelPointer(PointerPoint point)
+        {
+            if (point.PointerDevice.PointerDeviceType == PointerDeviceType.Mouse)
+            {
+                CancelMouse();
+            }
+            else if (touches.Remove(unchecked((int)point.PointerId), out InputPoint position))
+            {
+                events.Enqueue(InputEvent.Touch(new InputTouch(unchecked((int)point.PointerId), position, position, true, InputTouchState.Invalid)));
+            }
+        }
+
+        private void CancelTouches()
+        {
+            foreach ((int id, InputPoint position) in touches)
+            {
+                events.Enqueue(InputEvent.Touch(new InputTouch(id, position, position, true, InputTouchState.Invalid)));
+            }
+
+            touches.Clear();
+        }
+
+        private void CancelMouse()
+        {
+            if (mouse.LeftButton == InputButtonState.Pressed || mouse.RightButton == InputButtonState.Pressed)
+            {
+                mouse = mouse with
+                {
+                    LeftButton = InputButtonState.Released,
+                    RightButton = InputButtonState.Released
+                };
+                events.Enqueue(new InputEvent { Kind = InputEventKind.CancelMouse });
+            }
+        }
+
+        private InputGamePadState ReadGamepad(Gamepad gamepad)
+        {
+            int id = gamepadIds.GetValue(gamepad, _ => new GamepadId(++nextGamepadId)).Value;
+            GamepadReading reading = gamepad.GetCurrentReading();
+            GamepadButtons buttons = reading.Buttons;
+            InputGamePadButtons mapped = InputGamePadButtons.None;
+            foreach ((GamepadButtons platform, InputGamePadButtons game) in ButtonMapping)
+            {
+                if ((buttons & platform) != 0)
+                {
+                    mapped |= game;
+                }
+            }
+
+            return new InputGamePadState(id, mapped, new InputPoint((float)reading.LeftThumbstickX, (float)reading.LeftThumbstickY), (float)reading.LeftTrigger, (float)reading.RightTrigger, new InputPoint((float)reading.RightThumbstickX, (float)reading.RightThumbstickY));
+        }
+
+        private sealed record GamepadId(int Value);
+        private static readonly (GamepadButtons, InputGamePadButtons)[] ButtonMapping = [(GamepadButtons.DPadUp, InputGamePadButtons.DPadUp), (GamepadButtons.DPadDown, InputGamePadButtons.DPadDown), (GamepadButtons.DPadLeft, InputGamePadButtons.DPadLeft), (GamepadButtons.DPadRight, InputGamePadButtons.DPadRight), (GamepadButtons.Menu, InputGamePadButtons.Start), (GamepadButtons.View, InputGamePadButtons.Back), (GamepadButtons.LeftShoulder, InputGamePadButtons.LeftShoulder), (GamepadButtons.RightShoulder, InputGamePadButtons.RightShoulder), (GamepadButtons.A, InputGamePadButtons.A), (GamepadButtons.B, InputGamePadButtons.B), (GamepadButtons.X, InputGamePadButtons.X), (GamepadButtons.Y, InputGamePadButtons.Y)];
+    }
+}

@@ -1,0 +1,11 @@
+<Project>
+  <!-- Run the SDK's build/no-build publishing path in the target-specific project.
+       The entry project owns BeforeTargets/AfterTargets="Publish" and runs them once. -->
+  <PropertyGroup>
+    <_WindOptimizedPublish Condition="'$(_UseOptimizedPublish)' == 'true'">_PublishOptimizedBuildAlternative</_WindOptimizedPublish>
+  </PropertyGroup>
+  <Target Name="WindEnginePublishFiles"
+          DependsOnTargets="_PublishBuildAlternative;$(_WindOptimizedPublish);_PublishNoBuildAlternative"
+          Returns="@(ResolvedFileToPublish)" />
+  <Target Name="WindEngineGetPublishDir" Returns="$(PublishDir)" />
+</Project>

@@ -1,0 +1,172 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import { openBrowserAssets, readCatalog, readCatalogNames } from '../../src/platforms/WindEngine.Platforms.Web/web/wind-assets.mjs';
+
+function catalogBytes(c) {
+    const parts = [Buffer.from('WindCat4')];
+    const int = n => { const b = Buffer.alloc(4); b.writeInt32LE(n); parts.push(b); };
+    const str = s => { const b = Buffer.from(s); int(~b.length); parts.push(b); };
+    const names = a => {int(a.length); a.forEach(str);};
+    int(c.version); str(c.package); names(c.startup); int(c.bundles.length);
+    for (const b of c.bundles) {
+        str(b.name); parts.push(Buffer.from(b.hash, 'hex'));
+        const length = Buffer.alloc(8); length.writeBigInt64LE(BigInt(b.length)); parts.push(length); names(b.dependencies);
+    }
+    int(c.resources.length);
+    for (const r of c.resources) {str(r.id); str(r.bundle); names(r.dependencies);}
+    for (const r of c.resources) {
+        str('group'); str(r.texture || r.atlas ? 'wind.image' : 'wind.binary'); int(1); str(r.bundle);
+        parts.push(r.blob ?? Buffer.alloc(32)); int(r.atlas ? 1 : 0);
+        if (r.atlas) {str('atlas'); str(r.atlas);}
+        if (r.texture) {
+            parts.push(Buffer.from([1])); str(r.texture); str('premultiplied'); str('linear');
+            int(1); parts.push(r.mip);
+        } else parts.push(Buffer.from([0]));
+        parts.push(Buffer.from([0]));
+    }
+    return Buffer.concat(parts);
+}
+function listBytesOf(name) {return Buffer.concat([Buffer.from('WindLst2'), Buffer.from([name.length]), Buffer.from(name)]);}
+
+test('reads the binary catalog emitted by windpack and finds the matching physical file', async () => {
+    const dir = new URL('../../assets/compiled/', import.meta.url);
+    const data = await readFile(new URL('engine.catalog', dir));
+    assert.equal(data.subarray(0, 8).toString(), 'WindCat4');
+    const catalog = readCatalog(data);
+    assert.equal(catalog.package, 'engine');
+    assert.ok(catalog.resources.length);
+    for (const b of catalog.bundles) {
+        const blob = await readFile(new URL(b.hash + '.bundle', dir));
+        assert.equal(blob.length, b.length);
+        assert.equal(blob.subarray(0, 8).toString(), 'WBundle3');
+    }
+    assert.throws(() => readCatalog(data.subarray(0, 20)));
+});
+
+test('catalog preload, shared dependencies, independent stream slices and verified retries', async () => {
+    const catalogName = 'game.catalog', path = 'wind-assets/' + catalogName;
+    const list = new URL('https://test.invalid/wind-assets/catalogs.list');
+    const data = new Map(), requests = new Map();
+    function bundle(name, deps = []) {
+        const bytes = Buffer.from(name.repeat(12));
+        const hash = createHash('sha256').update(bytes).digest('hex');
+        data.set(hash + '.bundle', bytes);
+        return {name, hash, length:bytes.length, dependencies:deps};
+    }
+    const startup = bundle('startup'), art = bundle('art',['shared']), shared = bundle('shared');
+    const font = bundle('font');
+    data.set(catalogName, catalogBytes({version:1, package:'game', startup:['startup'], bundles:[startup,art,shared],
+        resources:[{id:'Title', bundle:'startup', dependencies:['ui:Font']}]}));
+    data.set('ui.catalog', catalogBytes({version:1, package:'ui', startup:[], bundles:[font],
+        resources:[{id:'Font', bundle:'font', dependencies:[]}]}));
+    const listBytes = Buffer.concat([Buffer.from('WindLst2'), Buffer.from([12]), Buffer.from(catalogName), Buffer.from([10]), Buffer.from('ui.catalog')]);
+    assert.throws(() => readCatalogNames(listBytes.subarray(0, listBytes.length - 1)));
+    data.set('catalogs.list', listBytes);
+    const textures = new Set();
+    const store = await openBrowserAssets(list, async url => {
+        const name = url.pathname.split('/').pop();
+        requests.set(name, 1 + (requests.get(name) ?? 0));
+        return new Response(data.get(name));
+    }, null, 'game', hash => {
+        assert.equal(textures.has(hash), false);
+        textures.add(hash);
+        return {ready: Promise.resolve(), release: () => textures.delete(hash)};
+    });
+    assert.deepEqual(textures, new Set([startup.hash, font.hash]));
+    const address = art.hash + '.bundle', file = 'wind-assets/' + address;
+    assert.equal(requests.has(address), false);
+    assert.equal(requests.get(font.hash + '.bundle'), 1);
+    const actual = data.get(address);
+    data.set(address, Buffer.alloc(actual.length));
+    const failed = store.retain(path, 'art');
+    await assert.rejects(failed.ready, /checksum/);
+    failed.release();
+    data.set(address, actual);
+    const a = store.retain(path, 'art'), b = store.retain(path, 'art');
+    await Promise.all([a.ready,b.ready]);
+    a.release();
+    assert.ok(textures.has(art.hash));
+    const slice = new Uint8Array(5);
+    store.read(file, 2, slice);
+    assert.deepEqual(slice, new Uint8Array(actual.subarray(2,7)));
+    assert.equal(requests.get(address), 2);
+    assert.throws(() => store.read(file, -1, slice), RangeError);
+    b.release();
+    assert.ok(!textures.has(art.hash));
+    assert.throws(() => store.read(file, 0, slice), /prepared/);
+    store.dispose();
+    assert.equal(textures.size, 0);
+});
+
+test('a verified browser cache entry is reused and a truncated one is downloaded again', async t => {
+    const bytes = Buffer.from('test bundle payload');
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const digest = t.mock.method(crypto.subtle, 'digest');
+    const catalog = {version:1, package:'sample', startup:['boot'], resources:[],
+        bundles:[{name:'boot', hash, length:bytes.length, dependencies:[]}]};
+    const list = new URL('https://test.invalid/catalogs.list');
+    const entries = new Map();
+    let downloads = 0, offline = false, broken = false;
+    const cache = {open:async () => ({
+        match:async key => entries.get(key.href)?.clone(),
+        put:async (key, response) => entries.set(key.href, response),
+        delete:async key => entries.delete(key.href)
+    })};
+    async function open() {
+        const store = await openBrowserAssets(list, async url => {
+            if (offline) throw new Error('offline');
+            if (url.href === list.href) return new Response(listBytesOf('sample.catalog'));
+            if (url.pathname.endsWith('.catalog')) return broken ? new Response('{') : new Response(catalogBytes(catalog));
+            downloads++;
+            return new Response(bytes);
+        }, cache);
+        store.dispose();
+    }
+    await open();
+    await open();
+    assert.equal(downloads, 1);
+    assert.equal(digest.mock.callCount(), 1);
+    broken = true;
+    await open();
+    broken = false;
+    offline = true;
+    await open();
+    offline = false;
+    entries.set(new URL('/.wind-assets/' + hash + '.bundle', list).href, new Response(bytes.subarray(1)));
+    await open();
+    assert.equal(downloads, 2);
+    assert.equal(digest.mock.callCount(), 2);
+});
+
+test('a restored device-specific texture covers its source bundle without a network read', async () => {
+    const url = new URL('https://game.invalid/catalogs.list');
+    const bytes = Buffer.from('sixteenByteBlock');
+    const blob = createHash('sha256').update(bytes).digest();
+    const mip = Buffer.alloc(24);
+    mip.writeInt32LE(4, 0); mip.writeInt32LE(4, 4); mip.writeInt32LE(16, 16); mip.writeInt32LE(16, 20);
+    const catalog = catalogBytes({version:1, package:'art', startup:['hero'],
+        bundles:[{name:'hero', hash:blob.toString('hex'), length:bytes.length, dependencies:[]}],
+        resources:[{id:'hero', bundle:'hero', dependencies:[], texture:'bc3', blob, mip},
+            {id:'cropped', bundle:'hero', dependencies:['hero'], atlas:'hero'}]});
+    const count = Buffer.from([1,0,0,0]);
+    const key = createHash('sha256').update('TextureCompressor/0.1.1').update(blob)
+        .update(['bc3','premultiplied','linear','rgba4444'].join('\0')).update(count).update(mip).digest('hex');
+    let hits = 0, releases = 0, downloads = 0;
+    for (const supported of ['rgba8888','bc3']) {
+        const store = await openBrowserAssets(url, async file => {
+            if (file.pathname.endsWith('.list')) return new Response(listBytesOf('art.catalog'));
+            if (file.pathname.endsWith('.catalog')) return new Response(catalog);
+            downloads++;
+            return new Response(bytes);
+        }, null, 'test', (_, keys) => {
+            if (keys.length) {assert.deepEqual(keys, [{key,length:32}]); hits++;}
+            return {ready:Promise.resolve(new Set(keys.map(k => k.key))), release:() => releases++};
+        }, format => format === supported);
+        store.dispose();
+        assert.equal(downloads, supported === 'bc3' ? 1 : 0);
+    }
+    assert.equal(hits,1);
+    assert.equal(releases,2);
+});

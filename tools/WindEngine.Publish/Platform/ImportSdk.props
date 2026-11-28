@@ -1,0 +1,9 @@
+<Project>
+  <Import Project="$(_WindPreviousBeforeProps)" Condition="'$(_WindPreviousBeforeProps)' != ''" />
+  <Import Project="Version.props" />
+  <Import Project="Sdk.props" Sdk="WindEngine.Publish.$(_WindPlatformPublishTarget)" Version="$(WindPublishSdkVersion)"
+          Condition="'$(MSBuildProjectFullPath)' == '$(_WindPublishEntryProject)'" />
+  <PropertyGroup Condition="'$(MSBuildProjectFullPath)' == '$(_WindPublishEntryProject)'">
+    <AfterMicrosoftNETSdkTargets>$(AfterMicrosoftNETSdkTargets);$(MSBuildThisFileDirectory)PublishFiles.targets</AfterMicrosoftNETSdkTargets>
+  </PropertyGroup>
+</Project>

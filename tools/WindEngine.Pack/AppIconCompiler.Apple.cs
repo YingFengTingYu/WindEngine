@@ -1,0 +1,96 @@
+using StbImageSharp;
+
+namespace WindEngine.Build;
+
+internal static partial class AppIconCompiler
+{
+    private static readonly object CatalogInfo = new { author = "windengine", version = 1 };
+    private static readonly (int Size, int Scale)[] LegacyIconSizes =
+        [(57, 1), (57, 2), (60, 2), (60, 3), (72, 1), (72, 2), (76, 1), (76, 2), (83, 2)];
+
+    private static string LegacyIconFilename(string name, int size, int scale)
+        => $"{name}_{size}{(scale == 1 ? "" : $"@{scale}x")}.png";
+
+    private static void WriteAppleIconSet(IconOutput files, ImageResult image, string name, bool catalyst)
+    {
+        const string catalog = "AppIcons.xcassets";
+        string set = $"{catalog}/{name}.appiconset";
+        files.Json($"{catalog}/Contents.json", new { info = CatalogInfo });
+        var images = new List<object>();
+        void Add(string idiom, string size, int scale, int pixels)
+        {
+            string filename = $"icon-{idiom}-{size}@{scale}x.png";
+            files.Png($"{set}/{filename}", image, pixels, opaque: idiom != "mac");
+            images.Add(new { idiom, filename, size = $"{size}x{size}", scale = $"{scale}x" });
+        }
+
+        foreach (int size in new[] { 20, 29, 40, 60 })
+            foreach (int scale in new[] { 2, 3 })
+                Add("iphone", size.ToString(), scale, size * scale);
+        foreach (int size in new[] { 20, 29, 40, 76 })
+            foreach (int scale in new[] { 1, 2 })
+                Add("ipad", size.ToString(), scale, size * scale);
+        Add("ipad", "83.5", 2, 167);
+        Add("ios-marketing", "1024", 1, 1024);
+        if (catalyst)
+            foreach (int size in new[] { 16, 32, 128, 256, 512 })
+                foreach (int scale in new[] { 1, 2 })
+                    Add("mac", size.ToString(), scale, size * scale);
+        files.Json($"{set}/Contents.json", new { images, info = CatalogInfo });
+    }
+
+    private static void WriteTvIconSet(IconOutput files, ImageResult flat, ImageResult background, ImageResult foreground, string name)
+    {
+        const string catalog = "AppIcons.xcassets";
+        string brand = $"{catalog}/{name}.brandassets";
+        const string small = "App Icon.imagestack";
+        const string large = "App Icon - App Store.imagestack";
+        const string shelf = "Top Shelf Image Wide.imageset";
+        files.Json($"{catalog}/Contents.json", new { info = CatalogInfo });
+        files.Json($"{brand}/Contents.json", new
+        {
+            assets = new[]
+            {
+                new { idiom = "tv", filename = large, role = "primary-app-icon", size = "1280x768" },
+                new { idiom = "tv", filename = small, role = "primary-app-icon", size = "400x240" },
+                new { idiom = "tv", filename = shelf, role = "top-shelf-image-wide", size = "2320x720" },
+            },
+            info = CatalogInfo,
+        });
+        WriteStack(small, 400, 240, 2);
+        WriteStack(large, 1280, 768, 1);
+        WriteImageSet($"{brand}/{shelf}", flat, 2320, 720, 2, opaque: true);
+
+        void WriteStack(string stackName, int width, int height, int scales)
+        {
+            string stack = $"{brand}/{stackName}";
+            const string frontLayer = "Foreground.imagestacklayer";
+            const string backLayer = "Background.imagestacklayer";
+            files.Json($"{stack}/Contents.json", new
+            {
+                layers = new[] { new { filename = frontLayer }, new { filename = backLayer } },
+                info = CatalogInfo,
+            });
+            WriteLayer(frontLayer, foreground ?? Transparent, opaque: false);
+            WriteLayer(backLayer, background, opaque: true);
+
+            void WriteLayer(string layerName, ImageResult image, bool opaque)
+            {
+                string layer = $"{stack}/{layerName}";
+                files.Json($"{layer}/Contents.json", new { info = CatalogInfo });
+                WriteImageSet($"{layer}/Content.imageset", image, width, height, scales, opaque);
+            }
+        }
+
+        void WriteImageSet(string set, ImageResult image, int width, int height, int scales, bool opaque)
+        {
+            var images = Enumerable.Range(1, scales).Select(scale =>
+            {
+                string filename = $"icon@{scale}x.png";
+                files.RectPng($"{set}/{filename}", image, width * scale, height * scale, opaque, transparentOutside: !opaque);
+                return new { idiom = "tv", filename, scale = $"{scale}x" };
+            }).ToArray();
+            files.Json($"{set}/Contents.json", new { images, info = CatalogInfo });
+        }
+    }
+}

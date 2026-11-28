@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0-windows</TargetFramework>
+        <IsPackable>false</IsPackable>
+        <WindEngineVersion Condition="'$(WindEngineVersion)' == ''">0.1.0-dev.30</WindEngineVersion>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="../Shared/LoopProbe.cs" Link="LoopProbe.cs" />
+        <PackageReference Include="WindEngine.Platforms.Windows" Version="$(WindEngineVersion)" />
+        <PackageReference Include="WindEngine.Spine" Version="$(WindEngineVersion)" />
+        <PackageReference Include="WindEngine.Build" Version="$(WindEngineVersion)" PrivateAssets="all" />
+        <WindResource Include="assets/hello.pack.json" LogicalName="Hello.assets.catalog" />
+        <WindResourceInput Include="../../assets/fonts/NotoSansSymbols2-Regular.ttf" />
+    </ItemGroup>
+</Project>

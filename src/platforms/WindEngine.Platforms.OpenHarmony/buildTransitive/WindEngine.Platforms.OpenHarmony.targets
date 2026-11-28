@@ -1,0 +1,28 @@
+<Project>
+    <PropertyGroup>
+        <WindOpenHarmonyAssets>$(MSBuildThisFileDirectory)../</WindOpenHarmonyAssets>
+    </PropertyGroup>
+    <Import Project="$(OpenHarmonyDotNetRuntimePath)/runtime.targets" Condition="'$(WindOpenHarmonyPublish)' == 'true' And Exists('$(OpenHarmonyDotNetRuntimePath)/runtime.targets')" />
+    <Import Project="$(OpenHarmonyPublishAotCrossPath)/package/OpenHarmony.NET.PublishAotCross.targets" Condition="'$(WindOpenHarmonyPublish)' == 'true' And Exists('$(OpenHarmonyPublishAotCrossPath)/package/OpenHarmony.NET.PublishAotCross.targets')" />
+    <Target Name="ValidateWindOpenHarmony" BeforeTargets="Publish" Condition="'$(WindOpenHarmonyPublish)' == 'true'">
+        <Error Condition="'$(OpenHarmonyAbi)' == ''" Text="OpenHarmony supports linux-musl-arm64 and linux-musl-x64 code-generation RIDs." />
+        <Error Condition="!Exists('$(OpenHarmonyDotNetRuntimePath)/runtime.targets')" Text="Set OpenHarmonyDotNetRuntimePath to the prepared OpenHarmony.NET.Runtime checkout." />
+        <Error Condition="!Exists('$(OpenHarmonyPublishAotCrossPath)/package/OpenHarmony.NET.PublishAotCross.targets')" Text="Set OpenHarmonyPublishAotCrossPath to the prepared PublishAotCross checkout." />
+    </Target>
+    <Target Name="RemoveWindOpenHarmonyGss" AfterTargets="SetupOSSpecificProps" BeforeTargets="WriteIlcRspFileForCompilation" Condition="'$(WindOpenHarmonyPublish)' == 'true'">
+        <ItemGroup>
+            <DirectPInvoke Remove="System.Net.Security.Native" />
+            <NetCoreAppNativeLibrary Remove="System.Net.Security.Native" />
+            <NativeLibrary Remove="$(IlcFrameworkNativePath)libSystem.Net.Security.Native.a" />
+            <LinkerArg Remove="$(IlcFrameworkNativePath)libSystem.Net.Security.Native.a" />
+        </ItemGroup>
+    </Target>
+    <Target Name="CopyWindOpenHarmonyAssets" AfterTargets="Publish" Condition="'$(WindOpenHarmonyPublish)' == 'true'">
+        <ItemGroup>
+            <_WindOpenHarmonyNative Include="$(WindOpenHarmonyAssets)native/**/*" />
+            <_WindOpenHarmonyArkts Include="$(WindOpenHarmonyAssets)arkts/**/*" />
+        </ItemGroup>
+        <Copy SourceFiles="@(_WindOpenHarmonyNative)" DestinationFiles="@(_WindOpenHarmonyNative-&gt;'$(PublishDir)wind/native/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="@(_WindOpenHarmonyArkts)" DestinationFiles="@(_WindOpenHarmonyArkts-&gt;'$(PublishDir)wind/arkts/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    </Target>
+</Project>

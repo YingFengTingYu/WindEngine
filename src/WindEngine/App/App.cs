@@ -1,0 +1,281 @@
+using WindEngine.UI;
+
+namespace WindEngine
+{
+    public abstract class App : IDisposable
+    {
+        private readonly Graphics graphics;
+        private readonly Action<TimeSpan> fixedStep;
+        private bool initialized;
+        private bool disposed;
+        public static App Current => (SynchronizationContext.Current as AppSynchronizationContext)?.Loop.Application;
+        public AppLoop Loop { get; }
+        public RenderContext Render { get; }
+        public ResourceManager Resources { get; }
+        public GameStorage Storage { get; }
+        public Localization Localization { get; }
+        public FontCatalog Fonts { get; }
+        public IRegistry Registry { get; }
+        public CursorService Cursor { get; }
+        public UiManager UI { get; }
+        public AccessibilitySession Narration { get; }
+        public SpeechPlatform Speech { get; }
+        private UiNode narratedFocus;
+        private int narratedRevision;
+        public InputDispatcher Input { get; }
+        public FrameScheduler Frames => Loop.Frames;
+        public AudioService Audio { get; }
+        public VideoService Videos { get; }
+        public bool IsActive { get; private set; } = true;
+        public bool RunWhenInactive { get; set; }
+        public bool ExitRequested { get; private set; }
+
+        protected App(AppHostServices host, int updatesPerSecond = 60, FrameScheduleOptions frameSchedule = null) : this(host.Graphics, host.Input, host.Registry, host.SetCursor, host.TextInput, updatesPerSecond, host.Audio, host.MusicDecoders, frameSchedule, host.Loop, host.OpenResourceFile, host.Storage, host.ResourceFilesWorkerSafe, host.Speech)
+        {
+            Videos.Backend = host.VideoBackend;
+        }
+
+        protected App(IGraphicsDriver graphicsDriver, IInputSource input, IRegistry registry, Action<CursorRequest> cursor, ITextInputHandler textInput = null, int updatesPerSecond = 60, IAudioDevice audio = null, MusicDecoderRegistry musicDecoders = null, FrameScheduleOptions frameSchedule = null, AppLoop loop = null) : this(graphicsDriver, input, registry, cursor, textInput, updatesPerSecond, audio, musicDecoders, frameSchedule, loop, null, null, false, SpeechPlatform.Unavailable)
+        {
+        }
+
+        private App(IGraphicsDriver graphicsDriver, IInputSource input, IRegistry registry, Action<CursorRequest> cursor, ITextInputHandler textInput, int updatesPerSecond, IAudioDevice audio, MusicDecoderRegistry musicDecoders, FrameScheduleOptions frameSchedule, AppLoop loop, Func<string, Stream> openResourceFile, GameStorage storage, bool workerSafe, SpeechPlatform speech)
+        {
+            fixedStep = UpdateStep;
+            Storage = storage;
+            Speech = speech ?? SpeechPlatform.Unavailable;
+            Narration = new(Speech.Open);
+            Resources = new ResourceManager(openResourceFile, workerSafe);
+            Registry = registry ?? throw new ArgumentNullException(nameof(registry));
+            Loop = loop ?? new AppLoop();
+            Loop.VerifyAccess();
+            ObjectDisposedException.ThrowIf(Loop.IsDisposed, Loop);
+            if (Loop.Application != null)
+            {
+                throw new InvalidOperationException("An AppLoop cannot be shared by multiple applications.");
+            }
+            try
+            {
+                Render = new RenderContext(graphicsDriver);
+                Videos = new VideoService(Loop, graphicsDriver, audio, null);
+                Loop.Attach(this, frameSchedule ?? new FrameScheduleOptions { UpdatesPerSecond = updatesPerSecond });
+                Resources.Register(new BinaryResourceLoader());
+                Resources.Register(new VideoClipLoader());
+                Resources.Register(new LocalizationLoader());
+                Resources.Register(new FontAssetLoader());
+                Resources.Register(new FontStyleLoader());
+                Resources.Register(new ImageResourceLoader(Render, storage?.CacheDirectory));
+                Resources.Register(new Assets.TiledImageLoader());
+                Resources.Register(new RenderEffectResourceLoader());
+                Resources.MountAssetCatalog("engine", "engine.catalog");
+                Localization = new Localization(Resources);
+                Fonts = new FontCatalog(Render, Resources, Localization);
+                Cursor = new CursorService(Resources, cursor);
+                UI = new UiManager(new UiServices(Render, Registry, Localization, Cursor) { TextInput = textInput });
+                Input = new InputDispatcher(input, UI, Loop);
+                if (audio != null)
+                {
+                    Audio = new AudioService(audio, musicDecoders);
+                    Resources.Register(new SoundResourceLoader(Audio));
+                    Resources.Register(new MusicResourceLoader(Audio));
+                }
+
+                this.graphics = Render.CreateGraphics();
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, () => DisposeCore(false));
+            }
+        }
+
+        public void Initialize()
+        {
+            using AppLoop.Scope scope = Loop.Enter();
+            ObjectDisposedException.ThrowIf(this.disposed, this);
+            if (this.initialized)
+            {
+                throw new InvalidOperationException("App already initialized.");
+            }
+
+            try
+            {
+                OnInitialize();
+                this.initialized = true;
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, Dispose);
+            }
+        }
+
+        // Hosts call this after pumping OS events; no OS loop, window or global services are created here.
+        public void Tick(TimeSpan elapsed)
+        {
+            ObjectDisposedException.ThrowIf(this.disposed, this);
+            if (!this.initialized)
+            {
+                throw new InvalidOperationException("Initialize the application before ticking.");
+            }
+
+            Loop.Tick(elapsed);
+        }
+
+        internal void TickCore(TimeSpan elapsed)
+        {
+            if (ExitRequested || (!IsActive && !RunWhenInactive))
+            {
+                return;
+            }
+
+            Input.Poll(elapsed);
+            Frames.Advance(elapsed, fixedStep);
+            Videos.Advance(elapsed);
+            Audio?.Update();
+            this.graphics.Reset();
+            Render.GraphicsDriver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+            try
+            {
+                OnDraw(this.graphics, Frames.Interpolation);
+                UI.Draw(this.graphics);
+            }
+            finally
+            {
+                Render.GraphicsDriver.EndFrame();
+            }
+        }
+
+        private void UpdateStep(TimeSpan step)
+        {
+            OnUpdate(step);
+            UI.Update();
+            NarrateFocus();
+        }
+
+        private void NarrateFocus()
+        {
+            if (!Narration.Enabled)
+            {
+                narratedFocus = null;
+                return;
+            }
+
+            var (scope, focus) = UI.GetAccessibilityFocus();
+            var node = focus ?? scope;
+            if (node == narratedFocus && (node == null || !node.AccessibilityLiveUpdates || node.AccessibilityRevision == narratedRevision)) return;
+            narratedFocus = node;
+            if (node == null)
+            {
+                Narration.ClearContext();
+                return;
+            }
+            narratedRevision = node.AccessibilityRevision;
+            var info = node.GetAccessibilityInfo();
+            string text = info.Name;
+            if (!info.Password) text = Append(text, info.Value);
+            if (info.Checked is bool selected)
+            {
+                bool chinese = Narration.Settings.Language?.StartsWith("zh", StringComparison.OrdinalIgnoreCase) == true;
+                text = Append(text, chinese ? (selected ? "已选中" : "未选中") : (selected ? "Checked" : "Unchecked"));
+            }
+            text = Append(text, info.Description);
+            if (!string.IsNullOrWhiteSpace(text)) Narration.Speak(text, force: true);
+            else Narration.ClearContext();
+
+            static string Append(string first, string next) => string.IsNullOrWhiteSpace(next) ? first :
+                string.IsNullOrWhiteSpace(first) ? next : string.Concat(first, " ", next);
+        }
+
+        public void SetActive(bool active)
+        {
+            using AppLoop.Scope scope = Loop.Enter();
+            if (IsActive == active)
+            {
+                return;
+            }
+
+            IsActive = active;
+            Frames.Reset();
+            Input.Reset();
+            Videos.SetActive(active);
+            Audio?.SetActive(active);
+            Narration.Suspend(!active);
+            narratedFocus = null;
+            OnActiveChanged(active);
+        }
+
+        public void Resize(int drawableWidth, int drawableHeight, int logicalWidth, int logicalHeight)
+        {
+            using AppLoop.Scope scope = Loop.Enter();
+            Render.ScreenScales.Init(drawableWidth, drawableHeight, logicalWidth, logicalHeight);
+            OnResize();
+        }
+
+        public void RequestExit()
+        {
+            Loop.VerifyAccess();
+            ExitRequested = true;
+        }
+        protected virtual void OnInitialize()
+        {
+        }
+
+        protected virtual void OnUpdate(TimeSpan elapsed)
+        {
+        }
+
+        protected abstract void OnDraw(Graphics graphics, double interpolation);
+        protected virtual void OnActiveChanged(bool active)
+        {
+        }
+
+        protected virtual void OnResize()
+        {
+        }
+
+        protected virtual void OnDispose()
+        {
+        }
+
+        public void Dispose()
+        {
+            DisposeCore(true);
+        }
+
+        private void DisposeCore(bool notifyApplication)
+        {
+            if (this.disposed)
+            {
+                return;
+            }
+
+            if (!Resources.IsDisposed)
+            {
+                Resources.CheckThread();
+            }
+
+            using AppLoop.Scope scope = Loop.Enter();
+            this.disposed = true;
+            DisposalBatch cleanup = new();
+            cleanup.Run(Loop.Stop);
+            if (notifyApplication)
+            {
+                cleanup.Run(OnDispose);
+            }
+
+            if (Videos != null) cleanup.Run(Videos.Shutdown);
+            cleanup.Dispose(Narration);
+            cleanup.Dispose(Input);
+            cleanup.Dispose(UI);
+            cleanup.Dispose(Cursor);
+            cleanup.Dispose(Localization);
+            cleanup.Dispose(Fonts);
+            cleanup.Run(Resources.Shutdown);
+            cleanup.Dispose(Audio);
+            cleanup.Run(() => this.graphics?.PrepareForReuse());
+            cleanup.Run(() => Registry.Flush());
+            cleanup.Dispose(Render);
+            cleanup.Dispose(Loop);
+            cleanup.ThrowIfFailed("Application cleanup failed.");
+        }
+    }
+}

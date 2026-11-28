@@ -1,0 +1,25 @@
+<Project>
+    <PropertyGroup>
+        <AndroidStoreUncompressedFileExtensions>$(AndroidStoreUncompressedFileExtensions);.catalog;.bundle</AndroidStoreUncompressedFileExtensions>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(AndroidApplication)' == 'true'">
+        <AndroidManifestOverlay Include="$(MSBuildThisFileDirectory)WindEngineSpeech.xml" />
+    </ItemGroup>
+    <Target Name="WindEngineAndroidBundleAssets" BeforeTargets="_ComputeAndroidAssetsPaths" DependsOnTargets="WindEngineCollectAssetFiles" Condition="'$(AndroidApplication)' == 'true'">
+        <ItemGroup>
+            <!-- Windows AAPT2 can emit backslashes for nested asset paths. The SDK then renames
+                 those entries and deflates them again. Flat APK asset names preserve STORE. -->
+            <AndroidAsset Include="@(_WindAssetFile)" LogicalName="$([System.IO.Path]::GetFileName('%(_WindAssetFile.TargetPath)'))" />
+        </ItemGroup>
+    </Target>
+    <Target Name="WindEngineEnsureAndroidAotProvider" BeforeTargets="_FindJavaStubFiles" DependsOnTargets="_AddStaticResources" Condition="'$(PublishAot)' == 'true' And '$(DesignTimeBuild)' != 'true' And $([MSBuild]::VersionGreaterThanOrEquals('$(NETCoreSdkVersion)', '11.0.100'))">
+        <PropertyGroup>
+            <_WindAndroidAotProvider>$(_AndroidIntermediateJavaSourceDirectory)net/dot/jni/nativeaot/NativeAotRuntimeProvider.java</_WindAndroidAotProvider>
+        </PropertyGroup>
+        <CopyResource ResourceName="NativeAotRuntimeProvider.java" OutputPath="$(_WindAndroidAotProvider)" Condition="!Exists('$(_WindAndroidAotProvider)')" />
+        <Error Condition="!Exists('$(_WindAndroidAotProvider)')" Text="The Android NativeAOT runtime provider is missing." />
+        <ItemGroup>
+            <FileWrites Include="$(_WindAndroidAotProvider)" />
+        </ItemGroup>
+    </Target>
+</Project>

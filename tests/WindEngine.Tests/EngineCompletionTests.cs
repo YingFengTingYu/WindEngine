@@ -1,0 +1,281 @@
+using System.Text;
+using WindEngine;
+using WindEngine.Build;
+using WindEngine.UI;
+
+internal static class EngineCompletionTests
+{
+    public static void TouchAfterMouseCancel()
+    {
+        using TestApp app = new(new SoftwareGraphicsDriver(new TestHost()));
+        app.Initialize();
+        app.Resize(120, 60, 120, 60);
+        int firstClicks = 0, secondClicks = 0;
+        UiPanelNode panel = new();
+        panel.AddChild(new UiButtonNode { Layout = UiLayoutSpec.Absolute(0, 0, 60, 60), Activated = _ => firstClicks++ });
+        panel.AddChild(new UiButtonNode { Layout = UiLayoutSpec.Absolute(60, 0, 60, 60), Activated = _ => secondClicks++ });
+        UiRoot root = new(panel);
+        app.UI.RegisterRoot(root);
+        root.UpdateViewport(120, 60);
+        InputEvent cancelMouse = new() { Kind = InputEventKind.CancelMouse };
+        void Finger(int id, int x, InputTouchState state)
+        {
+            // Android drops the mouse state before delivering each finger event.
+            app.Input.Dispatch(cancelMouse);
+            InputPoint point = new(x, 30);
+            app.Input.Dispatch(InputEvent.Touch(new(id, point, point, state != InputTouchState.Pressed, state)));
+        }
+
+        app.Input.Dispatch(InputEvent.Keyboard(new InputKeyboardState([KeyCode.Shift])));
+        Finger(1, 30, InputTouchState.Pressed);
+        Finger(2, 90, InputTouchState.Pressed);
+        Finger(1, 31, InputTouchState.Moved);
+        Finger(1, 31, InputTouchState.Released);
+        Finger(2, 90, InputTouchState.Released);
+        Check(firstClicks == 1 && secondClicks == 1, "Finger releases must activate both captured buttons.");
+        Check(app.UI.Services.KeyDown[(int)KeyCode.Shift], "Mouse cancellation must preserve held keyboard input.");
+
+        Finger(1, 90, InputTouchState.Pressed);
+        InputPoint mousePoint = new(30, 30);
+        app.Input.Dispatch(InputEvent.Mouse(new(mousePoint, InputButtonState.Pressed, InputButtonState.Released, 0)));
+        app.Input.Dispatch(cancelMouse);
+        app.Input.Dispatch(InputEvent.Mouse(new(mousePoint, InputButtonState.Released, InputButtonState.Released, 0)));
+        Finger(1, 90, InputTouchState.Released);
+        Check(firstClicks == 1 && secondClicks == 2, "A mouse cancel must drop its click and preserve a simultaneous finger.");
+
+        Finger(2, 30, InputTouchState.Pressed);
+        app.Input.Dispatch(new InputEvent { Kind = InputEventKind.Reset });
+        Finger(2, 30, InputTouchState.Released);
+        Check(firstClicks == 1 && root.InputRouter.CapturedPointerCount == 0 && !app.UI.Services.KeyDown[(int)KeyCode.Shift],
+            "Deactivation must still cancel every captured input.");
+
+        Finger(1, 30, InputTouchState.Pressed);
+        for (int i = 0; i < 512; i++) Finger(1, 31, InputTouchState.Moved);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 4096; i++) Finger(1, 31, InputTouchState.Moved);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Console.WriteLine($"Active finger move with mouse cancellation: {bytes} bytes, 512 warmup, 4096 samples, thread {Environment.CurrentManagedThreadId}.");
+        Finger(1, 30, InputTouchState.Released);
+    }
+
+    public static void Fonts()
+    {
+        using TestApp app = new(new SoftwareGraphicsDriver(new TestHost()));
+        string folder = Path.Combine(Path.GetTempPath(), "wind-fonts-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            using (ResourceLease<FontAsset> engine = new EngineResources(app.Resources).NotoSansSymbols2.Load())
+            {
+                File.WriteAllBytes(Path.Combine(folder, "symbols.ttf"), engine.Value.Bytes.ToArray());
+            }
+
+            File.WriteAllText(Path.Combine(folder, "style.json"), """{"font":"Symbols","layers":[{"name":"shadow","offset":[1,1],"color":[0,0,0,255]},{"name":"text"}],"layout_layer":"text"}""");
+            FontCompiler fonts = new();
+            FontStyleCompiler styles = new();
+            Dictionary<string, string> properties = new();
+            CompiledResource font = fonts.Compile(new("Symbols", "font-data", Path.Combine(folder, "symbols.ttf"), properties));
+            CompiledResource style = styles.Compile(new("Body", "styles", Path.Combine(folder, "style.json"), properties));
+            Check(style.Dependencies.SequenceEqual(new[] { "Symbols" }), "Style compilation must declare font dependencies.");
+            app.Resources.Mount(new TestCatalog("game", new[] { font, style }).Open());
+            ResourceRef<FontStyle> reference = app.Resources.Get<FontStyle>(new ResourceId("game", "Body"));
+            TrueTypeFont first = app.Fonts.Create(reference, 18);
+            TrueTypeFont second = app.Fonts.Create(reference, 24);
+            Check(first.GetLayerCount() == 2 && first.GetLayerName(1) == "text", "Resource style layers must reach rendering.");
+            float width = first.StringWidth("中文日本語한글ABC😀");
+            Check(width > 0, "Engine fallback must remain available with a business font.");
+            app.Fonts.SetCulture("ja-JP");
+            Check(first.StringWidth("中文日本語한글ABC😀") > 0, "Culture switches must preserve custom font sources.");
+            Throws<InvalidOperationException>(() => app.Resources.Unmount("game"));
+            first.Dispose();
+            Throws<InvalidOperationException>(() => app.Resources.Unmount("game"));
+            second.Dispose();
+            app.Resources.Unmount("game");
+            Throws<InvalidOperationException>(() => app.Fonts.Create(reference));
+            Throws<InvalidDataException>(() => FontStyleDefinition.Parse("""{"sources":[{"resource":""}]}""").Resolve(16));
+            Throws<System.Text.Json.JsonException>(() => FontStyleDefinition.Parse("""{"sources":[{"path":"fonts/a.ttf"}]}"""));
+            Throws<InvalidDataException>(() => new FontAsset(new byte[16]));
+            Check(ResourceCodeGenerator.Generate("game", "Game", "Assets", new[] { ("Body", styles.CSharpType), ("Symbols", fonts.CSharpType) }).Contains("ResourceRef<global::WindEngine.FontStyle>"), "Generated font references must be typed.");
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    public static void Cleanup()
+    {
+        foreach (bool failInitialization in new[]
+        {
+            false,
+            true
+        }
+
+        )
+        {
+            ProbeRegistry registry = new();
+            SoftwareGraphicsDriver driver = new(new TestHost());
+            FailingApp app = new(driver, registry, failInitialization);
+            if (failInitialization)
+            {
+                Throws<AggregateException>(app.Initialize);
+            }
+            else
+            {
+                app.Initialize();
+                Throws<AggregateException>(app.Dispose);
+            }
+
+            Check(app.Loader.Unloaded == 2 && registry.Flushes == 1, "Every dependent asset and registry cleanup must run after failure.");
+            Check(driver.RenderDevice.Context == null, "The render context must be detached after failure.");
+            app.Dispose();
+            app.Lease.Dispose();
+            Throws<ObjectDisposedException>(() => _ = app.Lease.Value);
+            Check(registry.Flushes == 1, "Dispose must remain idempotent after an error.");
+        }
+
+        SoftwareGraphicsDriver invalidDriver = new(new TestHost());
+        Throws<ArgumentOutOfRangeException>(() => new InvalidScheduleApp(invalidDriver));
+        Check(invalidDriver.RenderDevice.Context == null, "A constructor failure must release the render context.");
+    }
+
+    public static void Timing()
+    {
+        FrameScheduler keep = new(new FrameScheduleOptions { UpdatesPerSecond = 100, MaxUpdatesPerFrame = 2, MaxElapsedTime = null, DiscardBacklog = false });
+        int updates = 0;
+        keep.Advance(TimeSpan.FromMilliseconds(100), _ => updates++);
+        Check(updates == 2 && keep.Interpolation == 1, "Backlog must respect the per-frame budget and bound interpolation.");
+        for (int frame = 0; frame < 4; frame++)
+        {
+            keep.Advance(TimeSpan.Zero, _ => updates++);
+        }
+
+        Check(updates == 10 && keep.DroppedTime == TimeSpan.Zero, "Keeping backlog must not lose simulation ticks.");
+        FrameScheduler discard = new(new FrameScheduleOptions { UpdatesPerSecond = 100, MaxUpdatesPerFrame = 2, MaxElapsedTime = TimeSpan.FromMilliseconds(50) });
+        discard.Advance(TimeSpan.FromMilliseconds(100), _ =>
+        {
+        });
+        Check(discard.DroppedTime == TimeSpan.FromMilliseconds(80), "Clamping and discarded backlog must be observable.");
+        FramePacingOptions pacing = new(0, 10, false);
+        Check(pacing.GetInterval(true) == TimeSpan.Zero && pacing.GetInterval(false) == TimeSpan.FromMilliseconds(100), "Inactive pacing must work with an unlimited foreground.");
+        Throws<ArgumentOutOfRangeException>(() => new FramePacingOptions(-1).Validate());
+    }
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition)
+        {
+            throw new InvalidOperationException(message);
+        }
+    }
+
+    private static void Throws<T>(Action action)
+        where T : Exception
+    {
+        try
+        {
+            action();
+        }
+        catch (T)
+        {
+            return;
+        }
+
+        throw new InvalidOperationException($"Expected {typeof(T).Name}.");
+    }
+
+    private sealed class ProbeRegistry : IRegistry
+    {
+        public int Flushes;
+        public bool Flush()
+        {
+            Flushes++;
+            throw new IOException("Registry failure");
+        }
+
+        public void SetBool(string name, bool value)
+        {
+        }
+
+        public bool? GetBool(string name) => null;
+        public void SetInt(string name, int value)
+        {
+        }
+
+        public int? GetInt(string name) => null;
+        public void SetDouble(string name, double value)
+        {
+        }
+
+        public double? GetDouble(string name) => null;
+    }
+
+    private sealed class ProbeAsset;
+    private sealed class ProbeLoader : IResourceLoader<ProbeAsset>
+    {
+        public int Unloaded;
+        public string Type => "test.shutdown";
+        public int FormatVersion => 1;
+
+        public ProbeAsset Load(ResourceLoadContext context, ResourcePayload payload)
+        {
+            if (!payload.Bytes.IsEmpty)
+            {
+                context.Require<ProbeAsset>(new ResourceId("test", "Child"));
+            }
+
+            return new();
+        }
+
+        public void Unload(ProbeAsset asset)
+        {
+            Unloaded++;
+            throw new IOException("Unload failure");
+        }
+    }
+
+    private sealed class FailingApp : App
+    {
+        private readonly bool failInitialization;
+        public ProbeLoader Loader { get; } = new();
+
+        public ResourceLease<ProbeAsset> Lease;
+        public FailingApp(IGraphicsDriver driver, IRegistry registry, bool fail) : base(driver, new EmptyInput(), registry, _ =>
+        {
+        })
+        {
+            failInitialization = fail;
+        }
+
+        protected override void OnInitialize()
+        {
+            _ = Fonts.Create(12);
+            Resources.Register(Loader);
+            Resources.Mount(new TestCatalog("test", new CompiledResource[] { new("Parent", "parent", Loader.Type, 1, new byte[] { 1 }), new("Child", "child", Loader.Type, 1, ReadOnlyMemory<byte>.Empty) }).Open());
+            Lease = Resources.Get<ProbeAsset>(new ResourceId("test", "Parent")).Load();
+            if (failInitialization)
+            {
+                throw new InvalidOperationException("Initialization failure");
+            }
+        }
+
+        protected override void OnDraw(Graphics graphics, double interpolation)
+        {
+        }
+
+        protected override void OnDispose() => throw new InvalidOperationException("User disposal failure");
+    }
+
+    private sealed class InvalidScheduleApp : App
+    {
+        public InvalidScheduleApp(IGraphicsDriver driver) : base(driver, new EmptyInput(), new TestRegistry(), _ =>
+        {
+        }, updatesPerSecond: 0)
+        {
+        }
+
+        protected override void OnDraw(Graphics graphics, double interpolation)
+        {
+        }
+    }
+}

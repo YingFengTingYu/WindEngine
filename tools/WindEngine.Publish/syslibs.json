@@ -1,0 +1,241 @@
+{
+  "linux-arm64": [
+    {
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/g/glibc/libc6_2.27-3ubuntu1_arm64.deb",
+      "sha256": "3b82816095228f4e310e138ddaf31c749ad142ef9478295c711c5282286a2452",
+      "files": {
+        "lib/aarch64-linux-gnu/ld-2.27.so": "ld-linux-aarch64.so.1",
+        "lib/aarch64-linux-gnu/libc-2.27.so": "libc.so.6",
+        "lib/aarch64-linux-gnu/libdl-2.27.so": "libdl.so.2",
+        "lib/aarch64-linux-gnu/libm-2.27.so": "libm.so.6",
+        "lib/aarch64-linux-gnu/libpthread-2.27.so": "libpthread.so.0",
+        "lib/aarch64-linux-gnu/librt-2.27.so": "librt.so.1",
+        "usr/share/doc/libc6/copyright": "licenses/libc6/copyright"
+      }
+    },
+    {
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/g/glibc/libc6-dev_2.27-3ubuntu1_arm64.deb",
+      "sha256": "9979d9f666da92acb5a1373a88db87245edc06c5b64e911be7f905cc20dcf422",
+      "files": {
+        "usr/lib/aarch64-linux-gnu/Scrt1.o": "Scrt1.o",
+        "usr/lib/aarch64-linux-gnu/crti.o": "crti.o",
+        "usr/lib/aarch64-linux-gnu/crtn.o": "crtn.o",
+        "usr/lib/aarch64-linux-gnu/libc_nonshared.a": "libc_nonshared.a",
+        "usr/share/doc/libc6-dev/copyright": "licenses/libc6-dev/copyright"
+      }
+    },
+    {
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/g/gcc-7/libgcc-7-dev_7.3.0-16ubuntu3_arm64.deb",
+      "sha256": "8282348ce4bf9d3dd63a4b36d2e5d66048d0877454c8183bbc7d28f8733a546e",
+      "files": {
+        "usr/lib/gcc/aarch64-linux-gnu/7/crtbeginS.o": "crtbeginS.o",
+        "usr/lib/gcc/aarch64-linux-gnu/7/crtendS.o": "crtendS.o",
+        "usr/lib/gcc/aarch64-linux-gnu/7/libgcc.a": "libgcc.a"
+      }
+    },
+    {
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/g/gcc-8/libgcc1_8-20180414-1ubuntu2_arm64.deb",
+      "sha256": "727dbb2e166828e72c41d9ca2c8fcea072ee3ebec23db57845dc8f0a6c2920b5",
+      "files": {
+        "lib/aarch64-linux-gnu/libgcc_s.so.1": "libgcc_s.so.1"
+      }
+    }
+  ],
+  "linux-loongarch64": [
+    {
+      "url": "https://github.com/loong64/cross-tools/releases/download/20260612/x86_64-cross-tools-loongarch64-unknown-linux-gnu-stable.tar.xz",
+      "sha256": "9416b0fad02d205537a690eb4dfe8789fb85472315bdd6373c779698d63469d2",
+      "files": {
+        "loongarch64-unknown-linux-gnu/lib/gcc/loongarch64-unknown-linux-gnu/14.3.0/crtbeginS.o": "crtbeginS.o",
+        "loongarch64-unknown-linux-gnu/lib/gcc/loongarch64-unknown-linux-gnu/14.3.0/crtendS.o": "crtendS.o",
+        "loongarch64-unknown-linux-gnu/lib/gcc/loongarch64-unknown-linux-gnu/14.3.0/libgcc.a": "libgcc.a",
+        "loongarch64-unknown-linux-gnu/loongarch64-unknown-linux-gnu/sysroot/lib/libatomic.so.1.2.0": "libatomic.so.1",
+        "loongarch64-unknown-linux-gnu/loongarch64-unknown-linux-gnu/sysroot/lib/libgcc_s.so.1": "libgcc_s.so.1",
+        "loongarch64-unknown-linux-gnu/loongarch64-unknown-linux-gnu/sysroot/lib64/ld-linux-loongarch-lp64d.so.1": "ld-linux-loongarch-lp64d.so.1",
+        "loongarch64-unknown-linux-gnu/loongarch64-unknown-linux-gnu/sysroot/lib64/libc.so.6": "libc.so.6",
+        "loongarch64-unknown-linux-gnu/loongarch64-unknown-linux-gnu/sysroot/lib64/libdl.so.2": "libdl.so.2",
+        "loongarch64-unknown-linux-gnu/loongarch64-unknown-linux-gnu/sysroot/lib64/libm.so.6": "libm.so.6",
+        "loongarch64-unknown-linux-gnu/loongarch64-unknown-linux-gnu/sysroot/lib64/libpthread.so.0": "libpthread.so.0",
+        "loongarch64-unknown-linux-gnu/loongarch64-unknown-linux-gnu/sysroot/lib64/librt.so.1": "librt.so.1",
+        "loongarch64-unknown-linux-gnu/loongarch64-unknown-linux-gnu/sysroot/usr/lib64/Scrt1.o": "Scrt1.o",
+        "loongarch64-unknown-linux-gnu/loongarch64-unknown-linux-gnu/sysroot/usr/lib64/crti.o": "crtn.o",
+        "loongarch64-unknown-linux-gnu/loongarch64-unknown-linux-gnu/sysroot/usr/lib64/libc_nonshared.a": "libc_nonshared.a"
+      }
+    },
+    {
+      "url": "https://deb.debian.org/debian/pool/main/o/openssl/libssl3t64_3.6.5-1_loong64.deb",
+      "sha256": "a720e52eb1d3be435a5e23f6f773510413e95925216aecd0a4b38fc0d3db1159",
+      "files": {
+        "usr/lib/loongarch64-linux-gnu/libcrypto.so.3": "libcrypto.so.3",
+        "usr/lib/loongarch64-linux-gnu/libssl.so.3": "libssl.so.3",
+        "usr/share/doc/libssl3t64/copyright": "licenses/libssl3t64/copyright"
+      }
+    }
+  ],
+  "linux-musl-arm64": [
+    {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.17/main/aarch64/gcc-12.2.1_git20220924-r4.apk",
+      "sha256": "7742bdd9dcd5c4d357fda1c13830af8afad15b4aae291c24c7f87a2701d37584",
+      "files": {
+        "usr/lib/gcc/aarch64-alpine-linux-musl/12.2.1/crtbeginS.o": "crtbeginS.o",
+        "usr/lib/gcc/aarch64-alpine-linux-musl/12.2.1/crtendS.o": "crtendS.o",
+        "usr/lib/gcc/aarch64-alpine-linux-musl/12.2.1/libgcc.a": "libgcc.a"
+      }
+    },
+    {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.17/main/aarch64/libgcc-12.2.1_git20220924-r4.apk",
+      "sha256": "4247daeec6d4f005c2c5e420c49b12f3deadb5640f0eb58e8e1a3c8cd0a32206",
+      "files": {
+        "usr/lib/libgcc_s.so.1": "libgcc_s.so.1"
+      }
+    },
+    {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.17/main/aarch64/musl-1.2.3-r6.apk",
+      "sha256": "6ea7dabc2ac66e63af3c350f4b236e862cb1c7bf7f58e861c57b04e1d871ea30",
+      "files": {
+        "lib/ld-musl-aarch64.so.1": "libc.so"
+      }
+    },
+    {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.17/main/aarch64/musl-dev-1.2.3-r6.apk",
+      "sha256": "bbbf72008acf5d8cf648d9a65cd755cd56eef1666bdcb299929bcdbf3fe5f2f2",
+      "files": {
+        "usr/lib/Scrt1.o": "Scrt1.o",
+        "usr/lib/crti.o": "crti.o",
+        "usr/lib/crtn.o": "crtn.o"
+      }
+    }
+  ],
+  "linux-musl-loongarch64": [
+    {
+      "url": "https://github.com/loong64/cross-tools/releases/download/20260612/x86_64-cross-tools-loongarch64-unknown-linux-musl-stable.tar.xz",
+      "sha256": "c3e1427fa2b9e9640c49d824f0b7e6e234b9852c111d8a6021445c7f8bb4a02e",
+      "files": {
+        "loongarch64-unknown-linux-musl/lib/gcc/loongarch64-unknown-linux-musl/14.3.0/crtbeginS.o": "crtbeginS.o",
+        "loongarch64-unknown-linux-musl/lib/gcc/loongarch64-unknown-linux-musl/14.3.0/crtendS.o": "crtendS.o",
+        "loongarch64-unknown-linux-musl/lib/gcc/loongarch64-unknown-linux-musl/14.3.0/libgcc.a": "libgcc.a",
+        "loongarch64-unknown-linux-musl/loongarch64-unknown-linux-musl/sysroot/lib/libatomic.so.1.2.0": "libatomic.so.1",
+        "loongarch64-unknown-linux-musl/loongarch64-unknown-linux-musl/sysroot/lib/libgcc_s.so.1": "libgcc_s.so.1",
+        "loongarch64-unknown-linux-musl/loongarch64-unknown-linux-musl/sysroot/usr/lib/Scrt1.o": "Scrt1.o",
+        "loongarch64-unknown-linux-musl/loongarch64-unknown-linux-musl/sysroot/usr/lib/crti.o": "crti.o",
+        "loongarch64-unknown-linux-musl/loongarch64-unknown-linux-musl/sysroot/usr/lib/crtn.o": "crtn.o",
+        "loongarch64-unknown-linux-musl/loongarch64-unknown-linux-musl/sysroot/usr/lib/libc.so": "libc.so"
+      }
+    }
+  ],
+  "linux-musl-riscv64": [
+    {
+      "url": "https://toolchains.bootlin.com/downloads/releases/toolchains/riscv64-lp64d/tarballs/riscv64-lp64d--musl--stable-2024.05-1.tar.xz",
+      "sha256": "481c9353467f42d02edf9080954b3c14a75ff7c19ed9e8fbf9cfa67d028587d3",
+      "files": {
+        "riscv64-lp64d--musl--stable-2024.05-1/lib/gcc/riscv64-buildroot-linux-musl/13.3.0/crtbeginS.o": "crtbeginS.o",
+        "riscv64-lp64d--musl--stable-2024.05-1/lib/gcc/riscv64-buildroot-linux-musl/13.3.0/crtendS.o": "crtendS.o",
+        "riscv64-lp64d--musl--stable-2024.05-1/lib/gcc/riscv64-buildroot-linux-musl/13.3.0/libgcc.a": "libgcc.a",
+        "riscv64-lp64d--musl--stable-2024.05-1/riscv64-buildroot-linux-musl/sysroot/lib/Scrt1.o": "Scrt1.o",
+        "riscv64-lp64d--musl--stable-2024.05-1/riscv64-buildroot-linux-musl/sysroot/lib/crti.o": "crti.o",
+        "riscv64-lp64d--musl--stable-2024.05-1/riscv64-buildroot-linux-musl/sysroot/lib/crtn.o": "crtn.o",
+        "riscv64-lp64d--musl--stable-2024.05-1/riscv64-buildroot-linux-musl/sysroot/lib/libatomic.so.1.2.0": "libatomic.so.1",
+        "riscv64-lp64d--musl--stable-2024.05-1/riscv64-buildroot-linux-musl/sysroot/lib/libc.so": "libc.so",
+        "riscv64-lp64d--musl--stable-2024.05-1/riscv64-buildroot-linux-musl/sysroot/lib/libgcc_s.so.1": "libgcc_s.so.1"
+      }
+    }
+  ],
+  "linux-musl-x64": [
+    {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.17/main/x86_64/gcc-12.2.1_git20220924-r4.apk",
+      "sha256": "ebf07b623a8bb3ebe18e8e1431118f6cc3f381d52aa57fc94c825c43d151f8f7",
+      "files": {
+        "usr/lib/gcc/x86_64-alpine-linux-musl/12.2.1/crtbeginS.o": "crtbeginS.o",
+        "usr/lib/gcc/x86_64-alpine-linux-musl/12.2.1/crtendS.o": "crtendS.o",
+        "usr/lib/gcc/x86_64-alpine-linux-musl/12.2.1/libgcc.a": "libgcc.a"
+      }
+    },
+    {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.17/main/x86_64/libgcc-12.2.1_git20220924-r4.apk",
+      "sha256": "2c0282ec5c2d78fe94b1e0ab676d6fe675e6656796b8a92e29ce4b17234add6a",
+      "files": {
+        "usr/lib/libgcc_s.so.1": "libgcc_s.so.1"
+      }
+    },
+    {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.17/main/x86_64/musl-1.2.3-r6.apk",
+      "sha256": "0ea855d072bed04984fd8e997c4b54a7b3af2901e319aedb8597faacee207d48",
+      "files": {
+        "lib/ld-musl-x86_64.so.1": "libc.so"
+      }
+    },
+    {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.17/main/x86_64/musl-dev-1.2.3-r6.apk",
+      "sha256": "79faa488111d129e284a786abcc7eb09db1f63521d811ddeaa1823b7915fc4e7",
+      "files": {
+        "usr/lib/Scrt1.o": "Scrt1.o",
+        "usr/lib/crti.o": "crti.o",
+        "usr/lib/crtn.o": "crtn.o"
+      }
+    }
+  ],
+  "linux-riscv64": [
+    {
+      "url": "https://toolchains.bootlin.com/downloads/releases/toolchains/riscv64-lp64d/tarballs/riscv64-lp64d--glibc--stable-2024.05-1.tar.xz",
+      "sha256": "78e16f3def8b2ff3da09c16155f993ac7e4dc1791d0904ada03fcb2e04910aab",
+      "files": {
+        "riscv64-lp64d--glibc--stable-2024.05-1/lib/gcc/riscv64-buildroot-linux-gnu/13.3.0/crtbeginS.o": "crtbeginS.o",
+        "riscv64-lp64d--glibc--stable-2024.05-1/lib/gcc/riscv64-buildroot-linux-gnu/13.3.0/crtendS.o": "crtendS.o",
+        "riscv64-lp64d--glibc--stable-2024.05-1/lib/gcc/riscv64-buildroot-linux-gnu/13.3.0/crti.o": "crtn.o",
+        "riscv64-lp64d--glibc--stable-2024.05-1/lib/gcc/riscv64-buildroot-linux-gnu/13.3.0/libgcc.a": "libgcc.a",
+        "riscv64-lp64d--glibc--stable-2024.05-1/riscv64-buildroot-linux-gnu/sysroot/lib/ld-linux-riscv64-lp64d.so.1": "ld-linux-riscv64-lp64d.so.1",
+        "riscv64-lp64d--glibc--stable-2024.05-1/riscv64-buildroot-linux-gnu/sysroot/lib/libatomic.so.1.2.0": "libatomic.so.1",
+        "riscv64-lp64d--glibc--stable-2024.05-1/riscv64-buildroot-linux-gnu/sysroot/lib/libc.so.6": "libc.so.6",
+        "riscv64-lp64d--glibc--stable-2024.05-1/riscv64-buildroot-linux-gnu/sysroot/lib/libdl.so.2": "libdl.so.2",
+        "riscv64-lp64d--glibc--stable-2024.05-1/riscv64-buildroot-linux-gnu/sysroot/lib/libgcc_s.so.1": "libgcc_s.so.1",
+        "riscv64-lp64d--glibc--stable-2024.05-1/riscv64-buildroot-linux-gnu/sysroot/lib/libm.so.6": "libm.so.6",
+        "riscv64-lp64d--glibc--stable-2024.05-1/riscv64-buildroot-linux-gnu/sysroot/lib/libpthread.so.0": "libpthread.so.0",
+        "riscv64-lp64d--glibc--stable-2024.05-1/riscv64-buildroot-linux-gnu/sysroot/lib/librt.so.1": "librt.so.1",
+        "riscv64-lp64d--glibc--stable-2024.05-1/riscv64-buildroot-linux-gnu/sysroot/usr/lib/Scrt1.o": "Scrt1.o",
+        "riscv64-lp64d--glibc--stable-2024.05-1/riscv64-buildroot-linux-gnu/sysroot/usr/lib/libc_nonshared.a": "libc_nonshared.a"
+      }
+    }
+  ],
+  "linux-x64": [
+    {
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/g/glibc/libc6_2.27-3ubuntu1_amd64.deb",
+      "sha256": "1e1eb86fd646aa68f7144ec692b837b6b352d215880c6a2d0c92c19d36938427",
+      "files": {
+        "lib/x86_64-linux-gnu/ld-2.27.so": "ld-linux-x86-64.so.2",
+        "lib/x86_64-linux-gnu/libc-2.27.so": "libc.so.6",
+        "lib/x86_64-linux-gnu/libdl-2.27.so": "libdl.so.2",
+        "lib/x86_64-linux-gnu/libm-2.27.so": "libm.so.6",
+        "lib/x86_64-linux-gnu/libpthread-2.27.so": "libpthread.so.0",
+        "lib/x86_64-linux-gnu/librt-2.27.so": "librt.so.1",
+        "usr/share/doc/libc6/copyright": "licenses/libc6/copyright"
+      }
+    },
+    {
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/g/glibc/libc6-dev_2.27-3ubuntu1_amd64.deb",
+      "sha256": "e426c70a940a7d0c5c95823a5fd01f26bd8bcb08d109df2f8c96c439da8dc440",
+      "files": {
+        "usr/lib/x86_64-linux-gnu/Scrt1.o": "Scrt1.o",
+        "usr/lib/x86_64-linux-gnu/crti.o": "crti.o",
+        "usr/lib/x86_64-linux-gnu/crtn.o": "crtn.o",
+        "usr/lib/x86_64-linux-gnu/libc_nonshared.a": "libc_nonshared.a",
+        "usr/share/doc/libc6-dev/copyright": "licenses/libc6-dev/copyright"
+      }
+    },
+    {
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/g/gcc-7/libgcc-7-dev_7.3.0-16ubuntu3_amd64.deb",
+      "sha256": "becbeba33d3824aa3c0d1b1e62653fcee776eb7cad631df0748fa77032e293c6",
+      "files": {
+        "usr/lib/gcc/x86_64-linux-gnu/7/crtbeginS.o": "crtbeginS.o",
+        "usr/lib/gcc/x86_64-linux-gnu/7/crtendS.o": "crtendS.o",
+        "usr/lib/gcc/x86_64-linux-gnu/7/libgcc.a": "libgcc.a"
+      }
+    },
+    {
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/g/gcc-8/libgcc1_8-20180414-1ubuntu2_amd64.deb",
+      "sha256": "c5a6df527fdfe0da45ff0538414535a04a6753e93a9f5902689cf1a73265423b",
+      "files": {
+        "lib/x86_64-linux-gnu/libgcc_s.so.1": "libgcc_s.so.1"
+      }
+    }
+  ]
+}

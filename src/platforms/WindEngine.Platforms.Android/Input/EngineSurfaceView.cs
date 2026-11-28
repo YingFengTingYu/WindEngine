@@ -1,0 +1,460 @@
+using global::Android.Content.PM;
+using global::Android.Content;
+using global::Android.Content.Res;
+using global::Android.OS;
+using global::Android.Runtime;
+using global::Android.Text;
+using global::Android.Views;
+using global::Android.Views.InputMethods;
+using global::Android.Window;
+using global::Android.Widget;
+using Java.Lang;
+using WindEngine;
+using AndroidFormat = global::Android.Graphics.Format;
+using Exception = System.Exception;
+using Math = System.Math;
+
+namespace WindEngine.Platforms.Android
+{
+    internal sealed unsafe class EngineSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographer.IFrameCallback
+    {
+        private readonly EngineActivity owner;
+        private readonly Lock sync = new();
+        private readonly HandlerThread renderThread;
+        private readonly Handler renderHandler;
+        private AndroidHost application;
+        private bool disposed;
+        private bool hostResumed;
+        private bool windowFocused;
+        private bool surfaceAvailable;
+        private bool rendering;
+        public EngineSurfaceView(EngineActivity context) : base(context)
+        {
+            owner = context;
+            renderThread = new HandlerThread("WindEngineRenderThread");
+            renderThread.Start();
+            renderHandler = new Handler(renderThread.Looper);
+            Holder.AddCallback(this);
+            Focusable = true;
+            FocusableInTouchMode = true;
+            RequestFocus();
+        }
+
+        public void SurfaceCreated(ISurfaceHolder holder)
+        {
+            ANativeWindow* window = AndroidWindow.ANativeWindow_fromSurface(JNIEnv.Handle, holder.Surface.Handle);
+            if (window == null)
+            {
+                ReportFatalError("Android Surface Error", new InvalidOperationException("ANativeWindow_fromSurface returned null."));
+                return;
+            }
+
+            int width = Math.Max(1, AndroidWindow.ANativeWindow_getWidth(window));
+            int height = Math.Max(1, AndroidWindow.ANativeWindow_getHeight(window));
+            if (!PostToRenderThread(() =>
+            {
+                try
+                {
+                    DetachApplicationOnRenderThread();
+                    AndroidHost currentApplication = owner.GetOrCreateApplication((nint)window, width, height);
+                    SetApplication(currentApplication);
+                    currentApplication.SetLoopWakeCallback(() => renderHandler.Post(() =>
+                    {
+                        try
+                        {
+                            currentApplication.PumpLoop();
+                        }
+                        catch (Exception error)
+                        {
+                            StopRenderingOnRenderThread();
+                            ReportFatalError("Application Loop Error", error);
+                        }
+                    }));
+                    currentApplication.AttachTextInputView(this);
+                    currentApplication.OnSurfaceCreated();
+                    surfaceAvailable = true;
+                    UpdateApplicationActivityOnRenderThread();
+                    if (IsHostResumed())
+                    {
+                        StartRenderingOnRenderThread();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    surfaceAvailable = false;
+                    StopRenderingOnRenderThread();
+                    ReportFatalError("Android Surface Initialization Error", ex);
+                }
+            }))
+            {
+                AndroidWindow.ANativeWindow_release(window);
+            }
+        }
+
+        public void SurfaceChanged(ISurfaceHolder holder, AndroidFormat format, int width, int height)
+        {
+            DispatchSurfaceSizeChanged(width, height);
+        }
+
+        public void SurfaceDestroyed(ISurfaceHolder holder)
+        {
+            Exception cleanupException = null;
+            using ManualResetEventSlim cleanupCompleted = new(false);
+            if (!PostToRenderThread(() =>
+            {
+                try
+                {
+                    surfaceAvailable = false;
+                    StopRenderingOnRenderThread();
+                    DetachApplicationOnRenderThread();
+                }
+                catch (Exception ex)
+                {
+                    cleanupException = ex;
+                }
+                finally
+                {
+                    cleanupCompleted.Set();
+                }
+            }))
+            {
+                return;
+            }
+
+            // Android may destroy the underlying Surface as soon as this callback returns.
+            // Wait until the render thread has stopped using it and released its EGLSurface.
+            cleanupCompleted.Wait();
+            if (cleanupException != null)
+            {
+                EntryModule.LogException(nameof(SurfaceDestroyed), cleanupException);
+                ReportFatalError("Android Surface Cleanup Error", cleanupException);
+            }
+        }
+
+        public void DoFrame(long frameTimeNanos)
+        {
+            if (!rendering)
+            {
+                return;
+            }
+
+            Choreographer.Instance.PostFrameCallback(this);
+            AndroidHost currentApplication = GetApplication();
+            try
+            {
+                currentApplication?.OnSurfaceRendered(frameTimeNanos);
+            }
+            catch (Exception ex)
+            {
+                EntryModule.LogException(nameof(DoFrame), ex);
+                StopRenderingOnRenderThread();
+                ReportFatalError("Android Rendering Error", ex);
+                return;
+            }
+
+            if (currentApplication?.GraphicsRecoveryRequested == true || currentApplication?.HasSurface == false)
+            {
+                StopRenderingOnRenderThread();
+                return;
+            }
+
+            if (currentApplication?.ExitRequested == true)
+            {
+                StopRenderingOnRenderThread();
+                return;
+            }
+        }
+
+        public void ResumeRendering()
+        {
+            lock (sync)
+            {
+                if (disposed)
+                {
+                    return;
+                }
+
+                hostResumed = true;
+            }
+
+            PostToRenderThread(() =>
+            {
+                if (!IsHostResumed())
+                {
+                    return;
+                }
+
+                UpdateApplicationActivityOnRenderThread();
+                StartRenderingOnRenderThread();
+            });
+        }
+
+        public void PauseRendering()
+        {
+            lock (sync)
+            {
+                if (disposed)
+                {
+                    return;
+                }
+
+                hostResumed = false;
+            }
+
+            PostToRenderThread(() =>
+            {
+                GetApplication()?.Pause();
+                StopRenderingOnRenderThread();
+            });
+        }
+
+        public void SetWindowFocused(bool focused)
+        {
+            lock (sync)
+            {
+                if (disposed)
+                {
+                    return;
+                }
+
+                windowFocused = focused;
+            }
+
+            PostToRenderThread(UpdateApplicationActivityOnRenderThread);
+        }
+
+        public void DisposeApplication(bool destroySharedApplication)
+        {
+            lock (sync)
+            {
+                if (disposed)
+                {
+                    return;
+                }
+
+                disposed = true;
+                hostResumed = false;
+                windowFocused = false;
+            }
+
+            _ = renderHandler.Post(() =>
+            {
+                surfaceAvailable = false;
+                StopRenderingOnRenderThread();
+                DetachApplicationOnRenderThread();
+                if (destroySharedApplication)
+                {
+                    owner.DestroyHostedApplication();
+                }
+
+                _ = renderThread.QuitSafely();
+            });
+        }
+
+        public override bool OnTouchEvent(MotionEvent e)
+        {
+            GetApplication()?.DispatchTouchEvent(e);
+            return true;
+        }
+
+        public override bool OnGenericMotionEvent(MotionEvent e)
+        {
+            bool handled = GetApplication()?.DispatchGenericMotionEvent(e) == true;
+            return handled || base.OnGenericMotionEvent(e);
+        }
+
+        public void DispatchBackButton()
+        {
+            PostToRenderThread(() =>
+            {
+                using KeyEvent down = new(KeyEventActions.Down, Keycode.Escape);
+                using KeyEvent up = new(KeyEventActions.Up, Keycode.Escape);
+                GetApplication()?.DispatchKeyEvent(down, true);
+                GetApplication()?.DispatchKeyEvent(up, false);
+            });
+        }
+
+        public override bool OnKeyDown(Keycode keyCode, KeyEvent e)
+        {
+            bool handled = GetApplication()?.DispatchKeyEvent(e, true) == true;
+            return handled || base.OnKeyDown(keyCode, e);
+        }
+
+        public override bool OnKeyUp(Keycode keyCode, KeyEvent e)
+        {
+            bool handled = GetApplication()?.DispatchKeyEvent(e, false) == true;
+            return handled || base.OnKeyUp(keyCode, e);
+        }
+
+        public override bool OnCheckIsTextEditor()
+        {
+            return GetApplication()?.TextInputHandler.Enabled == true;
+        }
+
+        public override IInputConnection OnCreateInputConnection(EditorInfo outAttrs)
+        {
+            if (!OnCheckIsTextEditor())
+            {
+                return null;
+            }
+
+            AndroidNativeTextInputHandler textInputHandler = GetApplication()?.TextInputHandler;
+            long sessionId = 0;
+            long connectionId = 0;
+            TextInputState context = textInputHandler == null ? TextInputState.CreateEmpty() : textInputHandler.BeginInputConnection(out sessionId, out connectionId);
+            outAttrs.InputType = InputTypes.ClassText;
+            outAttrs.ImeOptions = ImeFlags.NoExtractUi | ImeFlags.NoFullscreen;
+            outAttrs.InitialSelStart = context.SelectionAnchor;
+            outAttrs.InitialSelEnd = context.SelectionCaret;
+            if (OperatingSystem.IsAndroidVersionAtLeast(30))
+            {
+                outAttrs.SetInitialSurroundingText(context.Text);
+            }
+
+            return new EngineInputConnection(this, context, sessionId, connectionId);
+        }
+
+        private void StartRenderingOnRenderThread()
+        {
+            if (rendering || !surfaceAvailable || application == null)
+            {
+                return;
+            }
+
+            rendering = true;
+            Choreographer.Instance.PostFrameCallback(this);
+        }
+
+        private void StopRenderingOnRenderThread()
+        {
+            if (!rendering)
+            {
+                return;
+            }
+
+            rendering = false;
+            Choreographer.Instance.RemoveFrameCallback(this);
+        }
+
+        private void DetachApplicationOnRenderThread()
+        {
+            AndroidHost currentApplication = GetApplication();
+            if (currentApplication == null)
+            {
+                return;
+            }
+
+            SetApplication(null);
+            currentApplication.OnSurfaceDestroyed();
+        }
+
+        private void DispatchTextInput(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            GetApplication()?.DispatchTextInput(text);
+        }
+
+        internal bool IsCurrentInputConnection(long sessionId, long connectionId)
+        {
+            return GetApplication()?.TextInputHandler.IsCurrentInputConnection(sessionId, connectionId) == true;
+        }
+
+        internal string GetImeClipboardText(long sessionId, long connectionId)
+        {
+            var handler = GetApplication()?.TextInputHandler;
+            return handler?.IsCurrentInputConnection(sessionId, connectionId) == true ? handler.GetClipboardText() : string.Empty;
+        }
+
+        internal void DispatchImeSessionReplacement(long sessionId, long connectionId, string text, int selectionStart, int selectionEnd)
+        {
+            GetApplication()?.DispatchImeSessionReplacement(sessionId, connectionId, text, selectionStart, selectionEnd);
+        }
+
+        internal void DispatchImeSessionComposition(long sessionId, long connectionId, string text, int selectionStart, int selectionLength)
+        {
+            GetApplication()?.DispatchImeSessionComposition(sessionId, connectionId, text, selectionStart, selectionLength);
+        }
+
+        private void DispatchSurfaceSizeChanged(int width, int height)
+        {
+            int drawableWidth = Math.Max(1, width);
+            int drawableHeight = Math.Max(1, height);
+            PostToRenderThread(() => GetApplication()?.OnSurfaceChanged(drawableWidth, drawableHeight));
+        }
+
+        private AndroidHost GetApplication()
+        {
+            lock (sync)
+            {
+                return application;
+            }
+        }
+
+        private void SetApplication(AndroidHost value)
+        {
+            lock (sync)
+            {
+                application = value;
+            }
+        }
+
+        private bool IsHostResumed()
+        {
+            lock (sync)
+            {
+                return hostResumed && !disposed;
+            }
+        }
+
+        private bool ShouldApplicationBeActive()
+        {
+            lock (sync)
+            {
+                return hostResumed && windowFocused && !disposed;
+            }
+        }
+
+        private void UpdateApplicationActivityOnRenderThread()
+        {
+            AndroidHost currentApplication = GetApplication();
+            if (ShouldApplicationBeActive())
+            {
+                currentApplication?.Resume();
+            }
+            else
+            {
+                currentApplication?.Pause();
+            }
+        }
+
+        private void ReportFatalError(string title, Exception exception)
+        {
+            EngineActivity activity = owner;
+            if (activity != null)
+            {
+                _ = activity.ShowFatalError(title, exception);
+            }
+            else
+            {
+                AndroidLog.Error("WindEngine", $"{title}: {exception}");
+            }
+        }
+
+        private bool PostToRenderThread(Action action)
+        {
+            lock (sync)
+            {
+                if (disposed)
+                {
+                    return false;
+                }
+            }
+
+            return renderHandler.Post(action);
+        }
+    }
+}

@@ -1,0 +1,30 @@
+namespace WindEngine.Platforms.macOS
+{
+    using CoreGraphics;
+    using WindEngine;
+
+    public interface IMacOSGraphicsBackend : IDisposable
+    {
+        string Name { get; }
+
+        MacOSGameView View { get; }
+
+        CGSize DrawableSize { get; }
+
+        bool Paused { get; set; }
+
+        bool TimingStatsEnabled { get; }
+
+        IGraphicsDriver GraphicsDriver { get; }
+
+        void Start();
+        /// <summary>Restores thread-local graphics state without starting a frame.</summary>
+        void MakeCurrent() { }
+        void BeginFrame();
+        void Present();
+        void OnDrawableSizeChanged();
+        void RecordCpuPhaseTimings(int tickCalls, double tickMilliseconds, double renderMilliseconds);
+        void SetSystemCursor(WindEngine.MouseCursorType cursorType);
+        void SetCursorRgba(byte[] rgba, int width, int height, int hotSpotX, int hotSpotY);
+    }
+}

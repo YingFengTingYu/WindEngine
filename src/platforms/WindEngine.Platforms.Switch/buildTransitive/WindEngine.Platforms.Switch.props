@@ -1,0 +1,21 @@
+<Project>
+    <PropertyGroup Condition="'$(WindSwitchPublish)' == 'true'">
+        <PublishAot>true</PublishAot>
+        <SelfContained>true</SelfContained>
+        <NativeLib>Static</NativeLib>
+        <RuntimeIdentifier>linux-arm64</RuntimeIdentifier>
+        <RuntimeFrameworkVersion>10.0.11</RuntimeFrameworkVersion>
+        <IlcExportUnmanagedEntrypoints>true</IlcExportUnmanagedEntrypoints>
+        <ServerGarbageCollection>false</ServerGarbageCollection>
+        <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+        <EventSourceSupport>false</EventSourceSupport>
+        <IlcResilient>false</IlcResilient>
+        <StripSymbols>false</StripSymbols>
+        <LibnxLoopGcPolls>true</LibnxLoopGcPolls>
+        <LibnxJitPath>$(LibnxRuntimeRoot)/artifacts/libnx/host-jit/current/libclrjit_universal_arm64_x64.so</LibnxJitPath>
+        <LibnxDirectPInvokeList>$(LibnxRuntimeRoot)/artifacts/libnx/interop/directpinvoke.txt</LibnxDirectPInvokeList>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(WindSwitchPublish)' == 'true'">
+        <DirectPInvoke Include="__Internal" />
+    </ItemGroup>
+</Project>

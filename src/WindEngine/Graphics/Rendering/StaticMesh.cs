@@ -1,0 +1,56 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Vec2 = System.Numerics.Vector2;
+using Vec3 = System.Numerics.Vector3;
+
+namespace WindEngine;
+
+[StructLayout(LayoutKind.Sequential)]
+public readonly struct MeshVertex3D(Vec3 position, Vec3 normal, Vec2 texCoord, Vector4 color)
+{
+    public readonly Vec3 Position = position;
+    public readonly Vec3 Normal = normal;
+    public readonly Vec2 TexCoord = texCoord;
+    public readonly Vector4 Color = color;
+
+    public static void Validate(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices)
+    {
+        if (vertices.IsEmpty || indices.IsEmpty || indices.Length % 3 != 0)
+            throw new ArgumentException("A static mesh requires vertices and an indexed triangle list.");
+        foreach (uint index in indices)
+            if (index >= (uint)vertices.Length)
+                throw new ArgumentOutOfRangeException(nameof(indices), "Triangle index exceeds vertex count.");
+    }
+}
+
+/// <summary>Indexed geometry owned by the graphics device that uploaded it.</summary>
+public interface IStaticMesh : IDisposable { }
+
+/// <summary>Unlit, two-sided triangle meshes on the current render target.
+/// Materials are opaque or alpha-tested. Surviving fragments write opaque color and depth.
+/// Matrices use System.Numerics row vectors and a clip depth range of zero to one.</summary>
+public interface IStaticMeshDevice
+{
+    IStaticMesh CreateMesh(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices);
+    void ClearDepth(float depth = 1f);
+    void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f);
+}
+
+/// <summary>Fixed-topology meshes whose vertices can be replaced without invalidating previous draws.
+/// Vertex and index spans are borrowed for the duration of each call. All operations run on the render thread.</summary>
+public interface IDynamicMeshDevice : IStaticMeshDevice
+{
+    IStaticMesh CreateDynamicMesh(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices);
+
+    /// <summary>Replaces all vertices of a live dynamic mesh owned by this device. The count must match creation.</summary>
+    void UpdateMeshVertices(IStaticMesh mesh, ReadOnlySpan<MeshVertex3D> vertices);
+}
+
+public static class StaticMeshDevices
+{
+    public static IStaticMeshDevice Get(IGraphicsDriver driver)
+    {
+        ArgumentNullException.ThrowIfNull(driver);
+        return driver as IStaticMeshDevice ?? throw new NotSupportedException($"{driver.GetType().Name} does not support static meshes.");
+    }
+}

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0-windows</TargetFramework>
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Direct3D9/WindEngine.Direct3D9.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Direct3D11/WindEngine.Direct3D11.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Direct3D12/WindEngine.Direct3D12.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Vulkan/WindEngine.Vulkan.csproj" />
+    </ItemGroup>
+</Project>

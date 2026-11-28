@@ -1,0 +1,44 @@
+{
+    "switch": {
+        "repository": "https://github.com/YingFengTingYu/NativeAOT_libnx.git",
+        "commit": "2fac67549650a080379267f7315963eff13d0634",
+        "framework": "10.0.11",
+        "requirements": [
+            "prepared libnx runtime artifacts",
+            "devkitPro/devkitA64",
+            "libnx",
+            "Mesa EGL/OpenGL",
+            "deko3d"
+        ]
+    },
+    "iosLegacy": {
+        "repository": "https://github.com/YingFengTingYu/NativeAOT_libnx.git",
+        "commit": "95a842d2303b9dc768d97a455b90c23558c7d330",
+        "sdk": "iPhoneOS9.3.sdk",
+        "deploymentTarget": "7.0",
+        "requirements": [
+            "prepared ARMv7/ARM64 runtime artifacts",
+            "macOS",
+            "Xcode tools",
+            "Python 3.9+"
+        ]
+    },
+    "openHarmony": {
+        "runtime": {
+            "repository": "https://github.com/FlameskyDexive/OpenHarmony.NET.Runtime.git",
+            "commit": "44c84236cd42a9f4c276818a9dfbca20fddbf181"
+        },
+        "cross": {
+            "repository": "https://github.com/FlameskyDexive/PublishAotCross.git",
+            "commit": "421096729d546a8c8564ce2f79054ef328789281"
+        },
+        "version": "10.0.10-ohos.2-preview.1",
+        "apiLevel": 26,
+        "minimumApiLevel": 13,
+        "requirements": [
+            "runtime release payloads",
+            "OpenHarmony SDK",
+            "DevEco/Hvigor"
+        ]
+    }
+}

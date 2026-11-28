@@ -1,0 +1,140 @@
+{
+    "schemaVersion": 1,
+    "engineFramework": "net10.0",
+    "platforms": [
+        {
+            "id": "windows",
+            "framework": "net10.0-windows",
+            "backends": [
+                "Direct3D9",
+                "Direct3D11",
+                "Direct3D12",
+                "OpenGL",
+                "Vulkan",
+                "Software"
+            ],
+            "artifact": "exe",
+            "buildHost": "windows"
+        },
+        {
+            "id": "uwp",
+            "framework": "net10.0-windows10.0.26100.0",
+            "backends": [
+                "Direct3D11",
+                "Direct3D12",
+                "Software"
+            ],
+            "artifact": "msix",
+            "buildHost": "windows"
+        },
+        {
+            "id": "linux",
+            "framework": "net10.0",
+            "backends": [
+                "OpenGL",
+                "Vulkan",
+                "Software"
+            ],
+            "artifact": "native executable",
+            "buildHost": "linux"
+        },
+        {
+            "id": "android",
+            "framework": "net10.0-android",
+            "backends": [
+                "OpenGLES",
+                "Vulkan",
+                "Software"
+            ],
+            "artifact": "apk/aab",
+            "buildHost": "android workload"
+        },
+        {
+            "id": "ios",
+            "framework": "net10.0-ios",
+            "backends": [
+                "Metal",
+                "OpenGLES",
+                "Software"
+            ],
+            "artifact": "ipa",
+            "buildHost": "macos + xcode"
+        },
+        {
+            "id": "ios-legacy",
+            "framework": "net10.0",
+            "backends": [
+                "OpenGLES",
+                "Software"
+            ],
+            "artifact": "ipa",
+            "buildHost": "custom toolchain"
+        },
+        {
+            "id": "tvos",
+            "framework": "net10.0-tvos",
+            "backends": [
+                "Metal",
+                "OpenGLES",
+                "Software"
+            ],
+            "artifact": "app/ipa",
+            "buildHost": "macos + xcode"
+        },
+        {
+            "id": "macos",
+            "framework": "net10.0-macos",
+            "backends": [
+                "Metal",
+                "OpenGL",
+                "Software"
+            ],
+            "artifact": "app/dmg",
+            "buildHost": "macos + xcode"
+        },
+        {
+            "id": "maccatalyst",
+            "framework": "net10.0-maccatalyst",
+            "backends": [
+                "Metal",
+                "Software"
+            ],
+            "artifact": "app/dmg",
+            "buildHost": "macos + xcode"
+        },
+        {
+            "id": "openharmony",
+            "framework": "net10.0",
+            "backends": [
+                "OpenGLES",
+                "OpenGL",
+                "Vulkan",
+                "Software"
+            ],
+            "artifact": "hap",
+            "buildHost": "openharmony sdk + custom toolchain"
+        },
+        {
+            "id": "switch",
+            "framework": "net10.0",
+            "backends": [
+                "Deko3d",
+                "OpenGL",
+                "Software"
+            ],
+            "artifact": "nro",
+            "buildHost": "libnx + custom toolchain"
+        },
+        {
+            "id": "web",
+            "framework": "net10.0",
+            "backends": [
+                "WebGPU",
+                "WebGL",
+                "Software"
+            ],
+            "artifact": "static site",
+            "buildHost": "bootsharp nativeaot llvm"
+        }
+    ]
+}

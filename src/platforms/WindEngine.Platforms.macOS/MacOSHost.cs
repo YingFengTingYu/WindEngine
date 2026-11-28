@@ -1,0 +1,415 @@
+namespace WindEngine.Platforms.macOS
+{
+    using AppKit;
+    using AVFoundation;
+    using CoreGraphics;
+    using Foundation;
+    using WindEngine;
+    using System.Diagnostics;
+
+    public sealed class MacOSHost : IMetalGraphicsHost, IGraphicsDriverHost, IDisposable
+    {
+        internal int PresentationFramesPerSecond => options.MaxFramesPerSecond;
+        internal TimeSpan PresentationFrameInterval => TimeSpan.FromSeconds(1.0 / PresentationFramesPerSecond);
+
+        private readonly NSWindow window;
+        private readonly MacOSInputSource inputSource;
+        private readonly AppleAudioEngine audio;
+        private readonly MacOSHostOptions options;
+        public IRegistry Registry { get; }
+        public MacOSTextInputHandler TextInputHandler { get; } = new();
+        public App Application => runtime;
+
+        private readonly Stopwatch stopwatch = new();
+        private readonly IMacOSGraphicsBackend graphicsBackend;
+        private readonly App runtime;
+        private readonly AppLoop loop = new();
+        private NSObject? audioEngineConfigurationObserver;
+        private bool audioRouteChangePending;
+        private bool disposed;
+        private bool initialized;
+        private bool clientBoundsChanged = true;
+        private bool fullScreen;
+        private int drawableWidth = 1;
+        private int drawableHeight = 1;
+        private double lastFrameSeconds;
+        public MacOSHost(NSWindow window, MacOSInputSource inputSource, Func<AppHostServices, App> createApp, MacOSHostOptions options = null, MacOSGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        {
+            this.window = window ?? throw new ArgumentNullException(nameof(window));
+            this.inputSource = inputSource ?? throw new ArgumentNullException(nameof(inputSource));
+            this.options = options ?? new MacOSHostOptions();
+            if (this.options.MaxFramesPerSecond is < 1 or > 1000)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options));
+            }
+
+            var previous = new AppleRegistry();
+            var storage = AppleGameStorage.Create(previous);
+            Registry = registry ?? new UserDataRegistry(storage.UserData, previous);
+            loop.SetWakeCallback(WakeLoop);
+            try
+            {
+                if (this.options.EnableAudio)
+                {
+                    audio = new AppleAudioEngine();
+                }
+
+                graphicsBackend = (drivers ?? MacOSGraphicsDrivers.CreateDefault()).Create(this.options.Backend, Registry, this, inputSource);
+                window.Title = $"{this.options.Title} - {graphicsBackend.Name}";
+                window.ContentView = graphicsBackend.View;
+                window.MakeFirstResponder(graphicsBackend.View);
+                UpdateDrawableSize(graphicsBackend.DrawableSize);
+                TextInputHandler.AttachView(graphicsBackend.View);
+                graphicsBackend.View.CursorRefreshRequested = () => runtime?.Cursor.Refresh();
+                var resourceDirectory = NSBundle.MainBundle.ResourcePath;
+                runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop) { Speech = new(static () => AppleAccessibilitySpeech.IsSupported, static _ => AppleAccessibilitySpeech.GetVoicesAsync(), AppleAccessibilitySpeech.CreateOutput), Storage = storage, ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
+                runtime.Resize(DrawableWidth, DrawableHeight, this.options.Width, this.options.Height);
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, Dispose);
+            }
+        }
+
+        public bool IsActive { get; private set; } = true;
+        public string GraphicsBackendName => graphicsBackend.Name;
+        public nint WindowHandle => window.Handle;
+        public int BackBufferWidth => DrawableWidth;
+        public int BackBufferHeight => DrawableHeight;
+        public bool IsRenderThread => loop.CheckAccess();
+        public int DrawableWidth => drawableWidth;
+        public int DrawableHeight => drawableHeight;
+
+        public nfloat BackingScaleFactor
+        {
+            get
+            {
+                nfloat scale = window.Screen?.BackingScaleFactor ?? NSScreen.MainScreen?.BackingScaleFactor ?? 1;
+                return scale > 0 ? scale : 1;
+            }
+        }
+
+        public int DisplayWidth
+        {
+            get
+            {
+                NSScreen screen = window.Screen ?? NSScreen.MainScreen;
+                return screen == null ? DrawableWidth : Math.Max(1, (int)Math.Round(screen.Frame.Width * screen.BackingScaleFactor));
+            }
+        }
+
+        public int DisplayHeight
+        {
+            get
+            {
+                NSScreen screen = window.Screen ?? NSScreen.MainScreen;
+                return screen == null ? DrawableHeight : Math.Max(1, (int)Math.Round(screen.Frame.Height * screen.BackingScaleFactor));
+            }
+        }
+
+        public bool IsFullScreen => fullScreen;
+
+        public void Start()
+        {
+            if (initialized)
+            {
+                return;
+            }
+
+            try
+            {
+                audioEngineConfigurationObserver ??= NSNotificationCenter.DefaultCenter.AddObserver(AVAudioEngine.ConfigurationChangeNotification, _ => OnAudioEngineConfigurationChanged());
+                audio?.Start();
+                runtime.Initialize();
+                stopwatch.Start();
+                lastFrameSeconds = stopwatch.Elapsed.TotalSeconds;
+                initialized = true;
+                graphicsBackend.Start();
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, Dispose);
+            }
+        }
+
+        private void OnAudioEngineConfigurationChanged()
+        {
+            NSApplication.SharedApplication.BeginInvokeOnMainThread(() =>
+            {
+                if (disposed || !initialized)
+                {
+                    return;
+                }
+
+                audioRouteChangePending = true;
+                RecoverAudioForRouteChange();
+            });
+        }
+
+        private void RecoverAudioForRouteChange()
+        {
+            try
+            {
+                bool restarted = audio?.ReconfigureForRouteChange() == true;
+                audioRouteChangePending = false;
+                if (restarted)
+                {
+                    System.Diagnostics.Trace.WriteLine("[macOS] Stopped audio engine recovered after configuration change.");
+                }
+            }
+            catch (Exception exception)
+            {
+                // Preserve the pending request so foreground activation can retry.
+                System.Diagnostics.Trace.WriteLine($"Failed to recover macOS audio route: {exception.Message}");
+            }
+        }
+
+        public void DrawFrame()
+        {
+            if (!initialized || disposed)
+            {
+                return;
+            }
+
+            UpdateAndDraw();
+        }
+
+        public void SetActive(bool active)
+        {
+            if (disposed || IsActive == active)
+            {
+                return;
+            }
+
+            IsActive = active;
+            runtime.SetActive(active);
+            if (!active)
+            {
+                graphicsBackend.View.CancelDirectTouch();
+                inputSource.OnWindowLeave();
+                return;
+            }
+
+            if (initialized && audioRouteChangePending)
+            {
+                RecoverAudioForRouteChange();
+            }
+
+            ResetFrameTiming();
+        }
+
+        public void RequestExit()
+        {
+            NSApplication.SharedApplication.Terminate(null);
+        }
+
+        public void SetPreferredWindowSize(int width, int height)
+        {
+            if (width <= 0 || height <= 0)
+            {
+                return;
+            }
+
+            window.SetContentSize(new CGSize(width / BackingScaleFactor, height / BackingScaleFactor));
+            clientBoundsChanged = true;
+        }
+
+        public void SetFullScreen(bool isFullScreen)
+        {
+            if (fullScreen == isFullScreen)
+            {
+                return;
+            }
+
+            fullScreen = isFullScreen;
+            window.ToggleFullScreen(null);
+            clientBoundsChanged = true;
+        }
+
+        public void ToggleFullScreen()
+        {
+            SetFullScreen(!fullScreen);
+        }
+
+        public void SetSystemCursor(MouseCursorType cursorType)
+        {
+            graphicsBackend?.SetSystemCursor(cursorType);
+        }
+
+        public void SetCursorRgba(byte[] rgba, int width, int height, int hotSpotX, int hotSpotY)
+        {
+            if (!disposed)
+            {
+                graphicsBackend.SetCursorRgba(rgba, width, height, hotSpotX, hotSpotY);
+            }
+        }
+
+        public void InvokeOnMainThread(Action action)
+        {
+            if (action == null)
+            {
+                throw new ArgumentNullException(nameof(action));
+            }
+
+            if (NSThread.IsMain)
+            {
+                action();
+                return;
+            }
+
+            NSApplication.SharedApplication.InvokeOnMainThread(action);
+        }
+
+        public T InvokeOnMainThread<T>(Func<T> action)
+        {
+            if (action == null)
+            {
+                throw new ArgumentNullException(nameof(action));
+            }
+
+            if (NSThread.IsMain)
+            {
+                return action();
+            }
+
+            T result = default!;
+            Exception? exception = null;
+            NSApplication.SharedApplication.InvokeOnMainThread(() =>
+            {
+                try
+                {
+                    result = action();
+                }
+                catch (Exception ex)
+                {
+                    exception = ex;
+                }
+            });
+            if (exception != null)
+            {
+                throw exception;
+            }
+
+            return result;
+        }
+
+        public void OnDrawableSizeWillChange(CGSize size)
+        {
+            UpdateDrawableSize(size);
+            graphicsBackend.OnDrawableSizeChanged();
+            clientBoundsChanged = true;
+        }
+
+        private void UpdateDrawableSize(CGSize size)
+        {
+            drawableWidth = Math.Max(1, (int)Math.Round(size.Width));
+            drawableHeight = Math.Max(1, (int)Math.Round(size.Height));
+        }
+
+        public void InvokeOnRenderThread(Action action) => loop.Invoke(action);
+
+        public T InvokeOnRenderThread<T>(Func<T> action) => loop.Invoke(action);
+
+        private void WakeLoop()
+        {
+            NSApplication.SharedApplication.BeginInvokeOnMainThread(() =>
+            {
+                if (!disposed)
+                {
+                    if (IsActive)
+                    {
+                        graphicsBackend?.MakeCurrent();
+                    }
+                    loop.Pump();
+                }
+            });
+        }
+
+        private void SetCursor(CursorRequest request)
+        {
+            ReadOnlyMemory<byte> pngBytes = request.Png;
+            int width = request.Width, height = request.Height;
+            MouseCursorType cursorType = request.Type;
+            InvokeOnMainThread(() =>
+            {
+                if (pngBytes.IsEmpty)
+                {
+                    SetSystemCursor(cursorType);
+                    return;
+                }
+
+                StbImageSharp.ImageResult image = StbImageSharp.ImageResult.FromMemory(pngBytes.ToArray(), StbImageSharp.ColorComponents.RedGreenBlueAlpha);
+                if (image.Width != width || image.Height != height)
+                {
+                    throw new ArgumentException("Cursor dimensions do not match image.");
+                }
+
+                byte[] rgba = image.Data;
+                for (int i = 0; i < rgba.Length; i += 4)
+                {
+                    int alpha = rgba[i + 3];
+                    rgba[i] = (byte)((rgba[i] * alpha + 127) / 255);
+                    rgba[i + 1] = (byte)((rgba[i + 1] * alpha + 127) / 255);
+                    rgba[i + 2] = (byte)((rgba[i + 2] * alpha + 127) / 255);
+                }
+
+                int hotSpotX = request.HotSpotX, hotSpotY = request.HotSpotY;
+                SetCursorRgba(rgba, width, height, hotSpotX, hotSpotY);
+            });
+        }
+
+        private void UpdateAndDraw()
+        {
+            double totalSeconds = stopwatch.Elapsed.TotalSeconds;
+            double elapsed = Math.Max(0, totalSeconds - lastFrameSeconds);
+            lastFrameSeconds = totalSeconds;
+            graphicsBackend.BeginFrame();
+            try
+            {
+                if (clientBoundsChanged)
+                {
+                    runtime.Resize(DrawableWidth, DrawableHeight, options.Width, options.Height);
+                    clientBoundsChanged = false;
+                }
+
+                runtime.Tick(TimeSpan.FromSeconds(elapsed));
+                if (runtime.ExitRequested)
+                {
+                    RequestExit();
+                }
+            }
+            finally
+            {
+                graphicsBackend.Present();
+            }
+        }
+
+        private void ResetFrameTiming()
+        {
+            lastFrameSeconds = stopwatch.Elapsed.TotalSeconds;
+        }
+
+        public void Dispose()
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            disposed = true;
+            DisposalBatch cleanup = new();
+            if (audioEngineConfigurationObserver != null)
+            {
+                cleanup.Run(() => NSNotificationCenter.DefaultCenter.RemoveObserver(audioEngineConfigurationObserver));
+                cleanup.Run(() => audioEngineConfigurationObserver.Dispose());
+                audioEngineConfigurationObserver = null;
+            }
+
+            cleanup.Run(() => runtime?.Dispose());
+            cleanup.Dispose(loop);
+            cleanup.Run(() => graphicsBackend?.Dispose());
+            cleanup.Run(() => audio?.Dispose());
+            cleanup.ThrowIfFailed("Platform host cleanup failed.");
+        }
+    }
+}

@@ -1,0 +1,13 @@
+<Project>
+    <PropertyGroup>
+        <WindEngineRoot>$(MSBuildThisFileDirectory)</WindEngineRoot>
+        <Version>0.1.0-dev.61</Version>
+        <LangVersion>14.0</LangVersion>
+        <Nullable>disable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <Deterministic>true</Deterministic>
+        <Authors>WindEngine contributors</Authors>
+        <RepositoryType>git</RepositoryType>
+    </PropertyGroup>
+</Project>

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <PackageId>WindEngine</PackageId>
+        <Description>Independent cross-platform 2D application framework.</Description>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="TextureCompressor" Version="0.1.1" />
+        <PackageReference Include="StbTrueTypeSharp" Version="1.26.13" />
+        <PackageReference Include="StbImageSharp" Version="2.30.16" />
+        <PackageReference Include="StbImageWriteSharp" Version="1.16.7" />
+        <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
+        <None Include="../../assets/compiled/*.catalog;../../assets/compiled/*.bundle" Link="wind-assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Pack="true" PackagePath="assets/%(Filename)%(Extension)" />
+        <None Update="buildTransitive/*.targets" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
+        <None Include="../../build/AssetFiles.targets" Pack="true" PackagePath="buildTransitive/AssetFiles.targets" />
+    </ItemGroup>
+    <ItemGroup></ItemGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="WindEngine.Platforms.Windows" />
+        <InternalsVisibleTo Include="WindEngine.Pack" />
+        <InternalsVisibleTo Include="WindEngine.Testing" />
+        <InternalsVisibleTo Include="WindEngine.Tests" />
+        <InternalsVisibleTo Include="WindEngine.Direct3D9" />
+        <InternalsVisibleTo Include="WindEngine.Direct3D11" />
+        <InternalsVisibleTo Include="WindEngine.Direct3D12" />
+        <InternalsVisibleTo Include="WindEngine.OpenGL" />
+        <InternalsVisibleTo Include="WindEngine.Vulkan" />
+        <InternalsVisibleTo Include="WindEngine.Metal" />
+        <InternalsVisibleTo Include="WindEngine.WebGPU" />
+        <InternalsVisibleTo Include="WindEngine.Deko3d" />
+    </ItemGroup>
+</Project>

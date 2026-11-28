@@ -1,0 +1,1312 @@
+namespace WindEngine.Platforms.Windows
+{
+    using WindEngine;
+    using System;
+    using System.Buffers.Binary;
+    using System.Collections.Generic;
+    using System.Diagnostics;
+    using System.IO;
+    using System.Reflection;
+    using System.Runtime.InteropServices;
+    using System.Text;
+    using System.Threading;
+
+    public sealed class WindowsHost : IGraphicsDriverHost, IDisposable
+    {
+        private int InitialWidth => Options.Width;
+        private int InitialHeight => Options.Height;
+        public static string GetGameDataRoot(string gameName)
+        {
+            Assets.LooseAssetStorage.ValidateName(gameName);
+            string local = Win32Native.GetLocalApplicationDataPath();
+            if (string.IsNullOrEmpty(local)) throw new DirectoryNotFoundException("Windows local application data is unavailable.");
+            return Path.Combine(local, gameName);
+        }
+
+        public GameStorage Storage { get; }
+        public WindowOptions Options { get; }
+        public FramePacingOptions FramePacing { get; }
+        public bool VerticalSync => FramePacing.VerticalSync;
+        public IRegistry Registry { get; }
+
+        private readonly string windowClassName = "WindEngine_" + Guid.NewGuid().ToString("N");
+        private const int WindowClippingStyle = Win32Native.WS_CLIPCHILDREN | Win32Native.WS_CLIPSIBLINGS;
+        private const int TimerResolutionMilliseconds = 1;
+        private const int SizingFrameTimerId = 1;
+        private const uint WmGraphicsWork = Win32Native.WM_APP + 1;
+        private readonly Win32Native.WndProc windowProcedure;
+        private readonly Win32InputSource inputSource;
+        private readonly Stopwatch stopwatch = new();
+        private readonly AppLoop loop = new();
+        private readonly AutoResetEvent loopWake = new(false);
+        private IWindowsGraphicsBackend graphicsBackend;
+        private App runtime;
+        private Win32AudioEngine audio;
+        private readonly MusicDecoderRegistry musicDecoders;
+        private bool disposed;
+        private bool exitRequested;
+        private bool clientBoundsChanged;
+        private bool pendingClientSizeReset;
+        private bool mouseTracking;
+        private bool fullScreen;
+        private bool pendingFullscreenLayoutRefresh;
+        private Win32FullscreenLayout? compositedFullscreenLayout;
+        private bool changingWindowBounds;
+        private bool resizingOrMoving;
+        private bool windowMinimized;
+        private bool touchWindowRegistered;
+        private bool sizingFrameTimerActive;
+        private bool windowShown;
+        private bool windowClassRegistered;
+        private bool? titleBarDarkMode;
+        private int windowedStyle;
+        private Win32Native.RECT windowedRect;
+        private IntPtr largeIcon;
+        private IntPtr smallIcon;
+        private readonly Dictionary<(ReadOnlyMemory<byte> PngBytes, int Width, int Height, int HotSpotX, int HotSpotY), IntPtr> cursorCache = [];
+        private IntPtr customCursor;
+        private double lastFrameSeconds;
+        public WindowsHost(WindowOptions options, WindowsGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        {
+            Options = options ?? throw new ArgumentNullException(nameof(options));
+            FramePacing = options.FramePacing ?? new FramePacingOptions();
+            FramePacing.Validate();
+            if (options.Width <= 0 || options.Height <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options));
+            }
+
+            ClientWidth = options.Width;
+            ClientHeight = options.Height;
+            if (string.IsNullOrWhiteSpace(options.StorageDirectory))
+            {
+                throw new ArgumentException("A game-specific storage directory is required.");
+            }
+
+            Storage = GameStorage.InDirectory(options.StorageDirectory);
+            string userDirectory = ((DirectoryUserData)Storage.UserData).DirectoryPath;
+            Directory.CreateDirectory(userDirectory);
+            foreach (string name in new[] { "settings.json", "gamepad-bindings.json" })
+                DirectoryUserData.ImportFile(Path.Combine(options.StorageDirectory, name), Path.Combine(userDirectory, name));
+            Registry = registry ?? new UserDataRegistry(Storage.UserData);
+            this.musicDecoders = musicDecoders;
+            this.inputSource = new Win32InputSource(Path.Combine(userDirectory, "gamepad-bindings.json"));
+            this.windowProcedure = WndProc;
+            this.loop.SetWakeCallback(WakeLoop);
+            TextInputHandler = new Win32TextInputHandler(() => WindowHandle);
+            Win32Native.EnableDpiAwareness();
+            try
+            {
+                CreateWindow();
+                TextInputHandler.InitializeWindowContext();
+                this.graphicsBackend = (drivers ?? WindowsGraphicsDrivers.CreateDefault()).Create(this);
+                SetWindowTitle();
+                this.inputSource.InitializeGamepad(WindowHandle);
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, Dispose);
+            }
+        }
+
+        internal Win32TextInputHandler TextInputHandler { get; }
+        public IntPtr WindowHandle { get; private set; }
+        public int BackBufferWidth => ClientWidth;
+        public int BackBufferHeight => ClientHeight;
+        internal int ScreenFramebufferExtraWidth => this.compositedFullscreenLayout?.ExtraWidth ?? 0;
+        internal int ScreenFramebufferExtraHeight => this.compositedFullscreenLayout?.ExtraHeight ?? 0;
+        public bool IsActive { get; private set; } = true;
+        public bool IsGraphicsThread => this.loop.CheckAccess();
+        public bool IsRenderThread => IsGraphicsThread;
+        public int ClientWidth { get; private set; }
+        public int ClientHeight { get; private set; }
+        public bool IsFullScreen => this.fullScreen;
+        public int DisplayWidth => this.compositedFullscreenLayout?.Bounds.Width ?? Math.Max(1, Win32Native.GetSystemMetrics(0));
+        public int DisplayHeight => this.compositedFullscreenLayout?.Bounds.Height ?? Math.Max(1, Win32Native.GetSystemMetrics(1));
+        public string GraphicsBackendName => this.graphicsBackend?.Name ?? "Unknown";
+
+        public void Run(Func<AppHostServices, App> createApp)
+        {
+            if (this.runtime != null)
+            {
+                throw new InvalidOperationException("Host already used.");
+            }
+
+            try
+            {
+                if (Options.EnableAudio)
+                {
+                    this.audio = new Win32AudioEngine(lowLatency: Registry.GetBool("audio.lowLatency") ?? false);
+                }
+
+                this.runtime = createApp(new AppHostServices(this.graphicsBackend.GraphicsDriver, this.inputSource, Registry, SetCursor, TextInputHandler, this.audio, this.musicDecoders, this.loop) { Speech = new(static () => WindowsAccessibilityOutput.IsSupported, static preferred => Task.Run(() => WindowsAccessibilityOutput.GetInstalledVoices(preferred)), static () => new WindowsAccessibilityOutput()), Storage = Storage });
+                this.runtime.Resize(ClientWidth, ClientHeight, Options.Width, Options.Height);
+                this.runtime.Initialize();
+                ShowInitializedWindow();
+                SetWindowTitle();
+                Win32Native.TimeBeginPeriod(TimerResolutionMilliseconds);
+                try
+                {
+                    this.stopwatch.Start();
+                    this.lastFrameSeconds = this.stopwatch.Elapsed.TotalSeconds;
+                    long nextFrameTicks = this.stopwatch.ElapsedTicks;
+                    while (!this.exitRequested && !this.runtime.ExitRequested)
+                    {
+                        PumpMessages();
+                        this.loop.Pump();
+                        UpdateAndDraw();
+                        this.loop.Pump();
+                        long interval = (long)(FramePacing.GetInterval(IsActive && !this.windowMinimized).TotalSeconds * Stopwatch.Frequency);
+                        nextFrameTicks = interval == 0 ? this.stopwatch.ElapsedTicks : nextFrameTicks + interval;
+                        if (this.stopwatch.ElapsedTicks - nextFrameTicks > interval)
+                        {
+                            nextFrameTicks = this.stopwatch.ElapsedTicks;
+                        }
+
+                        WaitForNextFrame(nextFrameTicks);
+                    }
+                }
+                finally
+                {
+                    Win32Native.TimeEndPeriod(TimerResolutionMilliseconds);
+                }
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, Dispose);
+            }
+        }
+
+        public void RequestExit()
+        {
+            this.exitRequested = true;
+        }
+
+        public void SetPreferredWindowSize(int width, int height)
+        {
+            if (WindowHandle == IntPtr.Zero || width <= 0 || height <= 0 || this.fullScreen)
+            {
+                return;
+            }
+
+            Win32Native.GetWindowDpi(WindowHandle, out uint dpiX, out _);
+            Win32Native.RECT frame = default;
+            Win32Native.AdjustWindowRectForDpi(ref frame, Win32Native.WS_OVERLAPPEDWINDOW, false, 0, dpiX);
+            Win32Native.RECT bounds = new()
+            {
+                right = (int)Math.Min((long)width + frame.Width, int.MaxValue),
+                bottom = (int)Math.Min((long)height + frame.Height, int.MaxValue)
+            };
+            int flags = Win32Native.SWP_NOMOVE | Win32Native.SWP_NOACTIVATE;
+            IntPtr monitor = Win32Native.MonitorFromWindow(WindowHandle, Win32Native.MONITOR_DEFAULTTONEAREST);
+            Win32Native.MONITORINFOEX monitorInfo = new()
+            {
+                cbSize = Marshal.SizeOf<Win32Native.MONITORINFOEX>()
+            };
+            if (monitor != IntPtr.Zero && Win32Native.GetMonitorInfo(monitor, ref monitorInfo) && Win32Native.GetWindowRect(WindowHandle, out Win32Native.RECT currentBounds))
+            {
+                bounds = FitWindowToWorkArea(currentBounds, bounds.Width, bounds.Height, monitorInfo.rcWork);
+                flags &= ~Win32Native.SWP_NOMOVE;
+            }
+
+            this.changingWindowBounds = true;
+            try
+            {
+                Win32Native.SetWindowPos(WindowHandle, Win32Native.HWND_TOP, bounds.left, bounds.top, bounds.Width, bounds.Height, flags);
+            }
+            finally
+            {
+                this.changingWindowBounds = false;
+            }
+
+            ApplyClientSizeChange();
+            // 调整后的尺寸可能与当前窗口相同，运行时仍需要用实际尺寸更新缩放。
+            this.clientBoundsChanged |= ClientWidth != width || ClientHeight != height;
+        }
+
+        internal static Win32Native.RECT FitWindowToWorkArea(Win32Native.RECT currentBounds, int width, int height, Win32Native.RECT workArea)
+        {
+            width = Math.Min(width, workArea.Width);
+            height = Math.Min(height, workArea.Height);
+            int left = Math.Clamp(currentBounds.left, workArea.left, workArea.right - width);
+            int top = Math.Clamp(currentBounds.top, workArea.top, workArea.bottom - height);
+            return new Win32Native.RECT
+            {
+                left = left,
+                top = top,
+                right = left + width,
+                bottom = top + height
+            };
+        }
+
+        public void SetFullScreen(bool isFullScreen)
+        {
+            if (WindowHandle == IntPtr.Zero || this.fullScreen == isFullScreen)
+            {
+                return;
+            }
+
+            this.changingWindowBounds = true;
+            try
+            {
+                if (isFullScreen)
+                {
+                    this.windowedStyle = Win32Native.GetWindowLong(WindowHandle, Win32Native.GWL_STYLE) & ~Win32Native.WS_VISIBLE;
+                    Win32Native.GetWindowRect(WindowHandle, out this.windowedRect);
+                    Win32Native.SetWindowLong(WindowHandle, Win32Native.GWL_STYLE, GetWindowStyleForCurrentVisibility(Win32Native.WS_POPUP));
+                    if (this.graphicsBackend.RequiresCompositedFullscreen)
+                    {
+                        ApplyCompositedFullscreenLayout();
+                    }
+                    else
+                    {
+                        Win32Native.SetWindowPos(WindowHandle, Win32Native.HWND_TOP, 0, 0, DisplayWidth, DisplayHeight, Win32Native.SWP_FRAMECHANGED | Win32Native.SWP_NOCOPYBITS);
+                    }
+                }
+                else
+                {
+                    if (this.compositedFullscreenLayout.HasValue)
+                    {
+                        Win32FullscreenLayout.ClearRegion(WindowHandle);
+                        this.compositedFullscreenLayout = null;
+                        this.pendingClientSizeReset = true;
+                    }
+
+                    int restoredStyle = this.windowedStyle == 0 ? Win32Native.WS_OVERLAPPEDWINDOW : this.windowedStyle;
+                    Win32Native.SetWindowLong(WindowHandle, Win32Native.GWL_STYLE, GetWindowStyleForCurrentVisibility(restoredStyle));
+                    Win32Native.SetWindowPos(WindowHandle, Win32Native.HWND_TOP, this.windowedRect.left, this.windowedRect.top, Math.Max(1, this.windowedRect.Width), Math.Max(1, this.windowedRect.Height), Win32Native.SWP_FRAMECHANGED | Win32Native.SWP_NOCOPYBITS);
+                    ApplyWindowIcons();
+                }
+            }
+            finally
+            {
+                this.changingWindowBounds = false;
+            }
+
+            this.fullScreen = isFullScreen;
+            this.pendingFullscreenLayoutRefresh = false;
+            ApplyClientSizeChange();
+        }
+
+        private void ApplyCompositedFullscreenLayout()
+        {
+            Win32FullscreenLayout layout = Win32FullscreenLayout.Capture(WindowHandle);
+            Win32Native.SetWindowPos(WindowHandle, Win32Native.HWND_TOP, layout.Bounds.left, layout.Bounds.top, layout.Bounds.Width + layout.ExtraWidth, layout.Bounds.Height + layout.ExtraHeight, Win32Native.SWP_FRAMECHANGED | Win32Native.SWP_NOCOPYBITS | Win32Native.SWP_NOACTIVATE);
+            layout.ApplyRegion(WindowHandle);
+            this.compositedFullscreenLayout = layout;
+            // 可见尺寸不变时，扩展方向仍可能改变，需要刷新交换链和屏幕视口。
+            this.pendingClientSizeReset = true;
+        }
+
+        private void RefreshFullscreenLayout()
+        {
+            if (!this.pendingFullscreenLayoutRefresh)
+            {
+                return;
+            }
+
+            this.pendingFullscreenLayoutRefresh = false;
+            if (!this.fullScreen || !this.graphicsBackend.RequiresCompositedFullscreen)
+            {
+                return;
+            }
+
+            this.changingWindowBounds = true;
+            try
+            {
+                ApplyCompositedFullscreenLayout();
+            }
+            finally
+            {
+                this.changingWindowBounds = false;
+            }
+
+            ApplyClientSizeChange();
+        }
+
+        public void ToggleFullScreen()
+        {
+            SetFullScreen(!this.fullScreen);
+        }
+
+        public void SetIcon(string name)
+        {
+            if (WindowHandle == IntPtr.Zero || string.IsNullOrEmpty(name))
+            {
+                return;
+            }
+
+            byte[] iconData = ReadIconResource(name);
+            if (iconData == null)
+            {
+                return;
+            }
+
+            IntPtr newLargeIcon = CreateIcon(iconData, Win32Native.GetSystemMetrics(Win32Native.SM_CXICON), Win32Native.GetSystemMetrics(Win32Native.SM_CYICON));
+            IntPtr newSmallIcon = CreateIcon(iconData, Win32Native.GetSystemMetrics(Win32Native.SM_CXSMICON), Win32Native.GetSystemMetrics(Win32Native.SM_CYSMICON));
+            ReplaceWindowIcon(Win32Native.ICON_BIG, newLargeIcon, ref this.largeIcon);
+            ReplaceWindowIcon(Win32Native.ICON_SMALL, newSmallIcon, ref this.smallIcon);
+            SetWindowTitle();
+        }
+
+        public void ShowMessageBox(string title, string message)
+        {
+            Win32Native.MessageBox(WindowHandle, message, title, 0x00000010);
+        }
+
+        public void Present()
+        {
+            this.graphicsBackend?.Present();
+        }
+
+        public void SetCursor(CursorRequest request)
+        {
+            ReadOnlyMemory<byte> pngBytes = request.Png;
+            int width = request.Width, height = request.Height;
+            MouseCursorType cursorType = request.Type;
+            if (!IsGraphicsThread)
+            {
+                InvokeOnGraphicsThread(() => SetCursor(request));
+                return;
+            }
+
+            if (pngBytes.IsEmpty)
+            {
+                int systemCursor = cursorType switch
+                {
+                    MouseCursorType.Link => Win32Native.IDC_HAND,
+                    MouseCursorType.Text => Win32Native.IDC_IBEAM,
+                    _ => Win32Native.IDC_ARROW
+                };
+                // LoadCursor 返回系统共享句柄，不放入需要 DestroyCursor 的自定义缓存。
+                this.customCursor = Win32Native.LoadCursor(IntPtr.Zero, new IntPtr(systemCursor));
+                if (this.mouseTracking)
+                {
+                    Win32Native.SetCursor(this.customCursor);
+                }
+
+                return;
+            }
+
+            if (width <= 0 || height <= 0)
+            {
+                return;
+            }
+
+            int hotSpotX = request.HotSpotX, hotSpotY = request.HotSpotY;
+            (ReadOnlyMemory<byte> PngBytes, int Width, int Height, int HotSpotX, int HotSpotY) key = (pngBytes, width, height, hotSpotX, hotSpotY);
+            if (!this.cursorCache.TryGetValue(key, out IntPtr cursor))
+            {
+                if (!ImagePixels.TryDecode(pngBytes, out int sourceWidth, out int sourceHeight, out int[] pixels, out _))
+                {
+                    return;
+                }
+
+                cursor = CreateCursor(pixels, sourceWidth, sourceHeight, width, height, hotSpotX, hotSpotY);
+                if (cursor == IntPtr.Zero)
+                {
+                    return;
+                }
+
+                this.cursorCache.Add(key, cursor);
+            }
+
+            this.customCursor = cursor;
+            if (this.mouseTracking)
+            {
+                Win32Native.SetCursor(this.customCursor);
+            }
+        }
+
+        private static unsafe IntPtr CreateCursor(ReadOnlySpan<int> pixels, int sourceWidth, int sourceHeight, int cursorWidth, int cursorHeight, int hotSpotX, int hotSpotY)
+        {
+            if (sourceWidth <= 0 || sourceHeight <= 0 || cursorWidth <= 0 || cursorHeight <= 0 || hotSpotX < 0 || hotSpotX >= cursorWidth || hotSpotY < 0 || hotSpotY >= cursorHeight || pixels.Length < checked(sourceWidth * sourceHeight))
+            {
+                return IntPtr.Zero;
+            }
+
+            IntPtr colorBitmap = CreateCursorBitmap(cursorWidth, cursorHeight, 32, out IntPtr colorBits);
+            if (colorBitmap == IntPtr.Zero)
+            {
+                return IntPtr.Zero;
+            }
+
+            IntPtr maskBitmap = IntPtr.Zero;
+            try
+            {
+                Span<byte> color = new((void*)colorBits, checked(cursorWidth * cursorHeight * 4));
+                WriteScaledCursorBgra(pixels, sourceWidth, sourceHeight, cursorWidth, cursorHeight, color);
+                maskBitmap = CreateCursorBitmap(cursorWidth, cursorHeight, 1, out IntPtr maskBits);
+                if (maskBitmap == IntPtr.Zero)
+                {
+                    return IntPtr.Zero;
+                }
+
+                int maskStride = checked(((cursorWidth + 31) / 32) * 4);
+                new Span<byte>((void*)maskBits, checked(maskStride * cursorHeight)).Clear();
+                Win32Native.ICONINFO iconInfo = new()
+                {
+                    fIcon = false,
+                    xHotspot = (uint)hotSpotX,
+                    yHotspot = (uint)hotSpotY,
+                    hbmMask = maskBitmap,
+                    hbmColor = colorBitmap
+                };
+                return Win32Native.CreateIconIndirect(ref iconInfo);
+            }
+            finally
+            {
+                if (maskBitmap != IntPtr.Zero)
+                {
+                    Win32Native.DeleteObject(maskBitmap);
+                }
+
+                Win32Native.DeleteObject(colorBitmap);
+            }
+        }
+
+        private static IntPtr CreateCursorBitmap(int width, int height, ushort bitCount, out IntPtr bits)
+        {
+            Win32Native.BITMAPINFO bitmapInfo = new()
+            {
+                bmiHeader = new Win32Native.BITMAPINFOHEADER
+                {
+                    biSize = (uint)Marshal.SizeOf<Win32Native.BITMAPINFOHEADER>(),
+                    biWidth = width,
+                    biHeight = -height,
+                    biPlanes = 1,
+                    biBitCount = bitCount,
+                    biCompression = Win32Native.BI_RGB
+                }
+            };
+            return Win32Native.CreateDIBSection(IntPtr.Zero, ref bitmapInfo, Win32Native.DIB_RGB_COLORS, out bits, IntPtr.Zero, 0);
+        }
+
+        private static void WriteScaledCursorBgra(ReadOnlySpan<int> pixels, int sourceWidth, int sourceHeight, int cursorWidth, int cursorHeight, Span<byte> destination)
+        {
+            for (int y = 0; y < cursorHeight; y++)
+            {
+                int sourcePixelY = y * sourceHeight / cursorHeight;
+                for (int x = 0; x < cursorWidth; x++)
+                {
+                    int sourcePixelX = x * sourceWidth / cursorWidth;
+                    int pixel = pixels[sourcePixelY * sourceWidth + sourcePixelX];
+                    int offset = (y * cursorWidth + x) * 4;
+                    destination[offset] = (byte)(pixel >> 16);
+                    destination[offset + 1] = (byte)(pixel >> 8);
+                    destination[offset + 2] = (byte)pixel;
+                    destination[offset + 3] = (byte)(pixel >> 24);
+                }
+            }
+        }
+
+        public void InvokeOnGraphicsThread(Action action) => this.loop.Invoke(action);
+
+        public T InvokeOnGraphicsThread<T>(Func<T> action) => this.loop.Invoke(action);
+
+        public void InvokeOnRenderThread(Action action)
+        {
+            InvokeOnGraphicsThread(action);
+        }
+
+        public T InvokeOnRenderThread<T>(Func<T> action)
+        {
+            return InvokeOnGraphicsThread(action);
+        }
+
+        private void SetWindowTitle()
+        {
+            if (WindowHandle != IntPtr.Zero)
+            {
+                Win32Native.SetWindowText(WindowHandle, GetWindowTitle());
+            }
+        }
+
+        private string GetWindowTitle()
+        {
+            if (this.graphicsBackend == null)
+            {
+                return Options.Title;
+            }
+
+            return $"{Options.Title} - {this.graphicsBackend.Name}";
+        }
+
+        private static byte[] ReadIconResource(string name)
+        {
+            string resourceName = name + ".ico";
+            using Stream stream = Assembly.GetEntryAssembly()?.GetManifestResourceStream(resourceName)
+                ?? Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName);
+            if (stream == null)
+            {
+                return null;
+            }
+
+            using MemoryStream memoryStream = new();
+            stream.CopyTo(memoryStream);
+            return memoryStream.ToArray();
+        }
+
+        private void ReplaceWindowIcon(int iconType, IntPtr newIcon, ref IntPtr currentIcon)
+        {
+            if (newIcon == IntPtr.Zero)
+            {
+                return;
+            }
+
+            Win32Native.SendMessage(WindowHandle, Win32Native.WM_SETICON, new IntPtr(iconType), newIcon);
+            DestroyIcon(ref currentIcon);
+            currentIcon = newIcon;
+        }
+
+        private void ApplyWindowIcons()
+        {
+            // 启动即全屏时，恢复标题栏后直接重设相同句柄不会刷新图标缓存。
+            // 先清除小图标关联，再恢复仍由本窗口持有的句柄。
+            if (this.largeIcon != IntPtr.Zero)
+            {
+                Win32Native.SendMessage(WindowHandle, Win32Native.WM_SETICON, new IntPtr(Win32Native.ICON_BIG), this.largeIcon);
+            }
+
+            if (this.smallIcon != IntPtr.Zero)
+            {
+                Win32Native.SendMessage(WindowHandle, Win32Native.WM_SETICON, new IntPtr(Win32Native.ICON_SMALL), IntPtr.Zero);
+                Win32Native.SendMessage(WindowHandle, Win32Native.WM_SETICON, new IntPtr(Win32Native.ICON_SMALL), this.smallIcon);
+            }
+        }
+
+        private static IntPtr CreateIcon(byte[] iconData, int desiredWidth, int desiredHeight)
+        {
+            if (!TrySelectIconImage(iconData, desiredWidth, desiredHeight, out int offset, out int size))
+            {
+                return IntPtr.Zero;
+            }
+
+            byte[] imageData = new byte[size];
+            System.Buffer.BlockCopy(iconData, offset, imageData, 0, size);
+            return Win32Native.CreateIconFromResourceEx(imageData, (uint)imageData.Length, true, Win32Native.RT_ICON_VERSION, desiredWidth, desiredHeight, 0);
+        }
+
+        private static bool TrySelectIconImage(byte[] iconData, int desiredWidth, int desiredHeight, out int selectedOffset, out int selectedSize)
+        {
+            selectedOffset = 0;
+            selectedSize = 0;
+            if (iconData == null || iconData.Length < 6)
+            {
+                return false;
+            }
+
+            ReadOnlySpan<byte> data = iconData;
+            ushort reserved = BinaryPrimitives.ReadUInt16LittleEndian(data[..2]);
+            ushort type = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(2, 2));
+            ushort count = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(4, 2));
+            if (reserved != 0 || type != 1 || count == 0 || data.Length < 6 + count * 16)
+            {
+                return false;
+            }
+
+            int bestScore = int.MaxValue;
+            int bestBitCount = -1;
+            int bestArea = -1;
+            for (int i = 0; i < count; i++)
+            {
+                int entryOffset = 6 + i * 16;
+                int width = data[entryOffset] == 0 ? 256 : data[entryOffset];
+                int height = data[entryOffset + 1] == 0 ? 256 : data[entryOffset + 1];
+                int bitCount = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(entryOffset + 6, 2));
+                int bytesInResource = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(entryOffset + 8, 4)));
+                int imageOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(entryOffset + 12, 4)));
+                if (bytesInResource <= 0 || imageOffset < 0 || imageOffset > data.Length - bytesInResource)
+                {
+                    continue;
+                }
+
+                int score = Math.Abs(width - desiredWidth) + Math.Abs(height - desiredHeight);
+                int area = width * height;
+                if (score < bestScore || score == bestScore && bitCount > bestBitCount || score == bestScore && bitCount == bestBitCount && area > bestArea)
+                {
+                    bestScore = score;
+                    bestBitCount = bitCount;
+                    bestArea = area;
+                    selectedOffset = imageOffset;
+                    selectedSize = bytesInResource;
+                }
+            }
+
+            return selectedSize > 0;
+        }
+
+        private static void DestroyIcon(ref IntPtr icon)
+        {
+            if (icon != IntPtr.Zero)
+            {
+                Win32Native.DestroyIcon(icon);
+                icon = IntPtr.Zero;
+            }
+        }
+
+        private static void DestroyCursor(ref IntPtr cursor)
+        {
+            if (cursor != IntPtr.Zero)
+            {
+                Win32Native.DestroyCursor(cursor);
+                cursor = IntPtr.Zero;
+            }
+        }
+
+        internal void PrepareSoftwareWindow()
+        {
+            if (this.runtime != null || this.graphicsBackend != null || this.windowShown)
+            {
+                throw new InvalidOperationException("A software presentation window can only be prepared during startup.");
+            }
+
+            IntPtr dc = Win32Native.GetDC(WindowHandle);
+            if (dc == IntPtr.Zero)
+            {
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            }
+
+            bool hasPixelFormat;
+            try
+            {
+                hasPixelFormat = Win32Native.GetPixelFormat(dc) != 0;
+            }
+            finally
+            {
+                Win32Native.ReleaseDC(WindowHandle, dc);
+            }
+
+            if (!hasPixelFormat)
+            {
+                return;
+            }
+
+            // SetPixelFormat cannot be undone. A failed WGL setup can leave a double-buffered
+            // DC that does not support GDI. No input/game runtime has been attached yet.
+            TextInputHandler.Dispose();
+            IntPtr previousWindow = WindowHandle;
+            WindowHandle = IntPtr.Zero; // Ignore the old window's WM_DESTROY; it must not post WM_QUIT.
+            if (!Win32Native.DestroyWindow(previousWindow))
+            {
+                int error = Marshal.GetLastWin32Error();
+                WindowHandle = previousWindow;
+                TextInputHandler.InitializeWindowContext();
+                throw new System.ComponentModel.Win32Exception(error);
+            }
+
+            CreateWindow();
+            TextInputHandler.InitializeWindowContext();
+        }
+
+        private void CreateWindow()
+        {
+            string className = this.windowClassName;
+            IntPtr instance = Win32Native.GetModuleHandle(null);
+            Win32Native.WNDCLASSEX windowClass = new()
+            {
+                cbSize = (uint)Marshal.SizeOf<Win32Native.WNDCLASSEX>(),
+                style = Win32Native.CS_OWNDC,
+                lpfnWndProc = this.windowProcedure,
+                hInstance = instance,
+                hCursor = Win32Native.LoadCursor(IntPtr.Zero, new IntPtr(Win32Native.IDC_ARROW)),
+                lpszClassName = className
+            };
+            if (!this.windowClassRegistered)
+            {
+                if (Win32Native.RegisterClassEx(ref windowClass) == 0)
+                {
+                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                }
+
+                this.windowClassRegistered = true;
+            }
+
+            Win32Native.GetWindowDpi(IntPtr.Zero, out uint dpiX, out uint dpiY);
+            Win32Native.RECT rect = new()
+            {
+                right = Win32Native.ScaleForDpi(InitialWidth, dpiX),
+                bottom = Win32Native.ScaleForDpi(InitialHeight, dpiY)
+            };
+            Win32Native.AdjustWindowRectForDpi(ref rect, Win32Native.WS_OVERLAPPEDWINDOW, false, 0, dpiX);
+            WindowHandle = Win32Native.CreateWindowEx(0, className, Options.Title, Win32Native.WS_OVERLAPPEDWINDOW | WindowClippingStyle, Win32Native.CW_USEDEFAULT, Win32Native.CW_USEDEFAULT, rect.Width, rect.Height, IntPtr.Zero, IntPtr.Zero, instance, IntPtr.Zero);
+            if (WindowHandle == IntPtr.Zero)
+            {
+                throw new InvalidOperationException("Win32 window creation failed.");
+            }
+
+            this.titleBarDarkMode = null;
+            UpdateTitleBarTheme();
+            if (this.largeIcon == IntPtr.Zero && this.smallIcon == IntPtr.Zero)
+            {
+                SetIcon("WindEngine.AppIcon");
+            }
+            else
+            {
+                ApplyWindowIcons();
+            }
+
+            RefreshClientSize();
+            RegisterTouchWindow();
+        }
+
+        private void UpdateTitleBarTheme()
+        {
+            if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763))
+            {
+                return;
+            }
+
+            bool darkMode = Win32Native.IsDarkAppTheme();
+            if (this.titleBarDarkMode == darkMode || !Win32Native.TrySetTitleBarDarkMode(WindowHandle, darkMode))
+            {
+                return;
+            }
+
+            this.titleBarDarkMode = darkMode;
+            if (this.windowShown)
+            {
+                Win32Native.SetWindowPos(WindowHandle, IntPtr.Zero, 0, 0, 0, 0,
+                    Win32Native.SWP_FRAMECHANGED | Win32Native.SWP_NOMOVE | Win32Native.SWP_NOSIZE | Win32Native.SWP_NOZORDER | Win32Native.SWP_NOACTIVATE);
+            }
+        }
+
+        private int GetWindowStyleForCurrentVisibility(int style)
+        {
+            // WGL 要求裁剪兄弟和子窗口；切换为 WS_POPUP 时也不能丢失这些标志。
+            style |= WindowClippingStyle;
+            return this.windowShown ? style | Win32Native.WS_VISIBLE : style & ~Win32Native.WS_VISIBLE;
+        }
+
+        private void ShowInitializedWindow()
+        {
+            ApplyPendingClientSizeReset();
+            this.runtime.Tick(TimeSpan.Zero);
+            Present();
+            this.windowShown = true;
+            Win32Native.ShowWindow(WindowHandle, Win32Native.SW_SHOW);
+            Win32Native.UpdateWindow(WindowHandle);
+        }
+
+        private void HandleDpiChanged(IntPtr suggestedRectPointer)
+        {
+            if (suggestedRectPointer != IntPtr.Zero && !this.fullScreen && !this.changingWindowBounds)
+            {
+                Win32Native.RECT suggestedRect = Marshal.PtrToStructure<Win32Native.RECT>(suggestedRectPointer);
+                this.changingWindowBounds = true;
+                try
+                {
+                    Win32Native.SetWindowPos(WindowHandle, Win32Native.HWND_TOP, suggestedRect.left, suggestedRect.top, Math.Max(1, suggestedRect.Width), Math.Max(1, suggestedRect.Height), Win32Native.SWP_NOACTIVATE | Win32Native.SWP_NOZORDER);
+                }
+                finally
+                {
+                    this.changingWindowBounds = false;
+                }
+            }
+
+            if (!this.changingWindowBounds)
+            {
+                this.pendingFullscreenLayoutRefresh = this.fullScreen;
+                ApplyClientSizeChange();
+            }
+
+            this.runtime?.Cursor.Refresh();
+        }
+
+        private void PumpMessages()
+        {
+            while (Win32Native.PeekMessage(out Win32Native.MSG message, IntPtr.Zero, 0, 0, Win32Native.PM_REMOVE))
+            {
+                if (message.message == 0x0012)
+                {
+                    RequestExit();
+                    continue;
+                }
+
+                if (message.message == WmGraphicsWork)
+                {
+                    // The outer loop pumps once, so self-posting continuations cannot starve frames.
+                    continue;
+                }
+
+                Win32Native.TranslateMessage(ref message);
+                Win32Native.DispatchMessage(ref message);
+            }
+        }
+
+        private void WakeLoop()
+        {
+            this.loopWake.Set();
+            if (!this.disposed && WindowHandle != IntPtr.Zero)
+            {
+                Win32Native.PostMessage(WindowHandle, WmGraphicsWork, IntPtr.Zero, IntPtr.Zero);
+            }
+        }
+
+        private void RegisterTouchWindow()
+        {
+            try
+            {
+                this.touchWindowRegistered = Win32Native.RegisterTouchWindow(WindowHandle, 0);
+            }
+            catch (EntryPointNotFoundException)
+            {
+                this.touchWindowRegistered = false;
+            }
+        }
+
+        private void WaitForNextFrame(long nextFrameTicks)
+        {
+            while (!this.exitRequested)
+            {
+                long remainingTicks = nextFrameTicks - this.stopwatch.ElapsedTicks;
+                if (remainingTicks <= 0)
+                {
+                    return;
+                }
+
+                double remainingMilliseconds = remainingTicks * 1000.0 / Stopwatch.Frequency;
+                if (remainingMilliseconds >= 2.0)
+                {
+                    if (this.loopWake.WaitOne(Math.Max(1, (int)remainingMilliseconds - 1)))
+                    {
+                        this.loop.Pump();
+                    }
+                }
+                else if (remainingMilliseconds >= 1.0)
+                {
+                    if (this.loopWake.WaitOne(1))
+                    {
+                        this.loop.Pump();
+                    }
+                }
+                else
+                {
+                    Thread.Sleep(0);
+                }
+            }
+        }
+
+        private IntPtr WndProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam)
+        {
+            WindowsHost app = this;
+            if (app != null && app.WindowHandle == hwnd && app.HandleWindowMessage(message, wParam, lParam))
+            {
+                return message == Win32Native.WM_SETCURSOR ? new IntPtr(1) : IntPtr.Zero;
+            }
+
+            return Win32Native.DefWindowProc(hwnd, message, wParam, lParam);
+        }
+
+        private bool HandleWindowMessage(uint message, IntPtr wParam, IntPtr lParam)
+        {
+            switch (message)
+            {
+                case SdlWindowsDiscovery.DeviceChangeMessage:
+                    this.inputSource.OnGamepadDeviceChange(wParam, lParam);
+                    return false;
+                case Win32Native.WM_SETCURSOR:
+                    if (this.customCursor != IntPtr.Zero && ((long)lParam & 0xFFFF) == Win32Native.HTCLIENT)
+                    {
+                        Win32Native.SetCursor(this.customCursor);
+                        return true;
+                    }
+
+                    return false;
+                case Win32Native.WM_CLOSE:
+                    RequestExit();
+                    return true;
+                case Win32Native.WM_DESTROY:
+                    RequestExit();
+                    Win32Native.PostQuitMessage(0);
+                    return true;
+                case Win32Native.WM_ACTIVATEAPP:
+                    IsActive = wParam != IntPtr.Zero;
+                    if (!IsActive)
+                    {
+                        this.inputSource.OnWindowFocusLost();
+                        TextInputHandler.OnWindowFocusLost();
+                    }
+                    else
+                    {
+                        this.inputSource.OnWindowFocusGained();
+                        TextInputHandler.OnWindowFocusGained();
+                    }
+
+                    return false;
+                case Win32Native.WM_ENTERSIZEMOVE:
+                    this.resizingOrMoving = true;
+                    StartSizingFrameTimer();
+                    return false;
+                case Win32Native.WM_EXITSIZEMOVE:
+                    this.resizingOrMoving = false;
+                    StopSizingFrameTimer();
+                    ApplyClientSizeChange();
+                    return false;
+                case Win32Native.WM_SETFOCUS:
+                    IsActive = true;
+                    this.inputSource.OnWindowFocusGained();
+                    TextInputHandler.OnWindowFocusGained();
+                    return false;
+                case Win32Native.WM_KILLFOCUS:
+                    IsActive = false;
+                    this.inputSource.OnWindowFocusLost();
+                    TextInputHandler.OnWindowFocusLost();
+                    return false;
+                case Win32Native.WM_SIZE:
+                    this.windowMinimized = (int)wParam == Win32Native.SIZE_MINIMIZED;
+                    if (!this.windowMinimized && !this.changingWindowBounds && (!this.resizingOrMoving || this.graphicsBackend?.RefreshDuringInteractiveResize == true))
+                    {
+                        ApplyClientSizeChange();
+                    }
+
+                    return false;
+                case Win32Native.WM_TIMER:
+                    if ((int)wParam == SizingFrameTimerId)
+                    {
+                        DrawSizingFrame();
+                        return true;
+                    }
+
+                    return false;
+                case Win32Native.WM_DPICHANGED:
+                    HandleDpiChanged(lParam);
+                    return true;
+                case Win32Native.WM_DISPLAYCHANGE:
+                    this.pendingFullscreenLayoutRefresh = this.fullScreen;
+                    return false;
+                case Win32Native.WM_SETTINGCHANGE:
+                case Win32Native.WM_THEMECHANGED:
+                    UpdateTitleBarTheme();
+                    return false;
+                case Win32Native.WM_TOUCH:
+                    HandleTouchInput(wParam, lParam);
+                    return true;
+                case Win32Native.WM_MOUSEMOVE:
+                    if (IsMouseMessageFromTouch())
+                    {
+                        return true;
+                    }
+
+                    this.inputSource.OnMouseMove(lParam);
+                    TrackMouseLeave();
+                    return false;
+                case Win32Native.WM_MOUSELEAVE:
+                    this.mouseTracking = false;
+                    this.inputSource.OnWindowLeave();
+                    return false;
+                case Win32Native.WM_LBUTTONDOWN:
+                    if (IsMouseMessageFromTouch())
+                    {
+                        return true;
+                    }
+
+                    this.inputSource.OnMouseButton(lParam, true, true);
+                    return false;
+                case Win32Native.WM_LBUTTONUP:
+                    if (IsMouseMessageFromTouch())
+                    {
+                        return true;
+                    }
+
+                    this.inputSource.OnMouseButton(lParam, true, false);
+                    return false;
+                case Win32Native.WM_RBUTTONDOWN:
+                    if (IsMouseMessageFromTouch())
+                    {
+                        return true;
+                    }
+
+                    this.inputSource.OnMouseButton(lParam, false, true);
+                    return false;
+                case Win32Native.WM_RBUTTONUP:
+                    if (IsMouseMessageFromTouch())
+                    {
+                        return true;
+                    }
+
+                    this.inputSource.OnMouseButton(lParam, false, false);
+                    return false;
+                case Win32Native.WM_MOUSEWHEEL:
+                    if (IsMouseMessageFromTouch())
+                    {
+                        return true;
+                    }
+
+                    UpdateMousePositionFromScreen(lParam);
+                    this.inputSource.OnMouseWheel(wParam);
+                    return false;
+                case Win32Native.WM_KEYDOWN:
+                case Win32Native.WM_SYSKEYDOWN:
+                    if (!TextInputHandler.IsComposing)
+                    {
+                        this.inputSource.OnKeyDown((int)wParam, lParam);
+                    }
+
+                    return false;
+                case Win32Native.WM_KEYUP:
+                case Win32Native.WM_SYSKEYUP:
+                    this.inputSource.OnKeyUp((int)wParam, lParam);
+                    return false;
+                case Win32Native.WM_IME_COMPOSITION:
+                    return TextInputHandler.OnImeComposition(lParam);
+                case Win32Native.WM_IME_STARTCOMPOSITION:
+                    TextInputHandler.OnImeCompositionStarted();
+                    return false;
+                case Win32Native.WM_IME_ENDCOMPOSITION:
+                    TextInputHandler.OnImeCompositionEnded();
+                    return false;
+                case Win32Native.WM_IME_CHAR:
+                    TextInputHandler.OnTextInput((char)((long)wParam & 0xFFFF));
+                    return true;
+                case Win32Native.WM_CHAR:
+                    TextInputHandler.OnTextInput((char)(int)wParam);
+                    return false;
+                default:
+                    return false;
+            }
+        }
+
+        private void HandleTouchInput(IntPtr wParam, IntPtr lParam)
+        {
+            int touchInputCount = unchecked((ushort)((long)wParam & 0xFFFF));
+            if (touchInputCount <= 0)
+            {
+                CloseTouchInputHandle(lParam);
+                return;
+            }
+
+            Win32Native.TOUCHINPUT[] touchInputs = new Win32Native.TOUCHINPUT[touchInputCount];
+            try
+            {
+                if (Win32Native.GetTouchInputInfo(lParam, (uint)touchInputs.Length, touchInputs, Marshal.SizeOf<Win32Native.TOUCHINPUT>()))
+                {
+                    UpdateTextCandidateWindowForTouchDown(touchInputs);
+                    this.inputSource.OnTouchInput(WindowHandle, touchInputs);
+                }
+            }
+            finally
+            {
+                CloseTouchInputHandle(lParam);
+            }
+        }
+
+        private void UpdateTextCandidateWindowForTouchDown(Win32Native.TOUCHINPUT[] touchInputs)
+        {
+            foreach (Win32Native.TOUCHINPUT touchInput in touchInputs)
+            {
+                if ((touchInput.dwFlags & Win32Native.TOUCHEVENTF_DOWN) == 0)
+                {
+                    continue;
+                }
+
+                return;
+            }
+        }
+
+        private static void CloseTouchInputHandle(IntPtr touchInputHandle)
+        {
+            if (touchInputHandle != IntPtr.Zero)
+            {
+                Win32Native.CloseTouchInputHandle(touchInputHandle);
+            }
+        }
+
+        private bool IsMouseMessageFromTouch()
+        {
+            if (!this.touchWindowRegistered)
+            {
+                return false;
+            }
+
+            long extraInfo = Win32Native.GetMessageExtraInfo().ToInt64();
+            // 签名同时用于笔和触摸；只有 0x80 标志表示触摸生成的兼容鼠标消息。
+            return (((uint)extraInfo) & Win32Native.MI_WP_SIGNATURE_MASK) == Win32Native.MI_WP_SIGNATURE && (((uint)extraInfo) & 0x80) != 0;
+        }
+
+        private void TrackMouseLeave()
+        {
+            if (this.mouseTracking || WindowHandle == IntPtr.Zero)
+            {
+                return;
+            }
+
+            Win32Native.TRACKMOUSEEVENT track = new()
+            {
+                cbSize = (uint)Marshal.SizeOf<Win32Native.TRACKMOUSEEVENT>(),
+                dwFlags = Win32Native.TME_LEAVE,
+                hwndTrack = WindowHandle
+            };
+            this.mouseTracking = Win32Native.TrackMouseEvent(ref track);
+        }
+
+        private void UpdateMousePositionFromScreen(IntPtr lParam)
+        {
+            if (WindowHandle == IntPtr.Zero)
+            {
+                return;
+            }
+
+            Win32Native.POINT point = new()
+            {
+                x = Win32InputSource.GetSignedLowWord(lParam),
+                y = Win32InputSource.GetSignedHighWord(lParam)
+            };
+            if (Win32Native.ScreenToClient(WindowHandle, ref point))
+            {
+                this.inputSource.SetMousePosition(point.x, point.y);
+            }
+        }
+
+        private void StartSizingFrameTimer()
+        {
+            if (this.sizingFrameTimerActive || WindowHandle == IntPtr.Zero)
+            {
+                return;
+            }
+
+            UIntPtr timerId = Win32Native.SetTimer(WindowHandle, new UIntPtr(SizingFrameTimerId), (uint)Math.Max(1, 1000 / (FramePacing.MaxFramesPerSecond > 0 ? FramePacing.MaxFramesPerSecond : 60)), IntPtr.Zero);
+            this.sizingFrameTimerActive = timerId != UIntPtr.Zero;
+        }
+
+        private void StopSizingFrameTimer()
+        {
+            if (!this.sizingFrameTimerActive || WindowHandle == IntPtr.Zero)
+            {
+                this.sizingFrameTimerActive = false;
+                return;
+            }
+
+            Win32Native.KillTimer(WindowHandle, new UIntPtr(SizingFrameTimerId));
+            this.sizingFrameTimerActive = false;
+        }
+
+        private void DrawSizingFrame()
+        {
+            if (this.disposed || this.exitRequested || this.runtime == null || this.graphicsBackend == null || !this.stopwatch.IsRunning)
+            {
+                return;
+            }
+
+            this.loop.Pump();
+            UpdateAndDraw();
+        }
+
+        private void ApplyClientSizeChange()
+        {
+            if (!RefreshClientSize())
+            {
+                return;
+            }
+
+            this.clientBoundsChanged = true;
+            this.pendingClientSizeReset = true;
+        }
+
+        private bool RefreshClientSize()
+        {
+            if (WindowHandle == IntPtr.Zero || !Win32Native.GetClientRect(WindowHandle, out Win32Native.RECT rect))
+            {
+                return false;
+            }
+
+            int clientWidth = Math.Max(1, rect.Width);
+            int clientHeight = Math.Max(1, rect.Height);
+            if (this.compositedFullscreenLayout is Win32FullscreenLayout layout)
+            {
+                // 窗口区域外的兼容像素不参与游戏缩放、截图或输入坐标换算。
+                clientWidth = Math.Min(clientWidth, layout.Bounds.Width);
+                clientHeight = Math.Min(clientHeight, layout.Bounds.Height);
+            }
+
+            bool changed = clientWidth != ClientWidth || clientHeight != ClientHeight;
+            ClientWidth = clientWidth;
+            ClientHeight = clientHeight;
+            this.inputSource.SetTouchDisplaySize(ClientWidth, ClientHeight);
+            return changed;
+        }
+
+        private void UpdateAndDraw()
+        {
+            if (this.runtime == null)
+            {
+                return;
+            }
+
+            RefreshFullscreenLayout();
+            ApplyPendingClientSizeReset();
+            double now = this.stopwatch.Elapsed.TotalSeconds;
+            TimeSpan elapsed = TimeSpan.FromSeconds(Math.Max(0, now - this.lastFrameSeconds));
+            this.lastFrameSeconds = now;
+            this.runtime.SetActive(IsActive);
+            this.inputSource.SetReady(true);
+            if (this.windowMinimized)
+            {
+                return;
+            }
+
+            if (this.clientBoundsChanged)
+            {
+                this.runtime.Resize(ClientWidth, ClientHeight, Options.Width, Options.Height);
+                this.clientBoundsChanged = false;
+            }
+
+            this.runtime.Tick(elapsed);
+            Present();
+        }
+
+        private void ApplyPendingClientSizeReset()
+        {
+            if (!this.pendingClientSizeReset)
+            {
+                return;
+            }
+
+            this.pendingClientSizeReset = false;
+            this.graphicsBackend?.OnClientSizeChanged();
+        }
+
+        public void Dispose()
+        {
+            if (this.disposed)
+            {
+                return;
+            }
+
+            this.disposed = true;
+            DisposalBatch cleanup = new();
+            cleanup.Run(() => this.runtime?.Dispose());
+            cleanup.Dispose(this.loop);
+            cleanup.Dispose(this.loopWake);
+            cleanup.Run(() => this.audio?.Dispose());
+            cleanup.Run(() => this.inputSource.Dispose());
+            cleanup.Run(() => this.graphicsBackend?.Dispose());
+            cleanup.Run(() => TextInputHandler.Dispose());
+            cleanup.Run(() => StopSizingFrameTimer());
+            if (WindowHandle != IntPtr.Zero)
+            {
+                cleanup.Run(() => Win32Native.DestroyWindow(WindowHandle));
+                WindowHandle = IntPtr.Zero;
+            }
+
+            cleanup.Run(() => DestroyIcon(ref this.largeIcon));
+            cleanup.Run(() => DestroyIcon(ref this.smallIcon));
+            foreach (IntPtr cachedCursor in this.cursorCache.Values)
+            {
+                IntPtr cursor = cachedCursor;
+                cleanup.Run(() => DestroyCursor(ref cursor));
+            }
+
+            cleanup.Run(() => this.cursorCache.Clear());
+            this.customCursor = IntPtr.Zero;
+            if (this.windowClassRegistered)
+            {
+                cleanup.Run(() => Win32Native.UnregisterClass(this.windowClassName, Win32Native.GetModuleHandle(null)));
+                this.windowClassRegistered = false;
+            }
+
+            cleanup.ThrowIfFailed("Platform host cleanup failed.");
+        }
+
+    }
+}

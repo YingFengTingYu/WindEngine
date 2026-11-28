@@ -1,0 +1,24 @@
+# 第三方组件与包归属
+
+`packages.json` 是实际保留组件、原文哈希、来源和所属包的清单。`components/` 保存许可原文；Spine 的原文保留在模块目录。`node tools/licenses.mjs` 生成 MSBuild 项目项，`--check` 校验原文与打包配置。
+
+每个普通 NuGet 包只携带本包直接使用或内嵌组件的声明。引用其他 WindEngine 包时不重复打包对方的许可证。例如 OpenGL 引用核心包，但它的包内不再复制核心字体、Vorbis、Stb 和 Zstandard 的声明。
+
+游戏项目自行选择发布时随附的第三方声明及其位置。声明原文可在所引用 NuGet 包的 `licenses/` 目录中找到。
+
+| 包 | 本包新增声明 |
+| --- | --- |
+| WindEngine | Noto 三字体、Vorbis、Stb 图像/字体库、ZstdSharp/Zstandard |
+| WindEngine.Platforms.Windows | 移植的 SDL 手柄代码和数据库 |
+| WindEngine.Platforms.SDL | SDL 原生载荷、Silk.NET SDL 绑定 |
+| WindEngine.Platforms.Switch | libnx、Mesa、Nouveau |
+| WindEngine.Deko3d | deko3d |
+| WindEngine.Spine | Spine Runtime |
+| WindEngine.CocosParticle | Cocos2d-x 3.6 粒子算法的 MIT 许可和原文件版权声明 |
+| WindEngine.CocosParticle.Build | Cocos plist 参数映射的 MIT 许可和原文件版权声明 |
+| WindEngine.Mo3 | OpenMPT、Opal、NLayer |
+| WindEngine.Shaders.Build | DXC、Slang、glslang/SPIR-V 组件、HLSLcc、UAM、Vortice、SharpGen |
+
+`WindEngine.Pack` 和 `WindEngine.Build` 随包复制完整打包器及依赖 DLL，因此显式包含对应组件的声明。它们是独立工具载荷，与普通库的依赖关系不同。Web 示例直接使用 Bootsharp，声明归示例所有。
+
+核心库使用 TextureCompressor 的托管编解码器和 C# UASTC 块转码器，随包提供 MIT、Apache 2.0 许可及来源说明。资源构建工具使用 BasisUniversal.NET 和 BasisUniversal.Native 编码 KTX2，许可随打包器分发。引擎库包不分发 .NET 运行时；最终应用使用的 SDK、运行时和额外原生库由发布项目确定，其声明应随该发布产物收集。

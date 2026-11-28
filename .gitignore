@@ -1,0 +1,72 @@
+# .NET build outputs, local feeds and test results.
+**/[Bb]in/
+**/[Oo]bj/
+/artifacts/
+/packages/
+TestResults/
+coverage/
+*.nupkg
+*.snupkg
+*.trx
+*.coverage
+*.coveragexml
+
+# Per-user IDE state and operating-system metadata.
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Dependency caches and local platform SDK settings.
+node_modules/
+oh_modules/
+.hvigor/
+.gradle/
+__pycache__/
+*.pyc
+local.properties
+/samples/Hello.OpenHarmony/Harmony/**/build/
+
+# Copies created by WindEngineCopyWebAssets and stage-hap.mjs.
+/samples/Hello.Web/wwwroot/wind/
+/samples/Hello.OpenHarmony/Harmony/entry/libs/
+/samples/Hello.OpenHarmony/Harmony/entry/src/main/ets/wind/
+/samples/Hello.OpenHarmony/Harmony/entry/src/main/cpp/CMakeLists.txt
+/samples/Hello.OpenHarmony/Harmony/entry/src/main/cpp/napi_init.cpp
+/samples/Hello.OpenHarmony/Harmony/entry/src/main/cpp/software_surface.cpp
+
+# Local credentials and private signing material; keep example configuration.
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.template
+*.pfx
+*.p12
+*.keystore
+*.jks
+
+# Logs, crash reports and temporary editor/merge files.
+*.log
+*.dmp
+*.stackdump
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*.swp
+*.swo
+*~
+
+# Local compiler inventories are consumed only by the project build.
+*.catalog.files
+
+# Fonts, asset bundles, precompiled shaders and bundled native tools/libraries
+# are intentional build inputs. Do not ignore all binaries or generated code.

@@ -1,0 +1,6 @@
+// This is the Opal OPL3 emulator from Reality Adlib Tracker v2.0a (http://www.3eality.com/productions/reality-adlib-tracker).
+// It was released by Shayde/Reality into the public domain.
+// Minor modifications to silence some warnings and fix a bug in the envelope generator have been applied.
+// Additional fixes by JP Cimalando.
+
+Source: https://github.com/OpenMPT/openmpt/blob/libopenmpt-0.8.7/soundlib/opal.h

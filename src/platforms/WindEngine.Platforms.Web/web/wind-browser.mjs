@@ -1,0 +1,188 @@
+import { createSpeechController } from './wind-speech.mjs';
+import { createBrowserSurface } from './wind-surface.mjs';
+import { createWebGPU } from './wind-webgpu.mjs';
+import { createGamepadPoller } from './wind-gamepad.mjs';
+import { openGameStorage } from './wind-storage.mjs';
+import { openBrowserAssets } from './wind-assets.mjs';
+
+// The application supplies the canvas, WASM memory view and a game-specific settings namespace.
+export async function createBrowserHost({
+    canvas,
+    stage = canvas.parentElement,
+    memory,
+    backend = 'webgl',
+    settingsKey,
+    fileSystem,
+}) {
+    if (!settingsKey) throw new Error('A game-specific settingsKey is required.');
+    const storage = await openGameStorage(settingsKey, fileSystem);
+    let packages;
+    const surface = createBrowserSurface(memory);
+    const gpu = backend === 'webgpu' ? createWebGPU(memory) : null;
+    const gamepads = createGamepadPoller(navigator, () => !document.hidden && document.hasFocus());
+    const speech = createSpeechController({ synthesis: globalThis.speechSynthesis, Utterance: globalThis.SpeechSynthesisUtterance });
+    let session = null;
+    let disposed = false;
+    let loopTimer = null;
+    const requestLoopPump = () => {
+        if (disposed || loopTimer !== null) return;
+        // A task, rather than a microtask or animation frame: yields to rendering and
+        // still services continuations when requestAnimationFrame is paused.
+        loopTimer = setTimeout(() => {
+            loopTimer = null;
+            if (!disposed) session?.pumpLoop();
+        }, 0);
+    };
+    const callbacks = {
+        async invokeMethodAsync(name, ...args) {
+            if (!session || disposed) return undefined;
+            if (name === 'Frame') {
+                const pads = gamepads.readFour();
+                for (let slot = 0; slot < pads.length; slot++) session.updateGamepadSlot(slot, ...pads[slot]);
+            }
+            return session[name[0].toLowerCase() + name.slice(1)](...args);
+        },
+    };
+    try {
+        if (gpu) await gpu.initialize(canvas);
+        const size = surface.initialize(
+            canvas,
+            stage,
+            callbacks,
+            gpu !== null,
+        );
+        const supports = (encoding, levels) => {
+            const {w,h} = levels[0];
+            if (gpu) return gpu.supportsAssetTexture(encoding, w, h);
+            if (encoding.startsWith('pvrtc1-') && ((w & (w-1)) || (h & (h-1)))) return false;
+            if (encoding.startsWith('bc') && levels.some((m,i) => (((m.w | m.h) << i) & 3) !== 0)) return false;
+            return surface.supportsAssetTexture(encoding);
+        };
+        packages = await openBrowserAssets(new URL('./wind-assets/catalogs.list', import.meta.url), fetch,
+            globalThis.caches, settingsKey, storage.retainTextures, supports);
+        const bridge = {
+            requestLoopPump,
+            isSpeechSupported: speech.isSupported,
+            getSpeechState: speech.getState,
+            getSpeechVoicesJson: speech.getVoicesJson,
+            speakText: speech.speak,
+            stopSpeech: speech.stop,
+            getAssetLength: packages.length,
+            readAsset: (path, offset, destination, count) =>
+                packages.read(path, offset, memory().subarray(destination >>> 0, (destination >>> 0) + count)),
+            allocateTexture: surface.allocateTexture,
+            supportsWebGPUAssetTexture: (...args) => gpu.supportsAssetTexture(...args),
+            uploadWebGPUAssetMip: (...args) => gpu.uploadAssetMip(...args),
+            getWebGLMaxTextureSize: surface.getMaxTextureSize,
+            supportsWebGLAssetTexture: surface.supportsAssetTexture,
+            uploadWebGLAssetMip: surface.uploadAssetMip,
+            uploadTextureFromWasm: surface.uploadTextureFromWasm,
+            readTextureFromWasm: surface.readTextureFromWasm,
+            deleteTexture: surface.deleteTexture,
+            clearWebGL: surface.clearWebGL,
+            createStaticMesh: (useGPU, vp, vc, ip, ic) =>
+                (useGPU ? gpu : surface).meshRenderer().createMesh(vp, vc, ip, ic),
+            createDynamicMesh: (useGPU, vp, vc, ip, ic) =>
+                (useGPU ? gpu : surface).meshRenderer().createMesh(vp, vc, ip, ic, true),
+            getMaxSkinJoints: useGPU => (useGPU ? gpu : surface).meshRenderer().maxSkinJoints,
+            createSkinnedMesh: (useGPU, vp, vc, ip, ic, weights, jointCount) =>
+                (useGPU ? gpu : surface).meshRenderer().createSkinnedMesh(vp, vc, ip, ic, weights, jointCount),
+            drawSkinnedMesh: (useGPU, id, target, w, h, texture, constants, palette, jointCount) =>
+                (useGPU ? gpu : surface).meshRenderer().drawSkinnedMesh(id, target, w, h, texture, constants, palette, jointCount),
+            updateMeshVertices: (useGPU, id, vp, vc) =>
+                (useGPU ? gpu : surface).meshRenderer().updateMesh(id, vp, vc),
+            deleteStaticMesh: (useGPU, id) => (useGPU ? gpu : surface).meshRenderer().deleteMesh(id),
+            clearMeshDepth: (useGPU, id, w, h, depth) =>
+                (useGPU ? gpu : surface).meshRenderer().clearMeshDepth(id, w, h, depth),
+            drawStaticMesh: (useGPU, id, target, w, h, texture, constants) =>
+                (useGPU ? gpu : surface).meshRenderer().drawMesh(id, target, w, h, texture, constants),
+            submitWebGLDraws: surface.submitDrawsFromWasm,
+            createWebGLRenderEffectProgram: surface.createRenderEffectProgram,
+            deleteWebGLRenderEffectProgram: surface.deleteRenderEffectProgram,
+            flushWebGL: surface.flushWebGL,
+            setWebGLCursor: surface.setCursor,
+            setWebGLFullScreen: surface.setFullScreen,
+            isWebGPUTextureFormatSupported: (...args) => gpu.isTextureFormatSupported(...args),
+            allocateWebGPUTexture: (...args) => gpu.allocateTexture(...args),
+            uploadWebGPUTextureFromWasm: (...args) => gpu.uploadTextureFromWasm(...args),
+            readWebGPUTextureAsync: (...args) => gpu.readTextureAsync(...args),
+            readWebGPUTextureFromWasm: (...args) => gpu.readTextureFromWasm(...args),
+            deleteWebGPUTexture: (...args) => gpu.deleteTexture(...args),
+            clearWebGPU: (...args) => gpu.clear(...args),
+            submitWebGPUDraws: (...args) => gpu.submitDrawsFromWasm(...args),
+            createWebGPURenderEffectProgram: (...args) => gpu.createRenderEffectProgram(...args),
+            deleteWebGPURenderEffectProgram: (...args) => gpu.deleteRenderEffectProgram(...args),
+            flushWebGPU: () => gpu.flush(),
+            queueAudioPcm: surface.audio.queuePcm,
+            flushAudio: surface.audio.flush,
+            setGamepadVibration: gamepads.vibrate,
+            setClipboardText: surface.clipboard.setText,
+            setTextInputEnabled: (enabled, text, anchor, caret, maxLength, x, y, width, height) =>
+                surface.setTextInputEnabled(enabled, {
+                    text,
+                    selectionAnchor: anchor,
+                    selectionCaret: caret,
+                    maxLength,
+                    caretRectangle: { x, y, width, height },
+                    controlRectangle: { x, y, width, height },
+                }),
+            getCacheDirectory: () => storage.cacheDirectory,
+            restoreCacheFolder: (name, id) => storage.restore(name).then(
+                () => session?.completeCacheFolder(id, ''),
+                error => session?.completeCacheFolder(id, String(error))),
+            readSetting: storage.read,
+            writeSetting: storage.write,
+        };
+        const activeChanged = () => {
+            session?.setActive(!document.hidden && document.hasFocus());
+            if (document.hidden || !document.hasFocus()) gamepads.reset();
+        };
+        const controller = new AbortController();
+        window.addEventListener('pointerdown', speech.resume, { capture: true, passive: true, signal: controller.signal });
+        window.addEventListener('keydown', speech.resume, { capture: true, signal: controller.signal });
+        document.addEventListener('visibilitychange', activeChanged, { signal: controller.signal });
+        window.addEventListener('focus', activeChanged, { signal: controller.signal });
+        window.addEventListener('blur', activeChanged, { signal: controller.signal });
+        window.addEventListener('gamepaddisconnected', event => gamepads.disconnect(event.gamepad), { signal: controller.signal });
+        return {
+            bridge,
+            size,
+            retainBundle: packages.retain,
+            attach(value, framesPerSecond = 60) {
+                if (session || disposed) throw new Error('Browser host already used.');
+                session = value;
+                requestLoopPump();
+                session.updateSurfaceSize(canvas.width, canvas.height);
+                activeChanged();
+                surface.startRuntimeLoop(callbacks, framesPerSecond);
+                surface.focusCanvas();
+            },
+            dispose() {
+                if (disposed) return;
+                disposed = true;
+                if (loopTimer !== null) clearTimeout(loopTimer);
+                loopTimer = null;
+                surface.stopRuntimeLoop();
+                controller.abort();
+                gamepads.reset();
+                try {
+                    session?.dispose();
+                } finally {
+                    speech.dispose();
+                    surface.dispose();
+                    gpu?.dispose();
+                    packages.dispose();
+                    storage.close();
+                    session = null;
+                }
+            },
+        };
+    } catch (error) {
+        speech.dispose();
+        packages?.dispose();
+        storage.close();
+        surface.dispose();
+        gpu?.dispose();
+        throw error;
+    }
+}

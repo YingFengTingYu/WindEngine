@@ -1,0 +1,22 @@
+{
+    "upstream": "https://github.com/cocos2d/cocos2d-x",
+    "ref": "cocos2d-x-3.6",
+    "files": [
+        {
+            "url": "https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.6/cocos/2d/CCParticleSystem.cpp",
+            "gitBlobSha": "afed7bfaa49d8f8b5c0da03274ddd45cb8cddf54"
+        },
+        {
+            "url": "https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.6/cocos/2d/CCParticleSystemQuad.cpp",
+            "gitBlobSha": "07f9a5d3efedf3b30c34a3d7f4249c2612a5b3b8"
+        },
+        {
+            "url": "https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.6/licenses/LICENSE_cocos2d-x.txt",
+            "gitBlobSha": "138adf7459f982635259c2478638faa9674d4392"
+        }
+    ],
+    "port": "src/particles/WindEngine.CocosParticle",
+    "importer": "tools/WindEngine.CocosParticle.Build",
+    "rendering": "Uses WindEngine standard premultiplied-alpha Normal/Additive drawing; no Cocos-specific shader.",
+    "assets": "Original APK artwork is extracted locally by samples/Hello.CocosParticle/prepare-original.ps1 into ignored artifacts, with a generated SHA-256 manifest. It is not distributed in the module."
+}

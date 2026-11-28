@@ -1,0 +1,12 @@
+namespace WindEngine.Platforms.Web
+{
+    public sealed record BrowserHostOptions
+    {
+        public int Width { get; init; } = 800;
+        public int Height { get; init; } = 600;
+        public int LogicalWidth { get; init; } = 800;
+        public int LogicalHeight { get; init; } = 600;
+        public GraphicsBackend GraphicsBackend { get; init; } = GraphicsBackend.WebGL;
+        public bool EnableAudio { get; init; } = true;
+    }
+}

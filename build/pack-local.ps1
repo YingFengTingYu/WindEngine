@@ -1,0 +1,42 @@
+param(
+    [string]$Configuration = 'Release',
+    [string]$Version,
+    [string[]]$Platforms = @('Windows', 'SDL', 'Web', 'Android', 'Uwp', 'iOS', 'tvOS', 'MacCatalyst', 'macOS', 'iOS.Legacy', 'Switch', 'OpenHarmony')
+)
+$ErrorActionPreference = 'Stop'
+$repoRoot = Split-Path $PSScriptRoot -Parent
+if (!$Version) {
+    $Version = ([xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
+}
+$feed = Join-Path $repoRoot 'artifacts/packages'
+New-Item -ItemType Directory -Path $feed -Force | Out-Null
+$projects = @('src/WindEngine/WindEngine.csproj')
+foreach ($backend in @('Direct3D9', 'Direct3D11', 'Direct3D12', 'OpenGL', 'Vulkan', 'WebGPU', 'Deko3d')) {
+    $projects += "src/graphics/WindEngine.$backend/WindEngine.$backend.csproj"
+}
+if (@($Platforms | Where-Object { $_ -in 'iOS', 'tvOS', 'MacCatalyst', 'macOS' }).Count -gt 0) {
+    $projects += 'src/graphics/WindEngine.Metal/WindEngine.Metal.csproj'
+}
+foreach ($platform in $Platforms) {
+    $projects += "src/platforms/WindEngine.Platforms.$platform/WindEngine.Platforms.$platform.csproj"
+}
+$projects += 'tests/WindEngine.Testing/WindEngine.Testing.csproj'
+$projects += 'src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj'
+$projects += 'src/animations/WindEngine.Spine/WindEngine.Spine.csproj'
+$projects += 'src/models/WindEngine.Models/WindEngine.Models.csproj'
+$projects += 'src/particles/WindEngine.CocosParticle/WindEngine.CocosParticle.csproj'
+$projects += 'src/audio/WindEngine.Mo3/WindEngine.Mo3.csproj'
+$projects += 'src/video/WindEngine.ManagedVideo/WindEngine.ManagedVideo.csproj'
+$projects += 'tools/WindEngine.Spine.Build/WindEngine.Spine.Build.csproj'
+$projects += 'tools/WindEngine.Models.Build/WindEngine.Models.Build.csproj'
+$projects += 'tools/WindEngine.CocosParticle.Build/WindEngine.CocosParticle.Build.csproj'
+$projects += 'tools/WindEngine.Pack/WindEngine.Pack.csproj'
+$projects += 'tools/WindEngine.Shaders.Build/WindEngine.Shaders.Build.csproj'
+$projects += 'tools/WindEngine.Build/WindEngine.Build.csproj'
+foreach ($project in $projects) {
+    dotnet pack (Join-Path $repoRoot $project) -c $Configuration -p:Version=$Version -p:NuGetAudit=false -o $feed -m:1 --disable-build-servers -v:q
+    if ($LASTEXITCODE -ne 0) {
+        throw "Packing failed: $project"
+    }
+}
+Write-Output "Local feed: $feed"

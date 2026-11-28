@@ -1,0 +1,762 @@
+using Slangc.NET;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+using Vortice.D3DCompiler;
+using D3DCompiler = Vortice.D3DCompiler.Compiler;
+
+namespace WindEngine.Build.Shaders
+{
+    internal sealed partial class WindFxResourceCompiler
+    {
+        private const string CompilerSchemaVersion = "WindEngine.WindFX.Compiler/1-slang-uam-1.1.0";
+        public string CalculateSourceHash(string descriptorPath)
+        {
+            WindFxSourceDescriptor descriptor = ReadDescriptor(descriptorPath, out byte[] descriptorBytes);
+            SortedDictionary<string, byte[]> dependencies = CollectDependencies(descriptorPath, descriptor);
+            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            AppendHashValue(hash, CompilerSchemaVersion, Encoding.UTF8.GetBytes(CompilerSchemaVersion));
+            AppendHashValue(hash, "descriptor", NormalizeTextForHash(descriptorBytes));
+            foreach ((string path, byte[] data) in dependencies)
+            {
+                AppendHashValue(hash, path, data);
+            }
+
+            return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+        }
+
+        public byte[] Compile(string descriptorPath, string sourceHash)
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                throw new PlatformNotSupportedException("WindFX source compilation is only enabled on Windows. Generate and commit the .windfx resource on Windows first.");
+            }
+
+            NativeShaderLibraries.EnsureLoaded();
+            WindFxSourceDescriptor descriptor = ReadDescriptor(descriptorPath, out _);
+            ValidateDescriptor(descriptor, descriptorPath);
+            string descriptorDirectory = GetParentPath(descriptorPath);
+            List<WindFxTechnique> techniques = [];
+            foreach (WindFxTechniqueDescriptor techniqueDescriptor in descriptor.Techniques)
+            {
+                List<WindFxPass> passes = [];
+                foreach (WindFxPassDescriptor passDescriptor in techniqueDescriptor.Passes)
+                {
+                    string sourceName = string.IsNullOrWhiteSpace(passDescriptor.Source) ? descriptor.Source : passDescriptor.Source;
+                    bool needsSlang = descriptor.Targets.Any(target => !target.Compiler.Equals("copy", StringComparison.OrdinalIgnoreCase));
+                    string sourcePath = needsSlang || !string.IsNullOrWhiteSpace(sourceName) ? ResolvePath(descriptorDirectory, sourceName) : string.Empty;
+                    string sourceText = string.IsNullOrEmpty(sourcePath) ? string.Empty : ReadAllText(sourcePath);
+                    List<WindFxShader> shaders = [];
+                    foreach (WindFxTargetDescriptor target in descriptor.Targets)
+                    {
+                        AddShaderVariant(shaders, descriptor, passDescriptor, target, descriptorDirectory, sourcePath, sourceText, WindFxShaderStage.Vertex);
+                        AddShaderVariant(shaders, descriptor, passDescriptor, target, descriptorDirectory, sourcePath, sourceText, WindFxShaderStage.Fragment);
+                    }
+
+                    passes.Add(new WindFxPass { Name = passDescriptor.Name, States = passDescriptor.States.Select(state => new WindFxRenderState { Name = state.Name, Value = state.Value }).ToArray(), Shaders = shaders });
+                }
+
+                techniques.Add(new WindFxTechnique { Name = techniqueDescriptor.Name, Fallback = techniqueDescriptor.Fallback, Passes = passes });
+            }
+
+            WindFxDocument document = new()
+            {
+                Name = descriptor.Name,
+                SourceHash = sourceHash,
+                Parameters = descriptor.Parameters.Select(parameter => new WindFxParameter { Name = parameter.Name, Semantic = parameter.Semantic, Type = parameter.Type, DefaultValue = parameter.DefaultValue }).ToArray(),
+                Techniques = techniques
+            };
+            return WindFxDocument.Write(document);
+        }
+
+        public static bool HasSourceHash(ReadOnlyMemory<byte> data, string sourceHash)
+        {
+            return WindFxDocument.TryRead(data, out WindFxDocument? document, out _) && string.Equals(document.SourceHash, sourceHash, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void AddShaderVariant(List<WindFxShader> shaders, WindFxSourceDescriptor descriptor, WindFxPassDescriptor pass, WindFxTargetDescriptor target, string descriptorDirectory, string sourcePath, string sourceText, WindFxShaderStage stage)
+        {
+            string entryPoint = stage == WindFxShaderStage.Vertex ? string.IsNullOrWhiteSpace(target.VertexEntry) ? pass.VertexEntry : target.VertexEntry : string.IsNullOrWhiteSpace(target.FragmentEntry) ? pass.FragmentEntry : target.FragmentEntry;
+            string copyPath = stage == WindFxShaderStage.Vertex ? target.VertexSource : target.FragmentSource;
+            bool copyTarget = target.Compiler.Equals("copy", StringComparison.OrdinalIgnoreCase);
+            bool uamTarget = target.Compiler.Equals("slang-uam", StringComparison.OrdinalIgnoreCase);
+            bool d3d9Target = target.Compiler.Equals("slang-d3d9", StringComparison.OrdinalIgnoreCase);
+            bool hlslccTarget = target.Compiler.Equals("slang-hlslcc", StringComparison.OrdinalIgnoreCase);
+            if (d3d9Target && !D3D9ProfileMatchesStage(target.Profile, stage))
+            {
+                return;
+            }
+
+            if (copyTarget ? string.IsNullOrWhiteSpace(copyPath) : string.IsNullOrWhiteSpace(entryPoint))
+            {
+                return;
+            }
+
+            byte[] data;
+            IReadOnlyList<WindFxShaderParameter> parameters;
+            if (copyTarget)
+            {
+                string resolvedCopyPath = ResolvePath(descriptorDirectory, copyPath);
+                data = ReadAllBytes(resolvedCopyPath);
+                parameters = [];
+                if (string.IsNullOrWhiteSpace(entryPoint))
+                {
+                    entryPoint = stage == WindFxShaderStage.Vertex ? "VSMain" : "PSMain";
+                }
+            }
+            else
+            {
+                if (string.IsNullOrWhiteSpace(target.Target) && !d3d9Target && !hlslccTarget && !uamTarget)
+                {
+                    throw new InvalidDataException($"WindFX target '{target.Backend}' does not specify a Slang target.");
+                }
+
+                List<string> arguments = ["-lang", descriptor.Language, "-entry", entryPoint, "-stage", stage == WindFxShaderStage.Vertex ? "vertex" : "fragment", "-target", d3d9Target || hlslccTarget ? "hlsl" : uamTarget ? "glsl" : target.Target, "-matrix-layout-row-major", "-O3"];
+                // A dotnet-tool shim may live outside the compiler assembly directory.
+                // Slang loads downstream native compilers itself, so give it explicit library paths.
+                string compilerDirectory = Path.GetDirectoryName(typeof(WindFxResourceCompiler).Assembly.Location)!;
+                arguments.AddRange(["-dxc-path", compilerDirectory.Replace('\\', '/'), "-glslang-path", compilerDirectory.Replace('\\', '/')]);
+                string compileProfile = uamTarget ? "glsl_450" : d3d9Target || target.CompileProfile == "-" ? string.Empty : string.IsNullOrWhiteSpace(target.CompileProfile) ? target.Profile : target.CompileProfile;
+                if (!string.IsNullOrWhiteSpace(compileProfile))
+                {
+                    arguments.Add("-profile");
+                    arguments.Add(compileProfile);
+                }
+
+                foreach (string includeDirectory in CollectIncludeDirectories(sourcePath, sourceText))
+                {
+                    arguments.Add("-I");
+                    arguments.Add(includeDirectory);
+                }
+
+                arguments.AddRange(target.Arguments);
+                try
+                {
+                    data = SlangCompiler.CompileWithReflection(sourceText, arguments.ToArray(), out SlangReflection reflection);
+                    parameters = uamTarget ? ConvertDeko3dParameters(reflection, descriptor.Parameters) : ConvertParameters(reflection, descriptor.Parameters);
+                    if (uamTarget)
+                    {
+                        data = CompileUamShader(data, stage);
+                        entryPoint = "main";
+                    }
+                    else if (d3d9Target)
+                    {
+                        data = CompileD3D9Shader(data, entryPoint, target.Profile, sourcePath);
+                    }
+                    else if (hlslccTarget)
+                    {
+                        data = CompileHlslccShader(data, entryPoint, stage, target.Profile, sourcePath, parameters);
+                    }
+                    else if (target.CodeKind == WindFxShaderCodeKind.Source)
+                    {
+                        data = NormalizeGeneratedSource(data);
+                        if (target.Format.Equals("glsl", StringComparison.OrdinalIgnoreCase) || target.Format.Equals("glsl-es", StringComparison.OrdinalIgnoreCase))
+                        {
+                            data = NormalizeGlslSource(data, target.Format.Equals("glsl-es", StringComparison.OrdinalIgnoreCase));
+                        }
+                    }
+                }
+                catch (Exception exception)
+                {
+                    throw new InvalidDataException($"Failed to compile {descriptor.Name}/{pass.Name}/{target.Backend}/{stage} ({entryPoint}): {exception.Message}", exception);
+                }
+            }
+
+            shaders.Add(new WindFxShader { Stage = stage, Backend = target.Backend, Format = target.Format, EntryPoint = entryPoint, Profile = target.Profile, CodeKind = target.CodeKind, MinimumApiVersion = target.MinimumApiVersion, MaximumApiVersion = target.MaximumApiVersion, Parameters = parameters, Data = data });
+        }
+
+        private static byte[] CompileUamShader(byte[] source, WindFxShaderStage stage)
+        {
+            string temporaryDirectory = Path.Combine(Path.GetTempPath(), "windengine-windfx-uam-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(temporaryDirectory);
+            string outputPath = Path.Combine(temporaryDirectory, "shader.dksh");
+            try
+            {
+                File.WriteAllBytes(Path.Combine(temporaryDirectory, "shader.glsl"), source);
+                string executable = Path.Combine(temporaryDirectory, "uam.exe");
+                using (Stream embedded = typeof(WindFxResourceCompiler).Assembly.GetManifestResourceStream("WindEngine.WindFX.uam.exe") ?? throw new InvalidOperationException("The embedded UAM compiler is missing."))
+                {
+                    using (FileStream output = File.Create(executable))
+                    {
+                        embedded.CopyTo(output);
+                    }
+                }
+
+                ProcessStartInfo start = new(executable)
+                {
+                    WorkingDirectory = temporaryDirectory,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                foreach (string argument in new[]
+                {
+                    "-s",
+                    stage == WindFxShaderStage.Vertex ? "vert" : "frag",
+                    "-o",
+                    "shader.dksh",
+                    "shader.glsl"
+                }
+
+                )
+                {
+                    start.ArgumentList.Add(argument);
+                }
+
+                using Process process = Process.Start(start) ?? throw new InvalidOperationException("Could not start UAM 1.1.0.");
+                Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+                Task<string> stderr = process.StandardError.ReadToEndAsync();
+                if (!process.WaitForExit(120000))
+                {
+                    process.Kill(true);
+                    process.WaitForExit();
+                    throw new TimeoutException("UAM compilation timed out.");
+                }
+
+                Task.WaitAll(stdout, stderr);
+                if (process.ExitCode != 0 || !File.Exists(outputPath))
+                {
+                    throw new InvalidDataException($"UAM failed ({process.ExitCode}): {stdout.Result}\n{stderr.Result}");
+                }
+
+                return File.ReadAllBytes(outputPath);
+            }
+            finally
+            {
+                Directory.Delete(temporaryDirectory, true);
+            }
+        }
+
+        private static bool D3D9ProfileMatchesStage(string profile, WindFxShaderStage stage)
+        {
+            return stage switch
+            {
+                WindFxShaderStage.Vertex => profile.StartsWith("vs_", StringComparison.OrdinalIgnoreCase),
+                WindFxShaderStage.Fragment => profile.StartsWith("ps_", StringComparison.OrdinalIgnoreCase),
+                _ => false
+            };
+        }
+
+        private static byte[] CompileD3D9Shader(ReadOnlySpan<byte> generatedHlsl, string entryPoint, string profile, string sourcePath)
+        {
+            if (string.IsNullOrWhiteSpace(profile))
+            {
+                throw new InvalidDataException("A slang-d3d9 WindFX target requires a D3D9 shader profile.");
+            }
+
+            string hlsl = Encoding.UTF8.GetString(NormalizeGeneratedSource(generatedHlsl)).TrimEnd('\0');
+            ReadOnlyMemory<byte> bytecode = D3DCompiler.Compile(hlsl, entryPoint, Path.GetFileName(sourcePath) + ".hlsl", profile, ShaderFlags.EnableStrictness | ShaderFlags.OptimizationLevel3 | ShaderFlags.PackMatrixRowMajor);
+            return bytecode.ToArray();
+        }
+
+        private static byte[] CompileHlslccShader(ReadOnlySpan<byte> generatedHlsl, string entryPoint, WindFxShaderStage stage, string profile, string sourcePath, IReadOnlyList<WindFxShaderParameter> parameters)
+        {
+            if (profile is not ("glsl_150" or "essl_100" or "essl_300"))
+            {
+                throw new InvalidDataException("A slang-hlslcc WindFX target requires profile glsl_150, essl_100, or essl_300.");
+            }
+
+            string hlsl = Encoding.UTF8.GetString(NormalizeGeneratedSource(generatedHlsl)).TrimEnd('\0');
+            string shaderModel = stage == WindFxShaderStage.Vertex ? "vs_5_0" : "ps_5_0";
+            ReadOnlyMemory<byte> dxbc = D3DCompiler.Compile(hlsl, entryPoint, Path.GetFileName(sourcePath) + ".hlsl", shaderModel, ShaderFlags.EnableStrictness | ShaderFlags.OptimizationLevel3 | ShaderFlags.PackMatrixRowMajor);
+            string toolPath = Environment.GetEnvironmentVariable("WINDENGINE_HLSLCC_PATH") ?? Path.Combine(Path.GetDirectoryName(typeof(WindFxResourceCompiler).Assembly.Location)!, "Hlslcc.exe");
+            if (!File.Exists(toolPath))
+            {
+                throw new FileNotFoundException("Hlslcc.exe was not found in the WindEngine shader compiler package. Set WINDENGINE_HLSLCC_PATH to an explicit tool path.", toolPath);
+            }
+
+            string temporaryDirectory = Path.Combine(Path.GetTempPath(), "windengine-windfx-hlslcc-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(temporaryDirectory);
+            string inputPath = Path.Combine(temporaryDirectory, "shader.dxbc");
+            string outputPath = Path.Combine(temporaryDirectory, "shader.glsl");
+            try
+            {
+                File.WriteAllBytes(inputPath, dxbc.ToArray());
+                ProcessStartInfo startInfo = new(toolPath)
+                {
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true
+                };
+                startInfo.ArgumentList.Add(profile);
+                startInfo.ArgumentList.Add(inputPath);
+                startInfo.ArgumentList.Add(outputPath);
+                using Process process = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start Hlslcc.exe.");
+                string standardOutput = process.StandardOutput.ReadToEnd();
+                string standardError = process.StandardError.ReadToEnd();
+                process.WaitForExit();
+                if (process.ExitCode != 0 || !File.Exists(outputPath))
+                {
+                    string diagnostics = string.Join(Environment.NewLine, new[] { standardOutput.Trim(), standardError.Trim() }.Where(value => !string.IsNullOrWhiteSpace(value)));
+                    throw new InvalidDataException($"HLSLcc failed with exit code {process.ExitCode}: {diagnostics}");
+                }
+
+                byte[] source = NormalizeGeneratedSource(File.ReadAllBytes(outputPath));
+                return NormalizeHlslccSource(source, profile, parameters);
+            }
+            finally
+            {
+                Directory.Delete(temporaryDirectory, true);
+            }
+        }
+
+        private static byte[] NormalizeHlslccSource(ReadOnlySpan<byte> data, string profile, IReadOnlyList<WindFxShaderParameter> parameters)
+        {
+            string source = Encoding.UTF8.GetString(data).Replace("\r\n", "\n", StringComparison.Ordinal);
+            Dictionary<string, string> uniformStructs = new(StringComparer.Ordinal);
+            Dictionary<string, List<WindFxShaderParameter>> uniformStructParameters = new(StringComparer.Ordinal);
+            foreach (WindFxShaderParameter parameter in parameters)
+            {
+                if (parameter.Offset < 0 || parameter.Size <= 0)
+                {
+                    continue;
+                }
+
+                Match member = Regex.Match(source, @"\b(?<instance>[A-Za-z_][A-Za-z0-9_]*)\." + Regex.Escape(parameter.Name) + @"(?:_[0-9]+)?\b", RegexOptions.CultureInvariant);
+                if (!member.Success)
+                {
+                    continue;
+                }
+
+                string instanceName = member.Groups["instance"].Value;
+                Match uniform = Regex.Match(source, @"\buniform\s+(?<type>[A-Za-z_][A-Za-z0-9_]*)\s+" + Regex.Escape(instanceName) + @"\s*;", RegexOptions.CultureInvariant);
+                if (uniform.Success)
+                {
+                    uniformStructs[instanceName] = uniform.Groups["type"].Value;
+                    if (!uniformStructParameters.TryGetValue(instanceName, out List<WindFxShaderParameter>? structParameters))
+                    {
+                        structParameters = [];
+                        uniformStructParameters.Add(instanceName, structParameters);
+                    }
+
+                    structParameters.Add(parameter);
+                }
+
+                source = Regex.Replace(source, @"\b" + Regex.Escape(instanceName) + @"\." + Regex.Escape(parameter.Name) + @"(?:_[0-9]+)?\b", parameter.Name, RegexOptions.CultureInvariant);
+            }
+
+            foreach ((string instanceName, string typeName) in uniformStructs)
+            {
+                List<WindFxShaderParameter> structParameters = uniformStructParameters[instanceName];
+                if (Regex.IsMatch(source, @"\b" + Regex.Escape(instanceName) + @"\.", RegexOptions.CultureInvariant))
+                {
+                    throw new InvalidDataException($"HLSLcc emitted an undeclared WindFX parameter in uniform block '{instanceName}'.");
+                }
+
+                string declarations = string.Join('\n', structParameters.Select(parameter => $"uniform {GetGlslUniformType(parameter.Type)} {parameter.Name};"));
+                string pattern = @"struct\s+" + Regex.Escape(typeName) + @"\s*\{[\s\S]*?\}\s*;\s*" + @"uniform\s+" + Regex.Escape(typeName) + @"\s+" + Regex.Escape(instanceName) + @"\s*;";
+                source = Regex.Replace(source, pattern, declarations, RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+            }
+
+            foreach (WindFxShaderParameter parameter in parameters.Where(parameter => parameter.Type is WindFxParameterType.Texture or WindFxParameterType.Sampler))
+            {
+                Match combinedSampler = Regex.Match(source, @"\b" + Regex.Escape(parameter.Name) + @"[A-Za-z0-9_]*TEX_with_SMP[A-Za-z0-9_]*\b", RegexOptions.CultureInvariant);
+                if (combinedSampler.Success)
+                {
+                    source = Regex.Replace(source, @"\b" + Regex.Escape(combinedSampler.Value) + @"\b", parameter.Name, RegexOptions.CultureInvariant);
+                }
+
+                string unusedSamplerPattern = @"(?m)^[ \t]*uniform\s+(?:(?:lowp|mediump|highp)\s+)?sampler[A-Za-z0-9_]*\s+" + @"(?<name>" + Regex.Escape(parameter.Name) + @"_[A-Za-z0-9_]+)\s*;[ \t]*\n?";
+                source = Regex.Replace(source, unusedSamplerPattern, match => Regex.Matches(source, @"\b" + Regex.Escape(match.Groups["name"].Value) + @"\b", RegexOptions.CultureInvariant).Count == 1 ? string.Empty : match.Value, RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+            }
+
+            if (profile.Equals("essl_100", StringComparison.OrdinalIgnoreCase))
+            {
+                source = source.Replace("gl_FragData[0]", "gl_FragColor", StringComparison.Ordinal);
+            }
+
+            return Encoding.UTF8.GetBytes(source);
+        }
+
+        private static string GetGlslUniformType(WindFxParameterType type)
+        {
+            return type switch
+            {
+                WindFxParameterType.Float => "float",
+                WindFxParameterType.Int => "int",
+                WindFxParameterType.Vector2 => "vec2",
+                WindFxParameterType.Vector3 => "vec3",
+                WindFxParameterType.Vector4 => "vec4",
+                WindFxParameterType.Matrix4x4 => "mat4",
+                _ => throw new InvalidDataException($"WindFX parameter type {type} cannot be emitted as a GLSL uniform.")
+            };
+        }
+
+        private static IReadOnlyList<WindFxShaderParameter> ConvertParameters(SlangReflection reflection, IReadOnlyList<WindFxSourceParameter> declaredParameters)
+        {
+            List<WindFxShaderParameter> result = [];
+            if (reflection?.Parameters != null)
+            {
+                foreach (SlangParameter parameter in reflection.Parameters)
+                {
+                    if (!TryConvertParameterType(parameter.Type, out WindFxParameterType type))
+                    {
+                        continue;
+                    }
+
+                    SlangBinding? binding = parameter.Bindings?.FirstOrDefault(value => value.Used);
+                    result.Add(new WindFxShaderParameter { Name = parameter.Name ?? string.Empty, Semantic = parameter.SemanticName ?? string.Empty, Type = type, Binding = binding == null ? -1 : checked((int)binding.Index), Space = binding == null ? 0 : checked((int)binding.Space), Offset = binding == null ? -1 : checked((int)binding.Offset), Size = binding == null ? 0 : checked((int)binding.Size) });
+                }
+            }
+
+            HashSet<string> reflectedNames = result.Select(parameter => parameter.Name).ToHashSet(StringComparer.Ordinal);
+            int offset = 0;
+            foreach (WindFxSourceParameter parameter in declaredParameters)
+            {
+                int componentCount = RenderEffectParameterLayout.GetComponentCount(parameter.Type);
+                if (componentCount == 0)
+                {
+                    continue;
+                }
+
+                int registerOffset = offset & 3;
+                if (componentCount > 4 || registerOffset + componentCount > 4)
+                {
+                    offset = (offset + 3) & ~3;
+                }
+
+                if (!reflectedNames.Contains(parameter.Name))
+                {
+                    result.Add(new WindFxShaderParameter { Name = parameter.Name, Semantic = parameter.Semantic, Type = parameter.Type, Binding = -1, Offset = checked(offset * sizeof(float)), Size = checked(componentCount * sizeof(float)) });
+                }
+
+                offset += componentCount;
+            }
+
+            return result;
+        }
+
+        private static byte[] NormalizeGlslSource(ReadOnlySpan<byte> data, bool esProfile)
+        {
+            string source = Encoding.UTF8.GetString(data).Replace("\r\n", "\n");
+            int firstLineEnd = source.IndexOf('\n');
+            if (firstLineEnd < 0 || !source.StartsWith("#version ", StringComparison.Ordinal))
+            {
+                throw new InvalidDataException("Slang emitted GLSL without a #version line.");
+            }
+
+            string header = esProfile ? "#version 300 es\nprecision highp float;\nprecision highp int;" : "#version 330 core";
+            source = header + source[firstLineEnd..];
+            source = source.Replace("layout(column_major) uniform;\n", string.Empty, StringComparison.Ordinal);
+            source = source.Replace("layout(column_major) buffer;\n", string.Empty, StringComparison.Ordinal);
+            source = Regex.Replace(source, @"layout\(binding\s*=\s*\d+\)\s*\n(?=uniform\s+sampler)", string.Empty, RegexOptions.CultureInvariant);
+            return Encoding.UTF8.GetBytes(source);
+        }
+
+        private static byte[] NormalizeGeneratedSource(ReadOnlySpan<byte> data)
+        {
+            string source = Encoding.UTF8.GetString(data).Replace("\r\n", "\n");
+            source = Regex.Replace(source, "(?m)(#line[\\t ]+[0-9]+[\\t ]+\")[^\"\\r\\n]*\\.tmp\\.slang(\")", "$1WindFxSource.slang$2", RegexOptions.CultureInvariant);
+            return Encoding.UTF8.GetBytes(source);
+        }
+
+        private static bool TryConvertParameterType(SlangType type, out WindFxParameterType result)
+        {
+            result = WindFxParameterType.Float;
+            if (type == null)
+            {
+                return false;
+            }
+
+            switch (type.Kind)
+            {
+                case SlangTypeKind.Scalar:
+                    if (type.Scalar == null)
+                    {
+                        return false;
+                    }
+
+                    result = type.Scalar.ScalarType is SlangScalarType.Float16 or SlangScalarType.Float32 or SlangScalarType.Float64 ? WindFxParameterType.Float : WindFxParameterType.Int;
+                    return true;
+                case SlangTypeKind.Vector:
+                    if (type.Vector == null)
+                    {
+                        return false;
+                    }
+
+                    result = type.Vector.ElementCount switch
+                    {
+                        2 => WindFxParameterType.Vector2,
+                        3 => WindFxParameterType.Vector3,
+                        _ => WindFxParameterType.Vector4
+                    };
+                    return true;
+                case SlangTypeKind.Matrix:
+                    result = WindFxParameterType.Matrix4x4;
+                    return true;
+                case SlangTypeKind.Resource:
+                    result = WindFxParameterType.Texture;
+                    return true;
+                case SlangTypeKind.SamplerState:
+                    result = WindFxParameterType.Sampler;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private WindFxSourceDescriptor ReadDescriptor(string descriptorPath, out byte[] bytes)
+        {
+            bytes = ReadAllBytes(descriptorPath);
+            return JsonSerializer.Deserialize(bytes, WindFxCompilerJsonContext.Default.WindFxSourceDescriptor) ?? throw new InvalidDataException("WindFX source descriptor is empty: " + descriptorPath);
+        }
+
+        private SortedDictionary<string, byte[]> CollectDependencies(string descriptorPath, WindFxSourceDescriptor descriptor)
+        {
+            SortedDictionary<string, byte[]> dependencies = new(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> visited = new(StringComparer.OrdinalIgnoreCase);
+            string descriptorDirectory = GetParentPath(descriptorPath);
+            foreach (string source in descriptor.Techniques.SelectMany(technique => technique.Passes).Select(pass => string.IsNullOrWhiteSpace(pass.Source) ? descriptor.Source : pass.Source).Where(source => !string.IsNullOrWhiteSpace(source)))
+            {
+                string logicalPath = NormalizeLogicalPath(source);
+                CollectSourceDependency(ResolvePath(descriptorDirectory, source), logicalPath, dependencies, visited);
+            }
+
+            foreach (WindFxTargetDescriptor target in descriptor.Targets)
+            {
+                if (!target.Compiler.Equals("copy", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                foreach (string source in new[]
+                {
+                    target.VertexSource,
+                    target.FragmentSource
+                }
+
+                )
+                {
+                    if (!string.IsNullOrWhiteSpace(source))
+                    {
+                        string path = ResolvePath(descriptorDirectory, source);
+                        byte[] data = ReadAllBytes(path);
+                        dependencies[NormalizeLogicalPath(source)] = target.CodeKind == WindFxShaderCodeKind.Source ? NormalizeTextForHash(data) : data;
+                    }
+                }
+            }
+
+            return dependencies;
+        }
+
+        private void CollectSourceDependency(string sourcePath, string logicalPath, SortedDictionary<string, byte[]> dependencies, HashSet<string> visited)
+        {
+            if (!visited.Add(logicalPath))
+            {
+                return;
+            }
+
+            byte[] data = ReadAllBytes(sourcePath);
+            dependencies[logicalPath] = NormalizeTextForHash(data);
+            string text = Encoding.UTF8.GetString(data);
+            string parent = GetParentPath(sourcePath);
+            string logicalParent = GetLogicalParent(logicalPath);
+            foreach (Match match in IncludeRegex().Matches(text))
+            {
+                string include = match.Groups[1].Value;
+                CollectSourceDependency(ResolvePath(parent, include), NormalizeLogicalPath(string.IsNullOrEmpty(logicalParent) ? include : logicalParent + "/" + include), dependencies, visited);
+            }
+        }
+
+        private IEnumerable<string> CollectIncludeDirectories(string sourcePath, string sourceText)
+        {
+            HashSet<string> directories = new(StringComparer.OrdinalIgnoreCase)
+            {
+                GetParentPath(sourcePath)
+            };
+            foreach (Match match in IncludeRegex().Matches(sourceText))
+            {
+                string includePath = ResolvePath(GetParentPath(sourcePath), match.Groups[1].Value);
+                directories.Add(GetParentPath(includePath));
+            }
+
+            return directories;
+        }
+
+        private static void ValidateDescriptor(WindFxSourceDescriptor descriptor, string descriptorPath)
+        {
+            if (string.IsNullOrWhiteSpace(descriptor.Name) || descriptor.Techniques.Count == 0 || descriptor.Targets.Count == 0)
+            {
+                throw new InvalidDataException("WindFX descriptor requires Name, Techniques, and Targets: " + descriptorPath);
+            }
+
+            if (!descriptor.Techniques.Any(technique => technique.Name.Equals("Default", StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new InvalidDataException("WindFX descriptor requires a Default technique: " + descriptorPath);
+            }
+
+            foreach (WindFxTargetDescriptor target in descriptor.Targets)
+            {
+                if (string.IsNullOrWhiteSpace(target.Backend) || string.IsNullOrWhiteSpace(target.Format))
+                {
+                    throw new InvalidDataException("Every WindFX target requires Backend and Format: " + descriptorPath);
+                }
+
+                if (target.Compiler.Equals("slang-uam", StringComparison.OrdinalIgnoreCase) && (!target.Backend.Equals("deko3d", StringComparison.OrdinalIgnoreCase) || !target.Format.Equals("dksh", StringComparison.OrdinalIgnoreCase) || target.CodeKind != WindFxShaderCodeKind.Binary || !target.Profile.Equals("maxwell", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrWhiteSpace(target.VertexSource) || !string.IsNullOrWhiteSpace(target.FragmentSource)))
+                {
+                    throw new InvalidDataException("slang-uam requires Backend=deko3d, Format=dksh, CodeKind=Binary, Profile=maxwell and the shared Slang Source (no VertexSource/FragmentSource).");
+                }
+
+                if (target.Compiler.Equals("copy", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(target.VertexSource) && string.IsNullOrWhiteSpace(target.FragmentSource))
+                {
+                    throw new InvalidDataException("A copied WindFX target requires VertexSource or FragmentSource: " + target.Backend);
+                }
+            }
+        }
+
+        private string ResolvePath(string parent, string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                throw new InvalidDataException("WindFX source path is empty.");
+            }
+
+            if (Path.IsPathRooted(path))
+            {
+                throw new InvalidDataException("WindFX source dependencies must use relative paths: " + path);
+            }
+
+            return Path.Combine(parent, path);
+        }
+
+        private static string NormalizeLogicalPath(string path)
+        {
+            List<string> segments = [];
+            foreach (string segment in path.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (segment == ".")
+                {
+                    continue;
+                }
+
+                if (segment == ".." && segments.Count > 0 && segments[^1] != "..")
+                {
+                    segments.RemoveAt(segments.Count - 1);
+                }
+                else
+                {
+                    segments.Add(segment);
+                }
+            }
+
+            return string.Join('/', segments);
+        }
+
+        private static string GetLogicalParent(string path)
+        {
+            int separator = path.LastIndexOf('/');
+            return separator < 0 ? string.Empty : path[..separator];
+        }
+
+        private string GetParentPath(string path)
+        {
+            return Path.GetDirectoryName(path) ?? string.Empty;
+        }
+
+        private byte[] ReadAllBytes(string path)
+        {
+            if (!File.Exists(path))
+            {
+                throw new FileNotFoundException("WindFX source dependency was not found.", path);
+            }
+
+            using Stream stream = File.OpenRead(path);
+            using MemoryStream memory = new();
+            stream.CopyTo(memory);
+            return memory.ToArray();
+        }
+
+        private string ReadAllText(string path)
+        {
+            return Encoding.UTF8.GetString(ReadAllBytes(path));
+        }
+
+        private static byte[] NormalizeTextForHash(ReadOnlySpan<byte> data)
+        {
+            string text = Encoding.UTF8.GetString(data);
+            text = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+            return Encoding.UTF8.GetBytes(text);
+        }
+
+        private static void AppendHashValue(IncrementalHash hash, string name, ReadOnlySpan<byte> data)
+        {
+            byte[] nameBytes = Encoding.UTF8.GetBytes(name.Replace('\\', '/').ToLowerInvariant());
+            hash.AppendData(BitConverter.GetBytes(nameBytes.Length));
+            hash.AppendData(nameBytes);
+            hash.AppendData(BitConverter.GetBytes(data.Length));
+            hash.AppendData(data);
+        }
+
+        [GeneratedRegex("^[\\t ]*#[\\t ]*include[\\t ]*[\\\"<]([^\\\">]+)[\\\">]", RegexOptions.Multiline)]
+        private static partial Regex IncludeRegex();
+    }
+
+    internal sealed class WindFxSourceDescriptor
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Language { get; set; } = "slang";
+        public string Source { get; set; } = string.Empty;
+        public List<WindFxSourceParameter> Parameters { get; set; } = [];
+        public List<WindFxTechniqueDescriptor> Techniques { get; set; } = [];
+        public List<WindFxTargetDescriptor> Targets { get; set; } = [];
+    }
+
+    internal sealed class WindFxSourceParameter
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Semantic { get; set; } = string.Empty;
+        public WindFxParameterType Type { get; set; }
+        public float[] DefaultValue { get; set; } = [];
+    }
+
+    internal sealed class WindFxTechniqueDescriptor
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Fallback { get; set; } = string.Empty;
+        public List<WindFxPassDescriptor> Passes { get; set; } = [];
+    }
+
+    internal sealed class WindFxPassDescriptor
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Source { get; set; } = string.Empty;
+        public string VertexEntry { get; set; } = string.Empty;
+        public string FragmentEntry { get; set; } = string.Empty;
+        public List<WindFxStateDescriptor> States { get; set; } = [];
+    }
+
+    internal sealed class WindFxStateDescriptor
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Value { get; set; } = string.Empty;
+    }
+
+    internal sealed class WindFxTargetDescriptor
+    {
+        public string Backend { get; set; } = string.Empty;
+        public string Format { get; set; } = string.Empty;
+        public string Compiler { get; set; } = "slang";
+        public string Target { get; set; } = string.Empty;
+        public string Profile { get; set; } = string.Empty;
+        public string CompileProfile { get; set; } = string.Empty;
+        public string VertexEntry { get; set; } = string.Empty;
+        public string FragmentEntry { get; set; } = string.Empty;
+        public WindFxShaderCodeKind CodeKind { get; set; }
+        public uint MinimumApiVersion { get; set; }
+        public uint MaximumApiVersion { get; set; }
+        public string VertexSource { get; set; } = string.Empty;
+        public string FragmentSource { get; set; } = string.Empty;
+        public List<string> Arguments { get; set; } = [];
+    }
+
+    [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, GenerationMode = JsonSourceGenerationMode.Metadata, UseStringEnumConverter = true)]
+    [JsonSerializable(typeof(WindFxSourceDescriptor))]
+    internal partial class WindFxCompilerJsonContext : JsonSerializerContext
+    {
+    }
+}

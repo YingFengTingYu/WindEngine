@@ -1,0 +1,54 @@
+using System.Runtime.InteropServices;
+
+namespace WindEngine.Platforms.Switch
+{
+    internal static unsafe class SwitchNative
+    {
+        [DllImport("__Internal", EntryPoint = "wind_nx_gl_init")]
+        internal static extern int InitializeOpenGL();
+        [DllImport("__Internal", EntryPoint = "wind_nx_gl_close")]
+        internal static extern void ShutdownOpenGL();
+        [DllImport("__Internal", EntryPoint = "wind_dk_present")]
+        internal static extern int PresentDeko3d();
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct InputSnapshot
+        {
+            public ulong Buttons;
+            public int Connected;
+            public int DeviceId;
+            public int LeftX;
+            public int LeftY;
+            public int RightX;
+            public int RightY;
+            public int TouchCount;
+            public fixed int Touches[16 * 3];
+            public ulong KeyboardSamplingNumber;
+            public fixed ulong KeyboardKeys[4];
+            public ulong KeyboardModifiers;
+            public ulong MouseSamplingNumber;
+            public int MouseConnected;
+            public int MouseX;
+            public int MouseY;
+            public uint MouseButtons;
+            public int MouseWheelValue;
+            public uint ControllerStyle;
+        }
+
+        [DllImport("__Internal", EntryPoint = "wind_nx_vibrate")]
+        internal static extern uint Vibrate(int deviceId, int milliseconds);
+        [DllImport("__Internal", EntryPoint = "wind_nx_input_reset")]
+        internal static extern void ResetInput();
+        [DllImport("__Internal", EntryPoint = "wind_nx_input_poll_additional")]
+        internal static extern void PollAdditional(out InputSnapshot snapshot, int active, int slot);
+        [DllImport("__Internal", EntryPoint = "wind_nx_poll")]
+        internal static extern int Poll(out InputSnapshot snapshot, out int active);
+        [DllImport("__Internal", EntryPoint = "wind_nx_gl_proc")]
+        internal static extern nint GetProcAddress([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+        [DllImport("__Internal", EntryPoint = "wind_nx_present")]
+        internal static extern int Present();
+        [DllImport("__Internal", EntryPoint = "wind_nx_keyboard")]
+        internal static extern uint ShowKeyboard([MarshalAs(UnmanagedType.LPUTF8Str)] string initialText, int maxLength, byte* output, int capacity);
+        [DllImport("__Internal", EntryPoint = "wind_nx_diagnostics")]
+        internal static extern int DiagnosticsEnabled();
+    }
+}

@@ -1,0 +1,47 @@
+# WindEngine
+
+WindEngine 是面向 .NET 10 的跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静态和骨骼 3D 模型。游戏逻辑可以在各平台共用，平台宿主负责窗口、输入和系统生命周期。包版本见 [Directory.Build.props](Directory.Build.props)。
+
+`App` 提供渲染、资源、字体、本地化、UI、输入、音频、光标和设置服务，宿主通过构造参数传入平台实现。游戏逻辑引用 `WindEngine` 和所需的功能包，平台入口引用对应的 `WindEngine.Platforms.*`。
+
+## 内容
+
+- 基础绘制、矩阵贴图与文字、离屏目标、RenderEffect，以及各图形 API 后端；旧 FilterEffect 和内置 Spine 专用绘制已删除。
+- 独立 SHA-256 bundle、类型化资源目录、依赖租约、分页图集和大图、音乐、Localization、生成的实例资源访问类。
+- 独立引擎字体包：Noto Sans CJK 全语言 Regular TTC、Noto Sans Symbols 2、Noto Emoji。默认字重、黑白 Emoji；地区字形共用 TTC，不增加字体文件。
+- `animations/` 中的 Spine 动画包提供 two-color tint，并使用包内的 RenderEffect。`audio/` 中的 MO3 包提供音乐解码。
+- `particles/` 中的可选 CocosParticle：Cocos 3.6 粒子模拟、plist 构建插件和混合模式示例，见[接入说明](docs/Cocos粒子.md)。
+- CoreCLR 打包器、动态构建插件和 MSBuild 增量构建。Windows、Linux 桌面定向发布默认生成 `Game.content`，开发运行保留散包。`windpack stage <资源目录> <安装目录> startup` 仅复制启动内容和依赖，`full` 复制全量。原生端可用 `AssetDelivery.OpenAsync` 选择离线、按需下载或检查目录更新，预取完成后通过 `ResourceManager.MountAssetCatalog` 挂载该快照。有跨包引用时，先打开被引用的包，再通过 `importedPackages` 传入快照。启动和场景预取会同时准备所引用的资源及其依赖。[资源构建与发布开关](docs/资源构建.md)
+
+## 开始使用
+
+第一次接入请从 [WindEngine 开发指南](docs/开发指南.md) 开始。示例从空目录搭建一个可运行的窗口，随后接入资源包和 UI，并说明如何在各平台发布。
+
+查找某个 NuGet 包、主包模块或代码入口，见 [WindEngine Wiki](docs/wiki/Home.md)。
+
+使用 .NET 10 或兼容的更新版本 SDK；仓库不通过 `global.json` 固定 SDK，Windows 可使用已安装的 .NET 11 SDK，项目默认目标仍为 .NET 10。平台工作负载及原生工具链按目标安装，Web 构建也需要配齐 .NET 10 的 WASM 工具链。
+
+```powershell
+dotnet run --project tests/WindEngine.Tests -p:NuGetAudit=false
+# 仅构建本机需要的 NuGet 包；省略 Platforms 时构建全部平台包。
+./build/pack-local.ps1 -Platforms @('Windows','SDL','Web')
+./build/verify-license-packages.ps1
+./build/verify-packages.ps1
+./build/verify-resource-pipeline.ps1
+dotnet run --project samples/Hello.Windows -p:NuGetAudit=false -- Direct3D11 60
+dotnet run --project samples/Hello.Resources -p:NuGetAudit=false
+```
+
+本地 feed 为 `artifacts/packages`；示例的 NuGet 源已配置。`NuGetAudit=false` 用于当前环境的离线式验证，不代表依赖安全审计。
+
+`Hello.Windows` 和 `Hello.Resources` 是纯 NuGet 消费示例。其他示例使用仓库内的项目引用。把示例用作自己的游戏入口时，将项目引用换成相应的 `PackageReference`，删除指向本仓库的手动 `.props/.targets` 导入。包会通过 `buildTransitive` 提供发布目标。
+
+## 文档
+
+- [引擎与资源边界](docs/引擎与资源边界.md)：App、注入、资源生命周期、字体、可选模块。
+- [AppLoop 与异步调用](docs/应用循环.md)：Core 队列、同步上下文、平台唤醒、取消和关闭规则。
+- [资源构建](docs/资源构建.md)：清单、图集、Spine 构建插件、着色器、增量构建。
+- [平台包与发布](docs/平台包与发布.md)：各平台的项目创建、发布和部署步骤。
+- [代码约定](docs/代码约定.md)：命名、职责划分、静态状态和线程规则。
+
+源码来源记录见 `provenance/`，各包的第三方声明见[许可证清单](licenses/README.md)。

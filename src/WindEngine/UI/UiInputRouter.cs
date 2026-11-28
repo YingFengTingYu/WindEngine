@@ -1,0 +1,648 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace WindEngine.UI
+{
+    public sealed class UiInputRouter
+    {
+        private readonly Dictionary<(UiPointerKind Kind, int Id), PendingDragScroll> pendingDragScrolls = new();
+        private readonly Dictionary<(UiPointerKind Kind, int Id), UiNode> pointerCaptures = new();
+        private readonly Dictionary<int, UiPoint> activeTouchPositions = new();
+        internal IReadOnlyDictionary<int, UiPoint> ActiveTouchPositions => this.activeTouchPositions;
+
+        private bool focusVisible = true;
+        private UiNode hoveredNode;
+        public UiInputRouter(UiNode rootNode)
+        {
+            RootNode = rootNode ?? throw new ArgumentNullException(nameof(rootNode));
+        }
+
+        public UiNode RootNode { get; }
+        public UiNode FocusedNode { get; private set; }
+        public UiNode HoveredNode => this.hoveredNode;
+        public bool FocusVisible => this.focusVisible;
+        public int CapturedPointerCount => this.pointerCaptures.Count;
+
+        internal void Update()
+        {
+            UpdateScrollViews(RootNode);
+        }
+
+        private static void UpdateScrollViews(UiNode node)
+        {
+            if (!node.Visible || !node.Enabled)
+            {
+                return;
+            }
+
+            if (node is UiScrollViewNode scrollView)
+            {
+                scrollView.UpdateScrollPhysics();
+            }
+
+            for (int i = 0; i < node.Children.Count; i++)
+            {
+                UpdateScrollViews(node.Children[i]);
+            }
+        }
+
+        public bool HitTestVisibleAt(UiPoint point)
+        {
+            return RootNode.HitTest(point) != null;
+        }
+
+        public bool HandlePointer(UiPointerEvent e)
+        {
+            var pointer = (e.Kind, e.PointerId);
+            if (e.Kind == UiPointerKind.Touch)
+            {
+                if (e.Phase == UiPointerPhase.Down || e.Phase == UiPointerPhase.Move && this.activeTouchPositions.ContainsKey(e.PointerId))
+                {
+                    this.activeTouchPositions[e.PointerId] = e.Position;
+                }
+                else if (e.Phase is UiPointerPhase.Up or UiPointerPhase.Cancel)
+                {
+                    this.activeTouchPositions.Remove(e.PointerId);
+                }
+            }
+
+            SetFocusVisible(false);
+            if (e.Phase == UiPointerPhase.Wheel)
+            {
+                UiNode wheelTarget = RootNode.HitTest(e.Position);
+                return RoutePointerEventToAncestors(wheelTarget, e);
+            }
+
+            if (e.Kind == UiPointerKind.Mouse && e.Phase == UiPointerPhase.Move && !this.pointerCaptures.ContainsKey(pointer))
+            {
+                UpdateHover(RootNode.HitTest(e.Position));
+            }
+
+            if (e.Phase == UiPointerPhase.Down)
+            {
+                UiNode downTarget = RootNode.HitTest(e.Position);
+                if (downTarget == null)
+                {
+                    return false;
+                }
+
+                this.pointerCaptures[pointer] = downTarget;
+                UiScrollViewNode dragScrollView = FindDragScrollAncestor(downTarget);
+                if (e.Button == UiPointerButton.Primary && dragScrollView != null)
+                {
+                    dragScrollView.StopScrollMomentum();
+                    if (AllowsAncestorDragScroll(downTarget))
+                    {
+                        this.pendingDragScrolls[pointer] = new PendingDragScroll(dragScrollView, e.Position, e.TimestampSeconds);
+                    }
+                }
+
+                UiNode focusTarget = FindFocusableAncestor(downTarget);
+                if (focusTarget?.FocusOnPointerDown == true)
+                {
+                    SetFocus(focusTarget, false);
+                }
+
+                downTarget.NotifyPointerEvent(e);
+                return downTarget.OnPointerEvent(this, e);
+            }
+
+            if (this.pointerCaptures.TryGetValue(pointer, out UiNode capturedNode))
+            {
+                if (e.Phase == UiPointerPhase.Move && TryPromoteAncestorDragScroll(e, capturedNode, out UiNode promotedNode))
+                {
+                    capturedNode = promotedNode;
+                }
+
+                capturedNode.NotifyPointerEvent(e);
+                bool handled = capturedNode.OnPointerEvent(this, e);
+                if (e.Phase is UiPointerPhase.Up or UiPointerPhase.Cancel)
+                {
+                    this.pointerCaptures.Remove(pointer);
+                    this.pendingDragScrolls.Remove(pointer);
+                    if (e.Kind == UiPointerKind.Touch)
+                    {
+                        UpdateHover(null);
+                    }
+                }
+
+                return handled;
+            }
+
+            UiNode target = RootNode.HitTest(e.Position);
+            if (target == null)
+            {
+                return false;
+            }
+
+            target.NotifyPointerEvent(e);
+            return target.OnPointerEvent(this, e);
+        }
+
+        private bool RoutePointerEventToAncestors(UiNode target, UiPointerEvent e)
+        {
+            UiNode current = target;
+            while (current != null)
+            {
+                current.NotifyPointerEvent(e);
+                if (current.OnPointerEvent(this, e))
+                {
+                    return true;
+                }
+
+                current = current.Parent;
+            }
+
+            return false;
+        }
+
+        public void PointerExited(UiPointerKind kind)
+        {
+            if (kind == UiPointerKind.Mouse)
+            {
+                UpdateHover(null);
+            }
+        }
+
+        public void CancelAllPointers(UiPointerKind kind)
+        {
+            if (kind == UiPointerKind.Touch)
+            {
+                this.activeTouchPositions.Clear();
+            }
+
+            foreach (var (pointer, node) in this.pointerCaptures)
+            {
+                if (pointer.Kind != kind)
+                {
+                    continue;
+                }
+
+                this.pointerCaptures.Remove(pointer);
+                this.pendingDragScrolls.Remove(pointer);
+                UiPointerEvent cancelEvent = new(kind, pointer.Id, UiPoint.Zero, UiPoint.Zero, UiPointerButton.Primary, UiPointerPhase.Cancel, 0, pointer.Id == 0);
+                node.NotifyPointerEvent(cancelEvent);
+                node.OnPointerEvent(this, cancelEvent);
+            }
+
+            PointerExited(kind);
+        }
+
+        public bool HandleCommand(UiCommand command)
+        {
+            return HandleCommand(command, null);
+        }
+
+        internal bool HandleCommand(UiCommand command, UiNode navigationScope)
+        {
+            SetFocusVisible(true);
+            if (GetValidFocus()?.RouteCommand(this, command) == true)
+            {
+                return true;
+            }
+
+            switch (command)
+            {
+                case UiCommand.MoveLeft:
+                    return MoveFocus(UiDirection.Left, navigationScope);
+                case UiCommand.MoveRight:
+                    return MoveFocus(UiDirection.Right, navigationScope);
+                case UiCommand.MoveUp:
+                    return MoveFocus(UiDirection.Up, navigationScope);
+                case UiCommand.MoveDown:
+                    return MoveFocus(UiDirection.Down, navigationScope);
+                case UiCommand.MoveNext:
+                    return MoveFocus(UiDirection.Next, navigationScope);
+                case UiCommand.MovePrevious:
+                    return MoveFocus(UiDirection.Previous, navigationScope);
+                case UiCommand.Activate:
+                    return GetValidFocus()?.PressAndActivate(this) == true;
+                default:
+                    return RootNode.RouteCommand(this, command);
+            }
+        }
+
+        public bool HandleKeyDown(KeyCode key)
+        {
+            SetFocusVisible(true);
+            return (GetValidFocus() ?? RootNode).RouteKeyDown(this, key);
+        }
+
+        public bool HandleKeyUp(KeyCode key)
+        {
+            SetFocusVisible(true);
+            return (GetValidFocus() ?? RootNode).RouteKeyUp(this, key);
+        }
+
+        public bool HandleTextInput(TextCharacter character)
+        {
+            SetFocusVisible(true);
+            return (GetValidFocus() ?? RootNode).RouteTextInput(this, character);
+        }
+
+        internal UiNode GetValidFocus()
+        {
+            // Rebuilding a subtree can leave its previous focus in the router.
+            if (FocusedNode != null && !CanFocus(FocusedNode))
+            {
+                SetFocus(null);
+            }
+
+            return FocusedNode;
+        }
+
+        public bool CanFocus(UiNode node)
+        {
+            return IsFocusable(node) && IsInRootTree(node);
+        }
+
+        public void SetFocus(UiNode node)
+        {
+            SetFocus(node, true);
+        }
+
+        public void SetFocus(UiNode node, bool bringIntoView)
+        {
+            if (FocusedNode == node)
+            {
+                return;
+            }
+
+            FocusedNode?.SetFocused(false);
+            FocusedNode = CanFocus(node) ? node : null;
+            for (UiNavigationGroup group = FocusedNode?.Navigation.Group; group != null; group = group.Parent)
+            {
+                group.LastFocusedNode = FocusedNode;
+            }
+
+            FocusedNode?.SetFocused(true);
+            FocusedNode?.SetFocusVisible(this.focusVisible);
+            if (bringIntoView)
+            {
+                FocusedNode?.RouteDescendantFocused(this, FocusedNode);
+            }
+        }
+
+        public void SetFocusVisible(bool visible)
+        {
+            if (this.focusVisible == visible)
+            {
+                return;
+            }
+
+            this.focusVisible = visible;
+            FocusedNode?.SetFocusVisible(visible);
+        }
+
+        public bool FocusDefault()
+        {
+            return FocusDefault(GetActiveFocusScope() ?? RootNode);
+        }
+
+        public bool FocusDefault(UiNode scope)
+        {
+            UiNode firstFocusable = FindFirstFocusable(scope ?? RootNode);
+            if (firstFocusable == null)
+            {
+                return false;
+            }
+
+            SetFocus(firstFocusable);
+            return true;
+        }
+
+        private bool MoveFocus(UiDirection direction, UiNode navigationScope)
+        {
+            UiNode traversalRoot = navigationScope ?? GetActiveFocusScope() ?? RootNode;
+            UiNode explicitTarget = GetExplicitNavigationTarget(direction);
+            if (explicitTarget != null && CanFocusWithin(explicitTarget, traversalRoot))
+            {
+                SetFocus(RestoreNavigationGroupFocus(explicitTarget, traversalRoot));
+                return true;
+            }
+
+            UiNode target = direction is UiDirection.Next or UiDirection.Previous ? FindSequentialFocus(direction, traversalRoot) : FindSpatialFocus(direction, traversalRoot);
+            if (target == null)
+            {
+                return false;
+            }
+
+            SetFocus(direction is UiDirection.Next or UiDirection.Previous ? target : RestoreNavigationGroupFocus(target, traversalRoot));
+            return true;
+        }
+
+        private UiNode RestoreNavigationGroupFocus(UiNode target, UiNode traversalRoot)
+        {
+            UiNavigationGroup group = target.Navigation.Group;
+            // 从区域外进入时恢复整个区域的落点，区域内部跨行时只恢复目标行。
+            while (group?.Parent != null && !group.Parent.Contains(FocusedNode))
+            {
+                group = group.Parent;
+            }
+
+            UiNode remembered = group?.LastFocusedNode;
+            // 先由现有导航决定目标组，再恢复组内落点；逐项导航不使用记忆。
+            return group != null && !group.Contains(FocusedNode) && group.Contains(remembered) && CanFocusWithin(remembered, traversalRoot) ? remembered : target;
+        }
+
+        private UiNode GetExplicitNavigationTarget(UiDirection direction)
+        {
+            if (FocusedNode == null)
+            {
+                return null;
+            }
+
+            return direction switch
+            {
+                UiDirection.Left => FocusedNode.Navigation.Left,
+                UiDirection.Right => FocusedNode.Navigation.Right,
+                UiDirection.Up => FocusedNode.Navigation.Up,
+                UiDirection.Down => FocusedNode.Navigation.Down,
+                _ => null
+            };
+        }
+
+        private UiNode FindSequentialFocus(UiDirection direction, UiNode traversalRoot)
+        {
+            List<UiNode> focusableNodes = CollectFocusableNodes(traversalRoot);
+            if (focusableNodes.Count == 0)
+            {
+                return null;
+            }
+
+            int currentIndex = FocusedNode == null ? -1 : focusableNodes.IndexOf(FocusedNode);
+            int step = direction == UiDirection.Previous ? -1 : 1;
+            if (currentIndex < 0 && step < 0)
+            {
+                currentIndex = 0;
+            }
+
+            for (int i = 0; i < focusableNodes.Count; i++)
+            {
+                currentIndex = (currentIndex + step + focusableNodes.Count) % focusableNodes.Count;
+                UiNode candidate = focusableNodes[currentIndex];
+                if (candidate.Navigation.IsTabStop)
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
+        }
+
+        private UiNode FindSpatialFocus(UiDirection direction, UiNode traversalRoot)
+        {
+            if (FocusedNode == null)
+            {
+                return FindFirstFocusable(traversalRoot);
+            }
+
+            UiRect currentBounds = FocusedNode.GetAbsoluteBounds();
+            UiPoint currentCenter = currentBounds.Center;
+            UiNode bestNode = null;
+            float bestScore = float.MaxValue;
+            foreach (UiNode candidate in traversalRoot.EnumerateDepthFirst())
+            {
+                if (candidate == FocusedNode || !CanFocus(candidate))
+                {
+                    continue;
+                }
+
+                UiPoint candidateCenter = candidate.GetAbsoluteBounds().Center;
+                if (!IsInDirection(currentCenter, candidateCenter, direction))
+                {
+                    continue;
+                }
+
+                float primaryDistance = GetPrimaryDistance(currentCenter, candidateCenter, direction);
+                float crossDistance = GetCrossDistance(currentCenter, candidateCenter, direction);
+                float score = (primaryDistance * 1000f) + crossDistance;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    bestNode = candidate;
+                }
+            }
+
+            return bestNode;
+        }
+
+        private List<UiNode> CollectFocusableNodes(UiNode traversalRoot)
+        {
+            List<UiNode> focusableNodes = [];
+            foreach (UiNode node in traversalRoot.EnumerateDepthFirst())
+            {
+                if (CanFocus(node))
+                {
+                    focusableNodes.Add(node);
+                }
+            }
+
+            // 相同 TabIndex 保持节点树顺序，避免手柄肩键在大菜单中随机跳项。
+            return focusableNodes.OrderBy(node => node.Navigation.TabIndex).ToList();
+        }
+
+        private UiNode FindFirstFocusable(UiNode traversalRoot)
+        {
+            UiNode defaultFocus = traversalRoot.Navigation.DefaultFocus;
+            if (CanFocusWithin(defaultFocus, traversalRoot))
+            {
+                return defaultFocus;
+            }
+
+            UiNode bestNode = null;
+            int bestTabIndex = int.MaxValue;
+            foreach (UiNode node in traversalRoot.EnumerateDepthFirst())
+            {
+                if (CanFocus(node) && node.Navigation.IsTabStop && node.Navigation.TabIndex < bestTabIndex)
+                {
+                    bestNode = node;
+                    bestTabIndex = node.Navigation.TabIndex;
+                }
+            }
+
+            return bestNode;
+        }
+
+        private UiNode FindFocusableAncestor(UiNode node)
+        {
+            UiNode current = node;
+            while (current != null)
+            {
+                if (CanFocus(current))
+                {
+                    return current;
+                }
+
+                current = current.Parent;
+            }
+
+            return null;
+        }
+
+        private static UiScrollViewNode FindDragScrollAncestor(UiNode node)
+        {
+            UiNode current = node?.Parent;
+            while (current != null)
+            {
+                if (current is UiScrollViewNode scrollView && scrollView.CanStartPointerDragScroll())
+                {
+                    return scrollView;
+                }
+
+                current = current.Parent;
+            }
+
+            return null;
+        }
+
+        private static bool AllowsAncestorDragScroll(UiNode node)
+        {
+            return node is not UiSliderNode and not UiTextInputNode;
+        }
+
+        private bool TryPromoteAncestorDragScroll(UiPointerEvent e, UiNode capturedNode, out UiNode promotedNode)
+        {
+            promotedNode = capturedNode;
+            var pointer = (e.Kind, e.PointerId);
+            if (!this.pendingDragScrolls.TryGetValue(pointer, out PendingDragScroll pending) || pending.Active || !pending.ScrollView.CanStartPointerDragScroll() || !ShouldStartDragScroll(pending.ScrollView, pending.StartPosition, e.Position, e.Kind))
+            {
+                return false;
+            }
+
+            UiPointerEvent cancelEvent = new UiPointerEvent(e.Kind, e.PointerId, e.Position, e.PreviousPosition, e.Button, UiPointerPhase.Cancel, 0, e.IsPrimary)
+            {
+                TimestampSeconds = e.TimestampSeconds
+            };
+            capturedNode.NotifyPointerEvent(cancelEvent);
+            capturedNode.OnPointerEvent(this, cancelEvent);
+            pending.Active = true;
+            pending.ScrollView.BeginPointerDragScroll(e.PointerId, pending.StartPosition, pending.StartTimestampSeconds);
+            this.pointerCaptures[pointer] = pending.ScrollView;
+            promotedNode = pending.ScrollView;
+            return true;
+        }
+
+        private static bool ShouldStartDragScroll(UiScrollViewNode scrollView, UiPoint startPosition, UiPoint position, UiPointerKind pointerKind)
+        {
+            float deltaX = position.X - startPosition.X;
+            float deltaY = position.Y - startPosition.Y;
+            float absX = Math.Abs(deltaX);
+            float absY = Math.Abs(deltaY);
+            float configuredThreshold = pointerKind == UiPointerKind.Touch ? scrollView.TouchDragScrollThreshold : scrollView.DragScrollThreshold;
+            float threshold = Math.Max(1f, configuredThreshold);
+            bool canScrollX = scrollView.CanDragScrollX();
+            bool canScrollY = scrollView.CanDragScrollY();
+            if (canScrollY && absY >= threshold && (!canScrollX || absY >= absX))
+            {
+                return true;
+            }
+
+            return canScrollX && absX >= threshold && (!canScrollY || absX > absY);
+        }
+
+        private UiNode GetActiveFocusScope()
+        {
+            UiNode current = FocusedNode;
+            while (current != null)
+            {
+                if (current.Navigation.IsFocusScope && current.Navigation.TrapFocus)
+                {
+                    return current;
+                }
+
+                current = current.Parent;
+            }
+
+            return null;
+        }
+
+        private bool CanFocusWithin(UiNode node, UiNode traversalRoot)
+        {
+            return CanFocus(node) && traversalRoot.ContainsNode(node);
+        }
+
+        private bool IsInRootTree(UiNode node)
+        {
+            return RootNode.ContainsNode(node);
+        }
+
+        private static bool IsFocusable(UiNode node)
+        {
+            if (node is not { Visible: true, Enabled: true, Focusable: true })
+            {
+                return false;
+            }
+
+            UiNode current = node.Parent;
+            while (current != null)
+            {
+                if (!current.Visible || !current.Enabled)
+                {
+                    return false;
+                }
+
+                current = current.Parent;
+            }
+
+            return true;
+        }
+
+        private void UpdateHover(UiNode newHoveredNode)
+        {
+            if (this.hoveredNode == newHoveredNode)
+            {
+                return;
+            }
+
+            this.hoveredNode?.SetHovered(false);
+            this.hoveredNode = newHoveredNode;
+            this.hoveredNode?.SetHovered(true);
+        }
+
+        private static bool IsInDirection(UiPoint from, UiPoint to, UiDirection direction)
+        {
+            return direction switch
+            {
+                UiDirection.Left => to.X < from.X,
+                UiDirection.Right => to.X > from.X,
+                UiDirection.Up => to.Y < from.Y,
+                UiDirection.Down => to.Y > from.Y,
+                _ => false
+            };
+        }
+
+        private static float GetPrimaryDistance(UiPoint from, UiPoint to, UiDirection direction)
+        {
+            return direction switch
+            {
+                UiDirection.Left => from.X - to.X,
+                UiDirection.Right => to.X - from.X,
+                UiDirection.Up => from.Y - to.Y,
+                UiDirection.Down => to.Y - from.Y,
+                _ => 0f
+            };
+        }
+
+        private static float GetCrossDistance(UiPoint from, UiPoint to, UiDirection direction)
+        {
+            return direction is UiDirection.Left or UiDirection.Right ? Math.Abs(to.Y - from.Y) : Math.Abs(to.X - from.X);
+        }
+
+        private sealed class PendingDragScroll
+        {
+            public PendingDragScroll(UiScrollViewNode scrollView, UiPoint startPosition, double startTimestampSeconds)
+            {
+                ScrollView = scrollView;
+                StartPosition = startPosition;
+                StartTimestampSeconds = startTimestampSeconds;
+            }
+
+            public UiScrollViewNode ScrollView { get; }
+            public UiPoint StartPosition { get; }
+            public double StartTimestampSeconds { get; }
+            public bool Active { get; set; }
+        }
+    }
+}

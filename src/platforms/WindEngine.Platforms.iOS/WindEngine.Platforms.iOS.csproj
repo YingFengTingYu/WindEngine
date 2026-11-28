@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <Nullable>annotations</Nullable>
+        <TargetFramework>net10.0-ios</TargetFramework>
+        <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Metal/WindEngine.Metal.csproj" AdditionalProperties="WindEngineAppleTarget=net10.0-ios" />
+    </ItemGroup>
+    <ItemGroup>
+        <Compile Include="../AppleGameStorage.cs" Link="Platform/AppleGameStorage.cs" />
+    </ItemGroup>
+</Project>

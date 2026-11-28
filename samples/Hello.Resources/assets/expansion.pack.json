@@ -1,0 +1,13 @@
+{
+    "package": "expansion",
+    "namespace": "Hello.Resources",
+    "class": "ExpansionResources",
+    "resources": [
+        {
+            "id": "Chinese",
+            "group": "localization",
+            "type": "wind.localization",
+            "source": "expansion.zh-CN.txt"
+        }
+    ]
+}

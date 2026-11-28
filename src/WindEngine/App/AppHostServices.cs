@@ -1,0 +1,15 @@
+namespace WindEngine
+{
+    public sealed record AppHostServices(IGraphicsDriver Graphics, IInputSource Input, IRegistry Registry, Action<CursorRequest> SetCursor, ITextInputHandler TextInput, IAudioDevice Audio = null, MusicDecoderRegistry MusicDecoders = null, AppLoop Loop = null)
+    {
+        public SpeechPlatform Speech { get; init; } = SpeechPlatform.Unavailable;
+        public GameStorage Storage { get; init; }
+        public IVideoBackend VideoBackend { get; init; }
+
+        // Receives a path relative to the application's packaged assets (using '/' separators).
+        public Func<string, Stream> OpenResourceFile { get; init; }
+
+        /// <summary>Each call may run concurrently and returns an independently positioned read-only stream.</summary>
+        public bool ResourceFilesWorkerSafe { get; init; }
+    }
+}

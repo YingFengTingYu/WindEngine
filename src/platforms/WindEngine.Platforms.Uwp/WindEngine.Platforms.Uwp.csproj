@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+        <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+        <DisableRuntimeMarshalling>true</DisableRuntimeMarshalling>
+        <CsWinRTAotOptimizerEnabled>Auto</CsWinRTAotOptimizerEnabled>
+        <Nullable>annotations</Nullable>
+        <!-- This script is invoked by WindUwpPackage, never by NuGet installation. -->
+        <NoWarn>$(NoWarn);NU5110;NU5111</NoWarn>
+    </PropertyGroup>
+    <ItemGroup>
+        <None Update="buildTransitive/*;native/*" Pack="true" PackagePath="%(Identity)" />
+        <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Direct3D11/WindEngine.Direct3D11.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Direct3D12/WindEngine.Direct3D12.csproj" />
+    </ItemGroup>
+</Project>

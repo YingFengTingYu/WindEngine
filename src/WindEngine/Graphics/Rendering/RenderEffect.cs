@@ -1,0 +1,693 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.CompilerServices;
+
+namespace WindEngine
+{
+    public sealed class RenderEffectDefinition : IDisposable
+    {
+        internal event Action Disposing;
+        public bool IsDisposed { get; private set; }
+
+        public void Dispose()
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            Disposing?.Invoke();
+            Disposing = null;
+            IsDisposed = true;
+            Data = default;
+            WindFx = null;
+        }
+
+        public ReadOnlyMemory<byte> Data { get; private set; }
+        public string SourceFileName { get; private set; } = string.Empty;
+        public string DataFormat { get; private set; } = string.Empty;
+        public WindFxDocument WindFx { get; private set; }
+        public string LastError { get; private set; }
+
+        public bool LoadFromMemory(ReadOnlyMemory<byte> data, string sourceFileName = null, string dataFormat = "windfx")
+        {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            if (!WindFxDocument.TryRead(data, out WindFxDocument document, out string error))
+            {
+                LastError = error;
+                return false;
+            }
+
+            Data = data;
+            SourceFileName = sourceFileName ?? string.Empty;
+            DataFormat = NormalizeFormat(dataFormat);
+            WindFx = document;
+            LastError = null;
+            return true;
+        }
+
+        private static string NormalizeFormat(string format)
+        {
+            return (format ?? string.Empty).Trim().TrimStart('.').ToLowerInvariant();
+        }
+    }
+
+    public readonly struct RenderEffectRunHandle
+    {
+        internal RenderEffectRunHandle(RenderEffect owner, HRenderContext context, int generation)
+        {
+            Owner = owner;
+            Context = context;
+            Generation = generation;
+        }
+
+        internal RenderEffect Owner { get; }
+        internal int Generation { get; }
+        public HRenderContext Context { get; }
+    }
+
+    [InlineArray(Capacity)]
+    public struct RenderEffectParameterSnapshot
+    {
+        public const int Capacity = 64;
+        private float element;
+        internal RenderEffectParameterSnapshot(ReadOnlySpan<float> source)
+        {
+            if (source.Length > Capacity)
+            {
+                throw new ArgumentException($"Render-effect parameter snapshots support at most {Capacity} float constants.", nameof(source));
+            }
+
+            this = default;
+            source.CopyTo(this);
+        }
+    }
+
+    internal static class RenderEffectParameterLayout
+    {
+        public static int GetPackedConstantCount(IReadOnlyList<WindFxParameter> definitions)
+        {
+            int offset = 0;
+            foreach (WindFxParameter definition in definitions)
+            {
+                int componentCount = GetComponentCount(definition.Type);
+                if (componentCount == 0)
+                {
+                    continue;
+                }
+
+                int registerOffset = offset & 3;
+                if (componentCount > 4 || registerOffset + componentCount > 4)
+                {
+                    offset = (offset + 3) & ~3;
+                }
+
+                offset += componentCount;
+            }
+
+            return (offset + 3) & ~3;
+        }
+
+        public static int GetComponentCount(WindFxParameterType type)
+        {
+            return type switch
+            {
+                WindFxParameterType.Float or WindFxParameterType.Int => 1,
+                WindFxParameterType.Vector2 => 2,
+                WindFxParameterType.Vector3 => 3,
+                WindFxParameterType.Vector4 => 4,
+                WindFxParameterType.Matrix4x4 => 16,
+                _ => 0
+            };
+        }
+    }
+
+    public sealed class RenderEffectParameterBlock
+    {
+        private readonly Dictionary<string, ParameterBinding> bindings = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, float[]> values = new(StringComparer.Ordinal);
+        private readonly float[] constants;
+        internal RenderEffectParameterBlock(IReadOnlyList<WindFxParameter> definitions)
+        {
+            int offset = 0;
+            foreach (WindFxParameter definition in definitions)
+            {
+                int componentCount = RenderEffectParameterLayout.GetComponentCount(definition.Type);
+                if (componentCount == 0)
+                {
+                    continue;
+                }
+
+                int registerOffset = offset & 3;
+                if (componentCount > 4 || registerOffset + componentCount > 4)
+                {
+                    offset = (offset + 3) & ~3;
+                }
+
+                this.bindings[definition.Name] = new ParameterBinding(offset, componentCount);
+                offset += componentCount;
+            }
+
+            int constantCount = RenderEffectParameterLayout.GetPackedConstantCount(definitions);
+            if (constantCount > RenderEffectParameterSnapshot.Capacity)
+            {
+                throw new InvalidDataException($"Render effect declares {constantCount} float constants; the maximum is " + $"{RenderEffectParameterSnapshot.Capacity}.");
+            }
+
+            this.constants = new float[constantCount];
+            foreach (WindFxParameter definition in definitions)
+            {
+                if (definition.DefaultValue.Length > 0)
+                {
+                    SetParameter(definition.Name, definition.DefaultValue);
+                }
+            }
+        }
+
+        public IReadOnlyDictionary<string, float[]> Values => this.values;
+        public ReadOnlyMemory<float> Constants => this.constants;
+        internal int ConstantCount => this.constants.Length;
+
+        internal void SetParameter(string name, ReadOnlySpan<float> source)
+        {
+            int paddedLength = (source.Length + 3) & ~3;
+            if (!this.values.TryGetValue(name, out float[] destination) || destination.Length != paddedLength)
+            {
+                destination = new float[paddedLength];
+                this.values[name] = destination;
+            }
+
+            destination.AsSpan().Clear();
+            source.CopyTo(destination);
+            if (!this.bindings.TryGetValue(name, out ParameterBinding binding))
+            {
+                return;
+            }
+
+            Span<float> constantDestination = this.constants.AsSpan(binding.Offset, binding.ComponentCount);
+            constantDestination.Clear();
+            source[..Math.Min(source.Length, binding.ComponentCount)].CopyTo(constantDestination);
+        }
+
+        internal RenderEffectParameterSnapshot CreateSnapshot()
+        {
+            return new RenderEffectParameterSnapshot(this.constants);
+        }
+
+        private readonly record struct ParameterBinding(int Offset, int ComponentCount);
+    }
+
+    public abstract class RenderEffect : IDisposable
+    {
+        public abstract RenderDevice Device { get; }
+        public abstract RenderEffectDefinition Definition { get; }
+
+        public abstract void SetParameter(string parameterName, ReadOnlySpan<float> values);
+        public void SetFloat(string parameterName, float value)
+        {
+            SetParameter(parameterName, [value]);
+        }
+
+        public void SetInt(string parameterName, int value)
+        {
+            SetParameter(parameterName, [value]);
+        }
+
+        public void SetVector2(string parameterName, float x, float y)
+        {
+            SetParameter(parameterName, [x, y]);
+        }
+
+        public void SetVector3(string parameterName, float x, float y, float z)
+        {
+            SetParameter(parameterName, [x, y, z]);
+        }
+
+        public void SetVector4(string parameterName, float x, float y, float z, float w)
+        {
+            SetParameter(parameterName, [x, y, z, w]);
+        }
+
+        public void SetColor(string parameterName, Color color)
+        {
+            SetParameter(parameterName, [color.Red / 255f, color.Green / 255f, color.Blue / 255f, color.Alpha / 255f]);
+        }
+
+        public void SetVector3(string parameterName, ReadOnlySpan<float> value)
+        {
+            if (value.Length < 3)
+            {
+                throw new ArgumentException("A three-component vector is required.", nameof(value));
+            }
+
+            SetParameter(parameterName, [value[0], value[1], value[2], 1f]);
+        }
+
+        public void SetVector4(string parameterName, ReadOnlySpan<float> value)
+        {
+            if (value.Length < 4)
+            {
+                throw new ArgumentException("A four-component vector is required.", nameof(value));
+            }
+
+            SetParameter(parameterName, value[..4]);
+        }
+
+        public virtual void SetMatrix(string parameterName, ReadOnlySpan<float> value)
+        {
+            if (value.Length < 16)
+            {
+                throw new ArgumentException("A 4x4 matrix is required.", nameof(value));
+            }
+
+            SetParameter(parameterName, value[..16]);
+        }
+
+        public void SetMatrix(string parameterName, float m11, float m12, float m13, float m14, float m21, float m22, float m23, float m24, float m31, float m32, float m33, float m34, float m41, float m42, float m43, float m44)
+        {
+            SetParameter(parameterName, [m11, m12, m13, m14, m21, m22, m23, m24, m31, m32, m33, m34, m41, m42, m43, m44]);
+        }
+
+        public abstract int GetParameterBySemantic(uint semantic, Span<float> destination);
+        public abstract void SetCurrentTechnique(string name, bool checkValid = true);
+        public abstract string GetCurrentTechniqueName();
+        public int Begin(out RenderEffectRunHandle runHandle)
+        {
+            return Begin(out runHandle, Device.GetCurrentContext());
+        }
+
+        public abstract int Begin(out RenderEffectRunHandle runHandle, HRenderContext renderContext);
+        public abstract void BeginPass(RenderEffectRunHandle runHandle, int pass);
+        public abstract void EndPass(RenderEffectRunHandle runHandle, int pass);
+        public abstract void End(RenderEffectRunHandle runHandle);
+        public abstract bool PassUsesVertexShader(int pass);
+        public abstract bool PassUsesPixelShader(int pass);
+        public abstract void Dispose();
+    }
+
+    public sealed class RenderEffectAutoState : IDisposable
+    {
+        private RenderEffect effect;
+        private RenderEffectRunHandle runHandle;
+        private int passCount;
+        private int currentPass;
+        private bool disposed;
+        public RenderEffectAutoState(Graphics graphics = null, RenderEffect effect = null, int defaultPassCount = 1)
+        {
+            Start(graphics, effect, defaultPassCount);
+        }
+
+        public bool IsDone => this.currentPass >= this.passCount;
+        public bool PassUsesVertexShader => this.effect?.PassUsesVertexShader(this.currentPass) == true;
+        public bool PassUsesPixelShader => this.effect?.PassUsesPixelShader(this.currentPass) == true;
+
+        public void Reset(Graphics graphics = null, RenderEffect newEffect = null, int defaultPassCount = 1)
+        {
+            ThrowIfDisposed();
+            Finish();
+            Start(graphics, newEffect, defaultPassCount);
+        }
+
+        public bool NextPass()
+        {
+            ThrowIfDisposed();
+            if (this.effect != null && this.currentPass < this.passCount)
+            {
+                this.effect.EndPass(this.runHandle, this.currentPass);
+            }
+
+            this.currentPass++;
+            if (this.effect != null && this.currentPass < this.passCount)
+            {
+                this.effect.BeginPass(this.runHandle, this.currentPass);
+            }
+
+            return !IsDone;
+        }
+
+        public void Dispose()
+        {
+            if (this.disposed)
+            {
+                return;
+            }
+
+            Finish();
+            this.disposed = true;
+        }
+
+        private void Start(Graphics graphics, RenderEffect newEffect, int defaultPassCount)
+        {
+            if (defaultPassCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(defaultPassCount));
+            }
+
+            this.effect = newEffect;
+            this.currentPass = 0;
+            if (this.effect == null)
+            {
+                this.passCount = defaultPassCount;
+                return;
+            }
+
+            this.passCount = graphics == null ? this.effect.Begin(out this.runHandle) : this.effect.Begin(out this.runHandle, graphics.RenderContext);
+            if (this.currentPass < this.passCount)
+            {
+                this.effect.BeginPass(this.runHandle, this.currentPass);
+            }
+        }
+
+        private void Finish()
+        {
+            if (this.effect != null && this.currentPass < this.passCount)
+            {
+                this.effect.EndPass(this.runHandle, this.currentPass);
+            }
+
+            if (this.effect != null)
+            {
+                this.effect.End(this.runHandle);
+            }
+
+            this.effect = null;
+            this.runHandle = default;
+            this.passCount = 0;
+            this.currentPass = 0;
+        }
+
+        private void ThrowIfDisposed()
+        {
+            ObjectDisposedException.ThrowIf(this.disposed, this);
+        }
+    }
+
+    public abstract class RenderEffectPass : IDisposable
+    {
+        protected RenderEffectPass(WindFxPass definition, WindFxShader vertexShader, WindFxShader pixelShader)
+        {
+            Definition = definition;
+            VertexShader = vertexShader;
+            PixelShader = pixelShader;
+        }
+
+        public WindFxPass Definition { get; }
+        public WindFxShader VertexShader { get; }
+        public WindFxShader PixelShader { get; }
+        public abstract bool IsValid { get; }
+
+        internal void Begin(RenderDevice device, HRenderContext context, RenderEffectParameterBlock parameters)
+        {
+            ParameterConstantCount = parameters.ConstantCount;
+            OnBegin(device, context, parameters);
+        }
+
+        public int ParameterConstantCount { get; private set; }
+
+        internal void UpdateParameters(RenderEffectParameterBlock parameters)
+        {
+            OnUpdateParameters(parameters);
+        }
+
+        internal void End(RenderDevice device, HRenderContext context)
+        {
+            OnEnd(device, context);
+        }
+
+        protected abstract void OnBegin(RenderDevice device, HRenderContext context, RenderEffectParameterBlock parameters);
+        protected virtual void OnUpdateParameters(RenderEffectParameterBlock parameters)
+        {
+        }
+
+        protected virtual void OnEnd(RenderDevice device, HRenderContext context)
+        {
+        }
+
+        public virtual void Dispose()
+        {
+        }
+    }
+
+    internal sealed class WindFxRenderEffect : RenderEffect
+    {
+        private readonly RenderDevice device;
+        private readonly RenderEffectDefinition definition;
+        private readonly List<CompiledTechnique> techniques = [];
+        private readonly RenderEffectParameterBlock parameters;
+        private CompiledTechnique currentTechnique;
+        private RenderEffectPass activePass;
+        private int activeRunGeneration;
+        private int nextRunGeneration;
+        private bool passActive;
+        private bool disposed;
+        public WindFxRenderEffect(RenderDevice device, RenderEffectDefinition definition)
+        {
+            this.device = device ?? throw new ArgumentNullException(nameof(device));
+            this.definition = definition ?? throw new ArgumentNullException(nameof(definition));
+            if (definition.WindFx == null)
+            {
+                throw new InvalidOperationException("The render effect definition has not been loaded.");
+            }
+
+            this.parameters = new RenderEffectParameterBlock(definition.WindFx.Parameters);
+            foreach (WindFxTechnique technique in definition.WindFx.Techniques)
+            {
+                List<RenderEffectPass> passes = [];
+                bool isValid = true;
+                foreach (WindFxPass pass in technique.Passes)
+                {
+                    RenderEffectPass compiledPass = device.CompileRenderEffectPass(pass);
+                    passes.Add(compiledPass);
+                    isValid &= compiledPass.IsValid;
+                }
+
+                this.techniques.Add(new CompiledTechnique(technique, passes, isValid));
+            }
+
+            SetCurrentTechnique("Default");
+            definition.Disposing += Dispose;
+        }
+
+        public override RenderDevice Device => this.device;
+        public override RenderEffectDefinition Definition => this.definition;
+
+        public override void SetParameter(string parameterName, ReadOnlySpan<float> values)
+        {
+            ThrowIfDisposed();
+            ArgumentException.ThrowIfNullOrWhiteSpace(parameterName);
+            this.parameters.SetParameter(parameterName, values);
+            this.activePass?.UpdateParameters(this.parameters);
+        }
+
+        public override int GetParameterBySemantic(uint semantic, Span<float> destination)
+        {
+            return this.device.GetRenderEffectParameterBySemantic(semantic, destination);
+        }
+
+        public override void SetCurrentTechnique(string name, bool checkValid = true)
+        {
+            ThrowIfDisposed();
+            if (this.activeRunGeneration != 0)
+            {
+                throw new InvalidOperationException("The technique cannot change while the effect is running.");
+            }
+
+            if (this.currentTechnique != null && this.currentTechnique.IsValid && string.Equals(this.currentTechnique.Definition.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            CompiledTechnique selected = FindTechnique(name);
+            if (!checkValid)
+            {
+                this.currentTechnique = selected;
+                return;
+            }
+
+            if (selected?.IsValid == true)
+            {
+                this.currentTechnique = selected;
+                return;
+            }
+
+            HashSet<string> visited = new(StringComparer.OrdinalIgnoreCase);
+            while (selected != null && !selected.IsValid && visited.Add(selected.Definition.Name))
+            {
+                string fallback = selected.Definition.Fallback;
+                selected = string.IsNullOrWhiteSpace(fallback) ? null : FindTechnique(fallback);
+            }
+
+            this.currentTechnique = selected?.IsValid == true ? selected : null;
+        }
+
+        public override string GetCurrentTechniqueName()
+        {
+            return this.currentTechnique?.Definition.Name ?? string.Empty;
+        }
+
+        public override int Begin(out RenderEffectRunHandle runHandle, HRenderContext renderContext)
+        {
+            ThrowIfDisposed();
+            if (this.activeRunGeneration != 0)
+            {
+                throw new InvalidOperationException("The render effect is already running.");
+            }
+
+            this.device.SetCurrentContext(renderContext);
+            int generation = unchecked(++this.nextRunGeneration);
+            if (generation == 0)
+            {
+                generation = unchecked(++this.nextRunGeneration);
+            }
+
+            runHandle = new RenderEffectRunHandle(this, renderContext, generation);
+            this.activeRunGeneration = generation;
+            return this.currentTechnique?.Passes.Count ?? 1;
+        }
+
+        public override void BeginPass(RenderEffectRunHandle runHandle, int pass)
+        {
+            ValidateRunHandle(runHandle);
+            if (this.passActive)
+            {
+                throw new InvalidOperationException("A render effect pass is already active.");
+            }
+
+            this.device.SetCurrentContext(runHandle.Context);
+            this.device.PushState();
+            this.passActive = true;
+            if (this.currentTechnique == null)
+            {
+                return;
+            }
+
+            if ((uint)pass >= (uint)this.currentTechnique.Passes.Count)
+            {
+                this.passActive = false;
+                this.device.PopState();
+                throw new ArgumentOutOfRangeException(nameof(pass));
+            }
+
+            this.activePass = this.currentTechnique.Passes[pass];
+            try
+            {
+                this.activePass.Begin(this.device, runHandle.Context, this.parameters);
+            }
+            catch
+            {
+                this.activePass = null;
+                this.passActive = false;
+                this.device.PopState();
+                throw;
+            }
+        }
+
+        public override void EndPass(RenderEffectRunHandle runHandle, int pass)
+        {
+            ValidateRunHandle(runHandle);
+            if (!this.passActive)
+            {
+                throw new InvalidOperationException("No render effect pass is active.");
+            }
+
+            this.device.SetCurrentContext(runHandle.Context);
+            try
+            {
+                this.activePass?.End(this.device, runHandle.Context);
+            }
+            finally
+            {
+                this.activePass = null;
+                this.passActive = false;
+                this.device.PopState();
+            }
+        }
+
+        public override void End(RenderEffectRunHandle runHandle)
+        {
+            ValidateRunHandle(runHandle);
+            if (this.passActive)
+            {
+                throw new InvalidOperationException("EndPass must be called before End.");
+            }
+
+            this.device.SetCurrentContext(runHandle.Context);
+            this.activeRunGeneration = 0;
+        }
+
+        public override bool PassUsesVertexShader(int pass)
+        {
+            return GetPass(pass)?.VertexShader != null;
+        }
+
+        public override bool PassUsesPixelShader(int pass)
+        {
+            return GetPass(pass)?.PixelShader != null;
+        }
+
+        public override void Dispose()
+        {
+            if (this.disposed)
+            {
+                return;
+            }
+
+            if (this.activeRunGeneration != 0)
+            {
+                throw new InvalidOperationException("A running render effect cannot be disposed.");
+            }
+
+            this.disposed = true;
+            this.definition.Disposing -= Dispose;
+            foreach (CompiledTechnique technique in this.techniques)
+            {
+                foreach (RenderEffectPass pass in technique.Passes)
+                {
+                    pass.Dispose();
+                }
+            }
+
+            this.device.ReleaseRenderEffect(this.definition, this);
+        }
+
+        private CompiledTechnique FindTechnique(string name)
+        {
+            foreach (CompiledTechnique technique in this.techniques)
+            {
+                if (string.Equals(technique.Definition.Name, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return technique;
+                }
+            }
+
+            return null;
+        }
+
+        private RenderEffectPass GetPass(int pass)
+        {
+            if (this.currentTechnique == null || (uint)pass >= (uint)this.currentTechnique.Passes.Count)
+            {
+                return null;
+            }
+
+            return this.currentTechnique.Passes[pass];
+        }
+
+        private void ValidateRunHandle(RenderEffectRunHandle runHandle)
+        {
+            ThrowIfDisposed();
+            if (!ReferenceEquals(runHandle.Owner, this) || runHandle.Generation == 0 || runHandle.Generation != this.activeRunGeneration)
+            {
+                throw new ArgumentException("The render effect run handle is not active.", nameof(runHandle));
+            }
+        }
+
+        private void ThrowIfDisposed()
+        {
+            ObjectDisposedException.ThrowIf(this.disposed, this);
+        }
+
+        private sealed record CompiledTechnique(WindFxTechnique Definition, IReadOnlyList<RenderEffectPass> Passes, bool IsValid);
+    }
+}

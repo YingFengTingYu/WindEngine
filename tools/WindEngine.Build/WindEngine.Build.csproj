@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+        <Description>CoreCLR resource build pipeline and MSBuild integration for WindEngine.</Description>
+        <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);WindEnginePackBuildTool</TargetsForTfmSpecificContentInPackage>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../WindEngine.Pack/WindEngine.Pack.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+        <None Update="templates/WindResourcePackage.props" Pack="true" PackagePath="templates/WindResourcePackage.props" />
+        <None Update="buildTransitive/*" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
+    </ItemGroup>
+    <Target Name="WindEnginePackBuildTool">
+        <MSBuild Projects="../WindEngine.Pack/WindEngine.Pack.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);TargetFramework=net10.0">
+            <Output TaskParameter="TargetOutputs" ItemName="_WindPackAssembly" />
+        </MSBuild>
+        <PropertyGroup>
+            <_WindPackDirectory>@(_WindPackAssembly->'%(RootDir)%(Directory)')</_WindPackDirectory>
+        </PropertyGroup>
+        <ItemGroup>
+            <TfmSpecificPackageFile Include="$(_WindPackDirectory)**/*" Exclude="$(_WindPackDirectory)**/*.pdb;$(_WindPackDirectory)publish/**/*;$(_WindPackDirectory)licenses/**/*">
+                <PackagePath>tools/windpack/%(RecursiveDir)%(Filename)%(Extension)</PackagePath>
+            </TfmSpecificPackageFile>
+        </ItemGroup>
+    </Target>
+</Project>

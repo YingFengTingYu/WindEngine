@@ -1,0 +1,359 @@
+using WindEngine;
+using System.Diagnostics;
+using Windows.ApplicationModel;
+using Windows.ApplicationModel.Activation;
+using Windows.ApplicationModel.Core;
+using Windows.Foundation;
+using Windows.Graphics.Display;
+using Windows.Storage;
+using Windows.UI.Core;
+using Windows.UI.ViewManagement;
+
+namespace WindEngine.Platforms.Uwp
+{
+    public sealed partial class UwpHost : IFrameworkView, IGraphicsDriverHost
+    {
+        private CoreWindow window = null!;
+        private ApplicationView view = null!;
+        private DisplayInformation display = null!;
+        private CoreApplicationView applicationView = null!;
+        private UwpInput input = null!;
+        private App? runtime;
+        private AppLoop loop = null!;
+        private UwpAudio? audio;
+        private UwpGraphics? renderer;
+        private bool visible;
+        private bool focused;
+        private bool suspended;
+        private bool closed;
+        private bool exiting;
+        private bool sizeChanged = true;
+        private bool checkSize = true;
+        private RenderDisplayOrientation interfaceOrientation = RenderDisplayOrientation.LandscapeLeft;
+        private readonly Func<AppHostServices, App> createApp;
+        private readonly UwpHostOptions options;
+        private readonly UwpGraphicsDrivers drivers;
+        private readonly MusicDecoderRegistry musicDecoders;
+        private readonly GameStorage storage;
+        public IRegistry Registry { get; }
+
+        public UwpHost(Func<AppHostServices, App> createApp, UwpHostOptions options = null, UwpGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        {
+            this.createApp = createApp ?? throw new ArgumentNullException(nameof(createApp));
+            this.options = options ?? new UwpHostOptions();
+            this.drivers = drivers ?? UwpGraphicsDrivers.CreateDefault();
+            this.musicDecoders = musicDecoders;
+            var data = ApplicationData.Current;
+            storage = GameStorage.FromRoots(data.LocalFolder.Path, data.LocalCacheFolder.Path, data.LocalCacheFolder.Path);
+            Registry = registry ?? new UserDataRegistry(storage.UserData, new UwpRegistry(data.LocalSettings));
+        }
+
+        public bool IsActive => visible && focused && !suspended;
+        public bool SupportsThreads => true;
+        public RenderDisplayOrientation CurrentOrientation => interfaceOrientation switch
+        {
+            RenderDisplayOrientation.Portrait => RenderDisplayOrientation.Portrait,
+            RenderDisplayOrientation.PortraitDown => RenderDisplayOrientation.PortraitDown,
+            RenderDisplayOrientation.LandscapeRight => RenderDisplayOrientation.LandscapeRight,
+            _ => RenderDisplayOrientation.LandscapeLeft
+        };
+        public nint WindowHandle => 0;
+        public bool IsRenderThread => loop.CheckAccess();
+        public bool IsFullScreen => view.IsFullScreenMode;
+        public int BackBufferWidth { get; private set; } = 1;
+        public int BackBufferHeight { get; private set; } = 1;
+        public int DisplayWidth => display.ScreenWidthInRawPixels > 0 ? (int)display.ScreenWidthInRawPixels : BackBufferWidth;
+        public int DisplayHeight => display.ScreenHeightInRawPixels > 0 ? (int)display.ScreenHeightInRawPixels : BackBufferHeight;
+        public double Scale => display.LogicalDpi / 96.0;
+
+        public void Initialize(CoreApplicationView appView)
+        {
+            loop = new AppLoop(WakeLoop);
+            applicationView = appView;
+            appView.Activated += OnActivated;
+            CoreApplication.Suspending += OnSuspending;
+            CoreApplication.Resuming += OnResuming;
+        }
+
+        public void SetWindow(CoreWindow coreWindow)
+        {
+            window = coreWindow;
+            view = ApplicationView.GetForCurrentView();
+            display = DisplayInformation.GetForCurrentView();
+            input = new UwpInput(window, () => Scale);
+            visible = window.Visible;
+            window.Activated += OnWindowActivated;
+            window.VisibilityChanged += OnVisibilityChanged;
+            window.Closed += OnClosed;
+            window.SizeChanged += OnSizeChanged;
+            display.DpiChanged += OnDisplayChanged;
+            display.OrientationChanged += OnDisplayChanged;
+        }
+
+        public void Load(string entryPoint)
+        {
+        }
+
+        public void Run()
+        {
+            while (!visible && !closed)
+            {
+                window.Dispatcher.ProcessEvents(CoreProcessEventsOption.ProcessOneAndAllPending);
+            }
+
+            if (closed)
+            {
+                return;
+            }
+
+            try
+            {
+                UpdateSize();
+                renderer = drivers.Create(options.Backend, Registry, this, window);
+                view.Title = options.Title;
+                if (options.EnableAudio)
+                {
+                    audio = new UwpAudio();
+                    Task.Run(audio.Start).GetAwaiter().GetResult();
+                    audio.SetActive(visible && !suspended);
+                }
+
+                runtime = createApp(new AppHostServices(renderer.Driver, input, Registry, SetCursor, input, audio, musicDecoders, loop) { Storage = storage });
+                runtime.Resize(BackBufferWidth, BackBufferHeight, options.Width, options.Height);
+                runtime.Initialize();
+                RunFrames();
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, Uninitialize);
+            }
+        }
+
+        private bool uninitialized;
+        public void Uninitialize()
+        {
+            if (uninitialized)
+            {
+                return;
+            }
+
+            uninitialized = true;
+            applicationView.Activated -= OnActivated;
+            CoreApplication.Suspending -= OnSuspending;
+            CoreApplication.Resuming -= OnResuming;
+            if (window != null)
+            {
+                window.Activated -= OnWindowActivated;
+                window.VisibilityChanged -= OnVisibilityChanged;
+                window.Closed -= OnClosed;
+                window.SizeChanged -= OnSizeChanged;
+            }
+
+            if (display != null)
+            {
+                display.DpiChanged -= OnDisplayChanged;
+                display.OrientationChanged -= OnDisplayChanged;
+            }
+
+            DisposalBatch cleanup = new();
+            cleanup.Dispose(runtime);
+            cleanup.Dispose(loop);
+            cleanup.Dispose(input);
+            cleanup.Dispose(renderer);
+            cleanup.Dispose(audio);
+            cleanup.ThrowIfFailed("UWP host cleanup failed.");
+        }
+
+        public void ExitGame()
+        {
+            exiting = true;
+        }
+
+        public void CompensateForSlowUpdate()
+        {
+        }
+
+        public void InvokeOnRenderThread(Action action)
+        {
+            InvokeOnRenderThread(() =>
+            {
+                action();
+                return true;
+            });
+        }
+
+        public T InvokeOnRenderThread<T>(Func<T> action)
+        {
+            return loop.Invoke(action);
+        }
+
+        private void WakeLoop()
+        {
+            if (window == null || uninitialized)
+            {
+                return;
+            }
+
+            _ = window.Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                if (!uninitialized)
+                {
+                    loop.Pump();
+                }
+            });
+        }
+
+        private void SetCursor(CursorRequest request)
+        {
+            window.PointerCursor = new CoreCursor(request.Type switch
+            {
+                MouseCursorType.Link => CoreCursorType.Hand,
+                MouseCursorType.Text => CoreCursorType.IBeam,
+                _ => CoreCursorType.Arrow
+            }, 0);
+        }
+
+        public void SetPreferredWindowSize(int width, int height)
+        {
+            if (!IsFullScreen && width > 0 && height > 0)
+            {
+                view.TryResizeView(new Size(width / Scale, height / Scale));
+            }
+
+            sizeChanged = true;
+            checkSize = true;
+        }
+
+        public void SetFullScreen(bool fullScreen)
+        {
+            if (fullScreen && !IsFullScreen)
+            {
+                view.TryEnterFullScreenMode();
+            }
+            else if (!fullScreen && IsFullScreen)
+            {
+                view.ExitFullScreenMode();
+            }
+
+            checkSize = true;
+            sizeChanged = true;
+        }
+
+        public void ToggleFullScreen() => SetFullScreen(!IsFullScreen);
+        private void RunFrames()
+        {
+            long lastFrame = Stopwatch.GetTimestamp();
+            while (!closed && !exiting && !runtime.ExitRequested)
+            {
+                loop.Pump();
+                if (!visible || suspended)
+                {
+                    window.Dispatcher.ProcessEvents(CoreProcessEventsOption.ProcessOneAndAllPending);
+                    lastFrame = Stopwatch.GetTimestamp();
+                    continue;
+                }
+
+                window.Dispatcher.ProcessEvents(CoreProcessEventsOption.ProcessAllIfPresent);
+                if (closed || !visible || suspended)
+                {
+                    continue;
+                }
+
+                if (checkSize)
+                {
+                    UpdateSize();
+                }
+
+                if (sizeChanged)
+                {
+                    runtime.Resize(BackBufferWidth, BackBufferHeight, options.Width, options.Height);
+                    sizeChanged = false;
+                }
+
+                long now = Stopwatch.GetTimestamp();
+                double elapsed = Stopwatch.GetElapsedTime(lastFrame, now).TotalSeconds;
+                lastFrame = now;
+                runtime.SetActive(IsActive);
+                runtime.Tick(TimeSpan.FromSeconds(Math.Max(0, elapsed)));
+                renderer.Present();
+            }
+
+            Registry.Flush();
+        }
+
+        private void UpdateSize()
+        {
+            checkSize = false;
+            // CoreWindow supplies bounds and pointer coordinates in the current display orientation.
+            RenderDisplayOrientation orientation = display.CurrentOrientation switch
+            {
+                DisplayOrientations.Portrait => RenderDisplayOrientation.Portrait,
+                DisplayOrientations.PortraitFlipped => RenderDisplayOrientation.PortraitDown,
+                DisplayOrientations.LandscapeFlipped => RenderDisplayOrientation.LandscapeRight,
+                _ => RenderDisplayOrientation.LandscapeLeft
+            };
+            if (orientation != interfaceOrientation)
+            {
+                interfaceOrientation = orientation;
+                input.Reset();
+            }
+
+            Windows.Foundation.Rect bounds = window.Bounds;
+            int width = Math.Max(1, (int)Math.Round(bounds.Width * Scale));
+            int height = Math.Max(1, (int)Math.Round(bounds.Height * Scale));
+            if (width != BackBufferWidth || height != BackBufferHeight)
+            {
+                BackBufferWidth = width;
+                BackBufferHeight = height;
+                renderer?.Resize();
+                sizeChanged = true;
+            }
+        }
+
+        private void OnActivated(CoreApplicationView sender, IActivatedEventArgs args)
+        {
+            window.Activate();
+            visible = window.Visible;
+        }
+
+        private void OnClosed(CoreWindow sender, CoreWindowEventArgs args) => closed = true;
+        private void OnSizeChanged(CoreWindow sender, WindowSizeChangedEventArgs args) => checkSize = true;
+        private void OnDisplayChanged(DisplayInformation sender, object args) => checkSize = true;
+        private void OnWindowActivated(CoreWindow sender, WindowActivatedEventArgs args)
+        {
+            focused = args.WindowActivationState != CoreWindowActivationState.Deactivated;
+            ApplyActiveState();
+        }
+
+        private void OnVisibilityChanged(CoreWindow sender, VisibilityChangedEventArgs args)
+        {
+            visible = args.Visible;
+            ApplyActiveState();
+        }
+
+        private void OnSuspending(object? sender, SuspendingEventArgs args)
+        {
+            suspended = true;
+            ApplyActiveState();
+            Registry.Flush();
+        }
+
+        private void OnResuming(object? sender, object args)
+        {
+            suspended = false;
+            checkSize = true;
+            ApplyActiveState();
+        }
+
+        private void ApplyActiveState()
+        {
+            if (!IsActive)
+            {
+                input.Reset();
+            }
+
+            runtime?.SetActive(IsActive);
+            audio?.SetActive(visible && !suspended);
+        }
+    }
+}

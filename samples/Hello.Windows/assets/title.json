@@ -1,0 +1,22 @@
+{
+    "font": "Symbols",
+    "layers": [
+        {
+            "name": "shadow",
+            "offset": [
+                2,
+                2
+            ],
+            "color": [
+                0,
+                0,
+                0,
+                180
+            ]
+        },
+        {
+            "name": "text"
+        }
+    ],
+    "layout_layer": "text"
+}

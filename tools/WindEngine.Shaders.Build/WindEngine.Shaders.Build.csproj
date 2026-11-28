@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <PublishAot>false</PublishAot>
+        <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj" />
+        <PackageReference Include="Microsoft.Direct3D.DXC" Version="1.9.2609.5" GeneratePathProperty="true" />
+        <PackageReference Include="Slangc.NET" Version="2026.19.0" GeneratePathProperty="true" />
+        <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
+    </ItemGroup>
+    <ItemGroup>
+        <EmbeddedResource Include="native/win-x64/uam.exe" LogicalName="WindEngine.WindFX.uam.exe" />
+        <Content Include="native/win-x64/Hlslcc.exe" Link="Hlslcc.exe" Pack="true" PackagePath="tools/win-x64/Hlslcc.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        <None Include="buildTransitive/*" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
+    </ItemGroup>
+    <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+        <Content Include="$(PkgMicrosoft_Direct3D_DXC)/build/native/bin/x64/dxcompiler.dll;$(PkgMicrosoft_Direct3D_DXC)/build/native/bin/x64/dxil.dll" Link="%(Filename)%(Extension)" Pack="true" PackagePath="tools/win-x64/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        <Content Include="$(PkgSlangc_NET)/runtimes/win-x64/native/slang-glslang.dll" Link="slang-glslang.dll" Pack="true" PackagePath="tools/win-x64/slang-glslang.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+</Project>

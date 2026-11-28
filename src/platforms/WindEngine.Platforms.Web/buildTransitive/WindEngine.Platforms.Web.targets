@@ -1,0 +1,51 @@
+<Project>
+    <PropertyGroup>
+        <EmccInitialHeapSize Condition="'$(EmccInitialHeapSize)' == ''">67108864</EmccInitialHeapSize>
+        <WindEngineWebAssetsDirectory Condition="'$(WindEngineWebAssetsDirectory)' == ''">$(MSBuildProjectDirectory)/wwwroot/wind</WindEngineWebAssetsDirectory>
+    </PropertyGroup>
+    <ItemGroup>
+        <_WindWebAsset Include="$(MSBuildThisFileDirectory)../web/**/*" />
+        <DirectPInvoke Include="libSystem.IO.Compression.Native" Condition="'$(RuntimeIdentifier)' == 'browser-wasm' and '$(Configuration)' == 'Release'" />
+    </ItemGroup>
+    <Target Name="WindEngineCopyWebAssets" AfterTargets="Build">
+        <Copy SourceFiles="@(_WindWebAsset)" DestinationFiles="@(_WindWebAsset-&gt;'$(WindEngineWebAssetsDirectory)/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    </Target>
+    <UsingTask TaskName="WindWriteCatalogList" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+        <ParameterGroup>
+            <Destination ParameterType="System.String" Required="true" />
+            <Names ParameterType="System.String[]" />
+        </ParameterGroup>
+        <Task>
+            <Using Namespace="System.IO" />
+            <Using Namespace="System.Text" />
+            <Code Type="Fragment" Language="cs"><![CDATA[
+                using (var writer = new BinaryWriter(File.Create(Destination))) {
+                    writer.Write(Encoding.ASCII.GetBytes("WindLst2"));
+                    foreach (string name in Names ?? Array.Empty<string>()) {
+                        if (name.Length == 0 || name.Length > 240 || name.Any(c => c > 127))
+                            throw new InvalidDataException("Invalid catalog filename.");
+                        writer.Write((byte)name.Length);
+                        writer.Write(Encoding.ASCII.GetBytes(name));
+                    }
+                }
+            ]]></Code>
+        </Task>
+    </UsingTask>
+    <Target Name="WindEngineCopyWebBundles" AfterTargets="WindEngineCopyWebAssets" DependsOnTargets="WindEngineCollectAssetFiles" Condition="'$(RuntimeIdentifier)' == 'browser-wasm'">
+        <ItemGroup>
+            <_WindWebNotice Include="@(AllItemsFullPathWithTargetPath->Distinct())" Condition="$([System.String]::Copy('%(AllItemsFullPathWithTargetPath.TargetPath)').Replace('\', '/').StartsWith('licenses/'))" />
+        </ItemGroup>
+        <Copy SourceFiles="@(_WindWebNotice)" DestinationFiles="@(_WindWebNotice->'$(WindEngineWebAssetsDirectory)/%(TargetPath)')" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="@(_WindAssetFile)" DestinationFiles="@(_WindAssetFile->'$(WindEngineWebAssetsDirectory)/%(TargetPath)')" SkipUnchangedFiles="true" />
+        <ItemGroup>
+            <_WindWebCatalog Include="@(_WindAssetFile)" Condition="'%(_WindAssetFile.Extension)' == '.catalog'" />
+        </ItemGroup>
+        <WindWriteCatalogList Destination="$(WindEngineWebAssetsDirectory)/wind-assets/catalogs.list" Names="@(_WindWebCatalog->'%(Filename)%(Extension)')" />
+    </Target>
+    <Target Name="WindEngineBrowserCompression" BeforeTargets="LinkNativeLlvm" Condition="'$(RuntimeIdentifier)' == 'browser-wasm' and '$(Configuration)' == 'Release'">
+        <ItemGroup>
+            <NativeLibrary Include="$(IlcFrameworkNativePath)libSystem.IO.Compression.Native.a" />
+            <NativeLibrary Include="$(IlcFrameworkNativePath)libz.a" />
+        </ItemGroup>
+    </Target>
+</Project>

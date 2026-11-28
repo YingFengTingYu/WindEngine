@@ -1,0 +1,57 @@
+{
+    "sourceCommit": "6474ad53e2fcd252d73cec4f4e785436e281bf36",
+    "files": [
+        {
+            "path": "src/clients/native/OpenHarmony/Lawn.OpenHarmony/Rendering/OpenHarmonyVulkanSupport.cs",
+            "sha256": "4721388c2226ad97217a5d213bae64cab0d9d89fa56478d4ab9bc1c4ff64f625"
+        },
+        {
+            "path": "src/clients/native/OpenHarmony/Lawn.OpenHarmony/Rendering/OpenHarmonyVulkanPlatformSurface.cs",
+            "sha256": "0f5915ca727b403598a991a6d97282edfe18e0d3c03acf01d6b9f21820d77e82"
+        },
+        {
+            "path": "src/clients/native/OpenHarmony/Lawn.OpenHarmony/Rendering/OpenHarmonySoftwareSurface.cs",
+            "sha256": "259a8215b1727147451ddb06d6ba74d670aea1ef1358e95b728105dcef183aa7"
+        },
+        {
+            "path": "src/clients/native/OpenHarmony/Lawn.OpenHarmony/Interop/OpenHarmonyEglContext.cs",
+            "sha256": "103a6535d2ebab0828a09f12430108859ee821cdc76e3a697400ec2162776f14"
+        },
+        {
+            "path": "src/clients/native/OpenHarmony/Lawn.OpenHarmony/Interop/OpenHarmonyNative.cs",
+            "sha256": "bef77845b5670a01b1da5f4c04e57164d873a40cd51af1430ae58e4351a5c1ea"
+        },
+        {
+            "path": "src/clients/native/OpenHarmony/Lawn.OpenHarmony/Input/OpenHarmonyInputSource.cs",
+            "sha256": "fa194b0394547ea2f89d16daedac769158f43885936315280e4c9e2e970de167"
+        },
+        {
+            "path": "src/clients/native/OpenHarmony/Lawn.OpenHarmony/Platform/OpenHarmonyClipboard.cs",
+            "sha256": "e5f33bf71a1e330dbebb823a0e7dd0847a41490de06f958d58203af739d9d807"
+        },
+        {
+            "path": "src/clients/native/OpenHarmony/Lawn.OpenHarmony/Rendering/OpenHarmonyGraphicsBackend.cs",
+            "sha256": "c09fd2b47d7dbab4f07972b1109f15ffd8c6266ae71a70f12e4316108bdb11f9"
+        },
+        {
+            "path": "src/clients/native/OpenHarmony/Lawn.OpenHarmony/Sound/OpenHarmonyAudioEngine.cs",
+            "sha256": "fe7eb3db741394588299892984633f178c8fa6d048c2be8d2b9d4643ddc7e82c"
+        },
+        {
+            "path": "src/clients/native/OpenHarmony/Lawn.OpenHarmony/Input/OpenHarmonyGamepad.cs",
+            "sha256": "3a1800d6f032cdbd09a5b9b2c67b7b1a4400224dc8c8da0f975338ece1dbdfb5"
+        },
+        {
+            "path": "src/clients/native/OpenHarmony/Lawn.OpenHarmony/Platform/OpenHarmonyInputMethod.cs",
+            "sha256": "4aece5adb15235037a577be8b401cc26bac61c50698397a9cd9041b1d4b36220"
+        },
+        {
+            "path": "src/clients/native/OpenHarmony/Lawn.OpenHarmony/Platform/OpenHarmonyPlatform.cs",
+            "sha256": "9ec34929a98bce614d8cf9b6347782ae97c40f3063fbd0c7399909ad64140177"
+        },
+        {
+            "path": "src/clients/native/OpenHarmony/OHOS_Project/entry/src/main/ets/common/LawnMouseCursor.ets",
+            "sha256": "e7abb083fec0ee124265824026c3a227760bb28fb9132e6610775a8ffca3526d"
+        }
+    ]
+}

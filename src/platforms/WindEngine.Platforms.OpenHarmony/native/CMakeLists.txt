@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+project(WindEngineOpenHarmony LANGUAGES CXX)
+set(WIND_GAME_LIBRARY "libgame.so" CACHE STRING "NativeAOT game library name")
+add_library(entry SHARED napi_init.cpp)
+target_compile_features(entry PRIVATE cxx_std_17)
+target_compile_definitions(entry PRIVATE WIND_GAME_LIBRARY="${WIND_GAME_LIBRARY}")
+target_link_libraries(entry PRIVATE libace_ndk.z.so libace_napi.z.so libhilog_ndk.z.so libnative_window.so libnative_buffer.so)

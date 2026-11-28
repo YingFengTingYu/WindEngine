@@ -1,0 +1,236 @@
+
+namespace WindEngine.Platforms.OpenHarmony
+{
+    public sealed unsafe class OpenHarmonyHost : IGraphicsDriverHost, IDisposable
+    {
+        private readonly OpenHarmonyInputSource input = new();
+        private readonly IOpenHarmonyGraphicsBackend backend;
+        private readonly OpenHarmonyAudioEngine audio;
+        private readonly Action<CursorRequest> setCursor;
+        private readonly Action<bool> setFullScreen;
+        private readonly Action<bool> setTextInput;
+        private readonly AppLoop loop;
+        private double previousTime;
+        private bool disposed;
+        public App Application { get; private set; }
+        public OpenHarmonyHostOptions Options { get; }
+        internal OpenHarmonyTextInputHandler TextInputHandler { get; }
+        public int NativeWindowId => Options.WindowId;
+        public nint WindowHandle { get; private set; }
+        public int BackBufferWidth { get; private set; }
+        public int BackBufferHeight { get; private set; }
+        public int DisplayWidth => BackBufferWidth;
+        public int DisplayHeight => BackBufferHeight;
+        public bool IsFullScreen { get; private set; }
+        public bool IsRenderThread => this.loop.CheckAccess();
+
+        public OpenHarmonyHost(nint window, int width, int height, Func<AppHostServices, App> createApp, OpenHarmonyHostOptions options, Action<CursorRequest> setCursor, Action<bool> setFullScreen, Action<bool> setTextInput, OpenHarmonyGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null, AppLoop loop = null)
+        {
+            ArgumentNullException.ThrowIfNull(createApp);
+            Options = options ?? throw new ArgumentNullException(nameof(options));
+            if (window == 0 || width < 1 || height < 1 || options.LogicalWidth < 1 || options.LogicalHeight < 1 || string.IsNullOrWhiteSpace(options.StorageDirectory))
+            {
+                throw new ArgumentException("A native window, valid dimensions and a game-specific storage directory are required.");
+            }
+
+            this.setCursor = setCursor ?? throw new ArgumentNullException(nameof(setCursor));
+            this.setFullScreen = setFullScreen ?? throw new ArgumentNullException(nameof(setFullScreen));
+            this.setTextInput = setTextInput ?? throw new ArgumentNullException(nameof(setTextInput));
+            this.loop = loop ?? new AppLoop();
+            this.loop.VerifyAccess();
+            WindowHandle = window;
+            BackBufferWidth = width;
+            BackBufferHeight = height;
+            IsFullScreen = options.FullScreen;
+            var storage = GameStorage.FromRoots(options.StorageDirectory, options.CacheRoot ?? options.StorageDirectory, options.StorageDirectory);
+            var user = (DirectoryUserData)storage.UserData;
+            DirectoryUserData.ImportFile(Path.Combine(options.StorageDirectory, "settings.json"), Path.Combine(user.DirectoryPath, "settings.json"));
+            registry ??= new UserDataRegistry(user);
+            GraphicsBackend requested = options.GraphicsBackend;
+            if (requested == GraphicsBackend.Auto && Enum.TryParse(registry.GetString("graphics.backend"), true, out GraphicsBackend saved))
+            {
+                requested = saved;
+            }
+
+            try
+            {
+                this.backend = (drivers ?? OpenHarmonyGraphicsDrivers.CreateDefault()).Create(this, window, requested);
+                if (options.EnableAudio)
+                {
+                    this.audio = new();
+                }
+
+                TextInputHandler = new(this);
+                var resourceDirectory = options.ResourceDirectory;
+                Application = createApp(new(this.backend.GraphicsDriver, this.input, registry, this.setCursor, TextInputHandler, this.audio, musicDecoders, this.loop) { Speech = options.Speech, Storage = storage, ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
+                Resize(width, height);
+                Application.Initialize();
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, Dispose);
+            }
+        }
+
+        public void Frame(double seconds)
+        {
+            if (this.disposed)
+            {
+                return;
+            }
+
+            AssertRenderThread();
+            PumpLoop();
+
+            if (!this.backend.HasSurface || Application.ExitRequested || (!Application.IsActive && !Application.RunWhenInactive))
+            {
+                return;
+            }
+
+            this.backend.MakeCurrent();
+            double elapsed = this.previousTime > 0 ? Math.Max(0, seconds - this.previousTime) : 1.0 / 60;
+            this.previousTime = seconds;
+            Application.Tick(TimeSpan.FromSeconds(elapsed));
+            this.backend.Flush();
+            this.backend.SwapBuffers();
+        }
+
+        public void Resize(int width, int height)
+        {
+            if (width < 1 || height < 1)
+            {
+                return;
+            }
+
+            AssertRenderThread();
+            BackBufferWidth = width;
+            BackBufferHeight = height;
+            this.input.SetTouchDisplaySize(width, height);
+            this.backend.OnDrawableSizeChanged();
+            Application.Resize(width, height, Options.LogicalWidth, Options.LogicalHeight);
+            Application.Cursor.Refresh();
+        }
+
+        public void AttachWindow(nint window, int width, int height)
+        {
+            AssertRenderThread();
+            WindowHandle = window;
+            this.backend.AttachWindowSurface(window);
+            Resize(width, height);
+            SetActive(true);
+        }
+
+        public void DetachWindow()
+        {
+            AssertRenderThread();
+            SetActive(false);
+            this.backend.DestroySurface();
+            WindowHandle = 0;
+        }
+
+        public void SetActive(bool active)
+        {
+            if (this.disposed)
+            {
+                return;
+            }
+
+            AssertRenderThread();
+            this.previousTime = 0;
+            this.input.CancelInput();
+            Application.SetActive(active);
+            if (active)
+            {
+                this.audio?.ResumeRenderer();
+            }
+            else
+            {
+                TextInputHandler.StopTextInput();
+                this.audio?.SuspendRenderer();
+                Application.Registry.Flush();
+            }
+        }
+
+        internal void DispatchTouch(OH_NativeXComponent_TouchEvent value, ReadOnlySpan<OH_NativeXComponent_TouchPointToolType> tools) => this.input.OnTouchEvent(value, tools);
+        internal void DispatchMouse(OH_NativeXComponent_MouseEvent value) => this.input.OnMouseEvent(value);
+        internal void DispatchHover(bool hover) => this.input.OnHoverEvent(hover);
+        public void DispatchKeyboardInput(int key, bool pressed)
+        {
+            if (!this.disposed && (!pressed || !TextInputHandler.IsComposing))
+            {
+                this.input.OnKeyEvent(key, pressed);
+            }
+        }
+
+        public void DispatchMouseWheel(double delta) => this.input.OnMouseWheel(delta);
+        public void ClearInput() => this.input.CancelInput();
+        internal bool SetTextInputEnabled(bool enabled)
+        {
+            this.setTextInput(enabled);
+            return true;
+        }
+
+        public void SetFullScreen(bool fullScreen)
+        {
+            this.setFullScreen(fullScreen);
+            IsFullScreen = fullScreen;
+        }
+
+        public void ToggleFullScreen() => SetFullScreen(!IsFullScreen);
+        public void SetPreferredWindowSize(int width, int height)
+        {
+        }
+
+        public void PostToRenderThread(Action action) => this.loop.Post(action);
+
+        internal void PumpLoop()
+        {
+            if (this.disposed)
+            {
+                return;
+            }
+
+            AssertRenderThread();
+            if (this.backend.HasSurface)
+            {
+                this.backend.MakeCurrent();
+            }
+            this.loop.Pump();
+        }
+
+        private void AssertRenderThread()
+        {
+            if (!IsRenderThread)
+            {
+                throw new InvalidOperationException("OpenHarmony graphics must run on the surface thread.");
+            }
+        }
+
+        public void InvokeOnRenderThread(Action action) => InvokeOnRenderThread(() =>
+        {
+            action();
+            return true;
+        });
+        public T InvokeOnRenderThread<T>(Func<T> action) => this.loop.Invoke(action);
+
+        public void Dispose()
+        {
+            if (this.disposed)
+            {
+                return;
+            }
+
+            AssertRenderThread();
+            this.disposed = true;
+            DisposalBatch cleanup = new();
+
+            cleanup.Run(() => TextInputHandler?.Dispose());
+            cleanup.Run(() => Application?.Dispose());
+            cleanup.Dispose(this.loop);
+            cleanup.Run(() => this.input.DisposeGamepad());
+            cleanup.Run(() => this.audio?.Dispose());
+            cleanup.Run(() => this.backend?.Dispose());
+            cleanup.ThrowIfFailed("Platform host cleanup failed.");
+        }
+    }
+}

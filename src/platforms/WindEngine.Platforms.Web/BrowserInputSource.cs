@@ -1,0 +1,273 @@
+using WindEngine;
+
+namespace WindEngine.Platforms.Web
+{
+    public sealed class BrowserInputSource : IInputSource
+    {
+        private readonly Action<int, int> setVibration;
+        public BrowserInputSource(Action<int, int> setVibration) => this.setVibration = setVibration;
+        private readonly HashSet<KeyCode> pressedKeys = [];
+        private readonly HashSet<KeyCode> syntheticPressedKeys = [];
+        private readonly Dictionary<int, InputTouch> activeTouches = [];
+        private readonly List<InputTouch> pendingTouches = [];
+        private readonly List<InputTouch> stationaryTouches = [];
+        private int nextTouchId = 1;
+        private readonly Queue<InputMouseState> pendingMouseStates = [];
+        private int mouseX;
+        private int mouseY;
+        private bool leftButtonPressed;
+        private bool rightButtonPressed;
+        private int wheelValue;
+        private InputGamePadFrame pads;
+        public bool MouseAvailable { get; private set; } = true;
+
+        private readonly Queue<InputEvent> pendingEvents = [];
+        private bool orderedInputActive;
+        public bool SupportsOrderedInput => true;
+
+        public bool TryDequeueInputEvent(out InputEvent inputEvent)
+        {
+            pendingMouseStates.Clear();
+            orderedInputActive = true;
+            pendingTouches.Clear();
+            return pendingEvents.TryDequeue(out inputEvent);
+        }
+
+        private void QueueTouch(InputTouch touch)
+        {
+            if (!orderedInputActive)
+            {
+                pendingTouches.Add(touch);
+            }
+
+            pendingEvents.Enqueue(InputEvent.Touch(touch));
+        }
+
+        public int? MaximumTouchCount => null;
+        public bool SupportsGamepadVibration => true;
+
+        public void SetGamepadVibration(int deviceId, TimeSpan duration)
+        {
+            setVibration(deviceId, (int)Math.Clamp(Math.Ceiling(duration.TotalMilliseconds), 0, 5000));
+        }
+
+        public InputGamePadState GetGamePadState()
+        {
+            return pads[0];
+        }
+
+        public InputGamePadPair GetGamePadPair() => pads.Pair;
+        public InputGamePadFrame GetGamePads() => pads;
+        public void SetGamepadSlot(int slot, InputGamePadState state) { if ((uint)slot < InputGamePadFrame.Capacity) pads[slot] = state; }
+        public void SetSecondGamepadState(InputGamePadState state) => pads[1] = state;
+        public void SetGamepadState(InputGamePadState state)
+        {
+            pads[0] = state;
+        }
+
+        public InputKeyboardState GetKeyboardState()
+        {
+            if (syntheticPressedKeys.Count == 0)
+            {
+                return new InputKeyboardState(pressedKeys);
+            }
+
+            HashSet<KeyCode> snapshot = new(pressedKeys);
+            snapshot.UnionWith(syntheticPressedKeys);
+            syntheticPressedKeys.Clear();
+            return new InputKeyboardState(snapshot);
+        }
+
+        public InputMouseState GetMouseState()
+        {
+            return new InputMouseState(new InputPoint(mouseX, mouseY), leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, wheelValue);
+        }
+
+        public bool TryDequeueMouseState(out InputMouseState state) => pendingMouseStates.TryDequeue(out state);
+        public IReadOnlyList<InputTouch> GetTouchState()
+        {
+            if (!orderedInputActive && pendingTouches.Count > 0)
+            {
+                InputTouch[] snapshot = pendingTouches.ToArray();
+                pendingTouches.Clear();
+                return snapshot;
+            }
+
+            stationaryTouches.Clear();
+            foreach (InputTouch touch in activeTouches.Values)
+            {
+                stationaryTouches.Add(touch with { PreviousPosition = touch.Position, HasPreviousPosition = true, State = InputTouchState.Moved });
+            }
+
+            return stationaryTouches;
+        }
+
+        public void SetTouchDisplaySize(int width, int height)
+        {
+        }
+
+        public void SetMousePosition(int x, int y)
+        {
+            if (!MouseAvailable)
+            {
+                CancelTouches();
+                pendingMouseStates.Clear();
+                MouseAvailable = true;
+            }
+
+            mouseX = x;
+            mouseY = y;
+            pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
+        }
+
+        public void SetMouseButton(bool leftPressed, bool rightPressed)
+        {
+            bool changed = leftPressed != leftButtonPressed || rightPressed != rightButtonPressed;
+            leftButtonPressed = leftPressed;
+            rightButtonPressed = rightPressed;
+            if (changed)
+            {
+                pendingMouseStates.Enqueue(GetMouseState());
+                pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
+            }
+        }
+
+        public void AddMouseWheelDelta(int delta)
+        {
+            wheelValue += delta;
+            if (delta != 0)
+            {
+                pendingMouseStates.Enqueue(GetMouseState());
+                pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
+            }
+        }
+
+        public void ClearMouseState()
+        {
+            pendingEvents.Enqueue(new InputEvent { Kind = InputEventKind.CancelMouse });
+            pendingMouseStates.Clear();
+            // 先移出窗口再释放，取消不能变成原位置的有效点击。
+            mouseX = -1;
+            mouseY = -1;
+            if (leftButtonPressed || rightButtonPressed)
+            {
+                pendingMouseStates.Enqueue(GetMouseState());
+            }
+
+            leftButtonPressed = false;
+            rightButtonPressed = false;
+            pendingMouseStates.Enqueue(GetMouseState());
+        }
+
+        public void UpdateTouch(int pointerId, int x, int y, InputTouchState state)
+        {
+            InputPoint position = new(x, y);
+            if (state == InputTouchState.Pressed)
+            {
+                if (activeTouches.ContainsKey(pointerId))
+                {
+                    return;
+                }
+
+                if (MouseAvailable)
+                {
+                    ClearMouseState();
+                    MouseAvailable = false;
+                }
+
+                // 不直接使用 pointerId：浏览器 ID 可复用，且核心保留 -1 给虚拟鼠标。
+                InputTouch touch = new(nextTouchId++, position, position, false, state);
+                activeTouches.Add(pointerId, touch);
+                QueueTouch(touch);
+                return;
+            }
+
+            if (!activeTouches.TryGetValue(pointerId, out InputTouch previous))
+            {
+                return;
+            }
+
+            InputTouch updated = new(previous.Id, position, previous.Position, true, state);
+            if (state == InputTouchState.Released)
+            {
+                activeTouches.Remove(pointerId);
+            }
+            else if (state == InputTouchState.Moved)
+            {
+                activeTouches[pointerId] = updated;
+            }
+            else
+            {
+                return;
+            }
+
+            QueueTouch(updated);
+        }
+
+        public void ResetInput()
+        {
+            pads = default;
+            ClearPointerState();
+            ClearKeys();
+            pendingEvents.Clear();
+            pendingEvents.Enqueue(new InputEvent { Kind = InputEventKind.Reset, MouseState = GetMouseState() });
+        }
+
+        public void ClearPointerState()
+        {
+            ClearMouseState();
+            CancelTouches();
+        }
+
+        private void CancelTouches()
+        {
+            bool hadTouches = activeTouches.Count > 0 || pendingTouches.Count > 0;
+            pendingTouches.Clear();
+            activeTouches.Clear();
+            if (hadTouches)
+            {
+                // 核心 TouchesCanceled 是整组取消，浏览器端也同时丢弃全部触点。
+                QueueTouch(new InputTouch(0, default, default, false, InputTouchState.Invalid));
+            }
+        }
+
+        public void SetKey(KeyCode key, bool pressed)
+        {
+            if (pressed)
+            {
+                pressedKeys.Add(key);
+            }
+            else
+            {
+                pressedKeys.Remove(key);
+            }
+
+            pendingEvents.Enqueue(InputEvent.Keyboard(new InputKeyboardState(pressedKeys)));
+        }
+
+        public void PulseTextInputShortcut(KeyCode key)
+        {
+            if ((uint)key is not ('A' or 'C' or 'V' or 'X'))
+            {
+                return;
+            }
+
+            syntheticPressedKeys.Add(KeyCode.Control);
+            syntheticPressedKeys.Add(key);
+            HashSet<KeyCode> shortcut = new(pressedKeys)
+            {
+                KeyCode.Control,
+                key
+            };
+            pendingEvents.Enqueue(InputEvent.Keyboard(new InputKeyboardState(shortcut)));
+            pendingEvents.Enqueue(InputEvent.Keyboard(new InputKeyboardState(pressedKeys)));
+        }
+
+        public void ClearKeys()
+        {
+            pressedKeys.Clear();
+            syntheticPressedKeys.Clear();
+            pendingEvents.Enqueue(InputEvent.Keyboard(InputKeyboardState.Empty));
+        }
+    }
+}

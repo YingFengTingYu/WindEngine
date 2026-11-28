@@ -1,0 +1,697 @@
+using System.Text;
+using WindEngine;
+using WindEngine.Build;
+
+int passed = 0;
+Run("Concave polygon scan conversion", PolygonAllocation);
+Run("Four physical gamepad seats and frame allocations", HostFeatureTests.Gamepads);
+Run("Focused UI narration, privacy and suspend", HostFeatureTests.Narration);
+Run("Storage partitions, interrupted fixed saves and migration", GameStorageTests.Run);
+Run("Asset mip metadata and variable Basis formats survive packing and software fallback", AssetTextureTests.Codecs);
+Run("App icons generate platform assets and composite optional layers", AppIconTests.Run);
+Run("Native offline, on-demand and independent catalog update delivery", () => AssetDeliveryTests.Run().GetAwaiter().GetResult());
+Run("Independent bundles are deterministic, shared, lazy and content addressed", AssetBundleTests.RoundTrip);
+Run("Portable content views survive interrupted updates and concurrent reads", AssetStorageTests.Portable);
+Run("Android multiline paste followed immediately by another paste", AndroidImeTests.QueuedMultilinePastes);
+Run("Android repeated pastes, selection echoes and composing batches", AndroidImeTests.RepeatedPaste);
+Run("Touch gestures survive mouse cancellation between Android contact edges", EngineCompletionTests.TouchAfterMouseCancel);
+Run("Input skips detached, hidden and disabled focus targets", UiFocusTests.InvalidFocus);
+Run("Cocos plist imports and binary definitions", CocosParticleTests.Import);
+Run("Cocos emission, gravity, radius and lifecycle", CocosParticleTests.Simulation);
+Run("Cocos FREE, RELATIVE and GROUPED transforms", CocosParticleTests.Transforms);
+Run("Cocos resource leases and WindEngine particle rendering", CocosParticleTests.ResourcesAndRendering);
+Run("Bundle packages, scopes and lifetime", ResourceLifetime);
+Run("Bundled static meshes share geometry and lease engine textures", StaticModelTests.BundledInstances);
+Run("Skeletal clips sample, blend and update independent dynamic meshes", SkinnedModelTests.SampleAndDraw);
+Run("GPU skinning shares geometry, preserves instance palettes, and falls back per primitive", SkinnedModelTests.SharedGpuGeometry);
+Run("glTF skins remap hierarchy, inverse binds, normalized weights and step tracks", SkinnedGltfTests.CompileAndSample);
+Run("Perspective projection, inverse depth and world-space picking rays", Camera3DTests.ProjectionAndRays);
+Run("Bundled H.264 and AAC playback on the engine thread", VideoTests.BundlePlayback);
+Run("Resident text decoding preserves stream and Unicode semantics", ResidentText);
+Run("Bundle writer is deterministic", Determinism);
+Run("Localization switches tables transactionally", LocalizationSwitch);
+Run("Dependency leases and cycles", Dependencies);
+Run("Graphics ownership and matrix translation", Rendering);
+Run("Software multiply and screen use premultiplied alpha", SoftwareBlendModes);
+Run("Generated API stores references", GeneratedApi);
+Run("Embedded fonts and application lifetime", ApplicationLifetime);
+Run("Audio resource leases release active voices", AudioLifetime);
+Run("Music resources own decoder and playback lifetime", MusicLifetime);
+Run("Noto collection switches regional faces", FontCultures);
+Run("Business font resources own styles, fallback and leases", EngineCompletionTests.Fonts);
+Run("Application failures complete cleanup", EngineCompletionTests.Cleanup);
+Run("Simulation and presentation policies are independent", EngineCompletionTests.Timing);
+Run("Spine shaders use optional RenderEffect resources", SpineShader);
+Run("GPU texture bundles, compiled atlas and channel order", PipelineTests.Images);
+Run("WebGL and WebGPU image leases preserve group textures", BrowserTextureTests.GroupLifetime);
+Run("Compressed bundles preserve large binary and texture assets", PipelineTests.Compression);
+Run("Spine resource IDs load real skeletons", PipelineTests.Spine);
+Run("Unload failures release dependency payloads", UnloadFailures);
+Run("AppLoop restores application context across async and native callbacks", AppLoopTests.Continuations);
+Run("AppLoop bounds work and coalesces wake signals", AppLoopTests.Pumping);
+Run("AppLoop dispatch, cancellation and shutdown", AppLoopTests.DispatchAndShutdown);
+Console.WriteLine($"PASS: {passed} scenarios on {System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}");
+void Run(string name, Action test)
+{
+    test();
+    passed++;
+    Console.WriteLine("PASS " + name);
+}
+
+static void Assert(bool value, string message = "Assertion failed")
+{
+    if (!value)
+    {
+        throw new Exception(message);
+    }
+}
+
+static void Throws<T>(Action action)
+    where T : Exception
+{
+    try
+    {
+        action();
+    }
+    catch (T)
+    {
+        return;
+    }
+
+    throw new Exception("Expected " + typeof(T).Name);
+}
+
+static CompiledResource Data(string id, string text, string type = "wind.binary", string group = "shared") => new(id, group, type, 1, Encoding.UTF8.GetBytes(text));
+static void Mount(ResourceManager manager, string package, params CompiledResource[] resources) =>
+    manager.Mount(new TestCatalog(package, resources).Open());
+
+static ResourceManager Manager()
+{
+    ResourceManager result = new();
+    result.Register(new BinaryResourceLoader());
+    result.Register(new LocalizationLoader());
+    return result;
+}
+
+static void ResourceLifetime()
+{
+    using ResourceManager manager = Manager();
+    Mount(manager, "engine", Data("SHARED", "engine"), Data("FALLBACK", "fallback"), Data("WRONG", "valid"));
+    Mount(manager, "game", Data("SHARED", "game"), Data("WRONG", "[K]\ntext", "wind.localization"));
+    ResourceScope scope = new("game", "engine");
+    ResourceRef<BinaryResource> reference = manager.Get<BinaryResource>("SHARED", scope);
+    Assert(reference.Id == new ResourceId("game", "SHARED"));
+    Throws<InvalidOperationException>(() => _ = reference.Value);
+    Throws<InvalidCastException>(() => manager.Get<BinaryResource>("WRONG", scope));
+    Throws<KeyNotFoundException>(() => manager.Get<BinaryResource>("game:FALLBACK", scope));
+    Assert(manager.Get<BinaryResource>("FALLBACK", scope).Id.Package == "engine");
+    BinaryResource old;
+    ReadOnlyMemoryStream slice;
+    using (var canceled = reference.BeginGroupPreload())
+    {
+        Throws<InvalidOperationException>(() => manager.Unmount("game"));
+        _ = canceled.Advance(TimeSpan.Zero);
+    }
+    using (var preload = reference.BeginGroupPreload())
+    {
+        using var shared = reference.BeginGroupPreload();
+        int passes = 0;
+        while (!preload.Advance(TimeSpan.Zero)) Assert(++passes < 256);
+        Assert(shared.Advance(TimeSpan.FromSeconds(1)));
+        using var loaded = reference.Load();
+        Assert(Encoding.UTF8.GetString(loaded.Value.Bytes.Span) == "game");
+    }
+    using (ResourceLease<BinaryResource> lease = reference.Load())
+    {
+        old = lease.Value;
+        slice = new ReadOnlyMemoryStream(old.Bytes);
+        Assert(Encoding.UTF8.GetString(old.Bytes.Span) == "game");
+        using ResourceLease<BinaryResource> engine = manager.Get<BinaryResource>(new ResourceId("engine", "SHARED")).Load();
+        Assert(Encoding.UTF8.GetString(engine.Value.Bytes.Span) == "engine");
+        Throws<InvalidOperationException>(() => manager.Unmount("game"));
+    }
+
+    Throws<InvalidOperationException>(() => _ = reference.Value);
+    Assert(slice.ReadUtf8TextToEnd() == "game");
+    slice.Dispose();
+    using (ResourceLease<BinaryResource> lease = reference.Load())
+    {
+        Assert(!ReferenceEquals(old, lease.Value));
+    }
+
+    manager.Unmount("game");
+    Throws<InvalidOperationException>(() => reference.Load());
+    Throws<InvalidOperationException>(() => _ = reference.Value);
+}
+
+static void ResidentText()
+{
+    const string text = "角色 / 骨骼 🎮";
+    foreach (Encoding encoding in new[] { Encoding.UTF8, Encoding.Unicode, Encoding.BigEndianUnicode,
+        Encoding.UTF32, new UTF32Encoding(true, true) })
+        Compare([.. encoding.GetPreamble(), .. encoding.GetBytes(text)]);
+    Compare(Encoding.UTF8.GetBytes(text));
+    Compare([0x41, 0xE4, 0xB8]);
+    Compare([0xEF, 0xBB]);
+    Compare([]);
+
+    static void Compare(byte[] bytes)
+    {
+        using var original = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, true);
+        byte[] prefixed = [1, 2, .. bytes];
+        using var resident = new ReadOnlyMemoryStream(prefixed) { Position = 2 };
+        Assert(resident.ReadUtf8TextToEnd() == original.ReadToEnd() && resident.Position == prefixed.Length);
+        resident.Position++;
+        Assert(resident.ReadUtf8TextToEnd() == "" && resident.Position == prefixed.Length + 1);
+    }
+}
+
+static void Determinism()
+{
+    CompiledResource[] entries = Enumerable.Range(0, 70).Select(i => Data("ID_" + i, "value" + i, group: "GROUP_" + i)).ToArray();
+    var first = new TestCatalog("sample", entries);
+    var second = new TestCatalog("sample", entries.Reverse());
+    using var left = first.OpenRead("sample.catalog");
+    using var right = second.OpenRead("sample.catalog");
+    Assert(System.Security.Cryptography.SHA256.HashData(left).SequenceEqual(System.Security.Cryptography.SHA256.HashData(right)));
+    using ResourceManager manager = Manager();
+    var package = first.Open();
+    manager.Mount(package);
+    var declared = package.Descriptors[0];
+    var foreign = new ResourceDescriptor(declared.Id, declared.Type, declared.FormatVersion, declared.Group, "undeclared");
+    Throws<ArgumentException>(() => package.Acquire(foreign));
+    foreach (CompiledResource entry in entries)
+    {
+        using ResourceLease<BinaryResource> lease = manager.Get<BinaryResource>(new ResourceId("sample", entry.Id)).Load();
+        Assert(lease.Value.Bytes.Span.SequenceEqual(entry.Data.Span));
+    }
+
+    Throws<InvalidDataException>(() => new WindEngine.Assets.AssetPackage("wrong", "sample.catalog", first));
+    Throws<InvalidDataException>(() => new TestCatalog("sample", [Data("SAME", "a"), Data("SAME", "b")]));
+    manager.Unmount("sample");
+    Throws<ObjectDisposedException>(() => package.Acquire(declared));
+}
+
+static void LocalizationSwitch()
+{
+    using ResourceManager manager = Manager();
+    Mount(manager, "game", Data("LOC_ZH", "[START]\n开始\n[LINES]\n一\n二", "wind.localization"), Data("LOC_EN", "[START]\nStart", "wind.localization"), Data("BAD", "[K]\na\n[K]\nb", "wind.localization"));
+    using Localization localization = new(manager);
+    int changed = 0;
+    localization.Changed += () => changed++;
+    localization.SetCulture("zh-CN", new ResourceId("game", "LOC_ZH"));
+    Assert(localization.Translate("[START]") == "开始");
+    Assert(localization.Translate("LINES").Replace("\r\n", "\n") == "一\n二");
+    Throws<InvalidDataException>(() => localization.SetCulture("bad", new ResourceId("game", "BAD")));
+    Assert(localization.Culture == "zh-CN" && changed == 1);
+    localization.SetCulture("en", new ResourceId("game", "LOC_EN"));
+    Assert(localization.Translate("START") == "Start" && changed == 2);
+}
+
+static void Dependencies()
+{
+    using ResourceManager manager = Manager();
+    manager.Register(new DependentLoader());
+    Mount(manager, "base", Data("DATA", "shared"));
+    Mount(manager, "module", Data("ASSET", "base:DATA", "test.dependent"));
+    using (ResourceLease<Dependent> lease = manager.Get<Dependent>(new ResourceId("module", "ASSET")).Load())
+    {
+        Assert(Encoding.UTF8.GetString(lease.Value.Data.Bytes.Span) == "shared");
+        Throws<InvalidOperationException>(() => manager.Unmount("base"));
+    }
+
+    manager.Unmount("base");
+    manager.Register(new CyclicLoader());
+    Mount(manager, "cycle", Data("A", "cycle:B", "test.cycle"), Data("B", "cycle:A", "test.cycle"));
+    Throws<InvalidDataException>(() => manager.Get<Cyclic>(new ResourceId("cycle", "A")).Load());
+    manager.Unmount("cycle");
+}
+
+static void Rendering()
+{
+    SoftwareGraphicsDriver driver = new(new TestHost());
+    using RenderContext first = new(driver);
+    using RenderContext second = new(new SoftwareGraphicsDriver(new TestHost()));
+    Graphics a = first.CreateGraphics();
+    Graphics b = second.CreateGraphics();
+    a.PushTransform(Transform2D.Identity);
+    Assert(first.TransformStack.Count == 1 && second.TransformStack.Count == 0);
+    a.PopTransform();
+    driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+    a.Clear(Color.Black);
+    a.Translate(10, 10);
+    Transform2D matrix = Transform2D.Identity;
+    matrix.M00 = 4;
+    matrix.M11 = 4;
+    matrix.M02 = 4;
+    matrix.M12 = 4;
+    a.BltMatrix(first.WhiteImage, ref matrix, new FRect(0, 0, 32, 32), Color.White, DrawMode.Normal, new Rect(0, 0, 1, 1));
+    driver.EndFrame();
+    Assert(driver.Framebuffer[4 * 32 + 4] == unchecked((int)0xFFFFFFFF), "Matrix origin must not inherit Graphics translation.");
+    Assert(driver.Framebuffer[14 * 32 + 14] == unchecked((int)0xFF000000));
+    a.PrepareForReuse();
+    b.PrepareForReuse();
+}
+
+static void GeneratedApi()
+{
+    string code = ResourceCodeGenerator.Generate("game", "Example", "GameResources", [("IMAGE_ICON", "global::WindEngine.Image")]);
+    Assert(code.Contains("ResourceRef<global::WindEngine.Image>") && !code.Contains("static") && !code.Contains(".Load("));
+    Throws<ArgumentException>(() => ResourceCodeGenerator.Generate("game", "bad;code", "Resources", []));
+}
+
+static void SoftwareBlendModes()
+{
+    SoftwareGraphicsDriver driver = new(new TestHost());
+    using RenderContext context = new(driver);
+    Graphics graphics = context.CreateGraphics();
+    foreach (DrawMode mode in new[]
+    {
+        DrawMode.Multiply,
+        DrawMode.Screen
+    }
+
+    )
+    {
+        foreach (int alpha in new[]
+        {
+            128,
+            255
+        }
+
+        )
+        {
+            driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+            graphics.Clear(new Color(128, 128, 128));
+            Transform2D transform = Transform2D.Identity;
+            transform.M00 = 4;
+            transform.M11 = 4;
+            transform.M02 = 4;
+            transform.M12 = 4;
+            graphics.BltMatrix(context.WhiteImage, ref transform, new FRect(0, 0, 32, 32), new Color(128, 96, 240, alpha), mode, new Rect(0, 0, 1, 1));
+            driver.EndFrame();
+            uint pixel = (uint)driver.Framebuffer[4 * 32 + 4];
+            Assert((pixel >> 24) == 255, "Opaque destination must stay opaque.");
+            int[] channels = [128, 96, 240];
+            for (int index = 0; index < channels.Length; index++)
+            {
+                double source = channels[index] / 255d * alpha / 255d;
+                double destination = 128 / 255d;
+                double expected = mode == DrawMode.Multiply ? source * destination + destination * (1 - alpha / 255d) : source + destination * (1 - source);
+                int actual = (int)((pixel >> (16 - 8 * index)) & 255);
+                Assert(Math.Abs(actual - expected * 255) <= 2, $"{mode}, alpha {alpha}: channel {index} = {actual}");
+            }
+        }
+    }
+}
+
+static void ApplicationLifetime()
+{
+    SoftwareGraphicsDriver driver = new(new TestHost());
+    using TestApp app = new(driver);
+    app.Initialize();
+    app.Tick(TimeSpan.FromSeconds(1d / 60));
+    Assert(app.Drawn && app.ObservedCurrent);
+    Assert(App.Current == null);
+    app.SetActive(false);
+    app.Drawn = false;
+    app.Tick(TimeSpan.FromSeconds(1));
+    Assert(!app.Drawn);
+    app.SetActive(true);
+    app.Tick(TimeSpan.FromSeconds(1d / 60));
+    Assert(app.Drawn);
+}
+
+static void AudioLifetime()
+{
+    using ResourceManager manager = Manager();
+    TestAudioDevice device = new();
+    using AudioService audio = new(device);
+    manager.Register(new SoundResourceLoader(audio));
+    using MemoryStream wav = new();
+    using (BinaryWriter writer = new(wav, Encoding.UTF8, true))
+    {
+        writer.Write("RIFF"u8);
+        writer.Write(44);
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write((short)2);
+        writer.Write(44100);
+        writer.Write(176400);
+        writer.Write((short)4);
+        writer.Write((short)16);
+        writer.Write("data"u8);
+        writer.Write(8);
+        writer.Write((short)8000);
+        writer.Write((short)8000);
+        writer.Write((short)8000);
+        writer.Write((short)8000);
+    }
+
+    Mount(manager, "sounds", new CompiledResource("SOUND", "sound", "wind.sound", 1, wav.ToArray()));
+    SoundInstance voice;
+    using (ResourceLease<SoundClip> lease = manager.Get<SoundClip>(new ResourceId("sounds", "SOUND")).Load())
+    {
+        voice = lease.Value.CreateInstance();
+        Assert(voice != null && voice.Play(true));
+        float[] samples = new float[4];
+        device.Sources.Single().MixInto(samples, 2);
+        Assert(samples.Any(value => value > 0), "Decoded PCM must reach the device mixer.");
+    }
+
+    Assert(voice.IsReleased() && device.Sources.Count == 0);
+    manager.Unmount("sounds");
+
+    using TestApp app = new(new SoftwareGraphicsDriver(new TestHost()), device);
+    Mount(app.Resources, "sounds", new CompiledResource("SOUND", "sound", "wind.sound", 1, wav.ToArray()));
+    ReusableSoundTests.Run(app.Resources.Get<SoundClip>(new ResourceId("sounds", "SOUND")), device, app);
+}
+
+static void MusicLifetime()
+{
+    TestAudioDevice device = new();
+    using AudioService audio = new(device);
+    using ResourceManager manager = Manager();
+    manager.Register(new MusicResourceLoader(audio));
+    using MemoryStream wav = new();
+    using (BinaryWriter writer = new(wav, Encoding.UTF8, true))
+    {
+        writer.Write("RIFF"u8);
+        writer.Write(44);
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write((short)2);
+        writer.Write(44100);
+        writer.Write(176400);
+        writer.Write((short)4);
+        writer.Write((short)16);
+        writer.Write("data"u8);
+        writer.Write(8);
+        for (int sample = 0; sample < 4; sample++)
+        {
+            writer.Write((short)12000);
+        }
+    }
+
+    Mount(manager, "music", new CompiledResource("Theme", "music", "wind.music", 1, wav.ToArray(), new Dictionary<string, string> { ["extension"] = ".wav" }));
+    MusicTrack track;
+    using (ResourceLease<MusicTrack> lease = manager.Get<MusicTrack>(new ResourceId("music", "Theme")).Load())
+    {
+        track = lease.Value;
+        track.Play();
+        Assert(track.IsPlaying && track.CanSeek && track.Duration > TimeSpan.Zero, "Playing sample supports time-based transport.");
+        Assert(track.TrackerPosition == null, "Sampled audio has no tracker order or row.");
+        track.SetVolumeLimit(0.8);
+        track.SetVolume(0.7);
+        track.FadeOut(0.1);
+        track.FadeIn(0.1);
+        track.SetVolume(0.7);
+        track.Pause();
+        Assert(track.IsPaused && !track.IsPlaying, "Paused sample reports its transport state.");
+        track.Resume();
+        Assert(track.IsPlaying && track.TrySeek(TimeSpan.Zero), "Resume and seek through the resource handle.");
+        float[] samples = new float[16];
+        foreach (IPcmSource source in device.Sources)
+        {
+            source.MixInto(samples, 8);
+        }
+
+        Assert(samples.All(sample => sample > 0), "Resource music should loop and produce PCM without a file path.");
+        Throws<InvalidOperationException>(() => manager.Unmount("music"));
+    }
+
+    Assert(device.Sources.Count == 0, "Unloading music must unregister playback before releasing resource bytes.");
+    Throws<ObjectDisposedException>(() => track.Play());
+    manager.Unmount("music");
+}
+
+static void PolygonAllocation()
+{
+    using var driver = new SoftwareGraphicsDriver(new TestHost());
+    using TestApp app = new(driver);
+    app.Initialize();
+    app.Resize(32, 32, 32, 32);
+    Graphics graphics = app.Render.CreateGraphics();
+    graphics.SetClipRect(0, 0, 32, 32);
+    graphics.SetColor(Color.White);
+    Point[] points = [new(1, 1), new(8, 1), new(4, 4), new(8, 8), new(1, 8)];
+    void Draw() => graphics.PolyFill(points, points.Length, false);
+    for (int i = 0; i < 512; i++) Draw();
+    long before = GC.GetAllocatedBytesForCurrentThread();
+    for (int i = 0; i < 4096; i++) Draw();
+    long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+    Console.WriteLine($"Concave polygon scan conversion and draws: {bytes} B, 512 warmup, 4096 samples, thread {Environment.CurrentManagedThreadId}.");
+    Assert(driver.Framebuffer[2 * 32 + 2] != 0 && driver.Framebuffer[4 * 32 + 7] == 0, "Concave polygon produced the wrong pixels.");
+    Assert(bytes == 0, "Small polygon scan conversion allocated managed memory.");
+}
+
+static void FontCultures()
+{
+    using SoftwareGraphicsDriver driver = new(new TestHost());
+    using TestApp app = new(driver);
+    app.Initialize();
+    TrueTypeFont font = app.Fonts.Create(20);
+    TrueTypeFont fixedChinese = app.Fonts.Create(20, culture: "zh-CN");
+    using MemoryImage surface = (MemoryImage)driver.CreateImage(160, 48);
+    Graphics graphics = surface.GetGraphics(app.Render);
+    graphics.SetColor(Color.White);
+    int[] Render(Font selected)
+    {
+        graphics.Clear(Color.Transparent);
+        graphics.SetFont(selected);
+        graphics.DrawString("骨直令", 2, 35);
+        return surface.Bits.ToArray();
+    }
+
+    int[] chinese = Render(font);
+    app.Localization.SetCulture("ja-JP");
+    Assert(!chinese.SequenceEqual(Render(font)), "Changing culture must update existing font faces.");
+    Assert(chinese.SequenceEqual(Render(fixedChinese)), "An explicit font culture must remain fixed.");
+    foreach (string culture in new[]
+    {
+        "ko-KR",
+        "zh-TW",
+        "zh-HK",
+        "zh-CN"
+    }
+
+    )
+    {
+        app.Localization.SetCulture(culture);
+        Assert(font.StringWidth("中文 日本語 한글 😀 ⚽") > 0);
+    }
+
+    Assert(chinese.SequenceEqual(Render(font)));
+}
+
+static void UnloadFailures()
+{
+    using ResourceManager manager = Manager();
+    manager.Register(new FaultyLoader());
+    Mount(manager, "fault", Data("ROOT", "fault:CHILD", "test.fault"), Data("CHILD", "", "test.fault"));
+    ResourceLease<FaultyAsset> lease = manager.Get<FaultyAsset>(new ResourceId("fault", "ROOT")).Load();
+    Throws<AggregateException>(lease.Dispose);
+    manager.Unmount("fault");
+}
+
+static void SpineShader()
+{
+    SoftwareGraphicsDriver driver = new(new TestHost());
+    using TestApp app = new(driver);
+    SpineModule.Register(app);
+    app.Initialize();
+    ResourceLease<RenderEffectDefinition> lease = new SpineResources(app.Resources).TwoColor.Load();
+    RenderEffectDefinition definition = lease.Value;
+    HashSet<string> backends = definition.WindFx.Techniques.SelectMany(technique => technique.Passes).SelectMany(pass => pass.FragmentShaders).Select(shader => shader.Backend).ToHashSet();
+    foreach (string backend in new[]
+    {
+        "d3d9",
+        "d3d11",
+        "d3d12",
+        "opengl",
+        "opengles",
+        "vulkan",
+        "metal",
+        "webgl",
+        "webgpu",
+        "deko3d"
+    }
+
+    )
+    {
+        Assert(backends.Contains(backend), "Missing Spine shader: " + backend);
+    }
+
+    RenderEffect effect = driver.RenderDevice.GetEffect(definition);
+    Graphics graphics = app.Render.CreateGraphics();
+    using DeviceImage texture = driver.CreateImage(1, 1);
+    driver.SetImageData(texture, [unchecked((int)0xFF000000)]);
+    driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+    graphics.Clear(Color.Transparent);
+    effect.SetColor("DarkColor", new Color(255, 0, 0));
+    using (RenderEffectAutoState state = new(graphics, effect))
+    {
+        Assert(!state.IsDone, "The CPU variant must select a registered shader.");
+        graphics.DrawImage(texture, new Rect(0, 0, 8, 8), new Rect(0, 0, 1, 1));
+    }
+
+    Assert(driver.Framebuffer[3 * 32 + 3] == unchecked((int)0xFFFF0000), "Black texels should receive the dark tint.");
+    graphics.DrawImage(texture, new Rect(8, 0, 8, 8), new Rect(0, 0, 1, 1));
+    driver.EndFrame();
+    Assert(driver.Framebuffer[3 * 32 + 10] == unchecked((int)0xFF000000), "Ending a pass must restore ordinary drawing.");
+    lease.Dispose();
+    Assert(definition.IsDisposed);
+    Throws<ObjectDisposedException>(() => effect.SetColor("DarkColor", Color.White));
+    Throws<ObjectDisposedException>(() => driver.RenderDevice.GetEffect(definition));
+    app.Resources.Unmount("wind.spine");
+}
+
+sealed class FaultyAsset;
+sealed class FaultyLoader : IResourceLoader<FaultyAsset>
+{
+    public string Type => "test.fault";
+    public int FormatVersion => 1;
+
+    public FaultyAsset Load(ResourceLoadContext context, ResourcePayload payload)
+    {
+        string child = Encoding.UTF8.GetString(payload.Bytes.Span);
+        if (child.Length > 0)
+        {
+            context.Require<FaultyAsset>(ResourceId.Parse(child));
+        }
+
+        return new FaultyAsset();
+    }
+
+    public void Unload(FaultyAsset asset) => throw new InvalidOperationException("Intentional unload failure.");
+}
+
+sealed class TestAudioDevice : IAudioDevice
+{
+    public HashSet<IPcmSource> Sources { get; } = new();
+    public AudioFormat MixFormat => new(44100, 2);
+
+    public void RegisterSource(IPcmSource source, AudioBus bus) => Sources.Add(source);
+    public void UnregisterSource(IPcmSource source, AudioBus bus) => Sources.Remove(source);
+    public void WithAudioLock(AudioBus bus, Action action) => action();
+    public bool TryWithAudioLock(AudioBus bus, Action action)
+    {
+        action();
+        return true;
+    }
+
+    public void DiscardBufferedAudio(AudioBus bus)
+    {
+    }
+
+    public void PumpAudio()
+    {
+    }
+
+    public void FlushAudio()
+    {
+    }
+}
+
+sealed record Dependent(BinaryResource Data);
+sealed class DependentLoader : IResourceLoader<Dependent>
+{
+    public string Type => "test.dependent";
+    public int FormatVersion => 1;
+
+    public Dependent Load(ResourceLoadContext context, ResourcePayload payload) => new(context.Require<BinaryResource>(ResourceId.Parse(Encoding.UTF8.GetString(payload.Bytes.Span))));
+}
+
+sealed class Cyclic;
+sealed class CyclicLoader : IResourceLoader<Cyclic>
+{
+    public string Type => "test.cycle";
+    public int FormatVersion => 1;
+
+    public Cyclic Load(ResourceLoadContext context, ResourcePayload payload) => context.Require<Cyclic>(ResourceId.Parse(Encoding.UTF8.GetString(payload.Bytes.Span)));
+}
+
+sealed class TestHost : IGraphicsDriverHost
+{
+    public nint WindowHandle => 0;
+    public int BackBufferWidth => 32;
+    public int BackBufferHeight => 32;
+    public int DisplayWidth => 32;
+    public int DisplayHeight => 32;
+    public bool IsFullScreen => false;
+    public bool IsRenderThread => true;
+
+    public void InvokeOnRenderThread(Action action) => action();
+    public T InvokeOnRenderThread<T>(Func<T> action) => action();
+    public void SetCursorFromPng(ReadOnlyMemory<byte> bytes, int w, int h, MouseCursorType type)
+    {
+    }
+
+    public void SetPreferredWindowSize(int width, int height)
+    {
+    }
+
+    public void SetFullScreen(bool fullScreen)
+    {
+    }
+
+    public void ToggleFullScreen()
+    {
+    }
+}
+
+sealed class TestApp : App
+{
+    private Font font;
+    public bool Drawn, ObservedCurrent;
+    public TestApp(IGraphicsDriver driver, IAudioDevice audio = null) : base(driver, new EmptyInput(), new TestRegistry(), _ =>
+    {
+    }, audio: audio)
+    {
+    }
+
+    protected override void OnInitialize() => this.font = Fonts.Create(9);
+    protected override void OnDraw(Graphics graphics, double interpolation)
+    {
+        this.Drawn = true;
+        this.ObservedCurrent = ReferenceEquals(Current, this);
+        graphics.Clear(Color.Black);
+        graphics.SetFont(this.font);
+        graphics.SetColor(Color.White);
+        graphics.DrawString("中文A", 0, 14);
+    }
+}
+
+sealed class EmptyInput : IInputSource
+{
+    public int? MaximumTouchCount => 0;
+
+    public InputGamePadState GetGamePadState() => default;
+    public InputKeyboardState GetKeyboardState() => InputKeyboardState.Empty;
+    public InputMouseState GetMouseState() => default;
+    public IReadOnlyList<InputTouch> GetTouchState() => Array.Empty<InputTouch>();
+    public void SetTouchDisplaySize(int width, int height)
+    {
+    }
+}
+
+sealed class TestRegistry : IRegistry
+{
+    public void SetBool(string name, bool value)
+    {
+    }
+
+    public bool? GetBool(string name) => null;
+    public void SetInt(string name, int value)
+    {
+    }
+
+    public int? GetInt(string name) => null;
+    public void SetDouble(string name, double value)
+    {
+    }
+
+    public double? GetDouble(string name) => null;
+}

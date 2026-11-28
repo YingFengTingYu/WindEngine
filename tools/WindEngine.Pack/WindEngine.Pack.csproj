@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <PublishAot>false</PublishAot>
+        <PackAsTool>true</PackAsTool>
+        <ToolCommandName>windpack</ToolCommandName>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="BasisUniversal.NET" Version="1.0.0" />
+        <PackageReference Include="TextureCompressor.Codecs.AstcEnc" Version="0.1.1" />
+        <PackageReference Include="TextureCompressor.Codecs.BasisUniversal" Version="0.1.1" />
+        <PackageReference Include="TextureCompressor.Codecs.BCnEncoder" Version="0.1.1" />
+        <PackageReference Include="TextureCompressor.Codecs.DirectXTex" Version="0.1.1" />
+        <PackageReference Include="TextureCompressor.Codecs.PVRTexLib" Version="0.1.1" />
+        <InternalsVisibleTo Include="WindEngine.Tests" />
+        <ProjectReference Include="../../src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../WindEngine.Shaders.Build/WindEngine.Shaders.Build.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/WindEngine/WindEngine.csproj" />
+    </ItemGroup>
+    <Target Name="WindEngineKeepToolLicensesAtPackageRoot" AfterTargets="PackTool">
+        <ItemGroup>
+            <TfmSpecificPackageFile Remove="$(PublishDir)licenses/**/*" />
+        </ItemGroup>
+    </Target>
+</Project>

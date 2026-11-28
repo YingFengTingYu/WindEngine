@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <PublishAot>false</PublishAot>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+        <Description>Build-time static and skinned glTF importer for WindEngine asset bundles.</Description>
+        <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackModelCompiler</TargetsForTfmSpecificContentInPackage>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj" />
+        <ProjectReference Include="../../src/WindEngine/WindEngine.csproj" />
+        <Compile Include="../../src/models/WindEngine.Models/StaticModelFormat.cs" Link="StaticModelFormat.cs" />
+        <Compile Include="../../src/models/WindEngine.Models/SkinnedModelFormat.cs" Link="SkinnedModelFormat.cs" />
+        <None Update="buildTransitive/*.targets" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
+    </ItemGroup>
+    <Target Name="PackModelCompiler">
+        <ItemGroup>
+            <TfmSpecificPackageFile Include="$(TargetPath)" PackagePath="tools/net10.0/" />
+        </ItemGroup>
+    </Target>
+</Project>

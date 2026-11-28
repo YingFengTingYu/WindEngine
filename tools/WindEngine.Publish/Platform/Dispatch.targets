@@ -1,0 +1,29 @@
+<Project>
+  <!-- Restore excludes package build imports. Restore the game's AOT graph with the
+       selected SDK imported directly, keeping its assets separate from ordinary builds. -->
+  <Target Name="Publish" Condition="'$(IsPublishable)' == 'true'">
+    <PropertyGroup>
+      <_WindEntryProperties>
+        _WindPublishEntryProject=$(MSBuildProjectFullPath);
+        _WindPlatformPublishTarget=$(_WindPlatformPublishTarget);
+        _IsPublishing=true;
+        _WindPreviousBeforeProps=$([MSBuild]::Escape('$(CustomBeforeDirectoryBuildProps)'));
+        CustomBeforeDirectoryBuildProps=$(_WindPlatformPublishDir)ImportSdk.props;
+        ProjectToOverrideProjectExtensionsPath=$(MSBuildProjectFullPath);
+        ProjectExtensionsPathForSpecifiedProject=$(MSBuildProjectExtensionsPath)WindPublish/$(_WindPlatformPublishTarget)/
+      </_WindEntryProperties>
+    </PropertyGroup>
+    <Message Importance="High" Text="WindEngine.NativeAOT → $(_WindPlatformPublishTarget)" />
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Restore"
+             Properties="$(_WindEntryProperties);ExcludeRestorePackageImports=true" />
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="WindEnginePublishFiles"
+             Properties="$(_WindEntryProperties)">
+      <Output TaskParameter="TargetOutputs" ItemName="ResolvedFileToPublish" />
+    </MSBuild>
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="WindEngineGetPublishDir"
+             Properties="$(_WindEntryProperties)">
+      <Output TaskParameter="TargetOutputs" PropertyName="PublishDir" />
+    </MSBuild>
+    <Message Importance="High" Text="$(MSBuildProjectName) → $(PublishDir)" />
+  </Target>
+</Project>

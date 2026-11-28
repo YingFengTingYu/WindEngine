@@ -1,0 +1,94 @@
+# Apple 平台
+
+[平台目录与共享游戏项目](../平台包与发布.md)
+
+现代 Apple 目标在 Mac 上构建。安装与 SDK 工作负载匹配的 Xcode，完成首次设置，并确认 `xcodebuild -version` 指向要使用的版本。在 Mac 上安装本次要构建的平台工作负载，例如 `dotnet workload install ios tvos maccatalyst macos`。模拟器运行时通过 Xcode 下载。以下命令在游戏根目录执行。签名示例中的名称与标识都换成自己的。
+
+iOS、tvOS 和 Mac Catalyst 使用 UIKit。保留对应样例的 `UIApplication.Main`、带 `[Register]` 的 delegate 和场景清单。将入口的 `using WindEngine.Samples` 改成 `using Game.Core`，并将 delegate 的 `CreateApp` 改为创建 `Game.Core.GameApp`。每个入口项目设置自己的 `ApplicationId`、显示名称和版本，按平台添加图标、启动界面及权限说明，检查签名描述文件里的应用标识一致。参考 [Xcode 模拟器与真机运行说明](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)及 [Apple 目标的 .NET 构建属性](https://learn.microsoft.com/dotnet/ios/building-apps/build-properties)。
+
+## iOS
+
+**创建。** 新建 `Game.iOS`，用 `net10.0-ios`、`OutputType=Exe`，引用 `WindEngine.Platforms.iOS`。复制 [iOS 入口](../../samples/Hello.iOS/Program.cs)和 [Info.plist](../../samples/Hello.iOS/Info.plist) 的结构，应用 delegate 派生自 `IOSAppDelegate`。根据设备设置最低系统版本和屏幕方向。
+
+**模拟器。** 在 Apple Silicon Mac 上先启动一个 iOS 模拟器，再执行下列命令。Intel Mac 使用 `iossimulator-x64`。最后一条命令的参数是项目实际设置的 `ApplicationId`。
+
+```sh
+dotnet build Game.iOS/Game.iOS.csproj -c Debug -r iossimulator-arm64
+xcrun simctl list devices booted
+xcrun simctl install booted Game.iOS/bin/Debug/net10.0-ios/iossimulator-arm64/Game.iOS.app
+xcrun simctl launch booted com.example.game
+```
+
+**真机发布。** 在 Mac 上准备与应用标识匹配的签名证书及描述文件。开发安装使用包含目标设备的描述文件，按设备要求开启开发者模式。发布到真机的 RID 使用 `ios-arm64`。
+
+```sh
+dotnet publish Game.iOS/Game.iOS.csproj -c Release -r ios-arm64 \
+  -p:BuildIpa=true -p:CodesignKey="Apple Development: YOUR NAME (TEAMID)" \
+  -p:CodesignProvision="YOUR_IOS_PROFILE"
+find Game.iOS/bin/Release -name '*.ipa'
+```
+
+把已签名 IPA 通过 Xcode 的设备管理界面安装到已配对的测试设备。通过 TestFlight 或 App Store 发布时换用相应的分发签名与归档配置。参考 [Apple 设备安装说明](https://developer.apple.com/documentation/xcode/managing-apps-on-devices)及 [开发者模式](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)。
+
+## tvOS
+
+**创建。** 新建 `Game.tvOS`，用 `net10.0-tvos`、`OutputType=Exe`，引用 `WindEngine.Platforms.tvOS`。应用 delegate 派生自 `TVOSAppDelegate`。沿用样例的 tvOS 设备族设置和启动场景，加入游戏自己的 tvOS 图标资源。在初版中给菜单设置默认焦点，确保遥控器能进入并退出页面。参考 [tvOS 入口](../../samples/Hello.tvOS/Program.cs)和 [Info.plist](../../samples/Hello.tvOS/Info.plist)。
+
+**模拟器和真机。** Apple Silicon 模拟器使用 `tvossimulator-arm64`，Intel 变体为 `tvossimulator-x64`。真机用 `tvos-arm64`。先在 Xcode 与测试 Apple TV 配对，然后用匹配 tvOS 应用标识和设备的签名配置发布。
+
+```sh
+dotnet build Game.tvOS/Game.tvOS.csproj -c Debug -r tvossimulator-arm64
+xcrun simctl install booted Game.tvOS/bin/Debug/net10.0-tvos/tvossimulator-arm64/Game.tvOS.app
+xcrun simctl launch booted com.example.game.tv
+
+dotnet publish Game.tvOS/Game.tvOS.csproj -c Release -r tvos-arm64 \
+  -p:BuildIpa=true -p:CodesignKey="Apple Development: YOUR NAME (TEAMID)" \
+  -p:CodesignProvision="YOUR_TVOS_PROFILE"
+find Game.tvOS/bin/Release -name '*.ipa'
+```
+
+选择已启动的 tvOS 模拟器执行 `simctl` 命令。真机安装在 Xcode 的设备界面中选择配对的 Apple TV 与生成的归档。商店渠道按分发证书和对应应用记录上传。参考 [Apple TV 配对与真机测试](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)。
+
+## Mac Catalyst
+
+**创建。** 新建 `Game.MacCatalyst`，用 `net10.0-maccatalyst`、`OutputType=Exe`，引用 `WindEngine.Platforms.MacCatalyst`。使用 UIKit 的 `UIApplication.Main` 和 `MacCatalystAppDelegate`，保留样例里为 UIKit 准备的场景清单。默认后端为 Metal。参考 [Mac Catalyst 入口](../../samples/Hello.MacCatalyst/Program.cs)与 [Info.plist](../../samples/Hello.MacCatalyst/Info.plist)。
+
+**运行和发布。** Apple Silicon 用 `maccatalyst-arm64`，Intel Mac 用 `maccatalyst-x64`。发布后从命令输出或以下查询中取实际 APP 路径。
+
+```sh
+dotnet publish Game.MacCatalyst/Game.MacCatalyst.csproj -c Release -r maccatalyst-arm64
+find Game.MacCatalyst/bin/Release -type d -name 'Game.MacCatalyst.app'
+open /path/to/Game.MacCatalyst.app
+```
+
+**部署。** 本机打开整个 APP 检查窗口、输入和资源。站外分发前，按所选渠道签名和公证，交付完整 APP 或签名安装包。需要 SDK 产出安装包时设置 `CreatePackage=true`，同时配置该渠道使用的应用与安装包签名。参考 [.NET Apple 构建产物](https://learn.microsoft.com/dotnet/ios/building-apps/build-targets)及 [Apple 公证说明](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)。
+
+## macOS
+
+**创建。** 新建 `Game.macOS`，用 `net10.0-macos`、`OutputType=Exe`，引用 `WindEngine.Platforms.macOS`。采用 AppKit 入口。在 `Program.cs` 先调用 `NSApplication.Init()`，设置 `NSApplication.SharedApplication.Delegate` 为派生自 `MacOSAppDelegate` 的对象，再调用 `NSApplication.Main(args)`。参考 [macOS 入口](../../samples/Hello.macOS/Program.cs)和 [Info.plist](../../samples/Hello.macOS/Info.plist)。
+
+**运行和发布。** Apple Silicon 用 `osx-arm64`，Intel Mac 用 `osx-x64`。发布后打开 APP，分别在需要支持的架构上测试。
+
+```sh
+dotnet publish Game.macOS/Game.macOS.csproj -c Release -r osx-arm64
+find Game.macOS/bin/Release -type d -name 'Game.macOS.app'
+open /path/to/Game.macOS.app
+```
+
+**部署。** 交付完整 APP，内含启动文件、运行库和资源。要做站外发行，按 Apple 流程使用 Developer ID 签名、公证并装订公证票据，随后使用目标机检查启动。走 Mac App Store 时使用相应分发身份与应用配置。参考 [Apple 公证说明](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)。
+
+## 旧 iOS
+
+**创建。** 新建 `Game.iOS.Legacy`，用 `net10.0`、`OutputType=Exe`，引用 `WindEngine.Platforms.iOS.Legacy`。入口创建 `LegacyIOSHost` 并返回 `host.Run()`。项目设置 `WindLegacyInfoPlist` 指向自己的清单，另用 `WindLegacyBundleAssets` 指定图标和启动资源目录。参考 [旧 iOS 项目](../../samples/Hello.iOS.Legacy/Hello.iOS.Legacy.csproj)、[入口](../../samples/Hello.iOS.Legacy/Program.cs)及 [Info.plist](../../samples/Hello.iOS.Legacy/Info.plist)。
+
+**打 IPA。** 准备 Mac、Python 3、iPhoneOS9.3 SDK 和配套的旧 iOS NativeAOT 运行时。运行时版本和所需的发布载荷见 [工具链记录](../../provenance/platform-toolchains.json)。默认封装 ARMv7 与 ARM64，最低 iOS 7。可用 `WindLegacyArchitectures=arm` 或 `arm64` 发布单架构。
+
+```sh
+dotnet msbuild Game.iOS.Legacy/Game.iOS.Legacy.csproj -restore -t:WindLegacyIOSPackage \
+  -p:Configuration=Release -p:WindLegacyRuntimeRoot=/path/to/runtime \
+  -p:WindLegacySdk=/path/to/iPhoneOS9.3.sdk -p:WindLegacyOutput="$PWD/dist/ios-legacy" \
+  -p:WindLegacySigningIdentity="YOUR_SIGNING_IDENTITY" \
+  -p:WindLegacyProvisioningProfile=/path/to/game.mobileprovision
+```
+
+**安装。** 流程输出 IPA，文件名取自应用 bundle 的可执行文件名。开发安装用设备认可的签名和描述文件，实际需要时用 `WindLegacyEntitlements` 传入 entitlement 文件。默认 `-` 签名只供构建校验。用支持目标旧系统的设备管理工具安装有有效设备签名的 IPA，在目标架构上检查启动、触摸和资源加载。参考 [旧 iOS 打包目标](../../src/platforms/WindEngine.Platforms.iOS.Legacy/buildTransitive/WindEngine.Platforms.iOS.Legacy.targets)。

@@ -1,0 +1,518 @@
+{
+    "schemaVersion": 1,
+    "components": {
+        "Bootsharp": [
+            {
+                "file": "licenses/components/Bootsharp/LICENSE.md",
+                "sha256": "3cd85f15c7f468bf597856f6445cd8402a69bfe21ed707831278a115f3d6126b",
+                "source": "https://raw.githubusercontent.com/elringus/bootsharp/99d9f8b09fc551b3c2ffd2bfe2f398f7c9455e01/LICENSE.md"
+            }
+        ],
+        "DXC": [
+            {
+                "file": "licenses/components/DXC/LICENCE-MIT.txt",
+                "sha256": "903df5512f7d02609fed0c780a9b704f5a3eeb6e4d84ebe42a29845c81899a3c",
+                "source": "nuget:Microsoft.Direct3D.DXC/1.9.2609.5"
+            },
+            {
+                "file": "licenses/components/DXC/LICENSE-LLVM.txt",
+                "sha256": "729615317e28dd03907e46f0fc3b5e88f7853cee61d1a1471d2749335516b46f",
+                "source": "nuget:Microsoft.Direct3D.DXC/1.9.2609.5"
+            },
+            {
+                "file": "licenses/components/DXC/LICENSE-MS.txt",
+                "sha256": "734f72f239fe7b07b4c7203f294c1a7ce27095687278bab7e56d630d7c672963",
+                "source": "nuget:Microsoft.Direct3D.DXC/1.9.2609.5"
+            }
+        ],
+        "Deko3d": [
+            {
+                "file": "licenses/components/Deko3d/LICENSE",
+                "sha256": "a0b4cee8af79009481c8dd619bf51c1c909f92893b44c51e0b6dfb27fb7edd83",
+                "source": "https://github.com/devkitPro/deko3d/tree/v0.5.0"
+            }
+        ],
+        "Hlslcc": [
+            {
+                "file": "licenses/components/Hlslcc/SOURCE.txt",
+                "sha256": "4ff9bc61b485a962052b8c4b651624b7914d2d86c06d628a7a0db781087b33fa",
+                "source": "https://github.com/Unity-Technologies/HLSLcc/tree/3ea1fcd6bd0ac445bc078de0bf32f0950188577b"
+            },
+            {
+                "file": "licenses/components/Hlslcc/license.txt",
+                "sha256": "45d0b780f336f77a6bcbf7f1639def6cb418e15ddc37cca7e3e4b5ff9d910b60",
+                "source": "https://github.com/Unity-Technologies/HLSLcc/tree/3ea1fcd6bd0ac445bc078de0bf32f0950188577b"
+            }
+        ],
+        "ManagedCodecs": [
+            {
+                "file": "licenses/components/ManagedCodecs/LICENSE",
+                "sha256": "d9f90f60f0801ad7e9eb734f4f344bbb62d1844ebabf6986be7145c6db424b6c",
+                "source": "https://raw.githubusercontent.com/bisforboman/ManagedCodecs/e3bdd6297e0865e8afda5e671d3b2cafcbd3e959/LICENSE"
+            },
+            {
+                "file": "licenses/components/ManagedCodecs/THIRD-PARTY-NOTICES.md",
+                "sha256": "614a4fbd502670d58dde1c329145e35e448f69c4b9875c6cc70d1dce6d76e1a0",
+                "source": "nuget:ManagedCodecs.Core/0.19.0/THIRD-PARTY-NOTICES.md"
+            }
+        ],
+        "Mo3": [
+            {
+                "file": "licenses/components/Mo3/LICENSE.NLayer.txt",
+                "sha256": "5c0358c3876d9655bc5b2d6555030516266c996c0efffb678807d53ade152850",
+                "source": "https://raw.githubusercontent.com/naudio/NLayer/046c7ce422970f8f0f0bc205d6c6341bcb7debf1/LICENSE"
+            },
+            {
+                "file": "licenses/components/Mo3/LICENSE.Opal.txt",
+                "sha256": "771b77e58de2182092fdaefaa6a0740646d9bc92cc17dfb9612f25b0e8cb6e2e",
+                "source": "https://raw.githubusercontent.com/OpenMPT/openmpt/11363ff11ba021b1cf1533da17d9fdf20c8d883c/soundlib/opal.h"
+            },
+            {
+                "file": "licenses/components/Mo3/LICENSE.OpenMPT.txt",
+                "sha256": "2c999e99533c10a347916a72e075bacf10fcedeff793bd90d41d812b46161da2",
+                "source": "https://raw.githubusercontent.com/OpenMPT/openmpt/11363ff11ba021b1cf1533da17d9fdf20c8d883c/LICENSE"
+            },
+            {
+                "file": "licenses/components/Mo3/NOTICE.md",
+                "sha256": "fe414d6b3421576711302835b0375f366d059cb38b64c848e6039799417585c5",
+                "source": "PvZ_Ultimate source attribution; provenance/source-files.json"
+            }
+        ],
+        "NVorbis": [
+            {
+                "file": "licenses/components/NVorbis/LICENSE",
+                "sha256": "08e4ea5ffe20037cea0f34a424fee6722898cee7f85cd23cbf2b72847c2c36f8",
+                "source": "nuget:NVorbis/0.10.5/LICENSE"
+            }
+        ],
+        "Noto": [
+            {
+                "file": "licenses/components/Noto/NotoEmoji-OFL.txt",
+                "sha256": "500bb1ccf43df7bbb522112f9133a52b16e1c35e809632f5d8609b179152de5b",
+                "source": "provenance/noto-fonts.json"
+            },
+            {
+                "file": "licenses/components/Noto/NotoSansCJK-OFL.txt",
+                "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+                "source": "provenance/noto-fonts.json"
+            },
+            {
+                "file": "licenses/components/Noto/NotoSansSymbols2-OFL.txt",
+                "sha256": "b118dd41337806a5d4797052c77caf3bd096aed783e5eb21b4d11154351e1ac0",
+                "source": "provenance/noto-fonts.json"
+            }
+        ],
+        "SDL": [
+            {
+                "file": "licenses/components/SDL/LICENSE.txt",
+                "sha256": "bed1d84d6aa7abbe0a7a675ca43f1e76e518064ce88954f2fe815be777a6f709",
+                "source": "SDL release-2.32.10/LICENSE.txt"
+            }
+        ],
+        "SDL-Input": [
+            {
+                "file": "licenses/components/SDL-Input/SDL-Additional-Input-Licenses.txt",
+                "sha256": "9d7f0d1e677267c82e0afa2dd3283a3f2fa6a9e8a0b7e2014d6b5aeda42fe3a0",
+                "source": "SDL input port; upstream references are preserved in the notice"
+            },
+            {
+                "file": "licenses/components/SDL-Input/SDL-Controller-List-License.txt",
+                "sha256": "4fd0d619ea42983190814085f1bdd08ca80054dc4d11a68f623bc314b0185b49",
+                "source": "SDL input port; upstream references are preserved in the notice"
+            },
+            {
+                "file": "licenses/components/SDL-Input/SDL-License.txt",
+                "sha256": "273a729da0adef93ac9cd0e15e9e7efd8f5aca7844b1fda78b1b290fe64fa5e0",
+                "source": "SDL input port; upstream references are preserved in the notice"
+            }
+        ],
+        "SharpGen": [
+            {
+                "file": "licenses/components/SharpGen/LICENSE",
+                "sha256": "1cc7abd1e97575838535484bef6e4ab14e81681ddf7837672acede5fca1d4e30",
+                "source": "https://github.com/SharpGenTools/SharpGenTools/tree/6990bcafe124a4c22515ad19cee5a081da8db67b"
+            }
+        ],
+        "Silk.NET": [
+            {
+                "file": "licenses/components/Silk.NET/LICENSE.md",
+                "sha256": "725919ae6dd430f6302bd4e84958ae5b99f4f231b164382f6197df1413d4a9c1",
+                "source": "https://raw.githubusercontent.com/dotnet/Silk.NET/94605142f7b7bd6e69c9201e8e721d245c69eb7e/LICENSE.md"
+            }
+        ],
+        "Slang": [
+            {
+                "file": "licenses/components/Slang/Apache-2.0.txt",
+                "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+                "source": "https://github.com/shader-slang/slang/tree/v2026.19"
+            },
+            {
+                "file": "licenses/components/Slang/LICENSE",
+                "sha256": "b738d98b7725414b534c119ac66126876b8cbd40aa8ae48210db190714b81670",
+                "source": "https://github.com/shader-slang/slang/tree/v2026.19"
+            },
+            {
+                "file": "licenses/components/Slang/LLVM-exception.txt",
+                "sha256": "e34c58338bd89d43e709e226610d8f32b3e3c47f4ad9a99a8dc1d4ac7842488e",
+                "source": "https://github.com/shader-slang/slang/tree/v2026.19"
+            },
+            {
+                "file": "licenses/components/Slang/SPIRV-Headers-LICENSE",
+                "sha256": "ea43b1de38a6f90c488800d66dec1ed671e68cda530266bc96951fb5b6307613",
+                "source": "https://raw.githubusercontent.com/KhronosGroup/SPIRV-Headers/496543121ce6419f23d6fa5d7194ba66c36212d2/LICENSE"
+            },
+            {
+                "file": "licenses/components/Slang/SPIRV-Tools-LICENSE",
+                "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+                "source": "https://raw.githubusercontent.com/KhronosGroup/SPIRV-Tools/ef96ed763b43b59b33b31b362f09a02b729fa1c9/LICENSE"
+            },
+            {
+                "file": "licenses/components/Slang/Slangc.NET-LICENSE",
+                "sha256": "95c934a606086e4edc4924cf67b540e456cc058a01f24a18d61a7d2c263031c8",
+                "source": "nuget:Slangc.NET/2026.19.0/LICENSE"
+            },
+            {
+                "file": "licenses/components/Slang/glslang-LICENSE.txt",
+                "sha256": "17e70c676e1521ff3e4686f04a2053d93a7e28a33be8de7ec37ab0ff72feb677",
+                "source": "https://raw.githubusercontent.com/KhronosGroup/glslang/d1f52c8993a501bd52d4fbd044bfeb9ecdceb9f4/LICENSE.txt"
+            }
+        ],
+        "StbImageSharp": [
+            {
+                "file": "licenses/components/StbImageSharp/README.md",
+                "sha256": "30e80af5fdd47d67f7187bb8f9dc9c751a78fb6204189a73339dbe1c96799025",
+                "source": "https://raw.githubusercontent.com/StbSharp/StbImageSharp/125af70cb557033f2c46aec8e82eaaf72ac49817/README.md"
+            },
+            {
+                "file": "licenses/components/StbImageSharp/stb-LICENSE.txt",
+                "sha256": "7587efcca32db8f95bf5860dea6dfa4be410ee723e1964db3689c8ddf2a2e4a9",
+                "source": "https://raw.githubusercontent.com/StbSharp/StbTrueTypeSharp/5985efcf9ae295508cda180a15dfcf11ba18578d/generation/StbTrueTypeSharp.Generator/stb_truetype.h"
+            }
+        ],
+        "StbImageWriteSharp": [
+            {
+                "file": "licenses/components/StbImageWriteSharp/README.md",
+                "sha256": "93aefd4d6ced82f9177ef6a29a119df8c46616e738c20b85c8a23b8ed4d7c5db",
+                "source": "https://raw.githubusercontent.com/StbSharp/StbImageWriteSharp/1.16.7/README.md"
+            },
+            {
+                "file": "licenses/components/StbImageWriteSharp/stb-LICENSE.txt",
+                "sha256": "7587efcca32db8f95bf5860dea6dfa4be410ee723e1964db3689c8ddf2a2e4a9",
+                "source": "https://raw.githubusercontent.com/StbSharp/StbTrueTypeSharp/5985efcf9ae295508cda180a15dfcf11ba18578d/generation/StbTrueTypeSharp.Generator/stb_truetype.h"
+            }
+        ],
+        "StbTrueTypeSharp": [
+            {
+                "file": "licenses/components/StbTrueTypeSharp/README.md",
+                "sha256": "fb50ec6c64a058dba2264ec95e4d218e008e91fafb512418386d4783104929db",
+                "source": "https://raw.githubusercontent.com/StbSharp/StbTrueTypeSharp/5985efcf9ae295508cda180a15dfcf11ba18578d/README.md"
+            },
+            {
+                "file": "licenses/components/StbTrueTypeSharp/stb-LICENSE.txt",
+                "sha256": "7587efcca32db8f95bf5860dea6dfa4be410ee723e1964db3689c8ddf2a2e4a9",
+                "source": "https://raw.githubusercontent.com/StbSharp/StbTrueTypeSharp/5985efcf9ae295508cda180a15dfcf11ba18578d/generation/StbTrueTypeSharp.Generator/stb_truetype.h"
+            }
+        ],
+        "Switch": [
+            {
+                "file": "licenses/components/Switch/LICENSE.Mesa.html",
+                "sha256": "1ddae7da415352a5b5360ff3a9d7ecf23ba81408f62eeecce0011f32e3ef9da6",
+                "source": "licenses/components/Switch/README.md"
+            },
+            {
+                "file": "licenses/components/Switch/LICENSE.libnx.md",
+                "sha256": "5b6675f85016009624d29c9222201d3c0fc6a2d5c59253367f27d3e15011cdb2",
+                "source": "licenses/components/Switch/README.md"
+            },
+            {
+                "file": "licenses/components/Switch/NOTICES.Mesa.txt",
+                "sha256": "8eecd16b50694bb9e89334b6d0a60d9341ad6a30bfaf0518a8c83ae24cc204de",
+                "source": "licenses/components/Switch/README.md"
+            },
+            {
+                "file": "licenses/components/Switch/NOTICES.libdrm_nouveau.txt",
+                "sha256": "811841ea302b5d73ee907f1a0355aaaa6955a04fc161dbd512cd8991bec7db73",
+                "source": "licenses/components/Switch/README.md"
+            },
+            {
+                "file": "licenses/components/Switch/README.md",
+                "sha256": "a7781d2070a73b6dd93634142a58165c058c7e7b94a249d1b76ba8d12c8f2573",
+                "source": "licenses/components/Switch/README.md"
+            }
+        ],
+        "Uam": [
+            {
+                "file": "licenses/components/Uam/GCC-Runtime-COPYRIGHT.txt",
+                "sha256": "a481f772f7a53335f13b32c6c54eb1c8577ce97704edd3757ab7ed4287a8e96a",
+                "source": "PvZ_Ultimate deps/native/uam-1.1.0 (pinned binary provenance)"
+            },
+            {
+                "file": "licenses/components/Uam/LICENSE",
+                "sha256": "055680c0dae55c2e5cc341707811a12e992e44ea44563296f2f73359eb4b4720",
+                "source": "PvZ_Ultimate deps/native/uam-1.1.0 (pinned binary provenance)"
+            },
+            {
+                "file": "licenses/components/Uam/MinGW-w64-COPYRIGHT.txt",
+                "sha256": "f27a58667538b6913ea23cb9e07e270922761ebf7c22d94bda7f819aaf08ea08",
+                "source": "PvZ_Ultimate deps/native/uam-1.1.0 (pinned binary provenance)"
+            },
+            {
+                "file": "licenses/components/Uam/NOTICES.Mesa.txt",
+                "sha256": "a917d84d353295539e6ae00ad6295e86a44b79ba8c050ca42c690be48c2775aa",
+                "source": "PvZ_Ultimate deps/native/uam-1.1.0 (pinned binary provenance)"
+            }
+        ],
+        "Vortice": [
+            {
+                "file": "licenses/components/Vortice/LICENSE",
+                "sha256": "82bd4e84d144bebbb519ed05899f0ceaeaf2e0f95160ac32fd8cc388710c76d0",
+                "source": "https://github.com/amerkoleci/Vortice.Windows/tree/9e609cb9439c9872aa1b339f177e40ec96f77239"
+            }
+        ],
+        "Zstandard": [
+            {
+                "file": "licenses/components/Zstandard/LICENSE",
+                "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8",
+                "source": "https://raw.githubusercontent.com/facebook/zstd/v1.5.7/LICENSE"
+            }
+        ],
+        "ZstdSharp": [
+            {
+                "file": "licenses/components/ZstdSharp/LICENSE",
+                "sha256": "9a6a7216e532c4ee4f78881d31fb641c27148eb01b2d0e8e3235ffe9a70a662c",
+                "source": "https://raw.githubusercontent.com/oleg-st/ZstdSharp/2cd0c019693bc786a5fe5c3be94e107b24e7267e/LICENSE"
+            }
+        ],
+        "Spine": [
+            {
+                "file": "src/animations/WindEngine.Spine/LICENSE",
+                "sha256": "c7251dc5f2c9bd94114a6aebfb9ca4c1b10ad13275d9f33f3a634fa96560a7df",
+                "source": "https://github.com/EsotericSoftware/spine-runtimes/tree/4.3"
+            }
+        ],
+        "Cocos2d-x": [
+            {
+                "file": "licenses/components/Cocos2d-x/LICENSE",
+                "source": "https://github.com/cocos2d/cocos2d-x/tree/cocos2d-x-3.6",
+                "sha256": "75a7156cd84847d6151d68bab5f2d1232e8fca720f544d77507c2c65e0f785a9"
+            },
+            {
+                "file": "licenses/components/Cocos2d-x/ParticleSystem-NOTICE.txt",
+                "source": "https://github.com/cocos2d/cocos2d-x/tree/cocos2d-x-3.6",
+                "sha256": "886790e2ca85ba8c92240d870fc76e4f733dc76b06f22c4b10b53b05f092af0f"
+            },
+            {
+                "file": "licenses/components/Cocos2d-x/ParticleSystemQuad-NOTICE.txt",
+                "source": "https://github.com/cocos2d/cocos2d-x/tree/cocos2d-x-3.6",
+                "sha256": "b33a4a4c3074d4793b0ec650179a9e649a8b38780c901c68013b04a455145981"
+            }
+        ],
+        "TextureCompressor": [
+            {
+                "file": "licenses/components/TextureCompressor/LICENSE",
+                "sha256": "5a3661a5379550b87143be38375b351098f0b6002d2da6f7a8ff057418abf865",
+                "source": "https://raw.githubusercontent.com/YingFengTingYu/TextureCompressor/e877929d16fed467222f91c121f895badf6c3d0e/LICENSE"
+            },
+            {
+                "file": "licenses/components/TextureCompressor/THIRD-PARTY-NOTICES.md",
+                "sha256": "2bf6c75ffb027e453acf268de27df76d2834e56ff6de317bdf097b209f2855d3",
+                "source": "https://raw.githubusercontent.com/YingFengTingYu/TextureCompressor/e877929d16fed467222f91c121f895badf6c3d0e/THIRD-PARTY-NOTICES.md"
+            }
+        ],
+        "AstcEncoderCSharp": [
+            {
+                "file": "licenses/components/AstcEncoderCSharp/LICENSE-MIT.txt",
+                "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5",
+                "source": "AstcEncoderCSharp/5.4.4 NuGet license expression and https://raw.githubusercontent.com/spdx/license-list-data/v3.27.0/text/MIT.txt"
+            },
+            {
+                "file": "licenses/components/AstcEncoderCSharp/LICENSE-Apache-2.0.txt",
+                "sha256": "494accc32e50eb523a0e384d0ae6d4b702db867a89d6971216760e92b240ee12",
+                "source": "https://raw.githubusercontent.com/ARM-software/astc-encoder/5.4.0/LICENSE.txt"
+            },
+            {
+                "file": "licenses/components/AstcEncoderCSharp/NOTICE.md",
+                "sha256": "207d67e3c7110451d71abea4664b3fb0d033ca5ce0f82115fc7980aef63e6dad",
+                "source": "AstcEncoderCSharp/5.4.4 NuGet package and Arm ASTC Encoder 5.4.0"
+            }
+        ],
+        "TextureEncoders": [
+            {
+                "file": "licenses/components/TextureEncoders/BCnEncoder.NET-LICENSE.txt",
+                "sha256": "e2b6a70c0a540789d0d312c248d67bc571e3e84eaa191a391974bc0443e17ee0",
+                "source": "https://raw.githubusercontent.com/Nominom/BCnEncoder.NET/74eda8a330759d81e6307f19aefc547e40687825/LICENSE-MIT"
+            },
+            {
+                "file": "licenses/components/TextureEncoders/CommunityToolkit.HighPerformance-LICENSE.md",
+                "sha256": "651997ef19dbb9ecb8dd660dbc86444a65af21f18cfe08daa69bf201cd5cfdfc",
+                "source": "nuget:CommunityToolkit.HighPerformance/8.4.0"
+            },
+            {
+                "file": "licenses/components/TextureEncoders/CommunityToolkit.HighPerformance-ThirdPartyNotices.txt",
+                "sha256": "7774f8b0ab66bfb47ec154ce24a2d6d574febc44a74d940b8a037d1c56756163",
+                "source": "nuget:CommunityToolkit.HighPerformance/8.4.0"
+            },
+            {
+                "file": "licenses/components/TextureEncoders/DirectXTex-LICENSE.txt",
+                "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+                "source": "https://raw.githubusercontent.com/microsoft/DirectXTex/7aae82706d5ce6cf3c72ecb343676bd85d818d7a/LICENSE"
+            },
+            {
+                "file": "licenses/components/TextureEncoders/Hexa.NET.DirectXTex-LICENSE.txt",
+                "sha256": "da71474f373bb532c7a7ab0e6084f78943166abd2ab4cc1487eff5708c979d41",
+                "source": "nuget:Hexa.NET.DirectXTex/2.0.4"
+            },
+            {
+                "file": "licenses/components/TextureEncoders/HexaGen-LICENSE.txt",
+                "sha256": "4d58417d5df95fabd6a337d5eb2370309fbf76d611ac2dde3229043d2c0d5152",
+                "source": "nuget:HexaGen.Runtime/1.1.16 and HexaGen.Runtime.COM/1.1.9"
+            },
+            {
+                "file": "licenses/components/TextureEncoders/PVRTexLib.NET-LICENSE.txt",
+                "sha256": "002c2696d92b5c8cf956c11072baa58eaf9f6ade995c031ea635c6a1ee342ad1",
+                "source": "https://raw.githubusercontent.com/YingFengTingYu/PVRTexLib.NET/4a1f3feb416556ec6a766f11434bd5cd785e5bdf/LICENSE.txt"
+            },
+            {
+                "file": "licenses/components/TextureEncoders/PVRTexLib-NOTICE.md",
+                "sha256": "32ef6c3ee41ffefe94d7fad8a7de0acf33a2fa83aebb9f293cefcec6edc7ee88",
+                "source": "https://developer.imaginationtech.com/terms/software-end-user-licence-agreement/"
+            }
+        ],
+        "BasisUniversal": [
+            {
+                "file": "licenses/components/BasisUniversal/LICENSE",
+                "sha256": "065fcf48d6af21c0b75e23be5ed5753aee75c892e1c2cf178fa6736305614a5c",
+                "source": "https://github.com/BinomialLLC/basis_universal/blob/9bebe16726b3a61c8c213eeee3b7cffb462ef34e/LICENSE"
+            },
+            {
+                "file": "licenses/components/BasisUniversal/NOTICE.md",
+                "sha256": "5a501cb4abfdec4396af045b74514c80e2068a73877d66aeb227b278ff11a31d",
+                "source": "PvZ_Ultimate/ad54dc6a009782b52ed57b76bc99b321b885934c and WindEngine modifications"
+            }
+        ],
+        "BasisUniversal.NET": [
+            {
+                "file": "licenses/components/BasisUniversal.NET/LICENSE",
+                "sha256": "b2485e806485bafd7253ab9d874e3d3a9fec9971fc3cbefa8a6c0b63cf0341e2",
+                "source": "nuget:BasisUniversal.NET/1.0.0"
+            },
+            {
+                "file": "licenses/components/BasisUniversal.NET/THIRD-PARTY-NOTICES.md",
+                "sha256": "c43cd4b2f50a1d39b2e8576cb9094adcc4eab808145f2e6e665b1997308ae546",
+                "source": "nuget:BasisUniversal.NET/1.0.0"
+            }
+        ],
+        "BasisUniversal.Native": [
+            {
+                "file": "licenses/components/BasisUniversal.Native/LICENSE",
+                "sha256": "b2485e806485bafd7253ab9d874e3d3a9fec9971fc3cbefa8a6c0b63cf0341e2",
+                "source": "nuget:BasisUniversal.Native/1.0.0"
+            },
+            {
+                "file": "licenses/components/BasisUniversal.Native/THIRD-PARTY-NOTICES.md",
+                "sha256": "c43cd4b2f50a1d39b2e8576cb9094adcc4eab808145f2e6e665b1997308ae546",
+                "source": "nuget:BasisUniversal.Native/1.0.0"
+            }
+        ]
+    },
+    "packages": {
+        "WindEngine": {
+            "components": [
+                "BasisUniversal",
+                "Noto",
+                "NVorbis",
+                "StbImageSharp",
+                "StbImageWriteSharp",
+                "StbTrueTypeSharp",
+                "ZstdSharp",
+                "Zstandard",
+                "TextureCompressor"
+            ]
+        },
+        "WindEngine.Platforms.Windows": {
+            "components": [
+                "SDL-Input"
+            ]
+        },
+        "WindEngine.Platforms.SDL": {
+            "components": [
+                "SDL",
+                "Silk.NET"
+            ]
+        },
+        "WindEngine.Platforms.Switch": {
+            "components": [
+                "Switch"
+            ]
+        },
+        "WindEngine.Deko3d": {
+            "components": [
+                "Deko3d"
+            ]
+        },
+        "WindEngine.ManagedVideo": {
+            "components": [
+                "ManagedCodecs"
+            ]
+        },
+        "WindEngine.Mo3": {
+            "components": [
+                "Mo3"
+            ]
+        },
+        "WindEngine.Spine": {
+            "components": [
+                "Spine"
+            ]
+        },
+        "WindEngine.Shaders.Build": {
+            "components": [
+                "Uam",
+                "Hlslcc",
+                "DXC",
+                "Slang",
+                "Vortice",
+                "SharpGen"
+            ]
+        },
+        "WindEngine.Pack": {
+            "components": [
+                "AstcEncoderCSharp",
+                "TextureEncoders",
+                "BasisUniversal.NET",
+                "BasisUniversal.Native"
+            ],
+            "bundles": [
+                "WindEngine",
+                "WindEngine.Shaders.Build"
+            ]
+        },
+        "WindEngine.Build": {
+            "components": [
+                "AstcEncoderCSharp",
+                "TextureEncoders",
+                "BasisUniversal.NET",
+                "BasisUniversal.Native"
+            ],
+            "bundles": [
+                "WindEngine",
+                "WindEngine.Shaders.Build"
+            ]
+        },
+        "Hello.Web": {
+            "components": [
+                "Bootsharp"
+            ]
+        },
+        "WindEngine.CocosParticle": {
+            "components": [
+                "Cocos2d-x"
+            ]
+        },
+        "WindEngine.CocosParticle.Build": {
+            "components": [
+                "Cocos2d-x"
+            ]
+        }
+    }
+}

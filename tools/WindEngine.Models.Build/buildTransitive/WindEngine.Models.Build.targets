@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup>
+    <WindResourcePlugin Include="$(MSBuildThisFileDirectory)../tools/net10.0/WindEngine.Models.Build.dll" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,17 @@
+namespace WindEngine.Platforms.SDL
+{
+    public sealed record SdlWindowOptions(string Title, string StorageDirectory, int Width = 960, int Height = 540, GraphicsBackend Backend = GraphicsBackend.Auto, bool EnableAudio = true, FramePacingOptions FramePacing = null)
+    {
+        public string CacheRoot { get; init; }
+        public static SdlWindowOptions ForGame(string title, string gameId)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
+            if (gameId is "." or ".." || gameId.IndexOfAny(['/', '\\', ':']) >= 0) throw new ArgumentException("Invalid game ID.");
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            string Root(string variable, string fallback) => Environment.GetEnvironmentVariable(variable) is {} path && Path.IsPathFullyQualified(path)
+                ? path : Path.Combine(home, fallback);
+            return new(title, Path.Combine(Root("XDG_DATA_HOME", ".local/share"), gameId))
+                { CacheRoot = Path.Combine(Root("XDG_CACHE_HOME", ".cache"), gameId) };
+        }
+    }
+}

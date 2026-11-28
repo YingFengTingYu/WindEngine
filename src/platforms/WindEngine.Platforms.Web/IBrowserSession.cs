@@ -1,0 +1,31 @@
+namespace WindEngine.Platforms.Web
+{
+    // This narrow instance contract is exported by the game's Web entry point.
+    public interface IBrowserSession
+    {
+        void PumpLoop();
+        bool Frame(double elapsedSeconds);
+        void SetActive(bool active);
+        void UpdateSurfaceSize(int width, int height);
+        void UpdateFullScreenState(bool fullScreen);
+        void UpdatePointerInput(double x, double y, bool leftDown, bool rightDown, int wheelDelta);
+        void UpdateTouchInput(int pointerId, double x, double y, int phase);
+        void UpdateKeyboardInput(int keyCode, bool pressed);
+        void UpdateGamepadInput(int deviceId, int buttons, float leftX, float leftY, float leftTrigger, float rightTrigger, float rightX, float rightY, int type);
+        void UpdateSecondGamepadInput(int deviceId, int buttons, float leftX, float leftY, float leftTrigger, float rightTrigger, float rightX, float rightY, int type);
+        void UpdateGamepadSlot(int slot, int deviceId, int buttons, float leftX, float leftY, float leftTrigger, float rightTrigger, float rightX, float rightY, int type);
+        void ResetInput();
+        void ClearPointerInput();
+        void ClearKeyboardInput();
+        void DispatchTextInputShortcut(int keyCode);
+        void DispatchTextInput(string text);
+        BrowserTextState DispatchTextEdit(int start, int end, string text, int anchor, int caret);
+        BrowserTextState DispatchTextSelection(int anchor, int caret);
+        void DispatchTextComposition(string text, int start, int length);
+        void UpdateClipboardText(string text);
+        void CompleteCacheFolder(int id, string error);
+        void Dispose();
+    }
+
+    public readonly record struct BrowserTextState(string Text, int SelectionAnchor, int SelectionCaret, int MaxLength);
+}

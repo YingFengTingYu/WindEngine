@@ -1,0 +1,13 @@
+{
+    "package": "wind.spine",
+    "namespace": "WindEngine",
+    "class": "SpineResources",
+    "resources": [
+        {
+            "id": "TwoColor",
+            "group": "shaders",
+            "type": "wind.effect",
+            "source": "Shaders/SpineTwoColor.windfx.json"
+        }
+    ]
+}

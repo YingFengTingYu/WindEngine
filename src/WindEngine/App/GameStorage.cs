@@ -1,0 +1,89 @@
+namespace WindEngine;
+
+/// <summary>Host-selected storage for one game. Virtual hosts may supply user data without a filesystem path.</summary>
+public sealed class GameStorage(GameUserData userData, string cacheDirectory, string contentDirectory)
+{
+    public GameUserData UserData { get; } = userData ?? throw new ArgumentNullException(nameof(userData));
+    public string CacheDirectory { get; } = cacheDirectory;
+    public string ContentDirectory { get; } = contentDirectory;
+    public Func<string, Task> RestoreCacheFolderAsync { get; init; }
+
+    public static GameStorage InDirectory(string root) => FromRoots(root, root, root);
+
+    public static GameStorage FromRoots(string userRoot, string cacheRoot, string contentRoot) => new(
+        new DirectoryUserData(Path.Combine(userRoot, "userdata")), Path.Combine(cacheRoot, "cache"), Path.Combine(contentRoot, "content"));
+
+    public Task<Assets.AssetDelivery> OpenContentAsync(string package, string catalogName, Assets.IAssetStorage install,
+        Assets.AssetNetworkPolicy policy, HttpClient client = null, Uri remoteDirectory = null,
+        CancellationToken cancellation = default, IEnumerable<Assets.AssetDelivery> importedPackages = null) =>
+        Assets.AssetDelivery.OpenAsync(package, catalogName, install, ContentDirectory, policy, client, remoteDirectory, cancellation, importedPackages);
+}
+
+/// <summary>Durable small-file storage. A successful Write publishes the whole value.</summary>
+public abstract class GameUserData
+{
+    public abstract byte[] Read(string name);
+    public abstract void Write(string name, ReadOnlySpan<byte> bytes);
+
+    protected static void ValidateName(string name)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        foreach (var part in name.Split('/')) Assets.LooseAssetStorage.ValidateName(part);
+    }
+}
+
+public sealed class DirectoryUserData(string directory) : GameUserData
+{
+    public string DirectoryPath { get; } = directory ?? throw new ArgumentNullException(nameof(directory));
+
+    public static void ImportFile(string source, string destination)
+    {
+        if (!File.Exists(source) || File.Exists(destination)) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        try { File.Move(source, destination); }
+        catch (IOException) when (File.Exists(destination) || !File.Exists(source)) { }
+    }
+
+    public override byte[] Read(string name)
+    {
+        ValidateName(name);
+        try { return File.ReadAllBytes(Path.Combine(DirectoryPath, name)); }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+    }
+
+    public override void Write(string name, ReadOnlySpan<byte> bytes)
+    {
+        ValidateName(name);
+        string path = Path.Combine(DirectoryPath, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                file.Write(bytes);
+                file.Flush(true);
+            }
+            File.Move(temporary, path, true);
+        }
+        finally { File.Delete(temporary); }
+    }
+}
+
+/// <summary>Small-file adapter for platforms with a persistent key/value store.</summary>
+public sealed class KeyValueUserData(IRegistry registry) : GameUserData
+{
+    public override byte[] Read(string name)
+    {
+        ValidateName(name);
+        return registry.GetString("userdata/" + name) is {} value ? Convert.FromBase64String(value) : null;
+    }
+
+    public override void Write(string name, ReadOnlySpan<byte> bytes)
+    {
+        ValidateName(name);
+        registry.SetString("userdata/" + name, Convert.ToBase64String(bytes));
+        if (!registry.Flush()) throw new IOException("Could not commit user data.");
+    }
+}

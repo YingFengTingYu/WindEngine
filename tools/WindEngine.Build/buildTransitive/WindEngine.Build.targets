@@ -1,0 +1,59 @@
+<Project>
+    <Import Project="WindEngine.AppIcon.targets" />
+    <Import Project="WindEngine.PublishContent.targets" />
+    <PropertyGroup>
+        <_WindPackageProps>$(MSBuildThisFileDirectory)../templates/WindResourcePackage.props</_WindPackageProps>
+        <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);WindEnginePackResourceFiles</TargetsForTfmSpecificContentInPackage>
+        <WindEnginePackDll Condition="'$(WindEnginePackDll)' == ''">$(MSBuildThisFileDirectory)../tools/windpack/WindEngine.Pack.dll</WindEnginePackDll>
+        <WindEngineDotNet Condition="'$(WindEngineDotNet)' == ''">dotnet</WindEngineDotNet>
+    </PropertyGroup>
+    <ItemDefinitionGroup>
+        <WindResource>
+            <GeneratedCode>$(IntermediateOutputPath)wind/%(Filename).g.cs</GeneratedCode>
+            <LogicalName>$(AssemblyName).%(Filename).catalog</LogicalName>
+        </WindResource>
+    </ItemDefinitionGroup>
+    <Target Name="WindEnginePrepareResources" Condition="'@(WindResource)' != ''">
+        <ItemGroup>
+            <_WindSource Include="%(WindResource.RootDir)%(WindResource.Directory)**/*" Exclude="**/bin/**;**/obj/**" />
+            <_WindManifest Include="@(WindResource)">
+                <Catalog>$(IntermediateOutputPath)wind/assets/%(WindResource.LogicalName)</Catalog>
+            </_WindManifest>
+            <_WindOutput Include="%(_WindManifest.Catalog);%(_WindManifest.GeneratedCode)" />
+            <_WindCompiler Include="$([System.IO.Path]::GetDirectoryName('$(WindEnginePackDll)'))/**/*" />
+            <Compile Include="%(_WindManifest.GeneratedCode)" />
+            <FileWrites Include="@(_WindOutput);$(IntermediateOutputPath)wind/inputs.list;%(_WindManifest.Catalog).files" />
+        </ItemGroup>
+        <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('%(_WindManifest.LogicalName)', '^[a-zA-Z0-9._-]+\.catalog$'))" Text="Expected a flat .catalog name: %(_WindManifest.LogicalName)" />
+        <RemoveDuplicates Inputs="@(_WindOutput)"><Output TaskParameter="Filtered" ItemName="_WindUniqueOutput" /></RemoveDuplicates>
+        <Error Condition="'@(_WindOutput->Count())' != '@(_WindUniqueOutput->Count())'" Text="Catalog and generated code paths must be unique across manifests." />
+        <MakeDir Directories="$(IntermediateOutputPath)wind/assets" />
+        <WriteLinesToFile File="$(IntermediateOutputPath)wind/inputs.list" Lines="@(WindResource->'%(FullPath)');@(_WindSource->'%(FullPath)');@(WindResourceInput->'%(FullPath)');@(WindResourcePlugin->'%(FullPath)');@(_WindCompiler->'%(FullPath)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+        <ReadLinesFromFile File="%(_WindManifest.Catalog).files" Condition="Exists('%(_WindManifest.Catalog).files')">
+            <Output TaskParameter="Lines" ItemName="_WindPreviousName" />
+        </ReadLinesFromFile>
+        <ItemGroup>
+            <_WindMissing Include="@(_WindPreviousName)" Condition="!Exists('$(IntermediateOutputPath)wind/assets/%(_WindPreviousName.Identity)')" />
+        </ItemGroup>
+        <Delete Files="%(_WindManifest.Catalog).files" Condition="'@(_WindMissing)' != ''" />
+    </Target>
+    <Target Name="WindEngineCompileResources" DependsOnTargets="WindEnginePrepareResources" Condition="'@(WindResource)' != ''"
+            Inputs="%(_WindManifest.FullPath);@(_WindSource);@(WindResourceInput);@(WindResourcePlugin);@(_WindCompiler);$(IntermediateOutputPath)wind/inputs.list"
+            Outputs="%(_WindManifest.Catalog);%(_WindManifest.Catalog).files;%(_WindManifest.GeneratedCode)">
+        <Exec Command="&quot;$(WindEngineDotNet)&quot; &quot;$(WindEnginePackDll)&quot; bundle &quot;%(_WindManifest.FullPath)&quot; &quot;%(_WindManifest.Catalog)&quot; --code &quot;%(_WindManifest.GeneratedCode)&quot; @(WindResourcePlugin->'--plugin &quot;%(FullPath)&quot;', ' ')" />
+    </Target>
+    <Target Name="WindEngineStageAssets" DependsOnTargets="WindEngineCompileResources" BeforeTargets="AssignTargetPaths;CoreCompile;GetCopyToOutputDirectoryItems" Condition="'@(WindResource)' != ''">
+        <ReadLinesFromFile File="%(_WindManifest.Catalog).files"><Output TaskParameter="Lines" ItemName="_WindName" /></ReadLinesFromFile>
+        <ItemGroup>
+            <_WindPhysical Include="@(_WindName->Distinct()->'$(IntermediateOutputPath)wind/assets/%(Identity)');%(_WindManifest.Catalog)" />
+            <None Include="@(_WindPhysical)" Link="wind-assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Pack="false" />
+            <FileWrites Include="@(_WindPhysical)" />
+        </ItemGroup>
+    </Target>
+    <Target Name="WindEnginePackResourceFiles" DependsOnTargets="WindEngineStageAssets" Condition="'@(WindResource)' != ''">
+        <ItemGroup>
+            <TfmSpecificPackageFile Include="@(_WindPhysical)" PackagePath="buildTransitive/$(TargetFramework)/wind-assets/%(Filename)%(Extension)" />
+            <TfmSpecificPackageFile Include="$(_WindPackageProps)" PackagePath="buildTransitive/$(TargetFramework)/$(PackageId).props" />
+        </ItemGroup>
+    </Target>
+</Project>

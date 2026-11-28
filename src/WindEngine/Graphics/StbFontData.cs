@@ -1,0 +1,767 @@
+using System;
+using System.Buffers;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using static StbTrueTypeSharp.StbTrueType;
+
+namespace WindEngine
+{
+    internal readonly record struct StbFontSource(StbFontFace Face, float Scale);
+    internal sealed unsafe class StbFontFace : IDisposable
+    {
+        private readonly stbtt_fontinfo info;
+        private readonly NativeResidentBuffer buffer;
+        private readonly bool ownsBuffer;
+        private readonly int generation;
+        private readonly int ascent;
+        private readonly int height;
+        internal float EmHeight { get; }
+
+        private bool disposed;
+        private readonly Dictionary<(int, int), int> kernings = new();
+        internal NativeResidentBuffer ResidentOwner => this.ownsBuffer ? null : this.buffer;
+        internal object LifetimeOwner => this.buffer;
+        internal int ByteLength { get; }
+        internal bool IsDisposed => this.disposed || this.generation != this.buffer.Generation;
+
+        public StbFontFace(ReadOnlySpan<byte> bytes, int faceIndex = 0) : this(CopyFont(bytes, faceIndex), 0, bytes.Length, true, faceIndex)
+        {
+        }
+
+        internal StbFontFace(NativeResidentBuffer buffer, int offset, int length, int faceIndex = 0) : this(buffer, offset, length, false, faceIndex)
+        {
+        }
+
+        private StbFontFace(NativeResidentBuffer buffer, int offset, int length, bool ownsBuffer, int faceIndex)
+        {
+            this.buffer = buffer;
+            this.ownsBuffer = ownsBuffer;
+            ByteLength = length;
+            lock (buffer.SyncRoot)
+            {
+                this.generation = buffer.Generation;
+                try
+                {
+                    ReadOnlySpan<byte> bytes = buffer.GetSpan().Slice(offset, length);
+                    int faceOffset = ValidateFont(bytes, faceIndex);
+                    this.info = new stbtt_fontinfo
+                    {
+                        isDataCopy = false
+                    };
+                    GC.SuppressFinalize(this.info);
+                    if (stbtt_InitFont(this.info, buffer.GetPointer(offset), faceOffset) == 0)
+                    {
+                        throw new InvalidDataException("stb could not initialize the font.");
+                    }
+
+                    int fontAscent;
+                    int descent;
+                    int gap;
+                    stbtt_GetFontVMetrics(this.info, &fontAscent, &descent, &gap);
+                    this.ascent = fontAscent;
+                    this.height = fontAscent - descent + gap;
+                    EmHeight = (fontAscent - descent) * stbtt_ScaleForMappingEmToPixels(this.info, 1f);
+                }
+                catch
+                {
+                    if (this.info != null)
+                    {
+                        this.info.data = null;
+                    }
+
+                    if (ownsBuffer)
+                    {
+                        ((IDisposable)buffer).Dispose();
+                    }
+
+                    throw;
+                }
+            }
+        }
+
+        private static NativeResidentBuffer CopyFont(ReadOnlySpan<byte> bytes, int faceIndex)
+        {
+            ValidateFont(bytes, faceIndex);
+            NativeResidentBuffer result = new(bytes.Length);
+            bytes.CopyTo(result.GetSpan());
+            return result;
+        }
+
+        internal static int ValidateFont(ReadOnlySpan<byte> bytes, int faceIndex)
+        {
+            // 在调用指针接口前检查 SFNT 的表目录与文件范围。
+            if (bytes.Length < 12 || bytes.Length > 64 * 1024 * 1024)
+            {
+                throw new InvalidDataException("Invalid font file size.");
+            }
+
+            int faceOffset = 0;
+            uint signature = BinaryPrimitives.ReadUInt32BigEndian(bytes);
+            if (signature == 0x74746366)
+            {
+                uint faceCount = BinaryPrimitives.ReadUInt32BigEndian(bytes[8..]);
+                if (faceCount == 0 || faceCount > 256 || 12UL + faceCount * 4UL > (ulong)bytes.Length)
+                {
+                    throw new InvalidDataException("Invalid TTC face directory.");
+                }
+
+                if ((uint)faceIndex >= faceCount)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(faceIndex));
+                }
+
+                uint offset = BinaryPrimitives.ReadUInt32BigEndian(bytes[(12 + faceIndex * 4)..]);
+                if ((ulong)offset + 12 > (ulong)bytes.Length)
+                {
+                    throw new InvalidDataException("Invalid TTC face offset.");
+                }
+
+                faceOffset = (int)offset;
+                signature = BinaryPrimitives.ReadUInt32BigEndian(bytes[faceOffset..]);
+            }
+            else if (faceIndex != 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(faceIndex));
+            }
+
+            if (signature != 0x00010000 && signature != 0x4F54544F && signature != 0x74727565)
+            {
+                throw new InvalidDataException("Expected an SFNT TrueType/OpenType font.");
+            }
+
+            int count = BinaryPrimitives.ReadUInt16BigEndian(bytes[(faceOffset + 4)..]);
+            if (count == 0 || faceOffset + 12 + count * 16 > bytes.Length)
+            {
+                throw new InvalidDataException("Invalid font table directory.");
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                ReadOnlySpan<byte> entry = bytes.Slice(faceOffset + 12 + i * 16, 16);
+                uint offset = BinaryPrimitives.ReadUInt32BigEndian(entry[8..]);
+                uint length = BinaryPrimitives.ReadUInt32BigEndian(entry[12..]);
+                if ((ulong)offset + length > (ulong)bytes.Length)
+                {
+                    throw new InvalidDataException("Font table is outside the file.");
+                }
+            }
+
+            return faceOffset;
+        }
+
+        private void EnsureActive()
+        {
+            ObjectDisposedException.ThrowIf(this.disposed, this);
+            this.buffer.EnsureGeneration(this.generation);
+        }
+
+        public int FindGlyph(int codepoint)
+        {
+            lock (this.buffer.SyncRoot)
+            {
+                EnsureActive();
+                int result = stbtt_FindGlyphIndex(this.info, codepoint);
+                GC.KeepAlive(this);
+                return result;
+            }
+        }
+
+        public int GetAscent(float pixels)
+        {
+            lock (this.buffer.SyncRoot)
+            {
+                EnsureActive();
+                int result = (int)(this.ascent * stbtt_ScaleForMappingEmToPixels(this.info, pixels) + 0.5f);
+                GC.KeepAlive(this);
+                return result;
+            }
+        }
+
+        public int GetHeight(float pixels)
+        {
+            lock (this.buffer.SyncRoot)
+            {
+                EnsureActive();
+                int result = (int)(this.height * stbtt_ScaleForMappingEmToPixels(this.info, pixels) + 0.5f);
+                GC.KeepAlive(this);
+                return result;
+            }
+        }
+
+        public StbGlyphMetrics GetMetrics(int glyph, float pixels)
+        {
+            lock (this.buffer.SyncRoot)
+            {
+                EnsureActive();
+                // 字号表示 em 的像素大小；不能把它当作 ascent-descent 的目标高度。
+                float scale = stbtt_ScaleForMappingEmToPixels(this.info, pixels);
+                int advance;
+                int bearing;
+                int x0;
+                int y0;
+                int x1;
+                int y1;
+                stbtt_GetGlyphHMetrics(this.info, glyph, &advance, &bearing);
+                stbtt_GetGlyphBitmapBox(this.info, glyph, scale, scale, &x0, &y0, &x1, &y1);
+                GC.KeepAlive(this);
+                return new StbGlyphMetrics(this, glyph, pixels, scale, advance * scale, x0, y0, x1 - x0, y1 - y0);
+            }
+        }
+
+        public float GetKerning(int previous, int current, float scale)
+        {
+            lock (this.buffer.SyncRoot)
+            {
+                EnsureActive();
+                if (!this.kernings.TryGetValue((previous, current), out int value))
+                {
+                    value = stbtt_GetGlyphKernAdvance(this.info, previous, current);
+                    GC.KeepAlive(this);
+                    if (this.kernings.Count >= 4096)
+                    {
+                        this.kernings.Clear();
+                    }
+
+                    this.kernings.Add((previous, current), value);
+                }
+
+                return value * scale;
+            }
+        }
+
+        public void Rasterize(in StbGlyphMetrics glyph, Span<byte> pixels, int width, int padding)
+        {
+            lock (this.buffer.SyncRoot)
+            {
+                EnsureActive();
+                if (glyph.Width == 0 || glyph.Height == 0)
+                {
+                    return;
+                }
+
+                fixed (byte* target = pixels)
+                {
+                    stbtt_MakeGlyphBitmap(this.info, target + padding * width + padding, glyph.Width, glyph.Height, width, glyph.Scale, glyph.Scale, glyph.GlyphId);
+                }
+
+                GC.KeepAlive(this);
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (this.buffer.SyncRoot)
+            {
+                if (this.disposed)
+                {
+                    return;
+                }
+
+                this.disposed = true;
+                this.info.data = null;
+                this.kernings.Clear();
+            }
+
+            if (this.ownsBuffer)
+            {
+                ((IDisposable)this.buffer).Dispose();
+            }
+        }
+    }
+
+    internal readonly record struct StbGlyphMetrics(StbFontFace Face, int GlyphId, float Pixels, float Scale, float Advance, int X, int Y, int Width, int Height);
+    internal sealed class StbFontData : IDisposable
+    {
+        private readonly RenderContext renderContext;
+        public StbFontData(RenderContext context) => this.renderContext = context ?? throw new ArgumentNullException(nameof(context));
+        public const float Resolution = 2f;
+        private const int AtlasSize = 1024;
+        private bool disposed;
+        private readonly Dictionary<FontSourceKey, StbFontFace> faces = new(16);
+        private readonly Dictionary<string, StbFontFace> sourcePaths = new(StringComparer.Ordinal);
+        private readonly Dictionary<(StbFontFace, int, float), int> metricIndices = new(512);
+        private readonly Dictionary<int, StbGlyphMetrics> metrics = new(512);
+        private int nextMetricIndex;
+        private readonly HashSet<NativeResidentBuffer> residentSources = new();
+        internal event Action SourcesInvalidated;
+        private readonly Dictionary<(int Index, int Radius, bool Smoothing, bool BlackOutline, float Inset), StbCachedGlyph> glyphs = new(512);
+        private readonly List<GlyphAtlas> atlases = new(4);
+        private readonly List<StbFontRun> runs = new(32);
+        internal object SyncRoot { get; } = new();
+        public bool IsDisposed => this.disposed;
+        public int FaceCount => this.faces.Count;
+        public int RunCount => this.runs.Count;
+        public int GlyphCount => this.glyphs.Count;
+
+        public int LayoutCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (StbFontRun run in this.runs)
+                {
+                    count += run.LayoutCount;
+                }
+
+                return count;
+            }
+        }
+
+        public long FontByteCount { get; private set; }
+
+        public bool TryGetSource(string path, out StbFontFace face)
+        {
+            lock (SyncRoot)
+            {
+                ObjectDisposedException.ThrowIf(this.disposed, this);
+                return this.sourcePaths.TryGetValue(path, out face);
+            }
+        }
+
+        public void RegisterSource(string path, StbFontFace face)
+        {
+            lock (SyncRoot)
+            {
+                ObjectDisposedException.ThrowIf(this.disposed, this);
+                this.sourcePaths[path] = face;
+            }
+        }
+
+        public StbFontFace LoadFace(ReadOnlySpan<byte> bytes, int faceIndex = 0)
+        {
+            lock (SyncRoot)
+            {
+                ObjectDisposedException.ThrowIf(this.disposed, this);
+                Span<byte> hash = stackalloc byte[32];
+                SHA256.HashData(bytes, hash);
+                FontContentKey key = new(bytes.Length, BinaryPrimitives.ReadUInt64LittleEndian(hash), BinaryPrimitives.ReadUInt64LittleEndian(hash[8..]), BinaryPrimitives.ReadUInt64LittleEndian(hash[16..]), BinaryPrimitives.ReadUInt64LittleEndian(hash[24..]));
+                FontSourceKey sourceKey = new(key, null, faceIndex);
+                if (!this.faces.TryGetValue(sourceKey, out StbFontFace face))
+                {
+                    face = new StbFontFace(bytes, faceIndex);
+                    this.faces.Add(sourceKey, face);
+                    FontByteCount += bytes.Length;
+                }
+
+                return face;
+            }
+        }
+
+        public StbFontFace LoadResidentFace(ReadOnlyMemory<byte> memory, int faceIndex = 0)
+        {
+            if (!NativeResidentBuffer.TryGetOwner(memory, out NativeResidentBuffer owner, out int start, out int length, out int generation))
+            {
+                return LoadFace(memory.Span, faceIndex);
+            }
+
+            lock (SyncRoot)
+            {
+                ObjectDisposedException.ThrowIf(this.disposed, this);
+                lock (owner.SyncRoot)
+                {
+                    owner.EnsureGeneration(generation);
+                    ReadOnlySpan<byte> bytes = memory.Span;
+                    Span<byte> hash = stackalloc byte[32];
+                    SHA256.HashData(bytes, hash);
+                    FontContentKey content = new(length, BinaryPrimitives.ReadUInt64LittleEndian(hash), BinaryPrimitives.ReadUInt64LittleEndian(hash[8..]), BinaryPrimitives.ReadUInt64LittleEndian(hash[16..]), BinaryPrimitives.ReadUInt64LittleEndian(hash[24..]));
+                    FontSourceKey key = new(content, owner, faceIndex);
+                    if (!this.faces.TryGetValue(key, out StbFontFace face))
+                    {
+                        face = new StbFontFace(owner, start, length, faceIndex);
+                        this.faces.Add(key, face);
+                        if (!this.faces.Keys.Any(existing => existing != key && existing.Content == content && existing.Owner == owner))
+                        {
+                            FontByteCount += length;
+                        }
+
+                        if (this.residentSources.Add(owner))
+                        {
+                            owner.Invalidated += InvalidateResidentSource;
+                        }
+                    }
+
+                    return face;
+                }
+            }
+        }
+
+        private void InvalidateResidentSource(NativeResidentBuffer owner)
+        {
+            List<GlyphAtlas> retiredAtlases = new();
+            lock (SyncRoot)
+            {
+                owner.Invalidated -= InvalidateResidentSource;
+                this.residentSources.Remove(owner);
+                HashSet<StbFontFace> retiredFaces = new();
+                foreach (KeyValuePair<FontSourceKey, StbFontFace> entry in this.faces.ToArray())
+                {
+                    if (entry.Key.Owner == owner)
+                    {
+                        retiredFaces.Add(entry.Value);
+                        entry.Value.Dispose();
+                        this.faces.Remove(entry.Key);
+                        if (!this.faces.Keys.Any(existing => existing.Content == entry.Key.Content && existing.Owner == owner))
+                        {
+                            FontByteCount -= entry.Value.ByteLength;
+                        }
+                    }
+                }
+
+                foreach (KeyValuePair<string, StbFontFace> entry in this.sourcePaths.ToArray())
+                {
+                    if (retiredFaces.Contains(entry.Value))
+                    {
+                        this.sourcePaths.Remove(entry.Key);
+                    }
+                }
+
+                foreach (StbFontRun run in this.runs.ToArray())
+                {
+                    if (run.UsesAny(retiredFaces))
+                    {
+                        run.Invalidate();
+                        this.runs.Remove(run);
+                    }
+                }
+
+                HashSet<int> retiredMetrics = new();
+                foreach (KeyValuePair<(StbFontFace, int, float), int> entry in this.metricIndices.ToArray())
+                {
+                    if (retiredFaces.Contains(entry.Key.Item1))
+                    {
+                        retiredMetrics.Add(entry.Value);
+                        this.metrics.Remove(entry.Value);
+                        this.metricIndices.Remove(entry.Key);
+                    }
+                }
+
+                foreach ((int Index, int Radius, bool Smoothing, bool BlackOutline, float Inset) key in this.glyphs.Keys.ToArray())
+                {
+                    if (retiredMetrics.Contains(key.Index))
+                    {
+                        this.glyphs.Remove(key);
+                    }
+                }
+
+                foreach (GlyphAtlas atlas in this.atlases.ToArray())
+                {
+                    if (atlas.LifetimeOwner == owner)
+                    {
+                        retiredAtlases.Add(atlas);
+                        this.atlases.Remove(atlas);
+                    }
+                }
+            }
+
+            // 清理字体视图和资源引用，随后才能回收 Pool 的原始字节。
+            SourcesInvalidated?.Invoke();
+            foreach (GlyphAtlas atlas in retiredAtlases)
+            {
+                atlas.Image.Dispose();
+            }
+        }
+
+        public int GetMetricIndex(StbFontFace face, int glyph, float pixels)
+        {
+            lock (SyncRoot)
+            {
+                ObjectDisposedException.ThrowIf(this.disposed, this);
+                if (!this.metricIndices.TryGetValue((face, glyph, pixels), out int result))
+                {
+                    result = checked(this.nextMetricIndex++);
+                    this.metrics.Add(result, face.GetMetrics(glyph, pixels));
+                    this.metricIndices.Add((face, glyph, pixels), result);
+                }
+
+                return result;
+            }
+        }
+
+        public StbGlyphMetrics GetMetrics(int index)
+        {
+            lock (SyncRoot)
+            {
+                ObjectDisposedException.ThrowIf(this.disposed, this);
+                ObjectDisposedException.ThrowIf(!this.metrics.TryGetValue(index, out StbGlyphMetrics value) || value.Face.IsDisposed, this);
+                return value;
+            }
+        }
+
+        public StbFontRun GetRun(ReadOnlySpan<StbFontFace> runFaces, float pixels, float spacing, bool legacy, ReadOnlySpan<float> sourceScales = default)
+        {
+            lock (SyncRoot)
+            {
+                ObjectDisposedException.ThrowIf(this.disposed, this);
+                foreach (StbFontRun run in this.runs)
+                {
+                    if (run.Matches(runFaces, pixels, spacing, legacy, sourceScales))
+                    {
+                        return run;
+                    }
+                }
+
+                StbFontRun created = new(this, runFaces.ToArray(), pixels, spacing, legacy, sourceScales.ToArray());
+                this.runs.Add(created);
+                return created;
+            }
+        }
+
+        public StbCachedGlyph GetGlyph(int index, int radius, bool smoothing, bool blackOutline, float inset = 0f)
+        {
+            (int, int, bool, bool, float) key = (index, radius, smoothing, blackOutline, inset);
+            StbCachedGlyph cached;
+            StbGlyphMetrics glyph;
+            lock (SyncRoot)
+            {
+                glyph = GetMetrics(index);
+                if (this.glyphs.TryGetValue(key, out cached))
+                {
+                    return cached;
+                }
+            }
+
+            int insetPadding = GetInsetPadding(inset);
+            int padding = radius + insetPadding;
+            int width = glyph.Width + padding * 2;
+            int height = glyph.Height + padding * 2;
+            if (width + 2 > AtlasSize || height + 2 > AtlasSize)
+            {
+                throw new InvalidDataException($"Font glyph exceeds the {AtlasSize}px atlas size.");
+            }
+
+            byte[] pixels = ArrayPool<byte>.Shared.Rent(checked(width * height * 4));
+            try
+            {
+                Span<byte> output = pixels.AsSpan(0, width * height * 4);
+                lock (SyncRoot)
+                {
+                    ObjectDisposedException.ThrowIf(this.disposed, this);
+                    RasterizeGlyph(glyph, radius, smoothing, blackOutline, output, insetPadding);
+                }
+
+                if (inset > 0f)
+                {
+                    FontInset.RasterizeRim(output, width, height, inset * Resolution);
+                }
+
+                GlyphAtlas atlas = null;
+                Rect? area = null;
+                lock (SyncRoot)
+                {
+                    ObjectDisposedException.ThrowIf(this.disposed || glyph.Face.IsDisposed, this);
+                    foreach (GlyphAtlas candidate in this.atlases)
+                    {
+                        if (candidate.LifetimeOwner != glyph.Face.LifetimeOwner)
+                        {
+                            continue;
+                        }
+
+                        area = candidate.TryPack(width + 2, height + 2);
+                        if (area.HasValue)
+                        {
+                            atlas = candidate;
+                            break;
+                        }
+                    }
+                }
+
+                if (atlas == null)
+                {
+                    // 驱动可能切换到绘制线程；创建和上传纹理时不能持有 CPU 缓存锁。
+                    GlyphAtlas created = new(this.renderContext, glyph.Face.LifetimeOwner);
+                    lock (SyncRoot)
+                    {
+                        if (!this.disposed && !glyph.Face.IsDisposed)
+                        {
+                            atlas = created;
+                            this.atlases.Add(atlas);
+                            area = atlas.TryPack(width + 2, height + 2);
+                        }
+                    }
+
+                    if (atlas == null)
+                    {
+                        created.Image.Dispose();
+                        throw new ObjectDisposedException(nameof(StbFontFace));
+                    }
+                }
+
+                Rect destination = new(area.Value.X + 1, area.Value.Y + 1, width, height);
+                this.renderContext.GraphicsDriver.SetImageData(atlas.Image, destination, pixels);
+                lock (SyncRoot)
+                {
+                    ObjectDisposedException.ThrowIf(this.disposed || glyph.Face.IsDisposed, this);
+                    if (!this.glyphs.TryGetValue(key, out cached))
+                    {
+                        cached = new StbCachedGlyph(atlas.Image, destination, glyph.X - padding, glyph.Y - padding);
+                        this.glyphs.Add(key, cached);
+                    }
+
+                    return cached;
+                }
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(pixels);
+            }
+        }
+
+        internal static int GetInsetPadding(float inset)
+        {
+            return inset > 0f ? (int)MathF.Ceiling(inset * Resolution + 1.5f) : 0;
+        }
+
+        internal static void RasterizeGlyph(in StbGlyphMetrics glyph, int radius, bool smoothing, bool blackOutline, Span<byte> output, int insetPadding = 0)
+        {
+            int padding = radius + insetPadding;
+            int width = glyph.Width + padding * 2;
+            int height = glyph.Height + padding * 2;
+            byte[] alphaBuffer = ArrayPool<byte>.Shared.Rent(checked(width * height));
+            try
+            {
+                Span<byte> alpha = alphaBuffer.AsSpan(0, width * height);
+                alpha.Clear();
+                glyph.Face.Rasterize(glyph, alpha, width, padding);
+                int radiusSquared = radius * radius;
+                for (int y = 0; y < height; y++)
+                {
+                    for (int x = 0; x < width; x++)
+                    {
+                        int fill = alpha[y * width + x];
+                        int expanded = fill;
+                        for (int dy = -radius; dy <= radius && expanded < 255; dy++)
+                        {
+                            int sourceY = y + dy;
+                            if (sourceY < 0 || sourceY >= height)
+                            {
+                                continue;
+                            }
+
+                            for (int dx = -radius; dx <= radius && expanded < 255; dx++)
+                            {
+                                int sourceX = x + dx;
+                                if (sourceX >= 0 && sourceX < width && dx * dx + dy * dy <= radiusSquared)
+                                {
+                                    expanded = Math.Max(expanded, alpha[sourceY * width + sourceX]);
+                                }
+                            }
+                        }
+
+                        int opacity = blackOutline ? fill + ((255 - fill) * expanded + 127) / 255 : expanded;
+                        int color = blackOutline ? fill : opacity;
+                        if (!smoothing)
+                        {
+                            opacity = opacity >= 128 ? 255 : 0;
+                            color = blackOutline ? (fill >= 128 ? 255 : 0) : opacity;
+                        }
+
+                        int index = (y * width + x) * 4;
+                        output[index] = output[index + 1] = output[index + 2] = (byte)color;
+                        output[index + 3] = (byte)opacity;
+                    }
+                }
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(alphaBuffer);
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (SyncRoot)
+            {
+                if (this.disposed)
+                {
+                    return;
+                }
+
+                this.disposed = true;
+                foreach (NativeResidentBuffer owner in this.residentSources)
+                {
+                    owner.Invalidated -= InvalidateResidentSource;
+                }
+
+                this.residentSources.Clear();
+            }
+
+            SourcesInvalidated?.Invoke();
+            SourcesInvalidated = null;
+            foreach (GlyphAtlas atlas in this.atlases)
+            {
+                atlas.Image.Dispose();
+            }
+
+            foreach (StbFontFace face in this.faces.Values)
+            {
+                face.Dispose();
+            }
+
+            this.atlases.Clear();
+            this.faces.Clear();
+            this.sourcePaths.Clear();
+            this.glyphs.Clear();
+            this.metrics.Clear();
+            this.metricIndices.Clear();
+            this.runs.Clear();
+            FontByteCount = 0;
+        }
+
+        private sealed unsafe class GlyphAtlas
+        {
+            private stbrp_context packer;
+            public Image Image { get; }
+            public object LifetimeOwner { get; }
+
+            public GlyphAtlas(RenderContext renderContext, object lifetimeOwner)
+            {
+                LifetimeOwner = lifetimeOwner;
+                fixed (stbrp_context* context = &this.packer)
+                {
+                    stbrp_init_target(context, AtlasSize, AtlasSize, null, 0);
+                }
+
+                Image = renderContext.GraphicsDriver.CreateImage(AtlasSize, AtlasSize);
+                byte[] clear = ArrayPool<byte>.Shared.Rent(AtlasSize * AtlasSize * 4);
+                try
+                {
+                    clear.AsSpan(0, AtlasSize * AtlasSize * 4).Clear();
+                    renderContext.GraphicsDriver.SetImageData(Image, new Rect(0, 0, AtlasSize, AtlasSize), clear);
+                }
+                catch
+                {
+                    Image.Dispose();
+                    throw;
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(clear);
+                }
+            }
+
+            public Rect? TryPack(int width, int height)
+            {
+                stbrp_rect rectangle = new()
+                {
+                    w = width,
+                    h = height
+                };
+                fixed (stbrp_context* context = &this.packer)
+                {
+                    stbrp_pack_rects(context, &rectangle, 1);
+                }
+
+                return rectangle.was_packed != 0 ? new Rect(rectangle.x, rectangle.y, width, height) : null;
+            }
+        }
+
+        private readonly record struct FontSourceKey(FontContentKey Content, NativeResidentBuffer Owner, int FaceIndex);
+        private readonly record struct FontContentKey(int Length, ulong A, ulong B, ulong C, ulong D);
+    }
+
+    internal readonly record struct StbCachedGlyph(Image Image, Rect Source, int X, int Y);
+}

@@ -1,0 +1,49 @@
+{
+    "sourceCommit": "6474ad53e2fcd252d73cec4f4e785436e281bf36",
+    "files": [
+        {
+            "path": "src/clients/native/Lawn.IOS.Legacy/Audio/LegacyAudioDevice.cs",
+            "sha256": "161410021734113e4c305d51309cbd3afb6080272cbeff1ea46b5e3037e2d899"
+        },
+        {
+            "path": "src/clients/native/Lawn.IOS.Legacy/Platform/LegacyInputSource.cs",
+            "sha256": "c43f5803d600beaf48dd588178fbfa233c40e2da3e87d1d3f2c338219b51a86d"
+        },
+        {
+            "path": "src/clients/native/Lawn.IOS.Legacy/Platform/LegacyGamepad.cs",
+            "sha256": "1f7a39f5df9d52dcdaf908181a378c569cbfe9954c12c364554befd9010ec179"
+        },
+        {
+            "path": "src/clients/native/Lawn.IOS.Legacy/Platform/LegacySynchronizationContext.cs",
+            "sha256": "d4d9a72506d0f420d17b3aabbc13df7e7eab085e8d1d1621e1f827b3f10b9f8d"
+        },
+        {
+            "path": "src/clients/native/Lawn.IOS.Legacy/Platform/AppleRegistry.cs",
+            "sha256": "1c268f106a8afb985c93ab213f7db2be880e3840a763cdf3fea6141a4bd846e4"
+        },
+        {
+            "path": "src/clients/native/Lawn.IOS.Legacy/Native/legacy_gamepad.m",
+            "sha256": "231728293343c1745eae59d1577177a3e9cd5928dd68b1e9006fa6b9e75ce8fb"
+        },
+        {
+            "path": "src/clients/native/Lawn.IOS.Legacy/Native/legacy_preferences.m",
+            "sha256": "1c2e53ab642387812ae05e0235c46be792388a26277e81dc7fe58fb4e8a0a36e"
+        },
+        {
+            "path": "src/clients/native/Lawn.IOS.Legacy/Platform/LegacyTextInput.cs",
+            "sha256": "1e2651788748b6e7c0a7136bee28262da0f865b46ede3e05848842443d2f23b7"
+        },
+        {
+            "path": "src/clients/native/Lawn.IOS.Legacy/Native/NativeMethods.cs",
+            "sha256": "1140866f631c2515b1d2d548826b6489ed3a2ad38e367bd90bc070568abc59d7"
+        },
+        {
+            "path": "src/clients/native/Lawn.IOS.Legacy/Native/legacy_host.m",
+            "sha256": "681b7ae16d977a31a194e8a7beae5decaed867be526327c7e229e409fa170273"
+        },
+        {
+            "path": "src/clients/native/Lawn.IOS.Legacy/Native/legacy_random.c",
+            "sha256": "ecbd6e703800c038bcdd94fe820312a0b2a7a4d64c8065b5773cc878826cb0ca"
+        }
+    ]
+}

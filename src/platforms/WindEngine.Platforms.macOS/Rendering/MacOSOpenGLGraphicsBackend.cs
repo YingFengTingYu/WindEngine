@@ -1,0 +1,191 @@
+namespace WindEngine.Platforms.macOS
+{
+    using AppKit;
+    using CoreGraphics;
+    using Foundation;
+    using ObjCRuntime;
+    using WindEngine;
+    using WindEngine.OpenGLBindings;
+    using GL = WindEngine.OpenGLBindings.OpenGLApi;
+
+#pragma warning disable CA1422
+    internal sealed class MacOSOpenGLGraphicsBackend : IMacOSGraphicsBackend
+    {
+        private readonly MacOSHost app;
+        private readonly MacOSGameView view;
+        private readonly NSOpenGLPixelFormat pixelFormat;
+        private readonly NSOpenGLContext context;
+        private readonly GL gl;
+        private readonly OpenGLGraphicsDriver graphicsDriver;
+        private readonly NSTimer frameTimer;
+        private bool started;
+        private bool paused;
+        private bool disposed;
+        public MacOSOpenGLGraphicsBackend(MacOSHost app, MacOSInputSource inputSource)
+        {
+            this.app = app ?? throw new ArgumentNullException(nameof(app));
+            view = new MacOSGameView(new CGRect(0, 0, 1280, 720), inputSource, app.TextInputHandler)
+            {
+                WantsBestResolutionOpenGLSurface = true
+            };
+            pixelFormat = CreatePixelFormat();
+            context = new NSOpenGLContext(pixelFormat, null)
+            {
+                View = view,
+                SwapInterval = false
+            };
+            context.MakeCurrentContext();
+            gl = GL.GetApi(GetOpenGLProcAddress);
+            try
+            {
+                graphicsDriver = new OpenGLGraphicsDriver(app, gl);
+                view.DrawableSizeChanged += OnViewDrawableSizeChanged;
+                frameTimer = NSTimer.CreateRepeatingTimer(app.PresentationFrameInterval, OnFrameTimer);
+                frameTimer.Tolerance = 0.001;
+            }
+            catch
+            {
+                gl.Dispose();
+                NSOpenGLContext.ClearCurrentContext();
+                context.ClearDrawable();
+                context.Dispose();
+                pixelFormat.Dispose();
+                view.Dispose();
+                throw;
+            }
+        }
+
+        public string Name => "OpenGL";
+        public MacOSGameView View => view;
+        public CGSize DrawableSize => view.DrawableSize;
+
+        public bool Paused
+        {
+            get => paused;
+            set
+            {
+                if (paused == value)
+                {
+                    return;
+                }
+
+                paused = value;
+                UpdateFrameTimerState();
+            }
+        }
+
+        public bool TimingStatsEnabled => false;
+        public IGraphicsDriver GraphicsDriver => graphicsDriver;
+
+
+        public void Start()
+        {
+            if (started)
+            {
+                return;
+            }
+
+            context.Update();
+            NSRunLoop.Main.AddTimer(frameTimer, NSRunLoopMode.Common);
+            started = true;
+            UpdateFrameTimerState();
+        }
+
+        public void MakeCurrent() => context.MakeCurrentContext();
+
+        public void BeginFrame()
+        {
+            context.MakeCurrentContext();
+        }
+
+        public void Present()
+        {
+            graphicsDriver.Present();
+            context.FlushBuffer();
+        }
+
+        public void OnDrawableSizeChanged()
+        {
+            context.Update();
+            graphicsDriver.OnDrawableSizeChanged();
+        }
+
+        public void RecordCpuPhaseTimings(int tickCalls, double tickMilliseconds, double renderMilliseconds)
+        {
+        }
+
+        public void SetSystemCursor(WindEngine.MouseCursorType cursorType)
+        {
+            view.SetSystemCursor(cursorType);
+        }
+
+        public void SetCursorRgba(byte[] rgba, int width, int height, int hotSpotX, int hotSpotY)
+        {
+            view.SetCursorRgba(rgba, width, height, hotSpotX, hotSpotY);
+        }
+
+        public void Dispose()
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            disposed = true;
+            frameTimer.Invalidate();
+            view.DrawableSizeChanged -= OnViewDrawableSizeChanged;
+            context.MakeCurrentContext();
+            graphicsDriver.Dispose();
+            gl.Dispose();
+            NSOpenGLContext.ClearCurrentContext();
+            context.ClearDrawable();
+            frameTimer.Dispose();
+            context.Dispose();
+            pixelFormat.Dispose();
+            view.Dispose();
+        }
+
+        private static NSOpenGLPixelFormat CreatePixelFormat()
+        {
+            return new NSOpenGLPixelFormat([NSOpenGLPixelFormatAttribute.OpenGLProfile, NSOpenGLProfile.Version3_2Core, NSOpenGLPixelFormatAttribute.ColorSize, 24, NSOpenGLPixelFormatAttribute.AlphaSize, 8, NSOpenGLPixelFormatAttribute.DepthSize, 24, NSOpenGLPixelFormatAttribute.DoubleBuffer, NSOpenGLPixelFormatAttribute.Accelerated, NSOpenGLPixelFormatAttribute.NoRecovery]);
+        }
+
+        private static nint GetOpenGLProcAddress(string name)
+        {
+            nint address = Dlfcn.dlsym(Dlfcn.RTLD.Default, name);
+            if (address == 0)
+            {
+                throw new MissingMethodException($"OpenGL entry point '{name}' is unavailable.");
+            }
+
+            return address;
+        }
+
+        private void OnFrameTimer(NSTimer timer)
+        {
+            if (!disposed && !paused)
+            {
+                app.DrawFrame();
+            }
+        }
+
+        private void UpdateFrameTimerState()
+        {
+            if (!started)
+            {
+                return;
+            }
+
+            frameTimer.FireDate = paused ? NSDate.DistantFuture : NSDate.FromTimeIntervalSinceNow(app.PresentationFrameInterval.TotalSeconds);
+        }
+
+        private void OnViewDrawableSizeChanged(CGSize size)
+        {
+            if (!disposed)
+            {
+                app.OnDrawableSizeWillChange(size);
+            }
+        }
+    }
+#pragma warning restore CA1422
+}

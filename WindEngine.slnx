@@ -1,0 +1,57 @@
+<Solution>
+    <Folder Name="/Engine/">
+        <Project Path="src/WindEngine/WindEngine.csproj" />
+        <Project Path="src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj" />
+    </Folder>
+    <Folder Name="/Graphics/">
+        <Project Path="src/graphics/WindEngine.Deko3d/WindEngine.Deko3d.csproj" />
+        <Project Path="src/graphics/WindEngine.Direct3D11/WindEngine.Direct3D11.csproj" />
+        <Project Path="src/graphics/WindEngine.Direct3D12/WindEngine.Direct3D12.csproj" />
+        <Project Path="src/graphics/WindEngine.Direct3D9/WindEngine.Direct3D9.csproj" />
+        <Project Path="src/graphics/WindEngine.Metal/WindEngine.Metal.csproj" />
+        <Project Path="src/graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
+        <Project Path="src/graphics/WindEngine.Vulkan/WindEngine.Vulkan.csproj" />
+        <Project Path="src/graphics/WindEngine.WebGPU/WindEngine.WebGPU.csproj" />
+    </Folder>
+    <Folder Name="/Platforms/">
+        <Project Path="src/platforms/WindEngine.Platforms.Android/WindEngine.Platforms.Android.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.iOS/WindEngine.Platforms.iOS.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.iOS.Legacy/WindEngine.Platforms.iOS.Legacy.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.MacCatalyst/WindEngine.Platforms.MacCatalyst.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.macOS/WindEngine.Platforms.macOS.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.OpenHarmony/WindEngine.Platforms.OpenHarmony.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.SDL/WindEngine.Platforms.SDL.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.Switch/WindEngine.Platforms.Switch.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.tvOS/WindEngine.Platforms.tvOS.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.Uwp/WindEngine.Platforms.Uwp.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.Web/WindEngine.Platforms.Web.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.Windows/WindEngine.Platforms.Windows.csproj" />
+    </Folder>
+    <Folder Name="/Animations/">
+        <Project Path="src/animations/WindEngine.Spine/WindEngine.Spine.csproj" />
+    </Folder>
+    <Folder Name="/Models/">
+        <Project Path="src/models/WindEngine.Models/WindEngine.Models.csproj" />
+    </Folder>
+    <Folder Name="/Video/">
+        <Project Path="src/video/WindEngine.ManagedVideo/WindEngine.ManagedVideo.csproj" />
+    </Folder>
+    <Folder Name="/Audio/">
+        <Project Path="src/audio/WindEngine.Mo3/WindEngine.Mo3.csproj" />
+    </Folder>
+    <Folder Name="/Particles/">
+        <Project Path="src/particles/WindEngine.CocosParticle/WindEngine.CocosParticle.csproj" />
+    </Folder>
+    <Folder Name="/Tools/">
+        <Project Path="tools/WindEngine.Build/WindEngine.Build.csproj" />
+        <Project Path="tools/WindEngine.CocosParticle.Build/WindEngine.CocosParticle.Build.csproj" />
+        <Project Path="tools/WindEngine.Models.Build/WindEngine.Models.Build.csproj" />
+        <Project Path="tools/WindEngine.Pack/WindEngine.Pack.csproj" />
+        <Project Path="tools/WindEngine.Shaders.Build/WindEngine.Shaders.Build.csproj" />
+        <Project Path="tools/WindEngine.Spine.Build/WindEngine.Spine.Build.csproj" />
+    </Folder>
+    <Folder Name="/Tests/">
+        <Project Path="tests/WindEngine.Testing/WindEngine.Testing.csproj" />
+        <Project Path="tests/WindEngine.Tests/WindEngine.Tests.csproj" />
+    </Folder>
+</Solution>

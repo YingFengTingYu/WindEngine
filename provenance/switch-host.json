@@ -1,0 +1,49 @@
+{
+    "sourceCommit": "6474ad53e2fcd252d73cec4f4e785436e281bf36",
+    "files": [
+        {
+            "path": "src/clients/native/Lawn.Switch/Platform/SwitchInputSource.cs",
+            "sha256": "99c6826e64e6a6d34e2797082aaba9a5ba5745cb330661e4951eb7303fbc2fb3"
+        },
+        {
+            "path": "src/clients/native/Lawn.Switch/Platform/SwitchTextInputHandler.cs",
+            "sha256": "5442293bb300bbc38d81d3e18b9cd3d97df1b8b7de83070802ee3230a00c3ec1"
+        },
+        {
+            "path": "src/clients/native/Lawn.Switch/Platform/SwitchRegistry.cs",
+            "sha256": "ceb95a56d5df506ed0a133a84e22953bdf30b96ffe8ad9f483e0884d04cf6e79"
+        },
+        {
+            "path": "src/clients/native/Lawn.Switch/Platform/SwitchSaveCommit.cs",
+            "sha256": "4700de52313e07deba2f70a0aae92c785b70087fe4df67a16e765d393cc091d8"
+        },
+        {
+            "path": "src/clients/native/Lawn.Switch/Sound/SwitchAudioEngine.cs",
+            "sha256": "f3e753dfcdc9ba33bb9be0d6b24736688a14b1ce0d5b171033ab3dc5931f0ad7"
+        },
+        {
+            "path": "src/clients/native/Lawn.Switch/Native/SwitchNative.cs",
+            "sha256": "bc74eefcff195db385d3a12101b9adc53abc5673b64029fca2e04e393ecb22aa"
+        },
+        {
+            "path": "src/clients/native/Lawn.Switch/Native/input.c",
+            "sha256": "efbefc35ec360f1b9f0aa5b012b9476f531269d22f8b2cfaa9b26ea40a63e263"
+        },
+        {
+            "path": "src/clients/native/Lawn.Switch/Native/input.h",
+            "sha256": "aef99db2d3bc6df380f0c089691966a9abddbdaa20b4107ca394270ce5327cc9"
+        },
+        {
+            "path": "src/clients/native/Lawn.Switch/Native/audio.c",
+            "sha256": "b6d933a9dd1bc2460d51e0d14d56e643280058007ee43266712e7759fe5150c0"
+        },
+        {
+            "path": "src/clients/native/Lawn.Switch/Native/main.c",
+            "sha256": "3d91da17a9cd148eec4c722d1a28b171ec151e2ba226b40e278dd5b73efb26c6"
+        },
+        {
+            "path": "src/clients/native/Lawn.Switch/Native/platform.c",
+            "sha256": "c236421a07e41ca6a1fabf3a59fc50554c4e87f2fcd3203622aec69f923f7f7b"
+        }
+    ]
+}

@@ -1,0 +1,8 @@
+<Project>
+  <Target Name="ValidateWindPublish" BeforeTargets="PrepareForPublish">
+    <Error Condition="'$(OS)' != 'Windows_NT' Or '$(NETCoreSdkPortableRuntimeIdentifier)' != 'win-x64'" Text="Use the Windows x64 .NET SDK for WindEngine.Publish." />
+    <Error Condition="'$(RuntimeIdentifier)' != '$(WindPublishRid)' Or '$(TargetFramework)' != 'net10.0'" Text="This publishing SDK targets net10.0 and $(WindPublishRid)." />
+  </Target>
+  <Import Project="$(MSBuildThisFileDirectory)Linux.targets" Condition="'$(WindPublishTarget)' != 'switch-arm64'" />
+  <Import Project="$(MSBuildThisFileDirectory)Switch.targets" Condition="'$(WindPublishTarget)' == 'switch-arm64'" />
+</Project>

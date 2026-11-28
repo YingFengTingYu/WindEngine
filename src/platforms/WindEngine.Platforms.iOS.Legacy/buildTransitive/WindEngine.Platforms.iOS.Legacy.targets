@@ -1,0 +1,21 @@
+<Project>
+    <PropertyGroup>
+        <WindLegacyNativeRoot>$(MSBuildThisFileDirectory)../native/</WindLegacyNativeRoot>
+        <WindLegacyArchitectures Condition="'$(WindLegacyArchitectures)' == ''">universal</WindLegacyArchitectures>
+        <WindLegacyOutput Condition="'$(WindLegacyOutput)' == ''">$(MSBuildProjectDirectory)/$(OutputPath)ios-legacy</WindLegacyOutput>
+        <WindLegacySigningIdentity Condition="'$(WindLegacySigningIdentity)' == ''">-</WindLegacySigningIdentity>
+        <WindPython Condition="'$(WindPython)' == ''">python3</WindPython>
+    </PropertyGroup>
+    <Target Name="WindLegacyIOSPackage" DependsOnTargets="WindEngineCollectAssetFiles">
+        <Error Condition="!Exists('$(WindLegacyRuntimeRoot)/ports/ios-legacy/publish-project.py')" Text="Set WindLegacyRuntimeRoot to the prepared legacy iOS NativeAOT runtime." />
+        <Error Condition="!Exists('$(WindLegacySdk)/SDKSettings.plist')" Text="Set WindLegacySdk to iPhoneOS9.3.sdk." />
+        <Error Condition="!Exists('$(WindLegacyInfoPlist)')" Text="Set WindLegacyInfoPlist to the game's Info.plist." />
+        <PropertyGroup>
+            <_WindLegacyOptions></_WindLegacyOptions>
+            <_WindLegacyOptions Condition="'$(WindLegacyBundleAssets)' != ''">$(_WindLegacyOptions) --assets "$(WindLegacyBundleAssets)"</_WindLegacyOptions>
+            <_WindLegacyOptions Condition="'$(WindLegacyProvisioningProfile)' != ''">$(_WindLegacyOptions) --profile "$(WindLegacyProvisioningProfile)"</_WindLegacyOptions>
+            <_WindLegacyOptions Condition="'$(WindLegacyEntitlements)' != ''">$(_WindLegacyOptions) --entitlements "$(WindLegacyEntitlements)"</_WindLegacyOptions>
+        </PropertyGroup>
+        <Exec Command="&quot;$(WindPython)&quot; &quot;$(WindLegacyNativeRoot)publish.py&quot; &quot;$(MSBuildProjectFullPath)&quot; --runtime &quot;$(WindLegacyRuntimeRoot)&quot; --sdk &quot;$(WindLegacySdk)&quot; --arch &quot;$(WindLegacyArchitectures)&quot; --output &quot;$(WindLegacyOutput)&quot; --info &quot;$(WindLegacyInfoPlist)&quot; --sign &quot;$(WindLegacySigningIdentity)&quot; $(_WindLegacyOptions) $(_WindLegacyAppIconOptions) @(_WindAssetFile->'--asset &quot;%(FullPath)&quot; &quot;%(TargetPath)&quot;', ' ')" />
+    </Target>
+</Project>

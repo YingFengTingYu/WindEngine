@@ -1,0 +1,294 @@
+using global::Android.Content;
+using global::Android.Views;
+using global::Android.Views.InputMethods;
+
+namespace WindEngine.Platforms.Android
+{
+    internal sealed class AndroidNativeTextInputHandler : ITextInputEditHandler, IClipboardHandler
+    {
+        private readonly Lock contextLock = new();
+        private View view;
+        private InputMethodManager inputMethodManager;
+        private TextInputState textInputState = TextInputState.CreateEmpty();
+        private long inputConnectionId;
+        private long textInputSessionId;
+        private int nativeCallbackDepth;
+        public bool Enabled { get; private set; }
+
+        public int VirtualKeyboardHeight
+        {
+            get
+            {
+                if (view == null)
+                {
+                    return 0;
+                }
+
+                if (OperatingSystem.IsAndroidVersionAtLeast(30))
+                {
+                    WindowInsets insets = view.RootWindowInsets;
+                    return insets?.GetInsets(WindowInsets.Type.Ime()).Bottom ?? 0;
+                }
+
+                global::Android.Graphics.Rect visibleFrame = new();
+                view.GetWindowVisibleDisplayFrame(visibleFrame);
+                return Math.Max(0, (view.RootView?.Height ?? view.Height) - visibleFrame.Bottom);
+            }
+        }
+
+        public event EventHandler<TextInputReceivedEventArgs> TextInput;
+        public event EventHandler<TextCompositionEventArgs> TextComposition;
+        public event EventHandler<TextInputEditEventArgs> TextEdit;
+        public void AttachView(View textInputView)
+        {
+            view = textInputView;
+            inputMethodManager = view?.Context?.GetSystemService(Context.InputMethodService) as InputMethodManager;
+            if (Enabled)
+            {
+                ShowKeyboard();
+            }
+        }
+
+        public void StartTextInput(TextInputState state)
+        {
+            if (Enabled)
+            {
+                return;
+            }
+
+            lock (contextLock)
+            {
+                Enabled = true;
+                textInputState = state ?? TextInputState.CreateEmpty();
+                textInputSessionId++;
+            }
+
+            ShowKeyboard();
+        }
+
+        public void UpdateTextInputState(TextInputState state)
+        {
+            long sessionId;
+            long restartId;
+            lock (contextLock)
+            {
+                if (!Enabled)
+                {
+                    return;
+                }
+
+                state ??= TextInputState.CreateEmpty();
+                bool editorChanged = state.Text != textInputState.Text || state.SelectionAnchor != textInputState.SelectionAnchor ||
+                                     state.SelectionCaret != textInputState.SelectionCaret || state.MaxLength != textInputState.MaxLength;
+                textInputState = state;
+                if (!editorChanged || nativeCallbackDepth != 0)
+                {
+                    return;
+                }
+
+                sessionId = textInputSessionId;
+                restartId = ++inputConnectionId;
+            }
+
+            PostRestartInput(sessionId, restartId);
+        }
+
+        public TextInputState GetTextInputState()
+        {
+            lock (contextLock)
+            {
+                return textInputState;
+            }
+        }
+
+        internal TextInputState BeginInputConnection(out long sessionId, out long connectionId)
+        {
+            lock (contextLock)
+            {
+                sessionId = textInputSessionId;
+                connectionId = ++inputConnectionId;
+                return textInputState;
+            }
+        }
+
+        internal bool IsCurrentInputConnection(long sessionId, long connectionId)
+        {
+            lock (contextLock)
+            {
+                return Enabled && textInputSessionId == sessionId && inputConnectionId == connectionId;
+            }
+        }
+
+        internal bool ApplyTextInputUpdate(long sessionId, long connectionId, TextInputState proposedState, Func<TextInputState> update)
+        {
+            lock (contextLock)
+            {
+                if (!Enabled || sessionId != textInputSessionId || connectionId != inputConnectionId)
+                {
+                    return false;
+                }
+
+                nativeCallbackDepth++;
+            }
+
+            TextInputState actualState;
+            try
+            {
+                actualState = update();
+            }
+            finally
+            {
+                lock (contextLock)
+                {
+                    nativeCallbackDepth--;
+                }
+            }
+
+            lock (contextLock)
+            {
+                if (!Enabled || sessionId != textInputSessionId || connectionId != inputConnectionId)
+                {
+                    return false;
+                }
+
+                textInputState = actualState;
+                return actualState.Text != proposedState.Text || actualState.SelectionAnchor != proposedState.SelectionAnchor || actualState.SelectionCaret != proposedState.SelectionCaret;
+            }
+        }
+
+        internal TextInputState ApplyTextEdit(TextInputEdit edit)
+        {
+            TextInputEditEventArgs args = new(edit);
+            TextEdit?.Invoke(this, args);
+            return args.AcceptedState;
+        }
+
+        internal void OnTextComposition(string text, int selectionStart, int selectionLength)
+        {
+            lock (contextLock)
+            {
+                nativeCallbackDepth++;
+            }
+
+            try
+            {
+                TextComposition?.Invoke(this, new TextCompositionEventArgs(text, selectionStart, selectionLength));
+            }
+            finally
+            {
+                lock (contextLock)
+                {
+                    nativeCallbackDepth--;
+                }
+            }
+        }
+
+        internal void RestartInputConnection(long sessionId, long connectionId)
+        {
+            long restartId;
+            lock (contextLock)
+            {
+                if (!Enabled || sessionId != textInputSessionId || connectionId != inputConnectionId)
+                {
+                    return;
+                }
+
+                restartId = ++inputConnectionId;
+            }
+
+            PostRestartInput(sessionId, restartId);
+        }
+
+        private void PostRestartInput(long sessionId, long restartId)
+        {
+            View target = view;
+            target?.Post(() =>
+            {
+                if (IsCurrentInputConnection(sessionId, restartId))
+                {
+                    inputMethodManager?.RestartInput(target);
+                }
+            });
+        }
+
+        private void ShowKeyboard()
+        {
+            long sessionId;
+            lock (contextLock)
+            {
+                sessionId = textInputSessionId;
+            }
+            View target = view;
+            target?.Post(() =>
+            {
+                lock (contextLock)
+                {
+                    if (!Enabled || textInputSessionId != sessionId || view != target)
+                    {
+                        return;
+                    }
+                }
+                target.RequestFocus();
+                inputMethodManager?.RestartInput(target);
+                inputMethodManager?.ShowSoftInput(target, ShowFlags.Implicit);
+            });
+        }
+
+        public void StopTextInput()
+        {
+            if (!Enabled)
+            {
+                return;
+            }
+
+            long sessionId;
+            lock (contextLock)
+            {
+                Enabled = false;
+                sessionId = ++textInputSessionId;
+            }
+
+            View target = view;
+            target?.Post(() =>
+            {
+                lock (contextLock)
+                {
+                    if (textInputSessionId != sessionId || view != target)
+                    {
+                        return;
+                    }
+                }
+                inputMethodManager?.HideSoftInputFromWindow(target.WindowToken, HideSoftInputFlags.None);
+            });
+        }
+
+        public void OnTextInput(string text)
+        {
+            if (!string.IsNullOrEmpty(text))
+            {
+                TextInput?.Invoke(this, new TextInputReceivedEventArgs(text));
+            }
+        }
+
+        public string GetClipboardText()
+        {
+            global::Android.Content.ClipboardManager clipboard = view?.Context?.GetSystemService(Context.ClipboardService) as global::Android.Content.ClipboardManager;
+            ClipData clip = clipboard?.PrimaryClip;
+            if (clip == null || clip.ItemCount == 0)
+            {
+                return string.Empty;
+            }
+
+            return clip.GetItemAt(0)?.CoerceToText(view.Context)?.ToString() ?? string.Empty;
+        }
+
+        public void SetClipboardText(string text)
+        {
+            global::Android.Content.ClipboardManager clipboard = view?.Context?.GetSystemService(Context.ClipboardService) as global::Android.Content.ClipboardManager;
+            if (clipboard != null)
+            {
+                clipboard.PrimaryClip = ClipData.NewPlainText(string.Empty, text ?? string.Empty);
+            }
+        }
+    }
+}

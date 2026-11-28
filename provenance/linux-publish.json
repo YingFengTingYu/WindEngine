@@ -1,0 +1,21 @@
+{
+    "sourceCommit": "6474ad53e2fcd252d73cec4f4e785436e281bf36",
+    "files": [
+        {
+            "path": "build/native/publish-linux-loongarch64.sh",
+            "sha256": "9655c973516f02077c4655e9f7191b4f0c9c77c533e7772ee518d2ac884b6959"
+        },
+        {
+            "path": "build/native/publish-linux-riscv64.sh",
+            "sha256": "fee6a77208d4cb11b1df58fc13eaefe0e6dddaa4e46178bb47026497d4cce947"
+        },
+        {
+            "path": "build/native/run-loongarch64-gcc.sh",
+            "sha256": "398d43110e40172431340321cfc54cd6be10ac82f1ba34f64ab930daafdffefc"
+        },
+        {
+            "path": "build/native/run-riscv64-gcc.sh",
+            "sha256": "125aaf4e30d352423fb11efa2de6f144c03d7915aa1b6f702d1641dac88f362d"
+        }
+    ]
+}

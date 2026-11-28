@@ -1,0 +1,13 @@
+<Project>
+    <PropertyGroup Condition="'$(WindOpenHarmonyPublish)' == 'true'">
+        <NativeLib>Shared</NativeLib>
+        <PublishAot>true</PublishAot>
+        <SelfContained>true</SelfContained>
+        <OpenHarmonyTarget>true</OpenHarmonyTarget>
+        <OpenHarmonyApiLevel Condition="'$(OpenHarmonyApiLevel)' == ''">26</OpenHarmonyApiLevel>
+        <OpenHarmonyRuntimeBaselineApi Condition="'$(OpenHarmonyRuntimeBaselineApi)' == ''">13</OpenHarmonyRuntimeBaselineApi>
+        <OpenHarmonyRuntimeVersion Condition="'$(OpenHarmonyRuntimeVersion)' == ''">10.0.10-ohos.2-preview.1</OpenHarmonyRuntimeVersion>
+        <OpenHarmonyAbi Condition="'$(RuntimeIdentifier)' == 'linux-musl-arm64'">arm64-v8a</OpenHarmonyAbi>
+        <OpenHarmonyAbi Condition="'$(RuntimeIdentifier)' == 'linux-musl-x64'">x86_64</OpenHarmonyAbi>
+    </PropertyGroup>
+</Project>

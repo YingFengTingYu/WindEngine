@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Description>Headless pixel fixtures for WindEngine rendering tests.</Description>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/WindEngine/WindEngine.csproj" />
+    </ItemGroup>
+</Project>

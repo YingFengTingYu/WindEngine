@@ -1,0 +1,90 @@
+<Project>
+    <PropertyGroup Condition="'$(WindEngineAppIconSource)$(WindEngineAppIconBackground)$(WindEngineAppIconForeground)' != ''">
+        <_WindHasAppIcon>true</_WindHasAppIcon>
+        <WindEngineAppIconName Condition="'$(WindEngineAppIconName)' == ''">app_icon</WindEngineAppIconName>
+        <_WindIconState>$([System.IO.Path]::GetFullPath('$(BaseIntermediateOutputPath)app-icon/$(Configuration)/$(TargetFramework)/$(RuntimeIdentifier)/$(WindEngineAppIconPlatform)', '$(MSBuildProjectDirectory)'))</_WindIconState>
+        <WindEngineAppIconOutput Condition="'$(WindEngineAppIconOutput)' == ''">$(_WindIconState)/files</WindEngineAppIconOutput>
+        <ApplicationIcon Condition="'$(WindEngineAppIconPlatform)' == 'windows'">$(WindEngineAppIconOutput)/$(WindEngineAppIconName).ico</ApplicationIcon>
+        <AppIcon Condition="'$(WindEngineAppIconPlatform)' == 'ios' or '$(WindEngineAppIconPlatform)' == 'maccatalyst' or '$(WindEngineAppIconPlatform)' == 'tvos'">$(WindEngineAppIconName)</AppIcon>
+        <WindSwitchIcon Condition="'$(WindEngineAppIconPlatform)' == 'switch' and '$(WindSwitchIcon)' == ''">$(WindEngineAppIconOutput)/$(WindEngineAppIconName).jpg</WindSwitchIcon>
+        <_WindUwpGeneratedIcons Condition="'$(WindEngineAppIconPlatform)' == 'uwp'">$(WindEngineAppIconOutput)/Assets</_WindUwpGeneratedIcons>
+        <_WindLegacyAppIconOptions Condition="'$(WindEngineAppIconPlatform)' == 'ios-legacy'">--app-icons &quot;$(WindEngineAppIconOutput)&quot; --app-icon-name &quot;$(WindEngineAppIconName)&quot;</_WindLegacyAppIconOptions>
+        <CollectAppManifestsDependsOn Condition="'$(WindEngineAppIconPlatform)' == 'macos'">$(CollectAppManifestsDependsOn);WindEngineIncludeAppIcon</CollectAppManifestsDependsOn>
+    </PropertyGroup>
+
+    <Target Name="_WindEnginePrepareAppIcon" Condition="'$(_WindHasAppIcon)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+        <Error Condition="'$(WindEngineAppIconPlatform)' == ''" Text="Set WindEngineAppIconPlatform to the target platform." />
+        <Error Condition="'$(WindEngineAppIconSource)' != '' and '$(WindEngineAppIconBackground)$(WindEngineAppIconForeground)' != ''"
+            Text="Use WindEngineAppIconSource for a single image or use both icon layer properties." />
+        <Error Condition="'$(WindEngineAppIconSource)' == '' and ('$(WindEngineAppIconBackground)' == '' or '$(WindEngineAppIconForeground)' == '')"
+            Text="Set both WindEngineAppIconBackground and WindEngineAppIconForeground to use layers." />
+        <Error Condition="!Exists('$(WindEnginePackDll)')" Text="WindEngine icon compiler not found: $(WindEnginePackDll)" />
+        <ItemGroup>
+            <_WindIconSource Include="$(WindEngineAppIconSource);$(WindEngineAppIconBackground);$(WindEngineAppIconForeground)" />
+        </ItemGroup>
+        <Error Condition="!Exists('%(_WindIconSource.FullPath)')" Text="App icon source not found: %(_WindIconSource.FullPath)" />
+        <MakeDir Directories="$(_WindIconState)" />
+        <WriteLinesToFile File="$(_WindIconState)/inputs.list"
+            Lines="$(WindEngineAppIconPlatform);$(WindEngineAppIconName);$(WindEngineAppIconOutput);@(_WindIconSource->'%(FullPath)')"
+            Overwrite="true" WriteOnlyWhenDifferent="true" />
+        <ReadLinesFromFile File="$(_WindIconState)/outputs.list" Condition="Exists('$(_WindIconState)/outputs.list')">
+            <Output TaskParameter="Lines" ItemName="_WindOldIconOutput" />
+        </ReadLinesFromFile>
+    </Target>
+
+    <Target Name="WindEngineGenerateAppIcon" DependsOnTargets="_WindEnginePrepareAppIcon"
+        Condition="'$(_WindHasAppIcon)' == 'true' and '$(DesignTimeBuild)' != 'true'"
+        Inputs="$(_WindIconState)/inputs.list;@(_WindIconSource);$(WindEnginePackDll);$(MSBuildThisFileFullPath)"
+        Outputs="$(_WindIconState)/outputs.list;@(_WindOldIconOutput->'$(WindEngineAppIconOutput)/%(Identity)')">
+        <PropertyGroup>
+            <_WindIconArgs Condition="'$(WindEngineAppIconSource)' != ''">&quot;$(WindEngineAppIconSource)&quot;</_WindIconArgs>
+            <_WindIconArgs Condition="'$(WindEngineAppIconSource)' == ''">--layers &quot;$(WindEngineAppIconBackground)&quot; &quot;$(WindEngineAppIconForeground)&quot;</_WindIconArgs>
+        </PropertyGroup>
+        <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="&quot;$(WindEngineDotNet)&quot; &quot;$(WindEnginePackDll)&quot; app-icon $(_WindIconArgs) &quot;$(WindEngineAppIconOutput)/.&quot; &quot;$(WindEngineAppIconPlatform)&quot; &quot;$(WindEngineAppIconName)&quot; --file-list &quot;$(_WindIconState)/outputs.list&quot;" />
+    </Target>
+
+    <Target Name="_WindEngineReadAppIconOutputs" DependsOnTargets="WindEngineGenerateAppIcon"
+        Condition="'$(_WindHasAppIcon)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+        <ReadLinesFromFile File="$(_WindIconState)/outputs.list">
+            <Output TaskParameter="Lines" ItemName="_WindIconOutput" />
+        </ReadLinesFromFile>
+        <ItemGroup>
+            <_WindIconFile Include="$(WindEngineAppIconOutput)/%(_WindIconOutput.Identity)" RelativePath="%(_WindIconOutput.Identity)" />
+            <FileWrites Include="@(_WindIconFile);$(_WindIconState)/inputs.list;$(_WindIconState)/outputs.list" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="WindEngineIncludeAppIcon" DependsOnTargets="_WindEngineReadAppIconOutputs"
+        Condition="'$(_WindHasAppIcon)' == 'true' and '$(DesignTimeBuild)' != 'true'"
+        BeforeTargets="PrepareForBuild;_ComputeAndroidResourcePaths;_CollectBundleResources;_CompileImageAssets;_CoreCompileImageAssets;LinkNative;WindSwitchPackage;WindUwpPackage;WindLegacyIOSPackage">
+        <ItemGroup Condition="'$(WindEngineAppIconPlatform)' == 'windows'">
+            <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="WindEngine.AppIcon.ico" />
+        </ItemGroup>
+        <ItemGroup Condition="'$(WindEngineAppIconPlatform)' == 'android'">
+            <AndroidResource Include="@(_WindIconFile)" Link="Resources/%(_WindIconFile.RelativePath)" />
+        </ItemGroup>
+        <ItemGroup Condition="'$(WindEngineAppIconPlatform)' == 'macos'">
+            <BundleResource Include="$(WindEngineAppIconOutput)/$(WindEngineAppIconName).icns" LogicalName="$(WindEngineAppIconName).icns" />
+            <PartialAppManifest Include="$(WindEngineAppIconOutput)/AppIcon.plist" />
+        </ItemGroup>
+        <ItemGroup Condition="'$(WindEngineAppIconPlatform)' == 'ios' or '$(WindEngineAppIconPlatform)' == 'maccatalyst' or '$(WindEngineAppIconPlatform)' == 'tvos'">
+            <ImageAsset Include="@(_WindIconFile)" Link="%(_WindIconFile.RelativePath)" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="WindEnginePublishAppIcon" DependsOnTargets="_WindEngineReadAppIconOutputs"
+        AfterTargets="ComputeResolvedFilesToPublishList"
+        Condition="'$(_WindHasAppIcon)' == 'true' and '$(DesignTimeBuild)' != 'true' and
+            ('$(WindEngineAppIconPlatform)' == 'linux' or '$(WindEngineAppIconPlatform)' == 'web' or '$(WindEngineAppIconPlatform)' == 'openharmony')">
+        <PropertyGroup>
+            <_WindIconPublishPrefix Condition="'$(WindEngineAppIconPlatform)' == 'web'">wwwroot/</_WindIconPublishPrefix>
+            <_WindIconPublishPrefix Condition="'$(WindEngineAppIconPlatform)' == 'openharmony'">wind/app-icon/</_WindIconPublishPrefix>
+        </PropertyGroup>
+        <ItemGroup>
+            <_WindPublishedIcon Include="@(_WindIconFile)" RelativePath="$(_WindIconPublishPrefix)%(_WindIconFile.RelativePath)"
+                CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+            <ResolvedFileToPublish Remove="@(_WindPublishedIcon)" MatchOnMetadata="RelativePath" MatchOnMetadataOptions="PathLike" />
+            <ResolvedFileToPublish Include="@(_WindPublishedIcon)" />
+        </ItemGroup>
+    </Target>
+</Project>

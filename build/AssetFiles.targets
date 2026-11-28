@@ -1,0 +1,19 @@
+<Project>
+    <PropertyGroup>
+        <WindEngineAssetFilesImported>true</WindEngineAssetFilesImported>
+    </PropertyGroup>
+    <!-- Use the SDK's transitive copy list so a net10.0 game library can supply assets to any host. -->
+    <Target Name="WindEngineCollectAssetFiles" DependsOnTargets="GetCopyToOutputDirectoryItems">
+        <ItemGroup>
+            <_WindAssetFile Include="@(AllItemsFullPathWithTargetPath->Distinct())" Condition="$([System.String]::Copy('%(AllItemsFullPathWithTargetPath.TargetPath)').Replace('\', '/').StartsWith('wind-assets/'))" />
+            <_WindAssetPath Include="@(_WindAssetFile->'%(TargetPath)')" />
+        </ItemGroup>
+        <Error Condition="'@(_WindAssetPath->Count())' != '@(_WindAssetPath->Distinct()->Count())'" Text="Multiple WindEngine resources have the same deployed LogicalName: @(_WindAssetPath)" />
+    </Target>
+    <Target Name="WindEngineAppleAssetResources" BeforeTargets="_CollectBundleResources" DependsOnTargets="WindEngineCollectAssetFiles"
+            Condition="'$(OutputType)' == 'Exe' And ('$(TargetPlatformIdentifier)' == 'ios' Or '$(TargetPlatformIdentifier)' == 'tvos' Or '$(TargetPlatformIdentifier)' == 'macos' Or '$(TargetPlatformIdentifier)' == 'maccatalyst')">
+        <ItemGroup>
+            <BundleResource Include="@(_WindAssetFile)" LogicalName="%(_WindAssetFile.TargetPath)" Link="%(_WindAssetFile.TargetPath)" />
+        </ItemGroup>
+    </Target>
+</Project>

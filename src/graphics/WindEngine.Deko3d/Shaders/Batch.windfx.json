@@ -1,0 +1,32 @@
+{
+    "Name": "Deko3dBatch",
+    "Language": "slang",
+    "Source": "Batch.slang",
+    "Parameters": [
+        {
+            "Name": "TextureEnabled",
+            "Type": "Float"
+        }
+    ],
+    "Techniques": [
+        {
+            "Name": "Default",
+            "Passes": [
+                {
+                    "Name": "Sprite",
+                    "VertexEntry": "VSMain",
+                    "FragmentEntry": "PSMain"
+                }
+            ]
+        }
+    ],
+    "Targets": [
+        {
+            "Backend": "deko3d",
+            "Format": "dksh",
+            "Compiler": "slang-uam",
+            "Profile": "maxwell",
+            "CodeKind": "Binary"
+        }
+    ]
+}

@@ -1,0 +1,128 @@
+using System;
+using System.Buffers;
+using System.Text;
+
+namespace WindEngine
+{
+    public abstract class Font : IDisposable
+    {
+        public int Ascent;
+        public int AscentPadding;
+        public int Height;
+        public int LineSpacingOffset;
+        protected Font()
+        {
+            this.Ascent = 0;
+            this.Height = 0;
+            this.AscentPadding = 0;
+            this.LineSpacingOffset = 0;
+        }
+
+        public virtual void Dispose()
+        {
+        }
+
+        public virtual int GetAscent()
+        {
+            return this.Ascent;
+        }
+
+        public virtual int GetAscentPadding()
+        {
+            return this.AscentPadding;
+        }
+
+        public virtual int GetDescent()
+        {
+            return this.Height - this.Ascent;
+        }
+
+        public virtual int GetHeight()
+        {
+            return this.Height;
+        }
+
+        public virtual int GetLineSpacingOffset()
+        {
+            return this.LineSpacingOffset;
+        }
+
+        public virtual int GetLineSpacing()
+        {
+            return this.Height + this.LineSpacingOffset;
+        }
+
+        public virtual int StringWidth(string @string)
+        {
+            return 0;
+        }
+
+        public virtual int CharWidth(char @char)
+        {
+            return StringWidth(@char.ToString());
+        }
+
+        public static Rune DecodeRune(ReadOnlySpan<char> text, out int charsConsumed)
+        {
+            OperationStatus status = Rune.DecodeFromUtf16(text, out Rune aRune, out charsConsumed);
+            if (status == OperationStatus.Done)
+            {
+                return aRune;
+            }
+
+            charsConsumed = 1;
+            return Rune.ReplacementChar;
+        }
+
+        // 当前仅显示基础字符，不应用这些选择、连接和 Emoji 修饰效果。
+        // 这是明确的显示降级列表，不能按 Mn 或 Emoji_Component 整类过滤。
+        internal static bool IsIgnoredModifier(Rune rune)
+        {
+            return rune.Value is >= 0x180B and <= 0x180D or 0x180F or 0x200C or 0x200D or 0x20E3 or >= 0xFE00 and <= 0xFE0F or >= 0x1F3FB and <= 0x1F3FF or >= 0xE0020 and <= 0xE007F or >= 0xE0100 and <= 0xE01EF;
+        }
+
+        public virtual int RuneWidth(Rune rune)
+        {
+            return rune.IsBmp ? CharWidth((char)rune.Value) : StringWidth(rune.ToString());
+        }
+
+        public virtual int CharWidthKern(char @char, char prevChar)
+        {
+            return CharWidth(@char);
+        }
+
+        public virtual int RuneWidthKern(Rune rune, char prevChar)
+        {
+            return rune.IsBmp ? CharWidthKern((char)rune.Value, prevChar) : RuneWidth(rune);
+        }
+
+        public virtual float RuneAdvance(Rune rune, Rune? previousRune)
+        {
+            return RuneWidthKern(rune, previousRune is { IsBmp: true } previous ? (char)previous.Value : '\0');
+        }
+
+        public virtual void DrawString(Graphics g, int x, int y, string @string, Color color, FRect clipRect)
+        {
+        }
+
+        public virtual void DrawStringF(Graphics g, float x, float y, string @string, Color color, FRect clipRect)
+        {
+            DrawString(g, (int)x, (int)y, @string, color, clipRect);
+        }
+
+        public virtual void DrawStringMatrix(Graphics g, Transform2D matrix, string @string, Color color)
+        {
+            // 基类只提供平移回退；完整矩阵由具体字体实现，均不重复应用 Graphics 平移。
+            Graphics matrixGraphics = Graphics.GetNew(g);
+            matrixGraphics.TransX = 0f;
+            matrixGraphics.TransY = 0f;
+            DrawStringF(matrixGraphics, matrix.M02, matrix.M12, @string, color, matrixGraphics.ClippingRectangle);
+            matrixGraphics.PrepareForReuse();
+        }
+
+        public virtual Font AsImageFont()
+        {
+            return null;
+        }
+    }
+}

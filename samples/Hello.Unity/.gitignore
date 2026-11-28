@@ -1,0 +1,16 @@
+/Library/
+/Temp/
+/Logs/
+/UserSettings/
+/obj/
+/BuildData/
+/Assets/Plugins/
+/Assets/Plugins.meta
+/*.csproj
+/*.sln*
+# Unity regenerates default subsystem settings when opening the sample.
+/ProjectSettings/*
+!/ProjectSettings/EditorBuildSettings.asset
+!/ProjectSettings/GraphicsSettings.asset
+!/ProjectSettings/ProjectSettings.asset
+!/ProjectSettings/ProjectVersion.txt

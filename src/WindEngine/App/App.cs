@@ -40,7 +40,7 @@ namespace WindEngine
             return string.IsNullOrEmpty(language) ? "und" : language.Replace('_', '-');
         }
 
-        protected App(AppHostServices host, int updatesPerSecond = 60, FrameScheduleOptions frameSchedule = null) : this(host.Graphics, host.Input, host.Registry, host.SetCursor, host.TextInput, updatesPerSecond, host.Audio, host.MusicDecoders, frameSchedule, host.Loop, host.OpenResourceFile, host.Storage, host.ResourceFilesWorkerSafe, host.Speech)
+        protected App(AppHostServices host, int updatesPerSecond = 60, FrameScheduleOptions frameSchedule = null) : this(host.Graphics, host.Input, host.Registry, host.SetCursor, host.TextInput, updatesPerSecond, host.Audio, host.MusicDecoders, frameSchedule, host.Loop, host.OpenResourceFile, host.Storage, host.ResourceFilesWorkerSafe, host.Speech, host.InstalledAssets)
         {
             Videos.Backend = host.VideoBackend;
             Interaction = host.Interaction ?? SystemInteraction.Unavailable;
@@ -51,13 +51,13 @@ namespace WindEngine
         {
         }
 
-        private App(IGraphicsDriver graphicsDriver, IInputSource input, IRegistry registry, Action<CursorRequest> cursor, ITextInputHandler textInput, int updatesPerSecond, IAudioDevice audio, MusicDecoderRegistry musicDecoders, FrameScheduleOptions frameSchedule, AppLoop loop, Func<string, Stream> openResourceFile, GameStorage storage, bool workerSafe, SpeechPlatform speech)
+        private App(IGraphicsDriver graphicsDriver, IInputSource input, IRegistry registry, Action<CursorRequest> cursor, ITextInputHandler textInput, int updatesPerSecond, IAudioDevice audio, MusicDecoderRegistry musicDecoders, FrameScheduleOptions frameSchedule, AppLoop loop, Func<string, Stream> openResourceFile, GameStorage storage, bool workerSafe, SpeechPlatform speech, Assets.IAssetStorage installedAssets = null)
         {
             fixedStep = UpdateStep;
             Storage = storage;
             Speech = speech ?? SpeechPlatform.Unavailable;
             Narration = new(Speech.Open);
-            Resources = new ResourceManager(openResourceFile, workerSafe);
+            Resources = new ResourceManager(openResourceFile, workerSafe, installedAssets);
             Registry = registry ?? throw new ArgumentNullException(nameof(registry));
             Loop = loop ?? new AppLoop();
             Loop.VerifyAccess();

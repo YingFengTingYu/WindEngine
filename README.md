@@ -15,6 +15,8 @@ WindEngine 是面向 .NET 10 的跨平台游戏引擎，支持 2D 绘制、UI、
 
 ## 开始使用
 
+使用 Unity 发布 Windows x64 Player，见[Unity 发行与 GPU 宿主](docs/Unity发行.md)。
+
 第一次接入请从 [WindEngine 开发指南](docs/开发指南.md) 开始。示例从空目录搭建一个可运行的窗口，随后接入资源包和 UI，并说明如何在各平台发布。
 
 查找某个 NuGet 包、主包模块或代码入口，见 [WindEngine Wiki](docs/wiki/Home.md)。

@@ -1,0 +1,12 @@
+{
+  "name": "com.windengine.host",
+  "version": "0.1.0",
+  "displayName": "WindEngine Host",
+  "description": "Run a WindEngine application in a Unity Player.",
+  "unity": "7000.0",
+  "dependencies": {
+    "com.unity.modules.audio": "1.0.0",
+    "com.unity.modules.imageconversion": "1.0.0",
+    "com.unity.modules.imgui": "1.0.0"
+  }
+}

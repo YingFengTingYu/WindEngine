@@ -395,6 +395,8 @@ namespace WindEngine
         public WindFxPass Definition { get; }
         public WindFxShader VertexShader { get; }
         public WindFxShader PixelShader { get; }
+        internal virtual bool UsesVertexShader => VertexShader != null;
+        internal virtual bool UsesPixelShader => PixelShader != null;
         public abstract bool IsValid { get; }
 
         internal void Begin(RenderDevice device, HRenderContext context, RenderEffectParameterBlock parameters)
@@ -457,7 +459,7 @@ namespace WindEngine
                 bool isValid = true;
                 foreach (WindFxPass pass in technique.Passes)
                 {
-                    RenderEffectPass compiledPass = device.CompileRenderEffectPass(pass);
+                    RenderEffectPass compiledPass = device.CompileRenderEffectPass(definition, technique, pass);
                     passes.Add(compiledPass);
                     isValid &= compiledPass.IsValid;
                 }
@@ -618,12 +620,12 @@ namespace WindEngine
 
         public override bool PassUsesVertexShader(int pass)
         {
-            return GetPass(pass)?.VertexShader != null;
+            return GetPass(pass)?.UsesVertexShader == true;
         }
 
         public override bool PassUsesPixelShader(int pass)
         {
-            return GetPass(pass)?.PixelShader != null;
+            return GetPass(pass)?.UsesPixelShader == true;
         }
 
         public override void Dispose()

@@ -33,9 +33,16 @@ namespace WindEngine
 
         public ResourceManager(Func<string, Stream> openResourceFile) : this(openResourceFile, false) { }
 
-        public ResourceManager(Func<string, Stream> openResourceFile, bool workerSafe)
+        public ResourceManager(Func<string, Stream> openResourceFile, bool workerSafe) : this(openResourceFile, workerSafe, null) { }
+
+        internal ResourceManager(Func<string, Stream> openResourceFile, bool workerSafe, Assets.IAssetStorage installedAssets)
         {
             this.openResourceFile = openResourceFile ?? OpenApplicationFile;
+            if (installedAssets != null)
+            {
+                assetStorage = installedAssets;
+                return;
+            }
             if (openResourceFile == null && (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()))
             {
                 var path = FindApplicationFile("Game.content");

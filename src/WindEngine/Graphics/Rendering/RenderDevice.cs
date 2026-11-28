@@ -158,7 +158,7 @@ namespace WindEngine
             return 0;
         }
 
-        internal RenderEffectPass CompileRenderEffectPass(WindFxPass definition)
+        internal virtual RenderEffectPass CompileRenderEffectPass(RenderEffectDefinition effect, WindFxTechnique technique, WindFxPass definition)
         {
             WindFxShader vertexShader = SelectRenderEffectShader(definition.VertexShaders, WindFxShaderStage.Vertex);
             WindFxShader pixelShader = SelectRenderEffectShader(definition.FragmentShaders, WindFxShaderStage.Fragment);
@@ -613,6 +613,9 @@ namespace WindEngine
     internal sealed class DeviceRenderEffectPass : RenderEffectPass
     {
         private RenderDevice activeDevice;
+        // The host may own the compiled GPU program (e.g. a Unity Shader).
+        internal override bool UsesVertexShader => true;
+        internal override bool UsesPixelShader => true;
         public DeviceRenderEffectPass(WindFxPass definition, WindFxShader vertexShader, WindFxShader pixelShader) : base(definition, vertexShader, pixelShader)
         {
         }

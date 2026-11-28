@@ -1,0 +1,4 @@
+{
+    "name": "WindEngine.Platforms.Unity.Editor",
+    "includePlatforms": ["Editor"]
+}

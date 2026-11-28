@@ -17,6 +17,7 @@
     <ItemGroup></ItemGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="WindEngine.Platforms.Windows" />
+        <InternalsVisibleTo Include="WindEngine.Platforms.Unity" />
         <InternalsVisibleTo Include="WindEngine.Pack" />
         <InternalsVisibleTo Include="WindEngine.Testing" />
         <InternalsVisibleTo Include="WindEngine.Tests" />

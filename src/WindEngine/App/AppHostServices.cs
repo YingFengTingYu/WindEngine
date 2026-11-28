@@ -4,6 +4,8 @@ namespace WindEngine
     {
         public SpeechPlatform Speech { get; init; } = SpeechPlatform.Unavailable;
         public GameStorage Storage { get; init; }
+        /// <summary>Optional installation selected by the host. The host keeps it alive until the app is disposed.</summary>
+        public Assets.IAssetStorage InstalledAssets { get; init; }
         public SystemInteraction Interaction { get; init; }
         public IVideoBackend VideoBackend { get; init; }
         /// <summary>Reads the host's current preferred UI language tag on the application thread.</summary>

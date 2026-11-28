@@ -33,6 +33,8 @@ Resources/WindEngine/Effects/<效果名>/<technique名>/<pass名>.shader
 
 Spine 的 `SpineTwoColor/Default/TwoColor.shader` 提供了完整示例。顶点和投影使用包内的 `WindBatch.hlsl`。片元阶段采样预乘纹理 `_MainTex`，常量从 `_WindConstants` 的 16 个 float4 中按 WindFX 打包布局读取。Shader 的混合属性遵循示例，以便同一效果响应游戏的绘制模式。Unity 在构建时为所选 GPU API 编译 Shader。若效果没有可用技术，宿主在加载时报告效果名称。
 
+构建 Player 时，宿主扫描待发布的 `BuildData/Game.content`，逐个检查所有声明了着色器的 WindFX pass。缺失时 Unity Console 和构建日志会显示资源 ID、catalog、bundle 和应补齐的 Shader 路径。构建继续，示例发布脚本也会在终端显示该警告。准备好资源后，可以在编辑器选择 **WindEngine → Check Effect Shaders** 手动检查。
+
 ## 当前范围
 
 这个宿主实现了 Windows 桌面的 2D 绘制、纹理和离屏目标、键鼠输入、桌面文本输入、立体声 PCM 输出及本地存储。手柄、视频、三维模型绘制和其他平台的 Player 尚待接入或验证。Windows 隐藏窗口的像素检查使用同一呈现 pass 的摄像机目标。它覆盖 GPU 输出，不测显示器呈现时序、端到端音频延迟或进程内存。

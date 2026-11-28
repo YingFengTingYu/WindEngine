@@ -5,6 +5,8 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using U = UnityEngine;
 
+[assembly: InternalsVisibleTo("WindEngine.Platforms.Unity.Editor")]
+
 namespace WindEngine.Platforms.Unity;
 
 internal sealed class UnityRenderDevice : RenderDevice, IDisposable
@@ -50,13 +52,15 @@ internal sealed class UnityRenderDevice : RenderDevice, IDisposable
     internal override RenderEffectPass CompileRenderEffectPass(RenderEffectDefinition definition, WindFxTechnique technique, WindFxPass pass)
     {
         if (pass.Shaders.Count == 0) return base.CompileRenderEffectPass(definition, technique, pass);
-        var path = $"WindEngine/Effects/{definition.WindFx.Name}/{technique.Name}/{pass.Name}";
+        var path = EffectShaderPath(definition.WindFx, technique, pass);
         var shader = U.Resources.Load<Shader>(path);
         if (!shader || !shader.isSupported) return new UnsupportedRenderEffectPass(pass, null, null);
         var compiled = new DeviceRenderEffectPass(pass, null, null);
         effects.Add(compiled, shader);
         return compiled;
     }
+    internal static string EffectShaderPath(WindFxDocument effect, WindFxTechnique technique, WindFxPass pass)
+        => $"WindEngine/Effects/{effect.Name}/{technique.Name}/{pass.Name}";
     protected override void OnRenderEffectStateChanged(RenderEffectPass pass, RenderEffectParameterSnapshot parameters, HRenderContext context)
     {
         Flush();

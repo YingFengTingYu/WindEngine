@@ -14,6 +14,7 @@ $buildLog = Join-Path $artifacts 'unity-win-build.log'
 $build = Start-Process $editor -ArgumentList @('-batchmode','-quit','-projectPath',('"' + $project + '"'),
     '-executeMethod','HelloBuild.Windows','-logFile',('"' + $buildLog + '"')) -WindowStyle Hidden -Wait -PassThru
 if ($build.ExitCode) { throw "Unity build failed ($($build.ExitCode)). See $buildLog" }
+Select-String -LiteralPath $buildLog -Pattern '^Missing Unity shader for WindFX ' | ForEach-Object { Write-Warning $_.Line }
 $player = if ($env:WIND_UNITY_PLAYER) { $env:WIND_UNITY_PLAYER } else { Join-Path $artifacts 'unity-player/Hello.exe' }
 if ($Verify) {
     $playerLog = Join-Path $artifacts 'unity-win-smoke.log'

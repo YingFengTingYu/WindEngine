@@ -11,5 +11,6 @@
     </ItemGroup>
     <ItemGroup>
         <Compile Include="../AppleGameStorage.cs" Link="Platform/AppleGameStorage.cs" />
+        <Compile Include="../AppleInteraction.cs" Link="Platform/AppleInteraction.cs" />
     </ItemGroup>
 </Project>

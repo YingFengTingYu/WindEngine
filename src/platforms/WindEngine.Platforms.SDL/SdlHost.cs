@@ -158,7 +158,14 @@ namespace WindEngine.Platforms.SDL
                     }
                 }
 
-                runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop) { Speech = new(static () => SpeechDispatcherAccessibility.IsSupported, static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput), Storage = storage });
+                var files = new SdlFileDialogs(() => runtime, () => NativeVideoWindowHandle, Options.StorageDirectory);
+                runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop) { Speech = new(static () => SpeechDispatcherAccessibility.IsSupported, static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput), Storage = storage, Interaction = new(files.PickAsync, files.SaveAsync,
+                    url => Task.FromResult(sdl.OpenURL(url.AbsoluteUri) == 0),
+                    (title, error) =>
+                    {
+                        ShowMessageBox(title, error.ToString(), MessageBoxFlags.Error);
+                        return Task.CompletedTask;
+                    }) });
                 runtime.Resize(DrawableWidth, DrawableHeight, Options.Width, Options.Height);
                 runtime.Initialize();
                 ShowInitializedWindow();

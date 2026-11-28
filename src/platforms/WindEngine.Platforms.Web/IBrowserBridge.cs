@@ -19,6 +19,7 @@ namespace WindEngine.Platforms.Web
         double GetAssetLength(string path);
         void ReadAsset(string path, double offset, int destination, int count);
         void RequestLoopPump();
+        void BeginInteraction(int id, string kind, string text, string details, byte[] data);
         void SetClipboardText(string text);
         int QueueAudioPcm(byte[] data, int frameCount);
         void FlushAudio();

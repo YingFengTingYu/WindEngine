@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Text;
+using WindEngine.UI;
 
 namespace WindEngine.Platforms.Switch
 {
@@ -9,6 +11,7 @@ namespace WindEngine.Platforms.Switch
         private readonly SwitchGraphicsBackend backend;
         private readonly SwitchAudioEngine audio;
         private readonly AppLoop loop = new();
+        private readonly Queue<Action> applets = new();
         private readonly AutoResetEvent loopWake = new(false);
         private SoftwareCursor cursor;
         private readonly SwitchAccountUserData accountSave;
@@ -67,7 +70,18 @@ namespace WindEngine.Platforms.Switch
                 this.textInput.UsesHardwareKeyboard = () => this.input.HardwareKeyboardUsed;
                 this.input.HardwareTextInput += this.textInput.ReceiveHardwareText;
                 this.input.HardwareKeyRepeat += OnKeyRepeat;
-                Application = createApp(new(this.backend.Driver, this.input, registry, SetCursor, this.textInput, this.audio, musicDecoders, this.loop) { Storage = storage, ResourceFilesWorkerSafe = true, OpenResourceFile = static path => File.OpenRead("/romfs/" + Path.GetFileName(path)) });
+                Application = createApp(new(this.backend.Driver, this.input, registry, SetCursor, this.textInput, this.audio, musicDecoders, this.loop) { Storage = storage, Interaction = new(
+                    () => FolderFileDialogs.PickAsync(Application, Path.Combine(storageDirectory, "imports")),
+                    (name, source) => FolderFileDialogs.SaveAsync(Path.Combine(storageDirectory, "exports"), name, source),
+                    url => ScheduleApplet(() => SwitchNative.OpenUrl(url.AbsoluteUri) == 0),
+                    (title, error) => ScheduleApplet(() =>
+                    {
+                        string details = error.ToString();
+                        Console.Error.WriteLine($"{title}: {details}");
+                        uint result = SwitchNative.ShowError(AppletText(title + "\n" + error.Message), AppletText(details));
+                        if (result != 0) throw new IOException($"Switch error applet failed (0x{result:X}).", error);
+                        return true;
+                    })), ResourceFilesWorkerSafe = true, OpenResourceFile = static path => File.OpenRead("/romfs/" + Path.GetFileName(path)) });
                 this.cursor = new SoftwareCursor(Application.Render);
                 Application.Resize(BackBufferWidth, BackBufferHeight, options.LogicalWidth, options.LogicalHeight);
                 Application.Cursor.Refresh();
@@ -119,6 +133,18 @@ namespace WindEngine.Platforms.Switch
                     }
                 }
 
+                if (focused && !Application.ExitRequested && applets.TryDequeue(out Action applet))
+                {
+                    // libnx applets suspend the game window. Enter after presenting and
+                    // discard the input used to close the applet before the next frame.
+                    Application.SetActive(false);
+                    this.audio?.SetActive(false);
+                    applet();
+                    ResetAppletInput();
+                    previous = timer.Elapsed.TotalSeconds;
+                    continue;
+                }
+
                 bool reopenKeyboard = (snapshot.Buttons & (1UL << 10)) != 0;
                 if (focused && this.textInput.Pump(reopenKeyboard, value =>
                 {
@@ -126,14 +152,46 @@ namespace WindEngine.Platforms.Switch
                     this.audio?.SetActive(value);
                 }))
                 {
-                    SwitchNative.ResetInput();
-                    this.input.SuppressUntilReleased();
-                    Application.Input.Reset();
+                    ResetAppletInput();
                     previous = timer.Elapsed.TotalSeconds;
                 }
 
                 this.audio?.CheckHealth();
             }
+        }
+
+        private Task<T> ScheduleApplet<T>(Func<T> action)
+        {
+            this.loop.VerifyAccess();
+            this.loop.Lifetime.ThrowIfCancellationRequested();
+            var result = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+            applets.Enqueue(() =>
+            {
+                try { result.TrySetResult(action()); }
+                catch (Exception error) { result.TrySetException(error); }
+            });
+            return result.Task.WaitAsync(this.loop.Lifetime);
+        }
+
+        private void ResetAppletInput()
+        {
+            SwitchNative.ResetInput();
+            this.input.SuppressUntilReleased();
+            Application.Input.Reset();
+        }
+
+        private static string AppletText(string text)
+        {
+            const int limit = 1700;
+            if (Encoding.UTF8.GetByteCount(text) <= limit) return text;
+            int bytes = 0, characters = 0;
+            foreach (Rune rune in text.EnumerateRunes())
+            {
+                bytes += rune.Utf8SequenceLength;
+                if (bytes > limit) break;
+                characters += rune.Utf16SequenceLength;
+            }
+            return text[..characters];
         }
 
         private void OnKeyRepeat(KeyCode key)
@@ -181,6 +239,7 @@ namespace WindEngine.Platforms.Switch
             cleanup.Run(() => this.cursor?.Dispose());
             this.cursor = null;
             cleanup.Run(() => Application?.Dispose());
+            applets.Clear();
             cleanup.Dispose(this.loop);
             cleanup.Dispose(this.loopWake);
             cleanup.Run(() => this.audio?.Dispose());

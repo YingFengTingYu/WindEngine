@@ -4,6 +4,7 @@ import { createWebGPU } from './wind-webgpu.mjs';
 import { createGamepadPoller } from './wind-gamepad.mjs';
 import { openGameStorage } from './wind-storage.mjs';
 import { openBrowserAssets } from './wind-assets.mjs';
+import { createBrowserInteraction } from './wind-interaction.mjs';
 
 // The application supplies the canvas, WASM memory view and a game-specific settings namespace.
 export async function createBrowserHost({
@@ -23,6 +24,9 @@ export async function createBrowserHost({
     const speech = createSpeechController({ synthesis: globalThis.speechSynthesis, Utterance: globalThis.SpeechSynthesisUtterance });
     let session = null;
     let disposed = false;
+    const interaction = createBrowserInteraction((...args) => {
+        if (!disposed) session?.completeInteraction(...args);
+    });
     let loopTimer = null;
     const requestLoopPump = () => {
         if (disposed || loopTimer !== null) return;
@@ -62,6 +66,7 @@ export async function createBrowserHost({
             globalThis.caches, settingsKey, storage.retainTextures, supports);
         const bridge = {
             requestLoopPump,
+            beginInteraction: interaction.begin,
             isSpeechSupported: speech.isSupported,
             getSpeechState: speech.getState,
             getSpeechVoicesJson: speech.getVoicesJson,
@@ -168,6 +173,7 @@ export async function createBrowserHost({
                 try {
                     session?.dispose();
                 } finally {
+                    interaction.dispose();
                     speech.dispose();
                     surface.dispose();
                     gpu?.dispose();
@@ -178,6 +184,7 @@ export async function createBrowserHost({
             },
         };
     } catch (error) {
+        interaction.dispose();
         speech.dispose();
         packages?.dispose();
         storage.close();

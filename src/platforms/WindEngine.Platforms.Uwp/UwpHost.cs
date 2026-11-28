@@ -118,7 +118,7 @@ namespace WindEngine.Platforms.Uwp
                     audio.SetActive(visible && !suspended);
                 }
 
-                runtime = createApp(new AppHostServices(renderer.Driver, input, Registry, SetCursor, input, audio, musicDecoders, loop) { Storage = storage });
+                runtime = createApp(new AppHostServices(renderer.Driver, input, Registry, SetCursor, input, audio, musicDecoders, loop) { Storage = storage, Interaction = UwpInteraction.Create() });
                 runtime.Resize(BackBufferWidth, BackBufferHeight, options.Width, options.Height);
                 runtime.Initialize();
                 RunFrames();

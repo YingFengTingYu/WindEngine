@@ -13,6 +13,7 @@ namespace WindEngine
         public RenderContext Render { get; }
         public ResourceManager Resources { get; }
         public GameStorage Storage { get; }
+        public SystemInteraction Interaction { get; } = SystemInteraction.Unavailable;
         public Localization Localization { get; }
         public FontCatalog Fonts { get; }
         public IRegistry Registry { get; }
@@ -33,6 +34,7 @@ namespace WindEngine
         protected App(AppHostServices host, int updatesPerSecond = 60, FrameScheduleOptions frameSchedule = null) : this(host.Graphics, host.Input, host.Registry, host.SetCursor, host.TextInput, updatesPerSecond, host.Audio, host.MusicDecoders, frameSchedule, host.Loop, host.OpenResourceFile, host.Storage, host.ResourceFilesWorkerSafe, host.Speech)
         {
             Videos.Backend = host.VideoBackend;
+            Interaction = host.Interaction ?? SystemInteraction.Unavailable;
         }
 
         protected App(IGraphicsDriver graphicsDriver, IInputSource input, IRegistry registry, Action<CursorRequest> cursor, ITextInputHandler textInput = null, int updatesPerSecond = 60, IAudioDevice audio = null, MusicDecoderRegistry musicDecoders = null, FrameScheduleOptions frameSchedule = null, AppLoop loop = null) : this(graphicsDriver, input, registry, cursor, textInput, updatesPerSecond, audio, musicDecoders, frameSchedule, loop, null, null, false, SpeechPlatform.Unavailable)

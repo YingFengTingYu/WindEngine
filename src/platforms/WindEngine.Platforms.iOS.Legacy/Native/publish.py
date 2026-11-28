@@ -22,7 +22,7 @@ def build(project, runtime, sdk, native, output, arch):
     output.mkdir(parents=True, exist_ok=True)
     triple = ('armv7' if arch == 'arm' else 'arm64') + '-apple-ios7.0'
     objects = []
-    for name in ['legacy_host.m', 'legacy_gamepad.m', 'legacy_speech.m', 'legacy_preferences.m', 'legacy_random.c']:
+    for name in ['legacy_host.m', 'legacy_gamepad.m', 'legacy_speech.m', 'legacy_files.m', 'legacy_preferences.m', 'legacy_random.c']:
         destination = output / (Path(name).stem + '.o')
         flags = ['-fblocks'] if name.endswith('.m') else []
         if name.endswith('.m') and name != 'legacy_host.m':

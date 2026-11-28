@@ -1,6 +1,7 @@
 import { window } from '@kit.ArkUI';
 import { util } from '@kit.ArkTS';
 import { WindMouseCursor } from './WindMouseCursor';
+import { WindInteraction } from './WindInteraction';
 
 // Use the export object provided by XComponent.onLoad for this particular surface.
 export interface WindNativeSession {
@@ -15,6 +16,7 @@ export interface WindNativeSession {
     ): void;
     speechVoices(json: string): void;
     speechCompleted(owner: number, request: string, success: number): void;
+    interactionCompleted(id: number, value: string, error: string): void;
     setActive(active: number): void;
     key(code: number, pressed: number): void;
     wheel(delta: number): void;
@@ -54,6 +56,7 @@ interface ErrorPayload {
 export class WindSession {
     private readonly cursor: WindMouseCursor = new WindMouseCursor();
     private disposed: boolean = false;
+    private readonly interaction: WindInteraction;
     constructor(
         private readonly native: WindNativeSession,
         private readonly mainWindow: window.Window,
@@ -69,6 +72,9 @@ export class WindSession {
     ) {
         const windowId = mainWindow.getWindowProperties().id;
         this.cursor.attachWindow(windowId);
+        this.interaction = new WindInteraction(mainWindow.getUIContext(), (id: number, value: string, error: string): void => {
+            native.interactionCompleted(id, value, error);
+        });
         native.configure(storage, resourceDirectory, windowId, logicalWidth, logicalHeight, (name: string, payload: string) => {
             this.command(name, payload);
         }, cacheRoot);
@@ -94,12 +100,15 @@ export class WindSession {
         if (this.disposed) return;
         this.disposed = true;
         this.speech?.detach();
+        this.interaction.dispose();
         this.native.dispose();
         this.cursor.detachWindow();
     }
     private command(name: string, payload: string): void {
         if (this.disposed) return;
-        if (name === 'speech') {
+        if (name === 'interaction') {
+            this.interaction.begin(payload);
+        } else if (name === 'speech') {
             const command = JSON.parse(payload) as SpeechPayload;
             this.speech?.dispatch(command.owner, command.command, command.request, command.text, command.language, command.voiceId, command.volume, command.rate);
         } else if (name === 'cursor') {

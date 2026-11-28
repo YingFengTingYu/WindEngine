@@ -68,7 +68,7 @@ namespace WindEngine.Platforms.MacCatalyst
                 controller.SetGameView(graphicsBackend.View);
                 UpdateDrawableSize(graphicsBackend.DrawableSize);
                 var resourceDirectory = NSBundle.MainBundle.ResourcePath;
-                runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, textInputHandler, audio, musicDecoders, loop) { Speech = new(static () => AppleAccessibilitySpeech.IsSupported, static _ => AppleAccessibilitySpeech.GetVoicesAsync(), AppleAccessibilitySpeech.CreateOutput), Storage = storage, ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
+                runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, textInputHandler, audio, musicDecoders, loop) { Speech = new(static () => AppleAccessibilitySpeech.IsSupported, static _ => AppleAccessibilitySpeech.GetVoicesAsync(), AppleAccessibilitySpeech.CreateOutput), Storage = storage, Interaction = new AppleInteraction(controller, loop).Create(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
                 runtime.Resize(DrawableWidth, DrawableHeight, this.options.Width, this.options.Height);
                 preferredPresentationFramesPerSecond = GetPreferredPresentationFramesPerSecond();
                 // Keep one Godot-style display link in charge of both renderers so their timing and

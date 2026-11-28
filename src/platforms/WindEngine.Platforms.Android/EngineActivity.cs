@@ -30,6 +30,7 @@ namespace WindEngine.Platforms.Android
         protected virtual AndroidHostOptions HostOptions => new();
 
         protected virtual AndroidGraphicsDrivers CreateGraphicsDrivers() => AndroidGraphicsDrivers.CreateDefault();
+        internal AndroidInteraction Interaction { get; private set; }
         internal GameStorage Storage { get; private set; }
         protected virtual IRegistry CreateRegistry()
         {
@@ -41,6 +42,7 @@ namespace WindEngine.Platforms.Android
         protected override void OnCreate(Bundle savedInstanceState)
         {
             base.OnCreate(savedInstanceState);
+            Interaction = new AndroidInteraction(this);
             Storage = GameStorage.FromRoots(FilesDir.AbsolutePath, CacheDir.AbsolutePath, NoBackupFilesDir.AbsolutePath);
             Window?.AddFlags(WindowManagerFlags.Fullscreen | WindowManagerFlags.KeepScreenOn);
             HideSystemUi();
@@ -77,6 +79,7 @@ namespace WindEngine.Platforms.Android
                 backInvokedCallback = null;
             }
 
+            Interaction?.Close();
             surfaceView?.DisposeApplication(true);
             surfaceView = null;
             rootView = null;
@@ -84,6 +87,12 @@ namespace WindEngine.Platforms.Android
         }
 
 #pragma warning disable CA1422
+        protected override void OnActivityResult(int requestCode, global::Android.App.Result resultCode, Intent data)
+        {
+            base.OnActivityResult(requestCode, resultCode, data);
+            Interaction?.Complete(requestCode, resultCode, data);
+        }
+
         public override void OnBackPressed()
         {
             HandleBackPressed();
@@ -142,7 +151,7 @@ namespace WindEngine.Platforms.Android
             }
         }
 
-        internal Task ShowFatalError(string title, Exception exception, Action onFinished = null)
+        internal Task ShowFatalError(string title, Exception exception, Action onFinished = null, bool exitOnDismiss = true)
         {
             AndroidLog.Error("WindEngine", $"{title}: {exception}");
             if (IsFinishing || IsDestroyed)
@@ -163,7 +172,7 @@ namespace WindEngine.Platforms.Android
 
                 try
                 {
-                    global::Android.App.AlertDialog dialog = new global::Android.App.AlertDialog.Builder(this).SetTitle(title).SetMessage(exception.ToString()).SetCancelable(false).SetPositiveButton(global::Android.Resource.String.Ok, (_, _) => RequestExit()).SetNegativeButton(global::Android.Resource.String.Copy, (IDialogInterfaceOnClickListener)null).SetOnCancelListener(null).SetOnDismissListener(new DialogDismissListener(() =>
+                    global::Android.App.AlertDialog dialog = new global::Android.App.AlertDialog.Builder(this).SetTitle(title).SetMessage(exception.ToString()).SetCancelable(false).SetPositiveButton(global::Android.Resource.String.Ok, (_, _) => { if (exitOnDismiss) RequestExit(); }).SetNegativeButton(global::Android.Resource.String.Copy, (IDialogInterfaceOnClickListener)null).SetOnCancelListener(null).SetOnDismissListener(new DialogDismissListener(() =>
                     {
                         onFinished?.Invoke();
                         completionSource.TrySetResult();
@@ -177,7 +186,7 @@ namespace WindEngine.Platforms.Android
                     AndroidLog.Error("WindEngine", $"Failed to show fatal error dialog: {dialogException}");
                     onFinished?.Invoke();
                     completionSource.TrySetResult();
-                    RequestExit();
+                    if (exitOnDismiss) RequestExit();
                 }
             });
             return completionSource.Task;

@@ -22,6 +22,7 @@ namespace WindEngine.Platforms.OpenHarmony
         private readonly MusicDecoderRegistry musicDecoders;
         private readonly napi_env environment;
         private readonly HarmonySpeech speech;
+        private HarmonyInteraction interaction;
         private readonly AppLoop loop = new();
         private readonly OpenHarmonyLoopWake loopWake;
         private readonly OH_NativeXComponent* component;
@@ -81,6 +82,7 @@ namespace WindEngine.Platforms.OpenHarmony
                 module.Export(value, "setActive", module.SetActive);
                 module.Export(value, "speechVoices", module.SpeechVoices);
                 module.Export(value, "speechCompleted", module.SpeechCompleted);
+                module.Export(value, "interactionCompleted", module.InteractionCompleted);
                 module.Export(value, "key", module.Key);
                 module.Export(value, "wheel", module.Wheel);
                 module.Export(value, "dispose", module.DisposeFromJs);
@@ -253,11 +255,14 @@ namespace WindEngine.Platforms.OpenHarmony
             int windowId = ReadInt(env, args[2]);
             int width = ReadInt(env, args[3]), height = ReadInt(env, args[4]);
             this.commands = new(env, args[5]);
+            string cacheRoot = ReadString(env, args[6]);
+            interaction = new HarmonyInteraction(loop, cacheRoot, Send);
             this.options = new(directory)
             {
                 Speech = speech.Platform,
                 ResourceDirectory = resourceDirectory,
-                CacheRoot = ReadString(env, args[6]),
+                CacheRoot = cacheRoot,
+                Interaction = interaction.Create(),
                 LogicalWidth = width,
                 LogicalHeight = height,
                 WindowId = windowId
@@ -270,6 +275,12 @@ namespace WindEngine.Platforms.OpenHarmony
         {
             var args = Arguments(env, info, 3);
             speech.Complete(ReadInt(env, args[0]), ReadString(env, args[1]), ReadInt(env, args[2]) != 0);
+        });
+
+        private napi_value InteractionCompleted(napi_env env, napi_callback_info info) => Js(env, () =>
+        {
+            var args = Arguments(env, info, 3);
+            interaction?.Complete(ReadInt(env, args[0]), ReadString(env, args[1]), ReadString(env, args[2]));
         });
 
         private napi_value SetActive(napi_env env, napi_callback_info info) => Js(env, () =>
@@ -344,6 +355,7 @@ namespace WindEngine.Platforms.OpenHarmony
             this.disposed = true;
             DisposalBatch cleanup = new();
             speech.CloseCatalog();
+            interaction?.Close();
             cleanup.Dispose(this.host);
             if (this.component != null)
             {

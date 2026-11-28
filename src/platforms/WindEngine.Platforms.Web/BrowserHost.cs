@@ -3,6 +3,7 @@ namespace WindEngine.Platforms.Web
     public sealed class BrowserHost : IBrowserSession, IGraphicsDriverHost, IDisposable
     {
         private readonly IBrowserBridge bridge;
+        private readonly BrowserInteraction interaction;
         private readonly BrowserGraphicsBackend backend;
         private readonly BrowserInputSource input;
         private readonly BrowserTextInputHandler textInput;
@@ -43,6 +44,7 @@ namespace WindEngine.Platforms.Web
         {
             this.bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
             this.loop.SetWakeCallback(bridge.RequestLoopPump);
+            interaction = new BrowserInteraction(bridge, loop);
             Options = options ?? new();
             if (Options.Width < 1 || Options.Height < 1 || Options.LogicalWidth < 1 || Options.LogicalHeight < 1)
             {
@@ -64,7 +66,7 @@ namespace WindEngine.Platforms.Web
                 var previous = new BrowserRegistry(bridge);
                 string cache = bridge.GetCacheDirectory();
                 var storage = new GameStorage(new KeyValueUserData(previous), string.IsNullOrEmpty(cache) ? null : cache, null) { RestoreCacheFolderAsync = RestoreCacheFolderAsync };
-                Application = createApp(new(this.backend.Driver, this.input, registry ?? previous, SetCursor, this.textInput, this.audio, musicDecoders, this.loop) { Speech = BrowserAccessibilityOutput.Platform(bridge), Storage = storage, OpenResourceFile = path => new BrowserAssetStream(bridge, path) });
+                Application = createApp(new(this.backend.Driver, this.input, registry ?? previous, SetCursor, this.textInput, this.audio, musicDecoders, this.loop) { Speech = BrowserAccessibilityOutput.Platform(bridge), Storage = storage, Interaction = interaction.Create(), OpenResourceFile = path => new BrowserAssetStream(bridge, path) });
                 Application.Resize(BackBufferWidth, BackBufferHeight, Options.LogicalWidth, Options.LogicalHeight);
                 Application.Initialize();
             }
@@ -73,6 +75,9 @@ namespace WindEngine.Platforms.Web
                 throw DisposalBatch.Preserve(error, Dispose);
             }
         }
+
+        public void CompleteInteraction(int id, int status, string text, byte[] data) =>
+            interaction.Complete(id, status, text, data);
 
         public bool Frame(double elapsedSeconds)
         {
@@ -241,6 +246,7 @@ namespace WindEngine.Platforms.Web
             }
 
             cleanup.Run(() => this.audio?.Dispose());
+            interaction.Close();
             cleanup.Dispose(this.loop);
             cleanup.ThrowIfFailed("Platform host cleanup failed.");
         }

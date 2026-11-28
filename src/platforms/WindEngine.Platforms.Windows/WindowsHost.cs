@@ -139,7 +139,15 @@ namespace WindEngine.Platforms.Windows
                     this.audio = new Win32AudioEngine(lowLatency: Registry.GetBool("audio.lowLatency") ?? false);
                 }
 
-                this.runtime = createApp(new AppHostServices(this.graphicsBackend.GraphicsDriver, this.inputSource, Registry, SetCursor, TextInputHandler, this.audio, this.musicDecoders, this.loop) { Speech = new(static () => WindowsAccessibilityOutput.IsSupported, static preferred => Task.Run(() => WindowsAccessibilityOutput.GetInstalledVoices(preferred)), static () => new WindowsAccessibilityOutput()), Storage = Storage });
+                this.runtime = createApp(new AppHostServices(this.graphicsBackend.GraphicsDriver, this.inputSource, Registry, SetCursor, TextInputHandler, this.audio, this.musicDecoders, this.loop) { Speech = new(static () => WindowsAccessibilityOutput.IsSupported, static preferred => Task.Run(() => WindowsAccessibilityOutput.GetInstalledVoices(preferred)), static () => new WindowsAccessibilityOutput()), Storage = Storage, Interaction = new(
+                    () => Win32FileDialogs.PickAsync(WindowHandle),
+                    (name, source) => Win32FileDialogs.SaveAsync(WindowHandle, name, source),
+                    Win32FileDialogs.OpenUrlAsync,
+                    (title, error) =>
+                    {
+                        ShowMessageBox(title, error.ToString());
+                        return Task.CompletedTask;
+                    }) });
                 this.runtime.Resize(ClientWidth, ClientHeight, Options.Width, Options.Height);
                 this.runtime.Initialize();
                 ShowInitializedWindow();

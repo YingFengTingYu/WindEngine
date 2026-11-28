@@ -4,6 +4,7 @@ namespace WindEngine
     {
         public SpeechPlatform Speech { get; init; } = SpeechPlatform.Unavailable;
         public GameStorage Storage { get; init; }
+        public SystemInteraction Interaction { get; init; }
         public IVideoBackend VideoBackend { get; init; }
 
         // Receives a path relative to the application's packaged assets (using '/' separators).

@@ -35,12 +35,6 @@ namespace WindEngine.Platforms.Windows
         public const int LOGPIXELSY = 90;
         public const int VREFRESH = 116;
         public const int MONITOR_DEFAULTTONEAREST = 2;
-        public const int OFN_EXPLORER = 0x00080000;
-        public const int OFN_FILEMUSTEXIST = 0x00001000;
-        public const int OFN_HIDEREADONLY = 0x00000004;
-        public const int OFN_NOCHANGEDIR = 0x00000008;
-        public const int OFN_OVERWRITEPROMPT = 0x00000002;
-        public const int OFN_PATHMUSTEXIST = 0x00000800;
         public const uint MAPVK_VSC_TO_VK_EX = 0x0003;
         public const int MAX_PATH = 260;
         public const int PM_REMOVE = 0x0001;
@@ -292,34 +286,6 @@ namespace WindEngine.Platforms.Windows
             public IntPtr hbmColor;
         }
 
-        [StructLayout(LayoutKind.Sequential)]
-        public struct OPENFILENAME
-        {
-            public int lStructSize;
-            public IntPtr hwndOwner;
-            public IntPtr hInstance;
-            public IntPtr lpstrFilter;
-            public IntPtr lpstrCustomFilter;
-            public int nMaxCustFilter;
-            public int nFilterIndex;
-            public IntPtr lpstrFile;
-            public int nMaxFile;
-            public IntPtr lpstrFileTitle;
-            public int nMaxFileTitle;
-            public IntPtr lpstrInitialDir;
-            public IntPtr lpstrTitle;
-            public int Flags;
-            public short nFileOffset;
-            public short nFileExtension;
-            public IntPtr lpstrDefExt;
-            public IntPtr lCustData;
-            public IntPtr lpfnHook;
-            public IntPtr lpTemplateName;
-            public IntPtr pvReserved;
-            public int dwReserved;
-            public int FlagsEx;
-        }
-
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         public static extern IntPtr GetModuleHandle(string lpModuleName);
         [DllImport("user32.dll", EntryPoint = "RegisterClassExW", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
@@ -465,10 +431,6 @@ namespace WindEngine.Platforms.Windows
         public static extern bool DestroyIcon(IntPtr hIcon);
         [DllImport("user32.dll", EntryPoint = "MessageBoxW", CharSet = CharSet.Unicode, ExactSpelling = true)]
         public static extern int MessageBox(IntPtr hWnd, string lpText, string lpCaption, uint uType);
-        [DllImport("comdlg32.dll", EntryPoint = "GetOpenFileNameW", ExactSpelling = true, SetLastError = true)]
-        public static extern bool GetOpenFileName(ref OPENFILENAME lpofn);
-        [DllImport("comdlg32.dll", EntryPoint = "GetSaveFileNameW", ExactSpelling = true, SetLastError = true)]
-        public static extern bool GetSaveFileName(ref OPENFILENAME lpofn);
         internal static string GetLocalApplicationDataPath()
         {
             // .NET 的 Environment.GetFolderPath 会动态调用 Vista 才有的 SHGetKnownFolderPath，绕过 YY-Thunks。

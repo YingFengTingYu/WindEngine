@@ -108,7 +108,7 @@ namespace WindEngine.Platforms.Android
                     }
 
                     var assetManager = activity.Assets;
-                    runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, textInputHandler, audio, musicDecoders, loop) { Speech = new(static () => AndroidAccessibilitySpeech.IsSupported, static _ => AndroidAccessibilitySpeech.GetVoicesAsync(), AndroidAccessibilitySpeech.CreateOutput), Storage = activity.Storage, ResourceFilesWorkerSafe = true, OpenResourceFile = path => new AndroidAssetStream(assetManager, System.IO.Path.GetFileName(path)) });
+                    runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, textInputHandler, audio, musicDecoders, loop) { Speech = new(static () => AndroidAccessibilitySpeech.IsSupported, static _ => AndroidAccessibilitySpeech.GetVoicesAsync(), AndroidAccessibilitySpeech.CreateOutput), Storage = activity.Storage, Interaction = activity.Interaction.Create(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => new AndroidAssetStream(assetManager, System.IO.Path.GetFileName(path)) });
                     runtime.Resize(DrawableWidth, DrawableHeight, options.Width, options.Height);
                     runtime.Initialize();
                 }

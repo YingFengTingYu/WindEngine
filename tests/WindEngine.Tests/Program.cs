@@ -7,6 +7,7 @@ Run("Concave polygon scan conversion", PolygonAllocation);
 Run("Four physical gamepad seats and frame allocations", HostFeatureTests.Gamepads);
 Run("Focused UI narration, privacy and suspend", HostFeatureTests.Narration);
 Run("Storage partitions, interrupted fixed saves and migration", GameStorageTests.Run);
+Run("System dialogs serialize file requests and preserve exports on failure", () => SystemInteractionTests.RunAsync().GetAwaiter().GetResult());
 Run("Asset mip metadata and variable Basis formats survive packing and software fallback", AssetTextureTests.Codecs);
 Run("App icons generate platform assets and composite optional layers", AppIconTests.Run);
 Run("Native offline, on-demand and independent catalog update delivery", () => AssetDeliveryTests.Run().GetAwaiter().GetResult());

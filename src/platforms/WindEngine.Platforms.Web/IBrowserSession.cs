@@ -24,6 +24,7 @@ namespace WindEngine.Platforms.Web
         void DispatchTextComposition(string text, int start, int length);
         void UpdateClipboardText(string text);
         void CompleteCacheFolder(int id, string error);
+        void CompleteInteraction(int id, int status, string text, byte[] data);
         void Dispose();
     }
 

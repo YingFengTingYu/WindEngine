@@ -88,3 +88,24 @@ uint32_t wind_nx_show_error(const char *message, const char *details)
     Result result = errorSystemCreate(&config, message, details);
     return R_SUCCEEDED(result) ? errorSystemShow(&config) : result;
 }
+
+/* The regular web applet expects title-specific web content. News mode can show public URLs. */
+uint32_t wind_nx_open_url(const char *url)
+{
+    WebCommonConfig config;
+    WebCommonReply reply;
+    Result result = webNewsCreate(&config, url);
+    if (R_SUCCEEDED(result)) result = webConfigSetEcClientCert(&config, false);
+    if (hosversionAtLeast(2, 0, 0)) {
+        if (R_SUCCEEDED(result)) result = webConfigSetShopJump(&config, false);
+        if (R_SUCCEEDED(result)) result = webConfigSetBootAsMediaPlayer(&config, false);
+    }
+    if (R_SUCCEEDED(result)) result = webConfigSetWhitelist(&config, "^https?://.*");
+    if (R_SUCCEEDED(result)) result = webConfigShow(&config, &reply);
+    if (R_SUCCEEDED(result)) {
+        WebExitReason reason;
+        result = webReplyGetExitReason(&reply, &reason);
+        if (R_SUCCEEDED(result) && (unsigned int)reason > 3) result = MAKERESULT(Module_Libnx, LibnxError_BadInput);
+    }
+    return result;
+}

@@ -18,7 +18,7 @@ internal static class AppIconTests
             WriteMaster(foreground, [255, 0, 0, 128]);
             const string name = "app_icon";
             string[] platforms = ["windows", "uwp", "linux", "android", "macos", "ios", "ios-legacy", "maccatalyst",
-                "tvos", "openharmony", "switch", "web"];
+                "tvos", "openharmony", "switch", "web", "png"];
             foreach (string platform in platforms)
             {
                 string output = Path.Combine(directory.FullName, platform);
@@ -32,7 +32,21 @@ internal static class AppIconTests
             byte[] ico = File.ReadAllBytes(FileAt("windows/app_icon.ico"));
             int icoOffset = BinaryPrimitives.ReadInt32LittleEndian(ico.AsSpan(18));
             CheckPixel(ico[icoOffset..], 16, 16, [128, 0, 127, 255]);
-            byte[] icns = File.ReadAllBytes(FileAt("macos/app_icon.icns"));
+            foreach (string platform in new[] { "ios", "macos", "maccatalyst" })
+            {
+                string bundle = $"{platform}/{name}.icon";
+                using var composer = JsonDocument.Parse(File.ReadAllText(FileAt($"{bundle}/icon.json")));
+                var groups = composer.RootElement.GetProperty("groups");
+                if (groups.GetArrayLength() != 2 ||
+                    groups[0].GetProperty("layers")[0].GetProperty("image-name").GetString() != "Foreground.png" ||
+                    groups[1].GetProperty("layers")[0].GetProperty("image-name").GetString() != "Background.png")
+                    throw new Exception($"Expected separate background and foreground groups in the {platform} Icon Composer bundle.");
+                CheckPixel(File.ReadAllBytes(FileAt($"{bundle}/Assets/Background.png")), 1024, 1024, [0, 0, 255, 255]);
+                CheckPixel(File.ReadAllBytes(FileAt($"{bundle}/Assets/Foreground.png")), 1024, 1024, [255, 0, 0, 128]);
+            }
+
+            AppIconCompiler.Compile(null, FileAt("flat-mac"), "macos", name, background, foreground, flatApple: true);
+            byte[] icns = File.ReadAllBytes(FileAt("flat-mac/app_icon.icns"));
             if (!icns.AsSpan().StartsWith("icns"u8))
                 throw new Exception("Missing ICNS header.");
             CheckPixel(icns[16..], 16, 16, [128, 0, 127, 255]);
@@ -40,7 +54,8 @@ internal static class AppIconTests
             CheckPixel(File.ReadAllBytes(FileAt("web/icon-32.png")), 32, 32, [128, 0, 127, 255]);
             CheckPixel(File.ReadAllBytes(FileAt("linux/share/icons/hicolor/48x48/apps/app_icon.png")), 48, 48, [128, 0, 127, 255]);
             CheckPixel(File.ReadAllBytes(FileAt("ios-legacy/app_icon_83@2x.png")), 167, 167, [128, 0, 127, 255]);
-            byte[] applePng = File.ReadAllBytes(FileAt("ios/AppIcons.xcassets/app_icon.appiconset/icon-ios-marketing-1024@1x.png"));
+            AppIconCompiler.Compile(null, FileAt("flat-ios"), "ios", name, background, foreground, flatApple: true);
+            byte[] applePng = File.ReadAllBytes(FileAt("flat-ios/AppIcons.xcassets/app_icon.appiconset/icon-ios-marketing-1024@1x.png"));
             CheckPixel(applePng, 1024, 1024, [128, 0, 127, 255]);
             if (applePng[25] != 2)
                 throw new Exception("The iOS App Store icon should be RGB PNG.");
@@ -60,6 +75,11 @@ internal static class AppIconTests
             using var tv = JsonDocument.Parse(File.ReadAllText(FileAt(stack + "/Contents.json")));
             if (tv.RootElement.GetProperty("layers")[0].GetProperty("filename").GetString() != "Foreground.imagestacklayer")
                 throw new Exception("The tvOS foreground layer must be above the background.");
+            CheckPixel(File.ReadAllBytes(FileAt(stack + "/Foreground.imagestacklayer/Content.imageset/icon@1x.png")),
+                400, 240, [0, 0, 0, 0]);
+            CheckPixel(File.ReadAllBytes(FileAt(stack + "/Background.imagestacklayer/Content.imageset/icon@1x.png")),
+                400, 240, [0, 0, 255, 255]);
+            CheckPixel(File.ReadAllBytes(FileAt("png/app_icon.png")), 1024, 1024, [128, 0, 127, 255]);
 
             byte[] jpeg = File.ReadAllBytes(FileAt("switch/app_icon.jpg"));
             if (!jpeg.AsSpan().StartsWith(new byte[] { 0xff, 0xd8 }))

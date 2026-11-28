@@ -9,7 +9,7 @@ namespace WindEngine.Build
     internal static partial class AppIconCompiler
     {
         internal static void Compile(string sourcePath, string output, string platform, string name,
-            string backgroundPath = null, string foregroundPath = null, string fileListPath = null)
+            string backgroundPath = null, string foregroundPath = null, string fileListPath = null, bool flatApple = false)
         {
             ArgumentException.ThrowIfNullOrEmpty(name);
             if (name.Any(character => !char.IsAsciiLetterOrDigit(character) && character != '_'))
@@ -26,10 +26,21 @@ namespace WindEngine.Build
 
             var background = Load(layered ? backgroundPath : sourcePath);
             var foreground = layered ? Load(foregroundPath) : null;
-            var flat = layered ? Composite(background, foreground) : background;
+            platform = platform.ToLowerInvariant();
             var files = new IconOutput(output);
-            switch (platform.ToLowerInvariant())
+            if (layered && !flatApple && platform is "macos" or "ios" or "maccatalyst")
             {
+                WriteComposerIcon(files, background, foreground, name);
+                if (fileListPath != null) files.SaveList(fileListPath);
+                return;
+            }
+
+            var flat = layered ? Composite(background, foreground) : background;
+            switch (platform)
+            {
+                case "png":
+                    files.Png(name + ".png", flat, 1024);
+                    break;
                 case "windows":
                     files.Write(name + ".ico", path => WriteIco(path, flat));
                     break;
@@ -39,7 +50,7 @@ namespace WindEngine.Build
                     break;
                 case "ios":
                 case "maccatalyst":
-                    WriteAppleIconSet(files, flat, name, platform.Equals("maccatalyst", StringComparison.OrdinalIgnoreCase));
+                    WriteAppleIconSet(files, flat, name, platform == "maccatalyst");
                     break;
                 case "ios-legacy":
                     foreach (var (size, scale) in LegacyIconSizes)

@@ -11,6 +11,28 @@ internal static partial class AppIconCompiler
     private static string LegacyIconFilename(string name, int size, int scale)
         => $"{name}_{size}{(scale == 1 ? "" : $"@{scale}x")}.png";
 
+    private static void WriteComposerIcon(IconOutput files, ImageResult background, ImageResult foreground, string name)
+    {
+        string bundle = name + ".icon";
+        files.Png($"{bundle}/Assets/Background.png", background, 1024, opaque: true);
+        files.Png($"{bundle}/Assets/Foreground.png", foreground, 1024);
+        files.Json($"{bundle}/icon.json", new
+        {
+            groups = new[]
+            {
+                // Icon Composer lists the topmost group first.
+                new { layers = new[] { Layer("Foreground") } },
+                new { layers = new[] { Layer("Background") } },
+            },
+        });
+
+        static Dictionary<string, string> Layer(string layerName) => new()
+        {
+            ["name"] = layerName,
+            ["image-name"] = layerName + ".png",
+        };
+    }
+
     private static void WriteAppleIconSet(IconOutput files, ImageResult image, string name, bool catalyst)
     {
         const string catalog = "AppIcons.xcassets";

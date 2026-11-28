@@ -142,21 +142,23 @@ namespace WindEngine.Build
                 {
                     string fileList = null;
                     var iconArgs = args;
-                    if (args.Length is 7 or 9 && args[^2] == "--file-list")
+                    if (args.Length >= 7 && args[^2] == "--file-list")
                     {
                         fileList = args[^1];
                         iconArgs = args[..^2];
                     }
+                    bool flatApple = iconArgs[^1] == "--flat-apple";
+                    if (flatApple) iconArgs = iconArgs[..^1];
                     switch (iconArgs)
                     {
-                        case ["app-icon", var sourcePath, var output, var platform, var name]:
+                        case ["app-icon", var sourcePath, var output, var platform, var name] when !flatApple:
                             AppIconCompiler.Compile(sourcePath, output, platform, name, fileListPath: fileList);
                             break;
                         case ["app-icon", "--layers", var background, var foreground, var output, var platform, var name]:
-                            AppIconCompiler.Compile(null, output, platform, name, background, foreground, fileList);
+                            AppIconCompiler.Compile(null, output, platform, name, background, foreground, fileList, flatApple);
                             break;
                         default:
-                            throw new ArgumentException("windpack app-icon <source | --layers background foreground> <output> <platform> <name> [--file-list path]");
+                            throw new ArgumentException("windpack app-icon <source | --layers background foreground> <output> <platform> <name> [--flat-apple] [--file-list path]");
                     }
                     return 0;
                 }

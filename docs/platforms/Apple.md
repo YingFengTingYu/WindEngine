@@ -81,6 +81,8 @@ open /path/to/Game.macOS.app
 
 **创建。** 新建 `Game.iOS.Legacy`，用 `net10.0`、`OutputType=Exe`，引用 `WindEngine.Platforms.iOS.Legacy`。入口创建 `LegacyIOSHost` 并返回 `host.Run()`。项目设置 `WindLegacyInfoPlist` 指向自己的清单，另用 `WindLegacyBundleAssets` 指定图标和启动资源目录。参考 [旧 iOS 项目](../../samples/Hello.iOS.Legacy/Hello.iOS.Legacy.csproj)、[入口](../../samples/Hello.iOS.Legacy/Program.cs)及 [Info.plist](../../samples/Hello.iOS.Legacy/Info.plist)。
 
+**HTTPS。** 资源下载默认使用宿主的 HTTPS 客户端。调用 `Storage.OpenContentAsync` 时可省略 `client` 参数。应用自己的 API 请求可以通过 `LegacyIOSHttp.CreateClient()` 创建独立客户端。该客户端走旧 iOS 的 NSURLSession，要求 TLS 1.2 及以上，使用系统信任库和随 IPA 打包的补充根证书。请求体和解码后的响应体分别有 16 MiB 上限，资源分包应留出余量。账号请求可关闭自动跳转。
+
 **打 IPA。** 准备 Mac、Python 3、iPhoneOS9.3 SDK 和配套的旧 iOS NativeAOT 运行时。运行时版本和所需的发布载荷见 [工具链记录](../../provenance/platform-toolchains.json)。默认封装 ARMv7 与 ARM64，最低 iOS 7。可用 `WindLegacyArchitectures=arm` 或 `arm64` 发布单架构。
 
 ```sh

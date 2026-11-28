@@ -1,7 +1,11 @@
 <Project>
   <Import Project="$(_WindPreviousBeforeProps)" Condition="'$(_WindPreviousBeforeProps)' != ''" />
   <Import Project="Version.props" />
-  <Import Project="Sdk.props" Sdk="WindEngine.Publish.$(_WindPlatformPublishTarget)" Version="$(WindPublishSdkVersion)"
+  <PropertyGroup>
+    <_WindSelectedPublishSdkVersion>$(WindPublishSdkVersion)</_WindSelectedPublishSdkVersion>
+    <_WindSelectedPublishSdkVersion Condition="'$(_WindPlatformPublishTarget)' == 'switch-arm64'">$(WindPublishSwitchSdkVersion)</_WindSelectedPublishSdkVersion>
+  </PropertyGroup>
+  <Import Project="Sdk.props" Sdk="WindEngine.Publish.$(_WindPlatformPublishTarget)" Version="$(_WindSelectedPublishSdkVersion)"
           Condition="'$(MSBuildProjectFullPath)' == '$(_WindPublishEntryProject)'" />
   <PropertyGroup Condition="'$(MSBuildProjectFullPath)' == '$(_WindPublishEntryProject)'">
     <AfterMicrosoftNETSdkTargets>$(AfterMicrosoftNETSdkTargets);$(MSBuildThisFileDirectory)PublishFiles.targets</AfterMicrosoftNETSdkTargets>

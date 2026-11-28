@@ -1,5 +1,6 @@
 <Project>
   <PropertyGroup>
     <WindPublishSdkVersion>0.1.0-dev.57.2</WindPublishSdkVersion>
+    <WindPublishSwitchSdkVersion>0.1.0-dev.57.4</WindPublishSwitchSdkVersion>
   </PropertyGroup>
 </Project>

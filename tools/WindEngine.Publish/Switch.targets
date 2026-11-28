@@ -1,7 +1,9 @@
 <Project>
   <PropertyGroup>
-    <NativeBinaryExt>.nro</NativeBinaryExt>
-    <NativeBinary>$(NativeOutputPath)$(TargetName).nro</NativeBinary>
+    <WindSwitchPackageFormat Condition="'$(WindSwitchPackageFormat)' == ''">Nro</WindSwitchPackageFormat>
+    <NativeBinaryExt Condition="'$(WindSwitchPackageFormat)' == 'Nro'">.nro</NativeBinaryExt>
+    <NativeBinaryExt Condition="'$(WindSwitchPackageFormat)' == 'Nsp'">.nsp</NativeBinaryExt>
+    <NativeBinary>$(NativeOutputPath)$(TargetName)$(NativeBinaryExt)</NativeBinary>
   </PropertyGroup>
   <Import Project="$(WindPublishRoot)runtime/Libnx.NativeAOT.targets" />
   <Import Project="$(WindPublishRoot)runtime/Libnx.PartialNativeLibraries.targets" />
@@ -11,12 +13,15 @@
   </ItemGroup>
   <Target Name="SetupOSSpecificProps" DependsOnTargets="$(IlcDynamicBuildPropertyDependencies)" />
   <Target Name="LinkNative" DependsOnTargets="$(LinkNativeDependsOn)">
+    <Error Condition="'$(WindSwitchPackageFormat)' != 'Nro' And '$(WindSwitchPackageFormat)' != 'Nsp'" Text="WindSwitchPackageFormat must be Nro or Nsp." />
+    <Error Condition="'$(WindSwitchPackageFormat)' == 'Nsp' And ('$(WindSwitchKeysPath)' == '' Or !Exists('$(WindSwitchKeysPath)'))"
+           Text="Set WindSwitchKeysPath to a local prod.keys file for NSP publishing." />
     <MakeDir Directories="$(NativeOutputPath)" />
     <Error Condition="!Exists('$(WindSwitchNativeRoot)main.c') Or !Exists('$(WindDeko3dNativeRoot)Native/deko3d.c')" Text="Reference WindEngine.Platforms.Switch to supply the native game host." />
     <PropertyGroup>
       <_WindTitle Condition="'$(WindSwitchTitle)' == ''">$(AssemblyName)</_WindTitle>
       <_WindTitle Condition="'$(WindSwitchTitle)' != ''">$(WindSwitchTitle)</_WindTitle>
     </PropertyGroup>
-    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)package-switch.ps1&quot; -Object &quot;$(NativeObject)&quot; -Output &quot;$(NativeBinary)&quot; -Assets &quot;$(TargetDir)wind-assets&quot; -Platform &quot;$(WindSwitchNativeRoot).&quot; -Deko &quot;$(WindDeko3dNativeRoot).&quot; -Title &quot;$(_WindTitle)&quot; -Author &quot;$(WindSwitchAuthor)&quot; -Version &quot;$(WindSwitchPackageVersion)&quot; -Icon &quot;$(WindSwitchIcon)&quot; -ApplicationId &quot;$(WindSwitchApplicationId)&quot; -SaveSize &quot;$(WindSwitchUserSaveBytes)&quot; -JournalSize &quot;$(WindSwitchUserSaveJournalBytes)&quot;" />
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)package-switch.ps1&quot; -Object &quot;$(NativeObject)&quot; -Output &quot;$(NativeBinary)&quot; -Assets &quot;$(TargetDir)wind-assets&quot; -Platform &quot;$(WindSwitchNativeRoot).&quot; -Deko &quot;$(WindDeko3dNativeRoot).&quot; -Title &quot;$(_WindTitle)&quot; -Author &quot;$(WindSwitchAuthor)&quot; -Version &quot;$(WindSwitchPackageVersion)&quot; -Icon &quot;$(WindSwitchIcon)&quot; -ApplicationId &quot;$(WindSwitchApplicationId)&quot; -SaveSize &quot;$(WindSwitchUserSaveBytes)&quot; -JournalSize &quot;$(WindSwitchUserSaveJournalBytes)&quot; -Format &quot;$(WindSwitchPackageFormat)&quot; -KeysPath &quot;$(WindSwitchKeysPath)&quot; -NspPacker &quot;$(WindSwitchNspPacker)&quot;" />
   </Target>
 </Project>

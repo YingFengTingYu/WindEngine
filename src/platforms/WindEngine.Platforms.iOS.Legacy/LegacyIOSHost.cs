@@ -8,6 +8,7 @@ namespace WindEngine.Platforms.iOS.Legacy
         private readonly Func<AppHostServices, App> createApp;
         private readonly LegacyIOSGraphicsDrivers drivers;
         private readonly GameStorage storage;
+        private readonly HttpClient contentHttpClient;
         private readonly IRegistry registry;
         private readonly MusicDecoderRegistry? musicDecoders;
         private readonly LegacyInputSource input = new();
@@ -49,6 +50,8 @@ namespace WindEngine.Platforms.iOS.Legacy
             this.musicDecoders = musicDecoders;
             this.textInput = new(this);
             this.loop.SetWakeCallback(NativeMethods.WindLegacy_WakeMain);
+            this.contentHttpClient = LegacyIOSHttp.CreateClient();
+            storage.ContentHttpClient = this.contentHttpClient;
         }
 
         public int Run()
@@ -311,6 +314,7 @@ namespace WindEngine.Platforms.iOS.Legacy
             this.disposed = true;
             DisposalBatch cleanup = new();
             cleanup.Run(() => Application?.Dispose());
+            cleanup.Dispose(this.contentHttpClient);
             cleanup.Dispose(this.loop);
             cleanup.Run(() => this.audio?.Dispose());
             cleanup.Run(() => this.backend?.Dispose());

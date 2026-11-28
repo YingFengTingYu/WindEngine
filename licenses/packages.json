@@ -229,6 +229,16 @@
         ],
         "Switch": [
             {
+                "file": "licenses/components/Switch/MbedTLS-LICENSE.txt",
+                "sha256": "9b405ef4c89342f5eae1dd828882f931747f71001cfba7d114801039b52ad09b",
+                "source": "https://github.com/Mbed-TLS/mbedtls/blob/mbedtls-2.28.10/LICENSE"
+            },
+            {
+                "file": "licenses/components/Switch/Mozilla-CA-MPL-2.0.txt",
+                "sha256": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04",
+                "source": "https://www.mozilla.org/MPL/2.0/"
+            },
+            {
                 "file": "licenses/components/Switch/LICENSE.Mesa.html",
                 "sha256": "1ddae7da415352a5b5360ff3a9d7ecf23ba81408f62eeecce0011f32e3ef9da6",
                 "source": "licenses/components/Switch/README.md"
@@ -250,7 +260,7 @@
             },
             {
                 "file": "licenses/components/Switch/README.md",
-                "sha256": "a7781d2070a73b6dd93634142a58165c058c7e7b94a249d1b76ba8d12c8f2573",
+                "sha256": "61a7552a2014607202e4e2ad921a6873c0aaed837e6ed48cf46dfa1a8b1d5c68",
                 "source": "licenses/components/Switch/README.md"
             }
         ],

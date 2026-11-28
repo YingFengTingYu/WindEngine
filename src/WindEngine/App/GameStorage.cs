@@ -8,6 +8,9 @@ public sealed class GameStorage(GameUserData userData, string cacheDirectory, st
     public string ContentDirectory { get; } = contentDirectory;
     public Func<string, Task> RestoreCacheFolderAsync { get; init; }
 
+    /// <summary>Host-owned client used for content delivery when the caller does not supply one.</summary>
+    public HttpClient ContentHttpClient { get; set; }
+
     public static GameStorage InDirectory(string root) => FromRoots(root, root, root);
 
     public static GameStorage FromRoots(string userRoot, string cacheRoot, string contentRoot) => new(
@@ -16,7 +19,7 @@ public sealed class GameStorage(GameUserData userData, string cacheDirectory, st
     public Task<Assets.AssetDelivery> OpenContentAsync(string package, string catalogName, Assets.IAssetStorage install,
         Assets.AssetNetworkPolicy policy, HttpClient client = null, Uri remoteDirectory = null,
         CancellationToken cancellation = default, IEnumerable<Assets.AssetDelivery> importedPackages = null) =>
-        Assets.AssetDelivery.OpenAsync(package, catalogName, install, ContentDirectory, policy, client, remoteDirectory, cancellation, importedPackages);
+        Assets.AssetDelivery.OpenAsync(package, catalogName, install, ContentDirectory, policy, client ?? ContentHttpClient, remoteDirectory, cancellation, importedPackages);
 }
 
 /// <summary>Durable small-file storage. A successful Write publishes the whole value.</summary>

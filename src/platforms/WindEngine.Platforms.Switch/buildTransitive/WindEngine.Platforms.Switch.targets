@@ -2,6 +2,7 @@
     <PropertyGroup>
         <WindSwitchUserSaveBytes Condition="'$(WindSwitchUserSaveBytes)' == ''">1048576</WindSwitchUserSaveBytes>
         <WindSwitchUserSaveJournalBytes Condition="'$(WindSwitchUserSaveJournalBytes)' == ''">1048576</WindSwitchUserSaveJournalBytes>
+        <WindSwitchPackageFormat Condition="'$(WindSwitchPackageFormat)' == ''">Nro</WindSwitchPackageFormat>
         <WindSwitchNativeRoot>$(MSBuildThisFileDirectory)../native/</WindSwitchNativeRoot>
         <WindSwitchTitle Condition="'$(WindSwitchTitle)' == ''">$(AssemblyName)</WindSwitchTitle>
         <WindSwitchAuthor Condition="'$(WindSwitchAuthor)' == ''">$(Authors)</WindSwitchAuthor>
@@ -18,7 +19,7 @@
             <_WindSwitchObject Include="$(IntermediateOutputPath)native/$(AssemblyName).o" />
         </ItemGroup>
         <Error Condition="!Exists('@(_WindSwitchObject)')" Text="NativeAOT object was not produced: @(_WindSwitchObject)" />
-        <Exec Command="bash &quot;$(WindSwitchNativeRoot)package.sh&quot; &quot;$(LibnxRuntimeRoot)&quot; &quot;@(_WindSwitchObject-&gt;'%(FullPath)')&quot; &quot;$(WindDeko3dNativeRoot)&quot; &quot;$(WindSwitchOutput)&quot; &quot;$(WindSwitchTitle)&quot; &quot;$(WindSwitchAuthor)&quot; &quot;$(WindSwitchPackageVersion)&quot; &quot;$(WindSwitchIcon)&quot; &quot;$(TargetDir)wind-assets&quot; &quot;$(WindSwitchApplicationId)&quot; &quot;$(WindSwitchUserSaveBytes)&quot; &quot;$(WindSwitchUserSaveJournalBytes)&quot;" />
+        <Exec Command="bash &quot;$(WindSwitchNativeRoot)package.sh&quot; &quot;$(LibnxRuntimeRoot)&quot; &quot;@(_WindSwitchObject-&gt;'%(FullPath)')&quot; &quot;$(WindDeko3dNativeRoot)&quot; &quot;$(WindSwitchOutput)&quot; &quot;$(WindSwitchTitle)&quot; &quot;$(WindSwitchAuthor)&quot; &quot;$(WindSwitchPackageVersion)&quot; &quot;$(WindSwitchIcon)&quot; &quot;$(TargetDir)wind-assets&quot; &quot;$(WindSwitchApplicationId)&quot; &quot;$(WindSwitchUserSaveBytes)&quot; &quot;$(WindSwitchUserSaveJournalBytes)&quot; &quot;$(WindSwitchPackageFormat)&quot; &quot;$(WindSwitchKeysPath)&quot; &quot;$(WindSwitchNspPacker)&quot;" />
     </Target>
     <PropertyGroup Condition="'$(OS)' == 'Windows_NT' And '$(WindPublishRoot)' == '' And '$(WindSwitchPublish)' != 'true' And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'linux-arm64')">
         <_WindPlatformPublishTarget>switch-arm64</_WindPlatformPublishTarget>

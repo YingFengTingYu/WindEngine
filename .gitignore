@@ -51,6 +51,7 @@ local.properties
 *.p12
 *.keystore
 *.jks
+prod.keys
 
 # Logs, crash reports and temporary editor/merge files.
 *.log

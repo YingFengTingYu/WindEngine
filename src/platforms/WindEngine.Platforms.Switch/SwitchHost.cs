@@ -10,6 +10,7 @@ namespace WindEngine.Platforms.Switch
         private readonly SwitchTextInputHandler textInput = new();
         private readonly SwitchGraphicsBackend backend;
         private readonly SwitchAudioEngine audio;
+        private readonly HttpClient contentHttpClient;
         private readonly AppLoop loop = new();
         private readonly Queue<Action> applets = new();
         private readonly AutoResetEvent loopWake = new(false);
@@ -54,7 +55,11 @@ namespace WindEngine.Platforms.Switch
                     SwitchSaveMode.DevelopmentSd => new FixedSizeUserData(Path.Combine(storageDirectory, "userdata", "save.bin"), options.DevelopmentSaveBytes),
                     _ => throw new ArgumentOutOfRangeException(nameof(options.SaveMode))
                 };
-                var storage = new GameStorage(user, Path.Combine(storageDirectory, "cache"), Path.Combine(storageDirectory, "content"));
+                this.contentHttpClient = SwitchHttp.CreateClient();
+                var storage = new GameStorage(user, Path.Combine(storageDirectory, "cache"), Path.Combine(storageDirectory, "content"))
+                {
+                    ContentHttpClient = this.contentHttpClient
+                };
                 registry ??= new UserDataRegistry(user, options.SaveMode == SwitchSaveMode.DevelopmentSd
                     ? new SwitchRegistry(Path.Combine(storageDirectory, "settings.json")) : null);
                 GraphicsBackend requested = options.GraphicsBackend;
@@ -239,6 +244,7 @@ namespace WindEngine.Platforms.Switch
             cleanup.Run(() => this.cursor?.Dispose());
             this.cursor = null;
             cleanup.Run(() => Application?.Dispose());
+            cleanup.Dispose(this.contentHttpClient);
             applets.Clear();
             cleanup.Dispose(this.loop);
             cleanup.Dispose(this.loopWake);

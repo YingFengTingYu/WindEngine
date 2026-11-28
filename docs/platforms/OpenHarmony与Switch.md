@@ -75,4 +75,10 @@ dotnet msbuild Game.Switch/Game.Switch.csproj -restore -t:WindSwitchPackage \
 
 Linux 脚本输出 `dist/switch/application.nro`。两条发布流程都将 `wind-assets` 嵌入只读 RomFS，应用运行时通过目录定位 bundle。
 
+**选用 NSP。** 不指定 `WindSwitchPackageFormat` 时生成 NRO。发布完整自制应用时，在 Windows 的 `dotnet publish` 或 Linux 的 `WindSwitchPackage` 命令上加 `-p:WindSwitchPackageFormat=Nsp`、`-p:WindSwitchApplicationId=<项目的 Title ID>` 和 `-p:WindSwitchKeysPath=<本地 prod.keys 的绝对路径>`。Title ID 使用 `01` 开头、`0000` 结尾的 16 位十六进制应用 ID，并在更新时沿用。安装 hacBrewPack 并加入 PATH，也可用 `WindSwitchNspPacker` 指定工具路径。
+
+NSP 将 NSO、应用元数据和资源封成可从 HOME 启动的完整自制应用。封包工具直接读取调用方提供的明文 keyset 文件。keyset 放在项目和游戏 RomFS 之外。两条发布路径分别生成 `<AssemblyName>.nsp` 和 `application.nsp`，使用支持自制应用的环境安装验收。
+
+**HTTPS。** 资源下载默认使用宿主的 HTTPS 客户端。调用 `Storage.OpenContentAsync` 时可省略 `client` 参数。应用自己的 API 请求可以通过 `SwitchHttp.CreateClient()` 创建独立客户端。传输使用 HTTP/1.1、libnx TLS 和域名校验，并用固定的 Mozilla 根证书包和 Mbed TLS 独立校验证书链。可传入 `allowAutoRedirect: false` 关闭跟随跳转。
+
 **部署。** 在已可运行 NRO 的测试设备上，将生成的 NRO 放到 SD 卡的 `switch/game/` 目录，用完整应用模式启动。验证窗口呈现、手柄、声音以及资源加载；使用账号存档时，再退出并重新启动以确认写入。也可用能直接加载 NRO 的模拟器检查启动，真机存档和后端行为需在实际设备上验证。

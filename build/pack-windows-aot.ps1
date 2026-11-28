@@ -9,7 +9,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path "$PSScriptRoot/..").Path
-if (!$Version) { $Version = ([xml](Get-Content "$repo/tools/WindEngine.Publish/Platform/Version.props" -Raw)).Project.PropertyGroup.WindPublishSdkVersion }
+if (!$Version) {
+    $versions = ([xml](Get-Content "$repo/tools/WindEngine.Publish/Platform/Version.props" -Raw)).Project.PropertyGroup
+    $Version = if ($Target -eq 'switch-arm64') { $versions.WindPublishSwitchSdkVersion } else { $versions.WindPublishSdkVersion }
+}
 $source = "$repo/tools/WindEngine.Publish"
 $work = "$repo/artifacts/publish-sdk/$Target"
 New-Item -Force -ItemType Directory $work, $OutputDirectory | Out-Null
@@ -55,7 +58,7 @@ if ($Target -eq 'switch-arm64') {
         'libSystem.Security.Cryptography.Native.Libnx.a','_deps/fetchzlibng-build/libz.a','_deps/brotli-build/libbrotlienc.a','_deps/brotli-build/libbrotlidec.a','_deps/brotli-build/libbrotlicommon.a') { Add-File "$native/$file" 'runtime/lib' }
     Add-Directory "$DevkitPro/devkitA64" 'devkitpro/devkitA64'
     foreach ($part in 'libnx','portlibs/switch') { Add-Directory "$DevkitPro/$part" "devkitpro/$part" }
-    foreach ($tool in 'elf2nro','nacptool') { Add-File "$DevkitPro/tools/bin/$tool.exe" 'devkitpro/tools/bin' }
+    foreach ($tool in 'elf2nro','elf2nso','nacptool','npdmtool') { Add-File "$DevkitPro/tools/bin/$tool.exe" 'devkitpro/tools/bin' }
     Add-Directory "$DevkitPro/licenses/switch-tools" 'licenses/switch-tools'
     Add-Directory "$repo/licenses/components/Switch" 'licenses/switch'
     Add-File "$LibnxRuntime/src/native/external/zlib-ng/LICENSE.md" 'licenses/zlib-ng'

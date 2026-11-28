@@ -200,7 +200,7 @@ int main(int argc, char **argv)
     Result resources = romfsInit();
     if (R_FAILED(resources))
     {
-        wind_nx_show_error("Could not mount application resources.", "The NRO must contain its packaged RomFS.");
+        wind_nx_show_error("Could not mount application resources.", "The application package must contain its RomFS.");
         return 1;
     }
     bool network_ready = R_SUCCEEDED(socketInitializeDefault());

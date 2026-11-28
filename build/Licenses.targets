@@ -31,6 +31,8 @@
         <None Include="$(WindEngineRoot)licenses/components/Silk.NET/LICENSE.md" Pack="true" PackagePath="licenses/Silk.NET/" Link="licenses/Silk.NET/LICENSE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Platforms.Switch'">
+        <None Include="$(WindEngineRoot)licenses/components/Switch/MbedTLS-LICENSE.txt" Pack="true" PackagePath="licenses/Switch/" Link="licenses/Switch/MbedTLS-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/Switch/Mozilla-CA-MPL-2.0.txt" Pack="true" PackagePath="licenses/Switch/" Link="licenses/Switch/Mozilla-CA-MPL-2.0.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Switch/LICENSE.Mesa.html" Pack="true" PackagePath="licenses/Switch/" Link="licenses/Switch/LICENSE.Mesa.html" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Switch/LICENSE.libnx.md" Pack="true" PackagePath="licenses/Switch/" Link="licenses/Switch/LICENSE.libnx.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Switch/NOTICES.Mesa.txt" Pack="true" PackagePath="licenses/Switch/" Link="licenses/Switch/NOTICES.Mesa.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />

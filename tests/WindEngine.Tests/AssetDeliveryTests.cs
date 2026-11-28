@@ -43,6 +43,9 @@ internal static class AssetDeliveryTests
 
             var remote = new Files(root.FullName);
             using var client = new HttpClient(remote);
+            var hostRemote = new Files(root.FullName);
+            using var hostClient = new HttpClient(hostRemote);
+            storage.ContentHttpClient = hostClient;
             var local = new LooseAssetStorage(file => file == boot || file == name
                 ? File.OpenRead(Path.Combine(root.FullName,file)) : throw new FileNotFoundException(file)) { WorkerSafe = true };
             using var old = await AssetDelivery.OpenAsync("sample",name,local,cache,AssetNetworkPolicy.OnDemand,client,uri);
@@ -87,6 +90,12 @@ internal static class AssetDeliveryTests
             await retry.PrepareAsync(["skin"]);
             using var restored = retry.OpenRead(skinFile);
             if (restored.Length != initial.Bundles.Single(b => b.Name == "skin").Length) throw new Exception("Truncated cache was not repaired.");
+
+            if (hostRemote.Requests.Count != 0) throw new Exception("The host client was used for offline or explicit-client delivery.");
+            int explicitRequests = remote.Requests.Count;
+            using var hostUpdate = await storage.OpenContentAsync("sample", name, local, AssetNetworkPolicy.CheckForUpdates, remoteDirectory: uri);
+            if (hostRemote.Requests.Count != 2 || hostRemote.Requests[0] != name || remote.Requests.Count != explicitRequests)
+                throw new Exception("Online delivery did not use the host's default client.");
         }
         finally { root.Delete(true); }
     }

@@ -6,7 +6,8 @@
     <ItemGroup>
         <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
         <DirectPInvoke Include="__Internal" />
-        <None Update="Native/*.m;Native/*.c;Native/*.py" Pack="true" PackagePath="native/%(Filename)%(Extension)" />
+        <None Update="Native/*.m;Native/*.c;Native/*.h;Native/*.py" Pack="true" PackagePath="native/%(Filename)%(Extension)" />
+        <None Update="Native/Certificates/*" Pack="true" PackagePath="native/Certificates/%(Filename)%(Extension)" />
         <None Update="buildTransitive/*" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
     </ItemGroup>
 </Project>

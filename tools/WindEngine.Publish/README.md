@@ -8,11 +8,11 @@
 | linux-musl-x64、linux-musl-arm64 | .NET 10.0.15 官方 NativeAOT，Alpine 3.17 musl 1.2.3 | 动态链接 ELF 和 SDL |
 | linux-riscv64、linux-musl-riscv64 | filipnavara 10.0.109 社区 SDK 中的 10.0.9 目标 pack，Bootlin RV64GC/LP64D | 动态链接 ELF 和 SDL |
 | linux-loongarch64、linux-musl-loongarch64 | Loongson 10.0.110 社区 SDK 中的 10.0.10 目标 pack，LoongArch LP64D 链接库 | 动态链接 ELF 和 SDL |
-| switch-arm64 | libnx fork 的 10.0.11、带 GC poll 补丁的 Windows JIT、Windows devkitA64 和 Switch Tools | 内嵌 RomFS 的 NRO |
+| switch-arm64 | libnx fork 的 10.0.11、带 GC poll 补丁的 Windows JIT、Windows devkitA64 和 Switch Tools | 内嵌 RomFS 的 NRO 或 NSP |
 
 Linux 采用 Windows ILC 及 ELF LLD 23.1.6。社区目标包内附目标 framework、runtime 和 Windows 主机 JIT；游戏开发机通过 NuGet 获得微软的对应版本 ILC。glibc 龙芯运行时需要 OpenSSL 3 链接库。GNU 与 musl 的启动对象和动态加载器各自独立。游戏的附加原生静态库通过 `NativeLibrary` 传入；直接给 LLD 的选项使用 `WindLldArg`。
 
-Switch 由 Windows ILC 生成 ARM64 对象，沿用 fork 的 `--noinlinetls`、补丁 JIT、循环 GC poll 和按符号的直接 P/Invoke 清单。SDK 调用包内的 devkitA64 为当前平台包的 C 源以及游戏自己的应用 ID 编译，然后链接 libnx 目标静态库，使用 nacptool 和 elf2nro 生成 NRO。账号存档的应用 ID、容量和 journal 继续使用平台包属性。包只包含发布时需要运行的 Windows 工具及目标文件；社区 runtime pack 里的 Linux 二进制作为目标数据处理。
+Switch 由 Windows ILC 生成 ARM64 对象，沿用 fork 的 `--noinlinetls`、补丁 JIT、循环 GC poll 和按符号的直接 P/Invoke 清单。SDK 调用包内的 devkitA64 为当前平台包的 C 源以及游戏自己的应用 ID 编译，然后链接 libnx 目标静态库，默认使用 nacptool 和 elf2nro 生成 NRO。选择 NSP 时使用 elf2nso、npdmtool 和开发者提供的 hacBrewPack 与 keyset。账号存档的应用 ID、容量和 journal 继续使用平台包属性。包只包含发布时需要运行的 Windows 工具及目标文件；社区 runtime pack 里的 Linux 二进制作为目标数据处理。
 
 ## 制作本地 NuGet 包
 

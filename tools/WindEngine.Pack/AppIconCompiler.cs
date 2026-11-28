@@ -8,8 +8,12 @@ namespace WindEngine.Build
 {
     internal static partial class AppIconCompiler
     {
+        internal sealed record Appearances(string DarkSource = null, string DarkBackground = null,
+            string DarkForeground = null, string Monochrome = null);
+
         internal static void Compile(string sourcePath, string output, string platform, string name,
-            string backgroundPath = null, string foregroundPath = null, string fileListPath = null, bool flatApple = false)
+            string backgroundPath = null, string foregroundPath = null, string fileListPath = null, bool flatApple = false,
+            Appearances appearances = null)
         {
             ArgumentException.ThrowIfNullOrEmpty(name);
             if (name.Any(character => !char.IsAsciiLetterOrDigit(character) && character != '_'))
@@ -24,13 +28,24 @@ namespace WindEngine.Build
                 throw new ArgumentException("Supply a single icon source or both a background and a foreground.");
             }
 
+            appearances ??= new();
+            if (layered && appearances.DarkSource != null ||
+                !layered && (appearances.DarkBackground != null || appearances.DarkForeground != null))
+            {
+                throw new ArgumentException("Dark icon inputs must use the same single-image or layered format as the default icon.");
+            }
+
             var background = Load(layered ? backgroundPath : sourcePath);
             var foreground = layered ? Load(foregroundPath) : null;
+            var darkBackground = LoadOptional(layered ? appearances.DarkBackground : appearances.DarkSource);
+            var darkForeground = LoadOptional(appearances.DarkForeground);
+            var monochrome = LoadOptional(appearances.Monochrome);
             platform = platform.ToLowerInvariant();
             var files = new IconOutput(output);
-            if (layered && !flatApple && platform is "macos" or "ios" or "maccatalyst")
+            if (!flatApple && platform is ("macos" or "ios" or "maccatalyst") &&
+                (layered || darkBackground != null || monochrome != null))
             {
-                WriteComposerIcon(files, background, foreground, name);
+                WriteComposerIcon(files, name, background, foreground, darkBackground, darkForeground, monochrome);
                 if (fileListPath != null) files.SaveList(fileListPath);
                 return;
             }
@@ -66,7 +81,7 @@ namespace WindEngine.Build
                     files.RectPng("Assets/Wide310x150Logo.png", flat, 310, 150, opaque: false);
                     break;
                 case "android":
-                    WriteAndroidIcons(files, flat, background, foreground, name);
+                    WriteAndroidIcons(files, flat, background, foreground, monochrome, name);
                     break;
                 case "openharmony":
                     var foregroundPathName = name + "_foreground.png";
@@ -108,6 +123,8 @@ namespace WindEngine.Build
 
         private static readonly ImageResult Transparent = new() { Width = 1, Height = 1, Data = new byte[4] };
 
+        private static ImageResult LoadOptional(string path) => path == null ? null : Load(path);
+
         private static ImageResult Load(string path)
         {
             using var input = File.OpenRead(path);
@@ -137,7 +154,8 @@ namespace WindEngine.Build
             return new ImageResult { Width = size, Height = size, Data = result };
         }
 
-        private static void WriteAndroidIcons(IconOutput files, ImageResult flat, ImageResult background, ImageResult foreground, string name)
+        private static void WriteAndroidIcons(IconOutput files, ImageResult flat, ImageResult background, ImageResult foreground,
+            ImageResult monochrome, string name)
         {
             if (!char.IsAsciiLetterLower(name[0]) || name.Any(char.IsAsciiLetterUpper))
                 throw new ArgumentException("An Android icon name must start with a lowercase letter and be lowercase.", nameof(name));
@@ -148,16 +166,23 @@ namespace WindEngine.Build
                 files.Png($"{directory}/{name}.png", flat, size);
                 files.Png($"{directory}/{name}_background.png", background, size * 9 / 4, opaque: true);
                 files.Png($"{directory}/{name}_foreground.png", foreground ?? flat, size * 9 / 4);
+                if (monochrome != null)
+                    files.Png($"{directory}/{name}_monochrome.png", monochrome, size * 9 / 4);
             }
 
             string foregroundResource = foreground == null ? "@android:color/transparent" : $"@mipmap/{name}_foreground";
-            files.Text($"mipmap-anydpi-v26/{name}.xml", $$"""
+            string adaptiveIcon = $$"""
                 <?xml version="1.0" encoding="utf-8"?>
                 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
                     <background android:drawable="@mipmap/{{name}}_background" />
                     <foreground android:drawable="{{foregroundResource}}" />
-                </adaptive-icon>
-                """);
+                """;
+            files.Text($"mipmap-anydpi-v26/{name}.xml", adaptiveIcon + "\n</adaptive-icon>");
+            if (monochrome != null)
+            {
+                files.Text($"mipmap-anydpi-v33/{name}.xml", adaptiveIcon +
+                    $"\n    <monochrome android:drawable=\"@mipmap/{name}_monochrome\" />\n</adaptive-icon>");
+            }
         }
 
         private static byte[] ResizePixels(ImageResult source, int width, int height, bool opaque = false, bool transparentOutside = false)

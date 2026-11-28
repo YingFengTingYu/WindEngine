@@ -11,26 +11,52 @@ internal static partial class AppIconCompiler
     private static string LegacyIconFilename(string name, int size, int scale)
         => $"{name}_{size}{(scale == 1 ? "" : $"@{scale}x")}.png";
 
-    private static void WriteComposerIcon(IconOutput files, ImageResult background, ImageResult foreground, string name)
+    private static void WriteComposerIcon(IconOutput files, string name, ImageResult background, ImageResult foreground,
+        ImageResult darkBackground, ImageResult darkForeground, ImageResult monochrome)
     {
         string bundle = name + ".icon";
-        files.Png($"{bundle}/Assets/Background.png", background, 1024, opaque: true);
-        files.Png($"{bundle}/Assets/Foreground.png", foreground, 1024);
-        files.Json($"{bundle}/icon.json", new
+        var groups = new List<object>();
+        if (foreground == null)
         {
-            groups = new[]
-            {
-                // Icon Composer lists the topmost group first.
-                new { layers = new[] { Layer("Foreground") } },
-                new { layers = new[] { Layer("Background") } },
-            },
-        });
+            groups.Add(new { layers = new[] { WriteLayer("Icon", background, darkBackground, monochrome) } });
+        }
+        else
+        {
+            // Icon Composer lists the topmost group first.
+            groups.Add(new { layers = new[] { WriteLayer("Foreground", foreground, darkForeground, monochrome) } });
+            var backgroundLayer = WriteLayer("Background", background, darkBackground, mono: null, opaque: true);
+            if (monochrome != null)
+                backgroundLayer["hidden-specializations"] = new[] { new { appearance = "tinted", value = true } };
+            groups.Add(new { layers = new[] { backgroundLayer } });
+        }
+        files.Json($"{bundle}/icon.json", new { groups });
 
-        static Dictionary<string, string> Layer(string layerName) => new()
+        Dictionary<string, object> WriteLayer(string layerName, ImageResult image, ImageResult dark, ImageResult mono,
+            bool opaque = false)
         {
-            ["name"] = layerName,
-            ["image-name"] = layerName + ".png",
-        };
+            string filename = layerName + ".png";
+            files.Png($"{bundle}/Assets/{filename}", image, 1024, opaque);
+            var layer = new Dictionary<string, object> { ["name"] = layerName };
+            if (dark == null && mono == null)
+            {
+                layer["image-name"] = filename;
+                return layer;
+            }
+
+            // Xcode prefers a standalone image-name over the entire specialization list.
+            var variants = new List<object> { new { value = filename } };
+            AddVariant(dark, "dark", layerName + "Dark.png", opaque);
+            AddVariant(mono, "tinted", "Monochrome.png", opaque: false);
+            layer["image-name-specializations"] = variants;
+            return layer;
+
+            void AddVariant(ImageResult variant, string appearance, string variantFile, bool opaque)
+            {
+                if (variant == null) return;
+                files.Png($"{bundle}/Assets/{variantFile}", variant, 1024, opaque);
+                variants.Add(new { appearance, value = variantFile });
+            }
+        }
     }
 
     private static void WriteAppleIconSet(IconOutput files, ImageResult image, string name, bool catalyst)

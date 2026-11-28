@@ -86,6 +86,8 @@ internal static class AppIconTests
                 throw new Exception("The Switch icon must be a JPEG.");
             CheckPixel(jpeg, 256, 256, [128, 0, 127, 255], tolerance: 3);
 
+            CheckAppearances(directory.FullName, background, foreground, name);
+
             AppIconCompiler.Compile(background, FileAt("single"), "android", name);
             drawable = XDocument.Load(FileAt("single/mipmap-anydpi-v26/app_icon.xml")).Root;
             if ((string)drawable.Element("foreground").Attribute(android + "drawable") != "@android:color/transparent")
@@ -93,6 +95,61 @@ internal static class AppIconTests
             CheckPixel(File.ReadAllBytes(FileAt("single/mipmap-mdpi/app_icon.png")), 48, 48, [0, 0, 255, 255]);
         }
         finally { directory.Delete(recursive: true); }
+    }
+
+    private static void CheckAppearances(string directory, string background, string foreground, string name)
+    {
+        string night = Path.Combine(directory, "night.png");
+        string mono = Path.Combine(directory, "mono.png");
+        WriteMaster(night, [8, 15, 42, 255]);
+        WriteMaster(mono, [255, 255, 255, 128]);
+
+        string layered = Path.Combine(directory, "layered-appearances");
+        AppIconCompiler.Compile(null, layered, "macos", name, background, foreground,
+            appearances: new(DarkBackground: night, Monochrome: mono));
+        string layeredBundle = Path.Combine(layered, name + ".icon");
+        using var layeredIcon = JsonDocument.Parse(File.ReadAllText(Path.Combine(layeredBundle, "icon.json")));
+        var groups = layeredIcon.RootElement.GetProperty("groups");
+        var foregroundLayer = groups[0].GetProperty("layers")[0];
+        var backgroundLayer = groups[1].GetProperty("layers")[0];
+        CheckVariants(foregroundLayer, (null, "Foreground.png"), ("tinted", "Monochrome.png"));
+        CheckVariants(backgroundLayer, (null, "Background.png"), ("dark", "BackgroundDark.png"));
+        var hidden = backgroundLayer.GetProperty("hidden-specializations")[0];
+        if (hidden.GetProperty("appearance").GetString() != "tinted" || !hidden.GetProperty("value").GetBoolean())
+            throw new Exception("The monochrome silhouette must have no colored background.");
+        CheckPixel(File.ReadAllBytes(Path.Combine(layeredBundle, "Assets", "Foreground.png")), 1024, 1024, [255, 0, 0, 128]);
+        CheckPixel(File.ReadAllBytes(Path.Combine(layeredBundle, "Assets", "BackgroundDark.png")), 1024, 1024, [8, 15, 42, 255]);
+
+        string single = Path.Combine(directory, "single-appearances");
+        AppIconCompiler.Compile(background, single, "ios", name, appearances: new(DarkSource: night, Monochrome: mono));
+        string singleBundle = Path.Combine(single, name + ".icon");
+        using var singleIcon = JsonDocument.Parse(File.ReadAllText(Path.Combine(singleBundle, "icon.json")));
+        var singleGroups = singleIcon.RootElement.GetProperty("groups");
+        if (singleGroups.GetArrayLength() != 1)
+            throw new Exception("Single images should use one Icon Composer layer.");
+        CheckVariants(singleGroups[0].GetProperty("layers")[0], (null, "Icon.png"), ("dark", "IconDark.png"),
+            ("tinted", "Monochrome.png"));
+        CheckPixel(File.ReadAllBytes(Path.Combine(singleBundle, "Assets", "IconDark.png")), 1024, 1024, [8, 15, 42, 255]);
+        CheckPixel(File.ReadAllBytes(Path.Combine(singleBundle, "Assets", "Monochrome.png")), 1024, 1024, [255, 255, 255, 128]);
+
+        string android = Path.Combine(directory, "android-monochrome");
+        AppIconCompiler.Compile(background, android, "android", name, appearances: new(Monochrome: mono));
+        XNamespace ns = "http://schemas.android.com/apk/res/android";
+        var v26 = XDocument.Load(Path.Combine(android, "mipmap-anydpi-v26", name + ".xml")).Root;
+        var v33 = XDocument.Load(Path.Combine(android, "mipmap-anydpi-v33", name + ".xml")).Root;
+        if (v26.Element("monochrome") != null ||
+            (string)v33.Element("monochrome").Attribute(ns + "drawable") != $"@mipmap/{name}_monochrome")
+            throw new Exception("Only the Android 13 adaptive icon should use the monochrome resource.");
+        CheckPixel(File.ReadAllBytes(Path.Combine(android, "mipmap-mdpi", name + "_monochrome.png")), 108, 108, [255, 255, 255, 128]);
+
+        static void CheckVariants(JsonElement layer, params (string Appearance, string Filename)[] expected)
+        {
+            var variants = layer.GetProperty("image-name-specializations").EnumerateArray()
+                .Select(item => (item.TryGetProperty("appearance", out var appearance) ? appearance.GetString() : null,
+                    item.GetProperty("value").GetString()));
+            if (layer.TryGetProperty("image-name", out _) || !variants.SequenceEqual(expected))
+                throw new Exception("Unexpected Icon Composer appearance overrides.");
+        }
     }
 
     private static void WriteMaster(string path, byte[] color)

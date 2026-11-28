@@ -140,25 +140,17 @@ namespace WindEngine.Build
             {
                 try
                 {
-                    string fileList = null;
-                    var iconArgs = args;
-                    if (args.Length >= 7 && args[^2] == "--file-list")
+                    switch (args)
                     {
-                        fileList = args[^1];
-                        iconArgs = args[..^2];
-                    }
-                    bool flatApple = iconArgs[^1] == "--flat-apple";
-                    if (flatApple) iconArgs = iconArgs[..^1];
-                    switch (iconArgs)
-                    {
-                        case ["app-icon", var sourcePath, var output, var platform, var name] when !flatApple:
-                            AppIconCompiler.Compile(sourcePath, output, platform, name, fileListPath: fileList);
+                        case ["app-icon", "--layers", var background, var foreground, var output, var platform, var name, .. var options]:
+                            CompileAppIcon(null, background, foreground, output, platform, name, options);
                             break;
-                        case ["app-icon", "--layers", var background, var foreground, var output, var platform, var name]:
-                            AppIconCompiler.Compile(null, output, platform, name, background, foreground, fileList, flatApple);
+                        case ["app-icon", var sourcePath, var output, var platform, var name, .. var options]
+                            when !sourcePath.StartsWith("--", StringComparison.Ordinal):
+                            CompileAppIcon(sourcePath, null, null, output, platform, name, options);
                             break;
                         default:
-                            throw new ArgumentException("windpack app-icon <source | --layers background foreground> <output> <platform> <name> [--flat-apple] [--file-list path]");
+                            throw new ArgumentException("windpack app-icon <source | --layers background foreground> <output> <platform> <name> [--dark-source path] [--dark-background path] [--dark-foreground path] [--monochrome path] [--flat-apple] [--file-list path]");
                     }
                     return 0;
                 }
@@ -358,6 +350,34 @@ namespace WindEngine.Build
                     context.Unload();
                 }
             }
+        }
+
+        private static void CompileAppIcon(string source, string background, string foreground, string output,
+            string platform, string name, string[] options)
+        {
+            var paths = new Dictionary<string, string>(StringComparer.Ordinal);
+            bool flatApple = false;
+            for (int i = 0; i < options.Length; i++)
+            {
+                string option = options[i];
+                if (option == "--flat-apple" && !flatApple)
+                {
+                    flatApple = true;
+                    continue;
+                }
+                if (option is not ("--dark-source" or "--dark-background" or "--dark-foreground" or "--monochrome" or "--file-list"))
+                    throw new ArgumentException($"Unknown or repeated app icon option: {option}.");
+                if (++i == options.Length || string.IsNullOrEmpty(options[i]) || options[i].StartsWith("--", StringComparison.Ordinal))
+                    throw new ArgumentException($"Missing path for app icon option: {option}.");
+                if (!paths.TryAdd(option, options[i]))
+                    throw new ArgumentException($"Repeated app icon option: {option}.");
+            }
+
+            var appearances = new AppIconCompiler.Appearances(paths.GetValueOrDefault("--dark-source"),
+                paths.GetValueOrDefault("--dark-background"), paths.GetValueOrDefault("--dark-foreground"),
+                paths.GetValueOrDefault("--monochrome"));
+            AppIconCompiler.Compile(source, output, platform, name, background, foreground,
+                paths.GetValueOrDefault("--file-list"), flatApple, appearances);
         }
 
         internal static void WriteAtomically(string path, byte[] data)

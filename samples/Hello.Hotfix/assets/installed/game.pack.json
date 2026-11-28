@@ -1,0 +1,8 @@
+{
+    "package": "hotfix",
+    "namespace": "Hello.Hotfix",
+    "class": "GameResources",
+    "resources": [
+        { "id": "Scenario", "group": "startup", "type": "wind.binary", "source": "scenario.json" }
+    ]
+}

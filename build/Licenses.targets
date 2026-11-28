@@ -53,6 +53,10 @@
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Spine'">
         <None Include="$(WindEngineRoot)src/animations/WindEngine.Spine/LICENSE" Pack="true" PackagePath="licenses/Spine/" Link="licenses/Spine/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Hotfix.ILRuntime'">
+        <None Include="$(WindEngineRoot)licenses/components/CommandLineParser/LICENSE.md" Pack="true" PackagePath="licenses/CommandLineParser/" Link="licenses/CommandLineParser/LICENSE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/ILRuntime/LICENSE.md" Pack="true" PackagePath="licenses/ILRuntime/" Link="licenses/ILRuntime/LICENSE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+    </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Shaders.Build'">
         <None Include="$(WindEngineRoot)licenses/components/DXC/LICENCE-MIT.txt" Pack="true" PackagePath="licenses/DXC/" Link="licenses/DXC/LICENCE-MIT.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/DXC/LICENSE-LLVM.txt" Pack="true" PackagePath="licenses/DXC/" Link="licenses/DXC/LICENSE-LLVM.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />

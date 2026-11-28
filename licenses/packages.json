@@ -1,6 +1,20 @@
 {
     "schemaVersion": 1,
     "components": {
+        "CommandLineParser": [
+            {
+                "file": "licenses/components/CommandLineParser/LICENSE.md",
+                "sha256": "87a1efc79d6ee27ee9dcc01534e2be6f26839e4a6b8e53b6d91458aae08831fa",
+                "source": "nuget:CommandLineParser/2.9.1/License.md"
+            }
+        ],
+        "ILRuntime": [
+            {
+                "file": "licenses/components/ILRuntime/LICENSE.md",
+                "sha256": "32fdfe5cf7d803bf6697997a1aab95b649786ed1d7acf0bd3b39ca710cf19ba8",
+                "source": "https://raw.githubusercontent.com/Ourpalm/ILRuntime/7473e4daab05e5989fbca6ffde894a9284bce18b/License.md"
+            }
+        ],
         "Bootsharp": [
             {
                 "file": "licenses/components/Bootsharp/LICENSE.md",
@@ -463,6 +477,12 @@
         "WindEngine.Spine": {
             "components": [
                 "Spine"
+            ]
+        },
+        "WindEngine.Hotfix.ILRuntime": {
+            "components": [
+                "ILRuntime",
+                "CommandLineParser"
             ]
         },
         "WindEngine.Shaders.Build": {

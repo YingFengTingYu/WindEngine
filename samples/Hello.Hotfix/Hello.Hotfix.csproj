@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <PublishAot>true</PublishAot>
+        <IsPackable>false</IsPackable>
+        <WindEngineVersion Condition="'$(WindEngineVersion)' == ''">$(Version)</WindEngineVersion>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(HelloHotfixUpdatedRules)' == 'true'">
+        <DefineConstants>$(DefineConstants);HELLO_HOTFIX_UPDATED_RULES</DefineConstants>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="WindEngine" Version="$(WindEngineVersion)" />
+        <PackageReference Include="WindEngine.Build" Version="$(WindEngineVersion)" PrivateAssets="all" />
+        <PackageReference Include="WindEngine.Hotfix.ILRuntime" Version="$(WindEngineVersion)" />
+        <WindResource Include="assets/installed/game.pack.json" LogicalName="Hello.Hotfix.catalog" />
+    </ItemGroup>
+</Project>

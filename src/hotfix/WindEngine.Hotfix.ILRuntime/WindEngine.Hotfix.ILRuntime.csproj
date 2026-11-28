@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <PackageId>WindEngine.Hotfix.ILRuntime</PackageId>
+        <AssemblyName>ILRuntime</AssemblyName>
+        <Description>Optional ILRuntime gameplay patches and MSBuild tooling for WindEngine games.</Description>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <DefineConstants>$(DefineConstants);NET_4_6;DISABLE_ILRUNTIME_DEBUG</DefineConstants>
+        <AssemblyVersion>3.0.0.0</AssemblyVersion>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="$(WindHotfixSource)/ILRuntime/**/*.cs" Exclude="$(WindHotfixSource)/ILRuntime/bin/**;$(WindHotfixSource)/ILRuntime/obj/**" />
+        <Reference Include="ILRuntime.Mono.Cecil;ILRuntime.Mono.Cecil.Pdb">
+            <HintPath>$(WindHotfixSource)/Dependencies/netstandard2.0/%(Identity).dll</HintPath>
+        </Reference>
+        <None Include="$(WindHotfixSource)/Dependencies/netstandard2.0/ILRuntime.Mono.Cecil.dll;$(WindHotfixSource)/Dependencies/netstandard2.0/ILRuntime.Mono.Cecil.Pdb.dll"
+              Pack="true" PackagePath="lib/net10.0/" />
+        <None Update="tools/WindEngine.Hotfix.Build.targets" Pack="true" PackagePath="tools/WindEngine.Hotfix.Build.targets" />
+        <None Update="buildTransitive/*.targets" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
+        <None Include="$(WindHotfixToolDirectory)/*.dll;$(WindHotfixToolDirectory)/PatchTool.deps.json;$(WindHotfixToolDirectory)/PatchTool.runtimeconfig.json"
+              Pack="true" PackagePath="tools/" />
+    </ItemGroup>
+    <Target Name="ValidateWindHotfixSource" BeforeTargets="PrepareForBuild">
+        <Error Condition="!Exists('$(WindHotfixSource)/ILRuntime/Runtime/Enviorment/AppDomain.cs')"
+               Text="Prepare the pinned ILRuntime source with build/pack-hotfix-ilruntime.ps1." />
+    </Target>
+    <Target Name="ValidateWindHotfixTool" BeforeTargets="GenerateNuspec">
+        <Error Condition="!Exists('$(WindHotfixToolDirectory)/PatchTool.dll')"
+               Text="Build the packaged PatchTool with build/pack-hotfix-ilruntime.ps1." />
+    </Target>
+</Project>

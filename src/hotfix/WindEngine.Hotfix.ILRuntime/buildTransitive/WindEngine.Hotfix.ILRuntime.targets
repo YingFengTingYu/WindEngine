@@ -1,0 +1,16 @@
+<Project>
+    <Import Project="$(MSBuildThisFileDirectory)../tools/WindEngine.Hotfix.Build.targets" />
+    <ItemGroup Condition="'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'">
+        <None Include="$(MSBuildThisFileDirectory)../licenses/**/*"
+              Link="licenses/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <Target Name="_WindHotfixRootReferencedAssemblies" BeforeTargets="WriteIlcRspFileForCompilation"
+            Condition="'$(WindHotfixMode)' == 'Baseline'">
+        <ItemGroup>
+            <_WindHotfixReference Include="@(ReferenceCopyLocalPaths)"
+                                  Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll' And Exists('%(ReferenceCopyLocalPaths.RootDir)%(ReferenceCopyLocalPaths.Directory)%(ReferenceCopyLocalPaths.Filename).wind-hotfix.hash')" />
+            <TrimmerRootAssembly Include="@(_WindHotfixReference->'%(Filename)')" />
+        </ItemGroup>
+    </Target>
+</Project>

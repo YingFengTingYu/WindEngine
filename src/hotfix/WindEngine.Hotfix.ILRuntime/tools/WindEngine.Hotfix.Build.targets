@@ -1,0 +1,70 @@
+<Project>
+    <PropertyGroup>
+        <_WindHotfixTool>$(MSBuildThisFileDirectory)PatchTool.dll</_WindHotfixTool>
+        <_WindHotfixIntermediate>$(IntermediateOutputPath)wind-hotfix/</_WindHotfixIntermediate>
+        <_WindHotfixAssembly>$(_WindHotfixIntermediate)$(TargetName)$(TargetExt)</_WindHotfixAssembly>
+        <_WindHotfixSymbols>$(_WindHotfixIntermediate)$(TargetName).pdb</_WindHotfixSymbols>
+        <_WindHotfixHash>$(_WindHotfixIntermediate)$(AssemblyName).hash</_WindHotfixHash>
+        <_WindHotfixStamp>$(_WindHotfixIntermediate)injected.stamp</_WindHotfixStamp>
+        <_WindHotfixMarker>$(OutDir)$(TargetName).wind-hotfix.hash</_WindHotfixMarker>
+        <WindHotfixBaselineDirectory Condition="'$(WindHotfixBaselineDirectory)' == ''">$(OutDir)hotfix/</WindHotfixBaselineDirectory>
+        <WindHotfixPatchFile Condition="'$(WindHotfixPatchFile)' == ''">$(OutDir)hotfix/$(AssemblyName).patch</WindHotfixPatchFile>
+    </PropertyGroup>
+    <ItemGroup>
+        <_WindHotfixOptIn Include="@(PackageReference->WithMetadataValue('Identity', 'WindEngine.Hotfix.ILRuntime'))" />
+    </ItemGroup>
+
+    <Target Name="_WindHotfixInject"
+            Inputs="@(IntermediateAssembly);@(_DebugSymbolsIntermediatePath);$(_WindHotfixTool);$(MSBuildThisFileFullPath)"
+            Outputs="$(_WindHotfixAssembly);$(_WindHotfixHash);$(_WindHotfixStamp)">
+        <MakeDir Directories="$(_WindHotfixIntermediate)" />
+        <Delete Files="$(_WindHotfixStamp);$(_WindHotfixSymbols)" />
+        <Exec Command="dotnet exec --roll-forward Major &quot;$(_WindHotfixTool)&quot; -i -h &quot;$(_WindHotfixHash)&quot; -o &quot;$(_WindHotfixAssembly)&quot; &quot;@(IntermediateAssembly)&quot;" />
+        <Error Condition="!Exists('$(_WindHotfixAssembly)') Or !Exists('$(_WindHotfixHash)')" Text="PatchTool did not produce the hotfix baseline." />
+        <Touch Files="$(_WindHotfixStamp)" AlwaysCreate="true" />
+    </Target>
+
+    <Target Name="_WindHotfixUseBaseline" AfterTargets="CoreCompile" DependsOnTargets="_WindHotfixInject"
+            Condition="'@(_WindHotfixOptIn)' != '' And '$(WindHotfixMode)' == 'Baseline' And '$(DesignTimeBuild)' != 'true' And '$(SkipCompilerExecution)' != 'true'">
+        <ItemGroup>
+            <IntermediateAssembly Remove="@(IntermediateAssembly)" />
+            <IntermediateAssembly Include="$(_WindHotfixAssembly)" />
+            <_DebugSymbolsIntermediatePath Remove="@(_DebugSymbolsIntermediatePath)" Condition="Exists('$(_WindHotfixSymbols)')" />
+            <_DebugSymbolsIntermediatePath Include="$(_WindHotfixSymbols)" Condition="Exists('$(_WindHotfixSymbols)')" />
+            <TrimmerRootAssembly Include="$(AssemblyName)" />
+            <FileWrites Include="$(_WindHotfixAssembly);$(_WindHotfixHash);$(_WindHotfixStamp);$(_WindHotfixSymbols)" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="_WindHotfixArchiveBaseline" AfterTargets="CopyFilesToOutputDirectory"
+            Condition="'@(_WindHotfixOptIn)' != '' And '$(WindHotfixMode)' == 'Baseline' And '$(_WindHotfixAssembly)' == '@(IntermediateAssembly)' And '$(CopyBuildOutputToOutputDirectory)' == 'true' And '$(SkipCopyBuildProduct)' != 'true'">
+        <Copy SourceFiles="$(_WindHotfixHash)" DestinationFiles="$(_WindHotfixMarker)" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="$(_WindHotfixHash)" DestinationFolder="$(WindHotfixBaselineDirectory)" SkipUnchangedFiles="true" />
+        <ItemGroup>
+            <FileWrites Include="$(_WindHotfixMarker)" />
+        </ItemGroup>
+        <Message Importance="High" Text="WindEngine hotfix baseline: $(WindHotfixBaselineDirectory)/$(AssemblyName).hash" />
+    </Target>
+
+    <Target Name="_WindHotfixClearMarker" AfterTargets="CopyFilesToOutputDirectory"
+            Condition="'@(_WindHotfixOptIn)' != '' And '$(WindHotfixMode)' != 'Baseline' And '$(CopyBuildOutputToOutputDirectory)' == 'true' And '$(SkipCopyBuildProduct)' != 'true' And Exists('$(_WindHotfixMarker)')">
+        <Delete Files="$(_WindHotfixMarker)" />
+    </Target>
+
+    <Target Name="_WindHotfixValidatePatch">
+        <Error Condition="'@(_WindHotfixOptIn)' == ''" Text="Generate the patch in a project that directly references WindEngine.Hotfix.ILRuntime." />
+        <Error Condition="'$(WindHotfixMode)' == 'Baseline'" Text="Generate patches from an ordinary managed build. Omit WindHotfixMode=Baseline." />
+        <Error Condition="'$(WindHotfixBaselineHash)' == '' Or !Exists('$(WindHotfixBaselineHash)')" Text="Set WindHotfixBaselineHash to the .hash file archived with the shipped game." />
+    </Target>
+
+    <Target Name="WindHotfixPatch" DependsOnTargets="_WindHotfixValidatePatch;Build">
+        <PropertyGroup>
+            <_WindHotfixStagedPatch>$(_WindHotfixIntermediate)$(AssemblyName).patch</_WindHotfixStagedPatch>
+        </PropertyGroup>
+        <MakeDir Directories="$(_WindHotfixIntermediate)" />
+        <Delete Files="$(_WindHotfixStagedPatch)" />
+        <Exec Command="dotnet exec --roll-forward Major &quot;$(_WindHotfixTool)&quot; -p -o &quot;$(_WindHotfixStagedPatch)&quot; &quot;$(WindHotfixBaselineHash)&quot; &quot;@(IntermediateAssembly)&quot;" />
+        <Copy SourceFiles="$(_WindHotfixStagedPatch)" DestinationFiles="$(WindHotfixPatchFile)" />
+        <Message Importance="High" Text="WindEngine hotfix patch: $(WindHotfixPatchFile)" />
+    </Target>
+</Project>

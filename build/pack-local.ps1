@@ -1,7 +1,8 @@
 param(
     [string]$Configuration = 'Release',
     [string]$Version,
-    [string[]]$Platforms = @('Windows', 'SDL', 'Web', 'Android', 'Uwp', 'iOS', 'tvOS', 'MacCatalyst', 'macOS', 'iOS.Legacy', 'Switch', 'OpenHarmony')
+    [string[]]$Platforms = @('Windows', 'SDL', 'Web', 'Android', 'Uwp', 'iOS', 'tvOS', 'MacCatalyst', 'macOS', 'iOS.Legacy', 'Switch', 'OpenHarmony'),
+    [switch]$IncludeHotfixILRuntime
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
@@ -38,5 +39,8 @@ foreach ($project in $projects) {
     if ($LASTEXITCODE -ne 0) {
         throw "Packing failed: $project"
     }
+}
+if ($IncludeHotfixILRuntime) {
+    & (Join-Path $PSScriptRoot 'pack-hotfix-ilruntime.ps1') -Version $Version
 }
 Write-Output "Local feed: $feed"

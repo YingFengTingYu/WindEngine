@@ -1334,13 +1334,10 @@ export function createBrowserSurface(getWasmHeapU8) {
         );
     }
 
-    function getPreferredLanguage() {
-        const languages =
-            navigator.languages && navigator.languages.length > 0
-                ? navigator.languages
-                : [navigator.language || navigator.userLanguage];
-        const language = Array.from(languages).find((value) => typeof value === 'string' && value.trim().length > 0);
-        return language ? language.trim() : 'en';
+    function getPreferredLanguage(fallback = 'en') {
+        const languages = [...(navigator.languages ?? []), navigator.language, navigator.userLanguage];
+        const language = languages.find((value) => typeof value === 'string' && value.trim().length > 0);
+        return language?.trim() ?? fallback;
     }
 
     function setDocumentLanguage(language) {

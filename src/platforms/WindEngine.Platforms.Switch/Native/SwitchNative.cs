@@ -1,9 +1,22 @@
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace WindEngine.Platforms.Switch
 {
     internal static unsafe class SwitchNative
     {
+        [DllImport("__Internal", EntryPoint = "wind_nx_get_system_language")]
+        private static extern ulong GetSystemLanguageCode();
+
+        internal static string GetSystemLanguage()
+        {
+            Span<byte> bytes = stackalloc byte[sizeof(ulong)];
+            BinaryPrimitives.WriteUInt64LittleEndian(bytes, GetSystemLanguageCode());
+            int end = bytes.IndexOf((byte)0);
+            return Encoding.UTF8.GetString(end < 0 ? bytes : bytes[..end]);
+        }
+
         [DllImport("__Internal", EntryPoint = "wind_nx_gl_init")]
         internal static extern int InitializeOpenGL();
         [DllImport("__Internal", EntryPoint = "wind_nx_gl_close")]

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Text;
 
 namespace WindEngine
@@ -62,13 +63,19 @@ namespace WindEngine
     {
         private readonly ResourceManager resources;
         private ResourceLease<LocalizationTable>[] tables = [];
+        private NumberFormatInfo numberFormat;
         public string Culture { get; private set; } = "";
+        public NumberFormatInfo NumberFormat => numberFormat ?? NumberFormatInfo.CurrentInfo;
 
         public event Action Changed;
         public Localization(ResourceManager resources) => this.resources = resources;
-        public void SetCulture(string culture, params ResourceId[] tableIds)
+        public void SetCulture(string culture, params ResourceId[] tableIds) => SetCulture(culture, tableIds, null);
+
+        /// <summary>Sets the game language, its string tables, and optional number formatting rules that also work in globalization-invariant mode.</summary>
+        public void SetCulture(string culture, ResourceId[] tableIds, NumberFormatInfo numberFormat)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(culture);
+            NumberFormatInfo nextNumberFormat = numberFormat == null ? GetNumberFormat(culture) : NumberFormatInfo.ReadOnly(numberFormat);
             List<ResourceLease<LocalizationTable>> next = new();
             try
             {
@@ -90,12 +97,25 @@ namespace WindEngine
             ResourceLease<LocalizationTable>[] old = this.tables;
             this.tables = next.ToArray();
             Culture = culture;
+            this.numberFormat = nextNumberFormat;
             foreach (ResourceLease<LocalizationTable> lease in old)
             {
                 lease.Dispose();
             }
 
             Changed?.Invoke();
+        }
+
+        private static NumberFormatInfo GetNumberFormat(string culture)
+        {
+            try
+            {
+                return CultureInfo.GetCultureInfo(culture).NumberFormat;
+            }
+            catch (CultureNotFoundException)
+            {
+                return NumberFormatInfo.InvariantInfo;
+            }
         }
 
         public string Translate(string key)

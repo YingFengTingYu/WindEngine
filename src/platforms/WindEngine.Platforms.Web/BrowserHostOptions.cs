@@ -8,5 +8,6 @@ namespace WindEngine.Platforms.Web
         public int LogicalHeight { get; init; } = 600;
         public GraphicsBackend GraphicsBackend { get; init; } = GraphicsBackend.WebGL;
         public bool EnableAudio { get; init; } = true;
+        public Func<string> SystemLanguageProvider { get; init; }
     }
 }

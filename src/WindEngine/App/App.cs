@@ -6,6 +6,7 @@ namespace WindEngine
     {
         private readonly Graphics graphics;
         private readonly Action<TimeSpan> fixedStep;
+        private readonly Func<string> systemLanguageProvider;
         private bool initialized;
         private bool disposed;
         public static App Current => (SynchronizationContext.Current as AppSynchronizationContext)?.Loop.Application;
@@ -31,10 +32,19 @@ namespace WindEngine
         public bool RunWhenInactive { get; set; }
         public bool ExitRequested { get; private set; }
 
+        /// <summary>Gets the current host UI language on the application thread, or "und" if the host has no language information.</summary>
+        public string GetSystemLanguage()
+        {
+            Loop.VerifyAccess();
+            string language = systemLanguageProvider?.Invoke()?.Trim();
+            return string.IsNullOrEmpty(language) ? "und" : language.Replace('_', '-');
+        }
+
         protected App(AppHostServices host, int updatesPerSecond = 60, FrameScheduleOptions frameSchedule = null) : this(host.Graphics, host.Input, host.Registry, host.SetCursor, host.TextInput, updatesPerSecond, host.Audio, host.MusicDecoders, frameSchedule, host.Loop, host.OpenResourceFile, host.Storage, host.ResourceFilesWorkerSafe, host.Speech)
         {
             Videos.Backend = host.VideoBackend;
             Interaction = host.Interaction ?? SystemInteraction.Unavailable;
+            systemLanguageProvider = host.SystemLanguageProvider;
         }
 
         protected App(IGraphicsDriver graphicsDriver, IInputSource input, IRegistry registry, Action<CursorRequest> cursor, ITextInputHandler textInput = null, int updatesPerSecond = 60, IAudioDevice audio = null, MusicDecoderRegistry musicDecoders = null, FrameScheduleOptions frameSchedule = null, AppLoop loop = null) : this(graphicsDriver, input, registry, cursor, textInput, updatesPerSecond, audio, musicDecoders, frameSchedule, loop, null, null, false, SpeechPlatform.Unavailable)

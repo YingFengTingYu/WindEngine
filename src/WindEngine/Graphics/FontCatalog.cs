@@ -167,22 +167,22 @@ namespace WindEngine
         private static int GetCjkFaceIndex(string culture)
         {
             string name = culture.Replace('_', '-').ToLowerInvariant();
-            if (name == "ja" || name.StartsWith("ja-"))
+            if (name == "ja" || name.StartsWith("ja-", StringComparison.Ordinal))
             {
                 return 0;
             }
 
-            if (name == "ko" || name.StartsWith("ko-"))
+            if (name == "ko" || name.StartsWith("ko-", StringComparison.Ordinal))
             {
                 return 1;
             }
 
-            if (name is "zh-hk" or "zh-mo" || name.StartsWith("zh-hant-hk"))
+            if (name is "zh-hk" or "zh-mo" || name.StartsWith("zh-hant-hk", StringComparison.Ordinal))
             {
                 return 4;
             }
 
-            if (name == "zh-tw" || name.StartsWith("zh-hant"))
+            if (name == "zh-tw" || name.StartsWith("zh-hant", StringComparison.Ordinal))
             {
                 return 3;
             }

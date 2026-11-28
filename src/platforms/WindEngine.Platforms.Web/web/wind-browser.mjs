@@ -152,6 +152,7 @@ export async function createBrowserHost({
         return {
             bridge,
             size,
+            getSystemLanguage: () => surface.getPreferredLanguage(''),
             retainBundle: packages.retain,
             attach(value, framesPerSecond = 60) {
                 if (session || disposed) throw new Error('Browser host already used.');

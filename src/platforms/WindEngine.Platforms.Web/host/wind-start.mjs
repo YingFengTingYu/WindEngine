@@ -21,6 +21,7 @@ export async function startBrowserGame({ canvas, backend, configure } = {}) {
     }
     try {
         game.getBridge = () => host.bridge;
+        game.getSystemLanguage = host.getSystemLanguage;
         cleanup = configure?.({ bindings, host, memory });
         host.attach(game.create(backend, host.size.width, host.size.height));
         window.addEventListener('pagehide', dispose, { once: true });

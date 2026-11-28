@@ -62,7 +62,7 @@ namespace WindEngine.Platforms.macOS
                 TextInputHandler.AttachView(graphicsBackend.View);
                 graphicsBackend.View.CursorRefreshRequested = () => runtime?.Cursor.Refresh();
                 var resourceDirectory = NSBundle.MainBundle.ResourcePath;
-                runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop) { Speech = new(static () => AppleAccessibilitySpeech.IsSupported, static _ => AppleAccessibilitySpeech.GetVoicesAsync(), AppleAccessibilitySpeech.CreateOutput), Storage = storage, Interaction = MacOSInteraction.Create(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
+                runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop) { SystemLanguageProvider = static () => NSLocale.PreferredLanguages.FirstOrDefault(), Speech = new(static () => AppleAccessibilitySpeech.IsSupported, static _ => AppleAccessibilitySpeech.GetVoicesAsync(), AppleAccessibilitySpeech.CreateOutput), Storage = storage, Interaction = MacOSInteraction.Create(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
                 runtime.Resize(DrawableWidth, DrawableHeight, this.options.Width, this.options.Height);
             }
             catch (Exception error)

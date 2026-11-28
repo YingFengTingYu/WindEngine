@@ -1,5 +1,6 @@
 import { window } from '@kit.ArkUI';
 import { util } from '@kit.ArkTS';
+import { i18n } from '@kit.LocalizationKit';
 import { WindMouseCursor } from './WindMouseCursor';
 import { WindInteraction } from './WindInteraction';
 
@@ -13,6 +14,7 @@ export interface WindNativeSession {
         height: number,
         commands: (name: string, payload: string) => void,
         cacheRoot: string,
+        systemLanguage?: () => string,
     ): void;
     speechVoices(json: string): void;
     speechCompleted(owner: number, request: string, success: number): void;
@@ -77,7 +79,7 @@ export class WindSession {
         });
         native.configure(storage, resourceDirectory, windowId, logicalWidth, logicalHeight, (name: string, payload: string) => {
             this.command(name, payload);
-        }, cacheRoot);
+        }, cacheRoot, (): string => i18n.System.getSystemLanguage());
         if (this.speech) this.speech.attach();
         else native.speechVoices('[]');
         this.speech?.setForeground(true);

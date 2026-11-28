@@ -66,21 +66,25 @@ internal sealed class WindowsAccessibilityOutput : ThreadedAccessibilityOutput
         return voices.ToArray();
     }
 
-    internal static string ParseVoiceLanguages(string languageIds)
+    internal static unsafe string ParseVoiceLanguages(string languageIds)
     {
+        const int LocaleNameMaxLength = 85;
+        const uint LocaleAllowNeutralNames = 0x08000000;
+        char* localeName = stackalloc char[LocaleNameMaxLength];
         List<string> languages = new();
         foreach (string value in (languageIds ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
-            if (!int.TryParse(value.Trim(), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int lcid)) { continue; }
-            try
-            {
-                string language = CultureInfo.GetCultureInfo(lcid).Name;
-                if (language.Length > 0 && !languages.Contains(language)) { languages.Add(language); }
-            }
-            catch (CultureNotFoundException) { }
+            if (!uint.TryParse(value.Trim(), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint lcid)) { continue; }
+            int length = LCIDToLocaleName(lcid, localeName, LocaleNameMaxLength, LocaleAllowNeutralNames);
+            if (length <= 1) { continue; }
+            string language = new(localeName, 0, length - 1);
+            if (!languages.Contains(language)) { languages.Add(language); }
         }
         return string.Join(';', languages);
     }
+
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    private static extern unsafe int LCIDToLocaleName(uint locale, char* name, int length, uint flags);
 
     internal static string GetVoiceDisplayName(string name)
     {

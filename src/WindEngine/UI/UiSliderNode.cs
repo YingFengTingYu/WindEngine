@@ -34,7 +34,8 @@ namespace WindEngine.UI
 
         public override AccessibilityInfo GetAccessibilityInfo()
         {
-            return AccessibilityInfoProvider?.Invoke() ?? new AccessibilityInfo(AccessibleName, AccessibilityRole.Slider, Value.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture), AccessibleDescription);
+            return AccessibilityInfoProvider?.Invoke() ?? new AccessibilityInfo(AccessibleName, AccessibilityRole.Slider,
+                Value.ToString("0.##", Services?.Localization.NumberFormat), AccessibleDescription);
         }
 
         public double Minimum

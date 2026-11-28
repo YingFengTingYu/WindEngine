@@ -4,6 +4,7 @@ namespace WindEngine.Platforms.OpenHarmony
     {
         public SpeechPlatform Speech { get; init; } = SpeechPlatform.Unavailable;
         public SystemInteraction Interaction { get; init; }
+        public Func<string> SystemLanguageProvider { get; init; }
         public string CacheRoot { get; init; }
         public string ResourceDirectory { get; init; } = AppContext.BaseDirectory;
         public int LogicalWidth { get; init; } = 1280;

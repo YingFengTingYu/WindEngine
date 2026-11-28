@@ -148,6 +148,9 @@ namespace WindEngine.UI
             {
                 root.RootNode.InvalidateMeasure();
             }
+
+            var (scope, focus) = GetAccessibilityFocus();
+            (focus ?? scope)?.NotifyAccessibilityChanged();
         }
 
         public void Update()

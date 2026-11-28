@@ -8,6 +8,15 @@
 #define WIND_SWITCH_APPLICATION_ID 0ULL
 #endif
 
+uint64_t wind_nx_get_system_language(void)
+{
+    if (R_FAILED(setInitialize())) return 0;
+    uint64_t language = 0;
+    Result result = setGetSystemLanguage(&language);
+    setExit();
+    return R_SUCCEEDED(result) ? language : 0;
+}
+
 uint32_t wind_nx_mount_user_save(void)
 {
     uint64_t program = 0;

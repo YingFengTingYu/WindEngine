@@ -6,6 +6,28 @@ namespace WindEngine.Platforms.Windows
 
     internal static class Win32Native
     {
+        internal static unsafe string GetSystemLanguage()
+        {
+            const uint MuiLanguageName = 0x8;
+            uint length = 0;
+            if (!GetUserPreferredUILanguages(MuiLanguageName, out _, null, ref length) || length == 0)
+                return null;
+
+            char[] names = new char[checked((int)length)];
+            fixed (char* buffer = names)
+            {
+                if (!GetUserPreferredUILanguages(MuiLanguageName, out _, buffer, ref length))
+                    return null;
+            }
+
+            int end = names.AsSpan().IndexOf('\0');
+            return end > 0 ? new string(names, 0, end) : null;
+        }
+
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern unsafe bool GetUserPreferredUILanguages(uint flags, out uint count, char* names, ref uint length);
+
         private const int MDT_EFFECTIVE_DPI = 0;
         private const int PROCESS_PER_MONITOR_DPI_AWARE = 2;
         private const uint DEFAULT_DPI = 96;

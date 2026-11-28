@@ -1,3 +1,4 @@
+using System.Globalization;
 using WindEngine;
 using WindEngine.UI;
 
@@ -33,8 +34,25 @@ internal static class HostFeatureTests
         public void Dispose() => Disposed = true;
     }
 
-    private static HostApp Create(Source input, SpeechPlatform speech) => new(new AppHostServices(
-        new SoftwareGraphicsDriver(new TestHost()), input, new TestRegistry(), _ => { }, null) { Speech = speech });
+    private static HostApp Create(Source input, SpeechPlatform speech, Func<string> systemLanguage = null) => new(new AppHostServices(
+        new SoftwareGraphicsDriver(new TestHost()), input, new TestRegistry(), _ => { }, null)
+    {
+        Speech = speech,
+        SystemLanguageProvider = systemLanguage
+    });
+
+    public static void SystemLanguage()
+    {
+        string language = " zh_Hant_HK ";
+        using var app = Create(new Source(), SpeechPlatform.Unavailable, () => language);
+        Check(app.GetSystemLanguage() == "zh-Hant-HK");
+        app.Localization.SetCulture("ja-JP");
+        Check(app.GetSystemLanguage() == "zh-Hant-HK");
+        language = "en-GB";
+        Check(app.GetSystemLanguage() == "en-GB");
+        language = " ";
+        Check(app.GetSystemLanguage() == "und");
+    }
 
     public static void Gamepads()
     {
@@ -99,6 +117,35 @@ internal static class HostFeatureTests
         Check(speaker.Messages.Count == 3);
         app.Narration.Configure(false, default);
         Check(speaker.Disposed);
+    }
+
+    public static void LocalizedSliderNarration()
+    {
+        var speaker = new Speaker();
+        var speech = SpeechPlatform.Unavailable with { Open = () => speaker };
+        using var app = Create(new Source(), speech);
+        app.Initialize();
+        app.Resize(32, 32, 32, 32);
+        app.Localization.SetCulture("en-US");
+
+        var panel = new UiPanelNode();
+        var slider = panel.Add(new UiSliderNode { AccessibleName = "Volume", Value = 0.5 });
+        var root = new UiRoot(panel);
+        app.UI.AddRoot(root);
+        root.InputRouter.SetFocus(slider);
+        app.Narration.Configure(true, new("en-US", 80, 0));
+        app.Tick(TimeSpan.FromMilliseconds(35));
+        Check(speaker.Messages.SequenceEqual(["Volume 0.5"]));
+
+        var numbers = new NumberFormatInfo { NumberDecimalSeparator = "," };
+        app.Localization.SetCulture("fr-FR", [], numbers);
+        numbers.NumberDecimalSeparator = ".";
+        app.Tick(TimeSpan.FromMilliseconds(35));
+        Check(speaker.Messages.SequenceEqual(["Volume 0.5", "Volume 0,5"]));
+
+        app.Localization.SetCulture("en-US");
+        app.Tick(TimeSpan.FromMilliseconds(35));
+        Check(speaker.Messages.SequenceEqual(["Volume 0.5", "Volume 0,5", "Volume 0.5"]));
     }
 
     private static void Check(bool value, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(value))] string expression = "")

@@ -35,6 +35,7 @@ namespace WindEngine.Platforms.OpenHarmony
         private OH_NativeXComponent_Callback* surfaceCallbacks;
         private OH_NativeXComponent_MouseEvent_Callback* mouseCallbacks;
         private OpenHarmonyJsDispatcher commands;
+        private napi_ref systemLanguage;
         private GCHandle lifetime;
         private OpenHarmonyModule(napi_env environment, OH_NativeXComponent* component, Func<AppHostServices, App> createApp, OpenHarmonyGraphicsDrivers drivers, MusicDecoderRegistry musicDecoders)
         {
@@ -244,7 +245,7 @@ namespace WindEngine.Platforms.OpenHarmony
 
         private napi_value Configure(napi_env env, napi_callback_info info) => Js(env, () =>
         {
-            napi_value[] args = Arguments(env, info, 7);
+            napi_value[] args = Arguments(env, info, 8, allowMissingLastArgument: true);
             if (this.options != null)
             {
                 throw new InvalidOperationException("The XComponent session is already configured.");
@@ -254,20 +255,66 @@ namespace WindEngine.Platforms.OpenHarmony
             string resourceDirectory = ReadString(env, args[1]);
             int windowId = ReadInt(env, args[2]);
             int width = ReadInt(env, args[3]), height = ReadInt(env, args[4]);
-            this.commands = new(env, args[5]);
             string cacheRoot = ReadString(env, args[6]);
-            interaction = new HarmonyInteraction(loop, cacheRoot, Send);
-            this.options = new(directory)
+            var nextInteraction = new HarmonyInteraction(loop, cacheRoot, Send);
+            var nextOptions = new OpenHarmonyHostOptions(directory)
             {
                 Speech = speech.Platform,
                 ResourceDirectory = resourceDirectory,
                 CacheRoot = cacheRoot,
-                Interaction = interaction.Create(),
+                Interaction = nextInteraction.Create(),
+                SystemLanguageProvider = GetSystemLanguage,
                 LogicalWidth = width,
                 LogicalHeight = height,
                 WindowId = windowId
             };
+
+            var nextCommands = new OpenHarmonyJsDispatcher(env, args[5]);
+            napi_ref language = default;
+            try
+            {
+                if (args.Length == 8) Check(node_api.napi_create_reference(env, args[7], 1, &language));
+            }
+            catch
+            {
+                nextCommands.Dispose();
+                throw;
+            }
+
+            this.systemLanguage = language;
+            this.commands = nextCommands;
+            this.interaction = nextInteraction;
+            this.options = nextOptions;
         });
+
+        private string GetSystemLanguage()
+        {
+            if (this.disposed || this.systemLanguage.Pointer == 0) return null;
+
+            napi_env env = this.environment;
+            nint scope = 0;
+            Check(ModuleNative.napi_open_handle_scope(env, &scope));
+            try
+            {
+                napi_value callback = default, receiver = default, value = default;
+                Check(node_api.napi_get_reference_value(env, this.systemLanguage, &callback));
+                Check(node_api.napi_get_undefined(env, &receiver));
+                napi_status status = node_api.napi_call_function(env, receiver, callback, 0, null, &value);
+                if (status == napi_status.napi_pending_exception)
+                {
+                    _ = ModuleNative.napi_get_and_clear_last_exception(env, &value);
+                    return null;
+                }
+
+                Check(status);
+                return ReadString(env, value);
+            }
+            finally
+            {
+                _ = ModuleNative.napi_close_handle_scope(env, scope);
+            }
+        }
+
         private napi_value SpeechVoices(napi_env env, napi_callback_info info) => Js(env, () =>
             speech.SetVoices(ReadString(env, Arguments(env, info, 1)[0])));
 
@@ -364,6 +411,11 @@ namespace WindEngine.Platforms.OpenHarmony
             cleanup.Dispose(this.loop);
             cleanup.Dispose(this.loopWake);
             cleanup.Dispose(this.commands);
+            if (this.systemLanguage.Pointer != 0)
+            {
+                cleanup.Run(() => Check(node_api.napi_delete_reference(this.environment, this.systemLanguage)));
+                this.systemLanguage = default;
+            }
             cleanup.ThrowIfFailed("OpenHarmony module cleanup failed.");
         }
 
@@ -388,12 +440,17 @@ namespace WindEngine.Platforms.OpenHarmony
             }
         }
 
-        private static napi_value[] Arguments(napi_env env, napi_callback_info info, int count)
+        private static napi_value[] Arguments(napi_env env, napi_callback_info info, int count, bool allowMissingLastArgument = false)
         {
             napi_value[] values = new napi_value[count];
             nuint actual = (nuint)count;
             fixed (napi_value* pointer = values)
                 Check(node_api.napi_get_cb_info(env, info, &actual, pointer, null, null));
+            if (allowMissingLastArgument && actual == (nuint)(count - 1))
+            {
+                return values[..(int)actual];
+            }
+
             if (actual != (nuint)count)
             {
                 throw new ArgumentException($"Expected {count} arguments.");
@@ -442,5 +499,11 @@ namespace WindEngine.Platforms.OpenHarmony
         internal static partial napi_status napi_add_env_cleanup_hook(napi_env env, delegate* unmanaged[Cdecl]<void*, void> callback, void* data);
         [LibraryImport("libace_napi.z.so")]
         internal static partial napi_status napi_throw_error(napi_env env, sbyte* code, sbyte* message);
+        [LibraryImport("libace_napi.z.so")]
+        internal static partial napi_status napi_open_handle_scope(napi_env env, nint* result);
+        [LibraryImport("libace_napi.z.so")]
+        internal static partial napi_status napi_close_handle_scope(napi_env env, nint scope);
+        [LibraryImport("libace_napi.z.so")]
+        internal static partial napi_status napi_get_and_clear_last_exception(napi_env env, napi_value* result);
     }
 }

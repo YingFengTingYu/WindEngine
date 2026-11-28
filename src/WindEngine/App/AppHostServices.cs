@@ -6,6 +6,8 @@ namespace WindEngine
         public GameStorage Storage { get; init; }
         public SystemInteraction Interaction { get; init; }
         public IVideoBackend VideoBackend { get; init; }
+        /// <summary>Reads the host's current preferred UI language tag on the application thread.</summary>
+        public Func<string> SystemLanguageProvider { get; init; }
 
         // Receives a path relative to the application's packaged assets (using '/' separators).
         public Func<string, Stream> OpenResourceFile { get; init; }

@@ -9,6 +9,18 @@ namespace WindEngine.Platforms.Android
 {
     public unsafe sealed class AndroidHost : IGraphicsDriverHost, IDisposable
     {
+        private string GetSystemLanguage()
+        {
+            if (OperatingSystem.IsAndroidVersionAtLeast(33) &&
+                activity.GetSystemService(global::Android.Content.Context.LocaleService) is global::Android.App.LocaleManager manager &&
+                manager.SystemLocales.Get(0)?.ToLanguageTag() is string language)
+            {
+                return language;
+            }
+
+            return Resources.System?.Configuration?.Locales?.Get(0)?.ToLanguageTag();
+        }
+
         private const double NanosecondsToSeconds = 1.0 / 1_000_000_000.0;
         private readonly AndroidNativeInputSource inputSource = new();
         private readonly AndroidNativeTextInputHandler textInputHandler = new();
@@ -108,7 +120,7 @@ namespace WindEngine.Platforms.Android
                     }
 
                     var assetManager = activity.Assets;
-                    runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, textInputHandler, audio, musicDecoders, loop) { Speech = new(static () => AndroidAccessibilitySpeech.IsSupported, static _ => AndroidAccessibilitySpeech.GetVoicesAsync(), AndroidAccessibilitySpeech.CreateOutput), Storage = activity.Storage, Interaction = activity.Interaction.Create(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => new AndroidAssetStream(assetManager, System.IO.Path.GetFileName(path)) });
+                    runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, textInputHandler, audio, musicDecoders, loop) { SystemLanguageProvider = GetSystemLanguage, Speech = new(static () => AndroidAccessibilitySpeech.IsSupported, static _ => AndroidAccessibilitySpeech.GetVoicesAsync(), AndroidAccessibilitySpeech.CreateOutput), Storage = activity.Storage, Interaction = activity.Interaction.Create(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => new AndroidAssetStream(assetManager, System.IO.Path.GetFileName(path)) });
                     runtime.Resize(DrawableWidth, DrawableHeight, options.Width, options.Height);
                     runtime.Initialize();
                 }

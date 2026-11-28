@@ -8,6 +8,7 @@ namespace WindEngine.Platforms.SDL
     using System.Diagnostics;
     using System.IO;
     using System.Reflection;
+    using System.Runtime.InteropServices;
     using System.Text;
     using System.Threading;
 
@@ -80,6 +81,23 @@ namespace WindEngine.Platforms.SDL
         }
 
         internal Sdl Sdl => sdl;
+
+        private string GetSystemLanguage()
+        {
+            Locale* locales = sdl.GetPreferredLocales();
+            if (locales == null) return null;
+
+            try
+            {
+                string language = Marshal.PtrToStringUTF8((nint)locales->Language);
+                string country = Marshal.PtrToStringUTF8((nint)locales->Country);
+                return language == null || string.IsNullOrEmpty(country) ? language : language + "-" + country;
+            }
+            finally
+            {
+                sdl.Free(locales);
+            }
+        }
         internal Window* Window => window;
         internal SdlTextInputHandler TextInputHandler { get; }
         public nint WindowHandle => (nint)window;
@@ -159,7 +177,7 @@ namespace WindEngine.Platforms.SDL
                 }
 
                 var files = new SdlFileDialogs(() => runtime, () => NativeVideoWindowHandle, Options.StorageDirectory);
-                runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop) { Speech = new(static () => SpeechDispatcherAccessibility.IsSupported, static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput), Storage = storage, Interaction = new(files.PickAsync, files.SaveAsync,
+                runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop) { SystemLanguageProvider = GetSystemLanguage, Speech = new(static () => SpeechDispatcherAccessibility.IsSupported, static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput), Storage = storage, Interaction = new(files.PickAsync, files.SaveAsync,
                     url => Task.FromResult(sdl.OpenURL(url.AbsoluteUri) == 0),
                     (title, error) =>
                     {

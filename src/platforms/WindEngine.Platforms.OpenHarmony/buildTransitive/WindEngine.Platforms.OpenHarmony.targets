@@ -4,6 +4,9 @@
     </PropertyGroup>
     <Import Project="$(OpenHarmonyDotNetRuntimePath)/runtime.targets" Condition="'$(WindOpenHarmonyPublish)' == 'true' And Exists('$(OpenHarmonyDotNetRuntimePath)/runtime.targets')" />
     <Import Project="$(OpenHarmonyPublishAotCrossPath)/package/OpenHarmony.NET.PublishAotCross.targets" Condition="'$(WindOpenHarmonyPublish)' == 'true' And Exists('$(OpenHarmonyPublishAotCrossPath)/package/OpenHarmony.NET.PublishAotCross.targets')" />
+    <ItemGroup Condition="'$(WindOpenHarmonyPublish)' == 'true' And '$(InvariantGlobalization)' == 'true' And '$(OpenHarmonyRuntimePackPath)' != ''">
+        <NativeSharedLibrary Remove="$(OpenHarmonyRuntimePackPath)/native/libicu*.so*;$(OpenHarmonyRuntimePackPath)/native/libSystem.Globalization.Native.*" />
+    </ItemGroup>
     <Target Name="ValidateWindOpenHarmony" BeforeTargets="Publish" Condition="'$(WindOpenHarmonyPublish)' == 'true'">
         <Error Condition="'$(OpenHarmonyAbi)' == ''" Text="OpenHarmony supports linux-musl-arm64 and linux-musl-x64 code-generation RIDs." />
         <Error Condition="!Exists('$(OpenHarmonyDotNetRuntimePath)/runtime.targets')" Text="Set OpenHarmonyDotNetRuntimePath to the prepared OpenHarmony.NET.Runtime checkout." />

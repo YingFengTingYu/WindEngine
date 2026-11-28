@@ -21,12 +21,14 @@ public static partial class BrowserApplication
     }
 
     [Import] public static partial IBrowserBridge GetBridge();
+    [Import] public static partial string GetSystemLanguage();
     [Export] public static string GetSettingsKey() => settingsKey;
     [Export] public static IBrowserSession Create(string backend, int width, int height) =>
         new BrowserHost(GetBridge(), createApp, options with
         {
             Width = width,
             Height = height,
+            SystemLanguageProvider = options.SystemLanguageProvider ?? GetSystemLanguage,
             GraphicsBackend = backend == "webgpu" ? GraphicsBackend.WebGPU : GraphicsBackend.WebGL
         });
 }

@@ -9,6 +9,10 @@
         <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.WebGPU/WindEngine.WebGPU.csproj" />
         <None Update="web/**/*" Pack="true" PackagePath="%(Identity)" />
+        <PackageReference Include="Bootsharp" Version="[0.9.0]" ExcludeAssets="build;buildTransitive;analyzers" PrivateAssets="none" />
+        <Compile Remove="host/**/*.cs" />
+        <None Include="host/**/*.cs" />
+        <None Update="host/**/*" Pack="true" PackagePath="%(Identity)" />
         <None Update="buildTransitive/*" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
     </ItemGroup>
 </Project>

@@ -73,13 +73,10 @@
         <None Include="$(WindEngineRoot)licenses/components/Uam/NOTICES.Mesa.txt" Pack="true" PackagePath="licenses/Uam/" Link="licenses/Uam/NOTICES.Mesa.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Vortice/LICENSE" Pack="true" PackagePath="licenses/Vortice/" Link="licenses/Vortice/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
-    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Pack' Or '$(MSBuildProjectName)' == 'WindEngine.Build'">
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Pack'">
         <None Include="$(WindEngineRoot)licenses/components/AstcEncoderCSharp/LICENSE-MIT.txt" Pack="true" PackagePath="licenses/AstcEncoderCSharp/" Link="licenses/AstcEncoderCSharp/LICENSE-MIT.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/AstcEncoderCSharp/LICENSE-Apache-2.0.txt" Pack="true" PackagePath="licenses/AstcEncoderCSharp/" Link="licenses/AstcEncoderCSharp/LICENSE-Apache-2.0.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/AstcEncoderCSharp/NOTICE.md" Pack="true" PackagePath="licenses/AstcEncoderCSharp/" Link="licenses/AstcEncoderCSharp/NOTICE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/*" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/%(Filename)%(Extension)" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-    </ItemGroup>
-    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Pack'">
         <None Include="$(WindEngineRoot)licenses/components/BasisUniversal/LICENSE" Pack="true" PackagePath="licenses/BasisUniversal/" Link="licenses/BasisUniversal/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/BasisUniversal/NOTICE.md" Pack="true" PackagePath="licenses/BasisUniversal/" Link="licenses/BasisUniversal/NOTICE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/BasisUniversal.NET/LICENSE" Pack="true" PackagePath="licenses/BasisUniversal.NET/" Link="licenses/BasisUniversal.NET/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
@@ -111,6 +108,14 @@
         <None Include="$(WindEngineRoot)licenses/components/StbTrueTypeSharp/stb-LICENSE.txt" Pack="true" PackagePath="licenses/StbTrueTypeSharp/" Link="licenses/StbTrueTypeSharp/stb-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/TextureCompressor/LICENSE" Pack="true" PackagePath="licenses/TextureCompressor/" Link="licenses/TextureCompressor/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/TextureCompressor/THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="licenses/TextureCompressor/" Link="licenses/TextureCompressor/THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/BCnEncoder.NET-LICENSE.txt" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/BCnEncoder.NET-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/CommunityToolkit.HighPerformance-LICENSE.md" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/CommunityToolkit.HighPerformance-LICENSE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/CommunityToolkit.HighPerformance-ThirdPartyNotices.txt" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/CommunityToolkit.HighPerformance-ThirdPartyNotices.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/DirectXTex-LICENSE.txt" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/DirectXTex-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/Hexa.NET.DirectXTex-LICENSE.txt" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/Hexa.NET.DirectXTex-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/HexaGen-LICENSE.txt" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/HexaGen-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/PVRTexLib.NET-LICENSE.txt" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/PVRTexLib.NET-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/PVRTexLib-NOTICE.md" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/PVRTexLib-NOTICE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Uam/GCC-Runtime-COPYRIGHT.txt" Pack="true" PackagePath="licenses/Uam/" Link="licenses/Uam/GCC-Runtime-COPYRIGHT.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Uam/LICENSE" Pack="true" PackagePath="licenses/Uam/" Link="licenses/Uam/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Uam/MinGW-w64-COPYRIGHT.txt" Pack="true" PackagePath="licenses/Uam/" Link="licenses/Uam/MinGW-w64-COPYRIGHT.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
@@ -120,6 +125,9 @@
         <None Include="$(WindEngineRoot)licenses/components/ZstdSharp/LICENSE" Pack="true" PackagePath="licenses/ZstdSharp/" Link="licenses/ZstdSharp/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Build'">
+        <None Include="$(WindEngineRoot)licenses/components/AstcEncoderCSharp/LICENSE-MIT.txt" Pack="true" PackagePath="licenses/AstcEncoderCSharp/" Link="licenses/AstcEncoderCSharp/LICENSE-MIT.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/AstcEncoderCSharp/LICENSE-Apache-2.0.txt" Pack="true" PackagePath="licenses/AstcEncoderCSharp/" Link="licenses/AstcEncoderCSharp/LICENSE-Apache-2.0.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/AstcEncoderCSharp/NOTICE.md" Pack="true" PackagePath="licenses/AstcEncoderCSharp/" Link="licenses/AstcEncoderCSharp/NOTICE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/BasisUniversal/LICENSE" Pack="true" PackagePath="licenses/BasisUniversal/" Link="licenses/BasisUniversal/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/BasisUniversal/NOTICE.md" Pack="true" PackagePath="licenses/BasisUniversal/" Link="licenses/BasisUniversal/NOTICE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/BasisUniversal.NET/LICENSE" Pack="true" PackagePath="licenses/BasisUniversal.NET/" Link="licenses/BasisUniversal.NET/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
@@ -151,6 +159,14 @@
         <None Include="$(WindEngineRoot)licenses/components/StbTrueTypeSharp/stb-LICENSE.txt" Pack="true" PackagePath="licenses/StbTrueTypeSharp/" Link="licenses/StbTrueTypeSharp/stb-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/TextureCompressor/LICENSE" Pack="true" PackagePath="licenses/TextureCompressor/" Link="licenses/TextureCompressor/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/TextureCompressor/THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="licenses/TextureCompressor/" Link="licenses/TextureCompressor/THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/BCnEncoder.NET-LICENSE.txt" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/BCnEncoder.NET-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/CommunityToolkit.HighPerformance-LICENSE.md" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/CommunityToolkit.HighPerformance-LICENSE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/CommunityToolkit.HighPerformance-ThirdPartyNotices.txt" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/CommunityToolkit.HighPerformance-ThirdPartyNotices.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/DirectXTex-LICENSE.txt" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/DirectXTex-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/Hexa.NET.DirectXTex-LICENSE.txt" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/Hexa.NET.DirectXTex-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/HexaGen-LICENSE.txt" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/HexaGen-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/PVRTexLib.NET-LICENSE.txt" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/PVRTexLib.NET-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/TextureEncoders/PVRTexLib-NOTICE.md" Pack="true" PackagePath="licenses/TextureEncoders/" Link="licenses/TextureEncoders/PVRTexLib-NOTICE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Uam/GCC-Runtime-COPYRIGHT.txt" Pack="true" PackagePath="licenses/Uam/" Link="licenses/Uam/GCC-Runtime-COPYRIGHT.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Uam/LICENSE" Pack="true" PackagePath="licenses/Uam/" Link="licenses/Uam/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Uam/MinGW-w64-COPYRIGHT.txt" Pack="true" PackagePath="licenses/Uam/" Link="licenses/Uam/MinGW-w64-COPYRIGHT.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
@@ -159,7 +175,7 @@
         <None Include="$(WindEngineRoot)licenses/components/Zstandard/LICENSE" Pack="true" PackagePath="licenses/Zstandard/" Link="licenses/Zstandard/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/ZstdSharp/LICENSE" Pack="true" PackagePath="licenses/ZstdSharp/" Link="licenses/ZstdSharp/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
-    <ItemGroup Condition="'$(MSBuildProjectName)' == 'Hello.Web'">
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Platforms.Web'">
         <None Include="$(WindEngineRoot)licenses/components/Bootsharp/LICENSE.md" Pack="true" PackagePath="licenses/Bootsharp/" Link="licenses/Bootsharp/LICENSE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.CocosParticle'">

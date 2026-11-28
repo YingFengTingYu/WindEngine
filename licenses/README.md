@@ -11,6 +11,7 @@
 | WindEngine | Noto 三字体、Vorbis、Stb 图像/字体库、ZstdSharp/Zstandard |
 | WindEngine.Platforms.Windows | 移植的 SDL 手柄代码和数据库 |
 | WindEngine.Platforms.SDL | SDL 原生载荷、Silk.NET SDL 绑定 |
+| WindEngine.Platforms.Web | 浏览器宿主使用的 Bootsharp |
 | WindEngine.Platforms.Switch | libnx、Mesa、Nouveau |
 | WindEngine.Deko3d | deko3d |
 | WindEngine.Spine | Spine Runtime |
@@ -19,6 +20,6 @@
 | WindEngine.Mo3 | OpenMPT、Opal、NLayer |
 | WindEngine.Shaders.Build | DXC、Slang、glslang/SPIR-V 组件、HLSLcc、UAM、Vortice、SharpGen |
 
-`WindEngine.Pack` 和 `WindEngine.Build` 随包复制完整打包器及依赖 DLL，因此显式包含对应组件的声明。它们是独立工具载荷，与普通库的依赖关系不同。Web 示例直接使用 Bootsharp，声明归示例所有。
+`WindEngine.Pack` 和 `WindEngine.Build` 随包复制完整打包器及依赖 DLL，因此显式包含对应组件的声明。它们是独立工具载荷，与普通库的依赖关系不同。
 
 核心库使用 TextureCompressor 的托管编解码器和 C# UASTC 块转码器，随包提供 MIT、Apache 2.0 许可及来源说明。资源构建工具使用 BasisUniversal.NET 和 BasisUniversal.Native 编码 KTX2，许可随打包器分发。引擎库包不分发 .NET 运行时；最终应用使用的 SDK、运行时和额外原生库由发布项目确定，其声明应随该发布产物收集。

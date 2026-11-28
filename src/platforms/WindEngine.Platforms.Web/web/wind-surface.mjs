@@ -1802,6 +1802,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         }
 
         function queuePcm(bytes, frameCount) {
+            if (!(window.AudioContext || window.webkitAudioContext) || navigator.userActivation?.hasBeenActive === false) return -1;
             ensureContext();
             if (context.state !== 'running') {
                 context.resume().catch((error) => {

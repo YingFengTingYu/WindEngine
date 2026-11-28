@@ -1,4 +1,5 @@
 <Project>
+    <Import Project="../host/WebHost.targets" Condition="'$(WindEngineWebHost)' == 'true'" />
     <PropertyGroup>
         <EmccInitialHeapSize Condition="'$(EmccInitialHeapSize)' == ''">67108864</EmccInitialHeapSize>
         <WindEngineWebAssetsDirectory Condition="'$(WindEngineWebAssetsDirectory)' == ''">$(MSBuildProjectDirectory)/wwwroot/wind</WindEngineWebAssetsDirectory>
@@ -40,6 +41,7 @@
         <ItemGroup>
             <_WindWebCatalog Include="@(_WindAssetFile)" Condition="'%(_WindAssetFile.Extension)' == '.catalog'" />
         </ItemGroup>
+        <MakeDir Directories="$(WindEngineWebAssetsDirectory)/wind-assets" />
         <WindWriteCatalogList Destination="$(WindEngineWebAssetsDirectory)/wind-assets/catalogs.list" Names="@(_WindWebCatalog->'%(Filename)%(Extension)')" />
     </Target>
     <Target Name="WindEngineBrowserCompression" BeforeTargets="LinkNativeLlvm" Condition="'$(RuntimeIdentifier)' == 'browser-wasm' and '$(Configuration)' == 'Release'">

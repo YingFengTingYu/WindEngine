@@ -1,0 +1,32 @@
+import * as bindings from '../runtime/index.mjs';
+import { createBrowserHost } from './wind-browser.mjs';
+
+export async function startBrowserGame({ canvas, backend, configure } = {}) {
+    canvas ??= document.querySelector('canvas');
+    if (!canvas) throw new Error('WindEngine requires a canvas.');
+    backend ??= new URL(location.href).searchParams.get('backend') === 'webgpu' ? 'webgpu' : 'webgl';
+    const runtime = await bindings.default.boot(new URL('../runtime/wasm', import.meta.url).href);
+    const memory = () => runtime.localHeapViewU8?.() || runtime.Module.HEAPU8;
+    const game = bindings.BrowserApplication;
+    const host = await createBrowserHost({ canvas, backend, settingsKey: game.getSettingsKey(), fileSystem: runtime.Module.FS, memory });
+    let cleanup;
+    function dispose() {
+        window.removeEventListener('pagehide', dispose);
+        try {
+            cleanup?.();
+        } finally {
+            cleanup = undefined;
+            host.dispose();
+        }
+    }
+    try {
+        game.getBridge = () => host.bridge;
+        cleanup = configure?.({ bindings, host, memory });
+        host.attach(game.create(backend, host.size.width, host.size.height));
+        window.addEventListener('pagehide', dispose, { once: true });
+        return dispose;
+    } catch (error) {
+        dispose();
+        throw error;
+    }
+}

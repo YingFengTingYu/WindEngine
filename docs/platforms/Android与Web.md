@@ -45,31 +45,73 @@ dotnet publish Game.Android/Game.Android.csproj -c Release -r android-arm64 -p:P
 
 ## Web
 
-**准备和创建。** 在 .NET 10 SDK 上执行 `dotnet workload install wasm-tools`。用 .NET 11 SDK 构建当前的 `net10.0` 项目时，安装 `wasm-tools-net10`。创建 `Game.Web`，用 `net10.0`、`RuntimeIdentifier=browser-wasm`，引用 `WindEngine.Platforms.Web` 和共享游戏项目。使用仓库示例的互操作方式时，保留项目里的 Bootsharp 引用、`BootsharpName`、`EmccFlags` 等配置。接入要改两边：
+### 创建入口
 
-- C# 入口从 JS 获取 `IBrowserBridge`，导出创建 `IBrowserSession` 的方法。在这里构造 `BrowserHost` 并传入 `new GameApp(services)`。
-- 页面保留 canvas 和模块启动代码，加载 `bin/<BootsharpName>/index.mjs` 与 `wwwroot/wind/wind-browser.mjs`。修改 `BootsharpName` 后同步修改页面 import。创建会话后，由浏览器桥发送帧和输入。
+创建普通的 .NET 控制台项目，面向 `net10.0` 和 `browser-wasm`。将下面的 `WINDENGINE_VERSION` 换成包源中的引擎版本。项目声明 Release 裁剪，使首次还原就能取得链接器。Web 平台包负责还原 Bootsharp、生成互操作绑定，并提供默认页面、JavaScript 和音频工作线程。
 
-参考 [Web 项目](../../samples/Hello.Web/Hello.Web.csproj)、[托管入口](../../samples/Hello.Web/Program.cs)及[页面 HTML](../../samples/Hello.Web/index.html)。
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <PublishTrimmed Condition="'$(Configuration)' == 'Release'">true</PublishTrimmed>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Game.Core/Game.Core.csproj" />
+    <PackageReference Include="WindEngine.Platforms.Web" Version="WINDENGINE_VERSION" />
+  </ItemGroup>
+</Project>
+```
 
-**发布与预览。** 第一次可以先在引擎仓库运行现成 Web 示例。这两个命令从引擎仓库根目录执行。
+在 `Program.cs` 中设置游戏的存储 ID 和创建方法。同一游戏升级时沿用原 ID，浏览器才能找到玩家已有的设置和缓存。ID 可用字母、数字、点、下划线和连字符，首字符用字母或数字。
 
-```sh
+```csharp
+using Game.Core;
+using WindEngine.Platforms.Web;
+
+BrowserApplication.Run("com.example.game", services => new GameApp(services),
+    new BrowserHostOptions { LogicalWidth = 960, LogicalHeight = 540 });
+```
+
+### 发布 NativeAOT
+
+在 Windows x64 或 Linux x64 构建。使用 .NET 11 SDK 构建此 `net10.0` 项目时安装 `wasm-tools-net10`，使用 .NET 10 SDK 时安装 `wasm-tools`。Release 由 Bootsharp 的 NativeAOT-LLVM 编译器生成 WASM，最后调用 Binaryen 的 `wasm-opt` 优化。下面从游戏根目录执行，将工作负载自带的优化器加入当前 PowerShell 的 PATH。
+
+```powershell
+dotnet workload install wasm-tools-net10
+dotnet restore Game.Web/Game.Web.csproj -p:Configuration=Release
+$wasmTools = dotnet msbuild Game.Web/Game.Web.csproj -p:Configuration=Release -getProperty:EmscriptenUpstreamBinPath
+$env:PATH = $wasmTools.Trim() + [IO.Path]::PathSeparator + $env:PATH
+dotnet publish Game.Web/Game.Web.csproj -c Release
+```
+
+**部署整个 `Game.Web/bin/Release/site/`。** 也可以传入 `-p:WindEngineWebSiteDirectory=<站点绝对路径>` 指定专用输出目录。目录中的三部分如下。
+
+| 路径 | 内容 |
+| --- | --- |
+| `index.html` | 默认启动页，或者游戏项目根目录的同名页面 |
+| `runtime/` | Bootsharp 绑定、WASM 和启动所需的三个 .NET 模块 `dotnet.js`、`dotnet.native.js`、`dotnet.runtime.js` |
+| `wind/` | 浏览器宿主、音频工作线程、`wind-assets/catalogs.list` 和游戏资源 |
+
+构建时还会看到 `bin/Release/net10.0/browser-wasm/publish/`。Bootsharp 从这里组装运行模块。类型声明和诊断脚本留在构建目录，浏览器实际加载的 .NET 启动脚本保存在站点的 `runtime/dotnet/`。
+
+用静态 HTTP 服务预览，正式部署使用 HTTPS。服务器为 `.wasm` 返回 `application/wasm`，为 `.mjs` 和 `.js` 返回 JavaScript MIME。默认使用 WebGL，支持 WebGPU 的浏览器可通过 `?backend=webgpu` 切换。保留相对路径即可部署到子目录。
+
+引擎仓库自带的示例可以从仓库根目录运行。预览脚本服务于生成的站点，地址为 `http://127.0.0.1:8765/`。
+
+```powershell
 dotnet publish samples/Hello.Web -c Release
 node tools/serve-web-sample.mjs
 ```
 
-打开 `http://127.0.0.1:8765/?backend=webgl`。再用 `?backend=webgpu` 测试 WebGPU 路径。预览脚本只提供仓库样例页面。自己的项目在游戏根目录运行 `dotnet publish Game.Web/Game.Web.csproj -c Release`，检查项目下的 `bin/<BootsharpName>/index.mjs` 和 `wwwroot/wind/wind-assets/catalogs.list` 是否生成。
+### 自定义页面和游戏绑定
 
-**部署。** 按页面里的相对路径放置下列文件。`game-web` 对应项目里的 `BootsharpName`。
+游戏可在入口项目提供自己的 `index.html`，用 `<WindEngineWebFile Include="style.css;app.mjs" />` 声明其他静态文件。页面提供 canvas，在模块中调用以下入口即可启动。需要额外的 JS 互操作时，传入同步的 `configure({ bindings, host, memory })` 回调，在这里绑定游戏的方法。此时资源系统和内存视图均已就绪，游戏实例即将创建。回调可返回清理函数，宿主关闭时会调用它。
 
-```text
-站点根目录/
-├── index.html
-├── bin/game-web/          # 保留构建生成的 JS、WASM 及伴随文件
-└── wwwroot/wind/          # 浏览器桥、catalogs.list、目录与 bundle
+```js
+import { startBrowserGame } from './wind/wind-start.mjs';
+await startBrowserGame({ canvas: document.querySelector('canvas') });
 ```
 
-把页面引用的 CSS、图片和其他静态资源一并部署。用 HTTP 服务打开，生产站点使用 HTTPS。服务器为 `.wasm` 设置 `application/wasm`，为 `.mjs` 提供 JavaScript MIME 类型。使用 WebGPU 时浏览器需要安全上下文和设备支持。部署到子路径时保留上述相对目录，检查开发者工具的 Network，确认 `index.mjs`、WASM 和 `wind-assets/catalogs.list` 未返回 404 或回退到 HTML。更新游戏时将页面、桥接模块和资源目录作为同一次发布上传。
-
-参考 [Web 资源复制规则](../../src/platforms/WindEngine.Platforms.Web/buildTransitive/WindEngine.Platforms.Web.targets)及 [WebGPU 安全上下文](https://www.w3.org/TR/webgpu/#navigatorgpu)。
+[示例入口](../../samples/Hello.Web/Program.cs) · [默认页面](../../src/platforms/WindEngine.Platforms.Web/host/index.html) · [发布规则](../../src/platforms/WindEngine.Platforms.Web/host/WebHost.targets)

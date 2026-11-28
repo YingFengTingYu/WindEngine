@@ -499,7 +499,7 @@
                 "WindEngine.Shaders.Build"
             ]
         },
-        "Hello.Web": {
+        "WindEngine.Platforms.Web": {
             "components": [
                 "Bootsharp"
             ]

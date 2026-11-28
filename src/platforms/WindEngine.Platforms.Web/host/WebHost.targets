@@ -1,0 +1,54 @@
+<Project>
+    <PropertyGroup>
+        <BootsharpName Condition="'$(_WindWebModuleName)' != ''">$(_WindWebModuleName)</BootsharpName>
+        <EmccMaximumHeapSize Condition="'$(EmccMaximumHeapSize)' == ''">4294967296</EmccMaximumHeapSize>
+        <!-- BootsharpJS runs the final wasm-opt -O3 pass. Keep the native link at the toolchain default. -->
+        <EmccFlags>$(_WindWebLinkFlags) -fwasm-exceptions</EmccFlags>
+        <WindEngineWebSiteDirectory Condition="'$(WindEngineWebSiteDirectory)' == ''">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseOutputPath)', '$(Configuration)', 'site'))</WindEngineWebSiteDirectory>
+        <WindEngineWebAssetsDirectory>$(WindEngineWebSiteDirectory)/wind</WindEngineWebAssetsDirectory>
+        <_WindWebIntermediate>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'wind-web', '$(Configuration)'))</_WindWebIntermediate>
+        <BootsharpPublishDirectory>$(_WindWebIntermediate)module</BootsharpPublishDirectory>
+        <BootsharpBinariesDirectory>$(BootsharpPublishDirectory)/wasm</BootsharpBinariesDirectory>
+        <BootsharpPackageDirectory>$(_WindWebIntermediate)</BootsharpPackageDirectory>
+        <WindEngineAppIconPlatform>web</WindEngineAppIconPlatform>
+        <WindEngineAppIconOutput>$(WindEngineWebSiteDirectory)</WindEngineAppIconOutput>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="$(MSBuildThisFileDirectory)BrowserApplication.cs" Link="WindEngine/BrowserApplication.cs" />
+        <Analyzer Include="$(NuGetPackageRoot)/bootsharp.common/0.9.0/analyzers/dotnet/cs/Bootsharp.Generate.dll" />
+    </ItemGroup>
+    <!-- Bootsharp disables the Mono workload for NativeAOT. Resolve the matching net10 native tools. -->
+    <ImportGroup Condition="'$(Configuration)' != 'Debug' and '$(EmscriptenSdkToolsPath)' == ''">
+        <Import Project="Sdk.props" Sdk="Microsoft.NET.Runtime.Emscripten.Python.net10" Condition="!$([MSBuild]::IsOsPlatform('Linux'))" />
+        <Import Project="Sdk.props" Sdk="Microsoft.NET.Runtime.Emscripten.Node.net10" />
+        <Import Project="Sdk.props" Sdk="Microsoft.NET.Runtime.Emscripten.Sdk.net10" />
+        <Import Project="Sdk.props" Sdk="Microsoft.NET.Runtime.Emscripten.Cache.net10" />
+    </ImportGroup>
+    <PropertyGroup Condition="'$(Configuration)' != 'Debug'">
+        <EMSDK></EMSDK>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+        <EmscriptenEnvVars Include="EM_CONFIG=$([MSBuild]::NormalizePath('$(EmscriptenUpstreamEmscriptenPath)', '.emscripten'))" />
+    </ItemGroup>
+    <Import Project="$(_WindBootsharp)/build/Bootsharp.targets" Condition="'$(BsRoot)' == '' and Exists('$(_WindBootsharp)/build/Bootsharp.targets')" />
+    <Target Name="WindEnginePublishWebSite" AfterTargets="BootsharpJS" DependsOnTargets="WindEngineCopyWebBundles">
+        <Error Condition="'$(Configuration)' == 'Release' and (!$(BsLlvm) or $(BsDebug) or '$(BsBinaryenExitCode)' != '0')"
+               Text="Release Web publication requires Bootsharp NativeAOT-LLVM and a successful wasm-opt pass. Add the workload's Emscripten bin directory to PATH." />
+        <PropertyGroup>
+            <_WindWebIndex Condition="Exists('$(MSBuildProjectDirectory)/index.html')">$(MSBuildProjectDirectory)/index.html</_WindWebIndex>
+            <_WindWebIndex Condition="'$(_WindWebIndex)' == ''">$(MSBuildThisFileDirectory)index.html</_WindWebIndex>
+        </PropertyGroup>
+        <ItemGroup>
+            <_WindWebRuntime Include="$(BootsharpPublishDirectory)/**/*" Exclude="$(BootsharpPublishDirectory)/**/*.d.ts;$(BootsharpPublishDirectory)/**/*.d.mts" />
+        </ItemGroup>
+        <Copy SourceFiles="@(_WindWebRuntime)" DestinationFiles="@(_WindWebRuntime->'$(WindEngineWebSiteDirectory)/runtime/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="$(_WindWebIndex)" DestinationFiles="$(WindEngineWebSiteDirectory)/index.html" />
+        <Copy SourceFiles="$(MSBuildThisFileDirectory)wind-start.mjs" DestinationFolder="$(WindEngineWebAssetsDirectory)" />
+        <Copy SourceFiles="$(MSBuildThisFileDirectory)../licenses/Bootsharp/LICENSE.md" DestinationFolder="$(WindEngineWebAssetsDirectory)/licenses/Bootsharp" Condition="Exists('$(MSBuildThisFileDirectory)../licenses/Bootsharp/LICENSE.md')" />
+        <AssignTargetPath Files="@(WindEngineWebFile)" RootFolder="$(MSBuildProjectDirectory)">
+            <Output TaskParameter="AssignedFiles" ItemName="_WindWebFile" />
+        </AssignTargetPath>
+        <Copy SourceFiles="@(_WindWebFile)" DestinationFiles="@(_WindWebFile->'$(WindEngineWebSiteDirectory)/%(TargetPath)')" SkipUnchangedFiles="true" />
+        <Message Importance="high" Text="WindEngine Web site: $(WindEngineWebSiteDirectory)" />
+    </Target>
+</Project>

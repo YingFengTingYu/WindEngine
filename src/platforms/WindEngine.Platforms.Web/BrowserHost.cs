@@ -118,17 +118,26 @@ namespace WindEngine.Platforms.Web
             }
         }
 
-        public void UpdateSurfaceSize(int width, int height)
+        public void UpdateSurfaceSize(int width, int height) => UpdateSurfaceMetrics(width, height, 0, 0, 0, 0);
+
+        public void UpdateSurfaceMetrics(int width, int height, float left, float top, float right, float bottom)
         {
             if (this.disposed || width < 1 || height < 1 || width > 16384 || height > 16384)
             {
                 return;
             }
 
+            UI.UiThickness safeArea = new(left, top, right, bottom);
+            if (width == BackBufferWidth && height == BackBufferHeight)
+            {
+                Application.SetSafeAreaInsets(safeArea);
+                return;
+            }
+
             BackBufferWidth = width;
             BackBufferHeight = height;
             this.backend.Resize(width, height);
-            Application.Resize(width, height, Options.LogicalWidth, Options.LogicalHeight);
+            Application.Resize(width, height, Options.LogicalWidth, Options.LogicalHeight, safeArea);
             Application.Cursor.Refresh();
         }
 

@@ -416,11 +416,13 @@ namespace WindEngine.UI
 
         private UiPoint ToScreenPoint(int x, int y)
         {
+            UpdateLayoutIfNeeded();
             return ApplyKeyboardAvoidanceToInput(this.viewport.WidgetToScreen(new UiPoint(x, y)));
         }
 
         private UiPoint ToScreenPoint(FPoint point)
         {
+            UpdateLayoutIfNeeded();
             return ApplyKeyboardAvoidanceToInput(this.viewport.WidgetToScreen(new UiPoint((float)point.X, (float)point.Y)));
         }
 
@@ -464,6 +466,15 @@ namespace WindEngine.UI
 
         private void UpdateLayoutIfNeeded()
         {
+            FPoint hostOrigin = GetAbsPos();
+            UiPoint origin = new(this.viewport.WidgetOrigin.X + (int)hostOrigin.X,
+                this.viewport.WidgetOrigin.Y + (int)hostOrigin.Y);
+            if (RootNode.RootOrigin != origin)
+            {
+                RootNode.RootOrigin = origin;
+                RootNode.InvalidateArrange();
+            }
+
             if (RootNode.IsMeasureDirty)
             {
                 RootNode.Measure(this.viewport.Size);

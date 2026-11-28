@@ -34,6 +34,7 @@ namespace WindEngine.Platforms.OpenHarmony
         private bool disposed;
         private OH_NativeXComponent_Callback* surfaceCallbacks;
         private OH_NativeXComponent_MouseEvent_Callback* mouseCallbacks;
+        private (int Width, int Height, UI.UiThickness Insets) safeArea;
         private OpenHarmonyJsDispatcher commands;
         private napi_ref systemLanguage;
         private GCHandle lifetime;
@@ -81,6 +82,7 @@ namespace WindEngine.Platforms.OpenHarmony
                 Check(ModuleNative.napi_add_env_cleanup_hook(env, &Cleanup, (void*)GCHandle.ToIntPtr(module.lifetime)));
                 module.Export(value, "configure", module.Configure);
                 module.Export(value, "setActive", module.SetActive);
+                module.Export(value, "setSafeAreaInsets", module.SetSafeAreaInsets);
                 module.Export(value, "speechVoices", module.SpeechVoices);
                 module.Export(value, "speechCompleted", module.SpeechCompleted);
                 module.Export(value, "interactionCompleted", module.InteractionCompleted);
@@ -181,6 +183,7 @@ namespace WindEngine.Platforms.OpenHarmony
             {
                 (int width, int height) = Size();
                 this.host = new(this.window, width, height, this.createApp, this.options, Cursor, fullScreen => Send("fullScreen", new() { ["enabled"] = fullScreen }), enabled => Send("textInput", new() { ["enabled"] = enabled }), this.drivers, musicDecoders: this.musicDecoders, loop: this.loop);
+                this.host.SetSafeAreaInsets(this.safeArea.Width, this.safeArea.Height, this.safeArea.Insets);
                 this.host.SetActive(this.active);
             }
 
@@ -338,6 +341,15 @@ namespace WindEngine.Platforms.OpenHarmony
                 this.host.InvokeOnRenderThread(() => this.host.SetActive(this.active));
             }
         });
+        private napi_value SetSafeAreaInsets(napi_env env, napi_callback_info info) => Js(env, () =>
+        {
+            napi_value[] args = Arguments(env, info, 6);
+            var metrics = (Width: ReadInt(env, args[0]), Height: ReadInt(env, args[1]),
+                Insets: new UI.UiThickness(ReadInt(env, args[2]), ReadInt(env, args[3]), ReadInt(env, args[4]), ReadInt(env, args[5])));
+            this.safeArea = metrics;
+            this.host?.InvokeOnRenderThread(() => this.host.SetSafeAreaInsets(metrics.Width, metrics.Height, metrics.Insets));
+        });
+
         private napi_value Key(napi_env env, napi_callback_info info) => Js(env, () =>
         {
             napi_value[] args = Arguments(env, info, 2);

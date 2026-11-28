@@ -41,6 +41,12 @@ namespace WindEngine.Platforms.tvOS
             app?.OnViewLayoutChanged();
         }
 
+        public override void ViewSafeAreaInsetsDidChange()
+        {
+            base.ViewSafeAreaInsetsDidChange();
+            app?.OnViewLayoutChanged();
+        }
+
         public void AttachApplication(TVOSHost application) => app = application;
         public void UpdateInputRouting(bool useResponder)
         {

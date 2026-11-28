@@ -12,6 +12,7 @@
     <ItemGroup>
         <Compile Include="../AppleGameStorage.cs" Link="Platform/AppleGameStorage.cs" />
         <Compile Include="../AppleInteraction.cs" Link="Platform/AppleInteraction.cs" />
+        <Compile Include="../AppleWindowSafeArea.cs" Link="Platform/AppleWindowSafeArea.cs" />
     </ItemGroup>
     <ItemGroup>
         <Compile Include="../WindEngine.Platforms.iOS/Platform/AppleAccessibilitySpeech.cs" Link="Platform/AppleAccessibilitySpeech.cs" />

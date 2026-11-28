@@ -20,6 +20,7 @@ export interface WindNativeSession {
     speechCompleted(owner: number, request: string, success: number): void;
     interactionCompleted(id: number, value: string, error: string): void;
     setActive(active: number): void;
+    setSafeAreaInsets(width: number, height: number, left: number, top: number, right: number, bottom: number): void;
     key(code: number, pressed: number): void;
     wheel(delta: number): void;
     dispose(): void;
@@ -59,19 +60,31 @@ export class WindSession {
     private readonly cursor: WindMouseCursor = new WindMouseCursor();
     private disposed: boolean = false;
     private readonly interaction: WindInteraction;
+    private readonly native: WindNativeSession;
+    private readonly mainWindow: window.Window;
+    private readonly textInput: (enabled: boolean) => void;
+    private readonly exited: () => void;
+    private readonly error: (message: string) => void;
+    private readonly speech?: WindSpeechAdapter;
     constructor(
-        private readonly native: WindNativeSession,
-        private readonly mainWindow: window.Window,
+        native: WindNativeSession,
+        mainWindow: window.Window,
         storage: string,
         resourceDirectory: string,
         logicalWidth: number,
         logicalHeight: number,
-        private readonly textInput: (enabled: boolean) => void,
-        private readonly exited: () => void,
-        private readonly error: (message: string) => void,
+        textInput: (enabled: boolean) => void,
+        exited: () => void,
+        error: (message: string) => void,
         cacheRoot: string = storage,
-        private readonly speech?: WindSpeechAdapter,
+        speech?: WindSpeechAdapter,
     ) {
+        this.native = native;
+        this.mainWindow = mainWindow;
+        this.textInput = textInput;
+        this.exited = exited;
+        this.error = error;
+        this.speech = speech;
         const windowId = mainWindow.getWindowProperties().id;
         this.cursor.attachWindow(windowId);
         this.interaction = new WindInteraction(mainWindow.getUIContext(), (id: number, value: string, error: string): void => {
@@ -83,7 +96,37 @@ export class WindSession {
         if (this.speech) this.speech.attach();
         else native.speechVoices('[]');
         this.speech?.setForeground(true);
+        for (const type of this.safeAreaTypes) {
+            this.safeAreas.set(type, mainWindow.getWindowAvoidArea(type));
+        }
+        mainWindow.on('avoidAreaChange', this.avoidAreaChanged);
+        mainWindow.on('windowSizeChange', this.windowSizeChanged);
+        this.publishSafeArea();
     }
+    private readonly safeAreaTypes: window.AvoidAreaType[] = [
+        window.AvoidAreaType.TYPE_SYSTEM, window.AvoidAreaType.TYPE_CUTOUT, window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR,
+    ];
+    private readonly safeAreas: Map<window.AvoidAreaType, window.AvoidArea> = new Map();
+    private readonly avoidAreaChanged = (data: window.AvoidAreaOptions): void => {
+        if (!this.safeAreaTypes.includes(data.type)) return;
+        this.safeAreas.set(data.type, data.area);
+        this.publishSafeArea();
+    };
+    private readonly windowSizeChanged = (_size: window.Size): void => this.publishSafeArea();
+
+    private publishSafeArea(): void {
+        if (this.disposed) return;
+        const bounds = this.mainWindow.getWindowProperties().windowRect;
+        let left = 0, top = 0, right = 0, bottom = 0;
+        for (const area of this.safeAreas.values()) {
+            left = Math.max(left, area.leftRect.width);
+            top = Math.max(top, area.topRect.height);
+            right = Math.max(right, area.rightRect.width);
+            bottom = Math.max(bottom, area.bottomRect.height);
+        }
+        this.native.setSafeAreaInsets(bounds.width, bounds.height, left, top, right, bottom);
+    }
+
     setActive(active: boolean): void {
         if (this.disposed) return;
         this.speech?.setForeground(active);
@@ -101,6 +144,8 @@ export class WindSession {
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
+        this.mainWindow.off('avoidAreaChange', this.avoidAreaChanged);
+        this.mainWindow.off('windowSizeChange', this.windowSizeChanged);
         this.speech?.detach();
         this.interaction.dispose();
         this.native.dispose();

@@ -38,6 +38,12 @@ namespace WindEngine.Platforms.iOS
             app?.OnViewLayoutChanged();
         }
 
+        public override void ViewSafeAreaInsetsDidChange()
+        {
+            base.ViewSafeAreaInsetsDidChange();
+            app?.OnViewLayoutChanged();
+        }
+
         public override bool PrefersStatusBarHidden()
         {
             return true;

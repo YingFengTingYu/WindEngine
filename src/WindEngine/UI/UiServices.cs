@@ -4,6 +4,9 @@ namespace WindEngine.UI
     {
         public RenderContext Render { get; }
         public ScreenScales ScreenScales => Render.ScreenScales;
+        internal UiRect? SafeAreaConstraint { get; set; }
+        public UiRect SafeAreaBounds => SafeAreaConstraint ??
+            (UiViewport.TryGetCurrentScreenBounds(this, out UiRect bounds) ? bounds : UiRect.Empty);
         public IRegistry Registry { get; }
         public Localization Localization { get; }
         public CursorService Cursor { get; }
@@ -22,6 +25,22 @@ namespace WindEngine.UI
             Localization = localization ?? throw new ArgumentNullException(nameof(localization));
             Cursor = cursor ?? throw new ArgumentNullException(nameof(cursor));
             Hints = new GamepadHintRenderer(this);
+        }
+
+        /// <summary>Intersects logical game bounds with the window's safe area when supplied by the host.</summary>
+        public UiRect ConstrainToSafeArea(UiRect bounds) => ConstrainToSafeArea(bounds, UiSafeAreaEdges.None);
+
+        /// <summary>Constrains logical bounds to the window's safe area, leaving the selected edges at their original positions.</summary>
+        public UiRect ConstrainToSafeArea(UiRect bounds, UiSafeAreaEdges ignoredEdges)
+            => SafeAreaConstraint is UiRect safeArea ? ConstrainToSafeArea(bounds, safeArea, ignoredEdges) : bounds;
+
+        internal static UiRect ConstrainToSafeArea(UiRect bounds, UiRect safeArea, UiSafeAreaEdges ignoredEdges)
+        {
+            float left = (ignoredEdges & UiSafeAreaEdges.Left) == 0 ? Math.Max(bounds.Left, safeArea.Left) : bounds.Left;
+            float top = (ignoredEdges & UiSafeAreaEdges.Top) == 0 ? Math.Max(bounds.Top, safeArea.Top) : bounds.Top;
+            float right = (ignoredEdges & UiSafeAreaEdges.Right) == 0 ? Math.Min(bounds.Right, safeArea.Right) : bounds.Right;
+            float bottom = (ignoredEdges & UiSafeAreaEdges.Bottom) == 0 ? Math.Min(bounds.Bottom, safeArea.Bottom) : bounds.Bottom;
+            return new UiRect(left, top, Math.Max(0f, right - left), Math.Max(0f, bottom - top));
         }
 
         public void BeginTextInputCapture() => TextInputCaptureRequested?.Invoke();

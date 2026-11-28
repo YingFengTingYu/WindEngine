@@ -95,6 +95,25 @@ namespace WindEngine.Platforms.OpenHarmony
             this.backend.SwapBuffers();
         }
 
+        private (int Width, int Height, UI.UiThickness Insets) windowSafeArea;
+
+        internal void SetSafeAreaInsets(int width, int height, UI.UiThickness insets)
+        {
+            AssertRenderThread();
+            windowSafeArea = (width, height, insets);
+            Application.SetSafeAreaInsets(GetSurfaceSafeArea(BackBufferWidth, BackBufferHeight));
+        }
+
+        private UI.UiThickness GetSurfaceSafeArea(int width, int height)
+        {
+            // ArkUI may already inset the surface when it doesn't span the window.
+            bool spansWidth = width == windowSafeArea.Width;
+            bool spansHeight = height == windowSafeArea.Height;
+            var insets = windowSafeArea.Insets;
+            return new(spansWidth ? insets.Left : 0, spansHeight ? insets.Top : 0,
+                spansWidth ? insets.Right : 0, spansHeight ? insets.Bottom : 0);
+        }
+
         public void Resize(int width, int height)
         {
             if (width < 1 || height < 1)
@@ -107,7 +126,7 @@ namespace WindEngine.Platforms.OpenHarmony
             BackBufferHeight = height;
             this.input.SetTouchDisplaySize(width, height);
             this.backend.OnDrawableSizeChanged();
-            Application.Resize(width, height, Options.LogicalWidth, Options.LogicalHeight);
+            Application.Resize(width, height, Options.LogicalWidth, Options.LogicalHeight, GetSurfaceSafeArea(width, height));
             Application.Cursor.Refresh();
         }
 

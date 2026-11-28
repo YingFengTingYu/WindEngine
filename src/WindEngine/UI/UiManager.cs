@@ -142,6 +142,15 @@ namespace WindEngine.UI
             return new UiScreenNodeHandle(this, rootNode);
         }
 
+        internal bool UpdateSafeArea(UiRect? safeArea)
+        {
+            if (Services.SafeAreaConstraint == safeArea) return false;
+            Services.SafeAreaConstraint = safeArea;
+            foreach (UiRoot root in this.roots)
+                root.RootNode.InvalidateMeasure();
+            return true;
+        }
+
         private void InvalidateLocalizedLayout()
         {
             foreach (UiRoot root in this.roots)

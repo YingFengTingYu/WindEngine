@@ -19,6 +19,7 @@ Run("Android multiline paste followed immediately by another paste", AndroidImeT
 Run("Android repeated pastes, selection echoes and composing batches", AndroidImeTests.RepeatedPaste);
 Run("Touch gestures survive mouse cancellation between Android contact edges", EngineCompletionTests.TouchAfterMouseCancel);
 Run("Input skips detached, hidden and disabled focus targets", UiFocusTests.InvalidFocus);
+Run("Safe-area updates move layout and hit targets and restore the whole window", HostFeatureTests.SafeArea);
 Run("Cocos plist imports and binary definitions", CocosParticleTests.Import);
 Run("Cocos emission, gravity, radius and lifecycle", CocosParticleTests.Simulation);
 Run("Cocos FREE, RELATIVE and GROUPED transforms", CocosParticleTests.Transforms);

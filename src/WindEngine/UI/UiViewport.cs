@@ -16,6 +16,27 @@ namespace WindEngine.UI
             return new UiPoint(point.X + WidgetOrigin.X, point.Y + WidgetOrigin.Y);
         }
 
+        // A null constraint allows roots that manage their own viewport to keep their original bounds.
+        internal static UiRect? CalculateSafeArea(ScreenScales scales, UiThickness insets)
+        {
+            if (scales.Width <= 0 || scales.Height <= 0 || insets == UiThickness.Zero)
+                return null;
+
+            float left = ClampInset(insets.Left, scales.Width);
+            float top = ClampInset(insets.Top, scales.Height);
+            float right = Math.Max(left, scales.Width - ClampInset(insets.Right, scales.Width));
+            float bottom = Math.Max(top, scales.Height - ClampInset(insets.Bottom, scales.Height));
+            if (left == 0 && top == 0 && right == scales.Width && bottom == scales.Height)
+                return null;
+
+            float x = scales.InvMapTouchX(left);
+            float y = scales.InvMapTouchY(top);
+            return new UiRect(x, y, scales.InvMapTouchX(right) - x, scales.InvMapTouchY(bottom) - y);
+        }
+
+        private static float ClampInset(float value, int length)
+            => float.IsFinite(value) ? Math.Clamp(value, 0, length) : 0;
+
         public static bool TryGetCurrentScreenBounds(UiServices Services, out UiRect bounds)
         {
             ScreenScales screenScales = Services?.ScreenScales;

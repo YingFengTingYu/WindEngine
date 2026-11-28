@@ -43,6 +43,8 @@ export function createBrowserSurface(getWasmHeapU8) {
     let runtimeLoopLastTime = 0;
     let runtimeLoopInFlight = false;
     let resizeObserver = null;
+    let safeAreaProbe = null;
+    let reportedSafeArea = [];
     let resizeAnimationFrame = 0;
     let pixelRatioMediaQuery = null;
     let pixelRatioMediaQueryListener = null;
@@ -1169,6 +1171,10 @@ export function createBrowserSurface(getWasmHeapU8) {
             resizeObserver = null;
         }
 
+        safeAreaProbe?.remove();
+        safeAreaProbe = null;
+        reportedSafeArea = [];
+
         if (resizeAnimationFrame) {
             window.cancelAnimationFrame(resizeAnimationFrame);
             resizeAnimationFrame = 0;
@@ -1465,7 +1471,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         };
     }
 
-    function applySurfaceSize(size, notifyHost) {
+    function applySurfaceSize(size) {
         if (!canvas) {
             return;
         }
@@ -1486,9 +1492,25 @@ export function createBrowserSurface(getWasmHeapU8) {
         }
 
         clearStage();
-        if (notifyHost && inputHost) {
-            inputHost.invokeMethodAsync('UpdateSurfaceSize', size.width, size.height).catch(() => {});
-        }
+    }
+
+    function getSurfaceSafeArea(size) {
+        if (!safeAreaProbe) return [0, 0, 0, 0];
+        const style = window.getComputedStyle(safeAreaProbe);
+        const left = Number.parseFloat(style.paddingLeft);
+        const top = Number.parseFloat(style.paddingTop);
+        const right = Number.parseFloat(style.paddingRight);
+        const bottom = Number.parseFloat(style.paddingBottom);
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return [0, 0, 0, 0];
+        const scaleX = size.width / rect.width;
+        const scaleY = size.height / rect.height;
+        return [
+            left > 0 ? clamp(left - rect.left, 0, rect.width) * scaleX : 0,
+            top > 0 ? clamp(top - rect.top, 0, rect.height) * scaleY : 0,
+            right > 0 ? clamp(rect.right - (window.innerWidth - right), 0, rect.width) * scaleX : 0,
+            bottom > 0 ? clamp(rect.bottom - (window.innerHeight - bottom), 0, rect.height) * scaleY : 0,
+        ];
     }
 
     function isSurfaceSizeCurrent(size) {
@@ -1511,7 +1533,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         forceNextResizeNotification = false;
         const size = calculateSurfaceSize();
         if (!isSurfaceSizeCurrent(size)) {
-            applySurfaceSize(size, false);
+            applySurfaceSize(size);
         }
 
         return size;
@@ -1522,15 +1544,15 @@ export function createBrowserSurface(getWasmHeapU8) {
         const forceNotify = forceNextResizeNotification;
         forceNextResizeNotification = false;
         const size = calculateSurfaceSize();
-        if (isSurfaceSizeCurrent(size)) {
-            if (forceNotify && inputHost) {
-                inputHost.invokeMethodAsync('UpdateSurfaceSize', size.width, size.height).catch(() => {});
+        const sizeChanged = !isSurfaceSizeCurrent(size);
+        if (sizeChanged) applySurfaceSize(size);
+        if (inputHost) {
+            const safeArea = getSurfaceSafeArea(size);
+            if (sizeChanged || forceNotify || safeArea.some((value, index) => value !== reportedSafeArea[index])) {
+                reportedSafeArea = safeArea;
+                inputHost.invokeMethodAsync('UpdateSurfaceMetrics', size.width, size.height, ...safeArea).catch(() => {});
             }
-
-            return;
         }
-
-        applySurfaceSize(size, true);
     }
 
     function requestSurfaceSizeRefresh(forceNotify) {
@@ -1588,14 +1610,25 @@ export function createBrowserSurface(getWasmHeapU8) {
             return;
         }
 
+        safeAreaProbe = document.createElement('div');
+        safeAreaProbe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;box-sizing:content-box;visibility:hidden;pointer-events:none;' +
+            'padding:env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px)';
+        (stage || document.body).appendChild(safeAreaProbe);
+
         if (window.ResizeObserver) {
             resizeObserver = new ResizeObserver(requestSurfaceSizeRefresh);
             resizeObserver.observe(stage || canvas.parentElement || canvas);
+            resizeObserver.observe(safeAreaProbe, { box: 'border-box' });
         }
 
         addWindowInputListener('resize', requestSurfaceSizeRefresh);
+        const visualViewport = window.visualViewport;
+        if (visualViewport) {
+            visualViewport.addEventListener('resize', requestSurfaceSizeRefresh);
+            inputListenerRemovers.push(() => visualViewport.removeEventListener('resize', requestSurfaceSizeRefresh));
+        }
         attachPixelRatioHandler();
-        requestSurfaceSizeRefresh();
+        requestSurfaceSizeRefresh(true);
     }
 
     function attachFullScreenHandlers() {

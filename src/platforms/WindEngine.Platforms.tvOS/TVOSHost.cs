@@ -40,6 +40,7 @@ namespace WindEngine.Platforms.tvOS
         private bool initialized;
         private bool audioRouteChangePending;
         private bool clientBoundsChanged = true;
+        private bool safeAreaChanged = true;
         private int drawableWidth = 1;
         private int drawableHeight = 1;
         private double lastDisplayTargetSeconds;
@@ -251,6 +252,7 @@ namespace WindEngine.Platforms.tvOS
         public void OnViewLayoutChanged()
         {
             OnDrawableSizeWillChange(graphicsBackend.DrawableSize);
+            safeAreaChanged = true;
         }
 
         private void UpdateDrawableSize(CGSize size)
@@ -367,8 +369,15 @@ namespace WindEngine.Platforms.tvOS
             {
                 if (clientBoundsChanged)
                 {
-                    runtime.Resize(DrawableWidth, DrawableHeight, options.Width, options.Height);
+                    runtime.Resize(DrawableWidth, DrawableHeight, options.Width, options.Height,
+                        AppleWindowSafeArea.GetInsets(graphicsBackend.View, DrawableWidth, DrawableHeight));
                     clientBoundsChanged = false;
+                    safeAreaChanged = false;
+                }
+                else if (safeAreaChanged)
+                {
+                    runtime.SetSafeAreaInsets(AppleWindowSafeArea.GetInsets(graphicsBackend.View, DrawableWidth, DrawableHeight));
+                    safeAreaChanged = false;
                 }
 
                 runtime.Tick(TimeSpan.FromSeconds(elapsedSeconds));

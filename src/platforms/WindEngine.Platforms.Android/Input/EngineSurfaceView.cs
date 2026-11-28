@@ -10,6 +10,7 @@ using global::Android.Window;
 using global::Android.Widget;
 using Java.Lang;
 using WindEngine;
+using WindEngine.UI;
 using AndroidFormat = global::Android.Graphics.Format;
 using Exception = System.Exception;
 using Math = System.Math;
@@ -28,6 +29,7 @@ namespace WindEngine.Platforms.Android
         private bool windowFocused;
         private bool surfaceAvailable;
         private bool rendering;
+        private UiThickness renderThreadSafeAreaInsets;
         public EngineSurfaceView(EngineActivity context) : base(context)
         {
             owner = context;
@@ -71,6 +73,7 @@ namespace WindEngine.Platforms.Android
                         }
                     }));
                     currentApplication.AttachTextInputView(this);
+                    currentApplication.SetSafeAreaInsets(renderThreadSafeAreaInsets);
                     currentApplication.OnSurfaceCreated();
                     surfaceAvailable = true;
                     UpdateApplicationActivityOnRenderThread();
@@ -89,6 +92,41 @@ namespace WindEngine.Platforms.Android
             {
                 AndroidWindow.ANativeWindow_release(window);
             }
+        }
+
+        public override WindowInsets OnApplyWindowInsets(WindowInsets insets)
+        {
+            UiThickness safeArea;
+            if (OperatingSystem.IsAndroidVersionAtLeast(30))
+            {
+                var safe = insets.GetInsets(WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout());
+                safeArea = new(safe.Left, safe.Top, safe.Right, safe.Bottom);
+            }
+            else
+            {
+#pragma warning disable CA1422
+                // Exclude the IME. Its legacy system-window bottom inset can be taller than the stable bars.
+                int left = Math.Min(insets.SystemWindowInsetLeft, insets.StableInsetLeft);
+                int top = Math.Min(insets.SystemWindowInsetTop, insets.StableInsetTop);
+                int right = Math.Min(insets.SystemWindowInsetRight, insets.StableInsetRight);
+                int bottom = Math.Min(insets.SystemWindowInsetBottom, insets.StableInsetBottom);
+#pragma warning restore CA1422
+                if (OperatingSystem.IsAndroidVersionAtLeast(28) && insets.DisplayCutout is { } cutout)
+                {
+                    left = Math.Max(left, cutout.SafeInsetLeft);
+                    top = Math.Max(top, cutout.SafeInsetTop);
+                    right = Math.Max(right, cutout.SafeInsetRight);
+                    bottom = Math.Max(bottom, cutout.SafeInsetBottom);
+                }
+                safeArea = new(left, top, right, bottom);
+            }
+
+            PostToRenderThread(() =>
+            {
+                renderThreadSafeAreaInsets = safeArea;
+                GetApplication()?.SetSafeAreaInsets(safeArea);
+            });
+            return base.OnApplyWindowInsets(insets);
         }
 
         public void SurfaceChanged(ISurfaceHolder holder, AndroidFormat format, int width, int height)

@@ -52,6 +52,8 @@ namespace WindEngine.UI
         }
 
         internal UiServices RootServices { get; set; }
+        internal UiPoint RootOrigin { get; set; }
+        internal UiPoint WidgetOrigin => Parent?.WidgetOrigin ?? RootOrigin;
         public UiServices Services => Parent?.Services ?? RootServices;
         public UiNode Parent { get; private set; }
         public IReadOnlyList<UiNode> Children => this.children;

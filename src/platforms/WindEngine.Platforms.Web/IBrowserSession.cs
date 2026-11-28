@@ -7,6 +7,8 @@ namespace WindEngine.Platforms.Web
         bool Frame(double elapsedSeconds);
         void SetActive(bool active);
         void UpdateSurfaceSize(int width, int height);
+        void UpdateSurfaceMetrics(int width, int height, float left, float top, float right, float bottom)
+            => UpdateSurfaceSize(width, height);
         void UpdateFullScreenState(bool fullScreen);
         void UpdatePointerInput(double x, double y, bool leftDown, bool rightDown, int wheelDelta);
         void UpdateTouchInput(int pointerId, double x, double y, int phase);

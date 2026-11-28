@@ -7,6 +7,7 @@ namespace WindEngine
         private readonly Graphics graphics;
         private readonly Action<TimeSpan> fixedStep;
         private readonly Func<string> systemLanguageProvider;
+        private UiThickness safeAreaInsets;
         private bool initialized;
         private bool disposed;
         public static App Current => (SynchronizationContext.Current as AppSynchronizationContext)?.Loop.Application;
@@ -20,6 +21,8 @@ namespace WindEngine
         public IRegistry Registry { get; }
         public CursorService Cursor { get; }
         public UiManager UI { get; }
+        /// <summary>The unobscured part of the current window in logical game coordinates.</summary>
+        public UiRect SafeAreaBounds => UI.Services.SafeAreaBounds;
         public AccessibilitySession Narration { get; }
         public SpeechPlatform Speech { get; }
         private UiNode narratedFocus;
@@ -216,10 +219,26 @@ namespace WindEngine
         }
 
         public void Resize(int drawableWidth, int drawableHeight, int logicalWidth, int logicalHeight)
+            => Resize(drawableWidth, drawableHeight, logicalWidth, logicalHeight, safeAreaInsets);
+
+        /// <summary>Updates the drawable size and the window's edge insets, measured in drawable pixels.</summary>
+        public void Resize(int drawableWidth, int drawableHeight, int logicalWidth, int logicalHeight, UiThickness insets)
         {
             using AppLoop.Scope scope = Loop.Enter();
+            safeAreaInsets = insets;
             Render.ScreenScales.Init(drawableWidth, drawableHeight, logicalWidth, logicalHeight);
+            UI.UpdateSafeArea(UiViewport.CalculateSafeArea(Render.ScreenScales, safeAreaInsets));
             OnResize();
+        }
+
+        /// <summary>Updates the window's edge insets, measured in drawable pixels.</summary>
+        public void SetSafeAreaInsets(UiThickness insets)
+        {
+            using AppLoop.Scope scope = Loop.Enter();
+            if (safeAreaInsets == insets) return;
+            safeAreaInsets = insets;
+            if (UI.UpdateSafeArea(UiViewport.CalculateSafeArea(Render.ScreenScales, safeAreaInsets)))
+                OnSafeAreaChanged();
         }
 
         public void RequestExit()
@@ -241,6 +260,11 @@ namespace WindEngine
         }
 
         protected virtual void OnResize()
+        {
+        }
+
+        /// <summary>Called when the safe area changes without a drawable resize.</summary>
+        protected virtual void OnSafeAreaChanged()
         {
         }
 

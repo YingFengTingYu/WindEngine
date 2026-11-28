@@ -19,6 +19,8 @@ internal static class HostFeatureTests
 
     private sealed class HostApp(AppHostServices services) : App(services)
     {
+        public int SafeAreaChanges { get; private set; }
+        protected override void OnSafeAreaChanged() => SafeAreaChanges++;
         protected override void OnDraw(Graphics graphics, double interpolation) { }
     }
 
@@ -40,6 +42,73 @@ internal static class HostFeatureTests
         Speech = speech,
         SystemLanguageProvider = systemLanguage
     });
+
+    public static void SafeArea()
+    {
+        using var app = Create(new Source(), SpeechPlatform.Unavailable);
+        app.Resize(4000, 2000, 1000, 1000);
+        var full = new UiRect(-500, 0, 2000, 1000);
+        Check(app.SafeAreaBounds == full);
+
+        var node = new UiSafeAreaNode();
+        var nested = node.Add(new UiSafeAreaNode());
+        int activations = 0;
+        var button = nested.Add(new UiButtonNode
+        {
+            Layout = UiLayoutSpec.Absolute(0, 0, 20, 20),
+            Activated = _ => activations++
+        });
+        using var rootHandle = app.UI.AddRoot(new UiRoot(node) { AutoUpdateViewportFromScreen = false });
+        var root = rootHandle.Root;
+        root.UpdateViewport(-500, 0, 2000, 1000);
+        Click(-495, 5);
+        Check(activations == 1);
+
+        var insets = new UiThickness(200, 100, 400, 100);
+        app.SetSafeAreaInsets(insets);
+        app.SetSafeAreaInsets(insets);
+        Check(app.SafeAreaChanges == 1 && app.SafeAreaBounds == new UiRect(-400, 50, 1700, 900));
+        Click(-495, 5);
+        Click(-395, 55);
+        Check(activations == 2);
+        Check(node.ContentBounds == new UiRect(100, 50, 1700, 900));
+        Check(nested.ContentBounds == new UiRect(0, 0, 1700, 900));
+        Check(button.GetAbsoluteBounds() == new UiRect(100, 50, 20, 20));
+
+        Check(app.UI.Services.ConstrainToSafeArea(full, UiSafeAreaEdges.Left) == new UiRect(-500, 50, 1800, 900));
+        Check(app.UI.Services.ConstrainToSafeArea(full, UiSafeAreaEdges.Top) == new UiRect(-400, 0, 1700, 950));
+        Check(app.UI.Services.ConstrainToSafeArea(full, UiSafeAreaEdges.Right) == new UiRect(-400, 50, 1900, 900));
+        Check(app.UI.Services.ConstrainToSafeArea(full, UiSafeAreaEdges.Bottom) == new UiRect(-400, 50, 1700, 950));
+        Check(app.UI.Services.ConstrainToSafeArea(full, UiSafeAreaEdges.All) == full);
+
+        node.IgnoredEdges = UiSafeAreaEdges.Top | UiSafeAreaEdges.Bottom;
+        Click(-395, 5);
+        Check(node.ContentBounds == new UiRect(100, 0, 1700, 1000));
+        Check(nested.ContentBounds == new UiRect(0, 50, 1700, 900) && activations == 2);
+
+        nested.IgnoredEdges = node.IgnoredEdges;
+        Click(-495, 5);
+        Click(-395, 5);
+        Check(nested.ContentBounds == new UiRect(0, 0, 1700, 1000) && activations == 3);
+        Check(app.SafeAreaBounds == new UiRect(-400, 50, 1700, 900));
+
+        node.IgnoredEdges = nested.IgnoredEdges = UiSafeAreaEdges.None;
+        root.UpdateViewport(-200, 0, 800, 800);
+        Check(node.ContentBounds == new UiRect(0, 50, 800, 750));
+
+        app.Resize(1000, 1000, 1000, 1000, UiThickness.Zero);
+        root.UpdateViewport(1000, 1000);
+        Check(app.SafeAreaBounds == new UiRect(0, 0, 1000, 1000));
+        Check(node.ContentBounds == app.SafeAreaBounds);
+        Click(5, 5);
+        Check(activations == 4);
+
+        void Click(int x, int y)
+        {
+            root.MouseDown(x, y, 0, 1);
+            root.MouseUp(x, y, 0, 1);
+        }
+    }
 
     public static void SystemLanguage()
     {

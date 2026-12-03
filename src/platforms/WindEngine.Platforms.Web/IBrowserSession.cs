@@ -6,6 +6,7 @@ namespace WindEngine.Platforms.Web
         void PumpLoop();
         bool Frame(double elapsedSeconds);
         void SetActive(bool active);
+        void UpdateGravity(float x, float y, float z);
         void UpdateSurfaceSize(int width, int height);
         void UpdateSurfaceMetrics(int width, int height, float left, float top, float right, float bottom)
             => UpdateSurfaceSize(width, height);

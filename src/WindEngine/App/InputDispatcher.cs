@@ -13,6 +13,12 @@ namespace WindEngine
         private double timeSeconds;
         public InputController Controller { get; } = new();
 
+        /// <summary>Standard gravity in meters per second squared.</summary>
+        public const float StandardGravity = 9.80665f;
+
+        /// <inheritdoc cref="IInputSource.GetGravity"/>
+        public System.Numerics.Vector3? Gravity => source.GetGravity();
+
         public InputGamePadFrame Gamepads { get; private set; }
         public event Action<InputGamePadFrame> GamepadsPolled;
         public event Action<InputEvent> EventReceived;

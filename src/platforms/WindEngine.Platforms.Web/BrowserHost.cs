@@ -112,6 +112,7 @@ namespace WindEngine.Platforms.Web
             Application.SetActive(active);
             if (!active)
             {
+                this.input.Gravity = null;
                 this.input.ResetInput();
                 this.audio?.Flush();
                 Application.Registry.Flush();
@@ -205,6 +206,14 @@ namespace WindEngine.Platforms.Web
             if (keyCode > 0 && keyCode < 255)
             {
                 this.input.SetKey((KeyCode)keyCode, pressed);
+            }
+        }
+
+        public void UpdateGravity(float x, float y, float z)
+        {
+            if (!disposed && Options.EnableGravity && Application.IsActive)
+            {
+                input.Gravity = float.IsFinite(x) && float.IsFinite(y) && float.IsFinite(z) ? new(x, y, z) : null;
             }
         }
 

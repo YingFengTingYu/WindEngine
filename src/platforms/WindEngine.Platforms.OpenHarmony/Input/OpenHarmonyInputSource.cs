@@ -51,6 +51,24 @@ namespace WindEngine.Platforms.OpenHarmony
         }
 
         public int? MaximumTouchCount => MaxNativeTouchPoints;
+        private GravityFilter gravity;
+        private int gravityRotation;
+
+        public System.Numerics.Vector3? GetGravity()
+        {
+            lock (stateLock)
+                return gravity.Value is System.Numerics.Vector3 value ? GravityFilter.Rotate(value, gravityRotation) : null;
+        }
+
+        internal void UpdateGravity(System.Numerics.Vector3 sample, double seconds, int turns, bool fused)
+        {
+            lock (stateLock)
+            {
+                if (turns < 0) gravity = default;
+                else gravity.Update(sample, seconds, fused);
+                gravityRotation = turns;
+            }
+        }
 
         public InputGamePadState GetGamePadState()
         {

@@ -31,6 +31,8 @@ namespace WindEngine.Platforms.iOS
         private double wheelRemainder;
         private UITouchType? hoveringPointerType;
         public bool MouseAvailable { get; private set; }
+        internal IOSGravityInput? GravityInput { get; set; }
+        public System.Numerics.Vector3? GetGravity() => GravityInput?.Read();
 
         public bool IsActivePointerTouch(UITouch touch)
         {

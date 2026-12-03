@@ -43,7 +43,7 @@
         </ItemGroup>
         <Copy SourceFiles="@(_WindWebRuntime)" DestinationFiles="@(_WindWebRuntime->'$(WindEngineWebSiteDirectory)/runtime/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
         <Copy SourceFiles="$(_WindWebIndex)" DestinationFiles="$(WindEngineWebSiteDirectory)/index.html" />
-        <Copy SourceFiles="$(MSBuildThisFileDirectory)wind-start.mjs" DestinationFolder="$(WindEngineWebAssetsDirectory)" />
+        <Copy SourceFiles="$(MSBuildThisFileDirectory)wind-start.mjs;$(MSBuildThisFileDirectory)wind-gravity.mjs" DestinationFolder="$(WindEngineWebAssetsDirectory)" />
         <Copy SourceFiles="$(MSBuildThisFileDirectory)../licenses/Bootsharp/LICENSE.md" DestinationFolder="$(WindEngineWebAssetsDirectory)/licenses/Bootsharp" Condition="Exists('$(MSBuildThisFileDirectory)../licenses/Bootsharp/LICENSE.md')" />
         <AssignTargetPath Files="@(WindEngineWebFile)" RootFolder="$(MSBuildProjectDirectory)">
             <Output TaskParameter="AssignedFiles" ItemName="_WindWebFile" />

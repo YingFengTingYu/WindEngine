@@ -53,6 +53,8 @@ namespace WindEngine.Platforms.SDL
         }
 
         public int? MaximumTouchCount => null;
+        internal SdlGravityInput GravityInput { get; set; }
+        public System.Numerics.Vector3? GetGravity() => GravityInput?.Value;
         public bool SupportsGamepadVibration => true;
 
         public void SetGamepadVibration(int deviceId, TimeSpan duration)

@@ -182,6 +182,8 @@ namespace WindEngine.Platforms.OpenHarmony
         }
 
         public void DispatchMouseWheel(double delta) => this.input.OnMouseWheel(delta);
+        internal void UpdateGravity(System.Numerics.Vector3 sample, double seconds, int turns, bool fused) =>
+            input.UpdateGravity(sample, seconds, turns, fused);
         public void ClearInput() => this.input.CancelInput();
         internal bool SetTextInputEnabled(bool enabled)
         {

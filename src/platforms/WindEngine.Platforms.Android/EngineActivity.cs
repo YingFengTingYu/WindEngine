@@ -28,6 +28,7 @@ namespace WindEngine.Platforms.Android
         private bool graphicsContextRestartRequested;
         protected abstract App CreateApp(AppHostServices services);
         protected virtual AndroidHostOptions HostOptions => new();
+        internal AndroidGravityInput GravityInput { get; private set; }
 
         protected virtual AndroidGraphicsDrivers CreateGraphicsDrivers() => AndroidGraphicsDrivers.CreateDefault();
         internal AndroidInteraction Interaction { get; private set; }
@@ -42,6 +43,7 @@ namespace WindEngine.Platforms.Android
         protected override void OnCreate(Bundle savedInstanceState)
         {
             base.OnCreate(savedInstanceState);
+            if (HostOptions.EnableGravity) GravityInput = new AndroidGravityInput(this);
             Interaction = new AndroidInteraction(this);
             Storage = GameStorage.FromRoots(FilesDir.AbsolutePath, CacheDir.AbsolutePath, NoBackupFilesDir.AbsolutePath);
             Window?.AddFlags(WindowManagerFlags.Fullscreen | WindowManagerFlags.KeepScreenOn);
@@ -60,18 +62,22 @@ namespace WindEngine.Platforms.Android
         protected override void OnResume()
         {
             base.OnResume();
+            GravityInput?.Start();
             HideSystemUi();
             surfaceView?.ResumeRendering();
         }
 
         protected override void OnPause()
         {
+            GravityInput?.Stop();
             surfaceView?.PauseRendering();
             base.OnPause();
         }
 
         protected override void OnDestroy()
         {
+            GravityInput?.Stop();
+            GravityInput?.Dispose();
             if (OperatingSystem.IsAndroidVersionAtLeast(33) && backInvokedCallback != null)
             {
                 OnBackInvokedDispatcher.UnregisterOnBackInvokedCallback(backInvokedCallback);

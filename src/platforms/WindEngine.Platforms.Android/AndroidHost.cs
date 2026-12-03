@@ -53,6 +53,7 @@ namespace WindEngine.Platforms.Android
         internal AndroidHost(EngineActivity activity, Func<AppHostServices, App> createApp, AndroidHostOptions options, AndroidGraphicsDrivers drivers, IRegistry registry, MusicDecoderRegistry musicDecoders, nint window, int width, int height)
         {
             this.activity = activity;
+            inputSource.GravityInput = activity.GravityInput;
             this.createApp = createApp;
             this.options = options;
             this.drivers = drivers;

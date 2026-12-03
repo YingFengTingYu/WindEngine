@@ -70,6 +70,11 @@ namespace WindEngine.Platforms.SDL
             try
             {
                 InitializeSdl();
+                if (Options.EnableGravity)
+                {
+                    inputSource.GravityInput = new SdlGravityInput(sdl);
+                    inputSource.GravityInput.Start();
+                }
                 graphicsBackend = (drivers ?? SdlGraphicsDrivers.CreateDefault()).Create(this);
                 SetWindowTitle();
                 inputSource.InitializeGameControllers(sdl);
@@ -505,6 +510,9 @@ namespace WindEngine.Platforms.SDL
                     case EventType.Controllerdeviceremoved:
                         inputSource.OnControllerDevice(sdl, sdlEvent.Cdevice, type);
                         break;
+                    case EventType.Sensorupdate:
+                        inputSource.GravityInput?.Handle(sdlEvent.Sensor);
+                        break;
                     case EventType.Textinput:
                         DispatchTextInput(sdlEvent.Text);
                         break;
@@ -538,11 +546,13 @@ namespace WindEngine.Platforms.SDL
                     RefreshDrawableSize();
                     break;
                 case WindowEventID.FocusGained:
+                    inputSource.GravityInput?.Start();
                     IsActive = true;
                     TextInputHandler.OnWindowFocusGained();
                     ResetFrameTiming();
                     break;
                 case WindowEventID.FocusLost:
+                    inputSource.GravityInput?.Stop();
                     IsActive = false;
                     inputSource.OnWindowFocusLost();
                     TextInputHandler.OnWindowFocusLost();
@@ -747,6 +757,7 @@ namespace WindEngine.Platforms.SDL
             cleanup.Run(() => graphicsBackend?.Dispose());
             graphicsBackend = null;
             cleanup.Run(() => inputSource.DisposeGameControllers(sdl));
+            cleanup.Run(() => inputSource.GravityInput?.Stop());
             cleanup.Run(() => TextInputHandler.Dispose());
             foreach (nint cursorHandle in cursorCache.Values)
             {

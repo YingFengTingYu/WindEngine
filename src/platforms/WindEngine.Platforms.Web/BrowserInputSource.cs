@@ -4,6 +4,8 @@ namespace WindEngine.Platforms.Web
 {
     public sealed class BrowserInputSource : IInputSource
     {
+        internal System.Numerics.Vector3? Gravity { get; set; }
+        public System.Numerics.Vector3? GetGravity() => Gravity;
         private readonly Action<int, int> setVibration;
         public BrowserInputSource(Action<int, int> setVibration) => this.setVibration = setVibration;
         private readonly HashSet<KeyCode> pressedKeys = [];

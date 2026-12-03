@@ -1,5 +1,6 @@
 import * as bindings from '../runtime/index.mjs';
 import { createBrowserHost } from './wind-browser.mjs';
+import { connectGravity } from './wind-gravity.mjs';
 
 export async function startBrowserGame({ canvas, backend, configure } = {}) {
     canvas ??= document.querySelector('canvas');
@@ -10,9 +11,11 @@ export async function startBrowserGame({ canvas, backend, configure } = {}) {
     const game = bindings.BrowserApplication;
     const host = await createBrowserHost({ canvas, backend, settingsKey: game.getSettingsKey(), fileSystem: runtime.Module.FS, memory });
     let cleanup;
+    let disconnectGravity;
     function dispose() {
         window.removeEventListener('pagehide', dispose);
         try {
+            disconnectGravity?.();
             cleanup?.();
         } finally {
             cleanup = undefined;
@@ -23,7 +26,9 @@ export async function startBrowserGame({ canvas, backend, configure } = {}) {
         game.getBridge = () => host.bridge;
         game.getSystemLanguage = host.getSystemLanguage;
         cleanup = configure?.({ bindings, host, memory });
-        host.attach(game.create(backend, host.size.width, host.size.height));
+        const session = game.create(backend, host.size.width, host.size.height);
+        host.attach(session);
+        if (game.isGravityEnabled()) disconnectGravity = connectGravity(canvas, session);
         window.addEventListener('pagehide', dispose, { once: true });
         return dispose;
     } catch (error) {

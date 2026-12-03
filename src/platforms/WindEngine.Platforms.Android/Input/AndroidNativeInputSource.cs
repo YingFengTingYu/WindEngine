@@ -50,6 +50,8 @@ namespace WindEngine.Platforms.Android
         }
 
         public int? MaximumTouchCount => null;
+        internal AndroidGravityInput GravityInput { get; set; }
+        public System.Numerics.Vector3? GetGravity() => GravityInput?.Read();
         public bool SupportsGamepadVibration => true;
 
         public void SetGamepadVibration(int deviceId, TimeSpan duration)

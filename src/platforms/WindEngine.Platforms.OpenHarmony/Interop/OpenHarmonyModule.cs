@@ -82,6 +82,7 @@ namespace WindEngine.Platforms.OpenHarmony
                 Check(ModuleNative.napi_add_env_cleanup_hook(env, &Cleanup, (void*)GCHandle.ToIntPtr(module.lifetime)));
                 module.Export(value, "configure", module.Configure);
                 module.Export(value, "setActive", module.SetActive);
+                module.Export(value, "updateGravity", module.UpdateGravity);
                 module.Export(value, "setSafeAreaInsets", module.SetSafeAreaInsets);
                 module.Export(value, "speechVoices", module.SpeechVoices);
                 module.Export(value, "speechCompleted", module.SpeechCompleted);
@@ -348,6 +349,19 @@ namespace WindEngine.Platforms.OpenHarmony
                 Insets: new UI.UiThickness(ReadInt(env, args[2]), ReadInt(env, args[3]), ReadInt(env, args[4]), ReadInt(env, args[5])));
             this.safeArea = metrics;
             this.host?.InvokeOnRenderThread(() => this.host.SetSafeAreaInsets(metrics.Width, metrics.Height, metrics.Insets));
+        });
+
+        private napi_value UpdateGravity(napi_env env, napi_callback_info info) => Js(env, () =>
+        {
+            if (this.host == null) return;
+            var args = Arguments(env, info, 6);
+            double x = 0, y = 0, z = 0, timestamp = 0;
+            Check(node_api.napi_get_value_double(env, args[0], &x));
+            Check(node_api.napi_get_value_double(env, args[1], &y));
+            Check(node_api.napi_get_value_double(env, args[2], &z));
+            Check(node_api.napi_get_value_double(env, args[3], &timestamp));
+            this.host?.UpdateGravity(new(-(float)x, -(float)y, -(float)z), timestamp * 1e-9,
+                ReadInt(env, args[4]), ReadInt(env, args[5]) != 0);
         });
 
         private napi_value Key(napi_env env, napi_callback_info info) => Js(env, () =>

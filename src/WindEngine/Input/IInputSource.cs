@@ -7,6 +7,12 @@ namespace WindEngine
     {
         int? MaximumTouchCount { get; }
 
+        /// <summary>
+        /// Downward gravity in screen coordinates, in m/s². X points right, Y up, and Z out of
+        /// the screen. Returns null when the sensor is disabled, unavailable, or has not reported.
+        /// </summary>
+        System.Numerics.Vector3? GetGravity() => null;
+
         InputGamePadState GetGamePadState();
         // 同一帧的两个独立设备；不支持多手柄的宿主保留单手柄能力。
         InputGamePadPair GetGamePadPair() => new(GetGamePadState(), default);

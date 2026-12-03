@@ -3,6 +3,7 @@ import { util } from '@kit.ArkTS';
 import { i18n } from '@kit.LocalizationKit';
 import { WindMouseCursor } from './WindMouseCursor';
 import { WindInteraction } from './WindInteraction';
+import { WindGravity } from './WindGravity';
 
 // Use the export object provided by XComponent.onLoad for this particular surface.
 export interface WindNativeSession {
@@ -20,6 +21,7 @@ export interface WindNativeSession {
     speechCompleted(owner: number, request: string, success: number): void;
     interactionCompleted(id: number, value: string, error: string): void;
     setActive(active: number): void;
+    updateGravity?(x: number, y: number, z: number, timestamp: number, turns: number, fused: number): void;
     setSafeAreaInsets(width: number, height: number, left: number, top: number, right: number, bottom: number): void;
     key(code: number, pressed: number): void;
     wheel(delta: number): void;
@@ -66,6 +68,7 @@ export class WindSession {
     private readonly exited: () => void;
     private readonly error: (message: string) => void;
     private readonly speech?: WindSpeechAdapter;
+    private readonly gravity?: WindGravity;
     constructor(
         native: WindNativeSession,
         mainWindow: window.Window,
@@ -78,6 +81,7 @@ export class WindSession {
         error: (message: string) => void,
         cacheRoot: string = storage,
         speech?: WindSpeechAdapter,
+        enableGravity: boolean = false,
     ) {
         this.native = native;
         this.mainWindow = mainWindow;
@@ -85,6 +89,11 @@ export class WindSession {
         this.exited = exited;
         this.error = error;
         this.speech = speech;
+        if (enableGravity && native.updateGravity) {
+            this.gravity = new WindGravity((x: number, y: number, z: number, timestamp: number, turns: number, fused: number): void => {
+                this.native.updateGravity?.(x, y, z, timestamp, turns, fused);
+            });
+        }
         const windowId = mainWindow.getWindowProperties().id;
         this.cursor.attachWindow(windowId);
         this.interaction = new WindInteraction(mainWindow.getUIContext(), (id: number, value: string, error: string): void => {
@@ -96,6 +105,7 @@ export class WindSession {
         if (this.speech) this.speech.attach();
         else native.speechVoices('[]');
         this.speech?.setForeground(true);
+        this.gravity?.setActive(true);
         for (const type of this.safeAreaTypes) {
             this.safeAreas.set(type, mainWindow.getWindowAvoidArea(type));
         }
@@ -130,6 +140,7 @@ export class WindSession {
     setActive(active: boolean): void {
         if (this.disposed) return;
         this.speech?.setForeground(active);
+        this.gravity?.setActive(active);
         this.native.setActive(active ? 1 : 0);
     }
     key(code: number, pressed: boolean): void {
@@ -147,6 +158,7 @@ export class WindSession {
         this.mainWindow.off('avoidAreaChange', this.avoidAreaChanged);
         this.mainWindow.off('windowSizeChange', this.windowSizeChanged);
         this.speech?.detach();
+        this.gravity?.setActive(false);
         this.interaction.dispose();
         this.native.dispose();
         this.cursor.detachWindow();

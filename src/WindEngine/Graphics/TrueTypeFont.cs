@@ -116,7 +116,7 @@ namespace WindEngine
                         throw new System.IO.InvalidDataException("No available font source for layer: " + style.Name);
                     }
 
-                    StbFontRun run = this.data.GetRun(faceBuffer.AsSpan(0, faceCount), style.Size * 4f / 3f * StbFontData.Resolution, style.Spacing, this.legacy, sourceScales[..faceCount]);
+                    StbFontRun run = this.data.GetRun(faceBuffer.AsSpan(0, faceCount), style.Size * StbFontData.Resolution, style.Spacing, this.legacy, sourceScales[..faceCount]);
                     this.layers[i] = new FontLayer(style, run);
                     this.enabledLayers[i] = style.Enabled;
                     if (definition?.LayoutLayer == style.Name)
@@ -192,7 +192,7 @@ namespace WindEngine
                     }
                 }
 
-                StbFontRun run = this.data.GetRun(sources.Select(source => source.Face).ToArray(), style.Size * 4f / 3f * StbFontData.Resolution, style.Spacing, this.legacy, sources.Select(source => source.Scale).ToArray());
+                StbFontRun run = this.data.GetRun(sources.Select(source => source.Face).ToArray(), style.Size * StbFontData.Resolution, style.Spacing, this.legacy, sources.Select(source => source.Scale).ToArray());
                 this.layers[index] = new FontLayer(style, run);
             }
 

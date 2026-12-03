@@ -81,10 +81,15 @@ internal static class EngineCompletionTests
             ResourceRef<FontStyle> reference = app.Resources.Get<FontStyle>(new ResourceId("game", "Body"));
             TrueTypeFont first = app.Fonts.Create(reference, 18);
             TrueTypeFont second = app.Fonts.Create(reference, 24);
+            using var fontData = new StbFontData(app.Render);
+            StbFontFace symbols = fontData.LoadFace(File.ReadAllBytes(Path.Combine(folder, "symbols.ttf")));
+            int expectedHeight = symbols.GetHeight(18);
+            Check(first.GetHeight() == expectedHeight, "A requested font size is an em size in logical pixels.");
             Check(first.GetLayerCount() == 2 && first.GetLayerName(1) == "text", "Resource style layers must reach rendering.");
             float width = first.StringWidth("中文日本語한글ABC😀");
             Check(width > 0, "Engine fallback must remain available with a business font.");
             app.Fonts.SetCulture("ja-JP");
+            Check(first.GetHeight() == expectedHeight, "Replacing fallback fonts must preserve the requested pixel size.");
             Check(first.StringWidth("中文日本語한글ABC😀") > 0, "Culture switches must preserve custom font sources.");
             Throws<InvalidOperationException>(() => app.Resources.Unmount("game"));
             first.Dispose();

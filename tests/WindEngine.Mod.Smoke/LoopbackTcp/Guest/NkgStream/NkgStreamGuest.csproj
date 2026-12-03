@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="../NkgHealth/NkgHealthGuest.cs" Link="NkgHealthGuest.cs" />
+        <Compile Include="../../NkgStreamClient.cs" Link="NkgStreamClient.cs" />
+        <ProjectReference Include="../../../../../src/mod/WindEngine.Mod/WindEngine.Mod.csproj" Condition="'$(ModPackageVersion)' == ''" />
+        <PackageReference Include="WindEngine.Mod" Version="$(ModPackageVersion)" Condition="'$(ModPackageVersion)' != ''" />
+        <Reference Include="$(NkgFixtureRoot)/NkgDependencies/*.dll" />
+    </ItemGroup>
+</Project>

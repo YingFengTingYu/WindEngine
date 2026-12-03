@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="WindRunner.cs.txt" />
+        <Compile Include="../StandaloneContracts/PlayerProbe.cs" Link="StandalonePlayerProbe.cs" />
+        <Compile Include="../Conformance/ConformanceProbe.cs" Link="ConformanceProbe.cs" />
+        <ProjectReference Include="../../../src/mod/WindEngine.Mod.DotNet/WindEngine.Mod.DotNet.csproj" Condition="'$(ModPackageVersion)' == ''" />
+        <PackageReference Include="WindEngine.Mod.DotNet" Version="$(ModPackageVersion)" Condition="'$(ModPackageVersion)' != ''" />
+    </ItemGroup>
+</Project>

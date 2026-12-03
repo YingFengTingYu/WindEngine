@@ -1,0 +1,42 @@
+using System.Text;
+using Mono.Cecil;
+
+internal static partial class Comparison
+{
+    private static int StageMono(string root, string selection, string destination)
+    {
+        var directory = Directory.CreateDirectory(destination).FullName;
+        var entries = File.ReadAllLines(selection).Select(line => line.Split(' ', 2)).ToArray();
+        var manifest = new List<string>();
+        string? commonHash = null;
+        foreach (var suite in entries.GroupBy(row => row[0]))
+        {
+            string name = suite.Key;
+            var input = Path.Combine(root, name, "assemblies", name);
+            var common = Path.Combine(input, "Common.dll");
+            if (commonHash == null)
+            {
+                commonHash = Hash(common);
+                File.Copy(common, Path.Combine(directory, "Common.dll"), true);
+                File.Copy(Path.Combine(input, "LeanCLR-LICENSE.txt"), Path.Combine(directory, "LeanCLR-LICENSE.txt"), true);
+            }
+            else if (commonHash != Hash(common)) throw new InvalidDataException("GC and Corlib suites used different Common.dll files.");
+            var dll = Path.Combine(input, name + ".dll");
+            File.Copy(dll, Path.Combine(directory, name + ".dll"), true);
+            using var upstream = AssemblyDefinition.ReadAssembly(dll);
+            var methods = upstream.MainModule.GetTypes().SelectMany(t => t.Methods)
+                .Where(m => m.CustomAttributes.Any(a => a.AttributeType.FullName == "UnitTestAttribute"))
+                .ToDictionary(m => m.FullName);
+            foreach (var row in suite)
+            {
+                var method = methods["System.Void " + row[1]];
+                if (!CanCall(method)) throw new InvalidDataException(method.FullName);
+                using var adapter = new MemoryStream();
+                WriteAdapter(method, adapter, "Adapter", wind: true);
+                manifest.Add(name + "\t" + row[1] + "\t" + Convert.ToBase64String(adapter.ToArray()));
+            }
+        }
+        File.WriteAllLines(Path.Combine(directory, "cases.tsv"), manifest, new UTF8Encoding(false));
+        return 0;
+    }
+}

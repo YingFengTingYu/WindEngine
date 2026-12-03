@@ -1,0 +1,32 @@
+{
+  "Matching": {
+    "desktop": "first=SymbolCases.cs/23/9; second=SymbolCases.cs/20/13; exception=SymbolCases.cs/36/9; noFileInfo=none/0/0",
+    "upstream": "first=SymbolCases.cs/23/9; second=SymbolCases.cs/20/13; exception=SymbolCases.cs/36/9; noFileInfo=none/0/0",
+    "wind": "first=SymbolCases.cs/23/9; second=SymbolCases.cs/20/13; exception=SymbolCases.cs/36/9; noFileInfo=none/0/0"
+  },
+  "Missing": {
+    "desktop": "first=none/0/0; second=none/0/0; exception=none/0/0; noFileInfo=none/0/0",
+    "upstream": "first=none/0/0; second=none/0/0; exception=none/0/0; noFileInfo=none/0/0",
+    "wind": "first=none/0/0; second=none/0/0; exception=none/0/0; noFileInfo=none/0/0"
+  },
+  "Damaged": {
+    "desktop": "first=none/0/0; second=none/0/0; exception=none/0/0; noFileInfo=none/0/0",
+    "upstream": "first=none/0/0; second=none/0/0; exception=none/0/0; noFileInfo=none/0/0",
+    "wind": "first=none/0/0; second=none/0/0; exception=none/0/0; noFileInfo=none/0/0"
+  },
+  "Mismatched": {
+    "desktop": "first=SymbolCases.cs/118/9; second=SymbolCases.cs/115/13; exception=SymbolCases.cs/131/9; noFileInfo=none/0/0",
+    "upstream": "first=SymbolCases.cs/118/9; second=SymbolCases.cs/115/13; exception=SymbolCases.cs/131/9; noFileInfo=none/0/0",
+    "wind": "first=none/0/0; second=none/0/0; exception=none/0/0; noFileInfo=none/0/0"
+  },
+  "DuplicateKeeps": {
+    "desktop": "first=SymbolCases.cs/23/9; second=SymbolCases.cs/20/13; exception=SymbolCases.cs/36/9; noFileInfo=none/0/0",
+    "upstream": "first=SymbolCases.cs/23/9; second=SymbolCases.cs/20/13; exception=SymbolCases.cs/36/9; noFileInfo=none/0/0",
+    "wind": "first=SymbolCases.cs/23/9; second=SymbolCases.cs/20/13; exception=SymbolCases.cs/36/9; noFileInfo=none/0/0"
+  },
+  "DuplicateAdds": {
+    "desktop": "first=none/0/0; second=none/0/0; exception=none/0/0; noFileInfo=none/0/0",
+    "upstream": "first=none/0/0; second=none/0/0; exception=none/0/0; noFileInfo=none/0/0",
+    "wind": "first=none/0/0; second=none/0/0; exception=none/0/0; noFileInfo=none/0/0"
+  }
+}

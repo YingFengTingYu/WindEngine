@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Remove="Guest/**" />
+        <ProjectReference Include="Guest/HostOperationsGuest.csproj" />
+        <ProjectReference Include="../../../../src/mod/WindEngine.Mod.DotNet/WindEngine.Mod.DotNet.csproj" />
+    </ItemGroup>
+</Project>

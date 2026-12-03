@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <Nullable>enable</Nullable>
+        <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+        <DefineConstants Condition="'$(PublishedComparison)' == 'true'">$(DefineConstants);PUBLISHED_COMPARISON</DefineConstants>
+    </PropertyGroup>
+    <ItemGroup>
+        <!-- Keep the parent Conformance project's default C# glob unchanged. -->
+        <Compile Include="Comparison.cs.txt" Link="Comparison.cs" />
+        <Compile Include="OfficialGc.cs.txt" Link="OfficialGc.cs" />
+        <Compile Condition="'$(PublishedComparison)' != 'true'" Include="StageMono.cs.txt" Link="StageMono.cs" />
+        <Compile Condition="'$(PublishedComparison)' != 'true'" Include="../MonoContractProbe.cs" Link="MonoContractProbe.cs" />
+        <Compile Include="../ConformanceProbe.cs" Link="ConformanceProbe.cs" />
+        <ProjectReference Condition="'$(PublishedComparison)' != 'true'" Include="../../../../src/mod/WindEngine.Mod.DotNet/WindEngine.Mod.DotNet.csproj" />
+        <PackageReference Condition="'$(PublishedComparison)' == 'true'" Include="WindEngine.Mod.DotNet" Version="[0.0.0-local.gd55342d9830b4eab8996396d86e42b8a]" />
+        <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+    </ItemGroup>
+</Project>

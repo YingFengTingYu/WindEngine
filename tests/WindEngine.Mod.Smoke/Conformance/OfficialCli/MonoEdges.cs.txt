@@ -1,0 +1,58 @@
+using System;
+
+public sealed class UnitTestAttribute : Attribute { }
+
+public static class MonoEdges
+{
+    [UnitTest] public static void Historical() { Compare(true); }
+    [UnitTest] public static void Modern() { Compare(false); }
+
+    private static void Compare(bool mono)
+    {
+        const ulong high = 1UL << 63;
+        Unsigned(-1.9, mono ? uint.MaxValue : 0U, mono ? ulong.MaxValue : 0UL);
+        Unsigned(-0.9, 0, 0);
+        Unsigned(-4294967297d, mono ? uint.MaxValue : 0U, mono ? 0xfffffffeffffffffUL : 0UL);
+        Unsigned(4294967297d, mono ? 1U : uint.MaxValue, 4294967297UL);
+        Unsigned(9223372036854775808d, mono ? 0U : uint.MaxValue, high);
+        Unsigned(18446744073709549568d, mono ? 0U : uint.MaxValue, 0xfffffffffffff800UL);
+        Unsigned(18446744073709551616d, mono ? 0U : uint.MaxValue, mono ? high : ulong.MaxValue);
+        Unsigned(double.NaN, 0U, mono ? high : 0UL);
+        Unsigned(double.PositiveInfinity, mono ? 0U : uint.MaxValue, mono ? high : ulong.MaxValue);
+        Unsigned(double.NegativeInfinity, 0U, mono ? high : 0UL);
+        UnsignedSingle(-3.75f, mono ? 0xfffffffdU : 0U, mono ? 0xfffffffffffffffdUL : 0UL);
+        UnsignedSingle(4294967296f, mono ? 0U : uint.MaxValue, 4294967296UL);
+
+        string s = "abcd";
+        if (s.LastIndexOf("") != (mono ? 3 : 4) ||
+            s.LastIndexOf("", StringComparison.Ordinal) != (mono ? 3 : 4) ||
+            s.LastIndexOf("", 1) != (mono ? 1 : 2) ||
+            s.LastIndexOf("", 1, StringComparison.OrdinalIgnoreCase) != (mono ? 1 : 2) ||
+            s.LastIndexOf("", 1, 0) != (mono ? 1 : 2) ||
+            s.LastIndexOf("", s.Length, s.Length + 1, StringComparison.Ordinal) != (mono ? 3 : 4) ||
+            "".LastIndexOf("", 0) != 0 || s.LastIndexOf("bc", 3) != 1 || s.LastIndexOf('c') != 2)
+            throw new Exception("Backward search returned a different boundary.");
+        try { s.LastIndexOf("", -2, 0); throw new Exception("Missing start validation."); }
+        catch (ArgumentOutOfRangeException) { }
+        try { s.LastIndexOf("", 0, 2); throw new Exception("Missing count validation."); }
+        catch (ArgumentOutOfRangeException) { }
+    }
+
+    private static void Unsigned(double value, uint expected32, ulong expected64)
+    {
+        if (unchecked((uint)value) != expected32 || unchecked((ulong)value) != expected64 ||
+            unchecked((ulong)(nuint)value) != (IntPtr.Size == 8 ? expected64 : expected32))
+            throw new Exception("Double conversion failed at " + value);
+    }
+
+    private static void UnsignedSingle(float value, uint expected32, ulong expected64)
+    {
+        if (unchecked((uint)value) != expected32 || unchecked((ulong)value) != expected64)
+            throw new Exception("Single conversion failed at " + value);
+        if (value < -1)
+        {
+            try { var checkedValue = checked((uint)value); throw new Exception("Missing overflow: " + checkedValue); }
+            catch (OverflowException) { }
+        }
+    }
+}

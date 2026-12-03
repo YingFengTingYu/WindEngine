@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework Condition="'$(GuestTargetFramework)' == ''">net10.0</TargetFramework>
+        <TargetFramework Condition="'$(GuestTargetFramework)' != ''">$(GuestTargetFramework)</TargetFramework>
+        <UseAppHost>false</UseAppHost>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="../ExceptionDispatch/TraceCases.cs" Link="TraceCases.cs" />
+        <Reference Include="WindEngine.Mod" HintPath="$(ModSdkAssembly)" Private="false" Condition="'$(ModSdkAssembly)' != ''" />
+        <PackageReference Include="WindEngine.Mod" Version="[$(ModSdkVersion)]" Condition="'$(ModSdkAssembly)' == ''" />
+    </ItemGroup>
+</Project>

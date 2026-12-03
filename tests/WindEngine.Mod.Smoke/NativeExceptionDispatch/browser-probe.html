@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Native exception dispatch smoke test</title>
+<pre id="output"></pre>
+<script type="module">
+    const report = {};
+    const errors = [];
+    const logError = console.error.bind(console);
+    console.error = (...args) => {
+        errors.push(args.join(' '));
+        logError(...args);
+    };
+
+    async function load(file, type) {
+        const response = await fetch(file);
+        if (!response.ok) throw Error(file + ': HTTP ' + response.status);
+        return type === 'bytes' ? new Uint8Array(await response.arrayBuffer()) : response.text();
+    }
+
+    try {
+        const { default: bootsharp, WebModProbe } = await import('/runtime/index.mjs');
+        const runtime = await bootsharp.boot(new URL('/runtime/wasm', location.href).href);
+        const catalog = await load('/wind/wind-assets/engine.catalog', 'bytes');
+        const fs = runtime.Module.FS;
+        fs.mkdirTree('/wind-assets');
+        fs.writeFile('/wind-assets/engine.catalog', catalog);
+
+        const [bonus, replacement, round, ungranted, guest, mathNet, negative] = await Promise.all([
+            load('/mods/game/bonus.lua'), load('/mods/game/bonus-v2.lua'), load('/mods/game/round.js'),
+            load('/mods/game/ungranted.js'), load('/mods/CSharpAwards.dll', 'bytes'),
+            load('/mods/MathNet.Numerics.dll', 'bytes'), load('/negative.lua')
+        ]);
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', guest));
+        report.guestSha256 = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+        report.browser = navigator.userAgent;
+        const frames = [];
+        WebModProbe.presentCoinGameFrame = (stage, pixels, width, height) => {
+            if (pixels.length !== width * height) throw Error(stage + ': invalid framebuffer size.');
+            frames.push(stage);
+        };
+        report.positive = WebModProbe.runCoinGame(bonus, replacement, round, ungranted, guest, mathNet);
+        report.positiveFrames = frames.splice(0);
+        // Bootsharp marshals a native exception to a generic JS Error. Read the assertion
+        // from inside a separate guest session through the published numeric score hook.
+        const codes = WebModProbe.runSemantics(guest, Int32Array.from([
+            -601, ...Array.from({ length: 2048 }, (_, index) => -1000 - index)
+        ]));
+        if (codes[0] <= 0 || codes[0] >= codes.length) throw Error('Missing or truncated guest assertion.');
+        report.negativeDiagnostic = String.fromCharCode(...codes.subarray(1, 1 + codes[0]));
+        try {
+            report.unexpected = WebModProbe.runCoinGame(bonus, negative, round, ungranted, guest, mathNet);
+        } catch (error) {
+            report.negative = error.stack || String(error);
+        }
+        report.negativeFrames = frames;
+    } catch (error) {
+        report.error = error.stack || String(error);
+    }
+
+    report.consoleErrors = errors;
+    document.getElementById('output').textContent = JSON.stringify(report, null, 2);
+    await fetch('/result', { method: 'POST', body: JSON.stringify(report) });
+</script>

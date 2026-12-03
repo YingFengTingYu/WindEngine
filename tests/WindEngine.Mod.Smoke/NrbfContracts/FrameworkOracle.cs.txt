@@ -1,0 +1,35 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Formatters.Binary;
+
+// Built only for the controlled interoperability fixture. Both input streams
+// originate in this test process or its fixed guest, using the same Snapshot type.
+public static class FrameworkOracle
+{
+    private sealed class SnapshotBinder : SerializationBinder
+    {
+        public override Type BindToType(string assemblyName, string typeName)
+        {
+            foreach (var type in new[] { typeof(Snapshot), typeof(string), typeof(Dictionary<string,string>),
+                typeof(KeyValuePair<string,string>), typeof(KeyValuePair<string,string>[]), EqualityComparer<string>.Default.GetType() })
+                if (type.Assembly.FullName == assemblyName && type.FullName == typeName) return type;
+            throw new SerializationException("Unexpected type in trusted fixture: " + typeName);
+        }
+    }
+
+    public static int Main(string[] args)
+    {
+        if (args[0] == "write")
+        {
+            File.WriteAllBytes(args[1], LegacyModel.Unpack(LegacyModel.Write("Framework 测试")));
+            return 0;
+        }
+        using (var stream = File.OpenRead(args[1]))
+        {
+            var formatter = new BinaryFormatter { Binder = new SnapshotBinder() };
+            return LegacyModel.Check((Snapshot)formatter.Deserialize(stream)) == "VM 测试" ? 0 : 1;
+        }
+    }
+}

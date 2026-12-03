@@ -1,0 +1,37 @@
+<Project>
+    <PropertyGroup>
+        <_WindModTool>$(MSBuildThisFileDirectory)../tools/net10.0/WindEngine.Mod.Build.dll</_WindModTool>
+        <_WindModDir>$(IntermediateOutputPath)wind-mod/</_WindModDir>
+        <_WindModAssembly>$(_WindModDir)$(TargetName)$(TargetExt)</_WindModAssembly>
+        <_WindModPdb>$(_WindModDir)$(TargetName).pdb</_WindModPdb>
+    </PropertyGroup>
+    <ItemGroup>
+        <_WindModBuildReference Include="@(PackageReference-&gt;WithMetadataValue('Identity', 'WindEngine.Mod.Build'))" />
+    </ItemGroup>
+    <Target Name="_WindPrepareModWeave">
+        <MakeDir Directories="$(_WindModDir)" />
+        <WriteLinesToFile File="$(_WindModDir)references.txt" Lines="@(ReferencePath-&gt;'%(FullPath)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+        <!-- A downgrade may select a tool older than the previous build's output. -->
+        <WriteLinesToFile File="$(_WindModDir)tool.txt" Lines="$(_WindModTool)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+        <ItemGroup>
+            <_WindModInputPdb Include="@(_DebugSymbolsIntermediatePath-&gt;Exists())" />
+            <_WindModOutputPdb Include="$(_WindModPdb)" Condition="'@(_WindModInputPdb)' != ''" />
+        </ItemGroup>
+    </Target>
+    <Target Name="_WindModWeave" DependsOnTargets="_WindPrepareModWeave" Inputs="@(IntermediateAssembly);@(_WindModInputPdb);$(_WindModTool);$(_WindModDir)tool.txt;$(_WindModDir)references.txt;$(MSBuildThisFileFullPath)" Outputs="$(_WindModAssembly);@(_WindModOutputPdb);$(_WindModDir)woven.stamp">
+        <Delete Files="$(_WindModDir)woven.stamp;$(_WindModPdb)" />
+        <Exec Command="dotnet exec --roll-forward Major &quot;$(_WindModTool)&quot; &quot;@(IntermediateAssembly)&quot; &quot;$(_WindModAssembly)&quot; &quot;$(_WindModDir)references.txt&quot;" />
+        <!-- A byte-for-byte copy of an unmarked assembly keeps the compiler's older timestamp. -->
+        <Touch Files="$(_WindModAssembly);@(_WindModOutputPdb)" />
+        <Touch Files="$(_WindModDir)woven.stamp" AlwaysCreate="true" />
+    </Target>
+    <Target Name="_WindUseModAssembly" AfterTargets="CoreCompile" DependsOnTargets="_WindModWeave" Condition="'@(_WindModBuildReference)' != '' And '$(DesignTimeBuild)' != 'true' And '$(SkipCompilerExecution)' != 'true'">
+        <ItemGroup>
+            <IntermediateAssembly Remove="@(IntermediateAssembly)" />
+            <IntermediateAssembly Include="$(_WindModAssembly)" />
+            <_DebugSymbolsIntermediatePath Remove="@(_DebugSymbolsIntermediatePath)" Condition="Exists('$(_WindModPdb)')" />
+            <_DebugSymbolsIntermediatePath Include="$(_WindModPdb)" Condition="Exists('$(_WindModPdb)')" />
+            <FileWrites Include="$(_WindModAssembly);$(_WindModPdb);$(_WindModDir)references.txt;$(_WindModDir)tool.txt;$(_WindModDir)woven.stamp" />
+        </ItemGroup>
+    </Target>
+</Project>

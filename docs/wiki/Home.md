@@ -22,6 +22,7 @@
 - [在异步回调里访问 App](../应用循环.md)，查 `AppLoop`、唤醒和退出规则。
 - [管理资源租约](../引擎与资源边界.md)，查资源身份、跨包依赖、挂载和卸载。
 - [热更新](热更新.md)，查资源交付、NativeAOT 玩法补丁和联合发布流程。
+- [玩家模组](玩家模组.md)，查 Lua、JavaScript、托管 DLL 的共同 Hook、游戏 API 和热重载。
 - [代码约定](../代码约定.md)记录仓库的命名和线程规则。
 
 源码入口见 [WindEngine.slnx](../../WindEngine.slnx)。引擎包版本以 [Directory.Build.props](../../Directory.Build.props) 为准。字体、编解码器和平台库的许可证说明见 [licenses](../../licenses/README.md)。

@@ -1,0 +1,20 @@
+Local .NET 10 player acceptance fixtures
+
+ManagedNet10.GcContracts.dll, ManagedNet10.Smoke.dll and ManagedNet10.NkgSmoke.dll
+Source: https://github.com/focus-creative-games/leanclr/tree/9a8ce810b75da72cc0c0e55c2c21480f9287c64c/src/tests/managed-net10
+License: MIT. See LeanCLR-LICENSE.txt.
+
+NKGGameFramework.dll, NKGGameFramework.Sampler.dll, NKGGameFramework.Hosting.dll
+and NKGGameFramework.Diagnostics.dll
+Source: https://github.com/NKG-Studio/NKGGameFramework/tree/45c5ee75fec8dbeddaf2c617f7fcdecd90aa0329
+The pinned source tree contains no project-level license grant. The acceptance
+script builds it from a local checkout for this run. Public redistribution of
+this fixture requires permission from its rights holder.
+
+OdinSerializer.dll
+Source: https://github.com/wqaetly/OdinSerializerForNetCore/tree/3fcb31b9f75247404967c829c905dd8784d678db
+License: Apache License 2.0. See Odin-LICENSE.txt.
+
+UniTask.dll
+Source: https://github.com/Cysharp/UniTask/tree/2e993ff18f28c931602a07292df0b0804eebef99
+NuGet package: UniTask 2.5.11. License: MIT. See UniTask-LICENSE.txt.

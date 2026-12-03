@@ -1,0 +1,42 @@
+desktop
+PE TypeDef layout=ExplicitLayout, pack=2, size=32, charset=UnicodeClass, customAttributeRows=0
+PE FieldLayout offset=8, customAttributeRows=0
+Type.StructLayoutAttribute=Explicit, pack=2, size=32, charset=Unicode
+type.GetCustomAttribute<StructLayoutAttribute>=null
+type.IsDefined(StructLayoutAttribute)=False
+type.GetCustomAttributes(StructLayoutAttribute).Length=0
+type.GetCustomAttributesData matching StructLayoutAttribute=0
+field.GetCustomAttribute<FieldOffsetAttribute>=8
+field.IsDefined(FieldOffsetAttribute)=True
+field.GetCustomAttributesData matching FieldOffsetAttribute=1
+
+official
+Type.StructLayoutAttribute=Explicit, pack=2, size=32, charset=Unicode
+type.GetCustomAttribute<StructLayoutAttribute>=Explicit, pack=2, size=32, charset=Unicode
+type.IsDefined(StructLayoutAttribute)=False
+type.GetCustomAttributes(StructLayoutAttribute).Length=1
+type.GetCustomAttributesData matching StructLayoutAttribute=0
+field.GetCustomAttribute<FieldOffsetAttribute>=8
+field.IsDefined(FieldOffsetAttribute)=True
+field.GetCustomAttributesData matching FieldOffsetAttribute=0
+ok!
+
+wind-default
+Type.StructLayoutAttribute=Explicit, pack=2, size=32, charset=Unicode
+type.GetCustomAttribute<StructLayoutAttribute>=null
+type.IsDefined(StructLayoutAttribute)=False
+type.GetCustomAttributes(StructLayoutAttribute).Length=0
+type.GetCustomAttributesData matching StructLayoutAttribute=0
+field.GetCustomAttribute<FieldOffsetAttribute>=8
+field.IsDefined(FieldOffsetAttribute)=True
+field.GetCustomAttributesData matching FieldOffsetAttribute=1
+
+wind-pseudo
+Type.StructLayoutAttribute=Explicit, pack=2, size=32, charset=Unicode
+type.GetCustomAttribute<StructLayoutAttribute>=Explicit, pack=2, size=32, charset=Unicode
+type.IsDefined(StructLayoutAttribute)=False
+type.GetCustomAttributes(StructLayoutAttribute).Length=1
+type.GetCustomAttributesData matching StructLayoutAttribute=0
+field.GetCustomAttribute<FieldOffsetAttribute>=8
+field.IsDefined(FieldOffsetAttribute)=True
+field.GetCustomAttributesData matching FieldOffsetAttribute=0

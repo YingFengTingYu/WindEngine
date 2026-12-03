@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <RollForward>LatestPatch</RollForward>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../../../../src/mod/WindEngine.Mod/WindEngine.Mod.csproj" Condition="'$(ModPackageVersion)' == ''" />
+        <PackageReference Include="WindEngine.Mod" Version="$(ModPackageVersion)" Condition="'$(ModPackageVersion)' != ''" />
+    </ItemGroup>
+</Project>

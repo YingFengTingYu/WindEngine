@@ -1,0 +1,33 @@
+{
+  "version": "0.0.0-local.gaea9d9fc83a645ef8a7693e3a741e17f",
+  "browser": "Chrome 158.0.8127.89",
+  "wasmSha256": "89010C1A7F43B935A6A4746CD790775318DF3DBB61680B32C8640AFBA887896D",
+  "managedComparisonProductSha256": "8E50CA5C5C75E675B31904E7CBF3E56DF19103CABB07346D814C0FEFE7B7BBDF",
+  "passed": 80,
+  "browserFailed": 18,
+  "unrun": 0,
+  "differences": {
+    "Explicit GC": [
+      "ManagedNet10.GcContracts.Program::TestLiveObject",
+      "ManagedNet10.GcContracts.Program::TestInlineArrayReferences",
+      "ManagedNet10.GcContracts.Program::TestDeadEphemeronCycle",
+      "ManagedNet10.GcContracts.Program::TestLiveEphemeronChain",
+      "ManagedNet10.GcContracts.Program::TestFinalizer",
+      "ManagedNet10.GcContracts.Program::TestInteriorByRef",
+      "ManagedNet10.GcContracts.Program::TestLargeInteriorByRef",
+      "ManagedNet10.GcContracts.Program::TestValueTypeReferences",
+      "ManagedNet10.GcContracts.Program::TestExceptionRoots",
+      "ManagedNet10.GcContracts.Program::TestFinalizerClosure",
+      "ManagedNet10.GcContracts.Program::TestStaticConstructorRoots",
+      "ManagedNet10.GcContracts.Program::TestByRefReplacement",
+      "ManagedNet10.GcContracts.Program::TestReflectionArguments",
+      "ManagedNet10.ApiContracts.Program::TestArrayLayout"
+    ],
+    "Layout pseudo-attribute projection": [
+      "ManagedNet10.Smoke.Program::TestReflection",
+      "ManagedNet10.Smoke.Program::TestStructLayoutAttributeOnly"
+    ],
+    "Optional P/Invoke": ["ManagedNet10.Smoke.Program::TestUnsupportedNativeEntry"],
+    "Guest entry file in argv[0]": ["ManagedNet10.Smoke.Program::TestCommandLineArguments"]
+  }
+}

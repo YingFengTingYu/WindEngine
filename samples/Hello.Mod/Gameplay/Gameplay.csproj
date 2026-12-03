@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <IsPackable>false</IsPackable>
+        <Nullable>enable</Nullable>
+        <WindEngineVersion Condition="'$(WindEngineVersion)' == ''">$(Version)</WindEngineVersion>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="WindEngine.Mod" Version="$(WindEngineVersion)" />
+        <PackageReference Include="WindEngine.Mod.Build" Version="$(WindEngineVersion)" PrivateAssets="all" />
+    </ItemGroup>
+</Project>

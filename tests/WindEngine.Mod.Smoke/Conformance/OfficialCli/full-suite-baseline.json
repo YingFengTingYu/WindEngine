@@ -1,0 +1,34 @@
+{
+  "revision": "71e023be66f17e98f649c5316903b861a5f852bd",
+  "host": "win-x64",
+  "composition": "MONO/NATIVE/SINGLE",
+  "detachedConsole": true,
+  "cliSha256": "ACD925BF8B9831B4CAB31076452114DCC2E42C787726BF43FFCC5AA849E81CD5",
+  "upstreamProgramSha256": "959DC64E46DE2450C0ED3CD8AE0A2E0BDE03388885551EB70A8822A805D30BF7",
+  "inputSha256": {
+    "Common.dll": "6E580D1B1C8E2273C227E8FAA8611DA85C882629E7FB8CF4B3E26ACD2321C6A0",
+    "CoreTests.dll": "D6EB252D9DB270A0CA0ED7008DA86DF0CC118DB57235C3ADAA93639F100CF714",
+    "CorlibTests.dll": "A160C9B694B212B1AA0B20C7AAC9AA63906971C6D45BC4B6D162936B09AF45C2",
+    "AotTests.dll": "5ACBEAA82D767101A0286763D2431849C59F8369B0E98690A220A10C2611B8AD",
+    "GenericAotArguments.dll": "7B2A47F1836997218F1A3EF8BD91F1293341BF83A35AABEB78A12DDC7922D3DD",
+    "ILTests.dll": "CEB858BCE96D3915070AA34A92C7FF209DF2E7AB2A464DF69A90AF4147FB4B09",
+    "ILTests.Native.dll": "6FF4202036848AFB9FB48B487AD9B6FC66AFE32840AEAAECF9B06FA62AC2D317"
+  },
+  "timeout": false,
+  "exitCode": 0,
+  "officialSummary": "UnitTest failed. total=4665, passed=4662, failed=3",
+  "failures": [
+    {
+      "method": "CorlibTests.InternalCall.TC_System_Console.TreatControlCAsInput_ToggleWithoutThrow",
+      "detail": "System.Exception: Assert.IsTrue failed"
+    },
+    {
+      "method": "CorlibTests.InternalCall.TC_System_Reflection_AssemblyName.ResolveArgumentsInternal",
+      "detail": "System.MissingMemberException: Exception of type 'System.MissingMemberException' was thrown."
+    },
+    {
+      "method": "AotTests.TC_WideReturns.ErrorPropagation",
+      "detail": "System.ArithmeticException: Exception of type 'System.ArithmeticException' was thrown."
+    }
+  ]
+}

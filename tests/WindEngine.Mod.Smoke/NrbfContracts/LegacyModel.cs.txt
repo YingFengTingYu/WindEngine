@@ -1,0 +1,72 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.Serialization.Formatters.Binary;
+
+[Serializable]
+public sealed class Snapshot
+{
+    public string Title;
+    public int Score;
+    public Dictionary<string, string> Entries, Alias, Empty;
+    public Snapshot Next;
+    [NonSerialized] public string Transient;
+}
+
+public static class LegacyModel
+{
+    public static string Oversized(string unused)
+    {
+        using (var stream = new MemoryStream(new byte[262145]))
+            return (string)new BinaryFormatter().Deserialize(stream);
+    }
+
+    // A string carries the bytes across the scalar mod callback used by this fixture.
+    public static string Write(string label)
+    {
+        var map = new Dictionary<string, string>();
+        map.Add("first", label);
+        map.Add("second", label);
+        map.Add("missing", null);
+        var value = new Snapshot { Title = label, Score = 29, Entries = map, Alias = map,
+            Empty = new Dictionary<string, string>(), Transient = "omitted" };
+        value.Next = value;
+        using (var stream = new MemoryStream())
+        {
+            new BinaryFormatter().Serialize(stream, value);
+            return Pack(stream.ToArray());
+        }
+    }
+
+    public static string Read(string input)
+    {
+        using (var stream = new MemoryStream(Unpack(input)))
+        {
+            return Check((Snapshot)new BinaryFormatter().Deserialize(stream));
+        }
+    }
+
+    public static string Check(Snapshot value)
+    {
+        if (value.Score != 29 || value.Entries.Count != 3 || value.Empty.Count != 0 ||
+            value.Entries["missing"] != null || value.Transient != null || value.Entries != value.Alias ||
+            value != value.Next || !object.ReferenceEquals(value.Entries["first"], value.Title) ||
+            !object.ReferenceEquals(value.Entries["second"], value.Title))
+            throw new Exception("NRBF graph or reference identity mismatch");
+        return value.Title;
+    }
+
+    public static string Pack(byte[] bytes)
+    {
+        var chars = new char[bytes.Length];
+        for (int i = 0; i < bytes.Length; i++) chars[i] = (char)bytes[i];
+        return new string(chars);
+    }
+
+    public static byte[] Unpack(string chars)
+    {
+        var bytes = new byte[chars.Length];
+        for (int i = 0; i < bytes.Length; i++) bytes[i] = (byte)chars[i];
+        return bytes;
+    }
+}

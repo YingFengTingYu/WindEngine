@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>netstandard2.1</TargetFramework>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="System.Collections.Immutable" Version="8.0.0" GeneratePathProperty="true" PrivateAssets="all" />
+        <None Include="$(PkgSystem_Collections_Immutable)/lib/netstandard2.0/System.Collections.Immutable.dll" Link="profile/System.Collections.Immutable.dll" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="$(PkgSystem_Collections_Immutable)/LICENSE.TXT;$(PkgSystem_Collections_Immutable)/THIRD-PARTY-NOTICES.TXT" Link="profile/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+</Project>

@@ -1,0 +1,197 @@
+using System;
+using System.Collections.Specialized;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using System.IO;
+using System.Xml;
+using Mono.Security;
+
+internal static class MonoLibraryReference
+{
+    // leanrun reports entry success separately from the managed return value.
+    public static void Print()
+    {
+        Console.WriteLine("BigIntegerArithmetic=" + Guest.BigIntegerArithmetic());
+        Console.WriteLine("BigIntegerSignedBytes=" + Guest.BigIntegerSignedBytes());
+        Console.WriteLine("ComplexArithmetic=" + Guest.ComplexArithmetic());
+        Console.WriteLine("XmlConfiguration=" + Guest.XmlConfiguration());
+        Console.WriteLine("TupleShapes=" + Guest.TupleShapes());
+        Console.WriteLine("TupleOperations=" + Guest.TupleOperations());
+        Console.WriteLine("TupleStructuralComparers=" + Guest.TupleStructuralComparers());
+    }
+
+    public static Type IntegerType() { return typeof(BigInteger); }
+    public static Type ReaderType() { return typeof(XmlReader); }
+
+    public static int WriterRecursion()
+    {
+        var gate = new System.Threading.ReaderWriterLock();
+        gate.AcquireWriterLock(0);
+        gate.AcquireWriterLock(0);
+        gate.ReleaseWriterLock();
+        if (!gate.IsWriterLockHeld) throw new Exception("Nested writer was released too soon.");
+        gate.ReleaseWriterLock();
+        if (gate.IsWriterLockHeld) throw new Exception("Writer remained held.");
+        try { gate.ReleaseWriterLock(); } catch (ApplicationException) { return 1; }
+        throw new Exception("Unowned writer release succeeded.");
+    }
+}
+
+public static partial class Guest
+{
+    public static int XmlConfiguration()
+    {
+        const string document = "<catalog xmlns='urn:game' xmlns:ui='urn:ui'><item id='17' ui:id='hud'>mint&amp;pea</item><ui:item id='3' /></catalog>";
+        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 4096 };
+        int ordinary = 0, visual = 0;
+        string label = "";
+        using (var reader = XmlReader.Create(new StringReader(document), settings))
+        {
+            while (reader.Read())
+            {
+                if (reader.NodeType == XmlNodeType.Text) label += reader.Value;
+                if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "item") continue;
+                if (reader.NamespaceURI == "urn:game" && reader.GetAttribute("id", "urn:ui") == "hud")
+                    ordinary = int.Parse(reader.GetAttribute("id"));
+                if (reader.NamespaceURI == "urn:ui" && reader.IsEmptyElement && reader.GetAttribute("id", "urn:ui") == null)
+                    visual = int.Parse(reader.GetAttribute("id", ""));
+            }
+        }
+        if (label != "mint&pea" || ordinary != 17 || visual != 3) throw new Exception("Namespaced configuration mismatch");
+        // The default XmlReader settings also reject DTD declarations without requesting a resolver.
+        try
+        {
+            using (var rejected = XmlReader.Create(new StringReader("<!DOCTYPE catalog SYSTEM 'urn:unused:game-config'><catalog/>")))
+                while (rejected.Read()) { }
+            throw new Exception("An unsolicited DTD was accepted.");
+        }
+        catch (XmlException error)
+        {
+            if (error.InnerException != null || error.HResult != unchecked((int)0x80131940))
+                throw new Exception("Unexpected exception while rejecting the DTD.");
+        }
+        return ordinary * 100 + visual * 10 + label.Length;
+    }
+
+    public static int BigIntegerArithmetic()
+    {
+        BigInteger a = (BigInteger.One << 106) + (BigInteger.One << 37) + 23;
+        BigInteger b = (BigInteger.One << 70) + 5;
+        BigInteger remainder;
+        BigInteger quotient = BigInteger.DivRem(-(a * b + 47), b, out remainder);
+        if (quotient != -a || remainder != -47 || (a * b) / a != b) throw new Exception("Signed wide product/division");
+        if (((-a) >> 37) != -((BigInteger.One << 69) + 2)) throw new Exception("Negative arithmetic shift");
+        BigInteger cube = BigInteger.Pow(b, 3);
+        if (BigInteger.GreatestCommonDivisor(cube, b * 2) != b) throw new Exception("GCD");
+        return (int)(cube % 65521) + (int)remainder;
+    }
+
+    public static int BigIntegerSignedBytes()
+    {
+        int hash = 17;
+        byte[][] raw = {
+            new byte[] { 0 }, new byte[] { 0x7f }, new byte[] { 0x80, 0 }, new byte[] { 0x80 },
+            new byte[] { 0x7f, 0xff }, new byte[] { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0 },
+            new byte[] { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f, 0xff }, new byte[] { 0x55, 0x12, 3, 4, 5, 6, 7, 8, 9, 0x80 }
+        };
+        foreach (var bytes in raw)
+        {
+            BigInteger value = new BigInteger(bytes);
+            var encoded = value.ToByteArray();
+            if (encoded.Length != bytes.Length) throw new Exception("Canonical signed length");
+            for (int i = 0; i < encoded.Length; i++)
+            {
+                if (encoded[i] != bytes[i]) throw new Exception("Signed little-endian bytes");
+                hash = unchecked(hash * 31 + encoded[i]);
+            }
+            encoded[0] ^= 0xff;
+            if (new BigInteger(bytes) != value || value.ToByteArray()[0] != bytes[0]) throw new Exception("Value/byte-array alias");
+            bytes[0] ^= 0xff;
+            if (value.ToByteArray()[0] == bytes[0]) throw new Exception("Input array alias");
+            hash = unchecked(hash * 31 + value.Sign);
+        }
+        if (new BigInteger(new byte[0]) != BigInteger.Zero || new BigInteger(new byte[] { 0x80, 0xff, 0xff }).ToByteArray().Length != 1)
+            throw new Exception("Empty input or redundant sign extension");
+        return hash;
+    }
+
+    public static int ComplexArithmetic()
+    {
+        var a = new Complex(3, -4);
+        var b = new Complex(-2, 5);
+        var product = a * b;
+        var quotient = product / b;
+        if (product != new Complex(14, 23) || Complex.Abs(a) != 5 || Complex.Conjugate(a) != new Complex(3, 4))
+            throw new Exception("Complex multiplication, conjugation, or magnitude");
+        if (Math.Abs(quotient.Real - a.Real) > 1e-12 || Math.Abs(quotient.Imaginary - a.Imaginary) > 1e-12)
+            throw new Exception("Complex division");
+        var divisor = new Complex(5, 2);
+        var recovered = a / divisor * divisor;
+        if (Math.Abs(recovered.Real - 3) > 1e-12 || Math.Abs(recovered.Imaginary + 4) > 1e-12 ||
+            !double.IsNaN((Complex.Zero / Complex.Zero).Real)) throw new Exception("Complex division boundary");
+        var scaled = Complex.FromPolarCoordinates(2, 0) + Complex.ImaginaryOne;
+        return (int)(product.Real * 1000 + product.Imaginary * 100 + scaled.Real * 10 + scaled.Imaginary);
+    }
+
+    public static int Bits()
+    {
+        var flags = new BitVector32(0);
+        int first = BitVector32.CreateMask();
+        int second = BitVector32.CreateMask(first);
+        flags[first] = true;
+        flags[second] = true;
+        flags[first] = false;
+        var low = BitVector32.CreateSection(7);
+        var high = BitVector32.CreateSection(3, low);
+        flags[high] = 3;
+        return flags.Data * 10 + flags[high];
+    }
+
+    public static int Names()
+    {
+        var headers = new NameValueCollection();
+        headers.Add("Ingredient", "mint");
+        headers.Add("INGREDIENT", "pea");
+        headers.Add("Season", "spring");
+        string combined = headers["ingredient"];
+        string[] values = headers.GetValues("Ingredient");
+        headers.Remove("SEASON");
+        return combined == "mint,pea" && values[0] == "mint" && values[1] == "pea" ? headers.Count : -1;
+    }
+
+    public static int UriParts()
+    {
+        var builder = new UriBuilder("https", "example.test", 8443, "hello");
+        builder.Query = "stage=3";
+        return builder.Uri.AbsoluteUri == "https://example.test:8443/hello?stage=3" ? builder.Port : -1;
+    }
+
+    public static int Sequence()
+    {
+        return Enumerable.Range(3, 7).Where(n => n % 2 == 1)
+            .Select(n => n * n).Aggregate(0, (total, n) => total + n);
+    }
+
+    public static int RepeatJoin()
+    {
+        return Enumerable.Repeat(2, 3).Concat(new[] { 3, 5 }).Select(n => n * 2).Sum();
+    }
+
+    public static int UniqueValues()
+    {
+        var values = new HashSet<int> { 8, 4, 8 };
+        values.UnionWith(new[] { 4, 12, 15 });
+        values.Remove(4);
+        return values.Contains(12) ? values.Count : -1;
+    }
+
+    public static int EncodedPayload()
+    {
+        var document = new ASN1(0x30);
+        document.Add(new ASN1(0x04, new byte[] { 8, 9 }));
+        byte[] bytes = document.GetBytes();
+        var parsed = new ASN1(bytes);
+        return parsed[0].Value[1] * 100 + bytes.Length;
+    }
+}

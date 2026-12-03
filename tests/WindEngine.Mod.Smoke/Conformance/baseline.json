@@ -1,0 +1,62 @@
+{
+  "revision": "71e023be66f17e98f649c5316903b861a5f852bd",
+  "host": "win-x64",
+  "suites": {
+    "CoreTests": "EBD230ADFB767DE1C4B5F4CDC903D9B58D4A26276313859ABEED5A2221D0AFE8",
+    "CorlibTests": "073D6E65C046C686D69079DB879359C9DB65E7C052DEDA22408C66F55B669A4A",
+    "AotTests": "8B056AABDBA933399CEFF17C67B77F6F0E41E7D9654297987BCEE43EA6E38C0F",
+    "ILTests": "7AE6839734F42603D3D151D6C02DB12EB52EABCA5B700BEABC6F613FE4538C4E"
+  },
+  "monoVmFailures": [
+    "System.Void CorlibTests.InternalCall.TC_System_Console::TreatControlCAsInput_ToggleWithoutThrow()"
+  ],
+  "referenceFailed": [
+    "System.Void CorlibTests.InternalCall.TC_System_Console::KeyAvailable_ReadWithoutThrow()",
+    "System.Void CorlibTests.InternalCall.TC_System_Console::TreatControlCAsInput_ToggleWithoutThrow()",
+    "System.Void CorlibTests.InternalCall.TC_System_Globalization_CultureData::FillNumberData_ReturnsRightValue()",
+    "System.Void CorlibTests.InternalCall.TC_System_Reflection_Assembly::LoadAssemblyFullQualifiedName()",
+    "System.Void CorlibTests.InternalCall.TC_System_Reflection_Assembly::Serialization_Call_Assembly_Load_Internal()",
+    "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_Arrays_False()",
+    "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_ClosedGeneric_True()",
+    "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_ClosedGenericNestedByRef_False()",
+    "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_GenericTypeParameter_True()",
+    "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_GenericTypeParameterByRef_False()",
+    "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_IntByRef_False()",
+    "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_ListIntByRef_False()",
+    "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_MatchesIsGenericType_ForNonByRef()",
+    "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_NestedAndDelegate_True()",
+    "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_Nullable_True()",
+    "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_OpenGenericByRef_False()",
+    "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_OpenGenericDefinition_True()",
+    "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_Pointers_False()",
+    "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_Primitive_False()",
+    "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_StringByRef_False()",
+    "System.Void CorlibTests.InternalCall.TC_System_String::LastIndexOf_EmptyString()",
+    "System.Void CorlibTests.InternalCall.TC_System_Threading_Thread::YieldInternal()",
+    "System.Void Tests.Instruments.Converts.TC_conv_u4::double_overflow_down()",
+    "System.Void Tests.Instruments.Converts.TC_conv_u4::float_overflow_down()",
+    "System.Void Tests.Instruments.Converts.TC_conv_u8::double_2()",
+    "System.Void Tests.Instruments.Converts.TC_conv_u8::float_2()"
+  ],
+  "upstreamIgnored": [
+    "System.Void Tests.Intrinsic.TC_Syste_Span::GetItem()"
+  ],
+  "defaultDenied": [
+    "System.Void CorlibTests.InternalCall.TC_System_Console::WindowWidth_ReadWithoutThrow()",
+    "System.Void CorlibTests.InternalCall.TC_System_Environment::GetOSVersionString_NotEmpty()",
+    "System.Void CorlibTests.InternalCall.TC_System_Environment::GetPageSize_4096()",
+    "System.Void CorlibTests.InternalCall.TC_System_Environment::GetPlatform_Unix()",
+    "System.Void CorlibTests.InternalCall.TC_System_Environment::GetProcessorCount_Positive()",
+    "System.Void CorlibTests.InternalCall.TC_System_Environment::GetUserName_NotEmpty()",
+    "System.Void CorlibTests.InternalCall.TC_System_Environment::Is64BitOperatingSystem_True()",
+    "System.Void CorlibTests.InternalCall.TC_System_Environment::MachineName_NotEmpty()",
+    "System.Void CorlibTests.InternalCall.TC_System_GC::Collect1()",
+    "System.Void CorlibTests.InternalCall.TC_System_IO_MonoIO::FileStream_ReadWriteRoundTrip()",
+    "System.Void CorlibTests.InternalCall.TC_System_IO_MonoIO::GetCurrentDirectory_ReturnsNonEmpty()",
+    "System.Void CorlibTests.InternalCall.TC_System_IO_MonoIO::RemapPath_NoChangeForSimplePath()",
+    "System.Void CorlibTests.InternalCall.TC_System_Runtime_InteropServices_RuntimeInformation::GetRuntimeArchitecture_ReturnsWasm32()"
+  ],
+  "defaultBudget": [
+    "System.Void Tests.Bugs.LoopCallInvoke::Crash()"
+  ]
+}

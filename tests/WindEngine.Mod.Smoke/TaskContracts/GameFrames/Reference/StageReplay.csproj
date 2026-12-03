@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../../../../src/mod/WindEngine.Mod/WindEngine.Mod.csproj" />
+        <ProjectReference Include="../../../GuestDependencyDispatch/Guest/Guest.csproj" ReferenceOutputAssembly="false" OutputItemType="DispatchGuest" />
+        <ProjectReference Include="../../Combinators/TestGuest/CombinatorGuest.csproj" ReferenceOutputAssembly="false" OutputItemType="CombinatorGuest" />
+        <ProjectReference Include="../../CompletionSources/Guest/Guest.csproj" ReferenceOutputAssembly="false" OutputItemType="CompletionGuest" />
+        <ProjectReference Include="../../../ReadOnlyCollections/Guest/Guest.csproj" ReferenceOutputAssembly="false" OutputItemType="ReadOnlyGuest" />
+    </ItemGroup>
+    <Target Name="CollectReplayInputs" AfterTargets="Build">
+        <Copy SourceFiles="@(DispatchGuest);@(DispatchGuest->'%(RootDir)%(Directory)PrivateRules.dll')" DestinationFolder="$(TargetDir)fixtures/dispatch" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="@(CombinatorGuest)" DestinationFolder="$(TargetDir)fixtures/combinators" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="@(CompletionGuest)" DestinationFolder="$(TargetDir)fixtures/completion" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="@(ReadOnlyGuest)" DestinationFolder="$(TargetDir)fixtures/read-only" SkipUnchangedFiles="true" />
+    </Target>
+</Project>

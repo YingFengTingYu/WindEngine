@@ -1,0 +1,67 @@
+{
+  "leanClrRevision": "9a8ce810b75da72cc0c0e55c2c21480f9287c64c",
+  "nkgRevision": "45c5ee75fec8dbeddaf2c617f7fcdecd90aa0329",
+  "odinRevision": "3fcb31b9f75247404967c829c905dd8784d678db",
+  "runtime": "10.0.15",
+  "os": "Microsoft Windows 10.0.26200",
+  "architecture": "X64",
+  "maximumInstructions": 5000000,
+  "maximumSeconds": 5,
+  "cases": 153,
+  "totals": {
+    "both-fail": 2,
+    "both-pass": 139,
+    "reference-diff": 10,
+    "vm-gap": 1,
+    "vm-only-pass": 1
+  },
+  "suites": {
+    "ApiContracts": {
+      "both-pass": 4,
+      "reference-diff": 1,
+      "vm-only-pass": 1
+    },
+    "EngineContracts": {
+      "both-pass": 1
+    },
+    "GcContracts": {
+      "both-pass": 15
+    },
+    "GlobalizationContracts": {
+      "both-pass": 2,
+      "reference-diff": 1
+    },
+    "LegacySpan": {
+      "both-pass": 1
+    },
+    "NkgSmoke": {
+      "both-fail": 2,
+      "both-pass": 41,
+      "reference-diff": 2,
+      "vm-gap": 1
+    },
+    "Smoke": {
+      "both-pass": 75,
+      "reference-diff": 6
+    }
+  },
+  "guestSha256": {
+    "ApiContracts": "913367AF5CF6BC079C5ED704A2CBAA147ABC7674F54D37925AA599A46CE02A43",
+    "EngineContracts": "AC8BFFCCF6050FE230489E33225E81BC117CBBE9538506ED399EF4B2F6F90B90",
+    "GcContracts": "89655F5F329D471CBE9B31030BE312B3EA25D2B34A453A341761B97E7ECF29F5",
+    "GlobalizationContracts": "F45643766DFFB711E2F0C9CEFDDB3C430D40B1B3EB96E5CF17A1906861839C0A",
+    "LegacySpan": "628A4D7064847237E15D71BF8C4BC0770C25AABC5B54EBF47C51C417DC66F126",
+    "NkgSmoke": "618CAF9D9470F1F8197CA540E15A2417B0C04B9EB5D4126337BA37F4C971A4F5",
+    "Smoke": "E44C87DB014859752E77953F960CEA1BEE629D677F2EFE5FAEB6C85100D1F772"
+  },
+  "dependencySha256": {
+    "NKGGameFramework.dll": "1B243EC241AB4A54A2B0B3AB88168E3762AE5F83B1E826452A79171556B74199",
+    "NKGGameFramework.Sampler.dll": "06441629C0B2B34D14A1AA93CC7DDD906A6F82D2677ED73625A1D55070804CD8",
+    "NKGGameFramework.Hosting.dll": "15BD39624D9D0DA2798443580276D64E2D1666D2AFFAA73AB87A9B0A0FDC2081",
+    "NKGGameFramework.Diagnostics.dll": "936288CF78C60158EBF1539B0DBE82CA1401A7FB084624AC5B56D097AA204E89",
+    "NKGGameFramework.Adapter.Godot.dll": "81373AA05EABF88FDDCE51B63C1F641308E13E3CE50BE41AEBDE89AE4CB3F14F",
+    "NKGGameFramework.GodotPlaneSample.dll": "360445D97FFF6D13C049DD3CA04C3BCD077B99496ECF67A718D991A92813D4BE",
+    "OdinSerializer.dll": "AD5FE130925515D316E59B116D4C470D863D83507FAF2BA5165F4FDAF8CC60EE",
+    "UniTask.dll": "589B053EB2402A2CEDDCE6F9AB4CE48556EA604ADF20FC37493521EBF0BB0F18"
+  }
+}

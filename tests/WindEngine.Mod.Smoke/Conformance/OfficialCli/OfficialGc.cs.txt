@@ -1,0 +1,39 @@
+using System.Text.Json;
+using Mono.Cecil;
+
+internal static partial class Comparison
+{
+    private static int RunGcSuite(string assemblyPath, string leanrun, string mono, string destination)
+    {
+        var dll = Path.GetFullPath(assemblyPath);
+        var executable = Path.GetFullPath(leanrun);
+        var bcl = Path.GetFullPath(mono);
+        var source = Path.GetDirectoryName(dll)!;
+        var output = Directory.CreateDirectory(destination).FullName;
+        using var upstream = AssemblyDefinition.ReadAssembly(dll);
+        if (upstream.Name.Name != "GcTests") throw new ArgumentException("Expected the original GcTests assembly.");
+        var methods = upstream.MainModule.GetTypes().SelectMany(t => t.Methods)
+            .Where(m => m.CustomAttributes.Any(a => a.AttributeType.FullName == "UnitTestAttribute"))
+            .OrderBy(m => m.FullName, StringComparer.Ordinal).ToArray();
+        if (methods.Length == 0) throw new InvalidDataException("No GC tests found.");
+        using var journal = File.CreateText(Path.Combine(output, "cases.jsonl"));
+        var counts = new Dictionary<string, int>();
+        foreach (var method in methods)
+        {
+            var work = Directory.CreateDirectory(Path.Combine(output, "workers", method.MetadataToken.ToInt32().ToString("X8"))).FullName;
+            WriteAdapter(method, Path.Combine(work, "LeanAdapter.dll"), wind: false);
+            var official = Launch(executable, ["-l", work, "-l", source, "-l", bcl, "-e", "Entry::Run", "LeanAdapter"],
+                work, "leanrun", false);
+            journal.WriteLine(JsonSerializer.Serialize(new { Name = method.FullName, Official = official }));
+            journal.Flush();
+            counts[official.Status] = counts.GetValueOrDefault(official.Status) + 1;
+        }
+        var hashes = Directory.GetFiles(source, "*.dll").ToDictionary(p => Path.GetFileName(p)!, Hash);
+        File.WriteAllText(Path.Combine(output, "summary.json"), JsonSerializer.Serialize(new {
+            revision = Revision, suite = upstream.Name.Name, assemblySha256 = hashes, leanrunSha256 = Hash(executable),
+            monoMscorlibSha256 = Hash(Path.Combine(bcl, "mscorlib.dll")), total = methods.Length, summary = counts
+        }, new JsonSerializerOptions { WriteIndented = true }));
+        Console.WriteLine($"GcTests: {methods.Length} official runs, {JsonSerializer.Serialize(counts)}.");
+        return 0;
+    }
+}

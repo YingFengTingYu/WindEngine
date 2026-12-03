@@ -1,0 +1,5 @@
+Mixed tuple | 16 | 11 at 8 | 12 at 0 | 13 at 9
+Nested tuple | 24 | 31 at 0 | 32 at 16 | 33 at 8 | 34 at 1
+Eight-element tuple | 40 | 51 at 24 | 52 at 0 | 53 at 25 | 54 at 8 | 55 at 26 | 56 at 16 | 57 at 27 | 58 at 32
+DateTimeOffset | 16 | 60 at 0 | 26 at 9 | 113 at 10 | 24 at 11 | 2 at 12
+Nested DateTimeOffset | 32 | 11 at 0 | 60 at 8 | 26 at 17 | 113 at 18 | 24 at 19 | 2 at 20 | 77 at 24

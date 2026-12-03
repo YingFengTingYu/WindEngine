@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Discovery.cs" />
+    <Compile Include="CatalogQuery.cs" />
+    <ProjectReference Include="../../../src/mod/WindEngine.Mod/WindEngine.Mod.csproj" Condition="'$(ModPackageVersion)' == ''" />
+    <PackageReference Include="WindEngine.Mod" Version="$(ModPackageVersion)" Condition="'$(ModPackageVersion)' != ''" />
+    <Compile Include="TypeLoadCases.cs" />
+  </ItemGroup>
+</Project>

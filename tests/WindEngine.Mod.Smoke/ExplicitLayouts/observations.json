@@ -1,0 +1,57 @@
+{
+  "upstreamSourceSha256": "344A7882DF24079F6BE903340E07E44DF971F94AA13465BCB266250492CB75C4",
+  "fixtureSha256": "AEC8BFE7CDDE04356BA2D9DD3102C3FC492F20FB7AB152CFF4526EDE6C4F5DFB",
+  "guestSha256": "11B56C485140003F5E4390852E74A8866260B94EEEA6423EC21B0B069BAC3C47",
+  "cliSha256": "01F2C2DE95C62DCFFBE91F16E35B2A3C50981FE4FB3C0E6D935EE08616ACD53A",
+  "permissionsSha256": "E56984C7C415F3D06503A8BC30B434269FACD7D172AF6A0287CC677EC1B55583",
+  "desktop": [
+    "NestedRef fields=2",
+    "NestedRef fields=2",
+    "BadAlignedRef TypeLoadException",
+    "BadAlignedRef TypeLoadException",
+    "BadRefOverlap TypeLoadException",
+    "BadRefOverlap TypeLoadException",
+    "BadNestedOverlap TypeLoadException",
+    "BadNestedOverlap TypeLoadException",
+    "DirectAlias fields=2",
+    "NestedAlias fields=3",
+    "ScalarUnion fields=2",
+    "InvalidContainer TypeLoadException",
+    "reference alias=True"
+  ],
+  "upstream": [
+    "NestedRef fields=2",
+    "NestedRef fields=2",
+    "BadAlignedRef TypeLoadException",
+    "BadAlignedRef TypeLoadException",
+    "BadRefOverlap TypeLoadException",
+    "BadRefOverlap TypeLoadException",
+    "BadNestedOverlap TypeLoadException",
+    "BadNestedOverlap TypeLoadException",
+    "DirectAlias fields=2",
+    "NestedAlias fields=3",
+    "ScalarUnion fields=2",
+    "InvalidContainer TypeLoadException",
+    "reference alias=True",
+    "ok!"
+  ],
+  "wind": [
+    "NestedRef fields=2",
+    "NestedRef fields=2",
+    "BadAlignedRef TypeLoadException",
+    "BadAlignedRef TypeLoadException",
+    "BadRefOverlap TypeLoadException",
+    "BadRefOverlap TypeLoadException",
+    "BadNestedOverlap TypeLoadException",
+    "BadNestedOverlap TypeLoadException",
+    "DirectAlias fields=2",
+    "NestedAlias fields=3",
+    "ScalarUnion fields=2",
+    "InvalidContainer TypeLoadException",
+    "reference alias=True"
+  ],
+  "windOffset": [
+    "BadOffsetOverflow TypeLoadException",
+    "BadOffsetOverflow TypeLoadException"
+  ]
+}

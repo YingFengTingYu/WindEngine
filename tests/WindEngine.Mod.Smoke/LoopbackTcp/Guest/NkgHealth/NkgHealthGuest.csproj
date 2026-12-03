@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../../../../src/mod/WindEngine.Mod/WindEngine.Mod.csproj" Condition="'$(ModPackageVersion)' == ''" />
+        <PackageReference Include="WindEngine.Mod" Version="$(ModPackageVersion)" Condition="'$(ModPackageVersion)' != ''" />
+        <Reference Include="NKGGameFramework.Hosting" HintPath="$(NkgFixtureRoot)/NkgDependencies/NKGGameFramework.Hosting.dll" Private="false" />
+    </ItemGroup>
+    <Target Name="CheckNkgFixtureRoot" BeforeTargets="ResolveAssemblyReferences">
+        <Error Condition="!Exists('$(NkgFixtureRoot)/NkgDependencies/NKGGameFramework.Hosting.dll')"
+               Text="Set NkgFixtureRoot to the directory containing the pinned NkgDependencies." />
+    </Target>
+</Project>

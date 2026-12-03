@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+        <AssemblyName>CSharpAwards</AssemblyName>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+        <DefineConstants Condition="'$(UseRewardPool)' == 'true'">$(DefineConstants);REWARD_POOL</DefineConstants>
+        <DefineConstants Condition="'$(UseAwardBinder)' == 'true'">$(DefineConstants);AWARD_BINDER</DefineConstants>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Remove="FrameworkMapReplay.cs" />
+        <Compile Remove="AwardRuleBinder.cs" Condition="'$(UseAwardBinder)' != 'true'" />
+        <ProjectReference Include="../../../../src/mod/WindEngine.Mod/WindEngine.Mod.csproj" Condition="'$(ModPackageVersion)' == ''" />
+        <PackageReference Include="WindEngine.Mod" Version="$(ModPackageVersion)" Condition="'$(ModPackageVersion)' != ''" />
+        <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
+    </ItemGroup>
+</Project>

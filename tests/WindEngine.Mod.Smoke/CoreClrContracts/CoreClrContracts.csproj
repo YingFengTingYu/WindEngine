@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Remove="InlineGuest/**;LegacySpan/**" />
+        <ProjectReference Include="InlineGuest/InlineGuest.csproj" />
+        <ProjectReference Include="../../../src/mod/WindEngine.Mod.DotNet/WindEngine.Mod.DotNet.csproj" Condition="'$(ModPackageVersion)' == ''" />
+        <PackageReference Include="WindEngine.Mod.DotNet" Version="$(ModPackageVersion)" Condition="'$(ModPackageVersion)' != ''" />
+        <Compile Include="../Conformance/ConformanceProbe.cs" Link="ConformanceProbe.cs" />
+    </ItemGroup>
+</Project>

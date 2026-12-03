@@ -1,0 +1,147 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>WindEngine browser contract replay</title>
+<pre id="output">Running the browser contract replay…</pre>
+<script type="module">
+    const report = { userAgent: navigator.userAgent, cases: [] };
+    const verifiedFiles = {};
+
+    async function load(file) {
+        const response = await fetch(file);
+        if (!response.ok) throw Error(file + ': HTTP ' + response.status);
+        return new Uint8Array(await response.arrayBuffer());
+    }
+
+    async function loadPinned({ file, sha256 }) {
+        const bytes = await load('./bundle/' + file);
+        if (await fingerprint(bytes) !== sha256) throw Error(file + ': SHA-256 differs from manifest.');
+        verifiedFiles[file] = sha256;
+        return bytes;
+    }
+
+    async function fingerprint(bytes) {
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        return Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
+    function lines(text) {
+        return text.replace(/\r?\n$/, '').split(/\r?\n/);
+    }
+
+    async function playAwards(player, fixture) {
+        const decoder = new TextDecoder();
+        const scripts = (await Promise.all(fixture.scripts.map(loadPinned))).map(bytes => decoder.decode(bytes));
+        const original = await loadPinned(fixture.original);
+        const privateDependency = await loadPinned(fixture.privateDependency);
+        const guests = Object.fromEntries(await Promise.all(Object.entries(fixture.guests)
+            .map(async ([name, entry]) => [name, await loadPinned(entry)])));
+        const marker = 'PASS WindEngine player Mod game loop';
+        const stages = fixture.frames.map(line => line.split(' award=')[0].trimEnd());
+
+        async function play(needed, action) {
+            const frames = [];
+            player.presentCoinGameFrame = (stage, pixels, width, height) => {
+                if (width <= 0 || height <= 0 || pixels.length !== width * height) throw Error(stage + ': invalid framebuffer.');
+                frames.push({ stage, width, height, hash: fingerprint(new Int32Array(pixels)) });
+            };
+            try {
+                const actual = lines(action());
+                const observations = await Promise.all(frames.map(async ({stage, width, height, hash}) =>
+                    ({ stage, width, height, pixelsSha256: await hash })));
+                return { actual, observations, matched: JSON.stringify(actual) === JSON.stringify(needed) &&
+                    JSON.stringify(observations.map(frame => frame.stage)) === JSON.stringify(stages) };
+            } catch (error) {
+                return { matched: false, observedStages: frames.map(frame => frame.stage), error: error.stack || String(error) };
+            }
+        }
+
+        const baseline = await play([...fixture.frames, marker], () => player.runCoinGame(...scripts, original, privateDependency));
+        const replays = [];
+        for (const {initial, replacement, awardCalls} of fixture.replays) {
+            const expected = fixture.frames.flatMap(line => {
+                if (line.startsWith('+ C# DLL ')) return [awardCalls[0], line];
+                if (line.startsWith('Reload Lua ')) return [awardCalls[1], line];
+                if (line.startsWith('Unload JavaScript ')) return [awardCalls[2], line];
+                return [line];
+            });
+            const replay = await play([...expected, marker], () =>
+                player.runDelegateCoinGame(...scripts, guests[initial], guests[replacement], privateDependency));
+            const framebuffersMatched = !!replay.observations &&
+                JSON.stringify(replay.observations) === JSON.stringify(baseline.observations);
+            replays.push({ initial, replacement, guestSha256: fixture.guests[initial].sha256,
+                replacementGuestSha256: fixture.guests[replacement].sha256, ...replay, framebuffersMatched });
+        }
+        return { baseline, replays, sha256: { original: fixture.original.sha256, privateDependency: fixture.privateDependency.sha256,
+            scripts: fixture.scripts.map(script => script.sha256), desktopReference: fixture.desktopComparisonSha256 },
+            matched: baseline.matched && replays.every(replay => replay.matched && replay.framebuffersMatched) };
+    }
+
+    try {
+        report.browserBrands = (await navigator.userAgentData?.getHighEntropyValues(['fullVersionList']))?.fullVersionList;
+        const decoder = new TextDecoder();
+        const manifest = JSON.parse(decoder.decode(await load('./bundle/manifest.json')));
+        const { default: bootsharp, WebModProbe: player } = await import('../runtime/index.mjs');
+        const runtime = await bootsharp.boot(new URL('../runtime/wasm', location.href).href);
+        runtime.Module.FS.mkdirTree('/wind-assets');
+        runtime.Module.FS.writeFile('/wind-assets/engine.catalog', await load('../wind/wind-assets/engine.catalog'));
+        if (manifest.linkedGameplay) {
+            report.playerInfo = player.getLinkedGamePlayerInfo();
+            report.assemblyInformationalVersion = report.playerInfo.split(' ')[2];
+        } else {
+            report.assemblyInformationalVersion = player.getDelegatePlayerVersion();
+        }
+        report.booted = bootsharp.getStatus() === bootsharp.BootStatus.Booted;
+        for (const {suite, selector, targetFramework, desktopRuntime, guest, adapter, expected, dependency, profile} of manifest.cases) {
+            const row = { suite, selector, targetFramework, desktopRuntime, guestSha256: guest.sha256,
+                adapterSha256: adapter.sha256, expectedSha256: expected.sha256 };
+            report.cases.push(row);
+            try {
+                const [fixture, callback, reference] = await Promise.all([loadPinned(guest), loadPinned(adapter), loadPinned(expected)]);
+                row.expected = lines(decoder.decode(reference));
+                let output;
+                if (dependency) {
+                    const privateDll = await loadPinned(dependency);
+                    row.dependencySha256 = dependency.sha256;
+                    if (!player.runFrameworkMapWithDependency) {
+                        row.entry = 'WebModProbe.runConformance';
+                        player.runConformance(callback, fixture, privateDll);
+                        row.outcome = 'returned-without-stdout';
+                        row.matched = false;
+                        continue;
+                    }
+                    row.entry = 'WebModProbe.runFrameworkMapWithDependency';
+                    output = player.runFrameworkMapWithDependency(callback, fixture, decoder.decode(reference),
+                        dependency.file.split('/').at(-1), privateDll);
+                } else if (profile === 'gc' && player.runFrameworkMapWithGarbageCollection) {
+                    row.entry = 'WebModProbe.runFrameworkMapWithGarbageCollection';
+                    output = player.runFrameworkMapWithGarbageCollection(callback, fixture, decoder.decode(reference));
+                } else {
+                    row.entry = 'WebModProbe.runFrameworkMap';
+                    output = player.runFrameworkMap(callback, fixture, decoder.decode(reference));
+                }
+                row.actual = lines(output);
+                row.marker = row.actual.pop();
+                const marker = 'PASS framework interface maps matched ' + row.expected.length + ' lines from the desktop CLR.';
+                row.matched = row.marker === marker &&
+                    JSON.stringify(row.expected) === JSON.stringify(row.actual);
+            } catch (reason) {
+                row.error = reason.stack || String(reason);
+                row.matched = false;
+            }
+        }
+        if (manifest.gameplay) report.gameplay = await playAwards(player, manifest.gameplay);
+        if (manifest.linkedGameplay) {
+            const { playLinkedGame } = await import('../LinkedGameplay/linked-game.mjs');
+            report.linkedGameplay = await playLinkedGame(player, manifest.linkedGameplay, loadPinned, fingerprint);
+            report.verifiedFiles = verifiedFiles;
+        }
+    } catch (reason) {
+        report.error = reason.stack || String(reason);
+    }
+    document.getElementById('output').textContent = report.linkedGameplay ? report.linkedGameplay.replays.map(replay =>
+        replay.initial + ' → ' + replay.replacement + '\n' + (replay.log?.join('\n') ?? replay.error)).join('\n\n')
+        : JSON.stringify(report, null, 2);
+    if (location.pathname === '/replay/replay.html' || new URLSearchParams(location.search).has('report')) {
+        await fetch('./result', { method: 'POST', body: JSON.stringify(report) });
+    }
+</script>

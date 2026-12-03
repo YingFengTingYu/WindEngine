@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>WindEngine browser mod smoke test</title>
+<pre id="output">Starting the WebAssembly player…</pre>
+<canvas id="coin-game-frames" aria-label="WindEngine CoinGame framebuffer at each mod stage"
+    style="width: 30rem; max-width: 100%; image-rendering: pixelated" hidden></canvas>
+<canvas id="delegate-frames-net10.0" aria-label="CoinGame replacing the .NET 10 delegate mod with the .NET 11 delegate mod"
+    style="width: 30rem; max-width: 100%; image-rendering: pixelated" hidden></canvas>
+<canvas id="delegate-frames-net11.0" aria-label="CoinGame replacing the .NET 11 delegate mod with the .NET 10 delegate mod"
+    style="width: 30rem; max-width: 100%; image-rendering: pixelated" hidden></canvas>
+<canvas id="runtime-async-off" aria-label="GameFrames with runtime async disabled"
+    style="width: 30rem; max-width: 100%; image-rendering: pixelated" hidden></canvas>
+<canvas id="runtime-async-on" aria-label="GameFrames with runtime async enabled"
+    style="width: 30rem; max-width: 100%; image-rendering: pixelated" hidden></canvas>
+<script type="module">
+    const output = document.getElementById('output');
+    const canvas = document.getElementById('coin-game-frames');
+    const messages = [];
+    const logError = console.error.bind(console);
+    console.error = (...args) => {
+        messages.push(args.join(' '));
+        logError(...args);
+    };
+
+    function drawCoinGameFrames(canvas, frames, frameCount, frameX = 164) {
+        if (frames.length !== frameCount) throw Error('Expected ' + frameCount + ' WindEngine game frames, received ' + frames.length);
+        const rowHeight = frames[0].image.height + 8;
+        canvas.width = frameX + frames[0].image.width + 8;
+        canvas.height = frames.length * rowHeight;
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        context.fillStyle = '#101820';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = '#e3e8ed';
+        context.font = '12px monospace';
+        context.textBaseline = 'middle';
+        for (const [index, { stage, image }] of frames.entries()) {
+            const frameY = index * rowHeight + 4;
+            context.fillText(stage, 8, frameY + image.height / 2);
+            context.putImageData(image, frameX, frameY);
+            const actual = context.getImageData(frameX, frameY, image.width, image.height).data;
+            if (!actual.every((channel, i) => channel === image.data[i])) {
+                throw Error(stage + ': browser canvas pixels differ from the WindEngine framebuffer.');
+            }
+        }
+        canvas.hidden = false;
+        return canvas.toDataURL('image/png').slice('data:image/png;base64,'.length);
+    }
+
+    function captureFrame(frames) {
+        return (stage, pixels, width, height) => {
+            if (pixels.length !== width * height) throw Error(stage + ': invalid WindEngine framebuffer size.');
+            const image = new ImageData(width, height);
+            for (let i = 0, byte = 0; i < pixels.length; i++, byte += 4) {
+                const argb = pixels[i];
+                image.data[byte] = (argb >>> 16) & 255;
+                image.data[byte + 1] = (argb >>> 8) & 255;
+                image.data[byte + 2] = argb & 255;
+                image.data[byte + 3] = argb >>> 24;
+            }
+            frames.push({ stage, image });
+        };
+    }
+
+    try {
+        const { default: bootsharp, WebModProbe } = await import('./runtime/index.mjs');
+        const runtime = await bootsharp.boot(new URL('./runtime/wasm', location.href).href);
+        const load = file => fetchMod(file, file.endsWith('.dll'));
+        async function fetchMod(file, binary = false) {
+            const response = await fetch('./mods/' + file);
+            if (!response.ok) throw Error(file + ': HTTP ' + response.status);
+            return binary ? new Uint8Array(await response.arrayBuffer()) : response.text();
+        }
+        const data = await Promise.all(['bonus.lua', 'double.js', 'CSharpAwards.dll',
+            'MathNet.Numerics.dll', 'VisualBasicAwards.dll'].map(load));
+        const broken = "hook('score.award.v1', function() proceed(); error('broken Lua callback') end)";
+        let failed = false;
+        try { WebModProbe.run(broken, ...data.slice(1)); } catch { failed = true; }
+        if (!failed) throw Error('The broken Lua callback did not fail.');
+        output.textContent = WebModProbe.run(...data);
+        output.textContent += 'Recovered after Lua callback failure\n';
+        // App mounts the engine catalog during construction. The headless host reads it from the WASM file system.
+        const catalog = await fetch('./wind/wind-assets/engine.catalog');
+        if (!catalog.ok) throw Error('Engine catalog returned HTTP ' + catalog.status);
+        const catalogBytes = new Uint8Array(await catalog.arrayBuffer());
+        const fs = runtime.Module.FS;
+        const catalogPath = '/wind-assets/engine.catalog';
+        fs.mkdirTree('/wind-assets');
+        fs.writeFile(catalogPath, catalogBytes);
+        if (!catalogBytes.length || fs.stat(catalogPath).size !== catalogBytes.length) {
+            throw Error('Incomplete WindEngine asset catalog in the WASM file system.');
+        }
+        const gameScripts = await Promise.all(['game/bonus.lua', 'game/bonus-v2.lua', 'game/round.js',
+            'game/ungranted.js'].map(load));
+        const [, , csharpAwards, mathNet] = data;
+        const frames = [];
+        WebModProbe.presentCoinGameFrame = captureFrame(frames);
+        const coinGame = WebModProbe.runCoinGame(...gameScripts, csharpAwards, mathNet);
+        output.textContent += coinGame;
+        const coinGameFrames = drawCoinGameFrames(canvas, frames, 11);
+        output.textContent += 'Browser canvas RGBA readback = ' + frames.length + ' WindEngine frames\n';
+        const imported = WebModProbe.runImports(await load('NativeImports.dll'));
+        if (imported !== 25) throw Error('Unexpected registered import result ' + imported);
+        output.textContent += 'Registered P/Invoke and internal call = ' + imported + '\n';
+        const profile = await Promise.all(['LibraryProfileGuest.dll', 'ImmutableRules.dll', 'System.Collections.Immutable.dll'].map(load));
+        const fromLibrary = WebModProbe.runLibraries(...profile);
+        if (fromLibrary !== 52) throw Error('Unexpected immutable stack result ' + fromLibrary);
+        output.textContent += 'Game-supplied System.Collections.Immutable = ' + fromLibrary + '\n';
+        const cases = JSON.parse(await load('clr-results.json'));
+        const ids = Int32Array.from(cases, test => test.id);
+        const actual = WebModProbe.runSemantics(await load('VmSemantics.dll'), ids);
+        if (cases.length === 0 || actual.length !== cases.length) throw Error('Incomplete CLR/WASM results.');
+        for (let i = 0; i < cases.length; i++) {
+            const { name, expected } = cases[i];
+            if (actual[i] !== expected) throw Error(name + ': CLR ' + expected + ', WASM ' + actual[i]);
+            output.textContent += name + ' = ' + actual[i] + ' (CLR and WASM)\n';
+        }
+        const [core, common, manifest] = await Promise.all(['CoreTests.dll', 'Common.dll', 'leanclr-cases.json'].map(load));
+        const leanCases = Object.entries(JSON.parse(manifest));
+        if (leanCases.length === 0) throw Error('No LeanCLR tests staged.');
+        for (const [name, adapter] of leanCases) {
+            try { WebModProbe.runConformance(Uint8Array.from(atob(adapter), ch => ch.charCodeAt(0)), core, common); }
+            catch (error) { throw Error(name + ': ' + error); }
+        }
+        output.textContent += 'LeanCLR CoreTests = ' + leanCases.length + ' (CLR and WASM)\n';
+        if (new URLSearchParams(location.search).has('mono')) {
+            const [cases, common] = await Promise.all(['mono/cases.tsv', 'mono/Common.dll'].map(load));
+            const failures = [];
+            for (const suite of ['CoreTests', 'CorlibTests', 'GcTests']) {
+                try {
+                    const passed = WebModProbe.runMonoContracts(suite, cases, await load('mono/' + suite + '.dll'), common);
+                    output.textContent += 'External Mono ' + suite + ': ' + passed + '/' + passed + ' passed.\n';
+                } catch (error) { failures.push(suite + ': ' + error); }
+            }
+            if (failures.length) throw Error(failures.join('\n'));
+        }
+        if (new URLSearchParams(location.search).has('standalone')) {
+            const manifest = await load('standalone/cases.tsv');
+            const rows = manifest.trimEnd().split(/\r?\n/).map(line => line.split('\t'));
+            const names = ['ReflectionMetadataTests.dll', 'StructMarshalTests.dll', 'AssemblyStreamTests.dll', 'StreamFixture.dll'];
+            const images = await Promise.all(names.map(async (name, index) => {
+                const bytes = await load('standalone/' + name);
+                const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+                const hash = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+                const row = rows[index];
+                if (row?.length !== 3 || row[0] !== 'image' || row[1] !== name || row[2] !== hash)
+                    throw Error('Standalone image digest mismatch: ' + name);
+                return bytes;
+            }));
+            output.textContent += WebModProbe.runStandaloneContracts(manifest, ...images) + '\n';
+        }
+        if (new URLSearchParams(location.search).has('coreclr')) {
+            const manifest = await load('coreclr/cases.tsv');
+            for (const suite of ['GcContracts', 'Smoke', 'NkgSmoke']) {
+                const assembly = await load('coreclr/ManagedNet10.' + suite + '.dll');
+                let passed;
+                if (suite === 'NkgSmoke') {
+                    const hashes = new Map((await load('coreclr/odin.sha256')).trim().split(/\r?\n/).map(line => line.split(' ').reverse()));
+                    const libraries = await Promise.all(['NKGGameFramework.dll', 'OdinSerializer.dll', 'UniTask.dll',
+                        'NKGGameFramework.Sampler.dll', 'NKGGameFramework.Hosting.dll', 'NKGGameFramework.Diagnostics.dll'].map(async file => {
+                        const bytes = await load('coreclr/' + file);
+                        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+                        const hash = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+                        if (hash !== hashes.get(file)) throw Error('External workload hash mismatch: ' + file);
+                        return bytes;
+                    }));
+                    passed = WebModProbe.runNkgContracts(manifest, assembly, ...libraries);
+                } else {
+                    passed = WebModProbe.runCoreClrContracts(suite, manifest, assembly);
+                }
+                output.textContent += 'External .NET 10 ' + suite + ': ' + passed + '/' + passed + ' passed.\n';
+            }
+        }
+        let runtimeAsync;
+        let delegateReplay;
+        if (new URLSearchParams(location.search).has('runtime-async')) {
+            const { runRuntimeAsyncChecks } = await import('./runtime-async.mjs');
+            runtimeAsync = await runRuntimeAsyncChecks(WebModProbe, fs, fetchMod, captureFrame, drawCoinGameFrames,
+                line => { output.textContent += line; });
+        }
+        if (new URLSearchParams(location.search).has('delegate-replay')) {
+            const { runDelegateChecks } = await import('./delegate-replay.mjs');
+            delegateReplay = await runDelegateChecks(WebModProbe, fetchMod, gameScripts, mathNet, { frames, log: coinGame },
+                captureFrame, drawCoinGameFrames, line => { output.textContent += line; });
+        }
+        await fetch('/result', { method: 'POST', body: JSON.stringify({
+            passed: !runtimeAsync?.bclError && (delegateReplay?.passed ?? true),
+            log: output.textContent, coinGameFrames, runtimeAsync, delegateReplay
+        }) });
+    } catch (error) {
+        output.textContent += '\n' + [error.stack || String(error), ...messages.slice(-8)].join('\n');
+        await fetch('/result', { method: 'POST', body: JSON.stringify({ passed: false, log: output.textContent }) });
+    }
+</script>
+</html>

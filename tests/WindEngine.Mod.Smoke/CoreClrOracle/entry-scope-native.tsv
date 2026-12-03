@@ -1,0 +1,112 @@
+# upstream	9a8ce810b75da72cc0c0e55c2c21480f9287c64c
+# sdk	0.0.0-local.gaea9d9fc83a645ef8a7693e3a741e17f
+# profile	default
+# guest.Smoke	E44C87DB014859752E77953F960CEA1BEE629D677F2EFE5FAEB6C85100D1F772
+# guest.GcContracts	89655F5F329D471CBE9B31030BE312B3EA25D2B34A453A341761B97E7ECF29F5
+# guest.ApiContracts	913367AF5CF6BC079C5ED704A2CBAA147ABC7674F54D37925AA599A46CE02A43
+# image.win-x64	BDA3D554C4FD353FEB07CC038F55E73DF2715792ABBF0C264F398151CB09A3EE
+# receipt.win-x64	9A07B866CB204EC6DD25ED6281BF6485AEB345209DA5CB4282C7308BCFAD9644
+# image.win-x86	6278A712F71216EB95F8D3E4C82B251E6F23ECA0405E07C2BAE9028379DD6F11
+# receipt.win-x86	F5789E661804B7F135269D810222537C73B82B15870402680CA1EF5A91501100
+# image.browser-wasm	89010C1A7F43B935A6A4746CD790775318DF3DBB61680B32C8640AFBA887896D
+# receipt.browser-wasm	A031F88C760F6655AF34169B3C32E41482BD6E2BD04D3D576237BE369C76669B
+# adapterSet	A926F212E4608F4248412982A768BB788F432C4FB6EF5E902A3D48DE4D0D94AB
+suite	method	sourceLine	win-x64	win-x86	browser-wasm
+Smoke	TestBasics	210	passed	passed	passed
+Smoke	TestPairArithmetic	216	passed	passed	passed
+Smoke	TestBoxingMetadata	222	passed	passed	passed
+Smoke	TestBoxOnly	229	passed	passed	passed
+Smoke	TestBoxGetTypeOnly	236	passed	passed	passed
+Smoke	TestBoxGetTypeNoCompare	243	passed	passed	passed
+Smoke	TestTypeOfNoCompare	250	passed	passed	passed
+Smoke	TestTypeOfKeepAlive	255	passed	passed	passed
+Smoke	TestTypeOfNameOnly	261	passed	passed	passed
+Smoke	TestBoxGetTypeNameOnly	266	passed	passed	passed
+Smoke	TestGenericsDelegatesAndExceptions	273	passed	passed	passed
+Smoke	TestPayloadCtorOnly	290	passed	passed	passed
+Smoke	TestStaticDelegateCreateOnly	296	passed	passed	passed
+Smoke	TestStaticDelegateInvokeOnly	302	passed	passed	passed
+Smoke	TestExceptionCtorOnly	308	passed	passed	passed
+Smoke	TestExceptionNewOnly	314	passed	passed	passed
+Smoke	TestExceptionMessageNewOnly	320	passed	passed	passed
+Smoke	TestExceptionMessageReadOnly	326	passed	passed	passed
+Smoke	TestStringContainsOrdinalOnly	332	passed	passed	passed
+Smoke	TestThrowCatchOnly	337	passed	passed	passed
+Smoke	TestNestedThrowCatchOnly	349	passed	passed	passed
+Smoke	TestTargetInvocationCtorOnly	361	passed	passed	passed
+Smoke	TestTargetInvocationMessageCtorOnly	368	passed	passed	passed
+Smoke	TestTargetInvocationInnerReadOnly	375	passed	passed	passed
+Smoke	TestThrowTargetInvocationCatchOnly	382	passed	passed	passed
+Smoke	TestExceptionFilterControlFlow	394	passed	passed	passed
+Smoke	TestExceptionFilterOnly	413	passed	passed	passed
+Smoke	TestReflection	426	assertion-failed	assertion-failed	browser-failed
+Smoke	TestAssemblyFullNameOnly	448	passed	passed	passed
+Smoke	TestStructLayoutAttributeOnly	454	assertion-failed	assertion-failed	browser-failed
+Smoke	TestResolveUserStringOnly	468	passed	passed	passed
+Smoke	TestModuleVersionIdOnly	493	passed	passed	passed
+Smoke	TestParameterDefaultValueOnly	498	passed	passed	passed
+Smoke	TestFieldRawConstantValueOnly	515	passed	passed	passed
+Smoke	TestReflectionInvokeMethodOnly	526	passed	passed	passed
+Smoke	TestCustomAttributeDataOnly	548	passed	passed	passed
+Smoke	TestCustomAttributeDataBlobShapesOnly	654	passed	passed	passed
+Smoke	TestReflectionTypeOnly	750	passed	passed	passed
+Smoke	TestReflectionAttributeOnly	756	passed	passed	passed
+Smoke	TestReflectionAttributeNameOnly	763	passed	passed	passed
+Smoke	TestAttributeCtorOnly	770	passed	passed	passed
+Smoke	TestAttributeSubclassOnly	776	passed	passed	passed
+Smoke	TestTypeEqualityOnly	781	passed	passed	passed
+Smoke	TestAttributeBaseTypeOnly	786	passed	passed	passed
+Smoke	TestAttributeBaseTypeCompareOnly	791	passed	passed	passed
+Smoke	TestReflectionAttributeArrayOnly	796	passed	passed	passed
+Smoke	TestReflectionFieldLookupOnly	803	passed	passed	passed
+Smoke	TestReflectionFieldValueOnly	810	passed	passed	passed
+Smoke	TestSpan	818	passed	passed	passed
+Smoke	TestSpanStackalloc	826	passed	passed	passed
+Smoke	TestSpanStackallocInitializer	833	passed	passed	passed
+Smoke	TestSpanBoolStackalloc	840	passed	passed	passed
+Smoke	TestInlineArrayStructLayout	853	passed	passed	passed
+Smoke	TestStaticInterfaceDispatch	866	passed	passed	passed
+Smoke	TestHardwareFallbackAndUtf8Count	877	passed	passed	passed
+Smoke	TestPrepareMethodDoesNotExecute	889	passed	passed	passed
+Smoke	TestRuntimeTypeHandleViews	900	passed	passed	passed
+Smoke	TestInlineArrayValueAndReferenceLayouts	908	passed	passed	passed
+Smoke	TestTypedReferenceRoundTrip	921	passed	passed	passed
+Smoke	TestRuntimeHelpers	933	passed	passed	passed
+Smoke	TestCommandLineArrayOnly	949	passed	passed	passed
+Smoke	TestCommandLineStringOnly	954	passed	passed	passed
+Smoke	TestCommandLineContainsOnly	959	passed	passed	passed
+Smoke	TestCommandLineCopies	964	passed	passed	passed
+Smoke	TestUnsupportedNativeEntry	976	profile-denied	profile-denied	browser-failed
+Smoke	TestCommandLineArguments	983	assertion-failed	assertion-failed	browser-failed
+Smoke	TestThreadingSubset	990	passed	passed	passed
+Smoke	TestCurrentThreadOnly	998	passed	passed	passed
+Smoke	TestTaskFromResultOnly	1003	passed	passed	passed
+Smoke	TestTaskFromResultValueOnly	1009	passed	passed	passed
+Smoke	TestReturnsResultAsyncOnly	1014	passed	passed	passed
+Smoke	TestYieldAwaiterOnly	1019	passed	passed	passed
+Smoke	TestAsyncTaskMethodBuilderTaskOnly	1025	passed	passed	passed
+Smoke	TestAsyncTaskMethodBuilderSetResultOnly	1031	passed	passed	passed
+Smoke	TestAsyncNoAwaitCreateOnly	1038	passed	passed	passed
+Smoke	TestAsyncCompletedAwaitCreateOnly	1044	passed	passed	passed
+Smoke	TestAsyncCreateOnly	1050	passed	passed	passed
+GcContracts	TestLiveObject	13	profile-denied	profile-denied	browser-failed
+GcContracts	TestInlineArrayReferences	25	profile-denied	profile-denied	browser-failed
+GcContracts	TestDeadEphemeronCycle	38	profile-denied	profile-denied	browser-failed
+GcContracts	TestLiveEphemeronChain	54	profile-denied	profile-denied	browser-failed
+GcContracts	TestFinalizer	63	profile-denied	profile-denied	browser-failed
+GcContracts	TestInteriorByRef	71	profile-denied	profile-denied	browser-failed
+GcContracts	TestLargeInteriorByRef	87	profile-denied	profile-denied	browser-failed
+GcContracts	TestValueTypeReferences	94	profile-denied	profile-denied	browser-failed
+GcContracts	TestExceptionRoots	108	profile-denied	profile-denied	browser-failed
+GcContracts	TestFinalizerClosure	140	profile-denied	profile-denied	browser-failed
+GcContracts	TestStaticConstructorRoots	154	profile-denied	profile-denied	browser-failed
+GcContracts	TestNestedCatchInFinally	156	passed	passed	passed
+GcContracts	TestThrowAtTryEnd	170	passed	passed	passed
+GcContracts	TestByRefReplacement	185	profile-denied	profile-denied	browser-failed
+GcContracts	TestReflectionArguments	197	profile-denied	profile-denied	browser-failed
+ApiContracts	TestArrayLayout	6	profile-denied	profile-denied	browser-failed
+ApiContracts	TestArrayInterfaces	21	passed	passed	passed
+ApiContracts	TestSpanAndCollections	30	passed	passed	passed
+ApiContracts	TestWorkerThreadRejected	39	passed	passed	passed
+ApiContracts	TestVarargsRejected	51	passed	passed	passed
+ApiContracts	TestStructReturn	62	passed	passed	passed

@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <Nullable>enable</Nullable>
+        <WindEngineVersion Condition="'$(WindEngineVersion)' == ''">$(Version)</WindEngineVersion>
+        <DefineConstants Condition="'$(UseSourceModBackend)' == 'true' or '$(IncludeDelegateReplay)' == 'true'">$(DefineConstants);DELEGATE_REPLAY</DefineConstants>
+        <DefineConstants Condition="'$(IncludeExternalCoreClrContracts)' == 'true'">$(DefineConstants);EXTERNAL_CORECLR_CONTRACTS</DefineConstants>
+        <DefineConstants Condition="'$(IncludeLinkedModuleReplay)' == 'true'">$(DefineConstants);LINKED_MODULE_REPLAY</DefineConstants>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../tests/WindEngine.Testing/WindEngine.Testing.csproj" />
+        <ProjectReference Include="../Hello.Mod/Gameplay/Gameplay.csproj" />
+        <ProjectReference Include="../Hello.Mod/Guests/CSharpAwards/CSharpAwards.csproj" ReferenceOutputAssembly="false" Private="false" OutputItemType="CSharpGuest" GlobalPropertiesToRemove="PublishAot;RuntimeIdentifier;SelfContained;PublishTrimmed;PublishSingleFile;PublishReadyToRun" />
+        <PackageReference Include="WindEngine.Mod.Lua" Version="$(WindEngineVersion)" />
+        <PackageReference Include="WindEngine.Mod.JavaScript" Version="$(WindEngineVersion)" />
+        <PackageReference Include="WindEngine.Mod.DotNet" Version="$(WindEngineVersion)" Condition="'$(UseSourceModBackend)' != 'true'" />
+        <ProjectReference Include="../../src/mod/WindEngine.Mod.DotNet/WindEngine.Mod.DotNet.csproj" Condition="'$(UseSourceModBackend)' == 'true'" />
+        <Compile Include="../Hello.Mod/ModFiles.cs" Link="ModFiles.cs" />
+        <None Include="../Hello.Mod/mods/bonus.lua" Link="mods/bonus.lua" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+        <None Include="../Hello.Mod/Guests/CSharpAwards/MathNet-LICENSE.md" Link="mods/CSharpAwards/MathNet-LICENSE.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+        <None Update="mods/**/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(UseSourceModBackend)' == 'true' or '$(IncludeDelegateReplay)' == 'true' or '$(IncludeExternalCoreClrContracts)' == 'true' or '$(IncludeLinkedModuleReplay)' == 'true'">
+        <Compile Include="../../tests/WindEngine.Mod.Smoke/Conformance/ConformanceProbe.cs" Link="ConformanceProbe.cs" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(IncludeLinkedModuleReplay)' == 'true'">
+        <Compile Include="../../tests/WindEngine.Mod.Smoke/LinkedModules/Windows/LinkedModuleReplay.cs" Link="LinkedModuleReplay.cs" />
+        <Compile Include="../../tests/WindEngine.Mod.Smoke/MemoryViews/Gameplay/ContractReplay.cs" Link="ContractReplay.cs" />
+        <Compile Include="../../tests/WindEngine.Mod.Smoke/MemoryViews/Gameplay/RewardAction.cs" Link="RewardAction.cs" />
+        <Compile Include="../../tests/WindEngine.Mod.Smoke/MemoryViews/Gameplay/RewardReplay.cs" Link="RewardReplay.cs" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(UseSourceModBackend)' == 'true' or '$(IncludeDelegateReplay)' == 'true'">
+        <Compile Include="../../tests/WindEngine.Mod.Smoke/DelegateContracts/Gameplay/FrameworkMapReplay.cs" Link="FrameworkMapReplay.cs" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(IncludeExternalCoreClrContracts)' == 'true'">
+        <Compile Include="../../tests/WindEngine.Mod.Smoke/NativeCoreClrContracts/ExternalCoreClrProbe.cs" Link="ExternalCoreClrProbe.cs" />
+        <EmbeddedResource Include="../../tests/WindEngine.Mod.Smoke/NativeCoreClrContracts/pinned-adapters.tsv" LogicalName="WindEngine.Tests.ExternalCoreClr.tsv" />
+    </ItemGroup>
+    <Target Name="CollectCSharpGuestFiles" DependsOnTargets="ResolveProjectReferences">
+        <ItemGroup>
+            <CSharpGuestFile Include="@(CSharpGuest);@(CSharpGuest-&gt;'%(RootDir)%(Directory)MathNet.Numerics.dll')" />
+        </ItemGroup>
+    </Target>
+    <Target Name="StageCSharpGuest" AfterTargets="Build" DependsOnTargets="CollectCSharpGuestFiles">
+        <Copy SourceFiles="@(CSharpGuestFile)" DestinationFolder="$(TargetDir)mods/CSharpAwards" SkipUnchangedFiles="true">
+            <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+        </Copy>
+    </Target>
+    <Target Name="PublishCSharpGuest" AfterTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="CollectCSharpGuestFiles">
+        <ItemGroup>
+            <ResolvedFileToPublish Include="@(CSharpGuestFile)" RelativePath="mods/CSharpAwards/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" PostprocessAssembly="false" />
+        </ItemGroup>
+    </Target>
+</Project>

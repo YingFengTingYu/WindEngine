@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>WindEngine reflection replay</title>
+<pre id="output">Running the reflection replay…</pre>
+<script type="module">
+    const report = { browser: navigator.userAgent };
+    const consoleErrors = [];
+    const logError = console.error.bind(console);
+    console.error = (...args) => { consoleErrors.push(args.join(' ')); logError(...args); };
+
+    async function load(file, kind = 'text') {
+        const response = await fetch(file);
+        if (!response.ok) throw Error(file + ': HTTP ' + response.status);
+        if (kind === 'bytes') return new Uint8Array(await response.arrayBuffer());
+        if (kind === 'json') return response.json();
+        return response.text();
+    }
+
+    async function digest(bytes) {
+        const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        return Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
+    try {
+        const manifest = await load('./manifest.json', 'json');
+        const { default: bootsharp, WebModProbe } = await import('../runtime/index.mjs');
+        const runtime = await bootsharp.boot(new URL('../runtime/wasm', location.href).href);
+        const [catalog, guest, mathNet, negativeLua, bonus, replacement, round, ungranted] = await Promise.all([
+            load('../wind/wind-assets/engine.catalog', 'bytes'), load('./' + manifest.guest, 'bytes'),
+            load('../mods/MathNet.Numerics.dll', 'bytes'), load('./' + manifest.negativeLua, 'bytes'),
+            load('../mods/game/bonus.lua'), load('../mods/game/bonus-v2.lua'), load('../mods/game/round.js'), load('../mods/game/ungranted.js')
+        ]);
+        report.guestSha256 = await digest(guest);
+        if (report.guestSha256 !== manifest.guestSha256 || await digest(negativeLua) !== manifest.negativeLuaSha256) {
+            throw Error('Downloaded replay assets differ from the manifest.');
+        }
+        runtime.Module.FS.mkdirTree('/wind-assets');
+        runtime.Module.FS.writeFile('/wind-assets/engine.catalog', catalog);
+
+        let frames = [];
+        WebModProbe.presentCoinGameFrame = (stage, pixels, width, height) => {
+            if (width <= 0 || height <= 0 || pixels.length !== width * height) throw Error(stage + ': invalid framebuffer.');
+            frames.push(stage);
+        };
+        report.positive = WebModProbe.runCoinGame(bonus, replacement, round, ungranted, guest, mathNet);
+        report.positiveFrames = frames;
+        const stages = manifest.frames.map(line => line.split(' award=')[0].trimEnd());
+        if (report.positive.trim().replaceAll('\r\n', '\n') !== [...manifest.frames, manifest.passMarker].join('\n') ||
+            frames.join('\n') !== stages.join('\n')) throw Error('Positive game differed from the replay frames.');
+
+        report.semantics = Array.from(WebModProbe.runSemantics(guest, Int32Array.from(manifest.semanticIds)));
+        if (report.semantics.join(',') !== manifest.semanticResults.join(',')) throw Error('Direct reflection probes differed.');
+
+        frames = [];
+        try {
+            WebModProbe.runCoinGame(bonus, new TextDecoder().decode(negativeLua), round, ungranted, guest, mathNet);
+        } catch (error) {
+            report.negative = error.stack || String(error);
+        }
+        report.negativeFrames = frames;
+        if (!report.negative || frames.join('\n') !== stages.slice(0, manifest.negativeFrameCount).join('\n')) {
+            throw Error('The negative hook did not stop on the first Lua replacement frame.');
+        }
+        report.passed = true;
+    } catch (error) {
+        report.error = error.stack || String(error);
+    }
+    report.consoleErrors = consoleErrors;
+    document.getElementById('output').textContent = JSON.stringify(report, null, 2);
+    if (new URL(location.href).searchParams.has('report')) {
+        await fetch('./result', { method: 'POST', body: JSON.stringify(report) });
+    }
+</script>

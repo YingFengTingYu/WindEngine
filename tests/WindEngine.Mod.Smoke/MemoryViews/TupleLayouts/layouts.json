@@ -1,0 +1,80 @@
+{
+  "Arities": {
+    "desktopX64": [
+      "empty size=1 stride=1 offsets=",
+      "arity1 size=2 stride=2 offsets=0",
+      "arity2 size=16 stride=16 offsets=8,0",
+      "arity3 size=16 stride=16 offsets=8,0,9",
+      "arity4 size=16 stride=16 offsets=10,0,11,8",
+      "arity5 size=16 stride=16 offsets=14,0,15,12,8",
+      "arity6 size=24 stride=24 offsets=14,0,15,12,8,16",
+      "arity7 size=24 stride=24 offsets=14,0,15,12,8,16,17",
+      "arity8 size=24 stride=24 offsets=14,0,15,12,8,16,17,18"
+    ],
+    "desktopX86": [
+      "empty size=1 stride=1 offsets=",
+      "arity1 size=2 stride=2 offsets=0",
+      "arity2 size=12 stride=12 offsets=8,0",
+      "arity3 size=12 stride=12 offsets=8,0,9",
+      "arity4 size=12 stride=12 offsets=10,0,11,8",
+      "arity5 size=16 stride=16 offsets=14,0,15,12,8",
+      "arity6 size=20 stride=20 offsets=14,0,15,12,8,16",
+      "arity7 size=20 stride=20 offsets=14,0,15,12,8,16,17",
+      "arity8 size=20 stride=20 offsets=14,0,15,12,8,16,17,18"
+    ],
+    "leanClr": [
+      "empty size=1 stride=1 offsets=",
+      "arity1 size=2 stride=2 offsets=0",
+      "arity2 size=16 stride=16 offsets=0,8",
+      "arity3 size=24 stride=24 offsets=0,8,16",
+      "arity4 size=24 stride=24 offsets=0,8,16,18",
+      "arity5 size=24 stride=24 offsets=0,8,16,18,20",
+      "arity6 size=32 stride=32 offsets=0,8,16,18,20,24",
+      "arity7 size=32 stride=32 offsets=0,8,16,18,20,24,25",
+      "arity8 size=32 stride=32 offsets=0,8,16,18,20,24,25,26"
+    ]
+  },
+  "ScalarKinds": {
+    "desktopX64": [
+      "native size=32 stride=32 offsets=30,0,28,8,16,24",
+      "scalar size=24 stride=24 offsets=16,17,12,14,0,8",
+      "float size=24 stride=24 offsets=16,7,12,11,14",
+      "empty-field size=16 stride=16 offsets=8,0,9",
+      "inline-fields size=24 stride=24 offsets=8,10,11,0,16,9"
+    ],
+    "desktopX86": [
+      "native size=24 stride=24 offsets=22,8,20,12,0,16",
+      "scalar size=20 stride=20 offsets=16,17,12,14,0,8",
+      "float size=20 stride=20 offsets=16,7,12,11,14",
+      "empty-field size=12 stride=12 offsets=8,0,9",
+      "inline-fields size=24 stride=24 offsets=8,10,11,0,16,9"
+    ],
+    "leanClr": [
+      "native size=48 stride=48 offsets=0,8,16,24,32,40",
+      "scalar size=24 stride=24 offsets=0,1,2,4,8,16",
+      "float size=32 stride=32 offsets=0,15,16,23,24",
+      "empty-field size=24 stride=24 offsets=0,8,16",
+      "inline-fields size=32 stride=32 offsets=0,1,2,8,16,24"
+    ]
+  },
+  "NestedRest": {
+    "desktopX64": [
+      "deep-rest size=64 stride=64 offsets=14,0,15,12,8,16,17,38,24,39,32,40,36,41,56,48",
+      "nested-item size=32 stride=32 offsets=8,26,16,24,0,9",
+      "struct-rest size=24 stride=24 offsets=14,0,15,12,8,16,17,18,19",
+      "envelope size=96 stride=96 offsets=0,16,8,38,24,39,36,32,40,41,62,48,63,56,64,60,65,80,72,88"
+    ],
+    "desktopX86": [
+      "deep-rest size=52 stride=52 offsets=14,0,15,12,8,16,17,34,20,35,28,36,32,37,48,40",
+      "nested-item size=24 stride=24 offsets=8,22,12,20,0,9",
+      "struct-rest size=24 stride=24 offsets=14,0,15,12,8,16,17,18,19",
+      "envelope size=72 stride=72 offsets=0,12,4,30,16,31,28,24,32,33,50,36,51,44,52,48,53,64,56,68"
+    ],
+    "leanClr": [
+      "deep-rest size=80 stride=80 offsets=0,8,16,18,20,24,25,32,40,48,52,56,58,60,64,72",
+      "nested-item size=48 stride=48 offsets=0,8,16,24,32,40",
+      "struct-rest size=32 stride=32 offsets=0,8,16,18,20,24,25,26,27",
+      "envelope size=120 stride=120 offsets=0,8,16,32,40,48,50,52,56,57,64,72,80,84,88,90,92,96,104,112"
+    ]
+  }
+}

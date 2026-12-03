@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="../CombinatorCases.cs" />
+        <ProjectReference Include="../../../../../src/mod/WindEngine.Mod/WindEngine.Mod.csproj" />
+    </ItemGroup>
+</Project>

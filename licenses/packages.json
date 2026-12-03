@@ -1,6 +1,73 @@
 {
     "schemaVersion": 1,
     "components": {
+        "DotNetRuntime": [
+            {
+                "file": "licenses/components/DotNetRuntime/LICENSE.TXT",
+                "sha256": "d7a68596ab69b06f51ca278a6545148e4269a9381c26d597c13df5d88e08cf5b",
+                "source": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.win-x64/10.0.15/microsoft.netcore.app.runtime.win-x64.10.0.15.nupkg"
+            },
+            {
+                "file": "licenses/components/DotNetRuntime/THIRD-PARTY-NOTICES.TXT",
+                "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21",
+                "source": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.win-x64/10.0.15/microsoft.netcore.app.runtime.win-x64.10.0.15.nupkg"
+            }
+        ],
+        "System.Formats.Nrbf": [
+            {
+                "file": "licenses/components/System.Formats.Nrbf/LICENSE.txt",
+                "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310",
+                "source": "https://raw.githubusercontent.com/dotnet/dotnet/8e0f8ed2312954727f8919d7d1c2f78b483b4ee7/src/runtime/LICENSE.TXT"
+            },
+            {
+                "file": "licenses/components/System.Formats.Nrbf/THIRD-PARTY-NOTICES.TXT",
+                "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21",
+                "source": "https://api.nuget.org/v3-flatcontainer/system.formats.nrbf/10.0.15/system.formats.nrbf.10.0.15.nupkg"
+            }
+        ],
+        "Mono.Cecil": [
+            {
+                "file": "licenses/components/Mono.Cecil/LICENSE.txt",
+                "sha256": "13d58ecbed676511c0c4c4009bff107025e50007ff5e7901dc562700ec62509e",
+                "source": "https://raw.githubusercontent.com/jbevain/cecil/5de7d8cbc91f6fd98dcc24b26b8c398db497809c/LICENSE.txt"
+            }
+        ],
+        "LuaCSharp": [
+            {
+                "file": "licenses/components/LuaCSharp/LICENSE",
+                "sha256": "7501af28397df7689efee2a2ba3709accfe556a8b4c1b402632e500030522480",
+                "source": "https://raw.githubusercontent.com/nuskey8/Lua-CSharp/c735770a21407226cfd1204bbe11a25de27cddf9/LICENSE"
+            },
+            {
+                "file": "licenses/components/LuaCSharp/Cysharp-LICENSE.txt",
+                "sha256": "7fbed37e75e8503638b3e44e8cb820fece76deb6def6f2b574353ce600911337",
+                "source": "https://github.com/nuskey8/Lua-CSharp/blob/c735770a21407226cfd1204bbe11a25de27cddf9/src/Lua/Internal/CompilerServices/LightAsyncTaskMethodBuilder.cs"
+            },
+            {
+                "file": "licenses/components/LuaCSharp/dotnet-LICENSE.txt",
+                "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310",
+                "source": "https://raw.githubusercontent.com/dotnet/runtime/v10.0.0/LICENSE.TXT"
+            }
+        ],
+        "Jint": [
+            {
+                "file": "licenses/components/Jint/LICENSE.txt",
+                "sha256": "7fd0f56c1bc3ac00b50e44fc9b93eeeaeb6905b62a272eb310590b68d4a5c3ff",
+                "source": "https://raw.githubusercontent.com/sebastienros/jint/3670c1bdad156f150bee7f1b397c6e02a1927e70/LICENSE.txt"
+            }
+        ],
+        "Acornima": [
+            {
+                "file": "licenses/components/Acornima/LICENSE",
+                "sha256": "4182d3e7ce42f69b01f35c6ed27d075d26794a3c2f0b0182aa475be6ca565bab",
+                "source": "https://raw.githubusercontent.com/adams85/acornima/6261d94091f18d6ab31eebc149916b6ba070d427/LICENSE"
+            },
+            {
+                "file": "licenses/components/Acornima/NOTICE",
+                "sha256": "db29de38017903463b447c47803c02db2f3375af57f9eff455556926187c7bb8",
+                "source": "https://raw.githubusercontent.com/adams85/acornima/6261d94091f18d6ab31eebc149916b6ba070d427/NOTICE"
+            }
+        ],
         "CommandLineParser": [
             {
                 "file": "licenses/components/CommandLineParser/LICENSE.md",
@@ -440,6 +507,29 @@
         ]
     },
     "packages": {
+        "WindEngine.Mod.Build": {
+            "components": [
+                "Mono.Cecil"
+            ]
+        },
+        "WindEngine.Mod.DotNet": {
+            "components": [
+                "DotNetRuntime",
+                "Mono.Cecil",
+                "System.Formats.Nrbf"
+            ]
+        },
+        "WindEngine.Mod.Lua": {
+            "components": [
+                "LuaCSharp"
+            ]
+        },
+        "WindEngine.Mod.JavaScript": {
+            "components": [
+                "Jint",
+                "Acornima"
+            ]
+        },
         "WindEngine": {
             "components": [
                 "BasisUniversal",

@@ -1,0 +1,140 @@
+using System;
+using System.Collections;
+using System.Linq;
+using System.Runtime.CompilerServices;
+
+public static partial class Guest
+{
+    private struct Rank : IComparable
+    {
+        public int Score;
+        public override string ToString() { return "R" + Score; }
+        public override bool Equals(object value) { return value is Rank && ((Rank)value).Score == Score; }
+        public override int GetHashCode() { return Score * 11; }
+        public int CompareTo(object value) { return Score.CompareTo(((Rank)value).Score); }
+    }
+
+    private sealed class NamedPair : Tuple<int, int>
+    {
+        public NamedPair(int x, int y) : base(x, y) { }
+    }
+
+    private sealed class FakeRest : ITuple
+    {
+        public int Length { get { return 1; } }
+        public object this[int index] { get { return 77; } }
+    }
+
+    private sealed class AlternateView : Tuple<int>, ITuple
+    {
+        public int Count;
+        public AlternateView() : base(12) { }
+        int ITuple.Length { get { return Count; } }
+        object ITuple.this[int index] { get { return 500 + index; } }
+        public override string ToString() { return "derived"; }
+    }
+
+    public static int TupleShapes()
+    {
+        object[] sizes = {
+            Tuple.Create(1), Tuple.Create(1, 2), Tuple.Create(1, 2, 3), Tuple.Create(1, 2, 3, 4),
+            Tuple.Create(1, 2, 3, 4, 5), Tuple.Create(1, 2, 3, 4, 5, 6), Tuple.Create(1, 2, 3, 4, 5, 6, 7),
+            Tuple.Create(1, 2, 3, 4, 5, 6, 7, 8)
+        };
+        int total = 0;
+        for (int i = 0; i < sizes.Length; i++)
+        {
+            var indexed = (ITuple)sizes[i];
+            if (indexed.Length != i + 1) throw new Exception("Arity");
+            total += (int)indexed[i];
+        }
+        var end = Tuple.Create<string, object>(null, Tuple.Create(10));
+        var middle = new Tuple<int,int,int,int,int,int,int,object>(8,9,10,11,12,13,14,end);
+        var value = new Tuple<int,int,int,int,int,int,int,object>(1,2,3,4,5,6,7,middle);
+        ITuple all = value;
+        if (all.Length != 16 || (int)all[13] != 14 || all[14] != null || !object.ReferenceEquals(all[15], end.Item2) ||
+            !object.ReferenceEquals(value.Rest, middle) || value.Item5 + value.Item6 + value.Item7 != 18 ||
+            value.ToString() != "(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, , (10))") throw new Exception("Long tuple");
+        try { _ = all[-1]; throw new Exception("Negative index"); } catch (IndexOutOfRangeException) { }
+        try { _ = all[16]; throw new Exception("Past the end"); } catch (IndexOutOfRangeException) { }
+        var derived = new NamedPair(29, 31);
+        var inherited = new Tuple<int,int,int,int,int,int,int,object>(1,2,3,4,5,6,7,derived);
+        if (!derived.Equals(Tuple.Create(29,31)) || !Tuple.Create(29,31).Equals(derived) || !ReferenceEquals(derived, inherited.Rest) ||
+            ((ITuple)inherited).Length != 9 || (int)((ITuple)inherited)[8] != 31) throw new Exception("A derived tuple is a valid rest.");
+        if (((ITuple)Tuple.Create<int?, int?>(null, 42))[0] != null ||
+            !(((ITuple)Tuple.Create<int?>(42))[0] is int)) throw new Exception("Nullable boxing");
+        var view = new AlternateView();
+        var indirect = new Tuple<int,int,int,int,int,int,int,object>(1,2,3,4,5,6,7,view);
+        view.Count = 2;
+        if (((ITuple)indirect).Length != 9 || (int)((ITuple)indirect)[8] != 501 ||
+            indirect.ToString() != "(1, 2, 3, 4, 5, 6, 7, 12)") throw new Exception("Reimplemented public ITuple view");
+        foreach (object invalid in new object[] { null, 8, (7, 8), new FakeRest() })
+        {
+            try { _ = new Tuple<int,int,int,int,int,int,int,object>(1,2,3,4,5,6,7,invalid); throw new Exception("Invalid rest"); }
+            catch (ArgumentException) { }
+        }
+        return total + all.Length;
+    }
+
+    public static int TupleOperations()
+    {
+        var rank = new Rank { Score = 7 };
+        var key = Tuple.Create<Rank, string>(rank, null);
+        var same = Tuple.Create<Rank, string>(rank, null);
+        rank.Score = 31;
+        var copy = key.Item1;
+        copy.Score = 57;
+        var boxed = (Rank)((ITuple)key)[0];
+        boxed.Score = -1;
+        var other = Tuple.Create(rank, "a");
+        if (key.Item1.Score != 7 || key.ToString() != "(R7, )" || object.ReferenceEquals(key, same) ||
+            !key.Equals(same) || key.Equals(other) || key.GetHashCode() != same.GetHashCode() ||
+            ((IComparable)key).CompareTo(null) != 1 || ((IComparable)key).CompareTo(other) >= 0) throw new Exception("Value member/identity");
+        try { ((IComparable)key).CompareTo(Tuple.Create(8)); throw new Exception("Wrong comparison type"); } catch (ArgumentException) { }
+        if (key.Equals(null) || key.Equals(Tuple.Create(7))) throw new Exception("Tuple type mismatch");
+        var mixed = Tuple.Create("A", "b");
+        if (!((IStructuralEquatable)mixed).Equals(Tuple.Create("a","B"), StringComparer.OrdinalIgnoreCase) ||
+            ((IStructuralComparable)mixed).CompareTo(Tuple.Create("b","a"), StringComparer.OrdinalIgnoreCase) >= 0)
+            throw new Exception("Framework comparers");
+        var head = Tuple.Create(1,2,3,4,5,6,7,8);
+        var sharedTail = new Tuple<int,int,int,int,int,int,int,object>(10,11,12,13,14,15,16,head);
+        var changedFirst = new Tuple<int,int,int,int,int,int,int,object>(99,11,12,13,14,15,16,head);
+        if (sharedTail.Equals(changedFirst) || sharedTail.GetHashCode() != head.GetHashCode() ||
+            sharedTail.GetHashCode() != changedFirst.GetHashCode()) throw new Exception("Long hash/compare");
+        int picked = new[] { key, other }.Select(x => x.Item1.Score).Sum();
+        return unchecked(sharedTail.GetHashCode() + key.GetHashCode() + picked);
+    }
+
+    private sealed class Fold : IEqualityComparer, IComparer
+    {
+        public int NullHashes, TailComparisons;
+        private int Key(object value)
+        {
+            if (value == null) return 17;
+            if (value is ITuple tuple) { TailComparisons++; return tuple.Length + 50; }
+            return ((int)value) % 10;
+        }
+        public new bool Equals(object x, object y) { return Key(x) == Key(y); }
+        public int GetHashCode(object value) { if (value == null) NullHashes++; return Key(value); }
+        public int Compare(object x, object y) { return Key(y) - Key(x); }
+    }
+
+    public static int TupleStructuralComparers()
+    {
+        var fold = new Fold();
+        var x = Tuple.Create<int,int,int,int,int,int,int,object>(1,2,3,4,5,6,7,null);
+        var y = Tuple.Create<int,int,int,int,int,int,int,object>(11,12,13,14,15,16,17,8);
+        if (!((IStructuralEquatable)x).Equals(y, fold) || ((IStructuralComparable)x).CompareTo(y, fold) != 0 ||
+            fold.TailComparisons != 4) throw new Exception("The structural comparer must see Rest as a tuple");
+        int hash = ((IStructuralEquatable)x).GetHashCode(fold);
+        if (fold.NullHashes != 1) throw new Exception("Null final slot did not reach the hash callback");
+        var a = Tuple.Create(new[] { 3, 4 }, Tuple.Create(5));
+        var b = Tuple.Create(new[] { 3, 4 }, Tuple.Create(5));
+        var c = Tuple.Create(new[] { 3, 9 }, Tuple.Create(5));
+        if (a.Equals(b) || !StructuralComparisons.StructuralEqualityComparer.Equals(a, b) ||
+            StructuralComparisons.StructuralEqualityComparer.GetHashCode(a) != StructuralComparisons.StructuralEqualityComparer.GetHashCode(b) ||
+            StructuralComparisons.StructuralComparer.Compare(a, c) >= 0) throw new Exception("Nested structural comparison");
+        try { ((IStructuralEquatable)x).Equals(y, null); throw new Exception("Missing comparer"); } catch (NullReferenceException) { }
+        return hash;
+    }
+}

@@ -1,0 +1,130 @@
+using Hello.Mod;
+using WindEngine;
+using WindEngine.Mod;
+using WindEngine.Mod.DotNet;
+using WindEngine.Mod.JavaScript;
+using WindEngine.Mod.Lua;
+
+namespace Hello.Mod.Game
+{
+    internal static class CoinGameScenario
+    {
+        internal static void Run(ModPackage luaBonus, ModPackage luaReplacement, ModPackage roundJs, ModPackage ungrantedJs,
+            ModPackage csharpAwards, Action<string> report, Action<string, int[], int, int>? present = null,
+            ModPackage? csharpReplacement = null, DotNetModBackend? csharpBackend = null,
+            (int Initial, int Replacement)? csharpBonuses = null)
+        {
+            var host = new HeadlessHost();
+            var driver = new SoftwareGraphicsDriver(host);
+            var rules = new ScoreRules(bonus: 3);
+            using var game = new CoinGame(new AppHostServices(driver, host, host, _ => { }, null), rules);
+            game.Initialize();
+
+            var gameplay = typeof(ScoreRules).Assembly;
+            var bindings = ModBindings.FromAssemblies(gameplay);
+            var lua = new LuaModBackend();
+            var javascript = new JavaScriptModBackend();
+            var dotnet = csharpBackend ?? new DotNetModBackend();
+            using var luaMod = new ModSession(gameplay) { GameApi = bindings.Allow("bonus") };
+            using var jsMod = new ModSession(gameplay) { GameApi = bindings.Allow("round") };
+            using var csharpMod = new ModSession(gameplay) { GameApi = bindings.Allow("bonus") };
+
+            var space = new InputKeyboardState([KeyCode.Space]);
+            int expectedTotal = 0;
+            int expectedOriginalCalls = 0;
+            game.Tick(TimeSpan.Zero);
+            VerifyFrame("Idle", 0);
+            Collect("Base game", 11);
+            Collect("+ Lua", 14, () => luaMod.Reload(lua, luaBonus));
+            Collect("+ JavaScript", 28, () => jsMod.Reload(javascript, roundJs));
+            int csharpBonus = csharpBonuses?.Initial ?? 6;
+            Collect("+ C# DLL", 28 + csharpBonus, () => csharpMod.Reload(dotnet, csharpAwards));
+            if (csharpReplacement is not null)
+            {
+                if (csharpBonuses is { } bonuses)
+                {
+                    csharpBonus = bonuses.Replacement;
+                    Collect("Reload C# DLL", 28 + csharpBonus, () => csharpMod.Reload(dotnet, csharpReplacement));
+                }
+                else
+                {
+                    game.Loop.Post(() => csharpMod.Reload(dotnet, csharpReplacement));
+                    game.Tick(TimeSpan.Zero);
+                    VerifyFrame("Reload C# DLL", 28 + csharpBonus, emit: false);
+                }
+            }
+
+            Collect("Reload Lua", 30 + csharpBonus, () => luaMod.Reload(lua, luaReplacement));
+            Collect("Unload JavaScript", 15 + csharpBonus, jsMod.Dispose);
+            Collect("Unload C# DLL", 15, csharpMod.Dispose);
+            Collect("Unload Lua", 11, luaMod.Dispose);
+
+            // The hook runs within the update. The denial must preserve the score and skip the original rule.
+            using (var ungranted = new ModSession(gameplay) { GameApi = bindings.Allow("round") })
+            {
+                game.Loop.Post(() => ungranted.Reload(javascript, ungrantedJs));
+                host.Keyboard = space;
+                try
+                {
+                    game.Tick(game.Frames.Step);
+                    throw new InvalidOperationException("The bonus API should have been denied.");
+                }
+                catch (InvalidOperationException error) when (error.GetBaseException() is UnauthorizedAccessException denied &&
+                                                              denied.Message.Contains("Game API 'bonus'", StringComparison.Ordinal))
+                {
+                    VerifyFrame("Deny ungranted API", 11);
+                }
+            }
+
+            host.Keyboard = InputKeyboardState.Empty;
+            game.Tick(TimeSpan.Zero);
+            Collect("Resume base game", 11);
+            report("PASS WindEngine player Mod game loop");
+
+            void Collect(string stage, int expectedAward, Action? changeMods = null)
+            {
+                if (changeMods is not null)
+                {
+                    game.Loop.Post(changeMods);
+                }
+
+                host.Keyboard = space;
+                game.Tick(game.Frames.Step);
+                expectedTotal += expectedAward;
+                expectedOriginalCalls++;
+                VerifyFrame(stage, expectedAward);
+
+                game.Tick(game.Frames.Step);
+                VerifyFrame(stage + " (held)", expectedAward, emit: false);
+                host.Keyboard = InputKeyboardState.Empty;
+                game.Tick(game.Frames.Step);
+            }
+
+            void VerifyFrame(string stage, int expectedAward, bool emit = true)
+            {
+                if (game.LastAward != expectedAward || game.TotalScore != expectedTotal || rules.OriginalCalls != expectedOriginalCalls)
+                {
+                    throw new InvalidOperationException($"{stage}: expected {expectedAward}/{expectedTotal}/{expectedOriginalCalls} award/total/original calls, " +
+                        $"got {game.LastAward}/{game.TotalScore}/{rules.OriginalCalls}.");
+                }
+
+                int start = CoinGame.BarY * driver.FramebufferWidth + CoinGame.BarX;
+                ReadOnlySpan<int> bar = driver.Framebuffer.Slice(start, CoinGame.BarWidth);
+                for (int x = 0; x < bar.Length; x++)
+                {
+                    var expectedColor = x < expectedAward ? CoinGame.Ink : CoinGame.Background;
+                    if ((uint)bar[x] != expectedColor.ToInt())
+                    {
+                        throw new InvalidOperationException($"{stage}: pixel {x} does not match the {expectedAward}px award bar.");
+                    }
+                }
+
+                if (emit)
+                {
+                    report($"{stage,-22} award={expectedAward,2} total={game.TotalScore,3} bar={expectedAward,2}px");
+                    present?.Invoke(stage, driver.Framebuffer.ToArray(), driver.FramebufferWidth, driver.FramebufferHeight);
+                }
+            }
+        }
+    }
+}

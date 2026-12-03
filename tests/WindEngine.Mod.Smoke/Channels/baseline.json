@@ -1,0 +1,30 @@
+{
+  "windVersion": "0.1.0-mod.views.g959a41c4e1e94254b501005d54272f97.1",
+  "windPackageSha256": "2D2C5EFD8DF061B8BD5095CF795E5B492CDF283DF096DC15DC87205529CDF78E",
+  "windBackendSha256": "7F1FEA2291128A1A093BAA0E4ED3AFF0395091437FF12A8E7C1F8480ED02367A",
+  "windExitHex": "E0434352",
+  "leanChannelsSha256": "1B6E37B2CBB78BD2238FA0F91F20B97787BB397C6DE47D4F1A082EFF093D2CF1",
+  "leanNegative": {
+    "CancelPendingRead": "C0000409",
+    "PendingCancellation": "C0000409"
+  },
+  "windUnavailableMember": {
+    "BoundedBurst": "::get_Reader()",
+    "ReadPublishedFrames": "::get_Reader()",
+    "CancelPendingRead": "::get_Reader()",
+    "Options": "BoundedChannelOptions::.ctor(System.Int32)",
+    "InvalidOptions": "BoundedChannelOptions::.ctor(System.Int32)",
+    "EndpointsAndValues": "Channel::CreateUnbounded<",
+    "DropModes": "BoundedChannelOptions::.ctor(System.Int32)",
+    "DropCallback": "BoundedChannelOptions::.ctor(System.Int32)",
+    "WaitAndHandoff": "Channel::CreateBounded<",
+    "Rendezvous": "Channel::CreateBounded<",
+    "Completion": "Channel::CreateBounded<",
+    "FaultedCompletion": "Channel::CreateUnbounded<",
+    "PendingCancellation": "Channel::CreateBounded<",
+    "PreCanceledOperations": "Channel::CreateBounded<",
+    "ResumedIteration": "UnboundedChannelOptions::.ctor()",
+    "EarlyIterationExit": "Channel::CreateBounded<",
+    "FaultedIteration": "Channel::CreateBounded<"
+  }
+}

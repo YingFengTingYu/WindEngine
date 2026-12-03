@@ -1,0 +1,226 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Runtime.Loader;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Mono.Cecil;
+using Mono.Cecil.Cil;
+using WindEngine.Mod;
+using WindEngine.Mod.DotNet;
+using CecilMethod = Mono.Cecil.MethodAttributes;
+using CecilType = Mono.Cecil.TypeAttributes;
+
+internal static partial class Comparison
+{
+    private const string Revision = "71e023be66f17e98f649c5316903b861a5f852bd";
+    private const string Marker = "OFFICIAL-COMPARISON:";
+    private sealed record Original(string Name, string? Source, string Status, string? Clr, string? Vm);
+    private sealed record Result(string Status, string? Detail = null, int? ExitCode = null);
+    private sealed record Case(string Suite, string Name, string? Source, string OriginalStatus, string? RecordedClr,
+        string? RecordedVm, Result Desktop, Result Official, Result DefaultVm, Result GrantedVm, Result? GrantedMono);
+
+    public static int Main(string[] args)
+    {
+#if !PUBLISHED_COMPARISON
+        if (args is ["--stage-mono", var inputsRoot, var selection, var stage]) return StageMono(inputsRoot, selection, stage);
+        if (args is ["--run-mono", var staged]) { MonoContractProbe.RunDirectory(staged); return 0; }
+#endif
+        if (args is ["--worker", var mode, var path, var token, var adapter]) return Worker(mode, path, int.Parse(token), adapter);
+        if (args is ["--gc-suite", var gcAssembly, var leanrun, var mono, var destination])
+            return RunGcSuite(gcAssembly, leanrun, mono, destination);
+        if (args.Length != 4) throw new ArgumentException("Expected report directory, leanrun executable, Mono library directory and output directory.");
+        var reports = Path.GetFullPath(args[0]);
+        var executable = Path.GetFullPath(args[1]);
+        var bcl = Path.GetFullPath(args[2]);
+        var output = Directory.CreateDirectory(args[3]).FullName;
+        var self = typeof(Comparison).Assembly.Location;
+        var results = new List<Case>();
+        var controls = new List<Case>();
+        var inputs = new Dictionary<string, Dictionary<string, string>>();
+        using var journal = File.CreateText(Path.Combine(output, "cases.jsonl"));
+        foreach (var suite in new[] { "CoreTests", "CorlibTests", "ILTests", "AotTests" })
+        {
+            var report = Path.Combine(reports, suite);
+            using var summary = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(report, "summary.json")));
+            var meta = summary.RootElement;
+            if (meta.GetProperty("revision").GetString() != Revision || meta.GetProperty("suite").GetString() != suite)
+                throw new InvalidDataException($"Unexpected source revision or suite in {report}.");
+            var reference = meta.TryGetProperty("reference", out var referencePath) ? referencePath.GetString() : null;
+            var source = Path.Combine(reference ?? report, "assemblies", suite);
+            var dll = Path.Combine(source, suite + ".dll");
+            var hashes = Directory.GetFiles(source, "*.dll").ToDictionary(f => Path.GetFileName(f), f => Hash(f));
+            var expected = meta.GetProperty("upstreamSha256").EnumerateObject().ToArray();
+            if (hashes.Count != expected.Length || expected.Any(p => !hashes.TryGetValue(p.Name, out var h) || p.Value.GetString() != h))
+                throw new InvalidDataException($"Snapshot differs from the published {suite} comparison.");
+            inputs.Add(suite, hashes);
+            using var guest = AssemblyDefinition.ReadAssembly(dll);
+            var methods = guest.MainModule.GetTypes().SelectMany(t => t.Methods).ToLookup(m => m.FullName, StringComparer.Ordinal);
+            var rows = File.ReadLines(Path.Combine(report, "cases.jsonl")).Select(s => JsonSerializer.Deserialize<Original>(s)!).ToArray();
+            if (meta.GetProperty("filter").GetString() != "" || rows.Length != meta.GetProperty("total").GetInt32())
+                throw new InvalidDataException($"Expected a complete, unfiltered report for {suite}.");
+            var cases = rows.Where(r => r.Status is "reference-failed" or "upstream-ignore" or "upstream-signature").ToArray();
+            // Exercise all three engines even for a suite that has zero reference failures.
+            var control = rows.First(row => row.Status == "passed" && CanCall(methods[row.Name].Single()));
+            var smoke = RunCase(control, true);
+            controls.Add(smoke);
+            if (smoke.Desktop.Status != "pass" || smoke.DefaultVm.Status != "pass" || smoke.GrantedVm.Status != "pass" ||
+                smoke.GrantedMono is { Status: not "pass" } || smoke.Official.Status != "pass")
+                throw new InvalidOperationException($"Control failed in {suite}: {JsonSerializer.Serialize(smoke)}");
+            foreach (var row in cases)
+            {
+                var item = RunCase(row, false);
+                journal.WriteLine(JsonSerializer.Serialize(item));
+                journal.Flush();
+                results.Add(item);
+            }
+            Console.WriteLine($"{suite}: {cases.Length} selected, positive control passed.");
+
+            Case RunCase(Original original, bool control)
+            {
+                var method = methods[original.Name].Single();
+                if (!CanCall(method))
+                {
+                    var skipped = new Result("uninvocable-signature", "The supplied test has no parameterless void entry.");
+                    return new(suite, original.Name, original.Source, original.Status, original.Clr, original.Vm, skipped, skipped, skipped, skipped, skipped);
+                }
+                var token = method.MetadataToken.ToInt32();
+                var folder = Directory.CreateDirectory(Path.Combine(output, "workers", suite, token.ToString("X8"))).FullName;
+                var adapter = Path.Combine(folder, "WindAdapter.dll");
+                WriteAdapter(method, adapter, wind: true);
+                WriteAdapter(method, Path.Combine(folder, "LeanAdapter.dll"), wind: false);
+                var lean = Launch(executable, ["-l", folder, "-l", source, "-l", bcl, "-e", "Entry::Run", "LeanAdapter"], folder, "leanrun", false);
+                Result Run(string mode) => Launch("dotnet", [self, "--worker", mode, dll, token.ToString(), adapter], folder, mode, true);
+                return new(suite, original.Name, original.Source, control ? "positive-control" : original.Status, original.Clr,
+                    original.Vm, Run("desktop"), lean, Run("default"), Run("granted"),
+#if PUBLISHED_COMPARISON
+                    null);
+#else
+                    Run("mono"));
+#endif
+            }
+        }
+        var kept = results.Where(r => r.OriginalStatus == "reference-failed").ToArray();
+        var distinct = kept.GroupBy(r => (r.Source, r.Name)).Select(g => new
+        {
+            g.Key.Source, g.Key.Name, Suites = g.Select(r => r.Suite).ToArray(), Official = g.Select(r => r.Official.Status).Distinct().ToArray(),
+            DefaultVm = g.Select(r => r.DefaultVm.Status).Distinct().ToArray(), GrantedVm = g.Select(r => r.GrantedVm.Status).Distinct().ToArray(),
+            GrantedMono = g.Select(r => r.GrantedMono?.Status).Distinct().ToArray()
+        }).ToArray();
+        var evidence = new { revision = Revision, completedUtc = DateTime.UtcNow, host = RuntimeInformation.RuntimeIdentifier, runtime = Environment.Version.ToString(),
+            os = RuntimeInformation.OSDescription, officialBcl = "MONO", officialHost = "NATIVE", officialThreading = "SINGLE", detachedConsole = true,
+            inputDllSha256 = inputs, leanrunSha256 = Hash(executable), monoMscorlibSha256 = Hash(Path.Combine(bcl, "mscorlib.dll")),
+            windVmSha256 = Hash(typeof(DotNetModBackend).Assembly.Location), controls, instances = kept.Length, distinct = distinct.Length,
+            originallySkipped = results.Count - kept.Length,
+            outcomeColumns = new[] { "desktop", "official", "windDefault", "windGranted", "windGrantedMono" },
+            byOutcome = kept.GroupBy(r => $"{r.Desktop.Status}/{r.Official.Status}/{r.DefaultVm.Status}/{r.GrantedVm.Status}/{r.GrantedMono?.Status ?? "unavailable"}")
+                .ToDictionary(g => g.Key, g => g.Count()), distinctCases = distinct };
+        File.WriteAllText(Path.Combine(output, "summary.json"), JsonSerializer.Serialize(evidence, new JsonSerializerOptions { WriteIndented = true }));
+        using var table = File.CreateText(Path.Combine(output, "comparison.tsv"));
+        table.WriteLine("Suite\tMethod\tSource\tOriginal status\tDetached desktop CLR\tOfficial leanrun\tWind default\tWind granted\tWind granted + Mono");
+        foreach (var row in results)
+            table.WriteLine(string.Join('\t', row.Suite, row.Name, row.Source, row.OriginalStatus, row.Desktop.Status, row.Official.Status, row.DefaultVm.Status, row.GrantedVm.Status, row.GrantedMono?.Status));
+        Console.WriteLine($"Executed {results.Count} rows ({kept.Length} reference-failed instances, {distinct.Length} distinct source methods).");
+        return 0;
+    }
+
+    private static string Hash(string path) { using var file = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(file)); }
+    private static bool CanCall(MethodDefinition m) => m.ReturnType.MetadataType == MetadataType.Void && !m.HasGenericParameters && !m.HasParameters;
+
+    private static void WriteAdapter(MethodDefinition method, string path, bool wind)
+    {
+        using var file = File.Create(path);
+        WriteAdapter(method, file, Path.GetFileNameWithoutExtension(path), wind);
+    }
+
+    private static void WriteAdapter(MethodDefinition method, Stream output, string name, bool wind)
+    {
+        using var adapter = AssemblyDefinition.CreateAssembly(new(name, new Version(1, 0)), name, ModuleKind.Dll);
+        var module = adapter.MainModule;
+        var owner = new TypeDefinition("", "Entry", CecilType.Public | CecilType.Abstract | CecilType.Sealed, module.TypeSystem.Object);
+        module.Types.Add(owner);
+        var entry = new MethodDefinition("Run", CecilMethod.Public | CecilMethod.Static, module.TypeSystem.Void);
+        owner.Methods.Add(entry);
+        if (wind)
+        {
+            var attribute = new CustomAttribute(module.ImportReference(typeof(ModCallbackAttribute).GetConstructor([typeof(string)])!));
+            attribute.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.String, "leanclr.case"));
+            entry.CustomAttributes.Add(attribute);
+        }
+        var il = entry.Body.GetILProcessor();
+        if (!method.IsStatic) il.Emit(OpCodes.Newobj, module.ImportReference(method.DeclaringType.Methods.Single(m => m.IsConstructor && !m.IsStatic && !m.HasParameters)));
+        il.Emit(OpCodes.Call, module.ImportReference(method));
+        il.Emit(OpCodes.Ret);
+        adapter.Write(output);
+    }
+
+    private static int Worker(string mode, string path, int token, string adapter)
+    {
+        Result outcome;
+        try
+        {
+            var directory = Path.GetDirectoryName(path)!;
+            if (mode == "desktop")
+            {
+                var loader = new AssemblyLoadContext("reference", isCollectible: true);
+                using var scope = loader.EnterContextualReflection();
+                foreach (var dep in Directory.GetFiles(directory, "*.dll").Where(d => d != path)) loader.LoadFromAssemblyPath(dep);
+                var test = (MethodInfo)loader.LoadFromAssemblyPath(path).ManifestModule.ResolveMethod(token)!;
+                test.Invoke(test.IsStatic ? null : Activator.CreateInstance(test.DeclaringType!, nonPublic: true), null);
+            }
+            else
+            {
+                var files = Directory.GetFiles(directory, "*.dll").ToDictionary(f => Path.GetFileName(f), File.ReadAllBytes);
+                files["Adapter.dll"] = File.ReadAllBytes(adapter);
+                var vm = mode switch
+                {
+                    "default" => new DotNetModBackend(),
+                    "granted" or "mono" => new DotNetModBackend(new DotNetModLimits(5_000_000, TimeSpan.FromSeconds(5))).WithExplicitGarbageCollection()
+                        .WithSystemInformation(includeUserAndMachineNames: true).WithPackageFileSystem()
+                        .WithConsole(TextWriter.Null, TextWriter.Null).WithConsoleWindow(100, 40),
+                    _ => throw new ArgumentException(mode)
+                };
+#if !PUBLISHED_COMPARISON
+                if (mode == "mono") vm = vm.WithMonoCompatibility();
+#endif
+                ConformanceProbe.Run(files, vm);
+            }
+            outcome = new("pass");
+        }
+        catch (Exception error)
+        {
+            var messages = new List<string>();
+            for (Exception? e = error; e != null; e = e.InnerException) messages.Add(e.GetType().FullName + ": " + e.Message);
+            outcome = new("failed", string.Join(" -> ", messages));
+        }
+        Console.WriteLine();
+        Console.WriteLine(Marker + JsonSerializer.Serialize(outcome));
+        return 0;
+    }
+
+    private static Result Launch(string executable, string[] args, string directory, string label, bool worker)
+    {
+        var start = new ProcessStartInfo(executable) { WorkingDirectory = directory, UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var arg in args) start.ArgumentList.Add(arg);
+        using var process = Process.Start(start)!;
+        process.StandardInput.Close();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        bool timedOut = !process.WaitForExit(20_000);
+        if (timedOut) { process.Kill(entireProcessTree: true); process.WaitForExit(); }
+        var log = stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult();
+        File.WriteAllText(Path.Combine(directory, label + ".log"), log);
+        if (timedOut) return new("timeout", "20 s wall clock");
+        if (worker)
+        {
+            var line = log.Split('\n').LastOrDefault(l => l.StartsWith(Marker, StringComparison.Ordinal));
+            if (process.ExitCode == 0 && line != null) return JsonSerializer.Deserialize<Result>(line[Marker.Length..])! with { ExitCode = 0 };
+            return new("worker-exited", log.Trim(), process.ExitCode);
+        }
+        if (process.ExitCode == 0) return new("pass", null, 0);
+        var status = log.Contains("Invocation failed", StringComparison.Ordinal) ? "failed"
+            : process.ExitCode < -1 ? "process-fault" : "cli-error";
+        return new(status, log.Trim(), process.ExitCode);
+    }
+}

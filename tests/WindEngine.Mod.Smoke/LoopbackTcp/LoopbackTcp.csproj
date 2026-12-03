@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Remove="Guest/**" />
+        <Compile Include="../../../samples/Hello.Mod.Game/HeadlessHost.cs" Link="HeadlessHost.cs" />
+        <Compile Include="../Conformance/ConformanceProbe.cs" Link="ConformanceProbe.cs" />
+        <Compile Include="../MemoryViews/Gameplay/ContractReplay.cs" Link="ContractReplay.cs" />
+        <EmbeddedResource Include="../CoreClrOracle/upstream-baseline.json" LogicalName="NkgBaseline.json" />
+        <ProjectReference Include="../../WindEngine.Testing/WindEngine.Testing.csproj" />
+        <ProjectReference Include="../../../src/mod/WindEngine.Mod.DotNet/WindEngine.Mod.DotNet.csproj" Condition="'$(ModPackageVersion)' == ''" />
+        <PackageReference Include="WindEngine.Mod.DotNet" Version="$(ModPackageVersion)" Condition="'$(ModPackageVersion)' != ''" />
+    </ItemGroup>
+</Project>

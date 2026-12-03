@@ -1,0 +1,150 @@
+{"suite":"ApiContracts","type":"ManagedNet10.ApiContracts.Program","method":"TestArrayLayout","stdout":"ok!\r\n","stderr":""}
+{"suite":"ApiContracts","type":"ManagedNet10.ApiContracts.Program","method":"TestArrayInterfaces","stdout":"ok!\r\n","stderr":""}
+{"suite":"ApiContracts","type":"ManagedNet10.ApiContracts.Program","method":"TestSpanAndCollections","stdout":"ok!\r\n","stderr":""}
+{"suite":"ApiContracts","type":"ManagedNet10.ApiContracts.Program","method":"TestWorkerThreadRejected","stdout":"ok!\r\n","stderr":""}
+{"suite":"ApiContracts","type":"ManagedNet10.ApiContracts.Program","method":"TestStructReturn","stdout":"ok!\r\n","stderr":""}
+{"suite":"GcContracts","type":"ManagedNet10.GcContracts.Program","method":"TestLiveObject","stdout":"ok!\r\n","stderr":""}
+{"suite":"GcContracts","type":"ManagedNet10.GcContracts.Program","method":"TestInlineArrayReferences","stdout":"ok!\r\n","stderr":""}
+{"suite":"GcContracts","type":"ManagedNet10.GcContracts.Program","method":"TestDeadEphemeronCycle","stdout":"ok!\r\n","stderr":""}
+{"suite":"GcContracts","type":"ManagedNet10.GcContracts.Program","method":"TestLiveEphemeronChain","stdout":"ok!\r\n","stderr":""}
+{"suite":"GcContracts","type":"ManagedNet10.GcContracts.Program","method":"TestFinalizer","stdout":"ok!\r\n","stderr":""}
+{"suite":"GcContracts","type":"ManagedNet10.GcContracts.Program","method":"TestInteriorByRef","stdout":"ok!\r\n","stderr":""}
+{"suite":"GcContracts","type":"ManagedNet10.GcContracts.Program","method":"TestLargeInteriorByRef","stdout":"ok!\r\n","stderr":""}
+{"suite":"GcContracts","type":"ManagedNet10.GcContracts.Program","method":"TestValueTypeReferences","stdout":"ok!\r\n","stderr":""}
+{"suite":"GcContracts","type":"ManagedNet10.GcContracts.Program","method":"TestExceptionRoots","stdout":"ok!\r\n","stderr":""}
+{"suite":"GcContracts","type":"ManagedNet10.GcContracts.Program","method":"TestFinalizerClosure","stdout":"ok!\r\n","stderr":""}
+{"suite":"GcContracts","type":"ManagedNet10.GcContracts.Program","method":"TestStaticConstructorRoots","stdout":"ok!\r\n","stderr":""}
+{"suite":"GcContracts","type":"ManagedNet10.GcContracts.Program","method":"TestNestedCatchInFinally","stdout":"ok!\r\n","stderr":""}
+{"suite":"GcContracts","type":"ManagedNet10.GcContracts.Program","method":"TestThrowAtTryEnd","stdout":"ok!\r\n","stderr":""}
+{"suite":"GcContracts","type":"ManagedNet10.GcContracts.Program","method":"TestByRefReplacement","stdout":"ok!\r\n","stderr":""}
+{"suite":"GcContracts","type":"ManagedNet10.GcContracts.Program","method":"TestReflectionArguments","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.HostBridgeWrapperSmoke","method":"Run","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.EngineBindingSmoke","method":"Run","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.ValueMarshalSmoke","method":"Run","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.DiagnosticsSmoke","method":"Run","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestBasics","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestPairArithmetic","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestBoxingMetadata","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestBoxOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestBoxGetTypeOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestBoxGetTypeNoCompare","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestTypeOfNoCompare","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestTypeOfKeepAlive","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestTypeOfNameOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestBoxGetTypeNameOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestGenericsDelegatesAndExceptions","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestPayloadCtorOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestStaticDelegateCreateOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestStaticDelegateInvokeOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestExceptionCtorOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestExceptionNewOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestExceptionMessageNewOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestExceptionMessageReadOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestStringContainsOrdinalOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestThrowCatchOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestNestedThrowCatchOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestTargetInvocationCtorOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestTargetInvocationMessageCtorOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestTargetInvocationInnerReadOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestThrowTargetInvocationCatchOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestExceptionFilterControlFlow","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestExceptionFilterOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestReflection","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestAssemblyFullNameOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestStructLayoutAttributeOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestResolveUserStringOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestModuleVersionIdOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestParameterDefaultValueOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestFieldRawConstantValueOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestReflectionInvokeMethodOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestCustomAttributeDataOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestCustomAttributeDataBlobShapesOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestReflectionTypeOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestReflectionAttributeOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestReflectionAttributeNameOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestAttributeCtorOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestAttributeSubclassOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestTypeEqualityOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestAttributeBaseTypeOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestAttributeBaseTypeCompareOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestReflectionAttributeArrayOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestReflectionFieldLookupOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestReflectionFieldValueOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestSpan","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestSpanStackalloc","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestSpanStackallocInitializer","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestSpanBoolStackalloc","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestInlineArrayStructLayout","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestStaticInterfaceDispatch","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestHardwareFallbackAndUtf8Count","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestPrepareMethodDoesNotExecute","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestRuntimeTypeHandleViews","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestInlineArrayValueAndReferenceLayouts","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestTypedReferenceRoundTrip","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestRuntimeHelpers","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestCommandLineArrayOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestCommandLineStringOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestCommandLineContainsOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestCommandLineCopies","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestUnsupportedNativeEntry","stdout":"[ERROR] P/Invoke invoker not implemented for method: ManagedNet10.Smoke.Program::UnsupportedNativeEntry token:0x60000f7\r\n\r\nok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestCommandLineArguments","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestThreadingSubset","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestCurrentThreadOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestTaskFromResultOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestTaskFromResultValueOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestReturnsResultAsyncOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestYieldAwaiterOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestAsyncTaskMethodBuilderTaskOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestAsyncTaskMethodBuilderSetResultOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestAsyncNoAwaitCreateOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestAsyncCompletedAwaitCreateOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"Smoke","type":"ManagedNet10.Smoke.Program","method":"TestAsyncCreateOnly","stdout":"ok!\r\n","stderr":""}
+{"suite":"GlobalizationContracts","type":"ManagedNet10.GlobalizationContracts.Program","method":"Strings","stdout":"PASS Strings\r\nok!\r\n","stderr":""}
+{"suite":"GlobalizationContracts","type":"ManagedNet10.GlobalizationContracts.Program","method":"InvariantProfile","stdout":"","stderr":"Failed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nSystem.Exception: minimal non-Windows culture must be invariant\r\n"}
+{"suite":"GlobalizationContracts","type":"ManagedNet10.GlobalizationContracts.Program","method":"EnvironmentRoundtrip","stdout":"PASS EnvironmentRoundtrip\r\nok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunFullWorkloadSurfaceSmoke","stdout":"","stderr":"Failed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nSystem.InvalidOperationException: LeanCLR must report dynamic code as unsupported\r\n"}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunCoreWorkloadSurfaceSmoke","stdout":"","stderr":"Failed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nSystem.InvalidOperationException: LeanCLR must report dynamic code as unsupported\r\n"}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunLeanClrBclCompatibilitySmoke","stdout":"","stderr":"Failed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nSystem.InvalidOperationException: LeanCLR must report dynamic code as unsupported\r\n"}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunRuntimeFeatureCompatibilitySmoke","stdout":"","stderr":"Failed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nSystem.InvalidOperationException: LeanCLR must report dynamic code as unsupported\r\n"}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunLinqGenericChainSmoke","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunValueTaskCompatibilitySmoke","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunExceptionCompatibilitySmoke","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunReflectionConstructorEnumNullSmoke","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerRoundTripSmoke","stdout":"[ERROR] P/Invoke invoker not implemented for method: System.Reflection.Emit.RuntimeTypeBuilder::<DefineType>g____PInvoke|55_0 token:0x6008e85\r\n\r\n","stderr":"Failed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nOdinSerializer.SerializationAbortException: An exception of type ArgumentException occurred during serialization or deserialization.\r\n"}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunDiagnosticsWebDebugSmoke","stdout":"[ERROR] IL translation failed: System.IO.Path::<GetTempPath>g__GetTempPathW|62_0 token:0x600948a il:43 error:23\r\n","stderr":"LeanCLR: missing native calli bridge (conv=1, return=9/4@4, params=8/4@4,15/8@8). Generate/link calli_bridges.cpp or register a host bridge.\r\nFailed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nSystem.NotSupportedException\r\n"}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerPrimitiveProbe","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerConstructionProbe","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerConstructionWithExplicitPolicyProbe","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerUninitializedObjectProbe","stdout":"","stderr":"Failed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nSystem.ArgumentException\r\n"}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerPrivateFieldSetProbe","stdout":"","stderr":"Failed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nSystem.ArgumentException\r\n"}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerPrivateFormatFieldSetProbe","stdout":"","stderr":"Failed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nSystem.ArgumentException\r\n"}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerPrivateFormatJsonFieldSetProbe","stdout":"","stderr":"Failed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nSystem.ArgumentException\r\n"}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerPrivatePolicyFieldSetProbe","stdout":"","stderr":"Failed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nSystem.ArgumentException\r\n"}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerPrivateLoggingFieldSetProbe","stdout":"","stderr":"Failed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nSystem.ArgumentException\r\n"}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerPrivateLoggingZeroFieldSetProbe","stdout":"","stderr":"Failed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nSystem.ArgumentException\r\n"}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerPrivateErrorHandlingFieldSetProbe","stdout":"","stderr":"Failed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nSystem.ArgumentException\r\n"}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerConstructorMetadataProbe","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerEnumValueProbe","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerEnumTypeEqualityProbe","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerEnumIsInstanceProbe","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinCustomSerializationPolicyConstructionProbe","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializationPoliciesEverythingProbe","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializerPrimitiveSerializeProbe","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializationUtilityWeakPrimitiveProbe","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunOdinSerializationUtilityWeakSnapshotProbe","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunReflectionAttributeSmoke","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunAsyncAndSerializationSurfaceSmoke","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunSamplerCoreGameplaySmoke","stdout":"[基础示例] 进入启动流程\r\n[基础示例] 进入加载流程\r\n[基础示例] 配置加载完成：玩家=示例英雄，最大帧数=3\r\n[基础示例] 表现绑定完成：示例英雄\r\n[基础示例] 战斗场景创建完成\r\n[基础示例] 进入玩法流程\r\n[基础示例] 玩法帧=1\r\n[基础示例] 玩法帧=2\r\n[基础示例] 游戏关闭完成\r\nok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunGodotPlaneWebDebugSmoke","stdout":"[ERROR] IL translation failed: System.IO.Path::<GetTempPath>g__GetTempPathW|62_0 token:0x600948a il:43 error:23\r\n","stderr":"LeanCLR: missing native calli bridge (conv=1, return=9/4@4, params=8/4@4,15/8@8). Generate/link calli_bridges.cpp or register a host bridge.\r\nFailed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nSystem.NotSupportedException\r\n"}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunSamplerOdinRoundTripProbe","stdout":"[基础示例] 进入启动流程\r\n[基础示例] 进入加载流程\r\n[基础示例] 配置加载完成：玩家=示例英雄，最大帧数=3\r\n[基础示例] 表现绑定完成：示例英雄\r\n[基础示例] 战斗场景创建完成\r\n[基础示例] 进入玩法流程\r\n[基础示例] 玩法帧=1\r\n[基础示例] 玩法帧=2\r\n[基础示例] 玩法帧=3\r\n[ERROR] P/Invoke invoker not implemented for method: System.Reflection.Emit.RuntimeTypeBuilder::<DefineType>g____PInvoke|55_0 token:0x6008e85\r\n\r\n","stderr":"Failed to invoke entry method, error: 1\r\nError: Invocation failed (Error code: 1)\r\nOdinSerializer.SerializationAbortException: An exception of type ArgumentException occurred during serialization or deserialization.\r\n"}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunAssemblyNameSmoke","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunReferencedAssembliesSmoke","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunTypesSmoke","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunTypeNamespaceSmoke","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunTypeCustomAttributeDataSmoke","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunMemberEnumerationSmoke","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunMemberCustomAttributeDataSmoke","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunFieldCustomAttributeDataSmoke","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunPropertyCustomAttributeDataSmoke","stdout":"ok!\r\n","stderr":""}
+{"suite":"NkgSmoke","type":"ManagedNet10.NkgSmoke.Program","method":"RunMethodCustomAttributeDataSmoke","stdout":"ok!\r\n","stderr":""}
+{"suite":"LegacySpan","type":"ManagedNet10.LegacyTests.Program","method":"RunNet10SpanBinaryPrimitives","stdout":"ok!\r\n","stderr":""}

@@ -1,0 +1,49 @@
+{
+  "guestSha256": "07D1CC37108753ED9677814C25306D33B89369D8F60755ED34C72913E158346D",
+  "upstreamSourceSha256": "B398B64F15A05F124AC3079626AFC4DB77177F7F00B58F4FCFBC83A878002C96",
+  "cliSha256": "01F2C2DE95C62DCFFBE91F16E35B2A3C50981FE4FB3C0E6D935EE08616ACD53A",
+  "coreLibSha256": "5B6700E2802AFDB2CC4863B096760A66442E89FD6EE5EDB718C697AE5CF33DDC",
+  "desktop": [
+    "failed: True, inner=initializer failed, same=False",
+    "type=FailedInitializer",
+    "failed: True, inner=initializer failed, same=True",
+    "failed: True, inner=initializer failed, same=True",
+    "recursive=1",
+    "generic success=7",
+    "generic failed: same=False, guest cause=True, runs=2",
+    "generic type=Generic`1",
+    "generic failed: same=True, guest cause=True, runs=2",
+    "generic still usable=7",
+    "nested wrapped=True",
+    "outer type=Namespaced.Outer"
+  ],
+  "upstream": [
+    "failed: True, inner=initializer failed, same=False",
+    "type=",
+    "failed: True, inner=initializer failed, same=True",
+    "failed: True, inner=initializer failed, same=True",
+    "recursive=1",
+    "generic success=7",
+    "generic failed: same=False, guest cause=True, runs=2",
+    "generic type=",
+    "generic failed: same=True, guest cause=True, runs=2",
+    "generic still usable=7",
+    "nested wrapped=True",
+    "outer type=",
+    "ok!"
+  ],
+  "wind": [
+    "failed: True, inner=initializer failed, same=False",
+    "type=FailedInitializer",
+    "failed: True, inner=initializer failed, same=True",
+    "failed: True, inner=initializer failed, same=True",
+    "recursive=1",
+    "generic success=7",
+    "generic failed: same=False, guest cause=True, runs=2",
+    "generic type=Generic`1",
+    "generic failed: same=True, guest cause=True, runs=2",
+    "generic still usable=7",
+    "nested wrapped=True",
+    "outer type=Namespaced.Outer"
+  ]
+}

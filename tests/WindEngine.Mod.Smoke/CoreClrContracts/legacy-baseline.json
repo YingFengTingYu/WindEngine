@@ -1,0 +1,40 @@
+{
+  "revision": "9a8ce810b75da72cc0c0e55c2c21480f9287c64c",
+  "hashes": {
+    "ManagedNet10.LegacyTests.dll": "51CEB1215A84CF09E85513624EABE0FBECF69C955F511C1C9E47BF9615694D6B",
+    "ILTests.Native.dll": "36C52CCA12795ED5631E09159B2882275253EEAC5F38DECE96DC8CE390A65F44"
+  },
+  "groups": 459,
+  "windPass": 446,
+  "leanClrPass": 435,
+  "bothPass": 435,
+  "leanClrOnly": [],
+  "windOnly": [
+    "RunConvertU4",
+    "RunConvertU8",
+    "RunConvertUnsignedInteger",
+    "RunCoreRegressionGenericMemberRef",
+    "RunCoreRegressions",
+    "RunCorlibIO",
+    "RunCorlibIOFileExistsOnly",
+    "RunCorlibIOFileStream",
+    "RunCorlibIOFullPathOnly",
+    "RunCorlibIOPathOnly",
+    "RunCorlibIOWriteOnly"
+  ],
+  "bothFail": [
+    "RunConvertI4",
+    "RunConvertInstructions",
+    "RunConvertSignedInteger",
+    "RunCorlibIOCreateStreamOnly",
+    "RunCorlibIOCreateStreamWriteOnly",
+    "RunCorlibIOOpenHandleOnly",
+    "RunCorlibThreadPool",
+    "RunCorlibThreading",
+    "RunRuntimeAsync",
+    "RunRuntimeAsyncTestEnum",
+    "RunRuntimeAsyncTestInt",
+    "RunRuntimeAsyncTestString",
+    "RunRuntimeAsyncTestStruct"
+  ]
+}

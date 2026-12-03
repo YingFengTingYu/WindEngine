@@ -1,0 +1,920 @@
+[
+  {
+    "Id": "ManagedNet10.ApiContracts.Program::TestArrayInterfaces",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.ApiContracts.Program::TestArrayLayout",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.ApiContracts.Program::TestSpanAndCollections",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.ApiContracts.Program::TestStructReturn",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.ApiContracts.Program::TestVarargsRejected",
+    "Outcome": "vm-only-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.ApiContracts.Program::TestWorkerThreadRejected",
+    "Outcome": "reference-diff",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.EngineContracts.Entry::Initialize",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GcContracts.Program::TestByRefReplacement",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GcContracts.Program::TestDeadEphemeronCycle",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GcContracts.Program::TestExceptionRoots",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GcContracts.Program::TestFinalizer",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GcContracts.Program::TestFinalizerClosure",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GcContracts.Program::TestInlineArrayReferences",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GcContracts.Program::TestInteriorByRef",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GcContracts.Program::TestLargeInteriorByRef",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GcContracts.Program::TestLiveEphemeronChain",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GcContracts.Program::TestLiveObject",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GcContracts.Program::TestNestedCatchInFinally",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GcContracts.Program::TestReflectionArguments",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GcContracts.Program::TestStaticConstructorRoots",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GcContracts.Program::TestThrowAtTryEnd",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GcContracts.Program::TestValueTypeReferences",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GlobalizationContracts.Program::EnvironmentRoundtrip",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GlobalizationContracts.Program::InvariantProfile",
+    "Outcome": "reference-diff",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.GlobalizationContracts.Program::Strings",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.LegacyTests.Program::RunNet10SpanBinaryPrimitives",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunAssemblyNameSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunAsyncAndSerializationSurfaceSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunCoreWorkloadSurfaceSmoke",
+    "Outcome": "both-fail",
+    "Vm": "WindEngine.Mod.DotNet.VmLimitException: Managed mod 'Adapter.dll' exceeded its execution budget of 5000000 instructions.",
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunDiagnosticsWebDebugSmoke",
+    "Outcome": "vm-gap",
+    "Vm": "WindEngine.Mod.DotNet.VmLimitException: Managed mod 'Adapter.dll' exceeded its execution budget of 5000000 instructions.",
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunExceptionCompatibilitySmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunFieldCustomAttributeDataSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunFullWorkloadSurfaceSmoke",
+    "Outcome": "both-fail",
+    "Vm": "WindEngine.Mod.DotNet.VmLimitException: Managed mod 'Adapter.dll' exceeded its execution budget of 5000000 instructions.",
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunGodotPlaneWebDebugSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunHostingWebDebugStartSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": "WindEngine.Mod.DotNet.VmFaultException: Cannot construct 'System.Net.Sockets.TcpListener'."
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunLeanClrBclCompatibilitySmoke",
+    "Outcome": "reference-diff",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunLinqGenericChainSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunMemberCustomAttributeDataSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunMemberEnumerationSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunMethodCustomAttributeDataSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinCustomSerializationPolicyConstructionProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializationPoliciesEverythingProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializationUtilityWeakPrimitiveProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializationUtilityWeakSnapshotProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerConstructionProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerConstructionWithExplicitPolicyProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerConstructorMetadataProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerEnumIsInstanceProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerEnumTypeEqualityProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerEnumValueProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerPrimitiveProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerPrimitiveSerializeProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerPrivateErrorHandlingFieldSetProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerPrivateFieldSetProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerPrivateFormatFieldSetProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerPrivateFormatJsonFieldSetProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerPrivateLoggingFieldSetProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerPrivateLoggingZeroFieldSetProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerPrivatePolicyFieldSetProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerRoundTripSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunOdinSerializerUninitializedObjectProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunPropertyCustomAttributeDataSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunReferencedAssembliesSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunReflectionAttributeSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunReflectionConstructorEnumNullSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunRuntimeFeatureCompatibilitySmoke",
+    "Outcome": "reference-diff",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunSamplerCoreGameplaySmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunSamplerOdinRoundTripProbe",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunTypeCustomAttributeDataSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunTypeNamespaceSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunTypesSmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.NkgSmoke.Program::RunValueTaskCompatibilitySmoke",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.DiagnosticsSmoke::Run",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.EngineBindingSmoke::Run",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.HostBridgeWrapperSmoke::Run",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestAssemblyFullNameOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestAsyncCompletedAwaitCreateOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestAsyncCreateOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestAsyncNoAwaitCreateOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestAsyncTaskMethodBuilderSetResultOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestAsyncTaskMethodBuilderTaskOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestAttributeBaseTypeCompareOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestAttributeBaseTypeOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestAttributeCtorOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestAttributeSubclassOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestBasics",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestBoxGetTypeNameOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestBoxGetTypeNoCompare",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestBoxGetTypeOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestBoxOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestBoxingMetadata",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestCommandLineArguments",
+    "Outcome": "reference-diff",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestCommandLineArrayOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestCommandLineContainsOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestCommandLineCopies",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestCommandLineStringOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestCurrentThreadOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestCustomAttributeDataBlobShapesOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestCustomAttributeDataOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestExceptionCtorOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestExceptionFilterControlFlow",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestExceptionFilterOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestExceptionMessageNewOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestExceptionMessageReadOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestExceptionNewOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestFieldRawConstantValueOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestGenericsDelegatesAndExceptions",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestHardwareFallbackAndUtf8Count",
+    "Outcome": "reference-diff",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestInlineArrayStructLayout",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestInlineArrayValueAndReferenceLayouts",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestModuleVersionIdOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestNestedThrowCatchOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestPairArithmetic",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestParameterDefaultValueOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestPayloadCtorOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestPrepareMethodDoesNotExecute",
+    "Outcome": "reference-diff",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestReflection",
+    "Outcome": "reference-diff",
+    "Vm": null,
+    "DefaultVm": "System.InvalidOperationException: struct layout attribute lookup failed"
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestReflectionAttributeArrayOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestReflectionAttributeNameOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestReflectionAttributeOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestReflectionFieldLookupOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestReflectionFieldValueOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestReflectionInvokeMethodOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestReflectionTypeOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestResolveUserStringOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestReturnsResultAsyncOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestRuntimeHelpers",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestRuntimeTypeHandleViews",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestSpan",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestSpanBoolStackalloc",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestSpanStackalloc",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestSpanStackallocInitializer",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestStaticDelegateCreateOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestStaticDelegateInvokeOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestStaticInterfaceDispatch",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestStringContainsOrdinalOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestStructLayoutAttributeOnly",
+    "Outcome": "reference-diff",
+    "Vm": null,
+    "DefaultVm": "System.InvalidOperationException: struct layout attribute lookup failed"
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestTargetInvocationCtorOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestTargetInvocationInnerReadOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestTargetInvocationMessageCtorOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestTaskFromResultOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestTaskFromResultValueOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestThreadingSubset",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestThrowCatchOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestThrowTargetInvocationCatchOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestTypeEqualityOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestTypeOfKeepAlive",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestTypeOfNameOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestTypeOfNoCompare",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestTypedReferenceRoundTrip",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestUnsupportedNativeEntry",
+    "Outcome": "reference-diff",
+    "Vm": null,
+    "DefaultVm": "WindEngine.Mod.DotNet.VmFaultException: Unregistered native/runtime import 'System.Int32 ManagedNet10.Smoke.Program::UnsupportedNativeEntry()' in 'ManagedNet10.Smoke, Version=0.1.0.0, Culture=neutral, PublicKeyToken=null'."
+  },
+  {
+    "Id": "ManagedNet10.Smoke.Program::TestYieldAwaiterOnly",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  },
+  {
+    "Id": "ManagedNet10.Smoke.ValueMarshalSmoke::Run",
+    "Outcome": "both-pass",
+    "Vm": null,
+    "DefaultVm": null
+  }
+]

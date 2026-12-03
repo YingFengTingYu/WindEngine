@@ -1,0 +1,15 @@
+{
+  "desktopX64": [
+    "DateTimeOffset | 16 | UTC ticks at 8 | offset minutes at 0",
+    "Nested | 40 | UTC ticks at 24 | offset minutes at 16 | category at 8 | tail at 32"
+  ],
+  "desktopX86": [
+    "DateTimeOffset | 12 | UTC ticks at 4 | offset minutes at 0",
+    "Nested | 24 | UTC ticks at 12 | offset minutes at 8 | category at 4 | tail at 20"
+  ],
+  "leanClr": [
+    "DateTimeOffset | 16 | UTC ticks at 0 | offset minutes at 8",
+    "Nested | 40 | UTC ticks at 16 | offset minutes at 24 | category at 8 | tail at 32",
+    "ok!"
+  ]
+}

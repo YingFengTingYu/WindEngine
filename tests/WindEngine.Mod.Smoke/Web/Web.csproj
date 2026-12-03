@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <Import Project="../../../src/platforms/WindEngine.Platforms.Web/buildTransitive/WindEngine.Platforms.Web.props" />
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <DefineConstants Condition="'$(IncludeMonoContracts)' == 'true'">$(DefineConstants);MONO_CONTRACTS</DefineConstants>
+        <DefineConstants Condition="'$(IncludeCoreClrContracts)' == 'true'">$(DefineConstants);CORECLR_CONTRACTS</DefineConstants>
+        <DefineConstants Condition="'$(IncludeExternalCoreClrContracts)' == 'true'">$(DefineConstants);EXTERNAL_CORECLR_CONTRACTS</DefineConstants>
+        <DefineConstants Condition="'$(IncludeStandaloneContracts)' == 'true'">$(DefineConstants);STANDALONE_CONTRACTS</DefineConstants>
+        <DefineConstants Condition="'$(IncludeRuntimeAsyncContracts)' == 'true'">$(DefineConstants);RUNTIME_ASYNC_CONTRACTS</DefineConstants>
+        <DefineConstants Condition="'$(IncludeDelegateReplay)' == 'true'">$(DefineConstants);DELEGATE_REPLAY</DefineConstants>
+        <OutputType>Exe</OutputType>
+        <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+        <PublishTrimmed Condition="'$(Configuration)' == 'Release'">true</PublishTrimmed>
+        <CustomAfterMicrosoftCommonTargets>$(MSBuildThisFileDirectory)../../../src/platforms/WindEngine.Platforms.Web/buildTransitive/WindEngine.Platforms.Web.targets</CustomAfterMicrosoftCommonTargets>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Remove="reference/**/*.cs" />
+        <Compile Remove="LinkedGameplay/**/*.cs" />
+        <Compile Include="../../../samples/Hello.Mod.Game/CoinGame.cs" Link="Game/CoinGame.cs" />
+        <Compile Include="../../../samples/Hello.Mod.Game/CoinGameScenario.cs" Link="Game/CoinGameScenario.cs" />
+        <Compile Include="../../../samples/Hello.Mod.Game/HeadlessHost.cs" Link="Game/HeadlessHost.cs" />
+        <Compile Include="../ImportProbe.cs" Link="ImportProbe.cs" />
+        <Compile Include="../LibraryProfileProbe.cs" Link="LibraryProfileProbe.cs" />
+        <Compile Include="../Conformance/ConformanceProbe.cs" Link="ConformanceProbe.cs" />
+        <Compile Condition="'$(IncludeStandaloneContracts)' == 'true'" Include="../StandaloneContracts/PlayerProbe.cs" Link="StandalonePlayerProbe.cs" />
+        <Compile Condition="'$(IncludeCoreClrContracts)' == 'true'" Include="../CoreClrContracts/CoreClrContractProbe.cs" Link="CoreClrContractProbe.cs" />
+        <Compile Condition="'$(IncludeExternalCoreClrContracts)' == 'true'" Include="../NativeCoreClrContracts/ExternalCoreClrProbe.cs" Link="ExternalCoreClrProbe.cs" />
+        <EmbeddedResource Condition="'$(IncludeExternalCoreClrContracts)' == 'true'" Include="../NativeCoreClrContracts/pinned-adapters.tsv" LogicalName="WindEngine.Tests.ExternalCoreClr.tsv" />
+        <Compile Condition="'$(IncludeMonoContracts)' == 'true'" Include="../Conformance/MonoContractProbe.cs" Link="MonoContractProbe.cs" />
+        <ProjectReference Include="../../../src/platforms/WindEngine.Platforms.Web/WindEngine.Platforms.Web.csproj" />
+        <ProjectReference Include="../../../samples/Hello.Mod/Gameplay/Gameplay.csproj" />
+        <ProjectReference Include="../../WindEngine.Testing/WindEngine.Testing.csproj" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(ModPackageVersion)' == ''">
+        <ProjectReference Include="../../../src/mod/WindEngine.Mod.Lua/WindEngine.Mod.Lua.csproj" />
+        <ProjectReference Include="../../../src/mod/WindEngine.Mod.JavaScript/WindEngine.Mod.JavaScript.csproj" />
+        <ProjectReference Include="../../../src/mod/WindEngine.Mod.DotNet/WindEngine.Mod.DotNet.csproj" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(ModPackageVersion)' != ''">
+        <PackageReference Include="WindEngine.Mod.Lua" Version="$(ModPackageVersion)" />
+        <PackageReference Include="WindEngine.Mod.JavaScript" Version="$(ModPackageVersion)" />
+        <PackageReference Include="WindEngine.Mod.DotNet" Version="$(ModPackageVersion)" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(IncludeRuntimeAsyncContracts)' == 'true'">
+        <Compile Include="../TaskContracts/GameFrames/FrameScenario.cs" Link="Game/FrameScenario.cs" />
+        <Compile Include="../TaskContracts/GameFrames/Replay.cs" Link="Replay.cs" />
+        <Compile Include="../TargetFrameworks/RuntimeAsync/Contracts/Cases.cs" Link="RuntimeAsyncCases.cs" />
+        <Compile Include="../TargetFrameworks/RuntimeAsync/Contracts/Replay.cs" Link="RuntimeAsyncReplay.cs" />
+        <WindEngineWebFile Include="runtime-async.mjs" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(IncludeDelegateReplay)' == 'true'">
+        <Compile Include="../DelegateContracts/Gameplay/FrameworkMapReplay.cs" Link="FrameworkMapReplay.cs" />
+        <WindEngineWebFile Include="delegate-replay.mjs" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(IncludeLinkedGameplay)' == 'true'">
+        <Compile Include="LinkedGameplay/WebModProbe.LinkedGameplay.cs" />
+        <Compile Include="LinkedGameplay/TupleLayout.cs" />
+        <WindEngineWebFile Include="LinkedGameplay/linked-game.mjs" />
+        <WindEngineWebFile Include="RuntimeOperations/replay.html" TargetPath="LinkedGameplay/replay.html" />
+        <WindEngineWebFile Include="LinkedGameplay/index.html" TargetPath="index.html" />
+    </ItemGroup>
+</Project>

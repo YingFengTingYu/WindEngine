@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Remove="Guest/**" />
+        <ProjectReference Include="Guest/BenchmarkAdapter.csproj" />
+        <ProjectReference Include="../../../src/mod/WindEngine.Mod.DotNet/WindEngine.Mod.DotNet.csproj" Condition="'$(BenchmarkPackageVersion)' == ''" />
+        <PackageReference Include="WindEngine.Mod.DotNet" Version="$(BenchmarkPackageVersion)" Condition="'$(BenchmarkPackageVersion)' != ''" />
+    </ItemGroup>
+</Project>

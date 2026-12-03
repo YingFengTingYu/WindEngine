@@ -1,0 +1,427 @@
+{
+  "revision": "71e023be66f17e98f649c5316903b861a5f852bd",
+  "host": "win-x64",
+  "os": "Microsoft Windows 10.0.26200",
+  "desktopRuntime": "10.0.15",
+  "official": {
+    "host": "NATIVE",
+    "bcl": "MONO",
+    "threading": "SINGLE",
+    "console": "redirected without terminal"
+  },
+  "package": "0.0.0-local.gd55342d9830b4eab8996396d86e42b8a",
+  "sha256": {
+    "leanrun": "ACD925BF8B9831B4CAB31076452114DCC2E42C787726BF43FFCC5AA849E81CD5",
+    "monoMscorlib": "3BCCAFB30FC465A6DEA281D4849D744CBC487E515EDDCC15F52A35AE8C5DF6CF",
+    "windVm": "3064C67C5BA13B648A767C5407582F0B390F01AFA799A669A51D2D7C6382F4A1",
+    "upstreamInputDlls": {
+      "CoreTests": {
+        "Common.dll": "6E580D1B1C8E2273C227E8FAA8611DA85C882629E7FB8CF4B3E26ACD2321C6A0",
+        "CoreTests.dll": "D6EB252D9DB270A0CA0ED7008DA86DF0CC118DB57235C3ADAA93639F100CF714"
+      },
+      "CorlibTests": {
+        "Common.dll": "6E580D1B1C8E2273C227E8FAA8611DA85C882629E7FB8CF4B3E26ACD2321C6A0",
+        "CorlibTests.dll": "A160C9B694B212B1AA0B20C7AAC9AA63906971C6D45BC4B6D162936B09AF45C2"
+      },
+      "ILTests": {
+        "Common.dll": "6E580D1B1C8E2273C227E8FAA8611DA85C882629E7FB8CF4B3E26ACD2321C6A0",
+        "ILTests.dll": "CEB858BCE96D3915070AA34A92C7FF209DF2E7AB2A464DF69A90AF4147FB4B09",
+        "ILTests.Native.dll": "6FF4202036848AFB9FB48B487AD9B6FC66AFE32840AEAAECF9B06FA62AC2D317"
+      },
+      "AotTests": {
+        "AotTests.dll": "5ACBEAA82D767101A0286763D2431849C59F8369B0E98690A220A10C2611B8AD",
+        "Common.dll": "6E580D1B1C8E2273C227E8FAA8611DA85C882629E7FB8CF4B3E26ACD2321C6A0",
+        "GenericAotArguments.dll": "7B2A47F1836997218F1A3EF8BD91F1293341BF83A35AABEB78A12DDC7922D3DD"
+      }
+    }
+  },
+  "columns": [
+    "suite",
+    "source",
+    "method",
+    "original",
+    "desktop",
+    "official",
+    "windDefault",
+    "windGranted",
+    "windGrantedMono"
+  ],
+  "controls": [
+    [
+      "CoreTests",
+      "CoreTests/Regression/CustomDelegate.cs",
+      "System.Void CoreTests.Tests.Bugs.CustomDelegate::Run()",
+      "positive-control",
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_Interop_Sys.cs",
+      "System.Void CorlibTests.InternalCall.TC_Interop_Sys::DoubleToString1()",
+      "positive-control",
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      null
+    ],
+    [
+      "ILTests",
+      "ILTests/Wrappers/TC_conv_ovf.cs",
+      "System.Void Tests.Instructions.Converts.TC_conv_ovf_il::conv_ovf_i1_in_range()",
+      "positive-control",
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      null
+    ],
+    [
+      "AotTests",
+      "AotTests/TC_GenericAot.cs",
+      "System.Void AotTests.TC_GenericAot::ArraysAndEnums()",
+      "positive-control",
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      null
+    ]
+  ],
+  "cases": [
+    [
+      "CoreTests",
+      "SharedTests/Instructions/Converts/TC_conv_u4.cs",
+      "System.Void Tests.Instruments.Converts.TC_conv_u4::double_overflow_down()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CoreTests",
+      "SharedTests/Instructions/Converts/TC_conv_u4.cs",
+      "System.Void Tests.Instruments.Converts.TC_conv_u4::float_overflow_down()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CoreTests",
+      "SharedTests/Instructions/Converts/TC_conv_u8.cs",
+      "System.Void Tests.Instruments.Converts.TC_conv_u8::double_2()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CoreTests",
+      "SharedTests/Instructions/Converts/TC_conv_u8.cs",
+      "System.Void Tests.Instruments.Converts.TC_conv_u8::float_2()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_Console.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_Console::KeyAvailable_ReadWithoutThrow()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_Console.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_Console::TreatControlCAsInput_ToggleWithoutThrow()",
+      "reference-failed",
+      "failed",
+      "failed",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_Globalization_CultureData.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_Globalization_CultureData::FillNumberData_ReturnsRightValue()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_Reflection_Assembly.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_Reflection_Assembly::LoadAssemblyFullQualifiedName()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_Reflection_Assembly.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_Reflection_Assembly::Serialization_Call_Assembly_Load_Internal()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_RuntimeTypeHandle.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_Arrays_False()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_RuntimeTypeHandle.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_ClosedGenericNestedByRef_False()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_RuntimeTypeHandle.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_ClosedGeneric_True()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_RuntimeTypeHandle.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_GenericTypeParameterByRef_False()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_RuntimeTypeHandle.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_GenericTypeParameter_True()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_RuntimeTypeHandle.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_IntByRef_False()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_RuntimeTypeHandle.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_ListIntByRef_False()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_RuntimeTypeHandle.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_MatchesIsGenericType_ForNonByRef()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_RuntimeTypeHandle.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_NestedAndDelegate_True()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_RuntimeTypeHandle.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_Nullable_True()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_RuntimeTypeHandle.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_OpenGenericByRef_False()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_RuntimeTypeHandle.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_OpenGenericDefinition_True()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_RuntimeTypeHandle.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_Pointers_False()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_RuntimeTypeHandle.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_Primitive_False()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_RuntimeTypeHandle.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_RuntimeTypeHandle::HasInstantiation_StringByRef_False()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/InternalCall/TC_System_String.cs",
+      "System.Void CorlibTests.InternalCall.TC_System_String::LastIndexOf_EmptyString()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "CorlibTests",
+      "CorlibTests/Intrinsic/TC_Syste_Span.cs",
+      "System.Void Tests.Intrinsic.TC_Syste_Span::GetItem()",
+      "upstream-ignore",
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      null
+    ],
+    [
+      "AotTests",
+      "SharedTests/Instructions/Converts/TC_conv_u4.cs",
+      "System.Void Tests.Instruments.Converts.TC_conv_u4::double_overflow_down()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "AotTests",
+      "SharedTests/Instructions/Converts/TC_conv_u4.cs",
+      "System.Void Tests.Instruments.Converts.TC_conv_u4::float_overflow_down()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "AotTests",
+      "SharedTests/Instructions/Converts/TC_conv_u8.cs",
+      "System.Void Tests.Instruments.Converts.TC_conv_u8::double_2()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ],
+    [
+      "AotTests",
+      "SharedTests/Instructions/Converts/TC_conv_u8.cs",
+      "System.Void Tests.Instruments.Converts.TC_conv_u8::float_2()",
+      "reference-failed",
+      "failed",
+      "pass",
+      "failed",
+      "failed",
+      null
+    ]
+  ]
+}

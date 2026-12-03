@@ -1,0 +1,131 @@
+{
+  "minimal": "71e023be66f17e98f649c5316903b861a5f852bd",
+  "full": "49e4daefab2afd9629fe7987d34ed7bc53eda596",
+  "minimalFiles": 1670,
+  "fullFiles": 1670,
+  "identicalFiles": 1669,
+  "differences": [
+    {
+      "path": "src/runtime/CMakeLists.txt",
+      "minimal": "100644 16e441bf341e7a046880d12fd2eae17a494b5bff",
+      "full": "100644 a764255ae9c6063b71f6b1e784f645d147b80f0f",
+      "status": "changed"
+    }
+  ],
+  "scopes": {
+    "src/tests": {
+      "minimalTree": "2083decc2c95123ec036dd15923a46251ded16be",
+      "fullTree": "2083decc2c95123ec036dd15923a46251ded16be",
+      "files": 579,
+      "identical": 579
+    },
+    "src/tests/managed": {
+      "minimalTree": "aee84b2f3fa7dbc7d895cf908d370ac4f0b96eed",
+      "fullTree": "aee84b2f3fa7dbc7d895cf908d370ac4f0b96eed",
+      "files": 463,
+      "identical": 463
+    },
+    "src/tests/managed/CoreTests": {
+      "minimalTree": "b3953a1308b10ed1b5f7d12218ed91bad345c742",
+      "fullTree": "b3953a1308b10ed1b5f7d12218ed91bad345c742",
+      "files": 59,
+      "identical": 59
+    },
+    "src/tests/managed/CorlibTests": {
+      "minimalTree": "52b95e21629fab14383d6427b9fb6f99f45e21ba",
+      "fullTree": "52b95e21629fab14383d6427b9fb6f99f45e21ba",
+      "files": 57,
+      "identical": 57
+    },
+    "src/tests/managed/AotTests": {
+      "minimalTree": "c2bc37762520306a5b2576bc6a16e3e78d26c4f4",
+      "fullTree": "c2bc37762520306a5b2576bc6a16e3e78d26c4f4",
+      "files": 20,
+      "identical": 20
+    },
+    "src/tests/managed/ILTests": {
+      "minimalTree": "2960dbaf02a2b3b2a0580083718d21acf8fceb7a",
+      "fullTree": "2960dbaf02a2b3b2a0580083718d21acf8fceb7a",
+      "files": 5,
+      "identical": 5
+    },
+    "src/tests/managed/SharedTests": {
+      "minimalTree": "a44371d12e1350df82a809e600219ca3070ad139",
+      "fullTree": "a44371d12e1350df82a809e600219ca3070ad139",
+      "files": 285,
+      "identical": 285
+    },
+    "src/tests/managed/Common": {
+      "minimalTree": "cf5c2f870d2b74122ece42d0d4e0908e2e0ae287",
+      "fullTree": "cf5c2f870d2b74122ece42d0d4e0908e2e0ae287",
+      "files": 13,
+      "identical": 13
+    },
+    "src/tests/managed/GenericAotArguments": {
+      "minimalTree": "e4ba96a264b425f84af5487ac0a520baca8ebb7f",
+      "fullTree": "e4ba96a264b425f84af5487ac0a520baca8ebb7f",
+      "files": 2,
+      "identical": 2
+    },
+    "src/tests/managed/RunTests": {
+      "minimalTree": "a1e4b9c4105ae04ab938448eedd912ad14fb3af2",
+      "fullTree": "a1e4b9c4105ae04ab938448eedd912ad14fb3af2",
+      "files": 4,
+      "identical": 4
+    },
+    "src/tests/managed/GcTests": {
+      "minimalTree": "7476fa1383856dfd142473879ed6af340601a139",
+      "fullTree": "7476fa1383856dfd142473879ed6af340601a139",
+      "files": 15,
+      "identical": 15
+    },
+    "src/tests/calli": {
+      "minimalTree": "22726c5fe455966a5787ab813ea91fcca6a2ae50",
+      "fullTree": "22726c5fe455966a5787ab813ea91fcca6a2ae50",
+      "files": 11,
+      "identical": 11
+    },
+    "src/tests/runtime-regressions": {
+      "minimalTree": "d294218bdfc1b2d1ccae3bf5cb3203756211c3a1",
+      "fullTree": "d294218bdfc1b2d1ccae3bf5cb3203756211c3a1",
+      "files": 39,
+      "identical": 39
+    },
+    "src/tests/console-output": {
+      "minimalTree": "03cd71043bafcd83654c21766dabbc6998cebbc2",
+      "fullTree": "03cd71043bafcd83654c21766dabbc6998cebbc2",
+      "files": 4,
+      "identical": 4
+    },
+    "src/runtime/interp": {
+      "minimalTree": "a95d360d60fa139d48464bd836e7b8d38b150332",
+      "fullTree": "a95d360d60fa139d48464bd836e7b8d38b150332",
+      "files": 23,
+      "identical": 23
+    },
+    "src/runtime/host": {
+      "minimalTree": "d020d7881d331253e22cc0276d4de4d28e5e40b5",
+      "fullTree": "d020d7881d331253e22cc0276d4de4d28e5e40b5",
+      "files": 10,
+      "identical": 10
+    },
+    "src/runtime/platform": {
+      "minimalTree": "a781b7b414cb7d79a1167c7a038be7244e0af096",
+      "fullTree": "a781b7b414cb7d79a1167c7a038be7244e0af096",
+      "files": 12,
+      "identical": 12
+    },
+    "src/libraries/mono-4.5": {
+      "minimalTree": "c96c936af3190423c240c03b87835af6be8c483a",
+      "fullTree": "c96c936af3190423c240c03b87835af6be8c483a",
+      "files": 292,
+      "identical": 292
+    },
+    "src/tools/leanrun": {
+      "minimalTree": "5de15dbd20a514ee303caa597e872476c07a04cf",
+      "fullTree": "5de15dbd20a514ee303caa597e872476c07a04cf",
+      "files": 6,
+      "identical": 6
+    }
+  }
+}

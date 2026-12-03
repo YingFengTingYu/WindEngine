@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Specialized;
+using UnityEngine;
+
+// Compiled against the Mono and IL2CPP class libraries from the selected Unity installation.
+public static class UnityWorkloads
+{
+    public static int Ricochet(int seed)
+    {
+        var normal = new Vector3(seed % 9 - 4, 6, seed % 7 - 3).normalized;
+        var velocity = new Vector3(2 + seed % 5, -9, seed % 11 - 4);
+        var reflected = Vector3.Reflect(velocity, normal);
+        var next = Vector3.MoveTowards(velocity, reflected, 1.25f + seed % 4);
+        return Score(next) + Quantize(Vector3.Dot(reflected, normal));
+    }
+
+    public static int RotatedBounds(int seed)
+    {
+        var center = new Vector3(seed % 7, 1 - seed % 4, seed % 13 - 6);
+        var bounds = new Bounds(center, new Vector3(3, 5, 2));
+        float halfAngle = seed * .07f;
+        var spin = new Quaternion(0, (float)Math.Sin(halfAngle), 0, (float)Math.Cos(halfAngle));
+        var corner = center + spin * new Vector3(4, seed % 5, seed % 7 - 4);
+        bounds.Encapsulate(corner);
+        var probe = new Bounds(center + new Vector3(seed % 5, 3, seed % 9 - 2), Vector3.one);
+        return Score(bounds.size) + Score(bounds.max) + (bounds.Intersects(probe) ? 4096 : 0);
+    }
+
+    private static int Quantize(float value) { return (int)Math.Round(value * 256); }
+    private static int Score(Vector3 v) { return Quantize(v.x) + 7 * Quantize(v.y) - 3 * Quantize(v.z); }
+
+    public static int PackAbility(int seed)
+    {
+#if UNITY_IL2CPP_BCL
+        // This Unity profile implements CreateSection with the generic 16-bit numeric guard.
+        foreach (short invalid in new short[] { 0, -1 })
+        {
+            try { BitVector32.CreateSection(invalid); }
+            catch (ArgumentOutOfRangeException) { continue; }
+            throw new InvalidOperationException("CreateSection accepted a nonpositive capacity.");
+        }
+#endif
+        var rank = BitVector32.CreateSection(7);
+        var cooldown = BitVector32.CreateSection(31, rank);
+        var charges = BitVector32.CreateSection(3, cooldown);
+        var state = new BitVector32(0);
+        state[rank] = seed & 7;
+        state[cooldown] = (seed * 3 + 11) & 31;
+        state[charges] = (seed + 1) & 3;
+        var restored = new BitVector32(state.Data);
+        return restored.Data + 17 * restored[cooldown] - restored[rank];
+    }
+
+    public static int ClosestPoint(int seed)
+    {
+        var bounds = new Bounds(Vector3.zero, Vector3.one);
+        return Score(bounds.ClosestPoint(new Vector3(seed, 0, 0)));
+    }
+}

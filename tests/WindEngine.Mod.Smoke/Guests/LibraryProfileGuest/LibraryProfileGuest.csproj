@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <Import Project="../../../../samples/Hello.Mod/Guests/Guest.props" />
+    <ItemGroup>
+        <ProjectReference Include="../ImmutableRules/ImmutableRules.csproj" />
+    </ItemGroup>
+</Project>

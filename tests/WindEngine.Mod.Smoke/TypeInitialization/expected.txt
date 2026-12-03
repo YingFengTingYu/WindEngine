@@ -1,0 +1,12 @@
+failed: True, inner=initializer failed, same=False
+type=FailedInitializer
+failed: True, inner=initializer failed, same=True
+failed: True, inner=initializer failed, same=True
+recursive=1
+generic success=7
+generic failed: same=False, guest cause=True, runs=2
+generic type=Generic`1
+generic failed: same=True, guest cause=True, runs=2
+generic still usable=7
+nested wrapped=True
+outer type=Namespaced.Outer

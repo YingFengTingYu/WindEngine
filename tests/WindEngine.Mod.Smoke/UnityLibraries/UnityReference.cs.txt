@@ -1,0 +1,19 @@
+using System;
+using System.Linq;
+using UnityEngine;
+
+internal static class UnityReference
+{
+    private static void Main(string[] args)
+    {
+        foreach (var type in new[] { typeof(object), typeof(Uri), typeof(Enumerable), typeof(Vector3), typeof(UnityWorkloads) })
+            Console.WriteLine("assembly|" + type.Assembly.ManifestModule.ModuleVersionId + "|" + type.Assembly.Location);
+        foreach (string input in args)
+        {
+            int value = int.Parse(input, System.Globalization.CultureInfo.InvariantCulture);
+            Console.WriteLine("Ricochet|" + value + "|" + UnityWorkloads.Ricochet(value));
+            Console.WriteLine("RotatedBounds|" + value + "|" + UnityWorkloads.RotatedBounds(value));
+            Console.WriteLine("PackAbility|" + value + "|" + UnityWorkloads.PackAbility(value));
+        }
+    }
+}

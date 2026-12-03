@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <IsAotCompatible>true</IsAotCompatible>
+        <Description>Lua backend for WindEngine mods.</Description>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../WindEngine.Mod/WindEngine.Mod.csproj" />
+    </ItemGroup>
+</Project>

@@ -1,0 +1,19 @@
+{
+  "BoundedBurst": ["102", "103"],
+  "ReadPublishedFrames": ["102103"],
+  "CancelPendingRead": ["canceled"],
+  "Options": ["options: 10,20,40; 50"],
+  "InvalidOptions": ["6"],
+  "EndpointsAndValues": ["values: identity, null, 9"],
+  "DropModes": ["drop: newest=2, oldest=1, write=3"],
+  "DropCallback": ["2"],
+  "WaitAndHandoff": ["wait: 11,12,13,14"],
+  "Rendezvous": ["rendezvous: 6,7"],
+  "Completion": ["complete: 17, drained, closed"],
+  "FaultedCompletion": ["fault: original exception retained"],
+  "PendingCancellation": ["4"],
+  "PreCanceledOperations": ["4"],
+  "ResumedIteration": ["2132"],
+  "EarlyIterationExit": ["iteration cleanup: 8,9,10,11"],
+  "FaultedIteration": ["41"]
+}

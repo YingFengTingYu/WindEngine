@@ -46,6 +46,7 @@ dotnet run --project samples/Hello.Resources -p:NuGetAudit=false
 - [AppLoop 与异步调用](docs/应用循环.md)：Core 队列、同步上下文、平台唤醒、取消和关闭规则。
 - [资源构建](docs/资源构建.md)：清单、图集、Spine 构建插件、着色器、增量构建。
 - [平台包与发布](docs/平台包与发布.md)：各平台的项目创建、发布和部署步骤。
+- [玩家模组](docs/wiki/玩家模组.md)介绍如何在 NativeAOT 游戏中加载、组合和热换 Lua、JavaScript 与 .NET DLL 模组。[金币小游戏](samples/Hello.Mod.Game/README.md)
 - [代码约定](docs/代码约定.md)：命名、职责划分、静态状态和线程规则。
 
 源码来源记录见 `provenance/`，各包的第三方声明见[许可证清单](licenses/README.md)。

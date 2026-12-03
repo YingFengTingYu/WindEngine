@@ -1,0 +1,46 @@
+{
+  "revision": "9a8ce810b75da72cc0c0e55c2c21480f9287c64c",
+  "matchedGuestImages": 7,
+  "matchedWorkloadImages": 8,
+  "entries": 153,
+  "upstreamExecuted": 150,
+  "resultsByUpstreamStatus": {
+    "external-service": {
+      "windPass": 1,
+      "windFail": 0
+    },
+    "guest-failed": {
+      "windPass": 14,
+      "windFail": 3
+    },
+    "host-required": {
+      "windPass": 1,
+      "windFail": 0
+    },
+    "pass": {
+      "windPass": 133,
+      "windFail": 0
+    },
+    "vm-only": {
+      "windPass": 1,
+      "windFail": 0
+    }
+  },
+  "remainingWindFailures": [
+    {
+      "id": "ManagedNet10.NkgSmoke.Program::RunFullWorkloadSurfaceSmoke",
+      "leanclr": "guest-failed",
+      "firstWindFailure": "WindEngine.Mod.DotNet.VmLimitException: Managed mod 'Adapter.dll' exceeded its execution budget of 5000000 instructions."
+    },
+    {
+      "id": "ManagedNet10.NkgSmoke.Program::RunCoreWorkloadSurfaceSmoke",
+      "leanclr": "guest-failed",
+      "firstWindFailure": "WindEngine.Mod.DotNet.VmLimitException: Managed mod 'Adapter.dll' exceeded its execution budget of 5000000 instructions."
+    },
+    {
+      "id": "ManagedNet10.NkgSmoke.Program::RunDiagnosticsWebDebugSmoke",
+      "leanclr": "guest-failed",
+      "firstWindFailure": "WindEngine.Mod.DotNet.VmLimitException: Managed mod 'Adapter.dll' exceeded its execution budget of 5000000 instructions."
+    }
+  ]
+}

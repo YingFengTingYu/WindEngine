@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <AssemblyName>ManagedNet10.LegacySpan</AssemblyName>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+        <UpstreamTests>$(MSBuildThisFileDirectory)../../../../artifacts/coreclr-contracts/source/src/tests/</UpstreamTests>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="$(UpstreamTests)managed-net10/ManagedNet10.LegacyTests/Net10SpanRegressionTestEntries.cs" />
+        <Compile Include="$(UpstreamTests)managed/Common/Assert.cs" />
+    </ItemGroup>
+</Project>

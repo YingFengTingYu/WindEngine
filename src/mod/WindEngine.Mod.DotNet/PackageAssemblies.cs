@@ -1,0 +1,391 @@
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using System.Runtime.InteropServices;
+using Mono.Cecil;
+using AssemblyDefinition = Mono.Cecil.AssemblyDefinition;
+using MethodDefinition = Mono.Cecil.MethodDefinition;
+using ModuleReference = Mono.Cecil.ModuleReference;
+using TypeDefinition = Mono.Cecil.TypeDefinition;
+using TypeReference = Mono.Cecil.TypeReference;
+
+namespace WindEngine.Mod.DotNet
+{
+
+    /// <summary>Cecil never probes the GAC, the application directory or the file system.</summary>
+    internal sealed partial class PackageAssemblies : IAssemblyResolver
+    {
+        private const string PlatformKey = "B03F5F7F11D50A3A";
+        internal const string Sdk = "WindEngine.Mod";
+        private static readonly Version SdkVersion = typeof(ModApi).Assembly.GetName().Version!;
+        private static readonly Version UnspecifiedVersion = new(0, 0, 0, 0);
+        private readonly Dictionary<string, AssemblyDefinition> assemblies = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<(string Assembly, string Name), TypeDefinition> types = [];
+        private readonly Dictionary<(string Assembly, string Name), AssemblyNameReference> forwarders = [];
+        private readonly Dictionary<TypeReference, TypeReference> canonicalTypes = new(ReferenceEqualityComparer.Instance);
+        private readonly List<Stream> streams = [];
+        private readonly Dictionary<Mono.Cecil.ModuleDefinition, (ReadOnlyMemory<byte> Data, string Path)> images = [];
+
+        public AssemblyDefinition Open(ModPackage package, IReadOnlyList<ModPackage> libraries)
+        {
+            foreach (var library in libraries)
+            {
+                AddPackage(library, gameLibrary: true);
+            }
+
+            var entry = AddPackage(package, gameLibrary: false) ?? throw new InvalidDataException("A .NET mod must select an entry DLL.");
+            foreach (var loaded in assemblies.Values)
+            {
+                foreach (var reference in loaded.Modules.SelectMany(module => module.AssemblyReferences))
+                {
+                    if (assemblies.ContainsKey(reference.Name) || (!IsFramework(reference) && !IsSdk(reference)))
+                    {
+                        Resolve(reference);
+                    }
+                }
+            }
+            return entry;
+
+        }
+
+        private AssemblyDefinition? AddPackage(ModPackage source, bool gameLibrary, IAssemblyResolver? resolver = null)
+        {
+            AssemblyDefinition? entry = null;
+            var moduleDlls = new HashSet<string>(StringComparer.Ordinal);
+            var linkedPaths = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var path in source.Paths.Where(p => p.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
+            {
+                var data = source.ReadBytes(path);
+                using var pe = new PEReader(OpenImageStream(data));
+                var metadata = ManagedMetadata(pe, path);
+                if (!metadata.IsAssembly)
+                {
+                    moduleDlls.Add(path);
+                    continue;
+                }
+
+                var assembly = ReadModuleImage(data, resolver ?? this).Assembly;
+                // DLLs which impersonate an SDK or platform library may never provide guest method bodies.
+                var name = assembly.Name.Name;
+                if ((gameLibrary ? IsCoreContract(name) : IsReservedName(name)) || !assemblies.TryAdd(name, assembly))
+                {
+                    assembly.Dispose();
+                    throw new InvalidDataException($"Duplicate or reserved assembly name '{name}' in '{path}'.");
+                }
+                if (name == "FSharp.Core" && !IsFSharp(assembly.Name))
+                {
+                    throw new InvalidDataException("Unexpected identity for FSharp.Core.");
+                }
+                AddModuleImage(assembly.MainModule, source, data, path);
+                ReadLinkedModules(pe, metadata, assembly, source, path, linkedPaths, resolver);
+                PrepareGlobalReferences(assembly.MainModule, metadata);
+                ReadResources(pe, metadata, assembly, source, path, data);
+
+                foreach (var type in assembly.MainModule.GetTypes())
+                {
+                    types.Add((name, type.FullName), type);
+                }
+                foreach (var exported in assembly.MainModule.ExportedTypes)
+                {
+                    var root = exported;
+                    while (root.DeclaringType is { } parent)
+                    {
+                        root = parent;
+                    }
+
+                    var key = (name, exported.FullName);
+                    if (!root.IsForwarder)
+                    {
+                        if (root.Scope is not ModuleReference file) continue;
+                        if (FindModule(assembly, file.Name)?.GetType(exported.FullName) is not { } target ||
+                            !types.TryAdd(key, target) || forwarders.ContainsKey(key))
+                        {
+                            throw new BadImageFormatException($"Invalid exported type '{exported.FullName}' in '{name}'.");
+                        }
+                        continue;
+                    }
+
+                    if (root.Scope is not AssemblyNameReference destination || types.ContainsKey(key) ||
+                        !forwarders.TryAdd(key, destination))
+                    {
+                        throw new InvalidDataException($"Invalid type forwarder '{exported.FullName}' in '{name}'.");
+                    }
+                }
+
+                if (!gameLibrary && path == source.EntryPoint)
+                {
+                    entry = assembly;
+                }
+            }
+            moduleDlls.ExceptWith(linkedPaths);
+            if (moduleDlls.Count != 0)
+            {
+                throw new BadImageFormatException($"Expected an assembly manifest for '{moduleDlls.First()}'.");
+            }
+            return entry;
+        }
+
+        private static readonly HashSet<string> ReservedNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            Sdk, "mscorlib", "netstandard", "System", "WindowsBase", "Microsoft.CSharp", "Microsoft.VisualBasic",
+            "Microsoft.VisualBasic.Core", "Microsoft.Win32.Registry", "Microsoft.Win32.Primitives"
+        };
+
+        private static bool IsReservedName(string name) =>
+            ReservedNames.Contains(name) || name.StartsWith("System.", StringComparison.OrdinalIgnoreCase);
+
+        // Only the game may supply non-core framework implementations (for example
+        // Mono's System.dll). The SDK and the contracts defining CLI primitives stay intrinsic.
+        private static readonly HashSet<string> CoreContracts = new(StringComparer.OrdinalIgnoreCase)
+        {
+            Sdk, "mscorlib", "netstandard", "System.Private.CoreLib", "System.Runtime"
+        };
+
+        private static bool IsCoreContract(string name) => CoreContracts.Contains(name);
+
+        internal bool HasImage(AssemblyNameReference scope) =>
+            assemblies.TryGetValue(scope.Name, out var assembly) && SameAssembly(scope, assembly.Name);
+
+        internal static bool IsSdk(AssemblyNameReference name) => name.Name == Sdk && name.Version == SdkVersion
+            && name.PublicKeyToken is not { Length: > 0 };
+
+        internal static bool IsFSharp(AssemblyNameReference name) => name.Name == "FSharp.Core" &&
+            Convert.ToHexString(name.PublicKeyToken ?? []) == PlatformKey;
+
+        internal static bool IsFramework(AssemblyNameReference name)
+        {
+            // ILAsm emits this identity for ".assembly extern mscorlib {}". The reserved core library
+            // can only resolve to the VM's statically bound framework surface.
+            if (name.Name == "mscorlib" && name.Version == UnspecifiedVersion &&
+                string.IsNullOrEmpty(name.Culture) && name.PublicKeyToken is not { Length: > 0 })
+            {
+                return true;
+            }
+
+            if (IsFSharp(name))
+            {
+                return true;
+            }
+
+            return (name.Name, Convert.ToHexString(name.PublicKeyToken ?? [])) switch
+            {
+                ("System.Private.CoreLib", "7CEC85D7BEA7798E") or ("mscorlib", "B77A5C561934E089")
+                    or ("netstandard", "CC7B13FFCD2DDD51") or ("WindowsBase", "31BF3856AD364E35") => true,
+                (_, PlatformKey or "B77A5C561934E089" or "CC7B13FFCD2DDD51") => IsReservedName(name.Name) && name.Name != Sdk,
+                _ => false
+            };
+        }
+
+        internal static AssemblyNameReference Scope(TypeReference type) => type.GetElementType().Scope switch
+        {
+            AssemblyNameReference reference => reference,
+            Mono.Cecil.ModuleDefinition module => module.Assembly.Name,
+            ModuleReference => type.Module.Assembly.Name,
+            _ => throw new VmFaultException($"Unsupported metadata scope of '{type.FullName}'.")
+        };
+
+        internal TypeDefinition? Find(TypeReference type)
+        {
+            if (type is Mono.Cecil.GenericParameter or ArrayType or ByReferenceType or PointerType or FunctionPointerType)
+            {
+                return null;
+            }
+
+            type = Canonical(type.GetElementType());
+            if (type is TypeDefinition own && images.ContainsKey(own.Module)) return own;
+            var scope = Scope(type);
+            if (assemblies.TryGetValue(scope.Name, out var assembly))
+            {
+                if (!SameAssembly(scope, assembly.Name))
+                {
+                    throw new VmFaultException($"Mismatched reference '{scope.FullName}'.");
+                }
+
+                if (types.TryGetValue((assembly.Name.Name, type.GetElementType().FullName), out var definition))
+                {
+                    return definition;
+                }
+
+                throw new VmFaultException($"Missing type '{type.FullName}' in '{assembly.Name.FullName}'.");
+            }
+            if (!IsSdk(scope) && !IsFramework(scope))
+            {
+                if (streamModules.Contains(type.Module))
+                {
+                    throw new FileNotFoundException(null, scope.FullName);
+                }
+                throw new VmFaultException($"Unmapped assembly '{scope.FullName}'.");
+            }
+
+            return null;
+        }
+
+        internal TypeReference Canonical(TypeReference type)
+        {
+            if (type is Mono.Cecil.TypeSpecification or TypeDefinition or Mono.Cecil.GenericParameter ||
+                linkedAssemblies.Count == 0 && forwarders.Count == 0 && type.Scope?.MetadataScopeType != MetadataScopeType.ModuleReference)
+            {
+                return type;
+            }
+            if (canonicalTypes.TryGetValue(type, out var cached))
+            {
+                return cached;
+            }
+
+            if (type.Scope is { MetadataScopeType: MetadataScopeType.ModuleReference } moduleRef)
+            {
+                var origin = type.Module;
+                if (!images.ContainsKey(origin) || FindModule(origin.Assembly, moduleRef.Name)?.GetType(type.FullName) is not { } target)
+                {
+                    throw new VmFaultException($"Missing type '{type.FullName}' in module '{moduleRef.Name}'.");
+                }
+                return canonicalTypes[type] = target;
+            }
+            if (type.Scope is Mono.Cecil.ModuleDefinition local && linkedAssemblies.Contains(local.Assembly))
+            {
+                return canonicalTypes[type] = local.GetType(type.FullName) ??
+                    throw new VmFaultException($"Missing local type '{type.FullName}' in module '{local.Name}'.");
+            }
+            var scope = Scope(type);
+            if (linkedAssemblies.Count != 0 && assemblies.TryGetValue(scope.Name, out var linked) && linkedAssemblies.Contains(linked) &&
+                types.TryGetValue((linked.Name.Name, type.FullName), out var linkedType))
+            {
+                Resolve(scope);
+                return canonicalTypes[type] = linkedType;
+            }
+            if (!assemblies.TryGetValue(scope.Name, out var facade) ||
+                !forwarders.TryGetValue((facade.Name.Name, type.FullName), out var next))
+            {
+                return type;
+            }
+
+            Resolve(scope);
+            var seen = new HashSet<AssemblyDefinition> { facade };
+            while (assemblies.ContainsKey(next.Name))
+            {
+                var destination = Resolve(next);
+                if (!seen.Add(destination))
+                {
+                    throw new VmFaultException($"Cyclic type forwarder for '{type.FullName}'.");
+                }
+
+                if (types.TryGetValue((destination.Name.Name, type.FullName), out var definition))
+                {
+                    canonicalTypes.Add(type, definition);
+                    return definition;
+                }
+                if (!forwarders.TryGetValue((destination.Name.Name, type.FullName), out next))
+                {
+                    throw new VmFaultException($"Missing forwarded type '{type.FullName}' in '{destination.Name.FullName}'.");
+                }
+            }
+            if (!IsFramework(next) && !IsSdk(next))
+            {
+                throw new VmFaultException($"Missing forwarder destination '{next.FullName}'.");
+            }
+
+            var external = WithScope(type, next);
+            canonicalTypes.Add(type, external);
+            return external;
+        }
+
+        private static TypeReference WithScope(TypeReference type, AssemblyNameReference scope)
+        {
+            var result = new TypeReference(type.Namespace, type.Name, type.Module, scope, type.IsValueType);
+            if (type.DeclaringType != null)
+            {
+                result.DeclaringType = WithScope(type.DeclaringType, scope);
+            }
+
+            foreach (var parameter in type.GenericParameters)
+            {
+                result.GenericParameters.Add(new Mono.Cecil.GenericParameter(parameter.Name, result) { Attributes = parameter.Attributes });
+            }
+
+            return result;
+        }
+
+        private static bool SameAssembly(AssemblyNameReference reference, AssemblyNameReference actual) =>
+            string.Equals(reference.FullName, actual.FullName, StringComparison.OrdinalIgnoreCase);
+
+        public AssemblyDefinition Resolve(AssemblyNameReference name) =>
+            assemblies.TryGetValue(name.Name, out var assembly) && SameAssembly(name, assembly.Name) ? assembly
+                : throw new VmFaultException($"Missing package dependency '{name.FullName}'.");
+        public AssemblyDefinition Resolve(AssemblyNameReference name, ReaderParameters _) => Resolve(name);
+
+        internal AssemblyDefinition? ByDisplayName(System.Reflection.AssemblyName name, bool allowWeakVersionMismatch = false)
+        {
+            if (name.Name == null || !assemblies.TryGetValue(name.Name, out var assembly))
+            {
+                return null;
+            }
+
+            return MatchesDisplayName(name, assembly.Name, allowWeakVersionMismatch) ? assembly : null;
+        }
+
+        internal static bool MatchesDisplayName(System.Reflection.AssemblyName name, AssemblyNameReference candidate,
+            bool allowWeakVersionMismatch = false, bool allowHigherVersion = false)
+        {
+            var token = name.GetPublicKeyToken();
+            bool weak = allowWeakVersionMismatch && token is not { Length: > 0 } && candidate.PublicKeyToken is not { Length: > 0 };
+            return (weak || name.Version == null || (allowHigherVersion ? name.Version <= candidate.Version : name.Version == candidate.Version)) &&
+                (name.CultureName == null || string.Equals(name.CultureName, candidate.Culture ?? "", StringComparison.OrdinalIgnoreCase)) &&
+                (token == null || token.AsSpan().SequenceEqual(candidate.PublicKeyToken));
+        }
+
+        internal string PackagePath(Mono.Cecil.ModuleDefinition module) => images[module].Path;
+        internal IReadOnlyCollection<AssemblyDefinition> Loaded => assemblies.Values;
+
+        internal T ReadMetadata<T>(Mono.Cecil.ModuleDefinition module, Func<MetadataReader, T> read) =>
+            ReadImage(module, pe => read(pe.GetMetadataReader()));
+
+        internal byte[] MethodBytes(MethodDefinition method) =>
+            ReadImage(method.Module, pe => pe.GetMethodBody(method.RVA).GetILBytes() ?? []);
+
+        private static MemoryStream OpenImageStream(ReadOnlyMemory<byte> data) =>
+            MemoryMarshal.TryGetArray(data, out var bytes)
+                ? new MemoryStream(bytes.Array!, bytes.Offset, bytes.Count, writable: false)
+                : new MemoryStream(data.ToArray(), writable: false);
+
+        private T ReadImage<T>(Mono.Cecil.ModuleDefinition module, Func<PEReader, T> read)
+        {
+            using var stream = OpenImageStream(images[module].Data);
+            using var pe = new PEReader(stream);
+            return read(pe);
+        }
+
+        internal static Mono.Cecil.CustomAttribute? Attribute(MethodDefinition method, string name) =>
+            method.HasCustomAttributes ? method.CustomAttributes.SingleOrDefault(a => a.AttributeType.FullName == Sdk + "." + name &&
+                IsSdk(Scope(a.AttributeType))) : null;
+
+        public void Dispose()
+        {
+            foreach (var provider in symbols.Values)
+            {
+                provider.Dispose();
+            }
+
+            symbols.Clear();
+            foreach (var assembly in assemblies.Values)
+            {
+                assembly.Dispose();
+            }
+
+            assemblies.Clear();
+            linkedAssemblies.Clear();
+            types.Clear();
+            forwarders.Clear();
+            canonicalTypes.Clear();
+            images.Clear();
+            streamModules.Clear();
+            streamBytes = 0;
+            resources.Clear();
+            mixedAssemblyModules.Clear();
+            foreach (var stream in streams)
+            {
+                stream.Dispose();
+            }
+
+            streams.Clear();
+        }
+    }
+}

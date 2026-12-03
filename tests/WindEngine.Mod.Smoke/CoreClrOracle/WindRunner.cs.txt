@@ -1,0 +1,100 @@
+using Mono.Cecil;
+using Mono.Cecil.Cil;
+using WindEngine.Mod;
+using WindEngine.Mod.DotNet;
+
+if (args is ["--stage-standalone-player", var destination])
+{
+    using var manifest = File.CreateText(Path.Combine(destination, "cases.tsv"));
+    var files = StandalonePlayerProbe.Images.ToDictionary(name => name, name => File.ReadAllBytes(Path.Combine(destination, name)));
+    foreach (string name in StandalonePlayerProbe.Images)
+        manifest.WriteLine($"image\t{name}\t{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(files[name]))}");
+    foreach (var (suite, method, profile) in StandalonePlayerProbe.Cases)
+    {
+        var adapter = CreateAdapter(files[suite + ".dll"], suite + ".Program", method);
+        manifest.WriteLine($"case\t{suite}\t{method}\t{profile}\t{Convert.ToBase64String(adapter)}");
+    }
+    return;
+}
+if (args is ["--replay-standalone-player", var directory])
+{
+    Console.WriteLine(StandalonePlayerProbe.RunDirectory(directory));
+    return;
+}
+
+if (args is ["--selectors", var selectorImage, var selectorType])
+{
+    using var metadata = AssemblyDefinition.ReadAssembly(selectorImage);
+    foreach (var method in metadata.MainModule.GetType(selectorType).Methods.Where(m =>
+        m.IsStatic && m.IsPublic && !m.HasGenericParameters && !m.HasParameters && m.ReturnType.MetadataType == MetadataType.Void))
+        Console.WriteLine(method.Name);
+    return;
+}
+
+if (args is ["--emit-adapter", var adapterImage, var adapterType, var adapterEntry, var adapterPath])
+{
+    File.WriteAllBytes(adapterPath, CreateAdapter(File.ReadAllBytes(adapterImage), adapterType, adapterEntry));
+    return;
+}
+
+if (args is not [var image, var entryType, var entryMethod, var mode, ..] || mode is not ("default" or "extended" or "pseudo" or "gc" or "gc-extended" or "streams" or "mono"))
+    throw new ArgumentException("Expected a guest DLL, entry type, entry method, profile (default, extended, pseudo, gc, gc-extended, streams or mono), and optional dependency DLLs.");
+
+var probe = File.ReadAllBytes(image);
+var package = new Dictionary<string, byte[]>
+{
+    [Path.GetFileName(image)] = probe,
+    ["Adapter.dll"] = CreateAdapter(probe, entryType, entryMethod)
+};
+var resources = new Dictionary<string, byte[]>();
+bool repeat = false;
+for (int i = 4; i < args.Length; i++)
+{
+    if (args[i] == "--repeat")
+    {
+        repeat = true;
+    }
+    else if (args[i] == "--resource")
+    {
+        var path = args[++i];
+        resources.Add(path, File.ReadAllBytes(path));
+    }
+    else package.Add(Path.GetFileName(args[i]), File.ReadAllBytes(args[i]));
+}
+var backend = (mode is "gc-extended" or "extended"
+    ? new DotNetModBackend(new DotNetModLimits(5_000_000, TimeSpan.FromSeconds(15)))
+    : new DotNetModBackend()).WithConsole(Console.Out, Console.Error);
+if (resources.Count != 0)
+    backend = backend.WithPackageFileSystem(new ModPackage(resources.Keys.First(), resources));
+backend = mode switch
+{
+    "pseudo" => backend.WithLayoutPseudoAttributes(),
+    "streams" => backend.WithAssemblyStreams().WithExplicitGarbageCollection(),
+    "gc" or "gc-extended" => backend.WithExplicitGarbageCollection(),
+    "mono" => backend.WithMonoCompatibility(),
+    _ => backend
+};
+ConformanceProbe.Run(package, backend);
+if (repeat) ConformanceProbe.Run(package, backend);
+
+static byte[] CreateAdapter(byte[] image, string type, string name)
+{
+    using var source = AssemblyDefinition.ReadAssembly(new MemoryStream(image));
+    var method = source.MainModule.GetType(type).Methods.Single(m => m.Name == name && m.IsStatic && !m.HasParameters &&
+        m.ReturnType.MetadataType == MetadataType.Void);
+    using var adapter = AssemblyDefinition.CreateAssembly(new("Adapter", new Version(1, 0)), "Adapter", ModuleKind.Dll);
+    var module = adapter.MainModule;
+    var entry = new TypeDefinition("", "Entry", TypeAttributes.Public, module.TypeSystem.Object);
+    var run = new MethodDefinition("Run", MethodAttributes.Public | MethodAttributes.Static, module.TypeSystem.Void);
+    var callback = new CustomAttribute(module.ImportReference(typeof(ModCallbackAttribute).GetConstructor([typeof(string)])!));
+    callback.ConstructorArguments.Add(new(module.TypeSystem.String, "leanclr.case"));
+    module.Types.Add(entry);
+    entry.Methods.Add(run);
+    run.CustomAttributes.Add(callback);
+    var il = run.Body.GetILProcessor();
+    il.Emit(OpCodes.Call, module.ImportReference(method));
+    il.Emit(OpCodes.Ret);
+    using var output = new MemoryStream();
+    adapter.Write(output);
+    return output.ToArray();
+}

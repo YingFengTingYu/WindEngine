@@ -15,10 +15,6 @@ WindEngine 是面向 .NET 10 的跨平台游戏引擎，支持 2D 绘制、UI、
 
 ## 开始使用
 
-使用 Unity 发布 Windows x64 Player，见[Unity 发行与 GPU 宿主](docs/Unity发行.md)。
-
-使用 Godot 4.8 RC1 .NET 发布 Windows x64 Player，见 [Godot 发行与着色器适配](docs/Godot发行.md)。
-
 第一次接入请从 [WindEngine 开发指南](docs/开发指南.md) 开始。示例从空目录搭建一个可运行的窗口，随后接入资源包和 UI，并说明如何在各平台发布。
 
 查找某个 NuGet 包、主包模块或代码入口，见 [WindEngine Wiki](docs/wiki/Home.md)。
@@ -39,6 +35,13 @@ dotnet run --project samples/Hello.Resources -p:NuGetAudit=false
 本地 feed 为 `artifacts/packages`；示例的 NuGet 源已配置。`NuGetAudit=false` 用于当前环境的离线式验证，不代表依赖安全审计。
 
 `Hello.Windows` 和 `Hello.Resources` 是纯 NuGet 消费示例。其他示例使用仓库内的项目引用。把示例用作自己的游戏入口时，将项目引用换成相应的 `PackageReference`，删除指向本仓库的手动 `.props/.targets` 导入。包会通过 `buildTransitive` 提供发布目标。
+
+## 可选平台宿主
+
+平台仓库各自维护宿主、示例、着色器和发布脚本。构建示例时，在同一父目录克隆 WindEngine 和所需的平台仓库。
+
+- Unity Windows x64 Player。[WindEngine.Platforms.Unity](https://github.com/YingFengTingYu/WindEngine.Platforms.Unity)
+- Godot .NET Windows x64 Player。[WindEngine.Platforms.Godot](https://github.com/YingFengTingYu/WindEngine.Platforms.Godot)
 
 ## 文档
 

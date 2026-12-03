@@ -1,5 +1,0 @@
-{
-    "name": "WindEngine.Platforms.Unity.Editor",
-    "references": ["WindEngine.Platforms.Unity"],
-    "includePlatforms": ["Editor"]
-}

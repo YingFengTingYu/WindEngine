@@ -54,7 +54,7 @@ namespace WindEngine
         private readonly D3D12Vertex[] vertices = new D3D12Vertex[MaxVertices];
         private readonly ushort[] indices = new ushort[MaxIndices];
         private readonly List<D3D12Texture> ownedTextures = new();
-        private readonly Dictionary<RenderEffectPass, D3D12RenderEffectPipeline> renderEffectPipelines = new();
+        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode), D3D12RenderEffectPipeline> renderEffectPipelines = new();
         private ComPtr<IDXGIFactory4> factory;
         private ComPtr<ID3D12Device> device;
         private ComPtr<ID3D12CommandQueue> commandQueue;
@@ -118,8 +118,6 @@ namespace WindEngine
         private RenderEffectPass activeRenderEffectPass;
         private RenderEffectParameterSnapshot activeRenderEffectParameters;
         private HRenderContext activeRenderEffectContext;
-        private ComPtr<ID3D12PipelineState> activeRenderEffectTrianglePipelineState;
-        private ComPtr<ID3D12PipelineState> activeRenderEffectLinePipelineState;
         private bool currentAdditive;
         private bool currentScissorEnabled;
         private Rect currentScissorRect;
@@ -756,12 +754,6 @@ namespace WindEngine
             this.activeRenderEffectPass = pass;
             this.activeRenderEffectParameters = parameters;
             this.activeRenderEffectContext = context;
-            this.activeRenderEffectTrianglePipelineState = default;
-            this.activeRenderEffectLinePipelineState = default;
-            if (pass != null)
-            {
-                TryGetRenderEffectPipeline(pass, out this.activeRenderEffectTrianglePipelineState, out this.activeRenderEffectLinePipelineState);
-            }
         }
 
         internal D3D12Texture GetTexture(Image image)
@@ -1594,8 +1586,13 @@ namespace WindEngine
                 System.Buffer.MemoryCopy(source, (byte*)this.mappedVertexBuffer + byteOffset, sizeof(D3D12Vertex) * (QueuedVertexCapacity - vertexOffset), this.vertexCount * sizeof(D3D12Vertex));
             }
 
-            bool renderEffectActive = this.activeRenderEffectPass != null && this.currentContext == this.activeRenderEffectContext && HasHandle(lines ? this.activeRenderEffectLinePipelineState : this.activeRenderEffectTrianglePipelineState);
-            ApplyPipelineState(renderEffectActive ? lines ? this.activeRenderEffectLinePipelineState : this.activeRenderEffectTrianglePipelineState : GetBatchPipelineState(lines), lines ? D3DPrimitiveTopology.D3DPrimitiveTopologyLinelist : D3DPrimitiveTopology.D3DPrimitiveTopologyTrianglelist);
+            D3D12RenderEffectPipeline effectPipeline = this.activeRenderEffectPass != null && this.currentContext == this.activeRenderEffectContext
+                ? GetRenderEffectPipeline(this.activeRenderEffectPass, (DrawMode)this.currentDrawMode)
+                : default;
+            var effectPipelineState = lines ? effectPipeline.LinePipelineState : effectPipeline.TrianglePipelineState;
+            bool renderEffectActive = HasHandle(effectPipelineState);
+            ApplyPipelineState(renderEffectActive ? effectPipelineState : GetBatchPipelineState(lines),
+                lines ? D3DPrimitiveTopology.D3DPrimitiveTopologyLinelist : D3DPrimitiveTopology.D3DPrimitiveTopologyTrianglelist);
             if (renderEffectActive)
             {
                 ApplyRenderEffectRootConstants(this.activeRenderEffectParameters);
@@ -1901,22 +1898,26 @@ namespace WindEngine
             SetRootConstantBuffer(constants);
         }
 
-        private bool TryGetRenderEffectPipeline(RenderEffectPass pass, out ComPtr<ID3D12PipelineState> trianglePipelineState, out ComPtr<ID3D12PipelineState> linePipelineState)
+        private D3D12RenderEffectPipeline GetRenderEffectPipeline(RenderEffectPass pass, DrawMode drawMode)
         {
-            if (this.renderEffectPipelines.TryGetValue(pass, out D3D12RenderEffectPipeline cached))
+            DrawMode blendMode = drawMode == DrawMode.Additive ? DrawMode.Normal : drawMode;
+            var key = (pass, blendMode);
+            if (!this.renderEffectPipelines.TryGetValue(key, out D3D12RenderEffectPipeline pipeline))
             {
-                trianglePipelineState = cached.TrianglePipelineState;
-                linePipelineState = cached.LinePipelineState;
-                return true;
+                pipeline = CreateRenderEffectPipeline(pass, blendMode);
+                this.renderEffectPipelines.Add(key, pipeline);
             }
 
+            return pipeline;
+        }
+
+        private D3D12RenderEffectPipeline CreateRenderEffectPipeline(RenderEffectPass pass, DrawMode blendMode)
+        {
             WindFxShader vertexDefinition = pass.VertexShader;
             WindFxShader pixelDefinition = pass.PixelShader;
             if (!IsD3D12RenderEffectShader(vertexDefinition, WindFxShaderStage.Vertex) || !IsD3D12RenderEffectShader(pixelDefinition, WindFxShaderStage.Fragment))
             {
-                trianglePipelineState = default;
-                linePipelineState = default;
-                return false;
+                return default;
             }
 
             ComPtr<ID3D12PipelineState> createdTrianglePipelineState = default;
@@ -1968,25 +1969,20 @@ namespace WindEngine
                 fixed (byte* pixelPointer = pixelBytes)
                 {
                     GraphicsPipelineStateDesc description = CreatePipelineStateDescription(inputElements, vertexPointer, vertexBytes.Length, pixelPointer, pixelBytes.Length, PrimitiveTopologyType.Triangle);
+                    SetBlendMode(ref description, blendMode);
                     Check(this.device.CreateGraphicsPipelineState(ref description, out createdTrianglePipelineState));
                     description.PrimitiveTopologyType = PrimitiveTopologyType.Line;
                     Check(this.device.CreateGraphicsPipelineState(ref description, out createdLinePipelineState));
                 }
 
-                D3D12RenderEffectPipeline created = new(createdTrianglePipelineState, createdLinePipelineState);
-                this.renderEffectPipelines.Add(pass, created);
-                trianglePipelineState = created.TrianglePipelineState;
-                linePipelineState = created.LinePipelineState;
-                return true;
+                return new D3D12RenderEffectPipeline(createdTrianglePipelineState, createdLinePipelineState);
             }
             catch (Exception exception)
             {
                 DisposeIfSet(createdLinePipelineState);
                 DisposeIfSet(createdTrianglePipelineState);
                 Debug.Log(DebugType.Warn, $"[D3D12] Failed to create render-effect pipeline for pass '{pass.Definition.Name}': {exception.Message}");
-                trianglePipelineState = default;
-                linePipelineState = default;
-                return false;
+                return default;
             }
         }
 

@@ -46,8 +46,8 @@ namespace WindEngine
         private VulkanVertex[] vertices = new VulkanVertex[InitialVertexCapacity];
         private PendingDrawCommand[] pendingDrawCommands = new PendingDrawCommand[1024];
         private RenderEffectParameterSnapshot[] renderEffectParameterSnapshots = new RenderEffectParameterSnapshot[16];
-        private readonly Dictionary<RenderEffectPass, RenderEffectPipelineSet> targetRenderEffectPipelines = new();
-        private readonly Dictionary<RenderEffectPass, RenderEffectPipelineSet> screenRenderEffectPipelines = new();
+        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode), RenderEffectPipelineSet> targetRenderEffectPipelines = new();
+        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode), RenderEffectPipelineSet> screenRenderEffectPipelines = new();
         private nint instance;
         private nint physicalDevice;
         private nint device;
@@ -127,6 +127,7 @@ namespace WindEngine
         private int batchStartVertex;
         private int pendingDrawCommandCount;
         private int renderEffectParameterSnapshotCount;
+        private int renderEffectConstantSlotsUsed;
         private VulkanDeviceImage whitePixel;
         private readonly RenderConstantCache pushConstantCache = new();
         private bool disposed;
@@ -1037,6 +1038,8 @@ namespace WindEngine
                 EnsureTextureShaderRead(texture);
             }
 
+            EnsureTargetRenderPass();
+            uint effectConstantOffset = UploadRenderEffectConstants();
             int byteCount = checked(this.vertexCount * sizeof(VulkanVertex));
             VulkanBuffer vertexBuffer = this.dynamicVertexBuffer;
             ulong vertexOffset;
@@ -1056,8 +1059,6 @@ namespace WindEngine
                 vertexOffset = 0;
             }
 
-            EnsureTargetRenderPass();
-            UploadRenderEffectConstants();
             ulong nativeVertexBuffer = vertexBuffer.Buffer;
             this.vk.VkCmdBindVertexBuffers(this.commandBuffer, 0, 1, &nativeVertexBuffer, &vertexOffset);
             this.vk.VkCmdBindIndexBuffer(this.commandBuffer, this.quadIndexBuffer.Buffer, 0, VkIndexType.UInt16);
@@ -1070,19 +1071,11 @@ namespace WindEngine
             {
                 ref PendingDrawCommand command = ref this.pendingDrawCommands[i];
                 VulkanTexture texture = command.Texture ?? fallbackTexture;
-                ulong pipeline;
-                if (command.RenderEffectPass == null)
-                {
-                    pipeline = GetBatchPipeline(pipelines, command.DrawMode, command.PrimitiveType == VulkanPrimitiveType.Lines);
-                }
-                else
-                {
-                    pipeline = GetRenderEffectPipeline(command.RenderEffectPass, IsScreenTarget, command.PrimitiveType == VulkanPrimitiveType.Lines);
-                    if (pipeline == 0)
-                    {
-                        pipeline = command.PrimitiveType == VulkanPrimitiveType.Lines ? pipelines.Lines : pipelines.Triangles;
-                    }
-                }
+                bool lines = command.PrimitiveType == VulkanPrimitiveType.Lines;
+                ulong effectPipeline = command.RenderEffectPass == null
+                    ? 0
+                    : GetRenderEffectPipeline(command.RenderEffectPass, (DrawMode)command.DrawMode, IsScreenTarget, lines);
+                ulong pipeline = effectPipeline != 0 ? effectPipeline : GetBatchPipeline(pipelines, command.DrawMode, lines);
 
                 if (appliedPipeline != pipeline)
                 {
@@ -1091,7 +1084,8 @@ namespace WindEngine
                 }
 
                 ApplyScissor(command.ScissorEnabled, command.ScissorRect);
-                uint dynamicOffset = command.RenderEffectParameterSnapshotIndex < 0 ? 0 : checked((uint)((ulong)this.currentFrameIndex * RenderEffectConstantBufferFrameSize + (ulong)command.RenderEffectParameterSnapshotIndex * RenderEffectConstantBufferStride));
+                uint dynamicOffset = effectPipeline == 0 ? 0
+                    : checked(effectConstantOffset + (uint)((ulong)command.RenderEffectParameterSnapshotIndex * RenderEffectConstantBufferStride));
                 if (appliedDescriptorSet != texture.DescriptorSet || appliedDynamicOffset != dynamicOffset)
                 {
                     ulong descriptorSet = texture.DescriptorSet;
@@ -1100,7 +1094,7 @@ namespace WindEngine
                     appliedDynamicOffset = dynamicOffset;
                 }
 
-                if (command.RenderEffectPass == null)
+                if (effectPipeline == 0)
                 {
                     BatchPushConstants constants = new()
                     {
@@ -1832,19 +1826,21 @@ namespace WindEngine
             }
         }
 
-        private ulong GetRenderEffectPipeline(RenderEffectPass pass, bool screen, bool lines)
+        private ulong GetRenderEffectPipeline(RenderEffectPass pass, DrawMode drawMode, bool screen, bool lines)
         {
-            Dictionary<RenderEffectPass, RenderEffectPipelineSet> pipelines = screen ? this.screenRenderEffectPipelines : this.targetRenderEffectPipelines;
-            if (!pipelines.TryGetValue(pass, out RenderEffectPipelineSet pipelineSet))
+            var pipelines = screen ? this.screenRenderEffectPipelines : this.targetRenderEffectPipelines;
+            DrawMode blendMode = drawMode == DrawMode.Additive ? DrawMode.Normal : drawMode;
+            var key = (pass, blendMode);
+            if (!pipelines.TryGetValue(key, out RenderEffectPipelineSet pipelineSet))
             {
-                pipelineSet = CreateRenderEffectPipelines(pass, screen ? this.screenRenderPass : this.targetRenderPass);
-                pipelines.Add(pass, pipelineSet);
+                pipelineSet = CreateRenderEffectPipelines(pass, screen ? this.screenRenderPass : this.targetRenderPass, blendMode);
+                pipelines.Add(key, pipelineSet);
             }
 
             return lines ? pipelineSet.Lines : pipelineSet.Triangles;
         }
 
-        private RenderEffectPipelineSet CreateRenderEffectPipelines(RenderEffectPass pass, ulong renderPass)
+        private RenderEffectPipelineSet CreateRenderEffectPipelines(RenderEffectPass pass, ulong renderPass, DrawMode blendMode)
         {
             WindFxShader vertexDefinition = pass.VertexShader;
             WindFxShader pixelDefinition = pass.PixelShader;
@@ -1861,8 +1857,8 @@ namespace WindEngine
             {
                 vertexShader = CreateShaderModule(vertexDefinition.Data.ToArray());
                 pixelShader = CreateShaderModule(pixelDefinition.Data.ToArray());
-                triangles = CreateGraphicsPipeline(renderPass, vertexShader, pixelShader, VkPrimitiveTopology.TriangleList);
-                lines = CreateGraphicsPipeline(renderPass, vertexShader, pixelShader, VkPrimitiveTopology.LineList);
+                triangles = CreateGraphicsPipeline(renderPass, vertexShader, pixelShader, VkPrimitiveTopology.TriangleList, blendMode);
+                lines = CreateGraphicsPipeline(renderPass, vertexShader, pixelShader, VkPrimitiveTopology.LineList, blendMode);
                 return new RenderEffectPipelineSet(triangles, lines);
             }
             catch (Exception exception)
@@ -2316,20 +2312,29 @@ namespace WindEngine
             this.renderEffectConstantBufferMapping = (byte*)mapped;
         }
 
-        private void UploadRenderEffectConstants()
+        private uint UploadRenderEffectConstants()
         {
-            if (this.renderEffectParameterSnapshotCount == 0)
+            int count = this.renderEffectParameterSnapshotCount;
+            if (count == 0)
             {
-                return;
+                return 0;
             }
 
-            if (this.renderEffectParameterSnapshotCount > DescriptorCapacity)
+            if (count > DescriptorCapacity)
             {
                 throw new InvalidOperationException("Too many Vulkan render effect state changes in one batch.");
             }
 
-            int byteCount = checked((int)((ulong)this.renderEffectParameterSnapshotCount * RenderEffectConstantBufferStride));
-            ulong destinationOffset = (ulong)this.currentFrameIndex * RenderEffectConstantBufferFrameSize;
+            if (count > DescriptorCapacity - this.renderEffectConstantSlotsUsed)
+            {
+                SubmitAndWait();
+                EnsureTargetRenderPass();
+            }
+
+            // Previously recorded draws still reference the constants from earlier batches.
+            int byteCount = checked((int)((ulong)count * RenderEffectConstantBufferStride));
+            ulong destinationOffset = (ulong)this.currentFrameIndex * RenderEffectConstantBufferFrameSize
+                + (ulong)this.renderEffectConstantSlotsUsed * RenderEffectConstantBufferStride;
             fixed (RenderEffectParameterSnapshot* source = this.renderEffectParameterSnapshots)
             {
                 System.Buffer.MemoryCopy(source, this.renderEffectConstantBufferMapping + checked((int)destinationOffset), checked((long)(this.renderEffectConstantBuffer.Size - destinationOffset)), byteCount);
@@ -2346,6 +2351,9 @@ namespace WindEngine
                 };
                 VulkanNative.Check(this.vk.VkFlushMappedMemoryRanges(this.device, 1, &range), "vkFlushMappedMemoryRanges(render effect constant buffer)");
             }
+
+            this.renderEffectConstantSlotsUsed += count;
+            return checked((uint)destinationOffset);
         }
 
         private void CreateQuadIndexBuffer()
@@ -2660,6 +2668,7 @@ namespace WindEngine
 
             WaitForSubmittedFrame();
             frameResources[currentFrameIndex].UploadUsed = 0;
+            this.renderEffectConstantSlotsUsed = 0;
             this.dynamicVertexBufferOffset = (ulong)this.currentFrameIndex * DynamicVertexBufferFrameSize;
             VulkanNative.Check(this.vk.VkResetCommandPool(this.device, this.commandPool, 0), "vkResetCommandPool");
             VkCommandBufferBeginInfo beginInfo = new()
@@ -3497,7 +3506,7 @@ namespace WindEngine
             pipelines = default;
         }
 
-        private void DestroyRenderEffectPipelines(Dictionary<RenderEffectPass, RenderEffectPipelineSet> pipelines)
+        private void DestroyRenderEffectPipelines(Dictionary<(RenderEffectPass Pass, DrawMode Mode), RenderEffectPipelineSet> pipelines)
         {
             foreach (RenderEffectPipelineSet pipeline in pipelines.Values)
             {

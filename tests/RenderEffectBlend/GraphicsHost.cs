@@ -1,0 +1,56 @@
+using WindEngine;
+#if MACOS
+using Metal;
+#else
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+#endif
+
+#if MACOS
+internal sealed class GraphicsHost : IMetalGraphicsHost, IDisposable
+#else
+internal sealed class GraphicsHost : IGraphicsDriverHost, IDisposable
+#endif
+{
+    public int DisplayWidth => 64;
+    public int DisplayHeight => 32;
+    public bool IsFullScreen => false;
+    public void SetPreferredWindowSize(int width, int height) { }
+    public void SetFullScreen(bool fullScreen) { }
+    public void ToggleFullScreen() { }
+
+#if MACOS
+    public int DrawableWidth => DisplayWidth;
+    public int DrawableHeight => DisplayHeight;
+    public void InvokeOnMainThread(Action action) => action();
+    public T InvokeOnMainThread<T>(Func<T> action) => action();
+    public void SetSystemCursor(MouseCursorType cursorType) { }
+    public void SetCursorRgba(byte[] rgba, int width, int height, int hotSpotX, int hotSpotY) { }
+    public IGraphicsDriver CreateDriver() => new MetalGraphicsDriver(this,
+        MTLDevice.SystemDefault ?? throw new NotSupportedException("A Metal device is required."));
+    public void Dispose() { }
+#else
+    public GraphicsHost()
+    {
+        WindowHandle = CreateWindowExW(0, "STATIC", "RenderEffectBlend", 0x80000000, 0, 0,
+            DisplayWidth, DisplayHeight, 0, 0, 0, 0);
+        if (WindowHandle == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
+    }
+
+    public nint WindowHandle { get; }
+    public int BackBufferWidth => DisplayWidth;
+    public int BackBufferHeight => DisplayHeight;
+    public bool IsRenderThread => true;
+    public void InvokeOnRenderThread(Action action) => action();
+    public T InvokeOnRenderThread<T>(Func<T> action) => action();
+    public IGraphicsDriver CreateDriver() => new D3D9GraphicsDriver(this);
+    public void Dispose() => DestroyWindow(WindowHandle);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern nint CreateWindowExW(uint exStyle, string className, string title, uint style,
+        int x, int y, int width, int height, nint parent, nint menu, nint instance, nint parameter);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyWindow(nint window);
+#endif
+}

@@ -55,7 +55,7 @@ namespace WindEngine
         private readonly MetalVertex[] vertices = new MetalVertex[MaxVertices];
         private PendingDrawCommand[] pendingDrawCommands = new PendingDrawCommand[1024];
         private RenderEffectParameterSnapshot[] renderEffectParameterSnapshots = new RenderEffectParameterSnapshot[16];
-        private readonly Dictionary<RenderEffectPass, IMTLRenderPipelineState> renderEffectPipelines = [];
+        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode), IMTLRenderPipelineState> renderEffectPipelines = [];
         private readonly List<IMTLBuffer>[] vertexUploadBuffers = new List<IMTLBuffer>[VertexUploadFrameCount];
         private readonly ManualResetEventSlim[] vertexUploadFrameReady = new ManualResetEventSlim[VertexUploadFrameCount];
         private readonly Action<IMTLCommandBuffer>[] vertexUploadCompletionHandlers = new Action<IMTLCommandBuffer>[VertexUploadFrameCount];
@@ -91,7 +91,6 @@ namespace WindEngine
         private RenderEffectPass? activeRenderEffectPass;
         private RenderEffectParameterSnapshot activeRenderEffectParameters;
         private HRenderContext activeRenderEffectContext;
-        private IMTLRenderPipelineState? activeRenderEffectPipeline;
         private bool currentAdditive;
         private bool currentReplace;
         private bool currentScissorEnabled;
@@ -724,11 +723,6 @@ namespace WindEngine
             this.activeRenderEffectPass = pass;
             this.activeRenderEffectParameters = parameters;
             this.activeRenderEffectContext = context;
-            this.activeRenderEffectPipeline = null;
-            if (pass != null)
-            {
-                this.activeRenderEffectPipeline = GetRenderEffectPipeline(pass);
-            }
         }
 
         internal static MetalTexture GetTexture(Image image)
@@ -794,7 +788,7 @@ namespace WindEngine
             MetalTexture texture = textureImage == null ? GetWhitePixelImage().Texture : GetTexture(textureImage);
             bool additive = drawMode == (int)DrawMode.Additive;
             // Additive is encoded in vertex alpha and uses the normal blend state.
-            drawMode = additive ? (int)DrawMode.Normal : drawMode;
+            drawMode = additive || !Enum.IsDefined((DrawMode)drawMode) ? (int)DrawMode.Normal : drawMode;
             bool scissorEnabled = clipRect.HasValue;
             bool transformChanged = RefreshCurrentTransform();
             Transform2D? transform = this.currentTransform;
@@ -1073,7 +1067,18 @@ namespace WindEngine
                 VertexFunction = vertexFunction,
                 FragmentFunction = fragmentFunction
             };
-            MTLRenderPipelineColorAttachmentDescriptor colorAttachment = descriptor.ColorAttachments[0];
+            ConfigureColorAttachment(descriptor.ColorAttachments[0], blend, drawMode);
+            IMTLRenderPipelineState? pipeline = this.device.CreateRenderPipelineState(descriptor, out error);
+            if (pipeline == null)
+            {
+                throw new InvalidOperationException("Metal pipeline creation failed: " + error?.LocalizedDescription);
+            }
+
+            return pipeline;
+        }
+
+        private static void ConfigureColorAttachment(MTLRenderPipelineColorAttachmentDescriptor colorAttachment, bool blend, DrawMode drawMode)
+        {
             colorAttachment.PixelFormat = MTLPixelFormat.BGRA8Unorm;
             colorAttachment.WriteMask = MTLColorWriteMask.All;
             colorAttachment.BlendingEnabled = blend;
@@ -1092,19 +1097,11 @@ namespace WindEngine
                 colorAttachment.SourceAlphaBlendFactor = sourceAlphaDestinationAlpha ? MTLBlendFactor.SourceAlpha : MTLBlendFactor.One;
                 colorAttachment.DestinationAlphaBlendFactor = sourceAlphaDestinationAlpha ? MTLBlendFactor.DestinationAlpha : MTLBlendFactor.OneMinusSourceAlpha;
             }
-
-            IMTLRenderPipelineState? pipeline = this.device.CreateRenderPipelineState(descriptor, out error);
-            if (pipeline == null)
-            {
-                throw new InvalidOperationException("Metal pipeline creation failed: " + error?.LocalizedDescription);
-            }
-
-            return pipeline;
         }
 
-        private IMTLRenderPipelineState? GetRenderEffectPipeline(RenderEffectPass pass)
+        private IMTLRenderPipelineState? GetRenderEffectPipeline(RenderEffectPass pass, DrawMode drawMode)
         {
-            if (this.renderEffectPipelines.TryGetValue(pass, out IMTLRenderPipelineState? cached))
+            if (this.renderEffectPipelines.TryGetValue((pass, drawMode), out IMTLRenderPipelineState? cached))
             {
                 return cached;
             }
@@ -1157,23 +1154,14 @@ namespace WindEngine
                     FragmentFunction = fragmentFunction,
                     VertexDescriptor = vertexDescriptor
                 };
-                MTLRenderPipelineColorAttachmentDescriptor colorAttachment = descriptor.ColorAttachments[0];
-                colorAttachment.PixelFormat = MTLPixelFormat.BGRA8Unorm;
-                colorAttachment.WriteMask = MTLColorWriteMask.All;
-                colorAttachment.BlendingEnabled = true;
-                colorAttachment.RgbBlendOperation = MTLBlendOperation.Add;
-                colorAttachment.AlphaBlendOperation = MTLBlendOperation.Add;
-                colorAttachment.SourceRgbBlendFactor = MTLBlendFactor.One;
-                colorAttachment.DestinationRgbBlendFactor = MTLBlendFactor.OneMinusSourceAlpha;
-                colorAttachment.SourceAlphaBlendFactor = MTLBlendFactor.One;
-                colorAttachment.DestinationAlphaBlendFactor = MTLBlendFactor.OneMinusSourceAlpha;
+                ConfigureColorAttachment(descriptor.ColorAttachments[0], true, drawMode);
                 IMTLRenderPipelineState? pipeline = this.device.CreateRenderPipelineState(descriptor, out error);
                 if (pipeline == null)
                 {
                     throw new InvalidOperationException("Metal render-effect pipeline creation failed: " + error?.LocalizedDescription);
                 }
 
-                this.renderEffectPipelines.Add(pass, pipeline);
+                this.renderEffectPipelines.Add((pass, drawMode), pipeline);
                 return pipeline;
             }
             catch (Exception exception)
@@ -1338,10 +1326,12 @@ namespace WindEngine
                 drawIndexCount = checked(drawVertexCount / 4 * 6);
             }
 
-            bool renderEffectActive = this.activeRenderEffectPass != null && this.activeRenderEffectPipeline != null && this.currentContext == this.activeRenderEffectContext;
+            IMTLRenderPipelineState? effectPipeline = !this.currentReplace && this.activeRenderEffectPass != null && this.currentContext == this.activeRenderEffectContext
+                ? GetRenderEffectPipeline(this.activeRenderEffectPass, (DrawMode)this.currentDrawMode)
+                : null;
             EnsurePendingDrawCommandCapacity();
             int parameterSnapshotIndex = -1;
-            if (renderEffectActive)
+            if (effectPipeline != null)
             {
                 EnsureRenderEffectParameterSnapshotCapacity();
                 parameterSnapshotIndex = this.renderEffectParameterSnapshotCount++;
@@ -1350,8 +1340,7 @@ namespace WindEngine
 
             this.pendingDrawCommands[this.pendingDrawCommandCount++] = new PendingDrawCommand
             {
-                RenderEffectPass = renderEffectActive ? this.activeRenderEffectPass : null,
-                RenderEffectPipeline = renderEffectActive ? this.activeRenderEffectPipeline : null,
+                RenderEffectPipeline = effectPipeline,
                 RenderEffectParameterSnapshotIndex = parameterSnapshotIndex,
                 FirstVertex = this.batchStartVertex,
                 VertexCount = drawVertexCount,
@@ -1424,7 +1413,7 @@ namespace WindEngine
             }
 
             ApplyScissorToEncoder(command.ScissorEnabled, command.ScissorRect);
-            if (command.RenderEffectPass != null)
+            if (command.RenderEffectPipeline != null)
             {
                 ExecutePendingRenderEffectDraw(command);
                 return;
@@ -2337,7 +2326,6 @@ namespace WindEngine
         private readonly record struct TextureRegion(float OffsetX, float OffsetY, float ScaleX, float ScaleY, float TexelX, float TexelY, float FlipY);
         private struct PendingDrawCommand
         {
-            public RenderEffectPass? RenderEffectPass;
             public IMTLRenderPipelineState? RenderEffectPipeline;
             public int RenderEffectParameterSnapshotIndex;
             public int FirstVertex;

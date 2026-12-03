@@ -1440,6 +1440,7 @@ namespace WindEngine
             int primitiveCount = lines ? this.vertexCount / 2 : this.indexCount / 3;
             if (primitiveCount > 0)
             {
+                ApplyBlendMode(this.currentDrawMode);
                 bool renderEffectActive = this.activeRenderEffectPass != null && this.currentContext == this.activeRenderEffectContext && CanDrawRenderEffect();
                 if (renderEffectActive)
                 {
@@ -1604,7 +1605,6 @@ namespace WindEngine
         private void ApplyBatchDeviceState()
         {
             bool textured = this.currentTexture != null;
-            ApplyBlendMode(this.currentDrawMode);
             if (!this.batchDeviceStateValid)
             {
                 ApplyFixedFunctionVertexState();

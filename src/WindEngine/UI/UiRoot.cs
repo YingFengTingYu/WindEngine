@@ -162,9 +162,15 @@ namespace WindEngine.UI
             InputRouter.PointerExited(UiPointerKind.Mouse);
         }
 
-        public void MouseWheel(int delta)
+        public void MouseWheel(int delta) => MouseWheel(delta, 0);
+
+        public void MouseWheel(int delta, int horizontalDelta) => MouseWheel(delta, horizontalDelta, this.previousMousePosition);
+
+        internal void MouseWheelAt(int delta, int horizontalDelta, int x, int y) => MouseWheel(delta, horizontalDelta, ToScreenPoint(x, y));
+
+        private void MouseWheel(int delta, int horizontalDelta, UiPoint position)
         {
-            InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Mouse, 0, this.previousMousePosition, this.previousMousePosition, UiPointerButton.None, UiPointerPhase.Wheel, delta, true) { TimestampSeconds = GetInputTimestampSeconds() });
+            InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Mouse, 0, position, this.previousMousePosition, UiPointerButton.None, UiPointerPhase.Wheel, delta, true) { HorizontalWheelDelta = horizontalDelta, TimestampSeconds = GetInputTimestampSeconds() });
         }
 
         public void TouchBegan(Touch touch)

@@ -23,12 +23,14 @@ namespace WindEngine.Platforms.Windows
         private int touchDisplayHeight = 600;
         private bool leftButtonPressed;
         private bool rightButtonPressed;
+        private bool middleButtonPressed;
         private bool leftShiftPressed;
         private bool rightShiftPressed;
         private bool leftControlPressed;
         private bool rightControlPressed;
         private bool leftMenuPressed;
         private bool rightMenuPressed;
+        private int horizontalWheelValue;
         private int wheelValue;
         public int? MaximumTouchCount
         {
@@ -79,7 +81,11 @@ namespace WindEngine.Platforms.Windows
 
         public InputMouseState GetMouseState()
         {
-            return new InputMouseState(new InputPoint(this.mouseX, this.mouseY), this.leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, this.rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, this.wheelValue);
+            return new InputMouseState(new InputPoint(this.mouseX, this.mouseY), this.leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, this.rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, this.wheelValue)
+            {
+                MiddleButton = middleButtonPressed ? InputButtonState.Pressed : InputButtonState.Released,
+                HorizontalScrollWheelValue = horizontalWheelValue
+            };
         }
 
         public bool SupportsOrderedInput => true;
@@ -109,8 +115,9 @@ namespace WindEngine.Platforms.Windows
 
         public void OnWindowLeave()
         {
-            bool wasPressed = this.leftButtonPressed || this.rightButtonPressed;
+            bool wasPressed = GetMouseState().AnyButtonPressed;
             this.leftButtonPressed = false;
+            this.middleButtonPressed = false;
             this.rightButtonPressed = false;
             if (wasPressed)
             {
@@ -124,6 +131,7 @@ namespace WindEngine.Platforms.Windows
             gravity?.Stop();
             this.gamepad.SetActive(false);
             this.leftButtonPressed = false;
+            this.middleButtonPressed = false;
             this.rightButtonPressed = false;
             this.activeTouches.Clear();
             this.ignoredTouches.Clear();
@@ -166,30 +174,29 @@ namespace WindEngine.Platforms.Windows
             this.pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
         }
 
-        public void OnMouseButton(IntPtr lParam, bool leftButton, bool pressed)
+        public void OnMouseButton(IntPtr lParam, UI.UiPointerButton button, bool pressed)
         {
             OnMouseMove(lParam);
-            bool changed = (leftButton ? this.leftButtonPressed : this.rightButtonPressed) != pressed;
-            if (leftButton)
+            InputMouseState previous = GetMouseState();
+            switch (button)
             {
-                this.leftButtonPressed = pressed;
-            }
-            else
-            {
-                this.rightButtonPressed = pressed;
+                case UI.UiPointerButton.Primary: this.leftButtonPressed = pressed; break;
+                case UI.UiPointerButton.Secondary: this.rightButtonPressed = pressed; break;
+                case UI.UiPointerButton.Middle: this.middleButtonPressed = pressed; break;
             }
 
-            if (changed)
+            if (previous != GetMouseState())
             {
                 this.pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
             }
         }
 
-        public void OnMouseWheel(IntPtr wParam)
+        public void OnMouseWheel(IntPtr wParam, bool horizontal)
         {
             CancelTouches();
             short delta = unchecked((short)(((long)wParam >> 16) & 0xFFFF));
-            this.wheelValue += delta;
+            if (horizontal) this.horizontalWheelValue += delta;
+            else this.wheelValue += delta;
             this.pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
         }
 

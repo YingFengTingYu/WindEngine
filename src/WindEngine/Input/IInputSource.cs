@@ -111,6 +111,10 @@ namespace WindEngine
     public readonly record struct InputMouseState(InputPoint Position, InputButtonState LeftButton, InputButtonState RightButton, int ScrollWheelValue)
     {
         public const int WheelDeltaPerStep = 120;
+        public InputButtonState MiddleButton { get; init; }
+        /// <summary>Cumulative horizontal wheel travel. Positive values scroll to the right.</summary>
+        public int HorizontalScrollWheelValue { get; init; }
+        public bool AnyButtonPressed => LeftButton == InputButtonState.Pressed || RightButton == InputButtonState.Pressed || MiddleButton == InputButtonState.Pressed;
     }
 
     // 顺序与游戏的六套手柄素材一致；未归类的设备使用 Xbox。

@@ -1364,8 +1364,8 @@ export function createBrowserSurface(getWasmHeapU8) {
         const cssWidth = rect.width || canvas.clientWidth || canvas.width || 1;
         const cssHeight = rect.height || canvas.clientHeight || canvas.height || 1;
         return {
-            x: clamp(((event.clientX - rect.left) * canvas.width) / cssWidth, 0, Math.max(0, canvas.width - 1)),
-            y: clamp(((event.clientY - rect.top) * canvas.height) / cssHeight, 0, Math.max(0, canvas.height - 1)),
+            x: ((event.clientX - rect.left) * canvas.width) / cssWidth,
+            y: ((event.clientY - rect.top) * canvas.height) / cssHeight,
         };
     }
 
@@ -1379,7 +1379,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         return buttons;
     }
 
-    function sendPointerInput(event, buttonsOverride, wheelDelta) {
+    function sendPointerInput(event, buttonsOverride, wheelDelta, horizontalDelta = 0) {
         if (!inputHost || !canvas) {
             return;
         }
@@ -1392,12 +1392,14 @@ export function createBrowserSurface(getWasmHeapU8) {
         pointerButtons = buttonsOverride;
         inputHost
             .invokeMethodAsync(
-                'UpdatePointerInput',
+                'UpdateMouseInput',
                 point.x,
                 point.y,
                 (pointerButtons & 1) !== 0,
                 (pointerButtons & 2) !== 0,
+                (pointerButtons & 4) !== 0,
                 Math.trunc(wheelDelta || 0),
+                horizontalDelta,
             )
             .catch(() => {});
     }
@@ -2511,7 +2513,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             'wheel',
             (event) => {
                 const wheelDelta = event.deltaY < 0 ? 120 : event.deltaY > 0 ? -120 : 0;
-                sendPointerInput(event, pointerButtons, wheelDelta);
+                sendPointerInput(event, pointerButtons, wheelDelta, Math.sign(event.deltaX || 0) * 120);
                 event.preventDefault();
             },
             { passive: false },

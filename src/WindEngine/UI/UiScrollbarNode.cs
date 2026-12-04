@@ -260,12 +260,14 @@ namespace WindEngine.UI
                     InvalidateVisual();
                     return true;
                 case UiPointerPhase.Wheel:
+                    int wheelDelta = Orientation == UiOrientation.Horizontal && e.HorizontalWheelDelta != 0 ? -e.HorizontalWheelDelta : e.WheelDelta;
+                    if (wheelDelta == 0) return false;
                     if (BoundScrollView != null)
                     {
-                        return BoundScrollView.ScrollWheel(e.WheelDelta, Orientation);
+                        return BoundScrollView.ScrollWheel(wheelDelta, Orientation);
                     }
 
-                    SetValue(Value - (e.WheelSteps * GetSmallStep()), true, true);
+                    SetValue(Value - (wheelDelta / (float)InputMouseState.WheelDeltaPerStep * GetSmallStep()), true, true);
                     return true;
                 default:
                     return true;

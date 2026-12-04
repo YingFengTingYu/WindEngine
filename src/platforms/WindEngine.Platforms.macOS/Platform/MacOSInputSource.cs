@@ -24,7 +24,10 @@ namespace WindEngine.Platforms.macOS
         private int mouseY;
         private bool leftButtonPressed;
         private bool rightButtonPressed;
+        private bool middleButtonPressed;
+        private int horizontalWheelValue;
         private int wheelValue;
+        private float preciseHorizontalWheelRemainder;
         private float preciseWheelRemainder;
         private readonly Queue<InputEvent> pendingEvents = [];
         public bool SupportsOrderedInput => true;
@@ -63,7 +66,11 @@ namespace WindEngine.Platforms.macOS
 
         public InputMouseState GetMouseState()
         {
-            return new InputMouseState(new InputPoint(mouseX, mouseY), leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, wheelValue);
+            return new InputMouseState(new InputPoint(mouseX, mouseY), leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, wheelValue)
+            {
+                MiddleButton = middleButtonPressed ? InputButtonState.Pressed : InputButtonState.Released,
+                HorizontalScrollWheelValue = horizontalWheelValue
+            };
         }
 
         public bool TryDequeueMouseState(out InputMouseState state) => pendingMouseStates.TryDequeue(out state);
@@ -86,7 +93,9 @@ namespace WindEngine.Platforms.macOS
             }
 
             // 核心在处理 Touch 时取消鼠标拖动；同步清除平台按压，忽略稍后到达的旧 MouseUp。
+            if (GetMouseState().AnyButtonPressed) pendingEvents.Enqueue(new InputEvent { Kind = InputEventKind.CancelMouse });
             leftButtonPressed = false;
+            middleButtonPressed = false;
             rightButtonPressed = false;
             pendingMouseStates.Clear();
             TrackedTouch touch = new(nextTouchId++, position);
@@ -154,6 +163,7 @@ namespace WindEngine.Platforms.macOS
             activeTouches.Clear();
             stationaryTouches.Clear();
             leftButtonPressed = false;
+            middleButtonPressed = false;
             rightButtonPressed = false;
             if (pressedKeys.Count > 0)
             {
@@ -220,6 +230,9 @@ namespace WindEngine.Platforms.macOS
         }
 
         public void OnMouseButton(int x, int y, bool rightButton, bool pressed)
+            => OnMouseButton(x, y, rightButton ? UI.UiPointerButton.Secondary : UI.UiPointerButton.Primary, pressed);
+
+        internal void OnMouseButton(int x, int y, UI.UiPointerButton button, bool pressed)
         {
             if (pressed)
             {
@@ -228,50 +241,43 @@ namespace WindEngine.Platforms.macOS
 
             mouseX = x;
             mouseY = y;
-            bool changed = (rightButton ? rightButtonPressed : leftButtonPressed) != pressed;
-            if (rightButton)
+            InputMouseState previous = GetMouseState();
+            switch (button)
             {
-                rightButtonPressed = pressed;
-            }
-            else
-            {
-                leftButtonPressed = pressed;
+                case UI.UiPointerButton.Primary: leftButtonPressed = pressed; break;
+                case UI.UiPointerButton.Secondary: rightButtonPressed = pressed; break;
+                case UI.UiPointerButton.Middle: middleButtonPressed = pressed; break;
             }
 
-            if (changed)
+            if (GetMouseState() != previous)
             {
                 pendingMouseStates.Enqueue(GetMouseState());
                 pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
             }
         }
 
-        public void OnMouseWheel(float deltaY, bool hasPreciseScrollingDeltas)
+        public void OnMouseWheel(float deltaY, bool hasPreciseScrollingDeltas) => OnMouseWheel(deltaY, 0, hasPreciseScrollingDeltas);
+
+        internal void OnMouseWheel(float deltaY, float deltaX, bool precise)
         {
-            if (deltaY == 0)
-            {
-                return;
-            }
-
+            if (deltaX == 0 && deltaY == 0) return;
             CancelTouches();
-            if (!hasPreciseScrollingDeltas)
-            {
-                wheelValue += Math.Sign(deltaY) * MouseWheelDelta;
-                pendingMouseStates.Enqueue(GetMouseState());
-                pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
-                return;
-            }
-
-            preciseWheelRemainder += deltaY * PreciseMouseWheelScale;
-            int wheelDelta = (int)Math.Truncate(preciseWheelRemainder);
-            if (wheelDelta == 0)
-            {
-                return;
-            }
-
-            wheelValue += wheelDelta;
-            preciseWheelRemainder -= wheelDelta;
+            int vertical = WheelDelta(deltaY, ref preciseWheelRemainder);
+            int horizontal = WheelDelta(deltaX, ref preciseHorizontalWheelRemainder);
+            if (horizontal == 0 && vertical == 0) return;
+            wheelValue += vertical;
+            horizontalWheelValue += horizontal;
             pendingMouseStates.Enqueue(GetMouseState());
             pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
+
+            int WheelDelta(float delta, ref float remainder)
+            {
+                if (!precise) return Math.Sign(delta) * MouseWheelDelta;
+                remainder += delta * PreciseMouseWheelScale;
+                int whole = (int)Math.Truncate(remainder);
+                remainder -= whole;
+                return whole;
+            }
         }
 
         private void SetKey(KeyCode key, bool pressed)

@@ -13,6 +13,7 @@ namespace WindEngine.UI
         private readonly UiGamepadInput gamepadInput = new();
         private UiRoot focusedRoot;
         private UiRoot hoverRoot;
+        private int capturedMouseButton;
         private UiRoot mouseCapture;
         private bool focusVisible = false;
         // 输入偏好属于管理器，不能随页面或按下沿状态一起重置。
@@ -436,7 +437,8 @@ namespace WindEngine.UI
 
             ChangeFocusedRoot(root);
             this.hoverRoot = root;
-            MouseDown(root, localX, localY, clickCount);
+            this.capturedMouseButton = ButtonNumber(clickCount);
+            root.MouseDown(localX, localY, this.capturedMouseButton, ButtonClicks(clickCount));
             this.mouseCapture = root;
             return true;
         }
@@ -491,17 +493,24 @@ namespace WindEngine.UI
                 return TryGetRootAt(x, y, out UiRoot targetRoot, out _, out _) && (targetRoot == null || targetRoot.BlocksPointerInput);
             }
 
+            if (ButtonNumber(clickCount) != this.capturedMouseButton)
+            {
+                return false;
+            }
+
             UiRoot root = this.mouseCapture;
             this.mouseCapture = null;
             FPoint rootPosition = root.GetAbsPos();
-            MouseUp(root, x - (int)rootPosition.X, y - (int)rootPosition.Y, clickCount);
+            root.MouseUp(x - (int)rootPosition.X, y - (int)rootPosition.Y, this.capturedMouseButton, ButtonClicks(clickCount));
             return true;
         }
 
-        public bool HandleMouseWheel(int delta, int x, int y)
+        public bool HandleMouseWheel(int delta, int x, int y) => HandleMouseWheel(delta, 0, x, y);
+
+        public bool HandleMouseWheel(int delta, int horizontalDelta, int x, int y)
         {
             SetFocusVisible(false);
-            if (!TryGetRootAt(x, y, out UiRoot root, out _, out _))
+            if (!TryGetRootAt(x, y, out UiRoot root, out int localX, out int localY))
             {
                 return false;
             }
@@ -511,7 +520,7 @@ namespace WindEngine.UI
                 return true;
             }
 
-            root.MouseWheel(delta);
+            root.MouseWheelAt(delta, horizontalDelta, localX, localY);
             return true;
         }
 
@@ -1034,39 +1043,8 @@ namespace WindEngine.UI
             return null;
         }
 
-        private static void MouseDown(UiRoot root, int x, int y, int clickCount)
-        {
-            if (clickCount == 3)
-            {
-                root.MouseDown(x, y, 2, 1);
-                return;
-            }
-
-            if (clickCount >= 0)
-            {
-                root.MouseDown(x, y, 0, clickCount);
-                return;
-            }
-
-            root.MouseDown(x, y, 1, -clickCount);
-        }
-
-        private static void MouseUp(UiRoot root, int x, int y, int clickCount)
-        {
-            if (clickCount == 3)
-            {
-                root.MouseUp(x, y, 2, 1);
-                return;
-            }
-
-            if (clickCount >= 0)
-            {
-                root.MouseUp(x, y, 0, clickCount);
-                return;
-            }
-
-            root.MouseUp(x, y, 1, -clickCount);
-        }
+        private static int ButtonNumber(int clickCount) => clickCount == 3 ? 2 : clickCount < 0 ? 1 : 0;
+        private static int ButtonClicks(int clickCount) => clickCount == 3 ? 1 : Math.Abs(clickCount);
 
         private static Touch ToRootTouch(Touch touch, UiRoot root)
         {

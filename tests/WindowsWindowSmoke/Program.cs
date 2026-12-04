@@ -34,6 +34,7 @@ if (host.IsFullScreen || WindowRect() != original)
     throw new InvalidOperationException($"Restored {WindowRect()}, expected {original}");
 Console.WriteLine($"{backend}: fullscreen, display selection and restore passed on {displays.Count} display(s).");
 AppearanceSmoke.Check(host);
+host.Run(services => new MouseSmoke(services, host));
 
 void CheckDisplaySize(WindowsDisplay display)
 {

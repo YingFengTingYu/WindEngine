@@ -95,6 +95,11 @@ namespace WindEngine.Platforms.Windows
         public const int WM_KEYDOWN = 0x0100;
         public const int WM_KEYUP = 0x0101;
         public const int WM_KILLFOCUS = 0x0008;
+        public const int WM_CANCELMODE = 0x001F;
+        public const int WM_MBUTTONDOWN = 0x0207;
+        public const int WM_MBUTTONUP = 0x0208;
+        public const int WM_MOUSEHWHEEL = 0x020E;
+        public const int WM_CAPTURECHANGED = 0x0215;
         public const int WM_LBUTTONDOWN = 0x0201;
         public const int WM_LBUTTONUP = 0x0202;
         public const int WM_MOUSELEAVE = 0x02A3;
@@ -426,6 +431,12 @@ namespace WindEngine.Platforms.Windows
         public static extern int SetProcessDpiAwareness(int value);
         [DllImport("shcore.dll")]
         public static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+        [DllImport("user32.dll")]
+        public static extern IntPtr SetCapture(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetCapture();
+        [DllImport("user32.dll")]
+        public static extern bool ReleaseCapture();
         [DllImport("user32.dll")]
         public static extern bool TrackMouseEvent(ref TRACKMOUSEEVENT lpEventTrack);
         [DllImport("user32.dll", SetLastError = true)]

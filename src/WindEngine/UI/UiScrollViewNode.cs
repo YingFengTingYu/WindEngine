@@ -159,7 +159,9 @@ namespace WindEngine.UI
         {
             if (e.Phase == UiPointerPhase.Wheel)
             {
-                return ScrollWheel(e.WheelDelta) || base.OnPointerEvent(inputRouter, e);
+                bool vertical = ScrollWheel(e.WheelDelta);
+                bool horizontal = ScrollWheel(-e.HorizontalWheelDelta, UiOrientation.Horizontal);
+                return vertical || horizontal || base.OnPointerEvent(inputRouter, e);
             }
 
             if (e.Phase == UiPointerPhase.Down && e.Button == UiPointerButton.Primary && CanStartPointerDragScroll())

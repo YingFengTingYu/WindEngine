@@ -26,8 +26,10 @@ namespace WindEngine.Platforms.SDL
         private int mouseY;
         private bool leftButtonPressed;
         private bool rightButtonPressed;
+        private bool middleButtonPressed;
         private bool leftShiftPressed;
         private bool rightShiftPressed;
+        private int horizontalWheelValue;
         private int wheelValue;
         private readonly HashSet<long> ignoredTouches = [];
         private readonly Queue<InputEvent> pendingEvents = [];
@@ -117,7 +119,11 @@ namespace WindEngine.Platforms.SDL
 
         public InputMouseState GetMouseState()
         {
-            return new InputMouseState(new InputPoint(mouseX, mouseY), leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, wheelValue);
+            return new InputMouseState(new InputPoint(mouseX, mouseY), leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, wheelValue)
+            {
+                MiddleButton = middleButtonPressed ? InputButtonState.Pressed : InputButtonState.Released,
+                HorizontalScrollWheelValue = horizontalWheelValue
+            };
         }
 
         public bool TryDequeueMouseState(out InputMouseState state) => pendingMouseStates.TryDequeue(out state);
@@ -160,8 +166,9 @@ namespace WindEngine.Platforms.SDL
         public void OnWindowLeave()
         {
             pendingEvents.Enqueue(new InputEvent { Kind = InputEventKind.CancelMouse });
-            bool wasPressed = leftButtonPressed || rightButtonPressed;
+            bool wasPressed = GetMouseState().AnyButtonPressed;
             leftButtonPressed = false;
+            middleButtonPressed = false;
             rightButtonPressed = false;
             if (wasPressed)
             {
@@ -209,9 +216,13 @@ namespace WindEngine.Platforms.SDL
             {
                 rightButtonPressed = pressed;
             }
+            else if (buttonEvent.Button == Sdl.ButtonMiddle)
+            {
+                middleButtonPressed = pressed;
+            }
 
             InputMouseState current = GetMouseState();
-            if (current.LeftButton != previous.LeftButton || current.RightButton != previous.RightButton)
+            if (current != previous)
             {
                 pendingMouseStates.Enqueue(current);
                 pendingEvents.Enqueue(InputEvent.Mouse(current));
@@ -223,7 +234,8 @@ namespace WindEngine.Platforms.SDL
             CancelTouches();
             int direction = wheelEvent.Direction == 1 ? -1 : 1;
             wheelValue += direction * wheelEvent.Y * InputMouseState.WheelDeltaPerStep;
-            if (wheelEvent.Y != 0)
+            horizontalWheelValue += direction * wheelEvent.X * InputMouseState.WheelDeltaPerStep;
+            if (wheelEvent.Y != 0 || wheelEvent.X != 0)
             {
                 pendingMouseStates.Enqueue(GetMouseState());
                 pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
@@ -375,8 +387,8 @@ namespace WindEngine.Platforms.SDL
         private void SetMousePosition(int logicalX, int logicalY)
         {
             CancelTouches();
-            mouseX = Math.Clamp((int)Math.Round((double)logicalX * drawableWidth / logicalWidth), 0, drawableWidth);
-            mouseY = Math.Clamp((int)Math.Round((double)logicalY * drawableHeight / logicalHeight), 0, drawableHeight);
+            mouseX = (int)Math.Round((double)logicalX * drawableWidth / logicalWidth);
+            mouseY = (int)Math.Round((double)logicalY * drawableHeight / logicalHeight);
             pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
         }
 

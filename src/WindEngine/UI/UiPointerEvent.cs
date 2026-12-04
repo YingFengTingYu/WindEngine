@@ -4,6 +4,7 @@ namespace WindEngine.UI
     {
         public int ClickCount { get; init; }
         public double TimestampSeconds { get; init; }
+        public int HorizontalWheelDelta { get; init; }
         public float WheelSteps => WheelDelta / (float)InputMouseState.WheelDeltaPerStep;
     }
 }

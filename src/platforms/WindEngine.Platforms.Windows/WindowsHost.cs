@@ -48,6 +48,7 @@ namespace WindEngine.Platforms.Windows
         private bool exitRequested;
         private bool clientBoundsChanged;
         private bool pendingClientSizeReset;
+        private bool mouseCaptured;
         private bool mouseTracking;
         private bool fullScreen;
         private bool pendingFullscreenLayoutRefresh;
@@ -970,6 +971,7 @@ namespace WindEngine.Platforms.Windows
                     if (!IsActive)
                     {
                         this.inputSource.OnWindowFocusLost();
+                        ReleaseMouseCapture();
                         TextInputHandler.OnWindowFocusLost();
                     }
                     else
@@ -996,6 +998,7 @@ namespace WindEngine.Platforms.Windows
                 case Win32Native.WM_KILLFOCUS:
                     IsActive = false;
                     this.inputSource.OnWindowFocusLost();
+                    ReleaseMouseCapture();
                     TextInputHandler.OnWindowFocusLost();
                     return false;
                 case Win32Native.WM_SIZE:
@@ -1030,6 +1033,7 @@ namespace WindEngine.Platforms.Windows
                     return false;
                 case Win32Native.WM_TOUCH:
                     HandleTouchInput(wParam, lParam);
+                    if (!this.inputSource.GetMouseState().AnyButtonPressed) ReleaseMouseCapture();
                     return true;
                 case Win32Native.WM_MOUSEMOVE:
                     if (IsMouseMessageFromTouch())
@@ -1042,40 +1046,40 @@ namespace WindEngine.Platforms.Windows
                     return false;
                 case Win32Native.WM_MOUSELEAVE:
                     this.mouseTracking = false;
+                    if (Win32Native.GetCapture() != WindowHandle) this.inputSource.OnWindowLeave();
+                    return false;
+                case Win32Native.WM_CANCELMODE:
+                    this.inputSource.OnWindowLeave();
+                    ReleaseMouseCapture();
+                    return false;
+                case Win32Native.WM_CAPTURECHANGED:
+                    this.mouseCaptured = false;
                     this.inputSource.OnWindowLeave();
                     return false;
                 case Win32Native.WM_LBUTTONDOWN:
-                    if (IsMouseMessageFromTouch())
-                    {
-                        return true;
-                    }
-
-                    this.inputSource.OnMouseButton(lParam, true, true);
-                    return false;
                 case Win32Native.WM_LBUTTONUP:
-                    if (IsMouseMessageFromTouch())
-                    {
-                        return true;
-                    }
-
-                    this.inputSource.OnMouseButton(lParam, true, false);
-                    return false;
                 case Win32Native.WM_RBUTTONDOWN:
-                    if (IsMouseMessageFromTouch())
-                    {
-                        return true;
-                    }
-
-                    this.inputSource.OnMouseButton(lParam, false, true);
-                    return false;
                 case Win32Native.WM_RBUTTONUP:
-                    if (IsMouseMessageFromTouch())
+                case Win32Native.WM_MBUTTONDOWN:
+                case Win32Native.WM_MBUTTONUP:
+                    if (IsMouseMessageFromTouch()) return true;
+                    UI.UiPointerButton button = message switch
                     {
-                        return true;
+                        Win32Native.WM_LBUTTONDOWN or Win32Native.WM_LBUTTONUP => UI.UiPointerButton.Primary,
+                        Win32Native.WM_RBUTTONDOWN or Win32Native.WM_RBUTTONUP => UI.UiPointerButton.Secondary,
+                        _ => UI.UiPointerButton.Middle
+                    };
+                    bool pressed = message is Win32Native.WM_LBUTTONDOWN or Win32Native.WM_RBUTTONDOWN or Win32Native.WM_MBUTTONDOWN;
+                    bool wasPressed = this.inputSource.GetMouseState().AnyButtonPressed;
+                    this.inputSource.OnMouseButton(lParam, button, pressed);
+                    if (pressed && !wasPressed && Win32Native.GetCapture() != WindowHandle)
+                    {
+                        Win32Native.SetCapture(WindowHandle);
+                        this.mouseCaptured = Win32Native.GetCapture() == WindowHandle;
                     }
-
-                    this.inputSource.OnMouseButton(lParam, false, false);
+                    else if (!pressed && !this.inputSource.GetMouseState().AnyButtonPressed) ReleaseMouseCapture();
                     return false;
+                case Win32Native.WM_MOUSEHWHEEL:
                 case Win32Native.WM_MOUSEWHEEL:
                     if (IsMouseMessageFromTouch())
                     {
@@ -1083,7 +1087,7 @@ namespace WindEngine.Platforms.Windows
                     }
 
                     UpdateMousePositionFromScreen(lParam);
-                    this.inputSource.OnMouseWheel(wParam);
+                    this.inputSource.OnMouseWheel(wParam, message == Win32Native.WM_MOUSEHWHEEL);
                     return false;
                 case Win32Native.WM_KEYDOWN:
                 case Win32Native.WM_SYSKEYDOWN:
@@ -1171,6 +1175,13 @@ namespace WindEngine.Platforms.Windows
             long extraInfo = Win32Native.GetMessageExtraInfo().ToInt64();
             // 签名同时用于笔和触摸；只有 0x80 标志表示触摸生成的兼容鼠标消息。
             return (((uint)extraInfo) & Win32Native.MI_WP_SIGNATURE_MASK) == Win32Native.MI_WP_SIGNATURE && (((uint)extraInfo) & 0x80) != 0;
+        }
+
+        private void ReleaseMouseCapture()
+        {
+            if (!this.mouseCaptured) return;
+            this.mouseCaptured = false;
+            if (WindowHandle != IntPtr.Zero && Win32Native.GetCapture() == WindowHandle) Win32Native.ReleaseCapture();
         }
 
         private void TrackMouseLeave()

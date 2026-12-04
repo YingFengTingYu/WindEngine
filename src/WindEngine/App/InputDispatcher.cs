@@ -127,9 +127,12 @@ namespace WindEngine
 
                     Button(mouse.LeftButton, this.previousMouse.LeftButton, 1);
                     Button(mouse.RightButton, this.previousMouse.RightButton, -1);
-                    if (mouse.ScrollWheelValue != this.previousMouse.ScrollWheelValue)
+                    Button(mouse.MiddleButton, this.previousMouse.MiddleButton, 3);
+                    int verticalDelta = unchecked(mouse.ScrollWheelValue - this.previousMouse.ScrollWheelValue);
+                    int horizontalDelta = unchecked(mouse.HorizontalScrollWheelValue - this.previousMouse.HorizontalScrollWheelValue);
+                    if (verticalDelta != 0 || horizontalDelta != 0)
                     {
-                        this.ui.HandleMouseWheel(mouse.ScrollWheelValue - this.previousMouse.ScrollWheelValue, x, y);
+                        this.ui.HandleMouseWheel(verticalDelta, horizontalDelta, x, y);
                     }
 
                     this.previousMouse = mouse;
@@ -184,9 +187,14 @@ namespace WindEngine
                     break;
                 case InputEventKind.Reset:
                     Reset();
+                    this.previousMouse = this.previousMouse with
+                    {
+                        ScrollWheelValue = input.MouseState.ScrollWheelValue,
+                        HorizontalScrollWheelValue = input.MouseState.HorizontalScrollWheelValue
+                    };
                     break;
                 case InputEventKind.CancelMouse:
-                    this.previousMouse = this.previousMouse with { Position = new(-1, -1), LeftButton = InputButtonState.Released, RightButton = InputButtonState.Released };
+                    this.previousMouse = this.previousMouse with { Position = new(-1, -1), LeftButton = InputButtonState.Released, RightButton = InputButtonState.Released, MiddleButton = InputButtonState.Released };
                     this.ui.CancelMouseInput();
                     break;
             }
@@ -216,7 +224,10 @@ namespace WindEngine
             using AppLoop.Scope scope = loop?.Enter() ?? default;
             Gamepads = default;
             this.previousKeyboard = InputKeyboardState.Empty;
-            this.previousMouse = default;
+            this.previousMouse = new InputMouseState(new(-1, -1), default, default, this.previousMouse.ScrollWheelValue)
+            {
+                HorizontalScrollWheelValue = this.previousMouse.HorizontalScrollWheelValue
+            };
             Array.Clear(this.services.KeyDown);
             this.ui.CancelInput();
             Controller.StopGamepadVibration();

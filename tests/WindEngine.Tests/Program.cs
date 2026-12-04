@@ -17,6 +17,7 @@ Run("Independent bundles are deterministic, shared, lazy and content addressed",
 Run("Portable content views survive interrupted updates and concurrent reads", AssetStorageTests.Portable);
 Run("Android multiline paste followed immediately by another paste", AndroidImeTests.QueuedMultilinePastes);
 Run("Android repeated pastes, selection echoes and composing batches", AndroidImeTests.RepeatedPaste);
+Run("Middle-button drag outside, chorded release and two-axis wheel after focus reset", HostFeatureTests.MouseDraggingAndWheel);
 Run("Touch gestures survive mouse cancellation between Android contact edges", EngineCompletionTests.TouchAfterMouseCancel);
 Run("Input skips detached, hidden and disabled focus targets", UiFocusTests.InvalidFocus);
 Run("Safe-area updates move layout and hit targets and restore the whole window", HostFeatureTests.SafeArea);

@@ -110,6 +110,44 @@ internal static class HostFeatureTests
         }
     }
 
+    public static void MouseDraggingAndWheel()
+    {
+        using var app = Create(new Source(), SpeechPlatform.Unavailable);
+        app.Initialize();
+        app.Resize(120, 80, 120, 80);
+        var scroll = new UiScrollViewNode { InertiaEnabled = false, WheelScrollAmount = 10 };
+        var target = scroll.Add(new UiButtonNode { Layout = UiLayoutSpec.Absolute(0, 0, 400, 300) });
+        using var handle = app.UI.AddRoot(new UiRoot(scroll));
+        handle.Root.UpdateViewport(120, 80);
+        List<UiPointerEvent> events = [];
+        target.PointerEventReceived += (_, e) => events.Add(e);
+        var mouse = new InputMouseState(new(20, 20), default, default, 0);
+        void Send(InputMouseState state) => app.Input.Dispatch(InputEvent.Mouse(state));
+
+        Send(mouse with { MiddleButton = InputButtonState.Pressed });
+        Send(mouse with { LeftButton = InputButtonState.Pressed, MiddleButton = InputButtonState.Pressed });
+        Send(mouse with { MiddleButton = InputButtonState.Pressed });
+        Check(handle.Root.InputRouter.CapturedPointerCount == 1);
+        Send(mouse with { Position = new(-15, 10), MiddleButton = InputButtonState.Pressed });
+        Send(mouse with { Position = new(-15, 10) });
+        var edges = events.Where(e => e.Phase is UiPointerPhase.Down or UiPointerPhase.Up).ToArray();
+        Check(edges.Length == 2 && edges.All(e => e.Button == UiPointerButton.Middle));
+        Check(edges[1].Phase == UiPointerPhase.Up && edges[1].Position.X == -15);
+        Check(handle.Root.InputRouter.CapturedPointerCount == 0);
+
+        Send(mouse with { MiddleButton = InputButtonState.Pressed });
+        app.Input.Dispatch(new InputEvent { Kind = InputEventKind.CancelMouse });
+        Check(events[^1].Phase == UiPointerPhase.Cancel && events[^1].Button == UiPointerButton.Middle);
+        Check(handle.Root.InputRouter.CapturedPointerCount == 0);
+
+        mouse = mouse with { ScrollWheelValue = -120, HorizontalScrollWheelValue = 240 };
+        Send(mouse);
+        Check(scroll.ScrollX == 20 && scroll.ScrollY == 10);
+        app.Input.Dispatch(new InputEvent { Kind = InputEventKind.Reset, MouseState = mouse });
+        Send(mouse);
+        Check(scroll.ScrollX == 20 && scroll.ScrollY == 10);
+    }
+
     public static void SystemLanguage()
     {
         string language = " zh_Hant_HK ";

@@ -179,12 +179,14 @@ namespace WindEngine.Platforms.Web
 
         public void UpdatePointerInput(double x, double y, bool leftDown, bool rightDown, int wheelDelta)
         {
-            this.input.SetMousePosition(Clamp(x, BackBufferWidth), Clamp(y, BackBufferHeight));
-            this.input.SetMouseButton(leftDown, rightDown);
-            if (wheelDelta != 0)
-            {
-                this.input.AddMouseWheelDelta(wheelDelta);
-            }
+            UpdateMouseInput(x, y, leftDown, rightDown, false, wheelDelta, 0);
+        }
+
+        public void UpdateMouseInput(double x, double y, bool leftDown, bool rightDown, bool middleDown, int wheelDelta, int horizontalDelta)
+        {
+            this.input.SetMousePosition((int)Math.Round(x), (int)Math.Round(y));
+            this.input.SetMouseButton(leftDown, rightDown, middleDown);
+            this.input.AddMouseWheelDelta(wheelDelta, horizontalDelta);
         }
 
         public void UpdateTouchInput(int pointerId, double x, double y, int phase)

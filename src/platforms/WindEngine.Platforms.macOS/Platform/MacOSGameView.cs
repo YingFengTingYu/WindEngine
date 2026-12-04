@@ -186,10 +186,30 @@ namespace WindEngine.Platforms.macOS
             inputSource.OnMouseButton(x, y, true, false);
         }
 
+        public override void OtherMouseDown(NSEvent theEvent)
+        {
+            if (theEvent.ButtonNumber != 2) return;
+            EnsureFirstResponder();
+            (int x, int y) = GetDrawablePoint(theEvent);
+            inputSource.OnMouseButton(x, y, UI.UiPointerButton.Middle, true);
+        }
+
+        public override void OtherMouseUp(NSEvent theEvent)
+        {
+            if (theEvent.ButtonNumber != 2) return;
+            (int x, int y) = GetDrawablePoint(theEvent);
+            inputSource.OnMouseButton(x, y, UI.UiPointerButton.Middle, false);
+        }
+
+        public override void OtherMouseDragged(NSEvent theEvent)
+        {
+            if (theEvent.ButtonNumber == 2) UpdateMousePosition(theEvent);
+        }
+
         public override void ScrollWheel(NSEvent theEvent)
         {
             UpdateMousePosition(theEvent);
-            inputSource.OnMouseWheel((float)theEvent.ScrollingDeltaY, theEvent.HasPreciseScrollingDeltas);
+            inputSource.OnMouseWheel((float)theEvent.ScrollingDeltaY, -(float)theEvent.ScrollingDeltaX, theEvent.HasPreciseScrollingDeltas);
         }
 
         public override void KeyDown(NSEvent theEvent)
@@ -494,7 +514,7 @@ namespace WindEngine.Platforms.macOS
             double heightScale = Bounds.Height <= 0 ? 1.0 : DrawableSize.Height / Bounds.Height;
             int x = (int)Math.Round(point.X * widthScale);
             int y = (int)Math.Round((Bounds.Height - point.Y) * heightScale);
-            return (Math.Clamp(x, 0, Math.Max(0, (int)DrawableSize.Width)), Math.Clamp(y, 0, Math.Max(0, (int)DrawableSize.Height)));
+            return (x, y);
         }
 
         private void DispatchTextInput(NSEvent theEvent)

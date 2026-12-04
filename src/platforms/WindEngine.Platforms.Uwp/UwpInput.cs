@@ -19,6 +19,7 @@ namespace WindEngine.Platforms.Uwp
         private readonly List<InputTouch> stationaryTouches = [];
         private readonly ConditionalWeakTable<Gamepad, GamepadId> gamepadIds = new();
         private InputMouseState mouse = new(new InputPoint(-1, -1), default, default, 0);
+        private bool mouseCaptured;
         private int nextGamepadId;
         private bool textInputEnabled;
         private readonly UwpGravityInput? gravity;
@@ -37,7 +38,7 @@ namespace WindEngine.Platforms.Uwp
             window.PointerMoved += OnPointerMoved;
             window.PointerReleased += OnPointerReleased;
             window.PointerWheelChanged += OnPointerWheel;
-            window.PointerExited += OnPointerCancelled;
+            window.PointerExited += OnPointerExited;
             window.PointerCaptureLost += OnPointerCancelled;
         }
 
@@ -59,7 +60,17 @@ namespace WindEngine.Platforms.Uwp
         private void OnPointerPressed(CoreWindow sender, PointerEventArgs args) => HandlePointer(args.CurrentPoint, InputTouchState.Pressed);
         private void OnPointerReleased(CoreWindow sender, PointerEventArgs args) => HandlePointer(args.CurrentPoint, InputTouchState.Released);
         private void OnPointerWheel(CoreWindow sender, PointerEventArgs args) => HandlePointer(args.CurrentPoint, InputTouchState.Moved, true);
-        private void OnPointerCancelled(CoreWindow sender, PointerEventArgs args) => CancelPointer(args.CurrentPoint);
+        private void OnPointerExited(CoreWindow sender, PointerEventArgs args)
+        {
+            if (args.CurrentPoint.PointerDevice.PointerDeviceType != PointerDeviceType.Mouse || !mouseCaptured) CancelPointer(args.CurrentPoint);
+        }
+
+        private void OnPointerCancelled(CoreWindow sender, PointerEventArgs args)
+        {
+            if (args.CurrentPoint.PointerDevice.PointerDeviceType == PointerDeviceType.Mouse) mouseCaptured = false;
+            CancelPointer(args.CurrentPoint);
+        }
+
         public void Dispose()
         {
             window.KeyDown -= OnKeyDown;
@@ -70,7 +81,7 @@ namespace WindEngine.Platforms.Uwp
             window.PointerMoved -= OnPointerMoved;
             window.PointerReleased -= OnPointerReleased;
             window.PointerWheelChanged -= OnPointerWheel;
-            window.PointerExited -= OnPointerCancelled;
+            window.PointerExited -= OnPointerExited;
             window.PointerCaptureLost -= OnPointerCancelled;
             StopTextInput();
             Reset();
@@ -129,12 +140,14 @@ namespace WindEngine.Platforms.Uwp
 
         public void Reset()
         {
+            ReleaseMouseCapture();
             touches.Clear();
             keys.Clear();
             mouse = mouse with
             {
                 LeftButton = InputButtonState.Released,
-                RightButton = InputButtonState.Released
+                RightButton = InputButtonState.Released,
+                MiddleButton = InputButtonState.Released
             };
             events.Clear();
             events.Enqueue(new InputEvent { Kind = InputEventKind.Reset, MouseState = mouse });
@@ -170,8 +183,24 @@ namespace WindEngine.Platforms.Uwp
             {
                 CancelTouches();
                 PointerPointProperties properties = point.Properties;
-                mouse = new InputMouseState(position, properties.IsLeftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, properties.IsRightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, unchecked(mouse.ScrollWheelValue + (wheelChanged && !properties.IsHorizontalMouseWheel ? properties.MouseWheelDelta : 0)));
+                bool trackButtons = mouse.AnyButtonPressed || state == InputTouchState.Pressed;
+                int wheelDelta = wheelChanged ? properties.MouseWheelDelta : 0;
+                mouse = mouse with
+                {
+                    Position = position,
+                    LeftButton = trackButtons && properties.IsLeftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released,
+                    RightButton = trackButtons && properties.IsRightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released,
+                    MiddleButton = trackButtons && properties.IsMiddleButtonPressed ? InputButtonState.Pressed : InputButtonState.Released,
+                    ScrollWheelValue = unchecked(mouse.ScrollWheelValue + (properties.IsHorizontalMouseWheel ? 0 : wheelDelta)),
+                    HorizontalScrollWheelValue = unchecked(mouse.HorizontalScrollWheelValue + (properties.IsHorizontalMouseWheel ? wheelDelta : 0))
+                };
                 events.Enqueue(InputEvent.Mouse(mouse));
+                if (state == InputTouchState.Pressed && mouse.AnyButtonPressed && !mouseCaptured)
+                {
+                    window.SetPointerCapture();
+                    mouseCaptured = true;
+                }
+                else if (!mouse.AnyButtonPressed) ReleaseMouseCapture();
                 return;
             }
 
@@ -219,16 +248,25 @@ namespace WindEngine.Platforms.Uwp
             touches.Clear();
         }
 
+        private void ReleaseMouseCapture()
+        {
+            if (!mouseCaptured) return;
+            mouseCaptured = false;
+            window.ReleasePointerCapture();
+        }
+
         private void CancelMouse()
         {
-            if (mouse.LeftButton == InputButtonState.Pressed || mouse.RightButton == InputButtonState.Pressed)
+            if (mouse.AnyButtonPressed)
             {
                 mouse = mouse with
                 {
                     LeftButton = InputButtonState.Released,
-                    RightButton = InputButtonState.Released
+                    RightButton = InputButtonState.Released,
+                    MiddleButton = InputButtonState.Released
                 };
                 events.Enqueue(new InputEvent { Kind = InputEventKind.CancelMouse });
+                ReleaseMouseCapture();
             }
         }
 

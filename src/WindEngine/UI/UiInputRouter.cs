@@ -7,7 +7,7 @@ namespace WindEngine.UI
     public sealed class UiInputRouter
     {
         private readonly Dictionary<(UiPointerKind Kind, int Id), PendingDragScroll> pendingDragScrolls = new();
-        private readonly Dictionary<(UiPointerKind Kind, int Id), UiNode> pointerCaptures = new();
+        private readonly Dictionary<(UiPointerKind Kind, int Id), (UiNode Node, UiPointerButton Button)> pointerCaptures = new();
         private readonly Dictionary<int, UiPoint> activeTouchPositions = new();
         internal IReadOnlyDictionary<int, UiPoint> ActiveTouchPositions => this.activeTouchPositions;
 
@@ -87,7 +87,7 @@ namespace WindEngine.UI
                     return false;
                 }
 
-                this.pointerCaptures[pointer] = downTarget;
+                this.pointerCaptures[pointer] = (downTarget, e.Button);
                 UiScrollViewNode dragScrollView = FindDragScrollAncestor(downTarget);
                 if (e.Button == UiPointerButton.Primary && dragScrollView != null)
                 {
@@ -108,8 +108,9 @@ namespace WindEngine.UI
                 return downTarget.OnPointerEvent(this, e);
             }
 
-            if (this.pointerCaptures.TryGetValue(pointer, out UiNode capturedNode))
+            if (this.pointerCaptures.TryGetValue(pointer, out var capture))
             {
+                UiNode capturedNode = capture.Node;
                 if (e.Phase == UiPointerPhase.Move && TryPromoteAncestorDragScroll(e, capturedNode, out UiNode promotedNode))
                 {
                     capturedNode = promotedNode;
@@ -172,7 +173,7 @@ namespace WindEngine.UI
                 this.activeTouchPositions.Clear();
             }
 
-            foreach (var (pointer, node) in this.pointerCaptures)
+            foreach (var (pointer, capture) in this.pointerCaptures)
             {
                 if (pointer.Kind != kind)
                 {
@@ -181,9 +182,9 @@ namespace WindEngine.UI
 
                 this.pointerCaptures.Remove(pointer);
                 this.pendingDragScrolls.Remove(pointer);
-                UiPointerEvent cancelEvent = new(kind, pointer.Id, UiPoint.Zero, UiPoint.Zero, UiPointerButton.Primary, UiPointerPhase.Cancel, 0, pointer.Id == 0);
-                node.NotifyPointerEvent(cancelEvent);
-                node.OnPointerEvent(this, cancelEvent);
+                UiPointerEvent cancelEvent = new(kind, pointer.Id, UiPoint.Zero, UiPoint.Zero, capture.Button, UiPointerPhase.Cancel, 0, pointer.Id == 0);
+                capture.Node.NotifyPointerEvent(cancelEvent);
+                capture.Node.OnPointerEvent(this, cancelEvent);
             }
 
             PointerExited(kind);
@@ -511,7 +512,7 @@ namespace WindEngine.UI
                 return false;
             }
 
-            UiPointerEvent cancelEvent = new UiPointerEvent(e.Kind, e.PointerId, e.Position, e.PreviousPosition, e.Button, UiPointerPhase.Cancel, 0, e.IsPrimary)
+            UiPointerEvent cancelEvent = new UiPointerEvent(e.Kind, e.PointerId, e.Position, e.PreviousPosition, UiPointerButton.Primary, UiPointerPhase.Cancel, 0, e.IsPrimary)
             {
                 TimestampSeconds = e.TimestampSeconds
             };
@@ -519,7 +520,7 @@ namespace WindEngine.UI
             capturedNode.OnPointerEvent(this, cancelEvent);
             pending.Active = true;
             pending.ScrollView.BeginPointerDragScroll(e.PointerId, pending.StartPosition, pending.StartTimestampSeconds);
-            this.pointerCaptures[pointer] = pending.ScrollView;
+            this.pointerCaptures[pointer] = (pending.ScrollView, UiPointerButton.Primary);
             promotedNode = pending.ScrollView;
             return true;
         }

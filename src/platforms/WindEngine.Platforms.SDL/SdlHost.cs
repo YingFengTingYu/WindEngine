@@ -23,6 +23,7 @@ namespace WindEngine.Platforms.SDL
         private readonly AppLoop loop = new();
         private readonly AutoResetEvent wakeSignal = new(false);
         private readonly Dictionary<(ReadOnlyMemory<byte> PngBytes, int Width, int Height, int HotSpotX, int HotSpotY), nint> cursorCache = [];
+        private bool mouseCaptured;
         private Window* window;
         private readonly Dictionary<MouseCursorType, nint> systemCursorCache = [];
         private Cursor* customCursor;
@@ -496,7 +497,11 @@ namespace WindEngine.Platforms.SDL
                         break;
                     case EventType.Mousebuttondown:
                     case EventType.Mousebuttonup:
+                        bool wasPressed = inputSource.GetMouseState().AnyButtonPressed;
                         inputSource.OnMouseButton(sdlEvent.Button);
+                        bool pressed = inputSource.GetMouseState().AnyButtonPressed;
+                        if (pressed && !wasPressed) mouseCaptured = sdl.CaptureMouse(SdlBool.True) == 0;
+                        else if (!pressed) ReleaseMouseCapture();
                         break;
                     case EventType.Mousewheel:
                         inputSource.OnMouseWheel(sdlEvent.Wheel);
@@ -505,6 +510,7 @@ namespace WindEngine.Platforms.SDL
                     case EventType.Fingermotion:
                     case EventType.Fingerup:
                         inputSource.OnTouchFinger(sdlEvent.Tfinger, type);
+                        if (!inputSource.GetMouseState().AnyButtonPressed) ReleaseMouseCapture();
                         break;
                     case EventType.Controllerdeviceadded:
                     case EventType.Controllerdeviceremoved:
@@ -554,11 +560,12 @@ namespace WindEngine.Platforms.SDL
                 case WindowEventID.FocusLost:
                     inputSource.GravityInput?.Stop();
                     IsActive = false;
+                    ReleaseMouseCapture();
                     inputSource.OnWindowFocusLost();
                     TextInputHandler.OnWindowFocusLost();
                     break;
                 case WindowEventID.Leave:
-                    inputSource.OnWindowLeave();
+                    if (!mouseCaptured) inputSource.OnWindowLeave();
                     break;
                 case WindowEventID.Close:
                     RequestExit();
@@ -742,6 +749,13 @@ namespace WindEngine.Platforms.SDL
             }
         }
 
+        private void ReleaseMouseCapture()
+        {
+            if (!mouseCaptured) return;
+            mouseCaptured = false;
+            sdl.CaptureMouse(SdlBool.False);
+        }
+
         public void Dispose()
         {
             if (disposed)
@@ -772,6 +786,7 @@ namespace WindEngine.Platforms.SDL
 
             cleanup.Run(() => systemCursorCache.Clear());
             customCursor = null;
+            cleanup.Run(ReleaseMouseCapture);
             cleanup.Run(() => DestroyGraphicsWindow());
             cleanup.Run(() => audio?.Dispose());
             cleanup.Run(() => sdl.Quit());

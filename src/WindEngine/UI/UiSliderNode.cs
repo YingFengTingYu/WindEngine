@@ -344,6 +344,7 @@ namespace WindEngine.UI
                     InvalidateVisual();
                     return true;
                 case UiPointerPhase.Wheel:
+                    if (e.WheelDelta == 0) return false;
                     SetValue(Value + (e.WheelSteps * GetSmallStep()));
                     return true;
                 default:

@@ -19,6 +19,8 @@ namespace WindEngine.Platforms.Web
         private int mouseY;
         private bool leftButtonPressed;
         private bool rightButtonPressed;
+        private bool middleButtonPressed;
+        private int horizontalWheelValue;
         private int wheelValue;
         private InputGamePadFrame pads;
         public bool MouseAvailable { get; private set; } = true;
@@ -82,7 +84,11 @@ namespace WindEngine.Platforms.Web
 
         public InputMouseState GetMouseState()
         {
-            return new InputMouseState(new InputPoint(mouseX, mouseY), leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, wheelValue);
+            return new InputMouseState(new InputPoint(mouseX, mouseY), leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, wheelValue)
+            {
+                MiddleButton = middleButtonPressed ? InputButtonState.Pressed : InputButtonState.Released,
+                HorizontalScrollWheelValue = horizontalWheelValue
+            };
         }
 
         public bool TryDequeueMouseState(out InputMouseState state) => pendingMouseStates.TryDequeue(out state);
@@ -122,9 +128,12 @@ namespace WindEngine.Platforms.Web
             pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
         }
 
-        public void SetMouseButton(bool leftPressed, bool rightPressed)
+        public void SetMouseButton(bool leftPressed, bool rightPressed) => SetMouseButton(leftPressed, rightPressed, false);
+
+        internal void SetMouseButton(bool leftPressed, bool rightPressed, bool middlePressed)
         {
-            bool changed = leftPressed != leftButtonPressed || rightPressed != rightButtonPressed;
+            bool changed = leftPressed != leftButtonPressed || rightPressed != rightButtonPressed || middlePressed != middleButtonPressed;
+            middleButtonPressed = middlePressed;
             leftButtonPressed = leftPressed;
             rightButtonPressed = rightPressed;
             if (changed)
@@ -134,10 +143,13 @@ namespace WindEngine.Platforms.Web
             }
         }
 
-        public void AddMouseWheelDelta(int delta)
+        public void AddMouseWheelDelta(int delta) => AddMouseWheelDelta(delta, 0);
+
+        internal void AddMouseWheelDelta(int delta, int horizontalDelta)
         {
             wheelValue += delta;
-            if (delta != 0)
+            horizontalWheelValue += horizontalDelta;
+            if (delta != 0 || horizontalDelta != 0)
             {
                 pendingMouseStates.Enqueue(GetMouseState());
                 pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
@@ -151,12 +163,13 @@ namespace WindEngine.Platforms.Web
             // 先移出窗口再释放，取消不能变成原位置的有效点击。
             mouseX = -1;
             mouseY = -1;
-            if (leftButtonPressed || rightButtonPressed)
+            if (GetMouseState().AnyButtonPressed)
             {
                 pendingMouseStates.Enqueue(GetMouseState());
             }
 
             leftButtonPressed = false;
+            middleButtonPressed = false;
             rightButtonPressed = false;
             pendingMouseStates.Enqueue(GetMouseState());
         }

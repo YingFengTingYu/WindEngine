@@ -20,6 +20,8 @@ namespace WindEngine.Platforms.Web
         private bool leftButtonPressed;
         private bool rightButtonPressed;
         private bool middleButtonPressed;
+        private bool xButton1Pressed;
+        private bool xButton2Pressed;
         private int horizontalWheelValue;
         private int wheelValue;
         private InputGamePadFrame pads;
@@ -86,6 +88,8 @@ namespace WindEngine.Platforms.Web
         {
             return new InputMouseState(new InputPoint(mouseX, mouseY), leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, wheelValue)
             {
+                XButton1 = xButton1Pressed ? InputButtonState.Pressed : InputButtonState.Released,
+                XButton2 = xButton2Pressed ? InputButtonState.Pressed : InputButtonState.Released,
                 MiddleButton = middleButtonPressed ? InputButtonState.Pressed : InputButtonState.Released,
                 HorizontalScrollWheelValue = horizontalWheelValue
             };
@@ -130,9 +134,11 @@ namespace WindEngine.Platforms.Web
 
         public void SetMouseButton(bool leftPressed, bool rightPressed) => SetMouseButton(leftPressed, rightPressed, false);
 
-        internal void SetMouseButton(bool leftPressed, bool rightPressed, bool middlePressed)
+        internal void SetMouseButton(bool leftPressed, bool rightPressed, bool middlePressed, bool x1 = false, bool x2 = false)
         {
-            bool changed = leftPressed != leftButtonPressed || rightPressed != rightButtonPressed || middlePressed != middleButtonPressed;
+            bool changed = leftPressed != leftButtonPressed || rightPressed != rightButtonPressed || middlePressed != middleButtonPressed || xButton1Pressed != x1 || xButton2Pressed != x2;
+            xButton1Pressed = x1;
+            xButton2Pressed = x2;
             middleButtonPressed = middlePressed;
             leftButtonPressed = leftPressed;
             rightButtonPressed = rightPressed;
@@ -169,7 +175,7 @@ namespace WindEngine.Platforms.Web
             }
 
             leftButtonPressed = false;
-            middleButtonPressed = false;
+            middleButtonPressed = xButton1Pressed = xButton2Pressed = false;
             rightButtonPressed = false;
             pendingMouseStates.Enqueue(GetMouseState());
         }

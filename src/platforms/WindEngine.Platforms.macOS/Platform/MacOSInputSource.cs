@@ -25,6 +25,8 @@ namespace WindEngine.Platforms.macOS
         private bool leftButtonPressed;
         private bool rightButtonPressed;
         private bool middleButtonPressed;
+        private bool xButton1Pressed;
+        private bool xButton2Pressed;
         private int horizontalWheelValue;
         private int wheelValue;
         private float preciseHorizontalWheelRemainder;
@@ -68,6 +70,8 @@ namespace WindEngine.Platforms.macOS
         {
             return new InputMouseState(new InputPoint(mouseX, mouseY), leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, wheelValue)
             {
+                XButton1 = xButton1Pressed ? InputButtonState.Pressed : InputButtonState.Released,
+                XButton2 = xButton2Pressed ? InputButtonState.Pressed : InputButtonState.Released,
                 MiddleButton = middleButtonPressed ? InputButtonState.Pressed : InputButtonState.Released,
                 HorizontalScrollWheelValue = horizontalWheelValue
             };
@@ -95,7 +99,7 @@ namespace WindEngine.Platforms.macOS
             // 核心在处理 Touch 时取消鼠标拖动；同步清除平台按压，忽略稍后到达的旧 MouseUp。
             if (GetMouseState().AnyButtonPressed) pendingEvents.Enqueue(new InputEvent { Kind = InputEventKind.CancelMouse });
             leftButtonPressed = false;
-            middleButtonPressed = false;
+            middleButtonPressed = xButton1Pressed = xButton2Pressed = false;
             rightButtonPressed = false;
             pendingMouseStates.Clear();
             TrackedTouch touch = new(nextTouchId++, position);
@@ -163,7 +167,7 @@ namespace WindEngine.Platforms.macOS
             activeTouches.Clear();
             stationaryTouches.Clear();
             leftButtonPressed = false;
-            middleButtonPressed = false;
+            middleButtonPressed = xButton1Pressed = xButton2Pressed = false;
             rightButtonPressed = false;
             if (pressedKeys.Count > 0)
             {
@@ -246,6 +250,8 @@ namespace WindEngine.Platforms.macOS
             {
                 case UI.UiPointerButton.Primary: leftButtonPressed = pressed; break;
                 case UI.UiPointerButton.Secondary: rightButtonPressed = pressed; break;
+                case UI.UiPointerButton.XButton1: xButton1Pressed = pressed; break;
+                case UI.UiPointerButton.XButton2: xButton2Pressed = pressed; break;
                 case UI.UiPointerButton.Middle: middleButtonPressed = pressed; break;
             }
 

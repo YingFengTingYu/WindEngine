@@ -168,6 +168,8 @@ namespace WindEngine.Platforms.macOS
             AddButton(pad.ButtonY, InputGamePadButtons.Y);
             AddButton(pad.ButtonMenu, InputGamePadButtons.Start);
             AddButton(pad.ButtonOptions, InputGamePadButtons.Back);
+            AddButton(pad.LeftThumbstickButton, InputGamePadButtons.LeftStick);
+            AddButton(pad.RightThumbstickButton, InputGamePadButtons.RightStick);
             AddButton(pad.LeftShoulder, InputGamePadButtons.LeftShoulder);
             AddButton(pad.RightShoulder, InputGamePadButtons.RightShoulder);
             AddButton(pad.DPad.Up, InputGamePadButtons.DPadUp);

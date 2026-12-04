@@ -96,6 +96,8 @@ namespace WindEngine.Platforms.Windows
         public const int WM_KEYUP = 0x0101;
         public const int WM_KILLFOCUS = 0x0008;
         public const int WM_CANCELMODE = 0x001F;
+        public const int WM_XBUTTONDOWN = 0x020B;
+        public const int WM_XBUTTONUP = 0x020C;
         public const int WM_MBUTTONDOWN = 0x0207;
         public const int WM_MBUTTONUP = 0x0208;
         public const int WM_MOUSEHWHEEL = 0x020E;

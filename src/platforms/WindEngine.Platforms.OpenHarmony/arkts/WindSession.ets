@@ -25,7 +25,7 @@ export interface WindNativeSession {
     updateGravity?(x: number, y: number, z: number, timestamp: number, turns: number, fused: number): void;
     setSafeAreaInsets(width: number, height: number, left: number, top: number, right: number, bottom: number): void;
     key(code: number, pressed: number): void;
-    wheel(delta: number): void;
+    wheel(delta: number, horizontal: number): void;
     dispose(): void;
 }
 export interface WindSpeechAdapter {
@@ -156,8 +156,8 @@ export class WindSession {
     key(code: number, pressed: boolean): void {
         if (!this.disposed) this.native.key(code, pressed ? 1 : 0);
     }
-    wheel(delta: number): void {
-        if (!this.disposed) this.native.wheel(delta);
+    wheel(delta: number, horizontal: number = 0): void {
+        if (!this.disposed) this.native.wheel(delta, horizontal);
     }
     refreshCursor(): void {
         if (!this.disposed) this.cursor.refresh();

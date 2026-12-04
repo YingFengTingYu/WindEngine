@@ -21,7 +21,7 @@ struct Index {
         this.session?.setActive(active);
     };
     private readonly wheel: WheelModifier = new WheelModifier((event: AxisEvent): void => {
-        this.session?.wheel(-event.verticalAxis * 8);
+        this.session?.wheel(-event.verticalAxis * 8, event.horizontalAxis * 8);
     });
     private context(): common.UIAbilityContext {
         return this.getUIContext().getHostContext() as common.UIAbilityContext;

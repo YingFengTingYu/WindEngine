@@ -184,8 +184,13 @@ namespace WindEngine.Platforms.Web
 
         public void UpdateMouseInput(double x, double y, bool leftDown, bool rightDown, bool middleDown, int wheelDelta, int horizontalDelta)
         {
+            UpdateMouseButtons(x, y, (leftDown ? 1 : 0) | (rightDown ? 2 : 0) | (middleDown ? 4 : 0), wheelDelta, horizontalDelta);
+        }
+
+        public void UpdateMouseButtons(double x, double y, int buttons, int wheelDelta, int horizontalDelta)
+        {
             this.input.SetMousePosition((int)Math.Round(x), (int)Math.Round(y));
-            this.input.SetMouseButton(leftDown, rightDown, middleDown);
+            this.input.SetMouseButton((buttons & 1) != 0, (buttons & 2) != 0, (buttons & 4) != 0, (buttons & 8) != 0, (buttons & 16) != 0);
             this.input.AddMouseWheelDelta(wheelDelta, horizontalDelta);
         }
 

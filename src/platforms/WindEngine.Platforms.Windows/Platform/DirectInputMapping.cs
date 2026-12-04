@@ -109,6 +109,8 @@ namespace WindEngine.Platforms.Windows
             AddButton(3, InputGamePadButtons.Y);
             AddButton(4, InputGamePadButtons.LeftShoulder);
             AddButton(5, InputGamePadButtons.RightShoulder);
+            AddButton(this.start + 1, InputGamePadButtons.LeftStick);
+            AddButton(this.start + 2, InputGamePadButtons.RightStick);
             AddButton(this.back, InputGamePadButtons.Back);
             AddButton(this.start, InputGamePadButtons.Start);
             for (int i = 0; i < 4; i++)

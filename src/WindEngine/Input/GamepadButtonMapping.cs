@@ -158,6 +158,8 @@ namespace WindEngine
                 Map(InputGamePadButtons.Start, InputGamePadButtons.Start);
             }
 
+            Map(isLeft ? InputGamePadButtons.LeftStick : InputGamePadButtons.RightStick, InputGamePadButtons.LeftStick);
+
             if (sl)
             {
                 buttons |= InputGamePadButtons.LeftShoulder;

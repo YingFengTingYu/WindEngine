@@ -45,6 +45,7 @@ namespace WindEngine.Platforms.Switch
             public uint MouseButtons;
             public int MouseWheelValue;
             public uint ControllerStyle;
+            public int HorizontalMouseWheelValue;
         }
 
         [DllImport("__Internal", EntryPoint = "wind_nx_vibrate")]

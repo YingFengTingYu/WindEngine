@@ -41,6 +41,8 @@ namespace WindEngine.Platforms.Windows
                 buttons |= InputGamePadButtons.Y;
             }
 
+            if ((data[7] & 2) != 0) buttons |= InputGamePadButtons.LeftStick;
+            if ((data[7] & 4) != 0) buttons |= InputGamePadButtons.RightStick;
             if ((data[6] & 4) != 0)
             {
                 buttons |= InputGamePadButtons.LeftShoulder;

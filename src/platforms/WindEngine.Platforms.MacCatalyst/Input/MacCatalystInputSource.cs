@@ -32,6 +32,9 @@ namespace WindEngine.Platforms.MacCatalyst
         private bool rightButtonPressed;
         private int wheelValue;
         private double wheelRemainder;
+        private double horizontalRemainder;
+        private int horizontalWheelValue;
+        private UIEventButtonMask extraButtons;
         private UITouchType? hoveringPointerType;
         public bool MouseAvailable { get; private set; }
 
@@ -90,7 +93,13 @@ namespace WindEngine.Platforms.MacCatalyst
 
         public InputMouseState GetMouseState()
         {
-            return new InputMouseState(lastPointerPosition, leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, wheelValue);
+            return new InputMouseState(lastPointerPosition, leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, wheelValue)
+            {
+                MiddleButton = ((ulong)extraButtons & 4) != 0 ? InputButtonState.Pressed : default,
+                XButton1 = ((ulong)extraButtons & 8) != 0 ? InputButtonState.Pressed : default,
+                XButton2 = ((ulong)extraButtons & 16) != 0 ? InputButtonState.Pressed : default,
+                HorizontalScrollWheelValue = horizontalWheelValue
+            };
         }
 
         public IReadOnlyList<InputTouch> GetTouchState()
@@ -318,9 +327,9 @@ namespace WindEngine.Platforms.MacCatalyst
             return true;
         }
 
-        public void OnMouseScroll(CoreGraphics.CGPoint point, UIView view, double deltaY)
+        public void OnMouseScroll(CoreGraphics.CGPoint point, UIView view, double deltaY, double deltaX)
         {
-            if (pencilTouch != IntPtr.Zero || deltaY == 0)
+            if (pencilTouch != IntPtr.Zero || (deltaY == 0 && deltaX == 0))
             {
                 return;
             }
@@ -331,10 +340,14 @@ namespace WindEngine.Platforms.MacCatalyst
             // 与 macOS 精确滚动一致：每个 UIKit 点对应两个游戏滚轮单位，保留小数累积。
             wheelRemainder += deltaY * 2;
             int delta = (int)Math.Truncate(wheelRemainder);
-            if (delta != 0)
+            horizontalRemainder -= deltaX * 2;
+            int horizontal = (int)Math.Truncate(horizontalRemainder);
+            if (delta != 0 || horizontal != 0)
             {
                 wheelRemainder -= delta;
                 wheelValue += delta;
+                horizontalWheelValue += horizontal;
+                horizontalRemainder -= horizontal;
                 pendingMouseStates.Enqueue(GetMouseState());
                 pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
             }
@@ -361,7 +374,7 @@ namespace WindEngine.Platforms.MacCatalyst
             mouseHoverView = view;
             mouseHoverPosition = point;
             lastPointerPosition = GetViewPosition(point, view, false);
-            SetMouseButtons((buttons & UIEventButtonMask.Primary) != 0, (buttons & UIEventButtonMask.Secondary) != 0);
+            SetMouseButtons((buttons & UIEventButtonMask.Primary) != 0, (buttons & UIEventButtonMask.Secondary) != 0, buttons & ~(UIEventButtonMask.Primary | UIEventButtonMask.Secondary));
         }
 
         private void UpdatePencil(UITouch touch, UIView view, bool pressed)
@@ -370,10 +383,11 @@ namespace WindEngine.Platforms.MacCatalyst
             SetMouseButtons(pressed, false);
         }
 
-        private void SetMouseButtons(bool leftPressed, bool rightPressed)
+        private void SetMouseButtons(bool leftPressed, bool rightPressed, UIEventButtonMask extra = 0)
         {
-            if (leftButtonPressed != leftPressed || rightButtonPressed != rightPressed)
+            if (leftButtonPressed != leftPressed || rightButtonPressed != rightPressed || extraButtons != extra)
             {
+                extraButtons = extra;
                 leftButtonPressed = leftPressed;
                 rightButtonPressed = rightPressed;
                 pendingMouseStates.Enqueue(GetMouseState());
@@ -390,17 +404,18 @@ namespace WindEngine.Platforms.MacCatalyst
             emulatedMouseTouch = false;
             mouseHoverView = null;
             pendingMouseStates.Clear();
-            wheelRemainder = 0;
+            horizontalRemainder = wheelRemainder = 0;
             hoveringPointerType = null;
             // 即使释放已排队但未消费，也必须保留窗口外的最终释放状态。
             lastPointerPosition = new InputPoint(-1, -1);
-            if (leftButtonPressed || rightButtonPressed)
+            if (GetMouseState().AnyButtonPressed)
             {
                 pendingMouseStates.Enqueue(GetMouseState());
             }
 
             leftButtonPressed = false;
             rightButtonPressed = false;
+            extraButtons = 0;
             pendingMouseStates.Enqueue(GetMouseState());
         }
 

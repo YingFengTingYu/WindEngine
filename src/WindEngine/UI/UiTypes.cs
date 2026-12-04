@@ -32,7 +32,9 @@ namespace WindEngine.UI
         None,
         Primary,
         Secondary,
-        Middle
+        Middle,
+        XButton1,
+        XButton2
     }
 
     public enum UiCommand

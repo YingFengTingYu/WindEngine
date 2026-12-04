@@ -380,10 +380,11 @@ namespace WindEngine.Platforms.OpenHarmony
         });
         private napi_value Wheel(napi_env env, napi_callback_info info) => Js(env, () =>
         {
-            napi_value value = Arguments(env, info, 1)[0];
-            double delta = 0;
-            Check(node_api.napi_get_value_double(env, value, &delta));
-            this.host?.DispatchMouseWheel(delta);
+            napi_value[] args = Arguments(env, info, 2, allowMissingLastArgument: true);
+            double delta = 0, horizontal = 0;
+            Check(node_api.napi_get_value_double(env, args[0], &delta));
+            if (args.Length == 2) Check(node_api.napi_get_value_double(env, args[1], &horizontal));
+            this.host?.DispatchMouseWheel(delta, horizontal);
         });
         private napi_value DisposeFromJs(napi_env env, napi_callback_info info) => Js(env, Stop);
         private void Cursor(CursorRequest cursor) => Send("cursor", new() { ["png"] = Convert.ToBase64String(cursor.Png.Span), ["width"] = cursor.Width, ["height"] = cursor.Height, ["x"] = cursor.HotSpotX, ["y"] = cursor.HotSpotY, ["type"] = (int)cursor.Type });

@@ -24,6 +24,9 @@ namespace WindEngine.Platforms.Switch
         private InputKeyboardState keyboard = InputKeyboardState.Empty;
         private InputMouseState mouse;
         private int previousWheel;
+        private int previousHorizontalWheel;
+        private int horizontalWheelValue;
+        private int consumedHorizontalWheel;
         private int wheelValue;
         private bool wheelInitialized;
         private int repeatKey;
@@ -97,6 +100,7 @@ namespace WindEngine.Platforms.Switch
         public InputMouseState GetMouseState()
         {
             consumedWheelValue = mouse.ScrollWheelValue;
+            consumedHorizontalWheel = mouse.HorizontalScrollWheelValue;
             return mouse;
         }
 
@@ -108,6 +112,7 @@ namespace WindEngine.Platforms.Switch
             }
 
             consumedWheelValue = state.ScrollWheelValue;
+            consumedHorizontalWheel = state.HorizontalScrollWheelValue;
             return true;
         }
 
@@ -210,15 +215,17 @@ namespace WindEngine.Platforms.Switch
             controllerStyle = snapshot.ControllerStyle;
             MouseConnected = active && snapshot.MouseConnected != 0;
             int wheelDelta = wheelInitialized ? unchecked(snapshot.MouseWheelValue - previousWheel) : 0;
+            int horizontalDelta = wheelInitialized ? unchecked(snapshot.HorizontalMouseWheelValue - previousHorizontalWheel) : 0;
+            previousHorizontalWheel = snapshot.HorizontalMouseWheelValue;
             previousWheel = snapshot.MouseWheelValue;
             wheelInitialized = true;
             if (!MouseConnected || !previousMouseConnected)
             {
-                wheelDelta = 0;
+                horizontalDelta = wheelDelta = 0;
             }
 
             // 连接及采样序号变化本身不是鼠标操作；后台也更新基线，避免恢复时重放。
-            bool mouseActivity = MouseConnected && ((previousMouseConnected && (snapshot.MouseX != previousMouseX || snapshot.MouseY != previousMouseY)) || ((snapshot.MouseButtons ^ previousMouseButtons) & ~ignoredMouseButtons & 3) != 0 || (previousMouseConnected && wheelDelta != 0));
+            bool mouseActivity = MouseConnected && ((previousMouseConnected && (snapshot.MouseX != previousMouseX || snapshot.MouseY != previousMouseY)) || ((snapshot.MouseButtons ^ previousMouseButtons) & ~ignoredMouseButtons & 31) != 0 || (previousMouseConnected && (wheelDelta != 0 || horizontalDelta != 0)));
             previousMouseConnected = snapshot.MouseConnected != 0;
             previousMouseX = snapshot.MouseX;
             previousMouseY = snapshot.MouseY;
@@ -242,7 +249,7 @@ namespace WindEngine.Platforms.Switch
 
             bool accept = active && !suppressUntilReleased;
             UpdateKeyboard(snapshot, accept);
-            UpdatePointer(snapshot, accept, mouseActivity, wheelDelta);
+            UpdatePointer(snapshot, accept, mouseActivity, wheelDelta, horizontalDelta);
             gamepad = accept && snapshot.Connected != 0 ? ReadGamePad(snapshot) : default;
             if (vibrating && (!gamepad.IsConnected || gamepad.DeviceId != vibrationDevice))
             {
@@ -251,7 +258,7 @@ namespace WindEngine.Platforms.Switch
             }
         }
 
-        private void UpdatePointer(SwitchNative.InputSnapshot snapshot, bool accept, bool mouseActivity, int wheelDelta)
+        private void UpdatePointer(SwitchNative.InputSnapshot snapshot, bool accept, bool mouseActivity, int wheelDelta, int horizontalDelta)
         {
             touches.Clear();
             currentTouches.Clear();
@@ -311,10 +318,17 @@ namespace WindEngine.Platforms.Switch
 
             if (MouseAvailable)
             {
+                horizontalWheelValue = unchecked(horizontalWheelValue + horizontalDelta);
                 wheelValue = unchecked(wheelValue + wheelDelta);
                 uint buttons = snapshot.MouseButtons & ~ignoredMouseButtons;
-                InputMouseState next = new(new InputPoint(Math.Clamp(snapshot.MouseX, 0, 1279) * width / 1280f, Math.Clamp(snapshot.MouseY, 0, 719) * height / 720f), (buttons & 1) != 0 ? InputButtonState.Pressed : InputButtonState.Released, (buttons & 2) != 0 ? InputButtonState.Pressed : InputButtonState.Released, wheelValue);
-                if (next.LeftButton != mouse.LeftButton || next.RightButton != mouse.RightButton || next.ScrollWheelValue != mouse.ScrollWheelValue)
+                InputMouseState next = new(new InputPoint(Math.Clamp(snapshot.MouseX, 0, 1279) * width / 1280f, Math.Clamp(snapshot.MouseY, 0, 719) * height / 720f), (buttons & 1) != 0 ? InputButtonState.Pressed : InputButtonState.Released, (buttons & 2) != 0 ? InputButtonState.Pressed : InputButtonState.Released, wheelValue)
+                {
+                    MiddleButton = (buttons & 4) != 0 ? InputButtonState.Pressed : default,
+                    XButton1 = (buttons & 8) != 0 ? InputButtonState.Pressed : default,
+                    XButton2 = (buttons & 16) != 0 ? InputButtonState.Pressed : default,
+                    HorizontalScrollWheelValue = horizontalWheelValue
+                };
+                if ((next with { Position = mouse.Position }) != mouse)
                 {
                     // 取消触摸的这一帧核心暂不读取鼠标，保留边沿直到下一帧消费。
                     pendingMouseStates.Enqueue(next);
@@ -357,7 +371,8 @@ namespace WindEngine.Platforms.Switch
         {
             pendingMouseStates.Clear();
             wheelValue = consumedWheelValue;
-            mouse = new InputMouseState(new InputPoint(-1, -1), InputButtonState.Released, InputButtonState.Released, wheelValue);
+            horizontalWheelValue = consumedHorizontalWheel;
+            mouse = new InputMouseState(new InputPoint(-1, -1), InputButtonState.Released, InputButtonState.Released, wheelValue) { HorizontalScrollWheelValue = horizontalWheelValue };
             SetMouseMode(false);
         }
 
@@ -714,6 +729,8 @@ namespace WindEngine.Platforms.Switch
         private static InputGamePadButtons MapButtons(ulong buttons)
         {
             InputGamePadButtons mapped = InputGamePadButtons.None;
+            if ((buttons & (1UL << 4)) != 0) mapped |= InputGamePadButtons.LeftStick;
+            if ((buttons & (1UL << 5)) != 0) mapped |= InputGamePadButtons.RightStick;
             // 原始 Nintendo 字母；ReadGamePad 再按握持方式转换到素材顺序。
             if ((buttons & (1UL << 0)) != 0)
             {

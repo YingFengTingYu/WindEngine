@@ -1060,6 +1060,8 @@ namespace WindEngine.Platforms.Windows
                 case Win32Native.WM_LBUTTONUP:
                 case Win32Native.WM_RBUTTONDOWN:
                 case Win32Native.WM_RBUTTONUP:
+                case Win32Native.WM_XBUTTONDOWN:
+                case Win32Native.WM_XBUTTONUP:
                 case Win32Native.WM_MBUTTONDOWN:
                 case Win32Native.WM_MBUTTONUP:
                     if (IsMouseMessageFromTouch()) return true;
@@ -1067,9 +1069,10 @@ namespace WindEngine.Platforms.Windows
                     {
                         Win32Native.WM_LBUTTONDOWN or Win32Native.WM_LBUTTONUP => UI.UiPointerButton.Primary,
                         Win32Native.WM_RBUTTONDOWN or Win32Native.WM_RBUTTONUP => UI.UiPointerButton.Secondary,
+                        Win32Native.WM_XBUTTONDOWN or Win32Native.WM_XBUTTONUP => ((long)wParam >> 16 & 0xffff) == 1 ? UI.UiPointerButton.XButton1 : UI.UiPointerButton.XButton2,
                         _ => UI.UiPointerButton.Middle
                     };
-                    bool pressed = message is Win32Native.WM_LBUTTONDOWN or Win32Native.WM_RBUTTONDOWN or Win32Native.WM_MBUTTONDOWN;
+                    bool pressed = message is Win32Native.WM_LBUTTONDOWN or Win32Native.WM_RBUTTONDOWN or Win32Native.WM_MBUTTONDOWN or Win32Native.WM_XBUTTONDOWN;
                     bool wasPressed = this.inputSource.GetMouseState().AnyButtonPressed;
                     this.inputSource.OnMouseButton(lParam, button, pressed);
                     if (pressed && !wasPressed && Win32Native.GetCapture() != WindowHandle)

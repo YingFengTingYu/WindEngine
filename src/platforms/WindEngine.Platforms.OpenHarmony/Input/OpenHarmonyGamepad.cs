@@ -181,6 +181,8 @@ namespace WindEngine.Platforms.OpenHarmony
                 Register("OH_GamePad_ButtonB_", "ButtonInputMonitor", OnB);
                 Register("OH_GamePad_ButtonX_", "ButtonInputMonitor", OnX);
                 Register("OH_GamePad_ButtonY_", "ButtonInputMonitor", OnY);
+                RegisterStickButton("OH_GamePad_LeftThumbstick_", OnLeftStick);
+                RegisterStickButton("OH_GamePad_RightThumbstick_", OnRightStick);
                 Register("OH_GamePad_LeftShoulder_", "ButtonInputMonitor", OnLeftShoulder);
                 Register("OH_GamePad_RightShoulder_", "ButtonInputMonitor", OnRightShoulder);
                 Register("OH_GamePad_LeftTrigger_", "ButtonInputMonitor", OnLeftTrigger);
@@ -211,6 +213,13 @@ namespace WindEngine.Platforms.OpenHarmony
                 devices.Clear();
                 Hilog.Warn("WindEngine", $"OpenHarmony GameController initialization failed: {ex.Message}");
             }
+        }
+
+        private void RegisterStickButton(string prefix, GamepadCallback callback)
+        {
+            if (NativeLibrary.TryGetExport(Library, prefix + "RegisterButtonInputMonitor", out _) &&
+                NativeLibrary.TryGetExport(Library, prefix + "UnregisterButtonInputMonitor", out _))
+                Register(prefix, "ButtonInputMonitor", callback);
         }
 
         private void Register(string prefix, string suffix, GamepadCallback callback)
@@ -421,6 +430,8 @@ namespace WindEngine.Platforms.OpenHarmony
         private void OnB(nint value) => Dispatch(value, InputGamePadButtons.B, 0);
         private void OnX(nint value) => Dispatch(value, InputGamePadButtons.X, 0);
         private void OnY(nint value) => Dispatch(value, InputGamePadButtons.Y, 0);
+        private void OnLeftStick(nint value) => Dispatch(value, InputGamePadButtons.LeftStick, 0);
+        private void OnRightStick(nint value) => Dispatch(value, InputGamePadButtons.RightStick, 0);
         private void OnLeftShoulder(nint value) => Dispatch(value, InputGamePadButtons.LeftShoulder, 0);
         private void OnRightShoulder(nint value) => Dispatch(value, InputGamePadButtons.RightShoulder, 0);
         private void OnLeftTrigger(nint value) => Dispatch(value, 0, 3);

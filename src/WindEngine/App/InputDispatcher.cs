@@ -19,6 +19,11 @@ namespace WindEngine
         /// <inheritdoc cref="IInputSource.GetGravity"/>
         public System.Numerics.Vector3? Gravity => source.GetGravity();
 
+        private readonly Dictionary<int, InputTouch> activeTouches = new();
+        /// <summary>Current host mouse state, in drawable coordinates.</summary>
+        public InputMouseState Mouse => previousMouse;
+        /// <summary>Currently pressed contacts in drawable coordinates. Updated as input events are dispatched.</summary>
+        public IReadOnlyCollection<InputTouch> Touches => activeTouches.Values;
         public InputGamePadFrame Gamepads { get; private set; }
         public event Action<InputGamePadFrame> GamepadsPolled;
         public event Action<InputEvent> EventReceived;
@@ -156,6 +161,21 @@ namespace WindEngine
 
                 case InputEventKind.Touch:
                     InputTouch state = input.TouchState;
+                    switch (state.State)
+                    {
+                        case InputTouchState.Pressed:
+                            activeTouches[state.Id] = state;
+                            break;
+                        case InputTouchState.Moved:
+                            if (activeTouches.ContainsKey(state.Id)) activeTouches[state.Id] = state;
+                            break;
+                        case InputTouchState.CanceledAll:
+                            activeTouches.Clear();
+                            break;
+                        default:
+                            activeTouches.Remove(state.Id);
+                            break;
+                    }
                     Touch touch = new()
                     {
                         IdEnt = state.Id,
@@ -198,7 +218,7 @@ namespace WindEngine
                     };
                     break;
                 case InputEventKind.CancelMouse:
-                    this.previousMouse = this.previousMouse with { Position = new(-1, -1), LeftButton = InputButtonState.Released, RightButton = InputButtonState.Released, MiddleButton = InputButtonState.Released };
+                    this.previousMouse = this.previousMouse with { Position = new(-1, -1), LeftButton = InputButtonState.Released, RightButton = InputButtonState.Released, MiddleButton = InputButtonState.Released, XButton1 = default, XButton2 = default };
                     this.ui.CancelMouseInput();
                     break;
             }
@@ -227,6 +247,7 @@ namespace WindEngine
         {
             using AppLoop.Scope scope = loop?.Enter() ?? default;
             Gamepads = default;
+            activeTouches.Clear();
             this.previousKeyboard = InputKeyboardState.Empty;
             this.previousMouse = new InputMouseState(new(-1, -1), default, default, this.previousMouse.ScrollWheelValue)
             {

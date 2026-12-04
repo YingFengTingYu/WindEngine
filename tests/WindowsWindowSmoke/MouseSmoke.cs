@@ -19,6 +19,14 @@ internal sealed class MouseSmoke(AppHostServices services, WindowsHost host) : A
         Check(GetCapture() != window && !source.GetMouseState().AnyButtonPressed);
         Check(source.GetMouseState().Position == new InputPoint(-16, 12));
 
+        SendMessageW(window, 0x020B, 1 << 16, 0);
+        SendMessageW(window, 0x020B, 2 << 16, 0);
+        Check(source.GetMouseState().XButton1 == InputButtonState.Pressed && source.GetMouseState().XButton2 == InputButtonState.Pressed);
+        SendMessageW(window, 0x020C, 1 << 16, 0);
+        Check(GetCapture() == window && source.GetMouseState().XButton1 == InputButtonState.Released);
+        SendMessageW(window, 0x020C, 2 << 16, 0);
+        Check(GetCapture() != window && !source.GetMouseState().AnyButtonPressed);
+
         var before = source.GetMouseState();
         SendMessageW(window, 0x020E, 120 << 16, 0); // WM_MOUSEHWHEEL
         Check(source.GetMouseState().HorizontalScrollWheelValue - before.HorizontalScrollWheelValue == 120);

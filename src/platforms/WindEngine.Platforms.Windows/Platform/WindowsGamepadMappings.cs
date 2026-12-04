@@ -29,11 +29,11 @@ namespace WindEngine.Platforms.Windows
     // 对所有后端产生的统一快照应用重映射，不混用 DirectInput 与厂商 HID 的原始按钮编号。
     internal sealed class WindowsGamepadMappings
     {
-        internal const string DefaultBindings = "a:b0,b:b1,x:b2,y:b3,back:b4,start:b5,leftshoulder:b6,rightshoulder:b7,dpup:b8,dpdown:b9,dpleft:b10,dpright:b11,leftx:a0,lefty:a1,rightx:a2,righty:a3,lefttrigger:a4,righttrigger:a5,";
+        internal const string DefaultBindings = "a:b0,b:b1,x:b2,y:b3,back:b4,start:b5,leftshoulder:b6,rightshoulder:b7,dpup:b8,dpdown:b9,dpleft:b10,dpright:b11,leftstick:b12,rightstick:b13,leftx:a0,lefty:a1,rightx:a2,righty:a3,lefttrigger:a4,righttrigger:a5,";
         private readonly string path;
         private WindowsGamepadMappingFile settings = new();
         private readonly Dictionary<string, SdlGamepadMapping> compiled = new(StringComparer.Ordinal);
-        private static readonly InputGamePadButtons[] buttonOrder = [InputGamePadButtons.A, InputGamePadButtons.B, InputGamePadButtons.X, InputGamePadButtons.Y, InputGamePadButtons.Back, InputGamePadButtons.Start, InputGamePadButtons.LeftShoulder, InputGamePadButtons.RightShoulder, InputGamePadButtons.DPadUp, InputGamePadButtons.DPadDown, InputGamePadButtons.DPadLeft, InputGamePadButtons.DPadRight];
+        private static readonly InputGamePadButtons[] buttonOrder = [InputGamePadButtons.A, InputGamePadButtons.B, InputGamePadButtons.X, InputGamePadButtons.Y, InputGamePadButtons.Back, InputGamePadButtons.Start, InputGamePadButtons.LeftShoulder, InputGamePadButtons.RightShoulder, InputGamePadButtons.DPadUp, InputGamePadButtons.DPadDown, InputGamePadButtons.DPadLeft, InputGamePadButtons.DPadRight, InputGamePadButtons.LeftStick, InputGamePadButtons.RightStick];
         internal int Revision { get; private set; }
         internal string LoadError { get; private set; }
 
@@ -154,7 +154,7 @@ namespace WindEngine.Platforms.Windows
                 return state;
             }
 
-            Span<byte> buttons = stackalloc byte[12];
+            Span<byte> buttons = stackalloc byte[buttonOrder.Length];
             for (int i = 0; i < buttons.Length; i++)
             {
                 buttons[i] = (state.Buttons & buttonOrder[i]) != 0 ? (byte)1 : (byte)0;

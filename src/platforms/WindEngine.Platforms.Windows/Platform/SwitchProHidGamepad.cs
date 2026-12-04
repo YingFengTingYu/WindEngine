@@ -560,6 +560,8 @@ namespace WindEngine.Platforms.Windows
                     simpleButtons |= InputGamePadButtons.RightShoulder;
                 }
 
+                if ((simpleShared & 4) != 0) simpleButtons |= InputGamePadButtons.LeftStick;
+                if ((simpleShared & 8) != 0) simpleButtons |= InputGamePadButtons.RightStick;
                 if ((simpleShared & 1) != 0)
                 {
                     simpleButtons |= InputGamePadButtons.Back;
@@ -640,6 +642,8 @@ namespace WindEngine.Platforms.Windows
                 buttons |= InputGamePadButtons.LeftShoulder;
             }
 
+            if ((shared & 8) != 0) buttons |= InputGamePadButtons.LeftStick;
+            if ((shared & 4) != 0) buttons |= InputGamePadButtons.RightStick;
             if ((shared & 1) != 0)
             {
                 buttons |= InputGamePadButtons.Back;

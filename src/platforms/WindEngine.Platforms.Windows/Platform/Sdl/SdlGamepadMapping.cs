@@ -13,8 +13,8 @@ namespace WindEngine.Platforms.Windows
     {
         private readonly record struct Binding(int Output, char Input, int Index, int Mask, int InputMin, int InputMax, int OutputMin, int OutputMax);
         private readonly Binding[] bindings;
-        private static readonly string[] outputs = ["a", "b", "x", "y", "back", "start", "leftshoulder", "rightshoulder", "dpup", "dpdown", "dpleft", "dpright", "leftx", "lefty", "rightx", "righty", "lefttrigger", "righttrigger"];
-        private static readonly InputGamePadButtons[] buttons = [InputGamePadButtons.A, InputGamePadButtons.B, InputGamePadButtons.X, InputGamePadButtons.Y, InputGamePadButtons.Back, InputGamePadButtons.Start, InputGamePadButtons.LeftShoulder, InputGamePadButtons.RightShoulder, InputGamePadButtons.DPadUp, InputGamePadButtons.DPadDown, InputGamePadButtons.DPadLeft, InputGamePadButtons.DPadRight];
+        private static readonly string[] outputs = ["a", "b", "x", "y", "back", "start", "leftshoulder", "rightshoulder", "dpup", "dpdown", "dpleft", "dpright", "leftstick", "rightstick", "leftx", "lefty", "rightx", "righty", "lefttrigger", "righttrigger"];
+        private static readonly InputGamePadButtons[] buttons = [InputGamePadButtons.A, InputGamePadButtons.B, InputGamePadButtons.X, InputGamePadButtons.Y, InputGamePadButtons.Back, InputGamePadButtons.Start, InputGamePadButtons.LeftShoulder, InputGamePadButtons.RightShoulder, InputGamePadButtons.DPadUp, InputGamePadButtons.DPadDown, InputGamePadButtons.DPadLeft, InputGamePadButtons.DPadRight, InputGamePadButtons.LeftStick, InputGamePadButtons.RightStick];
         internal string Name { get; }
 
         internal SdlGamepadMapping(string line)
@@ -73,8 +73,8 @@ namespace WindEngine.Platforms.Windows
                     (min, max) = (max, min);
                 }
 
-                int outMin = target >= 16 || direction != 0 ? 0 : -32768;
-                int outMax = direction == -1 && target < 16 ? -32768 : 32767;
+                int outMin = target >= 18 || direction != 0 ? 0 : -32768;
+                int outMax = direction == -1 && target < 18 ? -32768 : 32767;
                 if (input.Length < 2)
                 {
                     throw new FormatException($"Invalid SDL binding: {fields[i]}");
@@ -104,7 +104,7 @@ namespace WindEngine.Platforms.Windows
 
         internal InputGamePadState Convert(int id, ReadOnlySpan<int> axes, ReadOnlySpan<byte> pressed, ReadOnlySpan<byte> hats)
         {
-            Span<int> values = stackalloc int[18];
+            Span<int> values = stackalloc int[20];
             values.Clear();
             foreach (Binding b in this.bindings)
             {
@@ -122,7 +122,7 @@ namespace WindEngine.Platforms.Windows
                         continue;
                     }
 
-                    if (b.Output < 12)
+                    if (b.Output < buttons.Length)
                     {
                         int threshold = b.InputMin + (b.InputMax - b.InputMin) / 2;
                         value = (b.InputMin < b.InputMax ? raw >= threshold : raw <= threshold) ? 1 : 0;
@@ -135,11 +135,11 @@ namespace WindEngine.Platforms.Windows
                 else
                 {
                     bool down = b.Input == 'b' ? (uint)b.Index < (uint)pressed.Length && pressed[b.Index] != 0 : (uint)b.Index < (uint)hats.Length && (hats[b.Index] & b.Mask) != 0;
-                    value = down ? b.Output < 12 ? 1 : b.OutputMax : 0;
+                    value = down ? b.Output < buttons.Length ? 1 : b.OutputMax : 0;
                 }
 
                 // SDL 按钮合并所有绑定，轴取第一个有效非零绑定，允许 +/- 半轴组合。
-                if (b.Output < 12)
+                if (b.Output < buttons.Length)
                 {
                     values[b.Output] |= value;
                 }
@@ -150,7 +150,7 @@ namespace WindEngine.Platforms.Windows
             }
 
             InputGamePadButtons result = InputGamePadButtons.None;
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < buttons.Length; i++)
             {
                 if (values[i] != 0)
                 {
@@ -158,7 +158,7 @@ namespace WindEngine.Platforms.Windows
                 }
             }
 
-            return new InputGamePadState(id, result, new InputPoint(Normalize(values[12]), -Normalize(values[13])), values[16] / 32767f, values[17] / 32767f, new InputPoint(Normalize(values[14]), -Normalize(values[15])));
+            return new InputGamePadState(id, result, new InputPoint(Normalize(values[14]), -Normalize(values[15])), values[18] / 32767f, values[19] / 32767f, new InputPoint(Normalize(values[16]), -Normalize(values[17])));
         }
 
         private static float Normalize(int value) => value < 0 ? value / 32768f : value / 32767f;

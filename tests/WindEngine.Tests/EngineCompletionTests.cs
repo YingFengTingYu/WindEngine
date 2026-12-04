@@ -51,7 +51,9 @@ internal static class EngineCompletionTests
 
         Finger(0, 30, InputTouchState.Pressed);
         Finger(2, 90, InputTouchState.Pressed);
+        Check(app.Input.Touches.Count == 2, "Both contacts should be visible to gameplay.");
         Finger(0, 30, InputTouchState.Invalid);
+        Check(app.Input.Touches.Single().Id == 2, "Canceled contacts should disappear from gameplay.");
         Check(root.InputRouter.CapturedPointerCount == 1, "Cancel must release exactly the identified contact, including ID zero.");
         Finger(2, 91, InputTouchState.Moved);
         Finger(2, 91, InputTouchState.Released);

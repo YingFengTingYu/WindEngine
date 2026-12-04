@@ -215,6 +215,8 @@ namespace WindEngine.Platforms.Windows
             InputGamePadButtons b = 0;
             byte controls = d[2];
             byte face = d[3];
+            if ((controls & 2) != 0) b |= InputGamePadButtons.LeftStick;
+            if ((controls & 4) != 0) b |= InputGamePadButtons.RightStick;
             if ((controls & 1) != 0)
             {
                 b |= InputGamePadButtons.Back;

@@ -188,22 +188,22 @@ namespace WindEngine.Platforms.macOS
 
         public override void OtherMouseDown(NSEvent theEvent)
         {
-            if (theEvent.ButtonNumber != 2) return;
+            if (theEvent.ButtonNumber is < 2 or > 4) return;
             EnsureFirstResponder();
             (int x, int y) = GetDrawablePoint(theEvent);
-            inputSource.OnMouseButton(x, y, UI.UiPointerButton.Middle, true);
+            inputSource.OnMouseButton(x, y, theEvent.ButtonNumber switch { 3 => UI.UiPointerButton.XButton1, 4 => UI.UiPointerButton.XButton2, _ => UI.UiPointerButton.Middle }, true);
         }
 
         public override void OtherMouseUp(NSEvent theEvent)
         {
-            if (theEvent.ButtonNumber != 2) return;
+            if (theEvent.ButtonNumber is < 2 or > 4) return;
             (int x, int y) = GetDrawablePoint(theEvent);
-            inputSource.OnMouseButton(x, y, UI.UiPointerButton.Middle, false);
+            inputSource.OnMouseButton(x, y, theEvent.ButtonNumber switch { 3 => UI.UiPointerButton.XButton1, 4 => UI.UiPointerButton.XButton2, _ => UI.UiPointerButton.Middle }, false);
         }
 
         public override void OtherMouseDragged(NSEvent theEvent)
         {
-            if (theEvent.ButtonNumber == 2) UpdateMousePosition(theEvent);
+            if (theEvent.ButtonNumber is >= 2 and <= 4) UpdateMousePosition(theEvent);
         }
 
         public override void ScrollWheel(NSEvent theEvent)

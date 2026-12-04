@@ -27,6 +27,8 @@ namespace WindEngine.Platforms.SDL
         private bool leftButtonPressed;
         private bool rightButtonPressed;
         private bool middleButtonPressed;
+        private bool xButton1Pressed;
+        private bool xButton2Pressed;
         private bool leftShiftPressed;
         private bool rightShiftPressed;
         private int horizontalWheelValue;
@@ -121,6 +123,8 @@ namespace WindEngine.Platforms.SDL
         {
             return new InputMouseState(new InputPoint(mouseX, mouseY), leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, wheelValue)
             {
+                XButton1 = xButton1Pressed ? InputButtonState.Pressed : InputButtonState.Released,
+                XButton2 = xButton2Pressed ? InputButtonState.Pressed : InputButtonState.Released,
                 MiddleButton = middleButtonPressed ? InputButtonState.Pressed : InputButtonState.Released,
                 HorizontalScrollWheelValue = horizontalWheelValue
             };
@@ -168,7 +172,7 @@ namespace WindEngine.Platforms.SDL
             pendingEvents.Enqueue(new InputEvent { Kind = InputEventKind.CancelMouse });
             bool wasPressed = GetMouseState().AnyButtonPressed;
             leftButtonPressed = false;
-            middleButtonPressed = false;
+            middleButtonPressed = xButton1Pressed = xButton2Pressed = false;
             rightButtonPressed = false;
             if (wasPressed)
             {
@@ -216,6 +220,8 @@ namespace WindEngine.Platforms.SDL
             {
                 rightButtonPressed = pressed;
             }
+            else if (buttonEvent.Button == Sdl.ButtonX1) xButton1Pressed = pressed;
+            else if (buttonEvent.Button == Sdl.ButtonX2) xButton2Pressed = pressed;
             else if (buttonEvent.Button == Sdl.ButtonMiddle)
             {
                 middleButtonPressed = pressed;
@@ -317,6 +323,8 @@ namespace WindEngine.Platforms.SDL
             AddButton(GameControllerButton.DpadDown, InputGamePadButtons.DPadDown);
             AddButton(GameControllerButton.DpadLeft, InputGamePadButtons.DPadLeft);
             AddButton(GameControllerButton.DpadRight, InputGamePadButtons.DPadRight);
+            AddButton(GameControllerButton.Leftstick, InputGamePadButtons.LeftStick);
+            AddButton(GameControllerButton.Rightstick, InputGamePadButtons.RightStick);
             AddButton(GameControllerButton.Leftshoulder, InputGamePadButtons.LeftShoulder);
             AddButton(GameControllerButton.Rightshoulder, InputGamePadButtons.RightShoulder);
             GameControllerType type = controllerApi.GameControllerGetType(controller);

@@ -1373,7 +1373,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         let buttons = event.buttons || 0;
         if (buttons === 0 && event.type === 'pointerdown') {
             buttons =
-                event.button === 0 ? 1 : event.button === 2 ? 2 : event.button === 1 ? 4 : event.button === 5 ? 32 : 0;
+                event.button === 0 ? 1 : event.button === 2 ? 2 : event.button === 1 ? 4 : event.button >= 3 && event.button <= 5 ? 1 << event.button : 0;
         }
 
         return buttons;
@@ -1392,12 +1392,10 @@ export function createBrowserSurface(getWasmHeapU8) {
         pointerButtons = buttonsOverride;
         inputHost
             .invokeMethodAsync(
-                'UpdateMouseInput',
+                'UpdateMouseButtons',
                 point.x,
                 point.y,
-                (pointerButtons & 1) !== 0,
-                (pointerButtons & 2) !== 0,
-                (pointerButtons & 4) !== 0,
+                pointerButtons,
                 Math.trunc(wheelDelta || 0),
                 horizontalDelta,
             )

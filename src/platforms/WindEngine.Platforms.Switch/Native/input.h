@@ -13,6 +13,7 @@ typedef struct
     uint32_t mouse_buttons;
     int32_t mouse_wheel_value;
     uint32_t controller_style;
+    int32_t mouse_horizontal_wheel_value;
 } WindInputSnapshot;
 
 void wind_nx_input_init(void);

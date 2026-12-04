@@ -5,7 +5,7 @@
 #include <unistd.h>
 #include "input.h"
 
-_Static_assert(sizeof(WindInputSnapshot) == 312, "InputSnapshot ABI size");
+_Static_assert(sizeof(WindInputSnapshot) == 320, "InputSnapshot ABI size");
 _Static_assert(offsetof(WindInputSnapshot, keyboard_keys) == 240, "InputSnapshot keyboard ABI");
 _Static_assert(offsetof(WindInputSnapshot, mouse_wheel_value) == 304, "InputSnapshot mouse ABI");
 _Static_assert(offsetof(WindInputSnapshot, controller_style) == 308, "InputSnapshot controller style ABI");
@@ -20,6 +20,7 @@ static int current_device = -1;
 static u32 current_style;
 static u64 vibration_deadline, vibration_revision, previous_mouse_sample;
 static u32 mouse_wheel_value;
+static u32 mouse_horizontal_wheel_value;
 static bool mouse_sample_initialized;
 static bool input_diagnostics, keyboard_seen;
 static u32 previous_key_count;
@@ -222,6 +223,7 @@ static void update_vibration_device(int device_id, u32 style, bool active)
 static void poll_mouse(WindInputSnapshot *state, bool active)
 {
     state->mouse_wheel_value = (int32_t)mouse_wheel_value;
+    state->mouse_horizontal_wheel_value = (int32_t)mouse_horizontal_wheel_value;
     HidMouseState history[17];
     size_t count = hidGetMouseStates(history, 17);
     if (count == 0)
@@ -246,6 +248,7 @@ static void poll_mouse(WindInputSnapshot *state, bool active)
                     break;
                 }
                 // The shared-memory wheel is a delta. Accumulate each sample only once.
+                mouse_horizontal_wheel_value += (u32)history[i].wheel_delta_x * 120u;
                 mouse_wheel_value += (u32)history[i].wheel_delta_y * 120u;
             }
         }
@@ -253,6 +256,7 @@ static void poll_mouse(WindInputSnapshot *state, bool active)
     previous_mouse_sample = latest->sampling_number;
     mouse_sample_initialized = true;
     state->mouse_wheel_value = (int32_t)mouse_wheel_value;
+    state->mouse_horizontal_wheel_value = (int32_t)mouse_horizontal_wheel_value;
 }
 
 void wind_nx_input_poll(WindInputSnapshot *state, int active)

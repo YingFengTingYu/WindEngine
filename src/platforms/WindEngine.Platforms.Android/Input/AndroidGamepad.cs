@@ -103,6 +103,8 @@ namespace WindEngine.Platforms.Android
                     Keycode.ButtonY => InputGamePadButtons.Y,
                     Keycode.ButtonStart => InputGamePadButtons.Start,
                     Keycode.ButtonSelect or Keycode.Back => InputGamePadButtons.Back,
+                    Keycode.ButtonThumbl => InputGamePadButtons.LeftStick,
+                    Keycode.ButtonThumbr => InputGamePadButtons.RightStick,
                     Keycode.ButtonL1 => InputGamePadButtons.LeftShoulder,
                     Keycode.ButtonR1 => InputGamePadButtons.RightShoulder,
                     Keycode.DpadUp => InputGamePadButtons.DPadUp,

@@ -404,6 +404,8 @@ namespace WindEngine.Platforms.Windows
                 b |= InputGamePadButtons.RightShoulder;
             }
 
+            if ((meta & 8) != 0) b |= InputGamePadButtons.LeftStick;
+            if ((meta & 4) != 0) b |= InputGamePadButtons.RightStick;
             if ((meta & 1) != 0 && product != 0x2073)
             {
                 b |= InputGamePadButtons.Back;

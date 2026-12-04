@@ -592,6 +592,8 @@ namespace WindEngine.Platforms.Windows
             ReadOnlySpan<uint> flags = triton ? [1u, 2, 4, 8, 0x80000, 0x200, 0x4000, 0x40, 0x2000, 0x400, 0x1000, 0x800] : [0x80u, 0x20, 0x40, 0x10, 8, 4, 0x1000, 0x4000, 0x100, 0x800, 0x400, 0x200];
             ReadOnlySpan<InputGamePadButtons> targets = [InputGamePadButtons.A, InputGamePadButtons.B, InputGamePadButtons.X, InputGamePadButtons.Y, InputGamePadButtons.LeftShoulder, InputGamePadButtons.RightShoulder, InputGamePadButtons.Back, InputGamePadButtons.Start, InputGamePadButtons.DPadUp, InputGamePadButtons.DPadDown, InputGamePadButtons.DPadLeft, InputGamePadButtons.DPadRight];
             InputGamePadButtons result = 0;
+            if (!triton && (mask & 0x00400000) != 0) result |= InputGamePadButtons.LeftStick;
+            if (!triton && (mask & 0x00040000) != 0) result |= InputGamePadButtons.RightStick;
             for (int i = 0; i < flags.Length; i++)
             {
                 if ((mask & flags[i]) != 0)

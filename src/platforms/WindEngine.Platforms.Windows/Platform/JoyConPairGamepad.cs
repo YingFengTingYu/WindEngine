@@ -18,7 +18,7 @@ namespace WindEngine.Platforms.Windows
     {
         internal static InputGamePadState Combine(int id, InputGamePadState left, InputGamePadState right)
         {
-            const InputGamePadButtons leftButtons = InputGamePadButtons.DPadUp | InputGamePadButtons.DPadDown | InputGamePadButtons.DPadLeft | InputGamePadButtons.DPadRight | InputGamePadButtons.Back | InputGamePadButtons.LeftShoulder;
+            const InputGamePadButtons leftButtons = InputGamePadButtons.DPadUp | InputGamePadButtons.DPadDown | InputGamePadButtons.DPadLeft | InputGamePadButtons.DPadRight | InputGamePadButtons.Back | InputGamePadButtons.LeftStick | InputGamePadButtons.LeftShoulder;
             const InputGamePadButtons rightButtons = InputGamePadButtons.A | InputGamePadButtons.B | InputGamePadButtons.X | InputGamePadButtons.Y | InputGamePadButtons.Start | InputGamePadButtons.RightShoulder;
             InputGamePadButtons buttons = (left.Buttons & leftButtons) | (right.Buttons & rightButtons);
             return new InputGamePadState(id, GamepadButtonMapping.FromPositions(buttons, true), left.LeftStick, left.LeftTrigger, right.RightTrigger, right.RightStick)

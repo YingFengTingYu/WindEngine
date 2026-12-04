@@ -97,6 +97,8 @@ namespace WindEngine.Platforms.Windows
                 buttons |= DirectInputMapping.MapHat((uint)hat * 4500);
             }
 
+            if ((controls & 0x40) != 0) buttons |= InputGamePadButtons.LeftStick;
+            if ((controls & 0x80) != 0) buttons |= InputGamePadButtons.RightStick;
             if ((controls & 1) != 0)
             {
                 buttons |= InputGamePadButtons.LeftShoulder;

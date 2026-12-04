@@ -19,6 +19,9 @@ namespace WindEngine.Platforms.OpenHarmony
         private bool leftButtonPressed;
         private bool rightButtonPressed;
         private int wheelValue;
+        private int horizontalWheelValue;
+        private double horizontalRemainder;
+        private OH_NativeXComponent_MouseEventButton extraButtons;
         private double wheelRemainder;
         private int touchDisplayWidth = 800;
         private int touchDisplayHeight = 600;
@@ -90,7 +93,13 @@ namespace WindEngine.Platforms.OpenHarmony
         {
             lock (stateLock)
             {
-                return new InputMouseState(new InputPoint(mouseX, mouseY), leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, wheelValue);
+                return new InputMouseState(new InputPoint(mouseX, mouseY), leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, wheelValue)
+                {
+                    MiddleButton = ((int)extraButtons & 4) != 0 ? InputButtonState.Pressed : default,
+                    XButton1 = ((int)extraButtons & 8) != 0 ? InputButtonState.Pressed : default,
+                    XButton2 = ((int)extraButtons & 16) != 0 ? InputButtonState.Pressed : default,
+                    HorizontalScrollWheelValue = horizontalWheelValue
+                };
             }
         }
 
@@ -204,6 +213,7 @@ namespace WindEngine.Platforms.OpenHarmony
                 pendingMouseStates.Clear();
                 leftButtonPressed = false;
                 rightButtonPressed = false;
+            extraButtons = 0;
                 if (pointCount == 0)
                 {
                     InputPoint position = ClampToInputPoint(touchEvent.x, touchEvent.y);
@@ -303,10 +313,10 @@ namespace WindEngine.Platforms.OpenHarmony
             }
         }
 
-        public void OnMouseWheel(double delta)
+        public void OnMouseWheel(double delta, double horizontal)
         {
             // ArkTS 已按输入设备换算为共享滚轮单位，每格 120，正值向上。
-            if (!double.IsFinite(delta) || Math.Abs(delta) > int.MaxValue - 1.0)
+            if (!double.IsFinite(horizontal) || Math.Abs(horizontal) > int.MaxValue - 1.0 || !double.IsFinite(delta) || Math.Abs(delta) > int.MaxValue - 1.0)
             {
                 return;
             }
@@ -317,11 +327,15 @@ namespace WindEngine.Platforms.OpenHarmony
                 // 保留连续滚动和高精度滚轮的小数增量，不截断正常的单次滚动距离。
                 wheelRemainder += delta;
                 int wheelDelta = (int)Math.Truncate(wheelRemainder);
-                if (wheelDelta == 0)
+                horizontalRemainder += horizontal;
+                int dx = (int)Math.Truncate(horizontalRemainder);
+                if (wheelDelta == 0 && dx == 0)
                 {
                     return;
                 }
 
+                horizontalWheelValue += dx;
+                horizontalRemainder -= dx;
                 wheelValue += wheelDelta;
                 wheelRemainder -= wheelDelta;
                 EnqueueMouseState();
@@ -380,7 +394,7 @@ namespace WindEngine.Platforms.OpenHarmony
                 CancelMouseButtons();
                 pendingTouches.Clear();
                 CancelTouches();
-                wheelRemainder = 0.0;
+                horizontalRemainder = wheelRemainder = 0.0;
                 pendingEvents.Clear();
                 pendingEvents.Enqueue(new InputEvent { Kind = InputEventKind.Reset, MouseState = GetMouseState() });
             }
@@ -482,6 +496,12 @@ namespace WindEngine.Platforms.OpenHarmony
 
         private void SetMouseButton(OH_NativeXComponent_MouseEventButton button, bool pressed)
         {
+            var extra = button & (OH_NativeXComponent_MouseEventButton)0x1c;
+            if (extra != 0)
+            {
+                extraButtons = pressed ? extraButtons | extra : extraButtons & ~extra;
+                EnqueueMouseState();
+            }
             if ((button & OH_NativeXComponent_MouseEventButton.OH_NATIVEXCOMPONENT_LEFT_BUTTON) != 0)
             {
                 SetLeftMouseButton(pressed);
@@ -524,7 +544,7 @@ namespace WindEngine.Platforms.OpenHarmony
         private void CancelMouseButtons()
         {
             pendingEvents.Enqueue(new InputEvent { Kind = InputEventKind.CancelMouse });
-            if (!leftButtonPressed && !rightButtonPressed)
+            if (!GetMouseState().AnyButtonPressed)
             {
                 return;
             }
@@ -533,6 +553,7 @@ namespace WindEngine.Platforms.OpenHarmony
             pendingMouseStates.Enqueue(GetMouseState());
             leftButtonPressed = false;
             rightButtonPressed = false;
+            extraButtons = 0;
             pendingMouseStates.Enqueue(GetMouseState());
         }
 

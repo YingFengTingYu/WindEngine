@@ -196,7 +196,7 @@ namespace WindEngine.Platforms.MacCatalyst
             if (recognizer.State is UIGestureRecognizerState.Began or UIGestureRecognizerState.Changed or UIGestureRecognizerState.Ended)
             {
                 CGPoint translation = recognizer.TranslationInView(this);
-                inputSource.OnMouseScroll(recognizer.LocationInView(this), this, (double)translation.Y);
+                inputSource.OnMouseScroll(recognizer.LocationInView(this), this, (double)translation.Y, (double)translation.X);
             }
 
             recognizer.SetTranslation(CGPoint.Empty, this);

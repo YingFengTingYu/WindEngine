@@ -114,7 +114,9 @@ namespace WindEngine
         public InputButtonState MiddleButton { get; init; }
         /// <summary>Cumulative horizontal wheel travel. Positive values scroll to the right.</summary>
         public int HorizontalScrollWheelValue { get; init; }
-        public bool AnyButtonPressed => LeftButton == InputButtonState.Pressed || RightButton == InputButtonState.Pressed || MiddleButton == InputButtonState.Pressed;
+        public InputButtonState XButton1 { get; init; }
+        public InputButtonState XButton2 { get; init; }
+        public bool AnyButtonPressed => LeftButton == InputButtonState.Pressed || RightButton == InputButtonState.Pressed || MiddleButton == InputButtonState.Pressed || XButton1 == InputButtonState.Pressed || XButton2 == InputButtonState.Pressed;
     }
 
     // 顺序与游戏的六套手柄素材一致；未归类的设备使用 Xbox。
@@ -164,6 +166,8 @@ namespace WindEngine
         DPadRight = 0x0008,
         Start = 0x0010,
         Back = 0x0020,
+        LeftStick = 0x0040,
+        RightStick = 0x0080,
         LeftShoulder = 0x0100,
         RightShoulder = 0x0200,
         A = 0x1000,

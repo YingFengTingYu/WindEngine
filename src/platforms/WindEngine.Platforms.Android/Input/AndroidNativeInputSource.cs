@@ -16,6 +16,8 @@ namespace WindEngine.Platforms.Android
         private InputButtonState leftMouseButton;
         private InputButtonState rightMouseButton;
         private int mouseScrollWheelValue;
+        private int horizontalWheelValue;
+        private MotionEventButtonState extraMouseButtons;
         private int touchDisplayWidth = 800;
         private int touchDisplayHeight = 600;
         private bool leftControlPressed;
@@ -74,11 +76,20 @@ namespace WindEngine.Platforms.Android
             }
         }
 
+        private InputButtonState Button(MotionEventButtonState button) =>
+            (extraMouseButtons & button) != 0 ? InputButtonState.Pressed : InputButtonState.Released;
+
         public InputMouseState GetMouseState()
         {
             lock (sync)
             {
-                return new InputMouseState(lastPointerPosition, leftMouseButton, rightMouseButton, mouseScrollWheelValue);
+                return new InputMouseState(lastPointerPosition, leftMouseButton, rightMouseButton, mouseScrollWheelValue)
+                {
+                    MiddleButton = Button(MotionEventButtonState.Tertiary),
+                    XButton1 = Button(MotionEventButtonState.Back),
+                    XButton2 = Button(MotionEventButtonState.Forward),
+                    HorizontalScrollWheelValue = horizontalWheelValue
+                };
             }
         }
 
@@ -98,6 +109,7 @@ namespace WindEngine.Platforms.Android
                 pendingMouseStates.Clear();
                 leftMouseButton = InputButtonState.Released;
                 rightMouseButton = InputButtonState.Released;
+                extraMouseButtons = 0;
                 penContact = false;
             }
         }
@@ -379,11 +391,12 @@ namespace WindEngine.Platforms.Android
             {
                 pendingMouseStates.Clear();
                 lastPointerPosition = new InputPoint(-1, -1);
-                if (leftMouseButton == InputButtonState.Pressed || rightMouseButton == InputButtonState.Pressed)
+                if (GetMouseState().AnyButtonPressed)
                 {
                     pendingMouseStates.Enqueue(GetMouseState());
                     leftMouseButton = InputButtonState.Released;
                     rightMouseButton = InputButtonState.Released;
+                extraMouseButtons = 0;
                     pendingMouseStates.Enqueue(GetMouseState());
                 }
 
@@ -427,14 +440,16 @@ namespace WindEngine.Platforms.Android
             }
 
             // 笔尖接触不设置 BUTTON_PRIMARY，需要从接触阶段合成左键；橡皮擦不点击。
+            extraMouseButtons = pen || e.ActionMasked == MotionEventActions.HoverExit ? 0 : e.ButtonState;
             leftMouseButton = (pen ? penContact && toolType != MotionEventToolType.Eraser : (e.ButtonState & MotionEventButtonState.Primary) != 0) ? InputButtonState.Pressed : InputButtonState.Released;
             rightMouseButton = (e.ButtonState & (MotionEventButtonState.Secondary | (pen ? MotionEventButtonState.StylusPrimary : 0))) != 0 && e.ActionMasked != MotionEventActions.HoverExit ? InputButtonState.Pressed : InputButtonState.Released;
             if (e.ActionMasked == MotionEventActions.Scroll)
             {
+                horizontalWheelValue += (int)Math.Round(e.GetAxisValue(Axis.Hscroll) * InputMouseState.WheelDeltaPerStep);
                 mouseScrollWheelValue += Math.Sign(e.GetAxisValue(Axis.Vscroll)) * InputMouseState.WheelDeltaPerStep;
             }
 
-            if (leftMouseButton != previous.LeftButton || rightMouseButton != previous.RightButton || mouseScrollWheelValue != previous.ScrollWheelValue)
+            if (GetMouseState() != previous)
             {
                 pendingMouseStates.Enqueue(GetMouseState());
             }

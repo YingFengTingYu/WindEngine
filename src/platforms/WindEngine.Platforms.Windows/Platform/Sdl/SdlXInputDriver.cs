@@ -165,7 +165,7 @@ namespace WindEngine.Platforms.Windows
                 }
 
                 // SDL 对 XInputOnGameInput 不依赖 packet number；零号或重复号也能更新状态。
-                const InputGamePadButtons buttons = InputGamePadButtons.DPadUp | InputGamePadButtons.DPadDown | InputGamePadButtons.DPadLeft | InputGamePadButtons.DPadRight | InputGamePadButtons.Back | InputGamePadButtons.Start | InputGamePadButtons.A | InputGamePadButtons.B | InputGamePadButtons.X | InputGamePadButtons.Y | InputGamePadButtons.LeftShoulder | InputGamePadButtons.RightShoulder;
+                const InputGamePadButtons buttons = InputGamePadButtons.DPadUp | InputGamePadButtons.DPadDown | InputGamePadButtons.DPadLeft | InputGamePadButtons.DPadRight | InputGamePadButtons.Back | InputGamePadButtons.Start | InputGamePadButtons.A | InputGamePadButtons.B | InputGamePadButtons.X | InputGamePadButtons.Y | InputGamePadButtons.LeftStick | InputGamePadButtons.RightStick | InputGamePadButtons.LeftShoulder | InputGamePadButtons.RightShoulder;
                 Gamepad pad = input.Gamepad;
                 state = new(deviceId, (InputGamePadButtons)pad.Buttons & buttons, new(Axis(pad.LX), Axis(pad.LY)), pad.LT / 255f, pad.RT / 255f, new(Axis(pad.RX), Axis(pad.RY)));
                 return true;

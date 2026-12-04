@@ -150,6 +150,8 @@ int32_t WindLegacy_GetGamepadStateForPlayer(int32_t slot, LegacyGamepadState *st
         {
             state->buttons = ReadButtons(extended.dpad, extended.buttonA, extended.buttonB, extended.buttonX,
                                          extended.buttonY, extended.leftShoulder, extended.rightShoulder);
+            if ([extended respondsToSelector:@selector(leftThumbstickButton)] && extended.leftThumbstickButton.isPressed) state->buttons |= 0x0040;
+            if ([extended respondsToSelector:@selector(rightThumbstickButton)] && extended.rightThumbstickButton.isPressed) state->buttons |= 0x0080;
             state->leftX = extended.leftThumbstick.xAxis.value;
             state->leftY = extended.leftThumbstick.yAxis.value;
             state->rightX = extended.rightThumbstick.xAxis.value;

@@ -147,7 +147,7 @@ namespace WindEngine.Platforms.Uwp
             {
                 LeftButton = InputButtonState.Released,
                 RightButton = InputButtonState.Released,
-                MiddleButton = InputButtonState.Released
+                XButton1 = default, XButton2 = default, MiddleButton = InputButtonState.Released
             };
             events.Clear();
             events.Enqueue(new InputEvent { Kind = InputEventKind.Reset, MouseState = mouse });
@@ -190,6 +190,8 @@ namespace WindEngine.Platforms.Uwp
                     Position = position,
                     LeftButton = trackButtons && properties.IsLeftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released,
                     RightButton = trackButtons && properties.IsRightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released,
+                    XButton1 = trackButtons && properties.IsXButton1Pressed ? InputButtonState.Pressed : default,
+                    XButton2 = trackButtons && properties.IsXButton2Pressed ? InputButtonState.Pressed : default,
                     MiddleButton = trackButtons && properties.IsMiddleButtonPressed ? InputButtonState.Pressed : InputButtonState.Released,
                     ScrollWheelValue = unchecked(mouse.ScrollWheelValue + (properties.IsHorizontalMouseWheel ? 0 : wheelDelta)),
                     HorizontalScrollWheelValue = unchecked(mouse.HorizontalScrollWheelValue + (properties.IsHorizontalMouseWheel ? wheelDelta : 0))
@@ -263,7 +265,7 @@ namespace WindEngine.Platforms.Uwp
                 {
                     LeftButton = InputButtonState.Released,
                     RightButton = InputButtonState.Released,
-                    MiddleButton = InputButtonState.Released
+                    XButton1 = default, XButton2 = default, MiddleButton = InputButtonState.Released
                 };
                 events.Enqueue(new InputEvent { Kind = InputEventKind.CancelMouse });
                 ReleaseMouseCapture();
@@ -288,6 +290,6 @@ namespace WindEngine.Platforms.Uwp
         }
 
         private sealed record GamepadId(int Value);
-        private static readonly (GamepadButtons, InputGamePadButtons)[] ButtonMapping = [(GamepadButtons.DPadUp, InputGamePadButtons.DPadUp), (GamepadButtons.DPadDown, InputGamePadButtons.DPadDown), (GamepadButtons.DPadLeft, InputGamePadButtons.DPadLeft), (GamepadButtons.DPadRight, InputGamePadButtons.DPadRight), (GamepadButtons.Menu, InputGamePadButtons.Start), (GamepadButtons.View, InputGamePadButtons.Back), (GamepadButtons.LeftShoulder, InputGamePadButtons.LeftShoulder), (GamepadButtons.RightShoulder, InputGamePadButtons.RightShoulder), (GamepadButtons.A, InputGamePadButtons.A), (GamepadButtons.B, InputGamePadButtons.B), (GamepadButtons.X, InputGamePadButtons.X), (GamepadButtons.Y, InputGamePadButtons.Y)];
+        private static readonly (GamepadButtons, InputGamePadButtons)[] ButtonMapping = [(GamepadButtons.DPadUp, InputGamePadButtons.DPadUp), (GamepadButtons.DPadDown, InputGamePadButtons.DPadDown), (GamepadButtons.DPadLeft, InputGamePadButtons.DPadLeft), (GamepadButtons.DPadRight, InputGamePadButtons.DPadRight), (GamepadButtons.Menu, InputGamePadButtons.Start), (GamepadButtons.View, InputGamePadButtons.Back), (GamepadButtons.LeftThumbstick, InputGamePadButtons.LeftStick), (GamepadButtons.RightThumbstick, InputGamePadButtons.RightStick), (GamepadButtons.LeftShoulder, InputGamePadButtons.LeftShoulder), (GamepadButtons.RightShoulder, InputGamePadButtons.RightShoulder), (GamepadButtons.A, InputGamePadButtons.A), (GamepadButtons.B, InputGamePadButtons.B), (GamepadButtons.X, InputGamePadButtons.X), (GamepadButtons.Y, InputGamePadButtons.Y)];
     }
 }

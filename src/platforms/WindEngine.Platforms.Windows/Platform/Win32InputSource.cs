@@ -24,6 +24,8 @@ namespace WindEngine.Platforms.Windows
         private bool leftButtonPressed;
         private bool rightButtonPressed;
         private bool middleButtonPressed;
+        private bool xButton1Pressed;
+        private bool xButton2Pressed;
         private bool leftShiftPressed;
         private bool rightShiftPressed;
         private bool leftControlPressed;
@@ -83,6 +85,8 @@ namespace WindEngine.Platforms.Windows
         {
             return new InputMouseState(new InputPoint(this.mouseX, this.mouseY), this.leftButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, this.rightButtonPressed ? InputButtonState.Pressed : InputButtonState.Released, this.wheelValue)
             {
+                XButton1 = xButton1Pressed ? InputButtonState.Pressed : InputButtonState.Released,
+                XButton2 = xButton2Pressed ? InputButtonState.Pressed : InputButtonState.Released,
                 MiddleButton = middleButtonPressed ? InputButtonState.Pressed : InputButtonState.Released,
                 HorizontalScrollWheelValue = horizontalWheelValue
             };
@@ -117,7 +121,7 @@ namespace WindEngine.Platforms.Windows
         {
             bool wasPressed = GetMouseState().AnyButtonPressed;
             this.leftButtonPressed = false;
-            this.middleButtonPressed = false;
+            this.middleButtonPressed = xButton1Pressed = xButton2Pressed = false;
             this.rightButtonPressed = false;
             if (wasPressed)
             {
@@ -131,7 +135,7 @@ namespace WindEngine.Platforms.Windows
             gravity?.Stop();
             this.gamepad.SetActive(false);
             this.leftButtonPressed = false;
-            this.middleButtonPressed = false;
+            this.middleButtonPressed = xButton1Pressed = xButton2Pressed = false;
             this.rightButtonPressed = false;
             this.activeTouches.Clear();
             this.ignoredTouches.Clear();
@@ -182,6 +186,8 @@ namespace WindEngine.Platforms.Windows
             {
                 case UI.UiPointerButton.Primary: this.leftButtonPressed = pressed; break;
                 case UI.UiPointerButton.Secondary: this.rightButtonPressed = pressed; break;
+                case UI.UiPointerButton.XButton1: xButton1Pressed = pressed; break;
+                case UI.UiPointerButton.XButton2: xButton2Pressed = pressed; break;
                 case UI.UiPointerButton.Middle: this.middleButtonPressed = pressed; break;
             }
 

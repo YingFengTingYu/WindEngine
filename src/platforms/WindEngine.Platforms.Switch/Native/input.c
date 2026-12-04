@@ -11,6 +11,8 @@ _Static_assert(offsetof(WindInputSnapshot, mouse_wheel_value) == 304, "InputSnap
 _Static_assert(offsetof(WindInputSnapshot, controller_style) == 308, "InputSnapshot controller style ABI");
 
 static PadState handheld_pad, player_pad, additional_pads[3];
+static HidSixAxisSensorHandle handheld_motion;
+static bool handheld_motion_started;
 static Mutex vibration_mutex;
 static Thread vibration_thread;
 static bool vibration_thread_started, vibration_exit, input_active;
@@ -333,8 +335,42 @@ void wind_nx_input_poll_additional(WindInputSnapshot *state, int active, int slo
     state->right_y = right.y;
 }
 
+void wind_nx_stop_device_gravity(void)
+{
+    if (!handheld_motion_started) return;
+    hidStopSixAxisSensor(handheld_motion);
+    handheld_motion_started = false;
+}
+
+int wind_nx_read_device_gravity(float *x, float *y, float *z, uint64_t *sampling_number)
+{
+    // The Handheld Npad slot follows the integrated screen. Wireless pads use other slots.
+    if (appletGetOperationMode() != AppletOperationMode_Handheld ||
+        !padIsConnected(&handheld_pad) || !(padGetStyleSet(&handheld_pad) & HidNpadStyleTag_NpadHandheld))
+    {
+        wind_nx_stop_device_gravity();
+        return 0;
+    }
+    if (!handheld_motion_started)
+    {
+        if (R_FAILED(hidGetSixAxisSensorHandles(&handheld_motion, 1, HidNpadIdType_Handheld, HidNpadStyleTag_NpadHandheld)) ||
+            R_FAILED(hidStartSixAxisSensor(handheld_motion))) return 0;
+        handheld_motion_started = true;
+    }
+
+    HidSixAxisSensorState state;
+    if (hidGetSixAxisSensorStates(handheld_motion, &state, 1) == 0 ||
+        !(state.attributes & HidSixAxisSensorAttribute_IsConnected)) return 0;
+    *x = state.acceleration.x;
+    *y = state.acceleration.y;
+    *z = state.acceleration.z;
+    *sampling_number = state.sampling_number;
+    return 1;
+}
+
 void wind_nx_input_reset(void)
 {
+    wind_nx_stop_device_gravity();
     mutexLock(&vibration_mutex);
     input_active = false;
     vibration_deadline = 0;

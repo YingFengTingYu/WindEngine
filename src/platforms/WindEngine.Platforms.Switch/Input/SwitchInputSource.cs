@@ -51,6 +51,34 @@ namespace WindEngine.Platforms.Switch
         }
 
         public int? MaximumTouchCount => 16;
+        private GravityFilter gravity;
+        private ulong gravitySampleNumber;
+        private bool gravityActive;
+
+        public System.Numerics.Vector3? GetGravity() => gravity.Value;
+
+        internal void UpdateGravity(bool active, double timestamp)
+        {
+            if (!active)
+            {
+                if (gravityActive) SwitchNative.StopDeviceGravity();
+                gravityActive = false;
+                gravity = default;
+                return;
+            }
+
+            gravityActive = true;
+            if (SwitchNative.ReadDeviceGravity(out float x, out float y, out float z, out ulong sampleNumber) == 0)
+            {
+                gravity = default;
+            }
+            else if (!gravity.Value.HasValue || sampleNumber != gravitySampleNumber)
+            {
+                gravitySampleNumber = sampleNumber;
+                gravity.Update(new System.Numerics.Vector3(x, y, z) * InputDispatcher.StandardGravity, timestamp, fused: false);
+            }
+        }
+
         // 当前宿主仅提供跨设备采样快照，不能推断同次采样内键鼠/触摸事件的先后。
         public bool SupportsOrderedInput => false;
         public bool SupportsGamepadVibration => true;

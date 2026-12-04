@@ -10,5 +10,6 @@ namespace WindEngine.Platforms.Switch
         public int LogicalHeight { get; init; } = 720;
         public GraphicsBackend GraphicsBackend { get; init; } = GraphicsBackend.Auto;
         public bool EnableAudio { get; init; } = true;
+        public bool EnableGravity { get; init; }
     }
 }

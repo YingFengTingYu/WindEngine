@@ -117,6 +117,7 @@ namespace WindEngine.Platforms.Switch
                 Application.SetActive(focused);
                 this.audio?.SetActive(focused);
                 double current = timer.Elapsed.TotalSeconds;
+                if (Options.EnableGravity) this.input.UpdateGravity(focused, current);
                 Application.Tick(TimeSpan.FromSeconds(Math.Max(0, current - previous)));
                 previous = current;
                 this.input.PumpHardwareText();
@@ -181,6 +182,7 @@ namespace WindEngine.Platforms.Switch
         private void ResetAppletInput()
         {
             SwitchNative.ResetInput();
+            if (Options.EnableGravity) this.input.UpdateGravity(false, 0);
             this.input.SuppressUntilReleased();
             Application.Input.Reset();
         }

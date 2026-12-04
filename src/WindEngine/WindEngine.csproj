@@ -23,6 +23,7 @@
         <InternalsVisibleTo Include="WindEngine.Platforms.MacCatalyst" />
         <InternalsVisibleTo Include="WindEngine.Platforms.OpenHarmony" />
         <InternalsVisibleTo Include="WindEngine.Platforms.SDL" />
+        <InternalsVisibleTo Include="WindEngine.Platforms.Switch" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Uwp" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Unity" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Godot" />

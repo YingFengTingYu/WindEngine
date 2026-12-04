@@ -51,6 +51,10 @@ namespace WindEngine.Platforms.Switch
         internal static extern uint Vibrate(int deviceId, int milliseconds);
         [DllImport("__Internal", EntryPoint = "wind_nx_input_reset")]
         internal static extern void ResetInput();
+        [DllImport("__Internal", EntryPoint = "wind_nx_read_device_gravity")]
+        internal static extern int ReadDeviceGravity(out float x, out float y, out float z, out ulong sampleNumber);
+        [DllImport("__Internal", EntryPoint = "wind_nx_stop_device_gravity")]
+        internal static extern void StopDeviceGravity();
         [DllImport("__Internal", EntryPoint = "wind_nx_input_poll_additional")]
         internal static extern void PollAdditional(out InputSnapshot snapshot, int active, int slot);
         [DllImport("__Internal", EntryPoint = "wind_nx_poll")]

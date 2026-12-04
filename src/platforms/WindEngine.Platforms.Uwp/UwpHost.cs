@@ -80,8 +80,9 @@ namespace WindEngine.Platforms.Uwp
             window = coreWindow;
             view = ApplicationView.GetForCurrentView();
             display = DisplayInformation.GetForCurrentView();
-            input = new UwpInput(window, () => Scale);
+            input = new UwpInput(window, () => Scale, options.EnableGravity ? display : null);
             visible = window.Visible;
+            input.SetGravityActive(IsActive);
             window.Activated += OnWindowActivated;
             window.VisibilityChanged += OnVisibilityChanged;
             window.Closed += OnClosed;
@@ -347,6 +348,7 @@ namespace WindEngine.Platforms.Uwp
 
         private void ApplyActiveState()
         {
+            input.SetGravityActive(IsActive);
             if (!IsActive)
             {
                 input.Reset();

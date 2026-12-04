@@ -5,6 +5,7 @@ using Windows.Devices.Input;
 using Windows.Gaming.Input;
 using Windows.UI.Core;
 using Windows.UI.Input;
+using Windows.Graphics.Display;
 
 namespace WindEngine.Platforms.Uwp
 {
@@ -20,10 +21,12 @@ namespace WindEngine.Platforms.Uwp
         private InputMouseState mouse = new(new InputPoint(-1, -1), default, default, 0);
         private int nextGamepadId;
         private bool textInputEnabled;
-        public UwpInput(CoreWindow window, Func<double> scale)
+        private readonly UwpGravityInput? gravity;
+        public UwpInput(CoreWindow window, Func<double> scale, DisplayInformation? gravityDisplay)
         {
             this.scale = scale;
             this.window = window;
+            if (gravityDisplay != null) gravity = new(gravityDisplay);
             int touchCount = (int)new TouchCapabilities().Contacts;
             MaximumTouchCount = touchCount > 0 ? touchCount : null;
             window.KeyDown += OnKeyDown;
@@ -37,6 +40,9 @@ namespace WindEngine.Platforms.Uwp
             window.PointerExited += OnPointerCancelled;
             window.PointerCaptureLost += OnPointerCancelled;
         }
+
+        public System.Numerics.Vector3? GetGravity() => gravity?.Read();
+        internal void SetGravityActive(bool active) => gravity?.SetActive(active);
 
         private void OnKeyDown(CoreWindow sender, KeyEventArgs args) => SetKey(args, true);
         private void OnKeyUp(CoreWindow sender, KeyEventArgs args) => SetKey(args, false);

@@ -102,6 +102,7 @@ namespace WindEngine.Platforms.Windows
                 this.graphicsBackend = (drivers ?? WindowsGraphicsDrivers.CreateDefault()).Create(this);
                 SetWindowTitle();
                 this.inputSource.InitializeGamepad(WindowHandle);
+                if (Options.EnableGravity) this.inputSource.EnableGravity(WindowHandle);
             }
             catch (Exception error)
             {

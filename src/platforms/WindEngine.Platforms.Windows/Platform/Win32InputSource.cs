@@ -10,6 +10,8 @@ namespace WindEngine.Platforms.Windows
         private readonly HashSet<KeyCode> pressedKeys = [];
         private readonly HashSet<KeyCode> pendingKeyPresses = [];
         private readonly Win32Gamepad gamepad;
+        private Win32GravityInput gravity;
+        private bool focused = true;
         internal Win32InputSource(string settingsPath) => this.gamepad = new Win32Gamepad(settingsPath);
         private readonly Dictionary<uint, TrackedTouch> activeTouches = [];
         private readonly List<InputTouch> stationaryTouches = [];
@@ -47,8 +49,18 @@ namespace WindEngine.Platforms.Windows
         public void InitializeGamepad(nint window) => this.gamepad.Initialize(window);
         public void OnGamepadDeviceChange(nint reason, nint data) => this.gamepad.OnDeviceChange(reason, data);
         public void SetReady(bool ready) => this.gamepad.SetReady(ready);
-        public void OnWindowFocusGained() => this.gamepad.SetActive(true);
-        public void Dispose() => this.gamepad.Dispose();
+        internal void EnableGravity(nint window) => gravity = new(window);
+        public System.Numerics.Vector3? GetGravity() => focused ? gravity?.Read() : null;
+        public void OnWindowFocusGained()
+        {
+            focused = true;
+            this.gamepad.SetActive(true);
+        }
+        public void Dispose()
+        {
+            gravity?.Stop();
+            this.gamepad.Dispose();
+        }
         public bool SupportsGamepadVibration => this.gamepad.SupportsVibration;
 
         public void SetGamepadVibration(int deviceId, TimeSpan duration)
@@ -108,6 +120,8 @@ namespace WindEngine.Platforms.Windows
 
         public void OnWindowFocusLost()
         {
+            focused = false;
+            gravity?.Stop();
             this.gamepad.SetActive(false);
             this.leftButtonPressed = false;
             this.rightButtonPressed = false;

@@ -86,7 +86,7 @@ namespace WindEngine
             }
         }
 
-        private static bool CanBreakBefore(string text, int previousIndex, int index)
+        internal static bool CanBreakBefore(string text, int previousIndex, int index)
         {
             Rune previousRune = Font.DecodeRune(text.AsSpan(previousIndex), out _);
             Rune currentRune = Font.DecodeRune(text.AsSpan(index), out _);
@@ -113,7 +113,7 @@ namespace WindEngine
             return previous is '-' or 0x2010 || IsCjk(previous) || IsCjk(current);
         }
 
-        private static bool IsBreakableSpace(string text, int index)
+        internal static bool IsBreakableSpace(string text, int index)
         {
             return char.IsWhiteSpace(text, index) && !IsNonBreaking(text[index]);
         }

@@ -26,6 +26,7 @@
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine'">
         <None Include="$(WindEngineRoot)licenses/components/BasisUniversal/LICENSE" Pack="true" PackagePath="licenses/BasisUniversal/" Link="licenses/BasisUniversal/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/BasisUniversal/NOTICE.md" Pack="true" PackagePath="licenses/BasisUniversal/" Link="licenses/BasisUniversal/NOTICE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/Markdig/license.txt" Pack="true" PackagePath="licenses/Markdig/" Link="licenses/Markdig/license.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/NVorbis/LICENSE" Pack="true" PackagePath="licenses/NVorbis/" Link="licenses/NVorbis/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Noto/NotoEmoji-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoEmoji-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Noto/NotoSansCJK-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoSansCJK-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
@@ -114,6 +115,7 @@
         <None Include="$(WindEngineRoot)licenses/components/DXC/LICENSE-MS.txt" Pack="true" PackagePath="licenses/DXC/" Link="licenses/DXC/LICENSE-MS.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Hlslcc/SOURCE.txt" Pack="true" PackagePath="licenses/Hlslcc/" Link="licenses/Hlslcc/SOURCE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Hlslcc/license.txt" Pack="true" PackagePath="licenses/Hlslcc/" Link="licenses/Hlslcc/license.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/Markdig/license.txt" Pack="true" PackagePath="licenses/Markdig/" Link="licenses/Markdig/license.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/NVorbis/LICENSE" Pack="true" PackagePath="licenses/NVorbis/" Link="licenses/NVorbis/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Noto/NotoEmoji-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoEmoji-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Noto/NotoSansCJK-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoSansCJK-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
@@ -165,6 +167,7 @@
         <None Include="$(WindEngineRoot)licenses/components/DXC/LICENSE-MS.txt" Pack="true" PackagePath="licenses/DXC/" Link="licenses/DXC/LICENSE-MS.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Hlslcc/SOURCE.txt" Pack="true" PackagePath="licenses/Hlslcc/" Link="licenses/Hlslcc/SOURCE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Hlslcc/license.txt" Pack="true" PackagePath="licenses/Hlslcc/" Link="licenses/Hlslcc/license.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/Markdig/license.txt" Pack="true" PackagePath="licenses/Markdig/" Link="licenses/Markdig/license.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/NVorbis/LICENSE" Pack="true" PackagePath="licenses/NVorbis/" Link="licenses/NVorbis/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Noto/NotoEmoji-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoEmoji-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Noto/NotoSansCJK-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoSansCJK-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />

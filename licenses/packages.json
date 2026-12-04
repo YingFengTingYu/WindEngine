@@ -504,6 +504,13 @@
                 "sha256": "c43cd4b2f50a1d39b2e8576cb9094adcc4eab808145f2e6e665b1997308ae546",
                 "source": "nuget:BasisUniversal.Native/1.0.0"
             }
+        ],
+        "Markdig": [
+            {
+                "file": "licenses/components/Markdig/license.txt",
+                "sha256": "7423242b4ae72bccdf19a06cd3c20790df8519a164a08f37b31cb4a40034d827",
+                "source": "https://raw.githubusercontent.com/xoofx/markdig/8b4ffd59be3c5d7e80b5c097ec384e7c583ceb0f/license.txt"
+            }
         ]
     },
     "packages": {
@@ -533,6 +540,7 @@
         "WindEngine": {
             "components": [
                 "BasisUniversal",
+                "Markdig",
                 "Noto",
                 "NVorbis",
                 "StbImageSharp",

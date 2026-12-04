@@ -21,6 +21,7 @@ Run("Middle-button drag outside, chorded release and two-axis wheel after focus 
 Run("Player capabilities, independent dead zones and simultaneous motors", EngineCompletionTests.PlayerGamepads);
 Run("Shared tap, double tap, hold, flick and two-contact pinch", EngineCompletionTests.TouchGestures);
 Run("Touch gestures survive mouse cancellation between Android contact edges", EngineCompletionTests.TouchAfterMouseCancel);
+Run("Native Markdown layout, drawing and delegated link activation", UiMarkdownTests.Reader);
 Run("Input skips detached, hidden and disabled focus targets", UiFocusTests.InvalidFocus);
 Run("Safe-area updates move layout and hit targets and restore the whole window", HostFeatureTests.SafeArea);
 Run("Cocos plist imports and binary definitions", CocosParticleTests.Import);

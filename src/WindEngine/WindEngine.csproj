@@ -5,6 +5,7 @@
         <Description>Independent cross-platform 2D application framework.</Description>
     </PropertyGroup>
     <ItemGroup>
+        <PackageReference Include="Markdig" Version="1.6.0" />
         <PackageReference Include="TextureCompressor" Version="0.1.1" />
         <PackageReference Include="StbTrueTypeSharp" Version="1.26.13" />
         <PackageReference Include="StbImageSharp" Version="2.30.16" />

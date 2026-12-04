@@ -707,6 +707,9 @@ namespace WindEngine.UI
         }
 
         protected void DrawText(Graphics g, Font font, string text, Color color, UiPoint localBaseline, float horizontalScale = 1f)
+            => DrawText(g, font, text, color, localBaseline, horizontalScale, 1f);
+
+        protected void DrawText(Graphics g, Font font, string text, Color color, UiPoint localBaseline, float horizontalScale, float verticalScale)
         {
             UiTransform transform = GetAbsoluteTransform();
             if (transform.ScaleX <= 0f || transform.ScaleY <= 0f)
@@ -724,7 +727,7 @@ namespace WindEngine.UI
                 try
                 {
                     trueTypeFont.ScaleX = oldScaleX * transform.ScaleX * horizontalScale;
-                    trueTypeFont.ScaleY = oldScaleY * transform.ScaleY;
+                    trueTypeFont.ScaleY = oldScaleY * transform.ScaleY * verticalScale;
                     g.DrawStringF(text, screenBaseline.X, screenBaseline.Y);
                 }
                 finally

@@ -7,12 +7,16 @@ namespace WindEngine.Platforms.Windows
 
     internal readonly record struct Win32FullscreenLayout(Win32Native.RECT Bounds, int ExtraWidth, int ExtraHeight)
     {
-        internal readonly record struct Monitor(Win32Native.RECT Bounds, int RefreshRate);
-        public static Win32FullscreenLayout Capture(IntPtr window)
+        internal readonly record struct Monitor(IntPtr Handle, Win32Native.MONITORINFOEX Info, int RefreshRate)
         {
-            IntPtr target = Win32Native.MonitorFromWindow(window, Win32Native.MONITOR_DEFAULTTONEAREST);
+            public Win32Native.RECT Bounds => Info.rcMonitor;
+            public WindowsDisplay ToDisplay() => new(Info.szDevice, Bounds.left, Bounds.top,
+                Bounds.Width, Bounds.Height, RefreshRate, (Info.dwFlags & 1) != 0);
+        }
+
+        public static List<Monitor> Enumerate()
+        {
             List<Monitor> monitors = [];
-            int targetIndex = -1;
             Win32Native.MonitorEnumProc callback = (IntPtr monitor, IntPtr dc, ref Win32Native.RECT rect, IntPtr data) =>
             {
                 Win32Native.MONITORINFOEX info = new()
@@ -24,11 +28,6 @@ namespace WindEngine.Platforms.Windows
                     return true;
                 }
 
-                if (monitor == target)
-                {
-                    targetIndex = monitors.Count;
-                }
-
                 int refreshRate = 0;
                 IntPtr displayDc = Win32Native.CreateDC("DISPLAY", info.szDevice, null, IntPtr.Zero);
                 if (displayDc != IntPtr.Zero)
@@ -37,15 +36,44 @@ namespace WindEngine.Platforms.Windows
                     Win32Native.DeleteDC(displayDc);
                 }
 
-                monitors.Add(new Monitor(info.rcMonitor, refreshRate));
+                monitors.Add(new Monitor(monitor, info, refreshRate));
                 return true;
             };
-            if (!Win32Native.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, callback, IntPtr.Zero) || targetIndex < 0)
+            if (!Win32Native.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, callback, IntPtr.Zero))
             {
                 throw new Win32Exception(Marshal.GetLastWin32Error(), "Cannot query the fullscreen monitor layout.");
             }
 
-            return Calculate(monitors, targetIndex);
+            return monitors;
+        }
+
+        public static Monitor FindByName(List<Monitor> monitors, string name) =>
+            monitors.Find(monitor => string.Equals(monitor.Info.szDevice, name, StringComparison.OrdinalIgnoreCase));
+
+        public static Win32Native.RECT CurrentBounds(IntPtr window)
+        {
+            IntPtr handle = Win32Native.MonitorFromWindow(window, Win32Native.MONITOR_DEFAULTTONEAREST);
+            Win32Native.MONITORINFOEX info = new() { cbSize = Marshal.SizeOf<Win32Native.MONITORINFOEX>() };
+            if (handle != IntPtr.Zero && Win32Native.GetMonitorInfo(handle, ref info))
+                return info.rcMonitor;
+
+            return new() { right = Math.Max(1, Win32Native.GetSystemMetrics(0)), bottom = Math.Max(1, Win32Native.GetSystemMetrics(1)) };
+        }
+
+        public static Win32FullscreenLayout Capture(IntPtr window, string displayName, bool composited)
+        {
+            if (!composited && displayName == null)
+                return new(CurrentBounds(window), 0, 0);
+
+            List<Monitor> monitors = Enumerate();
+            IntPtr target = FindByName(monitors, displayName).Handle;
+            if (target == IntPtr.Zero)
+                target = Win32Native.MonitorFromWindow(window, Win32Native.MONITOR_DEFAULTTONEAREST);
+            int index = monitors.FindIndex(monitor => monitor.Handle == target);
+            if (index < 0)
+                return new(CurrentBounds(window), 0, 0);
+
+            return composited ? Calculate(monitors, index) : new(monitors[index].Bounds, 0, 0);
         }
 
         internal static Win32FullscreenLayout Calculate(IReadOnlyList<Monitor> monitors, int targetIndex)

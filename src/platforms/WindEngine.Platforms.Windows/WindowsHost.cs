@@ -50,6 +50,7 @@ namespace WindEngine.Platforms.Windows
         private bool mouseTracking;
         private bool fullScreen;
         private bool pendingFullscreenLayoutRefresh;
+        private string fullscreenDisplayName;
         private Win32FullscreenLayout? compositedFullscreenLayout;
         private bool changingWindowBounds;
         private bool resizingOrMoving;
@@ -100,6 +101,8 @@ namespace WindEngine.Platforms.Windows
                 CreateWindow();
                 TextInputHandler.InitializeWindowContext();
                 this.graphicsBackend = (drivers ?? WindowsGraphicsDrivers.CreateDefault()).Create(this);
+                if (Options.StartFullScreen)
+                    SetFullScreen(true, Options.StartupDisplayName);
                 SetWindowTitle();
                 this.inputSource.InitializeGamepad(WindowHandle);
                 if (Options.EnableGravity) this.inputSource.EnableGravity(WindowHandle);
@@ -122,8 +125,13 @@ namespace WindEngine.Platforms.Windows
         public int ClientWidth { get; private set; }
         public int ClientHeight { get; private set; }
         public bool IsFullScreen => this.fullScreen;
-        public int DisplayWidth => this.compositedFullscreenLayout?.Bounds.Width ?? Math.Max(1, Win32Native.GetSystemMetrics(0));
-        public int DisplayHeight => this.compositedFullscreenLayout?.Bounds.Height ?? Math.Max(1, Win32Native.GetSystemMetrics(1));
+        public int DisplayWidth => this.compositedFullscreenLayout?.Bounds.Width ?? Win32FullscreenLayout.CurrentBounds(WindowHandle).Width;
+        public int DisplayHeight => this.compositedFullscreenLayout?.Bounds.Height ?? Win32FullscreenLayout.CurrentBounds(WindowHandle).Height;
+        public static IReadOnlyList<WindowsDisplay> GetDisplays()
+        {
+            Win32Native.EnableDpiAwareness();
+            return Win32FullscreenLayout.Enumerate().ConvertAll(monitor => monitor.ToDisplay());
+        }
         public string GraphicsBackendName => this.graphicsBackend?.Name ?? "Unknown";
 
         public void Run(Func<AppHostServices, App> createApp)
@@ -248,9 +256,12 @@ namespace WindEngine.Platforms.Windows
             };
         }
 
-        public void SetFullScreen(bool isFullScreen)
+        public void SetFullScreen(bool isFullScreen) => SetFullScreen(isFullScreen, this.fullscreenDisplayName);
+
+        public void SetFullScreen(bool isFullScreen, string displayName)
         {
-            if (WindowHandle == IntPtr.Zero || this.fullScreen == isFullScreen)
+            if (WindowHandle == IntPtr.Zero || (this.fullScreen == isFullScreen &&
+                (!isFullScreen || string.Equals(displayName, this.fullscreenDisplayName, StringComparison.OrdinalIgnoreCase))))
             {
                 return;
             }
@@ -260,17 +271,15 @@ namespace WindEngine.Platforms.Windows
             {
                 if (isFullScreen)
                 {
-                    this.windowedStyle = Win32Native.GetWindowLong(WindowHandle, Win32Native.GWL_STYLE) & ~Win32Native.WS_VISIBLE;
-                    Win32Native.GetWindowRect(WindowHandle, out this.windowedRect);
-                    Win32Native.SetWindowLong(WindowHandle, Win32Native.GWL_STYLE, GetWindowStyleForCurrentVisibility(Win32Native.WS_POPUP));
-                    if (this.graphicsBackend.RequiresCompositedFullscreen)
+                    var layout = Win32FullscreenLayout.Capture(WindowHandle, displayName, this.graphicsBackend.RequiresCompositedFullscreen);
+                    if (!this.fullScreen)
                     {
-                        ApplyCompositedFullscreenLayout();
+                        this.windowedStyle = Win32Native.GetWindowLong(WindowHandle, Win32Native.GWL_STYLE) & ~Win32Native.WS_VISIBLE;
+                        Win32Native.GetWindowRect(WindowHandle, out this.windowedRect);
+                        Win32Native.SetWindowLong(WindowHandle, Win32Native.GWL_STYLE, GetWindowStyleForCurrentVisibility(Win32Native.WS_POPUP));
                     }
-                    else
-                    {
-                        Win32Native.SetWindowPos(WindowHandle, Win32Native.HWND_TOP, 0, 0, DisplayWidth, DisplayHeight, Win32Native.SWP_FRAMECHANGED | Win32Native.SWP_NOCOPYBITS);
-                    }
+                    ApplyFullscreenLayout(layout);
+                    this.fullscreenDisplayName = displayName;
                 }
                 else
                 {
@@ -282,9 +291,17 @@ namespace WindEngine.Platforms.Windows
                     }
 
                     int restoredStyle = this.windowedStyle == 0 ? Win32Native.WS_OVERLAPPEDWINDOW : this.windowedStyle;
+                    if (Win32Native.MonitorFromRect(in this.windowedRect, 0) == IntPtr.Zero)
+                    {
+                        IntPtr nearest = Win32Native.MonitorFromRect(in this.windowedRect, Win32Native.MONITOR_DEFAULTTONEAREST);
+                        Win32Native.MONITORINFOEX info = new() { cbSize = Marshal.SizeOf<Win32Native.MONITORINFOEX>() };
+                        if (Win32Native.GetMonitorInfo(nearest, ref info))
+                            this.windowedRect = FitWindowToWorkArea(this.windowedRect, this.windowedRect.Width, this.windowedRect.Height, info.rcWork);
+                    }
                     Win32Native.SetWindowLong(WindowHandle, Win32Native.GWL_STYLE, GetWindowStyleForCurrentVisibility(restoredStyle));
                     Win32Native.SetWindowPos(WindowHandle, Win32Native.HWND_TOP, this.windowedRect.left, this.windowedRect.top, Math.Max(1, this.windowedRect.Width), Math.Max(1, this.windowedRect.Height), Win32Native.SWP_FRAMECHANGED | Win32Native.SWP_NOCOPYBITS);
                     ApplyWindowIcons();
+                    this.fullscreenDisplayName = null;
                 }
             }
             finally
@@ -297,10 +314,11 @@ namespace WindEngine.Platforms.Windows
             ApplyClientSizeChange();
         }
 
-        private void ApplyCompositedFullscreenLayout()
+        private void ApplyFullscreenLayout(Win32FullscreenLayout layout)
         {
-            Win32FullscreenLayout layout = Win32FullscreenLayout.Capture(WindowHandle);
             Win32Native.SetWindowPos(WindowHandle, Win32Native.HWND_TOP, layout.Bounds.left, layout.Bounds.top, layout.Bounds.Width + layout.ExtraWidth, layout.Bounds.Height + layout.ExtraHeight, Win32Native.SWP_FRAMECHANGED | Win32Native.SWP_NOCOPYBITS | Win32Native.SWP_NOACTIVATE);
+            if (!this.graphicsBackend.RequiresCompositedFullscreen)
+                return;
             layout.ApplyRegion(WindowHandle);
             this.compositedFullscreenLayout = layout;
             // 可见尺寸不变时，扩展方向仍可能改变，需要刷新交换链和屏幕视口。
@@ -315,7 +333,7 @@ namespace WindEngine.Platforms.Windows
             }
 
             this.pendingFullscreenLayoutRefresh = false;
-            if (!this.fullScreen || !this.graphicsBackend.RequiresCompositedFullscreen)
+            if (!this.fullScreen)
             {
                 return;
             }
@@ -323,7 +341,7 @@ namespace WindEngine.Platforms.Windows
             this.changingWindowBounds = true;
             try
             {
-                ApplyCompositedFullscreenLayout();
+                ApplyFullscreenLayout(Win32FullscreenLayout.Capture(WindowHandle, this.fullscreenDisplayName, this.graphicsBackend.RequiresCompositedFullscreen));
             }
             finally
             {
@@ -731,14 +749,29 @@ namespace WindEngine.Platforms.Windows
                 this.windowClassRegistered = true;
             }
 
-            Win32Native.GetWindowDpi(IntPtr.Zero, out uint dpiX, out uint dpiY);
+            var target = Options.StartupDisplayName == null ? default :
+                Win32FullscreenLayout.FindByName(Win32FullscreenLayout.Enumerate(), Options.StartupDisplayName);
+            Win32Native.GetWindowDpi(IntPtr.Zero, out uint dpiX, out uint dpiY, target.Handle);
             Win32Native.RECT rect = new()
             {
                 right = Win32Native.ScaleForDpi(InitialWidth, dpiX),
                 bottom = Win32Native.ScaleForDpi(InitialHeight, dpiY)
             };
             Win32Native.AdjustWindowRectForDpi(ref rect, Win32Native.WS_OVERLAPPEDWINDOW, false, 0, dpiX);
-            WindowHandle = Win32Native.CreateWindowEx(0, className, Options.Title, Win32Native.WS_OVERLAPPEDWINDOW | WindowClippingStyle, Win32Native.CW_USEDEFAULT, Win32Native.CW_USEDEFAULT, rect.Width, rect.Height, IntPtr.Zero, IntPtr.Zero, instance, IntPtr.Zero);
+            int x = Win32Native.CW_USEDEFAULT, y = Win32Native.CW_USEDEFAULT;
+            if (target.Handle != IntPtr.Zero)
+            {
+                var work = target.Info.rcWork;
+                var centered = new Win32Native.RECT
+                {
+                    left = work.left + (work.Width - rect.Width) / 2,
+                    top = work.top + (work.Height - rect.Height) / 2
+                };
+                rect = FitWindowToWorkArea(centered, rect.Width, rect.Height, work);
+                x = rect.left;
+                y = rect.top;
+            }
+            WindowHandle = Win32Native.CreateWindowEx(0, className, Options.Title, Win32Native.WS_OVERLAPPEDWINDOW | WindowClippingStyle, x, y, rect.Width, rect.Height, IntPtr.Zero, IntPtr.Zero, instance, IntPtr.Zero);
             if (WindowHandle == IntPtr.Zero)
             {
                 throw new InvalidOperationException("Win32 window creation failed.");
@@ -983,6 +1016,10 @@ namespace WindEngine.Platforms.Windows
                     return true;
                 case Win32Native.WM_DISPLAYCHANGE:
                     this.pendingFullscreenLayoutRefresh = this.fullScreen;
+                    return false;
+                case Win32Native.WM_MOVE:
+                    if (this.fullScreen && !this.changingWindowBounds)
+                        this.pendingFullscreenLayoutRefresh = true;
                     return false;
                 case Win32Native.WM_SETTINGCHANGE:
                 case Win32Native.WM_THEMECHANGED:

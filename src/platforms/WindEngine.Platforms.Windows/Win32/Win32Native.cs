@@ -37,6 +37,7 @@ namespace WindEngine.Platforms.Windows
         private const uint SPI_GETHIGHCONTRAST = 0x0042;
         private const uint HCF_HIGHCONTRASTON = 0x00000001;
         public const int CW_USEDEFAULT = unchecked((int)0x80000000);
+        public const int WM_MOVE = 0x0003;
         public const uint CF_UNICODETEXT = 13;
         public const uint CS_OWNDC = 0x0020;
         public const int CFS_CANDIDATEPOS = 0x0040;
@@ -397,6 +398,8 @@ namespace WindEngine.Platforms.Windows
         public static extern uint GetDpiForWindow(IntPtr hWnd);
         [DllImport("user32.dll")]
         public static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+        [DllImport("user32.dll")]
+        public static extern IntPtr MonitorFromRect(in RECT rect, uint dwFlags);
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         public static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFOEX info);
         [DllImport("user32.dll", SetLastError = true)]
@@ -587,7 +590,7 @@ namespace WindEngine.Platforms.Windows
             return AdjustWindowRectEx(ref rect, style, hasMenu, exStyle);
         }
 
-        public static void GetWindowDpi(IntPtr windowHandle, out uint dpiX, out uint dpiY)
+        public static void GetWindowDpi(IntPtr windowHandle, out uint dpiX, out uint dpiY, IntPtr monitor = default)
         {
             dpiX = DEFAULT_DPI;
             dpiY = DEFAULT_DPI;
@@ -607,10 +610,14 @@ namespace WindEngine.Platforms.Windows
                 {
                 }
 
+                monitor = MonitorFromWindow(windowHandle, MONITOR_DEFAULTTONEAREST);
+            }
+
+            if (monitor != IntPtr.Zero)
+            {
                 try
                 {
-                    IntPtr monitor = MonitorFromWindow(windowHandle, MONITOR_DEFAULTTONEAREST);
-                    if (monitor != IntPtr.Zero && GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, out uint monitorDpiX, out uint monitorDpiY) >= 0 && monitorDpiX > 0 && monitorDpiY > 0)
+                    if (GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, out uint monitorDpiX, out uint monitorDpiY) >= 0 && monitorDpiX > 0 && monitorDpiY > 0)
                     {
                         dpiX = monitorDpiX;
                         dpiY = monitorDpiY;

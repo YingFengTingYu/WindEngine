@@ -21,6 +21,8 @@ using var host = new WindowsHost(
 host.Run(services => new GameApp(services));
 ```
 
+Win32 的各图形后端都支持在窗口所在屏幕进入无边框全屏。用 `WindowsHost.GetDisplays()` 枚举设备名、桌面坐标、像素尺寸和当前刷新率。初始化 `WindowOptions.StartupDisplayName` 可让窗口在指定屏幕的工作区居中，`StartFullScreen` 可让它直接全屏。运行中可用 `host.SetFullScreen(true, display.DeviceName)` 进入全屏或换屏，`host.SetFullScreen(false)` 恢复窗口。指定屏幕已断开时，宿主使用当前窗口最近的屏幕。
+
 **运行和发布。** 先运行窗口。发布命令任选一种，分别生成普通自包含版本和 NativeAOT 版本。
 
 ```powershell

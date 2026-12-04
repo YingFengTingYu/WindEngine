@@ -258,8 +258,7 @@ namespace WindEngine.Platforms.MacCatalyst
 
             if (activeTouches.ContainsKey(touch.Handle))
             {
-                // 核心的 TouchesCanceled 会取消整个手势，平台也必须同步丢弃所有手指。
-                CancelTouches();
+                EndTouch(touch.Handle, GetTouchPosition(touch, view), InputTouchState.Invalid);
             }
         }
 
@@ -412,7 +411,7 @@ namespace WindEngine.Platforms.MacCatalyst
             activeTouches.Clear();
             if (hadTouches)
             {
-                QueueTouch(new InputTouch(0, default, default, false, InputTouchState.Invalid));
+                QueueTouch(new InputTouch(0, default, default, false, InputTouchState.CanceledAll));
             }
         }
 

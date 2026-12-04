@@ -198,7 +198,7 @@ namespace WindEngine.Platforms.Web
                 2 => InputTouchState.Released,
                 _ => InputTouchState.Invalid
             };
-            if (state != InputTouchState.Invalid)
+            if (phase is >= 0 and <= 3)
             {
                 this.input.UpdateTouch(pointerId, Clamp(x, BackBufferWidth), Clamp(y, BackBufferHeight), state);
             }

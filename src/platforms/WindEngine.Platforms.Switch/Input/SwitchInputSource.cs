@@ -264,7 +264,7 @@ namespace WindEngine.Platforms.Switch
             ignoredTouches.IntersectWith(currentTouches.Keys);
             if (cancelTouches)
             {
-                touches.Add(new InputTouch(0, default, default, false, InputTouchState.Invalid));
+                touches.Add(new InputTouch(0, default, default, false, InputTouchState.CanceledAll));
                 previousTouches.Clear();
                 ignoredTouches.UnionWith(currentTouches.Keys);
                 cancelTouches = false;
@@ -300,7 +300,7 @@ namespace WindEngine.Platforms.Switch
             {
                 if (!MouseAvailable && previousTouches.Count > 0)
                 {
-                    touches.Add(new InputTouch(0, default, default, false, InputTouchState.Invalid));
+                    touches.Add(new InputTouch(0, default, default, false, InputTouchState.CanceledAll));
                     previousTouches.Clear();
                     // 被取消的手指必须抬起后才能重新接管，防止静止触点把模式切回去。
                     ignoredTouches.UnionWith(currentTouches.Keys);

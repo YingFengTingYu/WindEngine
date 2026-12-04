@@ -194,6 +194,13 @@ namespace WindEngine.UI
             InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Touch, (int)touch.IdEnt, position, previousPosition, UiPointerButton.Primary, UiPointerPhase.Up, 0, true) { TimestampSeconds = touch.Timestamp });
         }
 
+        internal void TouchCanceled(Touch touch)
+        {
+            InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Touch, (int)touch.IdEnt,
+                ToScreenPoint(touch.Location), ToScreenPoint(touch.PreviousLocation), UiPointerButton.Primary,
+                UiPointerPhase.Cancel, 0, true) { TimestampSeconds = touch.Timestamp });
+        }
+
         public void TouchesCanceled()
         {
             InputRouter.CancelAllPointers(UiPointerKind.Touch);

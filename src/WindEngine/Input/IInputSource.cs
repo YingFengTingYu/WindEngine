@@ -177,7 +177,8 @@ namespace WindEngine
         Pressed,
         Moved,
         Released,
-        Invalid
+        Invalid,
+        CanceledAll
     }
 
     public readonly record struct InputTouch(int Id, InputPoint Position, InputPoint PreviousPosition, bool HasPreviousPosition, InputTouchState State);

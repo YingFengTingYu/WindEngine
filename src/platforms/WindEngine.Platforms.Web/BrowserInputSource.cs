@@ -203,7 +203,7 @@ namespace WindEngine.Platforms.Web
             }
 
             InputTouch updated = new(previous.Id, position, previous.Position, true, state);
-            if (state == InputTouchState.Released)
+            if (state is InputTouchState.Released or InputTouchState.Invalid)
             {
                 activeTouches.Remove(pointerId);
             }
@@ -242,7 +242,7 @@ namespace WindEngine.Platforms.Web
             if (hadTouches)
             {
                 // 核心 TouchesCanceled 是整组取消，浏览器端也同时丢弃全部触点。
-                QueueTouch(new InputTouch(0, default, default, false, InputTouchState.Invalid));
+                QueueTouch(new InputTouch(0, default, default, false, InputTouchState.CanceledAll));
             }
         }
 

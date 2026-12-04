@@ -126,9 +126,9 @@ namespace WindEngine.Platforms.macOS
 
         public void OnTouchCancelled(NSObject identity)
         {
-            if (activeTouches.ContainsKey(identity))
+            if (activeTouches.Remove(identity, out TrackedTouch? touch))
             {
-                CancelTouches();
+                pendingEvents.Enqueue(InputEvent.Touch(new InputTouch(touch.Id, touch.Position, touch.Position, true, InputTouchState.Invalid)));
             }
         }
 
@@ -142,7 +142,7 @@ namespace WindEngine.Platforms.macOS
             // TouchesCanceled 取消整个游戏手势，平台同时丢弃整组触点。
             activeTouches.Clear();
             stationaryTouches.Clear();
-            pendingEvents.Enqueue(InputEvent.Touch(new InputTouch(0, default, default, false, InputTouchState.Invalid)));
+            pendingEvents.Enqueue(InputEvent.Touch(new InputTouch(0, default, default, false, InputTouchState.CanceledAll)));
         }
 
         internal static InputPoint MapTouchPosition(double x, double y, double viewWidth, double viewHeight, double drawableWidth, double drawableHeight)

@@ -2485,13 +2485,14 @@ export function createBrowserSurface(getWasmHeapU8) {
             event.preventDefault();
         });
         const cancelPointer = (event) => {
-            if (
-                event.pointerType === 'touch'
-                    ? !touchPointers.has(event.pointerId)
-                    : activeMousePointerId !== event.pointerId
-            )
-                return;
-            clearPointerInput();
+            if (event.pointerType === 'touch') {
+                if (!touchPointers.delete(event.pointerId)) return;
+                sendTouchInput(event, 3);
+                releasePointerCapture(event.pointerId);
+            } else {
+                if (activeMousePointerId !== event.pointerId) return;
+                clearPointerInput();
+            }
             event.preventDefault();
         };
         addInputListener('pointercancel', cancelPointer);

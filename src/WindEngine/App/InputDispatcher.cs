@@ -179,7 +179,11 @@ namespace WindEngine
                         touch.Phase = TouchPhase.TouchEnded;
                         this.ui.HandleTouchEnded(touch);
                     }
-                    else
+                    else if (state.State == InputTouchState.Invalid)
+                    {
+                        this.ui.HandleTouchCanceled(touch);
+                    }
+                    else if (state.State == InputTouchState.CanceledAll)
                     {
                         this.ui.HandleTouchesCanceled();
                     }

@@ -49,6 +49,18 @@ internal static class EngineCompletionTests
         Check(firstClicks == 1 && root.InputRouter.CapturedPointerCount == 0 && !app.UI.Services.KeyDown[(int)KeyCode.Shift],
             "Deactivation must still cancel every captured input.");
 
+        Finger(0, 30, InputTouchState.Pressed);
+        Finger(2, 90, InputTouchState.Pressed);
+        Finger(0, 30, InputTouchState.Invalid);
+        Check(root.InputRouter.CapturedPointerCount == 1, "Cancel must release exactly the identified contact, including ID zero.");
+        Finger(2, 91, InputTouchState.Moved);
+        Finger(2, 91, InputTouchState.Released);
+        Check(firstClicks == 1 && secondClicks == 3, "The surviving contact can still finish its gesture.");
+        Finger(1, 30, InputTouchState.Pressed);
+        Finger(2, 90, InputTouchState.Pressed);
+        Finger(0, 0, InputTouchState.CanceledAll);
+        Check(root.InputRouter.CapturedPointerCount == 0, "A device-wide cancel must clear all touch captures.");
+
         Finger(1, 30, InputTouchState.Pressed);
         for (int i = 0; i < 512; i++) Finger(1, 31, InputTouchState.Moved);
         long before = GC.GetAllocatedBytesForCurrentThread();

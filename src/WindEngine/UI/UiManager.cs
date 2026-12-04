@@ -579,6 +579,12 @@ namespace WindEngine.UI
             return true;
         }
 
+        public void HandleTouchCanceled(Touch touch)
+        {
+            if (this.touchCaptures.Remove(touch.IdEnt, out UiRoot root) && root != null)
+                root.TouchCanceled(ToRootTouch(touch, root));
+        }
+
         public void HandleTouchesCanceled()
         {
             HashSet<UiRoot> rootsToCancel = new();

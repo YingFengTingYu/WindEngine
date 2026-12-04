@@ -14,7 +14,7 @@ namespace WindEngine.Platforms.Switch
         private readonly ulong[] previousKeys = new ulong[4];
         private readonly StringBuilder pendingText = new();
         private readonly List<KeyCode> pendingKeyRepeats = new();
-        private readonly Action<int, int> vibrate;
+        private readonly Func<int, int, float, float, bool> vibrate;
         private readonly TimeProvider timeProvider;
         private InputGamePadState gamepad;
         private InputGamePadFrame additional;
@@ -31,8 +31,7 @@ namespace WindEngine.Platforms.Switch
         private bool wheelInitialized;
         private int repeatKey;
         private long nextRepeat;
-        private bool vibrating;
-        private int vibrationDevice;
+        private readonly HashSet<int> vibratingDevices = new();
         private int width = 1280;
         private int height = 720;
         private bool suppressUntilReleased;
@@ -43,11 +42,14 @@ namespace WindEngine.Platforms.Switch
         private uint previousMouseButtons;
         private uint ignoredMouseButtons;
         private int consumedWheelValue;
-        public SwitchInputSource() : this(SendVibration, TimeProvider.System)
+        public SwitchInputSource() : this((id, ms, low, high) => SwitchNative.SetMotors(id, ms, low, high) == 0, TimeProvider.System)
         {
         }
 
         internal SwitchInputSource(Action<int, int> vibrate, TimeProvider timeProvider)
+            : this((id, ms, low, high) => { vibrate(id, ms); return true; }, timeProvider) { }
+
+        private SwitchInputSource(Func<int, int, float, float, bool> vibrate, TimeProvider timeProvider)
         {
             this.vibrate = vibrate;
             this.timeProvider = timeProvider;
@@ -117,32 +119,21 @@ namespace WindEngine.Platforms.Switch
         }
 
         public IReadOnlyList<InputTouch> GetTouchState() => touches;
-        public void SetGamepadVibration(int deviceId, TimeSpan duration)
+        public GamepadCapabilities GetGamepadCapabilities(InputGamePadState pad)
         {
-            int milliseconds = (int)Math.Clamp(Math.Ceiling(duration.TotalMilliseconds), 0, 5000);
-            if (milliseconds > 0 && (!gamepad.IsConnected || gamepad.DeviceId != deviceId))
-            {
-                return;
-            }
-
-            if (milliseconds == 0 && (!vibrating || vibrationDevice != deviceId))
-            {
-                return;
-            }
-
-            if (vibrating && vibrationDevice != deviceId)
-            {
-                vibrate(vibrationDevice, 0);
-            }
-
-            vibrate(deviceId, milliseconds);
-            vibrating = milliseconds > 0;
-            vibrationDevice = deviceId;
+            bool single = pad.Type is InputGamePadType.JoyConLeft or InputGamePadType.JoyConRight;
+            return new(true, pad.Type.ToString(), single ? GamepadRumble.SingleChannel : GamepadRumble.DualMotor,
+                single ? null : (InputGamePadButtons)0xf3ff, single ? GamepadAxes.LeftStick | GamepadAxes.LeftTrigger | GamepadAxes.RightTrigger : GamepadAxes.All);
         }
 
-        private static void SendVibration(int deviceId, int milliseconds)
+        public void SetGamepadVibration(int id, TimeSpan duration) => SetGamepadVibration(id, 0.3f, 0.3f, duration);
+        public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration)
         {
-            _ = SwitchNative.Vibrate(deviceId, milliseconds);
+            int ms = (int)Math.Clamp(Math.Ceiling(duration.TotalMilliseconds), 0, 5000);
+            if (ms == 0) vibratingDevices.Remove(id);
+            if (!vibrate(id, ms, low, high)) return false;
+            if (ms > 0) vibratingDevices.Add(id);
+            return true;
         }
 
         // Call after App.Tick so modifier state and the focused text field are current.
@@ -182,11 +173,8 @@ namespace WindEngine.Platforms.Switch
             pendingText.Clear();
             pendingKeyRepeats.Clear();
             repeatKey = 0;
-            if (vibrating)
-            {
-                vibrate(vibrationDevice, 0);
-                vibrating = false;
-            }
+            foreach (int id in vibratingDevices) vibrate(id, 0, 0, 0);
+            vibratingDevices.Clear();
         }
 
         internal void UpdateAdditional(int slot, SwitchNative.InputSnapshot snapshot, bool active)
@@ -251,11 +239,7 @@ namespace WindEngine.Platforms.Switch
             UpdateKeyboard(snapshot, accept);
             UpdatePointer(snapshot, accept, mouseActivity, wheelDelta, horizontalDelta);
             gamepad = accept && snapshot.Connected != 0 ? ReadGamePad(snapshot) : default;
-            if (vibrating && (!gamepad.IsConnected || gamepad.DeviceId != vibrationDevice))
-            {
-                vibrate(vibrationDevice, 0);
-                vibrating = false;
-            }
+
         }
 
         private void UpdatePointer(SwitchNative.InputSnapshot snapshot, bool accept, bool mouseActivity, int wheelDelta, int horizontalDelta)

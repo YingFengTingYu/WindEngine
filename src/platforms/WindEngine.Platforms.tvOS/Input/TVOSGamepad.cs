@@ -41,7 +41,6 @@ namespace WindEngine.Platforms.tvOS
 
             if (controllerHandle != selected.Handle)
             {
-                StopVibration();
                 controllerHandle = selected.Handle;
                 generation = GetDeviceId(selected.Handle);
             }
@@ -63,6 +62,12 @@ namespace WindEngine.Platforms.tvOS
         public InputGamePadFrame GetGamePads()
         {
             GCController[] controllers = GCController.Controllers;
+            foreach (var entry in deviceIds)
+            {
+                bool connected = false;
+                foreach (var pad in controllers) if (pad.Handle == entry.Key) { connected = true; break; }
+                if (!connected) { haptics.Stop(entry.Key); deviceIds.Remove(entry.Key); }
+            }
             InputGamePadFrame frame = default;
             frame[0] = GetState(controllers);
             int count = 1;

@@ -7,6 +7,22 @@ namespace WindEngine.Platforms.Web
         internal System.Numerics.Vector3? Gravity { get; set; }
         public System.Numerics.Vector3? GetGravity() => Gravity;
         private readonly Action<int, int> setVibration;
+        internal Func<int, int, float, float, bool> SetMotors { get; init; }
+        internal Func<int, int> ReadCapabilities { get; init; }
+        public GamepadCapabilities GetGamepadCapabilities(InputGamePadState pad)
+        {
+            int bits = ReadCapabilities?.Invoke(pad.DeviceId) ?? -1;
+            return bits < 0 ? default : new(true, null, (GamepadRumble)(bits >> 20),
+                (InputGamePadButtons)(bits & 0xffff), (GamepadAxes)((bits >> 16) & 15));
+        }
+
+        public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration)
+        {
+            if (SetMotors != null) return SetMotors(id, (int)Math.Clamp(Math.Ceiling(duration.TotalMilliseconds), 0, 5000), low, high);
+            SetGamepadVibration(id, duration);
+            return true;
+        }
+
         public BrowserInputSource(Action<int, int> setVibration) => this.setVibration = setVibration;
         private readonly HashSet<KeyCode> pressedKeys = [];
         private readonly HashSet<KeyCode> syntheticPressedKeys = [];

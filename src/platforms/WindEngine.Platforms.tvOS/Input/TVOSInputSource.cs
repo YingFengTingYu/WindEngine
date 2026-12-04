@@ -96,6 +96,10 @@ namespace WindEngine.Platforms.tvOS
         }
 
         private static bool StickMoved(InputPoint current, InputPoint previous) => (Math.Abs(current.X) > 0.2f || Math.Abs(current.Y) > 0.2f) && (Math.Abs(current.X - previous.X) > 0.05f || Math.Abs(current.Y - previous.Y) > 0.05f);
+        public GamepadCapabilities GetGamepadCapabilities(InputGamePadState pad) => gamepad.GetCapabilities(pad.DeviceId);
+        public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration) =>
+            CanReadInput && gamepad.SetVibration(id, low, high, duration);
+
         public void SetGamepadVibration(int deviceId, TimeSpan duration)
         {
             if (CanReadInput)

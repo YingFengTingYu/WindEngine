@@ -23,6 +23,8 @@ namespace WindEngine.Platforms.Web
         void SetClipboardText(string text);
         int QueueAudioPcm(byte[] data, int frameCount);
         void FlushAudio();
+        bool SetGamepadMotors(int deviceId, int milliseconds, float low, float high);
+        int GetGamepadControls(int deviceId);
         void SetGamepadVibration(int deviceId, int milliseconds);
         bool AllocateTexture(int id, int width, int height);
         bool SupportsWebGPUAssetTexture(string encoding);

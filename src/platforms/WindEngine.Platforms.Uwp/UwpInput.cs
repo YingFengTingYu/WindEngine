@@ -140,6 +140,8 @@ namespace WindEngine.Platforms.Uwp
 
         public void Reset()
         {
+            foreach (var pad in Gamepad.Gamepads)
+                if (gamepadIds.TryGetValue(pad, out var device)) device.Motors.Dispose();
             ReleaseMouseCapture();
             touches.Clear();
             keys.Clear();
@@ -274,7 +276,7 @@ namespace WindEngine.Platforms.Uwp
 
         private InputGamePadState ReadGamepad(Gamepad gamepad)
         {
-            int id = gamepadIds.GetValue(gamepad, _ => new GamepadId(++nextGamepadId)).Value;
+            int id = gamepadIds.GetValue(gamepad, _ => new GamepadId(++nextGamepadId, gamepad)).Value;
             GamepadReading reading = gamepad.GetCurrentReading();
             GamepadButtons buttons = reading.Buttons;
             InputGamePadButtons mapped = InputGamePadButtons.None;
@@ -289,7 +291,28 @@ namespace WindEngine.Platforms.Uwp
             return new InputGamePadState(id, mapped, new InputPoint((float)reading.LeftThumbstickX, (float)reading.LeftThumbstickY), (float)reading.LeftTrigger, (float)reading.RightTrigger, new InputPoint((float)reading.RightThumbstickX, (float)reading.RightThumbstickY));
         }
 
-        private sealed record GamepadId(int Value);
+        private sealed class GamepadId(int value, Gamepad pad)
+        {
+            internal int Value => value;
+            internal readonly GamepadVibrationTimer Motors = new((_, low, high) =>
+            {
+                try { pad.Vibration = new GamepadVibration { LeftMotor = low, RightMotor = high }; return true; }
+                catch (Exception) { return false; }
+            });
+        }
+
+        public bool SupportsGamepadVibration => true;
+        public GamepadCapabilities GetGamepadCapabilities(InputGamePadState pad) =>
+            new(pad.IsConnected, null, GamepadRumble.DualMotor, (InputGamePadButtons)0xf3ff, GamepadAxes.All);
+
+        public void SetGamepadVibration(int id, TimeSpan duration) => SetGamepadVibration(id, 0.5f, 0.5f, duration);
+        public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration)
+        {
+            foreach (var pad in Gamepad.Gamepads)
+                if (gamepadIds.TryGetValue(pad, out var device) && device.Value == id)
+                    return device.Motors.SetVibration(id, low, high, duration);
+            return false;
+        }
         private static readonly (GamepadButtons, InputGamePadButtons)[] ButtonMapping = [(GamepadButtons.DPadUp, InputGamePadButtons.DPadUp), (GamepadButtons.DPadDown, InputGamePadButtons.DPadDown), (GamepadButtons.DPadLeft, InputGamePadButtons.DPadLeft), (GamepadButtons.DPadRight, InputGamePadButtons.DPadRight), (GamepadButtons.Menu, InputGamePadButtons.Start), (GamepadButtons.View, InputGamePadButtons.Back), (GamepadButtons.LeftThumbstick, InputGamePadButtons.LeftStick), (GamepadButtons.RightThumbstick, InputGamePadButtons.RightStick), (GamepadButtons.LeftShoulder, InputGamePadButtons.LeftShoulder), (GamepadButtons.RightShoulder, InputGamePadButtons.RightShoulder), (GamepadButtons.A, InputGamePadButtons.A), (GamepadButtons.B, InputGamePadButtons.B), (GamepadButtons.X, InputGamePadButtons.X), (GamepadButtons.Y, InputGamePadButtons.Y)];
     }
 }

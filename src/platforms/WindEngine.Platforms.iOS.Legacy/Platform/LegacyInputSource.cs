@@ -55,6 +55,7 @@ namespace WindEngine.Platforms.iOS.Legacy
 
         public InputGamePadState GetGamePadState() => LegacyGamepad.GetState();
         public InputGamePadPair GetGamePadPair() => LegacyGamepad.GetPair();
+        public GamepadCapabilities GetGamepadCapabilities(InputGamePadState pad) => LegacyGamepad.GetCapabilities(pad.DeviceId);
         public InputGamePadFrame GetGamePads() => LegacyGamepad.GetGamePads();
         public InputKeyboardState GetKeyboardState() => InputKeyboardState.Empty;
         public InputMouseState GetMouseState() => new InputMouseState(lastPointerPosition, InputButtonState.Released, InputButtonState.Released, 0);

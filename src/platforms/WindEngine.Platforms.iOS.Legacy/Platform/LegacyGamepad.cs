@@ -19,6 +19,10 @@ namespace WindEngine.Platforms.iOS.Legacy
         private static extern int WindLegacy_GetGamepadStateForPlayer(int player, out NativeState state);
         [DllImport("__Internal")]
         private static extern void WindLegacy_ResetGamepad();
+        [DllImport("__Internal")]
+        private static extern int WindLegacy_GetGamepadCapabilities(int deviceId, out InputGamePadButtons buttons, out GamepadAxes axes);
+        internal static GamepadCapabilities GetCapabilities(int id) =>
+            WindLegacy_GetGamepadCapabilities(id, out var buttons, out var axes) != 0 ? new(true, null, GamepadRumble.None, buttons, axes) : default;
         internal static InputGamePadPair GetPair() => new(ReadState(0), ReadState(1));
         internal static InputGamePadFrame GetGamePads()
         {

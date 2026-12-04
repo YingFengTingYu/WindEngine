@@ -122,6 +122,8 @@ export async function createBrowserHost({
             queueAudioPcm: surface.audio.queuePcm,
             flushAudio: surface.audio.flush,
             setGamepadVibration: gamepads.vibrate,
+            setGamepadMotors: gamepads.vibrate,
+            getGamepadControls: gamepads.capabilities,
             setClipboardText: surface.clipboard.setText,
             setTextInputEnabled: (enabled, text, anchor, caret, maxLength, x, y, width, height) =>
                 surface.setTextInputEnabled(enabled, {

@@ -7,6 +7,12 @@
 - (NSString *)productCategory;
 @end
 
+// Legacy SDK headers predate these optional selectors.
+@interface GCExtendedGamepad (WindOptionalThumbstickButtons)
+- (GCControllerButtonInput *)leftThumbstickButton;
+- (GCControllerButtonInput *)rightThumbstickButton;
+@end
+
 // Fixed-width fields keep this ABI identical on ARMv7 and ARM64.
 typedef struct
 {
@@ -176,4 +182,26 @@ int32_t WindLegacy_GetGamepadStateForPlayer(int32_t slot, LegacyGamepadState *st
         pauseWasReported[slot] = reportPause;
         return 1;
     }
+}
+
+int WindLegacy_GetGamepadCapabilities(int deviceId, uint32_t *buttons, int *axes)
+{
+    for (int i = 0; i < 4; i++)
+    {
+        GCController *pad = selectedControllers[i];
+        if (!pad) continue;
+        NSValue *key = [NSValue valueWithNonretainedObject:pad];
+        if ([[deviceIds objectForKey:key] intValue] != deviceId) continue;
+        *buttons = 0xf31f; // face buttons, shoulders, d-pad and pause
+        *axes = 0;
+        GCExtendedGamepad *profile = pad.extendedGamepad;
+        if (profile)
+        {
+            *axes = 15;
+            if ([profile respondsToSelector:@selector(leftThumbstickButton)] && profile.leftThumbstickButton) *buttons |= 0x40;
+            if ([profile respondsToSelector:@selector(rightThumbstickButton)] && profile.rightThumbstickButton) *buttons |= 0x80;
+        }
+        return 1;
+    }
+    return 0;
 }

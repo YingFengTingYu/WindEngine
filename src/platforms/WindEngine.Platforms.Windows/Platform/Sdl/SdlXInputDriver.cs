@@ -108,7 +108,7 @@ namespace WindEngine.Platforms.Windows
 
                 if (present)
                 {
-                    this.devices.Add(slot, new Device(this, slot, capabilities.Subtype));
+                    this.devices.Add(slot, new Device(this, slot, capabilities));
                     changed = true;
                 }
             }
@@ -144,11 +144,19 @@ namespace WindEngine.Platforms.Windows
             internal override int Priority => 0;
             public override bool SupportsRumble => this.canRumble;
 
-            internal Device(SdlXInputDriver driver, uint slot, byte subtype)
+            internal override InputGamePadButtons? SupportedButtons { get; }
+            internal override GamepadAxes? SupportedAxes { get; }
+
+            internal Device(SdlXInputDriver driver, uint slot, Capabilities caps)
             {
                 this.driver = driver;
                 this.slot = slot;
-                Subtype = subtype;
+                Subtype = caps.Subtype;
+                SupportedButtons = (InputGamePadButtons)(caps.Gamepad.Buttons & 0xf3ff);
+                var input = caps.Gamepad;
+                SupportedAxes = ((input.LX | input.LY) != 0 ? GamepadAxes.LeftStick : 0) |
+                    ((input.RX | input.RY) != 0 ? GamepadAxes.RightStick : 0) |
+                    (input.LT != 0 ? GamepadAxes.LeftTrigger : 0) | (input.RT != 0 ? GamepadAxes.RightTrigger : 0);
                 Vibration stop = default;
                 this.canRumble = ((delegate* unmanaged[Stdcall]<uint, Vibration*, uint>)driver.setState)(slot, &stop) == 0;
             }

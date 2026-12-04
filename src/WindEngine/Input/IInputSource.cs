@@ -32,6 +32,16 @@ namespace WindEngine
         {
         }
 
+        GamepadCapabilities GetGamepadCapabilities(InputGamePadState state) =>
+            new(state.IsConnected, null, SupportsGamepadVibration && !state.IsKeyboard ? GamepadRumble.SingleChannel : GamepadRumble.None);
+
+        bool SetGamepadVibration(int deviceId, float leftMotor, float rightMotor, TimeSpan duration)
+        {
+            if (!SupportsGamepadVibration) return false;
+            SetGamepadVibration(deviceId, leftMotor == 0 && rightMotor == 0 ? TimeSpan.Zero : duration);
+            return true;
+        }
+
         InputKeyboardState GetKeyboardState();
         InputMouseState GetMouseState();
         // 支持时，键盘和指针只通过统一队列分发；快照仍供手柄模拟及静止触点使用。

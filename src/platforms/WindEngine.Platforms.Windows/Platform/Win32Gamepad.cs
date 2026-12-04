@@ -15,6 +15,8 @@ namespace WindEngine.Platforms.Windows
         {
         }
 
+        bool SetVibration(int id, float low, float high, TimeSpan duration) => false;
+
         void StopVibration()
         {
         }
@@ -98,6 +100,22 @@ namespace WindEngine.Platforms.Windows
             {
                 this.backend?.SetVibration(deviceId, duration);
             }
+        }
+
+        public bool SetVibration(int id, float low, float high, TimeSpan duration) =>
+            !disposed && (duration <= TimeSpan.Zero || ready && active && !mappingNeedsNeutral) &&
+            backend?.SetVibration(id, low, high, duration) == true;
+
+        public GamepadCapabilities GetCapabilities(InputGamePadState state)
+        {
+            var devices = backend?.GetSnapshots() ?? default;
+            for (int i = 0; i < InputGamePadFrame.Capacity; i++)
+            {
+                var entry = devices[i];
+                if (entry.State.IsConnected && entry.State.DeviceId == state.DeviceId)
+                    return new(true, entry.Name, entry.SupportsRumble ? GamepadRumble.DualMotor : GamepadRumble.None, entry.Buttons, entry.Axes);
+            }
+            return default;
         }
 
         public InputGamePadState GetState() => GetPair().Primary;

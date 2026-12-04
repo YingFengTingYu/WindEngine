@@ -15,10 +15,8 @@ static HidSixAxisSensorHandle handheld_motion;
 static bool handheld_motion_started;
 static Mutex vibration_mutex;
 static Thread vibration_thread;
-static bool vibration_thread_started, vibration_exit, input_active;
-static int current_device = -1;
-static u32 current_style;
-static u64 vibration_deadline, vibration_revision, previous_mouse_sample;
+static bool vibration_thread_started, vibration_exit;
+static u64 previous_mouse_sample;
 static u32 mouse_wheel_value;
 static u32 mouse_horizontal_wheel_value;
 static bool mouse_sample_initialized;
@@ -40,46 +38,18 @@ typedef struct
     int device_id;
     u32 style;
     u64 deadline, revision;
-    bool active, exit;
+    float low, high;
+    bool active;
 } VibrationRequest;
 
-// 共享锁只保护请求；震动句柄及所有 HID 输出均由后台线程独占。
-static VibrationRequest read_vibration_request(void)
-{
-    mutexLock(&vibration_mutex);
-    VibrationRequest request = {.device_id = current_device,
-                                .style = current_style,
-                                .deadline = vibration_deadline,
-                                .revision = vibration_revision,
-                                .active = input_active,
-                                .exit = vibration_exit};
-    mutexUnlock(&vibration_mutex);
-    return request;
-}
+static VibrationRequest requests[4];
 
-static void cancel_vibration_request(u64 revision)
-{
-    mutexLock(&vibration_mutex);
-    if (vibration_revision == revision && vibration_deadline)
-    {
-        vibration_deadline = 0;
-        vibration_revision++;
-    }
-    mutexUnlock(&vibration_mutex);
-}
-
-static bool vibration_request_is_current(const VibrationRequest *request)
+static bool vibration_request_is_current(int slot, const VibrationRequest *request)
 {
     bool focused = appletGetFocusState() == AppletFocusState_InFocus;
     mutexLock(&vibration_mutex);
-    if (vibration_revision == request->revision && vibration_deadline &&
-        (!focused || vibration_deadline <= armGetSystemTick()))
-    {
-        vibration_deadline = 0;
-        vibration_revision++;
-    }
-    bool current = !vibration_exit && input_active && focused && vibration_revision == request->revision &&
-                   vibration_deadline > armGetSystemTick();
+    bool current = !vibration_exit && focused && requests[slot].active &&
+        requests[slot].revision == request->revision && requests[slot].deadline > armGetSystemTick();
     mutexUnlock(&vibration_mutex);
     return current;
 }
@@ -102,77 +72,70 @@ static void stop_vibration(HidVibrationDeviceHandle *handles, int count, bool *r
     }
 }
 
+typedef struct
+{
+    HidVibrationDeviceHandle handles[2];
+    int count, device_id;
+    u32 style;
+    u64 revision;
+    bool running;
+} MotorOutput;
+
+static void update_motors(int slot, MotorOutput *output, const VibrationRequest *request)
+{
+    if (!request->active || !request->deadline || !vibration_request_is_current(slot, request))
+    {
+        stop_vibration(output->handles, output->count, &output->running);
+        return;
+    }
+    if (output->revision == request->revision) return;
+    output->revision = request->revision;
+    if (output->device_id != request->device_id || output->style != request->style || !output->count)
+    {
+        stop_vibration(output->handles, output->count, &output->running);
+        output->device_id = request->device_id;
+        output->style = request->style;
+        int count = request->style & (HidNpadStyleTag_NpadJoyLeft | HidNpadStyleTag_NpadJoyRight) ? 1 : 2;
+        Result result = hidInitializeVibrationDevices(output->handles, count, (HidNpadIdType)request->device_id,
+                                                     (HidNpadStyleTag)request->style);
+        output->count = R_SUCCEEDED(result) ? count : 0;
+        if (R_FAILED(result)) { log_result("vibration.init.error", result); return; }
+    }
+    for (int i = 0; i < output->count; i++)
+    {
+        if (!vibration_request_is_current(slot, request)) break;
+        float strength = output->count == 1 ? (request->low > request->high ? request->low : request->high)
+                                            : (i == 0 ? request->low : request->high);
+        HidVibrationValue value = {strength, 160.0f, strength, 320.0f};
+        output->running = true;
+        Result result = hidSendVibrationValue(output->handles[i], &value);
+        if (R_FAILED(result))
+        {
+            log_result("vibration.error", result);
+            stop_vibration(output->handles, output->count, &output->running);
+            break;
+        }
+    }
+}
+
 static void vibration_worker(void *argument)
 {
     (void)argument;
-    HidVibrationDeviceHandle handles[2] = {0};
-    int handle_count = 0, handle_device = -1;
-    u32 handle_style = 0;
-    u64 applied_revision = 0;
-    bool running = false;
+    MotorOutput outputs[4] = {0};
     for (;;)
     {
-        VibrationRequest request = read_vibration_request();
-        bool wanted = !request.exit && request.active && request.device_id >= 0 &&
-                      request.deadline > armGetSystemTick() && appletGetFocusState() == AppletFocusState_InFocus;
-        if (!wanted)
+        VibrationRequest snapshot[4];
+        mutexLock(&vibration_mutex);
+        memcpy(snapshot, requests, sizeof(snapshot));
+        bool exit = vibration_exit;
+        mutexUnlock(&vibration_mutex);
+        for (int i = 0; i < 4; i++)
         {
-            cancel_vibration_request(request.revision);
+            if (exit) stop_vibration(outputs[i].handles, outputs[i].count, &outputs[i].running);
+            else update_motors(i, &outputs[i], &snapshot[i]);
         }
-        if (!wanted || applied_revision != request.revision)
-        {
-            stop_vibration(handles, handle_count, &running);
-        }
-        if (request.exit)
-        {
-            return;
-        }
-
-        if (wanted && applied_revision != request.revision && vibration_request_is_current(&request))
-        {
-            if (handle_device != request.device_id || handle_style != request.style)
-            {
-                handle_count = 0;
-                handle_device = request.device_id;
-                handle_style = request.style;
-            }
-            Result result = 0;
-            if (!handle_count)
-            {
-                int count = request.style & (HidNpadStyleTag_NpadJoyLeft | HidNpadStyleTag_NpadJoyRight) ? 1 : 2;
-                result = hidInitializeVibrationDevices(handles, count, (HidNpadIdType)request.device_id,
-                                                       (HidNpadStyleTag)request.style);
-                if (R_SUCCEEDED(result))
-                {
-                    handle_count = count;
-                }
-            }
-            const HidVibrationValue value = {0.3f, 160.0f, 0.3f, 320.0f};
-            // 初始化或上一只马达的 IPC 可能很慢；每次输出前重新核对代次、焦点和截止时间。
-            for (int i = 0; R_SUCCEEDED(result) && i < handle_count; i++)
-            {
-                if (!vibration_request_is_current(&request))
-                {
-                    break;
-                }
-                running = true; // 失败也可能已发送部分数据，仍需尝试停止。
-                result = hidSendVibrationValue(handles[i], &value);
-            }
-            if (R_FAILED(result) || !vibration_request_is_current(&request))
-            {
-                if (R_FAILED(result))
-                {
-                    log_result("vibration.error", result);
-                }
-                cancel_vibration_request(request.revision);
-                stop_vibration(handles, handle_count, &running);
-            }
-            else
-            {
-                applied_revision = request.revision;
-            }
-        }
-        svcSleepThread(10000000); // A blocked renderer or system applet cannot prolong the effect.
+        if (exit) return;
+        svcSleepThread(10000000);
     }
 }
 
@@ -206,17 +169,18 @@ void wind_nx_input_init(void)
     log_result("vibration.worker.init", result);
 }
 
-static void update_vibration_device(int device_id, u32 style, bool active)
+static void update_vibration_device(int slot, int device_id, u32 style, bool active)
 {
     mutexLock(&vibration_mutex);
-    if (input_active != active || current_device != device_id || current_style != style)
+    VibrationRequest *request = &requests[slot];
+    if (request->active != active || request->device_id != device_id || request->style != style)
     {
-        vibration_deadline = 0;
-        vibration_revision++;
+        request->deadline = 0;
+        request->revision++;
     }
-    input_active = active;
-    current_device = device_id;
-    current_style = style;
+    request->active = active;
+    request->device_id = device_id;
+    request->style = style;
     mutexUnlock(&vibration_mutex);
 }
 
@@ -269,7 +233,7 @@ void wind_nx_input_poll(WindInputSnapshot *state, int active)
     int connected = padIsConnected(pad);
     int device_id = pad == &handheld_pad ? HidNpadIdType_Handheld : HidNpadIdType_No1;
     u32 style = connected ? padGetStyleSet(pad) : 0;
-    update_vibration_device(connected ? device_id : -1, style, active != 0);
+    update_vibration_device(0, connected ? device_id : -1, style, active != 0);
     poll_mouse(state, active != 0);
     if (!active)
     {
@@ -324,7 +288,9 @@ void wind_nx_input_poll_additional(WindInputSnapshot *state, int active, int slo
     if (slot < 1 || slot > 3) return;
     PadState *pad = &additional_pads[slot - 1];
     padUpdate(pad);
-    if (!active || !padIsConnected(pad))
+    bool connected = padIsConnected(pad);
+    update_vibration_device(slot, HidNpadIdType_No1 + slot, connected ? padGetStyleSet(pad) : 0, active && connected);
+    if (!active || !connected)
     {
         return;
     }
@@ -376,30 +342,40 @@ void wind_nx_input_reset(void)
 {
     wind_nx_stop_device_gravity();
     mutexLock(&vibration_mutex);
-    input_active = false;
-    vibration_deadline = 0;
-    vibration_revision++;
+    for (int i = 0; i < 4; i++)
+    {
+        requests[i].active = false;
+        requests[i].deadline = 0;
+        requests[i].revision++;
+    }
     mutexUnlock(&vibration_mutex);
     // The next sample establishes a baseline instead of replaying wheel events from an applet.
     mouse_sample_initialized = false;
 }
 
-uint32_t wind_nx_vibrate(int device_id, int milliseconds)
+uint32_t wind_nx_set_motors(int device_id, int milliseconds, float low, float high)
 {
-    if (milliseconds > 5000)
-    {
-        milliseconds = 5000;
-    }
+    if (milliseconds > 5000) milliseconds = 5000;
+    bool found = false;
     mutexLock(&vibration_mutex);
-    if (device_id == current_device && vibration_thread_started && !vibration_exit)
+    for (int i = 0; i < 4 && vibration_thread_started && !vibration_exit; i++)
     {
-        vibration_deadline =
-            milliseconds > 0 && input_active ? armGetSystemTick() + armNsToTicks((u64)milliseconds * 1000000) : 0;
-        vibration_revision++;
+        VibrationRequest *request = &requests[i];
+        if (request->device_id != device_id || !request->active || !request->style) continue;
+        request->deadline = milliseconds > 0 ? armGetSystemTick() + armNsToTicks((u64)milliseconds * 1000000) : 0;
+        request->low = low;
+        request->high = high;
+        request->revision++;
+        found = true;
+        break;
     }
     mutexUnlock(&vibration_mutex);
-    // 保留 ABI；成功只代表请求处理完成，实际设备错误由后台线程记录。
-    return 0;
+    return found ? 0 : 1;
+}
+
+uint32_t wind_nx_vibrate(int device_id, int milliseconds)
+{
+    return wind_nx_set_motors(device_id, milliseconds, 0.3f, 0.3f);
 }
 
 void wind_nx_input_exit(void)

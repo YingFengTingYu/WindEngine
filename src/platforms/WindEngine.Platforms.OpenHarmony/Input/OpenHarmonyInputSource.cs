@@ -80,6 +80,7 @@ namespace WindEngine.Platforms.OpenHarmony
 
         public void DisposeGamepad() => gamepad.Dispose();
         public InputGamePadPair GetGamePadPair() => gamepad.GetPair();
+        public GamepadCapabilities GetGamepadCapabilities(InputGamePadState pad) => gamepad.GetCapabilities(pad.DeviceId);
         public InputGamePadFrame GetGamePads() => gamepad.GetGamePads();
         public InputKeyboardState GetKeyboardState()
         {

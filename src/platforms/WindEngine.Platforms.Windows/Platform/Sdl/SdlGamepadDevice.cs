@@ -8,6 +8,7 @@ namespace WindEngine.Platforms.Windows
     // C# 改写，来源与许可见 Windows手柄输入.md 和 licenses/components/SDL-Input。
     internal abstract class SdlGamepadDevice : IWindowsHidGamepad, IWindowsHidRumble
     {
+        internal WindowsHidVibration Vibration { get; } = new();
         private static int nextInstance;
         internal int InstanceId { get; private set; } = Interlocked.Increment(ref nextInstance);
         internal abstract string Key { get; }
@@ -16,6 +17,8 @@ namespace WindEngine.Platforms.Windows
         internal InputGamePadState State { get; private set; }
         internal bool Removed { get; private set; }
         internal virtual bool Disconnected => Removed;
+        internal virtual InputGamePadButtons? SupportedButtons => null;
+        internal virtual GamepadAxes? SupportedAxes => null;
         public virtual bool SupportsRumble => false;
         public virtual int RumbleRefreshMilliseconds => 0;
         internal virtual int Priority => 1;
@@ -59,5 +62,5 @@ namespace WindEngine.Platforms.Windows
         private SdlGamepadSnapshot first;
     }
 
-    internal readonly record struct SdlGamepadSnapshot(InputGamePadState State, string MappingKey, string Name, bool SupportsRumble);
+    internal readonly record struct SdlGamepadSnapshot(InputGamePadState State, string MappingKey, string Name, bool SupportsRumble, InputGamePadButtons? Buttons = null, GamepadAxes? Axes = null);
 }

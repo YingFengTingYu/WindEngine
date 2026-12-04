@@ -56,6 +56,8 @@ namespace WindEngine.Platforms.Android
         public System.Numerics.Vector3? GetGravity() => GravityInput?.Read();
         public bool SupportsGamepadVibration => true;
 
+        public GamepadCapabilities GetGamepadCapabilities(InputGamePadState pad) => AndroidGamepad.Describe(pad);
+        public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration) => gamepad.SetVibration(id, low, high, duration);
         public void SetGamepadVibration(int deviceId, TimeSpan duration)
         {
             gamepad.SetVibration(deviceId, duration);

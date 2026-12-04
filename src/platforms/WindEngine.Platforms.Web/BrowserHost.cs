@@ -54,7 +54,7 @@ namespace WindEngine.Platforms.Web
 
             BackBufferWidth = Options.Width;
             BackBufferHeight = Options.Height;
-            this.input = new(bridge.SetGamepadVibration);
+            this.input = new(bridge.SetGamepadVibration) { SetMotors = bridge.SetGamepadMotors, ReadCapabilities = bridge.GetGamepadControls };
             this.textInput = new((enabled, state) => bridge.SetTextInputEnabled(enabled, state.Text, state.SelectionAnchor, state.SelectionCaret, state.MaxLength, state.CaretRectangle.X, state.CaretRectangle.Y, state.CaretRectangle.Width, state.CaretRectangle.Height), bridge.SetClipboardText);
             try
             {

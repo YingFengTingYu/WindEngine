@@ -10,81 +10,17 @@ namespace WindEngine.Platforms.iOS
         private int generation;
         private int nextDeviceId;
         private readonly System.Collections.Generic.Dictionary<IntPtr, int> deviceIds = new();
-        private CHHapticEngine? hapticEngine;
-        private ICHHapticPatternPlayer? hapticPlayer;
-        public void SetVibration(int deviceId, TimeSpan duration)
+        private readonly AppleGamepadHaptics haptics = new();
+        private GCController Find(int id)
         {
-            if (deviceId != generation)
-            {
-                return;
-            }
-
-            if (duration <= TimeSpan.Zero)
-            {
-                StopVibration();
-                return;
-            }
-
-            if (!OperatingSystem.IsIOSVersionAtLeast(14))
-            {
-                return;
-            }
-
-            try
-            {
-                if (hapticEngine == null)
-                {
-                    foreach (GCController controller in GCController.Controllers)
-                    {
-                        if (controller.Handle == controllerHandle && controller.Haptics?.SupportedLocalities.Count > 0)
-                        {
-                            hapticEngine = controller.Haptics.CreateEngine(GCHapticsLocality.Default) as CHHapticEngine;
-                            break;
-                        }
-                    }
-                }
-
-                if (hapticEngine == null)
-                {
-                    return;
-                }
-
-                hapticEngine.PlaysHapticsOnly = true;
-                hapticEngine.AutoShutdownEnabled = true;
-                if (!hapticEngine.Start(out _))
-                {
-                    StopVibration();
-                    return;
-                }
-
-                hapticPlayer?.Stop(0, out _);
-                hapticPlayer?.Dispose();
-                hapticPlayer = null;
-                using CHHapticEventParameter intensity = new(CHHapticEventParameterId.HapticIntensity, 0.5f);
-                using CHHapticEvent pulse = new(CHHapticEventType.HapticContinuous, [intensity], 0, Math.Clamp(duration.TotalSeconds, 0.001, 5));
-                using CHHapticPattern pattern = new([pulse], Array.Empty<CHHapticDynamicParameter>(), out _);
-                hapticPlayer = hapticEngine.CreatePlayer(pattern, out _);
-                if (hapticPlayer?.Start(0, out _) != true)
-                {
-                    StopVibration();
-                }
-            }
-            catch (Exception ex)
-            {
-                StopVibration();
-                System.Diagnostics.Trace.WriteLine($"Gamepad vibration failed: {ex.Message}");
-            }
+            foreach (var pad in GCController.Controllers)
+                if (deviceIds.TryGetValue(pad.Handle, out int found) && found == id) return pad;
+            return null;
         }
-
-        private void StopVibration()
-        {
-            hapticPlayer?.Stop(0, out _);
-            hapticPlayer?.Dispose();
-            hapticPlayer = null;
-            hapticEngine?.Stop(completionHandler: null);
-            hapticEngine?.Dispose();
-            hapticEngine = null;
-        }
+        public GamepadCapabilities GetCapabilities(int id) => AppleGamepadHaptics.Describe(Find(id));
+        public bool SetVibration(int id, float low, float high, TimeSpan duration) => haptics.Play(Find(id), low, high, duration);
+        public void SetVibration(int id, TimeSpan duration) => SetVibration(id, 0.5f, 0.5f, duration);
+        public void StopVibration() => haptics.Clear();
 
         public InputGamePadState GetState() => GetState(GCController.Controllers);
 
@@ -118,7 +54,6 @@ namespace WindEngine.Platforms.iOS
 
             if (controllerHandle != selected.Handle)
             {
-                StopVibration();
                 controllerHandle = selected.Handle;
                 generation = GetDeviceId(selected.Handle);
             }
@@ -140,6 +75,12 @@ namespace WindEngine.Platforms.iOS
         public InputGamePadFrame GetGamePads()
         {
             GCController[] controllers = GCController.Controllers;
+            foreach (var entry in deviceIds)
+            {
+                bool connected = false;
+                foreach (var pad in controllers) if (pad.Handle == entry.Key) { connected = true; break; }
+                if (!connected) { haptics.Stop(entry.Key); deviceIds.Remove(entry.Key); }
+            }
             InputGamePadFrame frame = default;
             frame[0] = GetState(controllers);
             int count = 1;

@@ -67,6 +67,9 @@ namespace WindEngine.Platforms.Windows
         }
         public bool SupportsGamepadVibration => this.gamepad.SupportsVibration;
 
+        public GamepadCapabilities GetGamepadCapabilities(InputGamePadState state) => gamepad.GetCapabilities(state);
+        public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration) => gamepad.SetVibration(id, low, high, duration);
+
         public void SetGamepadVibration(int deviceId, TimeSpan duration)
         {
             this.gamepad.SetVibration(deviceId, duration);

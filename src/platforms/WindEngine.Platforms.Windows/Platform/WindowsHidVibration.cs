@@ -17,12 +17,13 @@ namespace WindEngine.Platforms.Windows
         private readonly object gate = new();
         private int requestedId = -1;
         private long deadline;
+        private ushort low, high, sentLow, sentHigh;
         private IWindowsHidGamepad owner;
         private int ownerId;
         private long nextRefresh;
         internal bool IsRunning { get; private set; }
 
-        internal void Request(int id, TimeSpan duration, long now)
+        internal void Request(int id, TimeSpan duration, long now, ushort low = 32767, ushort high = 32767)
         {
             lock (this.gate)
             {
@@ -36,6 +37,8 @@ namespace WindEngine.Platforms.Windows
                     return;
                 }
 
+                this.low = low;
+                this.high = high;
                 this.requestedId = id;
                 this.deadline = now + (long)Math.Clamp(Math.Ceiling(duration.TotalMilliseconds), 1, 5000);
             }
@@ -71,8 +74,11 @@ namespace WindEngine.Platforms.Windows
             }
 
             bool wanted;
+            ushort requestedLow, requestedHigh;
             lock (this.gate)
             {
+                requestedLow = this.low;
+                requestedHigh = this.high;
                 wanted = activeAndConnected && this.requestedId == id && now < this.deadline;
             }
 
@@ -88,12 +94,14 @@ namespace WindEngine.Platforms.Windows
             }
 
             IWindowsHidRumble output = (IWindowsHidRumble)this.owner;
-            if (!IsRunning || (output.RumbleRefreshMilliseconds > 0 && now >= this.nextRefresh))
+            if (!IsRunning || sentLow != requestedLow || sentHigh != requestedHigh || (output.RumbleRefreshMilliseconds > 0 && now >= this.nextRefresh))
             {
                 // 写入失败也可能已发送部分数据，因此仍尝试发停止包，不让输出错误关闭输入。
                 IsRunning = true;
                 long started = Environment.TickCount64;
-                if (!Send(output, 32767, 32767))
+                sentLow = requestedLow;
+                sentHigh = requestedHigh;
+                if (!Send(output, requestedLow, requestedHigh))
                 {
                     Cancel();
                     StopOutput();

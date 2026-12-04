@@ -120,6 +120,53 @@ internal static class EngineCompletionTests
         Check(!gestures.TryRead(out _), "No tap, hold or flick after cancellation or pinch release.");
     }
 
+    public static void PlayerGamepads()
+    {
+        using TestApp app = new(new SoftwareGraphicsDriver(new TestHost()));
+        app.Initialize();
+        var source = new PlayerInput();
+        using InputDispatcher input = new(source, app.UI);
+        var first = new InputGamePadState(11, InputGamePadButtons.LeftStick, new(0.15f, 0.1f), rightStick: new(0.6f, 0));
+        var other = new InputGamePadState(22, InputGamePadButtons.RightStick, default);
+        source.Pads[0] = first;
+        source.Pads[1] = other;
+        input.Poll(TimeSpan.Zero);
+        var filtered = input.GetGamepad(0, new(GamepadDeadZone.Circular, 0.2f), new(GamepadDeadZone.IndependentAxes, 0.2f));
+        Check(filtered.LeftStick == default && Math.Abs(filtered.RightStick.X - 0.5f) < 0.0001f, "The two sticks use independent dead zones.");
+        Check(input.Gamepads[0] == first && input.GetGamepad(0) == first, "Filtering must preserve the unfiltered snapshot.");
+        Check(input.GetGamepadCapabilities(1).Buttons == InputGamePadButtons.RightStick && !input.GetGamepadCapabilities(3).IsConnected,
+            "Capabilities should describe the requested player.");
+        Check(input.SetGamepadVibration(0, 0.25f, 0.75f, TimeSpan.FromSeconds(12)), "First pad should accept rumble.");
+        Check(input.SetGamepadVibration(1, 0, 1, TimeSpan.FromSeconds(1)), "A second player can vibrate concurrently.");
+        Check(source.Output[11] == (0.25f, 0.75f, TimeSpan.FromSeconds(5)) && source.Output[22].High == 1, "Independent motors and duration clamp.");
+        source.Pads = default;
+        source.Pads[0] = other;
+        input.Poll(TimeSpan.Zero);
+        Check(input.GetGamepad(1).DeviceId == 22 && source.Output[11].Duration == TimeSpan.Zero && source.Output[22].High == 1,
+            "Unplugging player one must preserve the other player's slot and running motors.");
+        input.Reset();
+        Check(source.Output[22].Duration == TimeSpan.Zero, "Reset must silence every playing pad.");
+    }
+
+    private sealed class PlayerInput : IInputSource
+    {
+        internal InputGamePadFrame Pads;
+        internal readonly Dictionary<int, (float Low, float High, TimeSpan Duration)> Output = new();
+        public int? MaximumTouchCount => 0;
+        public InputGamePadFrame GetGamePads() => Pads;
+        public InputGamePadState GetGamePadState() => Pads[0];
+        public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration)
+        {
+            Output[id] = (low, high, duration);
+            return true;
+        }
+        public GamepadCapabilities GetGamepadCapabilities(InputGamePadState pad) => new(true, "Test pad", GamepadRumble.DualMotor, pad.Buttons);
+        public InputKeyboardState GetKeyboardState() => InputKeyboardState.Empty;
+        public InputMouseState GetMouseState() => default;
+        public IReadOnlyList<InputTouch> GetTouchState() => Array.Empty<InputTouch>();
+        public void SetTouchDisplaySize(int width, int height) { }
+    }
+
     public static void Fonts()
     {
         using TestApp app = new(new SoftwareGraphicsDriver(new TestHost()));

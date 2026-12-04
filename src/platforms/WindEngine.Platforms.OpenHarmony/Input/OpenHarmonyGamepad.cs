@@ -22,6 +22,15 @@ namespace WindEngine.Platforms.OpenHarmony
         private int nextDeviceId;
         private bool initialized;
         private bool disposed;
+        public GamepadCapabilities GetCapabilities(int id)
+        {
+            lock (Gate)
+            {
+                foreach (var pad in devices.Values)
+                    if (pad.Id == id) return new(true, pad.Name, GamepadRumble.None);
+                return default;
+            }
+        }
         public InputGamePadState GetState()
         {
             lock (Gate)
@@ -292,7 +301,7 @@ namespace WindEngine.Platforms.OpenHarmony
                 if (connected)
                 {
                     string name = GetString("OH_GameDevice_DeviceInfo_GetName", info);
-                    devices.TryAdd(id, new PadState { Id = ++nextDeviceId, Type = GamepadButtonMapping.Classify(name), NintendoLayout = GamepadButtonMapping.IsNintendoLayout(name), JoyConSide = GamepadButtonMapping.GetJoyConSide(name) });
+                    devices.TryAdd(id, new PadState { Id = ++nextDeviceId, Name = name, Type = GamepadButtonMapping.Classify(name), NintendoLayout = GamepadButtonMapping.IsNintendoLayout(name), JoyConSide = GamepadButtonMapping.GetJoyConSide(name) });
                 }
                 else
                 {
@@ -445,6 +454,7 @@ namespace WindEngine.Platforms.OpenHarmony
         private sealed class PadState
         {
             internal int Id;
+            internal string Name;
             public InputGamePadType Type;
             public bool NintendoLayout;
             public int JoyConSide;

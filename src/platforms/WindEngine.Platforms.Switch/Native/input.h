@@ -23,4 +23,5 @@ void wind_nx_input_reset(void);
 void wind_nx_input_exit(void);
 int wind_nx_read_device_gravity(float *x, float *y, float *z, uint64_t *sampling_number);
 void wind_nx_stop_device_gravity(void);
+uint32_t wind_nx_set_motors(int device_id, int milliseconds, float low, float high);
 uint32_t wind_nx_vibrate(int device_id, int milliseconds);

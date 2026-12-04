@@ -12,7 +12,7 @@ namespace WindEngine.Platforms.Windows
     {
         private readonly object gate = new();
         private readonly AutoResetEvent wake = new(false);
-        private readonly WindowsHidVibration vibration = new();
+        private readonly SdlGamepadDevice[] reported = new SdlGamepadDevice[InputGamePadFrame.Capacity];
         private readonly nint window;
         private readonly SdlWindowsDiscovery discovery;
         private readonly Thread worker;
@@ -105,27 +105,27 @@ namespace WindEngine.Platforms.Windows
                 this.active = value;
                 this.generation++;
                 this.snapshots = default;
-                this.vibration.Cancel();
+                foreach (var pad in reported) pad?.Vibration.Cancel();
                 this.wake.Set();
             }
         }
 
-        public void SetVibration(int id, TimeSpan duration)
+        public void SetVibration(int id, TimeSpan duration) => SetVibration(id, 0.5f, 0.5f, duration);
+
+        public bool SetVibration(int id, float low, float high, TimeSpan duration)
         {
-            lock (this.gate)
+            lock (gate)
             {
-                if (this.disposed)
+                if (disposed || (duration > TimeSpan.Zero && !IsFresh)) return false;
+                for (int i = 0; i < reported.Length; i++)
                 {
-                    return;
+                    var pad = reported[i];
+                    if (pad == null || !snapshots[i].SupportsRumble || snapshots[i].State.DeviceId != id) continue;
+                    pad.Vibration.Request(id, duration, Environment.TickCount64, (ushort)(low * 65535), (ushort)(high * 65535));
+                    wake.Set();
+                    return true;
                 }
-
-                if (duration > TimeSpan.Zero && (!IsFresh || !this.snapshot.SupportsRumble || !this.snapshot.State.IsConnected || this.snapshot.State.DeviceId != id))
-                {
-                    return;
-                }
-
-                this.vibration.Request(id, duration, Environment.TickCount64);
-                this.wake.Set();
+                return false;
             }
         }
 
@@ -135,7 +135,7 @@ namespace WindEngine.Platforms.Windows
             {
                 if (!this.disposed)
                 {
-                    this.vibration.Cancel();
+                    foreach (var pad in reported) pad?.Vibration.Cancel();
                     this.wake.Set();
                 }
             }
@@ -149,7 +149,7 @@ namespace WindEngine.Platforms.Windows
                 {
                     this.disposed = true;
                     this.snapshots = default;
-                    this.vibration.Cancel();
+                    foreach (var pad in reported) pad?.Vibration.Cancel();
                     this.wake.Set();
                 }
             }
@@ -191,7 +191,7 @@ namespace WindEngine.Platforms.Windows
                     }
 
                     long now = Environment.TickCount64;
-                    this.vibration.Update(selected[0], selected[0]?.InstanceId ?? 0, foreground && selected[0]?.State.IsConnected == true, now);
+                    foreach (var pad in selected) pad?.Vibration.Update(pad, pad.InstanceId, foreground && pad.State.IsConnected, now);
                     (long nextWindows, long nextHid) = this.discovery.Read(now);
                     bool hidChanged = false;
                     if (hidRevision != nextHid)
@@ -287,18 +287,21 @@ namespace WindEngine.Platforms.Windows
                         }
                         if (selected[slot] is { } pad)
                         {
-                            result[slot] = new(pad.State, pad.MappingKey, pad.Name, pad.SupportsRumble);
+                            result[slot] = new(pad.State, pad.MappingKey, pad.Name, pad.SupportsRumble, pad.SupportedButtons, pad.SupportedAxes);
                             any = true;
                         }
                     }
+                    foreach (var old in reported)
+                        if (old != null && Array.IndexOf(selected, old) < 0) old.Vibration.Detach();
                     lock (this.gate)
                     {
+                        selected.CopyTo(reported, 0);
                         foreground = !this.disposed && this.active && readGeneration == this.generation;
                         this.snapshots = foreground ? result : default;
                         this.snapshotTime = Environment.TickCount64;
                     }
 
-                    this.vibration.Update(selected[0], selected[0]?.InstanceId ?? 0, foreground && selected[0]?.State.IsConnected == true, Environment.TickCount64);
+                    foreach (var pad in selected) pad?.Vibration.Update(pad, pad.InstanceId, foreground && pad.State.IsConnected, Environment.TickCount64);
                     this.wake.WaitOne(any ? 8 : 100);
                 }
             }
@@ -307,7 +310,7 @@ namespace WindEngine.Platforms.Windows
             }
             finally
             {
-                this.vibration.Detach();
+                foreach (var pad in reported) pad?.Vibration.Detach();
                 DisposeDriver(hid);
                 DisposeDriver(direct);
                 DisposeDriver(xinput);

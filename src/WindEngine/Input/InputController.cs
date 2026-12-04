@@ -58,6 +58,11 @@ namespace WindEngine
             this.inputSource.SetGamepadVibration(this.gamepadState.DeviceId, TimeSpan.FromMilliseconds(milliseconds));
         }
 
+        internal void ForgetReplacedVibration(int deviceId)
+        {
+            if (vibratingDeviceId == deviceId) vibratingDeviceId = null;
+        }
+
         public void StopGamepadVibration()
         {
             if (this.vibratingDeviceId.HasValue)

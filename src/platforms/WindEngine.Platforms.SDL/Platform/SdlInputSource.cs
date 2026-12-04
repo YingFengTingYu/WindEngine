@@ -61,17 +61,50 @@ namespace WindEngine.Platforms.SDL
         public System.Numerics.Vector3? GetGravity() => GravityInput?.Value;
         public bool SupportsGamepadVibration => true;
 
-        public void SetGamepadVibration(int deviceId, TimeSpan duration)
+        public void SetGamepadVibration(int deviceId, TimeSpan duration) => SetGamepadVibration(deviceId, 0.5f, 0.5f, duration);
+        public bool SetGamepadVibration(int deviceId, float low, float high, TimeSpan duration)
         {
-            if (controllerApi == null || !gameControllers.TryGetValue(deviceId, out nint handle))
-            {
-                return;
-            }
-
-            uint milliseconds = (uint)Math.Clamp(Math.Ceiling(duration.TotalMilliseconds), 0, 5000);
-            ushort strength = milliseconds > 0 ? (ushort)32767 : (ushort)0;
-            _ = controllerApi.GameControllerRumble((GameController*)handle, strength, strength, milliseconds);
+            if (controllerApi == null || !gameControllers.TryGetValue(deviceId, out nint handle)) return false;
+            uint ms = (uint)Math.Clamp(Math.Ceiling(duration.TotalMilliseconds), 0, 5000);
+            return controllerApi.GameControllerRumble((GameController*)handle,
+                ms == 0 ? (ushort)0 : (ushort)(low * 65535), ms == 0 ? (ushort)0 : (ushort)(high * 65535), ms) == 0;
         }
+
+        public GamepadCapabilities GetGamepadCapabilities(InputGamePadState state)
+        {
+            if (controllerApi == null || !gameControllers.TryGetValue(state.DeviceId, out nint handle)) return default;
+            var controller = (GameController*)handle;
+            InputGamePadButtons buttons = 0;
+            foreach (var (native, flag) in ButtonMap)
+                if (controllerApi.GameControllerHasButton(controller, native) == SdlBool.True) buttons |= flag;
+            GamepadAxes axes = 0;
+            if (Has(GameControllerAxis.Leftx) || Has(GameControllerAxis.Lefty)) axes |= GamepadAxes.LeftStick;
+            if (Has(GameControllerAxis.Rightx) || Has(GameControllerAxis.Righty)) axes |= GamepadAxes.RightStick;
+            if (Has(GameControllerAxis.Triggerleft)) axes |= GamepadAxes.LeftTrigger;
+            if (Has(GameControllerAxis.Triggerright)) axes |= GamepadAxes.RightTrigger;
+            return new(true, controllerApi.GameControllerNameS(controller),
+                controllerApi.GameControllerHasRumble(controller) == SdlBool.True ? GamepadRumble.DualMotor : GamepadRumble.None,
+                GamepadButtonMapping.FromPositions(buttons, state.Type is InputGamePadType.Switch or InputGamePadType.JoyConLeft or InputGamePadType.JoyConRight), axes);
+            bool Has(GameControllerAxis axis) => controllerApi.GameControllerHasAxis(controller, axis) == SdlBool.True;
+        }
+
+        private static readonly (GameControllerButton, InputGamePadButtons)[] ButtonMap =
+        [
+            (GameControllerButton.A, InputGamePadButtons.A),
+            (GameControllerButton.B, InputGamePadButtons.B),
+            (GameControllerButton.X, InputGamePadButtons.X),
+            (GameControllerButton.Y, InputGamePadButtons.Y),
+            (GameControllerButton.Start, InputGamePadButtons.Start),
+            (GameControllerButton.Back, InputGamePadButtons.Back),
+            (GameControllerButton.DpadUp, InputGamePadButtons.DPadUp),
+            (GameControllerButton.DpadDown, InputGamePadButtons.DPadDown),
+            (GameControllerButton.DpadLeft, InputGamePadButtons.DPadLeft),
+            (GameControllerButton.DpadRight, InputGamePadButtons.DPadRight),
+            (GameControllerButton.Leftstick, InputGamePadButtons.LeftStick),
+            (GameControllerButton.Rightstick, InputGamePadButtons.RightStick),
+            (GameControllerButton.Leftshoulder, InputGamePadButtons.LeftShoulder),
+            (GameControllerButton.Rightshoulder, InputGamePadButtons.RightShoulder),
+        ];
 
         public InputGamePadState GetGamePadState()
         {
@@ -313,20 +346,7 @@ namespace WindEngine.Platforms.SDL
         private InputGamePadState ReadController(int id, GameController* controller)
         {
             InputGamePadButtons buttons = InputGamePadButtons.None;
-            AddButton(GameControllerButton.A, InputGamePadButtons.A);
-            AddButton(GameControllerButton.B, InputGamePadButtons.B);
-            AddButton(GameControllerButton.X, InputGamePadButtons.X);
-            AddButton(GameControllerButton.Y, InputGamePadButtons.Y);
-            AddButton(GameControllerButton.Start, InputGamePadButtons.Start);
-            AddButton(GameControllerButton.Back, InputGamePadButtons.Back);
-            AddButton(GameControllerButton.DpadUp, InputGamePadButtons.DPadUp);
-            AddButton(GameControllerButton.DpadDown, InputGamePadButtons.DPadDown);
-            AddButton(GameControllerButton.DpadLeft, InputGamePadButtons.DPadLeft);
-            AddButton(GameControllerButton.DpadRight, InputGamePadButtons.DPadRight);
-            AddButton(GameControllerButton.Leftstick, InputGamePadButtons.LeftStick);
-            AddButton(GameControllerButton.Rightstick, InputGamePadButtons.RightStick);
-            AddButton(GameControllerButton.Leftshoulder, InputGamePadButtons.LeftShoulder);
-            AddButton(GameControllerButton.Rightshoulder, InputGamePadButtons.RightShoulder);
+            foreach (var (native, flag) in ButtonMap) AddButton(native, flag);
             GameControllerType type = controllerApi.GameControllerGetType(controller);
             bool nintendo = GamepadButtonMapping.IsNintendoLayout(controllerApi.GameControllerNameS(controller), controllerApi.GameControllerGetVendor(controller), controllerApi.GameControllerGetProduct(controller), type is GameControllerType.NintendoSwitchPro or GameControllerType.NintendoSwitchJoyconLeft or GameControllerType.NintendoSwitchJoyconRight or GameControllerType.NintendoSwitchJoyconPair);
             buttons = GamepadButtonMapping.FromPositions(buttons, nintendo);

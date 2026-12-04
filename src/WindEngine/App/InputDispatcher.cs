@@ -28,6 +28,46 @@ namespace WindEngine
         /// <summary>Currently pressed contacts in drawable coordinates. Updated as input events are dispatched.</summary>
         public IReadOnlyCollection<InputTouch> Touches => activeTouches.Values;
         public InputGamePadFrame Gamepads { get; private set; }
+        private readonly int?[] vibratingPlayers = new int?[InputGamePadFrame.Capacity];
+
+        public InputGamePadState GetGamepad(int player, StickDeadZone left = default, StickDeadZone right = default)
+        {
+            var pad = Gamepads[player];
+            return pad with { LeftStick = left.Apply(pad.LeftStick), RightStick = right.Apply(pad.RightStick) };
+        }
+
+        public GamepadCapabilities GetGamepadCapabilities(int player)
+        {
+            var pad = Gamepads[player];
+            return pad.IsConnected ? source.GetGamepadCapabilities(pad) : default;
+        }
+
+        /// <summary>Replace this player's effect. Motor strengths range from zero to one, with a maximum duration of five seconds.</summary>
+        public bool SetGamepadVibration(int player, float leftMotor, float rightMotor, TimeSpan duration)
+        {
+            if (!float.IsFinite(leftMotor) || leftMotor < 0 || leftMotor > 1) throw new ArgumentOutOfRangeException(nameof(leftMotor));
+            if (!float.IsFinite(rightMotor) || rightMotor < 0 || rightMotor > 1) throw new ArgumentOutOfRangeException(nameof(rightMotor));
+            var pad = Gamepads[player];
+            if (!pad.IsConnected || pad.IsKeyboard) return false;
+            bool stop = duration <= TimeSpan.Zero || (leftMotor == 0 && rightMotor == 0);
+            if (!stop && services.Registry.GetBool("input.vibration") == false) return false;
+            duration = stop ? TimeSpan.Zero : TimeSpan.FromMilliseconds(Math.Clamp(Math.Ceiling(duration.TotalMilliseconds), 1, 5000));
+            if (!source.SetGamepadVibration(pad.DeviceId, stop ? 0 : leftMotor, stop ? 0 : rightMotor, duration)) return false;
+            Controller.ForgetReplacedVibration(pad.DeviceId);
+            vibratingPlayers[player] = stop ? null : pad.DeviceId;
+            return true;
+        }
+
+        private void StopInactiveGamepads(bool enabled)
+        {
+            for (int i = 0; i < vibratingPlayers.Length; i++)
+            {
+                if (vibratingPlayers[i] is not int id || (enabled && Gamepads[i].IsConnected && Gamepads[i].DeviceId == id)) continue;
+                vibratingPlayers[i] = null;
+                source.SetGamepadVibration(id, 0, 0, TimeSpan.Zero);
+            }
+        }
+
         public event Action<InputGamePadFrame> GamepadsPolled;
         public event Action<InputEvent> EventReceived;
         public InputDispatcher(IInputSource source, UiManager ui, AppLoop loop = null)
@@ -86,11 +126,13 @@ namespace WindEngine
 
             InputGamePadFrame incoming = this.source.GetGamePads();
             Gamepads = InputGamePadFrame.AssignSlots(Gamepads, incoming);
+            bool vibrationEnabled = this.services.Registry.GetBool("input.vibration") ?? true;
+            StopInactiveGamepads(vibrationEnabled);
             GamepadsPolled?.Invoke(Gamepads);
             InputGamePadState gamepad = incoming[0];
             for (int slot = 1; !gamepad.IsConnected && slot < InputGamePadFrame.Capacity; slot++)
                 gamepad = incoming[slot];
-            Controller.UpdateGamepadVibration(gamepad, this.services.Registry.GetBool("input.vibration") ?? true);
+            Controller.UpdateGamepadVibration(gamepad, vibrationEnabled);
             this.ui.HandleGamepadState(gamepad, this.timeSeconds);
         }
 
@@ -258,6 +300,7 @@ namespace WindEngine
         public void Reset()
         {
             using AppLoop.Scope scope = loop?.Enter() ?? default;
+            StopInactiveGamepads(false);
             Gamepads = default;
             Gestures.Reset();
             activeTouches.Clear();

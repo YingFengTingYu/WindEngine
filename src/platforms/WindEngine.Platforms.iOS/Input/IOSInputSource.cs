@@ -68,6 +68,10 @@ namespace WindEngine.Platforms.iOS
         public int? MaximumTouchCount => null;
         public bool SupportsGamepadVibration => OperatingSystem.IsIOSVersionAtLeast(14);
 
+        public GamepadCapabilities GetGamepadCapabilities(InputGamePadState pad) => gamepad.GetCapabilities(pad.DeviceId);
+        public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration) =>
+            gamepad.SetVibration(id, low, high, duration);
+
         public void SetGamepadVibration(int deviceId, TimeSpan duration)
         {
             gamepad.SetVibration(deviceId, duration);

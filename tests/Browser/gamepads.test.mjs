@@ -21,3 +21,27 @@ test('four physical controllers retain distinct identities across a disconnect a
     devices[0] = null;
     assert.ok(poller.readFour()[0][0] > 0);
 });
+
+test('rumble follows each physical pad and preserves the other player on disconnect', () => {
+    const writes = [];
+    const pads = [0, 1].map(index => ({
+        index, id: 'Xbox', mapping: 'standard', connected: true, axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === 10 || i === 11 })),
+        vibrationActuator: {
+            playEffect: (_, { strongMagnitude, weakMagnitude }) => writes.push([index, strongMagnitude, weakMagnitude]),
+            reset: () => writes.push([index, 0, 0]),
+        },
+    }));
+    const poller = createGamepadPoller({ getGamepads: () => pads });
+    const [first, other] = poller.readFour();
+    assert.equal(first[1], 0xc0);
+    assert.equal(poller.capabilities(other[0]), 0x2ff3ff);
+    poller.vibrate(first[0], 1000, 0.2, 0.8);
+    poller.vibrate(other[0], 1000, 0.7, 0.3);
+    poller.disconnect(pads[0]);
+    pads[0] = null;
+    poller.readFour();
+    assert.deepEqual(writes, [[0, 0.2, 0.8], [1, 0.7, 0.3], [0, 0, 0]]);
+    poller.reset();
+    assert.deepEqual(writes.at(-1), [1, 0, 0]);
+});

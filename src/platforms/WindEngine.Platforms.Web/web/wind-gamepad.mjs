@@ -22,21 +22,20 @@ export function createGamepadPoller(navigatorSource, isFocused = () => true) {
         }
         return entry.value;
     };
-    let vibratingActuator = null;
-    let vibratingGeneration = -1;
+    const actuators = new Map();
     const disconnected = (out = new Array(9)) => { out.fill(0); out[0] = -1; return out; };
     function disconnect(pad) {
         if (!pad || deviceIds.get(pad.index)?.id !== pad.id) return;
+        stopVibration(deviceIds.get(pad.index).value);
         deviceIds.delete(pad.index);
         if (selectedIndex === pad.index && selectedId === pad.id) {
-            stopVibration();
             selectedPad = null;
             selectedIndex = -1;
             selectedId = '';
         }
     }
     const reset = () => {
-        stopVibration();
+        for (const id of actuators.keys()) stopVibration(id);
         selectedPad = null;
         devicesForPair.length = 0;
         deviceIds.clear();
@@ -44,10 +43,9 @@ export function createGamepadPoller(navigatorSource, isFocused = () => true) {
         selectedId = '';
     };
 
-    function stopVibration() {
-        const actuator = vibratingActuator;
-        vibratingActuator = null;
-        vibratingGeneration = -1;
+    function stopVibration(id) {
+        const actuator = actuators.get(id);
+        actuators.delete(id);
         try {
             if (typeof actuator?.reset === 'function') {
                 Promise.resolve(actuator.reset()).catch(() => {});
@@ -59,16 +57,31 @@ export function createGamepadPoller(navigatorSource, isFocused = () => true) {
         }
     }
 
-    function vibrate(deviceId, milliseconds) {
-        if (milliseconds <= 0) {
-            if (deviceId === vibratingGeneration) stopVibration();
-            return;
-        }
-        if (!isFocused() || deviceId !== generation || !selectedPad?.connected || !Number.isFinite(milliseconds))
-            return;
+    function findPad(id) {
+        return devicesForPair.find(pad => pad.connected && deviceIds.get(pad.index)?.value === id);
+    }
 
-        const actuator = selectedPad.vibrationActuator ?? selectedPad.hapticActuators?.[0];
-        if (!actuator) return;
+    function capabilities(id) {
+        const pad = findPad(id);
+        if (!pad) return -1;
+        const actuator = pad.vibrationActuator ?? pad.hapticActuators?.[0];
+        const mode = typeof actuator?.playEffect === 'function' ? 2 : typeof actuator?.pulse === 'function' ? 1 : 0;
+        let mask = 0;
+        for (const [index, flag] of buttonMapping) if (pad.buttons[index]) mask |= flag;
+        const axes = (pad.axes.length >= 2 ? 1 : 0) | (pad.axes.length >= 4 ? 2 : 0) |
+            (pad.buttons[6] ? 4 : 0) | (pad.buttons[7] ? 8 : 0);
+        return mask | (axes << 16) | (mode << 20);
+    }
+
+    function vibrate(deviceId, milliseconds, low = 0.5, high = 0.5) {
+        if (milliseconds <= 0) {
+            stopVibration(deviceId);
+            return true;
+        }
+        const pad = findPad(deviceId);
+        if (!isFocused() || !pad || !Number.isFinite(milliseconds)) return false;
+        const actuator = pad.vibrationActuator ?? pad.hapticActuators?.[0];
+        if (!actuator) return false;
         const duration = Math.max(1, Math.min(5000, Math.ceil(milliseconds)));
         try {
             let result;
@@ -76,19 +89,19 @@ export function createGamepadPoller(navigatorSource, isFocused = () => true) {
                 result = actuator.playEffect('dual-rumble', {
                     duration,
                     startDelay: 0,
-                    strongMagnitude: 0.5,
-                    weakMagnitude: 0.5,
+                    strongMagnitude: low,
+                    weakMagnitude: high,
                 });
             } else if (typeof actuator.pulse === 'function') {
-                result = actuator.pulse(0.5, duration);
+                result = actuator.pulse(Math.max(low, high), duration);
             } else {
-                return;
+                return false;
             }
-            vibratingActuator = actuator;
-            vibratingGeneration = generation;
+            actuators.set(deviceId, actuator);
             Promise.resolve(result).catch(() => {});
+            return true;
         } catch {
-            // 不支持该效果、权限限制和断连都不影响输入。
+            return false;
         }
     }
 
@@ -118,8 +131,10 @@ export function createGamepadPoller(navigatorSource, isFocused = () => true) {
         // Browser gamepad indices match their positions in getGamepads().
         for (const index of deviceIds.keys()) {
             const device = devices[index];
-            if (!device?.connected || device.mapping !== 'standard' || device.id !== deviceIds.get(index).id)
+            if (!device?.connected || device.mapping !== 'standard' || device.id !== deviceIds.get(index).id) {
+                stopVibration(deviceIds.get(index).value);
                 deviceIds.delete(index);
+            }
         }
         if (!pad) {
             pad = devicesForPair[0];
@@ -130,7 +145,6 @@ export function createGamepadPoller(navigatorSource, isFocused = () => true) {
 
             selectedIndex = pad.index;
             selectedId = pad.id;
-            stopVibration();
         }
         generation = getDeviceId(pad);
         selectedPad = pad;
@@ -177,7 +191,7 @@ export function createGamepadPoller(navigatorSource, isFocused = () => true) {
         return out;
     }
 
-    return { read, readPair, readFour, reset, disconnect, vibrate };
+    return { read, readPair, readFour, reset, disconnect, vibrate, capabilities };
 }
 
 function axis(value) { return Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0; }

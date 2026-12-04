@@ -7,27 +7,33 @@ namespace WindEngine
     public sealed class GamepadVibrationTimer : IDisposable
     {
         private readonly object gate = new();
-        private readonly Action<int, bool> setMotors;
+        private readonly Func<int, float, float, bool> setMotors;
         private Timer timer;
         private int? deviceId;
         private long endTime;
         public GamepadVibrationTimer(Action<int, bool> setMotors)
         {
-            this.setMotors = setMotors ?? throw new ArgumentNullException(nameof(setMotors));
+            ArgumentNullException.ThrowIfNull(setMotors);
+            this.setMotors = (id, low, high) => { setMotors(id, low > 0 || high > 0); return true; };
         }
 
-        public void SetVibration(int targetDeviceId, TimeSpan duration)
+        public GamepadVibrationTimer(Func<int, float, float, bool> setMotors) =>
+            this.setMotors = setMotors ?? throw new ArgumentNullException(nameof(setMotors));
+
+        public void SetVibration(int targetDeviceId, TimeSpan duration) => SetVibration(targetDeviceId, 0.5f, 0.5f, duration);
+
+        public bool SetVibration(int targetDeviceId, float low, float high, TimeSpan duration)
         {
             lock (this.gate)
             {
-                if (duration <= TimeSpan.Zero)
+                if (duration <= TimeSpan.Zero || (low == 0 && high == 0))
                 {
                     if (this.deviceId == targetDeviceId)
                     {
                         Stop();
                     }
 
-                    return;
+                    return true;
                 }
 
                 if (this.deviceId.HasValue && this.deviceId.Value != targetDeviceId)
@@ -38,9 +44,14 @@ namespace WindEngine
                 int milliseconds = (int)Math.Clamp(Math.Ceiling(duration.TotalMilliseconds), 1, 5000);
                 this.deviceId = targetDeviceId;
                 this.endTime = Environment.TickCount64 + milliseconds;
-                this.setMotors(targetDeviceId, true);
+                if (!this.setMotors(targetDeviceId, low, high))
+                {
+                    Stop();
+                    return false;
+                }
                 this.timer ??= new Timer(OnTimer, null, Timeout.Infinite, Timeout.Infinite);
                 this.timer.Change(milliseconds, Timeout.Infinite);
+                return true;
             }
         }
 
@@ -81,7 +92,7 @@ namespace WindEngine
             {
                 int stoppedDeviceId = this.deviceId.Value;
                 this.deviceId = null;
-                this.setMotors(stoppedDeviceId, false);
+                this.setMotors(stoppedDeviceId, 0, 0);
             }
         }
     }

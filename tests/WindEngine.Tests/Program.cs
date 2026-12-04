@@ -18,6 +18,7 @@ Run("Portable content views survive interrupted updates and concurrent reads", A
 Run("Android multiline paste followed immediately by another paste", AndroidImeTests.QueuedMultilinePastes);
 Run("Android repeated pastes, selection echoes and composing batches", AndroidImeTests.RepeatedPaste);
 Run("Middle-button drag outside, chorded release and two-axis wheel after focus reset", HostFeatureTests.MouseDraggingAndWheel);
+Run("Player capabilities, independent dead zones and simultaneous motors", EngineCompletionTests.PlayerGamepads);
 Run("Shared tap, double tap, hold, flick and two-contact pinch", EngineCompletionTests.TouchGestures);
 Run("Touch gestures survive mouse cancellation between Android contact edges", EngineCompletionTests.TouchAfterMouseCancel);
 Run("Input skips detached, hidden and disabled focus targets", UiFocusTests.InvalidFocus);

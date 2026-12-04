@@ -25,6 +25,7 @@ namespace WindEngine.Platforms.Windows
 
         public GameStorage Storage { get; }
         public WindowOptions Options { get; }
+        public WindowsWindowAppearance WindowAppearance { get; private set; }
         public FramePacingOptions FramePacing { get; }
         public bool VerticalSync => FramePacing.VerticalSync;
         public IRegistry Registry { get; }
@@ -59,7 +60,6 @@ namespace WindEngine.Platforms.Windows
         private bool sizingFrameTimerActive;
         private bool windowShown;
         private bool windowClassRegistered;
-        private bool? titleBarDarkMode;
         private int windowedStyle;
         private Win32Native.RECT windowedRect;
         private IntPtr largeIcon;
@@ -70,6 +70,7 @@ namespace WindEngine.Platforms.Windows
         public WindowsHost(WindowOptions options, WindowsGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
         {
             Options = options ?? throw new ArgumentNullException(nameof(options));
+            WindowAppearance = options.Appearance ?? new();
             FramePacing = options.FramePacing ?? new FramePacingOptions();
             FramePacing.Validate();
             if (options.Width <= 0 || options.Height <= 0)
@@ -301,6 +302,7 @@ namespace WindEngine.Platforms.Windows
                     Win32Native.SetWindowLong(WindowHandle, Win32Native.GWL_STYLE, GetWindowStyleForCurrentVisibility(restoredStyle));
                     Win32Native.SetWindowPos(WindowHandle, Win32Native.HWND_TOP, this.windowedRect.left, this.windowedRect.top, Math.Max(1, this.windowedRect.Width), Math.Max(1, this.windowedRect.Height), Win32Native.SWP_FRAMECHANGED | Win32Native.SWP_NOCOPYBITS);
                     ApplyWindowIcons();
+                    UpdateWindowAppearance();
                     this.fullscreenDisplayName = null;
                 }
             }
@@ -777,8 +779,7 @@ namespace WindEngine.Platforms.Windows
                 throw new InvalidOperationException("Win32 window creation failed.");
             }
 
-            this.titleBarDarkMode = null;
-            UpdateTitleBarTheme();
+            UpdateWindowAppearance();
             if (this.largeIcon == IntPtr.Zero && this.smallIcon == IntPtr.Zero)
             {
                 SetIcon("WindEngine.AppIcon");
@@ -792,25 +793,26 @@ namespace WindEngine.Platforms.Windows
             RegisterTouchWindow();
         }
 
-        private void UpdateTitleBarTheme()
+        public bool SetWindowAppearance(WindowsWindowAppearance appearance)
         {
-            if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763))
+            WindowAppearance = appearance ?? throw new ArgumentNullException(nameof(appearance));
+            return UpdateWindowAppearance();
+        }
+
+        private bool UpdateWindowAppearance()
+        {
+            if (WindowHandle == IntPtr.Zero || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763))
             {
-                return;
+                return false;
             }
 
-            bool darkMode = Win32Native.IsDarkAppTheme();
-            if (this.titleBarDarkMode == darkMode || !Win32Native.TrySetTitleBarDarkMode(WindowHandle, darkMode))
-            {
-                return;
-            }
-
-            this.titleBarDarkMode = darkMode;
+            bool applied = Win32WindowAppearance.Apply(WindowHandle, WindowAppearance);
             if (this.windowShown)
             {
                 Win32Native.SetWindowPos(WindowHandle, IntPtr.Zero, 0, 0, 0, 0,
                     Win32Native.SWP_FRAMECHANGED | Win32Native.SWP_NOMOVE | Win32Native.SWP_NOSIZE | Win32Native.SWP_NOZORDER | Win32Native.SWP_NOACTIVATE);
             }
+            return applied;
         }
 
         private int GetWindowStyleForCurrentVisibility(int style)
@@ -1023,7 +1025,7 @@ namespace WindEngine.Platforms.Windows
                     return false;
                 case Win32Native.WM_SETTINGCHANGE:
                 case Win32Native.WM_THEMECHANGED:
-                    UpdateTitleBarTheme();
+                    UpdateWindowAppearance();
                     return false;
                 case Win32Native.WM_TOUCH:
                     HandleTouchInput(wParam, lParam);

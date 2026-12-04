@@ -5,6 +5,7 @@ namespace WindEngine.Platforms.Windows
         public bool EnableGravity { get; init; }
         public string StartupDisplayName { get; init; }
         public bool StartFullScreen { get; init; }
+        public WindowsWindowAppearance Appearance { get; init; } = new();
     }
 
     public sealed record WindowsDisplay(string DeviceName, int X, int Y, int Width, int Height, int RefreshRate, bool IsPrimary);

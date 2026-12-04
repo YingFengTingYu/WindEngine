@@ -6,7 +6,12 @@ var backend = args.Length == 0 ? GraphicsBackend.Direct3D11 : Enum.Parse<Graphic
 var displays = WindowsHost.GetDisplays();
 var startup = displays.FirstOrDefault(display => !display.IsPrimary) ?? displays.Single(display => display.IsPrimary);
 var options = new WindowOptions("Window smoke", Path.Combine(Path.GetTempPath(), "WindEngineWindowSmoke"),
-    320, 240, Backend: backend, EnableAudio: false) { StartupDisplayName = startup.DeviceName, StartFullScreen = true };
+    320, 240, Backend: backend, EnableAudio: false)
+{
+    StartupDisplayName = startup.DeviceName,
+    StartFullScreen = true,
+    Appearance = new() { Corners = WindowsWindowCorners.Round }
+};
 using var host = new WindowsHost(options);
 CheckFullscreen(startup);
 host.SetFullScreen(false);
@@ -28,6 +33,7 @@ host.ToggleFullScreen();
 if (host.IsFullScreen || WindowRect() != original)
     throw new InvalidOperationException($"Restored {WindowRect()}, expected {original}");
 Console.WriteLine($"{backend}: fullscreen, display selection and restore passed on {displays.Count} display(s).");
+AppearanceSmoke.Check(host);
 
 void CheckDisplaySize(WindowsDisplay display)
 {

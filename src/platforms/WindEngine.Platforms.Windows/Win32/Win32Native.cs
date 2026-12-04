@@ -31,9 +31,6 @@ namespace WindEngine.Platforms.Windows
         private const int MDT_EFFECTIVE_DPI = 0;
         private const int PROCESS_PER_MONITOR_DPI_AWARE = 2;
         private const uint DEFAULT_DPI = 96;
-        private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
-        private const int DWMWA_USE_IMMERSIVE_DARK_MODE_LEGACY = 19;
-        private const int E_INVALIDARG = unchecked((int)0x80070057);
         private const uint SPI_GETHIGHCONTRAST = 0x0042;
         private const uint HCF_HIGHCONTRASTON = 0x00000001;
         public const int CW_USEDEFAULT = unchecked((int)0x80000000);
@@ -375,9 +372,6 @@ namespace WindEngine.Platforms.Windows
         public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, int uFlags);
         [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", ExactSpelling = true)]
         private static extern bool SystemParametersInfo(uint uiAction, uint uiParam, ref HIGHCONTRAST pvParam, uint fWinIni);
-        [DllImport("dwmapi.dll", ExactSpelling = true)]
-        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, in int pvAttribute, uint cbAttribute);
         [DllImport("user32.dll")]
         public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
         [DllImport("user32.dll")]
@@ -495,44 +489,20 @@ namespace WindEngine.Platforms.Windows
         [DllImport("winmm.dll", EntryPoint = "timeEndPeriod")]
         public static extern uint TimeEndPeriod(uint uPeriod);
 
-        public static bool IsDarkAppTheme()
+        public static bool IsHighContrast()
         {
             HIGHCONTRAST contrast = new() { cbSize = (uint)Marshal.SizeOf<HIGHCONTRAST>() };
-            if (SystemParametersInfo(SPI_GETHIGHCONTRAST, contrast.cbSize, ref contrast, 0) && (contrast.dwFlags & HCF_HIGHCONTRASTON) != 0)
-            {
-                return false;
-            }
+            return SystemParametersInfo(SPI_GETHIGHCONTRAST, contrast.cbSize, ref contrast, 0) && (contrast.dwFlags & HCF_HIGHCONTRASTON) != 0;
+        }
 
+        public static bool IsDarkAppTheme()
+        {
             try
             {
                 return Microsoft.Win32.Registry.GetValue(
                     @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
             }
             catch (Exception error) when (error is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException)
-            {
-                return false;
-            }
-        }
-
-        public static bool TrySetTitleBarDarkMode(IntPtr window, bool darkMode)
-        {
-            int enabled = darkMode ? 1 : 0;
-            try
-            {
-                int result = DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, in enabled, sizeof(int));
-                // 早期的 Windows 10 使用属性 19，现行的属性编号是 20。
-                if (result == E_INVALIDARG && !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
-                {
-                    result = DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE_LEGACY, in enabled, sizeof(int));
-                }
-
-                return result >= 0;
-            }
-            catch (DllNotFoundException)
-            {
-                return false;
-            }
-            catch (EntryPointNotFoundException)
             {
                 return false;
             }

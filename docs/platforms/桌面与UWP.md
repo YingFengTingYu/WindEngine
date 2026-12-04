@@ -23,6 +23,19 @@ host.Run(services => new GameApp(services));
 
 Win32 的各图形后端都支持在窗口所在屏幕进入无边框全屏。用 `WindowsHost.GetDisplays()` 枚举设备名、桌面坐标、像素尺寸和当前刷新率。初始化 `WindowOptions.StartupDisplayName` 可让窗口在指定屏幕的工作区居中，`StartFullScreen` 可让它直接全屏。运行中可用 `host.SetFullScreen(true, display.DeviceName)` 进入全屏或换屏，`host.SetFullScreen(false)` 恢复窗口。指定屏幕已断开时，宿主使用当前窗口最近的屏幕。
 
+通过 `WindowOptions.Appearance` 设置原生标题栏，也可以在窗口线程上更新外观。下面的调用请求深色标题栏、圆角和 Mica 材质。
+
+```csharp
+host.SetWindowAppearance(new WindowsWindowAppearance
+{
+    Theme = WindowsTitleBarTheme.Dark,
+    Corners = WindowsWindowCorners.Round,
+    Backdrop = WindowsWindowBackdrop.Mica
+});
+```
+
+`CaptionColor`、`TextColor` 和 `BorderColor` 接受引擎的 `Color`，使用 RGB 分量，默认交给系统配色。高对比度模式使用系统颜色。圆角与颜色需要 Windows 11 build 22000，Mica、Acrylic 和 Tabbed 背景需要 22621。材质的可见范围由系统合成和游戏的不透明绘制区域决定。旧系统使用该版本支持的样式。当前系统缺少所请求的属性或 DWM 调用失败时，`SetWindowAppearance` 返回 `false`。
+
 **运行和发布。** 先运行窗口。发布命令任选一种，分别生成普通自包含版本和 NativeAOT 版本。
 
 ```powershell

@@ -6,7 +6,7 @@ namespace WindEngine.Mod.DotNet
     {
         private readonly record struct ByteRange(int Start, int End);
         private sealed record SlotLayout(int Size, int Alignment, List<ByteRange> References);
-        private readonly Dictionary<string, SlotLayout> slotLayouts = new(StringComparer.Ordinal);
+        private readonly AssemblyTypeCache<string, SlotLayout> slotLayouts = new();
         private readonly HashSet<string> pendingSlotLayouts = new(StringComparer.Ordinal);
         private readonly Dictionary<string, string> invalidSlotLayouts = new(StringComparer.Ordinal);
         private readonly HashSet<string> checkedContainers = new(StringComparer.Ordinal);
@@ -70,7 +70,8 @@ namespace WindEngine.Mod.DotNet
         private SlotLayout ValueSlots(TypeReference type, TypeDefinition definition)
         {
             string key = TypeKey(type);
-            if (slotLayouts.TryGetValue(key, out var cached))
+            var layouts = slotLayouts.For(type);
+            if (layouts.TryGetValue(key, out var cached))
             {
                 return cached;
             }
@@ -92,7 +93,7 @@ namespace WindEngine.Mod.DotNet
                     throw new TypeLoadException($"Generic type '{type.FullName}' declares explicit layout.");
                 }
 
-                return slotLayouts[key] = BuildValueSlots(type, definition);
+                return layouts[key] = BuildValueSlots(type, definition);
             }
             catch (OverflowException)
             {

@@ -80,7 +80,8 @@ using (var guest = AssemblyDefinition.ReadAssembly(dll))
     }
     catch (Exception e) when (e.ToString().Contains("unsupported IL operation 'arglist'", StringComparison.Ordinal)) { }
 }
-Console.WriteLine("Nested awaits, FIFO yield, CLR fault/token parity, callback return, no-producer waits, budget, reload and managed vararg rejection passed.");
+VarargIl.Run(dll, session, backend, Call, Reject);
+Console.WriteLine("Nested awaits, FIFO yield, CLR fault/token parity, callback return, no-producer waits, budget, reload and managed variable arguments passed.");
 
 int Call(int mode) => ModDispatch.TryInvoke("Runner:task.contract", null, [mode], (_, _) => null, out var result)
     ? (int)result! : throw new Exception("No active mod.");

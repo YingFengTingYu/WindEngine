@@ -13,7 +13,17 @@ namespace WindEngine.Mod.DotNet
             StaticSlot is { } slot ? (slot.Method, slot.Generics, slot.Constraint) : (Method, Generics, null);
     }
     internal sealed record StaticInterfaceCall(MethodReference Method, GenericContext Generics, TypeReference Constraint);
-    internal sealed record VmTypedReference(VmReference Address, TypeReference Element);
+    internal sealed record VmTypedReference(VmReference Address, TypeReference Element)
+    {
+        internal TypeReference TargetType(ManagedVm vm)
+        {
+            if (Address is GuestArgumentList.Address argument)
+            {
+                argument.Lifetime.Count(vm);
+            }
+            return Element;
+        }
+    }
     internal readonly record struct VmTypeHandle(TypeReference? Type)
     {
         public bool Equals(VmTypeHandle other) => Type == null || other.Type == null ? Type == other.Type :
@@ -29,14 +39,14 @@ namespace WindEngine.Mod.DotNet
         [ThreadStatic] private static Frame? active;
 
         internal static object? Execute(ManagedVm vm, MethodDefinition method, GenericContext generics,
-            object? target, object?[] args)
+            object? target, object?[] args, GuestVariableArgument[]? optional = null)
         {
             if (!method.HasBody)
             {
                 throw new VmFaultException($"No managed method body for '{method.FullName}'.");
             }
 
-            var frame = new Frame(vm, method, generics, target, args);
+            var frame = new Frame(vm, method, generics, target, args, optional);
             return ManagedVm.IsRuntimeAsync(method) ? frame.StartRuntimeAsync() : frame.Run();
         }
 
@@ -51,6 +61,7 @@ namespace WindEngine.Mod.DotNet
             internal readonly MethodDefinition Method;
             private readonly GenericContext generics;
             private readonly object?[] arguments;
+            private readonly GuestArgumentList? variableArguments;
             private readonly object?[] locals;
             private readonly Stack<object?> stack = new();
             private readonly bool filter;
@@ -62,11 +73,13 @@ namespace WindEngine.Mod.DotNet
             private List<VmMemoryBlock>? stackBlocks;
             private object? result;
 
-            internal Frame(ManagedVm vm, MethodDefinition method, GenericContext generics, object? target, object?[] args)
+            internal Frame(ManagedVm vm, MethodDefinition method, GenericContext generics, object? target, object?[] args,
+                GuestVariableArgument[]? optional)
             {
                 Vm = vm;
                 Method = method;
                 this.generics = generics;
+                variableArguments = optional == null ? null : new GuestArgumentList(vm, optional);
                 if (args.Length != method.Parameters.Count)
                 {
                     throw new VmFaultException($"Argument count mismatch for '{method.FullName}'.");
@@ -94,6 +107,7 @@ namespace WindEngine.Mod.DotNet
                 Method = owner.Method;
                 generics = owner.generics;
                 arguments = owner.arguments;
+                variableArguments = owner.variableArguments;
                 locals = owner.locals;
                 next = start;
                 filter = true;
@@ -155,6 +169,10 @@ namespace WindEngine.Mod.DotNet
                 }
                 finally
                 {
+                    if (!filter)
+                    {
+                        variableArguments?.Close();
+                    }
                     if (stackBlocks != null)
                     {
                         foreach (var block in stackBlocks)
@@ -412,14 +430,14 @@ namespace WindEngine.Mod.DotNet
                     case Code.Refanytype:
                         stack.Push(Pop() switch
                         {
-                            VmTypedReference typed => new VmTypeHandle(typed.Element),
+                            VmTypedReference typed => new VmTypeHandle(typed.TargetType(Vm)),
                             null => new VmTypeHandle(null),
                             _ => throw Invalid("refanytype requires a typed reference")
                         }); return;
                     case Code.Refanyval:
                         {
                             var type = Vm.ResolveType((TypeReference)operand, generics);
-                            if (Pop() is not VmTypedReference reference || ManagedVm.TypeKey(reference.Element) != ManagedVm.TypeKey(type))
+                            if (Pop() is not VmTypedReference reference || ManagedVm.TypeKey(reference.TargetType(Vm)) != ManagedVm.TypeKey(type))
                             {
                                 throw new InvalidCastException();
                             }
@@ -429,7 +447,8 @@ namespace WindEngine.Mod.DotNet
                     case Code.Ldtoken:
                         stack.Push(ManagedBcl.MetadataToken(Vm, operand, generics)); return;
                     case Code.Arglist:
-                        throw new NotSupportedException("The mod interpreter has no variable-argument ABI.");
+                        stack.Push(new GuestArgumentHandle(1, variableArguments ?? throw Invalid("arglist requires a variable-argument method")));
+                        return;
                     case Code.Sizeof: stack.Push(Vm.SizeOf(Vm.ResolveType((TypeReference)operand, generics))); return;
                     case Code.Ret:
                         if (filter)
@@ -626,7 +645,7 @@ namespace WindEngine.Mod.DotNet
 
                 if (code == Code.Newobj)
                 {
-                    stack.Push(Vm.NewObject(method, generics, args));
+                    stack.Push(Vm.NewObject(method, generics, args, cilCallSite: true));
                     return;
                 }
                 var target = method.HasThis ? Pop() : null;

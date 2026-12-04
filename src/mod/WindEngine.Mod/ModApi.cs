@@ -10,14 +10,26 @@ namespace WindEngine.Mod
         public string Id { get; } = id;
     }
 
+    /// <summary>Runs the active mod chain when a Task or ValueTask from the game completes successfully.
+    /// The callback receives the original arguments. Proceed returns the completed result or the next layer's result.</summary>
+    [AttributeUsage(AttributeTargets.Method, Inherited = false)]
+    public sealed class ModResultHookAttribute(string id) : Attribute
+    {
+        public string Id { get; } = id;
+    }
+
     /// <summary>Catalog entry emitted in the gameplay assembly by WindEngine.Mod.Build.</summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
     public sealed class ModHookExportAttribute(string id, string resultType, string[] parameterTypes) : Attribute
     {
+        public ModHookExportAttribute(string id, string resultType, string[] parameterTypes, string[] structureLayouts)
+            : this(id, resultType, parameterTypes) => StructureLayouts = structureLayouts;
+
         public string Id { get; } = id;
         public string ResultType { get; } = resultType;
         public string[] ParameterTypes { get; } = parameterTypes;
+        internal string[] StructureLayouts { get; } = [];
     }
 
     /// <summary>Generates a statically bound game API. The game grants each mod its allowed exports.</summary>

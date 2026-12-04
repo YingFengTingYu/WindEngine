@@ -7,7 +7,8 @@ namespace WindEngine.Mod.DotNet
 {
     internal sealed partial class ManagedVm
     {
-        private readonly Dictionary<AssemblyDefinition, bool> exceptionWrapping = [];
+        private sealed record ExceptionWrapping(bool Enabled);
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<AssemblyDefinition, ExceptionWrapping> exceptionWrapping = new();
         private bool hasWrappedNonException;
 
         internal Exception ExceptionToThrow(object value, ModuleDefinition module)
@@ -27,11 +28,7 @@ namespace WindEngine.Mod.DotNet
             // CoreCLR matches typed catches against the payload in legacy assemblies. Filter and
             // catch entry unwrap an explicitly constructed wrapper after the first automatic wrap.
             if (value is not RuntimeWrappedException wrapped || (!matching && !hasWrappedNonException)) return value;
-            if (!exceptionWrapping.TryGetValue(assembly, out bool wraps))
-            {
-                wraps = ManagedBcl.WrapsNonExceptionThrows(assembly);
-                exceptionWrapping.Add(assembly, wraps);
-            }
+            bool wraps = exceptionWrapping.GetValue(assembly, static image => new(ManagedBcl.WrapsNonExceptionThrows(image))).Enabled;
             return wraps ? wrapped : wrapped.WrappedException;
         }
     }

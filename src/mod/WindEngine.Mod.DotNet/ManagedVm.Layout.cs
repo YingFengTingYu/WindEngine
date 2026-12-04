@@ -7,7 +7,7 @@ namespace WindEngine.Mod.DotNet
     internal sealed partial class ManagedVm
     {
         private const int DefaultPackingSize = 64;
-        private readonly Dictionary<string, (int Size, int Alignment, IReadOnlyList<MarshaledFieldInfo> Fields)> marshaledLayouts = new(StringComparer.Ordinal);
+        private readonly AssemblyTypeCache<string, (int Size, int Alignment, IReadOnlyList<MarshaledFieldInfo> Fields)> marshaledLayouts = new();
 
         private sealed class UnsupportedMarshalTupleException(TypeReference type) :
             Exception($"'{type.FullName}' cannot be marshaled as a structure.");
@@ -16,7 +16,8 @@ namespace WindEngine.Mod.DotNet
             bool forStructure = false)
         {
             string key = TypeKey(type);
-            if (marshaledLayouts.TryGetValue(key, out var existing))
+            var layouts = marshaledLayouts.For(type);
+            if (layouts.TryGetValue(key, out var existing))
             {
                 return existing;
             }
@@ -26,7 +27,7 @@ namespace WindEngine.Mod.DotNet
             {
                 var shape = Layout(type, 0, marshaled: true, fieldAt: (field, member, offset, slot, wide) =>
                     fields.Add(new(field, member, offset, slot.Size, slot.Alignment, wide)));
-                return marshaledLayouts[key] = (shape.Size, shape.Alignment, fields);
+                return layouts[key] = (shape.Size, shape.Alignment, fields);
             }
             catch (UnsupportedMarshalTupleException error)
             {

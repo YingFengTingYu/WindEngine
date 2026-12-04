@@ -144,8 +144,8 @@ namespace WindEngine.Mod.DotNet
 
         private static bool IsCoreContract(string name) => CoreContracts.Contains(name);
 
-        internal bool HasImage(AssemblyNameReference scope) =>
-            assemblies.TryGetValue(scope.Name, out var assembly) && SameAssembly(scope, assembly.Name);
+        internal bool HasImage(AssemblyNameReference scope, Mono.Cecil.ModuleDefinition requester) =>
+            ScopeFor(requester).FindBinding(scope.Name) is { } binding && SameAssembly(scope, binding.Assembly.Name);
 
         internal static bool IsSdk(AssemblyNameReference name) => name.Name == Sdk && name.Version == SdkVersion
             && name.PublicKeyToken is not { Length: > 0 };
@@ -195,18 +195,19 @@ namespace WindEngine.Mod.DotNet
             type = Canonical(type.GetElementType());
             if (type is TypeDefinition own)
             {
-                if (images.ContainsKey(own.Module)) return own;
+                if (ScopeFor(own.Module).images.ContainsKey(own.Module)) return own;
                 if (own.FullName == ManagedBcl.BigIntegerName && ManagedBcl.IsBigIntegerType(own)) return null;
             }
             var scope = Scope(type);
-            if (assemblies.TryGetValue(scope.Name, out var assembly))
+            if (ScopeFor(type.Module).FindBinding(scope, type.Module) is { } binding)
             {
+                var (owner, assembly) = binding;
                 if (!SameAssembly(scope, assembly.Name))
                 {
                     throw new VmFaultException($"Mismatched reference '{scope.FullName}'.");
                 }
 
-                if (types.TryGetValue((assembly.Name.Name, type.GetElementType().FullName), out var definition))
+                if (owner.types.TryGetValue((assembly.Name.Name, type.GetElementType().FullName), out var definition))
                 {
                     return definition;
                 }
@@ -215,7 +216,7 @@ namespace WindEngine.Mod.DotNet
             }
             if (!IsSdk(scope) && !IsFramework(scope))
             {
-                if (streamModules.Contains(type.Module))
+                if (IsStreamModule(type.Module))
                 {
                     throw new FileNotFoundException(null, scope.FullName);
                 }
@@ -248,8 +249,14 @@ namespace WindEngine.Mod.DotNet
 
         internal TypeReference Canonical(TypeReference type)
         {
+            return ScopeFor(type.Module).CanonicalInScope(type);
+        }
+
+        private TypeReference CanonicalInScope(TypeReference type)
+        {
             if (type is Mono.Cecil.TypeSpecification or TypeDefinition or Mono.Cecil.GenericParameter ||
-                linkedAssemblies.Count == 0 && forwarders.Count == 0 && type.Scope?.MetadataScopeType != MetadataScopeType.ModuleReference)
+                fallback == null && StreamResolver == null && linkedAssemblies.Count == 0 && forwarders.Count == 0 &&
+                type.Scope?.MetadataScopeType != MetadataScopeType.ModuleReference)
             {
                 return type;
             }
@@ -273,37 +280,43 @@ namespace WindEngine.Mod.DotNet
                     throw new VmFaultException($"Missing local type '{type.FullName}' in module '{local.Name}'.");
             }
             var scope = Scope(type);
-            if (linkedAssemblies.Count != 0 && assemblies.TryGetValue(scope.Name, out var linked) && linkedAssemblies.Contains(linked) &&
-                types.TryGetValue((linked.Name.Name, type.FullName), out var linkedType))
+            if (FindBinding(scope, type.Module) is not { } binding)
             {
-                Resolve(scope);
-                return canonicalTypes[type] = linkedType;
+                return type;
             }
-            if (!assemblies.TryGetValue(scope.Name, out var facade) ||
-                !forwarders.TryGetValue((facade.Name.Name, type.FullName), out var next))
+            var (owner, facade) = binding;
+            if ((fallback != null || owner.linkedAssemblies.Contains(facade)) &&
+                owner.types.TryGetValue((facade.Name.Name, type.FullName), out var boundType))
+            {
+                Resolve(scope, type.Module?.Assembly);
+                return canonicalTypes[type] = boundType;
+            }
+            if (!owner.forwarders.TryGetValue((facade.Name.Name, type.FullName), out var next))
             {
                 return type;
             }
 
-            Resolve(scope);
+            Resolve(scope, type.Module?.Assembly);
             var seen = new HashSet<AssemblyDefinition> { facade };
-            while (assemblies.ContainsKey(next.Name))
+            while (owner.FindBinding(next, facade.MainModule) is { } forwarded)
             {
-                var destination = Resolve(next);
+                var destination = owner.Resolve(next, facade);
+                owner = forwarded.Scope;
                 if (!seen.Add(destination))
                 {
                     throw new VmFaultException($"Cyclic type forwarder for '{type.FullName}'.");
                 }
 
-                if (types.TryGetValue((destination.Name.Name, type.FullName), out var definition))
+                if (owner.types.TryGetValue((destination.Name.Name, type.FullName), out var definition))
                 {
                     canonicalTypes.Add(type, definition);
                     return definition;
                 }
-                if (!forwarders.TryGetValue((destination.Name.Name, type.FullName), out next))
+                if (!owner.forwarders.TryGetValue((destination.Name.Name, type.FullName), out next))
                 {
                     throw new VmFaultException($"Missing forwarded type '{type.FullName}' in '{destination.Name.FullName}'.");
                 }
+                facade = destination;
             }
             if (!IsFramework(next) && !IsSdk(next))
             {
@@ -334,10 +347,44 @@ namespace WindEngine.Mod.DotNet
         private static bool SameAssembly(AssemblyNameReference reference, AssemblyNameReference actual) =>
             string.Equals(reference.FullName, actual.FullName, StringComparison.OrdinalIgnoreCase);
 
+        private (PackageAssemblies Scope, AssemblyDefinition Assembly)? FindBinding(string name) =>
+            assemblies.TryGetValue(name, out var assembly) ? (this, assembly) :
+            resolvedStreamNames.TryGetValue(name, out var resolved) ? (ScopeFor(resolved.MainModule), resolved) : fallback?.FindBinding(name);
+
+        private (PackageAssemblies Scope, AssemblyDefinition Assembly)? FindBinding(AssemblyNameReference name,
+            Mono.Cecil.ModuleDefinition? requester = null)
+        {
+            if (fallback != null && requester != null && fallbackBindings.TryGetValue(requester, out var bindings) &&
+                bindings.TryGetValue(name.FullName, out var prior))
+            {
+                return (fallback, prior);
+            }
+            if (FindBinding(name.Name) is { } binding)
+            {
+                // Loading a local image later can shadow the default image for new requesters.
+                // All TypeRefs in a module that already resolved this AssemblyRef keep its binding.
+                if (requester != null && binding.Scope == fallback && SameAssembly(name, binding.Assembly.Name))
+                {
+                    if (!fallbackBindings.TryGetValue(requester, out var bound))
+                    {
+                        fallbackBindings.Add(requester, bound = new(StringComparer.OrdinalIgnoreCase));
+                    }
+                    bound.Add(name.FullName, binding.Assembly);
+                }
+                return binding;
+            }
+            return StreamResolver != null && !IsFramework(name) && !IsSdk(name) &&
+                ResolveStreamName(new System.Reflection.AssemblyName(name.FullName)) is { } resolved
+                ? (ScopeFor(resolved.MainModule), resolved) : null;
+        }
+
         private AssemblyDefinition Resolve(AssemblyNameReference name, AssemblyDefinition? requester)
         {
-            if (assemblies.TryGetValue(name.Name, out var assembly) && SameAssembly(name, assembly.Name)) return assembly;
-            return FindResourceSatellite(name.Name, candidate => SameAssembly(name, candidate.Name), requester) ??
+            var scope = ScopeFor(requester?.MainModule);
+            if (scope.FindBinding(name, requester?.MainModule) is { } binding && SameAssembly(name, binding.Assembly.Name))
+                return binding.Assembly;
+            return scope.FindResourceSatellite(name.Name, candidate => SameAssembly(name, candidate.Name), requester) ??
+                scope.fallback?.FindResourceSatellite(name.Name, candidate => SameAssembly(name, candidate.Name), requester) ??
                 throw new VmFaultException($"Missing package dependency '{name.FullName}'.");
         }
 
@@ -348,9 +395,11 @@ namespace WindEngine.Mod.DotNet
             AssemblyDefinition? requester = null)
         {
             if (name.Name == null) return null;
-            if (assemblies.TryGetValue(name.Name, out var assembly) && MatchesDisplayName(name, assembly.Name, allowWeakVersionMismatch))
-                return assembly;
-            return FindResourceSatellite(name.Name, candidate => MatchesDisplayName(name, candidate.Name, allowWeakVersionMismatch), requester);
+            var scope = ScopeFor(requester?.MainModule);
+            if (scope.FindBinding(name.Name) is { } binding && MatchesDisplayName(name, binding.Assembly.Name, allowWeakVersionMismatch))
+                return binding.Assembly;
+            return scope.FindResourceSatellite(name.Name, candidate => MatchesDisplayName(name, candidate.Name, allowWeakVersionMismatch), requester) ??
+                scope.fallback?.FindResourceSatellite(name.Name, candidate => MatchesDisplayName(name, candidate.Name, allowWeakVersionMismatch), requester);
         }
 
         internal static bool MatchesDisplayName(System.Reflection.AssemblyName name, AssemblyNameReference candidate,
@@ -363,7 +412,7 @@ namespace WindEngine.Mod.DotNet
                 (token == null || token.AsSpan().SequenceEqual(candidate.PublicKeyToken));
         }
 
-        internal string PackagePath(Mono.Cecil.ModuleDefinition module) => images[module].Path;
+        internal string PackagePath(Mono.Cecil.ModuleDefinition module) => ScopeFor(module).images[module].Path;
         internal IReadOnlyCollection<AssemblyDefinition> Loaded =>
             resourceSatellites.Count == 0 ? assemblies.Values : assemblies.Values.Concat(resourceSatellites.Values).ToArray();
 
@@ -380,7 +429,7 @@ namespace WindEngine.Mod.DotNet
 
         private T ReadImage<T>(Mono.Cecil.ModuleDefinition module, Func<PEReader, T> read)
         {
-            using var stream = OpenImageStream(images[module].Data);
+            using var stream = OpenImageStream(ScopeFor(module).images[module].Data);
             using var pe = new PEReader(stream);
             return read(pe);
         }
@@ -409,6 +458,10 @@ namespace WindEngine.Mod.DotNet
             canonicalTypes.Clear();
             images.Clear();
             streamModules.Clear();
+            StreamResolver = null;
+            resolvedStreamNames.Clear();
+            fallbackBindings.Clear();
+            resolvingStreamNames.Clear();
             streamBytes = 0;
             resources.Clear();
             resourcePackages.Clear();

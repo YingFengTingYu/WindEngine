@@ -1,0 +1,39 @@
+using System;
+using WindEngine.Mod;
+
+namespace VertexGame;
+
+public struct Vertex
+{
+    public long Serial;
+    public ushort Tile;
+    public bool Lit;
+    public double Y;
+    public float X;
+#if MISMATCH
+    public byte Spare;
+#endif
+}
+
+public static class Guest
+{
+    [ModCallback("board.move")]
+    public static Vertex Move(Vertex position, int speed)
+    {
+        if (position.X != 2.5f || position.Y != 4.25 || !position.Lit || position.Tile != 7 || speed != 2)
+        {
+            throw new InvalidOperationException("Managed callback did not receive the original vertex.");
+        }
+
+        var result = (Vertex)ModApi.Proceed();
+        result.X += position.X;
+        result.Y += 2.5;
+        result.Tile++;
+#if RELOADED
+        result.Serial += 2000;
+#else
+        result.Serial += 1000;
+#endif
+        return result;
+    }
+}

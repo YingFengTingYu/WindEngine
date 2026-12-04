@@ -62,4 +62,13 @@
         <WindEngineWebFile Include="RuntimeOperations/replay.html" TargetPath="LinkedGameplay/replay.html" />
         <WindEngineWebFile Include="LinkedGameplay/index.html" TargetPath="index.html" />
     </ItemGroup>
+    <ItemGroup Condition="'$(IncludeLinkedGameplay)' == 'true' and '$(IncludeLinkedCapabilities)' == 'true'">
+        <PackageReference Include="WindEngine.Mod.Build" Version="$(ModPackageVersion)" PrivateAssets="all" />
+        <Compile Include="LinkedGameplay/WebModProbe.HookCapabilities.cs" />
+        <Compile Include="../HookStructures/VertexGame.cs" Link="Game/VertexGame.cs" />
+        <Compile Include="LinkedGameplay/WebModProbe.GuestCapabilities.cs" />
+        <Compile Include="../AssemblyStreams/GuestContractsReplay.cs" Link="GuestContractsReplay.cs" />
+        <WindEngineWebFile Include="LinkedGameplay/hook-capabilities.mjs" />
+        <WindEngineWebFile Include="LinkedGameplay/guest-capabilities.mjs" />
+    </ItemGroup>
 </Project>

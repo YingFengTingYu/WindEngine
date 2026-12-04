@@ -168,13 +168,15 @@ namespace WindEngine.Mod.DotNet
             }
 
             var scope = PackageAssemblies.Scope(type);
+            var custom = type.Scope is ModuleDefinition definitionScope ? PackageAssemblies.CustomScopeId(definitionScope) : 0;
+            string identity = custom == 0 ? scope.FullName : scope.FullName + "\0context:" + custom.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (type.GetElementType().Scope is ModuleReference module &&
                 (module is ModuleDefinition definition ? !definition.IsMain : module.Name != type.Module.Assembly.MainModule.Name))
             {
                 // Private definitions (including <Module>) may be repeated in different modules.
-                return scope.FullName + "\0" + module.Name + ":" + type.FullName;
+                return identity + "\0" + module.Name + ":" + type.FullName;
             }
-            return (PackageAssemblies.IsFramework(scope) ? ManagedBcl.FrameworkScopeKey(type, scope) : scope.FullName) + ":" + type.FullName;
+            return (PackageAssemblies.IsFramework(scope) ? ManagedBcl.FrameworkScopeKey(type, scope) : identity) + ":" + type.FullName;
         }
 
         private static TypeReference OpenInstance(TypeDefinition definition)
@@ -380,6 +382,7 @@ namespace WindEngine.Mod.DotNet
                 MetadataType.ValueType when ManagedBcl.IsInterfaceMapping(type) => new ManagedBcl.GuestInterfaceMapping(type),
                 MetadataType.ValueType when ManagedBcl.IsParameterModifier(type) => default(ParameterModifier),
                 MetadataType.ValueType when ManagedBcl.IsArgumentHandle(type) => default(GuestArgumentHandle),
+                MetadataType.ValueType when ManagedBcl.IsArgumentIterator(type) => default(GuestArgumentIterator),
                 MetadataType.ValueType when ManagedBcl.IsCancellationToken(type) => CancellationToken.None,
                 MetadataType.ValueType when ManagedBcl.IsCancellationRegistration(type) => default(ManagedBcl.GuestCancellationRegistration),
                 MetadataType.ValueType when type.FullName == "System.Half" && ManagedBcl.ScalarPlatformType(type) => default(Half),
@@ -522,6 +525,16 @@ namespace WindEngine.Mod.DotNet
                 return value is GuestArgumentHandle && ManagedBcl.IsArgumentHandle(type) ? value :
                                 throw new InvalidCastException("A variable-argument cookie cannot be converted to another type.");
             }
+            if (value is GuestArgumentIterator || ManagedBcl.IsArgumentIterator(type))
+            {
+                return value is GuestArgumentIterator && ManagedBcl.IsArgumentIterator(type) ? value :
+                                throw new InvalidCastException("An argument iterator cannot be converted to another type.");
+            }
+            if (value is VmTypedReference || type.MetadataType == MetadataType.TypedByReference)
+            {
+                return value is VmTypedReference && type.MetadataType == MetadataType.TypedByReference ? value :
+                                throw new InvalidCastException("A typed reference cannot be converted to another type.");
+            }
 
             if (type.MetadataType == MetadataType.Object || type is GenericParameter)
             {
@@ -651,14 +664,15 @@ namespace WindEngine.Mod.DotNet
 
         internal TypeReference? ArrayElementType(Array array) => arrayTypes.TryGetValue(array, out var type) ? type : null;
 
-        private readonly Dictionary<string, Array> emptyArrays = new(StringComparer.Ordinal);
+        private readonly AssemblyTypeCache<string, Array> emptyArrays = new();
 
         internal Array EmptyArray(TypeReference element, GenericContext generics)
         {
             element = ResolveType(element, generics);
             var key = TypeKey(element);
-            if (!emptyArrays.TryGetValue(key, out var array))
-                emptyArrays.Add(key, array = NewArray(element, GenericContext.Empty, 0));
+            var arrays = emptyArrays.For(element);
+            if (!arrays.TryGetValue(key, out var array))
+                arrays.Add(key, array = NewArray(element, GenericContext.Empty, 0));
             return array;
         }
 

@@ -18,7 +18,7 @@ namespace WindEngine.Mod.DotNet
         // bytes (Wasm32); others round to pointer size (Windows x86).
         private static readonly bool AlignWideAutoFields = IntPtr.Size == 4 && Unsafe.SizeOf<(byte, long, byte)>() == 16;
 
-        private readonly Dictionary<(string Type, bool Transferable), TupleStorageLayout> tupleLayouts = [];
+        private readonly AssemblyTypeCache<(string Type, bool Transferable), TupleStorageLayout> tupleLayouts = new();
 
         private TupleStorageLayout? ManagedTupleLayout(TypeReference type, int depth = 0, bool transferable = false)
         {
@@ -38,15 +38,16 @@ namespace WindEngine.Mod.DotNet
             // A cached root layout may have a deep member path of its own. Check
             // nested uses anew so that they obey the caller's remaining depth limit.
             var key = depth == 0 ? TypeKey(type) : null;
-            if (key != null && tupleLayouts.TryGetValue((key, transferable), out var cached))
+            var layouts = key == null ? null : tupleLayouts.For(type);
+            if (layouts != null && layouts.TryGetValue((key!, transferable), out var cached))
             {
                 return cached;
             }
 
             var layout = BuildTupleLayout(type, ManagedBcl.TupleFields(type)!, depth, transferable);
-            if (key != null)
+            if (layouts != null)
             {
-                tupleLayouts[(key, transferable)] = layout;
+                layouts[(key!, transferable)] = layout;
             }
             return layout;
         }

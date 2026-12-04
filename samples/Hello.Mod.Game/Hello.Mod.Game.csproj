@@ -8,6 +8,8 @@
         <DefineConstants Condition="'$(UseSourceModBackend)' == 'true' or '$(IncludeDelegateReplay)' == 'true'">$(DefineConstants);DELEGATE_REPLAY</DefineConstants>
         <DefineConstants Condition="'$(IncludeExternalCoreClrContracts)' == 'true'">$(DefineConstants);EXTERNAL_CORECLR_CONTRACTS</DefineConstants>
         <DefineConstants Condition="'$(IncludeLinkedModuleReplay)' == 'true'">$(DefineConstants);LINKED_MODULE_REPLAY</DefineConstants>
+        <DefineConstants Condition="'$(IncludeSharpZipRulesReplay)' == 'true'">$(DefineConstants);SHARPZIP_RULES_REPLAY</DefineConstants>
+        <DefineConstants Condition="'$(IncludeGuestContractsReplay)' == 'true'">$(DefineConstants);GUEST_CONTRACTS_REPLAY</DefineConstants>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../tests/WindEngine.Testing/WindEngine.Testing.csproj" />
@@ -21,6 +23,13 @@
         <None Include="../Hello.Mod/mods/bonus.lua" Link="mods/bonus.lua" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
         <None Include="../Hello.Mod/Guests/CSharpAwards/MathNet-LICENSE.md" Link="mods/CSharpAwards/MathNet-LICENSE.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
         <None Update="mods/**/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(IncludeSharpZipRulesReplay)' == 'true'">
+        <Compile Include="../../tests/WindEngine.Mod.Smoke/SharpZipRules/SharpZipRulesReplay.cs" Link="SharpZipRulesReplay.cs" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(IncludeGuestContractsReplay)' == 'true'">
+        <PackageReference Include="WindEngine.Mod.Build" Version="$(WindEngineVersion)" PrivateAssets="all" />
+        <Compile Include="../../tests/WindEngine.Mod.Smoke/AssemblyStreams/GuestContractsReplay.cs" Link="GuestContractsReplay.cs" />
     </ItemGroup>
     <ItemGroup Condition="'$(UseSourceModBackend)' == 'true' or '$(IncludeDelegateReplay)' == 'true' or '$(IncludeExternalCoreClrContracts)' == 'true' or '$(IncludeLinkedModuleReplay)' == 'true'">
         <Compile Include="../../tests/WindEngine.Mod.Smoke/Conformance/ConformanceProbe.cs" Link="ConformanceProbe.cs" />

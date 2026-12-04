@@ -203,12 +203,13 @@ namespace WindEngine.Mod.DotNet
             {
                 return true;
             }
-            if (TryArgumentIterator(method, args, out result))
+            if (TryArgumentIterator(vm, method, target, args, construct, out result))
             {
                 return true;
             }
 
-            if (TryInlineIntrinsic(vm, method, args, out result) || TryBinarySpan(vm, method, args, out result) ||
+            if (TryEncodingCodePage(method, args, out result) ||
+                TryInlineIntrinsic(vm, method, args, out result) || TryBinarySpan(vm, method, args, out result) ||
                 TrySpan(vm, method, target, args, construct, out result) || TryTextSpan(vm, method, target, args, out result))
             {
                 return true;

@@ -40,6 +40,11 @@ try {
             $result.wasmSha256 -cne $wasmSha256 -or $result.browserBrands.brand -cnotcontains $browser) {
             throw "$browser did not verify the requested player."
         }
+        foreach ($probe in 'hookCapabilities', 'guestCapabilities') {
+            if ($bundleManifest.$probe -and !$result.$probe.matched) {
+                throw "$browser did not pass $probe. See $out/comparison.json."
+            }
+        }
         $replays = @($result.linkedGameplay.replays | Where-Object { !$_.recovery })
         $recovery = @($result.linkedGameplay.replays | Where-Object recovery)
         if ($bundleManifest.linkedGameplay.windowsSdkManifestSha256) {
@@ -68,12 +73,15 @@ try {
                     finalTotal = $_.observations[-1].total; canvas = $_.canvasFile }
             })
         }
+        foreach ($probe in 'hookCapabilities', 'guestCapabilities') {
+            if ($bundleManifest.$probe) { $completed[$browser][$probe] = $result.$probe }
+        }
     }
     [ordered]@{
         version = $published.version; sdkManifestSha256 = $published.sdkManifestSha256
         packages = $published.packages; wasmSha256 = $wasmSha256; bundleManifestSha256 = $manifestSha256
         browsers = $completed
-    } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $OutputDirectory 'results.json') -Encoding utf8
+    } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $OutputDirectory 'results.json') -Encoding utf8
 } finally {
     $env:WIND_BROWSER_BINARY = $previousBrowser
 }

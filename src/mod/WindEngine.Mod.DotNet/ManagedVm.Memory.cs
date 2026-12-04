@@ -84,7 +84,7 @@ namespace WindEngine.Mod.DotNet
         private int stackBytes;
         private readonly record struct MemoryField(FieldDefinition Field, TypeReference Type, int Offset);
         private readonly record struct DecimalBits(int Flags, int High, ulong Low);
-        private readonly Dictionary<string, (int Size, List<MemoryField> Fields)> memoryLayouts = [];
+        private readonly AssemblyTypeCache<string, (int Size, List<MemoryField> Fields)> memoryLayouts = new();
         private readonly Dictionary<string, int> explicitByteSizes = [];
 
         // Overlapping numeric fields share their actual storage, including before boxing or marshalling.
@@ -187,7 +187,8 @@ namespace WindEngine.Mod.DotNet
         private (int Size, List<MemoryField> Fields) MemoryLayout(TypeReference type)
         {
             string key = TypeKey(type);
-            if (memoryLayouts.TryGetValue(key, out var layout))
+            var layouts = memoryLayouts.For(type);
+            if (layouts.TryGetValue(key, out var layout))
             {
                 return layout;
             }
@@ -199,7 +200,7 @@ namespace WindEngine.Mod.DotNet
                 throw new VmLimitException("Guest value exceeds the byte budget.");
             }
 
-            return memoryLayouts[key] = (size, fields);
+            return layouts[key] = (size, fields);
         }
 
         internal int MemoryFieldOffset(TypeReference owner, string name)
@@ -268,12 +269,13 @@ namespace WindEngine.Mod.DotNet
             {
                 throw new VmFaultException("A nullable value slot requires byte-backed storage for a byte address.");
             }
-            if (slot.Owner is VmInlineBuffer inline && slot.Location is int element)
+            // A variable-argument alias must still check the lifetime of its frame on byte access.
+            if (slot is not GuestArgumentList.Address && slot.Owner is VmInlineBuffer inline && slot.Location is int element)
             {
                 return inline.Pointer(element, slot.IsReadOnly);
             }
 
-            if (slot.Owner is Array array && slot.Location is int index)
+            if (slot is not GuestArgumentList.Address && slot.Owner is Array array && slot.Location is int index)
             {
                 return ArrayPointer(array, ArrayElementType(array) ?? type, index, slot.IsReadOnly);
             }

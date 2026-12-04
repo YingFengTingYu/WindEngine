@@ -6,7 +6,7 @@ namespace WindEngine.Mod.DotNet
 
     internal sealed partial class ManagedVm
     {
-        private readonly Dictionary<string, InlineArrayShape?> inlineShapes = [];
+        private readonly AssemblyTypeCache<string, InlineArrayShape?> inlineShapes = new();
 
         internal InlineArrayShape? InlineShape(TypeReference type)
         {
@@ -22,7 +22,8 @@ namespace WindEngine.Mod.DotNet
             }
 
             string key = TypeKey(type);
-            if (inlineShapes.TryGetValue(key, out var cached))
+            var shapes = inlineShapes.For(type);
+            if (shapes.TryGetValue(key, out var cached))
             {
                 return cached;
             }
@@ -31,14 +32,14 @@ namespace WindEngine.Mod.DotNet
             {
                 var item = ((GenericInstanceType)type).GenericArguments[0];
                 ValidateElement(item);
-                return inlineShapes[key] = new(null, item, frameworkLength);
+                return shapes[key] = new(null, item, frameworkLength);
             }
             var attribute = definition!.CustomAttributes.FirstOrDefault(a =>
                             a.AttributeType.FullName == "System.Runtime.CompilerServices.InlineArrayAttribute" &&
                             PackageAssemblies.IsFramework(PackageAssemblies.Scope(a.AttributeType)));
             if (attribute == null)
             {
-                return inlineShapes[key] = null;
+                return shapes[key] = null;
             }
 
             if (attribute.ConstructorArguments is not [{ Type.MetadataType: MetadataType.Int32, Value: int length }] ||
@@ -55,7 +56,7 @@ namespace WindEngine.Mod.DotNet
 
             var element = ResolveType(field.FieldType, GenericContext.For(type));
             ValidateElement(element);
-            return inlineShapes[key] = new(field, element, length);
+            return shapes[key] = new(field, element, length);
 
             void ValidateElement(TypeReference elementType)
             {

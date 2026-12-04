@@ -13,8 +13,9 @@ namespace WindEngine.Mod.DotNet
                 PackageAssemblies.MatchesDisplayName(requested, image.Name, allowHigherVersion: true) ? image : null;
         }
 
-        private static AssemblyDefinition? ReflectionImage(ManagedVm vm, AssemblyName name) =>
-            vm.Assemblies.ByDisplayName(name, vm.Profile.MonoCompatibility) ?? Catalog.Value.ByDisplayName(name);
+        private static AssemblyDefinition? ReflectionImage(ManagedVm vm, AssemblyName name, AssemblyDefinition? requester = null) =>
+            vm.Assemblies.ByDisplayName(name, vm.Profile.MonoCompatibility, requester) ?? Catalog.Value.ByDisplayName(name) ??
+            vm.Assemblies.ResolveStreamName(name, requester);
 
         private static TypeDefinition? LookupAssemblyType(ManagedVm vm, AssemblyDefinition assembly, string name, bool ignoreCase,
             bool throwOnMissingAssembly = false) =>
@@ -55,7 +56,7 @@ namespace WindEngine.Mod.DotNet
                     }
                 }
                 if (forward?.Scope is not AssemblyNameReference scope) return null;
-                if (ReflectionImage(vm, new AssemblyName(scope.FullName)) is not { } destination)
+                if (ReflectionImage(vm, new AssemblyName(scope.FullName), module.Assembly) is not { } destination)
                 {
                     if (throwOnMissingAssembly) throw new FileNotFoundException($"Could not load file or assembly '{scope.FullName}'.", scope.FullName);
                     return null;

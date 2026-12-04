@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Remove="Guest/**" />
+        <ProjectReference Include="../../../src/mod/WindEngine.Mod.DotNet/WindEngine.Mod.DotNet.csproj" />
+        <ProjectReference Include="../../../src/mod/WindEngine.Mod.JavaScript/WindEngine.Mod.JavaScript.csproj" />
+        <ProjectReference Include="../../../src/mod/WindEngine.Mod.Lua/WindEngine.Mod.Lua.csproj" />
+        <ProjectReference Include="../../../tools/WindEngine.Mod.Build/WindEngine.Mod.Build.csproj" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="Guest/HookReferenceGuest.csproj" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+</Project>

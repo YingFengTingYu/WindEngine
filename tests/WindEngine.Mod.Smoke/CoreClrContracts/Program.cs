@@ -172,8 +172,15 @@ string[] nkgFiles = ["NKGGameFramework", "NKGGameFramework.Sampler", "NKGGameFra
     "NKGGameFramework.Adapter.Godot", "NKGGameFramework.GodotPlaneSample", "OdinSerializer", "UniTask"];
 string[] missing = nkgFiles.Where(n => !File.Exists(Path.Combine(root, "NkgDependencies", n + ".dll"))).ToArray();
 var nkg = nkgFiles.Except(missing).ToDictionary(n => n + ".dll", n => File.ReadAllBytes(Path.Combine(root, "NkgDependencies", n + ".dll")));
-foreach (var suite in new[] { "ApiContracts", "GcContracts", "Smoke", "GlobalizationContracts", "NkgSmoke", "EngineContracts", "LegacySpan" })
+string[] suites = ["ApiContracts", "GcContracts", "Smoke", "GlobalizationContracts", "NkgSmoke", "EngineContracts", "LegacySpan"];
+string? filteredSuite = filter.Contains("::", StringComparison.Ordinal) ? suites.FirstOrDefault(suite =>
+    filter.StartsWith("ManagedNet10." + suite + ".", StringComparison.OrdinalIgnoreCase)) : null;
+foreach (var suite in suites)
 {
+    if (filteredSuite != null && suite != filteredSuite)
+    {
+        continue;
+    }
     string assemblyName = "ManagedNet10." + suite;
     var dll = assemblyName + ".dll";
     if (suite == "LegacySpan" && filter.Length > 0 && !"ManagedNet10.LegacyTests.Program::RunNet10SpanBinaryPrimitives".Contains(filter, StringComparison.OrdinalIgnoreCase))

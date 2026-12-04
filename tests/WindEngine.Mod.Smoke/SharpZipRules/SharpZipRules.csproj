@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <Import Project="../../../samples/Hello.Mod/Guests/Guest.props" />
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Remove="SharpZipRulesReplay.cs" />
+        <PackageReference Include="SharpZipLib" Version="[1.4.2]" />
+    </ItemGroup>
+</Project>

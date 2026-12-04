@@ -164,6 +164,19 @@
         if (manifest.linkedGameplay) {
             const { playLinkedGame } = await import('../LinkedGameplay/linked-game.mjs');
             report.linkedGameplay = await playLinkedGame(player, manifest.linkedGameplay, loadPinned, fingerprint);
+            const probes = [
+                ['hookCapabilities', '../LinkedGameplay/hook-capabilities.mjs', 'runHookCapabilities'],
+                ['guestCapabilities', '../LinkedGameplay/guest-capabilities.mjs', 'runGuestCapabilities']
+            ];
+            for (const [name, route, method] of probes) {
+                if (!manifest[name]) continue;
+                try {
+                    const probe = await import(route);
+                    report[name] = await probe[method](player, manifest[name], loadPinned);
+                } catch (reason) {
+                    report[name] = { matched: false, error: reason.stack || String(reason) };
+                }
+            }
             report.verifiedFiles = verifiedFiles;
         }
     } catch (reason) {

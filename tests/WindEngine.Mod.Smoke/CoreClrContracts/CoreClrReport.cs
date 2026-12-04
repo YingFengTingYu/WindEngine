@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -71,22 +72,39 @@ internal static class CoreClrReport
 
         var expected = JsonSerializer.Deserialize<Observation[]>(File.ReadAllText(args[check + 1]))!
                     .Where(row => row.Id.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToDictionary(row => row.Id);
+        const string workloadPrefix = "ManagedNet10.NkgSmoke.Program::";
+        string[] budgetLimitedWorkloads = [workloadPrefix + "RunDiagnosticsWebDebugSmoke",
+            workloadPrefix + "RunCoreWorkloadSurfaceSmoke", workloadPrefix + "RunFullWorkloadSurfaceSmoke"];
         if (args.Contains("--extended-workload-budget"))
         {
-            const string prefix = "ManagedNet10.NkgSmoke.Program::";
-            foreach (var method in new[] { "RunDiagnosticsWebDebugSmoke", "RunCoreWorkloadSurfaceSmoke", "RunFullWorkloadSurfaceSmoke" })
+            foreach (var id in budgetLimitedWorkloads)
             {
-                if (expected.TryGetValue(prefix + method, out var row))
+                if (expected.TryGetValue(id, out var row))
                 {
                     // The two combined workloads assert that their runtime cannot generate code.
-                    expected[row.Id] = row with { Vm = null, Outcome = method == "RunDiagnosticsWebDebugSmoke" ? "both-pass" : "reference-diff" };
+                    expected[id] = row with { Vm = null, Outcome = id == budgetLimitedWorkloads[0] ? "both-pass" : "reference-diff" };
                 }
             }
         }
+        const string budgetError = "WindEngine.Mod.DotNet.VmLimitException: Managed mod 'Adapter.dll' exceeded its execution budget of ";
+        string instructionLimit = $"{budgetError}{limits.MaximumInstructions} instructions.";
+        string deadlinePrefix = $"{budgetError}{limits.MaximumDuration} at ";
         var differences = new List<string>();
         foreach (var row in actual)
         {
-            if (!expected.Remove(row.Id, out var previous) || row != previous)
+            var checkedRow = row;
+            const string instructionSuffix = " instructions.";
+            if (budgetLimitedWorkloads.Contains(row.Id, StringComparer.Ordinal) && row.Vm is { } diagnostic &&
+                diagnostic.Length > deadlinePrefix.Length + instructionSuffix.Length &&
+                diagnostic.StartsWith(deadlinePrefix, StringComparison.Ordinal) && diagnostic.EndsWith(instructionSuffix, StringComparison.Ordinal) &&
+                long.TryParse(diagnostic.AsSpan(deadlinePrefix.Length, diagnostic.Length - deadlinePrefix.Length - instructionSuffix.Length),
+                    NumberStyles.None, CultureInfo.InvariantCulture, out long instructions) &&
+                instructions > 0 && instructions <= limits.MaximumInstructions)
+            {
+                // Machine speed determines which budget stops these workloads first. Keep the original receipt.
+                checkedRow = row with { Vm = instructionLimit };
+            }
+            if (!expected.Remove(row.Id, out var previous) || checkedRow != previous)
             {
                 differences.Add($"{row.Id}\n  expected {previous}\n  actual   {row}");
             }

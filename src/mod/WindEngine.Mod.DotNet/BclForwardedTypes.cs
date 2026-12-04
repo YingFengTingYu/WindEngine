@@ -39,7 +39,7 @@ namespace WindEngine.Mod.DotNet
                 TypeDefinition type;
                 try
                 {
-                    var target = ReflectionImage(vm, new AssemblyName(scope.FullName))
+                    var target = ReflectionImage(vm, new AssemblyName(scope.FullName), module.Assembly)
                         ?? throw new FileNotFoundException($"Could not load file or assembly '{scope.FullName}'.", scope.FullName);
                     type = LookupAssemblyType(vm, target, forwarder.FullName, ignoreCase: false, throwOnMissingAssembly: true)
                         ?? throw new TypeLoadException($"Could not load type '{forwarder.FullName}' from assembly '{target.Name.FullName}'.");

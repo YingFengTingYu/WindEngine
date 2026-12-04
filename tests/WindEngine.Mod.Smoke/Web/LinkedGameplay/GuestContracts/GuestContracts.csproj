@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="WindEngine.Mod" Version="[$(ModPackageVersion)]" Condition="'$(ModPackageVersion)' != ''" />
+        <ProjectReference Include="$(WindEngineRoot)src/mod/WindEngine.Mod/WindEngine.Mod.csproj" Condition="'$(ModPackageVersion)' == ''" />
+        <Compile Include="../../../TaskContracts/Guest/InteropContracts.cs" Link="InteropContracts.cs" />
+        <Compile Include="../../../AssemblyStreams/Contexts/Program.cs" Link="LoadContexts.cs" />
+        <Compile Include="$(FixtureDataFile)" Link="FixtureData.g.cs" />
+        <Compile Include="$(FallbackDataFile)" Link="FallbackData.g.cs" />
+        <EmbeddedResource Include="$(TaskCacheImage)" LogicalName="TaskCacheFixture.dll" />
+    </ItemGroup>
+</Project>

@@ -22,7 +22,7 @@ dotnet $runner $inputs --inline-fixture --output "$inputs/inline-guards"
 dotnet $runner $inputs --runtime-fixture --output "$inputs/runtime-guards"
 ```
 
-`cases.jsonl` records the runtime version, image hash, first exception from each execution, any missing input and the default-policy observation for the optional P/Invoke case. `aggregate.json` records totals per suite and the SHA-256 of every guest and workload DLL. `baseline.json` pins the outcome and VM diagnostic for each method. A changed result, including an improvement, requires review. To prepare a replacement without modifying the checked-in files, use `--snapshot artifacts/coreclr-contracts/replay/candidate.json` on a full run, then compare it with the tracked file. The comparison host for this snapshot is Windows x64. Processor, globalization and dynamic-code settings can affect the reference CLR observations. [Per-case baseline](baseline.json) · [Recorded aggregate](aggregate.json)
+`cases.jsonl` records the runtime version, image hash, first exception from each execution, any missing input and the default-policy observation for the optional P/Invoke case. `baseline.json` pins the outcome and VM diagnostic for each method. For the three NKG entries that the baseline expects to reach the instruction limit, `--check` also accepts the VM's explicit deadline diagnostic. The receipt retains the original diagnostic. A changed result, including an improvement, requires review. To prepare a replacement without modifying the checked-in files, use `--snapshot artifacts/coreclr-contracts/replay/candidate.json` on a full run, then compare it with the tracked file. The tracked `aggregate.json` and `oracle-comparison.json` preserve the historical Windows x64 run and its guest and workload image hashes. Each replay writes its own `aggregate.json` to its output directory. [Per-case baseline](baseline.json) · [Recorded aggregate](aggregate.json)
 
 ## Programs and scope
 
@@ -40,9 +40,13 @@ To compare the historical .NET 10 groups using a packaged interpreter, run `./te
 
 The optional P/Invoke test records default load rejection and then checks the upstream catchable `NotSupportedException` using the host's optional-import profile. The two Smoke tests that query layout pseudo-attributes record both the default policy and the opt-in LeanCLR-compatible metadata view. The guest receives its own DLL name for argv[0]. NKG workload cases receive a private in-memory file system. The runner explicitly enables GC, a null console writer, scoped environment variables and system information. The reference CLR retains the properties of its own process.
 
-## Recorded results
+## Current managed baseline
 
-Wind passed **150 of 153** upstream entries on Windows x64 with the five-million-instruction budget. Desktop .NET 10.0.15 and Wind both passed 139. Ten assertions passed on Wind and failed on the desktop runtime. The separate forged-cookie rejection ran in Wind. The three budget-limited entries belong to the NKG workload. [Run totals and image digests](aggregate.json) · [Per-entry results](baseline.json)
+After managed variable-argument support, a Windows x64 .NET 10.0.15 replay matched the baseline across the 153 entries. Wind completes 149 entries at five million instructions with a five-second deadline, and 152 entries at 50 million instructions with a 60-second deadline. The three NKG budget cases complete at the higher budget. `TestVarargsRejected` is the one expected difference at both budgets because its original assertion requires a valid managed call to fail.
+
+## Historical results
+
+Wind passed **150 of 153** upstream entries on Windows x64 with the five-million-instruction budget. Desktop .NET 10.0.15 and Wind both passed 139. Ten assertions passed on Wind and failed on the desktop runtime. The separate forged-cookie rejection ran in Wind. The three budget-limited entries belong to the NKG workload. [Run totals and image digests](aggregate.json)
 
 The original `coreclr-minimal` Windows CLI with CoreLib 10.0.8 ran 150 of those entries on byte-identical guest and workload assemblies. Wind passed **all 133 upstream successes** and 14 of the 17 entries that failed in that CLI. Three failed on both. Outside the CLI comparison, Wind also passed the program lifecycle, the forged-cookie contract and the real TCP listener lifecycle. For the listener case, the runner records both the default denial and the outcome with a game grant for `127.0.0.1:5067`. [Upstream CLI results](../CoreClrOracle/README.md) · [Cross-runtime counts and individual Wind failures](oracle-comparison.json)
 
@@ -72,7 +76,7 @@ The pinned LeanCLR NKG script takes a neighboring NKG checkout and collects the 
 
 - `both-pass` records successful completion of the original assertion body on both runtimes.
 - `reference-diff` records a passing guest VM assertion and a failing desktop assertion. Observed desktop reasons include a real worker thread starting, CPU acceleration being available, JIT dynamic code being supported, different argv[0], a non-invariant culture, the invocation of a prepared method, and the platform loader reporting a missing native library.
-- `vm-only-pass` records a passing rejection test containing a forged cookie. `vm-only-rejected` records a VM-level failure before the test could finish its assertions.
+- `vm-only-rejected` records a failed VM-only case. The pinned `TestVarargsRejected` stops at its first assertion because WindEngine now accepts a valid managed call with zero optional arguments. The TaskContracts runner separately verifies that default and forged handles still produce the original exceptions.
 - `vm-gap` records a passing desktop assertion and a guest VM failure. For NKG this includes first unsupported BCL members reached through real application code. Each member and the affected entry are recorded together in the baseline.
 - `both-fail` retains both diagnostics in the run log. NKG's aggregate methods can stop at the desktop dynamic-code check and a different downstream member in the VM. The two `StructLayoutAttribute` reflection assertions fail on the desktop reference runtime and default VM profile. Their selected pseudo-attribute configuration is recorded separately.
 - `external-fixture` records missing input before either execution. A complete baseline cannot be recorded in this state.

@@ -9,14 +9,91 @@ internal static class InteropContracts
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static int CountExtra(__arglist) => new ArgIterator(__arglist).GetRemainingCount();
 
-    public static int Varargs()
+    private readonly record struct Reward(int Value);
+
+    private sealed class Counter
     {
-        try { IgnoreExtra(17, __arglist(3, "extra")); throw new Exception("Vararg ABI accepted."); }
-        catch (NotSupportedException) { }
-        try { CountExtra(__arglist()); throw new Exception("Empty vararg call accepted."); }
-        catch (NotSupportedException) { }
+        private readonly int initial;
+
+        public Counter(int required, __arglist) => initial = required + Remaining(__arglist);
+
+        public int Count(__arglist) => initial + Remaining(__arglist);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int Enumerate(int required, __arglist)
+    {
+        RuntimeArgumentHandle handle = __arglist;
+        var iterator = new ArgIterator(handle);
+        var copy = iterator;
+        if (Remaining(handle) != 4 || iterator.GetRemainingCount() != 4 || Type.GetTypeFromHandle(iterator.GetNextArgType()) != typeof(int) ||
+            iterator.GetRemainingCount() != 4)
+        {
+            throw new Exception("Peeking changed the iterator or reported the wrong call-site type.");
+        }
+
+        var first = iterator.GetNextArg();
+        if (__reftype(first) != typeof(int) || __refvalue(first, int) != 3 || copy.GetRemainingCount() != 4)
+        {
+            throw new Exception("Reading a variable argument changed an independent cursor.");
+        }
+        __refvalue(first, int) = 5;
+        if (__refvalue(copy.GetNextArg(), int) != 5 || (int)TypedReference.ToObject(first) != 5)
+        {
+            throw new Exception("Iterators over the same argument did not share the argument slot.");
+        }
+
+        // The overload for unmanaged callers uses the call-site type when the iterator has a managed signature.
+        var text = iterator.GetNextArg(typeof(int).TypeHandle);
+        var reward = iterator.GetNextArg(typeof(Reward).TypeHandle);
+        var optionalNull = iterator.GetNextArg();
+        if (__reftype(text) != typeof(string) || __refvalue(text, string) != "extra" ||
+            TypedReference.GetTargetType(reward) != typeof(Reward) || __refvalue(reward, Reward).Value != 7 ||
+            __reftype(optionalNull) != typeof(string) || __refvalue(optionalNull, string) != null ||
+            iterator.GetRemainingCount() != 0)
+        {
+            throw new Exception("Variable arguments lost their declared types or values.");
+        }
+
+        try { _ = iterator.GetNextArg(); throw new Exception("An exhausted iterator returned an argument."); }
+        catch (InvalidOperationException) { }
+        try { _ = iterator.GetNextArgType(); throw new Exception("An exhausted iterator returned a type."); }
+        catch (InvalidOperationException) { }
+        try { _ = __refvalue(first, long); throw new Exception("TypedReference accepted a wrong type."); }
+        catch (InvalidCastException) { }
+        copy.End();
+        return required + __refvalue(first, int) + __refvalue(reward, Reward).Value;
+    }
+
+    private static int Remaining(RuntimeArgumentHandle handle) => new ArgIterator(handle).GetRemainingCount();
+
+    private static int ReadAliasedVararg(__arglist)
+    {
+        var iterator = new ArgIterator(__arglist);
+        if (iterator.GetRemainingCount() != 1 || Type.GetTypeFromHandle(iterator.GetNextArgType()) != typeof(int))
+        {
+            throw new Exception("Variable argument did not preserve its referenced type.");
+        }
+        TypedReference reference = iterator.GetNextArg(typeof(int).TypeHandle);
+        __refvalue(reference, int) += 3;
+        return __refvalue(reference, int);
+    }
+
+    public static unsafe int Varargs()
+    {
+        if (IgnoreExtra(17, __arglist(3, "extra")) != 17 || CountExtra(__arglist()) != 0 ||
+            CountExtra(__arglist(3, "extra")) != 2 || Enumerate(17, __arglist(3, "extra", new Reward(7), (string?)null)) != 29 ||
+            new Counter(10, __arglist(22)).Count(__arglist(1, 2)) != 13)
+        {
+            throw new Exception("Managed variable arguments changed the fixed arguments or returned the wrong result.");
+        }
+
         try { _ = new ArgIterator(default(RuntimeArgumentHandle)); throw new Exception("Uninitialized argument handle accepted."); }
         catch (ArgumentException) { }
+        RuntimeArgumentHandle forged = default;
+        *(nint*)&forged = 1;
+        try { _ = new ArgIterator(forged); throw new Exception("Fabricated argument handle accepted."); }
+        catch (NotSupportedException) { }
         return 9;
     }
 

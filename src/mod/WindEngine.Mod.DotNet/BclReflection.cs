@@ -81,14 +81,16 @@ namespace WindEngine.Mod.DotNet
         private static BclType InternType(ManagedVm vm, BclType type)
         {
             if (type.Signature != null) return type;
-            if (vm.ReflectedTypes.TryGetValue(type, out var existing))
+            string key = ReflectionKey(type.Metadata);
+            if (vm.ReflectedTypes.TryGetValue(key, out var existing) && existing.TryGetTarget(out var descriptor))
             {
-                return existing;
+                return descriptor;
             }
             vm.CheckMaterializedLayout(type.Metadata);
 
-            CheckLength(vm.ReflectedTypes.Count + 1);
-            vm.ReflectedTypes.Add(type);
+            if (existing == null) CheckLength(vm.ReflectedTypes.Count + 1);
+            vm.RootReflectedType(key, type);
+            vm.ReflectedTypes[key] = new(type);
             return type;
         }
         private sealed record BclField(FieldDefinition Metadata, TypeReference DeclaringType, TypeReference ReflectedType);

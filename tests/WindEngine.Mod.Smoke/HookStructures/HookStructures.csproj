@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../../src/mod/WindEngine.Mod.DotNet/WindEngine.Mod.DotNet.csproj" />
+        <ProjectReference Include="../../../src/mod/WindEngine.Mod.JavaScript/WindEngine.Mod.JavaScript.csproj" />
+        <ProjectReference Include="../../../src/mod/WindEngine.Mod.Lua/WindEngine.Mod.Lua.csproj" />
+    </ItemGroup>
+</Project>

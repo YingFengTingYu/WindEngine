@@ -16,13 +16,14 @@ namespace WindEngine.Mod.DotNet
             internal NativeValue? Element;
             internal (MarshaledFieldInfo Member, NativeValue Value)[] Fields = [];
         }
-        private readonly Dictionary<string, NativeValue> nativeValues = new(StringComparer.Ordinal);
+        private readonly AssemblyTypeCache<string, NativeValue> nativeValues = new();
         private NativeValue NativeValueFor(TypeReference type)
         {
             string key = TypeKey(type);
-            if (!nativeValues.TryGetValue(key, out var plan))
+            var plans = nativeValues.For(type);
+            if (!plans.TryGetValue(key, out var plan))
             {
-                nativeValues.Add(key, plan = NativeValueFor(type, null, false, MarshaledSize(type, forStructure: true), 0));
+                plans.Add(key, plan = NativeValueFor(type, null, false, MarshaledSize(type, forStructure: true), 0));
             }
 
             return plan;

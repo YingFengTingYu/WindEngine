@@ -35,6 +35,11 @@ if (manifest.linkedGameplay) {
     if (game.wideLayoutAdapter) fixtures.push(game.wideLayoutAdapter);
     if (game.javascriptReplacement) fixtures.push(game.javascriptReplacement);
 }
+const probes = [
+    ['hookCapabilities', '/LinkedGameplay/hook-capabilities.mjs'],
+    ['guestCapabilities', '/LinkedGameplay/guest-capabilities.mjs']
+].filter(([name]) => manifest[name]);
+for (const [name] of probes) fixtures.push(...manifest[name].files);
 const replayRoot = manifest.linkedGameplay ? '/LinkedGameplay' : '/replay';
 const pageRoute = replayRoot + '/replay.html';
 const bundleRoute = replayRoot + '/bundle/';
@@ -130,15 +135,17 @@ try {
         ['/index.html', '/LinkedGameplay/linked-game.mjs', '/wind/wind-assets/engine.catalog'].every(route => fetched.has(route)) &&
         /^Wasm False /.test(report.playerInfo) &&
         fixtures.every(file => report.verifiedFiles?.[file.file] === file.sha256));
+    const probesMatched = probes.every(([name, route]) => report[name]?.matched === true && fetched.has(route));
     const result = { target: 'browser-wasm', mode, site, wasmSha256, wasmBytes: wasm.length,
         package: { version, sha256: packageSha256, archive }, bundleManifestSha256: hash(manifestBytes),
         browserProcess: { executable, pid: browser.pid, url }, fetched: [...fetched].sort(),
-        completeReplay, passes, expectedCases: manifest.cases.length,
+        completeReplay, passes, expectedCases: manifest.cases.length, probesMatched,
         ...(manifest.linkedGameplay ? { linkedGameMatched } : {}), ...report };
     await writeFile(path.join(output, 'comparison.json'), JSON.stringify(result, null, 2) + '\n');
     if (!completeReplay || (mode === 'verify' &&
-        (passes !== manifest.cases.length || (manifest.gameplay && !report.gameplay?.matched) || !linkedGameMatched))) {
-        throw Error(report.error ?? 'Browser replay differed. See ' + path.join(output, 'comparison.json'));
+        (passes !== manifest.cases.length || (manifest.gameplay && !report.gameplay?.matched) || !linkedGameMatched || !probesMatched))) {
+        const failedProbe = probes.find(([name]) => report[name]?.matched !== true)?.[0];
+        throw Error(report.error ?? report[failedProbe]?.error ?? 'Browser replay differed. See ' + path.join(output, 'comparison.json'));
     }
     console.log(`${passes}/${manifest.cases.length} Chromium cases matched their desktop CLR observations.`);
     if (manifest.gameplay) console.log(`CoinGame with both award replacement orders matched: ${report.gameplay?.matched}.`);

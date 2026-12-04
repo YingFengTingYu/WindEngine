@@ -31,11 +31,10 @@ namespace WindEngine.Mod.DotNet
 
     internal sealed partial class ManagedVm
     {
-        private readonly HashSet<MethodDefinition> validatedTransfers = [];
-
         internal void ValidateTransferLayout(MethodDefinition method)
         {
-            if (validatedTransfers.Contains(method))
+            var state = validation.GetOrCreateValue(method);
+            if (state.Transfers)
             {
                 return;
             }
@@ -121,7 +120,7 @@ namespace WindEngine.Mod.DotNet
                 }
             }
 
-            validatedTransfers.Add(method);
+            state.Transfers = true;
         }
 
         private static bool InRegion(Instruction start, Instruction? end, Instruction first, Instruction last) =>
@@ -163,6 +162,10 @@ namespace WindEngine.Mod.DotNet
             }
 
             var target = (MethodReference)site;
+            if (IsVarArg(method) || IsVarArg(target))
+            {
+                throw At(method, call, "jmp with a variable-argument signature is unsupported");
+            }
             if (method.HasThis != target.HasThis || method.ExplicitThis != target.ExplicitThis ||
                 method.CallingConvention != target.CallingConvention || method.Parameters.Count != target.Parameters.Count ||
                 method.GenericParameters.Count != target.GetElementMethod().GenericParameters.Count ||
@@ -266,17 +269,22 @@ namespace WindEngine.Mod.DotNet
                     throw Invalid("Tail transfer address is nested too deeply");
                 }
 
-                if (!stackAllocationOnly && (ReferenceEquals(value, arguments) || ReferenceEquals(value, locals)))
+                if (!stackAllocationOnly && (ReferenceEquals(value, arguments) || ReferenceEquals(value, locals) ||
+                    variableArguments != null && ReferenceEquals(value, variableArguments)))
                 {
                     return true;
                 }
 
                 return value switch
                 {
+                    GuestArgumentList.Address address => PointsIntoFrame(address.Lifetime, depth + 1, stackAllocationOnly) ||
+                        PointsIntoFrame(address.Owner, depth + 1, stackAllocationOnly),
                     VmReference address => PointsIntoFrame(address.Owner, depth + 1, stackAllocationOnly),
                     VmInlineBuffer buffer => PointsIntoFrame(buffer.Source, depth + 1, stackAllocationOnly),
                     VmPointer pointer => PointsIntoFrame(pointer.Owner, depth + 1, stackAllocationOnly),
                     VmTypedReference typed => PointsIntoFrame(typed.Address, depth + 1, stackAllocationOnly),
+                    GuestArgumentHandle handle => PointsIntoFrame(handle.Arguments, depth + 1, stackAllocationOnly),
+                    GuestArgumentIterator iterator => PointsIntoFrame(iterator.Arguments, depth + 1, stackAllocationOnly),
                     VmMemoryBlock block => stackBlocks?.Contains(block) == true,
                     GuestObject { IsStruct: true } item => StructPointsIntoFrame(item, depth, stackAllocationOnly),
                     _ => ManagedBcl.SpanBacking(value) is { } backing && PointsIntoFrame(backing, depth + 1, stackAllocationOnly)

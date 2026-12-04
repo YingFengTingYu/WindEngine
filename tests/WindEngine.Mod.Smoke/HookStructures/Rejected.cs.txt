@@ -1,0 +1,32 @@
+using System.Runtime.InteropServices;
+using WindEngine.Mod;
+
+#if REFERENCE
+public struct Rejected
+{
+    public string Data;
+}
+#elif NESTED
+public struct Nested
+{
+    public int Value;
+}
+
+public struct Rejected
+{
+    public Nested Data;
+}
+#else
+[StructLayout(LayoutKind.Explicit)]
+public struct Rejected
+{
+    [FieldOffset(0)] public int X;
+    [FieldOffset(0)] public int Y;
+}
+#endif
+
+public static class Game
+{
+    [ModHook("rejected")]
+    public static Rejected Hook(Rejected original) => original;
+}

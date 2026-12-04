@@ -1,6 +1,10 @@
 namespace WindEngine.Mod
 {
-    internal sealed record ModHookInfo(string Key, ModHookExportAttribute Signature);
+    internal sealed record ModHookInfo(string Key, ModHookExportAttribute Signature)
+    {
+        internal readonly Dictionary<string, ModHookStructLayout> StructLayouts = Signature.StructureLayouts
+            .Select(ModHookStructLayout.Parse).ToDictionary(layout => layout.TypeName, StringComparer.Ordinal);
+    }
 
     /// <summary>Bindings provided to one interpreter. Callbacks and game capabilities are synchronous.</summary>
     public sealed class ModContext
@@ -42,11 +46,26 @@ namespace WindEngine.Mod
                 throw new ArgumentException($"Unknown mod hook '{id}' in '{Name}'.");
             }
 
-            if (!hooks.TryAdd(hook.Key, args => ModValues.ReadHookResult(callback(args), hook.Signature.ResultType, hook.Key)))
+            var layout = hook.StructLayouts.GetValueOrDefault(hook.Signature.ResultType);
+            if (!hooks.TryAdd(hook.Key, args => layout is null
+                ? ModValues.ReadHookResult(callback(args), hook.Signature.ResultType, hook.Key)
+                : layout.Normalize(callback(args), hook.Key)))
             {
                 throw new ArgumentException($"Duplicate mod hook '{id}' in '{Name}'.");
             }
         }
+
+        internal ModHookStructLayout? StructLayout(string id, string typeName) =>
+            FindExport(id).StructLayouts.GetValueOrDefault(typeName);
+
+        internal ModHookStructLayout? StructResultLayout(string id)
+        {
+            var hook = FindExport(id);
+            return hook.StructLayouts.GetValueOrDefault(hook.Signature.ResultType);
+        }
+
+        private ModHookInfo FindExport(string id) => exports.TryGetValue(id, out var hook) ? hook :
+            throw new ArgumentException($"Unknown mod hook '{id}' in '{Name}'.");
 
         /// <summary>Checks a typed callback against the signature in the published gameplay DLL.</summary>
         public void ValidateSignature(string id, string resultType, params string[] parameterTypes)
@@ -116,7 +135,7 @@ namespace WindEngine.Mod
             receiver = target;
             continuation = next;
             HookSuppressed = false;
-            try { return hooks[key](args); }
+            try { return ModHookReference.Invoke(hooks[key], args, key); }
             catch (Exception ex) { throw new InvalidOperationException($"Mod hook '{key}' in '{Name}' failed.", ex); }
             finally
             {

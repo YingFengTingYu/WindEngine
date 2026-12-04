@@ -147,7 +147,9 @@ namespace WindEngine.Mod.DotNet
         private (MethodDefinition Method, TypeReference Type) StaticInterfaceTarget(MethodReference site, TypeReference owner, TypeReference runtime)
         {
             var key = (site, TypeKey(owner), TypeKey(runtime));
-            if (staticInterfaceTargets.TryGetValue(key, out var target)) return target;
+            var targets = staticInterfaceTargets.ForScope(PackageAssemblies.CacheScope(runtime) ??
+                PackageAssemblies.CacheScope(owner) ?? PackageAssemblies.CustomScope(site.Module));
+            if (targets.TryGetValue(key, out var target)) return target;
             (MethodDefinition Method, TypeReference Type)? declaration = null;
             var guest = FindGuestType(owner);
             if ((guest ?? ManagedBcl.FrameworkInterfaceDefinition(owner)) is { } definition)
@@ -165,11 +167,12 @@ namespace WindEngine.Mod.DotNet
             }
             target = InterfaceDispatch(site, owner, runtime, declaration)
                 ?? throw new EntryPointNotFoundException($"Missing static interface implementation of '{site.FullName}'.");
-            if (staticInterfaceTargets.Count < 4096) staticInterfaceTargets.Add(key, target);
+            if (targets.Count < 4096) targets.Add(key, target);
             return target;
         }
 
-        private readonly Dictionary<(MethodReference Site, string Owner, string Runtime), (MethodDefinition Method, TypeReference Type)> staticInterfaceTargets = [];
+        private readonly AssemblyTypeCache<(MethodReference Site, string Owner, string Runtime),
+            (MethodDefinition Method, TypeReference Type)> staticInterfaceTargets = new();
 
         internal bool ImplementsMappedInterface(TypeReference runtime, TypeReference contract) =>
             HasGenericArrayInterfaceMap(runtime, contract) || ReflectedInterfaces(FrameworkMappingReceiver(runtime))

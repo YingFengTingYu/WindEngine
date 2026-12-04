@@ -1,10 +1,11 @@
 using Mono.Cecil;
+using System.Runtime.CompilerServices;
 
 namespace WindEngine.Mod.DotNet
 {
     internal sealed partial class ManagedVm
     {
-        private readonly Dictionary<(ModuleDefinition Module, int Rva), VmMemoryBlock> moduleRvaStorage = [];
+        private readonly ConditionalWeakTable<ModuleDefinition, Dictionary<int, VmMemoryBlock>> moduleRvaStorage = new();
 
         private static bool IsModuleRvaField(FieldDefinition field) =>
             field.IsStatic && ManagedBcl.IsModuleGlobalType(field.DeclaringType) && field.RVA != 0;
@@ -18,8 +19,8 @@ namespace WindEngine.Mod.DotNet
                 throw new BadImageFormatException($"The RVA data for '{field.FullName}' is truncated.");
             }
 
-            var key = (field.Module, field.RVA);
-            if (!moduleRvaStorage.TryGetValue(key, out var block))
+            var storage = moduleRvaStorage.GetOrCreateValue(field.Module);
+            if (!storage.TryGetValue(field.RVA, out var block))
             {
                 // Identical RVAs identify the same bytes even when several FieldDef signatures use them.
                 foreach (var alias in field.DeclaringType.Fields)
@@ -33,7 +34,7 @@ namespace WindEngine.Mod.DotNet
                 ChargeBlock(initial.Length);
                 block = new VmMemoryBlock(initial.Length, "The guest RVA storage is no longer available.");
                 block.Pointer.Access(initial, true);
-                moduleRvaStorage.Add(key, block);
+                storage.Add(field.RVA, block);
             }
 
             return block.Pointer with { Length = field.InitialValue.Length };

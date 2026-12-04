@@ -53,7 +53,9 @@ Pass `-Player` with the path to a published GameFrames executable to verify that
 
 ## Variable-argument calls
 
-The guest fixture compiles calls with zero and two extra arguments. Each raises a catchable `NotSupportedException`, as specified by the upstream coreclr-minimal ABI. Constructing an `ArgIterator` with a default handle raises `ArgumentException`. The original `TestVarargsRejected` also checks a nonzero, untrusted cookie in guest storage. The VM treats it as opaque numeric data and raises `NotSupportedException` on construction. Run that original test inside the interpreter with `CoreClrContracts/verify.ps1 -Filter TestVarargsRejected`.
+Interpreted CIL can call managed variable-argument methods and constructors using `__arglist`. `ArgIterator` reads optional arguments using the call-site signature. `GetNextArgType()` peeks, both `GetNextArg` overloads advance, and copying an iterator preserves an independent cursor. The typed references share the argument slots and preserve aliases passed as by-reference arguments or `TypedReference` values. The arguments are accessible while the issuing frame is active on the current thread in the same mod session.
+
+Constructing an iterator with a default `RuntimeArgumentHandle` raises `ArgumentException`. Fabricated and expired handles raise `NotSupportedException`. The TaskContracts runner covers these errors, reload, and invalid variable-argument call sites. The pinned LeanCLR `TestVarargsRejected` stops at its assertion that a legal empty call must fail. Variable-argument `calli` and `jmp`, the pointer-based iterator constructor, and the unmanaged C variadic ABI are unsupported.
 
 ## Collections and address values
 

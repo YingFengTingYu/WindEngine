@@ -51,12 +51,12 @@ namespace WindEngine.Mod.DotNet
             switch (name)
             {
                 case "GetTargetType":
-                    result = typed == null ? null : new BclType(typed.Element); return true;
+                    result = typed == null ? null : new BclType(typed.TargetType(vm)); return true;
                 case "TargetTypeToken":
-                    result = new VmTypeHandle(typed?.Element ?? throw new NullReferenceException()); return true;
+                    result = new VmTypeHandle(typed?.TargetType(vm) ?? throw new NullReferenceException()); return true;
                 case "ToObject":
                     ArgumentNullException.ThrowIfNull(typed);
-                    result = typed.Element.IsValueType ? vm.Copy(typed.Address.Value) : typed.Address.Value;
+                    result = typed.TargetType(vm).IsValueType ? vm.Copy(typed.Address.Value) : typed.Address.Value;
                     return true;
                 default: return false;
             }

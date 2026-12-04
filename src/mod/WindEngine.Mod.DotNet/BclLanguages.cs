@@ -16,13 +16,14 @@ namespace WindEngine.Mod.DotNet
             public bool Empty => Tail is null;
         }
 
-        private static readonly ConditionalWeakTable<ManagedVm, Dictionary<string, FSharpList>> EmptyFSharpLists = new();
+        private static readonly ConditionalWeakTable<ManagedVm, ManagedVm.AssemblyTypeCache<string, FSharpList>> EmptyFSharpLists = new();
 
         private static FSharpList EmptyFSharpList(ManagedVm vm, TypeReference type)
         {
-            var lists = EmptyFSharpLists.GetOrCreateValue(vm);
-            var key = ManagedVm.TypeKey(type);
-            if (!lists.TryGetValue(key, out var list)) lists.Add(key, list = new FSharpList(type));
+            var descriptor = CacheFrameworkDescriptor(type);
+            var lists = EmptyFSharpLists.GetOrCreateValue(vm).For(descriptor);
+            var key = ManagedVm.TypeKey(descriptor);
+            if (!lists.TryGetValue(key, out var list)) lists.Add(key, list = new FSharpList(descriptor));
             return list;
         }
 

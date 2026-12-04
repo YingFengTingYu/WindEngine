@@ -71,7 +71,7 @@ namespace WindEngine.Mod.DotNet
         private readonly Dictionary<AssemblyDefinition, ModPackage> resourcePackages = [];
 
         internal IReadOnlyList<AssemblyModule>? MixedAssemblyModules(AssemblyDefinition assembly) =>
-            mixedAssemblyModules.GetValueOrDefault(assembly);
+            ScopeFor(assembly.MainModule).mixedAssemblyModules.GetValueOrDefault(assembly);
 
         private static ManifestFile GetManifestFile(MetadataReader reader, AssemblyFileHandle handle, ModPackage package,
             string assemblyPath)
@@ -228,7 +228,7 @@ namespace WindEngine.Mod.DotNet
         {
             ArgumentException.ThrowIfNullOrEmpty(name);
             var seen = new HashSet<AssemblyDefinition>();
-            while (resources.TryGetValue((owner, name), out var resource))
+            while (ScopeFor(owner.MainModule).resources.TryGetValue((owner, name), out var resource))
             {
                 if (resource.ForwardedTo == null)
                 {
@@ -281,20 +281,21 @@ namespace WindEngine.Mod.DotNet
             out bool satelliteFound)
         {
             satelliteFound = false;
+            var scope = ScopeFor(owner.MainModule);
             if (culture.Length != 0)
             {
                 // Look only beside the owning manifest, in its own package.
-                if (!resourcePackages.TryGetValue(owner, out var package)) return null;
-                var ownerPath = images[owner.MainModule].Path;
+                if (!scope.resourcePackages.TryGetValue(owner, out var package)) return null;
+                var ownerPath = scope.images[owner.MainModule].Path;
                 string path = ownerPath[..(ownerPath.LastIndexOf('/') + 1)] + culture + "/" + owner.Name.Name + ".resources.dll";
-                if (!resourceSatellites.TryGetValue((package, path), out var satellite) || satellite.Name.Version != satelliteVersion ||
+                if (!scope.resourceSatellites.TryGetValue((package, path), out var satellite) || satellite.Name.Version != satelliteVersion ||
                     !satellite.Name.PublicKey.AsSpan().SequenceEqual(owner.Name.PublicKey)) return null;
                 satelliteFound = true;
                 owner = satellite;
             }
 
-            string? actualName = FindResourceSetName(resources.Keys.Where(key => key.Assembly == owner).Select(key => key.Name),
-                name, resources.ContainsKey((owner, name)));
+            string? actualName = FindResourceSetName(scope.resources.Keys.Where(key => key.Assembly == owner).Select(key => key.Name),
+                name, scope.resources.ContainsKey((owner, name)));
             return actualName == null ? null : OpenResource(owner, actualName);
         }
 

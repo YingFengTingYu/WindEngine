@@ -6,7 +6,7 @@ namespace WindEngine.Mod.DotNet
     internal sealed partial class ManagedVm
     {
         private FinalizerInbox? finalizerInbox;
-        private readonly Dictionary<string, MethodReference?> finalizerSlots = new(StringComparer.Ordinal);
+        private readonly AssemblyTypeCache<string, MethodReference?> finalizerSlots = new();
         private bool drainingFinalizers;
 
         internal sealed class FinalizerInbox
@@ -59,12 +59,13 @@ namespace WindEngine.Mod.DotNet
             }
 
             string key = TypeKey(type);
-            if (!finalizerSlots.TryGetValue(key, out var slot))
+            var slots = finalizerSlots.For(type);
+            if (!slots.TryGetValue(key, out var slot))
             {
                 var system = type.Module.TypeSystem;
                 var declaration = new MethodReference("Finalize", system.Void, system.Object) { HasThis = true };
                 slot = ResolveVirtualMethod(declaration, system.Object, type, null) == null ? null : declaration;
-                finalizerSlots.Add(key, slot);
+                slots.Add(key, slot);
             }
             return slot == null ? new GuestObject(type, false) : new FinalizableObject(type, slot, finalizerInbox ??= new());
         }

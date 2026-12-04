@@ -64,3 +64,17 @@ For `Half`, `Int128` and `UInt128`, also pass the [wide numeric guest](../../Wid
 ```
 
 The receipt compares both DLL replacement orders while Lua, JavaScript and linked C# share the scoring hook. It includes scores, 12 Canvas frame hashes and a PNG in each order, the Wasm32 native and interpreted tuple bytes, downloaded asset hashes and the browser process. The player verifies that dynamic code is disabled. The tuple check compares aligned, packed and two-row scoring layouts against code compiled into the same NativeAOT player.
+
+To include the reference, structure, async result, SharpZipLib, variable-argument and load-context probes, stage them into the same bundle before publishing. Use the guest files and transcripts from the Windows x64 NativeAOT acceptance run for that SDK. The [guest fixture instructions](GuestContracts/README.md) show how to build the guest DLL and generate the Windows reference output.
+
+```powershell
+$sdkAcceptance = 'artifacts/mod-sdk-native-validation-20261204-9'
+$bundle = "$browser/portable-bundle"
+$sharpZipPackages = 'artifacts/mod-sharpzip-rules/replay'
+& "$web/stage-hook-capabilities.ps1" -BundleDirectory $bundle -ReferenceGuest "$sdkAcceptance/fixtures/refs/EvidenceRefGuest.dll" -StructFixtureDirectory "$sdkAcceptance/fixtures"
+$manifest = Get-Content -LiteralPath "$bundle/manifest.json" -Raw | ConvertFrom-Json -AsHashtable
+$manifest.guestCapabilities = & "$web/stage-guest-capabilities.ps1" -SdkDirectory $sdkAcceptance -SharpZipDirectory $sharpZipPackages -OutputDirectory $bundle
+$manifest | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath "$bundle/manifest.json" -Encoding utf8
+& "$web/publish.ps1" -SdkReceipt "$sdkAcceptance/sdk.json" -BundleDirectory $bundle -OutputDirectory "$browser/player"
+& "$web/verify.ps1" -PlayerDirectory "$browser/player" -OutputDirectory "$browser/verification"
+```

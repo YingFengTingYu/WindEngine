@@ -7,5 +7,7 @@
     </PropertyGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="WindEngine.Mod.DotNet" />
+        <InternalsVisibleTo Include="WindEngine.Mod.JavaScript" />
+        <InternalsVisibleTo Include="WindEngine.Mod.Lua" />
     </ItemGroup>
 </Project>

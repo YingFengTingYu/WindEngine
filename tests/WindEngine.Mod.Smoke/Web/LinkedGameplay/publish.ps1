@@ -17,6 +17,10 @@ if ($manifest.linkedGameplay.windowsSdkManifestSha256 -and $manifest.linkedGamep
     throw 'The portable bundle was verified with a different Windows SDK receipt.'
 }
 $version = $sdk.version
+if ($manifest.guestCapabilities -and ($manifest.guestCapabilities.sdkVersion -cne $version -or
+    $manifest.guestCapabilities.sdkReceiptSha256 -cne $sdkHash)) {
+    throw 'The guest capability transcripts were produced with a different SDK receipt.'
+}
 $packages = [ordered]@{}
 foreach ($package in $sdk.packages) {
     $archive = Join-Path $repo "artifacts/packages/$($package.file)"
@@ -27,6 +31,9 @@ foreach ($package in $sdk.packages) {
 $arguments = @($project, '-c', 'Release', '-m:1', '--nologo', '--artifacts-path', "$player/publish-sdk",
     "-p:WindEngineWebSiteDirectory=$player/site", "-p:ModPackageVersion=$Version", "-p:WindEngineVersion=$Version",
     "-p:Version=$Version", '-p:IncludeLinkedGameplay=true', '-p:IncludeDelegateReplay=true')
+if ($manifest.hookCapabilities -or $manifest.guestCapabilities) {
+    $arguments += '-p:IncludeLinkedCapabilities=true'
+}
 $arguments | Set-Content -LiteralPath "$player/publish-arguments.txt"
 $emscripten = (dotnet msbuild $project '-p:Configuration=Release' '-getProperty:EmscriptenUpstreamBinPath').Trim()
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath $emscripten)) { throw 'Emscripten path not found.' }

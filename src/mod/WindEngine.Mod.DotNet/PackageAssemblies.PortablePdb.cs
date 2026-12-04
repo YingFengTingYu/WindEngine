@@ -41,7 +41,8 @@ namespace WindEngine.Mod.DotNet
 
         internal GuestStackFrame SourceFrame(GuestStackFrame frame, Func<bool> readPoint)
         {
-            if (frame.Offset < 0 || frame.Method is not MethodDefinition method || !symbols.TryGetValue(method.Module, out var provider))
+            if (frame.Offset < 0 || frame.Method is not MethodDefinition method ||
+                !ScopeFor(method.Module).symbols.TryGetValue(method.Module, out var provider))
             {
                 return frame;
             }

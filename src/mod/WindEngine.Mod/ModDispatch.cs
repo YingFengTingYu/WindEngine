@@ -43,6 +43,8 @@ namespace WindEngine.Mod
         // The original, unmodified path takes no lock and allocates no argument array.
         public static bool HasHook(string key) => chains.ContainsKey(key) && executing?.Contains(key) != true;
 
+        internal static bool IsExecuting(string key) => executing?.Contains(key) == true;
+
         public static bool TryInvoke(string key, object? target, object?[] arguments, ModOriginal original, out object? result)
         {
             result = null;

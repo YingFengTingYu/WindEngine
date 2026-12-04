@@ -11,6 +11,7 @@ namespace WindEngine.Mod.Lua
             var state = LuaState.Create();
             try
             {
+                LuaTable? referenceMetatable = null;
                 state.OpenBasicLibrary();
                 state.OpenMathLibrary();
                 state.OpenStringLibrary();
@@ -40,13 +41,18 @@ namespace WindEngine.Mod.Lua
 
                     var id = ctx.GetArgument<string>(0);
                     var function = ctx.GetArgument<LuaFunction>(1);
+                    var resultLayout = context.StructResultLayout(id);
                     context.Register(id, args =>
                     {
                         int previous = remaining;
                         long previousStart = start;
                         remaining = budgetIntervals;
                         start = Stopwatch.GetTimestamp();
-                        try { return Invoke(state, function, args); }
+                        try
+                        {
+                            return Invoke(state, function, args, resultLayout, reference =>
+                                new LuaValue(new LuaHookReference(reference, referenceMetatable ??= CreateReferenceMetatable())));
+                        }
                         finally { remaining = previous; start = previousStart; }
                     });
                     return new(ctx.Return());
@@ -90,14 +96,42 @@ namespace WindEngine.Mod.Lua
             }
         }
 
-        private static object? Invoke(LuaState state, LuaFunction function, object?[] arguments)
+        private sealed class LuaHookReference(ModHookReference reference, LuaTable metatable) : ILuaUserData
+        {
+            public ModHookReference Reference => reference;
+            public LuaTable? Metatable { get; set; } = metatable;
+        }
+
+        private static LuaTable CreateReferenceMetatable() => new()
+        {
+            ["__index"] = new LuaFunction("reference.value", (ctx, _) =>
+            {
+                var reference = ctx.GetArgument<LuaHookReference>(0).Reference;
+                return new(ctx.Return(ctx.GetArgument(1).TryRead<string>(out var key) && key == "value"
+                    ? ToLua(reference.Read()) : LuaValue.Nil));
+            }),
+            ["__newindex"] = new LuaFunction("reference.value", (ctx, _) =>
+            {
+                var reference = ctx.GetArgument<LuaHookReference>(0).Reference;
+                if (!ctx.GetArgument(1).TryRead<string>(out var key) || key != "value")
+                {
+                    throw new ArgumentException("A gameplay hook reference only has a value property.");
+                }
+                reference.Write(FromLua(ctx.GetArgument(2)));
+                return new(ctx.Return());
+            })
+        };
+
+        private static object? Invoke(LuaState state, LuaFunction function, object?[] arguments, ModHookStructLayout? resultLayout,
+            Converter<ModHookReference, LuaValue> convertReference)
         {
             var top = state.Stack.Count;
             try
             {
-                var values = state.CallAsync(function, Array.ConvertAll(arguments, ToLua))
+                var values = state.CallAsync(function, ModHookReference.ToScriptArguments(arguments, ToLua, convertReference))
                                   .GetAwaiter().GetResult();
-                return values.Length == 0 ? null : FromLua(values[0]);
+                var result = values.Length == 0 ? LuaValue.Nil : values[0];
+                return resultLayout is null ? FromLua(result) : ReadStructure(result, resultLayout);
             }
             finally
             {
@@ -105,13 +139,50 @@ namespace WindEngine.Mod.Lua
             }
         }
 
-        private static LuaValue ToLua(object? value) => ModValues.ToScriptScalar(value) switch
+        private static LuaValue ToLua(object? value)
         {
-            double n => n,
-            bool b => b,
-            string s => s,
-            _ => LuaValue.Nil
-        };
+            if (value is ModHookStructValue structure)
+            {
+                var fields = structure.Layout.Fields;
+                var table = new LuaTable(0, fields.Length);
+                for (int i = 0; i < fields.Length; i++)
+                {
+                    table[fields[i].Name] = ToLua(structure.GetField(i));
+                }
+
+                return table;
+            }
+
+            return ModValues.ToScriptScalar(value) switch
+            {
+                double n => n,
+                bool b => b,
+                string s => s,
+                _ => LuaValue.Nil
+            };
+        }
+
+        private static ModHookStructValue ReadStructure(LuaValue value, ModHookStructLayout layout)
+        {
+            if (!value.TryRead<LuaTable>(out var table) || table.Take(layout.Fields.Length + 1).Count() != layout.Fields.Length)
+            {
+                throw new InvalidCastException($"Lua hook must return a table with the fields of '{layout.TypeName}'.");
+            }
+
+            var values = new object?[layout.Fields.Length];
+            for (int i = 0; i < values.Length; i++)
+            {
+                var field = layout.Fields[i];
+                if (!table.TryGetValue(field.Name, out var member))
+                {
+                    throw new InvalidCastException($"Lua hook result is missing field '{field.Name}' of '{layout.TypeName}'.");
+                }
+
+                values[i] = FromLua(member);
+            }
+
+            return new ModHookStructValue(layout, values);
+        }
 
         private static object? FromLua(LuaValue value) => value.Type switch
         {

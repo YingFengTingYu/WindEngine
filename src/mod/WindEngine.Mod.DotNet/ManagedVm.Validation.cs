@@ -1,13 +1,21 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
+using System.Runtime.CompilerServices;
 
 namespace WindEngine.Mod.DotNet
 {
     internal sealed partial class ManagedVm
     {
-        private readonly Dictionary<MethodDefinition, DotNetModImport?> resolvedImports = [];
-        private readonly HashSet<MethodDefinition> validatedStreamMethods = [];
-        private readonly HashSet<MethodDefinition> validatedMethodBodies = [];
+        private sealed class MethodValidation
+        {
+            internal bool Body;
+            internal bool Reachable;
+            internal bool Transfers;
+            internal bool ImportResolved;
+            internal DotNetModImport? Import;
+        }
+
+        private readonly ConditionalWeakTable<MethodDefinition, MethodValidation> validation = new();
 
         // Cecil 0.11 reads MethodImplAttributes.Async but does not name the flag.
         internal static bool IsRuntimeAsync(MethodDefinition method) =>
@@ -15,7 +23,8 @@ namespace WindEngine.Mod.DotNet
 
         private void ValidateMethodBody(MethodDefinition method)
         {
-            if (validatedMethodBodies.Contains(method))
+            var state = validation.GetOrCreateValue(method);
+            if (state.Body)
             {
                 return;
             }
@@ -25,8 +34,13 @@ namespace WindEngine.Mod.DotNet
             {
                 ValidateRuntimeAsyncDeclaration(method);
             }
+            FixedArgumentCount(method);
             foreach (var instruction in method.Body.Instructions)
             {
+                if (instruction.OpCode.Code == Code.Arglist && !IsVarArg(method))
+                {
+                    throw At(method, instruction, $"unsupported IL operation '{instruction.OpCode}'");
+                }
                 if (runtimeAsync && instruction.OpCode.Code == Code.Jmp)
                 {
                     throw At(method, instruction, "jmp is unsupported in a runtime async method");
@@ -39,7 +53,7 @@ namespace WindEngine.Mod.DotNet
             }
 
             ValidateTransferLayout(method);
-            validatedMethodBodies.Add(method);
+            state.Body = true;
         }
 
         private void ValidateRuntimeAsyncDeclaration(MethodDefinition method)
@@ -57,21 +71,23 @@ namespace WindEngine.Mod.DotNet
 
         private DotNetModImport? ResolveImport(MethodDefinition method)
         {
-            if (resolvedImports.TryGetValue(method, out var api))
+            var state = validation.GetOrCreateValue(method);
+            if (state.ImportResolved)
             {
-                return api;
+                return state.Import;
             }
 
             if (DotNetModImport.ReadSymbol(method, out bool requiresRegistration) is { } symbol)
             {
-                if (imports.TryGetValue(symbol, out api) || !requiresRegistration && method.IsPInvokeImpl && profile.OptionalPInvokes)
+                if (imports.TryGetValue(symbol, out var api) || !requiresRegistration && method.IsPInvokeImpl && profile.OptionalPInvokes)
                 {
                     if (api is { UsesLayout: true })
                     {
                         ValidateLayoutImport(api, method);
                     }
 
-                    resolvedImports.Add(method, api);
+                    state.Import = api;
+                    state.ImportResolved = true;
                     return api;
                 }
             }
@@ -159,8 +175,7 @@ namespace WindEngine.Mod.DotNet
                         ValidateNoPrefix(method, instruction);
                     }
 
-                    if (code == Code.Arglist && !IsVarArg(method) ||
-                        code == Code.Calli && (instruction.Operand is not CallSite indirect || !ManagedSignature(indirect)))
+                    if (code == Code.Calli && (instruction.Operand is not Mono.Cecil.CallSite indirect || !ManagedSignature(indirect)))
                     {
                         throw At(method, instruction, $"unsupported IL operation '{instruction.OpCode}'");
                     }
@@ -179,7 +194,7 @@ namespace WindEngine.Mod.DotNet
 
                     var owner = ResolveType(called.DeclaringType, GenericContext.Empty);
                     var scope = PackageAssemblies.Scope(owner);
-                    if (PackageAssemblies.IsFramework(scope) && (!assemblies.HasImage(scope) || PackageAssemblies.IsFSharp(scope)))
+                    if (PackageAssemblies.IsFramework(scope) && (!assemblies.HasImage(scope, owner.Module) || PackageAssemblies.IsFSharp(scope)))
                     {
                         if (UnavailableCapability(owner, called))
                         {
@@ -203,13 +218,17 @@ namespace WindEngine.Mod.DotNet
                     {
                         throw At(method, instruction, $"unresolved jmp destination '{called.FullName}'");
                     }
+                    else if (IsVarArg(called) && FindGuestType(owner) != null)
+                    {
+                        throw At(method, instruction, $"unresolved variable-argument destination '{called.FullName}'");
+                    }
                 }
             }
             foreach (var method in seen)
             {
                 if (assemblies.IsStreamModule(method.Module))
                 {
-                    validatedStreamMethods.Add(method);
+                    validation.GetOrCreateValue(method).Reachable = true;
                 }
             }
         }

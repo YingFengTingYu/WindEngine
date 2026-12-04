@@ -54,7 +54,7 @@ namespace WindEngine.Mod.DotNet
             ("System.Reflection.Assembly", "GetManifestResourceInfo" or "GetManifestResourceStream") => IsManifestResourceMethod(method),
             ("System.Reflection.Assembly", "GetExecutingAssembly" or "GetCallingAssembly" or "get_FullName" or "get_ManifestModule" or
                 "get_ImageRuntimeVersion" or "get_GlobalAssemblyCache" or "get_ReflectionOnly" or "get_EntryPoint" or
-                "GetReferencedAssemblies" or "GetManifestResourceNames" or "GetName" or
+                "GetReferencedAssemblies" or "GetManifestResourceNames" or "GetName" or "get_IsCollectible" or
                 "op_Equality" or "op_Inequality") => true,
             ("System.Reflection.Module", "ToString" or "get_Assembly" or "get_Name" or "get_ScopeName" or "get_FullyQualifiedName" or
                 "get_ModuleVersionId" or "get_ModuleHandle" or "get_MetadataToken" or "ResolveType" or "ResolveMethod" or
@@ -147,6 +147,7 @@ namespace WindEngine.Mod.DotNet
                 {
                     case ("get_FullName" or "ToString", []): result = CoreIdentity.FullName; return true;
                     case ("GetName", [] or [bool]): result = new AssemblyName(CoreIdentity.FullName); return true;
+                    case ("get_IsCollectible", []): result = false; return true;
                     case ("get_ManifestModule", []) when FrameworkTypeDefinition(method.Module.TypeSystem.Object) is { } coreType:
                         result = ReflectModule(coreType.Module); return true;
                 }
@@ -221,7 +222,8 @@ namespace WindEngine.Mod.DotNet
                         result = ReflectAssembly(IlMachine.CurrentAssembly(vm, name == "GetCallingAssembly")); return true;
                     case ("Load", [var id]) when id is string or AssemblyName:
                         var requested = id is string display ? new AssemblyName(display) : (AssemblyName)id;
-                        var loaded = ReflectionImage(vm, requested) ?? throw new FileNotFoundException($"Assembly '{requested}' is unavailable.");
+                        var loaded = ReflectionImage(vm, requested, IlMachine.CurrentAssembly(vm, false)) ??
+                            throw new FileNotFoundException($"Assembly '{requested}' is unavailable.");
                         result = ReflectModuleAssembly(loaded.MainModule); return true;
                     case ("op_Equality" or "op_Inequality", [var left, var right]):
                         result = (name == "op_Equality") == Equals(left, right); return true;
@@ -236,6 +238,10 @@ namespace WindEngine.Mod.DotNet
                     case ("get_FullName" or "ToString", []): result = definition.Name.FullName; return true;
                     case ("GetName", [] or [bool]): result = new AssemblyName(definition.Name.FullName); return true;
                     case ("get_ManifestModule", []): result = ReflectModule(definition.MainModule); return true;
+                    case ("get_IsCollectible", []):
+                        result = PackageAssemblies.CustomScope(definition.MainModule) is { } scope &&
+                            StreamContexts.TryGetValue(scope, out var context) && context.Collectible;
+                        return true;
                 }
                 if (IsFrameworkModule(definition.MainModule))
                 {

@@ -101,8 +101,8 @@ namespace WindEngine.Mod.DotNet
                     return true;
                 case "get_SetupInformation": result = vm.Domain.Setup; return true;
                 case "GetAssemblies":
-                    var assemblies = vm.Assemblies.Loaded;
-                    var array = vm.NewArray(((ArrayType)site.ReturnType).ElementType, GenericContext.Empty, assemblies.Count);
+                    var assemblies = vm.AllGuestAssemblies();
+                    var array = vm.NewArray(((ArrayType)site.ReturnType).ElementType, GenericContext.Empty, assemblies.Length);
                     var index = 0;
                     foreach (var assembly in assemblies)
                     {
@@ -117,7 +117,9 @@ namespace WindEngine.Mod.DotNet
                         AssemblyName identity => identity,
                         _ => throw new ArgumentNullException("assemblyRef")
                     };
-                    result = ReflectAssembly(vm.Assemblies.ByDisplayName(id, vm.Profile.MonoCompatibility, IlMachine.CurrentAssembly(vm, false)) ??
+                    var requester = IlMachine.CurrentAssembly(vm, false);
+                    result = ReflectAssembly(vm.Assemblies.ByDisplayName(id, vm.Profile.MonoCompatibility, requester) ??
+                        vm.Assemblies.ResolveStreamName(id, requester) ??
                         throw new FileNotFoundException(id.FullName));
                     return true;
                 case "GetData":
@@ -232,7 +234,7 @@ namespace WindEngine.Mod.DotNet
             if (scope != null)
             {
                 assembly = resolvers.Assembly != null ? InvokeDelegate(vm, resolvers.Assembly, [scope]) :
-                    ReflectionImage(vm, scope) is { } image ? ReflectModuleAssembly(image.MainModule) : null;
+                    ReflectionImage(vm, scope, caller.Assembly) is { } image ? ReflectModuleAssembly(image.MainModule) : null;
                 if (assembly == null)
                 {
                     if (throws) throw resolvers.Assembly == null ? MissingNamedAssembly(scope) :
@@ -271,7 +273,7 @@ namespace WindEngine.Mod.DotNet
             TypeLookupScope lookupScope, bool ignoreCase, bool throws)
         {
             if (lookupScope == TypeLookupScope.Module && scope == null) return LookupImageType(vm, caller, path, ignoreCase, moduleOnly: true);
-            var assembly = scope == null ? caller.Assembly : ReflectionImage(vm, scope);
+            var assembly = scope == null ? caller.Assembly : ReflectionImage(vm, scope, caller.Assembly);
             if (assembly != null)
             {
                 var type = LookupAssemblyType(vm, assembly, path, ignoreCase);

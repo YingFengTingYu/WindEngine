@@ -25,7 +25,7 @@ namespace WindEngine.Mod
             var scalar => scalar
         };
 
-        internal static T Read<T>(object? value, string key)
+        internal static T Read<T>(object? value, string key, string action = "return a value")
         {
             if (value is T result)
             {
@@ -87,7 +87,7 @@ namespace WindEngine.Mod
                     }
                 }
             }
-            throw new InvalidCastException($"Mod hook '{key}' must return a value representable as {typeof(T).Name}.");
+            throw new InvalidCastException($"Mod hook '{key}' must {action} representable as {typeof(T).Name}.");
         }
 
         // Restore the declared CLR type at every step. An outer .NET callback can unbox

@@ -246,7 +246,7 @@ namespace WindEngine.Mod.DotNet
             argument is ByReferenceType or PointerType or FunctionPointerType || argument.MetadataType is MetadataType.Void or MetadataType.TypedByReference
             || IsByRefLike(vm, argument);
 
-        private static bool IsByRefLike(ManagedVm vm, TypeReference argument) =>
+        internal static bool IsByRefLike(ManagedVm vm, TypeReference argument) =>
             (vm.FindGuestType(argument) ?? FrameworkTypeDefinition(argument))?.CustomAttributes.Any(
                 a => a.AttributeType.FullName == "System.Runtime.CompilerServices.IsByRefLikeAttribute"
                 && PackageAssemblies.IsFramework(PackageAssemblies.Scope(a.AttributeType))) == true || IsFrameworkByRefLike(argument);

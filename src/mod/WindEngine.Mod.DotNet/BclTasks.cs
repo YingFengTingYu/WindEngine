@@ -110,8 +110,7 @@ namespace WindEngine.Mod.DotNet
         private const string BuilderName = Compiler + "AsyncTaskMethodBuilder", ValueBuilderName = Compiler + "AsyncValueTaskMethodBuilder";
         private const string AwaiterName = Compiler + "TaskAwaiter", ValueAwaiterName = Compiler + "ValueTaskAwaiter";
         private const string YieldName = Compiler + "YieldAwaitable", YieldAwaiterName = YieldName + "/YieldAwaiter";
-        private static readonly ConditionalWeakTable<ManagedVm, GuestTask> CompletedTasks = new();
-        private static readonly ConditionalWeakTable<ManagedVm, Dictionary<(string Type, int Value), GuestTask>> TaskResults = new();
+        private static readonly ConditionalWeakTable<ManagedVm, ManagedVm.AssemblyTypeCache<(string Type, int Value), GuestTask>> TaskResults = new();
 
         private readonly record struct GuestTaskError(object Value, GuestStackTrace? Trace);
 
@@ -290,12 +289,10 @@ namespace WindEngine.Mod.DotNet
             }
         }
 
-        private static GuestTask CompletedGuestTask(ManagedVm vm, TypeReference type) => CompletedTasks.GetValue(vm, _ =>
+        private static GuestTask CompletedGuestTask(ManagedVm vm, TypeReference type)
         {
-            var completed = new GuestTask(type);
-            completed.Finish(vm, null, null);
-            return completed;
-        });
+            return CachedGuestTask(vm, type, null, 0);
+        }
 
         private static GuestTask SuccessfulGuestTask(ManagedVm vm, TypeReference type, object? result)
         {
@@ -316,12 +313,19 @@ namespace WindEngine.Mod.DotNet
                 return Create();
             }
 
-            var cache = TaskResults.GetValue(vm, _ => new());
-            var key = (ManagedVm.TypeKey(type), value);
+            return CachedGuestTask(vm, type, result, value);
+        }
+
+        private static GuestTask CachedGuestTask(ManagedVm vm, TypeReference type, object? result, int value)
+        {
+            var descriptor = CacheFrameworkDescriptor(type);
+            var cache = TaskResults.GetOrCreateValue(vm).For(descriptor);
+            var key = (ManagedVm.TypeKey(descriptor), value);
             if (!cache.TryGetValue(key, out var task))
             {
-                task = Create();
-                if (cache.Count < 4096)
+                task = new GuestTask(descriptor);
+                task.Finish(vm, CopyTaskResult(vm, descriptor, result), null);
+                if (cache.Count < 4096 || type is not GenericInstanceType)
                 {
                     cache.Add(key, task);
                 }

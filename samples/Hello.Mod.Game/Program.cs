@@ -14,6 +14,20 @@ if (ExternalCoreClrProbe.TryRunCommandLine(args)) return;
 #if LINKED_MODULE_REPLAY
 if (LinkedModuleReplay.TryRun(args)) return;
 #endif
+#if SHARPZIP_RULES_REPLAY
+if (args is ["--sharpzip-rules", var ruleDirectory])
+{
+    SharpZipRulesReplay.Run(ruleDirectory);
+    return;
+}
+#endif
+#if GUEST_CONTRACTS_REPLAY
+if (args is ["--guest-contracts", var guestContracts])
+{
+    Console.Write(GuestContractsReplay.Run(File.ReadAllBytes(guestContracts)));
+    return;
+}
+#endif
 
 var mods = new ModFiles(Path.Combine(AppContext.BaseDirectory, "mods"));
 ModPackage? replacement = null;

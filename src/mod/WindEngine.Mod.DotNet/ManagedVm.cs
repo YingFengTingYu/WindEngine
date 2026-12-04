@@ -18,12 +18,17 @@ namespace WindEngine.Mod.DotNet
         internal DotNetModProfile Profile => profile;
         private ModContext ActiveHook => drainingFinalizers ? throw new InvalidOperationException("A mod finalizer has no active gameplay hook.") : context;
         private readonly Dictionary<string, TypeState> statics = new(StringComparer.Ordinal);
+        private readonly ConditionalWeakTable<PackageAssemblies, Dictionary<string, TypeState>> scopedStatics = new();
         private readonly ConditionalWeakTable<Array, TypeReference> arrayTypes = new();
-        internal readonly HashSet<ManagedBcl.BclType> ReflectedTypes = [];
+        internal readonly Dictionary<string, WeakReference<ManagedBcl.BclType>> ReflectedTypes = new(StringComparer.Ordinal);
+        private readonly AssemblyTypeCache<string, ManagedBcl.BclType> reflectedTypeRoots = new();
         private int depth;
         private long instructions;
         private long started;
         public ModContext Context => context;
+
+        internal void RootReflectedType(string key, ManagedBcl.BclType type) =>
+            reflectedTypeRoots.For(type.Metadata).Add(key, type);
 
         public void Load(ModPackage package, IReadOnlyList<ModPackage> libraries)
         {
@@ -51,10 +56,12 @@ namespace WindEngine.Mod.DotNet
                 }
                 if (PackageAssemblies.Attribute(method, nameof(ModCallbackAttribute)) is { } callback)
                 {
-                    ValidateExport(method);
+                    ValidateExport(method, allowStructures: true);
                     var id = ReadId(callback);
-                    context.ValidateSignature(id, method.ReturnType.FullName, method.Parameters.Select(p => p.ParameterType.FullName).ToArray());
-                    context.Register(id, args => Boundary(Call(method, GenericContext.Empty, null, args)));
+                    context.ValidateSignature(id, method.ReturnType.FullName, method.Parameters.Select(CallbackParameterType).ToArray());
+                    var resultLayout = BindHookStructure(id, method.ReturnType);
+                    var parameterLayouts = method.Parameters.Select(p => BindHookStructure(id, p.ParameterType)).ToArray();
+                    context.Register(id, args => InvokeCallback(method, args, resultLayout, parameterLayouts));
                     roots.Add(method);
                 }
             }
@@ -65,17 +72,21 @@ namespace WindEngine.Mod.DotNet
             }
         }
 
-        private static void ValidateExport(MethodDefinition method)
+        private static void ValidateExport(MethodDefinition method, bool allowStructures = false)
         {
             static bool Scalar(TypeReference t) => t.MetadataType is MetadataType.Boolean or MetadataType.String or MetadataType.SByte
                 or MetadataType.Byte or MetadataType.Int16 or MetadataType.UInt16 or MetadataType.Int32 or MetadataType.UInt32
                 or MetadataType.Int64 or MetadataType.UInt64 or MetadataType.Single or MetadataType.Double or MetadataType.Object;
+            bool SupportedValue(TypeReference type) => Scalar(type) ||
+                (allowStructures && type.MetadataType == MetadataType.ValueType && type is not TypeSpecification);
             if (!method.IsStatic || !method.HasBody || method.HasGenericParameters || method.DeclaringType.HasGenericParameters
                 || method.CallingConvention != MethodCallingConvention.Default
-                || method.IsConstructor || method.Parameters.Any(p => !Scalar(p.ParameterType))
-                || method.ReturnType.MetadataType != MetadataType.Void && !Scalar(method.ReturnType))
+                || method.IsConstructor || method.Parameters.Any(p => p.ParameterType is ByReferenceType address
+                    ? p.IsIn || !Scalar(address.ElementType) || address.ElementType.MetadataType == MetadataType.Object
+                    : !SupportedValue(p.ParameterType))
+                || method.ReturnType.MetadataType != MetadataType.Void && !SupportedValue(method.ReturnType))
             {
-                throw new InvalidDataException($"Expected a static non-generic scalar mod callback or initializer: '{method.FullName}'.");
+                throw new InvalidDataException($"Unsupported signature on static mod callback or initializer '{method.FullName}'.");
             }
         }
 
@@ -169,23 +180,26 @@ namespace WindEngine.Mod.DotNet
             bool virtualCall, TypeReference? constrained, MethodDefinition? reflectedDefinition)
         {
             Tick();
-            if (IsVarArg(method))
-            {
-                throw new NotSupportedException("The mod interpreter has no variable-argument ABI.");
-            }
             if (ManagedBcl.IsMalformedInvocationListFactory(method))
             {
                 throw new VmFaultException($"Unsupported mod call '{method.FullName}'.");
             }
 
             var owner = ResolveType(method.DeclaringType, generics);
+            bool vararg = IsVarArg(method);
+            if (vararg && (reflectedDefinition != null || FindGuestType(owner) is not { } varargOwner ||
+                ManagedBcl.IsFrameworkMetadata(varargOwner)))
+            {
+                throw new NotSupportedException("Variable-argument calls require an interpreted CIL call site and target.");
+            }
             if (owner is ArrayType shape)
             {
                 return CallArrayMethod(shape, method, generics, target, args);
             }
 
             var bindings = Bind(method, generics, owner);
-            var values = Arguments(method, bindings, args);
+            int fixedCount = vararg ? FixedArgumentCount(method) : method.Parameters.Count;
+            var values = Arguments(method, bindings, args, fixedCount);
             if (PackageAssemblies.IsFramework(PackageAssemblies.Scope(owner)))
             {
                 if (ManagedBcl.IsSpanCast(method))
@@ -286,7 +300,7 @@ namespace WindEngine.Mod.DotNet
 
                 return method.Name switch
                 {
-                    nameof(ModApi.Proceed) when values.Length == 0 => ActiveHook.Proceed(),
+                    nameof(ModApi.Proceed) when values.Length == 0 => ProceedThroughHook(),
                     nameof(ModApi.Call) when values is [string id, object?[] inputs] =>
                         ActiveHook.CallGame(id, Array.ConvertAll(inputs, Boundary)),
                     _ => throw new VmFaultException($"Unmapped mod SDK member '{method.FullName}'.")
@@ -297,12 +311,13 @@ namespace WindEngine.Mod.DotNet
             {
                 InitializeModule(delegateStub.Method.Module);
             }
-            if ((exact == null && PackageAssemblies.IsFramework(scope) || PackageAssemblies.IsFSharp(scope)
+            if (!vararg && (exact == null && PackageAssemblies.IsFramework(scope) || PackageAssemblies.IsFSharp(scope)
                 || exact is { } implementation && IsDelegateStub(implementation.Method))
                 && ManagedBcl.TryInvoke(this, CloseForBinding(method, owner, bindings), bindings,
                     method.Name == ".ctor" || receiver is ManagedBcl.GuestTuple && method.Name is "GetHashCode" or "ToString" ||
                     owner.FullName is ManagedBcl.InterpolationHandlerName or ManagedBcl.BuilderHandlerName ||
-                    ManagedBcl.IsInvocationListEnumerator(owner) ? target : receiver, values, false, out var result))
+                    ManagedBcl.IsInvocationListEnumerator(owner) || ManagedBcl.IsArgumentIterator(owner)
+                        ? target : receiver, values, false, out var result))
             {
                 return result;
             }
@@ -336,11 +351,12 @@ namespace WindEngine.Mod.DotNet
             {
                 ValidateMethodBody(def);
             }
-            if (IsVarArg(def))
+            if (vararg != IsVarArg(def) || vararg && (!def.HasBody || !def.IsIL || !def.IsManaged || def.IsPInvokeImpl ||
+                def.IsInternalCall || PackageAssemblies.Attribute(def, nameof(ModImportAttribute)) != null))
             {
-                throw new NotSupportedException("The mod interpreter has no variable-argument ABI.");
+                throw new NotSupportedException("Variable-argument calls require an interpreted CIL call site and target.");
             }
-            if (assemblies.IsStreamModule(def.Module) && !validatedStreamMethods.Contains(def))
+            if (assemblies.IsStreamModule(def.Module) && !validation.GetOrCreateValue(def).Reachable)
             {
                 CheckReachableMethods([def]);
             }
@@ -399,20 +415,16 @@ namespace WindEngine.Mod.DotNet
             {
                 ValidateMethodBody(def);
             }
-            var outcome = IlMachine.Execute(this, def, frame, target, values);
+            var optional = vararg ? VariableArguments(method, generics, args, fixedCount) : null;
+            var outcome = IlMachine.Execute(this, def, frame, target, values, optional);
             return outcome is TailTransfer ? outcome : ConvertValue(outcome, def.ReturnType, frame);
         }
 
         private static bool IsDelegateStub(MethodDefinition method) =>
             method.DeclaringType.BaseType?.FullName == "System.MulticastDelegate" && method.IsRuntime;
 
-        public object? NewObject(MethodReference ctor, GenericContext generics, object?[] args)
+        public object? NewObject(MethodReference ctor, GenericContext generics, object?[] args, bool cilCallSite = false)
         {
-            if (IsVarArg(ctor))
-            {
-                throw new NotSupportedException("The mod interpreter has no variable-argument ABI.");
-            }
-
             var owner = ResolveType(ctor.DeclaringType, generics);
             if (ctor.Name != ".ctor" || !ctor.HasThis)
             {
@@ -424,7 +436,12 @@ namespace WindEngine.Mod.DotNet
                 return NewRectangularArray(shape, ctor, args);
             }
 
+            bool vararg = IsVarArg(ctor);
             var definition = FindGuestType(owner);
+            if (vararg && (!cilCallSite || definition == null || ManagedBcl.IsFrameworkMetadata(definition)))
+            {
+                throw new NotSupportedException("Variable-argument calls require an interpreted CIL call site and target.");
+            }
             var scope = PackageAssemblies.Scope(owner);
             var bindings = Bind(ctor, generics, owner);
             if (NullableElement(owner) is not null && ctor.Parameters.Count == 1)
@@ -435,7 +452,7 @@ namespace WindEngine.Mod.DotNet
             {
                 InitializeModule(definition.Module);
             }
-            if ((definition == null && PackageAssemblies.IsFramework(scope) || PackageAssemblies.IsFSharp(scope) ||
+            if (!vararg && (definition == null && PackageAssemblies.IsFramework(scope) || PackageAssemblies.IsFSharp(scope) ||
                 definition?.BaseType?.FullName == "System.MulticastDelegate") &&
                 ManagedBcl.TryInvoke(this, CloseForBinding(ctor, owner, bindings), bindings, null, Arguments(ctor, bindings, args), true, out var value))
             {
@@ -452,20 +469,21 @@ namespace WindEngine.Mod.DotNet
             return obj;
         }
 
-        private object?[] Arguments(MethodReference method, GenericContext bindings, object?[] args)
+        private object?[] Arguments(MethodReference method, GenericContext bindings, object?[] args, int? fixedCount = null)
         {
             if (method.Parameters.Count != args.Length)
             {
                 throw new VmFaultException($"Wrong argument count for '{method.FullName}'.");
             }
 
-            if (args.Length == 0)
+            int count = fixedCount ?? args.Length;
+            if (count == 0)
             {
                 return [];
             }
 
-            var result = new object?[args.Length];
-            for (int i = 0; i < args.Length; i++)
+            var result = new object?[count];
+            for (int i = 0; i < count; i++)
             {
                 result[i] = ConvertValue(args[i], method.Parameters[i].ParameterType, bindings);
             }
@@ -542,6 +560,7 @@ namespace WindEngine.Mod.DotNet
         private (MethodDefinition Method, TypeReference Type)? FindMethod(MethodReference site, TypeReference owner,
             bool frameworkMetadata = false)
         {
+            int fixedCount = FixedArgumentCount(site);
             if ((site is GenericInstanceMethod closed ? closed.ElementMethod : site) is MethodDefinition definition)
             {
                 return (definition, owner);
@@ -559,7 +578,7 @@ namespace WindEngine.Mod.DotNet
                 var context = GenericContext.For(type);
                 foreach (var candidate in declaring.Methods)
                 {
-                    if (candidate.Name == site.Name && MatchesSignature(site, GenericContext.Empty, candidate, context))
+                    if (candidate.Name == site.Name && MatchesSignature(site, GenericContext.Empty, candidate, context, fixedCount))
                     {
                         return (candidate, ResolveType(type, GenericContext.For(owner)));
                     }
@@ -569,19 +588,21 @@ namespace WindEngine.Mod.DotNet
             return null;
         }
 
-        internal bool MatchesSignature(MethodReference first, GenericContext firstContext, MethodReference second, GenericContext secondContext)
+        internal bool MatchesSignature(MethodReference first, GenericContext firstContext, MethodReference second, GenericContext secondContext,
+            int? firstParameterCount = null)
         {
             first = first is GenericInstanceMethod firstInstance ? firstInstance.ElementMethod : first;
             second = second is GenericInstanceMethod secondInstance ? secondInstance.ElementMethod : second;
+            int count = firstParameterCount ?? first.Parameters.Count;
             if (first.HasThis != second.HasThis || first.ExplicitThis != second.ExplicitThis ||
                 first.CallingConvention != second.CallingConvention || first.GenericParameters.Count != second.GenericParameters.Count ||
-                first.Parameters.Count != second.Parameters.Count ||
+                count != second.Parameters.Count ||
                 TypeKey(ResolveType(first.ReturnType, firstContext)) != TypeKey(ResolveType(second.ReturnType, secondContext)))
             {
                 return false;
             }
 
-            for (int i = 0; i < first.Parameters.Count; i++)
+            for (int i = 0; i < count; i++)
             {
                 if (TypeKey(ResolveType(first.Parameters[i].ParameterType, firstContext)) !=
                     TypeKey(ResolveType(second.Parameters[i].ParameterType, secondContext)))
@@ -611,8 +632,10 @@ namespace WindEngine.Mod.DotNet
 
         private TypeState InitializeType(TypeReference owner, TypeDefinition definition)
         {
+            var stateTable = PackageAssemblies.CustomTypeScope(owner) is { } scope
+                ? scopedStatics.GetOrCreateValue(scope) : statics;
             var key = TypeKey(owner);
-            if (statics.TryGetValue(key, out var state))
+            if (stateTable.TryGetValue(key, out var state))
             {
                 if (state.Failure != null)
                 {
@@ -622,7 +645,7 @@ namespace WindEngine.Mod.DotNet
                 return state;
             }
             CheckMaterializedLayout(owner);
-            statics.Add(key, state = new TypeState());
+            stateTable.Add(key, state = new TypeState());
             try
             {
                 if (definition.Methods.FirstOrDefault(m => m.IsStatic && m.IsConstructor) is { } initializer)
@@ -822,12 +845,15 @@ namespace WindEngine.Mod.DotNet
             Files = null;
             Domain.Slots.Clear();
             Domain.AssemblyLoadHandlers = null;
-            StreamContext = null;
-            validatedStreamMethods.Clear();
+            DisposeStreamContexts();
+            validation.Clear();
             ManagedBcl.ReleaseArrayPools(this);
             ReleaseMemory();
             marshaledLayouts.Clear();
             statics.Clear();
+            scopedStatics.Clear();
+            reflectedTypeRoots.Clear();
+            ReflectedTypes.Clear();
             assemblies.Dispose();
         }
     }

@@ -53,6 +53,7 @@ namespace WindEngine
         public int BackBufferHeight { get; private set; }
         public int DisplayWidth => BackBufferWidth;
         public int DisplayHeight => BackBufferHeight;
+        public bool CanToggleFullScreen => this.host.CanToggleFullScreen;
         public bool IsFullScreen { get; private set; }
         public int PreferredBackBufferWidth { get; private set; }
         public int PreferredBackBufferHeight { get; private set; }
@@ -338,7 +339,6 @@ namespace WindEngine
 
         public void SetFullScreen(bool isFullScreen)
         {
-            IsFullScreen = isFullScreen;
             RequestBrowserFullScreen(isFullScreen);
         }
 

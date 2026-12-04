@@ -2719,6 +2719,8 @@ export function createBrowserSurface(getWasmHeapU8) {
             setText: setClipboardText,
         },
         setTextInputEnabled,
+        canToggleFullScreen: () => !!getFullScreenRequest(stage || document.documentElement) &&
+            (document.fullscreenEnabled ?? document.webkitFullscreenEnabled ?? true),
         setFullScreen,
         toggleFullScreen: () => setFullScreen(!isStageFullScreen()),
         isFullScreen: () => isStageFullScreen(),

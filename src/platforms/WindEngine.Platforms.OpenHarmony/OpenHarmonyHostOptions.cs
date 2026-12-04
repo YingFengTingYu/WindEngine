@@ -11,6 +11,8 @@ namespace WindEngine.Platforms.OpenHarmony
         public int LogicalHeight { get; init; } = 720;
         public int WindowId { get; init; }
         public bool EnableAudio { get; init; } = true;
+        internal Func<bool> ReadLayoutFullScreen { get; init; }
+        /// <summary>Requests layout into the system bar areas at startup.</summary>
         public bool FullScreen { get; init; } = true;
         public GraphicsBackend GraphicsBackend { get; init; } = GraphicsBackend.Auto;
     }

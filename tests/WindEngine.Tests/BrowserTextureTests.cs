@@ -3,6 +3,25 @@ using WindEngine.Build;
 
 internal static class BrowserTextureTests
 {
+    public static void FullScreenState()
+    {
+        var host = new TextureHost();
+        using var gl = new WebGLGraphicsDriver(host, 16, 16);
+        using var gpu = new WebGPUGraphicsDriver(host, 16, 16);
+        foreach (IGraphicsDriver driver in new IGraphicsDriver[] { gl, gpu })
+        {
+            Check(driver.CanToggleFullScreen && !driver.IsFullScreen, "available in windowed mode");
+            driver.SetFullScreen(true);
+            Check(!driver.IsFullScreen, "pending or rejected request must stay windowed");
+        }
+        gl.SetFullScreenState(true);
+        gpu.SetFullScreenState(true);
+        Check(gl.IsFullScreen && gpu.IsFullScreen, "browser confirmed fullscreen");
+        gl.SetFullScreenState(false);
+        gpu.SetFullScreenState(false);
+        Check(!gl.IsFullScreen && !gpu.IsFullScreen, "user exited fullscreen");
+    }
+
     public static void GroupLifetime()
     {
         var glHost = new TextureHost();
@@ -94,6 +113,7 @@ internal static class BrowserTextureTests
         public void DeleteRenderEffectProgram(int programId) => throw new NotSupportedException();
         public void Flush() { }
         public void SetCursor(string cursor) { }
+        public bool CanToggleFullScreen => true;
         public void SetFullScreen(bool fullScreen) { }
     }
 }

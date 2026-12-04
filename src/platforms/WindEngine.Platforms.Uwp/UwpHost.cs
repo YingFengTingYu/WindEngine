@@ -59,6 +59,7 @@ namespace WindEngine.Platforms.Uwp
         };
         public nint WindowHandle => 0;
         public bool IsRenderThread => loop.CheckAccess();
+        public bool CanToggleFullScreen => true;
         public bool IsFullScreen => view.IsFullScreenMode;
         public int BackBufferWidth { get; private set; } = 1;
         public int BackBufferHeight { get; private set; } = 1;

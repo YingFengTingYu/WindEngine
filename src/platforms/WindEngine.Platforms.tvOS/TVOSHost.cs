@@ -130,7 +130,7 @@ namespace WindEngine.Platforms.tvOS
             }
         }
 
-        public bool IsFullScreen => false;
+        public bool IsFullScreen => true;
 
         public void Start()
         {

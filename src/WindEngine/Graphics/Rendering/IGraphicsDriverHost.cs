@@ -18,6 +18,7 @@ namespace WindEngine
 
         int DisplayHeight { get; }
 
+        bool CanToggleFullScreen => false;
         bool IsFullScreen { get; }
 
         bool IsRenderThread { get; }

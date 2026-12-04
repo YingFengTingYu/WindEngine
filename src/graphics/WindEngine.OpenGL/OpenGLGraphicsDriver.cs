@@ -128,6 +128,7 @@ namespace WindEngine
         public int BackBufferHeight => this.host.BackBufferHeight;
         public int DisplayWidth => this.host.DisplayWidth;
         public int DisplayHeight => this.host.DisplayHeight;
+        public bool CanToggleFullScreen => this.host.CanToggleFullScreen;
         public bool IsFullScreen => this.host.IsFullScreen;
         public int PreferredBackBufferWidth { get; private set; } = 800;
         public int PreferredBackBufferHeight { get; private set; } = 600;

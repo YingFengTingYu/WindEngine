@@ -125,6 +125,7 @@ namespace WindEngine.Platforms.Windows
         public bool IsRenderThread => IsGraphicsThread;
         public int ClientWidth { get; private set; }
         public int ClientHeight { get; private set; }
+        public bool CanToggleFullScreen => true;
         public bool IsFullScreen => this.fullScreen;
         public int DisplayWidth => this.compositedFullscreenLayout?.Bounds.Width ?? Win32FullscreenLayout.CurrentBounds(WindowHandle).Width;
         public int DisplayHeight => this.compositedFullscreenLayout?.Bounds.Height ?? Win32FullscreenLayout.CurrentBounds(WindowHandle).Height;

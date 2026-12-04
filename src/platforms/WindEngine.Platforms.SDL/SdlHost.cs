@@ -148,7 +148,8 @@ namespace WindEngine.Platforms.SDL
         public bool IsActive { get; private set; } = true;
         public int DrawableWidth { get; private set; }
         public int DrawableHeight { get; private set; }
-        public bool IsFullScreen { get; private set; }
+        public bool CanToggleFullScreen => true;
+        public bool IsFullScreen => window != null && (sdl.GetWindowFlags(window) & (uint)WindowFlags.Fullscreen) != 0;
         public string GraphicsBackendName => graphicsBackend?.Name ?? "Unknown";
         public int DisplayWidth => GetDisplaySize().Width;
         public int DisplayHeight => GetDisplaySize().Height;
@@ -256,7 +257,6 @@ namespace WindEngine.Platforms.SDL
                 throw new InvalidOperationException("SDL fullscreen change failed: " + GetSdlError());
             }
 
-            IsFullScreen = fullScreen;
             RefreshDrawableSize();
         }
 

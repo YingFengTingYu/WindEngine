@@ -51,6 +51,8 @@ namespace WindEngine
 
         int DisplayHeight { get; }
 
+        /// <summary>Whether the host accepts requests to enter and leave fullscreen.</summary>
+        bool CanToggleFullScreen => false;
         bool IsFullScreen { get; }
 
         int PreferredBackBufferWidth { get; }

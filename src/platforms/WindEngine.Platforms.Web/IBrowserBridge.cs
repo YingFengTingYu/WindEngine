@@ -39,6 +39,7 @@ namespace WindEngine.Platforms.Web
         void DeleteWebGLRenderEffectProgram(int programId);
         void FlushWebGL();
         void SetWebGLCursor(string cursor);
+        bool CanToggleFullScreen();
         void SetWebGLFullScreen(bool fullScreen);
         bool IsWebGPUTextureFormatSupported(uint format);
         bool AllocateWebGPUTexture(int id, int width, int height);

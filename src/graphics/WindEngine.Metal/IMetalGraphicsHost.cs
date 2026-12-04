@@ -10,6 +10,7 @@ namespace WindEngine
 
         int DisplayHeight { get; }
 
+        bool CanToggleFullScreen => false;
         bool IsFullScreen { get; }
 
         void SetPreferredWindowSize(int width, int height);

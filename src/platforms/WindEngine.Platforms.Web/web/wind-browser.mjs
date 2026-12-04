@@ -106,6 +106,7 @@ export async function createBrowserHost({
             deleteWebGLRenderEffectProgram: surface.deleteRenderEffectProgram,
             flushWebGL: surface.flushWebGL,
             setWebGLCursor: surface.setCursor,
+            canToggleFullScreen: surface.canToggleFullScreen,
             setWebGLFullScreen: surface.setFullScreen,
             isWebGPUTextureFormatSupported: (...args) => gpu.isTextureFormatSupported(...args),
             allocateWebGPUTexture: (...args) => gpu.allocateTexture(...args),

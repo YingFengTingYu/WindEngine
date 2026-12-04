@@ -25,6 +25,7 @@ namespace WindEngine
         void DeleteRenderEffectProgram(int programId);
         void Flush();
         void SetCursor(string cursor);
+        bool CanToggleFullScreen => false;
         void SetFullScreen(bool fullScreen);
     }
 }

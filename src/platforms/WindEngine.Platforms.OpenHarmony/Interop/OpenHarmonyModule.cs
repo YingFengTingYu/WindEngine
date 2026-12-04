@@ -29,6 +29,7 @@ namespace WindEngine.Platforms.OpenHarmony
         private OpenHarmonyHostOptions options;
         private OpenHarmonyHost host;
         private nint window;
+        private volatile bool layoutFullScreen;
         private bool active = true;
         private bool failed;
         private bool disposed;
@@ -81,6 +82,7 @@ namespace WindEngine.Platforms.OpenHarmony
                 module.lifetime = GCHandle.Alloc(module);
                 Check(ModuleNative.napi_add_env_cleanup_hook(env, &Cleanup, (void*)GCHandle.ToIntPtr(module.lifetime)));
                 module.Export(value, "configure", module.Configure);
+                module.Export(value, "layoutFullScreenChanged", module.LayoutFullScreenChanged);
                 module.Export(value, "setActive", module.SetActive);
                 module.Export(value, "updateGravity", module.UpdateGravity);
                 module.Export(value, "setSafeAreaInsets", module.SetSafeAreaInsets);
@@ -270,6 +272,7 @@ namespace WindEngine.Platforms.OpenHarmony
                 SystemLanguageProvider = GetSystemLanguage,
                 LogicalWidth = width,
                 LogicalHeight = height,
+                ReadLayoutFullScreen = () => layoutFullScreen,
                 WindowId = windowId
             };
 
@@ -289,6 +292,7 @@ namespace WindEngine.Platforms.OpenHarmony
             this.commands = nextCommands;
             this.interaction = nextInteraction;
             this.options = nextOptions;
+            Send("fullScreen", new() { ["enabled"] = nextOptions.FullScreen });
         });
 
         private string GetSystemLanguage()
@@ -332,6 +336,11 @@ namespace WindEngine.Platforms.OpenHarmony
         {
             var args = Arguments(env, info, 3);
             interaction?.Complete(ReadInt(env, args[0]), ReadString(env, args[1]), ReadString(env, args[2]));
+        });
+
+        private napi_value LayoutFullScreenChanged(napi_env env, napi_callback_info info) => Js(env, () =>
+        {
+            layoutFullScreen = ReadInt(env, Arguments(env, info, 1)[0]) != 0;
         });
 
         private napi_value SetActive(napi_env env, napi_callback_info info) => Js(env, () =>

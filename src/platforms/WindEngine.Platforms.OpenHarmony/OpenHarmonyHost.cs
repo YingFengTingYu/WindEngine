@@ -21,7 +21,9 @@ namespace WindEngine.Platforms.OpenHarmony
         public int BackBufferHeight { get; private set; }
         public int DisplayWidth => BackBufferWidth;
         public int DisplayHeight => BackBufferHeight;
-        public bool IsFullScreen { get; private set; }
+        public bool CanToggleFullScreen => true;
+        private bool synchronousFullScreen;
+        public bool IsFullScreen => Options.ReadLayoutFullScreen?.Invoke() ?? synchronousFullScreen;
         public bool IsRenderThread => this.loop.CheckAccess();
 
         public OpenHarmonyHost(nint window, int width, int height, Func<AppHostServices, App> createApp, OpenHarmonyHostOptions options, Action<CursorRequest> setCursor, Action<bool> setFullScreen, Action<bool> setTextInput, OpenHarmonyGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null, AppLoop loop = null)
@@ -41,7 +43,7 @@ namespace WindEngine.Platforms.OpenHarmony
             WindowHandle = window;
             BackBufferWidth = width;
             BackBufferHeight = height;
-            IsFullScreen = options.FullScreen;
+            synchronousFullScreen = options.FullScreen;
             var storage = GameStorage.FromRoots(options.StorageDirectory, options.CacheRoot ?? options.StorageDirectory, options.StorageDirectory);
             var user = (DirectoryUserData)storage.UserData;
             DirectoryUserData.ImportFile(Path.Combine(options.StorageDirectory, "settings.json"), Path.Combine(user.DirectoryPath, "settings.json"));
@@ -194,7 +196,7 @@ namespace WindEngine.Platforms.OpenHarmony
         public void SetFullScreen(bool fullScreen)
         {
             this.setFullScreen(fullScreen);
-            IsFullScreen = fullScreen;
+            synchronousFullScreen = fullScreen;
         }
 
         public void ToggleFullScreen() => SetFullScreen(!IsFullScreen);

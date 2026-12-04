@@ -75,7 +75,7 @@ namespace WindEngine.Platforms.Android
         public int BackBufferHeight => DrawableHeight;
         public int DisplayWidth => DrawableWidth;
         public int DisplayHeight => DrawableHeight;
-        public bool IsFullScreen => true;
+        public bool IsFullScreen => !activity.InMultiWindow;
         public bool IsRenderThread => loop.CheckAccess();
         public RenderDisplayOrientation CurrentOrientation => interfaceOrientation == RenderDisplayOrientation.Portrait ? RenderDisplayOrientation.Portrait : RenderDisplayOrientation.LandscapeLeft;
 

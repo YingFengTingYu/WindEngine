@@ -87,6 +87,8 @@ namespace WindEngine.Platforms.Web
             bridge.SetWebGLCursor(cursor);
         }
 
+        public bool CanToggleFullScreen => bridge.CanToggleFullScreen();
+
         public void SetFullScreen(bool fullScreen)
         {
             bridge.SetWebGLFullScreen(fullScreen);

@@ -37,6 +37,7 @@ namespace WindEngine.Platforms.Web
         public int BackBufferHeight { get; private set; }
         public int DisplayWidth => BackBufferWidth;
         public int DisplayHeight => BackBufferHeight;
+        public bool CanToggleFullScreen => this.bridge.CanToggleFullScreen();
         public bool IsFullScreen { get; private set; }
         public bool IsRenderThread => this.loop.CheckAccess();
 

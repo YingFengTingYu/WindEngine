@@ -20,6 +20,7 @@ export interface WindNativeSession {
     speechVoices(json: string): void;
     speechCompleted(owner: number, request: string, success: number): void;
     interactionCompleted(id: number, value: string, error: string): void;
+    layoutFullScreenChanged?(enabled: number): void;
     setActive(active: number): void;
     updateGravity?(x: number, y: number, z: number, timestamp: number, turns: number, fused: number): void;
     setSafeAreaInsets(width: number, height: number, left: number, top: number, right: number, bottom: number): void;
@@ -60,6 +61,7 @@ interface ErrorPayload {
 
 export class WindSession {
     private readonly cursor: WindMouseCursor = new WindMouseCursor();
+    private fullScreenChange: Promise<void> = Promise.resolve();
     private disposed: boolean = false;
     private readonly interaction: WindInteraction;
     private readonly native: WindNativeSession;
@@ -102,6 +104,7 @@ export class WindSession {
         native.configure(storage, resourceDirectory, windowId, logicalWidth, logicalHeight, (name: string, payload: string) => {
             this.command(name, payload);
         }, cacheRoot, (): string => i18n.System.getSystemLanguage());
+        this.publishFullScreen();
         if (this.speech) this.speech.attach();
         else native.speechVoices('[]');
         this.speech?.setForeground(true);
@@ -122,7 +125,14 @@ export class WindSession {
         this.safeAreas.set(data.type, data.area);
         this.publishSafeArea();
     };
-    private readonly windowSizeChanged = (_size: window.Size): void => this.publishSafeArea();
+    private readonly windowSizeChanged = (_size: window.Size): void => {
+        this.publishSafeArea();
+        this.publishFullScreen();
+    };
+
+    private publishFullScreen(): void {
+        if (!this.disposed) this.native.layoutFullScreenChanged?.(this.mainWindow.getWindowProperties().isLayoutFullScreen ? 1 : 0);
+    }
 
     private publishSafeArea(): void {
         if (this.disposed) return;
@@ -183,8 +193,12 @@ export class WindSession {
             );
         } else if (name === 'fullScreen') {
             const state = JSON.parse(payload) as BooleanPayload;
-            this.mainWindow.setWindowLayoutFullScreen(state.enabled).catch((exception: Error) => {
-                this.error(exception.message);
+            this.fullScreenChange = this.fullScreenChange.then(async (): Promise<void> => {
+                if (this.disposed) return;
+                await this.mainWindow.setWindowLayoutFullScreen(state.enabled);
+                this.publishFullScreen();
+            }).catch((exception: Error) => {
+                if (!this.disposed) this.error(exception.message);
             });
         } else if (name === 'textInput') {
             this.textInput((JSON.parse(payload) as BooleanPayload).enabled);

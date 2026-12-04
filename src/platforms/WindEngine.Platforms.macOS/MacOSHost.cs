@@ -29,7 +29,6 @@ namespace WindEngine.Platforms.macOS
         private bool disposed;
         private bool initialized;
         private bool clientBoundsChanged = true;
-        private bool fullScreen;
         private int drawableWidth = 1;
         private int drawableHeight = 1;
         private double lastFrameSeconds;
@@ -107,7 +106,8 @@ namespace WindEngine.Platforms.macOS
             }
         }
 
-        public bool IsFullScreen => fullScreen;
+        public bool CanToggleFullScreen => true;
+        public bool IsFullScreen => (window.StyleMask & NSWindowStyle.FullScreenWindow) != 0;
 
         public void Start()
         {
@@ -216,19 +216,18 @@ namespace WindEngine.Platforms.macOS
 
         public void SetFullScreen(bool isFullScreen)
         {
-            if (fullScreen == isFullScreen)
+            if (IsFullScreen == isFullScreen)
             {
                 return;
             }
 
-            fullScreen = isFullScreen;
             window.ToggleFullScreen(null);
             clientBoundsChanged = true;
         }
 
         public void ToggleFullScreen()
         {
-            SetFullScreen(!fullScreen);
+            SetFullScreen(!IsFullScreen);
         }
 
         public void SetSystemCursor(MouseCursorType cursorType)

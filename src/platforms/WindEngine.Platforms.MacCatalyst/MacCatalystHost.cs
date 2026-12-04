@@ -128,7 +128,16 @@ namespace WindEngine.Platforms.MacCatalyst
             }
         }
 
-        public bool IsFullScreen => false;
+        public bool IsFullScreen
+        {
+            get
+            {
+                var screen = window.WindowScene?.Screen;
+                if (screen == null || window.Bounds.IsEmpty) return false;
+                var frame = window.ConvertRectToCoordinateSpace(window.Bounds, screen.CoordinateSpace);
+                return frame.Contains(screen.Bounds);
+            }
+        }
 
         public void Start()
         {

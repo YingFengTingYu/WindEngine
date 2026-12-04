@@ -47,6 +47,7 @@ Run("Application failures complete cleanup", EngineCompletionTests.Cleanup);
 Run("Simulation and presentation policies are independent", EngineCompletionTests.Timing);
 Run("Spine shaders use optional RenderEffect resources", SpineShader);
 Run("GPU texture bundles, compiled atlas and channel order", PipelineTests.Images);
+Run("Web fullscreen follows the confirmed browser state", BrowserTextureTests.FullScreenState);
 Run("WebGL and WebGPU image leases preserve group textures", BrowserTextureTests.GroupLifetime);
 Run("Compressed bundles preserve large binary and texture assets", PipelineTests.Compression);
 Run("Spine resource IDs load real skeletons", PipelineTests.Spine);

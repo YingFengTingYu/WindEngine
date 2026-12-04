@@ -21,6 +21,7 @@ namespace WindEngine.Platforms.Android
         private const long GraphicsContextRestartGuardMilliseconds = 30000;
         private const string GraphicsContextRestartTimestampExtra = "WindEngine.GRAPHICS_CONTEXT_RESTART_TIMESTAMP";
         private readonly Lock applicationSync = new();
+        internal volatile bool InMultiWindow;
         private AndroidHost hostedApplication;
         private EngineSurfaceView surfaceView;
         private FrameLayout rootView;
@@ -43,6 +44,7 @@ namespace WindEngine.Platforms.Android
         protected override void OnCreate(Bundle savedInstanceState)
         {
             base.OnCreate(savedInstanceState);
+            InMultiWindow = OperatingSystem.IsAndroidVersionAtLeast(24) && IsInMultiWindowMode;
             if (HostOptions.EnableGravity) GravityInput = new AndroidGravityInput(this);
             Interaction = new AndroidInteraction(this);
             Storage = GameStorage.FromRoots(FilesDir.AbsolutePath, CacheDir.AbsolutePath, NoBackupFilesDir.AbsolutePath);
@@ -116,6 +118,7 @@ namespace WindEngine.Platforms.Android
 #pragma warning disable CA1422
         public override void OnMultiWindowModeChanged(bool isInMultiWindowMode)
         {
+            InMultiWindow = isInMultiWindowMode;
             base.OnMultiWindowModeChanged(isInMultiWindowMode);
             if (!OperatingSystem.IsAndroidVersionAtLeast(26))
             {
@@ -126,6 +129,7 @@ namespace WindEngine.Platforms.Android
 #pragma warning restore CA1422
         public override void OnMultiWindowModeChanged(bool isInMultiWindowMode, Configuration newConfig)
         {
+            InMultiWindow = isInMultiWindowMode;
             if (OperatingSystem.IsAndroidVersionAtLeast(26))
             {
                 base.OnMultiWindowModeChanged(isInMultiWindowMode, newConfig);

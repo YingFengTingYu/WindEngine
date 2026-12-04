@@ -4,6 +4,26 @@ namespace WindEngine.Platforms.iOS.Legacy
 {
     internal sealed class LegacyInputSource : IInputSource
     {
+        private bool gravityActive;
+        private GravityFilter gravity;
+
+        internal void SetGravityActive(bool active)
+        {
+            if (gravityActive == active) return;
+            NativeMethods.WindLegacy_SetGravityActive(active ? 1 : 0);
+            gravityActive = active;
+            gravity = default;
+        }
+
+        public System.Numerics.Vector3? GetGravity()
+        {
+            if (!gravityActive || NativeMethods.WindLegacy_ReadGravity(out float x, out float y, out float z,
+                out double timestamp, out int fused, out int turns) == 0) return null;
+            var sample = new System.Numerics.Vector3(x, y, z) * InputDispatcher.StandardGravity;
+            gravity.Update(sample, timestamp, fused != 0);
+            return gravity.Value is { } value ? GravityFilter.Rotate(value, turns) : null;
+        }
+
         private readonly Dictionary<IntPtr, TrackedTouch> activeTouches = new();
         private List<InputTouch> pendingTouches = new();
         private List<InputTouch> touchSnapshot = new();

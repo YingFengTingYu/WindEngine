@@ -19,6 +19,8 @@
         <InternalsVisibleTo Include="WindEngine.Platforms.Windows" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Android" />
         <InternalsVisibleTo Include="WindEngine.Platforms.iOS" />
+        <InternalsVisibleTo Include="WindEngine.Platforms.iOS.Legacy" />
+        <InternalsVisibleTo Include="WindEngine.Platforms.MacCatalyst" />
         <InternalsVisibleTo Include="WindEngine.Platforms.OpenHarmony" />
         <InternalsVisibleTo Include="WindEngine.Platforms.SDL" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Uwp" />

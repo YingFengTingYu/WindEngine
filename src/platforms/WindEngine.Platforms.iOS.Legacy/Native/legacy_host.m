@@ -4,6 +4,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <QuartzCore/QuartzCore.h>
+#import <CoreMotion/CoreMotion.h>
 #include <math.h>
 #include <stdint.h>
 
@@ -46,6 +47,65 @@ static int keyboardHeight;
 - (void)wake;
 @end
 static LegacyHost *host;
+static CMMotionManager *gravityManager;
+
+int WindLegacy_IsApplicationActive(void)
+{
+    return [UIApplication sharedApplication].applicationState == UIApplicationStateActive;
+}
+
+void WindLegacy_SetGravityActive(int active)
+{
+    if (!active)
+    {
+        [gravityManager stopDeviceMotionUpdates];
+        [gravityManager stopAccelerometerUpdates];
+        [gravityManager release];
+        gravityManager = nil;
+        return;
+    }
+    if (gravityManager) return;
+
+    gravityManager = [[CMMotionManager alloc] init];
+    gravityManager.deviceMotionUpdateInterval = 1.0 / 60.0;
+    gravityManager.accelerometerUpdateInterval = 1.0 / 60.0;
+    if (gravityManager.deviceMotionAvailable)
+        [gravityManager startDeviceMotionUpdatesUsingReferenceFrame:CMAttitudeReferenceFrameXArbitraryZVertical];
+    else if (gravityManager.accelerometerAvailable)
+        [gravityManager startAccelerometerUpdates];
+}
+
+int WindLegacy_ReadGravity(float *x, float *y, float *z, double *timestamp, int *fused, int *turns)
+{
+    CMAcceleration sample;
+    if (gravityManager.deviceMotionActive)
+    {
+        CMDeviceMotion *motion = gravityManager.deviceMotion;
+        if (!motion) return 0;
+        sample = motion.gravity;
+        *timestamp = motion.timestamp;
+        *fused = 1;
+    }
+    else
+    {
+        CMAccelerometerData *reading = gravityManager.accelerometerData;
+        if (!reading) return 0;
+        sample = reading.acceleration;
+        *timestamp = reading.timestamp;
+        *fused = 0;
+    }
+    *x = sample.x;
+    *y = sample.y;
+    *z = sample.z;
+    switch (host.window.rootViewController.interfaceOrientation)
+    {
+        case UIInterfaceOrientationLandscapeLeft: *turns = 1; break;
+        case UIInterfaceOrientationPortraitUpsideDown: *turns = 2; break;
+        case UIInterfaceOrientationLandscapeRight: *turns = 3; break;
+        default: *turns = 0; break;
+    }
+    return 1;
+}
 
 @implementation LegacyView
 - (NSInteger)drawableWidth
@@ -421,6 +481,7 @@ void WindLegacy_SetAudioActive(int active)
 
 void WindLegacy_Stop(void)
 {
+    WindLegacy_SetGravityActive(0);
     if (audioQueue)
     {
         AudioQueueStop(audioQueue, true);

@@ -57,7 +57,7 @@ def build(project, runtime, sdk, native, output, arch):
             command += ['--native-library', archive]
     for framework in [
         'UIKit', 'GLKit', 'OpenGLES', 'QuartzCore', 'CoreGraphics',
-        'AudioToolbox', 'AVFoundation', 'GameController', 'Security',
+        'AudioToolbox', 'AVFoundation', 'GameController', 'CoreMotion', 'Security',
     ]:
         command += ['--link-framework', framework]
     run(command)

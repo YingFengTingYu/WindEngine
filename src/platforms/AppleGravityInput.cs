@@ -2,9 +2,9 @@ using CoreMotion;
 using Vec3 = System.Numerics.Vector3;
 using UIKit;
 
-namespace WindEngine.Platforms.iOS
+namespace WindEngine.Platforms.Apple
 {
-    internal sealed class IOSGravityInput(UIWindow window) : IDisposable
+    internal sealed class AppleGravityInput(UIWindow window) : IDisposable
     {
         private readonly CMMotionManager motion = new()
         {
@@ -46,7 +46,7 @@ namespace WindEngine.Platforms.iOS
 
             if (filter.Value is not Vec3 gravity) return null;
             UIWindowScene? scene = window.WindowScene;
-            var orientation = OperatingSystem.IsIOSVersionAtLeast(26)
+            var orientation = OperatingSystem.IsIOSVersionAtLeast(26) || OperatingSystem.IsMacCatalystVersionAtLeast(26)
                 ? scene?.EffectiveGeometry.InterfaceOrientation
                 : scene?.InterfaceOrientation;
             int turns = orientation switch

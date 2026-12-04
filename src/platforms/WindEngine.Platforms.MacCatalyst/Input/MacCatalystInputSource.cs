@@ -2,9 +2,12 @@ namespace WindEngine.Platforms.MacCatalyst
 {
     using WindEngine;
     using UIKit;
+    using WindEngine.Platforms.Apple;
 
     public sealed class MacCatalystInputSource : IInputSource
     {
+        internal AppleGravityInput? GravityInput { get; set; }
+        public System.Numerics.Vector3? GetGravity() => GravityInput?.Read();
         private readonly MacCatalystGamepad gamepad = new();
         private readonly Dictionary<IntPtr, TrackedTouch> activeTouches = [];
         private readonly HashSet<KeyCode> pressedKeys = [];

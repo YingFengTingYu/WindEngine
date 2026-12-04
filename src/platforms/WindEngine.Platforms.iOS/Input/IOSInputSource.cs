@@ -2,6 +2,7 @@ namespace WindEngine.Platforms.iOS
 {
     using WindEngine;
     using UIKit;
+    using WindEngine.Platforms.Apple;
 
     public sealed class IOSInputSource : IInputSource
     {
@@ -31,7 +32,7 @@ namespace WindEngine.Platforms.iOS
         private double wheelRemainder;
         private UITouchType? hoveringPointerType;
         public bool MouseAvailable { get; private set; }
-        internal IOSGravityInput? GravityInput { get; set; }
+        internal AppleGravityInput? GravityInput { get; set; }
         public System.Numerics.Vector3? GetGravity() => GravityInput?.Read();
 
         public bool IsActivePointerTouch(UITouch touch)

@@ -7,6 +7,7 @@ namespace WindEngine.Platforms.MacCatalyst
     using System.Diagnostics;
     using AVFoundation;
     using UIKit;
+    using WindEngine.Platforms.Apple;
 
     public sealed class MacCatalystHost : IMetalGraphicsHost, IGraphicsDriverHost, IDisposable
     {
@@ -18,6 +19,7 @@ namespace WindEngine.Platforms.MacCatalyst
         private readonly CADisplayLink displayLink;
         private readonly AppleAudioEngine audio;
         private readonly MacCatalystHostOptions options;
+        private readonly AppleGravityInput? gravityInput;
         public IRegistry Registry { get; }
         public App Application => runtime;
 
@@ -59,6 +61,11 @@ namespace WindEngine.Platforms.MacCatalyst
             loop.SetWakeCallback(WakeLoop);
             try
             {
+                if (this.options.EnableGravity)
+                {
+                    gravityInput = new AppleGravityInput(this.window);
+                    inputSource.GravityInput = gravityInput;
+                }
                 if (this.options.EnableAudio)
                 {
                     ConfigureAudioSession();
@@ -167,6 +174,7 @@ namespace WindEngine.Platforms.MacCatalyst
             }
 
             IsActive = active;
+            gravityInput?.SetActive(active);
             if (!initialized)
             {
                 return;
@@ -687,6 +695,8 @@ namespace WindEngine.Platforms.MacCatalyst
 
             cleanup.Run(() => displayLink?.Invalidate());
             cleanup.Run(() => runtime?.Dispose());
+            inputSource.GravityInput = null;
+            cleanup.Dispose(gravityInput);
             cleanup.Dispose(loop);
             cleanup.Run(() => textInputHandler.Dispose());
             cleanup.Run(() => graphicsBackend?.Dispose());

@@ -32,6 +32,12 @@ namespace WindEngine.Platforms.iOS.Legacy
         [DllImport("__Internal")]
         internal static extern int WindLegacy_IsLandscapeRight();
         [DllImport("__Internal")]
+        internal static extern void WindLegacy_SetGravityActive(int active);
+        [DllImport("__Internal")]
+        internal static extern int WindLegacy_IsApplicationActive();
+        [DllImport("__Internal")]
+        internal static extern int WindLegacy_ReadGravity(out float x, out float y, out float z, out double timestamp, out int fused, out int turns);
+        [DllImport("__Internal")]
         internal static extern int WindLegacy_IsMainThread();
         [DllImport("__Internal")]
         internal static extern void WindLegacy_WakeMain();

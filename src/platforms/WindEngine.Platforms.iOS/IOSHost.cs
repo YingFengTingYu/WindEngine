@@ -7,6 +7,7 @@ namespace WindEngine.Platforms.iOS
     using System.Diagnostics;
     using AVFoundation;
     using UIKit;
+    using WindEngine.Platforms.Apple;
 
     public sealed class IOSHost : IMetalGraphicsHost, IGraphicsDriverHost, IDisposable
     {
@@ -18,7 +19,7 @@ namespace WindEngine.Platforms.iOS
         private readonly CADisplayLink displayLink;
         private readonly AppleAudioEngine audio;
         private readonly IOSHostOptions options;
-        private readonly IOSGravityInput? gravityInput;
+        private readonly AppleGravityInput? gravityInput;
         public IRegistry Registry { get; }
         public App Application => runtime;
 
@@ -62,7 +63,7 @@ namespace WindEngine.Platforms.iOS
             {
                 if (this.options.EnableGravity)
                 {
-                    gravityInput = new IOSGravityInput(this.window);
+                    gravityInput = new AppleGravityInput(this.window);
                     inputSource.GravityInput = gravityInput;
                 }
                 if (this.options.EnableAudio)

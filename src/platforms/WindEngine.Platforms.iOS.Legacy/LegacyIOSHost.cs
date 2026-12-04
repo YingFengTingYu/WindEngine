@@ -133,6 +133,8 @@ namespace WindEngine.Platforms.iOS.Legacy
                 {
                     this.audio = new();
                 }
+                if (Options.EnableGravity && NativeMethods.WindLegacy_IsApplicationActive() != 0)
+                    this.input.SetGravityActive(true);
 
                 var resourceDirectory = Marshal.PtrToStringUTF8(NativeMethods.WindLegacy_Bundle())!;
                 Application = this.createApp(new(this.backend.Driver, this.input, this.registry, _ =>
@@ -203,6 +205,7 @@ namespace WindEngine.Platforms.iOS.Legacy
             try
             {
                 host.input.CancelAll();
+                if (host.Options.EnableGravity) host.input.SetGravityActive(active != 0);
                 host.previousTime = 0;
                 host.Application?.SetActive(active != 0);
                 NativeMethods.WindLegacy_SetAudioActive(active);

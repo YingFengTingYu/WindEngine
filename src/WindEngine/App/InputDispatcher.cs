@@ -11,6 +11,9 @@ namespace WindEngine
         private InputKeyboardState previousKeyboard = InputKeyboardState.Empty;
         private InputMouseState previousMouse;
         private double timeSeconds;
+        private double lastTouchTime;
+        private long pollTimestamp;
+        public TouchGestures Gestures { get; } = new();
         public InputController Controller { get; } = new();
 
         /// <summary>Standard gravity in meters per second squared.</summary>
@@ -48,7 +51,8 @@ namespace WindEngine
         public void Poll(TimeSpan elapsed)
         {
             using AppLoop.Scope scope = loop?.Enter() ?? default;
-            this.timeSeconds += elapsed.TotalSeconds;
+            this.timeSeconds += Math.Max(0, elapsed.TotalSeconds);
+            pollTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
             if (this.source.SupportsOrderedInput)
             {
                 while (this.source.TryDequeueInputEvent(out InputEvent input))
@@ -76,6 +80,9 @@ namespace WindEngine
                     Dispatch(InputEvent.Touch(touch));
                 }
             }
+
+            pollTimestamp = 0;
+            Gestures.Advance(timeSeconds);
 
             InputGamePadFrame incoming = this.source.GetGamePads();
             Gamepads = InputGamePadFrame.AssignSlots(Gamepads, incoming);
@@ -176,14 +183,19 @@ namespace WindEngine
                             activeTouches.Remove(state.Id);
                             break;
                     }
+                    double sampleTime = timeSeconds;
+                    if (pollTimestamp != 0 && input.EnqueueTimestamp != 0 && input.EnqueueTimestamp < pollTimestamp)
+                        sampleTime -= System.Diagnostics.Stopwatch.GetElapsedTime(input.EnqueueTimestamp, pollTimestamp).TotalSeconds;
+                    lastTouchTime = Math.Clamp(sampleTime, lastTouchTime, timeSeconds);
                     Touch touch = new()
                     {
                         IdEnt = state.Id,
                         Location = this.services.ScreenScales.InvMapTouch(new FPoint(state.Position.X, state.Position.Y)),
                         PreviousLocation = this.services.ScreenScales.InvMapTouch(new FPoint(state.PreviousPosition.X, state.PreviousPosition.Y)),
-                        Timestamp = this.timeSeconds,
+                        Timestamp = lastTouchTime,
                         TapCount = 1
                     };
+                    Gestures.ContactChanged(state.Id, state.State, new((float)touch.Location.X, (float)touch.Location.Y), lastTouchTime);
                     if (state.State == InputTouchState.Pressed)
                     {
                         touch.Phase = TouchPhase.TouchBegan;
@@ -247,6 +259,7 @@ namespace WindEngine
         {
             using AppLoop.Scope scope = loop?.Enter() ?? default;
             Gamepads = default;
+            Gestures.Reset();
             activeTouches.Clear();
             this.previousKeyboard = InputKeyboardState.Empty;
             this.previousMouse = new InputMouseState(new(-1, -1), default, default, this.previousMouse.ScrollWheelValue)

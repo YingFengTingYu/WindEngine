@@ -72,6 +72,54 @@ internal static class EngineCompletionTests
         Finger(1, 30, InputTouchState.Released);
     }
 
+    public static void TouchGestures()
+    {
+        using TestApp app = new(new SoftwareGraphicsDriver(new TestHost()));
+        app.Initialize();
+        app.Resize(120, 60, 120, 60);
+        var input = app.Input;
+        var gestures = input.Gestures;
+        gestures.Enabled = TouchGestureKind.Tap | TouchGestureKind.DoubleTap | TouchGestureKind.Hold |
+            TouchGestureKind.Flick | TouchGestureKind.Pinch | TouchGestureKind.PinchComplete;
+        void Finger(int id, int x, InputTouchState phase) =>
+            input.Dispatch(InputEvent.Touch(new(id, new(x, 30), default, false, phase)));
+        void Wait(int milliseconds) => input.Poll(TimeSpan.FromMilliseconds(milliseconds));
+        TouchGesture Read(TouchGestureKind kind)
+        {
+            Check(gestures.TryRead(out var sample) && sample.Kind == kind, $"Expected {kind}, got {sample.Kind}.");
+            return sample;
+        }
+        Finger(0, 15, InputTouchState.Pressed);
+        Wait(50);
+        Finger(0, 15, InputTouchState.Released);
+        Read(TouchGestureKind.Tap);
+        Wait(100);
+        Finger(2, 16, InputTouchState.Pressed);
+        Finger(2, 16, InputTouchState.Released);
+        Read(TouchGestureKind.DoubleTap);
+        Finger(2, 16, InputTouchState.Pressed);
+        Wait(650);
+        Read(TouchGestureKind.Hold);
+        Finger(2, 16, InputTouchState.Released);
+        Finger(1, 10, InputTouchState.Pressed);
+        Wait(40);
+        Finger(1, 60, InputTouchState.Moved);
+        Finger(1, 60, InputTouchState.Released);
+        Check(Read(TouchGestureKind.Flick).Delta.X > 400, "Flick velocity should point right.");
+        Finger(4, 20, InputTouchState.Pressed);
+        Finger(8, 70, InputTouchState.Pressed);
+        Finger(8, 85, InputTouchState.Moved);
+        var pinch = Read(TouchGestureKind.Pinch);
+        Check(pinch.Id == 4 && pinch.SecondId == 8 && pinch.SecondDelta.X > 0, "Pinch preserves both contact IDs and their deltas.");
+        Finger(8, 85, InputTouchState.Released);
+        Read(TouchGestureKind.PinchComplete);
+        Finger(4, 20, InputTouchState.Released);
+        Finger(0, 20, InputTouchState.Pressed);
+        Finger(0, 20, InputTouchState.Invalid);
+        Wait(700);
+        Check(!gestures.TryRead(out _), "No tap, hold or flick after cancellation or pinch release.");
+    }
+
     public static void Fonts()
     {
         using TestApp app = new(new SoftwareGraphicsDriver(new TestHost()));

@@ -15,6 +15,7 @@ namespace WindEngine
         public InputEventKind Kind { get; init; }
         public InputMouseState MouseState { get; init; }
         public InputKeyboardState KeyboardState { get; init; }
+        internal long EnqueueTimestamp { get; init; }
         public InputTouch TouchState { get; init; }
 
         public static InputEvent Mouse(InputMouseState state) => new()
@@ -30,6 +31,7 @@ namespace WindEngine
         public static InputEvent Touch(InputTouch state) => new()
         {
             Kind = InputEventKind.Touch,
+            EnqueueTimestamp = System.Diagnostics.Stopwatch.GetTimestamp(),
             TouchState = state
         };
     }

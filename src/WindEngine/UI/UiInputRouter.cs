@@ -7,7 +7,7 @@ namespace WindEngine.UI
     public sealed class UiInputRouter
     {
         private readonly Dictionary<(UiPointerKind Kind, int Id), PendingDragScroll> pendingDragScrolls = new();
-        private readonly Dictionary<(UiPointerKind Kind, int Id), (UiNode Node, UiPointerButton Button)> pointerCaptures = new();
+        private readonly Dictionary<(UiPointerKind Kind, int Id), (UiNode Node, UiPointerButton Button, int Revision)> pointerCaptures = new();
         private readonly Dictionary<int, UiPoint> activeTouchPositions = new();
         internal IReadOnlyDictionary<int, UiPoint> ActiveTouchPositions => this.activeTouchPositions;
 
@@ -87,7 +87,7 @@ namespace WindEngine.UI
                     return false;
                 }
 
-                this.pointerCaptures[pointer] = (downTarget, e.Button);
+                this.pointerCaptures[pointer] = (downTarget, e.Button, downTarget.PointerCaptureRevision);
                 UiScrollViewNode dragScrollView = FindDragScrollAncestor(downTarget);
                 if (e.Button == UiPointerButton.Primary && dragScrollView != null)
                 {
@@ -111,6 +111,15 @@ namespace WindEngine.UI
             if (this.pointerCaptures.TryGetValue(pointer, out var capture))
             {
                 UiNode capturedNode = capture.Node;
+                if (capture.Revision != capturedNode.PointerCaptureRevision)
+                {
+                    this.pointerCaptures.Remove(pointer);
+                    this.pendingDragScrolls.Remove(pointer);
+                    var cancel = e with { Phase = UiPointerPhase.Cancel, Button = capture.Button };
+                    capturedNode.NotifyPointerEvent(cancel);
+                    capturedNode.OnPointerEvent(this, cancel);
+                    return true;
+                }
                 if (e.Phase == UiPointerPhase.Move && TryPromoteAncestorDragScroll(e, capturedNode, out UiNode promotedNode))
                 {
                     capturedNode = promotedNode;
@@ -520,7 +529,7 @@ namespace WindEngine.UI
             capturedNode.OnPointerEvent(this, cancelEvent);
             pending.Active = true;
             pending.ScrollView.BeginPointerDragScroll(e.PointerId, pending.StartPosition, pending.StartTimestampSeconds);
-            this.pointerCaptures[pointer] = (pending.ScrollView, UiPointerButton.Primary);
+            this.pointerCaptures[pointer] = (pending.ScrollView, UiPointerButton.Primary, pending.ScrollView.PointerCaptureRevision);
             promotedNode = pending.ScrollView;
             return true;
         }

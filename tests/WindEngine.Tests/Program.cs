@@ -24,6 +24,7 @@ Run("Touch gestures survive mouse cancellation between Android contact edges", E
 Run("Native Markdown layout, drawing and delegated link activation", UiMarkdownTests.Reader);
 Run("Read-only progress range, orientation and native fill", UiBasicControlTests.ProgressBar);
 Run("Separator measurement, centered stroke and hit testing", UiBasicControlTests.Separator);
+Run("Expander layout, delegated state changes and retained children", UiBasicControlTests.Expander);
 Run("Input skips detached, hidden and disabled focus targets", UiFocusTests.InvalidFocus);
 Run("Safe-area updates move layout and hit targets and restore the whole window", HostFeatureTests.SafeArea);
 Run("Cocos plist imports and binary definitions", CocosParticleTests.Import);

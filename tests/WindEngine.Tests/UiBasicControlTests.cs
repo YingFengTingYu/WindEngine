@@ -53,6 +53,51 @@ internal static class UiBasicControlTests
         Check(frame.Pixel(12, 7) == Color.Black.ToInt() && separator.HitTest(new(12, 7)) == null, "Zero thickness and input pass-through.");
     }
 
+    internal static void Expander()
+    {
+        var panel = new UiExpanderNode { Title = "Details" };
+        var child = panel.Content.Add(new UiButtonNode { Text = "Keep me", Layout = UiLayoutSpec.Size(20, 8) });
+        int actions = 0;
+        child.Activated = _ => actions++;
+        List<bool> changes = [];
+        panel.ExpandedChanged = (_, expanded) => changes.Add(expanded);
+        var root = new UiRoot(panel);
+        var router = root.InputRouter;
+        void Layout()
+        {
+            panel.Measure(new(32, 32));
+            panel.Arrange(new(0, 0, 32, panel.DesiredSize.Height));
+        }
+        void Pointer(UiPointerPhase phase, UiPoint point, UiPointerButton button = UiPointerButton.Primary) =>
+            router.HandlePointer(new(UiPointerKind.Mouse, 0, point, point, button, phase, 0, true));
+        Layout();
+        Check(panel.DesiredSize.Height == 32 && panel.HitTest(new(10, 26)) == child, "Expanded content participates in layout and hit testing.");
+        Pointer(UiPointerPhase.Down, new(5, 8), UiPointerButton.Secondary);
+        Pointer(UiPointerPhase.Up, new(5, 8), UiPointerButton.Secondary);
+        Pointer(UiPointerPhase.Down, new(5, 8));
+        Pointer(UiPointerPhase.Up, new(5, 8));
+        Layout();
+        Check(panel.DesiredSize.Height == 24 && !router.CanFocus(child) && panel.HitTest(new(10, 26)) == null &&
+            panel.Header.GetAccessibilityInfo() is { Name: "Details", Checked: false }, "Collapsed content leaves layout, hit testing and focus navigation.");
+        panel.IsExpanded = false;
+        router.SetFocus(panel.Header);
+        root.KeyDown(KeyCode.Space);
+        Layout();
+        Check(panel.Content.Children.Single() == child && child.Text == "Keep me" && router.CanFocus(child), "Reopening keeps child state.");
+        Pointer(UiPointerPhase.Down, new(8, 26));
+        panel.IsExpanded = false;
+        panel.IsExpanded = true;
+        Layout();
+        Pointer(UiPointerPhase.Up, new(8, 26));
+        Check(actions == 0 && router.CapturedPointerCount == 0, "A press on content cannot activate after the panel was closed and reopened.");
+        Pointer(UiPointerPhase.Down, new(8, 26));
+        Pointer(UiPointerPhase.Up, new(8, 26));
+        Check(actions == 1, "The reopened control accepts a fresh press.");
+        router.SetFocus(panel.Header);
+        Check(router.HandleCommand(UiCommand.Activate) && changes.SequenceEqual([false, true, false, true, false]),
+            "Pointer, keyboard, programmatic and controller actions publish one change per transition.");
+    }
+
     private static void Check(bool ok, string message)
     {
         if (!ok) throw new InvalidOperationException(message);

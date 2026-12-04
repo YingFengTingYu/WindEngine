@@ -56,6 +56,7 @@ namespace WindEngine.UI
         internal UiPoint WidgetOrigin => Parent?.WidgetOrigin ?? RootOrigin;
         public UiServices Services => Parent?.Services ?? RootServices;
         public UiNode Parent { get; private set; }
+        internal int PointerCaptureRevision { get; private set; }
         public IReadOnlyList<UiNode> Children => this.children;
 
         public bool Visible
@@ -680,6 +681,7 @@ namespace WindEngine.UI
 
         public virtual void OnUnreachable() // 该Node移除或顶级RootNode被更改时调用
         {
+            PointerCaptureRevision = unchecked(PointerCaptureRevision + 1);
             foreach (UiNode child in this.children)
             {
                 child.OnUnreachable();
@@ -688,6 +690,7 @@ namespace WindEngine.UI
 
         private void NotifyHiddenFromTree()
         {
+            PointerCaptureRevision = unchecked(PointerCaptureRevision + 1);
             OnHiddenFromTree();
             foreach (UiNode child in this.children)
             {

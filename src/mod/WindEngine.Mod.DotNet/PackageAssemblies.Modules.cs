@@ -13,11 +13,39 @@ namespace WindEngine.Mod.DotNet
     {
         private readonly HashSet<AssemblyDefinition> linkedAssemblies = [];
 
-        private static MetadataReader ManagedMetadata(PEReader pe, string path)
+        private static MetadataReader ManagedMetadata(PEReader pe, string path, bool gameLibrary = false)
         {
-            if (!pe.HasMetadata || pe.PEHeaders.CorHeader is not { } cor || (cor.Flags & CorFlags.ILOnly) == 0)
+            if (!pe.HasMetadata || pe.PEHeaders.CorHeader is not { } cor)
                 throw new BadImageFormatException($"Expected an IL-only managed image at '{path}'.");
-            return pe.GetMetadataReader();
+            if ((cor.Flags & CorFlags.ILOnly) != 0) return pe.GetMetadataReader();
+
+            // A game can provide the IL from a ReadyToRun platform library through WithLibraries.
+            // Cecil reads its CLI method bodies; the native image is never loaded or executed.
+            if (gameLibrary && HasReadyToRunHeader(pe, cor))
+            {
+                var metadata = pe.GetMetadataReader();
+                if (metadata.IsAssembly && IsFramework(
+                    AssemblyNameReference.Parse(metadata.GetAssemblyDefinition().GetAssemblyName().FullName)))
+                {
+                    return metadata;
+                }
+            }
+            throw new BadImageFormatException($"Expected an IL-only managed image at '{path}'.");
+        }
+
+        private static bool HasReadyToRunHeader(PEReader pe, CorHeader cor)
+        {
+            const uint ReadyToRunSignature = 0x00525452;
+            const int ReadyToRunHeaderSize = 16;
+            var directory = cor.ManagedNativeHeaderDirectory;
+            if ((cor.Flags & (CorFlags.ILLibrary | CorFlags.NativeEntryPoint)) != CorFlags.ILLibrary ||
+                cor.EntryPointTokenOrRelativeVirtualAddress != 0 ||
+                directory.RelativeVirtualAddress <= 0 || directory.Size < ReadyToRunHeaderSize)
+            {
+                return false;
+            }
+            var data = pe.GetSectionData(directory.RelativeVirtualAddress);
+            return directory.Size <= data.Length && data.GetReader().ReadUInt32() == ReadyToRunSignature;
         }
 
         private ModuleDefinition ReadModuleImage(ReadOnlyMemory<byte> data, IAssemblyResolver resolver)

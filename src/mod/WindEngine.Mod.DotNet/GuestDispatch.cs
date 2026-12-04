@@ -70,6 +70,10 @@ namespace WindEngine.Mod.DotNet
             var name = owner.GetElementType().Name;
             bool frameworkInterface = name.Length > 1 && name[0] == 'I' && char.IsUpper(name[1]) &&
                 PackageAssemblies.IsFramework(PackageAssemblies.Scope(owner));
+            if (declaration == null && frameworkInterface && owner.FullName is "System.IUtf8SpanFormattable" or "System.ISpanFormattable")
+            {
+                declaration = FindMethod(site, owner, frameworkMetadata: true);
+            }
             if (declaration?.Method.DeclaringType.IsInterface == true || frameworkInterface)
             {
                 return InterfaceDispatch(site, owner, runtime, declaration);
@@ -142,6 +146,8 @@ namespace WindEngine.Mod.DotNet
 
         private (MethodDefinition Method, TypeReference Type) StaticInterfaceTarget(MethodReference site, TypeReference owner, TypeReference runtime)
         {
+            var key = (site, TypeKey(owner), TypeKey(runtime));
+            if (staticInterfaceTargets.TryGetValue(key, out var target)) return target;
             (MethodDefinition Method, TypeReference Type)? declaration = null;
             var guest = FindGuestType(owner);
             if ((guest ?? ManagedBcl.FrameworkInterfaceDefinition(owner)) is { } definition)
@@ -152,14 +158,18 @@ namespace WindEngine.Mod.DotNet
                 {
                     declaration = (slot, owner);
                 }
-                else if (guest != null)
+                else
                 {
                     throw new VmFaultException($"Invalid constrained static interface slot '{site.FullName}'.");
                 }
             }
-            return InterfaceDispatch(site, owner, runtime, declaration)
+            target = InterfaceDispatch(site, owner, runtime, declaration)
                 ?? throw new EntryPointNotFoundException($"Missing static interface implementation of '{site.FullName}'.");
+            if (staticInterfaceTargets.Count < 4096) staticInterfaceTargets.Add(key, target);
+            return target;
         }
+
+        private readonly Dictionary<(MethodReference Site, string Owner, string Runtime), (MethodDefinition Method, TypeReference Type)> staticInterfaceTargets = [];
 
         internal bool ImplementsMappedInterface(TypeReference runtime, TypeReference contract) =>
             HasGenericArrayInterfaceMap(runtime, contract) || ReflectedInterfaces(FrameworkMappingReceiver(runtime))

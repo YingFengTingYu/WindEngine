@@ -1,4 +1,5 @@
 using Mono.Cecil;
+using Mono.Cecil.Cil;
 
 namespace WindEngine.Mod.DotNet
 {
@@ -28,12 +29,16 @@ namespace WindEngine.Mod.DotNet
             {
                 throw new VmFaultException($"ldvirtftn requires an instance method: '{site.FullName}'.");
             }
-            var resolved = !site.HasThis && constraint != null ? StaticInterfaceTarget(site, owner, ResolveType(constraint, caller))
+            var staticType = !site.HasThis && constraint != null ? ResolveType(constraint, caller) : null;
+            var resolved = staticType != null ? StaticInterfaceTarget(site, owner, staticType)
                 : receiver is GuestObject ? ResolveFunctionOverride(site, owner, receiver) : null;
+            StaticInterfaceCall? staticSlot = null;
             if (resolved is { } implementation)
             {
                 // ldvirtftn selects the body now. calli later supplies its own receiver.
                 var def = implementation.Method;
+                if (staticType != null && ManagedBcl.IsFrameworkMetadata(def.DeclaringType))
+                    staticSlot = new(site, caller, staticType);
                 definition = def;
                 owner = implementation.Type;
                 bindings = GenericContext.For(owner) with { Methods = bindings.Methods };
@@ -76,7 +81,7 @@ namespace WindEngine.Mod.DotNet
             var key = TypeKey(owner) + "::" + site.Name + "(" +
                 string.Join(",", site.Parameters.Select(p => TypeKey(ResolveType(p.ParameterType, GenericContext.Empty)))) + ")<" +
                 string.Join(",", bindings.Methods.Select(TypeKey)) + ">:" + TypeKey(ResolveType(site.ReturnType, GenericContext.Empty));
-            return new VmFunction(site, caller, virtualCall, key) { Definition = definition };
+            return new VmFunction(site, caller, virtualCall, key) { Definition = definition, StaticSlot = staticSlot };
         }
 
         internal bool PointerMatches(VmFunction pointer, CallSite signature, GenericContext caller)
@@ -123,6 +128,43 @@ namespace WindEngine.Mod.DotNet
     {
         private sealed partial class Frame
         {
+            private sealed class TypedStorageReference(Func<object?> read, Action<object?> write, TypeReference type,
+                object owner, object? location, Func<VmPointer>? pointer = null, bool readOnly = false,
+                Func<object?>? readNullablePayload = null) :
+                VmReference(read, write, type, owner, location, pointer, readOnly, readNullablePayload);
+
+            private void LoadNativeIndirect()
+            {
+                var source = Pop();
+                // Keep pointer values in typed storage. Their VM owners and bounds
+                // cannot be represented by the byte view of a native integer.
+                if (source is TypedStorageReference { ElementType: PointerType } pointer)
+                {
+                    stack.Push(pointer.Value);
+                    return;
+                }
+
+                stack.Push(LoadPrimitive(Code.Ldind_I, TypedAddress(source, IndirectType(Code.Ldind_I)).Value));
+            }
+
+            private void StoreNativeIndirect()
+            {
+                var value = Pop();
+                var destination = Pop();
+                if (destination is TypedStorageReference { ElementType: PointerType type } pointer)
+                {
+                    if (pointer.IsReadOnly)
+                    {
+                        throw new VmFaultException("Cannot write through a read-only guest address.");
+                    }
+
+                    pointer.Value = Vm.ConvertValue(value, type, GenericContext.Empty);
+                    return;
+                }
+
+                TypedAddress(destination, IndirectType(Code.Stind_I)).Value = value;
+            }
+
             private void CallIndirect(CallSite signature)
             {
                 var pointer = Pop();
@@ -149,12 +191,13 @@ namespace WindEngine.Mod.DotNet
                     throw Invalid("calli receiver does not match the declaring type");
                 }
 
+                var site = function.InvocationSite;
                 if (IsTailCall())
                 {
-                    Transfer(function.Method, function.Generics, receiver, args, function.Virtual, null, function.Definition);
+                    Transfer(site.Method, site.Generics, receiver, args, function.Virtual, site.Constraint, function.Definition);
                     return;
                 }
-                var value = Vm.Call(function.Method, function.Generics, receiver, args, function.Virtual, reflectedDefinition: function.Definition);
+                var value = Vm.Call(site.Method, site.Generics, receiver, args, function.Virtual, site.Constraint, function.Definition);
                 if (Vm.ResolveType(signature.ReturnType, generics).MetadataType != MetadataType.Void)
                 {
                     Load(value, signature.ReturnType);

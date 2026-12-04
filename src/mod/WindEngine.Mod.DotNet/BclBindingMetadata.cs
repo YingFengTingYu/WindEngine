@@ -18,6 +18,10 @@ namespace WindEngine.Mod.DotNet
             IsGeneratedEnum(type.FullName) && ScalarPlatformType(type);
         private static bool IsChannelMode(TypeReference type) => type.FullName == "System.Threading.Channels.BoundedChannelFullMode" &&
             FrameworkTypeDefinition(type)?.Module.Assembly.Name.Name == "System.Threading.Channels";
+        internal static bool IsWideNumericType(TypeReference type) =>
+            type.MetadataType is (MetadataType.Class or MetadataType.ValueType) &&
+            IsWideNumericName(type.FullName) && ScalarPlatformType(type);
+
         internal static string? BoundEnumText(TypeReference type, int number, string? format = null) =>
             IsTaskEnumType(type) ? TaskEnumText(type, number, format) :
                 IsNetworkEnum(type) ? NetworkEnumText(type, number, format) :
@@ -25,7 +29,7 @@ namespace WindEngine.Mod.DotNet
                 ScalarPlatformType(type) ? FormatGeneratedEnum(type.FullName, number, format) : null;
 
         internal static TypeReference CanonicalBoundValue(TypeReference type) =>
-            type.MetadataType == MetadataType.Class && (IsBoundEnumType(type) || IsIndexOrRange(type) || IsParameterModifier(type))
+            type.MetadataType == MetadataType.Class && (IsBoundEnumType(type) || IsIndexOrRange(type) || IsParameterModifier(type) || IsWideNumericType(type))
                 ? BoundValueTypes.GetValue(type, t => new(t.Namespace, t.Name, t.Module, t.Scope)) : type;
 
         internal static object? BoxBoundEnum(object? value, TypeReference type) => value is int number

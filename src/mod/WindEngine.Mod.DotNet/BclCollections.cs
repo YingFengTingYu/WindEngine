@@ -117,6 +117,10 @@ namespace WindEngine.Mod.DotNet
         {
             Guid id => (object)id,
             decimal number => (object)number,
+            Half number => (object)number,
+            Int128 number => (object)number,
+            UInt128 number => (object)number,
+            System.Numerics.BigInteger number => (object)number,
             TimeSpan duration => (object)duration,
             DateTime date => (object)date,
             DateTimeOffset stamp => (object)stamp,
@@ -136,6 +140,7 @@ namespace WindEngine.Mod.DotNet
             SpanCursor cursor => cursor.Copy(),
             BclSetCursor cursor when cursor.Type.IsValueType => cursor.Copy(),
             QueueCursor cursor when cursor.Type.IsValueType => cursor.Copy(),
+            LinkedListCursor cursor => cursor.Copy(),
             StackCursor cursor when cursor.Type.IsValueType => cursor.Copy(),
             PriorityCursor cursor when cursor.Type.IsValueType => cursor.Copy(),
             InvocationListCursor cursor => cursor,
@@ -211,7 +216,7 @@ namespace WindEngine.Mod.DotNet
 
             if (target is GuestObject guest)
             {
-                if (method.Name == ".ctor" && owner is ListName or DictionaryName or SetName or QueueName or GenericQueueName or PriorityQueueName or StackName &&
+                if (method.Name == ".ctor" && owner is ListName or DictionaryName or SetName or QueueName or GenericQueueName or PriorityQueueName or StackName or LinkedListName &&
                     vm.IsGuestAssignable(guest.Type, method.DeclaringType))
                 {
                     if (!TryCollections(vm, method, generics, null, args, true, out var storage))
@@ -220,9 +225,18 @@ namespace WindEngine.Mod.DotNet
                     }
 
                     guest.FrameworkBase = storage;
+                    if (storage is BclLinkedList linked)
+                    {
+                        linked.Derived = guest;
+                    }
                     return true;
                 }
                 target = guest.FrameworkBase;
+            }
+            if (TryLinkedListEnumerator(vm, method, target, args, out result) ||
+                TryLinkedList(vm, method, target, args, construct, out result))
+            {
+                return true;
             }
             if (TryQueue(vm, method, target, args, construct, out result) || TryGenericQueue(vm, method, target, args, construct, out result) ||
                 TryPriorityQueue(vm, method, target, args, construct, out result) || TryGenericStack(vm, method, target, args, construct, out result))

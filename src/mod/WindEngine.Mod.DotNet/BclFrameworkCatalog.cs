@@ -18,6 +18,10 @@ namespace WindEngine.Mod.DotNet
         // For names declared in several assemblies (e.g. System.SR), preserve the defining assembly.
         internal static string FrameworkScopeKey(TypeReference type, AssemblyNameReference scope)
         {
+            if (type.FullName == BigIntegerName)
+            {
+                return IsBigIntegerType(type) ? "#framework/" + BigIntegerAssembly : scope.FullName;
+            }
             if (!RepeatedTypeNames.Value.Contains(type.FullName)) return "#framework";
             return "#framework/" + (type is TypeDefinition ? scope.Name :
                 Catalog.Value.FindExported(scope.Name, type.FullName)?.Module.Assembly.Name.Name ?? scope.Name);
@@ -41,6 +45,10 @@ namespace WindEngine.Mod.DotNet
             if (type is TypeSpecification or GenericParameter)
             {
                 return null;
+            }
+            if (type.FullName == BigIntegerName)
+            {
+                return BigIntegerDefinition(type);
             }
             var scope = PackageAssemblies.Scope(type);
             return PackageAssemblies.IsFramework(scope) ? Catalog.Value.Find(scope.Name, type.FullName) : null;
@@ -141,8 +149,14 @@ namespace WindEngine.Mod.DotNet
                     catalog.tokens.Add(assembly.MainModule, new(userStringHeap, rowCounts, originalTokens, compactTokens,
                         new Lazy<FrameworkReferences>(() => new(catalog, assembly.MainModule, referenceImage))));
                 }
+                var core = catalog.assemblies["System.Private.CoreLib"].MainModule;
+                catalog.ExactTypeFilter = (MethodDefinition)catalog.LookupOriginalToken(core, reader.ReadInt32())!;
+                catalog.IgnoreCaseTypeFilter = (MethodDefinition)catalog.LookupOriginalToken(core, reader.ReadInt32())!;
                 return catalog;
             }
+
+            internal MethodDefinition ExactTypeFilter { get; private set; } = null!;
+            internal MethodDefinition IgnoreCaseTypeFilter { get; private set; } = null!;
 
             internal TypeDefinition? Find(string assembly, string name)
             {

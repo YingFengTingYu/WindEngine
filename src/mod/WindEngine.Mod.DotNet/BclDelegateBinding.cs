@@ -124,6 +124,8 @@ namespace WindEngine.Mod.DotNet
             {
                 WeakTableCallbackName when arguments.Length == 2 => (arguments[1], [arguments[0]]),
                 "System.Predicate`1" => (system.Boolean, arguments),
+                TypeFilterName when ReflectionType(type, TypeFilterName) =>
+                    (system.Boolean, [new TypeReference("System", "Type", type.Module, system.CoreLibrary), system.Object]),
                 "System.Comparison`1" => (system.Int32, [arguments[0], arguments[0]]),
                 "System.EventHandler" => (system.Void, [system.Object, new TypeReference("System", "EventArgs", type.Module, system.CoreLibrary)]),
                 "System.AssemblyLoadEventHandler" => (system.Void, [system.Object, new TypeReference("System", "AssemblyLoadEventArgs", type.Module, system.CoreLibrary)]),

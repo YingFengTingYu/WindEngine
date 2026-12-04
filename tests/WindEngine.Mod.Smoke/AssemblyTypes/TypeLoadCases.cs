@@ -12,6 +12,8 @@ public static class TypeLoadCases
             case nameof(PartialFailure): PartialFailure(); break;
             case nameof(PrivateFailures): PrivateFailures(); break;
             case nameof(LoadDependency): LoadDependency(); break;
+            case nameof(FilterMissingDependency): FilterMissingDependency(); break;
+            case nameof(FilterWithDependency): FilterWithDependency(); break;
         }
     }
 
@@ -22,6 +24,31 @@ public static class TypeLoadCases
     {
         Load("TypeEnumerationDependency.dll");
         Check(Load("PartiallyLoadableRules.dll"));
+    }
+
+    public static void FilterMissingDependency() => FilterPublicTypes();
+
+    public static void FilterWithDependency()
+    {
+        Load("TypeEnumerationDependency.dll");
+        FilterPublicTypes();
+    }
+
+    private static void FilterPublicTypes()
+    {
+        var module = Load("PartiallyLoadableRules.dll").ManifestModule;
+        int calls = 0;
+        try
+        {
+            foreach (var type in module.FindTypes((type, _) => { calls++; return type.IsPublic; }, null))
+                Console.WriteLine(type.Name);
+        }
+        catch (ReflectionTypeLoadException error)
+        {
+            Console.WriteLine(error.GetType().Name);
+            foreach (var child in error.LoaderExceptions) Dump(child!);
+        }
+        Console.WriteLine("filter-calls=" + calls);
     }
 
     private static Assembly Load(string name)

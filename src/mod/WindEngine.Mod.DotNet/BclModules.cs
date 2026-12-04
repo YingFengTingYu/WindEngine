@@ -19,9 +19,9 @@ namespace WindEngine.Mod.DotNet
         private static GuestModule ReflectModule(ModuleDefinition definition) =>
             ReflectionModules.GetValue(definition, static m => new(m));
 
-        private readonly record struct GuestModuleHandle(ModuleDefinition? Definition)
+        private readonly record struct GuestModuleHandle(ModuleDefinition? Definition, PackageAssemblies.ResourceModule? Resource = null)
         {
-            public override int GetHashCode() => Definition?.GetHashCode() ?? 0;
+            public override int GetHashCode() => Definition?.GetHashCode() ?? Resource?.GetHashCode() ?? 0;
         }
         private sealed class CoreLibraryAssembly;
         private static readonly CoreLibraryAssembly CoreLibrary = new();
@@ -31,8 +31,11 @@ namespace WindEngine.Mod.DotNet
 
         internal static bool IsModuleApi(MethodReference method) => (method.DeclaringType.FullName, method.Name) switch
         {
+            ("System.Reflection.Assembly" or "System.Reflection.Module", ".ctor") => IsReflectionBaseConstructor(method),
             ("System.Reflection.Assembly", "get_DefinedTypes" or "get_ExportedTypes" or "GetExportedTypes" or "GetTypes") or
             ("System.Reflection.Module", "GetTypes") => IsTypeEnumeration(method),
+            ("System.Reflection.Module", "FindTypes") => IsModuleFindTypes(method),
+            ("System.Reflection.Assembly", "CreateInstance") => IsAssemblyActivation(method),
             ("System.Reflection.Assembly" or "System.Reflection.Module", "GetType") => IsAssemblyTypeLookup(method),
             ("System.Reflection.Module", "GetFields" or "GetField" or "GetMethods" or "GetMethod") => IsModuleGlobalsApi(method),
             ("System.Reflection.Assembly", "GetForwardedTypes") => IsForwardedTypeEnumeration(method),
@@ -60,13 +63,30 @@ namespace WindEngine.Mod.DotNet
             _ => false
         };
 
+        private static bool IsReflectionBaseConstructor(MethodReference method) =>
+            method.Name == ".ctor" && method.HasThis && method.Parameters.Count == 0 && ValidScalarSignature(method) &&
+            method.DeclaringType.FullName is "System.Reflection.Assembly" or "System.Reflection.Module" &&
+            ReflectionType(method.DeclaringType, method.DeclaringType.FullName) && CapabilityType(method.ReturnType, "System.Void");
+
         private static bool TryModuleApi(ManagedVm vm, MethodReference method, object? receiver, object?[] args, out object? result)
         {
             result = null;
             var owner = method.DeclaringType.FullName;
             string name = method.Name;
-            if (receiver is PackageAssemblies.ResourceModule resource &&
-                (owner == "System.Reflection.Module" || method.HasThis && method.FullName == "System.String System.Object::ToString()"))
+            if (receiver is ModuleNameFilters filters && filters.TryInvoke(vm, method, args, out result)) return true;
+            if (receiver != null && IsAssemblyActivation(method))
+            {
+                result = CreateAssemblyInstance(vm, method, receiver, args);
+                return true;
+            }
+            if (IsModuleFindTypes(method) && receiver != null)
+            {
+                result = FindModuleTypes(vm, method, receiver, (BclDelegate?)args[0], args[1]);
+                return true;
+            }
+            if (receiver is GuestObject subclass && IsReflectionBaseConstructor(method) &&
+                vm.IsGuestAssignable(subclass.Type, method.DeclaringType)) return true;
+            if (receiver is PackageAssemblies.ResourceModule resource && owner == "System.Reflection.Module")
             {
                 return TryResourceModule(vm, method, resource, args, out result);
             }
@@ -84,7 +104,19 @@ namespace WindEngine.Mod.DotNet
                     CoreLibraryAssembly => FrameworkTypeDefinition(method.Module.TypeSystem.Object)?.Module,
                     _ => null
                 };
-                if (module == null) return false;
+                if (module == null)
+                {
+                    if (lookup && owner == "System.Reflection.Assembly" && receiver is GuestObject supplied &&
+                        vm.IsGuestAssignable(supplied.Type, method.DeclaringType))
+                    {
+                        if (args.Length == 3) throw new NotImplementedException();
+                        result = CallFrameworkVirtual(vm, owner, receiver, "GetType", [args[0], args is [_, true], false]);
+                        return true;
+                    }
+                    if (owner == "System.Reflection.Module" && name == "GetTypes" && receiver is GuestObject custom &&
+                        vm.IsGuestAssignable(custom.Type, method.DeclaringType)) throw new NotImplementedException();
+                    return false;
+                }
                 result = lookup ? LookupReflectedType(vm, module, method, args) : EnumerateTypes(vm, method, module);
                 return true;
             }
@@ -274,9 +306,11 @@ namespace WindEngine.Mod.DotNet
             {
                 case ("get_MetadataToken", []): result = image.MetadataToken.ToInt32(); return true;
                 case ("get_Assembly", []): result = ReflectAssembly(image.Assembly); return true;
-                case ("ToString" or "get_Name" or "get_ScopeName", []): result = image.Name; return true;
-                case ("get_FullyQualifiedName", []):
-                    result = vm.Assemblies.IsStreamModule(image) ? "<Unknown>" : vm.Assemblies.PackagePath(image); return true;
+                case ("ToString" or "get_ScopeName", []): result = image.Name; return true;
+                case ("get_Name" or "get_FullyQualifiedName", []):
+                    var path = vm.Assemblies.IsStreamModule(image) ? "<Unknown>" : vm.Assemblies.PackagePath(image);
+                    result = name == "get_Name" ? Path.GetFileName(path) : path;
+                    return true;
                 case ("IsResource", []): result = false; return true;
                 case ("get_ModuleVersionId", []): result = image.Mvid; return true;
                 case ("get_ModuleHandle", []): result = new GuestModuleHandle(image); return true;
@@ -351,6 +385,8 @@ namespace WindEngine.Mod.DotNet
                 case ("get_Assembly", []): result = ReflectAssembly(resource.Assembly); return true;
                 case ("get_Name" or "get_ScopeName" or "ToString", []): result = resource.Name; return true;
                 case ("get_FullyQualifiedName", []): result = resource.Path; return true;
+                case ("get_MetadataToken", []): result = 0; return true;
+                case ("get_ModuleHandle", []): result = new GuestModuleHandle(null, resource); return true;
                 case ("IsResource", []): result = true; return true;
             }
             if (IsAssemblyTypeLookup(method))
@@ -500,6 +536,10 @@ namespace WindEngine.Mod.DotNet
                 return false;
             }
 
+            if (handle.Resource != null)
+            {
+                throw new NotSupportedException("Resource modules have no CLI metadata.");
+            }
             var module = handle.Definition ?? throw new InvalidOperationException("The module handle is empty.");
             CheckToken(vm, module, token, api.Parameter);
 

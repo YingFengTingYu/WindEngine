@@ -47,17 +47,25 @@ var package = new Dictionary<string, byte[]>
     ["Adapter.dll"] = CreateAdapter(probe, entryType, entryMethod)
 };
 var resources = new Dictionary<string, byte[]>();
+var switches = new Dictionary<string, bool>(StringComparer.Ordinal);
 bool repeat = false;
+bool verifyVisualBasicError = false;
 for (int i = 4; i < args.Length; i++)
 {
     if (args[i] == "--repeat")
     {
         repeat = true;
     }
+    else if (args[i] == "--verify-vb-error") verifyVisualBasicError = true;
     else if (args[i] == "--resource")
     {
         var path = args[++i];
         resources.Add(path, File.ReadAllBytes(path));
+    }
+    else if (args[i] == "--switch")
+    {
+        string name = args[++i];
+        switches.Add(name, bool.Parse(args[++i]));
     }
     else package.Add(Path.GetFileName(args[i]), File.ReadAllBytes(args[i]));
 }
@@ -66,6 +74,7 @@ var backend = (mode is "gc-extended" or "extended"
     : new DotNetModBackend()).WithConsole(Console.Out, Console.Error);
 if (resources.Count != 0)
     backend = backend.WithPackageFileSystem(new ModPackage(resources.Keys.First(), resources));
+if (switches.Count != 0) backend = backend.WithAppContextSwitches(switches);
 backend = mode switch
 {
     "pseudo" => backend.WithLayoutPseudoAttributes(),
@@ -74,8 +83,23 @@ backend = mode switch
     "mono" => backend.WithMonoCompatibility(),
     _ => backend
 };
-ConformanceProbe.Run(package, backend);
-if (repeat) ConformanceProbe.Run(package, backend);
+var hostError = verifyVisualBasicError ? new FormatException("host error") : null;
+if (hostError != null) Microsoft.VisualBasic.CompilerServices.ProjectData.SetProjectError(hostError, 87);
+try
+{
+    ConformanceProbe.Run(package, backend);
+    if (repeat) ConformanceProbe.Run(package, backend);
+    if (hostError != null)
+    {
+        var state = Microsoft.VisualBasic.Information.Err();
+        if (!ReferenceEquals(state.GetException(), hostError) || state.Erl != 87 || state.Number != 13 || state.Description != "host error")
+            throw new InvalidOperationException("The mod changed the host VB error.");
+    }
+}
+finally
+{
+    if (hostError != null) Microsoft.VisualBasic.CompilerServices.ProjectData.ClearProjectError();
+}
 
 static byte[] CreateAdapter(byte[] image, string type, string name)
 {
@@ -95,6 +119,6 @@ static byte[] CreateAdapter(byte[] image, string type, string name)
     il.Emit(OpCodes.Call, module.ImportReference(method));
     il.Emit(OpCodes.Ret);
     using var output = new MemoryStream();
-    adapter.Write(output);
+    adapter.Write(output, new WriterParameters { DeterministicMvid = true, Timestamp = 0 });
     return output.ToArray();
 }

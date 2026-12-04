@@ -106,6 +106,9 @@ namespace WindEngine.Mod.DotNet
                     CapabilityType(type, type.FullName),
                 "System.Runtime.Intrinsics.X86.Sse2" or "System.Runtime.Intrinsics.X86.Sse2/X64" => name == "get_IsSupported" &&
                     CapabilityType(type, type.FullName, "System.Runtime.Intrinsics"),
+                "System.Runtime.Intrinsics.X86.X86Base" or "System.Runtime.Intrinsics.X86.X86Base/X64" =>
+                    name == "get_IsSupported" && CapabilityType(type, type.FullName, "System.Runtime.Intrinsics") &&
+                    FrameworkTypeDefinition(type) is { Module.Assembly.Name.Name: "System.Private.CoreLib" },
                 "System.Runtime.Intrinsics.Vector64" or "System.Runtime.Intrinsics.Vector128" or
                 "System.Runtime.Intrinsics.Vector256" or "System.Runtime.Intrinsics.Vector512" => name == "get_IsHardwareAccelerated" &&
                     CapabilityType(type, type.FullName, "System.Runtime.Intrinsics"),

@@ -35,9 +35,9 @@ namespace WindEngine.Mod.DotNet
                 _ => throw new VmFaultException("Expected an integer on the evaluation stack.")
             };
 
-            private static ulong Unsigned(object? value) => value switch
+            private static ulong Unsigned(object? value, bool extendSignedNative = false) => value switch
             {
-                int x => unchecked((uint)x),
+                int x => extendSignedNative ? unchecked((nuint)x) : unchecked((uint)x),
                 nint x => unchecked((nuint)x),
                 _ => unchecked((ulong)Bits(value))
             };
@@ -110,7 +110,11 @@ namespace WindEngine.Mod.DotNet
                 }
                 else if (left is int or long or nint && right is int or long or nint)
                 {
-                    order = unordered ? Unsigned(left).CompareTo(Unsigned(right)) : Bits(left).CompareTo(Bits(right));
+                    // CoreCLR sign-extends int32 before cgt.un/clt.un against native int.
+                    // The unsigned conditional branches zero-extend int32 instead.
+                    bool extendSignedNative = code is (Code.Cgt_Un or Code.Clt_Un) && (left is nint || right is nint);
+                    order = unordered ? Unsigned(left, extendSignedNative).CompareTo(Unsigned(right, extendSignedNative)) :
+                        Bits(left).CompareTo(Bits(right));
                 }
                 else
                 {
@@ -188,7 +192,12 @@ namespace WindEngine.Mod.DotNet
                             }
                             else if (left is nint || right is nint && code is not (Code.Shl or Code.Shr or Code.Shr_Un))
                             {
-                                stack.Push(Binary<nint, nuint>(code, (nint)Bits(left), (nint)Bits(right)));
+                                // Checked unsigned arithmetic widens int32 as unsigned in CoreCLR.
+                                // LeanCLR's Mono interpreter widens as signed for these operations.
+                                bool zeroExtend = !Vm.Profile.MonoCompatibility &&
+                                    code is (Code.Add_Ovf_Un or Code.Sub_Ovf_Un or Code.Mul_Ovf_Un);
+                                nint Promote(object? value) => zeroExtend ? unchecked((nint)Unsigned(value)) : (nint)Bits(value);
+                                stack.Push(Binary<nint, nuint>(code, Promote(left), Promote(right)));
                             }
                             else
                             {

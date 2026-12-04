@@ -164,9 +164,9 @@ namespace WindEngine.Mod.DotNet
                         });
         }
 
-        internal VmReference Address(int index, bool readOnly = false)
+        internal VmReference Address(int index, bool readOnly = false, bool allowEnd = false)
         {
-            if ((uint)index >= (uint)Length)
+            if ((uint)index > (uint)Length || index == Length && !allowEnd)
             {
                 throw new IndexOutOfRangeException();
             }

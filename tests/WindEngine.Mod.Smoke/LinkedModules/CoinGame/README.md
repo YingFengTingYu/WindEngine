@@ -6,7 +6,27 @@ The managed replay also needs the .NET 10 runtime and matching local WindEngine 
 
 The manifest entry calls into the linked module to check two packed `(byte, long, byte)` rules after garbage collection. It measures the stride from the byte view, updates the second bonus byte, and checks that the typed view sees the update in the second row. The linked callback wraps the same score hook as Lua and JavaScript. The .NET 10 guest adds 6 points and the .NET 11 guest adds 9. The game verifies the award, cumulative score, original hook calls, and rendered award bar over 12 frames.
 
+The linked award callback also updates a `BigInteger` balance from the actual coin award. The game keeps the unsigned big-endian checkpoint bytes across DLL reload. The replacement starts with zero, restores the checkpoint through the existing score label hook, and uses that balance for the next coin. The string hook carries the bytes as hexadecimal text. Each replay records four exact balances and their saved bytes while the DLL is active. The last balance is `522 × (2^136 + 1)` for .NET 10 to .NET 11 and `525 × (2^136 + 1)` in the reverse order.
+
 | Guest switch | Award before reload | Award after reload | Final score |
 | --- | ---: | ---: | ---: |
 | .NET 10 to .NET 11 | 34 | 37 | 224 |
 | .NET 11 to .NET 10 | 37 | 34 | 218 |
+
+Pass `-CheckModuleNames` to `verify.ps1` to give both manifests the metadata scope `CoinAwards.Scope`. Each replacement checks the manifest and child identities, finds its score rules in the child using `Module.FindTypes`, and invokes their initializer through reflection. Pass `-ManagedPlayer <path-to-Hello.Mod.Game.dll>` to reuse a managed player built with the linked replay enabled.
+
+The managed verifier compiles both guests against the `WindEngine.Mod.dll` beside the selected player. To stage the same guests for other players, pass the SDK's `lib/net10.0/WindEngine.Mod.dll` to `stage.ps1 -ModApi`. The fixture manifest records the reference assembly's SHA-256.
+
+Pass `-VisualBasicManifestFor net11.0` to `verify.ps1` or `stage.ps1` to compile the .NET 11 entry in VB and the .NET 10 entry in C#. Selecting `net10.0` reverses the languages. The VB entry passes a closure to `FindTypes` to discover and initialize the same linked C# award rules. With `-CheckModuleNames`, the VB compiler emits `CoinAwards.VB.dll` and the package exposes it as `CoinAwards.dll`. Both hot-swap directions use the same expected 12 frames.
+
+Pass `-UseAwardQueue` to `stage.ps1` for the collection and generic-math replay. The linked module uses `Activator.CreateInstance(Type, object[])` to create a `LinkedList<T>` of three bonuses from the packed award row. Each matching coin consumes one node and adds the bonus through `INumber<T>`. Hot-reloading the DLL starts a fresh queue. The two replays use the same expected frame counts and scores shown above.
+
+Pass `-UseNamedAwardQueue` to `verify.ps1` to have the linked module create that queue through `Assembly.CreateInstance` with the full name of the closed generic type and the three initial bonuses as constructor input. It can be combined with `-CheckRejectedReloads` to verify that failed replacements preserve the running queue.
+
+Run `verify.ps1 -CheckRejectedReloads -CheckModuleNames -VisualBasicManifestFor net11.0` to exercise failed replacements with Lua and JavaScript active. This enables the three-coin bonus queue and tries three packages on consecutive coin pickups. The first omits the linked module. The second includes the other target's real module, which has a different manifest hash. The third contains a matching module and an entry that initializes its own bonus queue and throws. Each attempt must raise its expected exception. The active DLL pays its two remaining bonuses, then awards 28 points with its queue exhausted. The game then installs the valid replacement and restores its score checkpoint. Both directions verify 15 scoring and display stages, seven binary checkpoints and a final score of 320.
+
+Add `-FSharpRulesFor net11.0` to compile the linked .NET 11 score and checkpoint callbacks in F#. Use `net10.0` to put them in the other guest. The F# compiler emits `CoinAwardRules.netmodule` directly. The game loads it beside the C# or VB manifest. The F# rules keep three bonuses in an immutable list and restore their balance from the same unsigned big-endian bytes as the C# rules. The packages contain two files each. The desktop CLR comparison uses the SDK's FSharp.Core to check list identity, value copies, shared references and hexadecimal decoding.
+
+Run `FSharp/verify.ps1` for the .NET 10 and 11 CLR comparisons. It also stages six hook adapters and a `cases.tsv` for the Windows player verifier's `-AdditionalCases`.
+
+To rebuild the coin packages and replace all three mods in one game, run `verify.ps1 -CheckJavaScriptReload -CheckModuleNames -UseNamedAwardQueue -VisualBasicManifestFor net11.0 -FSharpRulesFor net11.0`. Add `-ManagedPlayer` to reuse a published player containing the JavaScript reload scenario and `mods/round-v2.js`. Both switch directions check 16 stages, eight saved balances and a final score of 377. With identical compiler, reference assemblies and sources, staging these fixtures from separate checkouts produces byte-identical modules and manifests. The F# compiler records the source directory as `/_/CoinGame` in its signature data.

@@ -6,15 +6,19 @@ param(
     [string] $OutputDirectory,
     [string] $PackageSource,
     [string] $CoinMods,
+    [switch] $CheckRejectedReloads,
     [string] $RewardMods,
     [ValidateNotNullOrEmpty()][string[]] $TupleCases,
     [string[]] $AdditionalCases,
+    [string] $WideLayoutFixture,
     [string] $ExistingPlayer,
-    [switch] $Managed
+    [switch] $Managed,
+    [switch] $CheckJavaScriptReload
 )
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
+if ($CheckJavaScriptReload) { $CheckRejectedReloads = $true }
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../../..'))
 $modArtifacts = Join-Path $repo 'artifacts/mod-linked-modules'
 if (!$OutputDirectory) {
@@ -53,6 +57,9 @@ foreach ($framework in 'net10.0', 'net11.0') {
         rewardModuleSha256 = (Get-FileHash -LiteralPath "$rewardRoot/$framework/cast/TupleRewards.netmodule").Hash
         rewardTableSha256 = (Get-FileHash -LiteralPath "$rewardRoot/$framework/rewards.bin").Hash
     }
+    if ($CheckRejectedReloads) {
+        $fixtures[$framework].rejectedManifestSha256 = (Get-FileHash -LiteralPath "$coinRoot/rejected/$framework/CoinAwards.dll").Hash
+    }
 }
 $defaultTupleCases = !$TupleCases
 if ($defaultTupleCases) {
@@ -69,6 +76,8 @@ $caseLists = @(
         if ($manifest) { (Resolve-Path -LiteralPath $manifest).Path }
     }
 )
+. (Join-Path $PSScriptRoot '../../Web/RuntimeOperations/case-list.ps1')
+. (Join-Path $PSScriptRoot '../CoinGame/read-replay.ps1')
 
 $timer = [Diagnostics.Stopwatch]::StartNew()
 if ($ExistingPlayer) {
@@ -138,20 +147,53 @@ $report = [ordered]@{
     playerIdentity = $identity
     coins = [ordered]@{}
 }
+if (!$ExistingPlayer) {
+    . (Join-Path $PSScriptRoot '../verify-restored-packages.ps1')
+    $assetsFiles = @("$output/sdk/obj/Hello.Mod.Game/project.assets.json", "$output/sdk/obj/Gameplay/project.assets.json")
+    $report.restoredPackages = Get-VerifiedModPackageHashes $assetsFiles $version $packages
+}
 if ($Managed) {
     $report.buildSeconds = $buildSeconds
+    $report.managedAssemblies = [ordered]@{}
+    foreach ($package in $release.packages | Where-Object { $_.id -in $packages.Keys -and $_.id -ne 'WindEngine.Mod.Build' }) {
+        $dll = "$($package.id).dll"
+        $archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $feed $package.file))
+        try {
+            $stream = $archive.GetEntry("lib/net10.0/$dll").Open()
+            try { $expected = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) }
+            finally { $stream.Dispose() }
+        } finally { $archive.Dispose() }
+        $actual = (Get-FileHash -LiteralPath (Join-Path (Split-Path -Parent $player) $dll)).Hash
+        if ($actual -cne $expected) { throw "Managed player DLL differs from $($package.file): $dll." }
+        $report.managedAssemblies[$package.id] = $actual
+    }
 } else {
     $report.machine = $machine
     $report.cliHeaderRva = $cliHeader
     $report.publishSeconds = $buildSeconds
 }
+if ($CheckJavaScriptReload) {
+    $replacementScript = Join-Path (Split-Path -Parent $player) 'mods/round-v2.js'
+    $report.javascriptReplacementSha256 = (Get-FileHash -LiteralPath $replacementScript).Hash
+}
+function Invoke-CoinGame([string] $Framework, [switch] $Recovery) {
+    $arguments = @('--linked-coins', $coinRoot, $Framework)
+    $label = "coins-$Framework"
+    if ($Recovery) {
+        $arguments += '--check-rejected-reloads'
+        if ($CheckJavaScriptReload) { $arguments += $replacementScript }
+        $label += '-recovery'
+    }
+    $run = Invoke-Player $label $arguments
+    $replay = Read-CoinGameReplay @(Get-Content -LiteralPath $run.stdout) $Framework -CheckRejectedReloads:$Recovery `
+        -CheckJavaScriptReload:($Recovery -and $CheckJavaScriptReload)
+    $replay.matched = $run.exitCode -eq 0 -and $replay.matched
+    return $run + $replay
+}
+if ($CheckRejectedReloads) { $report.rejectedReloads = [ordered]@{} }
 foreach ($framework in 'net10.0', 'net11.0') {
-    $coins = Invoke-Player "coins-$framework" @('--linked-coins', $coinRoot, $framework)
-    $lines = @(Get-Content -LiteralPath $coins.stdout)
-    $coins.frames = @($lines -cmatch 'award=\s*\d+ total=\s*\d+ bar=\s*\d+px$')
-    $coins.matched = $coins.exitCode -eq 0 -and $coins.frames.Count -eq 12 -and
-        $coins.frames[5] -cmatch '^Reload C# DLL\s+award=' -and $lines -ccontains 'PASS WindEngine player Mod game loop'
-    $report.coins[$framework] = $coins
+    $report.coins[$framework] = Invoke-CoinGame $framework
+    if ($CheckRejectedReloads) { $report.rejectedReloads[$framework] = Invoke-CoinGame $framework -Recovery }
 }
 $rewards = Invoke-Player 'rewards' @('--linked-rewards', $rewardRoot)
 $lines = @(Get-Content -LiteralPath $rewards.stdout)
@@ -163,20 +205,53 @@ $report.rewards = $rewards
 $report.contracts = @(
     for ($index = 0; $index -lt $caseLists.Count; $index++) {
         $cases = $caseLists[$index]
+        $manifestHash = (Get-FileHash -LiteralPath $cases).Hash
         $count = @(Get-Content -LiteralPath $cases | Where-Object { ![string]::IsNullOrWhiteSpace($_) }).Count
+        $additional = $index -ge $TupleCases.Count
+        $inputs = if ($additional) { @(Read-ContractCaseList $cases) }
         $run = Invoke-Player "contracts-$index" @('--replay-cases', $cases)
         $run.manifest = $cases
-        $run.manifestSha256 = (Get-FileHash -LiteralPath $cases).Hash
+        $run.manifestSha256 = $manifestHash
         $run.caseCount = $count
         $run.matched = $run.exitCode -eq 0 -and $count -gt 0 -and
-            (Get-Content -LiteralPath $run.stdout) -ccontains "PASS $count staged cases matched desktop CLR stdout."
+            (Get-Content -LiteralPath $run.stdout) -ccontains "PASS $count staged cases matched desktop CLR stdout." -and
+            (Get-FileHash -LiteralPath $cases).Hash -ceq $manifestHash
+        if ($additional) {
+            $run.inputs = @($inputs)
+            $replayedInputs = @(Read-ContractCaseList $cases)
+            $run.matched = $run.matched -and ($run.inputs | ConvertTo-Json -Depth 6 -Compress) -ceq
+                ($replayedInputs | ConvertTo-Json -Depth 6 -Compress)
+            $stdout = @(Get-Content -LiteralPath $run.stdout)
+            foreach ($caseInput in $inputs | Where-Object { $_.frameworkLibrary }) {
+                $guestHash = $caseInput.packageFiles[0].sha256
+                $line = "PASS $($caseInput.name) mode=framework-il guest=$guestHash adapter=$($caseInput.adapter.sha256) gameLibrary=$($caseInput.frameworkLibrary.sha256)"
+                $run.matched = $run.matched -and $stdout -ccontains $line
+            }
+        }
         $run
     }
 )
 $report.tupleCases = ($report.contracts | Select-Object -First $TupleCases.Count |
     ForEach-Object { $_.caseCount } | Measure-Object -Sum).Sum
+if ($WideLayoutFixture) {
+    $layoutGuest = (Resolve-Path -LiteralPath "$WideLayoutFixture/TupleLayout.dll").Path
+    $layoutAdapter = (Resolve-Path -LiteralPath "$WideLayoutFixture/WideTupleLayout.Adapter.dll").Path
+    $nativeLayout = Invoke-Player 'native-wide-layout' @('--native-wide-layout')
+    $observations = @(Get-Content -LiteralPath $nativeLayout.stdout)
+    if ($nativeLayout.exitCode -or $observations.Count -ne 14 -or ($observations[5..8] -join ' ') -cne '33 126 1 128') {
+        throw "The compiled wide layout probe returned unexpected output. See $($nativeLayout.stdout)."
+    }
+    $layoutCases = Join-Path $output 'wide-layout.tsv'
+    "WideTupleLayout/Observe`t$layoutGuest`t$layoutAdapter`tdefault`t$($nativeLayout.stdout)" | Set-Content -LiteralPath $layoutCases
+    $interpreted = Invoke-Player 'interpreted-wide-layout' @('--replay-cases', $layoutCases)
+    $report.wideLayout = [ordered]@{
+        observations = $observations; guestSha256 = (Get-FileHash $layoutGuest).Hash; adapterSha256 = (Get-FileHash $layoutAdapter).Hash
+        matched = $interpreted.exitCode -eq 0 -and (Get-Content $interpreted.stdout) -ccontains 'PASS 1 staged cases matched desktop CLR stdout.'
+    }
+}
 $report.totalSeconds = [Math]::Round($timer.Elapsed.TotalSeconds, 1)
-$report.passed = (!$defaultTupleCases -or $report.tupleCases -eq 210) -and $rewards.matched -and
+$report.passed = (!$WideLayoutFixture -or $report.wideLayout.matched) -and (!$defaultTupleCases -or $report.tupleCases -eq 210) -and $rewards.matched -and
+    (!$CheckRejectedReloads -or !($report.rejectedReloads.Values | Where-Object { !$_.matched })) -and
     !($report.coins.Values | Where-Object { !$_.matched }) -and !($report.contracts | Where-Object { !$_.matched })
 $receipt = Join-Path $output 'results.json'
 $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receipt

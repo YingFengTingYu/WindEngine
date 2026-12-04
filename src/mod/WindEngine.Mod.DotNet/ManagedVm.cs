@@ -192,6 +192,10 @@ namespace WindEngine.Mod.DotNet
                 {
                     return ManagedBcl.CastSpan(this, method, bindings, values);
                 }
+                if (ManagedBcl.IsSpanReference(method))
+                {
+                    return ManagedBcl.SpanReference(this, method, bindings, values);
+                }
 
                 if (IsHandleApi(method))
                 {
@@ -250,7 +254,13 @@ namespace WindEngine.Mod.DotNet
                 : (Method: reflectedDefinition, Type: owner);
             if (!method.HasThis && constrained != null)
             {
-                exact = StaticInterfaceTarget(method, owner, ResolveType(constrained, generics));
+                var runtime = ResolveType(constrained, generics);
+                exact = StaticInterfaceTarget(method, owner, runtime);
+                if (ManagedBcl.IsFrameworkMetadata(exact.Value.Method.DeclaringType) && FindGuestType(runtime) == null &&
+                    ManagedBcl.TryFrameworkStaticInterface(this, runtime, CloseForBinding(method, owner, bindings), values, out var scalarResult))
+                {
+                    return scalarResult;
+                }
             }
             else if (virtualCall && receiver is GuestObject instance)
             {
@@ -297,7 +307,7 @@ namespace WindEngine.Mod.DotNet
                 return result;
             }
 
-            if (frameworkTarget is { } platformMethod && receiver != null &&
+            if (frameworkTarget is { } platformMethod &&
                 TryInvokeFrameworkInterfaceTarget(platformMethod.Method, platformMethod.Type, bindings.Methods, receiver, values, out result))
             {
                 return result;
@@ -307,6 +317,12 @@ namespace WindEngine.Mod.DotNet
                 GenericContext.For(platformDefault.Type) with { Methods = bindings.Methods }) is { } forwarded)
             {
                 return Call(forwarded.Site, GenericContext.Empty, null, values, false, constrained: forwarded.Constraint);
+            }
+            if (frameworkTarget is { } utf8Default &&
+                (ManagedBcl.TryFrameworkUtf8ParseDefault(this, utf8Default.Method, utf8Default.Type, values, out result) ||
+                 ManagedBcl.TryFrameworkUtf8FormatDefault(this, utf8Default.Method, receiver, constrained != null, values, out result)))
+            {
+                return result;
             }
 
             if (exact is not { } selected)
@@ -808,6 +824,7 @@ namespace WindEngine.Mod.DotNet
             Domain.AssemblyLoadHandlers = null;
             StreamContext = null;
             validatedStreamMethods.Clear();
+            ManagedBcl.ReleaseArrayPools(this);
             ReleaseMemory();
             marshaledLayouts.Clear();
             statics.Clear();

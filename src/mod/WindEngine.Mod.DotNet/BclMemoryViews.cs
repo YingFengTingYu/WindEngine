@@ -382,7 +382,7 @@ namespace WindEngine.Mod.DotNet
 
             // CLI array aliases with different integer element types share the same bits.
             int stride = vm.MemorySize(span.Element);
-            var data = vm.AsPointer(span.Address(vm, 0)).Restrict((long)span.Length * stride);
+            var data = vm.AsPointer(span.Reference(vm)).Restrict((long)span.Length * stride);
             return new BclSpan(type, data, 0, span.Length, stride);
         }
 

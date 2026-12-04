@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Guest/ResourceGuest.vbproj" />
+    <EmbeddedResource Include="$(RawResources)" Condition="'$(RawResources)' != ''" Culture="fr" WithCulture="true" LogicalName="CaseGuest.Raw.fr.resources" />
+  </ItemGroup>
+</Project>

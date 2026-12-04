@@ -10,7 +10,7 @@ namespace WindEngine.Mod.DotNet
         {
             if (actual.ContainsGenericParameter || expected.ContainsGenericParameter)
             {
-                return Assignable(actual, expected, 0);
+                return Assignable(actual, expected, 0, frameworkMetadata: ManagedBcl.IsNumericInterface(expected));
             }
 
             var key = (TypeKey(actual), TypeKey(expected));
@@ -24,7 +24,7 @@ namespace WindEngine.Mod.DotNet
                 return known;
             }
 
-            bool result = Assignable(actual, expected, 0);
+            bool result = Assignable(actual, expected, 0, frameworkMetadata: ManagedBcl.IsNumericInterface(expected));
             if (assignability.Count < 4096)
             {
                 assignability.Add(key, result);

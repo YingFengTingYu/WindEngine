@@ -234,10 +234,11 @@ namespace WindEngine.Mod.DotNet
                 return false;
             }
             if (IsArrayDataReferenceApi(site) || ManagedBcl.IsUnsafeUnbox(site)) return false;
-            if (ManagedBcl.IsSocketExceptionApi(site)) return false;
+            if (ManagedBcl.IsSocketExceptionApi(site) || ManagedBcl.IsUnreachableExceptionConstructor(site)) return false;
+            if (ManagedBcl.IsErrorCategoryConstructor(site)) return false;
             if (ManagedBcl.IsBufferedStreamAsyncApi(site)) return false;
 
-            if (ManagedBcl.IsInlineIntrinsic(site) || ManagedBcl.IsSpanCast(site))
+            if (ManagedBcl.IsInlineIntrinsic(site) || ManagedBcl.IsSpanCast(site) || ManagedBcl.IsSpanReference(site))
             {
                 return false;
             }

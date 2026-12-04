@@ -26,6 +26,10 @@ namespace WindEngine.Mod.DotNet
             }
             switch (site.Name, args.Length)
             {
+                case ("get_TypeInitializer", 0) when site.HasThis && site.FullName == "System.Reflection.ConstructorInfo System.Type::get_TypeInitializer()":
+                    var initializer = definition?.Methods.FirstOrDefault(m => m.IsStatic && m.IsConstructor);
+                    result = initializer == null ? null : new BclMethod(initializer, type, type);
+                    return true;
                 case ("get_MemberType", 0) when ValidScalarSignature(site) &&
                     CapabilityType(site.ReturnType, "System.Reflection.MemberTypes"):
                     result = (int)(definition?.IsNested == true && type is not GenericParameter ? MemberTypes.NestedType : MemberTypes.TypeInfo);
@@ -150,6 +154,7 @@ namespace WindEngine.Mod.DotNet
 
         private static string ShapeName(TypeReference type) => type switch
         {
+            FunctionPointerType => string.Empty,
             ArrayType array => ShapeName(array.ElementType) + (array.IsVector ? "[]" : array.Rank == 1 ? "[*]" :
                 "[" + new string(',', array.Rank - 1) + "]"),
             ByReferenceType address => ShapeName(address.ElementType) + "&",

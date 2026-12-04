@@ -212,20 +212,19 @@ namespace WindEngine.Mod.DotNet
             : FindGuestType(expected) is { IsEnum: true } enumeration ? EnumStorage(enumeration) : expected;
 
         private bool TryInvokeFrameworkInterfaceTarget(MethodDefinition method, TypeReference owner,
-            IReadOnlyList<TypeReference> methodArguments, object receiver, object?[] values, out object? result)
+            IReadOnlyList<TypeReference> methodArguments, object? receiver, object?[] values, out object? result)
         {
             result = null;
-            if (method.IsStatic || !method.HasOverrides || ManagedBcl.RuntimeTypeOf(this, owner.Module, receiver) is not { } runtime)
-            {
-                return false;
-            }
+            if (!method.HasOverrides) return false;
+            var runtime = method.IsStatic ? owner : receiver == null ? null : ManagedBcl.RuntimeTypeOf(this, owner.Module, receiver);
+            if (runtime == null) return false;
 
             foreach (var overridden in method.Overrides)
             {
                 Tick();
                 var contract = ResolveType(overridden.DeclaringType, GenericContext.For(owner));
                 var definition = ManagedBcl.FrameworkInterfaceDefinition(contract);
-                var slot = definition?.Methods.FirstOrDefault(candidate => candidate.IsVirtual && candidate.Name == overridden.Name &&
+                var slot = definition?.Methods.FirstOrDefault(candidate => candidate.IsStatic == method.IsStatic && candidate.IsVirtual && candidate.Name == overridden.Name &&
                     MatchesSignature(candidate, GenericContext.Empty, overridden, GenericContext.Empty));
                 // The contract adapter is usable only when this receiver maps its slot to this exact body.
                 if (slot == null || ResolveInterfaceMappingSlot(slot, contract, runtime) is not { } implementation ||
@@ -245,7 +244,10 @@ namespace WindEngine.Mod.DotNet
                     }
                     site = closed;
                 }
-                if (ManagedBcl.TryInvoke(this, CloseForBinding(site, contract, context), context, receiver, values, false, out result))
+                var closedSite = CloseForBinding(site, contract, context);
+                if (method.IsStatic
+                    ? ManagedBcl.TryFrameworkStaticInterface(this, runtime, closedSite, values, out result)
+                    : ManagedBcl.TryInvoke(this, closedSite, context, receiver, values, false, out result))
                 {
                     return true;
                 }

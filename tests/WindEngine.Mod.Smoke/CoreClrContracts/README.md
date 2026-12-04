@@ -26,6 +26,8 @@ dotnet $runner $inputs --runtime-fixture --output "$inputs/runtime-guards"
 
 ## Programs and scope
 
+To compare the historical .NET 10 groups using a packaged interpreter, run `./tests/WindEngine.Mod.Smoke/CoreClrContracts/legacy-matrix.ps1 -ModPackageVersion <version> -CompareLeanClr` with the version available in the configured NuGet feed.
+
 | Upstream program | Entries | Execution |
 | --- | ---: | --- |
 | ApiContracts | 6 | Arrays, spans, collections, reflection, worker rejection and varargs |

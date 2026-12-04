@@ -33,13 +33,13 @@ namespace WindEngine.Mod.DotNet
             }
 
             var entry = AddPackage(package, gameLibrary: false) ?? throw new InvalidDataException("A .NET mod must select an entry DLL.");
-            foreach (var loaded in assemblies.Values)
+            foreach (var loaded in Loaded)
             {
                 foreach (var reference in loaded.Modules.SelectMany(module => module.AssemblyReferences))
                 {
                     if (assemblies.ContainsKey(reference.Name) || (!IsFramework(reference) && !IsSdk(reference)))
                     {
-                        Resolve(reference);
+                        Resolve(reference, loaded);
                     }
                 }
             }
@@ -56,17 +56,18 @@ namespace WindEngine.Mod.DotNet
             {
                 var data = source.ReadBytes(path);
                 using var pe = new PEReader(OpenImageStream(data));
-                var metadata = ManagedMetadata(pe, path);
+                var metadata = ManagedMetadata(pe, path, gameLibrary);
                 if (!metadata.IsAssembly)
                 {
                     moduleDlls.Add(path);
                     continue;
                 }
-
                 var assembly = ReadModuleImage(data, resolver ?? this).Assembly;
                 // DLLs which impersonate an SDK or platform library may never provide guest method bodies.
                 var name = assembly.Name.Name;
-                if ((gameLibrary ? IsCoreContract(name) : IsReservedName(name)) || !assemblies.TryAdd(name, assembly))
+                bool satellite = path != source.EntryPoint && IsResourceSatellite(metadata, path);
+                if ((gameLibrary ? IsCoreContract(name) : IsReservedName(name)) ||
+                    !(satellite ? resourceSatellites.TryAdd((source, path), assembly) : assemblies.TryAdd(name, assembly)))
                 {
                     assembly.Dispose();
                     throw new InvalidDataException($"Duplicate or reserved assembly name '{name}' in '{path}'.");
@@ -79,6 +80,7 @@ namespace WindEngine.Mod.DotNet
                 ReadLinkedModules(pe, metadata, assembly, source, path, linkedPaths, resolver);
                 PrepareGlobalReferences(assembly.MainModule, metadata);
                 ReadResources(pe, metadata, assembly, source, path, data);
+                if (satellite) continue;
 
                 foreach (var type in assembly.MainModule.GetTypes())
                 {
@@ -191,7 +193,11 @@ namespace WindEngine.Mod.DotNet
             }
 
             type = Canonical(type.GetElementType());
-            if (type is TypeDefinition own && images.ContainsKey(own.Module)) return own;
+            if (type is TypeDefinition own)
+            {
+                if (images.ContainsKey(own.Module)) return own;
+                if (own.FullName == ManagedBcl.BigIntegerName && ManagedBcl.IsBigIntegerType(own)) return null;
+            }
             var scope = Scope(type);
             if (assemblies.TryGetValue(scope.Name, out var assembly))
             {
@@ -217,6 +223,27 @@ namespace WindEngine.Mod.DotNet
             }
 
             return null;
+        }
+
+        internal TypeReference CanonicalBigInteger(TypeReference type)
+        {
+            if (type is TypeDefinition) return type;
+            if (Find(type) is { } supplied) return supplied;
+            return ManagedBcl.IsBigIntegerType(type) ? BigIntegerDefinition() : type;
+        }
+
+        internal TypeDefinition BigIntegerDefinition()
+        {
+            // The default catalog also describes forwards from older framework facades.
+            // Follow them into a compatible implementation supplied by the game.
+            var intrinsic = ManagedBcl.BigIntegerType;
+            var scope = intrinsic.Module.Assembly.Name;
+            if (!assemblies.TryGetValue(scope.Name, out var supplied) || !string.IsNullOrEmpty(supplied.Name.Culture) ||
+                !scope.PublicKeyToken.AsSpan().SequenceEqual(supplied.Name.PublicKeyToken))
+            {
+                return intrinsic;
+            }
+            return Find(WithScope(intrinsic, supplied.Name))!;
         }
 
         internal TypeReference Canonical(TypeReference type)
@@ -307,19 +334,23 @@ namespace WindEngine.Mod.DotNet
         private static bool SameAssembly(AssemblyNameReference reference, AssemblyNameReference actual) =>
             string.Equals(reference.FullName, actual.FullName, StringComparison.OrdinalIgnoreCase);
 
-        public AssemblyDefinition Resolve(AssemblyNameReference name) =>
-            assemblies.TryGetValue(name.Name, out var assembly) && SameAssembly(name, assembly.Name) ? assembly
-                : throw new VmFaultException($"Missing package dependency '{name.FullName}'.");
+        private AssemblyDefinition Resolve(AssemblyNameReference name, AssemblyDefinition? requester)
+        {
+            if (assemblies.TryGetValue(name.Name, out var assembly) && SameAssembly(name, assembly.Name)) return assembly;
+            return FindResourceSatellite(name.Name, candidate => SameAssembly(name, candidate.Name), requester) ??
+                throw new VmFaultException($"Missing package dependency '{name.FullName}'.");
+        }
+
+        public AssemblyDefinition Resolve(AssemblyNameReference name) => Resolve(name, (AssemblyDefinition?)null);
         public AssemblyDefinition Resolve(AssemblyNameReference name, ReaderParameters _) => Resolve(name);
 
-        internal AssemblyDefinition? ByDisplayName(System.Reflection.AssemblyName name, bool allowWeakVersionMismatch = false)
+        internal AssemblyDefinition? ByDisplayName(System.Reflection.AssemblyName name, bool allowWeakVersionMismatch = false,
+            AssemblyDefinition? requester = null)
         {
-            if (name.Name == null || !assemblies.TryGetValue(name.Name, out var assembly))
-            {
-                return null;
-            }
-
-            return MatchesDisplayName(name, assembly.Name, allowWeakVersionMismatch) ? assembly : null;
+            if (name.Name == null) return null;
+            if (assemblies.TryGetValue(name.Name, out var assembly) && MatchesDisplayName(name, assembly.Name, allowWeakVersionMismatch))
+                return assembly;
+            return FindResourceSatellite(name.Name, candidate => MatchesDisplayName(name, candidate.Name, allowWeakVersionMismatch), requester);
         }
 
         internal static bool MatchesDisplayName(System.Reflection.AssemblyName name, AssemblyNameReference candidate,
@@ -333,7 +364,8 @@ namespace WindEngine.Mod.DotNet
         }
 
         internal string PackagePath(Mono.Cecil.ModuleDefinition module) => images[module].Path;
-        internal IReadOnlyCollection<AssemblyDefinition> Loaded => assemblies.Values;
+        internal IReadOnlyCollection<AssemblyDefinition> Loaded =>
+            resourceSatellites.Count == 0 ? assemblies.Values : assemblies.Values.Concat(resourceSatellites.Values).ToArray();
 
         internal T ReadMetadata<T>(Mono.Cecil.ModuleDefinition module, Func<MetadataReader, T> read) =>
             ReadImage(module, pe => read(pe.GetMetadataReader()));
@@ -365,7 +397,7 @@ namespace WindEngine.Mod.DotNet
             }
 
             symbols.Clear();
-            foreach (var assembly in assemblies.Values)
+            foreach (var assembly in Loaded)
             {
                 assembly.Dispose();
             }
@@ -379,6 +411,8 @@ namespace WindEngine.Mod.DotNet
             streamModules.Clear();
             streamBytes = 0;
             resources.Clear();
+            resourcePackages.Clear();
+            resourceSatellites.Clear();
             mixedAssemblyModules.Clear();
             foreach (var stream in streams)
             {

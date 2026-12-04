@@ -14,6 +14,7 @@ namespace WindEngine.Mod.Bindings
             "System.Object", "System.ValueType", "System.Enum", "System.Array", "System.Void", "System.Boolean",
             "System.Char", "System.Byte", "System.SByte", "System.Int16", "System.UInt16", "System.Int32", "System.UInt32",
             "System.Int64", "System.UInt64", "System.IntPtr", "System.UIntPtr", "System.Single", "System.Double",
+            "System.Half", "System.Int128", "System.UInt128",
             "System.Decimal", "System.Guid", "System.DateTime", "System.DateTimeOffset", "System.TimeSpan", "System.String"
         };
 

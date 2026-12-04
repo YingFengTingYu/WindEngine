@@ -74,6 +74,15 @@ namespace WindEngine.Mod.DotNet
             var owner = OpenName(method.DeclaringType);
             var name = method.Name;
             result = null;
+            if (target is BclType reflectedType && TrySignatureReflection(vm, method, reflectedType, args, out result)) return true;
+            if (TryArrayPool(vm, method, target, args, construct, out result)) return true;
+            if (owner == "System.Math" && name == "DivRem" && TryMathDivRem(vm, method, args, out result)) return true;
+            if ((owner == BigIntegerName || target is System.Numerics.BigInteger) &&
+                (TryBigIntegerData(vm, method, target, args, construct, out result) ||
+                 TryBigIntegerArithmetic(vm, method, target, args, construct, out result)))
+            {
+                return true;
+            }
             if (TryMemoryView(vm, method, target, args, construct, out result) || TryArraySegment(vm, method, target, args, construct, out result))
             {
                 return true;
@@ -87,6 +96,10 @@ namespace WindEngine.Mod.DotNet
             }
             if (owner is JsonOptionsName or JsonSerializerName &&
                 TryGuestJson(vm, method, generics, target, args, construct, out result))
+            {
+                return true;
+            }
+            if (owner == ResourceManagerType && TryResourceManager(vm, method, target, args, construct, out result))
             {
                 return true;
             }
@@ -310,7 +323,7 @@ namespace WindEngine.Mod.DotNet
                 switch (name, args)
                 {
                     case (".ctor", [] or [string or null] or [string or null, _]):
-                        guestError.ExceptionState = (args.Length > 0 ? args[0] as string : null, args.Length == 2 ? args[1] : null);
+                        guestError.ExceptionState = new(args.Length > 0 ? args[0] as string : null, args.Length == 2 ? args[1] : null);
                         guestError.ExceptionHResult = owner == "System.SystemException" ? unchecked((int)0x80131501) : unchecked((int)0x80131500);
                         return true;
                     case ("get_HResult", []) when method.FullName == "System.Int32 System.Exception::get_HResult()":
@@ -321,6 +334,24 @@ namespace WindEngine.Mod.DotNet
                         result = guestError.BaseExceptionMessage;
                         return true;
                     case ("get_InnerException", []): result = guestError.ExceptionState?.Inner; return true;
+                    case ("get_Source", []) when method.FullName == "System.String System.Exception::get_Source()":
+                        var state = guestError.ExceptionState ?? new(null, null);
+                        result = state.Source;
+                        if (result == null && vm.ExceptionTrace(guestError)?.Frames.FirstOrDefault()?.Method is { } origin)
+                        {
+                            result = origin.Module.Assembly.Name.Name;
+                            guestError.ExceptionState = state with { Source = (string)result };
+                        }
+                        return true;
+                    case ("set_Source", [string or null]) when method.FullName == "System.Void System.Exception::set_Source(System.String)":
+                        guestError.ExceptionState = (guestError.ExceptionState ?? new(null, null)) with { Source = (string?)args[0] };
+                        return true;
+                    case ("get_HelpLink", []) when method.FullName == "System.String System.Exception::get_HelpLink()":
+                        result = guestError.ExceptionState?.HelpLink;
+                        return true;
+                    case ("set_HelpLink", [string or null]) when method.FullName == "System.Void System.Exception::set_HelpLink(System.String)":
+                        guestError.ExceptionState = (guestError.ExceptionState ?? new(null, null)) with { HelpLink = (string?)args[0] };
+                        return true;
                 }
             }
             if (construct && owner == "System.Exception" && name == ".ctor" && args is [string or null, var inner])
@@ -413,7 +444,8 @@ namespace WindEngine.Mod.DotNet
                         result = vm.MemoryAddress(vm.StringData(pinned), method.Module.TypeSystem.Char);
                         return true;
                     }
-                    return TryString(vm, method, target as string, args, out result);
+                    return TryCreateString(vm, method, args, out result) ||
+                        TryString(vm, method, target as string, args, out result);
                 case "System.Text.Rune" when !method.HasThis && args is [Rune scalar] && ValidScalarSignature(method) &&
                     method.FullName is "System.Text.Rune System.Text.Rune::ToUpperOrdinal(System.Text.Rune)" or
                         "System.Text.Rune System.Text.Rune::ToLowerOrdinal(System.Text.Rune)":
@@ -424,6 +456,8 @@ namespace WindEngine.Mod.DotNet
                 case "System.Convert" when !method.HasThis && ValidScalarSignature(method) &&
                     method.FullName == "System.String System.Convert::ToString(System.Object,System.IFormatProvider)":
                     result = ConvertText(vm, method, args); return true;
+                case "System.Convert" when name is "ToHexString" or "ToHexStringLower" or "FromHexString":
+                    return TryHexString(vm, method, args, out result);
                 case "System.Convert" when args.Length == 1:
                     if (!method.HasThis && ValidScalarSignature(method))
                     {
@@ -454,7 +488,13 @@ namespace WindEngine.Mod.DotNet
                 case "System.IDisposable" when name == "Dispose" && target is BclIterator iterator:
                     iterator.Dispose(); return true;
                 case "System.Array":
+                    if (!method.HasThis && method.FullName == "System.Int32 System.Array::get_MaxLength()")
+                    {
+                        result = Array.MaxLength;
+                        return true;
+                    }
                     return TryArrayShape(vm, method, target, args, out result) ||
+                        TryArrayBinarySearch(vm, method, args, out result) ||
                         TryArray(vm, method, generics, target as Array, args, out result);
                 case "System.IEquatable`1" when target is Index or System.Range:
                     return TryRangeEquality(method, target, args, out result);
@@ -502,6 +542,14 @@ namespace WindEngine.Mod.DotNet
                     result = failure.HResult; return true;
                 case "System.Exception" when name == "get_Message" && target is Exception error:
                     result = error.Message; return true;
+                case "System.Exception" when target is Exception sourceError && method.FullName == "System.String System.Exception::get_Source()":
+                    result = vm.ExceptionSource(sourceError); return true;
+                case "System.Exception" when target is Exception changedSource && method.FullName == "System.Void System.Exception::set_Source(System.String)":
+                    changedSource.Source = (string?)args[0]; return true;
+                case "System.Exception" when target is Exception help && method.FullName == "System.String System.Exception::get_HelpLink()":
+                    result = help.HelpLink; return true;
+                case "System.Exception" when target is Exception changedHelp && method.FullName == "System.Void System.Exception::set_HelpLink(System.String)":
+                    changedHelp.HelpLink = (string?)args[0]; return true;
             }
             if (TryPrimitive(vm, owner, method, target, args, out result))
             {
@@ -562,6 +610,10 @@ namespace WindEngine.Mod.DotNet
             }
             switch (field.DeclaringType.FullName, field.Name)
             {
+                case ("System.Reflection.Module", "FilterTypeName" or "FilterTypeNameIgnoreCase")
+                    when ReflectionType(field.DeclaringType, "System.Reflection.Module") && ReflectionType(field.FieldType, TypeFilterName):
+                    var filters = NameFilters.GetValue(vm, static machine => new ModuleNameFilters(machine));
+                    value = field.Name == "FilterTypeName" ? filters.Exact : filters.IgnoreCase; return true;
                 case ("System.String", "Empty"): value = string.Empty; return true;
                 case ("System.IO.Path", "DirectorySeparatorChar"): value = Path.DirectorySeparatorChar; return true;
                 case ("System.IO.Path", "AltDirectorySeparatorChar"): value = Path.AltDirectorySeparatorChar; return true;
@@ -658,6 +710,10 @@ namespace WindEngine.Mod.DotNet
                 "System.IntPtr" => value is nint,
                 "System.Single" => value is float,
                 "System.Double" => value is double,
+                "System.Half" => value is Half && IsWideNumericType(closedType),
+                "System.Int128" => value is Int128 && IsWideNumericType(closedType),
+                "System.UInt128" => value is UInt128 && IsWideNumericType(closedType),
+                BigIntegerName => value is System.Numerics.BigInteger && IsBigIntegerType(closedType),
                 "System.Guid" => value is Guid && ScalarPlatformType(closedType),
                 "System.IO.Stream" => value is MemoryBuffer or NetworkStreamValue && ScalarPlatformType(closedType),
                 "System.IAsyncDisposable" when value is MemoryBuffer or NetworkStreamValue => CapabilityType(closedType, "System.IAsyncDisposable"),
@@ -677,7 +733,7 @@ namespace WindEngine.Mod.DotNet
                 ReflectionBinderName => IsDefaultBinder(value) && CapabilityType(closedType, ReflectionBinderName, "System.Reflection"),
                 "System.DefaultBinder" => IsDefaultBinder(value) && CapabilityType(closedType, "System.DefaultBinder"),
                 "System.RuntimeType" or "System.Reflection.TypeInfo" or "System.Reflection.IReflectableType" =>
-                    value is BclType && CapabilityType(closedType, closedType.FullName, "System.Reflection"),
+                    value is BclType { Signature: null } && CapabilityType(closedType, closedType.FullName, "System.Reflection"),
                 "System.Reflection.ParameterInfo" => value is BclParameter or MappedParameter,
                 "System.Reflection.CustomAttributeData" => value is BclAttributeData,
                 "System.Reflection.CustomAttributeNamedArgument" => value is BclNamedArgument,
@@ -693,11 +749,14 @@ namespace WindEngine.Mod.DotNet
                 "System.Reflection.PropertyInfo" => value is BclProperty or BoundProperty,
                 "System.Reflection.MemberInfo" => value is BclMethod or MappedMethod or BclField or BclProperty or BoundProperty or BclType or GuestEvent,
                 "System.Reflection.AmbiguousMatchException" => value is System.Reflection.AmbiguousMatchException,
+                "System.Reflection.InvalidFilterCriteriaException" => value is System.Reflection.InvalidFilterCriteriaException,
                 "System.Reflection.ReflectionTypeLoadException" => value is System.Reflection.ReflectionTypeLoadException,
                 "System.Runtime.AmbiguousImplementationException" => value is System.Runtime.AmbiguousImplementationException,
                 "System.EntryPointNotFoundException" => value is EntryPointNotFoundException,
                 "System.BadImageFormatException" => value is BadImageFormatException,
                 "System.TypeLoadException" => value is TypeLoadException,
+                RuntimeWrappedExceptionName => value is System.Runtime.CompilerServices.RuntimeWrappedException &&
+                    CapabilityType(closedType, RuntimeWrappedExceptionName),
                 "System.IO.FileNotFoundException" => value is FileNotFoundException,
                 "System.IO.FileLoadException" => value is FileLoadException,
                 "System.Runtime.InteropServices.StructLayoutAttribute" => value is System.Runtime.InteropServices.StructLayoutAttribute,
@@ -721,6 +780,8 @@ namespace WindEngine.Mod.DotNet
                 "System.MissingMethodException" => value is MissingMethodException,
                 "System.MissingFieldException" => value is MissingFieldException,
                 "System.MissingMemberException" => value is MissingMemberException,
+                "System.AccessViolationException" => value is AccessViolationException,
+                "System.Runtime.InteropServices.InvalidOleVariantTypeException" => value is System.Runtime.InteropServices.InvalidOleVariantTypeException,
                 "System.MemberAccessException" => value is MemberAccessException,
                 "System.Exception" => value is Exception,
                 "System.SystemException" => value is SystemException,
@@ -746,6 +807,7 @@ namespace WindEngine.Mod.DotNet
                 "System.PlatformNotSupportedException" => value is PlatformNotSupportedException,
                 "System.InsufficientExecutionStackException" => value is InsufficientExecutionStackException,
                 "System.NotImplementedException" => value is NotImplementedException,
+                "System.Diagnostics.UnreachableException" => value is System.Diagnostics.UnreachableException,
                 "System.Collections.Generic.KeyNotFoundException" => value is KeyNotFoundException,
                 _ => false
             };
@@ -785,8 +847,11 @@ namespace WindEngine.Mod.DotNet
         {
             null => string.Empty,
             GuestObject guest => guest.Type.FullName,
+            GuestModule module => module.Definition.Name,
+            PackageAssemblies.ResourceModule resource => resource.Name,
             GuestStackTrace or GuestStackFrame or GuestUri or AddressValue or EndpointValue => value.ToString()!,
             DefaultReflectionBinder => "System.DefaultBinder",
+            System.Numerics.BigInteger number => FormatBigInteger(vm, number, null, vm.Profile.CurrentCulture),
             CancellationToken or GuestCancellationToken => CancellationTokenName,
             GuestCancellationRegistration => CancellationRegistrationName,
             System.Reflection.ParameterModifier => ParameterModifierName,
@@ -794,8 +859,8 @@ namespace WindEngine.Mod.DotNet
             BoundEnumConstant item => BoundEnumText(item.Type, item.Number) ?? item.Number.ToString(vm.Profile.CurrentCulture),
             IFrameworkValue framework => framework.Type.FullName,
             string or char or bool or Rune or Index or System.Range => value.ToString()!,
-            IFormattable scalar when value is byte or sbyte or short or ushort or int or uint or long or ulong
-                or float or double or decimal or Guid or TimeSpan or nint or nuint => scalar.ToString(null, vm.Profile.CurrentCulture),
+            IFormattable scalar when value is byte or sbyte or short or ushort or int or uint or long or ulong or Int128 or UInt128
+                or Half or float or double or decimal or Guid or TimeSpan or nint or nuint => scalar.ToString(null, vm.Profile.CurrentCulture),
             Array array => $"Array[{array.Length}]",
             _ => "System.Object"
         };

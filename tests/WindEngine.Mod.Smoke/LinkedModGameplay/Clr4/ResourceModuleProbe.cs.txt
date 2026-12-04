@@ -1,0 +1,33 @@
+#if LINKED_MODULE
+public class LinkedCode { }
+#elif MANIFEST
+public class ManifestCode { }
+#else
+using System;
+using System.Reflection;
+
+public static class ResourceModuleProbe
+{
+    public static void Inspect()
+    {
+        var assembly = Assembly.Load("ResourceModuleManifest");
+        var raw = assembly.GetModule("awards.txt");
+        var other = assembly.GetModule("other.txt");
+        var handle = raw.ModuleHandle;
+        var same = assembly.GetModule("AWARDS.TXT").ModuleHandle;
+        var code = assembly.GetModule("ResourceModuleCode.netmodule");
+
+        Console.WriteLine("bitness=" + IntPtr.Size);
+        Console.WriteLine("token=" + raw.MetadataToken + "/" + other.MetadataToken);
+        Console.WriteLine("code-tokens=" + assembly.ManifestModule.MetadataToken + "/" + code.MetadataToken);
+        Console.WriteLine("identity=" + (handle == same) + "/" + (handle != other.ModuleHandle) + "/" +
+            !handle.Equals(code.ModuleHandle) + "/" + !handle.Equals(ModuleHandle.EmptyHandle));
+        Console.WriteLine("hash=" + (handle.GetHashCode() == same.GetHashCode()));
+    }
+
+    public static void Main()
+    {
+        Inspect();
+    }
+}
+#endif

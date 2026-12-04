@@ -115,7 +115,7 @@ namespace WindEngine.Mod.DotNet
             }
             if (generic.GenericArguments.Count != (method.Name == "Select" ? 2 : 1)
                 || args.Length == 0 || method.Name is not ("Where" or "Select" or "Skip" or "Take" or "Any"
-                    or "Count" or "Contains" or "Append" or "Prepend" or "First" or "FirstOrDefault" or "Single" or "SingleOrDefault"
+                    or "Count" or "Contains" or "Append" or "Prepend" or "First" or "FirstOrDefault" or "Last" or "Reverse" or "Single" or "SingleOrDefault"
                     or "ToArray" or "ToList" or "ToHashSet"))
             {
                 return false;
@@ -193,6 +193,13 @@ namespace WindEngine.Mod.DotNet
                     result = CopyElement(vm, element, source.FirstOrDefault(args[1])); return true;
                 case ("FirstOrDefault", 3) when Matches(output, element) && unaryDelegate && Matches(parameters[2].ParameterType, element):
                     result = CopyElement(vm, element, source.FirstOrDefault(Predicate(), args[2])); return true;
+                case ("Last", 1) when !method.ExplicitThis && IsFrameworkGeneric(sourceType, EnumerableName, element) && Matches(output, element):
+                    result = LinqLast(vm, element, args[0]!, source); return true;
+                case ("Reverse", 1) when !method.ExplicitThis && IsFrameworkGeneric(sourceType, EnumerableName, element) &&
+                    IsFrameworkGeneric(output, EnumerableName, element):
+                    result = args[0] is Array { Length: 0 } empty && vm.IsInstance(empty, new ArrayType(element), GenericContext.Empty)
+                        ? vm.EmptyArray(element, GenericContext.Empty) : Query(OrderingSource(vm, source, element).Reverse());
+                    return true;
                 case ("Single", 1) when Matches(output, element):
                     result = CopyElement(vm, element, source.Single()); return true;
                 case ("Single", 2) when Matches(output, element) && unaryDelegate:
@@ -253,6 +260,35 @@ namespace WindEngine.Mod.DotNet
             }
 
             LinqQuery Query(IEnumerable<object?> items) => NewQuery(output, items, args[0]);
+        }
+
+        private static object? LinqLast(ManagedVm vm, TypeReference element, object source, IEnumerable<object?> items)
+        {
+            var list = MakeContract(element, "System.Collections.Generic", "IList`1");
+            if (vm.IsInstance(source, list, GenericContext.Empty))
+            {
+                var collection = MakeContract(element, "System.Collections.Generic", "ICollection`1");
+                var integer = element.Module.TypeSystem.Int32;
+                int count = (int)vm.Call(KeyMethod(collection, "get_Count", integer), GenericContext.Empty, source, [], true)!;
+                if (count > 0)
+                    return CopyElement(vm, element, vm.Call(KeyMethod(list, "get_Item", element, integer),
+                        GenericContext.Empty, source, [count - 1], true));
+            }
+            else
+            {
+                using var cursor = items.GetEnumerator();
+                if (cursor.MoveNext())
+                {
+                    object? last;
+                    do
+                    {
+                        vm.Tick();
+                        last = cursor.Current;
+                    } while (cursor.MoveNext());
+                    return CopyElement(vm, element, last);
+                }
+            }
+            throw new InvalidOperationException("Sequence contains no elements");
         }
 
         private static bool TrySequenceEqual(ManagedVm vm, GenericInstanceMethod method, object?[] args, out object? result)
@@ -348,7 +384,7 @@ namespace WindEngine.Mod.DotNet
                 string text when element.MetadataType == MetadataType.Char => text.Cast<object?>(),
                 LinqQuery query => query.Items,
                 BclList list => list.Items,
-                ReadOnlyView => new GuestEnumerable(vm, sourceType, element, source),
+                ReadOnlyView or BclLinkedList => new GuestEnumerable(vm, sourceType, element, source),
                 DictionaryView view => view.Items.Select(value => CopyElement(vm, view.Element, value)),
                 MetadataList metadata => metadata.Items,
                 BclSet set => set.Items,

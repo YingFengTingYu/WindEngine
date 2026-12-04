@@ -13,8 +13,11 @@ $bundle = Join-Path $site 'LinkedGameplay/bundle'
 $published = Get-Content -LiteralPath (Join-Path $PlayerDirectory 'publish.json') -Raw | ConvertFrom-Json
 $wasmSha256 = (Get-FileHash -LiteralPath (Join-Path $site 'runtime/wasm/bootsharp.wasm')).Hash
 $manifestSha256 = (Get-FileHash -LiteralPath (Join-Path $bundle 'manifest.json')).Hash
+$bundleManifest = Get-Content -Raw -LiteralPath (Join-Path $bundle 'manifest.json') | ConvertFrom-Json
 if ($published.compiler -cne 'NativeAOT-LLVM' -or $published.wasmSha256 -cne $wasmSha256 -or
-    $published.bundleManifestSha256 -cne $manifestSha256) {
+    $published.bundleManifestSha256 -cne $manifestSha256 -or
+    ($bundleManifest.linkedGameplay.windowsSdkManifestSha256 -and
+        $published.sdkManifestSha256 -cne $bundleManifest.linkedGameplay.windowsSdkManifestSha256)) {
     throw 'The browser player or bundle differs from the NativeAOT publish receipt.'
 }
 
@@ -37,13 +40,33 @@ try {
             $result.wasmSha256 -cne $wasmSha256 -or $result.browserBrands.brand -cnotcontains $browser) {
             throw "$browser did not verify the requested player."
         }
+        $replays = @($result.linkedGameplay.replays | Where-Object { !$_.recovery })
+        $recovery = @($result.linkedGameplay.replays | Where-Object recovery)
+        if ($bundleManifest.linkedGameplay.windowsSdkManifestSha256) {
+            $frames, $saves, $total = if ($bundleManifest.linkedGameplay.javascriptReplacement) { 16, 8, 377 } else { 15, 7, 320 }
+            foreach ($framework in 'net10.0', 'net11.0') {
+                $run = @($recovery | Where-Object initial -CEQ $framework)
+                if ($run.Count -ne 1 -or !$run[0].matched -or $run[0].observations.Count -ne $frames -or
+                    $run[0].wideScores.Count -ne $saves -or $run[0].observations[-1].total -ne $total) {
+                    throw "$browser did not complete the $framework failed-reload replay."
+                }
+            }
+        }
         $completed[$browser] = [ordered]@{
             result = "$browser/comparison.json"
             browserVersion = ($result.browserBrands | Where-Object brand -CEQ $browser).version
-            tupleCases = $result.passes
+            tupleCases = $bundleManifest.tupleCaseCount ?? $result.passes
+            additionalCases = $result.passes - ($bundleManifest.tupleCaseCount ?? $result.passes)
             awardTupleStride = $result.linkedGameplay.layout.awardStride
-            frames = @($result.linkedGameplay.replays | ForEach-Object { $_.observations.Count })
-            totalScores = @($result.linkedGameplay.replays | ForEach-Object { $_.observations[-1].total })
+            frames = @($replays | ForEach-Object { $_.observations.Count })
+            totalScores = @($replays | ForEach-Object { $_.observations[-1].total })
+            wideTotalScores = @($replays | ForEach-Object { $_.wideScores[-1].total })
+        }
+        if ($recovery.Count) {
+            $completed[$browser].recovery = @($recovery | ForEach-Object {
+                [ordered]@{ initial = $_.initial; frames = $_.observations.Count; checkpoints = $_.wideScores.Count
+                    finalTotal = $_.observations[-1].total; canvas = $_.canvasFile }
+            })
         }
     }
     [ordered]@{

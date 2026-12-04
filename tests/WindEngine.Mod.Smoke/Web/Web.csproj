@@ -54,8 +54,10 @@
         <WindEngineWebFile Include="delegate-replay.mjs" />
     </ItemGroup>
     <ItemGroup Condition="'$(IncludeLinkedGameplay)' == 'true'">
+        <Compile Include="../LinkedModules/CoinGame/LinkedCoinReplay.cs" Link="LinkedCoinReplay.cs" />
         <Compile Include="LinkedGameplay/WebModProbe.LinkedGameplay.cs" />
         <Compile Include="LinkedGameplay/TupleLayout.cs" />
+        <Compile Include="../LinkedModules/WideTupleLayout.cs" Link="WideTupleLayout.cs" />
         <WindEngineWebFile Include="LinkedGameplay/linked-game.mjs" />
         <WindEngineWebFile Include="RuntimeOperations/replay.html" TargetPath="LinkedGameplay/replay.html" />
         <WindEngineWebFile Include="LinkedGameplay/index.html" TargetPath="index.html" />

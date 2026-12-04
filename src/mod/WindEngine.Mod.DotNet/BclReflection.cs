@@ -16,6 +16,8 @@ namespace WindEngine.Mod.DotNet
                 GuestEnum e => e.Type,
                 GuestRectangularArray array => array.Type,
                 Array vector when vm.ArrayElementType(vector) is { } element => new ArrayType(element),
+                BclType { Signature: not null } modified =>
+                    new TypeReference("System.Reflection", ModifiedTypeName(modified.Metadata), module, standard.CoreLibrary),
                 BclType => new TypeReference("System", "RuntimeType", module, standard.CoreLibrary),
                 DefaultReflectionBinder => DefaultBinderType(module),
                 DefaultBinderState => new TypeReference("", "BinderState", module, standard.CoreLibrary)
@@ -45,6 +47,10 @@ namespace WindEngine.Mod.DotNet
                 ushort => standard.UInt16,
                 double => standard.Double,
                 float => standard.Single,
+                Half => new TypeReference("System", "Half", module, standard.CoreLibrary, true),
+                Int128 => new TypeReference("System", "Int128", module, standard.CoreLibrary, true),
+                UInt128 => new TypeReference("System", "UInt128", module, standard.CoreLibrary, true),
+                System.Numerics.BigInteger => BigIntegerType,
                 Guid => new TypeReference("System", "Guid", module, standard.CoreLibrary, true),
                 decimal => new TypeReference("System", "Decimal", module, standard.CoreLibrary, true),
                 TimeSpan => new TypeReference("System", "TimeSpan", module, standard.CoreLibrary, true),
@@ -64,13 +70,17 @@ namespace WindEngine.Mod.DotNet
 
         internal sealed record BclType(TypeReference Metadata)
         {
-            public bool Equals(BclType? other) => other is not null && ReflectionKey(Metadata) == ReflectionKey(other.Metadata);
-            public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(ReflectionKey(Metadata));
+            internal ModifiedSignature? Signature { get; init; }
+            public bool Equals(BclType? other) => ReferenceEquals(this, other) ||
+                Signature == null && other is { Signature: null } && ReflectionKey(Metadata) == ReflectionKey(other.Metadata);
+            public override int GetHashCode() => Signature == null ? StringComparer.Ordinal.GetHashCode(ReflectionKey(Metadata)) :
+                System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
         }
 
         // Runtime Type objects have reference identity within the receiving guest session.
         private static BclType InternType(ManagedVm vm, BclType type)
         {
+            if (type.Signature != null) return type;
             if (vm.ReflectedTypes.TryGetValue(type, out var existing))
             {
                 return existing;
@@ -187,6 +197,8 @@ namespace WindEngine.Mod.DotNet
             {
                 bool equal = (args[0], args[1]) switch
                 {
+                    (BclType { Signature: not null } a, BclType { Signature: not null } b) when !ReferenceEquals(a, b) =>
+                        throw new NotSupportedException("Modified types do not support equality."),
                     (BclType a, BclType b) => a.Equals(b),
                     (BclMethod a, BclMethod b) => a.Equals(b),
                     (MappedMethod a, MappedMethod b) => a.Equals(b),
@@ -528,6 +540,10 @@ namespace WindEngine.Mod.DotNet
             if (IsOpen(vm, owner))
             {
                 throw new InvalidOperationException("Cannot construct a type with unbound generic parameters.");
+            }
+            if (ReflectedBoxingNotSupported(vm, owner))
+            {
+                throw new TargetException($"Cannot box a constructed '{owner.FullName}'.");
             }
 
             var site = ReflectedSite(method, owner, function.MethodArguments);

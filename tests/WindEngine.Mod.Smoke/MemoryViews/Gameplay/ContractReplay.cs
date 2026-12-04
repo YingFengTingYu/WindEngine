@@ -15,9 +15,9 @@ internal static class ContractReplay
                 continue;
             }
             if (line.Split('\t') is not [var name, var guest, var adapter, var mode, var expected, .. var extraFiles] ||
-                mode is not ("default" or "gc"))
+                mode is not ("default" or "gc" or "framework-il"))
             {
-                throw new InvalidDataException($"Expected a case name, guest, adapter, default or gc, CLR stdout, and optional package-path=fixture-path columns in {manifest}.");
+                throw new InvalidDataException($"Expected a case name, guest, adapter, replay profile, CLR stdout, and optional package-path=fixture-path columns in {manifest}.");
             }
 
             try
@@ -28,7 +28,8 @@ internal static class ContractReplay
                 string reference = File.ReadAllText(Path.GetFullPath(expected, directory)).ReplaceLineEndings("\n");
                 using var output = new StringWriter();
                 using var errors = new StringWriter();
-                var backend = new DotNetModBackend().WithConsole(output, errors);
+                var backend = (mode == "framework-il" ? ConformanceProbe.CreateFrameworkIlBackend() : new DotNetModBackend())
+                    .WithConsole(output, errors);
                 if (mode == "gc")
                 {
                     backend = backend.WithExplicitGarbageCollection();
@@ -39,6 +40,7 @@ internal static class ContractReplay
                     [Path.GetFileName(guestPath)] = assembly,
                     ["Adapter.dll"] = harness
                 };
+                string? libraryPath = null;
                 foreach (string file in extraFiles)
                 {
                     int separator = file.IndexOf('=');
@@ -47,16 +49,38 @@ internal static class ContractReplay
                         throw new InvalidDataException($"Expected a package-path=fixture-path column, got '{file}'.");
                     }
                     string path = file[..separator];
-                    files.Add(path, File.ReadAllBytes(Path.GetFullPath(file[(separator + 1)..], directory)));
+                    string inputPath = Path.GetFullPath(file[(separator + 1)..], directory);
+                    if (path == "game-library")
+                    {
+                        if (mode != "framework-il" || libraryPath != null)
+                        {
+                            throw new InvalidDataException("Expected one game-library column for a framework-il case.");
+                        }
+                        libraryPath = inputPath;
+                    }
+                    else
+                    {
+                        files.Add(path, File.ReadAllBytes(inputPath));
+                    }
                 }
-                ConformanceProbe.Run(files, backend, dispatch);
+                string libraryDigest = string.Empty;
+                if (mode == "framework-il")
+                {
+                    var library = File.ReadAllBytes(libraryPath ?? Path.Combine(directory, ConformanceProbe.FrameworkIlLibraryPath));
+                    ConformanceProbe.RunFrameworkIl(files, backend, library, dispatch);
+                    libraryDigest = $" gameLibrary={Digest(library)}";
+                }
+                else
+                {
+                    ConformanceProbe.Run(files, backend, dispatch);
+                }
 
                 string observed = output.ToString().ReplaceLineEndings("\n");
                 if (observed != reference || errors.GetStringBuilder().Length != 0)
                 {
                     throw new InvalidOperationException($"CLR stdout: {reference}\nPlayer stdout: {observed}\nPlayer stderr: {errors}");
                 }
-                Console.WriteLine($"PASS {name} mode={mode} guest={Digest(assembly)} adapter={Digest(harness)}");
+                Console.WriteLine($"PASS {name} mode={mode} guest={Digest(assembly)} adapter={Digest(harness)}{libraryDigest}");
                 passed++;
             }
             catch (Exception error)

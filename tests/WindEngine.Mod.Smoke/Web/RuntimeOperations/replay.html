@@ -91,11 +91,42 @@
             report.assemblyInformationalVersion = player.getDelegatePlayerVersion();
         }
         report.booted = bootsharp.getStatus() === bootsharp.BootStatus.Booted;
-        for (const {suite, selector, targetFramework, desktopRuntime, guest, adapter, expected, dependency, profile} of manifest.cases) {
+        for (const {suite, selector, targetFramework, desktopRuntime, guest, adapter, expected, dependency,
+            profile, packageFiles, frameworkLibrary} of manifest.cases) {
             const row = { suite, selector, targetFramework, desktopRuntime, guestSha256: guest.sha256,
                 adapterSha256: adapter.sha256, expectedSha256: expected.sha256 };
             report.cases.push(row);
             try {
+                if ((profile === 'framework-il') !== Boolean(frameworkLibrary)) {
+                    throw Error('The Framework IL replay profile requires the separate pinned game library.');
+                }
+                if (packageFiles) {
+                    const [callback, reference, ...files] = await Promise.all([
+                        loadPinned(adapter), loadPinned(expected), ...packageFiles.map(loadPinned)
+                    ]);
+                    const lengths = new Int32Array(files.map(file => file.length));
+                    const payload = new Uint8Array(files.reduce((length, file) => length + file.length, 0));
+                    let offset = 0;
+                    for (const file of files) {
+                        payload.set(file, offset);
+                        offset += file.length;
+                    }
+                    row.packageFiles = packageFiles.map(({ packagePath, sha256 }) => ({ packagePath, sha256 }));
+                    const stdout = decoder.decode(reference);
+                    const paths = packageFiles.map(file => file.packagePath).join('\n');
+                    row.expected = lines(stdout);
+                    if (frameworkLibrary) {
+                        row.entry = 'WebModProbe.runFrameworkIlContract';
+                        const gameLibrary = await loadPinned(frameworkLibrary);
+                        row.frameworkLibrarySha256 = frameworkLibrary.sha256;
+                        row.actual = lines(player.runFrameworkIlContract(callback, stdout, paths, lengths, payload, gameLibrary));
+                    } else {
+                        row.entry = 'WebModProbe.runLinkedContract';
+                        row.actual = lines(player.runLinkedContract(callback, stdout, paths, lengths, payload, profile === 'gc'));
+                    }
+                    row.matched = JSON.stringify(row.expected) === JSON.stringify(row.actual);
+                    continue;
+                }
                 const [fixture, callback, reference] = await Promise.all([loadPinned(guest), loadPinned(adapter), loadPinned(expected)]);
                 row.expected = lines(decoder.decode(reference));
                 let output;
@@ -139,7 +170,8 @@
         report.error = reason.stack || String(reason);
     }
     document.getElementById('output').textContent = report.linkedGameplay ? report.linkedGameplay.replays.map(replay =>
-        replay.initial + ' → ' + replay.replacement + '\n' + (replay.log?.join('\n') ?? replay.error)).join('\n\n')
+        replay.initial + ' → ' + replay.replacement + (replay.recovery ? ' (failed reloads and recovery)' : '') +
+        '\n' + (replay.log?.join('\n') ?? replay.error)).join('\n\n')
         : JSON.stringify(report, null, 2);
     if (location.pathname === '/replay/replay.html' || new URLSearchParams(location.search).has('report')) {
         await fetch('./result', { method: 'POST', body: JSON.stringify(report) });

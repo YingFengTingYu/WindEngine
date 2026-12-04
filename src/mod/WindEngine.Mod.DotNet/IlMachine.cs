@@ -6,7 +6,13 @@ namespace WindEngine.Mod.DotNet
     internal sealed record VmFunction(MethodReference Method, GenericContext Generics, bool Virtual, string Identity)
     {
         public MethodDefinition? Definition { get; init; }
+        // Reflection describes the selected body. A framework static interface adapter also needs
+        // the original slot and its implementing type when the pointer is eventually called.
+        internal StaticInterfaceCall? StaticSlot { get; init; }
+        internal (MethodReference Method, GenericContext Generics, TypeReference? Constraint) InvocationSite =>
+            StaticSlot is { } slot ? (slot.Method, slot.Generics, slot.Constraint) : (Method, Generics, null);
     }
+    internal sealed record StaticInterfaceCall(MethodReference Method, GenericContext Generics, TypeReference Constraint);
     internal sealed record VmTypedReference(VmReference Address, TypeReference Element);
     internal readonly record struct VmTypeHandle(TypeReference? Type)
     {
@@ -82,7 +88,7 @@ namespace WindEngine.Mod.DotNet
                 next = method.Body.Instructions.FirstOrDefault();
             }
 
-            private Frame(Frame owner, Instruction start, object thrown)
+            private Frame(Frame owner, Instruction start, object? thrown)
             {
                 Vm = owner.Vm;
                 Method = owner.Method;
@@ -309,7 +315,7 @@ namespace WindEngine.Mod.DotNet
                     case Code.Ldarga_S:
                         {
                             int index = ArgumentIndex(instruction);
-                            stack.Push(new VmReference(() => arguments[index], v => arguments[index] = Vm.ConvertValue(v, ArgType(index), generics),
+                            stack.Push(new TypedStorageReference(() => arguments[index], v => arguments[index] = Vm.ConvertValue(v, ArgType(index), generics),
                                 Vm.ResolveType(ArgType(index), generics), arguments, index));
                             return;
                         }
@@ -329,7 +335,7 @@ namespace WindEngine.Mod.DotNet
                     case Code.Ldloca_S:
                         {
                             var variable = (VariableDefinition)operand;
-                            stack.Push(new VmReference(() => locals[variable.Index], v =>
+                            stack.Push(new TypedStorageReference(() => locals[variable.Index], v =>
                                 locals[variable.Index] = Vm.ConvertValue(v, variable.VariableType, generics),
                                 Vm.ResolveType(variable.VariableType, generics), locals, variable.Index));
                             return;
@@ -491,7 +497,7 @@ namespace WindEngine.Mod.DotNet
                             TypedAddress(Pop(), (TypeReference)operand).Value = value; return;
                         }
                     case Code.Ldind_Ref: stack.Push(AsObject(PopAddress().Value)); return;
-                    case Code.Ldind_I:
+                    case Code.Ldind_I: LoadNativeIndirect(); return;
                     case Code.Ldind_I1:
                     case Code.Ldind_U1:
                     case Code.Ldind_I2:
@@ -513,7 +519,7 @@ namespace WindEngine.Mod.DotNet
                             }
                             stack.Push(LoadPrimitive(code, TypedAddress(source, IndirectType(code)).Value)); return;
                         }
-                    case Code.Stind_I:
+                    case Code.Stind_I: StoreNativeIndirect(); return;
                     case Code.Stind_I1:
                     case Code.Stind_I2:
                     case Code.Stind_I4:
@@ -579,7 +585,7 @@ namespace WindEngine.Mod.DotNet
                     case Code.Throw:
                         {
                             var value = Pop() ?? throw new NullReferenceException();
-                            throw value as Exception ?? new GuestException(value);
+                            throw Vm.ExceptionToThrow(value, Method.Module);
                         }
                     case Code.Rethrow: Rethrow(); return;
                     case Code.Leave: case Code.Leave_S: Leave((Instruction)operand); return;
@@ -702,7 +708,7 @@ namespace WindEngine.Mod.DotNet
                     }
                     var info = Vm.FieldAddressInfo(owner, field, Method);
                     var parent = target as VmReference ?? ManagedBcl.TupleAddress(target);
-                    stack.Push(new VmReference(() => Vm.ReadField(field, generics, target), v => Vm.WriteField(field, generics, target, v),
+                    stack.Push(new TypedStorageReference(() => Vm.ReadField(field, generics, target), v => Vm.WriteField(field, generics, target, v),
                         info.Element, target ?? Vm, info.Location,
                         parent != null && owner.IsValueType
                             ? () => Vm.AsPointer(parent).Add(Vm.MemoryFieldOffset(owner, field.Name)) : null,

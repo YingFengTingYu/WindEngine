@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using WindEngine.Mod;
@@ -12,6 +13,7 @@ public static class CoinAwardRules
     private const byte Bonus = 6;
 #endif
     private static AwardRow rules;
+    private static BigInteger wideScore;
 
     public static void Initialize()
     {
@@ -33,10 +35,45 @@ public static class CoinAwardRules
         {
             throw new InvalidOperationException("Writing the second packed coin award must update only its bonus.");
         }
+#if QUEUED_AWARDS
+        CoinAwardQueue.Reset(rules);
+#endif
     }
 
     [ModCallback("score.award.v1")]
-    public static int Award(int points) => (int)ModApi.Proceed()! + (points == rules.Points ? rules.Bonus : 0);
+    public static int Award(int points)
+    {
+        int score = (int)ModApi.Proceed()!;
+#if QUEUED_AWARDS
+        int award = CoinAwardQueue.Collect(points, score);
+#else
+        int award = score + (points == rules.Points ? rules.Bonus : 0);
+#endif
+        wideScore = (wideScore << 1) + (new BigInteger(award) << 136) + award;
+        return award;
+    }
+
+    [ModCallback("score.label")]
+    public static string Checkpoint(string saved)
+    {
+        if (saved.Length != 0)
+        {
+            byte[] checkpoint = new byte[saved.Length / 2];
+            for (int i = 0; i < checkpoint.Length; i++)
+            {
+                checkpoint[i] = (byte)((HexDigit(saved[2 * i]) << 4) | HexDigit(saved[2 * i + 1]));
+            }
+            wideScore = new BigInteger(checkpoint, isUnsigned: true, isBigEndian: true);
+        }
+        return Convert.ToHexString(wideScore.ToByteArray(isUnsigned: true, isBigEndian: true));
+    }
+
+    private static int HexDigit(char value) => value switch
+    {
+        >= '0' and <= '9' => value - '0',
+        >= 'A' and <= 'F' => value - 'A' + 10,
+        _ => throw new FormatException("Invalid score checkpoint.")
+    };
 
     private static Span<byte> CreatePackedRules()
     {

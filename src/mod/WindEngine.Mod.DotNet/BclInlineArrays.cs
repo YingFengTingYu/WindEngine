@@ -29,9 +29,17 @@ namespace WindEngine.Mod.DotNet
                 return method.Name switch
                 {
                     "As" => arguments.Count == 2 && parameters.Count == 1 && Ref(parameters[0].ParameterType, 0) && Ref(method.ReturnType, 1),
-                    "Add" => arguments.Count == 1 && parameters.Count == 2 && Ref(parameters[0].ParameterType, 0) &&
-                        parameters[1].ParameterType.MetadataType == MetadataType.Int32 && Ref(method.ReturnType, 0),
+                    "Add" or "Subtract" => arguments.Count == 1 && parameters.Count == 2 && Ref(parameters[0].ParameterType, 0) &&
+                        parameters[1].ParameterType.MetadataType is (MetadataType.Int32 or MetadataType.IntPtr or MetadataType.UIntPtr) &&
+                        ScalarPlatformType(parameters[1].ParameterType) && Ref(method.ReturnType, 0),
+                    "BitCast" => arguments.Count == 2 && parameters.Count == 1 && Parameter(parameters[0].ParameterType, 0) &&
+                        Parameter(method.ReturnType, 1) && IsSpanType(arguments[0]) && IsSpanType(arguments[1]) &&
+                        OpenName(arguments[0]) == OpenName(arguments[1]),
                     "AsRef" => arguments.Count == 1 && parameters.Count == 1 && Ref(parameters[0].ParameterType, 0) && Ref(method.ReturnType, 0),
+                    "AsPointer" => arguments.Count == 1 && parameters.Count == 1 && Ref(parameters[0].ParameterType, 0) &&
+                        method.ReturnType is PointerType { ElementType.MetadataType: MetadataType.Void },
+                    "IsNullRef" => arguments.Count == 1 && parameters.Count == 1 && Ref(parameters[0].ParameterType, 0) &&
+                        method.ReturnType.MetadataType == MetadataType.Boolean,
                     "AreSame" => arguments.Count == 1 && parameters.Count == 2 && Ref(parameters[0].ParameterType, 0) &&
                         Ref(parameters[1].ParameterType, 0) && method.ReturnType.MetadataType == MetadataType.Boolean,
                     "ByteOffset" => arguments.Count == 1 && parameters.Count == 2 && Ref(parameters[0].ParameterType, 0) &&
@@ -63,16 +71,50 @@ namespace WindEngine.Mod.DotNet
                 result = vm.SizeOf(first);
                 return true;
             }
-            if (args[0] is not VmReference { ElementType: { } actual } slot || !Matches(first, actual))
+            if (method.Name == "BitCast")
             {
-                throw new VmFaultException("Expected a typed guest byref for an inline array intrinsic.");
+                result = BitCastSpan(vm, first, (GenericInstanceType)generic.GenericArguments[1], args[0]);
+                return true;
             }
-
+            VmReference? Address(object? value) => value switch
+            {
+                null => null,
+                VmReference { ElementType: { } actual } slot when Matches(first, actual) => slot,
+                _ => throw new VmFaultException("Expected a matching typed guest byref for Unsafe.")
+            };
+            var slot = Address(args[0]);
+            if (method.Name == "AsPointer")
+            {
+                result = slot == null ? (nint)0 : vm.AsPointer(slot);
+                return true;
+            }
+            if (method.Name == "IsNullRef")
+            {
+                result = slot == null;
+                return true;
+            }
             if (method.Name == "AreSame")
             {
-                result = args[1] is VmReference { ElementType: { } otherType } other && Matches(first, otherType) &&
-                    (slot.SameLocation(other) || vm.SameByteAddress(slot, other));
+                var other = Address(args[1]);
+                result = slot == null || other == null ? slot == other : slot.SameLocation(other) || vm.SameByteAddress(slot, other);
                 return true;
+            }
+            if (method.Name is "Add" or "Subtract")
+            {
+                long offset = args[1] switch
+                {
+                    int amount => amount,
+                    nint amount => amount,
+                    nuint amount => checked((long)amount),
+                    _ => throw new VmFaultException($"Expected an integer offset for Unsafe.{method.Name}.")
+                };
+                if (method.Name == "Subtract") offset = checked(-offset);
+                result = offset == 0 ? slot : OffsetReference(vm, slot, first, offset);
+                return true;
+            }
+            if (slot == null)
+            {
+                throw new VmFaultException("Expected a typed guest byref for an inline array intrinsic.");
             }
             if (method.Name == "ByteOffset")
             {
@@ -82,11 +124,6 @@ namespace WindEngine.Mod.DotNet
                 }
 
                 result = vm.ByteOffset(slot, other);
-                return true;
-            }
-            if (slot is ArrayDataReference source && method.Name == "Add")
-            {
-                result = source.Data.Advance(source, first, (int)args[1]!);
                 return true;
             }
             if (method.Name == "AsRef")
@@ -151,7 +188,7 @@ namespace WindEngine.Mod.DotNet
                 {
                     var pointer = vm.AsPointer(slot);
                     int sourceSize = vm.MemorySize(first);
-                    if (vm.MemorySize(destination) < sourceSize)
+                    if (vm.MemorySize(destination) < sourceSize && pointer.CanAccess(sourceSize))
                     {
                         pointer = pointer.Restrict(sourceSize);
                     }
@@ -171,11 +208,6 @@ namespace WindEngine.Mod.DotNet
             }
 
             int count = (int)args[1]!;
-            if (method.Name == "Add")
-            {
-                result = buffer.Address(checked(start + count), slot.IsReadOnly);
-                return true;
-            }
             if ((uint)count > (uint)(buffer.Length - start))
             {
                 throw new ArgumentOutOfRangeException(nameof(count));
@@ -188,6 +220,65 @@ namespace WindEngine.Mod.DotNet
 
             result = new BclSpan((GenericInstanceType)method.ReturnType, buffer, start, count);
             return true;
+        }
+
+        private static VmReference OffsetReference(ManagedVm vm, VmReference? source, TypeReference element, long offset)
+        {
+            if (source == null)
+            {
+                throw new VmFaultException("An offset requires a bounded guest address.");
+            }
+            if (source is ArrayDataReference arrayData)
+            {
+                return arrayData.Data.Advance(arrayData, element, checked((int)offset));
+            }
+            if (source.Owner is VmInlineBuffer buffer && source.Location is int inlineIndex && Matches(element, buffer.Element))
+            {
+                return buffer.Address(checked((int)(inlineIndex + offset)), source.IsReadOnly, allowEnd: true);
+            }
+            if (source.Owner is Array array && source.Location is int index && vm.ArrayElementType(array) is { } actual &&
+                ContainsSpanReferences(vm, actual, 0))
+            {
+                var address = new ArrayData(vm, array, actual).Address(element, checked((int)(index + offset)), 0);
+                return source.IsReadOnly
+                    ? new VmReference(() => CopyElement(vm, element, address.Value),
+                        _ => throw new VmFaultException("Cannot write through a read-only guest address."),
+                        element, address.Owner, address.Location, readOnly: true)
+                    : address;
+            }
+
+            var pointer = vm.AsPointer(source).Add(checked(offset * vm.MemorySize(element)));
+            pointer.CheckAddress();
+            return vm.MemoryAddress(pointer, element);
+        }
+
+        private static BclSpan BitCastSpan(ManagedVm vm, TypeReference input, GenericInstanceType output, object? value)
+        {
+            if (value is not BclSpan source || !Matches(source.Type, input))
+            {
+                throw new VmFaultException("Expected a matching guest span for Unsafe.BitCast.");
+            }
+
+            var element = output.GenericArguments[0];
+            if (Matches(source.Element, element) || source.Storage == null)
+            {
+                return source with { SpanType = output };
+            }
+            if (!IsTransferableValue(vm, source.Element) || !IsTransferableValue(vm, element))
+            {
+                throw new VmFaultException("Unsafe.BitCast cannot reinterpret span elements containing managed references.");
+            }
+
+            // BitCast copies the span descriptor, including its element count. Rebuild
+            // the byte view without exposing data outside the original span.
+            int stride = vm.MemorySize(element);
+            long length = (long)source.Length * stride;
+            if (length > (long)source.Length * vm.MemorySize(source.Element))
+            {
+                throw new VmFaultException("Unsafe.BitCast span exceeds the source byte region.");
+            }
+            var pointer = vm.AsPointer(source.Reference(vm)).Restrict(length);
+            return new BclSpan(output, pointer, 0, source.Length, stride);
         }
 
         private static bool IsTransferableValue(ManagedVm vm, TypeReference type) =>

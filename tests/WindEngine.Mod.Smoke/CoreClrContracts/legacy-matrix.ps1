@@ -1,4 +1,4 @@
-param([switch]$CompareLeanClr, [string]$OutputDirectory)
+param([switch]$CompareLeanClr, [string]$OutputDirectory, [string]$ModPackageVersion)
 $ErrorActionPreference = 'Stop'
 $repo = (Get-Item $PSScriptRoot).Parent.Parent.Parent.FullName
 $revision = '9a8ce810b75da72cc0c0e55c2c21480f9287c64c'
@@ -16,7 +16,9 @@ if (!(Test-Path -LiteralPath $source)) { Expand-Archive -LiteralPath $zip -Desti
 $project = Join-Path $source 'src/tests/managed-net10/ManagedNet10.LegacyTests/ManagedNet10.LegacyTests.csproj'
 dotnet build $project -c Release -v:q *> (Join-Path $OutputDirectory 'guest-build.log')
 if ($LASTEXITCODE) { throw 'The original .NET 10 historical test DLL did not build.' }
-dotnet run --project $PSScriptRoot -c Release -- $source --legacy-matrix $OutputDirectory
+$runnerOptions = @()
+if ($ModPackageVersion) { $runnerOptions += "-p:ModPackageVersion=$ModPackageVersion" }
+dotnet run --project $PSScriptRoot -c Release @runnerOptions -- $source --legacy-matrix $OutputDirectory
 if ($LASTEXITCODE) { throw 'The Wind inventory runner failed.' }
 if (!$CompareLeanClr) { return }
 

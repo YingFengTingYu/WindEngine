@@ -1,3 +1,4 @@
+using System.Numerics;
 using Mono.Cecil;
 
 namespace WindEngine.Mod.DotNet
@@ -11,6 +12,12 @@ namespace WindEngine.Mod.DotNet
             if (!signed && method.DeclaringType.MetadataType != MetadataType.UIntPtr)
             {
                 return false;
+            }
+
+            if (signed ? TryNativeBitOperation<nint>(method, args, out result) :
+                TryNativeBitOperation<nuint>(method, args, out result))
+            {
+                return true;
             }
 
             static nint Native(object? value) => value switch
@@ -30,7 +37,17 @@ namespace WindEngine.Mod.DotNet
                     result = args[0] is VmFunction or VmReference or VmPointer ? args[0] : Number(Native(args[0]));
                     return true;
                 case ("get_Size", 0): result = IntPtr.Size; return true;
+                case ("get_MaxValue" or "get_MinValue", 0) when !method.HasThis && method.Parameters.Count == 0 &&
+                    ValidScalarSignature(method) && Matches(method.ReturnType, method.DeclaringType):
+                    result = signed ? (object)(method.Name == "get_MaxValue" ? nint.MaxValue : nint.MinValue) :
+                        method.Name == "get_MaxValue" ? nuint.MaxValue : nuint.MinValue;
+                    return true;
                 case ("get_Zero", 0): result = Number(0); return true;
+                case ("BigMul", 3) when !method.HasThis && ValidScalarSignature(method) &&
+                    method.Parameters is [var left, var right, { ParameterType: ByReferenceType lower }] &&
+                    Matches(left.ParameterType, method.DeclaringType) && Matches(right.ParameterType, method.DeclaringType) &&
+                    Matches(lower.ElementType, method.DeclaringType) && Matches(method.ReturnType, method.DeclaringType):
+                    result = NativeBigMul(signed, args); return true;
                 case ("op_Equality" or "op_Inequality", 2):
                     bool equal = args[0] switch
                     {
@@ -75,6 +92,53 @@ namespace WindEngine.Mod.DotNet
                     return true;
                 default: return false;
             }
+        }
+
+        private static object NativeBigMul(bool signed, object?[] args)
+        {
+            var lower = (VmReference?)args[2] ?? throw new NullReferenceException();
+            if (signed)
+            {
+                nint high = nint.BigMul(NumberArgument<nint>(args[0]), NumberArgument<nint>(args[1]), out nint low);
+                lower.Value = low;
+                return high;
+            }
+
+            nuint unsignedHigh = nuint.BigMul(NumberArgument<nuint>(args[0]), NumberArgument<nuint>(args[1]), out nuint unsignedLow);
+            lower.Value = unsignedLow;
+            return unsignedHigh;
+        }
+
+        private static bool TryNativeBitOperation<T>(MethodReference method, object?[] args, out object? result)
+            where T : struct, IBinaryInteger<T>
+        {
+            result = null;
+            bool rotate = method.Name is "RotateLeft" or "RotateRight";
+            if (method.Name is not ("LeadingZeroCount" or "TrailingZeroCount" or "PopCount" or "RotateLeft" or
+                                    "RotateRight" or "Log2" or "IsPow2") ||
+                method.HasThis || !ValidScalarSignature(method) || args.Length != (rotate ? 2 : 1) ||
+                method.Parameters.Count != args.Length || !Matches(method.Parameters[0].ParameterType, method.DeclaringType) ||
+                (method.Name == "IsPow2" ? !CapabilityType(method.ReturnType, "System.Boolean") :
+                    !Matches(method.ReturnType, method.DeclaringType)) ||
+                rotate && !CapabilityType(method.Parameters[1].ParameterType, "System.Int32"))
+            {
+                return false;
+            }
+
+            // Only a real native integer may enter numeric bit operations. VM references,
+            // function handles and managed pointers have no numeric representation here.
+            var value = NumberArgument<T>(args[0]);
+            result = method.Name switch
+            {
+                "LeadingZeroCount" => T.LeadingZeroCount(value),
+                "TrailingZeroCount" => T.TrailingZeroCount(value),
+                "PopCount" => T.PopCount(value),
+                "RotateLeft" => T.RotateLeft(value, (int)args[1]!),
+                "RotateRight" => T.RotateRight(value, (int)args[1]!),
+                "Log2" => T.Log2(value),
+                _ => T.IsPow2(value)
+            };
+            return true;
         }
     }
 }

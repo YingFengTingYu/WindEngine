@@ -15,41 +15,65 @@ namespace WindEngine.Mod.DotNet
         internal static bool IsSpanLikeType(TypeReference type) => type is GenericInstanceType { GenericArguments.Count: 1 } &&
             OpenName(type) is SpanName or ReadOnlySpanName or SpanEnumeratorName or ReadOnlyEnumeratorName && ScalarPlatformType(type);
 
+        internal static bool IsSpanReference(MethodReference method) =>
+            method is GenericInstanceMethod { GenericArguments.Count: 1, ElementMethod.GenericParameters.Count: 1 } generic &&
+            method.Name == "GetReference" && !method.HasThis && !method.ExplicitThis &&
+            method.CallingConvention == MethodCallingConvention.Generic &&
+            method.DeclaringType.FullName == "System.Runtime.InteropServices.MemoryMarshal" && FrameworkTypeDefinition(method.DeclaringType) != null &&
+            method.Parameters is [{ ParameterType: GenericInstanceType { IsValueType: true } input }] &&
+            IsSpanType(input) && FrameworkTypeDefinition(input) != null && IsElement(input.GenericArguments[0], generic) &&
+            method.ReturnType is ByReferenceType result && IsElement(result.ElementType, generic);
+
+        private static bool IsElement(TypeReference type, GenericInstanceMethod generic) =>
+            type is GenericParameter { Type: GenericParameterType.Method, Position: 0 } item && item.Owner == generic.ElementMethod;
+
+        internal static VmReference? SpanReference(ManagedVm vm, MethodReference method, GenericContext bindings, object?[] args)
+        {
+            if (args is not [BclSpan source] || !Matches(source.Type, vm.ResolveType(method.Parameters[0].ParameterType, bindings)))
+            {
+                throw new VmFaultException("Expected a matching guest span for MemoryMarshal.GetReference.");
+            }
+
+            return source.Reference(vm);
+        }
+
         internal static bool IsSpanCast(MethodReference method)
         {
-            if (method is not GenericInstanceMethod { GenericArguments.Count: 2 } cast || method.Name != "Cast" ||
+            int arity = method.Name == "AsBytes" ? 1 : 2;
+            if (method is not GenericInstanceMethod cast || method.Name is not ("Cast" or "AsBytes") ||
+                cast.GenericArguments.Count != arity || cast.ElementMethod.GenericParameters.Count != arity ||
                 method.HasThis || method.ExplicitThis || method.CallingConvention != MethodCallingConvention.Generic ||
-                cast.ElementMethod.GenericParameters.Count != 2 ||
                 method.DeclaringType.FullName != "System.Runtime.InteropServices.MemoryMarshal" ||
                 FrameworkTypeDefinition(method.DeclaringType) == null ||
-                method.Parameters is not [{ ParameterType: GenericInstanceType input }])
+                method.Parameters is not [{ ParameterType: GenericInstanceType input }] ||
+                method.ReturnType is not GenericInstanceType output || !FrameworkSpan(input) || !FrameworkSpan(output) ||
+                OpenName(input) != OpenName(output))
             {
                 return false;
             }
 
-            return IsCastSpan(input, 0) && IsCastSpan(method.ReturnType, 1) && OpenName(input) == OpenName(method.ReturnType);
+            return input.GenericArguments[0] is GenericParameter { Type: GenericParameterType.Method, Position: 0 } &&
+                (arity == 1 ? output.GenericArguments[0].MetadataType == MetadataType.Byte && ScalarPlatformType(output.GenericArguments[0]) :
+                    output.GenericArguments[0] is GenericParameter { Type: GenericParameterType.Method, Position: 1 });
 
-            static bool IsCastSpan(TypeReference type, int position) =>
-                type is GenericInstanceType { IsValueType: true } span && IsSpanType(span) &&
-                FrameworkTypeDefinition(span) != null &&
-                span.GenericArguments[0] is GenericParameter { Type: GenericParameterType.Method } item && item.Position == position;
+            static bool FrameworkSpan(GenericInstanceType span) => span.IsValueType && IsSpanType(span) && FrameworkTypeDefinition(span) != null;
         }
 
         internal static object CastSpan(ManagedVm vm, MethodReference method, GenericContext bindings, object?[] args)
         {
             var output = (GenericInstanceType)vm.ResolveType(method.ReturnType, bindings);
             var from = bindings.Methods[0];
-            var to = bindings.Methods[1];
+            var to = output.GenericArguments[0];
             if (args is not [BclSpan source] || !Matches(source.Type, vm.ResolveType(method.Parameters[0].ParameterType, bindings)))
             {
-                throw new VmFaultException("Expected a matching guest span for MemoryMarshal.Cast.");
+                throw new VmFaultException($"Expected a matching guest span for MemoryMarshal.{method.Name}.");
             }
 
             if (ContainsSpanReferences(vm, from, 0) || ContainsSpanReferences(vm, to, 0))
             {
                 throw new ArgumentException("Cannot cast a span whose element types contain managed references.");
             }
-            if (source.Length == 0 || Matches(from, to))
+            if (source.Storage == null || Matches(from, to))
             {
                 return source with { SpanType = output };
             }
@@ -57,13 +81,16 @@ namespace WindEngine.Mod.DotNet
             int fromSize = vm.MemorySize(from);
             int toSize = vm.MemorySize(to);
             int length = checked((int)((long)source.Length * fromSize / toSize));
-            if (length == 0)
+            // Retain the source address even when the target view has no full elements.
+            var address = vm.AsPointer(source.Reference(vm));
+            long extent = (long)length * toSize;
+            if (source.ReadOnly && source.Storage is string text && source.Start + source.Length == text.Length &&
+                fromSize == sizeof(char) && toSize == sizeof(char))
             {
-                return new BclSpan(output, null, 0, 0);
+                // A same-width view of a string suffix can be pinned as a NUL-terminated UTF-16 sequence.
+                extent += sizeof(char);
             }
-            // Preserve the source owner and absolute offset for pointer identity and frame lifetime.
-            var address = vm.AsPointer(source.Address(vm, 0));
-            var window = address.Restrict((long)length * toSize);
+            var window = address.Restrict(extent);
             return new BclSpan(output, window, 0, length, toSize);
         }
 
@@ -121,7 +148,14 @@ namespace WindEngine.Mod.DotNet
                     throw new IndexOutOfRangeException();
                 }
 
-                int index = Start + relative;
+                return BackingAddress(vm, Start + relative, ReadOnly, allowEnd: false);
+            }
+
+            // The reference inherits the permissions of the backing, independently of the view.
+            public VmReference? Reference(ManagedVm vm) => Storage == null ? null : BackingAddress(vm, Start, false, allowEnd: true);
+
+            private VmReference BackingAddress(ManagedVm vm, int index, bool readOnly, bool allowEnd)
+            {
                 if (Storage is string text)
                 {
                     var pointer = vm.StringData(text, readOnly: true).Add((long)index * sizeof(char));
@@ -130,19 +164,22 @@ namespace WindEngine.Mod.DotNet
                 }
                 if (Storage is VmPointer block)
                 {
-                    return vm.MemoryAddress(block.Add((long)index * Stride), Element, ReadOnly);
+                    return vm.MemoryAddress(block.Add((long)index * Stride), Element, readOnly);
                 }
 
                 var address = Storage switch
                 {
+                    Array array when allowEnd =>
+                        new ArrayData(vm, array, vm.ArrayElementType(array) ?? Element).Address(Element, index, 0),
                     Array array => new VmReference(() => array.GetValue(index),
                         v => array.SetValue(vm.ConvertValue(CopyElement(vm, Element, v), Element, GenericContext.Empty), index),
                         Element, array, index),
-                    VmInlineBuffer inline => inline.Address(index, ReadOnly),
-                    VmReference slot => slot,
+                    VmInlineBuffer inline => inline.Address(index, readOnly, allowEnd),
+                    VmReference slot when index == 0 => slot,
+                    VmReference slot when allowEnd && index == 1 => vm.OnePast(slot, Element),
                     _ => throw new VmFaultException("Span has no addressable storage.")
                 };
-                if (!ReadOnly)
+                if (!readOnly)
                 {
                     return address;
                 }
@@ -188,6 +225,9 @@ namespace WindEngine.Mod.DotNet
             var name = method.Name;
             var p = method.Parameters;
             var receiver = target is VmReference slot ? slot.Value : target;
+            if (owner == "System.MemoryExtensions" && name is "IndexOf" or "LastIndexOf" or "IndexOfAnyExcept" or "LastIndexOfAnyExcept" or
+                "ContainsAnyExcept" or "TrimStart" or "TrimEnd" or "Trim" &&
+                TrySpanSearch(vm, method, args, out result)) return true;
             if (!method.HasThis && method.FullName == "System.String System.String::Join(System.Char,System.ReadOnlySpan`1<System.String>)" &&
                 args is [char separator, BclSpan strings] && strings.ReadOnly && strings.Element.MetadataType == MetadataType.String)
             {
@@ -227,6 +267,22 @@ namespace WindEngine.Mod.DotNet
                     if (!comparer.Equals(left.Address(vm, i).Value, right.Address(vm, i).Value)) { result = false; return true; }
                 }
                 result = true;
+                return true;
+            }
+            if (owner == "System.MemoryExtensions" && name == "Reverse" && !method.HasThis &&
+                method is GenericInstanceMethod { GenericArguments: [var reverseElement], ElementMethod.GenericParameters.Count: 1 } &&
+                method.ReturnType.MetadataType == MetadataType.Void && p is [{ ParameterType: var parameter }] &&
+                IsFrameworkGeneric(parameter, SpanName, reverseElement) && args is [BclSpan writable] && Matches(writable.Type, parameter))
+            {
+                for (int start = 0, end = writable.Length - 1; start < end; start++, end--)
+                {
+                    vm.Tick();
+                    var startAddress = writable.Address(vm, start);
+                    var endAddress = writable.Address(vm, end);
+                    var first = CopyElement(vm, reverseElement, startAddress.Value);
+                    startAddress.Value = endAddress.Value;
+                    endAddress.Value = first;
+                }
                 return true;
             }
             if (construct && owner == "System.String" && name == ".ctor" && method.HasThis && method.ReturnType.MetadataType == MetadataType.Void &&
@@ -272,7 +328,9 @@ namespace WindEngine.Mod.DotNet
             }
             if (!method.HasThis && (name == "AsSpan" && owner == "System.MemoryExtensions" || name == "op_Implicit" && owner == "System.String") &&
                 method.ReturnType is GenericInstanceType output && IsSpanType(output) && p.Count is >= 1 and <= 3 &&
-                p.Skip(1).All(x => x.ParameterType.MetadataType == MetadataType.Int32))
+                (p.Skip(1).All(x => x.ParameterType.MetadataType == MetadataType.Int32) ||
+                 name == "AsSpan" && p.Count == 2 && (CapabilityType(p[1].ParameterType, "System.Index") ||
+                     CapabilityType(p[1].ParameterType, "System.Range"))))
             {
                 BclSpan view;
                 if (p[0].ParameterType.MetadataType == MetadataType.String && OpenName(output) == ReadOnlySpanName &&
@@ -291,7 +349,24 @@ namespace WindEngine.Mod.DotNet
                     return false;
                 }
 
-                result = Range(view, args); return true;
+                if (args is [_, System.Range bounds])
+                {
+                    if (view.Storage == null && !bounds.Equals(default(System.Range)))
+                        throw new ArgumentNullException(view.ReadOnly ? "text" : "array");
+                    var (start, length) = bounds.GetOffsetAndLength(view.Length);
+                    result = view.Slice(start, length);
+                }
+                else if (args is [_, Index index])
+                {
+                    if (view.Storage == null && !index.Equals(Index.Start) && !view.ReadOnly)
+                        throw new ArgumentNullException("array");
+                    int start = index.GetOffset(view.Length);
+                    if (view.ReadOnly && (view.Storage == null && !index.Equals(Index.Start) || (uint)start > (uint)view.Length))
+                        throw new ArgumentOutOfRangeException("startIndex");
+                    result = view.Slice(start, unchecked(view.Length - start));
+                }
+                else result = Range(view, args);
+                return true;
             }
             if (method.DeclaringType is not GenericInstanceType type || !IsSpanType(type) || method.HasGenericParameters)
             {

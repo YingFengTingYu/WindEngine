@@ -2,6 +2,14 @@ using Mono.Cecil;
 
 namespace WindEngine.Mod.DotNet
 {
+    internal sealed partial class ManagedVm
+    {
+        // Constraint checks use declared metadata relationships, including framework interfaces.
+        // Reflection's nullable cast from T to Nullable<T> is not a type constraint conversion.
+        internal bool IsClosedConstraintAssignable(TypeReference argument, TypeReference constraint) =>
+            NullableElement(constraint) == null && Assignable(argument, constraint, 0, frameworkMetadata: true);
+    }
+
     internal static partial class ManagedBcl
     {
         private static void ValidateConstraints(ManagedVm vm, IList<GenericParameter> parameters,
@@ -36,14 +44,9 @@ namespace WindEngine.Mod.DotNet
             {
                 return true;
             }
-            if (vm.FindGuestType(type) is { } definition)
-            {
-                return !definition.IsAbstract && definition.Methods.Any(m => m.IsConstructor && !m.IsStatic && m.IsPublic
-                    && m.Parameters.Count == 0);
-            }
-            return PackageAssemblies.IsFramework(PackageAssemblies.Scope(type)) && OpenName(type) is
-                "System.Object" or "System.Text.StringBuilder" or "System.Collections.Generic.List`1"
-                or "System.Collections.Generic.Dictionary`2" or "System.Collections.Generic.HashSet`1";
+            var definition = vm.FindGuestType(type) ?? FrameworkTypeDefinition(type);
+            return definition is { IsAbstract: false } && definition.Methods.Any(m =>
+                m.IsConstructor && !m.IsStatic && m.IsPublic && !m.HasParameters);
         }
 
         private static bool HasReferenceConstraint(ManagedVm vm, TypeReference type)
@@ -67,13 +70,7 @@ namespace WindEngine.Mod.DotNet
             {
                 return false;
             }
-            if (vm.FindGuestType(type) is { } definition)
-            {
-                return !definition.IsInterface && !definition.IsValueType;
-            }
-            return PackageAssemblies.IsFramework(PackageAssemblies.Scope(type)) && OpenName(type) is
-                "System.Delegate" or "System.MulticastDelegate" or "System.Exception" or "System.IO.Stream"
-                or "System.Collections.Generic.List`1" or "System.Collections.Generic.Dictionary`2";
+            return (vm.FindGuestType(type) ?? FrameworkTypeDefinition(type)) is { IsInterface: false, IsValueType: false };
         }
 
         private static bool SatisfiesTypeConstraint(ManagedVm vm, TypeReference source, TypeReference expected)
@@ -113,13 +110,13 @@ namespace WindEngine.Mod.DotNet
                 }
                 if (!IsOpen(vm, candidate) && !IsOpen(vm, expected))
                 {
-                    if (vm.IsGuestAssignable(candidate, expected))
+                    if (vm.IsClosedConstraintAssignable(candidate, expected))
                     {
                         return true;
                     }
                     continue;
                 }
-                if (vm.FindGuestType(candidate) is not { } metadata)
+                if ((vm.FindGuestType(candidate) ?? FrameworkTypeDefinition(candidate)) is not { } metadata)
                 {
                     continue;
                 }

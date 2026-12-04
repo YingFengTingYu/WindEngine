@@ -1,8 +1,41 @@
 using System.Runtime.ExceptionServices;
+using System.Runtime.CompilerServices;
+using Mono.Cecil;
 using Mono.Cecil.Cil;
 
 namespace WindEngine.Mod.DotNet
 {
+    internal sealed partial class ManagedVm
+    {
+        private readonly Dictionary<AssemblyDefinition, bool> exceptionWrapping = [];
+        private bool hasWrappedNonException;
+
+        internal Exception ExceptionToThrow(object value, ModuleDefinition module)
+        {
+            // An explicitly thrown exception object is a guest throw, even if the host
+            // treats a fault of this type from native execution as non-recoverable.
+            if (value is AccessViolationException) return new GuestException(value);
+            if (value is Exception exception) return exception;
+            if (value is GuestObject guest && IsGuestAssignable(guest.Type,
+                new TypeReference("System", "Exception", module, module.TypeSystem.CoreLibrary))) return new GuestException(guest);
+            hasWrappedNonException = true;
+            return new RuntimeWrappedException(value);
+        }
+
+        internal object? ExceptionForHandler(object value, AssemblyDefinition assembly, bool matching = false)
+        {
+            // CoreCLR matches typed catches against the payload in legacy assemblies. Filter and
+            // catch entry unwrap an explicitly constructed wrapper after the first automatic wrap.
+            if (value is not RuntimeWrappedException wrapped || (!matching && !hasWrappedNonException)) return value;
+            if (!exceptionWrapping.TryGetValue(assembly, out bool wraps))
+            {
+                wraps = ManagedBcl.WrapsNonExceptionThrows(assembly);
+                exceptionWrapping.Add(assembly, wraps);
+            }
+            return wraps ? wrapped : wrapped.WrappedException;
+        }
+    }
+
     internal static partial class IlMachine
     {
         internal static bool Catchable(Exception error) => error is not
@@ -68,7 +101,8 @@ namespace WindEngine.Mod.DotNet
                     foreach (var handler in frame.Protecting(frame.current))
                     {
                         if (handler.HandlerType == ExceptionHandlerType.Catch &&
-                            (handler.CatchType is null || Vm.IsInstance(value, handler.CatchType, frame.generics)))
+                            (handler.CatchType is null || Vm.IsInstance(Vm.ExceptionForHandler(value, frame.Method.Module.Assembly, matching: true),
+                                handler.CatchType, frame.generics)))
                         {
                             Record(frame);
                             return new Propagation(ex, value, frame, handler);
@@ -77,7 +111,7 @@ namespace WindEngine.Mod.DotNet
                         if (handler.HandlerType == ExceptionHandlerType.Filter)
                         {
                             Record(frame);
-                            if (frame.EvaluateFilter(handler, value))
+                            if (frame.EvaluateFilter(handler, Vm.ExceptionForHandler(value, frame.Method.Module.Assembly)))
                             {
                                 Record(frame);
                                 return new Propagation(ex, value, frame, handler);
@@ -93,7 +127,7 @@ namespace WindEngine.Mod.DotNet
                 return new Propagation(ex, value, null, null);
             }
 
-            private bool EvaluateFilter(ExceptionHandler clause, object value)
+            private bool EvaluateFilter(ExceptionHandler clause, object? value)
             {
                 var evaluation = new Frame(this, clause.FilterStart, value);
                 try { return evaluation.Run() is true; }
@@ -157,7 +191,7 @@ namespace WindEngine.Mod.DotNet
                         return;
                     }
                     (caught ??= new())[error.Handler!] = error.Cause;
-                    stack.Push(error.Thrown);
+                    stack.Push(Vm.ExceptionForHandler(error.Thrown, Method.Module.Assembly));
                 }
                 next = unwind.Destination;
             }

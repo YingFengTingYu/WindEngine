@@ -30,6 +30,23 @@ namespace WindEngine.Mod.DotNet
 
         internal GuestStackTrace? ExceptionTrace(object error) => exceptionTraces.TryGetValue(error, out var trace) ? trace : null;
 
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_source")]
+        private static extern ref string? StoredSource(Exception error);
+
+        internal string? ExceptionSource(Exception error)
+        {
+            // Source is lazy. Preserve an explicitly assigned value, including one whose
+            // text happens to match the interpreter assembly.
+            bool useTrace = StoredSource(error) == null;
+            var source = error.Source;
+            if (useTrace && (source == null || source == typeof(ManagedVm).Assembly.GetName().Name) &&
+                ExceptionTrace(error)?.Frames.FirstOrDefault()?.Method is { } origin)
+            {
+                error.Source = source = origin.Module.Assembly.Name.Name;
+            }
+            return source;
+        }
+
         internal void RememberTrace(object error, GuestStackTrace? previous, GuestStackFrame[] frames, bool rethrow, bool dispatch)
         {
             if (previous is { Frames.Length: > 0 } && (rethrow || dispatch))

@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Numerics;
 using Hello.Mod;
 using WindEngine;
 using WindEngine.Mod;
@@ -12,7 +14,9 @@ namespace Hello.Mod.Game
         internal static void Run(ModPackage luaBonus, ModPackage luaReplacement, ModPackage roundJs, ModPackage ungrantedJs,
             ModPackage csharpAwards, Action<string> report, Action<string, int[], int, int>? present = null,
             ModPackage? csharpReplacement = null, DotNetModBackend? csharpBackend = null,
-            (int Initial, int Replacement)? csharpBonuses = null)
+            (int Initial, int Replacement)? csharpBonuses = null, bool verifyWideScore = false,
+            ModPackage? javascriptReplacement = null,
+            params (string Stage, int ExpectedAward, Action<ModSession> Attempt)[] rejectedReloads)
         {
             var host = new HeadlessHost();
             var driver = new SoftwareGraphicsDriver(host);
@@ -32,19 +36,36 @@ namespace Hello.Mod.Game
             var space = new InputKeyboardState([KeyCode.Space]);
             int expectedTotal = 0;
             int expectedOriginalCalls = 0;
+            BigInteger expectedWideScore = default;
+            byte[] savedWideScore = [];
             game.Tick(TimeSpan.Zero);
             VerifyFrame("Idle", 0);
             Collect("Base game", 11);
             Collect("+ Lua", 14, () => luaMod.Reload(lua, luaBonus));
             Collect("+ JavaScript", 28, () => jsMod.Reload(javascript, roundJs));
             int csharpBonus = csharpBonuses?.Initial ?? 6;
-            Collect("+ C# DLL", 28 + csharpBonus, () => csharpMod.Reload(dotnet, csharpAwards));
+            Collect("+ C# DLL", 28 + csharpBonus, () => csharpMod.Reload(dotnet, csharpAwards), verifyWideScore);
+            foreach (var step in rejectedReloads)
+            {
+                Collect(step.Stage, step.ExpectedAward, () => step.Attempt(csharpMod), verifyWideScore);
+            }
             if (csharpReplacement is not null)
             {
                 if (csharpBonuses is { } bonuses)
                 {
                     csharpBonus = bonuses.Replacement;
-                    Collect("Reload C# DLL", 28 + csharpBonus, () => csharpMod.Reload(dotnet, csharpReplacement));
+                    Collect("Reload C# DLL", 28 + csharpBonus, () =>
+                    {
+                        csharpMod.Reload(dotnet, csharpReplacement);
+                        if (verifyWideScore)
+                        {
+                            string checkpoint = Convert.ToHexString(savedWideScore);
+                            if (ScoreRules.Label("") != "00" || ScoreRules.Label(checkpoint) != checkpoint)
+                            {
+                                throw new InvalidOperationException("The replacement did not restore the binary score checkpoint.");
+                            }
+                        }
+                    }, verifyWideScore);
                 }
                 else
                 {
@@ -54,8 +75,18 @@ namespace Hello.Mod.Game
                 }
             }
 
-            Collect("Reload Lua", 30 + csharpBonus, () => luaMod.Reload(lua, luaReplacement));
-            Collect("Unload JavaScript", 15 + csharpBonus, jsMod.Dispose);
+            int multiplier = 2;
+            int remainingBonus = csharpBonus;
+            if (javascriptReplacement is not null)
+            {
+                multiplier = 3;
+                Collect("Reload JavaScript", 14 * multiplier + csharpBonus,
+                    () => jsMod.Reload(javascript, javascriptReplacement), verifyWideScore);
+                // The replacement DLL rewards its first three pickups: DLL reload, JS reload, then Lua reload.
+                remainingBonus = 0;
+            }
+            Collect("Reload Lua", 15 * multiplier + csharpBonus, () => luaMod.Reload(lua, luaReplacement), verifyWideScore);
+            Collect("Unload JavaScript", 15 + remainingBonus, jsMod.Dispose, verifyWideScore);
             Collect("Unload C# DLL", 15, csharpMod.Dispose);
             Collect("Unload Lua", 11, luaMod.Dispose);
 
@@ -81,7 +112,7 @@ namespace Hello.Mod.Game
             Collect("Resume base game", 11);
             report("PASS WindEngine player Mod game loop");
 
-            void Collect(string stage, int expectedAward, Action? changeMods = null)
+            void Collect(string stage, int expectedAward, Action? changeMods = null, bool recordWideScore = false)
             {
                 if (changeMods is not null)
                 {
@@ -93,6 +124,20 @@ namespace Hello.Mod.Game
                 expectedTotal += expectedAward;
                 expectedOriginalCalls++;
                 VerifyFrame(stage, expectedAward);
+                if (recordWideScore)
+                {
+                    string encoded = ScoreRules.Label("") ?? throw new InvalidOperationException("Missing score checkpoint.");
+                    savedWideScore = Convert.FromHexString(encoded);
+                    var wideScore = new BigInteger(savedWideScore, isUnsigned: true, isBigEndian: true);
+                    expectedWideScore = expectedWideScore * 2 + ((BigInteger.One << 136) + 1) * expectedAward;
+                    if (wideScore != expectedWideScore || wideScore <= UInt128.MaxValue ||
+                        !savedWideScore.AsSpan().SequenceEqual(expectedWideScore.ToByteArray(isUnsigned: true, isBigEndian: true)))
+                    {
+                        throw new InvalidOperationException($"{stage} produced an unexpected binary score checkpoint.");
+                    }
+
+                    report($"Wide score {stage} total={wideScore.ToString(CultureInfo.InvariantCulture)} save={encoded}");
+                }
 
                 game.Tick(game.Frames.Step);
                 VerifyFrame(stage + " (held)", expectedAward, emit: false);

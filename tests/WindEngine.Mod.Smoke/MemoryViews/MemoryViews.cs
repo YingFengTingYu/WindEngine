@@ -31,6 +31,12 @@ public static partial class MemoryViews
             case nameof(MemoryAfterAwait): MemoryAfterAwait(); break;
             case nameof(ByteMemoryControl): ByteMemoryControl(); break;
             case nameof(ByteSpanControl): ByteSpanControl(); break;
+            case nameof(SpanSearchIndices): SpanSearchIndices(); break;
+            case nameof(SpanTrimAliases): SpanTrimAliases(); break;
+            case nameof(SpanEqualityDirection): SpanEqualityDirection(); break;
+            case nameof(NativeIntegerLimits): NativeIntegerLimits(); break;
+            case nameof(SpanArrayRanges): SpanArrayRanges(); break;
+            case nameof(NumericFormatProviders): NumericFormatProviders(); break;
             default: throw new ArgumentException(args[0]);
         }
     }

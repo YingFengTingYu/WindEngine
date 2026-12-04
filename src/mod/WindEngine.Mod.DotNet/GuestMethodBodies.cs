@@ -5,9 +5,57 @@ namespace WindEngine.Mod.DotNet
 {
     internal static partial class ManagedBcl
     {
-        private sealed record GuestBody(BclMethod Method);
-        private sealed record GuestLocal(BclMethod Method, VariableDefinition Variable);
-        private sealed record GuestClause(BclMethod Method, ExceptionHandler Handler);
+        private static TypeReference ReflectionRuntimeType(ModuleDefinition module, string name) =>
+            Catalog.Value.FindExported("System.Private.CoreLib", "System.Reflection." + name) ??
+            new TypeReference("System.Reflection", name, module, module.TypeSystem.CoreLibrary);
+
+        private sealed class GuestBody(BclMethod method) : IFrameworkValue
+        {
+            public TypeReference Type { get; } = ReflectionRuntimeType(method.Metadata.Module, "RuntimeMethodBody");
+            internal BclMethod Method => method;
+            // Each GetMethodBody call owns its IL snapshot and the arrays behind its read-only views.
+            internal Array? Il;
+            internal Array? Locals;
+            internal Array? Clauses;
+        }
+
+        private sealed class GuestLocal(BclMethod method, VariableDefinition variable, TypeReference type) : IFrameworkValue
+        {
+            public TypeReference Type => type;
+            internal BclMethod Method => method;
+            internal VariableDefinition Variable => variable;
+        }
+
+        private sealed class GuestClause(BclMethod method, ExceptionHandler handler, TypeReference type) : IFrameworkValue
+        {
+            public TypeReference Type => type;
+            internal BclMethod Method => method;
+            internal ExceptionHandler Handler => handler;
+        }
+
+        private static object BodyCollection(ManagedVm vm, TypeReference contract, ref Array? backing, int count,
+            string runtimeElementName, Func<int, TypeReference, object> descriptor)
+        {
+            var element = ((GenericInstanceType)contract).GenericArguments[0];
+            var viewType = MakeContract(element, "System.Collections.ObjectModel", "ReadOnlyCollection`1");
+            if (count == 0)
+            {
+                return EmptyReadOnlyView(vm, viewType);
+            }
+
+            if (backing == null)
+            {
+                var runtimeElement = ReflectionRuntimeType(element.Module, runtimeElementName);
+                var values = vm.NewArray(runtimeElement, GenericContext.Empty, count);
+                for (int i = 0; i < count; i++)
+                {
+                    vm.Tick();
+                    values.SetValue(descriptor(i, runtimeElement), i);
+                }
+                backing = values;
+            }
+            return new ReadOnlyView(viewType, backing);
+        }
 
         private static bool TryBody(ManagedVm vm, MethodReference site, object? target, out object? result)
         {
@@ -22,15 +70,15 @@ namespace WindEngine.Mod.DotNet
                     case "get_MaxStackSize": result = body.MaxStackSize; return true;
                     case "get_LocalSignatureMetadataToken": result = body.LocalVarToken.ToInt32(); return true;
                     case "GetILAsByteArray":
-                        var bytes = vm.Assemblies.MethodBytes(definition);
-                        var copy = vm.NewArray(site.Module.TypeSystem.Byte, GenericContext.Empty, bytes.Length);
-                        bytes.CopyTo(copy, 0);
-                        result = copy; return true;
+                        result = descriptor.Il ??= vm.TrackScalarArray((ArrayType)site.ReturnType, vm.Assemblies.MethodBytes(definition));
+                        return true;
                     case "get_LocalVariables":
-                        result = new MetadataList(site.ReturnType, body.Variables.Select(v => (object?)new GuestLocal(descriptor.Method, v)).ToArray());
+                        result = BodyCollection(vm, site.ReturnType, ref descriptor.Locals, body.Variables.Count, "RuntimeLocalVariableInfo",
+                            (i, type) => new GuestLocal(descriptor.Method, body.Variables[i], type));
                         return true;
                     case "get_ExceptionHandlingClauses":
-                        result = new MetadataList(site.ReturnType, body.ExceptionHandlers.Select(h => (object?)new GuestClause(descriptor.Method, h)).ToArray());
+                        result = BodyCollection(vm, site.ReturnType, ref descriptor.Clauses, body.ExceptionHandlers.Count, "RuntimeExceptionHandlingClause",
+                            (i, type) => new GuestClause(descriptor.Method, body.ExceptionHandlers[i], type));
                         return true;
                 }
             }

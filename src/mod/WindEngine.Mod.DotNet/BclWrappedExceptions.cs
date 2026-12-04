@@ -1,10 +1,29 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Mono.Cecil;
 
 namespace WindEngine.Mod.DotNet
 {
     internal static partial class ManagedBcl
     {
+        private const string RuntimeWrappedExceptionName = "System.Runtime.CompilerServices.RuntimeWrappedException";
+
+        internal static bool IsErrorCategoryConstructor(MethodReference site) =>
+            site.DeclaringType.FullName is "System.MissingMemberException" or "System.AccessViolationException" or "System.Runtime.InteropServices.InvalidOleVariantTypeException" &&
+            CapabilityType(site.DeclaringType, site.DeclaringType.FullName, "System.Runtime.InteropServices") &&
+            site.Name == ".ctor" && site.HasThis && !site.ExplicitThis && !site.HasGenericParameters && site is not MethodSpecification &&
+            site.CallingConvention == MethodCallingConvention.Default && CapabilityType(site.ReturnType, "System.Void") &&
+            site.Parameters.Count <= 2 && (site.Parameters.Count == 0 || CapabilityType(site.Parameters[0].ParameterType, "System.String")) &&
+            (site.Parameters.Count < 2 || CapabilityType(site.Parameters[1].ParameterType, "System.Exception"));
+
+        internal static bool WrapsNonExceptionThrows(AssemblyDefinition assembly)
+        {
+            var attribute = assembly.CustomAttributes.FirstOrDefault(a =>
+                CapabilityType(a.AttributeType, "System.Runtime.CompilerServices.RuntimeCompatibilityAttribute"));
+            return attribute?.Properties.Any(p => p.Name == "WrapNonExceptionThrows" &&
+                p.Argument.Type.MetadataType == MetadataType.Boolean && p.Argument.Value is true) == true;
+        }
+
         private static string? DisposedName(ManagedVm vm, MethodReference site, object? instance)
         {
             if (instance == null)
@@ -44,6 +63,13 @@ namespace WindEngine.Mod.DotNet
             site.HasThis && ValidScalarSignature(site) && site.Parameters.Count == 0 &&
             site.ReturnType.MetadataType == MetadataType.String && site.Name is "get_FileName" or "get_Message";
 
+        internal static bool IsUnreachableExceptionConstructor(MethodReference site) =>
+            site.HasThis && site.Name == ".ctor" && ValidScalarSignature(site) &&
+            CapabilityType(site.DeclaringType, "System.Diagnostics.UnreachableException") &&
+            site.ReturnType.MetadataType == MetadataType.Void && site.Parameters is
+                [] or [{ ParameterType.MetadataType: MetadataType.String }] or
+                [{ ParameterType.MetadataType: MetadataType.String }, { ParameterType.FullName: "System.Exception" }];
+
         private static Exception? AsException(object? value) => value switch
         {
             null => null,
@@ -67,6 +93,42 @@ namespace WindEngine.Mod.DotNet
             }
 
             result = null;
+            if (IsErrorCategoryConstructor(site) && (construct ||
+                target is GuestObject derived && vm.IsGuestAssignable(derived.Type, site.DeclaringType)))
+            {
+                string? message = args.Length > 0 ? (string?)args[0] : null;
+                var inner = args.Length == 2 ? AsException(args[1]) : null;
+                Exception error = site.DeclaringType.FullName switch
+                {
+                    "System.MissingMemberException" => args.Length == 0 ? new MissingMemberException() : new MissingMemberException(message, inner),
+                    "System.AccessViolationException" => args.Length == 0 ? new AccessViolationException() : new AccessViolationException(message, inner),
+                    _ => args.Length == 0 ? new System.Runtime.InteropServices.InvalidOleVariantTypeException() :
+                        new System.Runtime.InteropServices.InvalidOleVariantTypeException(message, inner)
+                };
+                if (construct) result = error;
+                else
+                {
+                    var guest = (GuestObject)target!;
+                    guest.ExceptionState = new(args.Length == 0 ? error.Message : message, args.Length == 2 ? args[1] : null);
+                    guest.ExceptionHResult = error.HResult;
+                }
+                return true;
+            }
+            if (CapabilityType(site.DeclaringType, RuntimeWrappedExceptionName) && site.HasThis && ValidScalarSignature(site))
+            {
+                if (construct && site.Name == ".ctor" && site.ReturnType.MetadataType == MetadataType.Void &&
+                    site.Parameters is [{ ParameterType.MetadataType: MetadataType.Object }])
+                {
+                    result = new RuntimeWrappedException(args[0]!);
+                    return true;
+                }
+                if (target is RuntimeWrappedException wrapper && site.Name == "get_WrappedException" &&
+                    site.Parameters.Count == 0 && site.ReturnType.MetadataType == MetadataType.Object)
+                {
+                    result = wrapper.WrappedException;
+                    return true;
+                }
+            }
             if (target is ArgumentException argument && site.FullName == "System.String System.ArgumentException::get_ParamName()" && site.HasThis)
             {
                 result = argument.ParamName;
@@ -75,6 +137,13 @@ namespace WindEngine.Mod.DotNet
             if (target is TypeInitializationException initialization && site.FullName == "System.String System.TypeInitializationException::get_TypeName()" && site.HasThis)
             {
                 result = initialization.TypeName;
+                return true;
+            }
+            if (target is TypeLoadException missingType && site.Name == "get_TypeName" && site.HasThis &&
+                ValidScalarSignature(site) && CapabilityType(site.DeclaringType, "System.TypeLoadException") &&
+                site.Parameters.Count == 0 && CapabilityType(site.ReturnType, "System.String"))
+            {
+                result = vm.MissingTypeNames.TryGetValue(missingType, out var name) ? name : missingType.TypeName;
                 return true;
             }
             if (site.DeclaringType.FullName == "System.Runtime.ExceptionServices.ExceptionDispatchInfo")
@@ -121,6 +190,16 @@ namespace WindEngine.Mod.DotNet
             {
                 return false;
             }
+            if (IsUnreachableExceptionConstructor(site))
+            {
+                result = args.Length switch
+                {
+                    0 => new System.Diagnostics.UnreachableException(),
+                    1 => new System.Diagnostics.UnreachableException((string?)args[0]),
+                    _ => new System.Diagnostics.UnreachableException((string?)args[0], AsException(args[1]))
+                };
+                return true;
+            }
 
             if (site.FullName == "System.Void System.TypeInitializationException::.ctor(System.String,System.Exception)" && site.HasThis)
             {
@@ -145,6 +224,18 @@ namespace WindEngine.Mod.DotNet
                     2 when site.Parameters[1].ParameterType.MetadataType == MetadataType.String => new FileLoadException((string?)args[0], (string?)args[1]),
                     2 => new FileLoadException((string?)args[0], AsException(args[1])),
                     _ => new FileLoadException((string?)args[0], (string?)args[1], AsException(args[2]))
+                };
+            }
+            else if (CapabilityType(site.DeclaringType, "System.TypeLoadException") && site.HasThis &&
+                ValidScalarSignature(site) && site.ReturnType.MetadataType == MetadataType.Void)
+            {
+                result = site.Parameters switch
+                {
+                    [] => new TypeLoadException(),
+                    [{ ParameterType.MetadataType: MetadataType.String }] => new TypeLoadException((string?)args[0]),
+                    [{ ParameterType.MetadataType: MetadataType.String }, { ParameterType.FullName: "System.Exception" }] =>
+                        new TypeLoadException((string?)args[0], AsException(args[1])),
+                    _ => null
                 };
             }
             else if (site.DeclaringType.FullName == "System.ApplicationException")

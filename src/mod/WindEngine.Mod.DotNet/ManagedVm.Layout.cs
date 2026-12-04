@@ -6,6 +6,7 @@ namespace WindEngine.Mod.DotNet
 
     internal sealed partial class ManagedVm
     {
+        private const int DefaultPackingSize = 64;
         private readonly Dictionary<string, (int Size, int Alignment, IReadOnlyList<MarshaledFieldInfo> Fields)> marshaledLayouts = new(StringComparer.Ordinal);
 
         private sealed class UnsupportedMarshalTupleException(TypeReference type) :
@@ -99,7 +100,7 @@ namespace WindEngine.Mod.DotNet
                 throw new ArgumentException($"'{type.FullName}' is an open generic type.", "t");
             }
 
-            var owner = FindGuestType(type);
+            var owner = FindGuestType(type) ?? (ManagedBcl.IsWideNumericType(type) ? ManagedBcl.FrameworkTypeDefinition(type) : null);
             var field = MarshaledLayout(type).Fields.LastOrDefault(member => member.Field.Name == name &&
                 (member.Field.DeclaringType == owner || !member.Field.IsPrivate));
             return field?.Offset ?? throw new ArgumentException($"'{name}' is not an instance field of '{type.FullName}'.", "fieldName");
@@ -137,6 +138,20 @@ namespace WindEngine.Mod.DotNet
             {
                 return framework;
             }
+            if (ManagedBcl.IsBigIntegerType(type))
+            {
+                if (marshaled)
+                {
+                    throw new ArgumentException($"'{type.FullName}' cannot be marshaled as a structure.");
+                }
+                if (transferable)
+                {
+                    throw new VmFaultException($"Cannot transfer bytes from '{type}' containing managed references.");
+                }
+
+                var slots = ValueSlots(type, ManagedBcl.BigIntegerType);
+                return (slots.Size, slots.Alignment);
+            }
 
             int scalar = type.MetadataType switch
             {
@@ -163,7 +178,8 @@ namespace WindEngine.Mod.DotNet
             {
                 return (nullable.Size, nullable.Alignment);
             }
-            var definition = FindGuestType(type);
+            bool wideNumeric = marshaled && ManagedBcl.IsWideNumericType(type);
+            var definition = FindGuestType(type) ?? (wideNumeric ? ManagedBcl.FrameworkTypeDefinition(type) : null);
             var valueType = definition ?? (!marshaled ? ManagedBcl.FrameworkTypeDefinition(type) : null);
             if (valueType?.IsEnum == true)
             {
@@ -210,7 +226,7 @@ namespace WindEngine.Mod.DotNet
 
                 throw new VmFaultException($"No managed storage layout for '{type.FullName}'.");
             }
-            int pack = definition.PackingSize > 0 ? definition.PackingSize : 8;
+            int pack = definition.PackingSize > 0 ? definition.PackingSize : DefaultPackingSize;
             int end = 0, alignment = 1;
             if (marshaled && !definition.IsValueType && definition.BaseType is { MetadataType: not MetadataType.Object } parent)
             {
@@ -239,6 +255,11 @@ namespace WindEngine.Mod.DotNet
 
                 fieldAt?.Invoke(field, fieldType, offset, member, wide);
                 end = Math.Max(end, checked(offset + member.Size));
+            }
+            if (wideNumeric)
+            {
+                // Int128 and UInt128 inherit the runtime's alignment beyond that of their UInt64 fields.
+                return FrameworkStorageLayout(type);
             }
             int size = definition.ClassSize > 0 ? Math.Max(definition.ClassSize, end) : Align(end, alignment);
             return (Math.Max(1, size), alignment);

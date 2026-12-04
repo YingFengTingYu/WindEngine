@@ -8,6 +8,14 @@ The tuple entries cover field address identity across typed and byte views, sign
 
 The memory entries exercise mutable and read-only array views, string-backed characters, guest structs and reference identities, covariance, signed and unsigned primitive array aliases, constructors, implicit conversions, `Index` and `Range`, default and null inputs, bounds and exception parameters, overlapping copies, view equality, and retention across collection and `Task.Yield()`. `ByteMemoryControl` and `ByteSpanControl` carry forward the controls from the original loopback probe.
 
+The Numerics library regressions cover native integer limits, `AsSpan` on array and string ranges, writable trim results, search indices relative to slices, and a guest type with directional equality. A format-provider probe checks which provider was called and whether the group sizes array can be changed independently. Use the CoreCLR oracle with the appropriate .NET 10 or .NET 11 guest and an x64 or x86 host.
+
+```powershell
+& ./tests/WindEngine.Mod.Smoke/CoreClrOracle/compare-guest.ps1 -Guest $guest -GuestType MemoryViews -Runner $runner `
+    -Cases NativeIntegerLimits,SpanArrayRanges,SpanTrimAliases,SpanSearchIndices,SpanEqualityDirection,NumericFormatProviders `
+    -ClrHost $dotnet -OutputDirectory $outputDirectory
+```
+
 ## Run
 
 The default comparison builds the source runner. Run it from the repository root with the .NET 11 SDK and the .NET 10 and .NET 11 runtimes installed.

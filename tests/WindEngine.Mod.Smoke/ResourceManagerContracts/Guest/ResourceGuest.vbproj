@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>ResourceGuest</RootNamespace>
+    <NeutralLanguage>en</NeutralLanguage>
+    <MyType>Empty</MyType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../../src/mod/WindEngine.Mod/WindEngine.Mod.csproj" />
+  </ItemGroup>
+</Project>

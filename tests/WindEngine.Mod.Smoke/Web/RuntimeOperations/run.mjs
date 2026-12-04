@@ -20,7 +20,8 @@ const wasmSha256 = hash(wasm), packageSha256 = hash(await readFile(archive));
 const manifestPath = path.join(bundle, 'manifest.json');
 const manifestBytes = await readFile(manifestPath);
 const manifest = JSON.parse(manifestBytes.toString('utf8').replace(/^\uFEFF/, ''));
-const fixtures = manifest.cases.flatMap(row => [row.guest, row.adapter, row.expected, row.dependency].filter(Boolean));
+const fixtures = manifest.cases.flatMap(row => [row.guest, row.adapter, row.expected, row.dependency, row.frameworkLibrary,
+    ...(row.packageFiles ?? [])].filter(Boolean));
 if (manifest.gameplay) {
     const game = manifest.gameplay;
     fixtures.push(...game.scripts, game.original, game.privateDependency, ...Object.values(game.guests));
@@ -28,7 +29,11 @@ if (manifest.gameplay) {
 if (manifest.linkedGameplay) {
     const game = manifest.linkedGameplay;
     fixtures.push(...game.scripts, game.layoutAdapter, game.layoutGuest,
-        ...Object.values(game.guests).flatMap(({ assembly, module }) => [assembly, module]));
+        ...Object.values(game.guests).flatMap(guest => game.windowsSdkManifestSha256
+            ? [guest.assembly, guest.module, guest.rejectedManifest, guest.coins, guest.rejectedReloads]
+            : [guest.assembly, guest.module]));
+    if (game.wideLayoutAdapter) fixtures.push(game.wideLayoutAdapter);
+    if (game.javascriptReplacement) fixtures.push(game.javascriptReplacement);
 }
 const replayRoot = manifest.linkedGameplay ? '/LinkedGameplay' : '/replay';
 const pageRoute = replayRoot + '/replay.html';
@@ -100,10 +105,15 @@ try {
     const completeReplay = !report.error && report.booted && identityMatched && allFetched && browser.pid > 0 && /HeadlessChrome\//.test(report.userAgent) &&
         report.cases?.length === manifest.cases.length && report.cases.every((row, i) => {
             const expected = manifest.cases[i];
+            const contractEntry = expected.frameworkLibrary ? 'WebModProbe.runFrameworkIlContract' : 'WebModProbe.runLinkedContract';
+            const packageMatched = expected.packageFiles ? row.entry === contractEntry &&
+                row.packageFiles?.length === expected.packageFiles.length && row.packageFiles.every(({ packagePath, sha256 }, file) =>
+                    packagePath === expected.packageFiles[file].packagePath && sha256 === expected.packageFiles[file].sha256) :
+                mode === 'baseline' || expected.profile !== 'gc' || row.entry === 'WebModProbe.runFrameworkMapWithGarbageCollection';
             return row.suite === expected.suite && row.selector === expected.selector && row.guestSha256 === expected.guest.sha256 &&
                 row.adapterSha256 === expected.adapter.sha256 && row.expectedSha256 === expected.expected.sha256 &&
-                row.dependencySha256 === expected.dependency?.sha256 && (mode === 'baseline' || expected.profile !== 'gc' ||
-                    row.entry === 'WebModProbe.runFrameworkMapWithGarbageCollection');
+                row.dependencySha256 === expected.dependency?.sha256 &&
+                row.frameworkLibrarySha256 === expected.frameworkLibrary?.sha256 && packageMatched;
         });
     const passes = report.cases?.filter(row => row.matched).length ?? 0;
     if (report.linkedGameplay) {
@@ -111,7 +121,7 @@ try {
             if (!replay.png && !replay.matched) continue;
             const bytes = Buffer.from(replay.png, 'base64');
             if (bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw Error('Missing linked game canvas PNG');
-            replay.canvasFile = 'frames-' + replay.initial + '-to-' + replay.replacement + '.png';
+            replay.canvasFile = 'frames-' + replay.initial + '-to-' + replay.replacement + (replay.recovery ? '-recovery' : '') + '.png';
             await writeFile(path.join(output, replay.canvasFile), bytes);
             delete replay.png;
         }

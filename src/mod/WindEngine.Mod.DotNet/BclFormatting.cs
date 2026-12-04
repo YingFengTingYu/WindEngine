@@ -42,6 +42,23 @@ namespace WindEngine.Mod.DotNet
         {
             result = null;
             var owner = method.DeclaringType.FullName;
+            if (owner == "System.Globalization.NumberFormatInfo" && !method.HasThis && ValidScalarSignature(method) &&
+                Matches(method.ReturnType, method.DeclaringType))
+            {
+                if (method.Name == "get_CurrentInfo" && method.Parameters.Count == 0)
+                {
+                    result = vm.Profile.CurrentCulture.NumberFormat;
+                    return true;
+                }
+                if (method.Name == "GetInstance" && method.Parameters is [{ ParameterType: var provider }] &&
+                    CapabilityType(provider, "System.IFormatProvider") && args is [var input])
+                {
+                    var format = NumberFormatProvider(vm, method.Module, input);
+                    result = format as NumberFormatInfo ?? format.GetFormat(typeof(NumberFormatInfo)) as NumberFormatInfo ??
+                        vm.Profile.CurrentCulture.NumberFormat;
+                    return true;
+                }
+            }
             if (method.Name == "ToString" && method.HasThis && !construct && !method.HasGenericParameters &&
                 method.ReturnType.MetadataType == MetadataType.String && ValidScalarSignature(method) &&
                 (target is VmReference slot ? slot.Value : target) is IFormattable scalar &&
@@ -301,19 +318,10 @@ namespace WindEngine.Mod.DotNet
 
                 if (value is IFormattable scalar)
                 {
-                    if (format is { Length: > 1 } && char.IsAsciiLetter(format[0]))
-                    {
-                        int precision = 0;
-                        for (int i = 1; i < format.Length && char.IsAsciiDigit(format[i]); i++)
-                        {
-                            precision = precision * 10 + format[i] - '0';
-                            if (precision > MaxCollectionLength)
-                            {
-                                throw new VmLimitException("Numeric format precision exceeds the mod size limit.");
-                            }
-                        }
-                    }
-                    return scalar.ToString(format, provider is GuestObject ? this : provider as IFormatProvider ?? vm.Profile.CurrentCulture) ?? string.Empty;
+                    var culture = provider is GuestObject ? this : provider as IFormatProvider ?? vm.Profile.CurrentCulture;
+                    if (value is System.Numerics.BigInteger number) return FormatBigInteger(vm, number, format, culture);
+                    CheckNumericFormatPrecision(format.AsSpan());
+                    return scalar.ToString(format, culture) ?? string.Empty;
                 }
                 return FormatValue(vm, value);
             }

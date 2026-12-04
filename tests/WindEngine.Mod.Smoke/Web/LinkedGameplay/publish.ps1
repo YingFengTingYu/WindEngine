@@ -11,6 +11,11 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).Path
 $player = [IO.Directory]::CreateDirectory([IO.Path]::GetFullPath($OutputDirectory)).FullName
 $project = Join-Path $PSScriptRoot '../Web.csproj'
 $sdk = Get-Content -LiteralPath $SdkReceipt -Raw | ConvertFrom-Json
+$sdkHash = (Get-FileHash -LiteralPath $SdkReceipt).Hash
+$manifest = Get-Content -LiteralPath (Join-Path $BundleDirectory 'manifest.json') -Raw | ConvertFrom-Json
+if ($manifest.linkedGameplay.windowsSdkManifestSha256 -and $manifest.linkedGameplay.windowsSdkManifestSha256 -cne $sdkHash) {
+    throw 'The portable bundle was verified with a different Windows SDK receipt.'
+}
 $version = $sdk.version
 $packages = [ordered]@{}
 foreach ($package in $sdk.packages) {
@@ -44,20 +49,8 @@ if (!(Select-String -LiteralPath "$player/publish.log" -Pattern 'LLVM compilatio
 }
 
 $assetsFiles = @("$player/publish-sdk/obj/Web/project.assets.json", "$player/publish-sdk/obj/Gameplay/project.assets.json")
-$restored = [ordered]@{}
-foreach ($file in $assetsFiles) {
-    $assets = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -AsHashtable
-    foreach ($id in $packages.Keys) {
-        $library = $assets.libraries["$id/$Version"]
-        if (!$library) { continue }
-        $filename = "$($id.ToLowerInvariant()).$($Version.ToLowerInvariant()).nupkg"
-        $archive = $assets.packageFolders.Keys | ForEach-Object { Join-Path $_ "$($library.path)/$filename" } |
-            Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-        $restored[$id] = (Get-FileHash -LiteralPath $archive).Hash
-        if ($restored[$id] -cne $packages[$id]) { throw "Restored $id differs from the frozen SDK archive." }
-    }
-}
-if ($restored.Count -ne $packages.Count) { throw 'The browser player did not restore all frozen SDK packages.' }
+. (Join-Path $PSScriptRoot '../../LinkedModules/verify-restored-packages.ps1')
+$restored = Get-VerifiedModPackageHashes $assetsFiles $version $packages
 
 $wasm = Get-Item -LiteralPath "$player/site/runtime/wasm/bootsharp.wasm"
 if (!(Test-Path -LiteralPath "$player/site/LinkedGameplay/replay.html") -or
@@ -69,7 +62,7 @@ Get-ChildItem -LiteralPath $BundleDirectory | Copy-Item -Destination $destinatio
 [ordered]@{
     exitCode = $status; version = $Version; elapsedMilliseconds = $elapsed.ElapsedMilliseconds
     target = 'browser-wasm'; compiler = 'NativeAOT-LLVM'; packages = $restored
-    sdkManifestSha256 = (Get-FileHash -LiteralPath $SdkReceipt).Hash
+    sdkManifestSha256 = $sdkHash
     bundleManifestSha256 = (Get-FileHash -LiteralPath "$destination/manifest.json").Hash
     dotNetPackageSha256 = $restored['WindEngine.Mod.DotNet']
     wasmSha256 = (Get-FileHash -LiteralPath $wasm.FullName).Hash; wasmBytes = $wasm.Length

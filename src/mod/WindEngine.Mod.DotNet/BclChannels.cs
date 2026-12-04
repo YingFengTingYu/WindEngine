@@ -221,7 +221,7 @@ namespace WindEngine.Mod.DotNet
                     if (target is GuestObject derived)
                     {
                         derived.FrameworkBase = error;
-                        derived.ExceptionState = (error.Message, error.InnerException is { } inner ? GuestError(inner) : null);
+                        derived.ExceptionState = new(error.Message, error.InnerException is { } inner ? GuestError(inner) : null);
                         derived.ExceptionHResult = error.HResult;
                     }
                     else

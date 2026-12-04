@@ -83,7 +83,7 @@ namespace WindEngine.Mod.DotNet
             }
 
             bool scalar = type.IsPrimitive || type.MetadataType is MetadataType.IntPtr or MetadataType.UIntPtr ||
-                IsDecimalStorage(type) || FindGuestType(type)?.IsEnum == true;
+                IsDecimalStorage(type) || ManagedBcl.IsWideNumericType(type) || FindGuestType(type)?.IsEnum == true;
             if (scalar && size == MemorySize(type) && hint is NativeType.None or NativeType.I1 or NativeType.U1 or NativeType.I2 or
                 NativeType.U2 or NativeType.I4 or NativeType.U4 or NativeType.I8 or NativeType.U8 or NativeType.Int or NativeType.UInt or NativeType.R4 or NativeType.R8)
             {

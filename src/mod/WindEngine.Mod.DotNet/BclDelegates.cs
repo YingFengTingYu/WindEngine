@@ -54,9 +54,17 @@ namespace WindEngine.Mod.DotNet
                     || owner.StartsWith("System.Func`", StringComparison.Ordinal) || owner is "System.Predicate`1"
                     or "System.Comparison`1" or "System.EventHandler" or "System.EventHandler`1" or "System.EventHandler`2"
                     or "System.Converter`2" or WeakTableCallbackName
+                    || method.DeclaringType is GenericInstanceType { GenericArguments.Count: 2 } spanAction &&
+                        CapabilityType(spanAction.ElementType, "System.Buffers.SpanAction`2", "System.Memory") &&
+                        method.HasThis && !method.ExplicitThis && method.CallingConvention == MethodCallingConvention.Default &&
+                        !method.HasGenericParameters && CapabilityType(method.ReturnType, "System.Void") &&
+                        method.Parameters is [var instance, var address] && CapabilityType(instance.ParameterType, "System.Object") &&
+                        CapabilityType(address.ParameterType, "System.IntPtr")
                     || owner == "System.AssemblyLoadEventHandler" && method.HasThis && ValidScalarSignature(method) &&
                         method.FullName == "System.Void System.AssemblyLoadEventHandler::.ctor(System.Object,System.IntPtr)"
                     || IsThreadDelegateConstructor(method)
+                    || ReflectionType(method.DeclaringType, TypeFilterName) && method.HasThis && ValidScalarSignature(method) &&
+                        method.FullName == "System.Void System.Reflection.TypeFilter::.ctor(System.Object,System.IntPtr)"
                     || vm.FindGuestType(method.DeclaringType)?.BaseType?.FullName == "System.MulticastDelegate";
                 if (!delegateType)
                 {
@@ -105,17 +113,18 @@ namespace WindEngine.Mod.DotNet
                 }
 
                 var function = call.Function!;
+                var site = function.InvocationSite;
                 object? receiver = call.Target;
                 var inputs = args;
                 if (call.Binding == DelegateBinding.OpenInstance) { receiver = args[0]; inputs = args[1..]; }
                 if (call.Binding == DelegateBinding.ClosedStatic) { receiver = null; inputs = [call.Target, .. args]; }
                 if (transferLast && i == callback.Count - 1)
                 {
-                    return new TailTransfer(function.Method, function.Generics, receiver, inputs, function.Virtual, null)
+                    return new TailTransfer(site.Method, site.Generics, receiver, inputs, function.Virtual, site.Constraint)
                     { Definition = call.Definition };
                 }
 
-                result = vm.Call(function.Method, function.Generics, receiver, inputs, function.Virtual, reflectedDefinition: call.Definition);
+                result = vm.Call(site.Method, site.Generics, receiver, inputs, function.Virtual, site.Constraint, call.Definition);
             }
             return result;
         }

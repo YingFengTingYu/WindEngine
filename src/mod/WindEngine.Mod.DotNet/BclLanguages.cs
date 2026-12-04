@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.VisualBasic.CompilerServices;
 using Mono.Cecil;
 
@@ -15,11 +16,24 @@ namespace WindEngine.Mod.DotNet
             public bool Empty => Tail is null;
         }
 
+        private static readonly ConditionalWeakTable<ManagedVm, Dictionary<string, FSharpList>> EmptyFSharpLists = new();
+
+        private static FSharpList EmptyFSharpList(ManagedVm vm, TypeReference type)
+        {
+            var lists = EmptyFSharpLists.GetOrCreateValue(vm);
+            var key = ManagedVm.TypeKey(type);
+            if (!lists.TryGetValue(key, out var list)) lists.Add(key, list = new FSharpList(type));
+            return list;
+        }
+
         private static bool TryLanguage(ManagedVm vm, MethodReference method, GenericContext generics,
             object? target, object?[] args, out object? result)
         {
             result = null;
             var owner = OpenName(method.DeclaringType);
+            if (owner is "Microsoft.VisualBasic.CompilerServices.ProjectData" or "Microsoft.VisualBasic.Information" or
+                "Microsoft.VisualBasic.ErrObject" or "Microsoft.VisualBasic.Conversion")
+                return TryVisualBasicError(vm, method, target, args, out result);
             if (owner == "Microsoft.VisualBasic.CompilerServices.Operators")
             {
                 if (method.Name == "CompareString" && args.Length == 3)
@@ -56,7 +70,7 @@ namespace WindEngine.Mod.DotNet
                 var type = vm.ResolveType(method.DeclaringType, generics);
                 switch (method.Name)
                 {
-                    case "get_Empty" when args.Length == 0: result = new FSharpList(type); return true;
+                    case "get_Empty" when args.Length == 0: result = EmptyFSharpList(vm, type); return true;
                     case "Cons" when args is [_, FSharpList tail]:
                         result = new FSharpList(type, vm.Copy(args[0]), tail); return true;
                 }
@@ -81,6 +95,24 @@ namespace WindEngine.Mod.DotNet
                         result = length; return true;
                 }
             }
+            if (owner == "Microsoft.FSharp.Collections.ListModule" && method is GenericInstanceMethod { GenericArguments.Count: 1 } replicate &&
+                method.Name == "Replicate" && !method.HasThis && args is [int count, var value] &&
+                method.Parameters is [var countParameter, var item] && CapabilityType(countParameter.ParameterType, "System.Int32") &&
+                method.ReturnType is GenericInstanceType { ElementType.FullName: "Microsoft.FSharp.Collections.FSharpList`1", GenericArguments.Count: 1 } listType &&
+                PackageAssemblies.IsFSharp(PackageAssemblies.Scope(method.DeclaringType)) && PackageAssemblies.IsFSharp(PackageAssemblies.Scope(listType)) &&
+                Matches(item.ParameterType, replicate.GenericArguments[0]) && Matches(listType.GenericArguments[0], item.ParameterType))
+            {
+                if (count < 0) throw new ArgumentException("The input must be non-negative.", nameof(count));
+                CheckLength(count);
+                var repeated = EmptyFSharpList(vm, listType);
+                for (int i = 0; i < count; i++)
+                {
+                    vm.Tick();
+                    repeated = new FSharpList(listType, vm.Copy(value), repeated);
+                }
+                result = repeated;
+                return true;
+            }
             if (owner == "Microsoft.FSharp.Collections.ListModule" && method is GenericInstanceMethod generic &&
                 method.Name == "Map" && args is [GuestObject closure, FSharpList source] && generic.GenericArguments.Count == 2)
             {
@@ -95,7 +127,7 @@ namespace WindEngine.Mod.DotNet
                     CheckLength(mapped.Count + 1);
                     mapped.Add(vm.Call(invoke, GenericContext.For(closure.Type), closure, [vm.Copy(node.Head)]));
                 }
-                var list = new FSharpList(targetType);
+                var list = EmptyFSharpList(vm, targetType);
                 for (int i = mapped.Count - 1; i >= 0; i--)
                 {
                     list = new FSharpList(targetType, vm.Copy(mapped[i]), list);

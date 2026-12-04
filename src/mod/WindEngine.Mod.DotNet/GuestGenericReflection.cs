@@ -16,6 +16,9 @@ namespace WindEngine.Mod.DotNet
                 ? "[*]" : "[" + new string(',', array.Rank - 1) + "]"),
             ByReferenceType byRef => ReflectionKey(byRef.ElementType) + "&",
             PointerType pointer => ReflectionKey(pointer.ElementType) + "*",
+            // RuntimeType identity retains only managed vs unmanaged. IL call sites keep their original convention.
+            FunctionPointerType pointer => (UnmanagedFunctionPointer(pointer) ? "unmanaged(" : "managed(") +
+                string.Join(",", pointer.Parameters.Select(p => ReflectionKey(p.ParameterType))) + ")->" + ReflectionKey(pointer.ReturnType),
             _ => ManagedVm.TypeKey(type)
         };
 
@@ -23,6 +26,7 @@ namespace WindEngine.Mod.DotNet
         {
             GenericParameter => true,
             GenericInstanceType instance => instance.GenericArguments.Any(t => IsOpen(vm, t)),
+            FunctionPointerType pointer => IsOpen(vm, pointer.ReturnType) || pointer.Parameters.Any(p => IsOpen(vm, p.ParameterType)),
             TypeSpecification specification => IsOpen(vm, specification.ElementType),
             _ => type.HasGenericParameters || vm.FindGuestType(type)?.HasGenericParameters == true ||
                 type.FullName.Contains('`') && FrameworkTypeDefinition(type)?.HasGenericParameters == true
@@ -44,6 +48,15 @@ namespace WindEngine.Mod.DotNet
                 case "get_IsGenericParameter": result = type is GenericParameter; return true;
                 case "get_IsGenericMethodParameter": result = type is GenericParameter { Type: GenericParameterType.Method }; return true;
                 case "get_IsGenericTypeParameter": result = type is GenericParameter { Type: GenericParameterType.Type }; return true;
+                case "get_DeclaringMethod" when site.FullName == "System.Reflection.MethodBase System.Type::get_DeclaringMethod()":
+                    if (type is not GenericParameter genericParameter) throw new InvalidOperationException();
+                    if (genericParameter.Owner is MethodReference declaringMethod)
+                    {
+                        var owner = vm.MetadataMethod(declaringMethod, GenericContext.Empty, frameworkMetadata: true)
+                            ?? throw new MissingMethodException(declaringMethod.FullName);
+                        result = new BclMethod(owner.Method, owner.Type, owner.Type);
+                    }
+                    return true;
                 case "get_GenericParameterPosition":
                     result = (type as GenericParameter ?? throw new InvalidOperationException()).Position;
                     return true;
@@ -72,9 +85,9 @@ namespace WindEngine.Mod.DotNet
                     {
                         throw new InvalidOperationException("Expected a generic type definition.");
                     }
-                    if (metadata is null || PackageAssemblies.IsFramework(PackageAssemblies.Scope(metadata)))
+                    if (metadata is null)
                     {
-                        throw new VmFaultException($"Generic type construction requires a package-local definition, got '{type.FullName}'.");
+                        throw new VmFaultException($"Generic type definition metadata is unavailable for '{type.FullName}'.");
                     }
                     var types = ReadTypeArguments(vm, args[0], metadata.GenericParameters.Count);
                     if (SameParameters(types, metadata.GenericParameters))
@@ -155,6 +168,8 @@ namespace WindEngine.Mod.DotNet
 
         private static string ReflectionDisplayName(TypeReference type) => type switch
         {
+            FunctionPointerType pointer => ReflectionDisplayName(pointer.ReturnType) + "(" +
+                string.Join(", ", pointer.Parameters.Select(p => ReflectionDisplayName(p.ParameterType))) + ")",
             GenericParameter parameter => parameter.Name,
             ArrayType a => ReflectionDisplayName(a.ElementType) + (a.IsVector ? "[]" : a.Rank == 1 ? "[*]" : "[" + new string(',', a.Rank - 1) + "]"),
             PointerType p => ReflectionDisplayName(p.ElementType) + "*",
@@ -169,10 +184,10 @@ namespace WindEngine.Mod.DotNet
         private static Array TypeArray(ManagedVm vm, MethodReference site, IEnumerable<TypeReference> types) =>
             TypeArray(vm, ((ArrayType)site.ReturnType).ElementType, types);
 
-        private static Array TypeArray(ManagedVm vm, TypeReference element, IEnumerable<TypeReference> types)
+        private static Array TypeArray(ManagedVm vm, TypeReference element, IEnumerable<TypeReference> types, bool shareEmpty = true)
         {
             var elements = types.ToArray();
-            if (elements.Length == 0) return vm.EmptyArray(element, GenericContext.Empty);
+            if (shareEmpty && elements.Length == 0) return vm.EmptyArray(element, GenericContext.Empty);
             var result = vm.NewArray(element, GenericContext.Empty, elements.Length);
             for (int i = 0; i < elements.Length; i++)
             {
@@ -232,7 +247,8 @@ namespace WindEngine.Mod.DotNet
             || IsByRefLike(vm, argument);
 
         private static bool IsByRefLike(ManagedVm vm, TypeReference argument) =>
-            vm.FindGuestType(argument)?.CustomAttributes.Any(a => a.AttributeType.FullName == "System.Runtime.CompilerServices.IsByRefLikeAttribute"
+            (vm.FindGuestType(argument) ?? FrameworkTypeDefinition(argument))?.CustomAttributes.Any(
+                a => a.AttributeType.FullName == "System.Runtime.CompilerServices.IsByRefLikeAttribute"
                 && PackageAssemblies.IsFramework(PackageAssemblies.Scope(a.AttributeType))) == true || IsFrameworkByRefLike(argument);
 
         private static bool IsFrameworkByRefLike(TypeReference argument) => argument is not GenericParameter

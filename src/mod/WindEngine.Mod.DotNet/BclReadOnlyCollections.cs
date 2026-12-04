@@ -6,7 +6,7 @@ namespace WindEngine.Mod.DotNet
     internal sealed partial class ManagedVm
     {
         internal readonly Dictionary<string, object> EmptyReadOnlyCollections = [];
-        internal readonly Dictionary<string, object> EmptyReadOnlyCursors = [];
+        internal readonly Dictionary<string, object> EmptyArrayCursors = [];
     }
 
     internal static partial class ManagedBcl
@@ -290,6 +290,21 @@ namespace WindEngine.Mod.DotNet
             return contains ? (object)false : -1;
         }
 
+        private static object EmptyArrayEnumerator(ManagedVm vm, TypeReference element)
+        {
+            string key = ManagedVm.TypeKey(element);
+            if (!vm.EmptyArrayCursors.TryGetValue(key, out var empty))
+            {
+                CheckLength(vm.EmptyArrayCursors.Count + 1);
+                var definition = Catalog.Value.FindExported("System.Private.CoreLib", "System.SZGenericArrayEnumerator`1")
+                    ?? throw new VmFaultException("Missing the framework empty array enumerator type.");
+                var type = new GenericInstanceType(definition);
+                type.GenericArguments.Add(element);
+                vm.EmptyArrayCursors.Add(key, empty = new ReadOnlyCursor(type, element, Array.Empty<object?>().GetEnumerator()));
+            }
+            return empty;
+        }
+
         private static object? ReadOnlyEnumerator(ManagedVm vm, ReadOnlyView view, bool untyped)
         {
             var element = view.Element;
@@ -297,14 +312,7 @@ namespace WindEngine.Mod.DotNet
             var type = MakeContract(element, "System.Collections.Generic", "IEnumerator`1");
             if (!untyped && ReadOnlyCount(vm, view) == 0 || view.Backing is BclList { Items.Count: 0 })
             {
-                string key = ManagedVm.TypeKey(type);
-                if (!vm.EmptyReadOnlyCursors.TryGetValue(key, out var empty))
-                {
-                    CheckLength(vm.EmptyReadOnlyCursors.Count + 1);
-                    // The CLR uses a shared empty array enumerator for each element type.
-                    vm.EmptyReadOnlyCursors.Add(key, empty = new ReadOnlyCursor(type, element, Array.Empty<object?>().GetEnumerator()));
-                }
-                return empty;
+                return EmptyArrayEnumerator(vm, element);
             }
 
             if (view.Backing is BclList list)

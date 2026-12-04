@@ -31,7 +31,10 @@ namespace WindEngine.Mod.DotNet
             HashSet<ModuleDefinition>? visited = null;
             while (true)
             {
-                if (LookupModuleType(vm, module, name, ignoreCase) is { } type) return type;
+                if (LookupModuleType(vm, module, name, ignoreCase) is { } type)
+                {
+                    return IsBigIntegerType(type) ? vm.Assemblies.BigIntegerDefinition() : type;
+                }
                 if (!moduleOnly)
                 {
                     var modules = module.Assembly.Modules;
@@ -90,9 +93,7 @@ namespace WindEngine.Mod.DotNet
             else ParsedName.TryParse(name, out parsed, new() { MaxNodes = 128 });
             if (parsed?.AssemblyName != null && throws) throw new ArgumentException("An assembly-qualified name is invalid for this lookup.");
             var scope = moduleQuery ? TypeLookupScope.Module : TypeLookupScope.Assembly;
-            var type = parsed is { AssemblyName: null } ? ResolvePackageTypeName(vm, module, parsed, ignore, throws, lookupScope: scope) : null;
-            if (type == null && throws) throw new TypeLoadException(name);
-            return type == null ? null : InternType(vm, new BclType(type));
+            return parsed is { AssemblyName: null } ? ResolvePackageTypeName(vm, module, parsed, ignore, throws, lookupScope: scope) : null;
         }
 
         private static bool IsAssemblyTypeLookup(MethodReference method) =>

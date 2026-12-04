@@ -223,10 +223,12 @@ namespace WindEngine.Mod.DotNet
         {
             if (element != null)
             {
+                var assignedType = ManagedVm.NullableElement(element) ?? element;
+                bool boundNumber = IsWideNumericType(assignedType) || IsBigIntegerType(assignedType);
                 if (value == null) value = vm.Default(element, GenericContext.Empty);
-                else if ((!element.IsValueType || vm.FindGuestType(ManagedVm.NullableElement(element) ?? element)?.IsEnum == true) &&
+                else if ((!element.IsValueType || boundNumber || vm.FindGuestType(assignedType)?.IsEnum == true) &&
                     !vm.IsInstance(value, element, GenericContext.Empty)) throw new InvalidCastException();
-                else if (element.IsValueType && vm.FindGuestType(element) != null)
+                else if (element.IsValueType && (boundNumber || vm.FindGuestType(element) != null))
                     value = vm.ConvertValue(value, element, GenericContext.Empty);
                 else if (TryUnwrapBoundEnum(value, element, out int number)) value = number;
                 else if (value is GuestEnum item && element.IsPrimitive) value = item.Value;

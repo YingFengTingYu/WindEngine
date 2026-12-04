@@ -8,11 +8,25 @@ namespace WindEngine.Mod.DotNet
         internal bool SystemInformation { get; init; }
         internal bool UserAndMachineNames { get; init; }
         internal IReadOnlyDictionary<string, string>? Variables { get; init; }
+        internal IReadOnlyDictionary<string, bool>? AppSwitches { get; init; }
         internal string[]? CommandLine { get; init; }
     }
 
     public sealed partial class DotNetModBackend
     {
+        /// <summary>Supplies initial AppContext switches. Each mod session can update its own copy.</summary>
+        public DotNetModBackend WithAppContextSwitches(IReadOnlyDictionary<string, bool> switches)
+        {
+            ArgumentNullException.ThrowIfNull(switches);
+            var copy = new Dictionary<string, bool>(StringComparer.Ordinal);
+            foreach (var (key, value) in switches)
+            {
+                ArgumentException.ThrowIfNullOrEmpty(key);
+                copy.Add(key, value);
+            }
+            return new(this, profile with { AppSwitches = copy });
+        }
+
         /// <summary>Grants read access to OS / processor information. Personal identifiers require a separate opt-in.</summary>
         public DotNetModBackend WithSystemInformation(bool includeUserAndMachineNames = false) =>
             new(this, profile with { SystemInformation = true, UserAndMachineNames = includeUserAndMachineNames });
@@ -51,6 +65,21 @@ namespace WindEngine.Mod.DotNet
         internal int ExitCode { get; set; }
         internal string EntryFile { get; private set; } = "";
         private Dictionary<string, string>? variables;
+        private Dictionary<string, bool>? appSwitches;
+
+        internal bool ReadAppSwitch(string switchName, out bool value)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(switchName);
+            value = false;
+            return (appSwitches ?? Profile.AppSwitches)?.TryGetValue(switchName, out value) == true;
+        }
+
+        internal void WriteAppSwitch(string switchName, bool value)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(switchName);
+            appSwitches ??= Profile.AppSwitches == null ? new(StringComparer.Ordinal) : new(Profile.AppSwitches, StringComparer.Ordinal);
+            appSwitches[switchName] = value;
+        }
         internal static void ValidateEnvironmentKey(string key)
         {
             ArgumentException.ThrowIfNullOrEmpty(key);
@@ -118,6 +147,21 @@ namespace WindEngine.Mod.DotNet
         private static bool TryEnvironment(ManagedVm vm, MethodReference m, object? target, object?[] args, out object? result)
         {
             result = null;
+            if (m.DeclaringType.FullName == "System.AppContext" && !m.HasThis && ValidScalarSignature(m))
+            {
+                if (m.FullName == "System.Boolean System.AppContext::TryGetSwitch(System.String,System.Boolean&)" &&
+                    args is [string or null, VmReference or null])
+                {
+                    result = vm.ReadAppSwitch((string)args[0]!, out bool value);
+                    ((VmReference?)args[1] ?? throw new NullReferenceException()).Value = value;
+                    return true;
+                }
+                if (m.FullName == "System.Void System.AppContext::SetSwitch(System.String,System.Boolean)" && args is [string or null, bool valueToSet])
+                {
+                    vm.WriteAppSwitch((string)args[0]!, valueToSet);
+                    return true;
+                }
+            }
             if (target is OperatingSystem os && m.DeclaringType.FullName == "System.OperatingSystem" && args.Length == 0)
             {
                 switch (m.Name)

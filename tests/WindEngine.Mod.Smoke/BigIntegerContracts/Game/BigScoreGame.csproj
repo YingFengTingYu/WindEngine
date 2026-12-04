@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <DebugType>none</DebugType>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <Reference Include="$(WindRunnerDirectory)/WindEngine.Mod.dll" />
+        <Reference Include="$(WindRunnerDirectory)/WindEngine.Mod.DotNet.dll" />
+        <Reference Include="$(WindRunnerDirectory)/Mono.Cecil.dll" />
+        <Reference Include="$(WindRunnerDirectory)/Mono.Cecil.Rocks.dll" />
+        <Reference Include="$(WindRunnerDirectory)/System.Formats.Nrbf.dll" />
+    </ItemGroup>
+</Project>

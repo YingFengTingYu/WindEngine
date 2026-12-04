@@ -129,6 +129,10 @@ namespace WindEngine.Mod.DotNet
             {
                 return definition.IsEnum ? StorageSlots(EnumStorage(definition)) : ValueSlots(type, definition);
             }
+            if (ManagedBcl.IsBigIntegerType(type))
+            {
+                return ValueSlots(type, ManagedBcl.BigIntegerType);
+            }
 
             if (ManagedTupleLayout(type) is { } tuple)
             {
@@ -203,7 +207,7 @@ namespace WindEngine.Mod.DotNet
             var offsets = automatic ? new int[fields.Count] : [];
             var shape = automatic ? PlaceAutoFields(fields.Select(f => AutoField(f.Type, (f.Slot.Size, f.Slot.Alignment))).ToArray(),
                 containsReferences, (index, offset) => offsets[index] = offset) : default;
-            int pack = definition.PackingSize > 0 ? definition.PackingSize : 8;
+            int pack = definition.PackingSize > 0 ? definition.PackingSize : DefaultPackingSize;
             int end = 0, alignment = 1;
             var references = new List<ByteRange>();
             var scalars = new List<ByteRange>();

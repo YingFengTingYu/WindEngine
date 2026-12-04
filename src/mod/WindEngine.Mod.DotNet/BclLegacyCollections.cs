@@ -355,6 +355,10 @@ namespace WindEngine.Mod.DotNet
                 }
                 return false;
             }
+            if (IsBigIntegerType(type))
+            {
+                return true;
+            }
             if (!type.IsValueType)
             {
                 return true;
@@ -365,6 +369,7 @@ namespace WindEngine.Mod.DotNet
             }
 
             if (type.IsPrimitive || type.MetadataType is MetadataType.IntPtr or MetadataType.UIntPtr ||
+                IsWideNumericType(type) ||
                 type.FullName is "System.Guid" or "System.TimeSpan" or "System.DateTime" or "System.DateTimeOffset" or
                     "System.Decimal" or "System.Index" or "System.Range" or "System.Text.Rune" or "System.ValueTuple" ||
                 FrameworkTypeDefinition(type)?.IsEnum == true)

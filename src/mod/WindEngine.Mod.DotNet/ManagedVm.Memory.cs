@@ -304,7 +304,7 @@ namespace WindEngine.Mod.DotNet
             int unit = MemorySize(actual);
             return new VmPointer(array, checked(index * unit), checked(unit * array.Length), (offset, bytes, write) =>
             {
-                if (array.GetType() != typeof(object[]))
+                if (actual.IsPrimitive && array.GetType() != typeof(object[]))
                 {
                     if (write)
                     {
@@ -372,6 +372,24 @@ namespace WindEngine.Mod.DotNet
             return checked((nint)(second.Offset - first.Offset));
         }
 
+        internal VmReference OnePast(VmReference address, TypeReference element)
+        {
+            // A one-element span can be made from a managed slot, which can carry
+            // references even when it has no transferable byte representation.
+            var next = address switch
+            {
+                ArrayDataReference data => data.Data.Advance(data, element, 1),
+                { Owner: Array array, Location: int index } when ArrayElementType(array) is { } actual &&
+                    (TypeKey(actual) == TypeKey(element) || !actual.IsValueType && !element.IsValueType && IsGuestAssignable(actual, element)) =>
+                    new ArrayData(this, array, actual).Address(element, checked(index + 1), 0),
+                { Owner: VmInlineBuffer buffer, Location: int index } => buffer.Address(checked(index + 1), allowEnd: true),
+                _ => null
+            };
+            VmPointer Pointer() => (next != null ? AsPointer(next) : AsPointer(address).Add(MemorySize(element))).Restrict(0);
+            return new(() => throw new IndexOutOfRangeException(), _ => throw new IndexOutOfRangeException(), element,
+                next?.Owner ?? address, next?.Location ?? 1, Pointer, readOnly: address.IsReadOnly);
+        }
+
         internal VmReference MemoryAddress(VmPointer pointer, TypeReference type, bool readOnly = false)
         {
             int size = MemorySize(type);
@@ -419,6 +437,8 @@ namespace WindEngine.Mod.DotNet
             return type.FullName switch
             {
                 "System.Decimal" => (16, 8),
+                "System.Half" => (sizeof(ushort), sizeof(ushort)),
+                "System.Int128" or "System.UInt128" => (Unsafe.SizeOf<Int128>(), Int128Alignment),
                 "System.Guid" => (16, 4),
                 "System.DateTime" => (Unsafe.SizeOf<DateTime>(), DateTimeAlignment),
                 "System.TimeSpan" => (8, 8),
@@ -435,8 +455,12 @@ namespace WindEngine.Mod.DotNet
         [StructLayout(LayoutKind.Sequential)]
         private struct AlignedDateOffset { public byte Prefix; public DateTimeOffset Value; }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct AlignedInt128 { public byte Prefix; public Int128 Value; }
+
         private static readonly int DateTimeAlignment = Unsafe.SizeOf<AlignedDateTime>() - Unsafe.SizeOf<DateTime>();
         private static readonly int DateOffsetAlignment = Unsafe.SizeOf<AlignedDateOffset>() - Unsafe.SizeOf<DateTimeOffset>();
+        private static readonly int Int128Alignment = Unsafe.SizeOf<AlignedInt128>() - Unsafe.SizeOf<Int128>();
 
         internal byte[] Encode(object? value, TypeReference type)
         {
@@ -497,6 +521,21 @@ namespace WindEngine.Mod.DotNet
                         Encode(field, member.Type).CopyTo(bytes, member.Offset);
                     }
                 }
+                return bytes;
+            }
+            if (value is Half half && IsFrameworkStorage(type, "System.Half"))
+            {
+                BinaryPrimitives.WriteUInt16LittleEndian(bytes, BitConverter.HalfToUInt16Bits(half));
+                return bytes;
+            }
+            if (value is Int128 signed && IsFrameworkStorage(type, "System.Int128"))
+            {
+                BinaryPrimitives.WriteInt128LittleEndian(bytes, signed);
+                return bytes;
+            }
+            if (value is UInt128 unsigned && IsFrameworkStorage(type, "System.UInt128"))
+            {
+                BinaryPrimitives.WriteUInt128LittleEndian(bytes, unsigned);
                 return bytes;
             }
             if (IsDecimalStorage(type) && value is decimal number)
@@ -579,6 +618,18 @@ namespace WindEngine.Mod.DotNet
             if (NullableStorageLayout(type, transferable: true) is { } nullable)
             {
                 return bytes[nullable.HasValueOffset] != 0 ? DecodeNullablePayload(bytes, nullable) : null;
+            }
+            if (IsFrameworkStorage(type, "System.Half"))
+            {
+                return BitConverter.UInt16BitsToHalf(BinaryPrimitives.ReadUInt16LittleEndian(bytes));
+            }
+            if (IsFrameworkStorage(type, "System.Int128"))
+            {
+                return BinaryPrimitives.ReadInt128LittleEndian(bytes);
+            }
+            if (IsFrameworkStorage(type, "System.UInt128"))
+            {
+                return BinaryPrimitives.ReadUInt128LittleEndian(bytes);
             }
             if (IsDecimalStorage(type))
             {

@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text;
 using Mono.Cecil;
 using ParameterModifier = System.Reflection.ParameterModifier;
@@ -30,9 +31,11 @@ namespace WindEngine.Mod.DotNet
             ? new(read, write, type, owner ?? this, location, pointer, readOnly, readNullablePayload) : this;
     }
 
+    internal sealed record GuestExceptionState(string? Message, object? Inner, string? Source = null, string? HelpLink = null);
+
     internal class GuestObject(TypeReference type, bool isStruct)
     {
-        public (string? Message, object? Inner)? ExceptionState { get; set; }
+        public GuestExceptionState? ExceptionState { get; set; }
         internal string BaseExceptionMessage => ExceptionState?.Message ?? $"Exception of type '{Type.FullName.Replace('/', '+')}' was thrown.";
         internal int ExceptionHResult { get; set; }
         public TypeReference Type { get; } = type;
@@ -126,7 +129,9 @@ namespace WindEngine.Mod.DotNet
                 case OptionalModifierType optional:
                     return ResolveType(optional.ElementType, generics);
                 default:
-                    return ManagedBcl.CanonicalBoundValue(assemblies.Canonical(type));
+                    var canonical = assemblies.Canonical(type);
+                    return canonical.FullName == ManagedBcl.BigIntegerName ? assemblies.CanonicalBigInteger(canonical) :
+                        ManagedBcl.CanonicalBoundValue(canonical);
             }
         }
 
@@ -191,9 +196,9 @@ namespace WindEngine.Mod.DotNet
         // Catalog definitions describe framework signatures. Only package definitions can be
         // selected as executable IL or used to allocate a guest object.
         private TypeDefinition? HierarchyDefinition(TypeReference type, bool frameworkMetadata) =>
-            FindGuestType(type) ?? (frameworkMetadata ? ManagedBcl.FrameworkTypeDefinition(type) : null);
+            FindGuestType(type) ?? (frameworkMetadata || ManagedBcl.IsBigIntegerType(type) ? ManagedBcl.FrameworkTypeDefinition(type) : null);
 
-        private IEnumerable<(TypeReference Type, TypeDefinition Definition)> Ancestors(TypeReference type, bool frameworkMetadata = false,
+        internal IEnumerable<(TypeReference Type, TypeDefinition Definition)> Ancestors(TypeReference type, bool frameworkMetadata = false,
             bool frameworkOnly = false)
         {
             var visited = new HashSet<string>(StringComparer.Ordinal);
@@ -377,6 +382,10 @@ namespace WindEngine.Mod.DotNet
                 MetadataType.ValueType when ManagedBcl.IsArgumentHandle(type) => default(GuestArgumentHandle),
                 MetadataType.ValueType when ManagedBcl.IsCancellationToken(type) => CancellationToken.None,
                 MetadataType.ValueType when ManagedBcl.IsCancellationRegistration(type) => default(ManagedBcl.GuestCancellationRegistration),
+                MetadataType.ValueType when type.FullName == "System.Half" && ManagedBcl.ScalarPlatformType(type) => default(Half),
+                MetadataType.ValueType when type.FullName == "System.Int128" && ManagedBcl.ScalarPlatformType(type) => default(Int128),
+                MetadataType.ValueType when type.FullName == "System.UInt128" && ManagedBcl.ScalarPlatformType(type) => default(UInt128),
+                MetadataType.ValueType when ManagedBcl.IsBigIntegerType(type) => default(BigInteger),
                 MetadataType.ValueType when type.FullName == "System.Guid" && ManagedBcl.ScalarPlatformType(type) => Guid.Empty,
                 MetadataType.ValueType when type.FullName == "System.Decimal" && ManagedBcl.ScalarPlatformType(type) => decimal.Zero,
                 MetadataType.ValueType when type.FullName == "System.TimeSpan" && ManagedBcl.ScalarPlatformType(type) => TimeSpan.Zero,
@@ -389,7 +398,7 @@ namespace WindEngine.Mod.DotNet
                 MetadataType.GenericInstance when type.IsValueType => ManagedBcl.DefaultSpan(type) ?? ManagedBcl.DefaultPair(this, type) ??
                     ManagedBcl.DefaultTuple(this, type) ?? ManagedBcl.DefaultTaskValue(this, type) ?? ManagedBcl.DefaultMemoryView(type) ??
                     ManagedBcl.DefaultArraySegment(type) ?? ManagedBcl.DefaultInvocationListEnumerator(type) ??
-                    ManagedBcl.DefaultChannelEnumerationValue(type),
+                    ManagedBcl.DefaultLinkedListEnumerator(type) ?? ManagedBcl.DefaultChannelEnumerationValue(type),
                 MetadataType.ValueType => ManagedBcl.DefaultTaskValue(this, type),
                 _ => null
             };
@@ -531,6 +540,11 @@ namespace WindEngine.Mod.DotNet
                 return ManagedBcl.IsInstance(value, type) ? Copy(value) : throw new InvalidCastException(type.FullName);
             }
 
+            if (ManagedBcl.IsWideNumericType(type) || ManagedBcl.IsBigIntegerType(type))
+            {
+                return ManagedBcl.IsInstance(value, type) ? Copy(value) : throw new InvalidCastException(type.FullName);
+            }
+
             if (NullableElement(type) is { } underlying)
             {
                 return ConvertValue(value, underlying, GenericContext.Empty);
@@ -616,6 +630,10 @@ namespace WindEngine.Mod.DotNet
                 MetadataType.Int64 => new long[length],
                 MetadataType.Single => new float[length],
                 MetadataType.Double => new double[length],
+                MetadataType.ValueType when element.FullName == "System.Half" && ManagedBcl.ScalarPlatformType(element) => new Half[length],
+                MetadataType.ValueType when element.FullName == "System.Int128" && ManagedBcl.ScalarPlatformType(element) => new Int128[length],
+                MetadataType.ValueType when element.FullName == "System.UInt128" && ManagedBcl.ScalarPlatformType(element) => new UInt128[length],
+                MetadataType.ValueType when ManagedBcl.IsBigIntegerType(element) => new BigInteger[length],
                 MetadataType.String => new string?[length],
                 _ => new object?[length]
             };
@@ -712,6 +730,10 @@ namespace WindEngine.Mod.DotNet
                 ulong => BoxRef<ulong>(value),
                 float => BoxRef<float>(value),
                 double => BoxRef<double>(value),
+                Half => BoxRef<Half>(value),
+                Int128 => BoxRef<Int128>(value),
+                UInt128 => BoxRef<UInt128>(value),
+                BigInteger => BoxRef<BigInteger>(value),
                 Guid => BoxRef<Guid>(value),
                 decimal => BoxRef<decimal>(value),
                 TimeSpan => BoxRef<TimeSpan>(value),
@@ -735,7 +757,7 @@ namespace WindEngine.Mod.DotNet
 
             static VmReference BoxRef<T>(object box) where T : struct =>
                 new(() => System.Runtime.CompilerServices.Unsafe.Unbox<T>(box),
-                    v => System.Runtime.CompilerServices.Unsafe.Unbox<T>(box) = (T)v!);
+                    v => System.Runtime.CompilerServices.Unsafe.Unbox<T>(box) = (T)v!, owner: box);
         }
     }
 }

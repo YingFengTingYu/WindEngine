@@ -22,7 +22,8 @@ namespace WindEngine.Mod.DotNet
                 case ("get_Count", 0): result = array.Length; return true;
                 case ("get_IsReadOnly", 0): result = true; return true;
                 case ("GetEnumerator", 0):
-                    result = new BclIterator(MakeContract(view, "System.Collections.Generic", "IEnumerator`1"), array.Length, Read, () => { });
+                    result = array.Length == 0 && owner == EnumerableName ? EmptyArrayEnumerator(vm, view) :
+                        new BclIterator(MakeContract(view, "System.Collections.Generic", "IEnumerator`1"), array.Length, Read, () => { });
                     return true;
                 case ("get_Item", 1): result = Read(Index()); return true;
                 case ("set_Item", 2):

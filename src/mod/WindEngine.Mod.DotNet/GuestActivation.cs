@@ -42,16 +42,56 @@ namespace WindEngine.Mod.DotNet
             if (activator)
             {
                 return method.Parameters.Count == 1 ||
-                    (method.Parameters.Count == 2 && CapabilityType(method.Parameters[1].ParameterType, "System.Boolean")) ||
-                    (method.Parameters.Count == 5 && CapabilityType(method.Parameters[1].ParameterType, "System.Reflection.BindingFlags", "System.Reflection") &&
-                        CapabilityType(method.Parameters[2].ParameterType, ReflectionBinderName, "System.Reflection") &&
-                        IsVectorParameter(method.Parameters[3].ParameterType, "System.Object") &&
-                        CapabilityType(method.Parameters[4].ParameterType, "System.Globalization.CultureInfo", "System.Globalization"));
+                    (method.Parameters.Count == 2 && (CapabilityType(method.Parameters[1].ParameterType, "System.Boolean") ||
+                        IsVectorParameter(method.Parameters[1].ParameterType, "System.Object"))) ||
+                    (method.Parameters.Count is 5 or 6 && HasActivationArguments(method, 1));
             }
 
             return method.Name == "GetUninitializedObject" && method.Parameters.Count == 1 &&
                 (CapabilityType(method.DeclaringType, "System.Runtime.CompilerServices.RuntimeHelpers") ||
                  CapabilityType(method.DeclaringType, "System.Runtime.Serialization.FormatterServices", "System.Runtime.Serialization.Formatters"));
+        }
+
+        private static bool HasActivationArguments(MethodReference method, int start) =>
+            ReflectionType(method.Parameters[start].ParameterType, "System.Reflection.BindingFlags") &&
+            ReflectionType(method.Parameters[start + 1].ParameterType, ReflectionBinderName) &&
+            IsVectorParameter(method.Parameters[start + 2].ParameterType, "System.Object") &&
+            CapabilityType(method.Parameters[start + 3].ParameterType, "System.Globalization.CultureInfo", "System.Globalization") &&
+            (method.Parameters.Count == start + 4 || IsVectorParameter(method.Parameters[start + 4].ParameterType, "System.Object"));
+
+        private static bool IsAssemblyActivation(MethodReference method) =>
+            method.Name == "CreateInstance" && method.HasThis && !method.ExplicitThis && !method.HasGenericParameters &&
+            method.CallingConvention == MethodCallingConvention.Default && method is not MethodSpecification &&
+            ReflectionType(method.DeclaringType, "System.Reflection.Assembly") && CapabilityType(method.ReturnType, "System.Object") &&
+            method.Parameters.Count is 1 or 2 or 7 && CapabilityType(method.Parameters[0].ParameterType, "System.String") &&
+            (method.Parameters.Count == 1 || CapabilityType(method.Parameters[1].ParameterType, "System.Boolean")) &&
+            (method.Parameters.Count != 7 || HasActivationArguments(method, 2));
+
+        private static object? CreateAssemblyInstance(ManagedVm vm, MethodReference method, object assembly, object?[] args)
+        {
+            const string owner = "System.Reflection.Assembly";
+            if (args.Length < 7)
+            {
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public;
+                return CallFrameworkVirtual(vm, owner, assembly, "CreateInstance",
+                    [args[0], args is [_, true], (int)flags, null, null, null, null]);
+            }
+            var type = CallFrameworkVirtual(vm, owner, assembly, "GetType", [args[0], false, args[1]]);
+            return type == null ? null : ActivateWithArguments(vm, method, type, args.AsSpan(2));
+        }
+
+        private static object? ActivateWithArguments(ManagedVm vm, MethodReference method, object? type, ReadOnlySpan<object?> arguments)
+        {
+            ArgumentNullException.ThrowIfNull(type);
+            if (arguments is [_, _, _, _, Array { Length: > 0 }])
+            {
+                throw new PlatformNotSupportedException("Activation attributes are not supported.");
+            }
+            var runtimeType = type as BclType ?? CallFrameworkVirtual(vm, "System.Type", type, "get_UnderlyingSystemType", []) as BclType
+                ?? throw new ArgumentException("Expected a runtime type.", nameof(type));
+            var binder = IsDefaultBinder(arguments[1]) ? null : arguments[1];
+            var invocation = new ReflectedInvocation((BindingFlags)(int)arguments[0]!, binder, (CultureInfo?)arguments[3]);
+            return ActivateGuestWithBinder(vm, method, runtimeType.Metadata, invocation, (object?[]?)arguments[2]);
         }
 
         private static bool TryActivateGuest(ManagedVm vm, MethodReference site, object?[] args, out object? result)
@@ -62,6 +102,11 @@ namespace WindEngine.Mod.DotNet
                 return false;
             }
 
+            if (args.Length is 5 or 6)
+            {
+                result = ActivateWithArguments(vm, site, args[0], args.AsSpan(1));
+                return true;
+            }
             var type = (site, args) switch
             {
                 (_, [BclType requested, ..]) => requested.Metadata,
@@ -69,11 +114,10 @@ namespace WindEngine.Mod.DotNet
                 (_, [null, ..]) => throw new ArgumentNullException("type"),
                 _ => throw new ArgumentException("Expected a guest type descriptor.")
             };
-            if (args.Length == 5)
+            if (args.Length == 2 && IsVectorParameter(site.Parameters[1].ParameterType, "System.Object"))
             {
-                var binder = IsDefaultBinder(args[2]) ? null : args[2];
-                var invocation = new ReflectedInvocation((BindingFlags)(int)args[1]!, binder, (CultureInfo?)args[4]);
-                result = ActivateGuestWithBinder(vm, site, type, invocation, (object?[]?)args[3]);
+                const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.CreateInstance;
+                result = ActivateGuestWithBinder(vm, site, type, new(flags, null, null), (object?[]?)args[1]);
             }
             else
             {
@@ -101,7 +145,9 @@ namespace WindEngine.Mod.DotNet
                 invocation = invocation with { Flags = flags };
             }
             values ??= (object?[])vm.EmptyArray(site.Module.TypeSystem.Object, GenericContext.Empty);
-            var definition = vm.FindGuestType(type);
+            // Catalog constructors supply signatures. Invocation still enters NewObject,
+            // which dispatches only package IL or a registered framework binding.
+            var definition = TypeDeclaration(vm, type);
             if (values.Length == 0 && flags.HasFlag(BindingFlags.Public | BindingFlags.Instance) &&
                 (definition?.IsValueType == true || type.IsValueType || definition == null))
             {
@@ -218,8 +264,34 @@ namespace WindEngine.Mod.DotNet
             }
 
             var definition = vm.FindGuestType(type);
-            if (definition == null || PackageAssemblies.IsFramework(PackageAssemblies.Scope(type)))
+            // A game library's BigInteger keeps its guest value representation even
+            // when activation bypasses its constructors.
+            if (definition == null || uninitialized && definition.FullName != BigIntegerName &&
+                PackageAssemblies.IsFramework(PackageAssemblies.Scope(type)))
             {
+                if (!uninitialized && type is GenericInstanceType &&
+                    FrameworkTypeDefinition(type) is { } framework)
+                {
+                    if (framework.IsAbstract)
+                    {
+                        throw new MissingMethodException(type.FullName, ".ctor()");
+                    }
+                    var constructor = framework.Methods.FirstOrDefault(m => m.IsConstructor && !m.IsStatic && !m.HasParameters &&
+                        (m.IsPublic || allowNonPublic));
+                    if (constructor != null)
+                    {
+                        // NewObject still requires an existing interpreter binding for a framework constructor.
+                        return ConstructReflected(vm, new BclMethod(constructor, type, type), [], invocation);
+                    }
+                    if (framework.IsValueType && vm.Default(type, GenericContext.Empty) is { } defaultValue)
+                    {
+                        return defaultValue;
+                    }
+                    if (!framework.IsValueType)
+                    {
+                        throw new MissingMethodException(type.FullName, ".ctor()");
+                    }
+                }
                 if (CapabilityType(type, "System.Object"))
                 {
                     return new object();
@@ -230,7 +302,7 @@ namespace WindEngine.Mod.DotNet
                     return new EmptyFileHandle(type, 0);
                 }
 
-                if (IsIndexOrRange(type) || IsParameterModifier(type) ||
+                if (IsIndexOrRange(type) || IsParameterModifier(type) || IsWideNumericType(type) || IsBigIntegerType(type) ||
                     type.IsValueType && ScalarPlatformType(type) && (type.IsPrimitive || type.MetadataType is MetadataType.IntPtr or MetadataType.UIntPtr ||
                                     type.FullName is "System.Guid" or "System.TimeSpan" or "System.DateTime" or "System.DateTimeOffset" or "System.Decimal"))
                 {

@@ -93,9 +93,10 @@ namespace WindEngine.Mod.Bindings
         private static bool SupportedType(ITypeSymbol type) => MetadataName(type) is
             "System.Boolean" or "System.Char" or "System.SByte" or "System.Byte" or "System.Int16" or "System.UInt16" or
             "System.Int32" or "System.UInt32" or "System.Int64" or "System.UInt64" or "System.IntPtr" or "System.UIntPtr" or
-            "System.Single" or "System.Double" or "System.Decimal" or "System.String" or "System.Guid" or "System.TimeSpan" or
+            "System.Single" or "System.Double" or "System.Decimal" or "System.Half" or "System.Int128" or "System.UInt128" or
+            "System.String" or "System.Guid" or "System.TimeSpan" or
             "System.MidpointRounding" or "System.StringComparison" or "System.StringSplitOptions" or "System.Text.NormalizationForm" or
-            "System.Text.Encoding" or "System.Text.Rune" or "System.Byte[]" or "System.Char[]" or "System.String[]" or
+            "System.Text.Encoding" or "System.Text.Rune" or "System.Byte[]" or "System.Char[]" or "System.Int32[]" or "System.String[]" or
             "System.DateTime" or "System.DateTimeOffset" or "System.DateTimeKind" or "System.DayOfWeek" or "System.Globalization.CalendarWeekRule" or
             "System.Globalization.CultureInfo" or "System.Globalization.CultureInfo[]" or "System.Globalization.CultureTypes" or
             "System.Globalization.NumberFormatInfo" or "System.Globalization.DateTimeFormatInfo";
@@ -197,15 +198,26 @@ namespace WindEngine.Mod.Bindings
             }).ToArray();
             string receiver = method.IsStatic ? type : "((" + type + ")target!)";
             string parameters = "(" + string.Join(", ", arguments) + ")";
+            bool checkedOperator = method.MetadataName.StartsWith("op_Checked", StringComparison.Ordinal);
+            string operation = checkedOperator ? "op_" + method.MetadataName.Substring("op_Checked".Length) : method.MetadataName;
+            if (method.MethodKind == MethodKind.UserDefinedOperator && operation is "op_Increment" or "op_Decrement")
+            {
+                source.Append("                var operand = ").Append(arguments[0]).AppendLine(";");
+                arguments[0] = "operand";
+            }
             string call = method.MethodKind switch
             {
                 MethodKind.Constructor => "new " + type + parameters,
                 MethodKind.PropertyGet => receiver + "." + method.AssociatedSymbol!.Name,
                 MethodKind.Conversion => "(global::" + MetadataName(method.ReturnType) + ")" + arguments[0],
-                MethodKind.UserDefinedOperator => arguments.Length == 1 ? Operator(method.Name) + arguments[0] :
-                    arguments[0] + " " + Operator(method.Name) + " " + arguments[1],
+                MethodKind.UserDefinedOperator => arguments.Length == 1 ? Operator(operation) + arguments[0] :
+                    arguments[0] + " " + Operator(operation) + " " + arguments[1],
                 _ => receiver + "." + method.Name + parameters
             };
+            if (method.MethodKind is MethodKind.UserDefinedOperator or MethodKind.Conversion)
+            {
+                call = (checkedOperator ? "checked(" : "unchecked(") + call + ")";
+            }
             if (method.ContainingType.SpecialType == SpecialType.System_String &&
                 InvariantStringCall(method, receiver, arguments) is { } invariantCall)
             {
@@ -217,10 +229,6 @@ namespace WindEngine.Mod.Bindings
                 call = "vm.TrackScalarArray((ArrayType)method.ReturnType, " + call + ")";
             }
             if (method.ReturnType.TypeKind == TypeKind.Enum)
-            {
-                call = "(int)(" + call + ")";
-            }
-            else if (method.ReturnType.TypeKind == TypeKind.Enum)
             {
                 call = "(int)(" + call + ")";
             }
@@ -301,6 +309,15 @@ namespace WindEngine.Mod.Bindings
             "op_Multiply" => "*",
             "op_Division" => "/",
             "op_Modulus" => "%",
+            "op_Increment" => "++",
+            "op_Decrement" => "--",
+            "op_BitwiseAnd" => "&",
+            "op_BitwiseOr" => "|",
+            "op_ExclusiveOr" => "^",
+            "op_OnesComplement" => "~",
+            "op_LeftShift" => "<<",
+            "op_RightShift" => ">>",
+            "op_UnsignedRightShift" => ">>>",
             _ => throw new InvalidOperationException("Unknown operator: " + name)
         };
     }

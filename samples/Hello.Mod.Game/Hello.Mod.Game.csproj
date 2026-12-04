@@ -26,7 +26,9 @@
         <Compile Include="../../tests/WindEngine.Mod.Smoke/Conformance/ConformanceProbe.cs" Link="ConformanceProbe.cs" />
     </ItemGroup>
     <ItemGroup Condition="'$(IncludeLinkedModuleReplay)' == 'true'">
+        <Compile Include="../../tests/WindEngine.Mod.Smoke/LinkedModules/CoinGame/LinkedCoinReplay.cs" Link="LinkedCoinReplay.cs" />
         <Compile Include="../../tests/WindEngine.Mod.Smoke/LinkedModules/Windows/LinkedModuleReplay.cs" Link="LinkedModuleReplay.cs" />
+        <Compile Include="../../tests/WindEngine.Mod.Smoke/LinkedModules/WideTupleLayout.cs" Link="WideTupleLayout.cs" />
         <Compile Include="../../tests/WindEngine.Mod.Smoke/MemoryViews/Gameplay/ContractReplay.cs" Link="ContractReplay.cs" />
         <Compile Include="../../tests/WindEngine.Mod.Smoke/MemoryViews/Gameplay/RewardAction.cs" Link="RewardAction.cs" />
         <Compile Include="../../tests/WindEngine.Mod.Smoke/MemoryViews/Gameplay/RewardReplay.cs" Link="RewardReplay.cs" />

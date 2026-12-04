@@ -61,6 +61,17 @@ public static class ManifestScore
         var raw = all[2];
         Check(ReferenceEquals(raw, assembly.GetModule("AWARDS.TXT")) && ReferenceEquals(raw.Assembly, assembly), "Resource module identity");
         Check(raw.IsResource() && raw.Name == "awards.txt" && raw.ScopeName == "awards.txt", "Resource module metadata");
+        Equal(0, raw.MetadataToken, "Resource module metadata token");
+        Check(raw.ModuleHandle.Equals(assembly.GetModule("awards.txt")!.ModuleHandle) &&
+            !raw.ModuleHandle.Equals(ModuleHandle.EmptyHandle) && !raw.ModuleHandle.Equals(child.ModuleHandle), "Resource module handle identity");
+        try
+        {
+            raw.ModuleHandle.ResolveTypeHandle(linked.MetadataToken);
+            throw new InvalidOperationException("A resource module cannot resolve a code type token.");
+        }
+        catch (NotSupportedException)
+        {
+        }
         Check(raw.GetTypes().Length == 0 && raw.GetType("LinkedScores.ExtraScore", throwOnError: true, ignoreCase: false) == null, "Resource module has no types");
         Check(assembly.GetLoadedModules(false).Length == 2, "GetLoadedModules(false) omits loaded resources");
         Check(ReferenceEquals(raw, assembly.GetLoadedModules(true)[2]), "GetLoadedModules(true) includes loaded resources");

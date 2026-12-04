@@ -23,12 +23,11 @@ namespace WindEngine.Mod.DotNet
     {
         private sealed record GuestAssemblyLoadArgs(GuestAssembly Loaded);
         private enum TypeLookupScope { Caller, Assembly, Module }
+        private sealed record TypeNameResolvers(BclDelegate? Assembly, BclDelegate? Type);
 
         internal static bool IsDomainApi(MethodReference method) => (method.DeclaringType.FullName, method.Name, method.HasThis) switch
         {
-            ("System.Type", "GetType", false) => method.Parameters is [{ ParameterType.FullName: "System.String" }]
-                or [{ ParameterType.FullName: "System.String" }, { ParameterType.FullName: "System.Boolean" }]
-                or [{ ParameterType.FullName: "System.String" }, { ParameterType.FullName: "System.Boolean" }, { ParameterType.FullName: "System.Boolean" }],
+            ("System.Type", "GetType", false) => IsTypeNameLookup(method),
             ("System.AppDomain", "get_CurrentDomain", false) or ("System.AppDomain", "get_SetupInformation", true) =>
                 method.Parameters.Count == 0,
             ("System.AppDomain", "GetAssemblies", true) => method.Parameters.Count == 0,
@@ -63,22 +62,23 @@ namespace WindEngine.Mod.DotNet
             if (site.DeclaringType.FullName == "System.Type")
             {
                 var name = args[0] as string ?? throw new ArgumentNullException("typeName");
-                var throws = args.Length > 1 && args[1] is true;
-                var ignore = args.Length > 2 && args[2] is true;
+                var resolvers = site.Parameters.Count >= 3 && site.Parameters[1].ParameterType is GenericInstanceType
+                    ? new TypeNameResolvers((BclDelegate?)args[1], (BclDelegate?)args[2]) : null;
+                int options = resolvers == null ? 1 : 3;
+                var throws = args.Length > options && args[options] is true;
+                var ignore = args.Length > options + 1 && args[options + 1] is true;
                 if (name.Length > 16384)
                 {
                     throw new VmLimitException("Reflected type name exceeds the mod size limit.");
                 }
 
                 var caller = IlMachine.CurrentModule(vm, false);
-                var type = ParsedName.TryParse(name, out var parsed, new() { MaxNodes = 128 })
-                    ? ResolvePackageTypeName(vm, caller, parsed, ignore, throws) : null;
-                if (type == null && throws)
-                {
-                    throw new TypeLoadException(name);
-                }
+                ParsedName? parsed = null;
+                if (name.Length != 0 && throws) parsed = ParsedName.Parse(name, new() { MaxNodes = 128 });
+                else ParsedName.TryParse(name, out parsed, new() { MaxNodes = 128 });
+                result = parsed == null ? MissingNamedType(vm, name, throws) :
+                    ResolvePackageTypeName(vm, caller, parsed, ignore, throws, resolvers: resolvers);
 
-                result = type == null ? null : new BclType(type);
                 return true;
             }
             if (site.Name == "get_CurrentDomain") { result = vm.Domain; return true; }
@@ -117,7 +117,8 @@ namespace WindEngine.Mod.DotNet
                         AssemblyName identity => identity,
                         _ => throw new ArgumentNullException("assemblyRef")
                     };
-                    result = ReflectAssembly(vm.Assemblies.ByDisplayName(id, vm.Profile.MonoCompatibility) ?? throw new FileNotFoundException(id.FullName));
+                    result = ReflectAssembly(vm.Assemblies.ByDisplayName(id, vm.Profile.MonoCompatibility, IlMachine.CurrentAssembly(vm, false)) ??
+                        throw new FileNotFoundException(id.FullName));
                     return true;
                 case "GetData":
                     vm.Domain.Slots.TryGetValue((string?)args[0] ?? throw new ArgumentNullException("name"), out result);
@@ -142,87 +143,134 @@ namespace WindEngine.Mod.DotNet
             }
         }
 
-        private static TypeReference? ResolvePackageTypeName(ManagedVm vm, ModuleDefinition caller, ParsedName name,
-            bool ignoreCase, bool throws, AssemblyName? enclosing = null, TypeLookupScope lookupScope = TypeLookupScope.Caller)
+        private static bool IsTypeNameLookup(MethodReference method)
+        {
+            var parameters = method.Parameters;
+            if (!ValidScalarSignature(method) || !CapabilityType(method.ReturnType, "System.Type") ||
+                parameters.Count is < 1 or > 5 || !CapabilityType(parameters[0].ParameterType, "System.String")) return false;
+            int options = 1;
+            if (parameters.Count >= 3 && parameters[1].ParameterType is GenericInstanceType load)
+            {
+                if (!CapabilityType(load.ElementType, "System.Func`2") || load.GenericArguments is not [var id, var assembly] ||
+                    !CapabilityType(id, "System.Reflection.AssemblyName") || !CapabilityType(assembly, "System.Reflection.Assembly") ||
+                    parameters[2].ParameterType is not GenericInstanceType find || !CapabilityType(find.ElementType, "System.Func`4") ||
+                    find.GenericArguments is not [var source, var name, var ignore, var type] || !Matches(source, assembly) ||
+                    !CapabilityType(name, "System.String") || !CapabilityType(ignore, "System.Boolean") || !CapabilityType(type, "System.Type")) return false;
+                options = 3;
+            }
+            return parameters.Count <= options + 2 && parameters.Skip(options).All(p => CapabilityType(p.ParameterType, "System.Boolean"));
+        }
+
+        private static object? ResolvePackageTypeName(ManagedVm vm, ModuleDefinition caller, ParsedName name,
+            bool ignoreCase, bool throws, AssemblyName? enclosing = null, TypeLookupScope lookupScope = TypeLookupScope.Caller,
+            TypeNameResolvers? resolvers = null)
         {
             vm.Tick();
             var scope = name.AssemblyName?.ToAssemblyName() ?? enclosing;
             if (name.IsArray || name.IsByRef || name.IsPointer)
             {
-                var element = ResolvePackageTypeName(vm, caller, name.GetElementType(), ignoreCase, throws, scope, lookupScope);
-                if (element == null || element.IsByReference)
-                {
-                    return null;
-                }
-
-                if (name.IsByRef)
-                {
-                    return new ByReferenceType(element);
-                }
-
-                if (name.IsPointer)
-                {
-                    return new PointerType(element);
-                }
-
-                if (element.MetadataType is MetadataType.Void or MetadataType.TypedByReference || name.GetArrayRank() > 32)
-                {
-                    return null;
-                }
-
-                var array = new ArrayType(element, name.GetArrayRank());
-                if (!name.IsSZArray && array.Rank == 1)
-                {
-                    array.Dimensions[0] = new ArrayDimension(0, null);
-                }
-
-                return array;
+                var element = ResolvePackageTypeName(vm, caller, name.GetElementType(), ignoreCase, throws, scope, lookupScope, resolvers);
+                if (element == null) return null;
+                string member = name.IsByRef ? "MakeByRefType" : name.IsPointer ? "MakePointerType" : "MakeArrayType";
+                return CallFrameworkVirtual(vm, "System.Type", element, member, name.IsArray && !name.IsSZArray ? [name.GetArrayRank()] : []);
             }
             if (name.IsConstructedGenericType)
             {
-                var template = ResolvePackageTypeName(vm, caller, name.GetGenericTypeDefinition(), ignoreCase, throws, scope, lookupScope);
+                var template = ResolvePackageTypeName(vm, caller, name.GetGenericTypeDefinition(), ignoreCase, throws, scope, lookupScope, resolvers);
                 if (template == null)
                 {
                     return null;
                 }
 
                 var arguments = name.GetGenericArguments();
-                var types = new TypeReference[arguments.Length];
-                for (int i = 0; i < types.Length; i++)
+                var types = vm.NewArray(Catalog.Value.Find("System.Private.CoreLib", "System.Type")!, GenericContext.Empty, arguments.Length);
+                for (int i = 0; i < arguments.Length; i++)
                 {
-                    var arg = ResolvePackageTypeName(vm, caller, arguments[i], ignoreCase, throws);
-                    if (arg == null || InvalidGenericArgument(vm, arg))
-                    {
-                        return null;
-                    }
-
-                    types[i] = arg;
+                    var arg = ResolvePackageTypeName(vm, caller, arguments[i], ignoreCase, throws, lookupScope: lookupScope, resolvers: resolvers);
+                    if (arg == null) return null;
+                    types.SetValue(arg, i);
                 }
-                if (template.GenericParameters.Count != types.Length)
-                {
-                    return null;
-                }
-
-                if (vm.FindGuestType(template) is { } generic)
-                {
-                    try { ValidateConstraints(vm, generic.GenericParameters, types, new GenericContext(types, [])); }
-                    catch (ArgumentException) when (!throws) { return null; }
-                }
-                else if (template.FullName == "System.Nullable`1" && !IsNonNullableValue(vm, types[0]))
-                {
-                    return null;
-                }
-
-                var constructed = new GenericInstanceType(template);
-                foreach (var type in types)
-                {
-                    constructed.GenericArguments.Add(type);
-                }
-
-                return constructed;
+                return CallFrameworkVirtual(vm, "System.Type", template, "MakeGenericType", [types]);
             }
-            var path = MetadataName(name);
-            if (lookupScope == TypeLookupScope.Module) return LookupImageType(vm, caller, path, ignoreCase, moduleOnly: true);
+            if (resolvers != null) return ResolveWithCallbacks(vm, caller, name, scope, resolvers, ignoreCase, throws);
+            var type = ResolveNamedPackageType(vm, caller, MetadataName(name), scope, lookupScope, ignoreCase, throws);
+            return type == null ? MissingNamedType(vm, name.FullName, throws) : InternType(vm, new BclType(type));
+        }
+
+        private static object? MissingNamedType(ManagedVm vm, string name, bool throws)
+        {
+            if (!throws) return null;
+            var error = new TypeLoadException($"Could not load type '{name}'.");
+            vm.MissingTypeNames.Add(error, name);
+            throw error;
+        }
+
+        private static FileNotFoundException MissingNamedAssembly(AssemblyName scope)
+        {
+            var display = new AssemblyName(scope.FullName);
+            display.CultureName ??= "";
+            if (display.GetPublicKeyToken() == null) display.SetPublicKeyToken([]);
+            return new FileNotFoundException($"Could not load file or assembly '{display.FullName}'.", display.FullName);
+        }
+
+        private static object? CallFrameworkVirtual(ManagedVm vm, string owner, object receiver, string name, object?[] args)
+        {
+            var method = Catalog.Value.Find("System.Private.CoreLib", owner)!.Methods.Single(m =>
+                !m.IsStatic && m.Name == name && m.Parameters.Count == args.Length);
+            return vm.Call(method, GenericContext.Empty, receiver, args, true);
+        }
+
+        private static object? ResolveWithCallbacks(ManagedVm vm, ModuleDefinition caller, ParsedName name, AssemblyName? scope,
+            TypeNameResolvers resolvers, bool ignoreCase, bool throws)
+        {
+            if (scope == null && resolvers.Type == null)
+            {
+                var found = ResolveNamedPackageType(vm, caller, MetadataName(name), null, TypeLookupScope.Caller, ignoreCase, throws);
+                return found == null ? MissingNamedType(vm, name.FullName, throws) : InternType(vm, new BclType(found));
+            }
+            object? assembly = null;
+            if (scope != null)
+            {
+                assembly = resolvers.Assembly != null ? InvokeDelegate(vm, resolvers.Assembly, [scope]) :
+                    ReflectionImage(vm, scope) is { } image ? ReflectModuleAssembly(image.MainModule) : null;
+                if (assembly == null)
+                {
+                    if (throws) throw resolvers.Assembly == null ? MissingNamedAssembly(scope) :
+                        new FileNotFoundException($"The assembly resolver could not find '{scope.FullName}'.");
+                    return null;
+                }
+            }
+
+            var outer = name;
+            var nested = new Stack<string>();
+            while (outer.IsNested)
+            {
+                nested.Push(ParsedName.Unescape(outer.Name));
+                outer = outer.DeclaringType;
+            }
+            object? type;
+            if (resolvers.Type != null)
+            {
+                type = InvokeDelegate(vm, resolvers.Type, [assembly, outer.FullName, ignoreCase]);
+                if (type == null) return MissingNamedType(vm, outer.FullName, throws);
+            }
+            else type = CallFrameworkVirtual(vm, "System.Reflection.Assembly", assembly!, "GetType", [outer.FullName, throws, ignoreCase]);
+
+            if (type == null) return null;
+            var flags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            if (ignoreCase) flags |= System.Reflection.BindingFlags.IgnoreCase;
+            foreach (var child in nested)
+            {
+                type = CallFrameworkVirtual(vm, "System.Type", type, "GetNestedType", [child, (int)flags]);
+                if (type == null) return MissingNamedType(vm, name.FullName, throws);
+            }
+            return type;
+        }
+
+        private static TypeReference? ResolveNamedPackageType(ManagedVm vm, ModuleDefinition caller, string path, AssemblyName? scope,
+            TypeLookupScope lookupScope, bool ignoreCase, bool throws)
+        {
+            if (lookupScope == TypeLookupScope.Module && scope == null) return LookupImageType(vm, caller, path, ignoreCase, moduleOnly: true);
             var assembly = scope == null ? caller.Assembly : ReflectionImage(vm, scope);
             if (assembly != null)
             {
@@ -233,13 +281,19 @@ namespace WindEngine.Mod.DotNet
             {
                 if (throws)
                 {
-                    throw new FileNotFoundException(scope.FullName);
+                    throw MissingNamedAssembly(scope);
                 }
 
                 return null;
             }
             if (scope == null && FrameworkTypeDefinition(caller.TypeSystem.Object)?.Module.Assembly is { } core &&
                 LookupAssemblyType(vm, core, path, ignoreCase) is { } systemType) return systemType;
+            if (string.Equals(path, BigIntegerName, ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            {
+                // This type is outside CoreLib. Caller and assembly-qualified lookups
+                // must find its declaration or a real forwarder in the selected image.
+                return null;
+            }
             var platform = NamedPlatformType(caller, path, ignoreCase);
             if (platform != null && scope != null)
             {
@@ -287,6 +341,7 @@ namespace WindEngine.Mod.DotNet
             "System.Object", "System.String", "System.Boolean", "System.Char", "System.SByte", "System.Byte", "System.Int16",
             "System.UInt16", "System.Int32", "System.UInt32", "System.Int64", "System.UInt64", "System.Single", "System.Double",
             "System.IntPtr", "System.UIntPtr", "System.Void", "System.Guid", "System.Decimal", "System.TimeSpan", "System.DateTime", "System.DateTimeOffset",
+            "System.Half", "System.Int128", "System.UInt128",
             "System.Array", "System.ValueType", "System.Enum", "System.Attribute", "System.Type", "System.AppDomain", "System.Exception",
             "System.IDisposable", "System.IComparable", "System.IComparable`1", "System.IEquatable`1", "System.Nullable`1",
             "System.Collections.Generic.List`1", "System.Collections.Generic.Dictionary`2", "System.Collections.Generic.HashSet`1",
@@ -297,6 +352,10 @@ namespace WindEngine.Mod.DotNet
         private static TypeReference? NamedPlatformType(ModuleDefinition module, string path, bool ignoreCase)
         {
             var comparison = ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (string.Equals(path, BigIntegerName, comparison))
+            {
+                return BigIntegerType;
+            }
             var name = Array.Find(PlatformNames, n => string.Equals(n, path, comparison));
             var ts = module.TypeSystem;
             if (name == null)
@@ -341,7 +400,8 @@ namespace WindEngine.Mod.DotNet
 
             int dot = name.LastIndexOf('.');
             var type = new TypeReference(name[..dot], name[(dot + 1)..], module, ts.CoreLibrary,
-                name is "System.Guid" or "System.Decimal" or "System.DateTime" or "System.DateTimeOffset" or "System.TimeSpan" or "System.Nullable`1");
+                name is "System.Guid" or "System.Decimal" or "System.DateTime" or "System.DateTimeOffset" or "System.TimeSpan" or
+                    "System.Half" or "System.Int128" or "System.UInt128" or "System.Nullable`1");
             int arity = name.EndsWith("`1", StringComparison.Ordinal) ? 1 : name.EndsWith("`2", StringComparison.Ordinal) ? 2 : 0;
             for (int i = 0; i < arity; i++)
             {
@@ -358,7 +418,7 @@ namespace WindEngine.Mod.DotNet
             {
                 root = ((TypeSpecification)root).ElementType;
             }
-            if (root is GenericParameter || root is GenericInstanceType && IsOpen(vm, root))
+            if (root is GenericParameter or FunctionPointerType || root is GenericInstanceType && IsOpen(vm, root))
             {
                 return null;
             }

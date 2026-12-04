@@ -97,7 +97,8 @@ namespace WindEngine.Mod.DotNet
                     {
                         throw new ArrayTypeMismatchException();
                     }
-                    storage.SetValue(vm.ConvertValue(vm.PublishString(value), element, GenericContext.Empty), index);
+                    var converted = vm.ConvertValue(vm.PublishString(value), element, GenericContext.Empty);
+                    storage.SetValue(element.IsValueType ? vm.Copy(converted) : converted, index);
                 }
                 else
                 {

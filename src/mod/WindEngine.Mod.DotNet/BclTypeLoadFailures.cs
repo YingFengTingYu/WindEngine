@@ -10,6 +10,7 @@ namespace WindEngine.Mod.DotNet
     internal sealed partial class ManagedVm
     {
         internal readonly ConditionalWeakTable<ReflectionTypeLoadException, ManagedBcl.TypeLoadFailure> TypeLoadFailures = new();
+        internal readonly ConditionalWeakTable<TypeLoadException, string> MissingTypeNames = new();
     }
 
     internal static partial class ManagedBcl

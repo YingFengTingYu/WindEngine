@@ -3,7 +3,7 @@ using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
-using System.Runtime.InteropServices;
+using System.Resources;
 using System.Security.Cryptography;
 using AssemblyDefinition = Mono.Cecil.AssemblyDefinition;
 using AssemblyNameReference = Mono.Cecil.AssemblyNameReference;
@@ -67,6 +67,8 @@ namespace WindEngine.Mod.DotNet
             ResourceModule? Module = null);
         private readonly Dictionary<(AssemblyDefinition Assembly, string Name), Resource> resources = [];
         private readonly Dictionary<AssemblyDefinition, IReadOnlyList<AssemblyModule>> mixedAssemblyModules = [];
+        private readonly Dictionary<(ModPackage Package, string Path), AssemblyDefinition> resourceSatellites = [];
+        private readonly Dictionary<AssemblyDefinition, ModPackage> resourcePackages = [];
 
         internal IReadOnlyList<AssemblyModule>? MixedAssemblyModules(AssemblyDefinition assembly) =>
             mixedAssemblyModules.GetValueOrDefault(assembly);
@@ -109,6 +111,7 @@ namespace WindEngine.Mod.DotNet
         private void ReadResources(PEReader pe, MetadataReader reader, AssemblyDefinition owner, ModPackage package,
             string path, ReadOnlyMemory<byte> image)
         {
+            resourcePackages.Add(owner, package);
             var resourceModules = ReadResourceModules(reader, owner, package, path);
             foreach (var handle in reader.ManifestResources)
             {
@@ -149,6 +152,48 @@ namespace WindEngine.Mod.DotNet
                     throw new BadImageFormatException($"Duplicate manifest resource '{name}'.");
                 }
             }
+        }
+
+        private static bool IsResourceSatellite(MetadataReader reader, string path)
+        {
+            const string suffix = ".resources.dll";
+            int slash = path.LastIndexOf('/');
+            if (slash < 0 || !path.EndsWith(suffix, StringComparison.Ordinal) || reader.AssemblyFiles.Count != 0 ||
+                reader.ExportedTypes.Count != 0 || reader.TypeDefinitions.Count != 1)
+            {
+                return false;
+            }
+
+            var definition = reader.GetAssemblyDefinition();
+            string name = reader.GetString(definition.Name);
+            string culture = reader.GetString(definition.Culture);
+            int cultureStart = path.LastIndexOf('/', slash - 1) + 1;
+            var module = reader.GetTypeDefinition(reader.TypeDefinitions.Single());
+            return culture.Length != 0 && path.AsSpan(cultureStart, slash - cultureStart).SequenceEqual(culture) &&
+                path[(slash + 1)..] == name + ".dll" && reader.GetString(module.Name) == "<Module>" &&
+                module.GetFields().Count == 0 && module.GetMethods().Count == 0;
+        }
+
+        private AssemblyDefinition? FindResourceSatellite(string name, Func<AssemblyDefinition, bool> matches, AssemblyDefinition? requester)
+        {
+            if (!name.EndsWith(".resources", StringComparison.OrdinalIgnoreCase)) return null;
+            ModPackage? preferred = requester == null ? null : resourcePackages.GetValueOrDefault(requester);
+            AssemblyDefinition? global = null;
+            AssemblyDefinition? local = null;
+            bool ambiguousGlobal = false;
+            bool ambiguousLocal = false;
+            foreach (var (key, candidate) in resourceSatellites)
+            {
+                if (!string.Equals(candidate.Name.Name, name, StringComparison.OrdinalIgnoreCase) || !matches(candidate)) continue;
+                ambiguousGlobal |= global != null;
+                global = candidate;
+                if (ReferenceEquals(key.Package, preferred))
+                {
+                    ambiguousLocal |= local != null;
+                    local = candidate;
+                }
+            }
+            return local != null ? (ambiguousLocal ? null : local) : ambiguousGlobal ? null : global;
         }
 
         private Dictionary<AssemblyFileHandle, ResourceModule>? ReadResourceModules(MetadataReader reader, AssemblyDefinition owner,
@@ -195,7 +240,7 @@ namespace WindEngine.Mod.DotNet
                     throw new FileLoadException($"Cyclic manifest resource '{name}'.");
                 }
 
-                owner = Resolve(resource.ForwardedTo);
+                owner = Resolve(resource.ForwardedTo, owner);
             }
             return null;
         }
@@ -229,9 +274,42 @@ namespace WindEngine.Mod.DotNet
             }
 
             var data = found.Value.Embedded ?? found.Value.Module?.Read() ?? found.Value.File!.Read();
-            return MemoryMarshal.TryGetArray(data, out var segment)
-                ? new MemoryStream(segment.Array!, segment.Offset, segment.Count, writable: false, publiclyVisible: false)
-                : new MemoryStream(data.ToArray(), writable: false);
+            return OpenImageStream(data);
+        }
+
+        internal MemoryStream? OpenResourceSet(AssemblyDefinition owner, string name, string culture, Version satelliteVersion,
+            out bool satelliteFound)
+        {
+            satelliteFound = false;
+            if (culture.Length != 0)
+            {
+                // Look only beside the owning manifest, in its own package.
+                if (!resourcePackages.TryGetValue(owner, out var package)) return null;
+                var ownerPath = images[owner.MainModule].Path;
+                string path = ownerPath[..(ownerPath.LastIndexOf('/') + 1)] + culture + "/" + owner.Name.Name + ".resources.dll";
+                if (!resourceSatellites.TryGetValue((package, path), out var satellite) || satellite.Name.Version != satelliteVersion ||
+                    !satellite.Name.PublicKey.AsSpan().SequenceEqual(owner.Name.PublicKey)) return null;
+                satelliteFound = true;
+                owner = satellite;
+            }
+
+            string? actualName = FindResourceSetName(resources.Keys.Where(key => key.Assembly == owner).Select(key => key.Name),
+                name, resources.ContainsKey((owner, name)));
+            return actualName == null ? null : OpenResource(owner, actualName);
+        }
+
+        private static string? FindResourceSetName(IEnumerable<string> names, string name, bool exact)
+        {
+            if (exact) return name;
+
+            string? matched = null;
+            foreach (string candidate in names)
+            {
+                if (!string.Equals(candidate, name, StringComparison.InvariantCultureIgnoreCase)) continue;
+                if (matched != null) throw new MissingManifestResourceException($"Multiple manifest resources match '{name}'.");
+                matched = candidate;
+            }
+            return matched;
         }
     }
 }

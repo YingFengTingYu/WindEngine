@@ -121,6 +121,10 @@ namespace WindEngine.Mod.DotNet
 
             var name = type.GetElementType().FullName;
             TypeReference Parent(string fullName, params TypeReference[] args) => FrameworkType(type, fullName, args);
+            if (ManagedBcl.ArrayPoolFrameworkBase(type) is { } poolBase)
+            {
+                yield return poolBase;
+            }
             if (ManagedBcl.IsTaskAwaiterType(name))
             {
                 yield return Parent(ManagedBcl.CriticalNotifyCompletionName);
@@ -170,6 +174,22 @@ namespace WindEngine.Mod.DotNet
                     case Collections + "Queue`1" or Collections + "Stack`1":
                         yield return Parent(Collections + "IReadOnlyCollection`1", element);
                         yield return Parent("System.Collections.ICollection");
+                        break;
+                    case Collections + "LinkedList`1":
+                        yield return Parent(Collections + "ICollection`1", element);
+                        yield return Parent(Collections + "IReadOnlyCollection`1", element);
+                        yield return Parent("System.Collections.ICollection");
+                        yield return Parent("System.Runtime.Serialization.ISerializable");
+                        yield return Parent("System.Runtime.Serialization.IDeserializationCallback");
+                        break;
+                    case Collections + "LinkedList`1/Enumerator":
+                        yield return Parent(Collections + "IEnumerator`1", element);
+                        yield return Parent("System.Runtime.Serialization.ISerializable");
+                        yield return Parent("System.Runtime.Serialization.IDeserializationCallback");
+                        break;
+                    case "System.SZGenericArrayEnumerator`1":
+                        yield return Parent(Collections + "IEnumerator`1", element);
+                        yield return Parent("System.SZGenericArrayEnumeratorBase");
                         break;
                     case Collections + "PriorityQueue`2/UnorderedItemsCollection" when g.GenericArguments.Count == 2:
                         yield return Parent(Collections + "IReadOnlyCollection`1", Parent("System.ValueTuple`2", element, g.GenericArguments[1]));
@@ -241,6 +261,9 @@ namespace WindEngine.Mod.DotNet
             {
                 case "System.RuntimeType": yield return Parent("System.Reflection.TypeInfo"); break;
                 case "System.DefaultBinder": yield return Parent("System.Reflection.Binder"); break;
+                case "System.Reflection.RuntimeMethodBody": yield return Parent("System.Reflection.MethodBody"); break;
+                case "System.Reflection.RuntimeLocalVariableInfo": yield return Parent("System.Reflection.LocalVariableInfo"); break;
+                case "System.Reflection.RuntimeExceptionHandlingClause": yield return Parent("System.Reflection.ExceptionHandlingClause"); break;
                 case "System.Reflection.TypeInfo":
                     yield return Parent("System.Type");
                     yield return Parent("System.Reflection.IReflectableType");
@@ -274,19 +297,22 @@ namespace WindEngine.Mod.DotNet
                 case "System.EntryPointNotFoundException": yield return Parent("System.TypeLoadException"); break;
                 case "System.Globalization.CultureNotFoundException": yield return Parent("System.ArgumentException"); break;
                 case "System.ArgumentException" or "System.InvalidCastException" or "System.ArrayTypeMismatchException"
+                    or "System.AccessViolationException" or "System.Runtime.InteropServices.InvalidOleVariantTypeException"
                     or "System.FormatException" or "System.NullReferenceException" or "System.InvalidOperationException"
                     or "System.RankException" or "System.ArithmeticException" or "System.IndexOutOfRangeException"
                     or "System.MemberAccessException" or "System.TypeLoadException" or "System.NotSupportedException"
                     or "System.NotImplementedException" or "System.Reflection.AmbiguousMatchException" or "System.Reflection.ReflectionTypeLoadException"
                     or "System.IO.IOException" or "System.UnauthorizedAccessException" or "System.Reflection.TargetParameterCountException" or Collections + "KeyNotFoundException":
                     yield return Parent("System.SystemException"); break;
-                case "System.Reflection.TargetInvocationException": yield return Parent("System.ApplicationException"); break;
+                case "System.Reflection.TargetInvocationException" or "System.Reflection.InvalidFilterCriteriaException":
+                    yield return Parent("System.ApplicationException"); break;
+                case "System.Diagnostics.UnreachableException": yield return Parent("System.Exception"); break;
                 case "System.Reflection.MethodInfo" or "System.Reflection.ConstructorInfo":
                     yield return Parent("System.Reflection.MethodBase"); break;
                 case "System.Type" or "System.Reflection.MethodBase" or "System.Reflection.FieldInfo" or "System.Reflection.PropertyInfo":
                     yield return Parent("System.Reflection.MemberInfo"); break;
                 case "System.MulticastDelegate": yield return Parent("System.Delegate"); break;
-                case "System.AssemblyLoadEventHandler": yield return Parent("System.MulticastDelegate"); break;
+                case "System.AssemblyLoadEventHandler" or ManagedBcl.TypeFilterName: yield return Parent("System.MulticastDelegate"); break;
                 case "System.Delegate": yield return Parent("System.ICloneable"); break;
                 case "System.Array":
                     yield return Parent("System.Collections.IList");
@@ -316,6 +342,15 @@ namespace WindEngine.Mod.DotNet
                 yield return Parent("System.ValueType");
             }
 
+            if (ManagedBcl.IsWideNumericType(type) && ScalarInterfaces(type) is { } wideInterfaces)
+            {
+                foreach (var contract in wideInterfaces)
+                {
+                    yield return contract;
+                }
+                yield break;
+            }
+
             if (type.IsPrimitive || name is "System.String" or "System.Decimal" or "System.Guid" or "System.TimeSpan" or "System.DateTime" or "System.DateTimeOffset")
             {
                 yield return Parent("System.IComparable");
@@ -331,6 +366,12 @@ namespace WindEngine.Mod.DotNet
 
     internal static partial class ManagedBcl
     {
+        internal static bool IsNumericInterface(TypeReference type) =>
+            type is GenericInstanceType contract && contract.GenericArguments.Count > 0 && ScalarPlatformType(contract) &&
+            (contract.Namespace == "System.Numerics" ||
+             contract.ElementType.FullName is "System.IParsable`1" or "System.ISpanParsable`1" or "System.IUtf8SpanParsable`1") &&
+            FrameworkInterfaceDefinition(contract) != null;
+
         internal static bool IsVariantInstance(ManagedVm vm, object value, TypeReference expected)
         {
             if (value is GuestChannelEnumeration enumeration && vm.IsGuestAssignable(enumeration.EnumeratorType, expected))
@@ -340,6 +381,11 @@ namespace WindEngine.Mod.DotNet
             if (value is IFrameworkValue model)
             {
                 return vm.IsGuestAssignable(model.Type, expected);
+            }
+            if ((IsNumericInterface(expected) || value is System.Numerics.BigInteger || value is (Half or Int128 or UInt128) &&
+                ManagedVm.KnownInterfaceName(OpenName(expected))) && RuntimeTypeOf(vm, expected.Module, value) is { } scalar)
+            {
+                return vm.IsGuestAssignable(scalar, expected);
             }
 
             return value is string && vm.IsGuestAssignable(expected.Module.TypeSystem.String, expected);

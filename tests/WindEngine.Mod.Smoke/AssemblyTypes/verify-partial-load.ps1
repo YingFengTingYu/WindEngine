@@ -21,7 +21,7 @@ if (!$Runner) {
 $runnerPath = (Resolve-Path -LiteralPath $Runner).Path
 $guest = Join-Path $sdk 'bin/AssemblyTypes/release/AssemblyTypes.dll'
 $resources = @('--resource', 'PartiallyLoadableRules.dll', '--resource', 'PrivateLoadFailures.dll', '--resource', 'TypeEnumerationDependency.dll')
-$cases = 'PartialFailure', 'PrivateFailures', 'LoadDependency'
+$cases = 'PartialFailure', 'PrivateFailures', 'LoadDependency', 'FilterMissingDependency', 'FilterWithDependency'
 Push-Location $files
 try {
     foreach ($case in $cases) {

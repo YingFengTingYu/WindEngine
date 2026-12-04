@@ -86,34 +86,30 @@ namespace WindEngine.Mod.DotNet
         private static bool CustomModifiers(ManagedVm vm, MethodReference site, object? target, out object? result)
         {
             result = null;
-            if (site.Name is not ("GetRequiredCustomModifiers" or "GetOptionalCustomModifiers"))
+            if (site.Name is not ("GetRequiredCustomModifiers" or "GetOptionalCustomModifiers" or "GetModifiedFieldType" or
+                    "GetModifiedPropertyType" or "GetModifiedParameterType") || !site.HasThis || site.Parameters.Count != 0 || !ValidScalarSignature(site))
             {
                 return false;
             }
 
-            TypeReference? signature = target switch
+            (TypeReference Raw, GenericContext Context, string Getter)? source = (target, site.DeclaringType.FullName) switch
             {
-                BclField f => f.Metadata.FieldType,
-                BclProperty p => p.Metadata.PropertyType,
-                BclParameter p => p.Parameter?.ParameterType ?? p.Method.Metadata.ReturnType,
+                (BclField f, "System.Reflection.FieldInfo") => (f.Metadata.FieldType, GenericContext.For(f.DeclaringType), "GetModifiedFieldType"),
+                (BclProperty p, "System.Reflection.PropertyInfo") => (p.Metadata.PropertyType, GenericContext.For(p.DeclaringType), "GetModifiedPropertyType"),
+                (BclParameter p, "System.Reflection.ParameterInfo") => (p.Parameter?.ParameterType ?? p.Method.Metadata.ReturnType,
+                    GenericContext.For(p.Method.DeclaringType) with { Methods = p.Method.MethodArguments ?? [] }, "GetModifiedParameterType"),
                 _ => null
             };
-            if (signature == null)
+            if (source is not { } member) return false;
+            if (site.Name == member.Getter && CapabilityType(site.ReturnType, "System.Type"))
             {
-                return false;
+                result = ModifiedType(vm, member.Raw, member.Context);
+                return true;
             }
-
-            var modifiers = new List<TypeReference>();
-            while (signature is IModifierType modifier)
-            {
-                if ((signature is RequiredModifierType) == (site.Name == "GetRequiredCustomModifiers"))
-                {
-                    modifiers.Add(modifier.ModifierType);
-                }
-
-                signature = modifier.ElementType;
-            }
-            result = TypeArray(vm, site, modifiers);
+            if (site.Name is not ("GetRequiredCustomModifiers" or "GetOptionalCustomModifiers") ||
+                site.ReturnType is not ArrayType { IsVector: true } array || !CapabilityType(array.ElementType, "System.Type")) return false;
+            result = TypeArray(vm, array.ElementType, SignatureModifiers(vm, member.Raw, member.Context,
+                site.Name == "GetRequiredCustomModifiers"), shareEmpty: false);
             return true;
         }
 

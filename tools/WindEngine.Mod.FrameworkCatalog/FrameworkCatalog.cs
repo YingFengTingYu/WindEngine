@@ -1,4 +1,5 @@
 using Mono.Cecil;
+using Mono.Cecil.Cil;
 
 // The resolver is scoped to the pinned runtime pack. Its assemblies are treated as metadata inputs.
 sealed class FrameworkCatalog : IAssemblyResolver
@@ -33,6 +34,16 @@ sealed class FrameworkCatalog : IAssemblyResolver
                 image.Declare(type);
             }
             image.Write(writer);
+        }
+        var module = assemblies["System.Private.CoreLib"].MainModule.GetType("System.Reflection.Module");
+        var initializer = module.Methods.Single(method => method.IsConstructor && method.IsStatic).Body.Instructions;
+        foreach (var field in new[] { "FilterTypeName", "FilterTypeNameIgnoreCase" })
+        {
+            var store = initializer.Single(i => i.OpCode.Code == Code.Stsfld && i.Operand is FieldReference f && f.Name == field);
+            if (store.Previous is not { OpCode.Code: Code.Newobj, Operand: MethodReference { DeclaringType.FullName: "System.Reflection.TypeFilter" },
+                Previous: { OpCode.Code: Code.Ldftn, Operand: MethodDefinition target, Previous.OpCode.Code: Code.Ldsfld } })
+                throw new InvalidDataException($"Unrecognized Module.{field} initializer.");
+            writer.Write(target.MetadataToken.ToInt32());
         }
     }
 

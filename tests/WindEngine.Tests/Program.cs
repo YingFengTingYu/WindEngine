@@ -23,6 +23,7 @@ Run("Shared tap, double tap, hold, flick and two-contact pinch", EngineCompletio
 Run("Touch gestures survive mouse cancellation between Android contact edges", EngineCompletionTests.TouchAfterMouseCancel);
 Run("Native Markdown layout, drawing and delegated link activation", UiMarkdownTests.Reader);
 Run("Read-only progress range, orientation and native fill", UiBasicControlTests.ProgressBar);
+Run("Separator measurement, centered stroke and hit testing", UiBasicControlTests.Separator);
 Run("Input skips detached, hidden and disabled focus targets", UiFocusTests.InvalidFocus);
 Run("Safe-area updates move layout and hit targets and restore the whole window", HostFeatureTests.SafeArea);
 Run("Cocos plist imports and binary definitions", CocosParticleTests.Import);

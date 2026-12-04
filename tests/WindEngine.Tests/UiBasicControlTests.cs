@@ -31,6 +31,28 @@ internal static class UiBasicControlTests
         Check(progress.Value == 5 && frame.Pixel(3, 17) == track.ToInt(), "Empty range draws only its track.");
     }
 
+    internal static void Separator()
+    {
+        var separator = new UiSeparatorNode { Thickness = 2, LineColor = Color.White };
+        separator.Measure(new(24, 20));
+        Check(separator.DesiredSize.Width == 24 && separator.DesiredSize.Height == 2, "Horizontal separator measure.");
+        separator.Arrange(new(4, 4, 16, 8));
+        using var frame = new ControlFrame();
+        frame.Draw(separator);
+        Check(frame.Pixel(4, 7) == Color.White.ToInt() && frame.Pixel(19, 8) == Color.White.ToInt() &&
+            frame.Pixel(4, 6) == Color.Black.ToInt() && frame.Pixel(20, 7) == Color.Black.ToInt(), "Center the line inside its slot.");
+        separator.Orientation = UiOrientation.Vertical;
+        separator.Measure(new(24, 20));
+        Check(separator.DesiredSize.Width == 2 && separator.DesiredSize.Height == 20, "Vertical separator measure.");
+        separator.Thickness = 100;
+        frame.Draw(separator);
+        Check(frame.Pixel(4, 4) == Color.White.ToInt() && frame.Pixel(3, 4) == Color.Black.ToInt() &&
+            frame.Pixel(20, 4) == Color.Black.ToInt(), "Clamp an oversized line to the slot.");
+        separator.Thickness = 0;
+        frame.Draw(separator);
+        Check(frame.Pixel(12, 7) == Color.Black.ToInt() && separator.HitTest(new(12, 7)) == null, "Zero thickness and input pass-through.");
+    }
+
     private static void Check(bool ok, string message)
     {
         if (!ok) throw new InvalidOperationException(message);

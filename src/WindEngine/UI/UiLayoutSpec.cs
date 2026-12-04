@@ -230,7 +230,7 @@ namespace WindEngine.UI
             return y + Offset.Y;
         }
 
-        private static float ClampSize(float size, float? minimum, float? maximum)
+        internal static float ClampSize(float size, float? minimum, float? maximum)
         {
             float result = Math.Max(0f, size);
             if (minimum.HasValue)

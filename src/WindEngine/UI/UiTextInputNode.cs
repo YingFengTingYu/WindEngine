@@ -23,6 +23,8 @@ namespace WindEngine.UI
         public TextCaret Caret => caret;
         public TextCaret SelectionAnchor => anchor;
         private string text = string.Empty;
+        private string boundaryText;
+        private int[] graphemeStarts;
         private Color textColor = Color.White;
         private float textOffsetX;
         private int lastBackspaceCharUpdate = -1;
@@ -193,7 +195,7 @@ namespace WindEngine.UI
                 redo.Clear();
                 if (Text.Length > this.maxLength)
                 {
-                    SetText(TextInputState.TruncateUtf16(Text, this.maxLength), true);
+                    SetText(Text, true);
                 }
             }
         }
@@ -224,7 +226,7 @@ namespace WindEngine.UI
             string newValue = Multiline ? NormalizeInput(value) : value ?? string.Empty;
             if (newValue.Length > MaxLength)
             {
-                newValue = TextInputState.TruncateUtf16(newValue, MaxLength);
+                newValue = TruncateInput(newValue, MaxLength);
             }
 
             if (this.text == newValue)
@@ -236,8 +238,7 @@ namespace WindEngine.UI
             redo.Clear();
             this.text = newValue;
             ClearComposition(false);
-            CursorIndex = ClampCursor(CursorIndex);
-            this.selectionStart = ClampCursor(this.selectionStart);
+            (this.selectionStart, CursorIndex) = ClampSelection(selectionStart, CursorIndex);
             InvalidateVisual();
             if (notify)
             {
@@ -260,8 +261,9 @@ namespace WindEngine.UI
 
         private void SetVisualSelection(TextCaret start, TextCaret end, int row)
         {
-            start = start with { Offset = ClampCursor(start.Offset) };
-            end = end with { Offset = ClampCursor(end.Offset) };
+            var (from, to) = ClampSelection(start.Offset, end.Offset);
+            start = start with { Offset = from };
+            end = end with { Offset = to };
             preferredX = null;
             if (anchor == start && caret == end && preferredLine == row) return;
             preferredLine = row;
@@ -294,9 +296,14 @@ namespace WindEngine.UI
             int replacementStart = TextInputState.NormalizeUtf16Index(Text, Math.Min(edit.ReplacementStart, edit.ReplacementEnd));
             int replacementEnd = TextInputState.NormalizeUtf16Index(Text, Math.Max(edit.ReplacementStart, edit.ReplacementEnd));
             replacementEnd = Math.Max(replacementStart, replacementEnd);
+            int requestedStart = replacementStart, requestedEnd = replacementEnd;
+            // Native editors send minimal UTF-16 diffs (including replacements of individual
+            // marks). A plain deletion, like Backspace, removes whole committed graphemes.
+            if (edit.Text.Length == 0 && replacementStart < replacementEnd)
+                (replacementStart, replacementEnd) = ClampSelection(replacementStart, replacementEnd);
             string requestedText = NormalizeInput(edit.Text);
             int allowedLength = Math.Max(0, MaxLength - (Text.Length - (replacementEnd - replacementStart)));
-            string replacementText = TextInputState.TruncateUtf16(requestedText, allowedLength);
+            string replacementText = TruncateInput(requestedText, allowedLength);
             string newText = Text.Remove(replacementStart, replacementEnd - replacementStart).Insert(replacementStart, replacementText);
             bool changed = newText != Text;
             if (changed) RememberEdit();
@@ -304,13 +311,17 @@ namespace WindEngine.UI
             ClearComposition(false);
             int MapSelection(int index)
             {
+                if (requestedStart != replacementStart || requestedEnd != replacementEnd)
+                {
+                    int extra = requestedStart - replacementStart + replacementEnd - requestedEnd;
+                    return index < replacementStart ? index : Math.Max(replacementStart, index - extra);
+                }
                 int offset = index - replacementStart;
                 if (Multiline && offset > 0 && offset < edit.Text.Length && edit.Text.Contains('\r'))
-                    return ClampCursor(replacementStart + Math.Min(replacementText.Length, NormalizeInput(edit.Text[..offset]).Length));
-                return ClampCursor(TextInputState.RemapReplacementIndex(index, replacementStart, edit.Text.Length, replacementText.Length));
+                    return replacementStart + Math.Min(replacementText.Length, NormalizeInput(edit.Text[..offset]).Length);
+                return TextInputState.RemapReplacementIndex(index, replacementStart, edit.Text.Length, replacementText.Length);
             }
-            this.selectionStart = MapSelection(edit.SelectionAnchor);
-            CursorIndex = MapSelection(edit.SelectionCaret);
+            (this.selectionStart, CursorIndex) = ClampSelection(MapSelection(edit.SelectionAnchor), MapSelection(edit.SelectionCaret));
             InvalidateVisual();
             if (changed)
             {
@@ -679,7 +690,7 @@ namespace WindEngine.UI
                 return;
             }
 
-            string insertText = TextInputState.TruncateUtf16(value, allowedCount);
+            string insertText = TruncateInput(value, allowedCount);
             if (insertText.Length == 0)
             {
                 return;
@@ -693,7 +704,7 @@ namespace WindEngine.UI
             }
 
             this.text = Text.Insert(insertIndex, insertText);
-            anchor = caret = new(insertIndex + insertText.Length, TextAffinity.Upstream);
+            anchor = caret = new(ClampCursor(insertIndex + insertText.Length), TextAffinity.Upstream);
             ClearComposition(false);
             InvalidateVisual();
             if (PasswordChar == '\0') NotifyAccessibilityChanged();
@@ -716,7 +727,7 @@ namespace WindEngine.UI
             int previousIndex = GetPreviousTextElementIndex(Text, CursorIndex);
             RememberEdit();
             this.text = Text.Remove(previousIndex, CursorIndex - previousIndex);
-            CursorIndex = previousIndex;
+            CursorIndex = ClampCursor(previousIndex);
             this.selectionStart = CursorIndex;
             ClearComposition(false);
             InvalidateVisual();
@@ -740,6 +751,7 @@ namespace WindEngine.UI
             int nextIndex = GetNextTextElementIndex(Text, CursorIndex);
             RememberEdit();
             this.text = Text.Remove(CursorIndex, nextIndex - CursorIndex);
+            this.selectionStart = CursorIndex = ClampCursor(CursorIndex);
             ClearComposition(false);
             InvalidateVisual();
             if (PasswordChar == '\0') NotifyAccessibilityChanged();
@@ -758,8 +770,7 @@ namespace WindEngine.UI
             int length = Math.Abs(CursorIndex - this.selectionStart);
             RememberEdit();
             this.text = Text.Remove(start, length);
-            CursorIndex = start;
-            this.selectionStart = start;
+            this.selectionStart = CursorIndex = ClampCursor(start);
             ClearComposition(false);
             InvalidateVisual();
             if (PasswordChar == '\0') NotifyAccessibilityChanged();
@@ -997,9 +1008,30 @@ namespace WindEngine.UI
             return new UiSize(220f, textHeight * (Multiline ? 4 : 1) + Padding.Vertical);
         }
 
-        private int ClampCursor(int cursorIndex)
+        private (int Start, int End) ClampSelection(int start, int end) =>
+            (ClampCursor(start, forward: start >= end), ClampCursor(end, forward: end >= start));
+
+        private int ClampCursor(int cursorIndex, bool forward = true)
         {
-            return TextInputState.NormalizeUtf16Index(Text, cursorIndex);
+            if (cursorIndex <= 0) return 0;
+            if (cursorIndex >= Text.Length) return Text.Length;
+            if (!ReferenceEquals(boundaryText, Text))
+            {
+                graphemeStarts = UnicodeBreaks.Starts(Text);
+                boundaryText = Text;
+            }
+            int found = Array.BinarySearch(graphemeStarts, cursorIndex);
+            if (found >= 0) return cursorIndex;
+            int next = ~found;
+            return forward ? (next < graphemeStarts.Length ? graphemeStarts[next] : Text.Length) : graphemeStarts[next - 1];
+        }
+
+        private static string TruncateInput(string value, int limit)
+        {
+            if (value.Length <= limit) return value;
+            foreach (var (start, length) in UnicodeBreaks.Elements(value))
+                if (start + length > limit) return value[..start];
+            return value;
         }
 
         private static float Clamp(float value, float minimum, float maximum)

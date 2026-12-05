@@ -147,6 +147,25 @@ internal static class UiEditingTests
         foreach (bool multiline in new[] { false, true })
         {
             field.Multiline = multiline;
+            foreach (var (cluster, inside) in new[] { ("e\u0301", 1), ("👩‍💻", 2) })
+            {
+                field.Text = cluster + "X";
+                field.SetCursorIndex(inside);
+                Check(field.CursorIndex == cluster.Length, "An interior caret snaps past the complete grapheme.");
+                root.KeyDown(KeyCode.Back);
+                Check(field.Text == "X" && field.CursorIndex == 0, "Backspace cannot leave a mark or joiner behind.");
+                field.Text = cluster + "X";
+                field.SetSelection(inside, 0);
+                Check(field.SelectionStart == cluster.Length && field.CursorIndex == 0, "Reverse selections include the full grapheme.");
+                field.ApplyTextInputEdit(TextInputEdit.ReplaceRange(0, inside, "", 0, 0));
+                Check(field.Text == "X", "Native deletion covers the complete grapheme.");
+            }
+            field.Text = "👍🏻";
+            field.ApplyTextInputEdit(TextInputEdit.ReplaceRange(2, 4, "🏽", 4, 4));
+            Check(field.Text == "👍🏽" && field.CursorIndex == 4, "Minimal IME replacement diffs retain the base emoji.");
+            field.MaxLength = 2;
+            Check(field.Text.Length == 0, "A UTF-16 length limit cannot leave a partial emoji.");
+            field.MaxLength = int.MaxValue;
             field.Text = "AאבB";
             var map = font.GetTextHitMap(field.Text);
             var upstream = new TextCaret(1, TextAffinity.Upstream);

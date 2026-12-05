@@ -5,13 +5,14 @@ namespace WindEngine;
 internal sealed partial class StbFontRun
 {
     private sealed record Segment(int Level, int Face, string Script, List<ShapedGlyph> Glyphs);
-    internal StbTextLayout Shape(string text, int lineSpacing, bool cache, bool? rightToLeft = null)
+    internal StbTextLayout Shape(string text, int lineSpacing, bool cache, bool? rightToLeft = null, float advanceReduction = 0)
     {
         lock (data.SyncRoot)
         {
             ObjectDisposedException.ThrowIf(!IsValid, this);
             cache &= text.Length <= 4096;
-            if (cache && layouts.TryGetValue((text, lineSpacing, rightToLeft), out var existing)) return existing;
+            var key = (text, lineSpacing, rightToLeft, advanceReduction);
+            if (cache && layouts.TryGetValue(key, out var existing)) return existing;
             var output = new List<StbGlyphPosition>();
             var cells = new List<TextCell>();
             float width = 0, y = 0;
@@ -19,7 +20,7 @@ internal sealed partial class StbFontRun
             {
                 int end = start;
                 while (end < text.Length && !TextLineBreaker.IsHardBreak(text[end])) end++;
-                if (end > start) width = Math.Max(width, ShapeLine(text[start..end], start, y, output, cells, rightToLeft: rightToLeft));
+                if (end > start) width = Math.Max(width, ShapeLine(text[start..end], start, y, output, cells, rightToLeft: rightToLeft, advanceReduction: advanceReduction));
                 if (end == text.Length) break;
                 start = end + (text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? 2 : 1);
                 y += LineHeight + lineSpacing;
@@ -28,7 +29,7 @@ internal sealed partial class StbFontRun
             if (cache)
             {
                 if (layouts.Count >= 512) layouts.Clear();
-                layouts[(text, lineSpacing, rightToLeft)] = result;
+                layouts[key] = result;
             }
             return result;
         }
@@ -95,7 +96,7 @@ internal sealed partial class StbFontRun
         _ => null
     };
 
-    private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells, bool vertical = false, bool? rightToLeft = null)
+    private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells, bool vertical = false, bool? rightToLeft = null, float advanceReduction = 0)
     {
         if (line.Contains('\t'))
         {
@@ -107,13 +108,13 @@ internal sealed partial class StbFontRun
                 if (i > 0) x += Spacing;
                 if (line[run.Start] == '\t')
                 {
-                    float end = x + Font.TabAdvance(x, TabInterval);
+                    float end = x + Font.TabAdvance(x, TabInterval - 4 * advanceReduction);
                     cells.Add(new(offset + run.Start, offset + run.End, x, end, run.RightToLeft == true));
                     x = end;
                     continue;
                 }
                 int firstGlyph = output.Count, firstCell = cells.Count;
-                float width = ShapeLine(line[run.Start..run.End], offset + run.Start, y, output, cells, vertical, run.RightToLeft);
+                float width = ShapeLine(line[run.Start..run.End], offset + run.Start, y, output, cells, vertical, run.RightToLeft, advanceReduction);
                 for (int g = firstGlyph; g < output.Count; g++) output[g] = output[g] with { X = output[g].X + x };
                 for (int c = firstCell; c < cells.Count; c++) cells[c] = cells[c] with { Left = cells[c].Left + x, Right = cells[c].Right + x };
                 x += width;
@@ -219,18 +220,7 @@ internal sealed partial class StbFontRun
                 pen = right;
                 previous = glyph;
             }
-            foreach (var glyph in glyphs)
-            {
-                var root = glyph;
-                float x = root.X, dy = root.Y;
-                while (root.AttachedTo != null) { root = root.AttachedTo; x += root.X; dy += root.Y; }
-                float gx = origins[root] + x * scale, gy = y - dy * scale;
-                int before = output.Count;
-                if (!tables["COLR"].Empty && ColorGlyphPaint.Root(tables["COLR"], glyph.Id).Empty)
-                    foreach (var layer in tables.ColorLayers(glyph.Id))
-                        output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels), gx, gy, layer.Color, Source: glyph.Start));
-                if (before == output.Count) output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels), gx, gy, Source: glyph.Start));
-            }
+            int segmentCellStart = cells.Count;
             foreach (var (range, extent) in extents)
             {
                 string source = line[(range.Start - offset)..(range.End - offset)];
@@ -250,6 +240,21 @@ internal sealed partial class StbFontRun
                         stops?[visual] ?? extent.Left + unit * visual, stops?[visual + 1] ?? extent.Left + unit * (visual + 1), rtl));
                 }
             }
+            var shifts = advanceReduction == 0 ? null : AdjustAdvances(cells, segmentCellStart, advanceReduction, ref pen);
+            foreach (var glyph in glyphs)
+            {
+                var root = glyph;
+                float x = root.X, dy = root.Y;
+                while (root.AttachedTo != null) { root = root.AttachedTo; x += root.X; dy += root.Y; }
+                float gx = origins[root] + x * scale, gy = y - dy * scale;
+                // Attached marks follow their base; an RTL ligature starts at its visual left edge.
+                if (shifts != null) gx += shifts[rtl ? root.End - 1 : root.Start];
+                int before = output.Count;
+                if (!tables["COLR"].Empty && ColorGlyphPaint.Root(tables["COLR"], glyph.Id).Empty)
+                    foreach (var layer in tables.ColorLayers(glyph.Id))
+                        output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels), gx, gy, layer.Color, Source: glyph.Start));
+                if (before == output.Count) output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels), gx, gy, Source: glyph.Start));
+            }
         }
         if (line.Contains('\u00ad'))
         {
@@ -265,6 +270,29 @@ internal sealed partial class StbFontRun
             }
         }
         return pen;
+    }
+
+    private static Dictionary<int, float> AdjustAdvances(List<TextCell> cells, int start, float reduction, ref float pen)
+    {
+        // Substitutions can associate more than one glyph range with the same grapheme.
+        // Charge its UTF-16 units once, in visual order, retaining the glyph outlines.
+        var visual = cells.Skip(start).GroupBy(c => c.Start)
+            .Select(group => group.MaxBy(c => c.Right - c.Left)).OrderBy(c => c.Left).ToArray();
+        cells.RemoveRange(start, cells.Count - start);
+        var shifts = new Dictionary<int, float>(visual.Length);
+        float shift = 0;
+        for (int i = 0; i < visual.Length; i++)
+        {
+            var cell = visual[i];
+            shifts[cell.Start] = shifts[cell.End - 1] = shift;
+            float left = cell.Left + shift;
+            float next = i + 1 < visual.Length ? visual[i + 1].Left : pen;
+            float available = Math.Max(0, Math.Min(cell.Right, next) - cell.Left);
+            shift -= Math.Min(available, reduction * (cell.End - cell.Start));
+            cells.Add(cell with { Left = left, Right = cell.Right + shift });
+        }
+        pen += shift;
+        return shifts;
     }
 
     private static readonly string[] PositioningFeatures = ["dist", "abvm", "blwm", "curs", "mark", "mkmk"];

@@ -15,7 +15,7 @@ namespace WindEngine
         private readonly bool legacy;
         private bool invalidated;
         private readonly Dictionary<int, int> codepoints = new(128);
-        private readonly Dictionary<(string, int, bool?), StbTextLayout> layouts = new(32);
+        private readonly Dictionary<(string, int, bool?, float), StbTextLayout> layouts = new(32);
         internal string Language { get; }
         internal FontFeatureSettings Features { get; }
         internal FontFallbackChain Fallbacks { get; }

@@ -131,6 +131,41 @@ internal static class TextLayoutTests
         Check(font.LayoutText("ABC", 0, false, 1, trimming: TextTrimming.Ellipsis).Lines[0].Text.Length == 0, "No room even for ellipsis.");
         var justified = font.LayoutText("中文标题标题", width + 3, alignment: TextAlignment.Justify);
         Check(justified.Lines[0].Fragments.Count > 1 && justified.Lines[0].Width == width + 3 && justified.Lines[^1].Fragments.Count == 1, "Justify only soft lines.");
+        foreach (float scale in new[] { 1f, 1.5f })
+        {
+            font.ScaleX = scale;
+            font.CharacterOffsetMagic = 0;
+            float normal = font.MeasureTextWidth("Hello");
+            float secondOrigin = font.GetTextHitMap("HH").Cells[1].Left;
+            foreach (int offset in new[] { 2, -2 })
+            {
+                font.CharacterOffsetMagic = offset;
+                float expected = normal - 5 * offset;
+                Check(Math.Abs(font.MeasureTextWidth("Hello") - expected) < .01f &&
+                    Math.Abs(font.GetTextHitMap("Hello").CaretX(5) - expected) < .01f &&
+                    Math.Abs(font.MeasureTextWidth("H\nHello\nH") - expected) < .01f,
+                    "Tracking applies once per UTF-16 unit on each line at the active scale.");
+                foreach (string sample in new[] { "fi", "אב", "A👩‍💻", "e\u0301", "لَا", "H\tH", "co\u00adoperate" })
+                {
+                    var cells = font.GetTextHitMap(sample).Cells;
+                    Check(cells.All(c => c.Right >= c.Left) && Math.Abs(cells.Max(c => c.Right) - font.LayoutText(sample).Width) < .02f,
+                        "Adjusted grapheme advances and hit geometry diverged for " + sample);
+                }
+                g.Clear(Color.Transparent);
+                g.SetColor(Color.White);
+                g.DrawStringF("HH", 5, 44);
+                var adjusted = pixels.Bits.ToArray();
+                g.Clear(Color.Transparent);
+                g.DrawStringF("H", 5, 44);
+                g.DrawStringF("H", 5 + secondOrigin - offset, 44);
+                Check(adjusted.SequenceEqual(pixels.Bits), "Glyph ink follows the same adjusted origins as hit testing.");
+            }
+        }
+        font.ScaleX = 1;
+        font.CharacterOffsetMagic = 1000;
+        Check(font.MeasureTextWidth("Hello") == 0 && font.GetTextHitMap("Hello").Cells.All(c => c.Right >= c.Left),
+            "Extreme tracking cannot reverse caret cells.");
+        font.CharacterOffsetMagic = 0;
         g.PrepareForReuse();
     }
 }

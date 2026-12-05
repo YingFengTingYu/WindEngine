@@ -175,7 +175,7 @@ namespace WindEngine
         }
 
         internal int LayoutVersion { get; private set; }
-        public override int MetricsVersion => LayoutVersion;
+        public override int MetricsVersion => HashCode.Combine(LayoutVersion, ScaleX, ScaleY, CharacterOffsetMagic, LineSpacingOffset);
         internal void ClearLayoutCache()
         {
             wrapped.Clear();
@@ -231,7 +231,7 @@ namespace WindEngine
         public float MeasureTextWidth(string text) => MeasureRun(text, null);
 
         internal override float RunSpacing => layers[layoutLayer].Run.Spacing * ScaleX;
-        internal override float TabInterval => layers[layoutLayer].Run.TabInterval * ScaleX;
+        internal override float TabInterval => ScaleX > 0 ? Math.Max(0, layers[layoutLayer].Run.TabInterval * ScaleX - 4f * CharacterOffsetMagic) : 0;
         internal override float MeasureRun(string text, bool? rightToLeft)
         {
             EnsureActive();
@@ -241,7 +241,7 @@ namespace WindEngine
             }
 
             var layout = GetLayout(this.layers[this.layoutLayer].Run, text, rightToLeft);
-            return Math.Max(0, layout.Width * ScaleX - CharacterOffsetMagic * text.Length);
+            return Math.Max(0, layout.Width * ScaleX);
         }
 
         public float MeasureTextWidth(ReadOnlySpan<char> text) => MeasureTextWidth(text.ToString());
@@ -311,7 +311,7 @@ namespace WindEngine
             StbFontRun run = this.layers[this.layoutLayer].Run;
             if (current.Value == '\t') return TabInterval;
             if (previous?.Value == '\t') previous = null;
-            if (fontFeatures != null)
+            if (fontFeatures != null || CharacterOffsetMagic != 0)
             {
                 string value = current.ToString();
                 if (previous is not { } prior || prior.Value is '\r' or '\n' || IsIgnoredModifier(prior)) return MeasureTextWidth(value);
@@ -320,7 +320,7 @@ namespace WindEngine
             }
             int currentIndex = run.GetGlyph(current);
             int previousIndex = previous.HasValue && previous.Value.Value is not ('\r' or '\n') && !IsIgnoredModifier(previous.Value) ? run.GetGlyph(previous.Value) : -1;
-            return (this.data.GetMetrics(currentIndex).Advance / StbFontData.Resolution + run.GetSpacing(previousIndex, currentIndex)) * this.ScaleX - this.CharacterOffsetMagic * current.Utf16SequenceLength;
+            return (this.data.GetMetrics(currentIndex).Advance / StbFontData.Resolution + run.GetSpacing(previousIndex, currentIndex)) * this.ScaleX;
         }
 
         internal bool IsValid
@@ -366,12 +366,13 @@ namespace WindEngine
             }
 
             if (rune.Value == '\t') return TabInterval;
-            if (fontFeatures != null) return MeasureTextWidth(rune.ToString());
+            if (fontFeatures != null || CharacterOffsetMagic != 0) return MeasureTextWidth(rune.ToString());
             int index = this.layers[this.layoutLayer].Run.GetGlyph(rune);
-            return Math.Max(0f, this.data.GetMetrics(index).Advance / StbFontData.Resolution * this.ScaleX - this.CharacterOffsetMagic * rune.Utf16SequenceLength);
+            return Math.Max(0f, this.data.GetMetrics(index).Advance / StbFontData.Resolution * this.ScaleX);
         }
 
-        private StbTextLayout GetLayout(StbFontRun run, string text, bool? rightToLeft = null) => run.Shape(text, LineSpacingOffset, StringWidthCachingEnabled, rightToLeft);
+        private StbTextLayout GetLayout(StbFontRun run, string text, bool? rightToLeft = null) =>
+            run.Shape(text, LineSpacingOffset, StringWidthCachingEnabled, rightToLeft, ScaleX > 0 ? CharacterOffsetMagic / ScaleX : 0);
 
         public override void DrawString(Graphics g, int x, int y, string text, Color color, FRect clip)
         {

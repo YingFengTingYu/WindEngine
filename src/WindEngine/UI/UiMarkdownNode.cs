@@ -34,6 +34,9 @@ public sealed partial class UiMarkdownNode : UiNode
     private UiMarkdownStyle style = new();
     private UiMarkdownLayout flow;
     private float flowWidth;
+    private (int, int, int, int, int) flowMetrics;
+    private (int, int, int, int, int) CurrentMetrics => (style.Font?.MetricsVersion ?? 0, style.HeadingFont?.MetricsVersion ?? 0,
+        style.StrongFont?.MetricsVersion ?? 0, style.EmphasisFont?.MetricsVersion ?? 0, style.CodeFont?.MetricsVersion ?? 0);
     private readonly List<LinkNode> links = [];
     private readonly Dictionary<string, Image> images = new(StringComparer.Ordinal);
     private Func<string, Image> resolveImage;
@@ -111,9 +114,11 @@ public sealed partial class UiMarkdownNode : UiNode
     private void Reflow(float width)
     {
         width = Math.Max(0, width);
-        if (flow != null && flowWidth == width) return;
+        var metrics = CurrentMetrics;
+        if (flow != null && flowWidth == width && flowMetrics == metrics) return;
         flow = new UiMarkdownLayout(document, style, width, FindImage);
         flowWidth = width;
+        flowMetrics = metrics;
         foreach (var link in links) link.ClearFragments();
         foreach (var run in flow.Runs)
             if (run.Link >= 0) links[run.Link].AddFragment(run.VisibleBounds);
@@ -138,6 +143,7 @@ public sealed partial class UiMarkdownNode : UiNode
     protected override void DrawSelf(Graphics g)
     {
         if (flow == null || Bounds.Width <= 0 || Bounds.Height <= 0) return;
+        if (flowMetrics != CurrentMetrics) ArrangeChildren();
         var clipped = Graphics.GetNew(g);
         try
         {

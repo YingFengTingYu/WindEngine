@@ -10,6 +10,35 @@ internal static class FontShapingTests
             family.GetResourceIds().Count() != 5 || family.Font != null) throw new Exception("Font family resolution.");
     }
 
+    public static void Variations()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        byte[] bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "text", "Roboto-Variable.ttf"));
+        var resource = new WindEngine.Build.CompiledResource("Roboto", "fonts", "wind.font", 1, bytes);
+        app.Resources.Mount(new TestCatalog("variation", new[] { resource }).Open());
+        var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Roboto"));
+        using var lease = reference.Load();
+        if (!lease.Value.GetVariationAxes().Any(a => a.Tag == "wdth")) throw new Exception("Missing width axis.");
+        using var regular = app.Fonts.Create(reference, 48);
+        using var narrow = app.Fonts.Create(reference, new FontFaceRequest(400, 75), 48);
+        using var bold = app.Fonts.Create(reference, new FontFaceRequest(900), 48);
+        if (regular.MeasureTextWidth("Wind") <= narrow.MeasureTextWidth("Wind"))
+            throw new Exception("Width variation must update horizontal metrics.");
+        using var surface = (MemoryImage)driver.CreateImage(200, 80);
+        var g = surface.GetGraphics(app.Render);
+        int[] Render(TrueTypeFont selected)
+        {
+            g.Clear(Color.Transparent); g.SetFont(selected); g.SetColor(Color.White);
+            g.DrawString("Ág", 2, 55);
+            return surface.Bits.ToArray();
+        }
+        var normal = Render(regular);
+        if (normal.SequenceEqual(Render(bold)) || normal.SequenceEqual(Render(narrow)))
+            throw new Exception("Simple and compound outlines must vary.");
+        g.PrepareForReuse();
+    }
+
     public static void Shape()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

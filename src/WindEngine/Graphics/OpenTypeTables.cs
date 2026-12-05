@@ -68,6 +68,7 @@ internal sealed class OpenTypeTables
             tables[dir.Tag(entry)] = new FontTable(font.Slice(dir.U32(entry + 8), dir.U32(entry + 12)));
         }
     }
+    internal IEnumerable<KeyValuePair<uint, FontTable>> Records => tables;
     public FontTable this[string tag] => tables.GetValueOrDefault(Tag(tag));
     internal static uint Tag(string tag) => ((uint)tag[0] << 24) | ((uint)tag[1] << 16) | ((uint)tag[2] << 8) | tag[3];
     internal int Advance(int glyph, bool vertical = false)

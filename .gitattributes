@@ -16,3 +16,4 @@ src/animations/WindEngine.Spine/LICENSE -text -whitespace
 src/WindEngine/Audio/Vorbis/LICENSE -text -whitespace
 *.cs diff=csharp
 src/platforms/WindEngine.Platforms.Switch/Native/cacert.pem -text
+tests/WindEngine.Tests/Fixtures/text/*-OFL.txt -text -whitespace

@@ -98,6 +98,10 @@ namespace WindEngine
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed class FontStyleDefinition : FontLayerDefinition
     {
+        [JsonPropertyName("axes")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, float>? Axes { get; set; }
+
         [JsonPropertyName("family")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public FontFamilyMember[]? Family { get; set; }
@@ -147,6 +151,7 @@ namespace WindEngine
                 throw new InvalidDataException($"font_style.version: unsupported version {Version}.");
             }
 
+            FontFaceRequest.ValidateAxes(Axes);
             ValidateFamily();
             Validate(this, "font_style");
             ValidateNumber(defaultSize, 1f, 256f, "size");

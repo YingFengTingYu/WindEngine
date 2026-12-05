@@ -4,8 +4,19 @@ namespace WindEngine;
 
 public sealed record FontFaceRequest(int Weight = 400, float Width = 100, bool Italic = false)
 {
+    public IReadOnlyDictionary<string, float> Axes { get; init; }
+
+    internal static void ValidateAxes(IEnumerable<KeyValuePair<string, float>> axes)
+    {
+        if (axes == null) return;
+        foreach (var (tag, value) in axes)
+            if (tag.Length != 4 || tag.Any(c => c is < ' ' or > '~') || !float.IsFinite(value))
+                throw new ArgumentException("A variation axis requires a four-character tag and finite value.");
+    }
+
     internal void Validate()
     {
+        ValidateAxes(Axes);
         if (Weight is < 1 or > 1000 || !float.IsFinite(Width) || Width <= 0)
             throw new ArgumentOutOfRangeException(nameof(FontFaceRequest), "Weight must be 1–1000 and width a positive percentage.");
     }

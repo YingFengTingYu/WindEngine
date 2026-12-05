@@ -49,6 +49,15 @@ namespace WindEngine
             return CreateCustom(lease, null, _ => lease.Value, size, stroke, culture);
         }
 
+        public TrueTypeFont Create(ResourceRef<FontAsset> resource, FontFaceRequest request, float size, int stroke = 0, string culture = null)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            request.Validate();
+            ValidateReference(resource);
+            var lease = resource.Load();
+            return CreateCustom(lease, null, _ => lease.Value, size, stroke, culture, request);
+        }
+
         public TrueTypeFont Create(ResourceRef<FontStyle> resource, float defaultSize = 16, string culture = null)
         {
             return Create(resource, new FontFaceRequest(), defaultSize, culture);
@@ -63,7 +72,7 @@ namespace WindEngine
             FontStyleDefinition selected;
             try { selected = lease.Value.Definition.SelectFace(request); }
             catch { lease.Dispose(); throw; }
-            return CreateCustom(lease, selected, id => lease.Value.Fonts[id], defaultSize, 0, culture);
+            return CreateCustom(lease, selected, id => lease.Value.Fonts[id], defaultSize, 0, culture, request);
         }
 
         private void ValidateReference<T>(ResourceRef<T> resource)
@@ -77,7 +86,7 @@ namespace WindEngine
             }
         }
 
-        private TrueTypeFont CreateCustom(IDisposable lease, FontStyleDefinition definition, Func<string, FontAsset> resolve, float size, int stroke, string culture)
+        private TrueTypeFont CreateCustom(IDisposable lease, FontStyleDefinition definition, Func<string, FontAsset> resolve, float size, int stroke, string culture, FontFaceRequest request = null)
         {
             StbFontData customData = new(render);
             try
@@ -85,7 +94,24 @@ namespace WindEngine
                 TrueTypeFont font = new(size, stroke, definition, customData, id =>
                 {
                     FontAsset asset = resolve(id);
-                    return asset == null ? null : customData.LoadResidentFace(asset.Bytes, asset.FaceIndex);
+                    if (asset == null) return null;
+                    bool primary = definition == null || id == definition.Font || id == definition.Sources?.FirstOrDefault()?.Resource;
+                    if (primary && (request != null || definition?.Axes != null))
+                    {
+                        var axes = new Dictionary<string, float>(definition?.Axes ?? [], StringComparer.Ordinal);
+                        foreach (var axis in asset.GetVariationAxes())
+                        {
+                            if (request == null || axes.ContainsKey(axis.Tag)) continue;
+                            if (axis.Tag == "wght") axes.Add(axis.Tag, request.Weight);
+                            if (axis.Tag == "wdth") axes.Add(axis.Tag, request.Width);
+                            if (axis.Tag == "ital") axes.Add(axis.Tag, request.Italic ? 1 : 0);
+                        }
+                        if (request?.Axes != null)
+                            foreach (var (tag, value) in request.Axes) axes[tag] = value;
+                        if (axes.Count > 0 && FontVariations.Instantiate(asset, axes) is { } instance)
+                            return customData.LoadFace(instance);
+                    }
+                    return customData.LoadResidentFace(asset.Bytes, asset.FaceIndex);
                 }, GetFallbacks(culture ?? Culture));
                 Track(font, culture, customData, lease);
                 return font;

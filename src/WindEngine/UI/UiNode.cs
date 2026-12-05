@@ -115,6 +115,7 @@ namespace WindEngine.UI
         public bool IsDropTarget { get; private set; }
         public bool Focusable { get; set; }
         internal virtual bool FocusOnPointerDown => true;
+        internal virtual bool SuppressesAncestorDragScroll => false;
         public bool IsFocused { get; private set; }
         public bool IsFocusVisible { get; private set; }
         public bool IsHovered { get; private set; }

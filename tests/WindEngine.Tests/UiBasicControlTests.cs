@@ -3,6 +3,34 @@ using WindEngine.UI;
 
 internal static class UiBasicControlTests
 {
+    internal static void SplitView()
+    {
+        var split = new UiSplitViewNode { FirstMinimumSize = 25, SecondMinimumSize = 30 };
+        var child = split.FirstPane.Add(new UiButtonNode { Layout = UiLayoutSpec.Fill() });
+        var root = new UiRoot(split);
+        root.UpdateViewport(108, 100);
+        Check(split.FirstPane.Bounds.Width == 50 && split.SecondPane.Bounds.X == 58 && child.Bounds.Width == 50,
+            "Both panes and their children are laid out independently.");
+        var router = root.InputRouter;
+        void Pointer(UiPointerPhase phase, UiPoint point) =>
+            router.HandlePointer(new(UiPointerKind.Mouse, 0, point, point, UiPointerButton.Primary, phase, 0, true));
+        Pointer(UiPointerPhase.Down, new(54, 15));
+        Pointer(UiPointerPhase.Move, new(98, 15));
+        Pointer(UiPointerPhase.Up, new(98, 15));
+        root.UpdateViewport(108, 100);
+        Check(split.FirstPane.Bounds.Width == 70 && split.SecondPane.Bounds.Width == 30, "Dragging honors the second pane minimum.");
+        router.HandleCommand(UiCommand.MoveLeft);
+        root.UpdateViewport(108, 100);
+        Check(router.FocusedNode == split.Divider && split.FirstPane.Bounds.Width == 58, "A focused divider accepts keyboard and gamepad steps.");
+        split.Orientation = UiOrientation.Vertical;
+        split.Ratio = 0.75f;
+        root.UpdateViewport(50, 20);
+        Check(split.FirstPane.Bounds.Height > 0 && split.SecondPane.Bounds.Bottom == 20 && split.Ratio == 0.75f,
+            "A narrow viewport shares insufficient space without overwriting the desired ratio.");
+        root.UpdateViewport(50, 208);
+        Check(split.FirstPane.Bounds.Height == 150 && split.SecondPane.Bounds.Y == 158, "The desired ratio applies again when the viewport grows.");
+    }
+
     internal static void DragDrop()
     {
         var page = new UiPanelNode { Layout = UiLayoutSpec.Fill() };

@@ -523,7 +523,7 @@ namespace WindEngine.UI
 
         private static bool AllowsAncestorDragScroll(UiNode node, UiPointerKind kind)
         {
-            if (node is UiSliderNode or UiTextInputNode) return false;
+            if (node.SuppressesAncestorDragScroll || node is UiSliderNode or UiTextInputNode) return false;
             for (var n = node; n != null; n = n.Parent)
                 if (n is UiMarkdownNode markdown) return !markdown.CanDragSelection(kind);
             return true;

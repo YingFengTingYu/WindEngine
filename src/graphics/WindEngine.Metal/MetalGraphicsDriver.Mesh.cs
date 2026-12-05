@@ -10,8 +10,9 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
     private HashSet<NativeMesh>? meshes;
     private IMTLTexture? screenMeshDepth;
     private IMTLRenderPipelineState? meshPipeline;
-    private IMTLRenderPipelineState? skinnedPipeline;
-    private IMTLDepthStencilState? meshDepthState;
+    private IMTLRenderPipelineState? skinnedPipeline, instancePipeline;
+    private IMTLDepthStencilState? meshDepthState, readOnlyDepth;
+    private readonly IMTLRenderPipelineState?[] blendedPipelines = new IMTLRenderPipelineState?[3];
     private IMTLSamplerState? meshSampler;
     private bool meshPass;
 
@@ -94,6 +95,18 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
     public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
         => DrawMeshCore(mesh, default, worldViewProjection, texture, tint, alphaCutoff);
 
+    public int MaxInstancesPerDraw => 256;
+
+    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    {
+        while (!worlds.IsEmpty)
+        {
+            int count = Math.Min(worlds.Length, MaxInstancesPerDraw);
+            DrawMeshCore(mesh, default, viewProjection, texture, tint, alphaCutoff, worlds[..count]);
+            worlds = worlds[count..];
+        }
+    }
+
     public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette,
         in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
     {
@@ -102,14 +115,14 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
     }
 
     private void DrawMeshCore(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette,
-        in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff)
+        in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff, ReadOnlySpan<Matrix4x4> instances = default)
     {
         CheckMeshThread();
         if (mesh is not NativeMesh geometry || geometry.Owner != this)
             throw new ArgumentException("Mesh belongs to a different Metal device.", nameof(mesh));
         ObjectDisposedException.ThrowIf(geometry.Indices == null, mesh);
         MeshSkinWeights.ValidatePalette(palette, geometry.JointCount);
-        if (!(alphaCutoff >= 0 && alphaCutoff <= 1)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
+        if (!MeshMaterial3D.IsValidThreshold(alphaCutoff)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
         texture ??= GetWhitePixelImage();
         ObjectDisposedException.ThrowIf(texture.IsDisposed, texture);
         if (texture.GetRenderSource() is not MetalDeviceImage source || source.Owner != this)
@@ -122,23 +135,27 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
         SubmitPendingDraws();
         if (!meshPass) BeginMeshPass(null);
         if (encoder == null) return;
-        var pipeline = palette.IsEmpty ? meshPipeline : skinnedPipeline;
+        var pipeline = !instances.IsEmpty ? (instancePipeline ??= CreateMeshPipeline(false, true)) : palette.IsEmpty ? meshPipeline : skinnedPipeline;
+        bool blended = alphaCutoff == MeshMaterial3D.Blended;
+        if (blended)
+            pipeline = blendedPipelines[!instances.IsEmpty ? 2 : palette.IsEmpty ? 0 : 1] ??= CreateMeshPipeline(!palette.IsEmpty, !instances.IsEmpty, true);
         if (!ReferenceEquals(appliedPipelineState, pipeline))
         {
             ApplyPipelineState(pipeline!);
-            encoder.SetDepthStencilState(meshDepthState!);
+            encoder.SetDepthStencilState(blended ? readOnlyDepth! : meshDepthState!);
         }
         ApplyFragmentTexture(source.Texture.Texture);
         ApplyFragmentSampler(meshSampler!);
-        if (palette.IsEmpty) BindMeshVertices(geometry);
+        var matrices = instances.IsEmpty ? palette : instances;
+        if (matrices.IsEmpty) BindMeshVertices(geometry);
         else
         {
             // Queued draws retain distinct, aligned palette slices until their command buffer completes.
-            var buffer = AllocateVertexUploadBuffer(checked(palette.Length * sizeof(Matrix4x4)), out var offset);
-            palette.CopyTo(new Span<Matrix4x4>((byte*)buffer.Contents + offset, palette.Length));
+            var buffer = AllocateVertexUploadBuffer(checked(matrices.Length * sizeof(Matrix4x4)), out var offset);
+            matrices.CopyTo(new Span<Matrix4x4>((byte*)buffer.Contents + offset, matrices.Length));
             encoder.SetVertexBuffer(buffer, offset, 1);
-            encoder.SetVertexBuffer(geometry.Vertices!, 0, 2);
-            encoder.SetVertexBuffer(geometry.SkinWeights!, 0, 3);
+            BindMeshVertices(geometry, 2);
+            if (!palette.IsEmpty) encoder.SetVertexBuffer(geometry.SkinWeights!, 0, 3);
         }
         TextureRegion region = GetTextureRegion(texture, source.Texture);
         MeshConstants constants = new()
@@ -151,7 +168,7 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
         };
         SetVertexBytes((nint)(&constants), sizeof(MeshConstants), 0);
         SetFragmentBytes((nint)(&constants), sizeof(MeshConstants), 0);
-        encoder.DrawIndexedPrimitives(MTLPrimitiveType.Triangle, geometry.Count, MTLIndexType.UInt32, geometry.Indices!, 0);
+        encoder.DrawIndexedPrimitives(MTLPrimitiveType.Triangle, geometry.Count, MTLIndexType.UInt32, geometry.Indices!, 0, (nuint)Math.Max(instances.Length, 1));
         if (frameStatsInterval > 0)
         {
             frameStats.DrawCalls++;
@@ -159,7 +176,7 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
         }
     }
 
-    private void BindMeshVertices(NativeMesh mesh)
+    private void BindMeshVertices(NativeMesh mesh, nuint slot = 1)
     {
         if (mesh.EditableVertices is { } vertices &&
             (vertexUploadFrameIndex < 0 || mesh.UploadGeneration != vertexUploadGeneration))
@@ -169,7 +186,7 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
             vertices.AsSpan().CopyTo(new Span<MeshVertex3D>((byte*)mesh.Vertices.Contents + mesh.Offset, vertices.Length));
             mesh.UploadGeneration = vertexUploadGeneration;
         }
-        encoder!.SetVertexBuffer(mesh.Vertices!, mesh.Offset, 1);
+        encoder!.SetVertexBuffer(mesh.Vertices!, mesh.Offset, slot);
     }
 
     private void BeginMeshPass(float? clearDepth)
@@ -207,25 +224,28 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
         {
             using MTLDepthStencilDescriptor state = new() { DepthCompareFunction = MTLCompareFunction.Less, DepthWriteEnabled = true };
             meshDepthState = device.CreateDepthStencilState(state) ?? throw new InvalidOperationException("Metal failed to create mesh depth state.");
+            state.DepthWriteEnabled = false;
+            readOnlyDepth = device.CreateDepthStencilState(state) ?? throw new InvalidOperationException("Metal failed to create read-only depth state.");
         }
         meshSampler ??= CreateSamplerState(MTLSamplerAddressMode.Repeat);
     }
 
-    private IMTLRenderPipelineState CreateMeshPipeline(bool skinned)
+    private IMTLRenderPipelineState CreateMeshPipeline(bool skinned, bool instanced = false, bool blended = false)
     {
-        using var vertex = skinned ? CreateMeshFunction("Mesh.skin.metal", "VSSkinned") : CreateMeshFunction("Mesh.vert.metal", "VSMain");
+        using var vertex = instanced ? CreateMeshFunction("Mesh.instance.metal", "VSInstanced") : skinned ? CreateMeshFunction("Mesh.skin.metal", "VSSkinned") : CreateMeshFunction("Mesh.vert.metal", "VSMain");
         using var fragment = CreateMeshFunction("Mesh.frag.metal", "PSMain");
         using MTLVertexDescriptor layout = new();
-        nint geometrySlot = skinned ? 2 : 1;
+        nint geometrySlot = skinned || instanced ? 2 : 1;
         SetMeshAttribute<MeshVertex3D>(layout, 0, MTLVertexFormat.Float3, geometrySlot, nameof(MeshVertex3D.Position));
         SetMeshAttribute<MeshVertex3D>(layout, 1, MTLVertexFormat.Float2, geometrySlot, nameof(MeshVertex3D.TexCoord));
         SetMeshAttribute<MeshVertex3D>(layout, 2, MTLVertexFormat.Float4, geometrySlot, nameof(MeshVertex3D.Color));
+        SetMeshAttribute<MeshVertex3D>(layout, 3, MTLVertexFormat.Float3, geometrySlot, nameof(MeshVertex3D.Normal));
         layout.Layouts[geometrySlot].Stride = (nuint)sizeof(MeshVertex3D);
         layout.Layouts[geometrySlot].StepFunction = MTLVertexStepFunction.PerVertex;
         if (skinned)
         {
-            SetMeshAttribute<MeshSkinWeights>(layout, 3, MTLVertexFormat.UShort4, 3, nameof(MeshSkinWeights.A));
-            SetMeshAttribute<MeshSkinWeights>(layout, 4, MTLVertexFormat.Float4, 3, nameof(MeshSkinWeights.Weights));
+            SetMeshAttribute<MeshSkinWeights>(layout, 4, MTLVertexFormat.UShort4, 3, nameof(MeshSkinWeights.A));
+            SetMeshAttribute<MeshSkinWeights>(layout, 5, MTLVertexFormat.Float4, 3, nameof(MeshSkinWeights.Weights));
             layout.Layouts[3].Stride = (nuint)sizeof(MeshSkinWeights);
             layout.Layouts[3].StepFunction = MTLVertexStepFunction.PerVertex;
         }
@@ -237,8 +257,7 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
             DepthAttachmentPixelFormat = MTLPixelFormat.Depth32Float
         };
         var color = descriptor.ColorAttachments[0];
-        color.PixelFormat = MTLPixelFormat.BGRA8Unorm;
-        color.WriteMask = MTLColorWriteMask.All;
+        ConfigureColorAttachment(color, blended, DrawMode.Normal);
         return device.CreateRenderPipelineState(descriptor, out var error)
             ?? throw new InvalidOperationException("Metal mesh pipeline creation failed: " + error?.LocalizedDescription);
     }
@@ -278,6 +297,9 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
         screenMeshDepth?.Dispose();
         meshPipeline?.Dispose();
         skinnedPipeline?.Dispose();
+        instancePipeline?.Dispose();
+        foreach (var pipeline in blendedPipelines) pipeline?.Dispose();
+        readOnlyDepth?.Dispose();
         meshDepthState?.Dispose();
         meshSampler?.Dispose();
     }

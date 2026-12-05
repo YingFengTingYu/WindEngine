@@ -55,7 +55,7 @@ namespace WindEngine
         private readonly MetalVertex[] vertices = new MetalVertex[MaxVertices];
         private PendingDrawCommand[] pendingDrawCommands = new PendingDrawCommand[1024];
         private RenderEffectParameterSnapshot[] renderEffectParameterSnapshots = new RenderEffectParameterSnapshot[16];
-        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode), IMTLRenderPipelineState> renderEffectPipelines = [];
+        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode, int Targets), IMTLRenderPipelineState> renderEffectPipelines = [];
         private readonly List<IMTLBuffer>[] vertexUploadBuffers = new List<IMTLBuffer>[VertexUploadFrameCount];
         private readonly ManualResetEventSlim[] vertexUploadFrameReady = new ManualResetEventSlim[VertexUploadFrameCount];
         private readonly Action<IMTLCommandBuffer>[] vertexUploadCompletionHandlers = new Action<IMTLCommandBuffer>[VertexUploadFrameCount];
@@ -89,6 +89,8 @@ namespace WindEngine
         private int currentDrawMode;
         private HRenderContext currentContext = HRenderContext.Screen;
         private RenderEffectPass? activeRenderEffectPass;
+        private Image[] effectTextures = [];
+        private int encoderColorCount;
         private RenderEffectParameterSnapshot activeRenderEffectParameters;
         private HRenderContext activeRenderEffectContext;
         private bool currentAdditive;
@@ -168,6 +170,7 @@ namespace WindEngine
         public int PreferredBackBufferHeight { get; private set; } = 600;
         public int ViewportWidth => GetCurrentTargetWidth();
         public int ViewportHeight => GetCurrentTargetHeight();
+        public int MaxColorTargets => 4;
         public bool SupportsRenderEffects => true;
         public bool TimingStatsEnabled => this.timingCollector != null;
         private bool IsScreenTarget => this.currentContext.IsScreen;
@@ -722,6 +725,7 @@ namespace WindEngine
         {
             Flush(MetalFlushReason.StateChange);
             this.activeRenderEffectPass = pass;
+            effectTextures = pass?.TextureSlots ?? [];
             this.activeRenderEffectParameters = parameters;
             this.activeRenderEffectContext = context;
         }
@@ -1102,7 +1106,7 @@ namespace WindEngine
 
         private IMTLRenderPipelineState? GetRenderEffectPipeline(RenderEffectPass pass, DrawMode drawMode)
         {
-            if (this.renderEffectPipelines.TryGetValue((pass, drawMode), out IMTLRenderPipelineState? cached))
+            if (this.renderEffectPipelines.TryGetValue((pass, drawMode, currentContext.TargetCount), out IMTLRenderPipelineState? cached))
             {
                 return cached;
             }
@@ -1155,14 +1159,14 @@ namespace WindEngine
                     FragmentFunction = fragmentFunction,
                     VertexDescriptor = vertexDescriptor
                 };
-                ConfigureColorAttachment(descriptor.ColorAttachments[0], true, drawMode);
+                for (int i = 0; i < currentContext.TargetCount; i++) ConfigureColorAttachment(descriptor.ColorAttachments[i], true, drawMode);
                 IMTLRenderPipelineState? pipeline = this.device.CreateRenderPipelineState(descriptor, out error);
                 if (pipeline == null)
                 {
                     throw new InvalidOperationException("Metal render-effect pipeline creation failed: " + error?.LocalizedDescription);
                 }
 
-                this.renderEffectPipelines.Add((pass, drawMode), pipeline);
+                this.renderEffectPipelines.Add((pass, drawMode, currentContext.TargetCount), pipeline);
                 return pipeline;
             }
             catch (Exception exception)
@@ -1342,6 +1346,7 @@ namespace WindEngine
             this.pendingDrawCommands[this.pendingDrawCommandCount++] = new PendingDrawCommand
             {
                 RenderEffectPipeline = effectPipeline,
+                Textures = effectPipeline != null ? effectTextures : null,
                 RenderEffectParameterSnapshotIndex = parameterSnapshotIndex,
                 FirstVertex = this.batchStartVertex,
                 VertexCount = drawVertexCount,
@@ -1372,7 +1377,7 @@ namespace WindEngine
                 return;
             }
 
-            EnsureEncoder();
+            EnsureEncoder(pendingDrawCommands[0].RenderEffectPipeline == null ? 1 : currentContext.TargetCount);
             if (this.encoder == null)
             {
                 if (this.frameStatsInterval > 0)
@@ -1392,7 +1397,6 @@ namespace WindEngine
                 System.Buffer.MemoryCopy(source, destination, uploadByteCount, uploadByteCount);
             }
 
-            SetVertexBuffer(buffer, uploadOffset);
             if (this.frameStatsInterval > 0)
             {
                 this.frameStats.VertexUploadBytes += uploadByteCount;
@@ -1400,6 +1404,8 @@ namespace WindEngine
 
             for (int i = 0; i < this.pendingDrawCommandCount; i++)
             {
+                EnsureEncoder(pendingDrawCommands[i].RenderEffectPipeline == null ? 1 : currentContext.TargetCount);
+                SetVertexBuffer(buffer, uploadOffset);
                 ExecutePendingDraw(this.pendingDrawCommands[i]);
             }
 
@@ -1470,9 +1476,26 @@ namespace WindEngine
                 SetFragmentBytes((IntPtr)source, RenderEffectParameterSnapshot.Capacity * sizeof(float), 0);
             }
 
-            ApplyFragmentTexture(command.Texture.Texture);
+            var primary = command.Texture;
+            if (command.Textures is { } textures)
+                for (int i = 0; i < textures.Length; i++)
+                {
+                    var sampled = textures[i] is { } image ? GetTexture(image) : i == 0 ? primary : GetWhitePixelImage().Texture;
+                    if (i == 0) primary = sampled;
+                    else
+                    {
+                        encoder.SetFragmentTexture(sampled.Texture, (nuint)i);
+                        encoder.SetFragmentSamplerState(samplerState, (nuint)i);
+                    }
+                    for (int slot = 0; !currentContext.IsScreen && slot < currentContext.TargetCount; slot++)
+                        if (ReferenceEquals(sampled.Texture, GetTexture(currentContext.GetTarget(slot)).Texture))
+                            throw new InvalidOperationException("Cannot sample a render attachment.");
+                }
+            ApplyFragmentTexture(primary.Texture);
             ApplyFragmentSampler(this.samplerState);
             DrawPendingGeometry(command);
+            if (command.Textures is { } bound)
+                for (int i = 1; i < bound.Length; i++) encoder.SetFragmentTexture(null!, (nuint)i);
         }
 
         private void ClearPendingDraws()
@@ -1730,17 +1753,18 @@ namespace WindEngine
             return (value + mask) & ~mask;
         }
 
-        private void EnsureEncoder()
+        private void EnsureEncoder(int colorCount = 1)
         {
             // The 2D pipelines have no depth attachment. Preserve the color target across the pass boundary.
-            if (meshPass) EndEncoder();
+            if (meshPass || encoderColorCount != colorCount) EndEncoder();
             if (this.encoder != null)
             {
                 return;
             }
 
-            using MTLRenderPassDescriptor descriptor = CreateRenderPassDescriptor(MTLLoadAction.Load, Color.Black);
+            using MTLRenderPassDescriptor descriptor = CreateRenderPassDescriptor(MTLLoadAction.Load, Color.Black, colorCount);
             this.encoder = CreateEncoder(descriptor);
+            encoderColorCount = colorCount;
         }
 
         private void EnsureDrawableFrameResources()
@@ -1993,7 +2017,7 @@ namespace WindEngine
             }
         }
 
-        private MTLRenderPassDescriptor CreateRenderPassDescriptor(MTLLoadAction requestedLoadAction, Color clearColor)
+        private MTLRenderPassDescriptor CreateRenderPassDescriptor(MTLLoadAction requestedLoadAction, Color clearColor, int colorCount = 1)
         {
             if (IsScreenTarget)
             {
@@ -2009,6 +2033,15 @@ namespace WindEngine
             attachment.Texture = IsScreenTarget ? this.drawableTexture : GetTexture(this.currentContext.Image).Texture;
             attachment.LoadAction = IsScreenTarget && this.screenPassHasLoaded ? MTLLoadAction.Load : requestedLoadAction;
             attachment.StoreAction = MTLStoreAction.Store;
+            for (int i = 1; i < colorCount; i++)
+            {
+                var target = GetTexture(currentContext.GetTarget(i));
+                if (!target.IsRenderTarget) throw new ArgumentException("Invalid Metal render attachment.");
+                var extra = descriptor.ColorAttachments[i];
+                extra.Texture = target.Texture;
+                extra.LoadAction = MTLLoadAction.Load;
+                extra.StoreAction = MTLStoreAction.Store;
+            }
             attachment.ClearColor = new MTLClearColor(ToFloat(clearColor.Red), ToFloat(clearColor.Green), ToFloat(clearColor.Blue), ToFloat(clearColor.Alpha));
             if (IsScreenTarget)
             {
@@ -2328,6 +2361,7 @@ namespace WindEngine
         private struct PendingDrawCommand
         {
             public IMTLRenderPipelineState? RenderEffectPipeline;
+            public Image[]? Textures;
             public int RenderEffectParameterSnapshotIndex;
             public int FirstVertex;
             public int VertexCount;

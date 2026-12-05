@@ -11,6 +11,7 @@ struct pixelInput_0
 {
     float2 TexCoord_0 [[user(TEXCOORD)]];
     float4 Color_0 [[user(COLOR)]];
+    float3 Emission_0 [[user(TEXCOORD_2)]];
 };
 
 struct SLANG_ParameterGroup_MeshConstants_0
@@ -44,10 +45,19 @@ struct KernelContext_0
         texel_0 = (((&kernelContext_0)->SourceTexture_0).sample(((&kernelContext_0)->SourceSampler_0), (_S1.TexCoord_0)));
     }
     float4 color_0 = texel_0 * _S1.Color_0;
-    if((color_0.w) < (MeshConstants_1->Sampling_0.x))
+    float _S2 = color_0.w;
+    if(_S2 < (MeshConstants_1->Sampling_0.x))
     {
         discard_fragment();
     }
-    pixelOutput_0 _S2 = { float4(color_0.xyz, 1.0f) };
-    return _S2;
+    if((MeshConstants_1->Sampling_0.x) < 0.0f)
+    {
+        texel_0 = float4(color_0.xyz * float3(_S1.Color_0.w)  + _S1.Emission_0 * float3(_S2) , _S2);
+    }
+    else
+    {
+        texel_0 = float4(color_0.xyz + _S1.Emission_0, 1.0f);
+    }
+    pixelOutput_0 _S3 = { texel_0 };
+    return _S3;
 }

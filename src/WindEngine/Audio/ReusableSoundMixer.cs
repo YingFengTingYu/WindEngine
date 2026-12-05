@@ -133,7 +133,7 @@ internal sealed class ReusableSoundMixer(IAudioDevice device, int capacity) : IP
         if (active == 0) return;
         foreach (var sound in slots)
         {
-            if (sound == null || sound.IsPlaying()) continue;
+            if (sound == null || !sound.IsDormant()) continue;
             Detach(sound);
             if (sound.AutoRelease)
             {
@@ -211,11 +211,16 @@ internal sealed class ReusableSoundInstance(ReusableSoundMixer mixer, uint id, S
     public override bool Play(bool looping) => Play(looping, false);
     public override bool Play(bool looping, bool autoRelease) => Volatile.Read(ref owner)?.Play(this, looping, autoRelease) == true;
     public override void Stop() => Volatile.Read(ref owner)?.Stop(this, false);
+    public override bool IsPaused { get { lock (playback) return pcm?.IsPaused == true; } }
+    public override void Pause() { lock (playback) pcm?.Pause(); }
+    public override void Resume() { lock (playback) pcm?.Resume(); }
     public override void Release() => Volatile.Read(ref owner)?.Stop(this, true);
     public override void AdjustPitch(double steps) { lock (playback) pcm?.AdjustPitch(steps); }
     public override void SetBaseVolume(double volume) { lock (playback) pcm?.SetBaseVolume(volume); }
     public override void SetBasePan(int pan) { lock (playback) pcm?.SetBasePan(pan); }
     public override void SetVolume(double volume) { lock (playback) pcm?.SetVolume(volume); }
+    public override void Apply3D(in AudioListener listener, in AudioEmitter emitter) { lock (playback) pcm?.Apply3D(listener, emitter); }
+    public override void Clear3D() { lock (playback) pcm?.Clear3D(); }
     public override void SetPan(int position) { lock (playback) pcm?.SetPan(position); }
     public override void SetSoundPosition(int position) { lock (playback) pcm?.SetSoundPosition(position); }
     public override int GetSoundPosition() { lock (playback) return pcm?.GetSoundPosition() ?? 0; }

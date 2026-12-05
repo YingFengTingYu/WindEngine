@@ -25,6 +25,12 @@ namespace WindEngine
         bool Play(bool looping);
         void Stop();
         bool IsPlaying();
+        void Pause() { }
+        void Resume() { }
+        bool IsPaused => false;
+        void Apply3D(in AudioListener listener, in AudioEmitter emitter) =>
+            throw new NotSupportedException("This sound implementation does not support spatial mixing.");
+        void Clear3D() { }
     }
 
     public abstract class AudioVoice : SoundInstance

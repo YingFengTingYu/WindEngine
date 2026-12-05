@@ -117,11 +117,13 @@ namespace WindEngine
         private bool didPlay;
         private bool looping;
         private bool playing;
+        private volatile bool paused;
         private bool released;
         private double position;
         private float basePan;
         private float baseVolume = 1f;
         private float pan;
+        private SpatialMix spatial;
         private float pitch = 1f;
         private float volume = 1f;
         public SoftwareAudioVoice(uint soundId, Pcm16SoundBuffer buffer, int outputSampleRate, Func<double> masterVolumeProvider, ReusableSoundMixer legacyReservation = null)
@@ -136,7 +138,10 @@ namespace WindEngine
         public override uint SoundId { get; }
         public override IAudioBuffer Buffer => this.buffer;
         public override bool IsLooping => this.looping;
-        public bool IsActive => this.playing && !this.released;
+        public bool IsActive => this.playing && !this.released && !paused;
+        public override bool IsPaused => playing && paused;
+        public override void Pause() { if (playing) paused = true; }
+        public override void Resume() => paused = false;
 
         public override void Release()
         {
@@ -171,6 +176,17 @@ namespace WindEngine
             this.pan = Math.Clamp(position / 10000f, -1f, 1f);
         }
 
+        public override void Apply3D(in AudioListener listener, in AudioEmitter emitter)
+        {
+            if (this.buffer.Format.ChannelCount != 1)
+            {
+                throw new InvalidOperationException("A point sound requires a mono clip.");
+            }
+            Volatile.Write(ref this.spatial, SpatialMix.Calculate(listener, emitter));
+        }
+
+        public override void Clear3D() => Volatile.Write(ref this.spatial, null);
+
         public override bool Play(bool looping)
         {
             return Play(looping, false);
@@ -186,6 +202,7 @@ namespace WindEngine
             this.looping = looping;
             this.AutoRelease = autoRelease;
             this.didPlay = true;
+            paused = false;
             this.position = 0.0;
             this.playing = true;
             return true;
@@ -194,6 +211,7 @@ namespace WindEngine
         public override void Stop()
         {
             this.playing = false;
+            paused = false;
             this.position = 0.0;
             this.AutoRelease = false;
         }
@@ -254,15 +272,16 @@ namespace WindEngine
                 return;
             }
 
-            float gain = this.baseVolume * this.volume * (float)this.masterVolumeProvider();
-            float combinedPan = Math.Clamp(this.basePan + this.pan, -1f, 1f);
+            SpatialMix spatial = Volatile.Read(ref this.spatial);
+            float gain = this.baseVolume * this.volume * (float)this.masterVolumeProvider() * (spatial?.Gain ?? 1f);
+            float combinedPan = Math.Clamp(this.basePan + this.pan + (spatial?.Pan ?? 0f), -1f, 1f);
             float leftScale = gain * (combinedPan <= 0f ? 1f : 1f - combinedPan) / 32768f;
             float rightScale = gain * (combinedPan >= 0f ? 1f : 1f + combinedPan) / 32768f;
             ReadOnlySpan<short> samples = this.buffer.Samples;
             int sourceFrames = this.buffer.FrameCount;
             int channelCount = this.buffer.Format.ChannelCount;
             int rightChannel = channelCount - 1;
-            double step = this.sourceFramesPerOutputFrame * this.pitch;
+            double step = this.sourceFramesPerOutputFrame * this.pitch * (spatial?.Rate ?? 1f);
             bool audible = gain > 0f;
             if (step == 1.0 && this.position == Math.Truncate(this.position))
             {

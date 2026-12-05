@@ -47,6 +47,7 @@ Run("Software multiply and screen use premultiplied alpha", SoftwareBlendModes);
 Run("Generated API stores references", GeneratedApi);
 Run("Embedded fonts and application lifetime", ApplicationLifetime);
 Run("Audio resource leases release active voices", AudioLifetime);
+Run("Spatial mono mixing and voice pause", SpatialMediaTests.Audio);
 Run("Music resources own decoder and playback lifetime", MusicLifetime);
 Run("Noto collection switches regional faces", FontCultures);
 Run("Business font resources own styles, fallback and leases", EngineCompletionTests.Fonts);

@@ -3,7 +3,7 @@ using static WindEngine.GraphemeClass;
 namespace WindEngine;
 
 internal enum GraphemeClass : byte { Other, CR, LF, Control, Extend, ZWJ, RI, Prepend, SpacingMark, L, V, T, LV, LVT }
-internal enum LineClass : byte { XX, AI, AK, AL, AP, AS, B2, BA, BB, BK, CB, CJ, CL, CM, CP, CR, EB, EM, EX, GL, H2, H3, HL, HY, ID, IN, IS, JL, JT, JV, LF, NL, NS, NU, OP, PO, PR, QU, RI, SA, SG, SP, SY, VF, VI, WJ, ZW, ZWJ }
+internal enum LineClass : byte { XX, AI, AK, AL, AP, AS, B2, BA, BB, BK, CB, CJ, CL, CM, CP, CR, EB, EM, EX, GL, H2, H3, HH, HL, HY, ID, IN, IS, JL, JT, JV, LF, NL, NS, NU, OP, PO, PR, QU, RI, SA, SG, SP, SY, VF, VI, WJ, ZW, ZWJ }
 
 internal static partial class UnicodeBreaks
 {
@@ -22,7 +22,8 @@ internal static partial class UnicodeBreaks
     {
         GraphemeClass previous = Other;
         bool pictographic = false, afterJoiner = false;
-        int indic = 0, ri = 0, at = 0;
+        bool afterLinker = false;
+        int ri = 0, at = 0;
         while (at < text.Length)
         {
             int scalar = Font.DecodeRune(text[at..], out int consumed).Value;
@@ -38,7 +39,7 @@ internal static partial class UnicodeBreaks
                         || previous is LV or V && current is V or T
                         || previous is LVT or T && current == T
                         || current is Extend or ZWJ or SpacingMark || previous == Prepend
-                        || indic == 2 && conjunct == 1 || afterJoiner && pict
+                        || afterLinker && conjunct == 1 || afterJoiner && pict
                         || current == RI && (ri & 1) != 0;
                 }
                 if (!keep) break;
@@ -46,7 +47,7 @@ internal static partial class UnicodeBreaks
             afterJoiner = current == ZWJ && pictographic;
             pictographic = pict || current == Extend && pictographic;
             ri = current == RI ? ri + 1 : 0;
-            indic = conjunct switch { 1 => 1, 2 => indic, 3 when indic != 0 => 2, _ => 0 };
+            afterLinker = conjunct == 3 || conjunct == 2 && afterLinker;
             previous = current;
             at += consumed;
         }

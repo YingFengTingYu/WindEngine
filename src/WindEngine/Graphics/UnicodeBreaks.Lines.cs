@@ -55,7 +55,7 @@ internal static partial class UnicodeBreaks
         LineClass beforeSpaces = At(nonspace);
         if (beforeSpaces == ZW) return true;
         if (left.EndsWithJoiner || l == WJ || r == WJ || l == GL) return false;
-        if (r == GL && l is not (SP or BA or HY)) return false;
+        if (r == GL && l is not (SP or HY or HH)) return false;
         if (r is CL or CP or EX or SY || beforeSpaces == OP) return false;
         if (beforeSpaces == QU && UnicodeTextData.Category(t[nonspace].Scalar) == 3 &&
             At(nonspace - 1) is XX or BK or CR or LF or NL or OP or QU or GL or SP or ZW) return false;
@@ -67,8 +67,8 @@ internal static partial class UnicodeBreaks
         if (r == QU && (UnicodeTextData.Category(right.Scalar) != 3 || !East(left) || i + 1 == t.Count || !East(t[i + 1]))) return false;
         if (l == QU && (UnicodeTextData.Category(left.Scalar) != 4 || !East(right) || i < 2 || !East(t[i - 2]))) return false;
         if (l == CB || r == CB) return true;
-        if ((l == HY || left.Scalar == 0x2010) && r == AL && At(i - 2) is XX or BK or CR or LF or NL or SP or ZW or CB or GL) return false;
-        if (r is BA or HY or NS || l == BB || At(i - 2) == HL && (l == HY || l == BA && !East(left)) && r != HL) return false;
+        if (l is HY or HH && Letter(r) && At(i - 2) is XX or BK or CR or LF or NL or SP or ZW or CB or GL) return false;
+        if (r is BA or HY or HH or NS || l == BB || At(i - 2) == HL && l is HY or HH && r != HL) return false;
         if (l == SY && r == HL || r == IN) return false;
         if (Letter(l) && r == NU || l == NU && Letter(r)) return false;
         if (l == PR && r is ID or EB or EM || l is ID or EB or EM && r == PO) return false;

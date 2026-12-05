@@ -8,7 +8,7 @@ internal static class UnicodeTextTests
     {
         foreach (string suite in new[] { "GraphemeBreakTest", "LineBreakTest" })
         {
-            using var file = FontFixture.Open(suite + "-16.txt.gz");
+            using var file = FontFixture.Open(suite + "-18.txt.gz");
             using var gzip = new GZipStream(file, CompressionMode.Decompress);
             using var reader = new StreamReader(gzip);
             int count = 0;
@@ -29,13 +29,13 @@ internal static class UnicodeTextTests
                 if (!actual.SequenceEqual(expected)) throw new Exception($"{suite}: {line}; got {string.Join(',', actual)}");
                 count++;
             }
-            if (count < 1000) throw new Exception("Incomplete Unicode boundary data.");
+            if (count != (suite == "LineBreakTest" ? 19346 : 853)) throw new Exception("Incomplete Unicode boundary data.");
         }
     }
 
     public static void Bidi()
     {
-        using var file = FontFixture.Open("BidiCharacterTest-16.txt.gz");
+        using var file = FontFixture.Open("BidiCharacterTest-18.txt.gz");
         using var gzip = new GZipStream(file, CompressionMode.Decompress);
         using var reader = new StreamReader(gzip);
         int count = 0;
@@ -51,6 +51,6 @@ internal static class UnicodeTextTests
                 throw new Exception($"UAX #9 mismatch for {line}: {levels}; {string.Join(' ', result.VisualOrder)}");
             count++;
         }
-        if (count < 90000) throw new Exception("Incomplete Unicode bidi data.");
+        if (count != 91707) throw new Exception("Incomplete Unicode bidi data.");
     }
 }

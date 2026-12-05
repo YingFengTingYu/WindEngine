@@ -30,7 +30,7 @@ internal static class UnicodeTextData
     private static readonly Dictionary<int, int> mirrors, brackets;
     static UnicodeTextData()
     {
-        using var stream = typeof(UnicodeTextData).Assembly.GetManifestResourceStream("WindEngine.Unicode16.bin");
+        using var stream = typeof(UnicodeTextData).Assembly.GetManifestResourceStream("WindEngine.Unicode18.bin");
         using var reader = new BinaryReader(stream);
         bidi = new(reader);
         joining = new(reader);

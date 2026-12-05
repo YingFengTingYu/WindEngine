@@ -91,10 +91,10 @@ public sealed partial class UiInputRouter
                 }
             }
         }
-        if (heldTip && CanShowTip(tipCandidate)) return;
+        if (heldTip && IsInputReachable(tipCandidate)) return;
         UiNode next = FocusVisible ? GetValidFocus() : mouseInput && pointerCaptures.Count == 0 ? HoveredNode : null;
         while (next != null && next.ToolTip == null) next = next.Parent;
-        if (next != null && !CanShowTip(next)) next = null;
+        if (next != null && !IsInputReachable(next)) next = null;
         if (next != tipCandidate)
         {
             ClearTip();
@@ -104,7 +104,7 @@ public sealed partial class UiInputRouter
         if (next != null && now - tipStarted >= ToolTipDelaySeconds) ShowTip(next);
     }
 
-    private bool CanShowTip(UiNode node)
+    private bool IsInputReachable(UiNode node)
     {
         for (; node != null; node = node.Parent)
         {

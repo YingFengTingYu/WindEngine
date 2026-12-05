@@ -28,6 +28,7 @@ namespace WindEngine.UI
         {
             double now = Now;
             UpdatePopups(now);
+            UpdateDragDrop();
             UpdateNodes(RootNode, now);
         }
 
@@ -73,6 +74,7 @@ namespace WindEngine.UI
             }
 
             SetFocusVisible(false);
+            if (TrackActiveDragPointer(e)) return true;
             if (TrackPopupPointer(e)) return true;
             if (e.Phase == UiPointerPhase.Wheel)
             {
@@ -111,6 +113,7 @@ namespace WindEngine.UI
                     SetFocus(focusTarget, false);
                 }
 
+                BeginDragPress(downTarget, e);
                 downTarget.NotifyPointerEvent(e);
                 return downTarget.OnPointerEvent(this, e);
             }
@@ -127,6 +130,7 @@ namespace WindEngine.UI
                     capturedNode.OnPointerEvent(this, cancel);
                     return true;
                 }
+                if (TryStartPointerDrag(capturedNode, e)) return true;
                 if (e.Phase == UiPointerPhase.Move && TryPromoteAncestorDragScroll(e, capturedNode, out UiNode promotedNode))
                 {
                     capturedNode = promotedNode;
@@ -190,6 +194,7 @@ namespace WindEngine.UI
             }
 
             ResetPopupPointers(kind);
+            CancelPointerDrag(kind);
             foreach (var (pointer, capture) in this.pointerCaptures)
             {
                 if (pointer.Kind != kind)
@@ -215,6 +220,7 @@ namespace WindEngine.UI
         internal bool HandleCommand(UiCommand command, UiNode navigationScope)
         {
             SetFocusVisible(true);
+            if (HandleDragCommand(command)) return true;
             if (command == UiCommand.ContextMenu && ShowContext(GetValidFocus(), null)) return true;
             if (GetValidFocus()?.RouteCommand(this, command) == true)
             {
@@ -299,6 +305,7 @@ namespace WindEngine.UI
             FocusedNode?.SetFocused(true);
             FocusedNode?.SetFocusVisible(this.focusVisible);
             FocusedNode?.RouteDescendantFocused(this, FocusedNode, bringIntoView);
+            if (dragSession != null && dragPointer == null) UpdateDragDrop();
         }
 
         public void SetFocusVisible(bool visible)

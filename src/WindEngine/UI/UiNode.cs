@@ -111,6 +111,8 @@ namespace WindEngine.UI
 
         public UiToolTipNode ToolTip { get; set; }
         public UiContextMenu ContextMenu { get; set; }
+        public UiDragDropBehavior DragDrop { get; set; }
+        public bool IsDropTarget { get; private set; }
         public bool Focusable { get; set; }
         internal virtual bool FocusOnPointerDown => true;
         public bool IsFocused { get; private set; }
@@ -411,7 +413,18 @@ namespace WindEngine.UI
 
             DrawSelf(g);
             DrawChildren(g);
+            if (IsDropTarget && DragDrop is { } behavior)
+            {
+                g.SetColor(behavior.HighlightColor);
+                g.DrawRect(GetAbsoluteBounds().ToRect());
+            }
             IsVisualDirty = false;
+        }
+
+        internal void SetDropTarget(bool highlighted)
+        {
+            IsDropTarget = highlighted;
+            InvalidateVisual();
         }
 
         public IEnumerable<UiNode> EnumerateDepthFirst()

@@ -3,6 +3,58 @@ using WindEngine.UI;
 
 internal static class UiBasicControlTests
 {
+    internal static void DragDrop()
+    {
+        var page = new UiPanelNode { Layout = UiLayoutSpec.Fill() };
+        var source = page.Add(new UiButtonNode { Layout = UiLayoutSpec.Absolute(0, 0, 30, 28) });
+        var target = page.Add(new UiButtonNode { Layout = UiLayoutSpec.Absolute(40, 0, 30, 28) });
+        var root = new UiRoot(page);
+        root.UpdateViewport(80, 32);
+        UiInputRouter router = root.InputRouter;
+        int clickCount = 0;
+        List<UiDropContext> drops = [];
+        bool canDrop = true;
+        source.Activated = _ => clickCount++;
+        source.DragDrop = new UiDragDropBehavior { CreatePayload = () => "inventory item" };
+        target.DragDrop = new UiDragDropBehavior { CanDrop = _ => canDrop, Dropped = drops.Add };
+
+        void Pointer(UiPointerKind kind, UiPointerPhase phase, int x) =>
+            router.HandlePointer(new(kind, 0, new(x, 12), new(x, 12), UiPointerButton.Primary, phase, 0, true));
+
+        Pointer(UiPointerKind.Mouse, UiPointerPhase.Down, 10);
+        Pointer(UiPointerKind.Mouse, UiPointerPhase.Up, 12);
+        Check(clickCount == 1, "A short press retains the original click behavior.");
+        Pointer(UiPointerKind.Mouse, UiPointerPhase.Down, 10);
+        Pointer(UiPointerKind.Mouse, UiPointerPhase.Move, 48);
+        Check(target.IsDropTarget, "An eligible destination is highlighted.");
+        Pointer(UiPointerKind.Mouse, UiPointerPhase.Up, 50);
+        Check(drops.Single() is { Payload: "inventory item", Position: { X: 50 } } && !target.IsDropTarget && clickCount == 1,
+            "A drag delivers the current logical position and cancels the source click.");
+
+        Pointer(UiPointerKind.Touch, UiPointerPhase.Down, 10);
+        Pointer(UiPointerKind.Touch, UiPointerPhase.Move, 48);
+        router.CancelAllPointers(UiPointerKind.Touch);
+        Check(!target.IsDropTarget && router.CapturedPointerCount == 0 && drops.Count == 1, "Cancel clears the captured touch and preview.");
+
+        router.SetFocus(source);
+        router.HandleCommand(UiCommand.Activate);
+        router.HandleCommand(UiCommand.MoveRight);
+        Check(target.IsDropTarget, "Directional focus drives the controller preview.");
+        canDrop = false;
+        router.HandleCommand(UiCommand.Activate);
+        Check(drops.Count == 1, "Acceptance is checked again before delivery.");
+        canDrop = true;
+        router.HandleCommand(UiCommand.Activate);
+        Check(drops.Count == 2 && drops[1].Position == null && !target.IsDropTarget, "Controller activation delivers one drop without a pointer.");
+
+        router.SetFocus(source);
+        router.HandleCommand(UiCommand.Activate);
+        router.SetFocus(target);
+        page.RemoveChild(source);
+        root.Update();
+        Check(!target.IsDropTarget && drops.Count == 2, "Detaching the source clears its preview and prevents delivery.");
+    }
+
     internal static void Toast()
     {
         var page = new UiPanelNode { Layout = UiLayoutSpec.Fill() };

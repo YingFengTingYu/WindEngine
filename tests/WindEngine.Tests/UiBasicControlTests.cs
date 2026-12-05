@@ -80,6 +80,16 @@ internal static class UiBasicControlTests
         progress.SetRange(5, 5);
         frame.Draw(progress);
         Check(progress.Value == 5 && frame.Pixel(3, 17) == track.ToInt(), "Empty range draws only its track.");
+        progress.IsIndeterminate = true;
+        progress.UpdateTime(10);
+        frame.Draw(progress);
+        Check(frame.Pixel(3, 15) == fill.ToInt() && frame.Pixel(3, 3) == track.ToInt(), "The indefinite segment starts at the bottom.");
+        progress.UpdateTime(10.8);
+        frame.Draw(progress);
+        Check(frame.Pixel(3, 3) == fill.ToInt() && frame.Pixel(3, 15) == track.ToInt() && progress.GetAccessibilityInfo().Value == null,
+            "The indefinite segment moves and the control exposes no percentage while loading.");
+        progress.IsIndeterminate = false;
+        Check(progress.Value == 5 && progress.GetAccessibilityInfo().Value == 0f.ToString("P0"), "Returning to a known duration retains the range and value.");
     }
 
     internal static void Separator()

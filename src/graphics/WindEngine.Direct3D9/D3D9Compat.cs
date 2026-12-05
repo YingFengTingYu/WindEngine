@@ -67,6 +67,7 @@ namespace WindEngine.DirectX9
     internal enum RenderState : uint
     {
         ZEnable = 7,
+        ZWriteEnable = 14,
         AlphaTestEnable = 15,
         SourceBlend = 19,
         DestinationBlend = 20,
@@ -178,6 +179,7 @@ namespace WindEngine.DirectX9
         Position = 0,
         BlendWeight = 1,
         BlendIndices = 2,
+        Normal = 3,
         TextureCoordinate = 5,
         Color = 10
     }
@@ -536,8 +538,8 @@ namespace WindEngine.DirectX9
 
         public void SetRenderTarget(int renderTargetIndex, Surface surface)
         {
-            ArgumentNullException.ThrowIfNull(surface);
-            D3D9Compat.Check(D3D9Compat.SetRenderTarget(this.handle, (uint)renderTargetIndex, surface.Handle.Handle), "IDirect3DDevice9.SetRenderTarget");
+            if (renderTargetIndex == 0) ArgumentNullException.ThrowIfNull(surface);
+            D3D9Compat.Check(D3D9Compat.SetRenderTarget(this.handle, (uint)renderTargetIndex, surface == null ? null : surface.Handle.Handle), "IDirect3DDevice9.SetRenderTarget");
         }
 
         public void GetRenderTargetData(Surface renderTarget, Surface destination)
@@ -647,6 +649,9 @@ namespace WindEngine.DirectX9
                 D3D9Compat.Check(D3D9Compat.DrawPrimitiveUP(this.handle, (Primitivetype)primitiveType, (uint)primitiveCount, data, (uint)Unsafe.SizeOf<T>()), "IDirect3DDevice9.DrawPrimitiveUP");
             }
         }
+
+        public void SetStreamFrequency(int stream, uint frequency) =>
+            D3D9Compat.Check(D3D9Compat.SetStreamFrequency(handle, (uint)stream, frequency), "IDirect3DDevice9.SetStreamSourceFreq");
 
         public void SetStreamSource(int stream, VertexBuffer vertexBuffer, int offsetBytes, int stride)
         {
@@ -1278,6 +1283,9 @@ namespace WindEngine.DirectX9
         {
             return ((delegate* unmanaged[Stdcall]<IDirect3DDevice9*, Primitivetype, int, uint, uint, uint, uint, int>)GetVTable(device)[82])(device.Handle, primitiveType, baseVertexIndex, minimumVertexIndex, vertexCount, startIndex, primitiveCount);
         }
+
+        public static int SetStreamFrequency(ComPtr<IDirect3DDevice9> device, uint stream, uint frequency) =>
+            ((delegate* unmanaged[Stdcall]<IDirect3DDevice9*, uint, uint, int>)GetVTable(device)[102])(device.Handle, stream, frequency);
 
         public static int SetStreamSource(ComPtr<IDirect3DDevice9> device, uint streamNumber, IDirect3DVertexBuffer9* streamData, uint offsetInBytes, uint stride)
         {

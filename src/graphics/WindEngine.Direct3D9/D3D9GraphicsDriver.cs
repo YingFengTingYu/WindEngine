@@ -89,6 +89,10 @@ namespace WindEngine
         private bool disposed;
         private readonly HashSet<Format> sampledFormats = new();
         private Caps9 textureCaps;
+        public int MaxColorTargets => Math.Max(1, (int)this.textureCaps.NumSimultaneousRTs);
+        private int boundColorTargets = 1;
+        private IReadOnlyDictionary<string, Image> effectTextures;
+        private (string Name, int Slot, bool DrawTexture)[] effectSamplers = [];
         public D3D9GraphicsDriver(IGraphicsDriverHost host)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
@@ -807,6 +811,7 @@ namespace WindEngine
         {
             Flush();
             this.activeRenderEffectPass = pass;
+            this.effectTextures = pass?.NamedTextures;
             this.activeRenderEffectParameters = parameters;
             this.activeRenderEffectContext = context;
         }
@@ -823,7 +828,7 @@ namespace WindEngine
                 return false;
             }
 
-            if (ReferenceEquals(this.renderEffectVertexShaderDefinition, vertexShader) && this.renderEffectPixelShaderDefinition != null && CanDrawRenderEffect())
+            if (ReferenceEquals(this.renderEffectVertexShaderDefinition, vertexShader) && ReferenceEquals(this.renderEffectPixelShaderDefinition, preferredPixelShader) && CanDrawRenderEffect())
             {
                 return true;
             }
@@ -871,6 +876,7 @@ namespace WindEngine
             {
                 this.renderEffectPixelShader = CreatePixelShader(shader.Data.ToArray());
                 this.renderEffectPixelShaderDefinition = shader;
+                effectSamplers = ReadEffectSamplers(shader);
                 this.renderEffectPixelConstantOffsets = BuildRenderEffectConstantOffsets(shader);
                 Debug.Log(DebugType.Info, $"[D3D9] Loaded render-effect {this.renderEffectVertexShaderDefinition.Profile}/{shader.Profile} shaders from WindFX.");
                 return true;
@@ -879,6 +885,48 @@ namespace WindEngine
             {
                 return false;
             }
+        }
+
+        private static (string Name, int Slot, bool DrawTexture)[] ReadEffectSamplers(WindFxShader shader)
+        {
+            // FXC combines Slang's sampler and texture into a D3D9 register. Its final
+            // register may differ from both logical bindings in Slang reflection.
+            var data = shader.Data.Span;
+            int start = data.IndexOf("CTAB"u8);
+            List<(string, int, bool)> samplers = [];
+            if (start >= 0 && data.Length - start >= 32)
+            {
+                var table = data[(start + 4)..];
+                int count = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(table[12..]);
+                int offset = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(table[16..]);
+                if (offset >= 0 && count >= 0 && offset + (long)count * 20 <= table.Length)
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        var entry = table[(offset + i * 20)..];
+                        int nameOffset = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(entry);
+                        int registerSet = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(entry[4..]);
+                        int slot = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(entry[6..]);
+                        if (registerSet != 3 || slot >= 16 || (uint)nameOffset >= (uint)table.Length) continue;
+                        int end = table[nameOffset..].IndexOf((byte)0);
+                        if (end < 0) continue;
+                        string name = System.Text.Encoding.UTF8.GetString(table.Slice(nameOffset, end));
+                        bool drawTexture = slot == 0;
+                        foreach (var p in shader.Parameters)
+                        {
+                            if (p.Type != WindFxParameterType.Texture || !name.StartsWith(p.Name + "_sampler", StringComparison.Ordinal)) continue;
+                            name = p.Name;
+                            drawTexture = p.Binding <= 0;
+                            break;
+                        }
+                        samplers.Add((name, slot, drawTexture));
+                    }
+                }
+            }
+            if (samplers.Count == 0)
+                foreach (var p in shader.Parameters)
+                    if (p.Type == WindFxParameterType.Texture && p.Binding is >= 0 and < 16) samplers.Add((p.Name, p.Binding, p.Binding == 0));
+            return samplers.ToArray();
         }
 
         private bool CanDrawRenderEffect()
@@ -944,7 +992,7 @@ namespace WindEngine
             {
                 Flush();
                 EndMeshState();
-                if (this.currentContext.Image?.GetRenderSource() is D3D9DeviceImage target && ReferenceEquals(target.Texture, texture))
+                if (currentContext.ContainsNativeTarget(texture))
                 {
                     RenderDevice.SetCurrentContext(HRenderContext.Screen);
                 }
@@ -1270,6 +1318,9 @@ namespace WindEngine
 
         private void BindCurrentRenderTarget()
         {
+            // Detach extras before slot zero changes dimensions or returns to the swap chain.
+            for (int slot = 1; slot < boundColorTargets; slot++) this.device.SetRenderTarget(slot, null);
+            boundColorTargets = 1;
             EndMeshState();
             UnbindDepth();
             if (this.currentContext.IsScreen)
@@ -1288,6 +1339,15 @@ namespace WindEngine
 
             using Surface surface = texture.Texture.GetSurfaceLevel(0);
             this.device.SetRenderTarget(0, surface);
+            for (int slot = 1; slot < currentContext.TargetCount; slot++)
+            {
+                var attachment = GetTexture(currentContext.GetTarget(slot));
+                if (!attachment.IsRenderTarget || attachment.Owner != this || attachment.IsDisposed)
+                    throw new ArgumentException("Expected a live render attachment from this device.");
+                using Surface extra = attachment.Texture.GetSurfaceLevel(0);
+                this.device.SetRenderTarget(slot, extra);
+                boundColorTargets++;
+            }
             this.device.Viewport = CreateViewport(texture.Width, texture.Height);
         }
 
@@ -1474,6 +1534,20 @@ namespace WindEngine
             D3D9Texture texture = this.currentTexture ?? this.whitePixel.Texture;
             this.device.SetTexture(0, texture.Texture);
             this.device.SetTexture(1, texture.Texture);
+            foreach (var (name, slot, drawTexture) in effectSamplers)
+            {
+                var extra = effectTextures != null && effectTextures.TryGetValue(name, out var image) ? GetTexture(image) :
+                    drawTexture ? texture : this.whitePixel.Texture;
+                if (extra.IsDisposed || extra.Owner != this) throw new ArgumentException("Invalid effect texture.");
+                for (int index = 0; index < currentContext.TargetCount; index++)
+                    if (currentContext.GetTarget(index) is Image target && ReferenceEquals(GetTexture(target), extra))
+                        throw new InvalidOperationException("Cannot sample an active render attachment.");
+                this.device.SetTexture(slot, extra.Texture);
+                this.device.SetSamplerState(slot, SamplerState.AddressU, TextureAddress.Clamp);
+                this.device.SetSamplerState(slot, SamplerState.AddressV, TextureAddress.Clamp);
+                this.device.SetSamplerState(slot, SamplerState.MinFilter, TextureFilter.Linear);
+                this.device.SetSamplerState(slot, SamplerState.MagFilter, TextureFilter.Linear);
+            }
             this.device.VertexDeclaration = this.effectVertexDeclaration;
             this.device.VertexShader = this.renderEffectVertexShader;
             this.device.PixelShader = this.renderEffectPixelShader;
@@ -1490,6 +1564,8 @@ namespace WindEngine
             int startVertex = UploadDynamicVertices(this.dynamicPoolVertexBuffer, ref this.dynamicPoolVertexOffset, DynamicPoolVertexCapacity, this.poolVertices.AsSpan(0, effectVertexCount));
             this.device.SetStreamSource(0, this.dynamicPoolVertexBuffer, 0, sizeof(D3D9PoolVertex));
             this.device.DrawPrimitives(primitiveType, startVertex, lines ? effectVertexCount / 2 : effectVertexCount / 3);
+            foreach (var sampler in effectSamplers)
+                if (sampler.Slot > 0) this.device.SetTexture(sampler.Slot, null);
             InvalidateBatchDeviceState();
         }
 

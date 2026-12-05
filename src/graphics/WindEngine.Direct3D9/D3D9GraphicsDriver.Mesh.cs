@@ -9,6 +9,22 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
     private readonly HashSet<NativeMesh> ownedMeshes = new();
     private VertexDeclaration meshDeclaration;
     private VertexShader meshVs;
+    private VertexDeclaration instanceDeclaration;
+    private VertexShader instanceVs;
+    private VertexBuffer instanceBuffer;
+    public int MaxInstancesPerDraw => hardwareVertexProcessing && (textureCaps.VertexShaderVersion & 0xffffu) >= 0x300 &&
+        textureCaps.MaxStreams >= 2 && textureCaps.MaxStreamStride >= 64 ? 256 : 1;
+
+    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    {
+        while (!worlds.IsEmpty)
+        {
+            int count = Math.Min(worlds.Length, MaxInstancesPerDraw);
+            if (count == 1) DrawMesh(mesh, worlds[0] * viewProjection, texture, tint, alphaCutoff);
+            else DrawMeshCore(mesh, default, viewProjection, texture, tint, alphaCutoff, worlds[..count]);
+            worlds = worlds[count..];
+        }
+    }
     private VertexDeclaration skinDeclaration;
     private VertexShader skinVs;
     private bool hardwareVertexProcessing, skinShaderRejected;
@@ -104,14 +120,14 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
     }
 
     private void DrawMeshCore(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection,
-        Image texture, Vector4 tint, float alphaCutoff)
+        Image texture, Vector4 tint, float alphaCutoff, ReadOnlySpan<Matrix4x4> instances = default)
     {
         CheckMeshThread();
         if (mesh is not NativeMesh geometry || geometry.Owner != this)
             throw new ArgumentException("Mesh belongs to a different graphics device.", nameof(mesh));
         ObjectDisposedException.ThrowIf(geometry.Vertices == null, mesh);
         MeshSkinWeights.ValidatePalette(palette, geometry.JointCount);
-        if (!(alphaCutoff >= 0f && alphaCutoff <= 1f)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
+        if (!MeshMaterial3D.IsValidThreshold(alphaCutoff)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
 
         Flush();
         texture ??= whitePixel;
@@ -128,11 +144,15 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
             meshActive = true;
             InvalidateBatchDeviceState();
             device.SetRenderState(RenderState.ZEnable, true);
-            device.SetRenderState(RenderState.AlphaBlendEnable, false);
+
             device.SetSamplerState(0, SamplerState.AddressU, TextureAddress.Wrap);
             device.SetSamplerState(0, SamplerState.AddressV, TextureAddress.Wrap);
             device.PixelShader = meshPs;
         }
+        bool blended = alphaCutoff == MeshMaterial3D.Blended;
+        device.SetRenderState(RenderState.ZWriteEnable, !blended);
+        device.SetRenderState(RenderState.AlphaBlendEnable, blended);
+        if (blended) ApplyBlendMode((int)DrawMode.Normal);
         if (!ReferenceEquals(boundMesh, geometry))
         {
             if (boundMesh == null || (boundMesh.Skin == null) != (geometry.Skin == null))
@@ -161,7 +181,29 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
         ps[0] = region;
         ps[1] = new(alphaCutoff, .5f / source.Width, .5f / source.Height, atlas ? 1 : 0);
         SetShaderConstants(MemoryMarshal.Cast<Vector4, RawVector4>(ps), false);
-        device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, geometry.VertexCount, 0, geometry.TriangleCount);
+        if (instances.IsEmpty)
+        {
+            device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, geometry.VertexCount, 0, geometry.TriangleCount);
+            return;
+        }
+        EnsureInstanceStream();
+        instanceBuffer.SetData(0, instances, LockFlags.None);
+        device.VertexDeclaration = instanceDeclaration;
+        device.VertexShader = instanceVs;
+        try
+        {
+            device.SetStreamSource(1, instanceBuffer, 0, sizeof(Matrix4x4));
+            device.SetStreamFrequency(0, 0x40000000u | (uint)instances.Length);
+            device.SetStreamFrequency(1, 0x80000001u);
+            device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, geometry.VertexCount, 0, geometry.TriangleCount);
+        }
+        finally
+        {
+            boundMesh = null;
+            device.SetStreamFrequency(0, 1);
+            device.SetStreamFrequency(1, 1);
+            device.SetStreamSource(1, null, 0, 0);
+        }
     }
 
     private static Vector4 GetMeshTextureRegion(Image image, D3D9Texture backing)
@@ -232,6 +274,7 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
     {
         if (!meshActive) return;
         device.SetRenderState(RenderState.ZEnable, false);
+        device.SetRenderState(RenderState.ZWriteEnable, true);
         device.SetRenderState(RenderState.AlphaBlendEnable, true);
         device.SetSamplerState(0, SamplerState.AddressU, TextureAddress.Clamp);
         device.SetSamplerState(0, SamplerState.AddressV, TextureAddress.Clamp);
@@ -255,6 +298,7 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
         {
             meshDeclaration = device.CreateVertexDeclaration([
                 new(0, 0, DeclarationType.Float3, DeclarationMethod.Default, DeclarationUsage.Position, 0),
+                new(0, 12, DeclarationType.Float3, DeclarationMethod.Default, DeclarationUsage.Normal, 0),
                 new(0, 24, DeclarationType.Float2, DeclarationMethod.Default, DeclarationUsage.TextureCoordinate, 0),
                 new(0, 32, DeclarationType.Float4, DeclarationMethod.Default, DeclarationUsage.Color, 0),
                 VertexElement.VertexDeclarationEnd
@@ -267,6 +311,38 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
             ReleaseMeshShaders();
             throw;
         }
+    }
+
+    private void EnsureInstanceStream()
+    {
+        if (instanceBuffer != null) return;
+        try
+        {
+            instanceDeclaration = device.CreateVertexDeclaration([
+                new(0, 0, DeclarationType.Float3, DeclarationMethod.Default, DeclarationUsage.Position, 0),
+                new(0, 12, DeclarationType.Float3, DeclarationMethod.Default, DeclarationUsage.Normal, 0),
+                new(0, 24, DeclarationType.Float2, DeclarationMethod.Default, DeclarationUsage.TextureCoordinate, 0),
+                new(0, 32, DeclarationType.Float4, DeclarationMethod.Default, DeclarationUsage.Color, 0),
+                new(1, 0, DeclarationType.Float4, DeclarationMethod.Default, DeclarationUsage.TextureCoordinate, 1),
+                new(1, 16, DeclarationType.Float4, DeclarationMethod.Default, DeclarationUsage.TextureCoordinate, 2),
+                new(1, 32, DeclarationType.Float4, DeclarationMethod.Default, DeclarationUsage.TextureCoordinate, 3),
+                new(1, 48, DeclarationType.Float4, DeclarationMethod.Default, DeclarationUsage.TextureCoordinate, 4),
+                VertexElement.VertexDeclarationEnd]);
+            instanceVs = CreateVertexShader(D3D9MeshShaderBytecode.InstancedVertexShader);
+            instanceBuffer = device.CreateVertexBuffer(256 * sizeof(Matrix4x4), Usage.WriteOnly, Pool.Managed);
+        }
+        catch
+        {
+            ReleaseInstanceStream();
+            throw;
+        }
+    }
+
+    private void ReleaseInstanceStream()
+    {
+        instanceBuffer?.Dispose(); instanceBuffer = null;
+        instanceVs?.Dispose(); instanceVs = null;
+        instanceDeclaration?.Dispose(); instanceDeclaration = null;
     }
 
     private void DeleteMesh(NativeMesh mesh)
@@ -284,6 +360,7 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
 
     private void ReleaseMeshShaders()
     {
+        ReleaseInstanceStream();
         skinVs?.Dispose();
         skinDeclaration?.Dispose();
         skinVs = null;
@@ -317,6 +394,7 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
             // SHORT4 expands the four indices to exact floats. MaxSkinJoints fits within signed Int16.
             declaration = device.CreateVertexDeclaration([
                 new(0, 0, DeclarationType.Float3, DeclarationMethod.Default, DeclarationUsage.Position, 0),
+                new(0, 12, DeclarationType.Float3, DeclarationMethod.Default, DeclarationUsage.Normal, 0),
                 new(0, 24, DeclarationType.Float2, DeclarationMethod.Default, DeclarationUsage.TextureCoordinate, 0),
                 new(0, 32, DeclarationType.Float4, DeclarationMethod.Default, DeclarationUsage.Color, 0),
                 new(1, 0, DeclarationType.Short4, DeclarationMethod.Default, DeclarationUsage.BlendIndices, 0),

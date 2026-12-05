@@ -75,6 +75,7 @@ namespace WindEngine.OpenGLBindings
         private readonly delegate* unmanaged<uint, int, int*, byte*, void> pGetShaderInfoLog;
         private readonly delegate* unmanaged<uint, int, VertexAttribPointerType, byte, uint, void*, void> pVertexAttribPointer;
         private readonly delegate* unmanaged<int, uint, byte, float*, void> pUniformMatrix4fv;
+        private readonly delegate* unmanaged<byte, void> pDepthMask;
         private delegate* unmanaged<double, void> pClearDepth;
         private delegate* unmanaged<float, void> pClearDepthf;
         private readonly delegate* unmanaged<int, uint*, void> pGenRenderbuffers;
@@ -89,6 +90,7 @@ namespace WindEngine.OpenGLBindings
             pBindBuffer = (delegate* unmanaged<GLEnum, uint, void>)Resolve("glBindBuffer");
             pBindFramebuffer = (delegate* unmanaged<GLEnum, uint, void>)Resolve("glBindFramebuffer");
             pBindTexture = (delegate* unmanaged<GLEnum, uint, void>)Resolve("glBindTexture");
+            pDepthMask = (delegate* unmanaged<byte, void>)Resolve("glDepthMask");
             pBlendFuncSeparate = (delegate* unmanaged<GLEnum, GLEnum, GLEnum, GLEnum, void>)Resolve("glBlendFuncSeparate");
             pBufferData = (delegate* unmanaged<GLEnum, nuint, void*, GLEnum, void>)Resolve("glBufferData");
             pBufferSubData = (delegate* unmanaged<GLEnum, nint, nuint, void*, void>)Resolve("glBufferSubData");
@@ -177,6 +179,25 @@ namespace WindEngine.OpenGLBindings
             }
         }
 
+        private delegate* unmanaged<PrimitiveType, uint, DrawElementsType, void*, uint, void> drawIndexedInstances;
+        internal void DrawElementsInstanced(PrimitiveType primitive, uint count, DrawElementsType type, uint instances)
+        {
+            if (drawIndexedInstances == null) drawIndexedInstances = (delegate* unmanaged<PrimitiveType, uint, DrawElementsType, void*, uint, void>)Resolve("glDrawElementsInstanced");
+            drawIndexedInstances(primitive, count, type, null, instances);
+        }
+        private delegate* unmanaged<uint, void> activeTexture;
+        private delegate* unmanaged<int, uint*, void> drawBuffers;
+        internal void ActiveTexture(int unit)
+        {
+            if (activeTexture == null) activeTexture = (delegate* unmanaged<uint, void>)Resolve("glActiveTexture");
+            activeTexture(0x84c0u + (uint)unit);
+        }
+        internal void DrawBuffers(ReadOnlySpan<uint> attachments, bool extension)
+        {
+            if (drawBuffers == null) drawBuffers = (delegate* unmanaged<int, uint*, void>)Resolve(extension ? "glDrawBuffersEXT" : "glDrawBuffers");
+            fixed (uint* data = attachments) drawBuffers(attachments.Length, data);
+        }
+
         private nint Resolve(string name)
         {
             nint address = getProcAddress(name);
@@ -197,6 +218,7 @@ namespace WindEngine.OpenGLBindings
         public void BindBuffer(GLEnum target, uint value) => pBindBuffer(target, value);
         public void BindFramebuffer(GLEnum target, uint value) => pBindFramebuffer(target, value);
         public void BindTexture(GLEnum target, uint value) => pBindTexture(target, value);
+        public void DepthMask(bool write) => pDepthMask(write ? (byte)1 : (byte)0);
         public void BlendFuncSeparate(GLEnum sourceRgb, GLEnum destinationRgb, GLEnum sourceAlpha, GLEnum destinationAlpha) => pBlendFuncSeparate(sourceRgb, destinationRgb, sourceAlpha, destinationAlpha);
         public void BufferData(GLEnum target, nuint size, void* data, GLEnum usage) => pBufferData(target, size, data, usage);
         public void BufferSubData(GLEnum target, nint offset, nuint size, void* data) => pBufferSubData(target, offset, size, data);

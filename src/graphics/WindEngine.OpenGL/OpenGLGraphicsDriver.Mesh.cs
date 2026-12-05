@@ -8,7 +8,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
     private readonly HashSet<NativeMesh> meshes = new();
     private NativeMesh boundMesh;
     private sealed record MeshProgram(uint Handle, int Matrix, int Tint, int Cutoff, int UvRegion, int RegionPixels, int Bones);
-    private MeshProgram staticMeshProgram, skinMeshProgram;
+    private MeshProgram staticMeshProgram, skinMeshProgram, instanceProgram;
     public int MaxSkinJoints { get; private set; }
 
     public bool SupportsDepth24 => !isOpenGLES || RenderEffectApiVersion >= 300 || IsExtensionPresent("GL_OES_depth24");
@@ -146,6 +146,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         SubmitPendingDraws();
         PrepareMeshTarget();
         ApplyScissor(false, default);
+        gl.DepthMask(true);
         gl.ClearDepth(depth);
         gl.Clear(ClearBufferMask.DepthBufferBit);
     }
@@ -153,6 +154,17 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
     public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
         => DrawMeshCore(mesh, default, worldViewProjection, texture, tint, alphaCutoff);
 
+    public int MaxInstancesPerDraw => RenderEffectApiVersion >= 300 ? Math.Max(1, MaxSkinJoints) : 1;
+    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    {
+        while (!worlds.IsEmpty)
+        {
+            int count = Math.Min(MaxInstancesPerDraw, worlds.Length);
+            if (count == 1) DrawMesh(mesh, worlds[0] * viewProjection, texture, tint, alphaCutoff);
+            else DrawMeshCore(mesh, default, viewProjection, texture, tint, alphaCutoff, worlds[..count]);
+            worlds = worlds[count..];
+        }
+    }
     public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection,
         Image texture, Vector4 tint, float alphaCutoff = 0f)
     {
@@ -161,14 +173,14 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
     }
 
     private void DrawMeshCore(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection,
-        Image texture, Vector4 tint, float alphaCutoff)
+        Image texture, Vector4 tint, float alphaCutoff, ReadOnlySpan<Matrix4x4> instances = default)
     {
         CheckMeshThread();
         if (mesh is not NativeMesh geometry || geometry.Driver != this)
             throw new ArgumentException("Mesh belongs to a different OpenGL device.", nameof(mesh));
         ObjectDisposedException.ThrowIf(geometry.VertexBuffer == 0, geometry);
         MeshSkinWeights.ValidatePalette(palette, geometry.JointCount);
-        if (!(alphaCutoff >= 0 && alphaCutoff <= 1)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
+        if (!MeshMaterial3D.IsValidThreshold(alphaCutoff)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
 
         texture ??= whitePixel;
         ObjectDisposedException.ThrowIf(texture.IsDisposed, texture);
@@ -180,18 +192,27 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         SubmitPendingDraws();
         PrepareMeshTarget();
         ApplyScissor(false, default);
-        MeshProgram program = palette.IsEmpty ? staticMeshProgram : skinMeshProgram;
+        MeshProgram program = !instances.IsEmpty ? (instanceProgram ??= CreateMeshProgram(false, true)) : palette.IsEmpty ? staticMeshProgram : skinMeshProgram;
         UseProgram(program.Handle);
         if (boundMesh == null)
         {
             gl.Enable(EnableCap.DepthTest);
-            gl.Disable(EnableCap.Blend);
+            gl.EnableVertexAttribArray(5);
         }
+        bool blended = alphaCutoff == MeshMaterial3D.Blended;
+        gl.DepthMask(!blended);
+        if (blended)
+        {
+            gl.Enable(EnableCap.Blend);
+            ApplyBlendMode((int)DrawMode.Normal);
+        }
+        else gl.Disable(EnableCap.Blend);
         if (boundMesh != geometry)
         {
             BindArrayBuffer(geometry.VertexBuffer);
             gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, (uint)sizeof(MeshVertex3D), null);
             gl.VertexAttribPointer(1, 2, VertexAttribPointerType.Float, false, (uint)sizeof(MeshVertex3D), (void*)24);
+            gl.VertexAttribPointer(5, 3, VertexAttribPointerType.Float, false, (uint)sizeof(MeshVertex3D), (void*)12);
             gl.VertexAttribPointer(2, 4, VertexAttribPointerType.Float, false, (uint)sizeof(MeshVertex3D), (void*)32);
             if (geometry.WeightBuffer != 0)
             {
@@ -210,9 +231,10 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         }
         fixed (Matrix4x4* matrix = &worldViewProjection)
             gl.UniformMatrix4(program.Matrix, 1, false, (float*)matrix);
-        if (!palette.IsEmpty)
-            fixed (Matrix4x4* bones = palette)
-                gl.UniformMatrix4(program.Bones, (uint)palette.Length, false, (float*)bones);
+        var matrices = instances.IsEmpty ? palette : instances;
+        if (!matrices.IsEmpty)
+            fixed (Matrix4x4* bones = matrices)
+                gl.UniformMatrix4(program.Bones, (uint)matrices.Length, false, (float*)bones);
         gl.Uniform4(program.Tint, tint.X, tint.Y, tint.Z, tint.W);
         gl.Uniform1(program.Cutoff, alphaCutoff);
         TextureRegion region = GetTextureRegion(texture, source);
@@ -232,7 +254,8 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         else
         {
             BindElementArrayBuffer(geometry.IndexBuffer);
-            gl.DrawElements(PrimitiveType.Triangles, (uint)geometry.Count, geometry.IndexType, null);
+            if (instances.IsEmpty) gl.DrawElements(PrimitiveType.Triangles, (uint)geometry.Count, geometry.IndexType, null);
+            else gl.DrawElementsInstanced(PrimitiveType.Triangles, (uint)geometry.Count, geometry.IndexType, (uint)instances.Length);
         }
 
         if (hardwareRepeat) SetMeshWrap((int)GLEnum.ClampToEdge);
@@ -251,6 +274,8 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         if (boundMesh == null) return;
         if (boundMesh.WeightBuffer != 0) DisableSkinAttributes();
         boundMesh = null;
+        gl.DepthMask(true);
+        gl.DisableVertexAttribArray(5);
         gl.Disable(EnableCap.DepthTest);
         gl.Enable(EnableCap.Blend);
         ApplyVertexLayout(0);
@@ -290,7 +315,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         target.DepthBufferId = buffer;
     }
 
-    private MeshProgram CreateMeshProgram(bool skin)
+    private MeshProgram CreateMeshProgram(bool skin, bool instanced = false)
     {
         const string varyingPrecision = "#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define INTERP highp\n#else\n#define INTERP mediump\n#endif\n";
         string vertexHeader = isOpenGLES ? varyingPrecision + "#define INPUT attribute\n#define OUTPUT varying INTERP\n" :
@@ -299,14 +324,28 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
             varyingPrecision + "precision INTERP float;\n#define INPUT varying INTERP\n#define SAMPLE texture2D\n#define RESULT gl_FragColor\n" :
             "#version 150 core\n#define INPUT in\n#define SAMPLE texture\nout vec4 fragmentColor;\n#define RESULT fragmentColor\n";
 
+        if (instanced)
+        {
+            if (isOpenGLES)
+            {
+                vertexHeader = "#version 300 es\nprecision highp float;\n#define INPUT in\n#define OUTPUT out highp\n";
+                fragmentHeader = "#version 300 es\nprecision highp float;\n#define INPUT in highp\n#define SAMPLE texture\nout vec4 fragmentColor;\n#define RESULT fragmentColor\n";
+            }
+            vertexHeader += "#define INSTANCES " + MaxInstancesPerDraw.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n";
+        }
         if (skin) vertexHeader += "#define BONES " + MaxSkinJoints.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n";
         uint vs = CompileShader(ShaderType.VertexShader, vertexHeader + """
             INPUT vec3 aPosition;
             INPUT vec2 aTexCoord;
             INPUT vec4 aColor;
+            INPUT vec3 aAdditive;
             uniform mat4 uMatrix;
             OUTPUT vec2 uv;
             OUTPUT vec4 color;
+            OUTPUT vec3 emission;
+            #ifdef INSTANCES
+            uniform mat4 uBones[INSTANCES];
+            #endif
             #ifdef BONES
             INPUT vec4 aJoints;
             INPUT vec4 aWeights;
@@ -314,6 +353,9 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
             #endif
             void main() {
                 vec4 position = vec4(aPosition, 1.0);
+                #ifdef INSTANCES
+                position = uBones[gl_InstanceID] * position;
+                #endif
                 #ifdef BONES
                 vec3 skinned = (uBones[int(aJoints.x)] * position).xyz * aWeights.x;
                 if (aWeights.y > 0.0) skinned += (uBones[int(aJoints.y)] * position).xyz * aWeights.y;
@@ -326,6 +368,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
                 gl_Position = clip;
                 uv = aTexCoord;
                 color = aColor;
+                emission = aAdditive;
             }
             """);
         uint fs = 0;
@@ -335,6 +378,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
             fs = CompileShader(ShaderType.FragmentShader, fragmentHeader + """
                 INPUT vec2 uv;
                 INPUT vec4 color;
+                INPUT vec3 emission;
                 uniform vec4 uTint;
                 uniform float uCutoff;
                 uniform sampler2D uTexture;
@@ -356,9 +400,12 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
                         texel = mix(mix(sampleRegion(lo), sampleRegion(vec2(hi.x, lo.y)), weight.x),
                                     mix(sampleRegion(vec2(lo.x, hi.y)), sampleRegion(hi), weight.x), weight.y);
                     }
-                    vec4 result = texel * color * uTint;
+                    bool prepared = uTint.a <= -1.0;
+                    vec4 vertexColor = color * vec4(uTint.rgb, prepared ? -1.0 - uTint.a : uTint.a);
+                    vec4 result = texel * vertexColor;
+                    vec3 fog = prepared ? emission : vec3(0.0);
                     if (result.a < uCutoff) discard;
-                    RESULT = vec4(result.rgb, 1.0);
+                    RESULT = uCutoff < 0.0 ? vec4(result.rgb * vertexColor.a + fog * result.a, result.a) : vec4(result.rgb + fog, 1.0);
                 }
                 """);
             handle = LinkProgram(vs, fs, skin ? "Skinned mesh" : "Static mesh", skin);
@@ -371,7 +418,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         }
         return new(handle, gl.GetUniformLocation(handle, "uMatrix"), gl.GetUniformLocation(handle, "uTint"),
             gl.GetUniformLocation(handle, "uCutoff"), gl.GetUniformLocation(handle, "uRegion"),
-            gl.GetUniformLocation(handle, "uRegionPixels"), skin ? gl.GetUniformLocation(handle, "uBones[0]") : -1);
+            gl.GetUniformLocation(handle, "uRegionPixels"), skin || instanced ? gl.GetUniformLocation(handle, "uBones[0]") : -1);
     }
 
     private void CheckMeshThread()
@@ -403,6 +450,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         meshes.Clear();
         if (staticMeshProgram != null) gl.DeleteProgram(staticMeshProgram.Handle);
         if (skinMeshProgram != null) gl.DeleteProgram(skinMeshProgram.Handle);
+        if (instanceProgram != null) gl.DeleteProgram(instanceProgram.Handle);
     }
 
     private sealed class NativeMesh(OpenGLGraphicsDriver driver, int count, int dynamicVertexCount, int jointCount) : IStaticMesh

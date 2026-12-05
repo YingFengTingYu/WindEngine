@@ -47,6 +47,9 @@ namespace WindEngine.Platforms.SDL
             throw new AggregateException("No registered graphics backend could create a device.", failures);
         }
 
-        public static SdlGraphicsDrivers CreateDefault() => new SdlGraphicsDrivers().Register(GraphicsBackend.Vulkan, host => new SdlVulkanGraphicsBackend(host)).Register(GraphicsBackend.OpenGL, host => new SdlOpenGLGraphicsBackend(host));
+        public static SdlGraphicsDrivers CreateDefault() => new SdlGraphicsDrivers()
+            .Register(GraphicsBackend.Vulkan, host => new SdlVulkanGraphicsBackend(host))
+            .Register(GraphicsBackend.OpenGL, host => new SdlOpenGLGraphicsBackend(host))
+            .Register(GraphicsBackend.OpenGLES, host => new SdlOpenGLGraphicsBackend(host, true));
     }
 }

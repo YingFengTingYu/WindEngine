@@ -116,6 +116,8 @@ namespace WindEngine
             }
 
             RenderEffectApiVersion = isOpenGLES ? DetectRenderEffectApiVersion() : 330;
+            if (RenderEffectApiVersion >= 300 || IsExtensionPresent("GL_EXT_draw_buffers"))
+                MaxColorTargets = Math.Clamp(Math.Min(gl.GetInteger((GLEnum)0x8824), gl.GetInteger((GLEnum)0x8cdf)), 1, 16);
             gl.InitializeProfile(isOpenGLES, RenderEffectApiVersion);
             RenderDevice = new OpenGLRenderDevice(this);
             InitializeDeviceObjects();
@@ -960,6 +962,7 @@ namespace WindEngine
         {
             FlushBatch();
             this.activeRenderEffectPass = pass;
+            this.effectTextures = pass?.TextureSlots ?? [];
             this.activeRenderEffectParameters = parameters;
             this.activeRenderEffectContext = context;
             this.activeRenderEffectProgram = 0;
@@ -1011,6 +1014,7 @@ namespace WindEngine
             }
 
             SubmitPendingDraws();
+            if (currentContext.ContainsNativeTarget(texture)) RenderDevice.SetCurrentContext(HRenderContext.Screen);
             if (texture.DepthBufferId != 0)
             {
                 this.gl.DeleteRenderbuffer(texture.DepthBufferId);
@@ -1091,6 +1095,7 @@ namespace WindEngine
             this.gl.BindAttribLocation(createdProgram, 0, "aPosition");
             this.gl.BindAttribLocation(createdProgram, 1, "aTexCoord");
             this.gl.BindAttribLocation(createdProgram, 2, "aColor");
+            this.gl.BindAttribLocation(createdProgram, 5, "aAdditive");
             if (skin)
             {
                 this.gl.BindAttribLocation(createdProgram, 3, "aJoints");
@@ -1155,6 +1160,12 @@ namespace WindEngine
                 this.renderEffectUniforms.Add(effectProgram, CreateRenderEffectUniforms(effectProgram, pass));
                 UseProgram(effectProgram);
                 SetFirstSamplerUniform(effectProgram, "SourceTexture", "SourceTexture_0", "uTexture");
+                foreach (var binding in pass.PixelShader.Parameters)
+                {
+                    if (binding.Type != WindFxParameterType.Texture || binding.Binding < 0) continue;
+                    int location = this.gl.GetUniformLocation(effectProgram, binding.Name);
+                    if (location >= 0) this.gl.Uniform1(location, binding.Binding);
+                }
                 BindAllUniformBlocks(effectProgram);
                 UseProgram(this.program);
                 return true;
@@ -1453,6 +1464,7 @@ namespace WindEngine
             this.pendingDrawCommands[this.pendingDrawCommandCount++] = new PendingDrawCommand
             {
                 RenderEffectPass = renderEffectActive ? this.activeRenderEffectPass : null,
+                EffectTextures = renderEffectActive ? this.effectTextures : null,
                 RenderEffectProgram = renderEffectActive ? this.activeRenderEffectProgram : 0,
                 RenderEffectParameterSnapshotIndex = parameterSnapshotIndex,
                 FirstVertex = this.batchStartVertex,
@@ -1502,6 +1514,22 @@ namespace WindEngine
             {
                 UseProgram(command.RenderEffectProgram);
                 OpenGLTexture texture = command.Texture ?? this.whitePixel.Texture;
+                var slots = command.EffectTextures;
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    var extra = slots[i] != null ? GetTexture(slots[i]) : i == 0 ? texture : this.whitePixel.Texture;
+                    if (extra.Owner != this || extra.IsDisposed) throw new ArgumentException("Invalid effect texture.");
+                    for (int j = 0; j < currentContext.TargetCount; j++)
+                        if (currentContext.GetTarget(j) is Image target && ReferenceEquals(GetTexture(target), extra))
+                            throw new InvalidOperationException("Cannot sample an active render attachment.");
+                    if (i == 0) texture = extra;
+                    else
+                    {
+                        this.gl.ActiveTexture(i);
+                        this.gl.BindTexture(GLEnum.Texture2D, extra.TextureId);
+                        this.gl.ActiveTexture(0);
+                    }
+                }
                 BindTexture2D(texture.TextureId);
                 ref readonly RenderEffectParameterSnapshot constants = ref this.renderEffectParameterSnapshots[command.RenderEffectParameterSnapshotIndex];
                 if (!ApplyRenderEffectUniforms(command.RenderEffectProgram, constants) && this.renderEffectConstantBuffer != 0 && this.effectBufferCache.Update(constants))
@@ -1625,6 +1653,8 @@ namespace WindEngine
             return firstVertex;
         }
 
+        public int MaxColorTargets { get; private set; } = 1;
+        private Image[] effectTextures = [];
         private void BindCurrentFramebuffer()
         {
             if (this.currentContext.IsScreen)
@@ -1642,6 +1672,28 @@ namespace WindEngine
             }
 
             BindFramebuffer(texture.FramebufferId);
+            if (texture.AttachmentCount > 1 || currentContext.TargetCount > 1)
+            {
+                int count = currentContext.TargetCount;
+                Span<uint> targets = stackalloc uint[count];
+                targets[0] = (uint)GLEnum.ColorAttachment0;
+                for (int slot = 1; slot < Math.Max(count, texture.AttachmentCount); slot++)
+                {
+                    uint attachment = (uint)GLEnum.ColorAttachment0 + (uint)slot;
+                    uint id = 0;
+                    if (slot < count)
+                    {
+                        var extra = GetTexture(currentContext.GetTarget(slot));
+                        if (extra.Owner != this || extra.IsDisposed || !extra.IsRenderTarget)
+                            throw new ArgumentException("Expected a live render attachment from this device.");
+                        id = extra.TextureId;
+                        targets[slot] = attachment;
+                    }
+                    this.gl.FramebufferTexture2D(GLEnum.Framebuffer, (GLEnum)attachment, GLEnum.Texture2D, id, 0);
+                }
+                this.gl.DrawBuffers(targets, isOpenGLES && RenderEffectApiVersion < 300);
+                texture.AttachmentCount = count;
+            }
             SetViewport(texture.Width, texture.Height);
             UpdateVertexProjection();
         }
@@ -1994,6 +2046,7 @@ namespace WindEngine
 
         private struct PendingDrawCommand
         {
+            public Image[] EffectTextures;
             public RenderEffectPass RenderEffectPass;
             public uint RenderEffectProgram;
             public int RenderEffectParameterSnapshotIndex;
@@ -2048,6 +2101,7 @@ namespace WindEngine
 
             public uint TextureId { get; private set; }
             public uint FramebufferId { get; private set; }
+            internal int AttachmentCount { get; set; } = 1;
             public uint DepthBufferId { get; set; }
             public OpenGLGraphicsDriver Owner => this.driver;
             public int MinFilter { get; set; } = (int)GLEnum.Linear;

@@ -14,18 +14,21 @@ namespace WindEngine.Platforms.SDL
         private GL gl;
         private OpenGLGraphicsDriver graphicsDriver;
         private bool disposed;
-        public SdlOpenGLGraphicsBackend(SdlHost app)
+        private readonly bool embedded;
+        public SdlOpenGLGraphicsBackend(SdlHost app, bool embedded = false)
         {
             this.app = app ?? throw new ArgumentNullException(nameof(app));
+            this.embedded = embedded;
             sdl = app.Sdl;
             ConfigureContextAttributes();
-            app.CreateGraphicsWindow(WindowFlags.Opengl);
             try
             {
-                context = sdl.GLCreateContext(app.Window);
-                if (context == null)
+                try { CreateWindowContext(); }
+                catch (InvalidOperationException) when (embedded)
                 {
-                    throw new InvalidOperationException("OpenGL context creation failed: " + app.GetSdlError());
+                    app.DestroyGraphicsWindow();
+                    SetAttribute(GLattr.ContextMajorVersion, 2);
+                    CreateWindowContext();
                 }
 
                 if (sdl.GLMakeCurrent(app.Window, context) != 0)
@@ -37,7 +40,7 @@ namespace WindEngine.Platforms.SDL
                 GetDrawableSize(out int width, out int height);
                 app.SetDrawableSize(width, height);
                 gl = GL.GetApi(app.GetOpenGLProcAddress);
-                graphicsDriver = new OpenGLGraphicsDriver(app, gl);
+                graphicsDriver = embedded ? new OpenGLESGraphicsDriver(app, gl) : new OpenGLGraphicsDriver(app, gl);
             }
             catch
             {
@@ -46,7 +49,7 @@ namespace WindEngine.Platforms.SDL
             }
         }
 
-        public string Name => "OpenGL";
+        public string Name => embedded ? "OpenGLES" : "OpenGL";
         public IGraphicsDriver GraphicsDriver => graphicsDriver;
 
 
@@ -91,11 +94,18 @@ namespace WindEngine.Platforms.SDL
             DisposeNativeResources();
         }
 
+        private void CreateWindowContext()
+        {
+            app.CreateGraphicsWindow(WindowFlags.Opengl);
+            context = sdl.GLCreateContext(app.Window);
+            if (context == null) throw new InvalidOperationException("OpenGL context creation failed: " + app.GetSdlError());
+        }
+
         private void ConfigureContextAttributes()
         {
-            SetAttribute(GLattr.ContextProfileMask, (int)GLprofile.Core);
+            SetAttribute(GLattr.ContextProfileMask, (int)(embedded ? GLprofile.ES : GLprofile.Core));
             SetAttribute(GLattr.ContextMajorVersion, 3);
-            SetAttribute(GLattr.ContextMinorVersion, 2);
+            SetAttribute(GLattr.ContextMinorVersion, embedded ? 0 : 2);
             SetAttribute(GLattr.Doublebuffer, 1);
             SetAttribute(GLattr.RedSize, 8);
             SetAttribute(GLattr.GreenSize, 8);

@@ -26,11 +26,12 @@ namespace WindEngine.UI
 
         internal void Update()
         {
-            UpdatePopups(Now);
-            UpdateScrollViews(RootNode);
+            double now = Now;
+            UpdatePopups(now);
+            UpdateNodes(RootNode, now);
         }
 
-        private static void UpdateScrollViews(UiNode node)
+        private static void UpdateNodes(UiNode node, double now)
         {
             if (!node.Visible || !node.Enabled)
             {
@@ -43,9 +44,11 @@ namespace WindEngine.UI
                 scrollView.UpdateScrollPhysics();
             }
 
+            node.UpdateTime(now);
+
             for (int i = 0; i < node.Children.Count; i++)
             {
-                UpdateScrollViews(node.Children[i]);
+                UpdateNodes(node.Children[i], now);
             }
         }
 

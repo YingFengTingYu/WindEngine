@@ -3,6 +3,31 @@ using WindEngine.UI;
 
 internal static class UiBasicControlTests
 {
+    internal static void Toast()
+    {
+        var page = new UiPanelNode { Layout = UiLayoutSpec.Fill() };
+        var button = page.Add(new UiButtonNode { Layout = UiLayoutSpec.Fill() });
+        var toasts = page.Add(new UiToastLayerNode());
+        var root = new UiRoot(page);
+        root.UpdateViewport(200, 100);
+        root.InputRouter.SetFocus(button);
+        for (int i = 0; i < 4; i++)
+        {
+            toasts.Show(i.ToString(), duration: TimeSpan.FromSeconds(i + 1));
+        }
+
+        toasts.UpdateTime(10);
+        root.UpdateViewport(200, 100);
+        Check(toasts.Children.Count == 3 && ((UiInfoBarNode)toasts.Children[0]).Text == "1" &&
+            toasts.Children[0].Bounds.Bottom < toasts.Children[^1].Bounds.Top, "Recent messages stack inside the available viewport.");
+        Check(root.InputRouter.FocusedNode == button && page.HitTest(new(120, 87)) == button,
+            "Showing a toast preserves focus and pointer input.");
+        toasts.UpdateTime(12);
+        Check(toasts.Children.Count == 2, "Only messages whose duration elapsed are removed.");
+        page.RemoveChild(toasts);
+        Check(toasts.Children.Count == 0, "Detaching the layer clears the page's pending notices.");
+    }
+
     internal static void InfoBar()
     {
         var notice = new UiInfoBarNode { Text = "Could not load", Kind = UiNoticeKind.Error };

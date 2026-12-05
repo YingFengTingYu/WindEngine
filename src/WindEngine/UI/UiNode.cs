@@ -644,6 +644,10 @@ namespace WindEngine.UI
         {
         }
 
+        internal virtual void UpdateTime(double now)
+        {
+        }
+
         protected virtual void DrawChildren(Graphics g)
         {
             foreach (UiNode child in GetChildrenInZOrder())

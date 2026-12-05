@@ -29,6 +29,7 @@ Run("Touch gestures survive mouse cancellation between Android contact edges", E
 Run("Native Markdown layout, drawing and delegated link activation", UiMarkdownTests.Reader);
 Run("Read-only progress range, orientation and native fill", UiBasicControlTests.ProgressBar);
 Run("Inline status severity, action and dismissal", UiBasicControlTests.InfoBar);
+Run("Temporary HUD notices stack and keep input on the page", UiBasicControlTests.Toast);
 Run("Separator measurement, centered stroke and hit testing", UiBasicControlTests.Separator);
 Run("Expander layout, delegated state changes and retained children", UiBasicControlTests.Expander);
 Run("Anchored combo placement, selection, cancellation and focus", NewUiTests.ComboBox);

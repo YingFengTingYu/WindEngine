@@ -27,11 +27,17 @@ public readonly struct MeshVertex3D(Vec3 position, Vec3 normal, Vec2 texCoord, V
 public interface IStaticMesh : IDisposable { }
 
 /// <summary>Unlit, two-sided triangle meshes on the current render target.
-/// Materials are opaque or alpha-tested. Surviving fragments write opaque color and depth.
+/// Opaque and alpha-tested fragments write color and depth. Blended fragments test depth without writing it.
 /// Matrices use System.Numerics row vectors and a clip depth range of zero to one.</summary>
 public interface IStaticMeshDevice
 {
     IStaticMesh CreateMesh(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices);
+    /// <summary>Number of transforms that share a hardware draw. A value of one uses individual indexed draws.</summary>
+    int MaxInstancesPerDraw => 1;
+    void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
+    {
+        foreach (ref readonly var world in worlds) DrawMesh(mesh, world * viewProjection, texture, tint, alphaCutoff);
+    }
     void ClearDepth(float depth = 1f);
     void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f);
 }

@@ -15,11 +15,6 @@ namespace WindEngine.Mod.DotNet
         {
             result = null;
             var owner = OpenName(method.DeclaringType);
-            if (owner == "System.String" && TryGenericJoin(vm, method, args, out result))
-            {
-                return true;
-            }
-
             if (target is GuestGrouping group && method.HasThis && args.Length == 0)
             {
                 if (owner == GroupingName && method.Name == "get_Key")
@@ -77,6 +72,29 @@ namespace WindEngine.Mod.DotNet
             if (method.Name == "GroupBy")
             {
                 return TryGroupOrDictionary(vm, generic, args, false, out result);
+            }
+            if (method.Name == "Concat" && generic.GenericArguments is [var concatItem] &&
+                args.Length == 2 && method.Parameters.Count == 2 &&
+                IsFrameworkGeneric(method.ReturnType, EnumerableName, concatItem) &&
+                Matches(method.Parameters[0].ParameterType, method.ReturnType) &&
+                Matches(method.Parameters[1].ParameterType, method.ReturnType))
+            {
+                var concatFirst = args[0] ?? throw new ArgumentNullException("first");
+                var concatSecond = args[1] ?? throw new ArgumentNullException("second");
+                if (concatFirst is Array { Length: 0 }) result = concatSecond;
+                else if (concatSecond is Array { Length: 0 }) result = concatFirst;
+                else
+                {
+                    var left = LinqSource(vm, method.ReturnType, concatItem, concatFirst);
+                    var right = LinqSource(vm, method.ReturnType, concatItem, concatSecond);
+                    bool chained = concatFirst is LinqQuery { IteratorType.Name: "Concat2Iterator`1" or "ConcatNIterator`1" } previous &&
+                        Matches(previous.Type, method.ReturnType);
+                    var iterator = new TypeReference("", chained ? "ConcatNIterator`1" : "Concat2Iterator`1",
+                        method.Module, method.DeclaringType.Scope) { DeclaringType = method.DeclaringType };
+                    var closed = new GenericInstanceType(iterator) { GenericArguments = { concatItem } };
+                    result = NewQuery(method.ReturnType, left.Concat(right), concatFirst, concatSecond, closed);
+                }
+                return true;
             }
 
             if (method.Name == "OfType" && generic.GenericArguments.Count == 1 && args.Length == 1 &&
@@ -367,14 +385,15 @@ namespace WindEngine.Mod.DotNet
                 equality.Equals(CopyElement(vm, element, x), CopyElement(vm, element, y));
         }
 
-        private static LinqQuery NewQuery(TypeReference output, IEnumerable<object?> items, object? input, object? second = null)
+        private static LinqQuery NewQuery(TypeReference output, IEnumerable<object?> items, object? input,
+            object? second = null, TypeReference? iteratorType = null)
         {
             int depth = 1 + Math.Max((input as LinqQuery)?.Depth ?? 0, (second as LinqQuery)?.Depth ?? 0);
             if (depth > 96)
             {
                 throw new VmLimitException("Managed mod LINQ query depth exceeded.");
             }
-            return new LinqQuery(output, items, depth);
+            return new LinqQuery(output, items, depth, iteratorType);
         }
 
         private static IEnumerable<object?> LinqSource(ManagedVm vm, TypeReference sourceType, TypeReference element, object source)
@@ -384,7 +403,7 @@ namespace WindEngine.Mod.DotNet
                 string text when element.MetadataType == MetadataType.Char => text.Cast<object?>(),
                 LinqQuery query => query.Items,
                 BclList list => list.Items,
-                ReadOnlyView or BclLinkedList => new GuestEnumerable(vm, sourceType, element, source),
+                ReadOnlyView or ReadOnlyDictionaryValue or BclLinkedList => new GuestEnumerable(vm, sourceType, element, source),
                 DictionaryView view => view.Items.Select(value => CopyElement(vm, view.Element, value)),
                 MetadataList metadata => metadata.Items,
                 BclSet set => set.Items,

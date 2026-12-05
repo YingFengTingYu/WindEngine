@@ -1,0 +1,13 @@
+<Project Sdk="Gsharp.NET.Sdk/0.6.46">
+    <PropertyGroup>
+        <GSharpTargetFramework Condition="'$(GSharpTargetFramework)' == ''">net10.0</GSharpTargetFramework>
+        <TargetFramework>$(GSharpTargetFramework)</TargetFramework>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Remove="Rules/*.gs" />
+        <Compile Include="Rules/$(TargetFramework).gs" />
+        <ProjectReference Include="../../../../src/mod/WindEngine.Mod/WindEngine.Mod.csproj" Condition="'$(ModPackageVersion)' == ''" />
+        <PackageReference Include="WindEngine.Mod" Version="$(ModPackageVersion)" Condition="'$(ModPackageVersion)' != ''" />
+    </ItemGroup>
+</Project>

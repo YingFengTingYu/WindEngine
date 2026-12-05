@@ -116,7 +116,7 @@ namespace WindEngine.Mod.DotNet
             {
                 if ((long)lowerBounds[i] + lengths[i] - 1 > int.MaxValue)
                 {
-                    throw new ArgumentOutOfRangeException(nameof(lowerBounds));
+                    throw new ArgumentOutOfRangeException(paramName: null, "The lower bound and length exceed the range of Int32 indices.");
                 }
             }
             int total = 0;

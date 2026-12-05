@@ -40,6 +40,23 @@ namespace WindEngine.Mod.DotNet
             bool extension = owner is "System.Reflection.CustomAttributeExtensions" or "System.Attribute"
                             or "System.Reflection.CustomAttributeData";
             object? provider = extension && args.Length > 0 ? args[0] : target;
+            if (provider is CoreLibraryAssembly && owner == "System.Reflection.CustomAttributeExtensions" &&
+                name == "GetCustomAttributes" && !site.HasThis && !site.ExplicitThis &&
+                site is GenericInstanceMethod { GenericArguments: [var requested] } &&
+                site.Parameters is [{ ParameterType: var assembly }] && ReflectionType(assembly, "System.Reflection.Assembly") &&
+                IsFrameworkGeneric(site.ReturnType, EnumerableName, requested) && vm.FindGuestType(requested) != null)
+            {
+                // The platform assembly cannot reference a package-defined attribute.
+                var attribute = new TypeReference("System", "Attribute", site.Module, site.Module.TypeSystem.CoreLibrary);
+                if (!vm.IsGuestAssignable(requested, attribute))
+                {
+                    return false;
+                }
+
+                result = vm.EmptyArray(requested, GenericContext.Empty);
+                return true;
+            }
+
             if (provider is not (BclType or BclMethod or BclField or BclProperty or BclParameter or MappedMethod or GuestEvent or GuestAssembly or GuestModule))
             {
                 return false;

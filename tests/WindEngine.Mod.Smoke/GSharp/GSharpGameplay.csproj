@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <Nullable>enable</Nullable>
+        <DefineConstants Condition="'$(IncludeConformanceProbe)' == 'true'">$(DefineConstants);GSHARP_CONFORMANCE_PROBE</DefineConstants>
+        <ModBuildVersion Condition="'$(ModPackageVersion)' == ''">$(Version)</ModBuildVersion>
+        <ModBuildVersion Condition="'$(ModPackageVersion)' != ''">$(ModPackageVersion)</ModBuildVersion>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Remove="Guest/**;Oracle/**" />
+        <Compile Include="../Conformance/ConformanceProbe.cs" Link="ConformanceProbe.cs" Condition="'$(IncludeConformanceProbe)' == 'true'" />
+        <PackageReference Include="WindEngine.Mod.Build" Version="$(ModBuildVersion)" PrivateAssets="all" />
+        <ProjectReference Include="../../../src/mod/WindEngine.Mod.DotNet/WindEngine.Mod.DotNet.csproj" Condition="'$(ModPackageVersion)' == ''" />
+        <PackageReference Include="WindEngine.Mod.DotNet" Version="$(ModPackageVersion)" Condition="'$(ModPackageVersion)' != ''" />
+    </ItemGroup>
+</Project>

@@ -20,54 +20,15 @@ namespace WindEngine.Mod.DotNet
                 return true;
             }
 
-            if (method.Name == "CreateInstance" && args.Length >= 2 && args[0] is BclType descriptor)
+            if (method.Name == "CreateInstance" && !method.HasThis && ValidScalarSignature(method) &&
+                method.FullName is "System.Array System.Array::CreateInstance(System.Type,System.Int32)"
+                    or "System.Array System.Array::CreateInstance(System.Type,System.Int32,System.Int32)"
+                    or "System.Array System.Array::CreateInstance(System.Type,System.Int32,System.Int32,System.Int32)"
+                    or "System.Array System.Array::CreateInstance(System.Type,System.Int32[])"
+                    or "System.Array System.Array::CreateInstance(System.Type,System.Int32[],System.Int32[])"
+                    or "System.Array System.Array::CreateInstance(System.Type,System.Int64[])")
             {
-                var element = descriptor.Metadata;
-                if (element.IsByReference || element.IsPointer || element.ContainsGenericParameter ||
-                    element.MetadataType is MetadataType.Void or MetadataType.TypedByReference)
-                {
-                    throw new NotSupportedException($"Unsupported array element '{element}'.");
-                }
-
-                int[] lengths;
-                int[]? bounds = null;
-                switch (args)
-                {
-                    case [_, int length]: lengths = [length]; break;
-                    case [_, int rows, int columns]: lengths = [rows, columns]; break;
-                    case [_, int x, int y, int z]: lengths = [x, y, z]; break;
-                    case [_, int[] sizes]: lengths = (int[])sizes.Clone(); break;
-                    case [_, int[] sizes, int[] origins]: lengths = (int[])sizes.Clone(); bounds = (int[])origins.Clone(); break;
-                    case [_, null] or [_, null, _] or [_, _, null]: throw new ArgumentNullException();
-                    default: return false;
-                }
-                if (lengths.Length is 0 || bounds != null && bounds.Length != lengths.Length)
-                {
-                    throw new ArgumentException("Invalid array dimensions.");
-                }
-
-                if (lengths.Length > 32)
-                {
-                    throw new TypeLoadException("Array rank exceeds 32.");
-                }
-
-                if (lengths.Any(length => length < 0))
-                {
-                    throw new ArgumentOutOfRangeException(nameof(lengths));
-                }
-
-                if (lengths.Length == 1 && (bounds == null || bounds[0] == 0))
-                {
-                    result = vm.NewArray(element, GenericContext.Empty, lengths[0]);
-                    return true;
-                }
-                var shape = new ArrayType(element, lengths.Length);
-                if (lengths.Length == 1)
-                {
-                    shape.Dimensions[0] = new ArrayDimension(0, null);
-                }
-
-                result = vm.AllocateRectangularArray(shape, lengths, bounds ?? new int[lengths.Length]);
+                result = CreateArrayFromElementType(vm, method, args);
                 return true;
             }
 
@@ -117,13 +78,7 @@ namespace WindEngine.Mod.DotNet
                 case "SetValue":
                     bool write = method.Name == "SetValue";
                     var coordinates = args.AsSpan(write ? 1 : 0);
-                    var indices = coordinates switch
-                    {
-                        [int[] ints] => ints,
-                        [long[] longs] => Array.ConvertAll(longs, l => checked((int)l)),
-                        [null] => throw new ArgumentNullException("indices"),
-                        _ => Array.ConvertAll(coordinates.ToArray(), Convert.ToInt32)
-                    };
+                    var indices = ArrayIndices(coordinates);
                     int offset = matrix != null ? matrix.Offset(indices) :
                         indices.Length == 1 ? indices[0] : throw new ArgumentException("Expected one index.");
                     var element = matrix?.Type.ElementType ?? vm.ArrayElementType(storage);
@@ -138,6 +93,99 @@ namespace WindEngine.Mod.DotNet
                     return true;
                 default: return false;
             }
+        }
+
+        private static object CreateArrayFromElementType(ManagedVm vm, MethodReference method, object?[] args)
+        {
+            bool longLengths = method.Parameters[1].ParameterType.FullName == "System.Int64[]";
+            int[]? lengths = longLengths ? Array.ConvertAll((long[]?)args[1] ?? throw new ArgumentNullException("lengths"),
+                length => NarrowArrayCoordinate(length, "len")) : null;
+            if (args[0] is null)
+            {
+                throw new ArgumentNullException("elementType");
+            }
+
+            int[]? lowerBounds = null;
+            if (method.Parameters[1].ParameterType.MetadataType == MetadataType.Int32)
+            {
+                lengths = new int[args.Length - 1];
+                for (int i = 0; i < lengths.Length; i++)
+                {
+                    int length = (int)args[i + 1]!;
+                    ArgumentOutOfRangeException.ThrowIfNegative(length, lengths.Length == 1 ? "length" : $"length{i + 1}");
+                    lengths[i] = length;
+                }
+            }
+            else
+            {
+                lengths ??= (int[])((int[]?)args[1] ?? throw new ArgumentNullException("lengths")).Clone();
+                if (args.Length == 3)
+                {
+                    lowerBounds = (int[])((int[]?)args[2] ?? throw new ArgumentNullException(nameof(lowerBounds))).Clone();
+                    if (lowerBounds.Length != lengths.Length)
+                    {
+                        throw new ArgumentException("Array lengths and lower bounds must have the same rank.");
+                    }
+                }
+
+                if (lengths.Length == 0)
+                {
+                    throw new ArgumentException("Array rank must be at least one.");
+                }
+                ValidateArrayLengths(lengths);
+            }
+
+            if (args[0] is not BclType { Metadata: var element })
+            {
+                throw new ArgumentException("Expected a runtime type.", "elementType");
+            }
+            if (InvalidGenericArgument(vm, element) || IsOpen(vm, element))
+            {
+                throw new NotSupportedException($"Unsupported array element '{element}'.");
+            }
+            if (lengths.Length > 32)
+            {
+                throw new TypeLoadException("Array rank exceeds 32.");
+            }
+            if (lengths.Length == 1 && (lowerBounds == null || lowerBounds[0] == 0))
+            {
+                return vm.NewArray(element, GenericContext.Empty, lengths[0]);
+            }
+
+            var shape = new ArrayType(element, lengths.Length);
+            if (lengths.Length == 1)
+            {
+                shape.Dimensions[0] = new ArrayDimension(0, null);
+            }
+            return vm.AllocateRectangularArray(shape, lengths, lowerBounds ?? new int[lengths.Length]);
+        }
+
+        private static int[] ArrayIndices(ReadOnlySpan<object?> coordinates)
+        {
+            switch (coordinates)
+            {
+                case [int[] indices]: return indices;
+                case [long[] indices]: return Array.ConvertAll(indices, index => NarrowArrayCoordinate(index, "index"));
+                case [null]: throw new ArgumentNullException("indices");
+            }
+
+            var values = new int[coordinates.Length];
+            for (int i = 0; i < values.Length; i++)
+            {
+                values[i] = coordinates[i] is long index
+                    ? NarrowArrayCoordinate(index, values.Length == 1 ? "index" : $"index{i + 1}")
+                    : Convert.ToInt32(coordinates[i]);
+            }
+            return values;
+        }
+
+        private static int NarrowArrayCoordinate(long value, string parameterName)
+        {
+            if (value is < int.MinValue or > int.MaxValue)
+            {
+                throw new ArgumentOutOfRangeException(parameterName);
+            }
+            return (int)value;
         }
 
         private static object CreateArrayFromType(ManagedVm vm, object?[] args)
@@ -188,13 +236,7 @@ namespace WindEngine.Mod.DotNet
                 throw new ArgumentException("Vector lower bounds must be zero.");
             }
 
-            for (int i = 0; i < lengths.Length; i++)
-            {
-                if (lengths[i] < 0)
-                {
-                    throw new ArgumentOutOfRangeException($"lengths[{i}]", i, "Array lengths must be non-negative.");
-                }
-            }
+            ValidateArrayLengths(lengths);
 
             var element = shape.ElementType;
             if (element is PointerType or FunctionPointerType or ByReferenceType ||
@@ -211,6 +253,17 @@ namespace WindEngine.Mod.DotNet
 
             return vm.AllocateRectangularArray(shape, (int[])lengths.Clone(),
                 lowerBounds == null ? new int[lengths.Length] : (int[])lowerBounds.Clone());
+        }
+
+        private static void ValidateArrayLengths(int[] lengths)
+        {
+            for (int i = 0; i < lengths.Length; i++)
+            {
+                if (lengths[i] < 0)
+                {
+                    throw new ArgumentOutOfRangeException($"lengths[{i}]", i, "Array lengths must be non-negative.");
+                }
+            }
         }
 
         private static object? GetArrayValue(ManagedVm vm, Array storage, TypeReference? element, int offset)

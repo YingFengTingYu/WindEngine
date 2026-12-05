@@ -202,7 +202,7 @@ namespace WindEngine.Mod.DotNet
                         yield return Parent(Collections + "IEnumerable`1", element);
                         yield return Parent("System.Collections.ICollection");
                         break;
-                    case Collections + "Dictionary`2" when g.GenericArguments.Count == 2:
+                    case Collections + "Dictionary`2" or ManagedBcl.ReadOnlyDictionaryName when g.GenericArguments.Count == 2:
                         yield return Parent(Collections + "IDictionary`2", element, g.GenericArguments[1]);
                         yield return Parent(Collections + "IReadOnlyDictionary`2", element, g.GenericArguments[1]);
                         yield return Parent("System.Collections.IDictionary");

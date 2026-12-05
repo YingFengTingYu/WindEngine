@@ -40,15 +40,17 @@ namespace WindEngine.Mod.DotNet
         internal int IntegerArrayElementSize(TypeReference element)
         {
             var storage = FindGuestType(element) is { IsEnum: true } definition ? EnumStorage(definition) : element;
-            return storage.MetadataType switch
-            {
-                MetadataType.Byte or MetadataType.SByte => 1,
-                MetadataType.Int16 or MetadataType.UInt16 => 2,
-                MetadataType.Int32 or MetadataType.UInt32 => 4,
-                MetadataType.Int64 or MetadataType.UInt64 => 8,
-                _ => 0
-            };
+            return IntegerStorageSize(storage);
         }
+
+        private static int IntegerStorageSize(TypeReference storage) => storage.MetadataType switch
+        {
+            MetadataType.Byte or MetadataType.SByte => 1,
+            MetadataType.Int16 or MetadataType.UInt16 => 2,
+            MetadataType.Int32 or MetadataType.UInt32 => 4,
+            MetadataType.Int64 or MetadataType.UInt64 => 8,
+            _ => 0
+        };
 
         internal bool CopyEnumArray(Array src, int start, TypeReference? srcType, Array dst, int end,
             TypeReference? dstType, int length)
@@ -91,11 +93,19 @@ namespace WindEngine.Mod.DotNet
 
         internal bool InitializeEnumArray(Array array, byte[] bytes)
         {
-            if (ArrayElementType(array) is not { } element || FindGuestType(element) is not { IsEnum: true })
+            if (ArrayElementType(array) is not { } element)
             {
                 return false;
             }
-            int size = IntegerArrayElementSize(element);
+
+            var guest = FindGuestType(element);
+            if ((guest ?? ManagedBcl.FrameworkTypeDefinition(element)) is not { IsEnum: true } definition)
+            {
+                return false;
+            }
+
+            var storage = EnumStorage(definition);
+            int size = IntegerStorageSize(storage);
             if (size == 0 || array.Length > bytes.Length / size)
             {
                 throw new ArgumentException("Invalid enum array initialization data.");
@@ -111,7 +121,7 @@ namespace WindEngine.Mod.DotNet
                     4 => BinaryPrimitives.ReadInt32LittleEndian(data),
                     _ => BinaryPrimitives.ReadInt64LittleEndian(data)
                 };
-                array.SetValue(ConvertValue(bits, element, GenericContext.Empty), i);
+                array.SetValue(ConvertValue(bits, guest == null ? storage : element, GenericContext.Empty), i);
             }
             return true;
         }

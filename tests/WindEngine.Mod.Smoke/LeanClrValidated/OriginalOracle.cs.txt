@@ -1,0 +1,15 @@
+using System;
+using System.Reflection;
+
+var type = Assembly.LoadFrom(args[0]).GetType(args[1], throwOnError: true)!;
+var method = type.GetMethod(args[2], BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
+try
+{
+    method.Invoke(null, null);
+    return 0;
+}
+catch (TargetInvocationException ex)
+{
+    Console.Error.WriteLine(ex.InnerException);
+    return 1;
+}

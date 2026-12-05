@@ -113,16 +113,59 @@ namespace WindEngine.Mod.DotNet
 
     internal static partial class ManagedBcl
     {
+        private const string RuntimeInformationName = "System.Runtime.InteropServices.RuntimeInformation";
+        private const string OSPlatformName = "System.Runtime.InteropServices.OSPlatform";
+
+        internal static bool IsOSPlatformType(TypeReference type) => CapabilityType(type, OSPlatformName, RuntimeInformationName);
+
+        private static bool IsPlatformSignature(MethodReference method) =>
+            method.CallingConvention == MethodCallingConvention.Default && !method.ExplicitThis &&
+            method is not MethodSpecification && !method.HasGenericParameters;
+
+        private static bool IsOSPlatformApi(MethodReference method)
+        {
+            if (!IsPlatformSignature(method) || !IsOSPlatformType(method.DeclaringType))
+            {
+                return false;
+            }
+
+            return (method.HasThis, method.Name) switch
+            {
+                (false, "get_Windows" or "get_Linux" or "get_OSX" or "get_FreeBSD") =>
+                    !method.HasParameters && IsOSPlatformType(method.ReturnType),
+                (false, "Create") => IsOSPlatformType(method.ReturnType) && method.Parameters is [var name] &&
+                    CapabilityType(name.ParameterType, "System.String"),
+                (false, "op_Equality" or "op_Inequality") => CapabilityType(method.ReturnType, "System.Boolean") &&
+                    method.Parameters is [var left, var right] && IsOSPlatformType(left.ParameterType) && IsOSPlatformType(right.ParameterType),
+                (true, "Equals") => CapabilityType(method.ReturnType, "System.Boolean") && method.Parameters is [var other] &&
+                    (IsOSPlatformType(other.ParameterType) || CapabilityType(other.ParameterType, "System.Object")),
+                (true, "ToString") => !method.HasParameters && CapabilityType(method.ReturnType, "System.String"),
+                (true, "GetHashCode") => !method.HasParameters && CapabilityType(method.ReturnType, "System.Int32"),
+                _ => false
+            };
+        }
+
         internal static bool AllowsEnvironment(ManagedVm vm, MethodReference m)
         {
+            if (IsOSPlatformApi(m))
+            {
+                return true;
+            }
+
             if (m.HasThis)
             {
                 return false;
             }
 
-            if (m.DeclaringType.FullName == "System.Runtime.InteropServices.RuntimeInformation")
+            if (m.DeclaringType.FullName == RuntimeInformationName)
             {
-                return vm.Profile.SystemInformation && m.Name is "get_ProcessArchitecture" or "get_OSArchitecture" && m.Parameters.Count == 0;
+                return vm.Profile.SystemInformation && m.Name switch
+                {
+                    "get_ProcessArchitecture" or "get_OSArchitecture" => !m.HasParameters,
+                    "IsOSPlatform" => IsPlatformSignature(m) && CapabilityType(m.DeclaringType, RuntimeInformationName, RuntimeInformationName) &&
+                        CapabilityType(m.ReturnType, "System.Boolean") && m.Parameters is [var platform] && IsOSPlatformType(platform.ParameterType),
+                    _ => false
+                };
             }
 
             if (m.DeclaringType.FullName != "System.Environment")
@@ -176,6 +219,12 @@ namespace WindEngine.Mod.DotNet
                 return false;
             }
 
+            if (IsOSPlatformType(m.DeclaringType))
+            {
+                result = CallOSPlatform(m, target is VmReference address ? address.Value : target, args);
+                return true;
+            }
+
             switch (m.Name)
             {
                 case "GetCommandLineArgs":
@@ -195,9 +244,25 @@ namespace WindEngine.Mod.DotNet
                 case "get_MachineName": result = Environment.MachineName; break;
                 case "get_ProcessArchitecture": result = (int)RuntimeInformation.ProcessArchitecture; break;
                 case "get_OSArchitecture": result = (int)RuntimeInformation.OSArchitecture; break;
+                case "IsOSPlatform": result = RuntimeInformation.IsOSPlatform((OSPlatform)args[0]!); break;
                 default: return false;
             }
             return true;
         }
+
+        private static object CallOSPlatform(MethodReference method, object? target, object?[] args) => method.Name switch
+        {
+            "get_Windows" => OSPlatform.Windows,
+            "get_Linux" => OSPlatform.Linux,
+            "get_OSX" => OSPlatform.OSX,
+            "get_FreeBSD" => OSPlatform.FreeBSD,
+            "Create" => OSPlatform.Create((string)args[0]!),
+            "op_Equality" => (OSPlatform)args[0]! == (OSPlatform)args[1]!,
+            "op_Inequality" => (OSPlatform)args[0]! != (OSPlatform)args[1]!,
+            "Equals" => ((OSPlatform)target!).Equals(args[0]),
+            "ToString" => ((OSPlatform)target!).ToString(),
+            "GetHashCode" => ((OSPlatform)target!).GetHashCode(),
+            _ => throw new VmFaultException($"Unbound platform value member '{method.FullName}'.")
+        };
     }
 }

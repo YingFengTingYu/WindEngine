@@ -464,7 +464,16 @@ namespace WindEngine.Mod.DotNet
                 throw new VmFaultException($"Cannot construct '{owner.FullName}'.");
             }
 
-            var obj = AllocateObject(owner, definition.IsValueType);
+            if (definition.IsValueType)
+            {
+                // A constructor can replace the entire value through its managed this pointer.
+                object? instance = AllocateObject(owner, isStruct: true);
+                var destination = new VmReference(() => instance, replacement => instance = replacement, owner);
+                Call(ctor, generics, destination, args);
+                return instance;
+            }
+
+            var obj = AllocateObject(owner, isStruct: false);
             Call(ctor, generics, obj, args);
             return obj;
         }

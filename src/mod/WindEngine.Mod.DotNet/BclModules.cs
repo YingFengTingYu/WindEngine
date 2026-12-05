@@ -150,6 +150,8 @@ namespace WindEngine.Mod.DotNet
                     case ("get_IsCollectible", []): result = false; return true;
                     case ("get_ManifestModule", []) when FrameworkTypeDefinition(method.Module.TypeSystem.Object) is { } coreType:
                         result = ReflectModule(coreType.Module); return true;
+                    case ("get_Modules", []) when IsModuleApi(method) && FrameworkTypeDefinition(method.Module.TypeSystem.Object) is { } coreType:
+                        result = EnumerateAssemblyModules(vm, method, coreType.Module.Assembly, includeResources: false); return true;
                 }
             }
             if (owner == "System.Reflection.AssemblyName")

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text;
 using Mono.Cecil;
 using ParameterModifier = System.Reflection.ParameterModifier;
@@ -394,6 +395,7 @@ namespace WindEngine.Mod.DotNet
                 MetadataType.ValueType when type.FullName == "System.TimeSpan" && ManagedBcl.ScalarPlatformType(type) => TimeSpan.Zero,
                 MetadataType.ValueType when type.FullName == "System.DateTime" && ManagedBcl.ScalarPlatformType(type) => default(DateTime),
                 MetadataType.ValueType when type.FullName == "System.DateTimeOffset" && ManagedBcl.ScalarPlatformType(type) => default(DateTimeOffset),
+                MetadataType.ValueType when ManagedBcl.IsOSPlatformType(type) => default(OSPlatform),
                 MetadataType.ValueType when type.FullName == "System.Text.Rune" && ManagedBcl.ScalarPlatformType(type) => default(Rune),
                 MetadataType.ValueType when type.FullName == "System.Index" && ManagedBcl.IsIndexOrRange(type) => default(Index),
                 MetadataType.ValueType when type.FullName == "System.Range" && ManagedBcl.IsIndexOrRange(type) => default(Range),
@@ -753,6 +755,7 @@ namespace WindEngine.Mod.DotNet
                 TimeSpan => BoxRef<TimeSpan>(value),
                 DateTime => BoxRef<DateTime>(value),
                 DateTimeOffset => BoxRef<DateTimeOffset>(value),
+                OSPlatform => BoxRef<OSPlatform>(value),
                 Rune => BoxRef<Rune>(value),
                 Index => BoxRef<Index>(value),
                 Range => BoxRef<Range>(value),

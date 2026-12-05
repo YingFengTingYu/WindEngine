@@ -44,6 +44,7 @@ namespace WindEngine.Mod.DotNet
             if (owner is "System.IO.StringReader" or "System.IO.TextReader" or "System.IO.StreamReader")
             {
                 return owner == "System.IO.StringReader" && signature == "System.Void .ctor(System.String)" ||
+                                owner == "System.IO.TextReader" && signature is "System.Void .ctor()" or "System.Void Dispose(System.Boolean)" ||
                                 signature is "System.Void Close()" or "System.Void Dispose()" or "System.Int32 Peek()" or "System.Int32 Read()"
                                 or "System.String ReadLine()" or "System.String ReadToEnd()" or "System.Int32 Read(System.Char[],System.Int32,System.Int32)"
                                 or "System.Int32 ReadBlock(System.Char[],System.Int32,System.Int32)";
@@ -183,20 +184,8 @@ namespace WindEngine.Mod.DotNet
                         return true;
                 }
             }
-            if (target is GuestObject guest && method.FullName is "System.Void System.IDisposable::Dispose()" or
-                "System.Void System.IO.Stream::Close()" or "System.Void System.IO.Stream::Dispose()" or "System.Void System.IO.Stream::Dispose(System.Boolean)" &&
-                vm.IsGuestAssignable(guest.Type, new TypeReference("System.IO", "Stream", method.Module, method.Module.TypeSystem.CoreLibrary)))
+            if (target is GuestObject guest && TryGuestIoDispose(vm, method, guest))
             {
-                if (args.Length == 0)
-                {
-                    var streamType = new TypeReference("System.IO", "Stream", method.Module, method.Module.TypeSystem.CoreLibrary);
-                    var dispose = new MethodReference("Dispose", method.Module.TypeSystem.Void, streamType) { HasThis = true };
-                    dispose.Parameters.Add(new(method.Module.TypeSystem.Boolean));
-                    if (vm.ResolveFunctionOverride(dispose, streamType, guest) != null)
-                    {
-                        vm.Call(dispose, GenericContext.Empty, guest, [true], virtualCall: true);
-                    }
-                }
                 return true;
             }
             if (method.FullName == "System.Void System.IDisposable::Dispose()" && method.HasThis && target is MemoryBuffer or TextBuffer or ReaderBuffer)
@@ -225,6 +214,10 @@ namespace WindEngine.Mod.DotNet
                 return false;
             }
 
+            if (method.FullName == "System.Void System.IO.TextReader::.ctor()")
+            {
+                return !construct && target is GuestObject;
+            }
             if (!construct && target is GuestObject && method.FullName == "System.Void System.IO.Stream::.ctor()")
             {
                 return true;
@@ -360,7 +353,7 @@ namespace WindEngine.Mod.DotNet
                     case "ReadBlock": result = source.ReadBlock((char[])args[0]!, (int)args[1]!, (int)args[2]!); return true;
                     case "ReadLine": result = source.ReadLine(); return true;
                     case "ReadToEnd": result = source.ReadToEnd(); return true;
-                    case "Close": case "Dispose": source.Dispose(); return true;
+                    case "Close" or "Dispose" when args.Length == 0: source.Dispose(); return true;
                 }
             }
             if (target is not TextBuffer text || method.DeclaringType.FullName is not ("System.IO.StringWriter" or "System.IO.TextWriter" or "System.IO.StreamWriter"))
@@ -382,6 +375,47 @@ namespace WindEngine.Mod.DotNet
                 case "Write": case "WriteLine": return WriteText(vm, method, text, args);
             }
             return false;
+        }
+
+        private static bool TryGuestIoDispose(ManagedVm vm, MethodReference method, GuestObject target)
+        {
+            string? baseName = method.FullName switch
+            {
+                "System.Void System.IO.Stream::Close()" or "System.Void System.IO.Stream::Dispose()" or
+                    "System.Void System.IO.Stream::Dispose(System.Boolean)" => "Stream",
+                "System.Void System.IO.TextReader::Close()" or "System.Void System.IO.TextReader::Dispose()" or
+                    "System.Void System.IO.TextReader::Dispose(System.Boolean)" => "TextReader",
+                _ => null
+            };
+            if (!method.HasThis || baseName == null && method.FullName != "System.Void System.IDisposable::Dispose()" ||
+                !ValidScalarSignature(method))
+            {
+                return false;
+            }
+
+            var module = method.Module;
+            var system = module.TypeSystem;
+            TypeReference IoType(string name) => new("System.IO", name, module, system.CoreLibrary);
+            var type = IoType(baseName ?? "Stream");
+            if (!vm.IsGuestAssignable(target.Type, type))
+            {
+                type = IoType("TextReader");
+                if (baseName != null || !vm.IsGuestAssignable(target.Type, type))
+                {
+                    return false;
+                }
+            }
+
+            if (!method.HasParameters)
+            {
+                var dispose = new MethodReference("Dispose", system.Void, type) { HasThis = true };
+                dispose.Parameters.Add(new(system.Boolean));
+                if (vm.ResolveFunctionOverride(dispose, type, target) != null)
+                {
+                    vm.Call(dispose, GenericContext.Empty, target, [true], virtualCall: true);
+                }
+            }
+            return true;
         }
 
         private static bool WriteText(ManagedVm vm, MethodReference method, TextBuffer text, object?[] args)

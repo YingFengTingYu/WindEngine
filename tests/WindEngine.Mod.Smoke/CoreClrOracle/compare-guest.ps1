@@ -7,6 +7,7 @@ param(
     [string[]]$Dependencies = @(),
     [string]$ClrHost = 'dotnet',
     [string]$WindHost = $ClrHost,
+    [string]$WindProfile = 'default',
     [string]$NativePlayer,
     [switch]$CompareLeanClr
 )
@@ -47,7 +48,7 @@ $results = foreach ($case in $Cases) {
     $clr = Invoke-Case $ClrHost @($guestPath, $case) "$log.clr"
     if ($clr.exit -or !$clr.lines.Count) { throw "Desktop CLR fixture $case failed. See $log.clr.stderr.log." }
     [string[]]$expected = $clr.lines
-    $wind = Invoke-Case $WindHost (@($runnerPath, $guestPath, $GuestType, $case, 'default') + $dependencyPaths) "$log.wind"
+    $wind = Invoke-Case $WindHost (@($runnerPath, $guestPath, $GuestType, $case, $WindProfile) + $dependencyPaths) "$log.wind"
     $row = [ordered]@{ case = $case; observations = $expected.Count; windExit = $wind.exit
         windMatched = !$wind.exit -and [Linq.Enumerable]::SequenceEqual([string[]]$wind.lines, $expected) }
     if ($CompareLeanClr) {
@@ -76,6 +77,7 @@ $summary = [ordered]@{
     backendSha256 = (Get-FileHash (Join-Path (Split-Path $runnerPath) 'WindEngine.Mod.DotNet.dll')).Hash
     clrHost = (Get-Command $ClrHost).Source
     windHost = (Get-Command $WindHost).Source
+    windProfile = $WindProfile
     player = $player
     leanClrRevision = $baseline.revision
     cases = @($results)

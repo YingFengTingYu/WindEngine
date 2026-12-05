@@ -228,10 +228,7 @@ namespace WindEngine.Mod.DotNet
                 case "Equals" when method.HasThis && ValidScalarSignature(method) &&
                     method.FullName == "System.Boolean System.String::Equals(System.Object)":
                     result = target!.Equals(args[0]); return true;
-                case "Concat" when method.Parameters.All(p => p.ParameterType.FullName is "System.String" or "System.Object"):
-                    result = string.Concat(args.Select(v => FormatValue(vm, v))); return true;
-                case "Concat" when args is [Array array] && method.Parameters[0].ParameterType is ArrayType:
-                    result = string.Concat(array.Cast<object?>().Select(v => FormatValue(vm, v))); return true;
+                case "Join" or "Concat": return TryStringJoin(vm, method, args, out result);
                 case "Substring" when args is [int start]: result = target!.Substring(start); return true;
                 case "Substring" when args is [int start, int count]: result = target!.Substring(start, count); return true;
                 case "Insert" when method.HasThis && ValidScalarSignature(method) &&

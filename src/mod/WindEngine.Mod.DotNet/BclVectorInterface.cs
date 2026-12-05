@@ -21,6 +21,19 @@ namespace WindEngine.Mod.DotNet
             {
                 case ("get_Count", 0): result = array.Length; return true;
                 case ("get_IsReadOnly", 0): result = true; return true;
+                case ("CopyTo", 2) when owner == CollectionName && IsCollectionCopyTo(method, view):
+                    int destinationIndex = (int)args[1]!;
+                    var destination = CollectionCopyDestination(args[0], destinationIndex, array.Length);
+                    try
+                    {
+                        CopyArray(vm, array, 0, destination, destinationIndex, array.Length);
+                    }
+                    catch (ArrayTypeMismatchException) when (vm.ArrayElementType(destination) is { } destinationElement &&
+                        vm.IsGuestAssignable(destinationElement, element))
+                    {
+                        throw new InvalidCastException();
+                    }
+                    return true;
                 case ("GetEnumerator", 0):
                     result = array.Length == 0 && owner == EnumerableName ? EmptyArrayEnumerator(vm, view) :
                         new BclIterator(MakeContract(view, "System.Collections.Generic", "IEnumerator`1"), array.Length, Read, () => { });

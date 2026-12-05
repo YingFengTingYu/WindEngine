@@ -37,8 +37,8 @@ if (args is ["--emit-adapter", var adapterImage, var adapterType, var adapterEnt
     return;
 }
 
-if (args is not [var image, var entryType, var entryMethod, var mode, ..] || mode is not ("default" or "extended" or "pseudo" or "gc" or "gc-extended" or "streams" or "mono"))
-    throw new ArgumentException("Expected a guest DLL, entry type, entry method, profile (default, extended, pseudo, gc, gc-extended, streams or mono), and optional dependency DLLs.");
+if (args is not [var image, var entryType, var entryMethod, var mode, ..] || mode is not ("default" or "extended" or "extended-system" or "pseudo" or "gc" or "gc-extended" or "streams" or "mono"))
+    throw new ArgumentException("Expected a guest DLL, entry type, entry method, profile (default, extended, extended-system, pseudo, gc, gc-extended, streams or mono), and optional dependency DLLs.");
 
 var probe = File.ReadAllBytes(image);
 var package = new Dictionary<string, byte[]>
@@ -69,7 +69,7 @@ for (int i = 4; i < args.Length; i++)
     }
     else package.Add(Path.GetFileName(args[i]), File.ReadAllBytes(args[i]));
 }
-var backend = (mode is "gc-extended" or "extended"
+var backend = (mode is "gc-extended" or "extended" or "extended-system"
     ? new DotNetModBackend(new DotNetModLimits(5_000_000, TimeSpan.FromSeconds(15)))
     : new DotNetModBackend()).WithConsole(Console.Out, Console.Error);
 if (resources.Count != 0)
@@ -81,6 +81,7 @@ backend = mode switch
     "streams" => backend.WithAssemblyStreams().WithExplicitGarbageCollection(),
     "gc" or "gc-extended" => backend.WithExplicitGarbageCollection(),
     "mono" => backend.WithMonoCompatibility(),
+    "extended-system" => backend.WithSystemInformation(),
     _ => backend
 };
 var hostError = verifyVisualBasicError ? new FormatException("host error") : null;

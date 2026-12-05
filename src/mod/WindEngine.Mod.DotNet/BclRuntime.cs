@@ -424,6 +424,10 @@ namespace WindEngine.Mod.DotNet
             {
                 case "System.Nullable":
                     return TryStaticNullable(vm, method, args, out result);
+                case "System.EventArgs" when !construct && target is GuestObject eventArgs && method.HasThis &&
+                    ValidScalarSignature(method) && method.FullName == "System.Void System.EventArgs::.ctor()" &&
+                    vm.IsGuestAssignable(eventArgs.Type, method.DeclaringType):
+                    return true;
                 case "System.Object":
                 case "System.ValueType":
                     switch (name, args.Length)
@@ -682,6 +686,7 @@ namespace WindEngine.Mod.DotNet
                 "System.Diagnostics.StackTrace" => value is GuestStackTrace,
                 "System.DateTime" => value is DateTime && ScalarPlatformType(closedType),
                 "System.DateTimeOffset" => value is DateTimeOffset && ScalarPlatformType(closedType),
+                OSPlatformName => value is System.Runtime.InteropServices.OSPlatform && IsOSPlatformType(closedType),
                 "System.Index" => value is Index && IsIndexOrRange(closedType),
                 "System.Range" => value is Range && IsIndexOrRange(closedType),
                 ParameterModifierName => value is System.Reflection.ParameterModifier && IsParameterModifier(closedType),
@@ -695,6 +700,7 @@ namespace WindEngine.Mod.DotNet
                 "System.Globalization.DateTimeFormatInfo" => value is System.Globalization.DateTimeFormatInfo,
                 "System.Runtime.CompilerServices.ITuple" => value is GuestTuple or ReferenceTuple,
                 "System.Reflection.AssemblyName" => value is System.Reflection.AssemblyName,
+                "System.Version" => value is Version && ScalarPlatformType(closedType),
                 "System.ValueType" => value is ValueType,
                 "System.String" => value is string,
                 "System.Char" => value is char,
@@ -725,6 +731,7 @@ namespace WindEngine.Mod.DotNet
                 "System.ObjectDisposedException" => value is ObjectDisposedException,
                 "System.Decimal" => value is decimal && ScalarPlatformType(closedType),
                 "System.Text.Encoding" => value is System.Text.Encoding && ScalarPlatformType(closedType),
+                "System.Text.UTF8Encoding" => value is System.Text.UTF8Encoding && ScalarPlatformType(closedType),
                 "System.Text.Rune" => value is Rune && ScalarPlatformType(closedType),
                 "System.TimeSpan" => value is TimeSpan && ScalarPlatformType(closedType),
                 "System.Globalization.CultureInfo" or "System.IFormatProvider" => value is System.Globalization.CultureInfo && ScalarPlatformType(closedType),
@@ -847,7 +854,8 @@ namespace WindEngine.Mod.DotNet
         private static string FormatValue(ManagedVm vm, object? value) => value switch
         {
             null => string.Empty,
-            GuestObject guest => guest.Type.FullName,
+            GuestObject guest => ReflectionDisplayName(guest.Type),
+            GuestRectangularArray matrix => ReflectionDisplayName(matrix.Type),
             GuestModule module => module.Definition.Name,
             PackageAssemblies.ResourceModule resource => resource.Name,
             GuestStackTrace or GuestStackFrame or GuestUri or AddressValue or EndpointValue => value.ToString()!,
@@ -858,11 +866,14 @@ namespace WindEngine.Mod.DotNet
             System.Reflection.ParameterModifier => ParameterModifierName,
             object sentinel when ReferenceEquals(sentinel, EmptyFieldBindingValue) => string.Empty,
             BoundEnumConstant item => BoundEnumText(item.Type, item.Number) ?? item.Number.ToString(vm.Profile.CurrentCulture),
-            IFrameworkValue framework => framework.Type.FullName,
-            string or char or bool or Rune or Index or System.Range => value.ToString()!,
+            IFrameworkValue framework => ReflectionDisplayName(framework.Type),
+            System.Runtime.InteropServices.OSPlatform platform => platform.ToString(),
+            string or char or bool or Rune or Index or System.Range or Version => value.ToString()!,
             IFormattable scalar when value is byte or sbyte or short or ushort or int or uint or long or ulong or Int128 or UInt128
-                or Half or float or double or decimal or Guid or TimeSpan or nint or nuint => scalar.ToString(null, vm.Profile.CurrentCulture),
-            Array array => $"Array[{array.Length}]",
+                or Half or float or double or decimal or Guid or DateTime or DateTimeOffset or DateOnly or TimeOnly
+                or TimeSpan or nint or nuint => scalar.ToString(null, vm.Profile.CurrentCulture),
+            Array array when vm.ArrayElementType(array) is { } element => ReflectionDisplayName(element) + "[]",
+            Array array => array.ToString()!,
             _ => "System.Object"
         };
     }

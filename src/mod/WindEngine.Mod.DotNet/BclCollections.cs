@@ -203,12 +203,31 @@ namespace WindEngine.Mod.DotNet
             }
         }
 
+        private static bool IsCollectionCopyTo(MethodReference method, TypeReference element) =>
+            method.Name == "CopyTo" && method.HasThis && !method.ExplicitThis && !method.HasGenericParameters &&
+            method.CallingConvention == MethodCallingConvention.Default && method.ReturnType.MetadataType == MetadataType.Void &&
+            method.Parameters is [{ ParameterType: ArrayType { IsVector: true } vector }, { ParameterType.MetadataType: MetadataType.Int32 }] &&
+            Matches(vector.ElementType, element);
+
+        private static Array CollectionCopyDestination(object? value, int destinationIndex, int count)
+        {
+            var destinationArray = (Array?)value ?? throw new ArgumentNullException("destinationArray");
+            ArgumentOutOfRangeException.ThrowIfNegative(destinationIndex);
+            if (count > destinationArray.Length - destinationIndex)
+            {
+                throw new ArgumentException("The destination array has insufficient space.", nameof(destinationArray));
+            }
+
+            return destinationArray;
+        }
+
         private static bool TryCollections(ManagedVm vm, MethodReference method, GenericContext generics,
             object? target, object?[] args, bool construct, out object? result)
         {
             result = null;
             var owner = OpenName(method.DeclaringType);
             if (TryDictionaryView(vm, method, target, args, out result) ||
+                TryReadOnlyDictionary(vm, method, target, args, construct, out result) ||
                 TryReadOnlyCollection(vm, method, target, args, construct, out result))
             {
                 return true;
@@ -267,6 +286,23 @@ namespace WindEngine.Mod.DotNet
                 switch (method.Name, args.Length)
                 {
                     case ("get_Count", 0): result = list.Count; return true;
+                    case ("CopyTo", 2) when owner is ListName or CollectionName && IsCollectionCopyTo(method, itemType):
+                        int destinationIndex = (int)args[1]!;
+                        var destination = CollectionCopyDestination(args[0], destinationIndex, list.Count);
+                        var destinationElement = vm.ArrayElementType(destination) ?? itemType;
+                        bool checkElements = !Matches(itemType, destinationElement);
+                        for (int i = 0; i < list.Count; i++)
+                        {
+                            vm.Tick();
+                            var value = list[i];
+                            if (checkElements && value != null && !vm.IsInstance(value, destinationElement, GenericContext.Empty))
+                            {
+                                throw new InvalidCastException();
+                            }
+
+                            destination.SetValue(CopyElement(vm, itemType, value), destinationIndex + i);
+                        }
+                        return true;
                     case ("get_Item", 1): result = CopyElement(vm, itemType, list[(int)args[0]!]); return true;
                     case ("set_Item", 2): list[(int)args[0]!] = CopyElement(vm, itemType, args[1]); sequence.Version++; return true;
                     case ("Add", 1):
@@ -341,8 +377,15 @@ namespace WindEngine.Mod.DotNet
                         return true;
                 }
             }
+            if (target is BclDictionary { Type: GenericInstanceType mapType } collection &&
+                method.Name == "get_Count" && method.HasThis && method.Parameters.Count == 0 &&
+                method.ReturnType.MetadataType == MetadataType.Int32 && IsFrameworkGeneric(method.DeclaringType, CollectionName, PairType(mapType)))
+            {
+                result = collection.Items.Count;
+                return true;
+            }
             if (target is BclDictionary map && owner is DictionaryName or "System.Collections.Generic.IDictionary`2"
-                or "System.Collections.Generic.IReadOnlyDictionary`2" or "System.Collections.Generic.IReadOnlyCollection`1"
+                or "System.Collections.Generic.IReadOnlyDictionary`2" or ReadOnlyCollectionName
                 or EnumerableName or "System.Collections.IEnumerable")
             {
                 var items = map.Items;
@@ -535,6 +578,7 @@ namespace WindEngine.Mod.DotNet
             {
                 return;
             }
+            bool checkElements = dstType != null && (srcType == null || !Matches(srcType, dstType));
             for (int i = 0; i < count; i++)
             {
                 vm.Tick();
@@ -544,7 +588,7 @@ namespace WindEngine.Mod.DotNet
                 {
                     throw new InvalidCastException();
                 }
-                if (dstType is not null && value is not null && !vm.IsInstance(value, dstType, GenericContext.Empty))
+                if (checkElements && dstType is not null && value is not null && !vm.IsInstance(value, dstType, GenericContext.Empty))
                 {
                     if (srcType?.IsValueType == false && dstType.IsValueType)
                     {

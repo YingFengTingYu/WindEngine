@@ -1,4 +1,3 @@
-using System.Text;
 using Mono.Cecil;
 
 namespace WindEngine.Mod.DotNet
@@ -137,50 +136,6 @@ namespace WindEngine.Mod.DotNet
                 _ => nullable ? (object?)values.Cast<decimal?>().Sum() : values.Cast<decimal>().Sum()
             };
             return true;
-        }
-
-        private static bool TryGenericJoin(ManagedVm vm, MethodReference method, object?[] args, out object? result)
-        {
-            result = null;
-            if (method.Name != "Join" || method.HasThis ||
-                method.ReturnType.MetadataType != MetadataType.String || args.Length != 2 || method.Parameters[0].ParameterType.MetadataType is not
-                    (MetadataType.Char or MetadataType.String))
-            {
-                return false;
-            }
-
-            if (method is GenericInstanceMethod { GenericArguments.Count: not 1 })
-            {
-                return false;
-            }
-
-            var element = method is GenericInstanceMethod member ? member.GenericArguments[0] : method.Module.TypeSystem.String;
-            var contract = method.Parameters[1].ParameterType;
-            if (!IsFrameworkGeneric(contract, EnumerableName, element))
-            {
-                return false;
-            }
-
-            var source = LinqSource(vm, contract, element, args[1] ?? throw new ArgumentNullException("values"));
-            string separator = args[0]?.ToString() ?? string.Empty;
-            var types = method.Module.TypeSystem;
-            var stringify = new MethodReference("ToString", types.String, types.Object) { HasThis = true };
-            var text = new StringBuilder();
-            bool first = true;
-            foreach (var item in source)
-            {
-                vm.Tick();
-                var value = item == null ? null : (string?)vm.Call(stringify, GenericContext.Empty, CopyElement(vm, element, item), [], true);
-                CheckLength(checked(text.Length + (first ? 0 : separator.Length) + (value?.Length ?? 0)));
-                if (!first)
-                {
-                    text.Append(separator);
-                }
-
-                first = false;
-                text.Append(value);
-            }
-            result = text.ToString(); return true;
         }
     }
 }

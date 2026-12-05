@@ -3,6 +3,42 @@ using System.Runtime.CompilerServices;
 
 public static class DispatchAndActivationCases
 {
+    public static void DerivedTextReaderDispatch()
+    {
+        var derived = new WrappedTextReader(new StringReader("first\nsecond"));
+        TextReader reader = derived;
+        if (reader.Peek() != 'f' || reader.ReadLine() != "first" || reader.ReadToEnd() != "second")
+        {
+            throw new InvalidOperationException("Derived reader dispatch changed the input.");
+        }
+
+        reader.Close();
+        reader.Dispose();
+        ((IDisposable)reader).Dispose();
+        if (derived.Disposals != 3)
+        {
+            throw new InvalidOperationException("Derived reader did not receive each disposal call.");
+        }
+    }
+
+    private sealed class WrappedTextReader(TextReader source) : TextReader
+    {
+        public int Disposals { get; private set; }
+        public override int Peek() => source.Peek();
+        public override string ReadLine() => source.ReadLine();
+        public override string ReadToEnd() => source.ReadToEnd();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                Disposals++;
+                source.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+
     private interface IValue<T> where T : IValue<T>
     {
         static abstract int Score(int value);

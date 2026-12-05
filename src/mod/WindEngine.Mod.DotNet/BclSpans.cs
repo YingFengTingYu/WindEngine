@@ -228,25 +228,6 @@ namespace WindEngine.Mod.DotNet
             if (owner == "System.MemoryExtensions" && name is "IndexOf" or "LastIndexOf" or "IndexOfAnyExcept" or "LastIndexOfAnyExcept" or
                 "ContainsAnyExcept" or "TrimStart" or "TrimEnd" or "Trim" &&
                 TrySpanSearch(vm, method, args, out result)) return true;
-            if (!method.HasThis && method.FullName == "System.String System.String::Join(System.Char,System.ReadOnlySpan`1<System.String>)" &&
-                args is [char separator, BclSpan strings] && strings.ReadOnly && strings.Element.MetadataType == MetadataType.String)
-            {
-                CheckLength(strings.Length);
-                var parts = new string?[strings.Length];
-                long length = Math.Max(0, strings.Length - 1);
-                for (int i = 0; i < parts.Length; i++)
-                {
-                    vm.Tick();
-                    parts[i] = (string?)vm.PublishString(strings.Address(vm, i).Value);
-                    length += parts[i]?.Length ?? 0;
-                    if (length > MaxCollectionLength)
-                    {
-                        throw new VmLimitException("Joined string exceeds the mod size limit.");
-                    }
-                }
-                result = string.Join(separator, parts);
-                return true;
-            }
             if (owner == "System.MemoryExtensions" && name == "SequenceEqual" && !method.HasThis &&
                 method is GenericInstanceMethod { GenericArguments.Count: 1 } sequence && method.ReturnType.MetadataType == MetadataType.Boolean &&
                 args is [BclSpan left, BclSpan right, ..] && p.Count is 2 or 3)
@@ -496,6 +477,12 @@ namespace WindEngine.Mod.DotNet
 
                     return true;
                 case ("ToArray", 0) when ArrayParameter(method.ReturnType, element):
+                    if (span.Length == 0)
+                    {
+                        result = vm.EmptyArray(element, GenericContext.Empty);
+                        return true;
+                    }
+
                     var copy = vm.NewArray(element, GenericContext.Empty, span.Length);
                     for (int i = 0; i < span.Length; i++) { vm.Tick(); copy.SetValue(CopyElement(vm, element, span.Address(vm, i).Value), i); }
                     result = copy; return true;

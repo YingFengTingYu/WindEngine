@@ -52,10 +52,12 @@ namespace WindEngine.Mod.DotNet
                 UInt128 => new TypeReference("System", "UInt128", module, standard.CoreLibrary, true),
                 System.Numerics.BigInteger => BigIntegerType,
                 Guid => new TypeReference("System", "Guid", module, standard.CoreLibrary, true),
+                Version => new TypeReference("System", "Version", module, standard.CoreLibrary),
                 decimal => new TypeReference("System", "Decimal", module, standard.CoreLibrary, true),
                 TimeSpan => new TypeReference("System", "TimeSpan", module, standard.CoreLibrary, true),
                 DateTime => new TypeReference("System", "DateTime", module, standard.CoreLibrary, true),
                 DateTimeOffset => new TypeReference("System", "DateTimeOffset", module, standard.CoreLibrary, true),
+                System.Runtime.InteropServices.OSPlatform => new TypeReference("System.Runtime.InteropServices", "OSPlatform", module, standard.CoreLibrary, true),
                 Index => new TypeReference("System", "Index", module, standard.CoreLibrary, true),
                 System.Range => new TypeReference("System", "Range", module, standard.CoreLibrary, true),
                 ParameterModifier => new TypeReference("System.Reflection", "ParameterModifier", module, standard.CoreLibrary, true),
@@ -272,6 +274,9 @@ namespace WindEngine.Mod.DotNet
                         result = !knownPlatformType.IsValueType; return true;
                     case "get_IsInterface" when definition != null: result = definition.IsInterface; return true;
                     case "get_IsAbstract" when definition != null: result = definition.IsAbstract; return true;
+                    case "get_IsImport" when method.FullName == "System.Boolean System.Type::get_IsImport()" && method.HasThis &&
+                        ValidScalarSignature(method) && (definition != null || type is TypeSpecification and not GenericInstanceType or GenericParameter):
+                        result = definition?.IsImport == true; return true;
                     case "get_IsAbstract" or "get_IsInterface" when type is TypeSpecification and not GenericInstanceType or GenericParameter ||
                         type.IsValueType || type.MetadataType is MetadataType.Object or MetadataType.String:
                         result = false; return true;

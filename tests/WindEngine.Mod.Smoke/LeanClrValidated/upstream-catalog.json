@@ -1,0 +1,31 @@
+{
+  "revision": "9e925700c5c62ba029f28f4382b6c914ee2884d3",
+  "legacyRevision": "9a8ce810b75da72cc0c0e55c2c21480f9287c64c",
+  "catalogPath": "src/tools/net10apiscan/minimal-net10-whitelist.json",
+  "catalogSha256": "D248130B3428723BEC2C8399F34E3124DC623F37F1AD80CD0D7B618FA94F2530",
+  "schemaVersion": 2,
+  "validatedAssemblyNames": [
+    "System.Runtime",
+    "System.Private.CoreLib",
+    "System.Collections"
+  ],
+  "validatedTypeNames": [
+    "System.Object",
+    "System.String",
+    "System.Array",
+    "System.Exception",
+    "System.Type",
+    "System.RuntimeTypeHandle",
+    "System.TypedReference"
+  ],
+  "validatedMembers": {
+    "ObjectConstructor": "System.Void System.Object::.ctor()",
+    "ObjectGetType": "System.Type System.Object::GetType()",
+    "GarbageCollect": "System.Void System.GC::Collect()",
+    "GarbageKeepAlive": "System.Void System.GC::KeepAlive(System.Object)",
+    "GarbageWaitForPendingFinalizers": "System.Void System.GC::WaitForPendingFinalizers()",
+    "StringLength": "System.Int32 System.String::get_Length()",
+    "StringCharacter": "System.Char System.String::get_Chars(System.Int32)",
+    "TypeGetTypeFromHandle": "System.Type System.Type::GetTypeFromHandle(System.RuntimeTypeHandle)"
+  }
+}

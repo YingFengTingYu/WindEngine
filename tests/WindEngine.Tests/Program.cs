@@ -50,6 +50,7 @@ Run("Audio resource leases release active voices", AudioLifetime);
 Run("Spatial mono mixing and voice pause", SpatialMediaTests.Audio);
 Run("Microphone permission and capture lifetime", () => SpatialMediaTests.Capture().GetAwaiter().GetResult());
 Run("Vertex streams, topologies and dynamic replacement", VertexGeometryTests.Run);
+Run("Bounded spatial intersections", SpatialMediaTests.Bounds);
 Run("Music resources own decoder and playback lifetime", MusicLifetime);
 Run("Noto collection switches regional faces", FontCultures);
 Run("Business font resources own styles, fallback and leases", EngineCompletionTests.Fonts);

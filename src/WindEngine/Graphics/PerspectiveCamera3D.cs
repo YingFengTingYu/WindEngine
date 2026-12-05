@@ -6,7 +6,35 @@ using Vec3 = System.Numerics.Vector3;
 namespace WindEngine;
 
 /// <summary>A segment of a world-space ray, starting on the near plane. Direction has unit length.</summary>
-public readonly record struct Ray3D(Vec3 Origin, Vec3 Direction, float MaxDistance);
+public readonly record struct Ray3D(Vec3 Origin, Vec3 Direction, float MaxDistance)
+{
+    /// <summary>Tests both faces of a triangle and returns the weights of a, b and c, including contacts on an edge.</summary>
+    public bool TryIntersectTriangle(Vec3 a, Vec3 b, Vec3 c, out float distance, out Vec3 barycentric)
+    {
+        distance = 0;
+        barycentric = default;
+        if (!(MaxDistance >= 0) || !SpatialBounds.IsFinite(Origin) || !SpatialBounds.IsFinite(Direction)
+            || !SpatialBounds.IsFinite(a) || !SpatialBounds.IsFinite(b) || !SpatialBounds.IsFinite(c)) return false;
+
+        // Compute the Möller–Trumbore determinants in double precision, including the initial differences.
+        double ex = (double)b.X - a.X, ey = (double)b.Y - a.Y, ez = (double)b.Z - a.Z;
+        double fx = (double)c.X - a.X, fy = (double)c.Y - a.Y, fz = (double)c.Z - a.Z;
+        double px = Direction.Y * fz - Direction.Z * fy, py = Direction.Z * fx - Direction.X * fz, pz = Direction.X * fy - Direction.Y * fx;
+        double det = ex * px + ey * py + ez * pz;
+        if (det == 0) return false;
+        double sx = (double)Origin.X - a.X, sy = (double)Origin.Y - a.Y, sz = (double)Origin.Z - a.Z;
+        double u = (sx * px + sy * py + sz * pz) / det;
+        if (u < 0 || u > 1) return false;
+        double qx = sy * ez - sz * ey, qy = sz * ex - sx * ez, qz = sx * ey - sy * ex;
+        double v = (Direction.X * qx + Direction.Y * qy + Direction.Z * qz) / det;
+        if (v < 0 || u + v > 1) return false;
+        double t = (fx * qx + fy * qy + fz * qz) / det;
+        if (t < 0 || t > MaxDistance || t > float.MaxValue) return false;
+        distance = (float)t;
+        barycentric = new((float)(1 - u - v), (float)u, (float)v);
+        return true;
+    }
+}
 
 /// <summary>Right-handed perspective camera. Field of view is vertical and measured in radians.</summary>
 public readonly struct PerspectiveCamera3D

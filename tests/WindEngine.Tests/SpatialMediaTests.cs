@@ -87,4 +87,19 @@ internal static class SpatialMediaTests
         public int Read(Span<short> destination) => Buffer.Read(destination);
         public void Dispose() => Closed = true;
     }
+
+    internal static void Bounds()
+    {
+        var box = new BoundingBox3D(Vec3.Zero, Vec3.One);
+        var sphere = new BoundingSphere3D(Vec3.Zero, 1);
+        Check(box.Intersects(new BoundingSphere3D(Vec3.UnitX * 2, 1)) && sphere.Intersects(new BoundingSphere3D(Vec3.UnitX * 2, 1)));
+        var ray = new Ray3D(new Vec3(-3, 1, 0), Vec3.UnitX, 3);
+        Check(box.TryIntersect(ray, out float hit) && hit == 2);
+        Check(sphere.TryIntersect(ray, out hit) && hit == 3);
+        Check(!box.TryIntersect(ray with { MaxDistance = 1.99f }, out _));
+        Check(!sphere.TryIntersect(ray with { MaxDistance = 2.99f }, out _));
+        Check(!box.TryIntersect(ray with { Origin = new(-3, 1.1f, 0) }, out _));
+        var inside = new Ray3D(Vec3.Zero, Vec3.UnitX, 0);
+        Check(box.TryIntersect(inside, out hit) && hit == 0 && sphere.TryIntersect(inside, out hit) && hit == 0);
+    }
 }

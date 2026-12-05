@@ -254,7 +254,7 @@ namespace WindEngine.UI
             SetChecked(isChecked, true);
         }
 
-        public void SetChecked(bool isChecked, bool notify)
+        public virtual void SetChecked(bool isChecked, bool notify)
         {
             if (IsChecked == isChecked)
             {
@@ -379,7 +379,7 @@ namespace WindEngine.UI
             }
         }
 
-        private void DrawCheck(Graphics g, UiRect localBoxRect)
+        protected virtual void DrawCheck(Graphics g, UiRect localBoxRect)
         {
             UiPoint left = LocalToAbsolute(new UiPoint(localBoxRect.X + (localBoxRect.Width * 0.24f), localBoxRect.Y + (localBoxRect.Height * 0.52f)));
             UiPoint middle = LocalToAbsolute(new UiPoint(localBoxRect.X + (localBoxRect.Width * 0.42f), localBoxRect.Y + (localBoxRect.Height * 0.72f)));

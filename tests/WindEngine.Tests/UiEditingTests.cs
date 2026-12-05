@@ -3,6 +3,31 @@ using WindEngine.UI;
 
 internal static class UiEditingTests
 {
+    internal static void RadioGroup()
+    {
+        var group = new UiRadioGroupNode();
+        var easy = group.AddOption("Easy");
+        var normal = group.AddOption("Normal");
+        var hard = group.AddOption("Hard");
+        group.Measure(new(200, 60));
+        group.Arrange(new(0, 0, group.DesiredSize.Width, group.DesiredSize.Height));
+        Check(easy.Bounds.Width > 0 && easy.Bounds.Height > 0 && normal.Bounds.Left >= easy.Bounds.Right, "Radio options have a clickable natural size.");
+        var router = new UiInputRouter(group);
+        normal.Enabled = false;
+        router.SetFocus(easy);
+        int changes = 0;
+        group.SelectionChanged += (_, _) => changes++;
+        router.HandleCommand(UiCommand.MoveRight);
+        Check(router.FocusedNode == hard && hard.IsChecked && !easy.IsChecked && group.SelectedIndex == 2, "Skip disabled options.");
+        router.HandleCommand(UiCommand.Activate);
+        Check(hard.IsChecked && changes == 1, "Activating the current option preserves it.");
+        easy.SetChecked(true);
+        Check(group.SelectedIndex == 0 && changes == 2 && !hard.IsChecked, "Programmatic selection is exclusive.");
+        group.RemoveChild(hard);
+        hard.SetChecked(true);
+        Check(group.SelectedIndex == 0, "A removed option cannot mutate the group.");
+    }
+
     private static void Check(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);

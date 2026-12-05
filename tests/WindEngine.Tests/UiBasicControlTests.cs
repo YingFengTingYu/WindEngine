@@ -114,6 +114,24 @@ internal static class UiBasicControlTests
         Check(frame.Pixel(12, 7) == Color.Black.ToInt() && separator.HitTest(new(12, 7)) == null, "Zero thickness and input pass-through.");
     }
 
+    internal static void ProgressRing()
+    {
+        var ring = new UiProgressRingNode { AccessibleName = "Loading" };
+        ring.Measure(new(32, 32));
+        Check(ring.DesiredSize == new UiSize(24, 24) && ring.GetAccessibilityInfo() is { Role: AccessibilityRole.ProgressBar, Value: null },
+            "The compact ring has an indeterminate progress role.");
+        ring.Arrange(new(4, 4, 24, 24));
+        using var frame = new ControlFrame();
+        var sample = new Point(22, 7);
+        ring.UpdateTime(20);
+        frame.Draw(ring);
+        Check(frame.Pixel(sample.X, sample.Y) == ring.FillColor.ToInt(), "The initial arc uses the progress fill palette.");
+        ring.UpdateTime(20.6);
+        frame.Draw(ring);
+        Check(frame.Pixel(sample.X, sample.Y) == ring.TrackColor.ToInt() && frame.Pixel(16, 16) == Color.Black.ToInt() &&
+            ring.HitTest(new(16, 16)) == null, "The arc rotates and the center stays clear and passive.");
+    }
+
     internal static void Expander()
     {
         var panel = new UiExpanderNode { Title = "Details" };

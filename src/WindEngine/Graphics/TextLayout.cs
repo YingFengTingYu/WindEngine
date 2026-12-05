@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace WindEngine;
 
 public enum TextAlignment { Left, Center, Right, Justify }
@@ -11,13 +9,14 @@ public sealed record TextLayout(IReadOnlyList<TextLayoutLine> Lines, float Width
 
 internal readonly record struct TextLineRange(int Start, int End, int Next, bool SoftWrap);
 
-internal static partial class TextLineBreaker
+internal static class TextLineBreaker
 {
     // Input and output offsets always refer to the original UTF-16 text, including CRLF.
     internal static IEnumerable<TextLineRange> Lines(string text, float width, Func<int, int, float> measure,
         bool wrap = true, bool preserveSpaces = false, float firstIndent = 0)
     {
-        int[] boundaries = [.. StringInfo.ParseCombiningCharacters(text), text.Length];
+        bool[] opportunities = UnicodeBreaks.Opportunities(text);
+        int[] boundaries = [.. UnicodeBreaks.Starts(text), text.Length];
         int paragraph = 0;
         while (true)
         {
@@ -51,7 +50,7 @@ internal static partial class TextLineBreaker
                     if (end < limit)
                     {
                         int candidate = end;
-                        while (candidate > start && !CanBreakBefore(text, boundaries[candidate - 1], boundaries[candidate])) candidate--;
+                        while (candidate > start && !opportunities[boundaries[candidate]]) candidate--;
                         if (candidate > start) end = candidate;
                     }
                 }
@@ -71,6 +70,8 @@ internal static partial class TextLineBreaker
             paragraph = limit + 1;
         }
     }
+
+    internal static bool IsBreakableSpace(string text, int index) => char.IsWhiteSpace(text, index) && text[index] is not ('\u00a0' or '\u202f');
 
     internal static bool IsHardBreak(char c) => c is '\r' or '\n' or '\u0085' or '\u2028' or '\u2029' or '\v' or '\f';
 
@@ -94,7 +95,7 @@ internal static partial class TextLineBreaker
             bool truncated = trimming == TextTrimming.Ellipsis && (used > width || (more && lines.Count + 1 == maxLines));
             if (truncated)
             {
-                int[] elements = [.. StringInfo.ParseCombiningCharacters(value), value.Length];
+                int[] elements = [.. UnicodeBreaks.Starts(value), value.Length];
                 int low = 0, high = elements.Length;
                 while (low + 1 < high)
                 {
@@ -110,10 +111,11 @@ internal static partial class TextLineBreaker
             var fragments = new List<TextFragment>();
             if (alignment == TextAlignment.Justify && range.SoftWrap && !truncated && remaining > 0)
             {
-                var elements = StringInfo.ParseCombiningCharacters(value);
+                var elements = UnicodeBreaks.Starts(value);
+                var allowed = UnicodeBreaks.Opportunities(value);
                 var gaps = new List<int>();
                 for (int i = 1; i < elements.Length; i++)
-                    if (!IsBreakableSpace(value, elements[i]) && CanBreakBefore(value, elements[i - 1], elements[i])) gaps.Add(elements[i]);
+                    if (!IsBreakableSpace(value, elements[i]) && allowed[elements[i]]) gaps.Add(elements[i]);
                 if (gaps.Count > 0)
                 {
                     int from = 0;

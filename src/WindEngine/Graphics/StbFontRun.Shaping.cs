@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 namespace WindEngine;
@@ -77,11 +76,10 @@ internal sealed partial class StbFontRun
         var segments = new List<Segment>();
         int scalarIndex = 0;
         string inherited = "DFLT";
-        var elements = StringInfo.GetTextElementEnumerator(line);
-        while (elements.MoveNext())
+        foreach (var element in UnicodeBreaks.Elements(line))
         {
-            string cluster = elements.GetTextElement();
-            int start = offset + elements.ElementIndex, end = start + cluster.Length;
+            string cluster = line.Substring(element.Start, element.Length);
+            int start = offset + element.Start, end = start + cluster.Length;
             int face = FaceFor(cluster);
             string script = Script(scalars[scalarIndex]) ?? inherited;
             inherited = script;
@@ -174,7 +172,7 @@ internal sealed partial class StbFontRun
             }
             foreach (var (range, extent) in extents)
             {
-                int[] starts = StringInfo.ParseCombiningCharacters(line[(range.Start - offset)..(range.End - offset)]);
+                int[] starts = UnicodeBreaks.Starts(line[(range.Start - offset)..(range.End - offset)]);
                 for (int j = 0; j < starts.Length; j++)
                 {
                     int visual = rtl ? starts.Length - 1 - j : j;

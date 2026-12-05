@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace WindEngine;
 
 public enum VerticalColumnOrder { RightToLeft, LeftToRight }
@@ -19,7 +17,7 @@ internal sealed partial class StbFontRun
             var key = (text, maxHeight, columnSpacing, maxColumns, order, trimming);
             cache &= text.Length <= 4096;
             if (cache && verticalLayouts.TryGetValue(key, out var cached)) return cached;
-            var elements = StringInfo.ParseCombiningCharacters(text);
+            var elements = UnicodeBreaks.Starts(text);
             var units = new Dictionary<int, VerticalUnit>();
             var prefix = new Dictionary<int, float> { [0] = 0 };
             float total = 0;
@@ -51,13 +49,13 @@ internal sealed partial class StbFontRun
                 {
                     var unit = units[at];
                     if (suffix != null && pen + unit.Advance + suffix.Advance > maxHeight) break;
-                    int end = at + StringInfo.GetNextTextElementLength(text.AsSpan(at));
+                    int end = at + UnicodeBreaks.GraphemeLength(text.AsSpan(at));
                     if (unit.Sideways)
                     {
                         // Shape contiguous sideways text together to retain ligatures and kerning.
                         while (end < range.End && units[end].Sideways)
                         {
-                            int next = end + StringInfo.GetNextTextElementLength(text.AsSpan(end));
+                            int next = end + UnicodeBreaks.GraphemeLength(text.AsSpan(end));
                             if (suffix != null && pen + Measure(at, next) + suffix.Advance > maxHeight) break;
                             end = next;
                         }

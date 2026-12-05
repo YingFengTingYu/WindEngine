@@ -1,4 +1,3 @@
-using System.Globalization;
 using Markdig.Extensions.Tables;
 using System.Text;
 using static WindEngine.UI.UiMarkdownDocument;
@@ -122,11 +121,9 @@ internal sealed class UiMarkdownLayout
             int offset = text.Length;
             var value = Normalize(span.Text, p.Code);
             text.Append(value);
-            var elements = StringInfo.GetTextElementEnumerator(value);
-            while (elements.MoveNext())
+            foreach (var element in UnicodeBreaks.Elements(value))
             {
-                var element = elements.GetTextElement();
-                int start = offset + elements.ElementIndex;
+                int start = offset + element.Start;
                 glyphs.Add(new(start, start + element.Length, s));
             }
         }

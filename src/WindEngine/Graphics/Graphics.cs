@@ -1188,7 +1188,7 @@ namespace WindEngine
             string text = plain.ToString();
             if (visibleLimit < text.Length)
             {
-                var stops = System.Globalization.StringInfo.ParseCombiningCharacters(text);
+                var stops = UnicodeBreaks.Starts(text);
                 int at = Array.BinarySearch(stops, visibleLimit);
                 if (at < 0) visibleLimit = stops[~at - 1];
             }

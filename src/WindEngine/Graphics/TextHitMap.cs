@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace WindEngine;
 
 public readonly record struct TextCell(int Start, int End, float Left, float Right, bool RightToLeft);
@@ -55,7 +53,7 @@ public sealed class TextHitMap
         var cells = new List<TextCell>();
         for (int from = 0; from < text.Length;)
         {
-            int to = from + StringInfo.GetNextTextElementLength(text.AsSpan(from));
+            int to = from + UnicodeBreaks.GraphemeLength(text.AsSpan(from));
             cells.Add(new(from, to, font?.MeasureRange(text, 0, from) ?? 0, font?.MeasureRange(text, 0, to) ?? 0, false));
             from = to;
         }

@@ -968,7 +968,7 @@ namespace WindEngine.UI
                 return 0;
             }
 
-            int[] textElements = StringInfo.ParseCombiningCharacters(value);
+            int[] textElements = UnicodeBreaks.Starts(value);
             for (int i = textElements.Length - 1; i >= 0; i--)
             {
                 if (textElements[i] < normalizedIndex)
@@ -983,7 +983,7 @@ namespace WindEngine.UI
         private static int GetNextTextElementIndex(string value, int index)
         {
             int normalizedIndex = Math.Clamp(index, 0, value.Length);
-            int[] textElements = StringInfo.ParseCombiningCharacters(value);
+            int[] textElements = UnicodeBreaks.Starts(value);
             foreach (int textElement in textElements)
             {
                 if (textElement > normalizedIndex)

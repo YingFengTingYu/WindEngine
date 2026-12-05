@@ -10,6 +10,13 @@ WritePairs("BidiMirroring", false);
 WritePairs("BidiBrackets", true);
 WriteRanges("VerticalOrientation", "R U Tr Tu");
 WriteRanges("emoji-data", "No Emoji_Presentation", "Emoji_Presentation");
+WriteRanges("GraphemeBreakProperty", "Other CR LF Control Extend ZWJ Regional_Indicator Prepend SpacingMark L V T LV LVT");
+WriteRanges("DerivedCoreProperties", "None Consonant Extend Linker", "InCB");
+WriteRanges("emoji-data", "No Extended_Pictographic", "Extended_Pictographic");
+WriteRanges("LineBreak", "XX AI AK AL AP AS B2 BA BB BK CB CJ CL CM CP CR EB EM EX GL H2 H3 HL HY ID IN IS JL JT JV LF NL NS NU OP PO PR QU RI SA SG SP SY VF VI WJ ZW ZWJ");
+WriteRanges("EastAsianWidth", "N A F H Na W");
+WriteRanges("DerivedGeneralCategory", "Cn Mc Mn Pi Pf Other");
+
 
 List<string[]> Records(string name, bool defaults)
 {
@@ -37,6 +44,8 @@ void WriteRanges(string name, string values, string propertyFilter = null)
             "Left_To_Right" => "L", "Right_To_Left" => "R", "Arabic_Letter" => "AL", "European_Terminator" => "ET",
             "Non_Joining" => "U", "Rotated" => "R", _ => row[1]
         };
+        if (propertyFilter == "InCB") property = row[2];
+        if (name == "DerivedGeneralCategory" && !names.Contains(property)) property = "Other";
         int code = Array.IndexOf(names, property);
         if (code < 0) throw new InvalidDataException(property);
         var bounds = row[0].Split("..");

@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace WindEngine.UI;
 
 public sealed partial class UiMarkdownNode
@@ -66,7 +64,7 @@ public sealed partial class UiMarkdownNode
 
     private int Snap(int index, bool forward)
     {
-        boundaries ??= [.. StringInfo.ParseCombiningCharacters(PlainText), PlainText.Length];
+        boundaries ??= [.. UnicodeBreaks.Starts(PlainText), PlainText.Length];
         int pos = Array.BinarySearch(boundaries, index);
         if (pos >= 0) return boundaries[pos];
         return boundaries[forward ? ~pos : Math.Max(0, ~pos - 1)];

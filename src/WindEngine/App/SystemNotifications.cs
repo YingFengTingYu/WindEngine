@@ -76,7 +76,7 @@ public sealed class SystemNotifications : IDisposable
     {
         var array = new System.Text.Json.Nodes.JsonArray();
         foreach (var item in items)
-            array.Add(new System.Text.Json.Nodes.JsonObject
+            array.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
             {
                 ["id"] = item.Id, ["due"] = item.Due.ToUnixTimeMilliseconds(),
                 ["title"] = item.Title, ["body"] = item.Body, ["payload"] = item.Payload

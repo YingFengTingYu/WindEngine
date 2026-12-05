@@ -43,6 +43,8 @@ namespace WindEngine.Platforms.iOS
         private double pendingFrameTotalSeconds;
         private double pendingFrameElapsedSeconds;
         private bool displayLinkFramePending;
+        internal UIKit.UIInterfaceOrientationMask SupportedOrientations => options.SupportedOrientations;
+
         public IOSHost(UIWindow window, IOSGameViewController controller, IOSInputSource inputSource, IOSNativeTextInputHandler textInputHandler, Func<AppHostServices, App> createApp, IOSHostOptions options = null, IOSGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
         {
             this.window = window ?? throw new ArgumentNullException(nameof(window));

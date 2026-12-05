@@ -1,7 +1,7 @@
 using WindEngine;
 using WindEngine.Assets;
 
-#if !MACOS
+#if !MACOS && !IOS
 string requestedApi = args.FirstOrDefault() ?? (OperatingSystem.IsLinux() ? "OpenGL" : "Direct3D9");
 if (OperatingSystem.IsLinux() || requestedApi is "OpenGLES" or "SdlCapture")
 {
@@ -24,7 +24,7 @@ if (requestedApi is "OpenGL" or "Vulkan")
     return;
 }
 #endif
-#if WINDOWS || MACOS
+#if WINDOWS || MACOS || IOS
 using var host = new GraphicsHost();
 using var standalone = new RenderContext(host.CreateDriver());
 RunChecks(standalone);

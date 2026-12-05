@@ -199,9 +199,11 @@ namespace WindEngine
             source[..Math.Min(source.Length, binding.ComponentCount)].CopyTo(constantDestination);
         }
 
-        internal RenderEffectParameterSnapshot CreateSnapshot()
+        // Write directly to the caller. Returning the 64-float inline array by value
+        // faults in Mono AOT on the arm64 iOS simulator.
+        internal void CreateSnapshot(out RenderEffectParameterSnapshot snapshot)
         {
-            return new RenderEffectParameterSnapshot(this.constants);
+            snapshot = new RenderEffectParameterSnapshot(this.constants);
         }
 
         private readonly record struct ParameterBinding(int Offset, int ComponentCount);

@@ -136,7 +136,9 @@ namespace WindEngine
                 this.activeRenderEffectPass = state.Pass;
                 this.activeRenderEffectParameters = state.Parameters;
                 this.activeRenderEffectContext = state.Context;
-                OnRenderEffectStateChanged(this.activeRenderEffectPass, this.activeRenderEffectParameters?.CreateSnapshot() ?? default, this.activeRenderEffectContext);
+                RenderEffectParameterSnapshot snapshot = default;
+                this.activeRenderEffectParameters?.CreateSnapshot(out snapshot);
+                OnRenderEffectStateChanged(this.activeRenderEffectPass, snapshot, this.activeRenderEffectContext);
             }
         }
 
@@ -224,7 +226,8 @@ namespace WindEngine
             this.activeRenderEffectPass = pass;
             this.activeRenderEffectParameters = parameters;
             this.activeRenderEffectContext = this.currentContext;
-            OnRenderEffectStateChanged(pass, parameters.CreateSnapshot(), this.activeRenderEffectContext);
+            parameters.CreateSnapshot(out var snapshot);
+            OnRenderEffectStateChanged(pass, snapshot, this.activeRenderEffectContext);
         }
 
         protected internal virtual void UpdateRenderEffectPassParameters(RenderEffectPass pass, RenderEffectParameterBlock parameters)
@@ -232,7 +235,8 @@ namespace WindEngine
             if (ReferenceEquals(this.activeRenderEffectPass, pass))
             {
                 this.activeRenderEffectParameters = parameters;
-                OnRenderEffectStateChanged(pass, parameters.CreateSnapshot(), this.activeRenderEffectContext);
+                parameters.CreateSnapshot(out var snapshot);
+                OnRenderEffectStateChanged(pass, snapshot, this.activeRenderEffectContext);
             }
         }
 

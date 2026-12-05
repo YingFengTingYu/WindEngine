@@ -1,12 +1,12 @@
 using WindEngine;
-#if MACOS
+#if MACOS || IOS
 using Metal;
 #else
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 #endif
 
-#if MACOS
+#if MACOS || IOS
 internal sealed class GraphicsHost : IMetalGraphicsHost, IDisposable
 #else
 internal sealed class GraphicsHost : IGraphicsDriverHost, IDisposable
@@ -19,7 +19,7 @@ internal sealed class GraphicsHost : IGraphicsDriverHost, IDisposable
     public void SetFullScreen(bool fullScreen) { }
     public void ToggleFullScreen() { }
 
-#if MACOS
+#if MACOS || IOS
     public int DrawableWidth => DisplayWidth;
     public int DrawableHeight => DisplayHeight;
     public void InvokeOnMainThread(Action action) => action();

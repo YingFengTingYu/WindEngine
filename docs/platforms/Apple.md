@@ -10,6 +10,8 @@ iOS、tvOS 和 Mac Catalyst 使用 UIKit。保留对应样例的 `UIApplication.
 
 **创建。** 新建 `Game.iOS`，用 `net10.0-ios`、`OutputType=Exe`，引用 `WindEngine.Platforms.iOS`。复制 [iOS 入口](../../samples/Hello.iOS/Program.cs)和 [Info.plist](../../samples/Hello.iOS/Info.plist) 的结构，应用 delegate 派生自 `IOSAppDelegate`。根据设备设置最低系统版本和屏幕方向。
 
+iOS 宿主默认支持横屏。竖屏游戏可在 delegate 的 `HostOptions` 中设置 `SupportedOrientations = UIInterfaceOrientationMask.Portrait`，同时在 `Info.plist` 的 `UISupportedInterfaceOrientations` 中声明 `UIInterfaceOrientationPortrait`。
+
 **模拟器。** 在 Apple Silicon Mac 上先启动一个 iOS 模拟器，再执行下列命令。Intel Mac 使用 `iossimulator-x64`。最后一条命令的参数是项目实际设置的 `ApplicationId`。
 
 ```sh
@@ -94,3 +96,22 @@ dotnet msbuild Game.iOS.Legacy/Game.iOS.Legacy.csproj -restore -t:WindLegacyIOSP
 ```
 
 **安装。** 流程输出 IPA，文件名取自应用 bundle 的可执行文件名。开发安装用设备认可的签名和描述文件，实际需要时用 `WindLegacyEntitlements` 传入 entitlement 文件。默认 `-` 签名只供构建校验。用支持目标旧系统的设备管理工具安装有有效设备签名的 IPA，在目标架构上检查启动、触摸和资源加载。参考 [旧 iOS 打包目标](../../src/platforms/WindEngine.Platforms.iOS.Legacy/buildTransitive/WindEngine.Platforms.iOS.Legacy.targets)。
+
+## Metal 像素回归
+
+在 WindEngine 根目录运行。测试用真实 Metal 设备绘制离屏纹理并回读像素，覆盖混合、多个颜色附件、辅助纹理切换与清空、实例化网格、深度和光照。程序完成后退出。两端使用同一组断言。安装与 Xcode 匹配的 .NET 10 苹果工作负载。在同时装有多个 SDK 的 Mac 上，先用 `dotnet --version` 与 `dotnet workload list` 核对所选 SDK。
+
+```sh
+project=tests/RenderEffectBlend
+dotnet build "$project" -p:WindEngineAppleTarget=net10.0-macos -r osx-arm64
+"$project/bin/Debug/net10.0-macos/osx-arm64/RenderEffectBlend.app/Contents/MacOS/RenderEffectBlend"
+```
+
+iOS 在一台已启动的 iPhone 模拟器上运行。以下命令不启动新设备。部署后检查控制台末尾的 Metal 像素测试结果，`simctl launch` 的成功退出仅表示应用已启动。
+
+```sh
+project=tests/RenderEffectBlend
+dotnet build "$project" -p:WindEngineAppleTarget=net10.0-ios -r iossimulator-arm64
+xcrun simctl install booted "$project/bin/Debug/net10.0-ios/iossimulator-arm64/RenderEffectBlend.app"
+xcrun simctl launch --console booted org.windengine.tests.rendereffectblend 2>&1 | grep -E 'metal API [0-9]+, [0-9]+ color targets: PASS'
+```

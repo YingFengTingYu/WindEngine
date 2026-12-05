@@ -1495,7 +1495,7 @@ namespace WindEngine
             ApplyFragmentSampler(this.samplerState);
             DrawPendingGeometry(command);
             if (command.Textures is { } bound)
-                for (int i = 1; i < bound.Length; i++) encoder.SetFragmentTexture(null!, (nuint)i);
+                for (int i = 1; i < bound.Length; i++) encoder.SetFragmentTexture(GetWhitePixelImage().Texture.Texture, (nuint)i);
         }
 
         private void ClearPendingDraws()

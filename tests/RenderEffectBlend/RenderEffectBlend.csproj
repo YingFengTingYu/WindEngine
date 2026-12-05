@@ -4,9 +4,11 @@
         <TargetFramework>net10.0-windows</TargetFramework>
         <TargetFramework Condition="$([MSBuild]::IsOSPlatform('Linux')) or '$(WindEngineTestTarget)' == 'linux'">net10.0</TargetFramework>
         <TargetFramework Condition="$([MSBuild]::IsOSPlatform('OSX')) or '$(WindEngineAppleTarget)' == 'net10.0-macos'">net10.0-macos</TargetFramework>
+        <TargetFramework Condition="'$(WindEngineAppleTarget)' == 'net10.0-ios'">net10.0-ios</TargetFramework>
+        <ApplicationId Condition="'$(TargetFramework)' == 'net10.0-macos' or '$(TargetFramework)' == 'net10.0-ios'">org.windengine.tests.rendereffectblend</ApplicationId>
         <IsPackable>false</IsPackable>
     </PropertyGroup>
-    <ItemGroup Condition="'$(TargetFramework)' != 'net10.0-macos'">
+    <ItemGroup Condition="'$(TargetFramework)' != 'net10.0-macos' and '$(TargetFramework)' != 'net10.0-ios'">
         <ProjectReference Include="../../src/platforms/WindEngine.Platforms.SDL/WindEngine.Platforms.SDL.csproj" />
     </ItemGroup>
     <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
@@ -18,7 +20,8 @@
         <ProjectReference Include="../../src/graphics/WindEngine.Direct3D11/WindEngine.Direct3D11.csproj" />
         <ProjectReference Include="../../src/graphics/WindEngine.Direct3D9/WindEngine.Direct3D9.csproj" />
     </ItemGroup>
-    <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-macos'">
+    <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-macos' or '$(TargetFramework)' == 'net10.0-ios'">
+        <PartialAppManifest Include="SceneManifest.plist" Condition="'$(TargetFramework)' == 'net10.0-ios'" />
         <ProjectReference Include="../../src/graphics/WindEngine.Metal/WindEngine.Metal.csproj" />
     </ItemGroup>
     <ItemGroup>

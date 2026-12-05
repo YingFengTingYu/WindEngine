@@ -54,7 +54,7 @@ namespace WindEngine.Platforms.iOS
 
         public override UIInterfaceOrientationMask GetSupportedInterfaceOrientations()
         {
-            return UIInterfaceOrientationMask.Landscape;
+            return app?.SupportedOrientations ?? UIInterfaceOrientationMask.Landscape;
         }
 
         public void AttachApplication(IOSHost application)

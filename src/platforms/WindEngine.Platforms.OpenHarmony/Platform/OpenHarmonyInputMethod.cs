@@ -351,9 +351,9 @@ namespace WindEngine.Platforms.OpenHarmony
                 }
 
                 _ = OHInputMethod.OH_TextConfig_SetInputType(config, InputMethod_TextInputType.IME_TEXT_INPUT_TYPE_TEXT);
-                _ = OHInputMethod.OH_TextConfig_SetEnterKeyType(config, InputMethod_EnterKeyType.IME_ENTER_KEY_UNSPECIFIED);
                 _ = OHInputMethod.OH_TextConfig_SetPreviewTextSupport(config, 1);
                 WindEngine.TextInputState state = inputMethod.app.TextInputHandler.GetState();
+                _ = OHInputMethod.OH_TextConfig_SetEnterKeyType(config, state.Multiline ? InputMethod_EnterKeyType.IME_ENTER_KEY_NEWLINE : InputMethod_EnterKeyType.IME_ENTER_KEY_UNSPECIFIED);
                 _ = OHInputMethod.OH_TextConfig_SetSelection(config, state.SelectionAnchor, state.SelectionCaret);
                 _ = OHInputMethod.OH_TextConfig_SetWindowId(config, inputMethod.app.NativeWindowId);
             }

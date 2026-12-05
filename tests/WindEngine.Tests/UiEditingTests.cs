@@ -1,0 +1,72 @@
+using WindEngine;
+using WindEngine.UI;
+
+internal static class UiEditingTests
+{
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    internal static void Multiline()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(16);
+        var field = new UiTextInputNode { Multiline = true, Font = font, Padding = UiThickness.Zero };
+        var root = new UiRoot(field);
+        root.InputRouter.SetFocus(field);
+        field.Arrange(new(0, 0, 160, 48));
+        field.CommitTextInput("第一段\r\n第二段很长\r第三段");
+        string original = field.Text;
+        Check(original == "第一段\n第二段很长\n第三段", "Paste preserves real paragraphs.");
+        field.Arrange(new(0, 0, 34, 36));
+        field.SetSelection(2, 8);
+        field.ApplyTextComposition(new("pin", 3, 0));
+        root.KeyDown(KeyCode.Return);
+        Check(field.Text == original && field.SelectionStart == 2, "Confirming an IME candidate cannot insert an extra newline.");
+        field.ApplyTextComposition(new("", 0, 0));
+        field.CommitTextInput("拼");
+        Check(field.Text == original[..2] + "拼" + original[8..], "Committed composition replaces the selection once.");
+        Check(field.Undo() && field.Text == original && field.CursorIndex == 8 && field.SelectionStart == 2, "Undo restores the exact multiline selection.");
+        Check(field.Redo() && field.CursorIndex == 3, "Redo restores the accepted caret.");
+        field.Text = "abcdef\nx\nabcdef";
+        field.Arrange(new(0, 0, 160, 24));
+        field.SetCursorIndex(4);
+        root.KeyDown(KeyCode.Down);
+        Check(field.CursorIndex == 8, "Vertical movement clamps on a short line.");
+        root.KeyDown(KeyCode.Down);
+        Check(field.CursorIndex == 13, "Preferred column survives a short line.");
+        Check(field.GetTextInputState().CaretRectangle.Y < 24 && field.GetTextInputState().Multiline, "Keep caret visible to the native IME.");
+        field.Arrange(new(0, 0, font.StringWidth("abc") + 0.1f, 48));
+        field.SetCursorIndex(1);
+        root.KeyDown(KeyCode.End);
+        Check(field.CursorIndex > 1 && field.CursorIndex < 6, "End stops at a soft wrap.");
+        int before = field.CursorIndex;
+        root.KeyDown(KeyCode.Return);
+        root.KeyChar(new('\r'));
+        root.KeyUp(KeyCode.Return);
+        Check(field.Text.Length == "abcdef\nx\nabcdef".Length + 1 && field.Text[before] == '\n', "One Return generates one line break.");
+        field.SetText("", false);
+        field.ApplyTextInputEdit(TextInputEdit.ReplaceRange(0, 0, "ab\r\ncd", 4, 4));
+        Check(field.CursorIndex == 3 && field.Text == "ab\ncd", "Native CRLF selection maps into normalized text.");
+        field.SetSelection(1, 4);
+        var g = app.Render.CreateGraphics();
+        try
+        {
+            driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+            field.DrawTree(g);
+            driver.EndFrame();
+        }
+        finally { g.PrepareForReuse(); }
+        field.Text = "a👩‍💻b";
+        field.SetCursorIndex(field.Text.Length - 1);
+        root.KeyDown(KeyCode.Back);
+        Check(field.Text == "ab", "Backspace removes a complete grapheme.");
+        field.Multiline = false;
+        field.Text = "";
+        field.CommitTextInput("one\ntwo");
+        Check(field.Text == "one" && !field.GetTextInputState().Multiline, "Single-line input retains its paste semantics.");
+    }
+}

@@ -67,7 +67,7 @@ namespace WindEngine.Platforms.Switch
         [DllImport("__Internal", EntryPoint = "wind_nx_present")]
         internal static extern int Present();
         [DllImport("__Internal", EntryPoint = "wind_nx_keyboard")]
-        internal static extern uint ShowKeyboard([MarshalAs(UnmanagedType.LPUTF8Str)] string initialText, int maxLength, byte* output, int capacity);
+        internal static extern uint ShowKeyboard([MarshalAs(UnmanagedType.LPUTF8Str)] string initialText, int maxLength, byte* output, int capacity, int multiline);
         [DllImport("__Internal", EntryPoint = "wind_nx_open_url")]
         internal static extern uint OpenUrl([MarshalAs(UnmanagedType.LPUTF8Str)] string url);
 

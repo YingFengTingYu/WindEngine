@@ -62,7 +62,7 @@ namespace WindEngine.Platforms.Web
         int CreateWebGPURenderEffectProgram(string vertexShaderSource, string vertexEntryPoint, string fragmentShaderSource, string fragmentEntryPoint);
         void DeleteWebGPURenderEffectProgram(int programId);
         void FlushWebGPU();
-        void SetTextInputEnabled(bool enabled, string text, int anchor, int caret, int maxLength, int x, int y, int width, int height);
+        void SetTextInputEnabled(bool enabled, string text, int anchor, int caret, int maxLength, int x, int y, int width, int height, bool multiline);
         string GetCacheDirectory();
         void RestoreCacheFolder(string name, int id);
         string ReadSetting(string key);

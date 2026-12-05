@@ -3,7 +3,7 @@ using System.Globalization;
 
 namespace WindEngine.UI
 {
-    public class UiTextInputNode : HoverableUiNode
+    public partial class UiTextInputNode : HoverableUiNode
     {
         protected override MouseCursorType HoverCursorType => MouseCursorType.Text;
 
@@ -184,9 +184,11 @@ namespace WindEngine.UI
                 }
 
                 this.maxLength = newValue;
+                undo.Clear();
+                redo.Clear();
                 if (Text.Length > this.maxLength)
                 {
-                    SetText(Text.Substring(0, this.maxLength), true);
+                    SetText(TextInputState.TruncateUtf16(Text, this.maxLength), true);
                 }
             }
         }
@@ -202,6 +204,8 @@ namespace WindEngine.UI
                 }
 
                 this.passwordChar = value;
+                undo.Clear();
+                redo.Clear();
                 InvalidateVisual();
             }
         }
@@ -212,10 +216,10 @@ namespace WindEngine.UI
 
         public void SetText(string value, bool notify)
         {
-            string newValue = value ?? string.Empty;
+            string newValue = Multiline ? NormalizeInput(value) : value ?? string.Empty;
             if (newValue.Length > MaxLength)
             {
-                newValue = newValue.Substring(0, MaxLength);
+                newValue = TextInputState.TruncateUtf16(newValue, MaxLength);
             }
 
             if (this.text == newValue)
@@ -225,6 +229,8 @@ namespace WindEngine.UI
                 return;
             }
 
+            undo.Clear();
+            redo.Clear();
             this.text = newValue;
             ClearComposition(false);
             CursorIndex = ClampCursor(CursorIndex);
@@ -241,6 +247,8 @@ namespace WindEngine.UI
 
         public void SetCursorIndex(int cursorIndex)
         {
+            preferredX = null;
+            preferredLine = -1;
             int normalizedIndex = ClampCursor(cursorIndex);
             if (CursorIndex == normalizedIndex && this.selectionStart == normalizedIndex)
             {
@@ -256,6 +264,8 @@ namespace WindEngine.UI
 
         public void SetSelection(int start, int end)
         {
+            preferredX = null;
+            preferredLine = -1;
             int normalizedStart = ClampCursor(start);
             int normalizedEnd = ClampCursor(end);
             if (this.selectionStart == normalizedStart && CursorIndex == normalizedEnd)
@@ -274,11 +284,11 @@ namespace WindEngine.UI
         {
             UiRect bounds = GetAbsoluteBounds();
             UiRect innerRect = new(Padding.Left, Padding.Top, Math.Max(0f, Bounds.Width - Padding.Horizontal), Math.Max(0f, Bounds.Height - Padding.Vertical));
-            float caretX = innerRect.X + GetTextWidthBeforeCursor() - this.textOffsetX;
-            UiPoint caretTop = LocalToAbsolute(new UiPoint(caretX, innerRect.Y));
+            UiPoint localCaret = Multiline ? GetMultilineCaret() : new(innerRect.X + GetTextWidthBeforeCursor() - textOffsetX, innerRect.Y);
+            UiPoint caretTop = LocalToAbsolute(localCaret);
             Rect scaledControl = ScaleRectangle(bounds);
-            Rect scaledCaret = ScaleRectangle(new UiRect(caretTop.X, caretTop.Y, 1f, Math.Max(1f, innerRect.Height)));
-            return new TextInputState(Text, this.selectionStart, CursorIndex, MaxLength, ToTextInputRectangle(scaledControl), ToTextInputRectangle(scaledCaret));
+            Rect scaledCaret = ScaleRectangle(new UiRect(caretTop.X, caretTop.Y, 1f, Multiline ? LineHeight : Math.Max(1f, innerRect.Height)));
+            return new TextInputState(Text, this.selectionStart, CursorIndex, MaxLength, ToTextInputRectangle(scaledControl), ToTextInputRectangle(scaledCaret), Multiline);
         }
 
         internal TextInputState ApplyTextInputEdit(TextInputEdit edit)
@@ -292,15 +302,23 @@ namespace WindEngine.UI
             int replacementStart = TextInputState.NormalizeUtf16Index(Text, Math.Min(edit.ReplacementStart, edit.ReplacementEnd));
             int replacementEnd = TextInputState.NormalizeUtf16Index(Text, Math.Max(edit.ReplacementStart, edit.ReplacementEnd));
             replacementEnd = Math.Max(replacementStart, replacementEnd);
-            string requestedText = GetSingleLineClipboardText(edit.Text);
+            string requestedText = NormalizeInput(edit.Text);
             int allowedLength = Math.Max(0, MaxLength - (Text.Length - (replacementEnd - replacementStart)));
             string replacementText = TextInputState.TruncateUtf16(requestedText, allowedLength);
             string newText = Text.Remove(replacementStart, replacementEnd - replacementStart).Insert(replacementStart, replacementText);
             bool changed = newText != Text;
+            if (changed) RememberEdit();
             this.text = newText;
             ClearComposition(false);
-            this.selectionStart = ClampCursor(TextInputState.RemapReplacementIndex(edit.SelectionAnchor, replacementStart, requestedText.Length, replacementText.Length));
-            CursorIndex = ClampCursor(TextInputState.RemapReplacementIndex(edit.SelectionCaret, replacementStart, requestedText.Length, replacementText.Length));
+            int MapSelection(int index)
+            {
+                int offset = index - replacementStart;
+                if (Multiline && offset > 0 && offset < edit.Text.Length && edit.Text.Contains('\r'))
+                    return ClampCursor(replacementStart + Math.Min(replacementText.Length, NormalizeInput(edit.Text[..offset]).Length));
+                return ClampCursor(TextInputState.RemapReplacementIndex(index, replacementStart, edit.Text.Length, replacementText.Length));
+            }
+            this.selectionStart = MapSelection(edit.SelectionAnchor);
+            CursorIndex = MapSelection(edit.SelectionCaret);
             InvalidateVisual();
             if (changed)
             {
@@ -319,12 +337,12 @@ namespace WindEngine.UI
                 return;
             }
 
-            if (!string.IsNullOrEmpty(composition.Text) && HasSelection)
+            if (!Multiline && !string.IsNullOrEmpty(composition.Text) && HasSelection)
             {
                 DeleteSelection();
             }
 
-            this.compositionText = GetSingleLineClipboardText(composition.Text);
+            this.compositionText = NormalizeInput(composition.Text);
             this.compositionSelectionStart = Math.Clamp(composition.SelectionStart, 0, this.compositionText.Length);
             this.compositionSelectionLength = Math.Clamp(composition.SelectionLength, 0, this.compositionText.Length - this.compositionSelectionStart);
             InvalidateVisual();
@@ -333,7 +351,7 @@ namespace WindEngine.UI
         internal void CommitTextInput(string value)
         {
             ClearComposition(false);
-            InsertText(GetSingleLineClipboardText(value));
+            InsertText(NormalizeInput(value));
         }
 
         public void ApplyStyle(UiStyle style)
@@ -358,11 +376,18 @@ namespace WindEngine.UI
         {
             switch (e.Phase)
             {
+                case UiPointerPhase.Wheel when Multiline:
+                    GetMultilineCaret();
+                    float before = scrollY;
+                    scrollY = Math.Clamp(scrollY - e.WheelSteps * LineHeight * 3, 0,
+                        Math.Max(0, lines.Count * LineHeight - Math.Max(1, Bounds.Height - Padding.Vertical)));
+                    InvalidateVisual();
+                    return scrollY != before;
                 case UiPointerPhase.Down:
                     ClearComposition(false);
                     this.draggingPointerId = e.PointerId;
                     UiPoint downPoint = AbsoluteToLocal(e.Position);
-                    int cursorIndex = GetCursorIndexAt(downPoint.X);
+                    int cursorIndex = GetPointerIndex(downPoint);
                     if (e.ClickCount >= 3)
                     {
                         SetSelection(0, Text.Length);
@@ -387,7 +412,7 @@ namespace WindEngine.UI
                     if (this.draggingPointerId == e.PointerId)
                     {
                         UiPoint movePoint = AbsoluteToLocal(e.Position);
-                        SetSelection(this.selectionStart, GetCursorIndexAt(movePoint.X));
+                        SetSelection(this.selectionStart, GetPointerIndex(movePoint));
                     }
 
                     return true;
@@ -407,6 +432,7 @@ namespace WindEngine.UI
         protected override void OnFocusChanged(bool focused)
         {
             base.OnFocusChanged(focused);
+            enterKeyHeld = false;
             UiServices widgetManager = Services;
             if (focused)
             {
@@ -432,6 +458,12 @@ namespace WindEngine.UI
 
         protected internal override bool OnKeyDown(UiInputRouter inputRouter, KeyCode key)
         {
+            if (IsComposing && key is KeyCode.Return or KeyCode.Up or KeyCode.Down)
+            {
+                if (key == KeyCode.Return) enterKeyHeld = true;
+                return true;
+            }
+            if (Multiline && HandleMultilineKey(key)) return true;
             if (IsControlDown())
             {
                 if (key == (KeyCode)'A')
@@ -457,7 +489,7 @@ namespace WindEngine.UI
 
                     if (key == (KeyCode)'V')
                     {
-                        InsertText(GetSingleLineClipboardText(clipboard.GetClipboardText()));
+                        InsertText(NormalizeInput(clipboard.GetClipboardText()));
                         return true;
                     }
                 }
@@ -526,6 +558,11 @@ namespace WindEngine.UI
 
             if (value == '\r' || value == '\n')
             {
+                if (Multiline)
+                {
+                    if (!IsComposing && !enterKeyHeld) InsertText("\n");
+                    return true;
+                }
                 Submitted?.Invoke(this, Text);
                 return true;
             }
@@ -578,6 +615,7 @@ namespace WindEngine.UI
                 return;
             }
 
+            if (Multiline) { DrawMultiline(g); return; }
             UpdateTextOffset();
             UiRect innerRect = new UiRect(Padding.Left, Padding.Top, Math.Max(0f, Bounds.Width - Padding.Horizontal), Math.Max(0f, Bounds.Height - Padding.Vertical));
             Graphics clippedGraphics = Graphics.GetNew(g);
@@ -642,6 +680,7 @@ namespace WindEngine.UI
                 return;
             }
 
+            RememberEdit();
             int insertIndex = Math.Min(CursorIndex, this.selectionStart);
             if (selectionLength > 0)
             {
@@ -671,6 +710,7 @@ namespace WindEngine.UI
             }
 
             int previousIndex = GetPreviousTextElementIndex(Text, CursorIndex);
+            RememberEdit();
             this.text = Text.Remove(previousIndex, CursorIndex - previousIndex);
             CursorIndex = previousIndex;
             this.selectionStart = CursorIndex;
@@ -694,6 +734,7 @@ namespace WindEngine.UI
             }
 
             int nextIndex = GetNextTextElementIndex(Text, CursorIndex);
+            RememberEdit();
             this.text = Text.Remove(CursorIndex, nextIndex - CursorIndex);
             ClearComposition(false);
             InvalidateVisual();
@@ -711,6 +752,7 @@ namespace WindEngine.UI
 
             int start = Math.Min(CursorIndex, this.selectionStart);
             int length = Math.Abs(CursorIndex - this.selectionStart);
+            RememberEdit();
             this.text = Text.Remove(start, length);
             CursorIndex = start;
             this.selectionStart = start;
@@ -988,7 +1030,7 @@ namespace WindEngine.UI
         private UiSize GetNaturalSize()
         {
             float textHeight = Font?.GetHeight() ?? 18f;
-            return new UiSize(220f, textHeight + Padding.Vertical);
+            return new UiSize(220f, textHeight * (Multiline ? 4 : 1) + Padding.Vertical);
         }
 
         private int ClampCursor(int cursorIndex)

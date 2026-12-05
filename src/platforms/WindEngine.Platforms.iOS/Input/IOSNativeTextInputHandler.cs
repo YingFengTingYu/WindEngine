@@ -176,6 +176,7 @@ namespace WindEngine.Platforms.iOS
                 return false;
             }
 
+            if (state.Multiline) return true;
             TextInput(this, new TextInputReceivedEventArgs('\r'));
             StopTextInput();
             return false;
@@ -191,6 +192,7 @@ namespace WindEngine.Platforms.iOS
             applyingContext = true;
             try
             {
+                textView.ReturnKeyType = inputState.Multiline ? UIReturnKeyType.Default : UIReturnKeyType.Done;
                 textView.Text = inputState.Text;
                 textView.SelectedRange = new NSRange(inputState.SelectionStart, inputState.SelectionEnd - inputState.SelectionStart);
             }

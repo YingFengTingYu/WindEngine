@@ -340,7 +340,7 @@ namespace WindEngine.Platforms.Android
             long sessionId = 0;
             long connectionId = 0;
             TextInputState context = textInputHandler == null ? TextInputState.CreateEmpty() : textInputHandler.BeginInputConnection(out sessionId, out connectionId);
-            outAttrs.InputType = InputTypes.ClassText;
+            outAttrs.InputType = context.Multiline ? InputTypes.ClassText | InputTypes.TextFlagMultiLine : InputTypes.ClassText;
             outAttrs.ImeOptions = ImeFlags.NoExtractUi | ImeFlags.NoFullscreen;
             outAttrs.InitialSelStart = context.SelectionAnchor;
             outAttrs.InitialSelEnd = context.SelectionCaret;

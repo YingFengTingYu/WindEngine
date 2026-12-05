@@ -3,6 +3,7 @@ using WindEngine;
 using WindEngine.Build;
 
 int passed = 0;
+Run("Multiline editing, soft wraps, native composition and undo", UiEditingTests.Multiline);
 Run("Concave polygon scan conversion", PolygonAllocation);
 Run("Four physical gamepad seats and frame allocations", HostFeatureTests.Gamepads);
 Run("Focused UI narration, privacy and suspend", HostFeatureTests.Narration);

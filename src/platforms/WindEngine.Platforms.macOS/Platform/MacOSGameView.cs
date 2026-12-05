@@ -451,7 +451,7 @@ namespace WindEngine.Platforms.macOS
             }
 
             char shortcut = char.ToUpperInvariant(theEvent.CharactersIgnoringModifiers[0]);
-            return shortcut is 'A' or 'C' or 'V' or 'X';
+            return shortcut is 'A' or 'C' or 'V' or 'X' or 'Z' or 'Y';
         }
 
         private bool IsKeyboardEventForThisWindow(NSEvent theEvent)

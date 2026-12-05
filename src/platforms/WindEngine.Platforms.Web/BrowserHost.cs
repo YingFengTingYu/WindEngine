@@ -55,7 +55,7 @@ namespace WindEngine.Platforms.Web
             BackBufferWidth = Options.Width;
             BackBufferHeight = Options.Height;
             this.input = new(bridge.SetGamepadVibration) { SetMotors = bridge.SetGamepadMotors, ReadCapabilities = bridge.GetGamepadControls };
-            this.textInput = new((enabled, state) => bridge.SetTextInputEnabled(enabled, state.Text, state.SelectionAnchor, state.SelectionCaret, state.MaxLength, state.CaretRectangle.X, state.CaretRectangle.Y, state.CaretRectangle.Width, state.CaretRectangle.Height), bridge.SetClipboardText);
+            this.textInput = new((enabled, state) => bridge.SetTextInputEnabled(enabled, state.Text, state.SelectionAnchor, state.SelectionCaret, state.MaxLength, state.CaretRectangle.X, state.CaretRectangle.Y, state.CaretRectangle.Width, state.CaretRectangle.Height, state.Multiline), bridge.SetClipboardText);
             try
             {
                 this.backend = (drivers ?? BrowserGraphicsDrivers.CreateDefault()).Create(this, bridge, Options.GraphicsBackend);
@@ -248,7 +248,7 @@ namespace WindEngine.Platforms.Web
         public BrowserTextState DispatchTextSelection(int anchor, int caret) => ToBrowserState(this.textInput.DispatchTextEdit(TextInputEdit.SetSelection(anchor, caret)));
         public void DispatchTextComposition(string text, int start, int length) => this.textInput.DispatchTextComposition(text, start, length);
         public void UpdateClipboardText(string text) => this.textInput.UpdateClipboardText(text);
-        private static BrowserTextState ToBrowserState(TextInputState state) => new(state.Text, state.SelectionAnchor, state.SelectionCaret, state.MaxLength);
+        private static BrowserTextState ToBrowserState(TextInputState state) => new(state.Text, state.SelectionAnchor, state.SelectionCaret, state.MaxLength, state.Multiline);
         private static int Clamp(double value, int length) => double.IsFinite(value) ? (int)Math.Clamp(Math.Round(value), 0, Math.Max(0, length - 1)) : 0;
         public void Dispose()
         {

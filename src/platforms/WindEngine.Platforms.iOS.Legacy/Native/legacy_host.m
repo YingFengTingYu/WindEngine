@@ -411,9 +411,10 @@ void WindLegacy_ShowError(const char *message)
       NSLog(@"Legacy iOS failure: %@", text);
     });
 }
-void WindLegacy_SetText(const char *text, int start, int length, int enabled)
+void WindLegacy_SetText(const char *text, int start, int length, int enabled, int multiline)
 {
     host.changingText = YES;
+    host.editor.returnKeyType = multiline ? UIReturnKeyDefault : UIReturnKeyDone;
     host.editor.text = [NSString stringWithUTF8String:text];
     host.editor.selectedRange = NSMakeRange(start, length);
     if (enabled)

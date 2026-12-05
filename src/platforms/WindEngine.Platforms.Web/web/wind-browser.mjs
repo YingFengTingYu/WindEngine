@@ -136,9 +136,10 @@ export async function createBrowserHost({
             setGamepadMotors: gamepads.vibrate,
             getGamepadControls: gamepads.capabilities,
             setClipboardText: surface.clipboard.setText,
-            setTextInputEnabled: (enabled, text, anchor, caret, maxLength, x, y, width, height) =>
+            setTextInputEnabled: (enabled, text, anchor, caret, maxLength, x, y, width, height, multiline) =>
                 surface.setTextInputEnabled(enabled, {
                     text,
+                    multiline,
                     selectionAnchor: anchor,
                     selectionCaret: caret,
                     maxLength,

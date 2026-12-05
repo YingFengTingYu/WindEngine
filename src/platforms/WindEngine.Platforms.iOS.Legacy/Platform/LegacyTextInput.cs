@@ -32,13 +32,13 @@ namespace WindEngine.Platforms.iOS.Legacy
         public void UpdateTextInputState(TextInputState value)
         {
             state = value;
-            this.host.InvokeOnRenderThread(() => NativeMethods.WindLegacy_SetText(state.Text, state.SelectionStart, state.SelectionEnd - state.SelectionStart, Enabled ? 1 : 0));
+            this.host.InvokeOnRenderThread(() => NativeMethods.WindLegacy_SetText(state.Text, state.SelectionStart, state.SelectionEnd - state.SelectionStart, Enabled ? 1 : 0, state.Multiline ? 1 : 0));
         }
 
         public void StopTextInput()
         {
             Enabled = false;
-            this.host.InvokeOnRenderThread(() => NativeMethods.WindLegacy_SetText(state.Text, state.SelectionStart, state.SelectionEnd - state.SelectionStart, 0));
+            this.host.InvokeOnRenderThread(() => NativeMethods.WindLegacy_SetText(state.Text, state.SelectionStart, state.SelectionEnd - state.SelectionStart, 0, state.Multiline ? 1 : 0));
         }
 
         internal void Changed(string text, int start, int length, int markedStart, int markedLength)
@@ -56,7 +56,7 @@ namespace WindEngine.Platforms.iOS.Legacy
             }
 
             TextComposition(this, new TextCompositionEventArgs(string.Empty, 0, 0));
-            if (text.EndsWith('\n'))
+            if (!state.Multiline && text.EndsWith('\n'))
             {
                 TextInput(this, new TextInputReceivedEventArgs('\r'));
                 StopTextInput();

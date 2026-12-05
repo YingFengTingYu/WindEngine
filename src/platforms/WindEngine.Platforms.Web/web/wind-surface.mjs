@@ -2026,10 +2026,10 @@ export function createBrowserSurface(getWasmHeapU8) {
         }
 
         const shortcut = String(event.key || '').toLowerCase();
-        if (shortcut === 'a' || shortcut === 'c' || shortcut === 'x') {
+        if (shortcut === 'a' || shortcut === 'c' || shortcut === 'x' || (textInputState?.multiline && (shortcut === 'z' || shortcut === 'y'))) {
             event.preventDefault();
             inputHost
-                .invokeMethodAsync('DispatchTextInputShortcut', shortcut.toUpperCase().charCodeAt(0))
+                .invokeMethodAsync('DispatchTextInputShortcut', (shortcut === 'z' && event.shiftKey ? 'Y' : shortcut.toUpperCase()).charCodeAt(0))
                 .catch(() => {});
             return true;
         }
@@ -2071,7 +2071,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         const text = valueOf(state, 'text', 'Text', '');
         const anchor = normalizeUtf16Index(text, valueOf(state, 'selectionAnchor', 'SelectionAnchor', text.length));
         const caret = normalizeUtf16Index(text, valueOf(state, 'selectionCaret', 'SelectionCaret', anchor));
-        return { raw: state, text, anchor, caret };
+        return { raw: state, text, anchor, caret, multiline: valueOf(state, 'multiline', 'Multiline', false) };
     }
 
     function normalizeUtf16Index(text, index) {
@@ -2092,6 +2092,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             return;
         }
 
+        textInputElement.enterKeyHint = textInputState.multiline ? 'enter' : 'done';
         textInputElement.value = textInputState.text;
         const start = Math.min(textInputState.anchor, textInputState.caret);
         const end = Math.max(textInputState.anchor, textInputState.caret);
@@ -2260,8 +2261,8 @@ export function createBrowserSurface(getWasmHeapU8) {
     }
 
     function attachTextInputElement() {
-        textInputElement = document.createElement('input');
-        textInputElement.type = 'text';
+        textInputElement = document.createElement('textarea');
+        textInputElement.rows = 1;
         textInputElement.tabIndex = -1;
         textInputElement.setAttribute('aria-label', 'Game text input');
         Object.assign(textInputElement.style, {
@@ -2348,6 +2349,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             if (handleTextCommandShortcut(event)) {
                 return;
             }
+            if (event.key === 'Enter' && textInputState?.multiline) return; // The native textarea emits the edit.
             if (event.key === 'Enter' || event.key === 'Tab' || event.key === 'Escape') {
                 handleTextKeyDown(event);
             }

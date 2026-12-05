@@ -33,5 +33,5 @@ namespace WindEngine.Platforms.Web
         void Dispose();
     }
 
-    public readonly record struct BrowserTextState(string Text, int SelectionAnchor, int SelectionCaret, int MaxLength);
+    public readonly record struct BrowserTextState(string Text, int SelectionAnchor, int SelectionCaret, int MaxLength, bool Multiline);
 }

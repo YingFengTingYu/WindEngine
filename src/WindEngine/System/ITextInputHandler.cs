@@ -3,7 +3,7 @@ using System;
 namespace WindEngine
 {
     /// <summary>
-    /// Bridges a game-owned single-line editor to a platform input method.
+    /// Bridges a game-owned text editor to a platform input method.
     /// The game remains the authority for committed text and selection; the
     /// platform only reports printable text, edits and transient IME composition.
     /// Keyboard shortcuts remain key events and must not be encoded as control characters.
@@ -40,7 +40,11 @@ namespace WindEngine
     public sealed class TextInputState
     {
         public TextInputState(string text, int selectionAnchor, int selectionCaret, int maxLength, TextInputRectangle controlRectangle, TextInputRectangle caretRectangle)
+            : this(text, selectionAnchor, selectionCaret, maxLength, controlRectangle, caretRectangle, false) { }
+
+        public TextInputState(string text, int selectionAnchor, int selectionCaret, int maxLength, TextInputRectangle controlRectangle, TextInputRectangle caretRectangle, bool multiline)
         {
+            Multiline = multiline;
             Text = text ?? string.Empty;
             SelectionAnchor = NormalizeUtf16Index(Text, selectionAnchor);
             SelectionCaret = NormalizeUtf16Index(Text, selectionCaret);
@@ -55,6 +59,7 @@ namespace WindEngine
         public int SelectionStart => Math.Min(SelectionAnchor, SelectionCaret);
         public int SelectionEnd => Math.Max(SelectionAnchor, SelectionCaret);
         public int MaxLength { get; }
+        public bool Multiline { get; }
         public TextInputRectangle ControlRectangle { get; }
         public TextInputRectangle CaretRectangle { get; }
 

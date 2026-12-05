@@ -25,6 +25,7 @@ namespace WindEngine.Platforms.Android
         private readonly long sessionId;
         private readonly AndroidImeBatch batch;
         private bool imeConsumedEnter;
+        private readonly bool multiline;
         public EngineInputConnection(EngineSurfaceView targetView, TextInputState context, long sessionId, long connectionId) : base(targetView, true)
         {
             owner = targetView;
@@ -34,8 +35,11 @@ namespace WindEngine.Platforms.Android
             batch = new AndroidImeBatch(this, context.Text, context.SelectionAnchor, context.SelectionCaret);
             editable.Append(context.Text);
             Selection.SetSelection(editable, context.SelectionAnchor, context.SelectionCaret);
-            var singleLine = new SingleLineFilter();
-            editable.SetFilters(context.MaxLength < int.MaxValue ? [new InputFilterLengthFilter(context.MaxLength), singleLine] : [singleLine]);
+            multiline = context.Multiline;
+            var filters = new List<IInputFilter>();
+            if (!multiline) filters.Add(new SingleLineFilter());
+            if (context.MaxLength < int.MaxValue) filters.Add(new InputFilterLengthFilter(context.MaxLength));
+            editable.SetFilters(filters.ToArray());
         }
 
         public override IEditable Editable => editable;
@@ -178,6 +182,8 @@ namespace WindEngine.Platforms.Android
 
         public override bool SendKeyEvent(KeyEvent e)
         {
+            if (multiline && e.KeyCode is (Keycode.MoveHome or Keycode.MoveEnd))
+                return e.Action == KeyEventActions.Up ? owner.OnKeyUp(e.KeyCode, e) : owner.OnKeyDown(e.KeyCode, e);
             if (e.KeyCode is Keycode.Enter or Keycode.NumpadEnter)
             {
                 if (e.Action == KeyEventActions.Up && imeConsumedEnter)

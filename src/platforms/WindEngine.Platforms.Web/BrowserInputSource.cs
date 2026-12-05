@@ -284,7 +284,7 @@ namespace WindEngine.Platforms.Web
 
         public void PulseTextInputShortcut(KeyCode key)
         {
-            if ((uint)key is not ('A' or 'C' or 'V' or 'X'))
+            if ((uint)key is not ('A' or 'C' or 'V' or 'X' or 'Y' or 'Z'))
             {
                 return;
             }

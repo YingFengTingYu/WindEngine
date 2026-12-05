@@ -79,7 +79,7 @@ namespace WindEngine.Platforms.Android
 
                 state ??= TextInputState.CreateEmpty();
                 bool editorChanged = state.Text != textInputState.Text || state.SelectionAnchor != textInputState.SelectionAnchor ||
-                                     state.SelectionCaret != textInputState.SelectionCaret || state.MaxLength != textInputState.MaxLength;
+                                     state.SelectionCaret != textInputState.SelectionCaret || state.MaxLength != textInputState.MaxLength || state.Multiline != textInputState.Multiline;
                 textInputState = state;
                 if (!editorChanged || nativeCallbackDepth != 0)
                 {

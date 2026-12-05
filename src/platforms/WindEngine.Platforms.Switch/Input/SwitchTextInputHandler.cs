@@ -72,7 +72,7 @@ namespace WindEngine.Platforms.Switch
                 uint result;
                 fixed (byte* output = bytes)
                 {
-                    result = SwitchNative.ShowKeyboard(before.Text, Math.Clamp(before.MaxLength, 1, 500), output, bytes.Length);
+                    result = SwitchNative.ShowKeyboard(before.Text, Math.Clamp(before.MaxLength, 1, 500), output, bytes.Length, before.Multiline ? 1 : 0);
                 }
 
                 if (result == 0 && Enabled)

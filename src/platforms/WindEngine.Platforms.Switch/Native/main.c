@@ -148,7 +148,7 @@ int wind_nx_poll(WindInputSnapshot *state, int *active)
     return 1;
 }
 
-uint32_t wind_nx_keyboard(const char *initial, int max_length, char *output, int capacity)
+uint32_t wind_nx_keyboard(const char *initial, int max_length, char *output, int capacity, int multiline)
 {
     wind_nx_input_reset();
     SwkbdConfig keyboard;
@@ -161,6 +161,7 @@ uint32_t wind_nx_keyboard(const char *initial, int max_length, char *output, int
     swkbdConfigMakePresetDefault(&keyboard);
     // The Normal mode does not expose the complete CJK language selection.
     swkbdConfigSetType(&keyboard, SwkbdType_All);
+    swkbdConfigSetReturnButtonFlag(&keyboard, multiline != 0);
     swkbdConfigSetInitialText(&keyboard, initial);
     swkbdConfigSetStringLenMax(&keyboard, max_length > 500 ? 500 : max_length);
     swkbdConfigSetStringLenMin(&keyboard, 0);

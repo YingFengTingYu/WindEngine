@@ -44,7 +44,7 @@ namespace WindEngine.Platforms.iOS.Legacy
         [DllImport("__Internal")]
         internal static extern void WindLegacy_ShowError([MarshalAs(UnmanagedType.LPUTF8Str)] string message);
         [DllImport("__Internal")]
-        internal static extern void WindLegacy_SetText([MarshalAs(UnmanagedType.LPUTF8Str)] string text, int start, int length, int enabled);
+        internal static extern void WindLegacy_SetText([MarshalAs(UnmanagedType.LPUTF8Str)] string text, int start, int length, int enabled, int multiline);
         [DllImport("__Internal")]
         internal static extern int WindLegacy_KeyboardHeight();
         [DllImport("__Internal")]

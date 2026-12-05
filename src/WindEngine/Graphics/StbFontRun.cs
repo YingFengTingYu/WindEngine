@@ -50,6 +50,11 @@ namespace WindEngine
                     }
                 }
 
+                if (rune.IsBmp && TextLineBreaker.IsHardBreak((char)rune.Value))
+                {
+                    if (rune.Value == '\r' && index < Length && (builder == null ? text[index] : builder[index]) == '\n') index++;
+                    rune = new Rune('\n');
+                }
                 if (!Font.IsIgnoredModifier(rune))
                 {
                     return true;

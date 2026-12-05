@@ -245,6 +245,8 @@ namespace WindEngine
             return Math.Max(0f, this.layers[this.layoutLayer].Run.MeasureWidth(new StbTextSource(text)) * this.ScaleX - GetCharacterOffset(new StbTextSource(text)));
         }
 
+        internal override float MeasureRange(string text, int start, int end) => MeasureTextWidth(text.AsSpan(start, end - start));
+
         public override int StringWidth(string text)
         {
             return (int)Math.Ceiling(MeasureTextWidth(text));
@@ -281,7 +283,16 @@ namespace WindEngine
         public int StringHeight(string text)
         {
             EnsureActive();
-            return (int)(this.layers[this.layoutLayer].Run.MeasureHeight(new StbTextSource(text.AsSpan()), this.SpaceChar) * this.ScaleY);
+            if (string.IsNullOrEmpty(text)) return 0;
+            var run = this.layers[this.layoutLayer].Run;
+            int breaks = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (!TextLineBreaker.IsHardBreak(text[i])) continue;
+                breaks++;
+                if (text[i] == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++;
+            }
+            return (int)Math.Ceiling((run.LogicalHeight + breaks * (run.LineHeight + LineSpacingOffset)) * ScaleY);
         }
 
         public override int CharWidth(char character)
@@ -637,28 +648,8 @@ namespace WindEngine
                 return cached;
             }
 
-            List<string> lines = new();
-            foreach (string paragraph in text.Replace("\r", string.Empty).Split('\n'))
-            {
-                string line = string.Empty;
-                foreach (string word in paragraph.Split(' '))
-                {
-                    string candidate = line.Length == 0 ? word : line + " " + word;
-                    if (line.Length != 0 && StringWidth(candidate) > rectangle.Width)
-                    {
-                        lines.Add(line);
-                        line = word;
-                    }
-                    else
-                    {
-                        line = candidate;
-                    }
-                }
-
-                lines.Add(line);
-            }
-
-            cached = new CachedStringInfo(lines.ToArray(), MeasureString, this.ScaleY);
+            var layout = LayoutText(text, rectangle.Width);
+            cached = new CachedStringInfo(layout.Lines.Select(line => line.Text).ToArray(), MeasureString, 1);
             if (this.wrapped.Count >= 256)
             {
                 this.wrapped.Clear();

@@ -115,33 +115,18 @@ public partial class UiTextInputNode
         cachedFont = Font;
         cachedText = display;
         lines.Clear();
-        var line = new VisualLine(0);
-        lines.Add(line);
-        Rune? previous = null;
-        var elements = StringInfo.GetTextElementEnumerator(display);
-        while (elements.MoveNext())
+        float Measure(int start, int end) => Font?.MeasureRange(display, start, end) ?? 0;
+        foreach (var range in TextLineBreaker.Lines(display, width, Measure))
         {
-            int start = elements.ElementIndex;
-            var element = elements.GetTextElement();
-            if (element == "\n")
+            var line = new VisualLine(range.Start);
+            lines.Add(line);
+            int end = range.Next;
+            while (end > range.End && TextLineBreaker.IsHardBreak(display[end - 1])) end--;
+            for (int offset = range.Start; offset < end;)
             {
-                line = new VisualLine(start + 1);
-                lines.Add(line);
-                previous = null;
-                continue;
+                offset += StringInfo.GetNextTextElementLength(display.AsSpan(offset));
+                line.Stops.Add((offset, Measure(range.Start, Math.Min(offset, range.End))));
             }
-            Rune first = WindEngine.Font.DecodeRune(element, out int length);
-            float Advance(Rune? predecessor) => length == element.Length
-                ? Font?.RuneAdvance(first, predecessor) ?? 0 : MeasureTextWidth(element);
-            float x = line.Stops[^1].X + Advance(previous);
-            if (line.End > line.Start && x > width)
-            {
-                line = new VisualLine(start);
-                lines.Add(line);
-                x = Advance(null);
-            }
-            line.Stops.Add((start + element.Length, x));
-            previous = first;
         }
     }
 

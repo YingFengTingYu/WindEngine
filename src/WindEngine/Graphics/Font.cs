@@ -52,6 +52,14 @@ namespace WindEngine
             return this.Height + this.LineSpacingOffset;
         }
 
+        public TextLayout LayoutText(string text, float width = float.PositiveInfinity, bool wrap = true, int maxLines = int.MaxValue,
+            TextAlignment alignment = TextAlignment.Left, TextTrimming trimming = TextTrimming.None, float? lineSpacing = null)
+        {
+            return TextLineBreaker.Layout(this, text, width, wrap, maxLines, alignment, trimming, lineSpacing ?? GetLineSpacing());
+        }
+
+        internal virtual float MeasureRange(string text, int start, int end) => StringWidth(text[start..end]);
+
         public virtual int StringWidth(string @string)
         {
             return 0;

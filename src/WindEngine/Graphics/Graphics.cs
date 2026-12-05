@@ -1103,20 +1103,6 @@ namespace WindEngine
             return aXOffset;
         }
 
-        private static int WriteWordWrappedHelper(Graphics g, string @string, int x, int y, int width, int justification, bool drawString, int offset, int length, int oldColor, int maxChars)
-        {
-            if (offset + length > maxChars)
-            {
-                length = maxChars - offset;
-                if (length <= 0)
-                {
-                    return -1;
-                }
-            }
-
-            return g.WriteString(@string, x, y, width, justification, drawString, offset, length, oldColor);
-        }
-
         public int WriteWordWrapped(Rect rect, string line, int lineSpacing = -1, int justification = -1)
         {
             int aMaxWidth = 0;
@@ -1170,192 +1156,79 @@ namespace WindEngine
 
         private int WriteWordWrapped(Rect rect, string line, int lineSpacing, int justification, bool hasMaxWidth, ref int maxWidth, int maxChars, bool hasLastWidth, ref int lastWidth, bool hasLineCount, ref int lineCount, bool drawString)
         {
-            Color anOrigColor = GetColor();
-            int anOrigColorInt = unchecked((int)anOrigColor.ToInt());
-            const int AlphaMask = unchecked((int)0xFF000000);
-            if ((anOrigColorInt & AlphaMask) == AlphaMask)
+            Font font = GetFont();
+            Color original = GetColor();
+            var plain = new StringBuilder(line.Length);
+            var colors = new List<(int Offset, Color Color)> { (0, original) };
+            int visibleLimit = 0;
+            for (int i = 0; i < line.Length;)
             {
-                anOrigColorInt &= ~AlphaMask;
-            }
-
-            if (maxChars < 0)
-            {
-                maxChars = line.Length;
-            }
-
-            Font aFont = GetFont();
-            int aYOffset = aFont.GetAscent() - aFont.GetAscentPadding();
-            if (lineSpacing == -1)
-            {
-                lineSpacing = aFont.GetLineSpacing();
-            }
-
-            int aCurPos = 0;
-            int aLineStartPos = 0;
-            float aCurWidth = 0f;
-            char aCurChar = '\0';
-            Rune? aPrevRune = null;
-            int aSpacePos = -1;
-            int aMaxWidth = 0;
-            int anIndentX = 0;
-            int aLineCount = 0;
-            if (hasLastWidth)
-            {
-                anIndentX = lastWidth;
-                aCurWidth = anIndentX;
-            }
-
-            while (aCurPos < line.Length)
-            {
-                aCurChar = line[aCurPos];
-                Rune aCurRune = Font.DecodeRune(line.AsSpan(aCurPos), out int aCurCharLength);
-                if (Font.IsIgnoredModifier(aCurRune))
+                if (WriteColoredString && line[i] == '^')
                 {
-                    aCurPos += aCurCharLength;
-                    continue;
-                }
-
-                if (aCurChar == '^' && this.WriteColoredString)
-                {
-                    if (aCurPos + 1 < line.Length)
-                    {
-                        if (line[aCurPos + 1] == '^')
-                        {
-                            aCurPos++;
-                        }
-                        else
-                        {
-                            aCurPos += 8;
-                            continue;
-                        }
-                    }
-                }
-                else if (aCurChar == ' ')
-                {
-                    aSpacePos = aCurPos;
-                }
-                else if (aCurChar == '\n')
-                {
-                    aCurWidth = rect.Width + 1;
-                    aSpacePos = aCurPos;
-                    aCurPos++;
-                }
-
-                aCurWidth += aFont.RuneAdvance(aCurRune, aPrevRune);
-                aPrevRune = aCurRune;
-                if (aCurWidth > rect.Width)
-                {
-                    aLineCount++;
-                    int aWrittenWidth;
-                    if (aSpacePos != -1)
-                    {
-                        int aPhysPos = rect.Y + aYOffset + (int)this.TransY;
-                        if (aPhysPos >= this.ClippingRectangle.Y && aPhysPos < this.ClippingRectangle.Y + this.ClippingRectangle.Height + lineSpacing)
-                        {
-                            WriteWordWrappedHelper(this, line, rect.X + anIndentX, rect.Y + aYOffset, rect.Width, justification, drawString, aLineStartPos, aSpacePos - aLineStartPos, anOrigColorInt, maxChars);
-                        }
-
-                        aWrittenWidth = (int)Math.Ceiling(aCurWidth + anIndentX);
-                        if (aWrittenWidth < 0)
-                        {
-                            break;
-                        }
-
-                        aCurPos = aSpacePos + 1;
-                        if (aCurChar != '\n')
-                        {
-                            while (aCurPos < line.Length && line[aCurPos] == ' ')
-                            {
-                                aCurPos++;
-                            }
-                        }
-                    }
+                    if (i + 1 < line.Length && line[i + 1] == '^') i++;
                     else
                     {
-                        if (aCurPos < aLineStartPos + 1)
+                        if (i + 8 > line.Length) break;
+                        var tag = line.AsSpan(i + 1, 6);
+                        Color tint = original;
+                        if (!tag.SequenceEqual("oldclr"))
                         {
-                            aCurPos += aCurCharLength;
+                            int.TryParse(tag, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out int rgb);
+                            tint = new Color((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, original.Alpha);
                         }
-
-                        aWrittenWidth = WriteWordWrappedHelper(this, line, rect.X + anIndentX, rect.Y + aYOffset, rect.Width, justification, drawString, aLineStartPos, aCurPos - aLineStartPos, anOrigColorInt, maxChars);
-                        if (aWrittenWidth < 0)
-                        {
-                            break;
-                        }
-
-                        if (hasMaxWidth && aWrittenWidth > maxWidth)
-                        {
-                            maxWidth = aWrittenWidth;
-                        }
-
-                        if (hasLastWidth)
-                        {
-                            lastWidth = aWrittenWidth;
-                        }
+                        colors.Add((plain.Length, tint));
+                        i += 8;
+                        continue;
                     }
-
-                    if (aWrittenWidth > aMaxWidth)
-                    {
-                        aMaxWidth = aWrittenWidth;
-                    }
-
-                    aLineStartPos = aCurPos;
-                    aSpacePos = -1;
-                    aCurWidth = 0;
-                    aPrevRune = null;
-                    anIndentX = 0;
-                    aYOffset += lineSpacing;
                 }
-                else
+                plain.Append(line[i++]);
+                if (maxChars < 0 || i <= maxChars) visibleLimit = plain.Length;
+            }
+
+            string text = plain.ToString();
+            if (visibleLimit < text.Length)
+            {
+                var stops = System.Globalization.StringInfo.ParseCombiningCharacters(text);
+                int at = Array.BinarySearch(stops, visibleLimit);
+                if (at < 0) visibleLimit = stops[~at - 1];
+            }
+            int indent = hasLastWidth ? lastWidth : 0;
+            int spacing = lineSpacing == -1 ? font.GetLineSpacing() : lineSpacing;
+            int rows = 0, widest = 0, tail = 0, colorIndex = 0;
+            float Measure(int from, int to) => font.MeasureRange(text, from, to);
+            try
+            {
+                foreach (var row in TextLineBreaker.Lines(text, rect.Width, Measure, firstIndent: indent))
                 {
-                    aCurPos += aCurCharLength;
+                    if (text.Length == 0 || (row.Start >= visibleLimit && row.Start < text.Length)) break;
+                    int end = Math.Min(row.End, visibleLimit);
+                    int used = (int)Math.Ceiling(Measure(row.Start, end));
+                    int room = rect.Width - indent - used;
+                    float x = rect.X + indent + (justification == 1 ? room : justification == 0 ? room / 2 : 0);
+                    float y = rect.Y + font.GetAscent() - font.GetAscentPadding() + rows * spacing;
+                    if (drawString)
+                    {
+                        for (int start = row.Start; start < end;)
+                        {
+                            while (colorIndex + 1 < colors.Count && colors[colorIndex + 1].Offset <= start) colorIndex++;
+                            int stop = colorIndex + 1 < colors.Count ? Math.Min(end, colors[colorIndex + 1].Offset) : end;
+                            SetColor(colors[colorIndex].Color);
+                            DrawStringF(text[start..stop], x + Measure(row.Start, start), y);
+                            start = stop;
+                        }
+                    }
+                    tail = indent + used;
+                    widest = Math.Max(widest, tail);
+                    rows++;
+                    indent = 0;
+                    if (end < row.End) break;
                 }
             }
-
-            if (aLineStartPos < line.Length)
-            {
-                int aWrittenWidth = WriteWordWrappedHelper(this, line, rect.X + anIndentX, rect.Y + aYOffset, rect.Width, justification, drawString, aLineStartPos, line.Length - aLineStartPos, anOrigColorInt, maxChars);
-                if (aWrittenWidth >= 0)
-                {
-                    if (aWrittenWidth > aMaxWidth)
-                    {
-                        aMaxWidth = aWrittenWidth;
-                    }
-
-                    if (hasMaxWidth && aWrittenWidth > maxWidth)
-                    {
-                        maxWidth = aWrittenWidth;
-                    }
-
-                    if (hasLastWidth)
-                    {
-                        lastWidth = aWrittenWidth;
-                    }
-
-                    aYOffset += lineSpacing;
-                }
-            }
-            else if (aCurChar == '\n')
-            {
-                aYOffset += lineSpacing;
-                if (hasLastWidth)
-                {
-                    lastWidth = 0;
-                }
-            }
-
-            SetColor(anOrigColor);
-            if (hasMaxWidth)
-            {
-                maxWidth = aMaxWidth;
-            }
-
-            if (hasLineCount)
-            {
-                lineCount = aLineCount;
-            }
-
-            return aYOffset + aFont.GetDescent() - lineSpacing;
+            finally { if (drawString) SetColor(original); }
+            if (hasMaxWidth) maxWidth = widest;
+            if (hasLastWidth) lastWidth = tail;
+            if (hasLineCount) lineCount = Math.Max(0, rows - 1);
+            return rows == 0 ? 0 : font.GetHeight() - font.GetAscentPadding() + (rows - 1) * spacing;
         }
 
         public int DrawStringColor(string line, int x, int y, int oldColor = -1)

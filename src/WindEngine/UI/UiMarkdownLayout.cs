@@ -16,7 +16,7 @@ internal sealed class UiMarkdownLayout
         } : Bounds;
     }
     internal readonly record struct Decoration(UiRect Bounds, bool Background);
-    private readonly record struct Glyph(int Start, int End, int Span, float Advance);
+    private readonly record struct Glyph(int Start, int End, int Span);
     private readonly record struct Format(Font Font, float Scale, Image Image, float ImageHeight, int TextOffset);
 
     internal readonly List<Run> Runs = [];
@@ -114,7 +114,7 @@ internal sealed class UiMarkdownLayout
             {
                 float w = Math.Min(image.Width, width);
                 formats[s] = new(font, 1, image, image.Height * (w / image.Width), text.Length);
-                glyphs.Add(new(text.Length, text.Length + 1, s, w));
+                glyphs.Add(new(text.Length, text.Length + 1, s));
                 text.Append('\uFFFC');
                 continue;
             }
@@ -123,39 +123,36 @@ internal sealed class UiMarkdownLayout
             var value = Normalize(span.Text, p.Code);
             text.Append(value);
             var elements = StringInfo.GetTextElementEnumerator(value);
-            Rune? previous = null;
             while (elements.MoveNext())
             {
                 var element = elements.GetTextElement();
-                Rune rune = Font.DecodeRune(element, out int length);
-                float advance = length == element.Length ? font.RuneAdvance(rune, previous) : font.StringWidth(element);
                 int start = offset + elements.ElementIndex;
-                glyphs.Add(new(start, start + element.Length, s, element == "\n" ? 0 : scale * advance));
-                previous = element == "\n" ? null : rune;
+                glyphs.Add(new(start, start + element.Length, s));
             }
         }
         string content = text.ToString();
         float widest = 0;
-        int pos = 0;
-        do
+        float Measure(int from, int to)
         {
-            int start = pos, lastBreak = -1;
-            float used = 0;
-            while (pos < glyphs.Count && content[glyphs[pos].Start] != '\n')
+            float advance = 0;
+            for (int i = 0; i < formats.Length; i++)
             {
-                var glyph = glyphs[pos];
-                if (pos > start && TextLineBreaker.CanBreakBefore(content, glyphs[pos - 1].Start, glyph.Start)) lastBreak = pos;
-                if (pos > start && used + glyph.Advance > width)
-                {
-                    if (lastBreak > start) pos = lastBreak;
-                    break;
-                }
-                used += glyph.Advance;
-                pos++;
+                var f = formats[i];
+                int start = Math.Max(from, f.TextOffset);
+                int end = Math.Min(to, i + 1 < formats.Length ? formats[i + 1].TextOffset : content.Length);
+                if (end > start)
+                    advance += f.Image == null ? f.Font.MeasureRange(content, start, end) * f.Scale : Math.Min(f.Image.Width, width);
             }
+            return advance;
+        }
+
+        int pos = 0;
+        foreach (var line in TextLineBreaker.Lines(content, width, Measure, preserveSpaces: p.Code))
+        {
+            while (pos < glyphs.Count && glyphs[pos].Start < line.Start) pos++;
+            int start = pos;
+            while (pos < glyphs.Count && glyphs[pos].Start < line.End) pos++;
             int end = pos;
-            if (!p.Code)
-                while (end > start && TextLineBreaker.IsBreakableSpace(content, glyphs[end - 1].Start)) end--;
             float ascent = style.Font.GetAscent(), descent = style.Font.GetHeight() - ascent;
             for (int i = start; i < end; i++)
             {
@@ -173,7 +170,7 @@ internal sealed class UiMarkdownLayout
                 int next = i + 1;
                 while (next < end && glyphs[next].Span == first.Span) next++;
                 string value = content[first.Start..glyphs[next - 1].End];
-                float w = f.Image != null ? first.Advance : f.Font.StringWidth(value) * f.Scale;
+                float w = f.Image != null ? Math.Min(f.Image.Width, width) : f.Font.StringWidth(value) * f.Scale;
                 float h = f.Image != null ? f.ImageHeight : f.Font.GetHeight() * f.Scale;
                 float baseline = f.Image != null ? h : f.Font.GetAscent() * f.Scale;
                 Runs.Add(new(value, f.Font, f.Scale, span.Face | (p.Heading > 0 ? Face.Strong : 0), span.Link, f.Image,
@@ -191,14 +188,7 @@ internal sealed class UiMarkdownLayout
                 }
             widest = Math.Max(widest, x - left);
             y += Math.Max(1, ascent + descent);
-            if (!p.Code)
-                while (pos < glyphs.Count && content[glyphs[pos].Start] != '\n' && TextLineBreaker.IsBreakableSpace(content, glyphs[pos].Start)) pos++;
-            if (pos < glyphs.Count && content[glyphs[pos].Start] == '\n')
-            {
-                pos++;
-                if (pos == glyphs.Count) y += style.Font.GetHeight();
-            }
-        } while (pos < glyphs.Count);
+        }
         return widest;
     }
 }

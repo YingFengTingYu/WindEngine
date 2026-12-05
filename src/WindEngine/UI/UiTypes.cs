@@ -70,7 +70,8 @@ namespace WindEngine.UI
         Left,
         Center,
         Right,
-        Stretch
+        Stretch,
+        Justify
     }
 
     public enum UiVerticalAlignment

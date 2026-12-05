@@ -5,87 +5,8 @@ using System.Text;
 
 namespace WindEngine
 {
-    internal static class TextLineBreaker
+    internal static partial class TextLineBreaker
     {
-        public static List<string> Wrap(string text, Font font, float width, int maxLines = int.MaxValue)
-        {
-            List<string> lines = [];
-            if (font == null || maxLines <= 0)
-            {
-                return lines;
-            }
-
-            foreach (string paragraph in (text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
-            {
-                if (lines.Count >= maxLines)
-                {
-                    break;
-                }
-
-                if (width <= 0f || font.StringWidth(paragraph) <= width)
-                {
-                    lines.Add(paragraph);
-                    continue;
-                }
-
-                AddParagraph(lines, paragraph, font, width, maxLines);
-            }
-
-            return lines;
-        }
-
-        private static void AddParagraph(List<string> lines, string paragraph, Font font, float width, int maxLines)
-        {
-            // 按文本元素移动，不能拆开代理对、组合重音或 Emoji 连接序列。
-            int[] elements = StringInfo.ParseCombiningCharacters(paragraph);
-            int start = 0;
-            int initialLineCount = lines.Count;
-            while (start < elements.Length && lines.Count < maxLines)
-            {
-                while (start < elements.Length && IsBreakableSpace(paragraph, elements[start]))
-                {
-                    start++;
-                }
-
-                if (start == elements.Length)
-                {
-                    break;
-                }
-
-                int end = start;
-                int lastBreak = -1;
-                for (; end < elements.Length; end++)
-                {
-                    if (end > start && CanBreakBefore(paragraph, elements[end - 1], elements[end]))
-                    {
-                        lastBreak = end;
-                    }
-
-                    int next = end + 1 < elements.Length ? elements[end + 1] : paragraph.Length;
-                    if (font.StringWidth(paragraph[elements[start]..next]) > width)
-                    {
-                        // 整词移至下一行；只有一个词本身超宽时才按文本元素拆分。
-                        end = end == start ? end + 1 : lastBreak > start ? lastBreak : end;
-                        break;
-                    }
-                }
-
-                int lineEnd = end < elements.Length ? elements[end] : paragraph.Length;
-                while (lineEnd > elements[start] && IsBreakableSpace(paragraph, lineEnd - 1))
-                {
-                    lineEnd--;
-                }
-
-                lines.Add(paragraph[elements[start]..lineEnd]);
-                start = end;
-            }
-
-            if (lines.Count == initialLineCount)
-            {
-                lines.Add(string.Empty);
-            }
-        }
-
         internal static bool CanBreakBefore(string text, int previousIndex, int index)
         {
             Rune previousRune = Font.DecodeRune(text.AsSpan(previousIndex), out _);

@@ -1,0 +1,137 @@
+using System.Globalization;
+
+namespace WindEngine;
+
+public enum TextAlignment { Left, Center, Right, Justify }
+public enum TextTrimming { None, Ellipsis }
+
+public readonly record struct TextFragment(string Text, float X);
+public sealed record TextLayoutLine(int Start, int Length, string Text, float Width, float Top, float Baseline, IReadOnlyList<TextFragment> Fragments);
+public sealed record TextLayout(IReadOnlyList<TextLayoutLine> Lines, float Width, float Height);
+
+internal readonly record struct TextLineRange(int Start, int End, int Next, bool SoftWrap);
+
+internal static partial class TextLineBreaker
+{
+    // Input and output offsets always refer to the original UTF-16 text, including CRLF.
+    internal static IEnumerable<TextLineRange> Lines(string text, float width, Func<int, int, float> measure,
+        bool wrap = true, bool preserveSpaces = false, float firstIndent = 0)
+    {
+        int[] boundaries = [.. StringInfo.ParseCombiningCharacters(text), text.Length];
+        int paragraph = 0;
+        while (true)
+        {
+            int limit = paragraph;
+            while (limit + 1 < boundaries.Length && !IsHardBreak(text[boundaries[limit]])) limit++;
+            int start = paragraph;
+            do
+            {
+                int end = limit;
+                if (wrap && start < limit)
+                {
+                    // Exponential probing avoids measuring the entire remaining paragraph on every line.
+                    int fit = start, step = 1;
+                    float available = Math.Max(0, width - firstIndent);
+                    int probe;
+                    while ((probe = start + Math.Min(step, limit - start)) <= limit &&
+                        measure(boundaries[start], boundaries[probe]) <= available)
+                    {
+                        fit = probe;
+                        if (fit == limit) break;
+                        step = (int)Math.Min((long)step * 2, limit - start);
+                    }
+                    int high = probe;
+                    while (fit + 1 < high)
+                    {
+                        int mid = fit + (high - fit) / 2;
+                        if (measure(boundaries[start], boundaries[mid]) <= available) fit = mid;
+                        else high = mid;
+                    }
+                    end = Math.Max(start + 1, fit);
+                    if (end < limit)
+                    {
+                        int candidate = end;
+                        while (candidate > start && !CanBreakBefore(text, boundaries[candidate - 1], boundaries[candidate])) candidate--;
+                        if (candidate > start) end = candidate;
+                    }
+                }
+                bool soft = end < limit;
+                int next = end;
+                if (soft && !preserveSpaces)
+                {
+                    while (end > start && IsBreakableSpace(text, boundaries[end - 1])) end--;
+                    while (next < limit && IsBreakableSpace(text, boundaries[next])) next++;
+                    soft = next < limit;
+                }
+                yield return new(boundaries[start], boundaries[end], boundaries[next == limit && limit + 1 < boundaries.Length ? limit + 1 : next], soft);
+                firstIndent = 0;
+                start = next;
+            } while (start < limit);
+            if (limit + 1 == boundaries.Length) yield break;
+            paragraph = limit + 1;
+        }
+    }
+
+    internal static bool IsHardBreak(char c) => c is '\r' or '\n' or '\u0085' or '\u2028' or '\u2029' or '\v' or '\f';
+
+    internal static TextLayout Layout(Font font, string text, float width, bool wrap, int maxLines,
+        TextAlignment alignment, TextTrimming trimming, float lineSpacing)
+    {
+        text ??= string.Empty;
+        width = Math.Max(0, width);
+        float Measure(int start, int end) => font.MeasureRange(text, start, end);
+        var lines = new List<TextLayoutLine>();
+        float widest = 0;
+        using var ranges = Lines(text, width, Measure, wrap).GetEnumerator();
+        bool more = ranges.MoveNext();
+        while (more && lines.Count < maxLines)
+        {
+            var range = ranges.Current;
+            more = ranges.MoveNext();
+            string value = text[range.Start..range.End];
+            float used = Measure(range.Start, range.End);
+            int length = value.Length;
+            bool truncated = trimming == TextTrimming.Ellipsis && (used > width || (more && lines.Count + 1 == maxLines));
+            if (truncated)
+            {
+                int[] elements = [.. StringInfo.ParseCombiningCharacters(value), value.Length];
+                int low = 0, high = elements.Length;
+                while (low + 1 < high)
+                {
+                    int mid = low + (high - low) / 2;
+                    if (font.StringWidth(value[..elements[mid]] + "…") <= width) low = mid;
+                    else high = mid;
+                }
+                length = elements[low];
+                value = font.StringWidth("…") <= width ? value[..length] + "…" : string.Empty;
+                used = font.MeasureRange(value, 0, value.Length);
+            }
+            float remaining = float.IsFinite(width) ? Math.Max(0, width - used) : 0;
+            var fragments = new List<TextFragment>();
+            if (alignment == TextAlignment.Justify && range.SoftWrap && !truncated && remaining > 0)
+            {
+                var elements = StringInfo.ParseCombiningCharacters(value);
+                var gaps = new List<int>();
+                for (int i = 1; i < elements.Length; i++)
+                    if (!IsBreakableSpace(value, elements[i]) && CanBreakBefore(value, elements[i - 1], elements[i])) gaps.Add(elements[i]);
+                if (gaps.Count > 0)
+                {
+                    int from = 0;
+                    for (int i = 0; i <= gaps.Count; i++)
+                    {
+                        int to = i < gaps.Count ? gaps[i] : value.Length;
+                        fragments.Add(new(value[from..to], font.MeasureRange(value, 0, from) + remaining * i / gaps.Count));
+                        from = to;
+                    }
+                    used = width;
+                }
+            }
+            if (fragments.Count == 0)
+                fragments.Add(new(value, alignment switch { TextAlignment.Center => remaining / 2, TextAlignment.Right => remaining, _ => 0 }));
+            float top = lines.Count * lineSpacing;
+            lines.Add(new(range.Start, length, value, used, top, top + font.GetAscent(), fragments));
+            widest = Math.Max(widest, used);
+        }
+        return new(lines, widest, lines.Count == 0 ? 0 : lines[^1].Top + font.GetHeight());
+    }
+}

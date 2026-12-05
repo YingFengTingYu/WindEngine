@@ -127,6 +127,13 @@ namespace WindEngine.UI
             }
         }
 
+        private TextTrimming trimming;
+        public TextTrimming Trimming
+        {
+            get => trimming;
+            set { if (trimming != value) { trimming = value; InvalidateMeasure(); } }
+        }
+
         public UiTextWrapping Wrapping
         {
             get => this.wrapping;
@@ -221,53 +228,35 @@ namespace WindEngine.UI
                 return;
             }
 
-            List<string> lines = BuildLines(Math.Max(0f, Bounds.Width - Padding.Horizontal));
-            if (lines.Count == 0)
+            var layout = BuildLayout(Math.Max(0f, Bounds.Width - Padding.Horizontal));
+            float y = Padding.Top + GetVerticalOffset(Bounds.Height - Padding.Vertical, layout.Height);
+            foreach (var line in layout.Lines)
             {
-                return;
-            }
-
-            float lineHeight = Font.GetHeight();
-            float textBlockHeight = (lines.Count * lineHeight) + ((lines.Count - 1) * LineSpacing);
-            float y = Padding.Top + GetVerticalOffset(Bounds.Height - Padding.Vertical, textBlockHeight);
-            foreach (string line in lines)
-            {
-                float lineWidth = Font.StringWidth(line);
-                float x = Padding.Left + GetHorizontalOffset(Bounds.Width - Padding.Horizontal, lineWidth);
-                UiPoint textBaseline = new(x, y + Font.GetAscent());
-                if (ShadowColor.Alpha > 0)
+                foreach (var fragment in line.Fragments)
                 {
-                    DrawText(g, Font, line, ShadowColor, new UiPoint(textBaseline.X + ShadowOffset.X, textBaseline.Y + ShadowOffset.Y));
+                    UiPoint baseline = new(Padding.Left + fragment.X, y + line.Baseline);
+                    if (ShadowColor.Alpha > 0)
+                        DrawText(g, Font, fragment.Text, ShadowColor, new(baseline.X + ShadowOffset.X, baseline.Y + ShadowOffset.Y));
+                    DrawText(g, Font, fragment.Text, TextColor, baseline);
                 }
-
-                DrawText(g, Font, line, TextColor, textBaseline);
-                y += lineHeight + LineSpacing;
             }
         }
 
         private UiSize MeasureText(float availableTextWidth)
         {
-            if (Font == null || string.IsNullOrEmpty(Text))
-            {
-                return new UiSize(Padding.Horizontal, Padding.Vertical);
-            }
-
-            List<string> lines = BuildLines(availableTextWidth);
-            float width = 0f;
-            foreach (string line in lines)
-            {
-                width = Math.Max(width, Font.StringWidth(line));
-            }
-
-            float lineHeight = Font.GetHeight();
-            float height = lines.Count == 0 ? 0f : (lines.Count * lineHeight) + ((lines.Count - 1) * LineSpacing);
-            return new UiSize(width + Padding.Horizontal, height + Padding.Vertical);
+            if (Font == null || string.IsNullOrEmpty(Text)) return new(Padding.Horizontal, Padding.Vertical);
+            var layout = BuildLayout(availableTextWidth);
+            return new(layout.Width + Padding.Horizontal, layout.Height + Padding.Vertical);
         }
 
-        private List<string> BuildLines(float availableTextWidth)
-        {
-            return TextLineBreaker.Wrap(Text, Font, Wrapping == UiTextWrapping.Wrap ? availableTextWidth : float.MaxValue, MaxLines);
-        }
+        private TextLayout BuildLayout(float width) => Font.LayoutText(Text, width, Wrapping == UiTextWrapping.Wrap, MaxLines,
+            HorizontalAlignment switch
+            {
+                UiHorizontalAlignment.Center => TextAlignment.Center,
+                UiHorizontalAlignment.Right => TextAlignment.Right,
+                UiHorizontalAlignment.Justify => TextAlignment.Justify,
+                _ => TextAlignment.Left
+            }, Trimming, Font.GetHeight() + LineSpacing);
 
         private float ResolveTextWidth(UiSize availableSize)
         {
@@ -276,22 +265,12 @@ namespace WindEngine.UI
                 return Math.Max(0f, Layout.Width.Value - Padding.Horizontal);
             }
 
-            if (Wrapping == UiTextWrapping.Wrap)
+            if (Wrapping == UiTextWrapping.Wrap || Trimming == TextTrimming.Ellipsis)
             {
                 return Math.Max(0f, availableSize.Width - Padding.Horizontal);
             }
 
             return float.MaxValue;
-        }
-
-        private float GetHorizontalOffset(float availableWidth, float lineWidth)
-        {
-            return HorizontalAlignment switch
-            {
-                UiHorizontalAlignment.Center => (availableWidth - lineWidth) * 0.5f,
-                UiHorizontalAlignment.Right => availableWidth - lineWidth,
-                _ => 0f
-            };
         }
 
         private float GetVerticalOffset(float availableHeight, float textBlockHeight)

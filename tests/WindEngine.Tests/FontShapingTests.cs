@@ -158,6 +158,35 @@ internal static class FontShapingTests
         using var arabicAsset = resources.NotoSansArabic.Load();
         using var hebrewAsset = resources.NotoSansHebrew.Load();
         using var devaAsset = resources.NotoSansDevanagari.Load();
+        using var thaiAsset = resources.NotoSansThai.Load();
+        using var bengaliAsset = resources.NotoSansBengali.Load();
+        using var myanmarAsset = resources.NotoSansMyanmar.Load();
+        var thai = data.LoadResidentFace(thaiAsset.Value.Bytes);
+        var bengali = data.LoadResidentFace(bengaliAsset.Value.Bytes);
+        var myanmar = data.LoadResidentFace(myanmarAsset.Value.Bytes);
+        int[] Ids(StbFontFace face, string text) => data.GetRun([face], 48, 0, false).Shape(text, 0, false)
+            .Glyphs.Select(g => data.GetMetrics(g.GlyphIndex).GlyphId).ToArray();
+        if (!Ids(thai, "น้ำ").SequenceEqual(Ids(thai, "นํ้า")))
+            throw new Exception("Thai SARA AM decomposition and tone order.");
+        int[] split = Ids(bengali, "কো");
+        if (split.Length != 3 || split[1] != bengali.FindGlyph('ক') || !split.SequenceEqual(Ids(bengali, "কো")))
+            throw new Exception("Bengali split matra must surround the base.");
+        int[] pre = Ids(myanmar, "ကေ");
+        if (pre.Length != 2 || pre[0] != myanmar.FindGlyph('ေ') || pre[1] != myanmar.FindGlyph('က'))
+            throw new Exception("Myanmar pre-base vowel order.");
+        using var defaults = app.Fonts.Create(28);
+        using var surface = (MemoryImage)driver.CreateImage(150, 70);
+        var g = surface.GetGraphics(app.Render);
+        g.SetFont(defaults);
+        g.SetColor(Color.White);
+        foreach (string word in new[] { "น้ำ", "ক্ষি", "မြန်မာ" })
+        {
+            g.Clear(Color.Transparent);
+            g.DrawString(word, 3, 48);
+            if (!surface.Bits.Any(p => p != 0) || defaults.GetTextHitMap(word).Cells.Count == 0)
+                throw new Exception($"Default font rendering failed for {word}.");
+        }
+        g.PrepareForReuse();
         var arabic = data.LoadResidentFace(arabicAsset.Value.Bytes);
         var hebrew = data.LoadResidentFace(hebrewAsset.Value.Bytes);
         var deva = data.LoadResidentFace(devaAsset.Value.Bytes);
@@ -166,7 +195,16 @@ internal static class FontShapingTests
         int[] ids = joined.Glyphs.Select(g => data.GetMetrics(g.GlyphIndex).GlyphId).ToArray();
         if (!ids.SequenceEqual(new[] { arabic.FindGlyph(0xfe90), arabic.FindGlyph(0xfe91) }))
             throw new Exception("Arabic contextual forms or visual order are incorrect: " + string.Join(',', ids));
-        if (run.Shape("لا", 0, true).Count != 1) throw new Exception("Lam-alef ligature.");
+        var lamAlef = run.Shape("لا", 0, true);
+        if (lamAlef.Count != 1) throw new Exception("Lam-alef ligature.");
+        int ligatureId = data.GetMetrics(lamAlef.Glyphs[0].GlyphIndex).GlyphId;
+        var list = arabic.Tables["GDEF"].Offset(8);
+        int coverage = list.Offset(0).Coverage(ligatureId);
+        var caret = list.Offset(4 + 2 * coverage).Offset(2);
+        float expected = caret.I16(2) * 48f / (arabic.Tables["head"].U16(18) * StbFontData.Resolution);
+        if (coverage < 0 || caret.U16(0) != 1 || lamAlef.Cells.Length != 2 ||
+            Math.Abs(new TextHitMap(lamAlef.Cells).CaretX(1) - expected) > .01f)
+            throw new Exception($"Arabic RTL ligature caret {expected}, glyph {ligatureId} coverage {coverage}.");
         var vowel = run.Shape("कि", 0, true);
         if (vowel.Count != 2 || data.GetMetrics(vowel.Glyphs[^1].GlyphIndex).GlyphId != deva.FindGlyph('क') ||
             vowel.Cells.Length != 1 || vowel.Cells[0].End != 2) throw new Exception("Devanagari pre-base matra and caret cluster.");

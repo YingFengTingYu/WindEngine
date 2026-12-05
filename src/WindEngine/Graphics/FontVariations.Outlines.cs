@@ -35,26 +35,7 @@ internal sealed partial class FontVariations
         var pointFlags = new byte[n >= 0 ? count : 0];
         if (n > 0)
         {
-            cursor += 2 + source.U16(cursor);
-            for (int i = 0; i < count;)
-            {
-                int flag = source.U8(cursor++);
-                int run = (flag & 8) != 0 ? 1 + source.U8(cursor++) : 1;
-                Array.Fill(pointFlags, (byte)flag, i, run);
-                i += run;
-            }
-            for (int axis = 0; axis < 2; axis++)
-            {
-                int coordinate = 0, shortBit = 2 << axis, sameBit = 16 << axis;
-                for (int i = 0; i < count; i++)
-                {
-                    int flag = pointFlags[i];
-                    if ((flag & shortBit) != 0) coordinate += ((flag & sameBit) == 0 ? -1 : 1) * source.U8(cursor++);
-                    else if ((flag & sameBit) == 0) { coordinate += source.I16(cursor); cursor += 2; }
-                    if (axis == 0) points[i].X = coordinate;
-                    else points[i].Y = coordinate;
-                }
-            }
+            ReadSimplePoints(source, cursor, pointFlags, points);
         }
         int oldMinX = source.Empty ? 0 : source.I16(2), oldMaxY = source.Empty ? 0 : source.I16(8);
         points[count].X = oldMinX - h.Bearing;
@@ -107,6 +88,31 @@ internal sealed partial class FontVariations
         var vvar = tables["VVAR"];
         v = (v.Advance + Round(MetricDelta(vvar, 8, id) ?? delta[count + 2].Y - delta[count + 3].Y),
             v.Bearing + Round(MetricDelta(vvar, 12, id) ?? oldMaxY - maxY + delta[count + 2].Y));
+    }
+
+    internal static void ReadSimplePoints(FontTable source, int cursor, byte[] pointFlags, Vector2[] points)
+    {
+        int count = pointFlags.Length;
+        cursor += 2 + source.U16(cursor);
+        for (int i = 0; i < count;)
+        {
+            int flag = source.U8(cursor++);
+            int run = (flag & 8) != 0 ? 1 + source.U8(cursor++) : 1;
+            Array.Fill(pointFlags, (byte)flag, i, run);
+            i += run;
+        }
+        for (int axis = 0; axis < 2; axis++)
+        {
+            int coordinate = 0, shortBit = 2 << axis, sameBit = 16 << axis;
+            for (int i = 0; i < count; i++)
+            {
+                int flag = pointFlags[i];
+                if ((flag & shortBit) != 0) coordinate += ((flag & sameBit) == 0 ? -1 : 1) * source.U8(cursor++);
+                else if ((flag & sameBit) == 0) { coordinate += source.I16(cursor); cursor += 2; }
+                if (axis == 0) points[i].X = coordinate;
+                else points[i].Y = coordinate;
+            }
+        }
     }
 
     private Vector2[] CompoundPoints(int id, int depth)

@@ -35,7 +35,8 @@ internal sealed partial class OpenTypeShaper
         if (table.Empty) return;
         var scripts = table.Offset(4);
         var selected = scripts.Record(OpenTypeTables.Tag(script));
-        if (selected.Empty && script == "dev2") selected = scripts.Record(OpenTypeTables.Tag("deva"));
+        if (selected.Empty && script is "dev2" or "bng2" or "mym2")
+            selected = scripts.Record(OpenTypeTables.Tag(script switch { "dev2" => "deva", "bng2" => "beng", _ => "mymr" }));
         if (selected.Empty) selected = scripts.Record(OpenTypeTables.Tag("DFLT"));
         if (selected.Empty) return;
         if (language != null)

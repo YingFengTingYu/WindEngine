@@ -44,6 +44,24 @@
             "group": "engine_fonts",
             "type": "wind.font",
             "source": "fonts/NotoColorEmoji.ttf"
+        },
+        {
+            "id": "NotoSansThai",
+            "group": "engine_fonts",
+            "type": "wind.font",
+            "source": "fonts/NotoSansThai-Regular.ttf"
+        },
+        {
+            "id": "NotoSansBengali",
+            "group": "engine_fonts",
+            "type": "wind.font",
+            "source": "fonts/NotoSansBengali-Regular.ttf"
+        },
+        {
+            "id": "NotoSansMyanmar",
+            "group": "engine_fonts",
+            "type": "wind.font",
+            "source": "fonts/NotoSansMyanmar-Regular.ttf"
         }
     ]
 }

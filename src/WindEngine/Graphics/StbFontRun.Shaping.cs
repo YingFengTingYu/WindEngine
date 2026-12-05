@@ -83,6 +83,9 @@ internal sealed partial class StbFontRun
 
     private static string Script(int scalar) => scalar switch
     {
+        >= 0x0e00 and <= 0x0e7f => "thai",
+        >= 0x0980 and <= 0x09ff => "bng2",
+        >= 0x1000 and <= 0x109f or >= 0xa9e0 and <= 0xa9ff or >= 0xaa60 and <= 0xaa7f => "mym2",
         >= 0x0590 and <= 0x05ff or >= 0xfb1d and <= 0xfb4f => "hebr",
         >= 0x0600 and <= 0x06ff or >= 0x0750 and <= 0x077f or >= 0x0870 and <= 0x08ff or >= 0xfb50 and <= 0xfdff or >= 0xfe70 and <= 0xfeff => "arab",
         >= 0x0900 and <= 0x097f or >= 0xa8e0 and <= 0xa8ff => "dev2",
@@ -150,7 +153,8 @@ internal sealed partial class StbFontRun
             var glyphs = segment.Glyphs;
             var tables = face.Tables;
             string script = vertical && segment.Script == "DFLT" ? "hani" : segment.Script;
-            ApplySubstitution(glyphs, tables, script, Language);
+            if (script is "bng2" or "mym2" or "thai") ShapeSouthAsian(glyphs, face, script, Language);
+            else ApplySubstitution(glyphs, tables, script, Language);
             if (vertical)
             {
                 var substitutions = new OpenTypeShaper(tables, script, Language, false, glyphs);
@@ -172,6 +176,7 @@ internal sealed partial class StbFontRun
             if (hasPrevious) pen += Spacing;
             hasPrevious = true;
             var origins = new Dictionary<ShapedGlyph, float>(glyphs.Count);
+            var ligatures = new Dictionary<(int, int), ShapedGlyph>();
             var extents = new Dictionary<(int Start, int End), (float Left, float Right)>();
             ShapedGlyph previous = null;
             foreach (var glyph in glyphs)
@@ -181,6 +186,7 @@ internal sealed partial class StbFontRun
                 origins[glyph] = pen;
                 float right = pen + glyph.Advance * scale;
                 var key = (glyph.Start, glyph.End);
+                if (classes.Class(glyph.Id) == 2 || !ligatures.ContainsKey(key)) ligatures[key] = glyph;
                 extents[key] = extents.TryGetValue(key, out var extent)
                     ? (Math.Min(extent.Left, pen), Math.Max(extent.Right, right)) : (pen, right);
                 pen = right;
@@ -201,12 +207,15 @@ internal sealed partial class StbFontRun
             foreach (var (range, extent) in extents)
             {
                 int[] starts = UnicodeBreaks.Starts(line[(range.Start - offset)..(range.End - offset)]);
+                var ligature = ligatures[range];
+                float[] stops = starts.Length > 1 ? tables.CaretStops(ligature.Id, starts.Length - 1, origins[ligature] + ligature.X * scale,
+                    scale, pixels / StbFontData.Resolution, extent.Left, extent.Right) : null;
                 for (int j = 0; j < starts.Length; j++)
                 {
                     int visual = rtl ? starts.Length - 1 - j : j;
                     float unit = (extent.Right - extent.Left) / starts.Length;
                     cells.Add(new(range.Start + starts[j], j + 1 < starts.Length ? range.Start + starts[j + 1] : range.End,
-                        extent.Left + unit * visual, extent.Left + unit * (visual + 1), rtl));
+                        stops?[visual] ?? extent.Left + unit * visual, stops?[visual + 1] ?? extent.Left + unit * (visual + 1), rtl));
                 }
             }
         }

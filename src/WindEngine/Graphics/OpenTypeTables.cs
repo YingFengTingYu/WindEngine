@@ -56,7 +56,7 @@ internal readonly struct FontTable(ReadOnlyMemory<byte> bytes)
     }
 }
 
-internal sealed class OpenTypeTables
+internal sealed partial class OpenTypeTables
 {
     private readonly Dictionary<uint, FontTable> tables = [];
     public OpenTypeTables(ReadOnlyMemory<byte> font, int faceOffset)

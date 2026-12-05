@@ -134,7 +134,7 @@ namespace WindEngine
             string name = culture.Replace('_', '-').ToLowerInvariant();
             return name.Split('-')[0] switch
             {
-                "ar" => "ARA ", "he" => "IWR ", "hi" => "HIN ", "mr" => "MAR ", "ur" => "URD ", "fa" => "FAR ",
+                "th" => "THA ", "bn" => "BEN ", "my" => "BRM ", "ar" => "ARA ", "he" => "IWR ", "hi" => "HIN ", "mr" => "MAR ", "ur" => "URD ", "fa" => "FAR ",
                 "ja" => "JAN ", "ko" => "KOR ", "tr" => "TRK ", "en" => "ENG ",
                 "zh" => GetCjkFaceIndex(name) switch { 4 => "ZHH ", 3 => "ZHT ", _ => "ZHS " }, _ => null
             };
@@ -219,7 +219,8 @@ namespace WindEngine
             {
                 ResourceRef<FontAsset>[] resources = [engineResources.NotoSansCjk, engineResources.NotoSansSymbols2,
                     engineResources.NotoEmoji, engineResources.NotoColorEmoji, engineResources.NotoSansArabic,
-                    engineResources.NotoSansHebrew, engineResources.NotoSansDevanagari];
+                    engineResources.NotoSansHebrew, engineResources.NotoSansDevanagari, engineResources.NotoSansThai,
+                    engineResources.NotoSansBengali, engineResources.NotoSansMyanmar];
                 chain = new(slot =>
                 {
                     var resource = resources[slot];

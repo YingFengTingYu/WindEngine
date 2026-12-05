@@ -1,0 +1,64 @@
+name: Managed font tests
+
+on:
+  push:
+    paths: &font-paths
+      - 'src/WindEngine/**'
+      - 'tests/FontSmoke/**'
+      - 'tests/WindEngine.Tests/**'
+      - 'assets/**'
+      - 'tools/VerifyFontDependencies.cs'
+      - '.github/workflows/managed-fonts.yml'
+  pull_request:
+    paths: *font-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Run desktop suite
+        run: |
+          New-Item -ItemType Directory -Force artifacts/packages
+          dotnet run --project tests/WindEngine.Tests -c Release
+      - name: Check font sources and restored packages for native code
+        run: dotnet run --file tools/VerifyFontDependencies.cs
+      - name: Publish and run invariant NativeAOT font tests
+        run: |
+          dotnet publish tests/FontSmoke -c Release -r win-x64 -p:PublishAot=true -o "$env:RUNNER_TEMP/font-aot"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$env:RUNNER_TEMP/font-aot/WindEngine.FontSmoke.exe"
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Install WebAssembly tools
+        run: dotnet workload install wasm-tools-net10
+      - name: Run invariant font tests in headless Chrome
+        run: |
+          mkdir -p artifacts/packages
+          project=tests/FontSmoke/FontSmoke.csproj
+          wasm_bin=$(dotnet msbuild "$project" -p:RuntimeIdentifier=browser-wasm -getProperty:EmscriptenUpstreamBinPath)
+          export PATH="$wasm_bin:$PATH"
+          dotnet publish "$project" -c Release -r browser-wasm --self-contained true -p:WasmAppDir="$RUNNER_TEMP/font-site"
+          node tests/FontSmoke/browser.mjs "$RUNNER_TEMP/font-site"

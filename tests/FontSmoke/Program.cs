@@ -1,0 +1,10 @@
+TestApp.OpenAssets = name => FontFixture.Open(Path.GetFileName(name));
+UnicodeTextTests.Boundaries();
+UnicodeTextTests.Bidi();
+TextLayoutTests.SharedLayout();
+FontShapingTests.Shape();
+FontShapingTests.Family();
+FontShapingTests.Variations();
+FontShapingTests.Emoji();
+FontShapingTests.Vertical();
+Console.WriteLine("PASS managed font conformance, shaping, editing, variations, color and vertical rendering.");

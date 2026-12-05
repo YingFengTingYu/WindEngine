@@ -1,0 +1,6 @@
+{
+    "package": "variation",
+    "resources": [
+        { "id": "Roboto", "type": "wind.font", "group": "fonts", "source": "Roboto-Variable.ttf" }
+    ]
+}

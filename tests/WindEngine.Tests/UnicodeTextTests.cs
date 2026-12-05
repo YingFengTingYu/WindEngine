@@ -8,7 +8,7 @@ internal static class UnicodeTextTests
     {
         foreach (string suite in new[] { "GraphemeBreakTest", "LineBreakTest" })
         {
-            using var file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Fixtures", "text", suite + "-16.txt.gz"));
+            using var file = FontFixture.Open(suite + "-16.txt.gz");
             using var gzip = new GZipStream(file, CompressionMode.Decompress);
             using var reader = new StreamReader(gzip);
             int count = 0;
@@ -35,7 +35,7 @@ internal static class UnicodeTextTests
 
     public static void Bidi()
     {
-        using var file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Fixtures", "text", "BidiCharacterTest-16.txt.gz"));
+        using var file = FontFixture.Open("BidiCharacterTest-16.txt.gz");
         using var gzip = new GZipStream(file, CompressionMode.Decompress);
         using var reader = new StreamReader(gzip);
         int count = 0;

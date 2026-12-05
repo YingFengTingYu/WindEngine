@@ -32,6 +32,7 @@
         <InternalsVisibleTo Include="WindEngine.Platforms.Godot" />
         <InternalsVisibleTo Include="WindEngine.Pack" />
         <InternalsVisibleTo Include="WindEngine.Testing" />
+        <InternalsVisibleTo Include="WindEngine.FontSmoke" />
         <InternalsVisibleTo Include="WindEngine.Tests" />
         <InternalsVisibleTo Include="WindEngine.Direct3D9" />
         <InternalsVisibleTo Include="WindEngine.Direct3D11" />

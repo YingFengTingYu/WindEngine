@@ -1,0 +1,13 @@
+{
+    "package": "ui.gallery",
+    "namespace": "WindEngine.Samples.UiGallery",
+    "class": "GalleryResources",
+    "resources": [
+        {
+            "id": "PreviewClip",
+            "group": "media",
+            "type": "wind.video",
+            "source": "../../../tests/WindEngine.Tests/Fixtures/video/silent.mp4"
+        }
+    ]
+}

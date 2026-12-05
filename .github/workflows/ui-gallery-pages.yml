@@ -1,0 +1,58 @@
+name: Deploy UI gallery
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Install browser workload
+        run: dotnet workload install wasm-tools-net10
+      - name: Publish the WebAssembly gallery
+        shell: bash
+        run: |
+          project=samples/UiGallery.Web/UiGallery.Web.csproj
+          dotnet restore "$project" -p:Configuration=Release --source https://api.nuget.org/v3/index.json
+          wasm_bin=$(dotnet msbuild "$project" -p:Configuration=Release -getProperty:EmscriptenUpstreamBinPath)
+          export PATH="$wasm_bin:$PATH"
+          dotnet publish "$project" -c Release --no-restore -p:WindEngineWebSiteDirectory="$GITHUB_WORKSPACE/_site"
+          test -s _site/index.html
+          test -s _site/wind/wind-assets/UiGallery.catalog
+          test -n "$(find _site/runtime -name '*.wasm' -print -quit)"
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

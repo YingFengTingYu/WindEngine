@@ -45,7 +45,10 @@ internal sealed partial class ColorGlyphPaint
     private readonly float pixels;
     private readonly FontTable colr, cpal;
     private readonly Node root;
-    private int remaining = 4096;
+    // All paint slices end at the end of COLR; their length uniquely identifies their offset.
+    private Dictionary<int, (Node Node, int Work, int Height)> parsed = [];
+    private int[] heights = new int[65];
+    private int work;
     internal bool UsesForeground { get; private set; }
     private ColorGlyphPaint(StbFontFace face, float pixels, int glyph, FontTable paint)
     {
@@ -53,6 +56,8 @@ internal sealed partial class ColorGlyphPaint
         this.pixels = pixels;
         colr = face.Tables["COLR"]; cpal = face.Tables["CPAL"];
         root = Clip(glyph, Read(paint, 0));
+        parsed = null;
+        heights = null;
     }
     internal static FontTable Root(FontTable colr, int glyph)
     {
@@ -113,7 +118,31 @@ internal sealed partial class ColorGlyphPaint
     }
     private Node Read(FontTable t, int depth)
     {
-        if (depth > 64 || --remaining < 0) throw new InvalidDataException("COLR paint graph limit exceeded.");
+        if (depth > 64 || t.Empty) throw new InvalidDataException("Invalid COLR paint reference or depth.");
+        if (!parsed.TryGetValue(t.Length, out var entry))
+        {
+            if (parsed.Count >= 4096) throw new InvalidDataException("Too many distinct COLR paint nodes.");
+            parsed.Add(t.Length, default);
+            int before = work;
+            work++;
+            heights[depth] = 0;
+            var node = ReadNode(t, depth);
+            entry = (node, work - before, heights[depth]);
+            parsed[t.Length] = entry;
+        }
+        else
+        {
+            if (entry.Node == null || depth + entry.Height > 64) throw new InvalidDataException("Invalid COLR paint cycle or depth.");
+            work += entry.Work;
+        }
+        // Sampling still follows each transformed instance. Bound that work independently of compilation.
+        if (work > 65536) throw new InvalidDataException("COLR paint expansion limit exceeded.");
+        if (depth > 0) heights[depth - 1] = Math.Max(heights[depth - 1], entry.Height + 1);
+        return entry.Node;
+    }
+
+    private Node ReadNode(FontTable t, int depth)
+    {
         int format = t.U8(0);
         if (format == 1)
         {

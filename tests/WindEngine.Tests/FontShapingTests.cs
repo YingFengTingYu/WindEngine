@@ -90,6 +90,12 @@ internal static class FontShapingTests
         var face = data.LoadResidentFace(reference.Value.Bytes);
         var run = data.GetRun([face], 32, 0, false);
         using var font = app.Fonts.Create(16);
+        using var vectorFile = FontFixture.Open("Noto-COLRv1.ttf");
+        using var vectorBytes = new MemoryStream();
+        vectorFile.CopyTo(vectorBytes);
+        var vectorFace = data.LoadFace(vectorBytes.ToArray());
+        var vectorRun = data.GetRun([vectorFace], 32, 0, false);
+        using var vectorFont = new TrueTypeFont(16, 0, new FontStyleDefinition { Font = "vector" }, data, _ => vectorFace);
         using var surface = (MemoryImage)driver.CreateImage(40, 40);
         var graphics = surface.GetGraphics(app.Render);
         graphics.SetFont(font);
@@ -114,12 +120,20 @@ internal static class FontShapingTests
                 if (!surface.Bits.Any(p => p != 0) || font.GetTextHitMap(emoji).Cells.Count != 1 ||
                     Math.Abs(font.MeasureTextWidth(emoji) - font.MeasureTextWidth("😀")) > 1)
                     throw new Exception($"Default font rendering or caret failed: {line}");
+                var vector = vectorRun.Shape(emoji, 0, false);
+                if (vector.Count != 1 || data.GetMetrics(vector.Glyphs[0].GlyphIndex).Paint == null || vector.Cells.Length != 1)
+                    throw new Exception($"Emoji did not resolve to one COLR glyph: {line}");
+                graphics.Clear(Color.Transparent);
+                graphics.SetFont(vectorFont);
+                graphics.DrawString(emoji, 4, 24);
+                if (!surface.Bits.Any(p => p != 0)) throw new Exception($"Empty COLR glyph: {line}");
+                graphics.SetFont(font);
                 count++;
             }
         }
         finally { graphics.PrepareForReuse(); }
         if (count != 3972) throw new Exception($"Expected 3972 Emoji 18.0 sequences, got {count}.");
-        Console.WriteLine($"Rendered {count} Emoji 18.0 sequences.");
+        Console.WriteLine($"Rendered {count} Emoji 18.0 sequences in both CBDT and COLR v1.");
     }
 
     public static void Variations()

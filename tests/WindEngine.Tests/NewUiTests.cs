@@ -34,6 +34,29 @@ internal static class NewUiTests
         Check(!layer.HasModal, "Removing an open anchor closes the popup.");
     }
 
+    internal static void Tabs()
+    {
+        var tabs = new UiTabViewNode();
+        var inventory = new UiScrollViewNode { BounceEnabled = false };
+        var a = inventory.Add(new UiButtonNode { Layout = UiLayoutSpec.Absolute(0, 0, 40, 24) });
+        var b = inventory.Add(new UiButtonNode { Layout = UiLayoutSpec.Absolute(0, 300, 40, 24) });
+        var settings = new UiPanelNode();
+        var option = settings.Add(new UiButtonNode { Layout = UiLayoutSpec.Size(40, 24) });
+        var header = tabs.AddTab("Inventory", inventory);
+        tabs.AddTab("Settings", settings);
+        var router = new UiInputRouter(tabs);
+        tabs.Measure(new(160, 120));
+        tabs.Arrange(new(0, 0, 160, 120));
+        inventory.SetScrollOffset(0, 100);
+        router.SetFocus(b, false);
+        router.HandleCommand(UiCommand.NextTab);
+        Check(tabs.SelectedPage == settings && router.FocusedNode == option && !router.CanFocus(a), "Switch shoulder focus to the active page.");
+        router.HandleCommand(UiCommand.PreviousTab);
+        Check(router.FocusedNode == b && inventory.ScrollY == 100, "Restore page focus and scroll position.");
+        router.SetFocus(header);
+        router.HandleCommand(UiCommand.MoveRight);
+        Check(tabs.SelectedIndex == 1 && tabs.SelectedPage == settings && router.FocusedNode != option, "Arrow keys navigate the header strip.");
+    }
     private static void Check(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);

@@ -745,6 +745,9 @@ namespace WindEngine.UI
                 return;
             }
 
+            if (gamepadCommand is GamepadCommand.MovePrevious or GamepadCommand.MoveNext &&
+                router.FocusedNode.RouteCommand(router, gamepadCommand == GamepadCommand.MovePrevious ? UiCommand.PreviousTab : UiCommand.NextTab))
+                return;
             router.HandleCommand(command.Value, scope);
         }
 

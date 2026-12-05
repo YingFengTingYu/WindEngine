@@ -289,10 +289,7 @@ namespace WindEngine.UI
 
             FocusedNode?.SetFocused(true);
             FocusedNode?.SetFocusVisible(this.focusVisible);
-            if (bringIntoView)
-            {
-                FocusedNode?.RouteDescendantFocused(this, FocusedNode);
-            }
+            FocusedNode?.RouteDescendantFocused(this, FocusedNode, bringIntoView);
         }
 
         public void SetFocusVisible(bool visible)

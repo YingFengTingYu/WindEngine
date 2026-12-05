@@ -579,12 +579,13 @@ namespace WindEngine.UI
             return false;
         }
 
-        internal void RouteDescendantFocused(UiInputRouter inputRouter, UiNode focusedNode)
+        internal void RouteDescendantFocused(UiInputRouter inputRouter, UiNode focusedNode, bool bringIntoView)
         {
             UiNode current = focusedNode;
             while (current != null)
             {
-                current.OnDescendantFocused(inputRouter, focusedNode);
+                current.OnFocusWithin(inputRouter, focusedNode);
+                if (bringIntoView) current.OnDescendantFocused(inputRouter, focusedNode);
                 current = current.Parent;
             }
         }
@@ -665,6 +666,7 @@ namespace WindEngine.UI
         {
         }
 
+        protected virtual void OnFocusWithin(UiInputRouter inputRouter, UiNode focusedNode) { }
         protected virtual void OnDescendantFocused(UiInputRouter inputRouter, UiNode focusedNode)
         {
         }

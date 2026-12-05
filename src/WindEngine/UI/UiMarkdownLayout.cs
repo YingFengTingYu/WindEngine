@@ -144,15 +144,15 @@ internal sealed class UiMarkdownLayout
         var edges = formats.Where((f, i) => i > 0 && (f.Image != null || formats[i - 1].Image != null
             || f.Font is not TrueTypeFont || f.Font != formats[i - 1].Font || f.Scale != formats[i - 1].Scale))
             .Select(f => f.TextOffset).ToArray();
-        float Measure(int from, int to)
+        float Measure(int from, int to, int hyphenAt)
         {
             float advance = 0;
             Font previous = null;
-            foreach (var run in bidi.Line(from, to, edges))
+            foreach (var run in bidi.Line(from, to, edges, hyphenAt))
             {
                 var f = formats[spans[run.Start]];
                 if (previous != null && f.Font == previous) advance += f.Font.RunSpacing * f.Scale;
-                advance += f.Image == null ? f.Font.MeasureVisualRun(content[run.Start..run.End], run.RightToLeft, advance / f.Scale) * f.Scale : Math.Min(f.Image.Width, width);
+                advance += f.Image == null ? f.Font.MeasureVisualRun(TextLineBreaker.DisplaySlice(content, run.Start, run.End, hyphenAt), run.RightToLeft, advance / f.Scale) * f.Scale : Math.Min(f.Image.Width, width);
                 previous = f.Image == null ? f.Font : null;
             }
             return advance;
@@ -174,11 +174,11 @@ internal sealed class UiMarkdownLayout
             }
             int lineStart = Runs.Count;
             float x = left;
-            foreach (var run in bidi.Line(line.Start, line.End, edges))
+            foreach (var run in bidi.Line(line.Start, line.End, edges, line.HyphenAt))
             {
                 int index = spans[run.Start];
                 var f = formats[index];
-                string value = content[run.Start..run.End];
+                string value = TextLineBreaker.DisplaySlice(content, run.Start, run.End, line.HyphenAt);
                 if (Runs.Count > lineStart && Runs[^1].Image == null && Runs[^1].Font == f.Font) x += f.Font.RunSpacing * f.Scale;
                 float w = f.Image != null ? Math.Min(f.Image.Width, width) : f.Font.MeasureVisualRun(value, run.RightToLeft, (x - left) / f.Scale) * f.Scale;
                 float h = f.Image != null ? f.ImageHeight : f.Font.GetHeight() * f.Scale;
@@ -208,7 +208,7 @@ internal sealed class UiMarkdownLayout
                         partMap = new(map.Cells.Where(c => c.Start >= from && c.End <= to).Select(c =>
                             c with { Start = c.Start - from, End = c.End - from, Left = c.Left - min, Right = c.Right - min }));
                     }
-                    Runs.Add(new(content[at..stop], f.Font, f.Scale, span.Face | (p.Heading > 0 ? Face.Strong : 0), span.Link, f.Image,
+                    Runs.Add(new(value[from..to], f.Font, f.Scale, span.Face | (p.Heading > 0 ? Face.Strong : 0), span.Link, f.Image,
                         new(x + partLeft, y + ascent - baseline, partWidth, h), span.Start + at - formats[styleIndex].TextOffset,
                         f.Image == null ? stop - at : Normalize(span.Text).Length)
                     {

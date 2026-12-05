@@ -10,12 +10,12 @@ public readonly record struct TextFragment(string Text, float X)
 public sealed record TextLayoutLine(int Start, int Length, string Text, float Width, float Top, float Baseline, IReadOnlyList<TextFragment> Fragments);
 public sealed record TextLayout(IReadOnlyList<TextLayoutLine> Lines, float Width, float Height);
 
-internal readonly record struct TextLineRange(int Start, int End, int Next, bool SoftWrap);
+internal readonly record struct TextLineRange(int Start, int End, int Next, bool SoftWrap, int HyphenAt);
 
 internal static class TextLineBreaker
 {
     // Input and output offsets always refer to the original UTF-16 text, including CRLF.
-    internal static IEnumerable<TextLineRange> Lines(string text, float width, Func<int, int, float> measure,
+    internal static IEnumerable<TextLineRange> Lines(string text, float width, Func<int, int, int, float> measure,
         bool wrap = true, bool preserveSpaces = false, float firstIndent = 0)
     {
         bool[] opportunities = DictionaryLineBreaks.Opportunities(text);
@@ -29,6 +29,7 @@ internal static class TextLineBreaker
             do
             {
                 int end = limit;
+                int hyphenAt = -1;
                 if (wrap && start < limit)
                 {
                     // Exponential probing avoids measuring the entire remaining paragraph on every line.
@@ -36,7 +37,7 @@ internal static class TextLineBreaker
                     float available = Math.Max(0, width - firstIndent);
                     int probe;
                     while ((probe = start + Math.Min(step, limit - start)) <= limit &&
-                        measure(boundaries[start], boundaries[probe]) <= available)
+                        measure(boundaries[start], boundaries[probe], -1) <= available)
                     {
                         fit = probe;
                         if (fit == limit) break;
@@ -46,15 +47,30 @@ internal static class TextLineBreaker
                     while (fit + 1 < high)
                     {
                         int mid = fit + (high - fit) / 2;
-                        if (measure(boundaries[start], boundaries[mid]) <= available) fit = mid;
+                        if (measure(boundaries[start], boundaries[mid], -1) <= available) fit = mid;
                         else high = mid;
                     }
                     end = Math.Max(start + 1, fit);
                     if (end < limit)
                     {
                         int candidate = end;
-                        while (candidate > start && !opportunities[boundaries[candidate]]) candidate--;
-                        if (candidate > start) end = candidate;
+                        while (candidate > start)
+                        {
+                            int to = boundaries[candidate];
+                            if (opportunities[to])
+                            {
+                                if (text[to - 1] != '\u00ad') { end = candidate; break; }
+                                if (to - 1 > boundaries[start] && measure(boundaries[start], to, to - 1) <= available)
+                                {
+                                    hyphenAt = to - 1;
+                                    end = candidate;
+                                    break;
+                                }
+                                // Leave the last letter with its hyphen on the next line if possible.
+                                if (candidate == end && end > start + 2) end -= 2;
+                            }
+                            candidate--;
+                        }
                     }
                 }
                 bool soft = end < limit;
@@ -65,7 +81,7 @@ internal static class TextLineBreaker
                     while (next < limit && IsBreakableSpace(text, boundaries[next])) next++;
                     soft = next < limit;
                 }
-                yield return new(boundaries[start], boundaries[end], boundaries[next == limit && limit + 1 < boundaries.Length ? limit + 1 : next], soft);
+                yield return new(boundaries[start], boundaries[end], boundaries[next == limit && limit + 1 < boundaries.Length ? limit + 1 : next], soft, soft ? hyphenAt : -1);
                 firstIndent = 0;
                 start = next;
             } while (start < limit);
@@ -76,6 +92,11 @@ internal static class TextLineBreaker
 
     internal static bool IsBreakableSpace(string text, int index) => char.IsWhiteSpace(text, index) && text[index] is not ('\u00a0' or '\u202f');
 
+    internal static string DisplaySlice(string text, int start, int end, int hyphenAt) =>
+        hyphenAt >= start && hyphenAt < end
+            ? string.Concat(text.AsSpan(start, hyphenAt - start), "-", text.AsSpan(hyphenAt + 1, end - hyphenAt - 1))
+            : text[start..end];
+
     internal static bool IsHardBreak(char c) => c is '\r' or '\n' or '\u0085' or '\u2028' or '\u2029' or '\v' or '\f';
 
     internal static TextLayout Layout(Font font, string text, float width, bool wrap, int maxLines,
@@ -84,7 +105,7 @@ internal static class TextLineBreaker
         text ??= string.Empty;
         width = Math.Max(0, width);
         var paragraph = new BidiText(text);
-        float Measure(int start, int end) => paragraph.Measure(font, start, end);
+        float Measure(int start, int end, int hyphenAt) => paragraph.Measure(font, start, end, hyphenAt);
         var lines = new List<TextLayoutLine>();
         float widest = 0;
         using var ranges = Lines(text, width, Measure, wrap).GetEnumerator();
@@ -93,12 +114,13 @@ internal static class TextLineBreaker
         {
             var range = ranges.Current;
             more = ranges.MoveNext();
-            string value = text[range.Start..range.End];
-            float used = Measure(range.Start, range.End);
+            string value = DisplaySlice(text, range.Start, range.End, range.HyphenAt);
+            float used = Measure(range.Start, range.End, range.HyphenAt);
             int length = value.Length;
             bool truncated = trimming == TextTrimming.Ellipsis && (used > width || (more && lines.Count + 1 == maxLines));
             if (truncated)
             {
+                if (range.HyphenAt >= 0) value = text[range.Start..range.HyphenAt];
                 int[] elements = [.. UnicodeBreaks.Starts(value), value.Length];
                 int low = 0, high = elements.Length;
                 while (low + 1 < high)
@@ -119,7 +141,7 @@ internal static class TextLineBreaker
             }
             var context = truncated ? new BidiText(text[..range.Start] + value) : paragraph;
             var fragments = new List<TextFragment>();
-            var runs = context.Line(range.Start, range.Start + value.Length, gaps);
+            var runs = context.Line(range.Start, range.Start + value.Length, gaps, truncated ? -1 : range.HyphenAt);
             float advance = 0;
             foreach (var run in runs)
             {

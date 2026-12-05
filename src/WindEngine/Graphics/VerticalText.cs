@@ -32,7 +32,8 @@ internal sealed partial class StbFontRun
                 }
                 prefix[end] = total;
             }
-            float Measure(int start, int end)
+            VerticalUnit hyphen = null;
+            float Measure(int start, int end, int hyphenAt = -1)
             {
                 float pen = 0;
                 for (int tab = text.IndexOf('\t', start, end - start); tab >= 0; tab = text.IndexOf('\t', start, end - start))
@@ -41,7 +42,7 @@ internal sealed partial class StbFontRun
                     pen += Font.TabAdvance(pen, TabInterval);
                     start = tab + 1;
                 }
-                return pen + (prefix[end] - prefix[start]);
+                return pen + (prefix[end] - prefix[start]) + (hyphenAt < 0 ? 0 : (hyphen ??= MakeUnit("-")).Advance);
             }
             var columns = TextLineBreaker.Lines(text, maxHeight, Measure).Take(maxColumns == int.MaxValue ? maxColumns : maxColumns + 1).ToList();
             int count = Math.Min(columns.Count, maxColumns);
@@ -57,7 +58,7 @@ internal sealed partial class StbFontRun
                 var suffix = ellipsis ? MakeUnit("…") : null;
                 for (int at = range.Start; at < range.End;)
                 {
-                    var unit = units[at];
+                    var unit = at == range.HyphenAt && !ellipsis ? hyphen : units[at];
                     if (text[at] == '\t') unit = unit with { Advance = Font.TabAdvance(pen, TabInterval) };
                     if (suffix != null && pen + unit.Advance + suffix.Advance > maxHeight) break;
                     int end = at + UnicodeBreaks.GraphemeLength(text.AsSpan(at));
@@ -70,7 +71,7 @@ internal sealed partial class StbFontRun
                             if (suffix != null && pen + Measure(at, next) + suffix.Advance > maxHeight) break;
                             end = next;
                         }
-                        var horizontal = Shape(text[at..end], 0, false);
+                        var horizontal = Shape(TextLineBreaker.DisplaySlice(text, at, end, ellipsis ? -1 : range.HyphenAt), 0, false);
                         unit = new(horizontal.Width, true, horizontal.Glyphs, 0, Ascent - LineHeight / 2);
                     }
                     Emit(unit);

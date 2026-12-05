@@ -101,7 +101,7 @@ namespace WindEngine
         // These controls participate in shaping but have no independent advance.
         internal static bool IsIgnoredModifier(Rune rune)
         {
-            return rune.Value is >= 0x180B and <= 0x180D or 0x180F or 0x200C or 0x200D or >= 0xFE00 and <= 0xFE0F or >= 0xE0020 and <= 0xE007F or >= 0xE0100 and <= 0xE01EF;
+            return rune.Value is 0x00AD or >= 0x180B and <= 0x180D or 0x180F or 0x200C or 0x200D or >= 0xFE00 and <= 0xFE0F or >= 0xE0020 and <= 0xE007F or >= 0xE0100 and <= 0xE01EF;
         }
 
         public virtual int RuneWidth(Rune rune)

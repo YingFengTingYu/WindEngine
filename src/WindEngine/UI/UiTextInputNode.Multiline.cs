@@ -103,7 +103,7 @@ public partial class UiTextInputNode
         cachedText = display;
         lines.Clear();
         var paragraph = new BidiText(display);
-        float Measure(int start, int end) => Font == null ? 0 : paragraph.Measure(Font, start, end);
+        float Measure(int start, int end, int hyphenAt) => Font == null ? 0 : paragraph.Measure(Font, start, end, hyphenAt);
         foreach (var range in TextLineBreaker.Lines(display, width, Measure))
         {
             int end = range.Next;
@@ -111,9 +111,9 @@ public partial class UiTextInputNode
             var fragments = new List<TextFragment>();
             var cells = new List<TextCell>();
             float x = 0;
-            foreach (var run in paragraph.Line(range.Start, end))
+            foreach (var run in paragraph.Line(range.Start, end, hyphenAt: range.HyphenAt))
             {
-                string value = display[run.Start..run.End];
+                string value = TextLineBreaker.DisplaySlice(display, run.Start, run.End, range.HyphenAt);
                 if (fragments.Count > 0) x += Font?.RunSpacing ?? 0;
                 float widthOfRun = Font?.MeasureVisualRun(value, run.RightToLeft, x) ?? 0;
                 var map = value == "\t" ? new TextHitMap([new(0, 1, 0, widthOfRun, run.RightToLeft == true)])

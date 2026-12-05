@@ -49,21 +49,22 @@ internal sealed class BidiText
 
     internal bool IsRightToLeft(int offset) => bases != null && (uint)offset < bases.Length && bases[offset] == 1;
 
-    internal float Measure(Font font, int start, int end)
+    internal float Measure(Font font, int start, int end, int hyphenAt = -1)
     {
-        if (levels == null) return font.MeasureRange(text, start, end);
-        var runs = Line(start, end);
+        if (levels == null) return hyphenAt < 0 ? font.MeasureRange(text, start, end)
+            : font.MeasureRun(TextLineBreaker.DisplaySlice(text, start, end, hyphenAt), null);
+        var runs = Line(start, end, hyphenAt: hyphenAt);
         float width = 0;
         for (int i = 0; i < runs.Length; i++)
         {
             var run = runs[i];
             if (i > 0) width += font.RunSpacing;
-            width += font.MeasureVisualRun(text[run.Start..run.End], run.RightToLeft, width);
+            width += font.MeasureVisualRun(TextLineBreaker.DisplaySlice(text, run.Start, run.End, hyphenAt), run.RightToLeft, width);
         }
         return width;
     }
 
-    internal Run[] Line(int start, int end, IEnumerable<int> splits = null)
+    internal Run[] Line(int start, int end, IEnumerable<int> splits = null, int hyphenAt = -1)
     {
         if (end <= start) return [];
         var boundaries = splits?.Where(i => i > start && i < end).ToHashSet();
@@ -89,7 +90,7 @@ internal sealed class BidiText
             return result.ToArray();
         }
         int trailing = end;
-        while (trailing > start)
+        while (trailing > start && trailing - 1 != hyphenAt)
         {
             Rune.DecodeLastFromUtf16(text.AsSpan(start, trailing - start), out Rune r, out int units);
             if (UnicodeTextData.Direction(r.Value) is not (BidiClass.WS or BidiClass.S or BidiClass.B or BidiClass.BN

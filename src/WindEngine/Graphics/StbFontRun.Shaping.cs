@@ -123,11 +123,13 @@ internal sealed partial class StbFontRun
         int[] scalars = line.EnumerateRunes().Select(r => r.Value).ToArray();
         var bidi = rightToLeft.HasValue ? null : BidiParagraph.Resolve(scalars);
         int baseLevel = bidi?.BaseLevel ?? (rightToLeft == true ? 1 : 0);
+        int lineCellStart = cells.Count;
         var segments = new List<Segment>();
         int scalarIndex = 0;
         string inherited = "DFLT";
         foreach (var element in UnicodeBreaks.Elements(line))
         {
+            if (line[element.Start] == '\u00ad') { scalarIndex++; continue; }
             string cluster = line.Substring(element.Start, element.Length);
             int start = offset + element.Start, end = start + cluster.Length;
             int face = FaceFor(cluster);
@@ -231,7 +233,10 @@ internal sealed partial class StbFontRun
             }
             foreach (var (range, extent) in extents)
             {
-                int[] starts = UnicodeBreaks.Starts(line[(range.Start - offset)..(range.End - offset)]);
+                string source = line[(range.Start - offset)..(range.End - offset)];
+                int[] starts = UnicodeBreaks.Starts(source);
+                bool hasSoftHyphen = source.Contains('\u00ad');
+                if (hasSoftHyphen) starts = starts.Where(i => source[i] != '\u00ad').ToArray();
                 var ligature = ligatures[range];
                 float[] stops = starts.Length > 1 ? tables.CaretStops(ligature.Id, starts.Length - 1, origins[ligature] + ligature.X * scale,
                     scale, pixels / StbFontData.Resolution, extent.Left, extent.Right) : null;
@@ -239,9 +244,24 @@ internal sealed partial class StbFontRun
                 {
                     int visual = rtl ? starts.Length - 1 - j : j;
                     float unit = (extent.Right - extent.Left) / starts.Length;
-                    cells.Add(new(range.Start + starts[j], j + 1 < starts.Length ? range.Start + starts[j + 1] : range.End,
+                    int end = hasSoftHyphen ? range.Start + starts[j] + UnicodeBreaks.GraphemeLength(source.AsSpan(starts[j]))
+                        : j + 1 < starts.Length ? range.Start + starts[j + 1] : range.End;
+                    cells.Add(new(range.Start + starts[j], end,
                         stops?[visual] ?? extent.Left + unit * visual, stops?[visual + 1] ?? extent.Left + unit * (visual + 1), rtl));
                 }
+            }
+        }
+        if (line.Contains('\u00ad'))
+        {
+            var logical = cells.Skip(lineCellStart).OrderBy(c => c.Start).ToArray();
+            int n = 0;
+            for (int i = line.IndexOf('\u00ad'); i >= 0; i = line.IndexOf('\u00ad', i + 1))
+            {
+                int at = offset + i;
+                while (n < logical.Length && logical[n].Start < at) n++;
+                var neighbor = n > 0 ? logical[n - 1] : logical.FirstOrDefault();
+                float x = (n > 0) != neighbor.RightToLeft ? neighbor.Right : neighbor.Left;
+                cells.Add(new(at, at + 1, x, x, neighbor.RightToLeft));
             }
         }
         return pen;

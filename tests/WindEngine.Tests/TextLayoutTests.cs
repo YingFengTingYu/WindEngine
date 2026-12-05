@@ -21,6 +21,21 @@ internal static class TextLayoutTests
                 && Math.Abs(font.LayoutText(value).Width - (stop + font.MeasureTextWidth("B"))) < .01f, "Tab stop and hit area.");
         }
         Check(app.Fonts.LoadedDefaultFontCount == 1, "Tabs use the primary space advance without loading fallback faces.");
+        const string discretionary = "co\u00adoperate";
+        float hyphenatedWidth = font.MeasureTextWidth("co-");
+        var hyphenated = font.LayoutText(discretionary, hyphenatedWidth + .01f).Lines;
+        Check(hyphenated[0].Text == "co-" && hyphenated[0].Fragments.Single().Text == "co-" &&
+            hyphenated[1].Start == 3 && Math.Abs(hyphenated[0].Width - hyphenatedWidth) < .01f,
+            "A chosen soft hyphen paints a measured hyphen at the original offset.");
+        Check(font.LayoutText(discretionary, hyphenatedWidth - .1f).Lines.All(l => l.Width <= hyphenatedWidth - .1f) &&
+            Math.Abs(font.MeasureTextWidth(discretionary) - font.MeasureTextWidth("cooperate")) < .01f,
+            "Only chosen, fitting soft hyphens have an advance.");
+        var hidden = font.GetTextHitMap(discretionary);
+        Check(Math.Abs(hidden.CaretX(2) - hidden.CaretX(3)) < .01f, "An unused soft hyphen has two coincident caret stops.");
+        var hyphenDoc = new UiMarkdownDocument(discretionary);
+        var hyphenFlow = new UiMarkdownLayout(hyphenDoc, new UiMarkdownStyle { Font = font }, hyphenatedWidth + .01f, _ => null);
+        Check(hyphenFlow.Runs[0].ShapedText == "co-" && hyphenDoc.PlainText == discretionary,
+            "Markdown draws the selected hyphen and keeps original clipboard text.");
         string mixedTabs = "אב\tABC\tג";
         Check(Math.Abs(font.GetTextHitMap(mixedTabs).Cells.Max(c => c.Right) - font.LayoutText(mixedTabs).Width) < .01f,
             "RTL tab positions use the same visual line origin during measuring and shaping.");
@@ -93,16 +108,20 @@ internal static class TextLayoutTests
         Check(!ReferenceEquals(fixedWidth, label.BuildLayout(320)), "Rescaling a shared font must invalidate label layout.");
         font.ScaleX /= 2;
         var pixels = (MemoryImage)surface;
-        int[] DrawAlpha(string marked, bool wrapped = true)
+        int[] DrawAlpha(string marked, bool wrapped = true, int lineWidth = 150)
         {
             g.Clear(Color.Transparent);
             g.SetColor(Color.White);
             int measured = 0, last = 0, count = 0;
-            if (wrapped) g.WriteWordWrapped(new(0, 0, 150, 80), marked, -1, -1, ref measured, -1, ref last, ref count, true);
+            if (wrapped) g.WriteWordWrapped(new(0, 0, lineWidth, 80), marked, -1, -1, ref measured, -1, ref last, ref count, true);
             else g.DrawStringColor(marked, 0, font.GetAscent() - font.GetAscentPadding());
             return pixels.Bits.Select(pixel => (int)((uint)pixel >> 24)).ToArray();
         }
         int[] joined = DrawAlpha("بب");
+        int firstRowPixels = pixels.Width * font.GetHeight();
+        Check(DrawAlpha(discretionary, lineWidth: (int)Math.Ceiling(hyphenatedWidth)).Take(firstRowPixels)
+            .SequenceEqual(DrawAlpha("co-", false).Take(firstRowPixels)) &&
+            DrawAlpha(discretionary).SequenceEqual(DrawAlpha("cooperate")), "Discretionary hyphen pixels in wrapped and unbroken text.");
         Check(DrawAlpha("\t").All(a => a == 0) && DrawAlpha("i\tB").SequenceEqual(DrawAlpha("i\tB", false)),
             "Tabs advance without painting ink in direct and wrapped drawing.");
         Check(joined.Any(a => a > 0) && joined.SequenceEqual(DrawAlpha("ب^FF0000^ب")) && joined.SequenceEqual(DrawAlpha("ب^FF0000^ب", false)),

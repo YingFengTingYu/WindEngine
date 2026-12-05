@@ -45,7 +45,7 @@
             "Backend": "d3d11",
             "Format": "dxbc",
             "Target": "dxbc",
-            "Profile": "sm_5_0",
+            "Profile": "sm_4_0",
             "CodeKind": "Binary"
         },
         {
@@ -92,9 +92,19 @@
             "Backend": "webgl",
             "Format": "glsl-es",
             "Compiler": "slang-hlslcc",
+            "Profile": "essl_100",
+            "CompileProfile": "sm_5_0",
+            "CodeKind": "Source",
+            "MaximumApiVersion": 199
+        },
+        {
+            "Backend": "webgl",
+            "Format": "glsl-es",
+            "Compiler": "slang-hlslcc",
             "Profile": "essl_300",
             "CompileProfile": "sm_5_0",
-            "CodeKind": "Source"
+            "CodeKind": "Source",
+            "MinimumApiVersion": 200
         },
         {
             "Backend": "metal",

@@ -11,7 +11,7 @@ namespace WindEngine.Build.Shaders
             using JsonDocument json = JsonDocument.Parse(reflection.Json);
             List<WindFxShaderParameter> result = [];
             HashSet<int> bufferBindings = [];
-            bool hasTexture = false;
+            HashSet<int> textureBindings = [];
             foreach (JsonElement parameter in json.RootElement.GetProperty("parameters").EnumerateArray())
             {
                 string name = parameter.GetProperty("name").GetString()!;
@@ -29,16 +29,15 @@ namespace WindEngine.Build.Shaders
                 }
 
                 string? kind = type.GetProperty("kind").GetString();
-                if (kind == "resource" && type.GetProperty("baseShape").GetString() == "texture2D" && type.TryGetProperty("combined", out JsonElement combined) && combined.GetBoolean() && index == 0 && !hasTexture)
+                if (kind == "resource" && type.GetProperty("baseShape").GetString() == "texture2D" && type.TryGetProperty("combined", out JsonElement combined) && combined.GetBoolean() && index is >= 0 and < 16 && textureBindings.Add(index))
                 {
-                    hasTexture = true;
-                    result.Add(new WindFxShaderParameter { Name = name, Type = WindFxParameterType.Texture, Binding = 0 });
+                    result.Add(new WindFxShaderParameter { Name = name, Type = WindFxParameterType.Texture, Binding = index });
                     continue;
                 }
 
                 if (kind != "constantBuffer" || index != 1 || !bufferBindings.Add(index))
                 {
-                    throw new InvalidDataException($"deko3d parameter '{name}' requires one combined sampler2D at binding 0 or one cbuffer at binding 1.");
+                    throw new InvalidDataException($"deko3d parameter '{name}' requires a combined sampler2D in slots 0–15 or a cbuffer at binding 1.");
                 }
 
                 JsonElement element = type.GetProperty("elementType");

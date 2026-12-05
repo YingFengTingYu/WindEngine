@@ -128,6 +128,15 @@ namespace WindEngine
         private readonly Dictionary<string, ParameterBinding> bindings = new(StringComparer.Ordinal);
         private readonly Dictionary<string, float[]> values = new(StringComparer.Ordinal);
         private readonly float[] constants;
+        internal Dictionary<string, Image> Textures { get; private set; }
+        internal void SetTexture(string name, Image image)
+        {
+            if (Textures != null && Textures.TryGetValue(name, out Image previous) && ReferenceEquals(previous, image)) return;
+            Dictionary<string, Image> next = Textures == null ? new(StringComparer.Ordinal) : new(Textures, StringComparer.Ordinal);
+            if (image == null) next.Remove(name);
+            else next[name] = image;
+            Textures = next.Count == 0 ? null : next;
+        }
         internal RenderEffectParameterBlock(IReadOnlyList<WindFxParameter> definitions)
         {
             int offset = 0;
@@ -203,6 +212,7 @@ namespace WindEngine
         public abstract RenderDevice Device { get; }
         public abstract RenderEffectDefinition Definition { get; }
 
+        public virtual void SetTexture(string parameterName, Image image) => throw new NotSupportedException("This effect cannot bind textures.");
         public abstract void SetParameter(string parameterName, ReadOnlySpan<float> values);
         public void SetFloat(string parameterName, float value)
         {
@@ -398,9 +408,38 @@ namespace WindEngine
         internal virtual bool UsesVertexShader => VertexShader != null;
         internal virtual bool UsesPixelShader => PixelShader != null;
         public abstract bool IsValid { get; }
+        private bool texturesInitialized;
+        private Dictionary<string, Image> textureParameters;
+        internal IReadOnlyDictionary<string, Image> NamedTextures => textureParameters;
+        internal Image[] TextureSlots { get; private set; } = [];
+        private void UpdateTextures(RenderEffectParameterBlock parameters)
+        {
+            if (texturesInitialized && ReferenceEquals(textureParameters, parameters.Textures)) return;
+            Image[] slots = [];
+            if (PixelShader != null)
+            {
+                foreach (WindFxShaderParameter binding in PixelShader.Parameters)
+                {
+                    if (binding.Type != WindFxParameterType.Texture) continue;
+                    if (binding.Binding < 0 || binding.Binding >= (PixelShader.Backend == "webgpu" ? 32 : 16) || binding.Space != 0)
+                    {
+                        // Older effects describe their implicit draw texture without a register.
+                        if (parameters.Textures?.ContainsKey(binding.Name) == true)
+                            throw new NotSupportedException($"Texture '{binding.Name}' needs a fragment slot in space zero.");
+                        continue;
+                    }
+                    if (binding.Binding >= slots.Length) Array.Resize(ref slots, binding.Binding + 1);
+                    parameters.Textures?.TryGetValue(binding.Name, out slots[binding.Binding]);
+                }
+            }
+            texturesInitialized = true;
+            TextureSlots = slots;
+            textureParameters = parameters.Textures;
+        }
 
         internal void Begin(RenderDevice device, HRenderContext context, RenderEffectParameterBlock parameters)
         {
+            UpdateTextures(parameters);
             ParameterConstantCount = parameters.ConstantCount;
             OnBegin(device, context, parameters);
         }
@@ -409,6 +448,7 @@ namespace WindEngine
 
         internal void UpdateParameters(RenderEffectParameterBlock parameters)
         {
+            UpdateTextures(parameters);
             OnUpdateParameters(parameters);
         }
 
@@ -473,6 +513,19 @@ namespace WindEngine
 
         public override RenderDevice Device => this.device;
         public override RenderEffectDefinition Definition => this.definition;
+
+        public override void SetTexture(string parameterName, Image image)
+        {
+            ThrowIfDisposed();
+            ArgumentException.ThrowIfNullOrWhiteSpace(parameterName);
+            if (image != null) ObjectDisposedException.ThrowIf(image.IsDisposed, image);
+            if (!definition.WindFx.Parameters.Any(p => p.Type == WindFxParameterType.Texture && p.Name == parameterName) &&
+                !this.techniques.Any(technique => technique.Passes.Any(pass => pass.PixelShader?.Parameters.Any(
+                parameter => parameter.Type == WindFxParameterType.Texture && parameter.Name == parameterName) == true)))
+                throw new ArgumentException($"No compiled fragment texture named '{parameterName}'.", nameof(parameterName));
+            this.parameters.SetTexture(parameterName, image);
+            this.activePass?.UpdateParameters(this.parameters);
+        }
 
         public override void SetParameter(string parameterName, ReadOnlySpan<float> values)
         {

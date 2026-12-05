@@ -356,7 +356,7 @@ namespace WindEngine
             SetAsCurrentContext();
             FRect aRect = new(x + this.TransX, y + this.TransY, width, height);
             FRect aDestRect = PrepareRectsForClipping(aRect, this.ClippingRectangle);
-            this.RenderDevice?.ClearRect(aDestRect);
+            ClearTargets(default, aDestRect);
         }
 
         public void ClearRect(Rect rect)
@@ -1452,7 +1452,30 @@ namespace WindEngine
         public void Clear(Color color)
         {
             SetAsCurrentContext();
-            this.RenderDevice?.Clear(color);
+            ClearTargets(color, null);
+        }
+
+        private void ClearTargets(Color color, FRect? area)
+        {
+            var device = this.RenderDevice;
+            if (device == null) return;
+            var context = device.GetCurrentContext();
+            if (context.TargetCount == 1)
+            {
+                if (area.HasValue) device.ClearRect(area.Value);
+                else device.Clear(color);
+                return;
+            }
+            try
+            {
+                for (int i = 0; i < context.TargetCount; i++)
+                {
+                    device.SetCurrentContext(new HRenderContext(context.GetTarget(i)));
+                    if (area.HasValue) device.ClearRect(area.Value);
+                    else device.Clear(color);
+                }
+            }
+            finally { device.SetCurrentContext(context); }
         }
 
         public Graphics3D Get3D()

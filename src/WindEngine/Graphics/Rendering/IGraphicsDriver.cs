@@ -67,6 +67,7 @@ namespace WindEngine
 
         DeviceImage CreateImage(int width, int height);
         DeviceImage CreateImage(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format);
+        int MaxColorTargets => 1;
         DeviceImage CreateRenderTarget(int width, int height);
         Image CreateImage(Image parent, int s, int t, int width, int height);
         DeviceImage CreateImageFromNativeTexture(object nativeTexture, int s, int t, int width, int height);

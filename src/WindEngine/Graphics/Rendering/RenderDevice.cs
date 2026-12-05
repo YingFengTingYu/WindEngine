@@ -5,13 +5,49 @@ using System.Runtime.InteropServices;
 
 namespace WindEngine
 {
+    [InlineArray(8)]
+    internal struct ColorTargetIds { private int first; }
+    [InlineArray(32)]
+    internal struct ShaderTextureIds { private int first; }
+
     public readonly struct HRenderContext : IEquatable<HRenderContext>
     {
-        public static HRenderContext Screen { get; } = new(null);
+        public static HRenderContext Screen { get; } = new((Image)null);
 
         public HRenderContext(Image image)
         {
             Image = image;
+        }
+
+        private readonly Image[] attachments;
+        internal HRenderContext(Image[] targets)
+        {
+            Image = targets[0];
+            attachments = targets;
+        }
+
+        public int TargetCount => attachments?.Length ?? 1;
+        public Image GetTarget(int slot) => attachments != null ? attachments[slot] :
+            slot == 0 ? Image : throw new ArgumentOutOfRangeException(nameof(slot));
+
+        public bool ContainsTarget(Image candidate)
+        {
+            if (candidate == null) return false;
+            Image source = candidate.GetRenderSource();
+            if (source is DeviceImage device && ContainsNativeTarget(device.NativeImageData)) return true;
+            for (int i = 0; i < TargetCount; i++)
+            {
+                if (ReferenceEquals(source, GetTarget(i)?.GetRenderSource())) return true;
+            }
+            return false;
+        }
+
+        internal bool ContainsNativeTarget(object resource)
+        {
+            if (resource == null) return false;
+            for (int i = 0; i < TargetCount; i++)
+                if (GetTarget(i)?.GetRenderSource() is DeviceImage attachment && ReferenceEquals(attachment.NativeImageData, resource)) return true;
+            return false;
         }
 
         public Image Image { get; }
@@ -19,7 +55,7 @@ namespace WindEngine
 
         public bool Equals(HRenderContext other)
         {
-            return ReferenceEquals(Image, other.Image);
+            return ReferenceEquals(Image, other.Image) && ReferenceEquals(attachments, other.attachments);
         }
 
         public override bool Equals(object obj)
@@ -29,7 +65,7 @@ namespace WindEngine
 
         public override int GetHashCode()
         {
-            return Image == null ? 0 : Image.GetHashCode();
+            return HashCode.Combine(Image, attachments);
         }
 
         public static bool operator ==(HRenderContext left, HRenderContext right)

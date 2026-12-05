@@ -43,6 +43,33 @@ namespace WindEngine
             return Graphics.GetNew(this, target);
         }
 
+        /// <summary>Creates a drawing surface with simultaneous color outputs in shader target order.</summary>
+        public Graphics CreateGraphics(Image first, Image second, params Image[] additional)
+        {
+            ObjectDisposedException.ThrowIf(this.disposed, this);
+            ArgumentNullException.ThrowIfNull(additional);
+            if (additional.Length + 2 > GraphicsDriver.MaxColorTargets)
+                throw new NotSupportedException($"The device supports {GraphicsDriver.MaxColorTargets} simultaneous color targets.");
+            Image[] targets = [first, second, .. additional];
+            for (int i = 0; i < targets.Length; i++)
+            {
+                Image target = targets[i] ?? throw new ArgumentNullException(nameof(additional));
+                ObjectDisposedException.ThrowIf(target.IsDisposed, target);
+                if (target is not DeviceImage device || !ReferenceEquals(device.GraphicsDriver, GraphicsDriver) || target.S != 0 || target.T != 0 ||
+                    target.GetWidth() * target.InvScale != target.TextureWidth || target.GetHeight() * target.InvScale != target.TextureHeight ||
+                    !ReferenceEquals(target.GetRenderSource(), target) || target.GetWidth() != first.GetWidth() || target.GetHeight() != first.GetHeight())
+                    throw new ArgumentException("Render attachments must be full images of identical dimensions.");
+                for (int j = 0; j < i; j++)
+                    if (ReferenceEquals(target, targets[j]) || (target is DeviceImage a && targets[j] is DeviceImage b &&
+                        a.NativeImageData != null && ReferenceEquals(a.NativeImageData, b.NativeImageData)))
+                        throw new ArgumentException("Duplicate render attachment.");
+            }
+            Graphics surface = CreateGraphics(first);
+            surface.RenderContext = new HRenderContext(targets);
+            if (surface.Graphics3D != null) surface.Graphics3D.RenderContext = surface.RenderContext;
+            return surface;
+        }
+
         public void MarkTransformStackChanged() => TransformStackVersion++;
         public void EndDrawImageTransformed(Graphics graphics, bool startSpriteBatch) => GraphicsDriver.EndDrawImageTransformed(graphics, startSpriteBatch);
         public void Dispose()

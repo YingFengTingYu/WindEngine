@@ -34,6 +34,8 @@ namespace WindEngine.Build
                 ];
                 if (shader == "Mesh")
                     stages.Add(("vs", "VSSkinned", "SkinnedVertexShader"));
+                if (shader == "Mesh")
+                    stages.Add(("vs", "VSInstanced", "InstancedVertexShader"));
                 foreach ((string stage, string entry, string name) in stages)
                 {
                     ShaderFlags flags = ShaderFlags.OptimizationLevel3 | ShaderFlags.PackMatrixRowMajor;
@@ -56,9 +58,13 @@ namespace WindEngine.Build
                 File.WriteAllBytes(path + ".spv", bytes);
             }
 
+            byte[] instances = SlangCompiler.Compile(File.ReadAllText(Path.Combine(vulkan, "Mesh.vert.slang")),
+                ["-lang", "slang", "-entry", "instancedMain", "-stage", "vertex", "-target", "spirv", "-profile", "glsl_450", "-O3"]);
+            File.WriteAllBytes(Path.Combine(vulkan, "InstancedMesh.vert.spv"), instances);
+
             string metal = Path.Combine(repository, "src/graphics/WindEngine.Metal/Shaders");
             string meshSource = File.ReadAllText(Path.Combine(repository, "src/graphics/WindEngine.Direct3D11/Shaders/Mesh.hlsl"));
-            foreach (var (stage, entry, file) in new[] { ("vertex", "VSMain", "Mesh.vert.metal"), ("fragment", "PSMain", "Mesh.frag.metal"), ("vertex", "VSSkinned", "Mesh.skin.metal") })
+            foreach (var (stage, entry, file) in new[] { ("vertex", "VSMain", "Mesh.vert.metal"), ("fragment", "PSMain", "Mesh.frag.metal"), ("vertex", "VSSkinned", "Mesh.skin.metal"), ("vertex", "VSInstanced", "Mesh.instance.metal") })
             {
                 byte[] shader = SlangCompiler.Compile(meshSource, ["-lang", "hlsl", "-entry", entry, "-stage", stage, "-target", "metal", "-line-directive-mode", "none", "-O3"]);
                 File.WriteAllText(Path.Combine(metal, file), Encoding.UTF8.GetString(shader).TrimEnd() + "\n");

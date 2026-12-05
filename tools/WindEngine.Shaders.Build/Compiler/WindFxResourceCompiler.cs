@@ -367,7 +367,15 @@ namespace WindEngine.Build.Shaders
 
             if (profile.Equals("essl_100", StringComparison.OrdinalIgnoreCase))
             {
-                source = source.Replace("gl_FragData[0]", "gl_FragColor", StringComparison.Ordinal);
+                if (Regex.IsMatch(source, @"\bgl_FragData\s*\[\s*[1-9]", RegexOptions.CultureInvariant))
+                {
+                    if (!source.Contains("#extension GL_EXT_draw_buffers", StringComparison.Ordinal))
+                    {
+                        int versionEnd = source.StartsWith("#version", StringComparison.Ordinal) ? source.IndexOf('\n') + 1 : 0;
+                        source = source.Insert(versionEnd, "#extension GL_EXT_draw_buffers : require\n");
+                    }
+                }
+                else source = source.Replace("gl_FragData[0]", "gl_FragColor", StringComparison.Ordinal);
             }
 
             return Encoding.UTF8.GetBytes(source);
@@ -399,7 +407,10 @@ namespace WindEngine.Build.Shaders
                         continue;
                     }
 
+                    // Global reflection describes register assignments. Only per-entry reflection has a used bit.
                     SlangBinding? binding = parameter.Bindings?.FirstOrDefault(value => value.Used);
+                    if (binding == null && type is WindFxParameterType.Texture or WindFxParameterType.Sampler)
+                        binding = parameter.Bindings?.FirstOrDefault();
                     result.Add(new WindFxShaderParameter { Name = parameter.Name ?? string.Empty, Semantic = parameter.SemanticName ?? string.Empty, Type = type, Binding = binding == null ? -1 : checked((int)binding.Index), Space = binding == null ? 0 : checked((int)binding.Space), Offset = binding == null ? -1 : checked((int)binding.Offset), Size = binding == null ? 0 : checked((int)binding.Size) });
                 }
             }

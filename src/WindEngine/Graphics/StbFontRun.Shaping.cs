@@ -225,12 +225,14 @@ internal sealed partial class StbFontRun
                 previous = glyph;
             }
             int segmentCellStart = cells.Count;
+            bool hasLigatureCells = false;
             foreach (var (range, extent) in extents)
             {
                 string source = line[(range.Start - offset)..(range.End - offset)];
                 int[] starts = UnicodeBreaks.Starts(source);
                 bool hasSoftHyphen = source.Contains('\u00ad');
                 if (hasSoftHyphen) starts = starts.Where(i => source[i] != '\u00ad').ToArray();
+                hasLigatureCells |= starts.Length > 1;
                 var ligature = ligatures[range];
                 float[] stops = starts.Length > 1 ? tables.CaretStops(ligature.Id, starts.Length - 1, origins[ligature] + ligature.X * scale,
                     scale, pixels / StbFontData.Resolution, extent.Left, extent.Right) : null;
@@ -244,6 +246,7 @@ internal sealed partial class StbFontRun
                         stops?[visual] ?? extent.Left + unit * visual, stops?[visual + 1] ?? extent.Left + unit * (visual + 1), rtl));
                 }
             }
+            if (hasLigatureCells && extents.Count > 1) MergeLigatureCells(cells, segmentCellStart);
             var shifts = advanceReduction == 0 ? null : AdjustAdvances(cells, segmentCellStart, advanceReduction, ref pen);
             foreach (var glyph in glyphs)
             {
@@ -276,12 +279,29 @@ internal sealed partial class StbFontRun
         return pen;
     }
 
+    private static void MergeLigatureCells(List<TextCell> cells, int start)
+    {
+        // A mark can retain its original source range after its base joins a ligature.
+        // Keep the advancing cell for that grapheme, including its GDEF caret position.
+        var indices = new Dictionary<int, int>();
+        int write = start;
+        for (int i = start; i < cells.Count; i++)
+        {
+            var cell = cells[i];
+            if (indices.TryAdd(cell.Start, write)) cells[write++] = cell;
+            else
+            {
+                int index = indices[cell.Start];
+                var existing = cells[index];
+                if (cell.Right - cell.Left > existing.Right - existing.Left) cells[index] = cell;
+            }
+        }
+        cells.RemoveRange(write, cells.Count - write);
+    }
+
     private static Dictionary<int, float> AdjustAdvances(List<TextCell> cells, int start, float reduction, ref float pen)
     {
-        // Substitutions can associate more than one glyph range with the same grapheme.
-        // Charge its UTF-16 units once, in visual order, retaining the glyph outlines.
-        var visual = cells.Skip(start).GroupBy(c => c.Start)
-            .Select(group => group.MaxBy(c => c.Right - c.Left)).OrderBy(c => c.Left).ToArray();
+        var visual = cells.Skip(start).OrderBy(c => c.Left).ToArray();
         cells.RemoveRange(start, cells.Count - start);
         var shifts = new Dictionary<int, float>(visual.Length);
         float shift = 0;

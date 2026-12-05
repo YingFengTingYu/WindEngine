@@ -294,6 +294,17 @@ internal static class FontShapingTests
         if (!ids.SequenceEqual(new[] { arabic.FindGlyph(0xfe90), arabic.FindGlyph(0xfe91) }))
             throw new Exception("Arabic contextual forms or visual order are incorrect: " + string.Join(',', ids));
         var lamAlef = run.Shape("لا", 0, true);
+        foreach (string text in new[] { "لَا", "لَّا" })
+        foreach (float reduction in new[] { 0f, .5f })
+        {
+            var shaped = run.Shape(text, 0, true, advanceReduction: reduction);
+            var hit = new TextHitMap(shaped.Cells);
+            int middle = text.Length - 1;
+            if (hit.Cells.Count != 2 || Math.Abs(hit.CaretX(0) - shaped.Width) > .001f || hit.CaretX(text.Length) != 0 ||
+                hit.HitTest(shaped.Width - .01f) != 0 || hit.MoveCaret(new(0), -1).Offset != middle ||
+                hit.MoveCaret(new(middle), -1).Offset != text.Length || hit.Selection(0, middle).Count() != 1)
+                throw new Exception($"Invalid caret or selection for marked Arabic ligature {text}.");
+        }
         if (lamAlef.Count != 1) throw new Exception("Lam-alef ligature.");
         int ligatureId = data.GetMetrics(lamAlef.Glyphs[0].GlyphIndex).GlyphId;
         var list = arabic.Tables["GDEF"].Offset(8);

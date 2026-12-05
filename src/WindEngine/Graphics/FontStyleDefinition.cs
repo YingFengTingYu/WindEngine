@@ -98,6 +98,34 @@ namespace WindEngine
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed class FontStyleDefinition : FontLayerDefinition
     {
+        [JsonPropertyName("family")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public FontFamilyMember[]? Family { get; set; }
+
+        internal FontStyleDefinition SelectFace(FontFaceRequest request)
+        {
+            request.Validate();
+            if (Family == null) return this;
+            ValidateFamily();
+            var selected = (FontStyleDefinition)MemberwiseClone();
+            selected.Font = Family.MinBy(face => face.Rank(request))!.Resource;
+            selected.Family = null;
+            return selected;
+        }
+
+        private void ValidateFamily()
+        {
+            if (Family == null) return;
+            if (Family.Length == 0 || Font != null || Sources != null)
+                throw new InvalidDataException("font_style.family requires faces and cannot be combined with font or sources.");
+            foreach (var face in Family)
+            {
+                if (face == null || face.Weight is < 1 or > 1000 || !float.IsFinite(face.Width) || face.Width <= 0)
+                    throw new InvalidDataException("Invalid family face attributes.");
+                FontSourceDefinition.ValidateResource(face.Resource);
+            }
+        }
+
         [JsonPropertyName("version")]
         public int Version { get; set; } = 1;
 
@@ -119,6 +147,7 @@ namespace WindEngine
                 throw new InvalidDataException($"font_style.version: unsupported version {Version}.");
             }
 
+            ValidateFamily();
             Validate(this, "font_style");
             ValidateNumber(defaultSize, 1f, 256f, "size");
             if (LineSpacingOffset < -256 || LineSpacingOffset > 256)
@@ -283,7 +312,7 @@ namespace WindEngine
 
         public IEnumerable<string> GetResourceIds()
         {
-            return Resolve(Size ?? 16).SelectMany(layer => layer.Sources != null ? layer.Sources.Select(source => source.Resource) : new[] { layer.Font }.Concat(layer.Fallback).Where(id => id != null)!).Distinct(StringComparer.Ordinal)!;
+            return Resolve(Size ?? 16).SelectMany(layer => layer.Sources != null ? layer.Sources.Select(source => source.Resource) : new[] { layer.Font }.Concat(layer.Fallback).Where(id => id != null)!).Concat(Family?.Select(face => face.Resource) ?? []).Distinct(StringComparer.Ordinal)!;
         }
     }
 

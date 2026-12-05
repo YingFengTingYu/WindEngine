@@ -2,6 +2,14 @@ using WindEngine;
 
 internal static class FontShapingTests
 {
+    public static void Family()
+    {
+        var family = FontStyleDefinition.Parse("""{"family":[{"resource":"Regular"},{"resource":"Medium","weight":500},{"resource":"Bold","weight":700},{"resource":"Italic","italic":true},{"resource":"Narrow","width":75}]}""");
+        if (family.SelectFace(new(450)).Font != "Medium" || family.SelectFace(new(700)).Font != "Bold" ||
+            family.SelectFace(new(400, 90)).Font != "Narrow" || family.SelectFace(new(400, 100, true)).Font != "Italic" ||
+            family.GetResourceIds().Count() != 5 || family.Font != null) throw new Exception("Font family resolution.");
+    }
+
     public static void Shape()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

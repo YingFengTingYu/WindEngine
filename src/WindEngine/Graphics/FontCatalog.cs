@@ -51,9 +51,19 @@ namespace WindEngine
 
         public TrueTypeFont Create(ResourceRef<FontStyle> resource, float defaultSize = 16, string culture = null)
         {
+            return Create(resource, new FontFaceRequest(), defaultSize, culture);
+        }
+
+        public TrueTypeFont Create(ResourceRef<FontStyle> resource, FontFaceRequest request, float defaultSize = 16, string culture = null)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            request.Validate();
             ValidateReference(resource);
             ResourceLease<FontStyle> lease = resource.Load();
-            return CreateCustom(lease, lease.Value.Definition, id => id == null ? null : lease.Value.Fonts[id], defaultSize, 0, culture);
+            FontStyleDefinition selected;
+            try { selected = lease.Value.Definition.SelectFace(request); }
+            catch { lease.Dispose(); throw; }
+            return CreateCustom(lease, selected, id => lease.Value.Fonts[id], defaultSize, 0, culture);
         }
 
         private void ValidateReference<T>(ResourceRef<T> resource)

@@ -17,6 +17,7 @@ namespace WindEngine
         private readonly Dictionary<int, int> codepoints = new(128);
         private readonly Dictionary<(string, int, bool?), StbTextLayout> layouts = new(32);
         internal string Language { get; }
+        internal FontFeatureSettings Features { get; }
         internal FontFallbackChain Fallbacks { get; }
         private readonly int primaryCount;
         public float Pixels { get; }
@@ -49,8 +50,9 @@ namespace WindEngine
             this.verticalLayouts.Clear();
         }
 
-        public StbFontRun(StbFontData data, StbFontFace[] faces, float pixels, float spacing, bool legacy, float[] sourceScales, string language, FontFallbackChain fallbacks)
+        public StbFontRun(StbFontData data, StbFontFace[] faces, float pixels, float spacing, bool legacy, float[] sourceScales, string language, FontFallbackChain fallbacks, FontFeatureSettings features)
         {
+            Features = features;
             Language = language;
             this.data = data;
             primaryCount = faces.Length;

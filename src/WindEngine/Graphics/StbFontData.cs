@@ -593,20 +593,20 @@ namespace WindEngine
             }
         }
 
-        public StbFontRun GetRun(ReadOnlySpan<StbFontFace> runFaces, float pixels, float spacing, bool legacy, ReadOnlySpan<float> sourceScales = default, string language = null, FontFallbackChain fallbacks = null)
+        public StbFontRun GetRun(ReadOnlySpan<StbFontFace> runFaces, float pixels, float spacing, bool legacy, ReadOnlySpan<float> sourceScales = default, string language = null, FontFallbackChain fallbacks = null, FontFeatureSettings features = null)
         {
             lock (SyncRoot)
             {
                 ObjectDisposedException.ThrowIf(this.disposed, this);
                 foreach (StbFontRun run in this.runs)
                 {
-                    if (run.Language == language && run.Fallbacks == fallbacks && run.Matches(runFaces, pixels, spacing, legacy, sourceScales))
+                    if (run.Language == language && run.Fallbacks == fallbacks && FontFeatureSettings.Match(run.Features, features) && run.Matches(runFaces, pixels, spacing, legacy, sourceScales))
                     {
                         return run;
                     }
                 }
 
-                StbFontRun created = new(this, runFaces.ToArray(), pixels, spacing, legacy, sourceScales.ToArray(), language, fallbacks);
+                StbFontRun created = new(this, runFaces.ToArray(), pixels, spacing, legacy, sourceScales.ToArray(), language, fallbacks, features);
                 this.runs.Add(created);
                 return created;
             }

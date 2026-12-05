@@ -157,7 +157,7 @@ internal sealed partial class StbFontRun
             else ApplySubstitution(glyphs, tables, script, Language);
             if (vertical)
             {
-                var substitutions = new OpenTypeShaper(tables, script, Language, false, glyphs);
+                var substitutions = new OpenTypeShaper(tables, script, Language, false, glyphs, Features);
                 if (!substitutions.Apply("vrt2")) substitutions.Apply("vert");
             }
             glyphs.RemoveAll(g => DefaultIgnorable(g.Scalar) && (g.Id == 0 || g.Id == face.FindGlyph(g.Scalar)));
@@ -166,9 +166,11 @@ internal sealed partial class StbFontRun
             var classes = gdef.Empty ? default : gdef.Offset(4);
             foreach (var glyph in glyphs)
                 glyph.Advance = classes.Class(glyph.Id) == 3 ? 0 : tables.Advance(glyph.Id);
-            var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs);
+            var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs, Features);
             bool kerned = positioning.Apply("kern");
+            bool legacyKerning = !kerned && Features?.Value("kern") != false;
             foreach (string feature in PositioningFeatures) positioning.Apply(feature);
+            positioning.ApplyRequested();
             float pixels = Pixels * GetSourceScale(segment.Face);
             float scale = pixels / (tables["head"].U16(18) * StbFontData.Resolution);
             bool rtl = (segment.Level & 1) != 0;
@@ -181,7 +183,7 @@ internal sealed partial class StbFontRun
             ShapedGlyph previous = null;
             foreach (var glyph in glyphs)
             {
-                if (!kerned && previous != null) pen += face.GetKerning(previous.Id, glyph.Id, scale);
+                if (legacyKerning && previous != null) pen += face.GetKerning(previous.Id, glyph.Id, scale);
                 if (previous != null && previous.Start != glyph.Start) pen += Spacing;
                 origins[glyph] = pen;
                 float right = pen + glyph.Advance * scale;
@@ -227,9 +229,9 @@ internal sealed partial class StbFontRun
     private static readonly string[] IndicFeatures = ["nukt", "akhn", "rphf", "rkrf", "pref", "blwf", "half", "abvf", "pstf", "vatu", "cjct"];
     private static readonly string[] IndicForms = ["pres", "abvs", "blws", "psts", "haln"];
 
-    private static void ApplySubstitution(List<ShapedGlyph> glyphs, OpenTypeTables tables, string script, string language)
+    private void ApplySubstitution(List<ShapedGlyph> glyphs, OpenTypeTables tables, string script, string language)
     {
-        var gsub = new OpenTypeShaper(tables, script, language, false, glyphs);
+        var gsub = new OpenTypeShaper(tables, script, language, false, glyphs, Features);
         gsub.Apply("locl");
         gsub.Apply("ccmp");
         if (script == "arab")
@@ -261,5 +263,6 @@ internal sealed partial class StbFontRun
             foreach (string feature in IndicForms) gsub.Apply(feature);
         }
         foreach (string feature in CommonFeatures) gsub.Apply(feature);
+        gsub.ApplyRequested();
     }
 }

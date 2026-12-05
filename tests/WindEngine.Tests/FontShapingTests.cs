@@ -169,6 +169,32 @@ internal static class FontShapingTests
             g.SetFont(selected); g.SetColor(color); g.DrawString(text, 6, 64);
             return surface.Bits.ToArray();
         }
+        var switches = new Dictionary<string, bool> { ["pnum"] = true, ["ss01"] = true, ["liga"] = false };
+        using var styled = app.Fonts.Create(reference, new FontFaceRequest { Features = switches }, 48);
+        switches.Clear();
+        using var tabular = app.Fonts.Create(reference, new FontFaceRequest { Features = new Dictionary<string, bool> { ["tnum"] = true } }, 48);
+        if (Math.Abs(tabular.MeasureTextWidth("11") - tabular.MeasureTextWidth("88")) > .01f ||
+            Math.Abs(styled.MeasureTextWidth("11") - styled.MeasureTextWidth("88")) < 1 ||
+            styled.CharWidth('1') != (int)Math.Ceiling(styled.MeasureTextWidth("1")))
+            throw new Exception("Requested digit features must agree across string and single-character measurements.");
+        if (Sample(regular, "g", Color.White).SequenceEqual(Sample(styled, "g", Color.White)) ||
+            Sample(regular, "fi", Color.White).SequenceEqual(Sample(styled, "fi", Color.White)))
+            throw new Exception("ss01 or liga did not change the rendered Roboto glyphs.");
+        using var shared = new StbFontData(app.Render);
+        var featureStyle = FontStyleDefinition.Parse("""{"font":"Roboto","features":{"pnum":true,"ss01":true}}""");
+        using var fromStyle = new TrueTypeFont(48, 0, featureStyle, shared, _ => shared.LoadResidentFace(lease.Value.Bytes));
+        using var overridden = new TrueTypeFont(48, 0, featureStyle, shared, _ => shared.LoadResidentFace(lease.Value.Bytes),
+            features: new Dictionary<string, bool> { ["ss01"] = false });
+        using var stylePlain = new TrueTypeFont(48, 0, new FontStyleDefinition { Font = "Roboto" }, shared,
+            _ => shared.LoadResidentFace(lease.Value.Bytes));
+        if (Sample(stylePlain, "g", Color.White).SequenceEqual(Sample(fromStyle, "g", Color.White)) ||
+            !Sample(stylePlain, "g", Color.White).SequenceEqual(Sample(overridden, "g", Color.White)) ||
+            overridden.CharWidth('1') != styled.CharWidth('1'))
+            throw new Exception("Style features and per-tag overrides must remain isolated in shared layout caches.");
+        using var defaultWide = app.Fonts.Create(32, new Dictionary<string, bool> { ["fwid"] = true });
+        using var defaultPlain = app.Fonts.Create(32);
+        if (defaultWide.StringWidth("A") <= defaultPlain.StringWidth("A"))
+            throw new Exception("Default CJK font feature configuration.");
         var basePixels = Sample(paint, "A", Color.White);
         var varied = Sample(heavy, "A", Color.White);
         if (varied.Count(p => p != 0) <= basePixels.Count(p => p != 0) * 1.3)

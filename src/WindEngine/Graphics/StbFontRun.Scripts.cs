@@ -2,7 +2,7 @@ namespace WindEngine;
 
 internal sealed partial class StbFontRun
 {
-    private static void ShapeSouthAsian(List<ShapedGlyph> glyphs, StbFontFace face, string script, string language)
+    private void ShapeSouthAsian(List<ShapedGlyph> glyphs, StbFontFace face, string script, string language)
     {
         for (int i = 0; i < glyphs.Count; i++)
         {
@@ -39,7 +39,7 @@ internal sealed partial class StbFontRun
                 glyphs[end - 1].Scalar is 0x1039 or 0x09cd ||
                 (script == "mym2" && glyphs[end].Scalar is >= 0x102b and <= 0x103e))) end++;
             var syllable = glyphs.GetRange(start, end - start);
-            var shaper = new OpenTypeShaper(face.Tables, script, language, false, syllable);
+            var shaper = new OpenTypeShaper(face.Tables, script, language, false, syllable, Features);
             shaper.Apply("locl");
             shaper.Apply("ccmp");
             if (script == "mym2")
@@ -73,6 +73,7 @@ internal sealed partial class StbFontRun
             }
             foreach (string feature in IndicForms) shaper.Apply(feature);
             foreach (string feature in CommonFeatures) shaper.Apply(feature);
+            shaper.ApplyRequested();
             result.AddRange(syllable);
             start = end;
         }

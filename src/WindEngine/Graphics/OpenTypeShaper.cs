@@ -14,12 +14,15 @@ internal sealed partial class OpenTypeShaper
 {
     private readonly FontTable table, lookups, features, lang, classes, attachmentClasses, markSets;
     private readonly bool positioning;
+    private readonly FontFeatureSettings settings;
+    private HashSet<string> applied;
     private readonly List<ShapedGlyph> glyphs;
     private readonly int maxGlyphs;
     private int remaining;
 
-    internal OpenTypeShaper(OpenTypeTables font, string script, string language, bool positioning, List<ShapedGlyph> glyphs)
+    internal OpenTypeShaper(OpenTypeTables font, string script, string language, bool positioning, List<ShapedGlyph> glyphs, FontFeatureSettings settings = null)
     {
+        this.settings = settings;
         this.positioning = positioning;
         this.glyphs = glyphs;
         table = font[positioning ? "GPOS" : "GSUB"];
@@ -38,6 +41,7 @@ internal sealed partial class OpenTypeShaper
         if (selected.Empty && script is "dev2" or "bng2" or "mym2")
             selected = scripts.Record(OpenTypeTables.Tag(script switch { "dev2" => "deva", "bng2" => "beng", _ => "mymr" }));
         if (selected.Empty) selected = scripts.Record(OpenTypeTables.Tag("DFLT"));
+        if (selected.Empty && settings != null && script == "DFLT") selected = scripts.Record(OpenTypeTables.Tag("latn"));
         if (selected.Empty) return;
         if (language != null)
         {
@@ -50,9 +54,19 @@ internal sealed partial class OpenTypeShaper
         lookups = table.Offset(8);
     }
 
+    internal void ApplyRequested()
+    {
+        if (settings == null || lang.Empty) return;
+        foreach (var (tag, enabled) in settings.Entries)
+            if (enabled && tag is not ("vert" or "vrt2") && applied?.Contains(tag) != true) Apply(tag);
+    }
+
     internal bool Apply(string name)
     {
         if (lang.Empty) return false;
+        bool? requested = settings?.Value(name);
+        if (requested == false) return false;
+        if (requested == true) (applied ??= []).Add(name);
         uint tag = OpenTypeTables.Tag(name);
         bool found = false;
         for (int i = -1; i < lang.U16(4); i++)

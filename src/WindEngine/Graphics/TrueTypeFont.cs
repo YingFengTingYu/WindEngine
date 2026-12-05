@@ -9,6 +9,7 @@ namespace WindEngine
     public sealed class TrueTypeFont : Font
     {
         private readonly StbFontData data;
+        private readonly FontFeatureSettings fontFeatures;
         private readonly bool ownsData;
         private readonly FontLayer[] layers;
         private readonly StbFontSource[][] primarySources;
@@ -29,12 +30,13 @@ namespace WindEngine
         {
         }
 
-        internal TrueTypeFont(float size, int stroke, FontStyleDefinition definition, StbFontData sharedData, Func<string, StbFontFace> readFace, StbFontFace[] defaultFaces = null, Func<string, StbFontSource[]> readSourceChain = null) : this(size, stroke, definition, sharedData, false, null, readFace, defaultFaces, readSourceChain)
+        internal TrueTypeFont(float size, int stroke, FontStyleDefinition definition, StbFontData sharedData, Func<string, StbFontFace> readFace, StbFontFace[] defaultFaces = null, Func<string, StbFontSource[]> readSourceChain = null, IReadOnlyDictionary<string, bool> features = null) : this(size, stroke, definition, sharedData, false, null, readFace, defaultFaces, readSourceChain, features)
         {
         }
 
-        private TrueTypeFont(float size, int stroke, FontStyleDefinition definition, StbFontData fontData, bool ownsData, Func<string, ReadOnlyMemory<byte>> readFont, Func<string, StbFontFace> readFace, StbFontFace[] defaultFaces = null, Func<string, StbFontSource[]> readSourceChain = null)
+        private TrueTypeFont(float size, int stroke, FontStyleDefinition definition, StbFontData fontData, bool ownsData, Func<string, ReadOnlyMemory<byte>> readFont, Func<string, StbFontFace> readFace, StbFontFace[] defaultFaces = null, Func<string, StbFontSource[]> readSourceChain = null, IReadOnlyDictionary<string, bool> features = null)
         {
+            fontFeatures = FontFeatureSettings.Create(definition?.Features, features);
             this.legacy = definition == null;
             this.legacyStroke = Math.Max(stroke, 0);
             ResolvedFontLayer[] definitions = (definition ?? new FontStyleDefinition()).Resolve(size);
@@ -116,7 +118,7 @@ namespace WindEngine
                         throw new System.IO.InvalidDataException("No available font source for layer: " + style.Name);
                     }
 
-                    StbFontRun run = this.data.GetRun(faceBuffer.AsSpan(0, faceCount), style.Size * StbFontData.Resolution, style.Spacing, this.legacy, sourceScales[..faceCount]);
+                    StbFontRun run = this.data.GetRun(faceBuffer.AsSpan(0, faceCount), style.Size * StbFontData.Resolution, style.Spacing, this.legacy, sourceScales[..faceCount], features: fontFeatures);
                     this.layers[i] = new FontLayer(style, run);
                     this.enabledLayers[i] = style.Enabled;
                     if (definition?.LayoutLayer == style.Name)
@@ -192,7 +194,7 @@ namespace WindEngine
                 List<StbFontSource> sources = new(this.primarySources[index]);
                 if (sources.Count == 0) sources.Add(new(fallbacks.Get(0), 1f));
                 StbFontRun run = data.GetRun(sources.Select(s => s.Face).ToArray(), style.Size * StbFontData.Resolution,
-                    style.Spacing, legacy, sources.Select(s => s.Scale).ToArray(), language, fallbacks);
+                    style.Spacing, legacy, sources.Select(s => s.Scale).ToArray(), language, fallbacks, fontFeatures);
                 this.layers[index] = new FontLayer(style, run);
             }
 
@@ -306,6 +308,13 @@ namespace WindEngine
             }
 
             StbFontRun run = this.layers[this.layoutLayer].Run;
+            if (fontFeatures != null)
+            {
+                string value = current.ToString();
+                if (previous is not { } prior || prior.Value is '\r' or '\n' || IsIgnoredModifier(prior)) return MeasureTextWidth(value);
+                string before = prior.ToString();
+                return MeasureTextWidth(before + value) - MeasureTextWidth(before);
+            }
             int currentIndex = run.GetGlyph(current);
             int previousIndex = previous.HasValue && previous.Value.Value is not ('\r' or '\n') && !IsIgnoredModifier(previous.Value) ? run.GetGlyph(previous.Value) : -1;
             return (this.data.GetMetrics(currentIndex).Advance / StbFontData.Resolution + run.GetSpacing(previousIndex, currentIndex)) * this.ScaleX - this.CharacterOffsetMagic * current.Utf16SequenceLength;
@@ -353,6 +362,7 @@ namespace WindEngine
                 return 0f;
             }
 
+            if (fontFeatures != null) return MeasureTextWidth(rune.ToString());
             int index = this.layers[this.layoutLayer].Run.GetGlyph(rune);
             return Math.Max(0f, this.data.GetMetrics(index).Advance / StbFontData.Resolution * this.ScaleX - this.CharacterOffsetMagic * rune.Utf16SequenceLength);
         }

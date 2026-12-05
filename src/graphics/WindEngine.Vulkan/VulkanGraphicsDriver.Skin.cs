@@ -71,16 +71,20 @@ public unsafe sealed partial class VulkanGraphicsDriver
         }
     }
 
-    private ulong GetSkinnedPipeline(ref MeshPass pass)
+    private ulong GetMeshVariant(ref MeshPass pass, bool skinned, bool instanced, bool blended)
     {
-        if (pass.SkinPipeline != 0) return pass.SkinPipeline;
+        int variant = instanced ? 2 : skinned ? 1 : 0;
+        if (blended && pass.Blended == null) pass = pass with { Blended = new ulong[3] };
+        ulong existing = blended ? pass.Blended[variant] : instanced ? pass.InstancePipeline : skinned ? pass.SkinPipeline : pass.Pipeline;
+        if (existing != 0) return existing;
         ulong vertex = 0, fragment = 0;
         try
         {
-            vertex = CreateShaderModule(ReadShaderResource("SkinnedMesh.vert.spv"));
+            vertex = CreateShaderModule(ReadShaderResource(instanced ? "InstancedMesh.vert.spv" : skinned ? "SkinnedMesh.vert.spv" : "Mesh.vert.spv"));
             fragment = CreateShaderModule(ReadShaderResource("Mesh.frag.spv"));
-            ulong pipeline = CreateGraphicsPipeline(pass.Pass, vertex, fragment, VkPrimitiveTopology.TriangleList, mesh: true, skinned: true);
-            pass = pass with { SkinPipeline = pipeline };
+            ulong pipeline = CreateGraphicsPipeline(pass.Pass, vertex, fragment, VkPrimitiveTopology.TriangleList, mesh: true, skinned: skinned, effectLayout: skinned || instanced ? skinPipelineLayout : meshPipelineLayout, blendedMesh: blended);
+            if (blended) pass.Blended[variant] = pipeline;
+            else pass = instanced ? pass with { InstancePipeline = pipeline } : pass with { SkinPipeline = pipeline };
             return pipeline;
         }
         finally

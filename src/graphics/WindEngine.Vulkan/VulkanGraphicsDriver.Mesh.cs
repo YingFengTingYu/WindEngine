@@ -117,6 +117,16 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
     public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
         => DrawMeshCore(mesh, default, worldViewProjection, texture, tint, alphaCutoff);
 
+    public int MaxInstancesPerDraw => MaxSkinJoints;
+    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    {
+        while (!worlds.IsEmpty)
+        {
+            int count = Math.Min(worlds.Length, MaxInstancesPerDraw);
+            DrawMeshCore(mesh, default, viewProjection, texture, tint, alphaCutoff, worlds[..count]);
+            worlds = worlds[count..];
+        }
+    }
     public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection,
         Image texture, Vector4 tint, float alphaCutoff = 0f)
     {
@@ -125,14 +135,14 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
     }
 
     private void DrawMeshCore(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection,
-        Image texture, Vector4 tint, float alphaCutoff)
+        Image texture, Vector4 tint, float alphaCutoff, ReadOnlySpan<Matrix4x4> instances = default)
     {
         CheckMeshThread();
         if (mesh is not NativeMesh geometry || geometry.Owner != this)
             throw new ArgumentException("Mesh belongs to a different graphics device.", nameof(mesh));
         ObjectDisposedException.ThrowIf(geometry.Indices.Buffer == 0, mesh);
         MeshSkinWeights.ValidatePalette(palette, geometry.JointCount);
-        if (!(alphaCutoff >= 0f && alphaCutoff <= 1f)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
+        if (!MeshMaterial3D.IsValidThreshold(alphaCutoff)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
         texture ??= whitePixel;
         ObjectDisposedException.ThrowIf(texture.IsDisposed, texture);
         VulkanTexture source = GetTexture(texture);
@@ -146,7 +156,8 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
         ulong buffer = geometry.Vertices.Buffer, offset = 0;
         if (geometry.DynamicVertices != null) PrepareDynamicVertices(geometry, out buffer, out offset);
         uint paletteOffset = 0;
-        ulong paletteSet = palette.IsEmpty ? 0 : UploadSkinPalette(palette, out paletteOffset);
+        var matrices = instances.IsEmpty ? palette : instances;
+        ulong paletteSet = matrices.IsEmpty ? 0 : UploadSkinPalette(matrices, out paletteOffset);
         EnsureMeshPass(null);
         ulong set = source.MeshResources.DescriptorSet;
         if (set == 0)
@@ -167,8 +178,8 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
             SurfaceRotation = new(cosine, sine, 0, 0)
         };
         ref MeshPass pass = ref (IsScreenTarget ? ref screenMeshPass : ref targetMeshPass);
-        ulong layout = palette.IsEmpty ? meshPipelineLayout : skinPipelineLayout;
-        vk.VkCmdBindPipeline(commandBuffer, VkPipelineBindPoint.Graphics, palette.IsEmpty ? pass.Pipeline : GetSkinnedPipeline(ref pass));
+        ulong layout = matrices.IsEmpty ? meshPipelineLayout : skinPipelineLayout;
+        vk.VkCmdBindPipeline(commandBuffer, VkPipelineBindPoint.Graphics, GetMeshVariant(ref pass, !palette.IsEmpty, !instances.IsEmpty, alphaCutoff == MeshMaterial3D.Blended));
         ulong* buffers = stackalloc ulong[2] { buffer, geometry.Weights.Buffer };
         ulong* offsets = stackalloc ulong[2] { offset, 0 };
         uint count = palette.IsEmpty ? 1u : 2u;
@@ -176,9 +187,9 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
         vk.VkCmdBindIndexBuffer(commandBuffer, geometry.Indices.Buffer, 0, VkIndexType.UInt32);
         ulong* sets = stackalloc ulong[2] { set, paletteSet };
         uint* dynamicOffsets = stackalloc uint[2] { 0, paletteOffset };
-        vk.VkCmdBindDescriptorSets(commandBuffer, VkPipelineBindPoint.Graphics, layout, 0, count, sets, count, dynamicOffsets);
+        vk.VkCmdBindDescriptorSets(commandBuffer, VkPipelineBindPoint.Graphics, layout, 0, matrices.IsEmpty ? 1u : 2u, sets, matrices.IsEmpty ? 1u : 2u, dynamicOffsets);
         vk.VkCmdPushConstants(commandBuffer, layout, MeshStages, 0, (uint)sizeof(MeshConstants), &constants);
-        vk.VkCmdDrawIndexed(commandBuffer, geometry.IndexCount, 1, 0, 0, 0);
+        vk.VkCmdDrawIndexed(commandBuffer, geometry.IndexCount, (uint)Math.Max(1, instances.Length), 0, 0, 0);
     }
 
     private void EnsureMeshPass(float? clearDepth)
@@ -327,6 +338,9 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
 
     private void DestroyMeshPass(ref MeshPass pass)
     {
+        if (pass.Blended != null)
+            foreach (ulong state in pass.Blended) if (state != 0) vk.VkDestroyPipeline(device, state, null);
+        if (pass.InstancePipeline != 0) vk.VkDestroyPipeline(device, pass.InstancePipeline, null);
         if (pass.SkinPipeline != 0) vk.VkDestroyPipeline(device, pass.SkinPipeline, null);
         if (pass.Pipeline != 0) vk.VkDestroyPipeline(device, pass.Pipeline, null);
         if (pass.Pass != 0) vk.VkDestroyRenderPass(device, pass.Pass, null);
@@ -342,7 +356,7 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
         if (meshSampler != 0) vk.VkDestroySampler(device, meshSampler, null);
     }
 
-    private readonly record struct MeshPass(ulong Pass, ulong Pipeline, ulong SkinPipeline = 0);
+    private readonly record struct MeshPass(ulong Pass, ulong Pipeline, ulong SkinPipeline = 0, ulong InstancePipeline = 0, ulong[] Blended = null);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MeshConstants

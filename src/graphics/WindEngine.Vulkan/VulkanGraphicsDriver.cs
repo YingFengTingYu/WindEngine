@@ -46,8 +46,8 @@ namespace WindEngine
         private VulkanVertex[] vertices = new VulkanVertex[InitialVertexCapacity];
         private PendingDrawCommand[] pendingDrawCommands = new PendingDrawCommand[1024];
         private RenderEffectParameterSnapshot[] renderEffectParameterSnapshots = new RenderEffectParameterSnapshot[16];
-        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode), RenderEffectPipelineSet> targetRenderEffectPipelines = new();
-        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode), RenderEffectPipelineSet> screenRenderEffectPipelines = new();
+        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode, int Colors), RenderEffectPipelineSet> targetRenderEffectPipelines = new();
+        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode, int Colors), RenderEffectPipelineSet> screenRenderEffectPipelines = new();
         private nint instance;
         private nint physicalDevice;
         private nint device;
@@ -102,6 +102,10 @@ namespace WindEngine
         private PipelineSet targetPipelines;
         private PipelineSet screenPipelines;
         private HRenderContext currentContext = HRenderContext.Screen;
+        public int MaxColorTargets => 4;
+        private readonly ulong[] multiTargetPasses = new ulong[5];
+        private int activeColorCount;
+        private Image[] effectTextures = [];
         private RenderEffectPass activeRenderEffectPass;
         private RenderEffectParameterSnapshot activeRenderEffectParameters;
         private HRenderContext activeRenderEffectContext;
@@ -824,6 +828,7 @@ namespace WindEngine
         {
             FlushBatch();
             this.activeRenderEffectPass = pass;
+            effectTextures = pass?.TextureSlots ?? [];
             this.activeRenderEffectParameters = parameters;
             this.activeRenderEffectContext = context;
         }
@@ -1001,6 +1006,7 @@ namespace WindEngine
 
             this.pendingDrawCommands[this.pendingDrawCommandCount++] = new PendingDrawCommand
             {
+                Textures = renderEffectActive ? effectTextures : null,
                 RenderEffectPass = renderEffectActive ? this.activeRenderEffectPass : null,
                 RenderEffectParameterSnapshotIndex = parameterSnapshotIndex,
                 FirstVertex = this.batchStartVertex,
@@ -1036,10 +1042,12 @@ namespace WindEngine
                     throw new InvalidOperationException("A Vulkan render target cannot be sampled while it is active.");
                 }
 
-                EnsureTextureShaderRead(texture);
+                PrepareEffectSample(texture);
+                if (pendingDrawCommands[i].Textures is { } slots)
+                    foreach (var image in slots) if (image != null) PrepareEffectSample(GetTexture(image));
             }
 
-            EnsureTargetRenderPass();
+            EnsureTargetRenderPass(pendingDrawCommands[0].RenderEffectPass != null ? currentContext.TargetCount : 1);
             uint effectConstantOffset = UploadRenderEffectConstants();
             int byteCount = checked(this.vertexCount * sizeof(VulkanVertex));
             VulkanBuffer vertexBuffer = this.dynamicVertexBuffer;
@@ -1072,6 +1080,7 @@ namespace WindEngine
             {
                 ref PendingDrawCommand command = ref this.pendingDrawCommands[i];
                 VulkanTexture texture = command.Texture ?? fallbackTexture;
+                EnsureTargetRenderPass(command.RenderEffectPass != null ? currentContext.TargetCount : 1);
                 bool lines = command.PrimitiveType == VulkanPrimitiveType.Lines;
                 ulong effectPipeline = command.RenderEffectPass == null
                     ? 0
@@ -1087,10 +1096,14 @@ namespace WindEngine
                 ApplyScissor(command.ScissorEnabled, command.ScissorRect);
                 uint dynamicOffset = effectPipeline == 0 ? 0
                     : checked(effectConstantOffset + (uint)((ulong)command.RenderEffectParameterSnapshotIndex * RenderEffectConstantBufferStride));
-                if (appliedDescriptorSet != texture.DescriptorSet || appliedDynamicOffset != dynamicOffset)
+                var effect = effectPipeline == 0 ? null : EffectLayout(command.RenderEffectPass);
+                if (command.Textures is { Length: > 0 } && command.Textures[0] != null) texture = GetTexture(command.Textures[0]);
+                ulong descriptorSet = effect == null ? texture.DescriptorSet : AllocateEffectSet(effect, command.Textures ?? [], texture);
+                if (appliedDescriptorSet != descriptorSet || appliedDynamicOffset != dynamicOffset)
                 {
-                    ulong descriptorSet = texture.DescriptorSet;
-                    this.vk.VkCmdBindDescriptorSets(this.commandBuffer, VkPipelineBindPoint.Graphics, this.pipelineLayout, 0, 1, &descriptorSet, 1, &dynamicOffset);
+                    bool dynamic = effect?.HasUniform ?? true;
+                    this.vk.VkCmdBindDescriptorSets(this.commandBuffer, VkPipelineBindPoint.Graphics, effect?.Pipeline ?? pipelineLayout,
+                        0, 1, &descriptorSet, dynamic ? 1u : 0u, dynamic ? &dynamicOffset : null);
                     appliedDescriptorSet = descriptorSet;
                     appliedDynamicOffset = dynamicOffset;
                 }
@@ -1731,9 +1744,17 @@ namespace WindEngine
             return VkCompositeAlphaFlagsKhr.Opaque;
         }
 
-        private ulong CreateRenderPass(VkFormat format, VkAttachmentLoadOp loadOp, VkImageLayout initialLayout, VkImageLayout finalLayout, VkFormat depthFormat = VkFormat.Undefined)
+        private ulong GetTargetPass(int colors)
         {
-            VkAttachmentDescription* attachments = stackalloc VkAttachmentDescription[2];
+            if (colors == 1) return targetRenderPass;
+            if (multiTargetPasses[colors] == 0)
+                multiTargetPasses[colors] = CreateRenderPass(VkFormat.R8G8B8A8Unorm, VkAttachmentLoadOp.Load, VkImageLayout.ColorAttachmentOptimal, VkImageLayout.ColorAttachmentOptimal, colors: colors);
+            return multiTargetPasses[colors];
+        }
+
+        private ulong CreateRenderPass(VkFormat format, VkAttachmentLoadOp loadOp, VkImageLayout initialLayout, VkImageLayout finalLayout, VkFormat depthFormat = VkFormat.Undefined, int colors = 1)
+        {
+            VkAttachmentDescription* attachments = stackalloc VkAttachmentDescription[colors + 1];
             attachments[0] = new()
             {
                 Format = format,
@@ -1745,16 +1766,17 @@ namespace WindEngine
                 InitialLayout = initialLayout,
                 FinalLayout = finalLayout
             };
-            VkAttachmentReference colorAttachment = new()
+            VkAttachmentReference* colorAttachments = stackalloc VkAttachmentReference[colors];
+            for (int i = 0; i < colors; i++)
             {
-                Attachment = 0,
-                Layout = VkImageLayout.ColorAttachmentOptimal
-            };
+                attachments[i] = attachments[0];
+                colorAttachments[i] = new() { Attachment = (uint)i, Layout = VkImageLayout.ColorAttachmentOptimal };
+            }
             VkSubpassDescription subpass = new()
             {
                 PipelineBindPoint = VkPipelineBindPoint.Graphics,
-                ColorAttachmentCount = 1,
-                PColorAttachments = &colorAttachment
+                ColorAttachmentCount = (uint)colors,
+                PColorAttachments = colorAttachments
             };
             VkSubpassDependency dependency = new()
             {
@@ -1783,7 +1805,7 @@ namespace WindEngine
             VkRenderPassCreateInfo createInfo = new()
             {
                 SType = VkStructureType.RenderPassCreateInfo,
-                AttachmentCount = depth ? 2u : 1u,
+                AttachmentCount = depth ? 2u : (uint)colors,
                 PAttachments = attachments,
                 SubpassCount = 1,
                 PSubpasses = &subpass,
@@ -1831,17 +1853,18 @@ namespace WindEngine
         {
             var pipelines = screen ? this.screenRenderEffectPipelines : this.targetRenderEffectPipelines;
             DrawMode blendMode = drawMode == DrawMode.Additive ? DrawMode.Normal : drawMode;
-            var key = (pass, blendMode);
+            int colors = screen ? 1 : currentContext.TargetCount;
+            var key = (pass, blendMode, colors);
             if (!pipelines.TryGetValue(key, out RenderEffectPipelineSet pipelineSet))
             {
-                pipelineSet = CreateRenderEffectPipelines(pass, screen ? this.screenRenderPass : this.targetRenderPass, blendMode);
+                pipelineSet = CreateRenderEffectPipelines(pass, screen ? this.screenRenderPass : GetTargetPass(colors), blendMode, colors);
                 pipelines.Add(key, pipelineSet);
             }
 
             return lines ? pipelineSet.Lines : pipelineSet.Triangles;
         }
 
-        private RenderEffectPipelineSet CreateRenderEffectPipelines(RenderEffectPass pass, ulong renderPass, DrawMode blendMode)
+        private RenderEffectPipelineSet CreateRenderEffectPipelines(RenderEffectPass pass, ulong renderPass, DrawMode blendMode, int colors)
         {
             WindFxShader vertexDefinition = pass.VertexShader;
             WindFxShader pixelDefinition = pass.PixelShader;
@@ -1858,8 +1881,8 @@ namespace WindEngine
             {
                 vertexShader = CreateShaderModule(vertexDefinition.Data.ToArray());
                 pixelShader = CreateShaderModule(pixelDefinition.Data.ToArray());
-                triangles = CreateGraphicsPipeline(renderPass, vertexShader, pixelShader, VkPrimitiveTopology.TriangleList, blendMode);
-                lines = CreateGraphicsPipeline(renderPass, vertexShader, pixelShader, VkPrimitiveTopology.LineList, blendMode);
+                triangles = CreateGraphicsPipeline(renderPass, vertexShader, pixelShader, VkPrimitiveTopology.TriangleList, blendMode, colors: colors, effectLayout: EffectLayout(pass)?.Pipeline ?? 0);
+                lines = CreateGraphicsPipeline(renderPass, vertexShader, pixelShader, VkPrimitiveTopology.LineList, blendMode, colors: colors, effectLayout: EffectLayout(pass)?.Pipeline ?? 0);
                 return new RenderEffectPipelineSet(triangles, lines);
             }
             catch (Exception exception)
@@ -1896,7 +1919,7 @@ namespace WindEngine
             return shader != null && shader.Stage == stage && shader.CodeKind == WindFxShaderCodeKind.Binary && string.Equals(shader.Backend, "vulkan", StringComparison.OrdinalIgnoreCase) && string.Equals(shader.Format, "spirv", StringComparison.OrdinalIgnoreCase);
         }
 
-        private ulong CreateGraphicsPipeline(ulong renderPass, ulong vertexShader, ulong fragmentShader, VkPrimitiveTopology topology, DrawMode drawMode = DrawMode.Normal, bool mesh = false, bool skinned = false)
+        private ulong CreateGraphicsPipeline(ulong renderPass, ulong vertexShader, ulong fragmentShader, VkPrimitiveTopology topology, DrawMode drawMode = DrawMode.Normal, bool mesh = false, bool skinned = false, int colors = 1, ulong effectLayout = 0, bool blendedMesh = false)
         {
             byte[] entryPoint = "main\0"u8.ToArray();
             fixed (byte* entryPointPointer = entryPoint)
@@ -1945,6 +1968,7 @@ namespace WindEngine
                     Format = mesh ? VkFormat.R32G32B32A32Sfloat : VkFormat.R8G8B8A8Unorm,
                     Offset = mesh ? 32u : 16u
                 };
+                if (mesh && !skinned) attributes[3] = new() { Location = 5, Format = VkFormat.R32G32B32Sfloat, Offset = 12 };
                 if (skinned)
                 {
                     bindings[1] = new() { Binding = 1, Stride = (uint)sizeof(MeshSkinWeights) };
@@ -1956,7 +1980,7 @@ namespace WindEngine
                     SType = VkStructureType.PipelineVertexInputStateCreateInfo,
                     VertexBindingDescriptionCount = skinned ? 2u : 1u,
                     PVertexBindingDescriptions = bindings,
-                    VertexAttributeDescriptionCount = skinned ? 5u : 3u,
+                    VertexAttributeDescriptionCount = skinned ? 5u : mesh ? 4u : 3u,
                     PVertexAttributeDescriptions = attributes
                 };
                 VkPipelineInputAssemblyStateCreateInfo inputAssembly = new()
@@ -1985,7 +2009,7 @@ namespace WindEngine
                 };
                 VkPipelineColorBlendAttachmentState blendAttachment = new()
                 {
-                    BlendEnable = mesh ? 0u : 1u,
+                    BlendEnable = mesh && !blendedMesh ? 0u : 1u,
                     SrcColorBlendFactor = drawMode == DrawMode.Multiply ? VkBlendFactor.DstColor : VkBlendFactor.One,
                     DstColorBlendFactor = drawMode switch
                     {
@@ -1999,11 +2023,13 @@ namespace WindEngine
                     AlphaBlendOp = VkBlendOp.Add,
                     ColorWriteMask = VkColorComponentFlags.All
                 };
+                VkPipelineColorBlendAttachmentState* blends = stackalloc VkPipelineColorBlendAttachmentState[colors];
+                for (int i = 0; i < colors; i++) blends[i] = blendAttachment;
                 VkPipelineColorBlendStateCreateInfo colorBlend = new()
                 {
                     SType = VkStructureType.PipelineColorBlendStateCreateInfo,
-                    AttachmentCount = 1,
-                    PAttachments = &blendAttachment
+                    AttachmentCount = (uint)colors,
+                    PAttachments = blends
                 };
                 VkDynamicState* dynamicStates = stackalloc VkDynamicState[2];
                 dynamicStates[0] = VkDynamicState.Viewport;
@@ -2018,7 +2044,7 @@ namespace WindEngine
                 {
                     SType = VkStructureType.PipelineDepthStencilStateCreateInfo,
                     DepthTestEnable = 1,
-                    DepthWriteEnable = 1,
+                    DepthWriteEnable = blendedMesh ? 0u : 1u,
                     DepthCompareOp = VkCompareOp.Less
                 };
                 VkGraphicsPipelineCreateInfo createInfo = new()
@@ -2034,7 +2060,7 @@ namespace WindEngine
                     PDepthStencilState = mesh ? &depthState : null,
                     PColorBlendState = &colorBlend,
                     PDynamicState = &dynamicState,
-                    Layout = skinned ? skinPipelineLayout : mesh ? meshPipelineLayout : pipelineLayout,
+                    Layout = effectLayout != 0 ? effectLayout : skinned ? skinPipelineLayout : mesh ? meshPipelineLayout : pipelineLayout,
                     RenderPass = renderPass
                 };
                 ulong pipeline = 0;
@@ -2070,7 +2096,7 @@ namespace WindEngine
             string resourceName = null;
             foreach (string name in assembly.GetManifestResourceNames())
             {
-                if (name.EndsWith(suffix, StringComparison.Ordinal))
+                if ((name == suffix || name.EndsWith("." + suffix, StringComparison.Ordinal)))
                 {
                     resourceName = name;
                     break;
@@ -2195,11 +2221,16 @@ namespace WindEngine
         private ulong CreateFramebuffer(ulong renderPass, ulong imageView, int width, int height, ulong depthView = 0)
         {
             ulong* attachments = stackalloc ulong[2] { imageView, depthView };
+            return CreateFramebuffer(renderPass, attachments, depthView != 0 ? 2u : 1u, width, height);
+        }
+
+        private ulong CreateFramebuffer(ulong renderPass, ulong* attachments, uint count, int width, int height)
+        {
             VkFramebufferCreateInfo createInfo = new()
             {
                 SType = VkStructureType.FramebufferCreateInfo,
                 RenderPass = renderPass,
-                AttachmentCount = depthView != 0 ? 2u : 1u,
+                AttachmentCount = count,
                 PAttachments = attachments,
                 Width = (uint)Math.Max(1, width),
                 Height = (uint)Math.Max(1, height),
@@ -2794,7 +2825,7 @@ namespace WindEngine
             this.acquireSemaphoreConsumed = false;
         }
 
-        private void EnsureTargetRenderPass()
+        private void EnsureTargetRenderPass(int colorCount = 1)
         {
             if (this.meshPassOpen) EndRenderPass();
             EnsureCommandBuffer();
@@ -2830,18 +2861,37 @@ namespace WindEngine
                 throw new ArgumentException("The current Vulkan context is not a render target.");
             }
 
-            if (this.renderPassOpen && ReferenceEquals(this.renderPassTexture, targetTexture))
+            if (this.renderPassOpen && ReferenceEquals(this.renderPassTexture, targetTexture) && activeColorCount == colorCount)
             {
                 return;
             }
 
             EndRenderPass();
             TransitionTexture(targetTexture, VkImageLayout.ColorAttachmentOptimal);
-            BeginRenderPass(this.targetRenderPass, targetTexture.Framebuffer, targetTexture.Width, targetTexture.Height, targetTexture, 0);
+            if (colorCount == 1)
+            {
+                BeginRenderPass(targetRenderPass, targetTexture.Framebuffer, targetTexture.Width, targetTexture.Height, targetTexture, 0);
+                return;
+            }
+            ulong* views = stackalloc ulong[colorCount];
+            views[0] = targetTexture.ImageView;
+            for (int i = 1; i < colorCount; i++)
+            {
+                var target = GetTexture(currentContext.GetTarget(i));
+                if (!target.IsRenderTarget || target.ImageView == 0) throw new ArgumentException("Invalid Vulkan color attachment.");
+                TransitionTexture(target, VkImageLayout.ColorAttachmentOptimal);
+                views[i] = target.ImageView;
+            }
+            ulong multiPass = GetTargetPass(colorCount);
+            ulong framebuffer = CreateFramebuffer(multiPass, views, (uint)colorCount, targetTexture.Width, targetTexture.Height);
+            commandTexturesToRelease.Add(new(0, framebuffer, 0, 0, 0));
+            BeginRenderPass(multiPass, framebuffer, targetTexture.Width, targetTexture.Height, targetTexture, 0);
+            activeColorCount = colorCount;
         }
 
         private void BeginRenderPass(ulong renderPass, ulong framebuffer, int width, int height, VulkanTexture texture, uint swapchainIndex, Color? clearColor = null)
         {
+            activeColorCount = 1;
             VkClearValue clearValue = default;
             if (clearColor.HasValue)
             {
@@ -3374,7 +3424,7 @@ namespace WindEngine
 
             SubmitPendingDraws();
             this.ownedTextures.Remove(texture);
-            if (this.currentContext.Image?.GetRenderSource() is VulkanDeviceImage target && ReferenceEquals(target.Texture, texture))
+            if (currentContext.ContainsNativeTarget(texture))
                 RenderDevice.SetCurrentContext(HRenderContext.Screen);
             if (texture.MeshResources != default) this.commandTexturesToRelease.Add(texture.MeshResources);
             this.commandTexturesToRelease.Add(new DeferredTextureResources(texture.DescriptorSet, texture.Framebuffer, texture.ImageView, texture.Image, texture.Memory));
@@ -3507,7 +3557,7 @@ namespace WindEngine
             pipelines = default;
         }
 
-        private void DestroyRenderEffectPipelines(Dictionary<(RenderEffectPass Pass, DrawMode Mode), RenderEffectPipelineSet> pipelines)
+        private void DestroyRenderEffectPipelines(Dictionary<(RenderEffectPass Pass, DrawMode Mode, int Colors), RenderEffectPipelineSet> pipelines)
         {
             foreach (RenderEffectPipelineSet pipeline in pipelines.Values)
             {
@@ -3642,6 +3692,14 @@ namespace WindEngine
                 DestroyMeshPipelineResources();
                 DestroyRenderEffectPipelines(this.targetRenderEffectPipelines);
                 DestroyPipelines(ref this.targetPipelines);
+                foreach (var extra in multiTargetPasses) if (extra != 0) vk.VkDestroyRenderPass(device, extra, null);
+                foreach (var effect in descriptorLayouts.Values)
+                {
+                    if (effect == null) continue;
+                    vk.VkDestroyPipelineLayout(device, effect.Pipeline, null);
+                    vk.VkDestroyDescriptorSetLayout(device, effect.Set, null);
+                }
+                descriptorLayouts.Clear();
                 if (this.targetRenderPass != 0)
                 {
                     this.vk.VkDestroyRenderPass(this.device, this.targetRenderPass, null);
@@ -3738,6 +3796,7 @@ namespace WindEngine
         private struct PendingDrawCommand
         {
             public RenderEffectPass RenderEffectPass;
+            public Image[] Textures;
             public int RenderEffectParameterSnapshotIndex;
             public int FirstVertex;
             public int VertexCount;

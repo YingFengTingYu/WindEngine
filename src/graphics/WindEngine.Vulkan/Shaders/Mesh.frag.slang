@@ -13,6 +13,7 @@ struct PixelInput
 {
     [[vk::location(0)]] float2 TexCoord : TEXCOORD0;
     [[vk::location(1)]] float4 Color : COLOR0;
+    [[vk::location(2)]] float3 Emission : TEXCOORD2;
 };
 float4 main(PixelInput input) : SV_Target
 {
@@ -26,5 +27,5 @@ float4 main(PixelInput input) : SV_Target
     else texel = SourceTexture.Sample(input.TexCoord);
     float4 color = texel * input.Color;
     clip(color.a - State.Sampling.x);
-    return float4(color.rgb, 1.0);
+    return State.Sampling.x < 0 ? float4(color.rgb * input.Color.a + input.Emission * color.a, color.a) : float4(color.rgb + input.Emission, 1);
 }

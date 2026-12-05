@@ -13,12 +13,14 @@ struct VertexInput
     [[vk::location(0)]] float3 Position : POSITION;
     [[vk::location(1)]] float2 TexCoord : TEXCOORD0;
     [[vk::location(2)]] float4 Color : COLOR0;
+    [[vk::location(5)]] float3 Additive : NORMAL;
 };
 struct PixelInput
 {
     float4 Position : SV_Position;
     [[vk::location(0)]] float2 TexCoord : TEXCOORD0;
     [[vk::location(1)]] float4 Color : COLOR0;
+    [[vk::location(2)]] float3 Emission : TEXCOORD2;
 };
 PixelInput main(VertexInput input)
 {
@@ -31,6 +33,18 @@ PixelInput main(VertexInput input)
     PixelInput output;
     output.Position = clip;
     output.TexCoord = input.TexCoord;
-    output.Color = input.Color * State.Tint;
+    bool prepared = State.Tint.a <= -1.0;
+    output.Color = input.Color * float4(State.Tint.rgb, prepared ? -1.0 - State.Tint.a : State.Tint.a);
+    output.Emission = prepared ? input.Additive : float3(0,0,0);
     return output;
+}
+
+struct InstancePalette { float4 Rows[1024]; };
+[[vk::binding(0, 1)]] ConstantBuffer<InstancePalette> Worlds;
+PixelInput instancedMain(VertexInput input, uint instance : SV_InstanceID)
+{
+    uint r = instance * 4;
+    float3 p = input.Position;
+    input.Position = p.x * Worlds.Rows[r].xyz + p.y * Worlds.Rows[r + 1].xyz + p.z * Worlds.Rows[r + 2].xyz + Worlds.Rows[r + 3].xyz;
+    return main(input);
 }

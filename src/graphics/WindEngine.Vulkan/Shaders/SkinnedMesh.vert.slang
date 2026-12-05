@@ -27,6 +27,7 @@ struct PixelInput
     float4 Position : SV_Position;
     [[vk::location(0)]] float2 TexCoord : TEXCOORD0;
     [[vk::location(1)]] float4 Color : COLOR0;
+    [[vk::location(2)]] float3 Emission : TEXCOORD2;
 };
 
 float3 jointPosition(float3 p, uint joint)
@@ -50,5 +51,6 @@ PixelInput main(VertexInput input)
     output.Position = clip;
     output.TexCoord = input.TexCoord;
     output.Color = input.Color * State.Tint;
+    output.Emission = float3(0, 0, 0);
     return output;
 }

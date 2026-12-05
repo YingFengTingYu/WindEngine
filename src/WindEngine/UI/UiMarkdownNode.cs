@@ -164,10 +164,18 @@ public sealed partial class UiMarkdownNode : UiNode
                     bool emphasis = (run.Face & UiMarkdownDocument.Face.Emphasis) != 0;
                     var color = emphasis && style.EmphasisFont == null ? style.EmphasisColor : style.TextColor;
                     if (run.Link >= 0) color = LinkColor(links[run.Link]);
-                    var baseline = new UiPoint(run.Bounds.X, run.Bounds.Y + run.Font.GetAscent() * run.Scale);
-                    DrawText(clipped, run.Font, run.Text, color, baseline, run.Scale, run.Scale, run.RightToLeft);
+                    var savedClip = clipped.ClippingRectangle;
+                    if (run.ClipLeft || run.ClipRight)
+                    {
+                        double l = run.ClipLeft ? Math.Max(savedClip.X, rect.Left + clipped.TransX) : savedClip.X;
+                        double r = run.ClipRight ? Math.Min(savedClip.X + savedClip.Width, rect.Right + clipped.TransX) : savedClip.X + savedClip.Width;
+                        clipped.ClippingRectangle = new(l, savedClip.Y, Math.Max(0, r - l), savedClip.Height);
+                    }
+                    var baseline = new UiPoint(run.Bounds.X - run.ShapedOffset, run.Bounds.Y + run.Font.GetAscent() * run.Scale);
+                    DrawText(clipped, run.Font, run.ShapedText ?? run.Text, color, baseline, run.Scale, run.Scale, run.RightToLeft);
                     if (strong && style.StrongFont == null && run.Font != style.HeadingFont)
-                        DrawText(clipped, run.Font, run.Text, color, new(baseline.X + 1, baseline.Y), run.Scale, run.Scale, run.RightToLeft);
+                        DrawText(clipped, run.Font, run.ShapedText ?? run.Text, color, new(baseline.X + 1, baseline.Y), run.Scale, run.Scale, run.RightToLeft);
+                    clipped.ClippingRectangle = savedClip;
                 }
                 if (run.Link >= 0)
                     UiImageDrawing.FillRectMatrix(clipped, LocalToAbsolute(new UiRect(run.Bounds.X, run.Bounds.Bottom - 1, run.Bounds.Width, 1)), LinkColor(links[run.Link]));

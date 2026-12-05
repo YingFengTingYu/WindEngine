@@ -41,6 +41,14 @@ internal static class TextLayoutTests
         var flow = new UiMarkdownLayout(markdown, new UiMarkdownStyle { Font = font }, 160, _ => null);
         Check(flow.Runs.Count == 2 && flow.Runs[0].Text == "גד" && flow.Runs[1].Start == 0,
             "Markdown formatting must retain visual order and original source offsets.");
+        foreach (string source in new[] { "ب**ب**", "ب[ب](#target)", "ل**ا**" })
+        {
+            var formatted = new UiMarkdownLayout(new(source), new UiMarkdownStyle { Font = font }, 300, _ => null);
+            string plain = source.StartsWith('ل') ? "لا" : "بب";
+            Check(formatted.Runs.Count == 2 && formatted.Runs.All(r => r.ShapedText == plain)
+                && Math.Abs(formatted.Runs.Sum(r => r.Bounds.Width) - font.MeasureTextWidth(plain)) < 0.01f,
+                "Inline shaping, link bounds and ligature caret geometry must share one glyph run.");
+        }
         var pixels = (MemoryImage)surface;
         int[] DrawAlpha(string marked, bool wrapped = true)
         {

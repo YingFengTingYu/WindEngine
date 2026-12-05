@@ -8,6 +8,12 @@ internal sealed class UiMarkdownLayout
 {
     internal sealed record Run(string Text, Font Font, float Scale, Face Face, int Link, Image Image, UiRect Bounds, int Start, int Length)
     {
+        internal string ShapedText { get; init; }
+        internal float ShapedOffset { get; init; }
+        internal bool ClipLeft { get; init; }
+        internal bool ClipRight { get; init; }
+        internal TextHitMap ShapedMap { get; init; }
+        internal TextHitMap HitMap => ShapedMap ?? Font.GetTextHitMap(Text, RightToLeft);
         internal bool? RightToLeft { get; init; }
         internal bool ParagraphRightToLeft { get; init; }
         internal int FirstOnLine { get; init; } = -1;
@@ -135,7 +141,9 @@ internal sealed class UiMarkdownLayout
         float widest = 0;
         var bidi = new BidiText(content);
         var spans = glyphs.ToDictionary(g => g.Start, g => g.Span);
-        var edges = formats.Select(f => f.TextOffset).ToArray();
+        var edges = formats.Where((f, i) => i > 0 && (f.Image != null || formats[i - 1].Image != null
+            || f.Font is not TrueTypeFont || f.Font != formats[i - 1].Font || f.Scale != formats[i - 1].Scale))
+            .Select(f => f.TextOffset).ToArray();
         float Measure(int from, int to)
         {
             float advance = 0;
@@ -169,16 +177,45 @@ internal sealed class UiMarkdownLayout
             foreach (var run in bidi.Line(line.Start, line.End, edges))
             {
                 int index = spans[run.Start];
-                var span = p.Spans[index];
                 var f = formats[index];
                 string value = content[run.Start..run.End];
                 float w = f.Image != null ? Math.Min(f.Image.Width, width) : f.Font.MeasureRun(value, run.RightToLeft) * f.Scale;
                 if (Runs.Count > lineStart && Runs[^1].Image == null && Runs[^1].Font == f.Font) x += f.Font.RunSpacing * f.Scale;
                 float h = f.Image != null ? f.ImageHeight : f.Font.GetHeight() * f.Scale;
                 float baseline = f.Image != null ? h : f.Font.GetAscent() * f.Scale;
-                Runs.Add(new(value, f.Font, f.Scale, span.Face | (p.Heading > 0 ? Face.Strong : 0), span.Link, f.Image,
-                    new(x, y + ascent - baseline, w, h), span.Start + run.Start - f.TextOffset,
-                    f.Image == null ? value.Length : Normalize(span.Text, p.Code).Length) { RightToLeft = run.RightToLeft });
+                var parts = new List<(int Start, int Span)> { (run.Start, index) };
+                foreach (int local in UnicodeBreaks.Starts(value))
+                {
+                    int at = run.Start + local;
+                    if (spans[at] != parts[^1].Span) parts.Add((at, spans[at]));
+                }
+                var map = parts.Count > 1 ? f.Font.GetTextHitMap(value, run.RightToLeft) : null;
+                for (int visual = 0; visual < parts.Count; visual++)
+                {
+                    int i = run.RightToLeft == true ? parts.Count - visual - 1 : visual;
+                    var (at, styleIndex) = parts[i];
+                    int stop = i + 1 < parts.Count ? parts[i + 1].Start : run.End;
+                    int from = at - run.Start, to = stop - run.Start;
+                    var span = p.Spans[styleIndex];
+                    float partLeft = 0, partWidth = w;
+                    TextHitMap partMap = null;
+                    if (map != null)
+                    {
+                        float l = map.CaretX(from), r = map.CaretX(to);
+                        float min = Math.Min(l, r);
+                        partLeft = min * f.Scale;
+                        partWidth = Math.Abs(r - l) * f.Scale;
+                        partMap = new(map.Cells.Where(c => c.Start >= from && c.End <= to).Select(c =>
+                            c with { Start = c.Start - from, End = c.End - from, Left = c.Left - min, Right = c.Right - min }));
+                    }
+                    Runs.Add(new(content[at..stop], f.Font, f.Scale, span.Face | (p.Heading > 0 ? Face.Strong : 0), span.Link, f.Image,
+                        new(x + partLeft, y + ascent - baseline, partWidth, h), span.Start + at - formats[styleIndex].TextOffset,
+                        f.Image == null ? stop - at : Normalize(span.Text, p.Code).Length)
+                    {
+                        RightToLeft = run.RightToLeft, ShapedText = value, ShapedOffset = partLeft, ShapedMap = partMap,
+                        ClipLeft = visual > 0, ClipRight = visual + 1 < parts.Count
+                    });
+                }
                 x += w;
             }
             float room = Math.Max(0, width - (x - left));

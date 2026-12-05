@@ -93,7 +93,7 @@ public sealed partial class UiMarkdownNode
         visualRun = flow.Runs.IndexOf(closest);
         float x = point.X - closest.Bounds.Left;
         if (closest.Image != null) return x < closest.Bounds.Width / 2 ? closest.Start : closest.Start + closest.Length;
-        return closest.Start + closest.Font.GetTextHitMap(closest.Text, closest.RightToLeft).HitTest(x / closest.Scale);
+        return closest.Start + closest.HitMap.HitTest(x / closest.Scale);
     }
 
     internal bool CanDragSelection(UiPointerKind kind) => EnableTextSelection && (kind != UiPointerKind.Touch || SelectOnTouchDrag);
@@ -139,7 +139,7 @@ public sealed partial class UiMarkdownNode
         }
         var run = runs[visualRun];
         int Move(UiMarkdownLayout.Run r, int index) => r.Image != null ? (direction < 0 ? r.Start : r.Start + r.Length)
-            : r.Start + r.Font.GetTextHitMap(r.Text, r.RightToLeft).Move(index - r.Start, direction);
+            : r.Start + r.HitMap.Move(index - r.Start, direction);
         int next = Move(run, caret);
         if (next != caret) return next;
         int neighbor = visualRun + direction;
@@ -157,7 +157,7 @@ public sealed partial class UiMarkdownNode
         visualRun = neighbor;
         var adjacent = runs[neighbor];
         int edge = adjacent.Image != null ? (direction < 0 ? adjacent.Length : 0)
-            : adjacent.Font.GetTextHitMap(adjacent.Text, adjacent.RightToLeft).HitTest(direction < 0 ? float.PositiveInfinity : float.NegativeInfinity);
+            : adjacent.HitMap.HitTest(direction < 0 ? float.PositiveInfinity : float.NegativeInfinity);
         int entry = adjacent.Start + edge;
         return entry == caret && !crossing ? Move(adjacent, entry) : entry;
     }
@@ -193,7 +193,7 @@ public sealed partial class UiMarkdownNode
             UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(run.Bounds), Style.SelectionColor);
             return;
         }
-        foreach (var span in run.Font.GetTextHitMap(run.Text, run.RightToLeft).Selection(a, b))
+        foreach (var span in run.HitMap.Selection(a, b))
             UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(run.Bounds.Left + span.Left * run.Scale, run.Bounds.Top,
                 (span.Right - span.Left) * run.Scale, run.Bounds.Height)), Style.SelectionColor);
     }

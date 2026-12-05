@@ -11,6 +11,6 @@
         <PackageReference Include="WindEngine.Spine" Version="$(WindEngineVersion)" />
         <PackageReference Include="WindEngine.Build" Version="$(WindEngineVersion)" PrivateAssets="all" />
         <WindResource Include="assets/hello.pack.json" LogicalName="Hello.assets.catalog" />
-        <WindResourceInput Include="../../assets/fonts/NotoSansSymbols2-Regular.ttf" />
+        <WindResourceInput Include="../../assets/fonts/Unifont.otf" />
     </ItemGroup>
 </Project>

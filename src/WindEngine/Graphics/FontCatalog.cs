@@ -219,10 +219,7 @@ namespace WindEngine
             int faceIndex = GetCjkFaceIndex(culture);
             if (!fallbackChains.TryGetValue(faceIndex, out var chain))
             {
-                ResourceRef<FontAsset>[] resources = [engineResources.NotoSansCjk, engineResources.NotoSansSymbols2,
-                    engineResources.NotoEmoji, engineResources.NotoColorEmoji, engineResources.NotoSansArabic,
-                    engineResources.NotoSansHebrew, engineResources.NotoSansDevanagari, engineResources.NotoSansThai,
-                    engineResources.NotoSansBengali, engineResources.NotoSansMyanmar];
+                ResourceRef<FontAsset>[] resources = [engineResources.NotoSansCjk, engineResources.NotoColorEmoji, engineResources.Unifont];
                 chain = new(slot =>
                 {
                     var resource = resources[slot];

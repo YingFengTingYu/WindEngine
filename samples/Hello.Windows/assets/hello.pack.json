@@ -7,7 +7,7 @@
             "id": "Symbols",
             "group": "fonts",
             "type": "wind.font",
-            "source": "../../../assets/fonts/NotoSansSymbols2-Regular.ttf"
+            "source": "../../../assets/fonts/Unifont.otf"
         },
         {
             "id": "Title",

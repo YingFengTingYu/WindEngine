@@ -11,6 +11,6 @@
         <ProjectReference Include="../WindEngine.Testing/WindEngine.Testing.csproj" />
         <Compile Include="../WindEngine.Tests/TestHost.cs;../WindEngine.Tests/FontFixture.cs;../WindEngine.Tests/FontShapingTests.cs;../WindEngine.Tests/TextLayoutTests.cs;../WindEngine.Tests/UnicodeTextTests.cs" />
         <EmbeddedResource Include="../../assets/compiled/*.catalog;../../assets/compiled/*.bundle" LogicalName="fixture.%(Filename)%(Extension)" />
-        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/Noto-COLRv1.ttf;../WindEngine.Tests/Fixtures/text/*.gz;../WindEngine.Tests/Fixtures/text/*.catalog;../WindEngine.Tests/Fixtures/text/*.bundle" LogicalName="fixture.%(Filename)%(Extension)" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/Noto*.ttf;../WindEngine.Tests/Fixtures/text/*.gz;../WindEngine.Tests/Fixtures/text/*.catalog;../WindEngine.Tests/Fixtures/text/*.bundle" LogicalName="fixture.%(Filename)%(Extension)" />
     </ItemGroup>
 </Project>

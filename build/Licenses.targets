@@ -28,10 +28,7 @@
         <None Include="$(WindEngineRoot)licenses/components/BasisUniversal/NOTICE.md" Pack="true" PackagePath="licenses/BasisUniversal/" Link="licenses/BasisUniversal/NOTICE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Markdig/license.txt" Pack="true" PackagePath="licenses/Markdig/" Link="licenses/Markdig/license.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/NVorbis/LICENSE" Pack="true" PackagePath="licenses/NVorbis/" Link="licenses/NVorbis/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)licenses/components/Noto/NotoEmoji-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoEmoji-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Noto/NotoSansCJK-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoSansCJK-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)licenses/components/Noto/NotoSansSymbols2-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoSansSymbols2-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)licenses/components/Noto/NotoComplexScripts-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoComplexScripts-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Noto/NotoColorEmoji-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoColorEmoji-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/StbImageSharp/README.md" Pack="true" PackagePath="licenses/StbImageSharp/" Link="licenses/StbImageSharp/README.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/StbImageSharp/stb-LICENSE.txt" Pack="true" PackagePath="licenses/StbImageSharp/" Link="licenses/StbImageSharp/stb-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
@@ -43,6 +40,7 @@
         <None Include="$(WindEngineRoot)licenses/components/TextureCompressor/THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="licenses/TextureCompressor/" Link="licenses/TextureCompressor/THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Unicode/LICENSE.txt" Pack="true" PackagePath="licenses/Unicode/" Link="licenses/Unicode/LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Unicode/ICU-LICENSE.txt" Pack="true" PackagePath="licenses/Unicode/" Link="licenses/Unicode/ICU-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/Unifont/OFL-1.1.txt" Pack="true" PackagePath="licenses/Unifont/" Link="licenses/Unifont/OFL-1.1.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Zstandard/LICENSE" Pack="true" PackagePath="licenses/Zstandard/" Link="licenses/Zstandard/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/ZstdSharp/LICENSE" Pack="true" PackagePath="licenses/ZstdSharp/" Link="licenses/ZstdSharp/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
@@ -121,10 +119,7 @@
         <None Include="$(WindEngineRoot)licenses/components/Hlslcc/license.txt" Pack="true" PackagePath="licenses/Hlslcc/" Link="licenses/Hlslcc/license.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Markdig/license.txt" Pack="true" PackagePath="licenses/Markdig/" Link="licenses/Markdig/license.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/NVorbis/LICENSE" Pack="true" PackagePath="licenses/NVorbis/" Link="licenses/NVorbis/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)licenses/components/Noto/NotoEmoji-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoEmoji-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Noto/NotoSansCJK-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoSansCJK-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)licenses/components/Noto/NotoSansSymbols2-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoSansSymbols2-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)licenses/components/Noto/NotoComplexScripts-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoComplexScripts-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Noto/NotoColorEmoji-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoColorEmoji-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/SharpGen/LICENSE" Pack="true" PackagePath="licenses/SharpGen/" Link="licenses/SharpGen/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Slang/Apache-2.0.txt" Pack="true" PackagePath="licenses/Slang/" Link="licenses/Slang/Apache-2.0.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
@@ -156,6 +151,7 @@
         <None Include="$(WindEngineRoot)licenses/components/Uam/NOTICES.Mesa.txt" Pack="true" PackagePath="licenses/Uam/" Link="licenses/Uam/NOTICES.Mesa.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Unicode/LICENSE.txt" Pack="true" PackagePath="licenses/Unicode/" Link="licenses/Unicode/LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Unicode/ICU-LICENSE.txt" Pack="true" PackagePath="licenses/Unicode/" Link="licenses/Unicode/ICU-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/Unifont/OFL-1.1.txt" Pack="true" PackagePath="licenses/Unifont/" Link="licenses/Unifont/OFL-1.1.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Vortice/LICENSE" Pack="true" PackagePath="licenses/Vortice/" Link="licenses/Vortice/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Zstandard/LICENSE" Pack="true" PackagePath="licenses/Zstandard/" Link="licenses/Zstandard/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/ZstdSharp/LICENSE" Pack="true" PackagePath="licenses/ZstdSharp/" Link="licenses/ZstdSharp/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
@@ -177,10 +173,7 @@
         <None Include="$(WindEngineRoot)licenses/components/Hlslcc/license.txt" Pack="true" PackagePath="licenses/Hlslcc/" Link="licenses/Hlslcc/license.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Markdig/license.txt" Pack="true" PackagePath="licenses/Markdig/" Link="licenses/Markdig/license.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/NVorbis/LICENSE" Pack="true" PackagePath="licenses/NVorbis/" Link="licenses/NVorbis/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)licenses/components/Noto/NotoEmoji-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoEmoji-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Noto/NotoSansCJK-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoSansCJK-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)licenses/components/Noto/NotoSansSymbols2-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoSansSymbols2-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)licenses/components/Noto/NotoComplexScripts-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoComplexScripts-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Noto/NotoColorEmoji-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoColorEmoji-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/SharpGen/LICENSE" Pack="true" PackagePath="licenses/SharpGen/" Link="licenses/SharpGen/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Slang/Apache-2.0.txt" Pack="true" PackagePath="licenses/Slang/" Link="licenses/Slang/Apache-2.0.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
@@ -212,6 +205,7 @@
         <None Include="$(WindEngineRoot)licenses/components/Uam/NOTICES.Mesa.txt" Pack="true" PackagePath="licenses/Uam/" Link="licenses/Uam/NOTICES.Mesa.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Unicode/LICENSE.txt" Pack="true" PackagePath="licenses/Unicode/" Link="licenses/Unicode/LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Unicode/ICU-LICENSE.txt" Pack="true" PackagePath="licenses/Unicode/" Link="licenses/Unicode/ICU-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/Unifont/OFL-1.1.txt" Pack="true" PackagePath="licenses/Unifont/" Link="licenses/Unifont/OFL-1.1.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Vortice/LICENSE" Pack="true" PackagePath="licenses/Vortice/" Link="licenses/Vortice/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Zstandard/LICENSE" Pack="true" PackagePath="licenses/Zstandard/" Link="licenses/Zstandard/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/ZstdSharp/LICENSE" Pack="true" PackagePath="licenses/ZstdSharp/" Link="licenses/ZstdSharp/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />

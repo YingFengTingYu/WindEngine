@@ -174,16 +174,16 @@ internal static class EngineCompletionTests
         Directory.CreateDirectory(folder);
         try
         {
-            using (ResourceLease<FontAsset> engine = new EngineResources(app.Resources).NotoSansSymbols2.Load())
+            using (ResourceLease<FontAsset> engine = new EngineResources(app.Resources).Unifont.Load())
             {
-                File.WriteAllBytes(Path.Combine(folder, "symbols.ttf"), engine.Value.Bytes.ToArray());
+                File.WriteAllBytes(Path.Combine(folder, "symbols.otf"), engine.Value.Bytes.ToArray());
             }
 
             File.WriteAllText(Path.Combine(folder, "style.json"), """{"font":"Symbols","layers":[{"name":"shadow","offset":[1,1],"color":[0,0,0,255]},{"name":"text"}],"layout_layer":"text"}""");
             FontCompiler fonts = new();
             FontStyleCompiler styles = new();
             Dictionary<string, string> properties = new();
-            CompiledResource font = fonts.Compile(new("Symbols", "font-data", Path.Combine(folder, "symbols.ttf"), properties));
+            CompiledResource font = fonts.Compile(new("Symbols", "font-data", Path.Combine(folder, "symbols.otf"), properties));
             CompiledResource style = styles.Compile(new("Body", "styles", Path.Combine(folder, "style.json"), properties));
             Check(style.Dependencies.SequenceEqual(new[] { "Symbols" }), "Style compilation must declare font dependencies.");
             app.Resources.Mount(new TestCatalog("game", new[] { font, style }).Open());
@@ -191,7 +191,7 @@ internal static class EngineCompletionTests
             TrueTypeFont first = app.Fonts.Create(reference, 18);
             TrueTypeFont second = app.Fonts.Create(reference, 24);
             using var fontData = new StbFontData(app.Render);
-            StbFontFace symbols = fontData.LoadFace(File.ReadAllBytes(Path.Combine(folder, "symbols.ttf")));
+            StbFontFace symbols = fontData.LoadFace(File.ReadAllBytes(Path.Combine(folder, "symbols.otf")));
             int expectedHeight = symbols.GetHeight(18);
             Check(first.GetHeight() == expectedHeight, "A requested font size is an em size in logical pixels.");
             Check(first.GetLayerCount() == 2 && first.GetLayerName(1) == "text", "Resource style layers must reach rendering.");

@@ -106,7 +106,7 @@ namespace WindEngine
 
                 Span<char> text = stackalloc char[2];
                 int count = rune.EncodeToUtf16(text);
-                int selected = FindFace(text[..count], rune.Value, UnicodeTextData.EmojiPresentation(rune.Value), false);
+                int selected = FindFace(text[..count], UnicodeTextData.EmojiPresentation(rune.Value), false);
                 var face = faces[Math.Max(0, selected)];
                 float sourceScale = GetSourceScale(Math.Max(0, selected));
                 int glyph = face.FindGlyph(rune.Value);

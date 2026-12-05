@@ -4,28 +4,14 @@ namespace @WindEngine
     public sealed class @EngineResources
     {
         public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansCjk { get; }
-        public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansSymbols2 { get; }
-        public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoEmoji { get; }
-        public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansArabic { get; }
-        public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansHebrew { get; }
-        public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansDevanagari { get; }
         public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoColorEmoji { get; }
-        public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansThai { get; }
-        public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansBengali { get; }
-        public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansMyanmar { get; }
+        public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @Unifont { get; }
 
         public @EngineResources(global::WindEngine.ResourceManager resources)
         {
             this.@NotoSansCjk = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansCjk"));
-            this.@NotoSansSymbols2 = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansSymbols2"));
-            this.@NotoEmoji = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoEmoji"));
-            this.@NotoSansArabic = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansArabic"));
-            this.@NotoSansHebrew = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansHebrew"));
-            this.@NotoSansDevanagari = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansDevanagari"));
             this.@NotoColorEmoji = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoColorEmoji"));
-            this.@NotoSansThai = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansThai"));
-            this.@NotoSansBengali = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansBengali"));
-            this.@NotoSansMyanmar = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansMyanmar"));
+            this.@Unifont = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "Unifont"));
         }
     }
 }

@@ -168,29 +168,14 @@
         ],
         "Noto": [
             {
-                "file": "licenses/components/Noto/NotoEmoji-OFL.txt",
-                "sha256": "500bb1ccf43df7bbb522112f9133a52b16e1c35e809632f5d8609b179152de5b",
-                "source": "provenance/noto-fonts.json"
-            },
-            {
                 "file": "licenses/components/Noto/NotoSansCJK-OFL.txt",
                 "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
-                "source": "provenance/noto-fonts.json"
-            },
-            {
-                "file": "licenses/components/Noto/NotoSansSymbols2-OFL.txt",
-                "sha256": "b118dd41337806a5d4797052c77caf3bd096aed783e5eb21b4d11154351e1ac0",
-                "source": "provenance/noto-fonts.json"
-            },
-            {
-                "file": "licenses/components/Noto/NotoComplexScripts-OFL.txt",
-                "sha256": "0dab92d0544f7b233403f14b84a663bdbfa746982eda629e7f4f9ffe1b036feb",
-                "source": "provenance/noto-fonts.json"
+                "source": "provenance/fonts.json"
             },
             {
                 "file": "licenses/components/Noto/NotoColorEmoji-OFL.txt",
                 "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
-                "source": "provenance/noto-fonts.json"
+                "source": "provenance/fonts.json"
             }
         ],
         "SDL": [
@@ -533,6 +518,13 @@
                 "sha256": "451167c55c0fa447cc2d5632714f5e3c567fe4f1e1badefab2c1333852198aca",
                 "source": "https://raw.githubusercontent.com/unicode-org/icu/release-77-1/LICENSE"
             }
+        ],
+        "Unifont": [
+            {
+                "file": "licenses/components/Unifont/OFL-1.1.txt",
+                "sha256": "869692af094c57fb7258c57fe26820c759319603321d0ffeb278de3651763ded",
+                "source": "provenance/fonts.json"
+            }
         ]
     },
     "packages": {
@@ -571,7 +563,8 @@
                 "ZstdSharp",
                 "Zstandard",
                 "TextureCompressor",
-                "Unicode"
+                "Unicode",
+                "Unifont"
             ]
         },
         "WindEngine.Platforms.Windows": {

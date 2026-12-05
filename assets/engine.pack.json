@@ -10,58 +10,16 @@
             "source": "fonts/NotoSansCJK-Regular.ttc"
         },
         {
-            "id": "NotoSansSymbols2",
-            "group": "engine_fonts",
-            "type": "wind.font",
-            "source": "fonts/NotoSansSymbols2-Regular.ttf"
-        },
-        {
-            "id": "NotoEmoji",
-            "group": "engine_fonts",
-            "type": "wind.font",
-            "source": "fonts/NotoEmoji-Variable.ttf"
-        },
-        {
-            "id": "NotoSansArabic",
-            "group": "engine_fonts",
-            "type": "wind.font",
-            "source": "fonts/NotoSansArabic-Regular.ttf"
-        },
-        {
-            "id": "NotoSansHebrew",
-            "group": "engine_fonts",
-            "type": "wind.font",
-            "source": "fonts/NotoSansHebrew-Regular.ttf"
-        },
-        {
-            "id": "NotoSansDevanagari",
-            "group": "engine_fonts",
-            "type": "wind.font",
-            "source": "fonts/NotoSansDevanagari-Regular.ttf"
-        },
-        {
             "id": "NotoColorEmoji",
             "group": "engine_fonts",
             "type": "wind.font",
             "source": "fonts/NotoColorEmoji.ttf"
         },
         {
-            "id": "NotoSansThai",
+            "id": "Unifont",
             "group": "engine_fonts",
             "type": "wind.font",
-            "source": "fonts/NotoSansThai-Regular.ttf"
-        },
-        {
-            "id": "NotoSansBengali",
-            "group": "engine_fonts",
-            "type": "wind.font",
-            "source": "fonts/NotoSansBengali-Regular.ttf"
-        },
-        {
-            "id": "NotoSansMyanmar",
-            "group": "engine_fonts",
-            "type": "wind.font",
-            "source": "fonts/NotoSansMyanmar-Regular.ttf"
+            "source": "fonts/Unifont.otf"
         }
     ]
 }

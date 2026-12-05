@@ -40,16 +40,22 @@ internal sealed partial class StbFontRun
 
     private int FaceFor(ReadOnlySpan<char> cluster)
     {
-        int firstScalar = Font.DecodeRune(cluster, out _).Value;
-        bool color = !cluster.Contains('\ufe0e') && (UnicodeTextData.EmojiPresentation(firstScalar)
-            || cluster.Contains('\ufe0f') || cluster.Contains('\u20e3'));
-        int selected = FindFace(cluster, firstScalar, color, cluster.Contains('\ufe0e'));
+        bool textOnly = cluster.Contains('\ufe0e');
+        bool color = !textOnly && PrefersColor(cluster);
+        int selected = FindFace(cluster, color, textOnly);
         if (selected >= 0) return selected;
-        var first = Font.DecodeRune(cluster, out int units);
-        return Math.Max(0, FindFace(cluster[..units], first.Value, color, cluster.Contains('\ufe0e')));
+        Font.DecodeRune(cluster, out int units);
+        return Math.Max(0, FindFace(cluster[..units], color, textOnly));
     }
 
-    private int FindFace(ReadOnlySpan<char> cluster, int scalar, bool preferColor, bool textOnly)
+    private static bool PrefersColor(ReadOnlySpan<char> cluster)
+    {
+        foreach (Rune rune in cluster.EnumerateRunes())
+            if (rune.Value is 0xfe0f or 0x20e3 || UnicodeTextData.EmojiPresentation(rune.Value)) return true;
+        return false;
+    }
+
+    private int FindFace(ReadOnlySpan<char> cluster, bool preferColor, bool textOnly)
     {
         for (int pass = preferColor ? 0 : 1; pass < 2; pass++)
         {
@@ -61,12 +67,9 @@ internal sealed partial class StbFontRun
                 if (Covers(face, cluster)) return f;
             }
             if (Fallbacks == null) continue;
-            int preferred = pass == 0 ? FontFallbackChain.ColorSlot : FontFallbackChain.Preferred(scalar);
-            for (int attempt = -1; attempt < FontFallbackChain.Count; attempt++)
+            for (int slot = 0; slot < FontFallbackChain.Count; slot++)
             {
-                int slot = attempt < 0 ? preferred : attempt;
-                if (attempt == preferred || (pass == 0 && slot != FontFallbackChain.ColorSlot)
-                    || (textOnly && slot == FontFallbackChain.ColorSlot)) continue;
+                if ((slot == FontFallbackChain.ColorSlot) != (pass == 0)) continue;
                 int index = primaryCount + slot;
                 var face = faces[index] ??= Fallbacks.Get(slot);
                 if (Covers(face, cluster)) return index;
@@ -133,7 +136,7 @@ internal sealed partial class StbFontRun
             if (line[element.Start] == '\u00ad') { scalarIndex++; continue; }
             string cluster = line.Substring(element.Start, element.Length);
             int start = offset + element.Start, end = start + cluster.Length;
-            int face = FaceFor(cluster);
+            int face = -1;
             string script = Script(scalars[scalarIndex]) ?? inherited;
             inherited = script;
             foreach (Rune rune in cluster.EnumerateRunes())
@@ -148,6 +151,7 @@ internal sealed partial class StbFontRun
                     level = segments.Count > 0 ? segments[^1].Level : baseLevel;
                 }
                 if (UnicodeTextData.Direction(rune.Value) is BidiClass.LRI or BidiClass.RLI or BidiClass.FSI or BidiClass.PDI) continue;
+                if (face < 0) face = FaceFor(cluster);
                 if (rune.Value is >= 0xfe00 and <= 0xfe0f or >= 0xe0100 and <= 0xe01ef && segments.Count > 0)
                 {
                     var previous = segments[^1].Glyphs[^1];

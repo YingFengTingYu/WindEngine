@@ -40,7 +40,7 @@ internal static class FontShapingTests
         using var app = new TestApp(driver);
         using var font = app.Fonts.Create(36);
         if (app.Fonts.LoadedDefaultFontCount != 1) throw new Exception("Only the primary face should load on first use.");
-        font.MeasureTextWidth("默认 ABC");
+        font.MeasureTextWidth("默认 \u2066ABC\u2069");
         if (app.Fonts.LoadedDefaultFontCount != 1) throw new Exception("CJK and Latin should share the primary face.");
         using var surface = (MemoryImage)driver.CreateImage(150, 70);
         var g = surface.GetGraphics(app.Render);
@@ -55,6 +55,7 @@ internal static class FontShapingTests
                 Math.Abs(font.MeasureTextWidth(sequence) - font.MeasureTextWidth("😀")) > 1)
                 throw new Exception($"Incomplete color sequence {sequence}, colors={colors}, width={font.MeasureTextWidth(sequence)}.");
         }
+        if (app.Fonts.LoadedDefaultFontCount != 2) throw new Exception("Color emoji should load only the color fallback.");
         g.Clear(Color.Transparent);
         g.DrawString("🚀", 5, 48);
         int[] original = surface.Bits.ToArray();
@@ -237,16 +238,16 @@ internal static class FontShapingTests
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var data = new StbFontData(app.Render);
-        var resources = new EngineResources(app.Resources);
-        using var arabicAsset = resources.NotoSansArabic.Load();
-        using var hebrewAsset = resources.NotoSansHebrew.Load();
-        using var devaAsset = resources.NotoSansDevanagari.Load();
-        using var thaiAsset = resources.NotoSansThai.Load();
-        using var bengaliAsset = resources.NotoSansBengali.Load();
-        using var myanmarAsset = resources.NotoSansMyanmar.Load();
-        var thai = data.LoadResidentFace(thaiAsset.Value.Bytes);
-        var bengali = data.LoadResidentFace(bengaliAsset.Value.Bytes);
-        var myanmar = data.LoadResidentFace(myanmarAsset.Value.Bytes);
+        StbFontFace ScriptFixture(string script)
+        {
+            using var file = FontFixture.Open($"NotoSans{script}-Regular.ttf");
+            using var bytes = new MemoryStream();
+            file.CopyTo(bytes);
+            return data.LoadFace(bytes.ToArray());
+        }
+        var thai = ScriptFixture("Thai");
+        var bengali = ScriptFixture("Bengali");
+        var myanmar = ScriptFixture("Myanmar");
         int[] Ids(StbFontFace face, string text) => data.GetRun([face], 48, 0, false).Shape(text, 0, false)
             .Glyphs.Select(g => data.GetMetrics(g.GlyphIndex).GlyphId).ToArray();
         if (!Ids(thai, "น้ำ").SequenceEqual(Ids(thai, "นํ้า")))
@@ -258,21 +259,35 @@ internal static class FontShapingTests
         if (pre.Length != 2 || pre[0] != myanmar.FindGlyph('ေ') || pre[1] != myanmar.FindGlyph('က'))
             throw new Exception("Myanmar pre-base vowel order.");
         using var defaults = app.Fonts.Create(28);
+        var resources = new EngineResources(app.Resources);
+        using var primaryAsset = resources.NotoSansCjk.Load();
+        using var unifontAsset = resources.Unifont.Load();
+        var primary = data.LoadResidentFace(primaryAsset.Value.Bytes, 2);
+        var fallback = data.LoadResidentFace(unifontAsset.Value.Bytes);
+        using var reference = new TrueTypeFont(28, 0, null, data, _ => primary, [fallback]);
         using var surface = (MemoryImage)driver.CreateImage(150, 70);
         var g = surface.GetGraphics(app.Render);
-        g.SetFont(defaults);
         g.SetColor(Color.White);
-        foreach (string word in new[] { "น้ำ", "ক্ষি", "မြန်မာ" })
+        foreach (string word in new[] { "♞", "☺︎", "ا", "א", "क", "น้ำ", "ক্ষি", "မြန်မာ" })
         {
+            int scalar = Font.DecodeRune(word, out _).Value;
+            if (primary.FindGlyph(scalar) != 0 || fallback.FindGlyph(scalar) == 0) throw new Exception($"Expected Unifont coverage for {word}.");
             g.Clear(Color.Transparent);
+            g.SetFont(defaults);
             g.DrawString(word, 3, 48);
-            if (!surface.Bits.Any(p => p != 0) || defaults.GetTextHitMap(word).Cells.Count == 0)
-                throw new Exception($"Default font rendering failed for {word}.");
+            int[] rendered = surface.Bits.ToArray();
+            g.Clear(Color.Transparent);
+            g.SetFont(reference);
+            g.DrawString(word, 3, 48);
+            if (!rendered.Any(p => p != 0) || !rendered.SequenceEqual(surface.Bits) ||
+                defaults.GetTextHitMap(word).Cells.Count == 0 || defaults.MeasureTextWidth(word) != reference.MeasureTextWidth(word))
+                throw new Exception($"Default text fallback did not draw Unifont for {word}.");
         }
+        if (app.Fonts.LoadedDefaultFontCount != 2) throw new Exception("Text fallback should load only CJK and Unifont.");
         g.PrepareForReuse();
-        var arabic = data.LoadResidentFace(arabicAsset.Value.Bytes);
-        var hebrew = data.LoadResidentFace(hebrewAsset.Value.Bytes);
-        var deva = data.LoadResidentFace(devaAsset.Value.Bytes);
+        var arabic = ScriptFixture("Arabic");
+        var hebrew = ScriptFixture("Hebrew");
+        var deva = ScriptFixture("Devanagari");
         var run = data.GetRun(new[] { arabic, hebrew, deva }, 48, 0, false);
         var joined = run.Shape("بب", 0, true);
         int[] ids = joined.Glyphs.Select(g => data.GetMetrics(g.GlyphIndex).GlyphId).ToArray();

@@ -3,6 +3,7 @@ namespace WindEngine.Platforms.Web
     // This narrow instance contract is exported by the game's Web entry point.
     public interface IBrowserSession
     {
+        void ActivateNotification(string payload);
         void PumpLoop();
         bool Frame(double elapsedSeconds);
         void SetActive(bool active);

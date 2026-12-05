@@ -8,6 +8,7 @@ namespace WindEngine
         /// <summary>Optional installation selected by the host. The host keeps it alive until the app is disposed.</summary>
         public Assets.IAssetStorage InstalledAssets { get; init; }
         public SystemInteraction Interaction { get; init; }
+        public SystemNotifications Notifications { get; init; }
         public IVideoBackend VideoBackend { get; init; }
         /// <summary>Reads the host's current preferred UI language tag on the application thread.</summary>
         public Func<string> SystemLanguageProvider { get; init; }

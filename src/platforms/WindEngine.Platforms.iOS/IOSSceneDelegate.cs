@@ -14,6 +14,7 @@ namespace WindEngine.Platforms.iOS
             owner = UIApplication.SharedApplication.Delegate as IOSAppDelegate ?? throw new InvalidOperationException("Use an IOSAppDelegate as the application delegate.");
             if (scene is UIWindowScene windowScene)
             {
+                AppleNotifications.Activate(options.NotificationResponse);
                 Window = owner.ConnectScene(windowScene);
             }
         }

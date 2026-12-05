@@ -14,7 +14,11 @@ namespace WindEngine.Platforms.MacCatalyst
         protected virtual MacCatalystGraphicsDrivers CreateGraphicsDrivers() => MacCatalystGraphicsDrivers.CreateDefault();
         protected virtual IRegistry CreateRegistry() => null;
         protected virtual MusicDecoderRegistry CreateMusicDecoders() => MusicDecoderRegistry.CreateDefault();
-        public override bool FinishedLaunching(UIApplication application, NSDictionary launchOptions) => true;
+        public override bool FinishedLaunching(UIApplication application, NSDictionary launchOptions)
+        {
+            AppleNotifications.GetService();
+            return true;
+        }
         public override UISceneConfiguration GetConfiguration(UIApplication application, UISceneSession connectingSceneSession, UISceneConnectionOptions options) => new("WindEngine", connectingSceneSession.Role)
         {
             SceneType = typeof(UIWindowScene),

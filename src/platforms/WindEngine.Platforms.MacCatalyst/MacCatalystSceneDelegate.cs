@@ -14,6 +14,7 @@ namespace WindEngine.Platforms.MacCatalyst
             owner = UIApplication.SharedApplication.Delegate as MacCatalystAppDelegate ?? throw new InvalidOperationException("Use an MacCatalystAppDelegate as the application delegate.");
             if (scene is UIWindowScene windowScene)
             {
+                AppleNotifications.Activate(options.NotificationResponse);
                 Window = owner.ConnectScene(windowScene);
             }
         }

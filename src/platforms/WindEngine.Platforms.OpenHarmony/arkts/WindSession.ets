@@ -1,3 +1,4 @@
+import { Want } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { util } from '@kit.ArkTS';
 import { i18n } from '@kit.LocalizationKit';
@@ -19,6 +20,7 @@ export interface WindNativeSession {
     ): void;
     speechVoices(json: string): void;
     speechCompleted(owner: number, request: string, success: number): void;
+    notificationActivated(payload: string): void;
     interactionCompleted(id: number, value: string, error: string): void;
     layoutFullScreenChanged?(enabled: number): void;
     setActive(active: number): void;
@@ -57,6 +59,19 @@ interface BooleanPayload {
 }
 interface ErrorPayload {
     message: string;
+}
+
+let notificationSession: WindNativeSession | undefined;
+const pendingNotifications: string[] = [];
+
+export function captureWindNotification(want: Want): void {
+    const payload = want.parameters?.['windNotification'];
+    if (typeof payload !== 'string') return;
+    if (notificationSession) notificationSession.notificationActivated(payload);
+    else {
+        if (pendingNotifications.length === 32) pendingNotifications.shift();
+        pendingNotifications.push(payload);
+    }
 }
 
 export class WindSession {
@@ -104,6 +119,8 @@ export class WindSession {
         native.configure(storage, resourceDirectory, windowId, logicalWidth, logicalHeight, (name: string, payload: string) => {
             this.command(name, payload);
         }, cacheRoot, (): string => i18n.System.getSystemLanguage());
+        notificationSession = native;
+        for (const payload of pendingNotifications.splice(0)) native.notificationActivated(payload);
         this.publishFullScreen();
         if (this.speech) this.speech.attach();
         else native.speechVoices('[]');
@@ -165,6 +182,7 @@ export class WindSession {
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
+        if (notificationSession === this.native) notificationSession = undefined;
         this.mainWindow.off('avoidAreaChange', this.avoidAreaChanged);
         this.mainWindow.off('windowSizeChange', this.windowSizeChanged);
         this.speech?.detach();
@@ -174,7 +192,11 @@ export class WindSession {
         this.cursor.detachWindow();
     }
     private command(name: string, payload: string): void {
-        if (this.disposed) return;
+        // A final replacement can be queued by native.dispose() after the view closes.
+        if (this.disposed) {
+            if (name === 'interaction') this.interaction.finishNotifications(payload);
+            return;
+        }
         if (name === 'interaction') {
             this.interaction.begin(payload);
         } else if (name === 'speech') {

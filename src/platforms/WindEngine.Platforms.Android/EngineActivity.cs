@@ -32,6 +32,12 @@ namespace WindEngine.Platforms.Android
         internal AndroidGravityInput GravityInput { get; private set; }
 
         protected virtual AndroidGraphicsDrivers CreateGraphicsDrivers() => AndroidGraphicsDrivers.CreateDefault();
+        internal AndroidNotifications LocalNotifications { get; private set; }
+        protected override void OnNewIntent(Intent intent)
+        {
+            base.OnNewIntent(intent);
+            LocalNotifications?.TakeActivation(intent);
+        }
         internal AndroidInteraction Interaction { get; private set; }
         internal GameStorage Storage { get; private set; }
         protected virtual IRegistry CreateRegistry()
@@ -47,6 +53,8 @@ namespace WindEngine.Platforms.Android
             InMultiWindow = OperatingSystem.IsAndroidVersionAtLeast(24) && IsInMultiWindowMode;
             if (HostOptions.EnableGravity) GravityInput = new AndroidGravityInput(this);
             Interaction = new AndroidInteraction(this);
+            LocalNotifications = new AndroidNotifications(this);
+            LocalNotifications.TakeActivation(Intent);
             Storage = GameStorage.FromRoots(FilesDir.AbsolutePath, CacheDir.AbsolutePath, NoBackupFilesDir.AbsolutePath);
             Window?.AddFlags(WindowManagerFlags.Fullscreen | WindowManagerFlags.KeepScreenOn);
             HideSystemUi();
@@ -101,6 +109,7 @@ namespace WindEngine.Platforms.Android
         public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grantResults)
         {
             base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
+            if (LocalNotifications.CompletePermission(requestCode)) return;
             if (requestCode != MicrophonePermissionRequest) return;
             var pending = microphonePermission;
             microphonePermission = null;
@@ -118,6 +127,7 @@ namespace WindEngine.Platforms.Android
                 backInvokedCallback = null;
             }
 
+            LocalNotifications?.Close();
             microphonePermission?.TrySetCanceled();
             microphonePermission = null;
             Interaction?.Close();

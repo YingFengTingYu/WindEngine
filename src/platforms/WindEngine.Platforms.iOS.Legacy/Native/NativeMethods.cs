@@ -4,6 +4,13 @@ namespace WindEngine.Platforms.iOS.Legacy
 {
     internal static unsafe class NativeMethods
     {
+        [DllImport("__Internal")] internal static extern void WindLegacy_AllowNotifications(delegate* unmanaged[Cdecl]<int, void> reply);
+        [DllImport("__Internal")] internal static extern void WindLegacy_ClearNotifications();
+        [DllImport("__Internal")] internal static extern void WindLegacy_AddNotification(double unixTime,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string title, [MarshalAs(UnmanagedType.LPUTF8Str)] string body,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string payload);
+        [DllImport("__Internal")] internal static extern nint WindLegacy_TakeNotification();
+
         [StructLayout(LayoutKind.Sequential)]
         internal struct Callbacks
         {

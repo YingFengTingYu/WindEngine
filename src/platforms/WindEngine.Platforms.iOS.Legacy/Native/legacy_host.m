@@ -47,6 +47,13 @@ static int keyboardHeight;
 - (void)wake;
 @end
 static LegacyHost *host;
+static NSString *windNotificationTap;
+static void (*windPermissionReply)(int);
+static void windTakeNote(UILocalNotification *note)
+{
+    NSString *value = [note.userInfo objectForKey:@"windPayload"];
+    if (value) { [windNotificationTap release]; windNotificationTap = [value copy]; }
+}
 static CMMotionManager *gravityManager;
 
 int WindLegacy_IsApplicationActive(void)
@@ -179,6 +186,7 @@ int WindLegacy_ReadGravity(float *x, float *y, float *z, double *timestamp, int 
 - (BOOL)application:(UIApplication *)app didFinishLaunchingWithOptions:(NSDictionary *)options
 {
     host = self;
+    windTakeNote([options objectForKey:UIApplicationLaunchOptionsLocalNotificationKey]);
     self.gameView = [[[LegacyView alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
     self.context = [[[EAGLContext alloc] initWithAPI:kEAGLRenderingAPIOpenGLES2] autorelease];
     if (self.context && [EAGLContext setCurrentContext:self.context])
@@ -276,6 +284,18 @@ int WindLegacy_ReadGravity(float *x, float *y, float *z, double *timestamp, int 
     [EAGLContext setCurrentContext:self.context];
     glFinish();
     [self.editor resignFirstResponder];
+}
+- (void)application:(UIApplication *)app didRegisterUserNotificationSettings:(UIUserNotificationSettings *)settings
+{
+    if (windPermissionReply) {
+        void (*reply)(int) = windPermissionReply;
+        windPermissionReply = NULL;
+        reply((settings.types & UIUserNotificationTypeAlert) != 0);
+    }
+}
+- (void)application:(UIApplication *)app didReceiveLocalNotification:(UILocalNotification *)note
+{
+    if (app.applicationState != UIApplicationStateActive) windTakeNote(note);
 }
 - (void)applicationDidBecomeActive:(UIApplication *)app
 {
@@ -426,6 +446,36 @@ void WindLegacy_SetText(const char *text, int start, int length, int enabled, in
         [host.editor resignFirstResponder];
     }
     host.changingText = NO;
+}
+const char *WindLegacy_TakeNotification(void)
+{
+    NSString *value = [windNotificationTap autorelease];
+    windNotificationTap = nil;
+    return [value UTF8String];
+}
+void WindLegacy_AllowNotifications(void (*reply)(int))
+{
+    UIApplication *app = [UIApplication sharedApplication];
+    if ([app respondsToSelector:@selector(registerUserNotificationSettings:)]) {
+        windPermissionReply = reply;
+        [app registerUserNotificationSettings:[UIUserNotificationSettings settingsForTypes:UIUserNotificationTypeAlert | UIUserNotificationTypeSound categories:nil]];
+    } else reply(1);
+}
+void WindLegacy_ClearNotifications(void)
+{
+    UIApplication *app = [UIApplication sharedApplication];
+    for (UILocalNotification *note in app.scheduledLocalNotifications)
+        if ([note.userInfo objectForKey:@"windPayload"]) [app cancelLocalNotification:note];
+}
+void WindLegacy_AddNotification(double unixTime,const char *title,const char *body,const char *payload)
+{
+    UILocalNotification *note = [[[UILocalNotification alloc] init] autorelease];
+    if ([note respondsToSelector:@selector(setAlertTitle:)]) note.alertTitle = [NSString stringWithUTF8String:title];
+    note.alertBody = [NSString stringWithUTF8String:body];
+    note.fireDate = [NSDate dateWithTimeIntervalSince1970:unixTime];
+    note.soundName = UILocalNotificationDefaultSoundName;
+    note.userInfo = [NSDictionary dictionaryWithObject:[NSString stringWithUTF8String:payload] forKey:@"windPayload"];
+    [[UIApplication sharedApplication] scheduleLocalNotification:note];
 }
 int WindLegacy_KeyboardHeight(void)
 {

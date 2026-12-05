@@ -35,6 +35,7 @@ namespace WindEngine.Platforms.Uwp
         private readonly UwpGraphicsDrivers drivers;
         private readonly MusicDecoderRegistry musicDecoders;
         private readonly GameStorage storage;
+        private readonly SystemNotifications notifications = UwpNotifications.Create();
         public IRegistry Registry { get; }
 
         public UwpHost(Func<AppHostServices, App> createApp, UwpHostOptions options = null, UwpGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
@@ -120,7 +121,7 @@ namespace WindEngine.Platforms.Uwp
                     audio.SetActive(visible && !suspended);
                 }
 
-                runtime = createApp(new AppHostServices(renderer.Driver, input, Registry, SetCursor, input, audio, musicDecoders, loop) { OpenMicrophoneAsync = UwpMicrophone.OpenAsync, SystemLanguageProvider = static () => global::Windows.System.UserProfile.GlobalizationPreferences.Languages.FirstOrDefault(), Storage = storage, Interaction = UwpInteraction.Create() });
+                runtime = createApp(new AppHostServices(renderer.Driver, input, Registry, SetCursor, input, audio, musicDecoders, loop) { OpenMicrophoneAsync = UwpMicrophone.OpenAsync, SystemLanguageProvider = static () => global::Windows.System.UserProfile.GlobalizationPreferences.Languages.FirstOrDefault(), Storage = storage, Notifications = notifications, Interaction = UwpInteraction.Create() });
                 runtime.Resize(BackBufferWidth, BackBufferHeight, options.Width, options.Height);
                 runtime.Initialize();
                 RunFrames();
@@ -314,6 +315,8 @@ namespace WindEngine.Platforms.Uwp
 
         private void OnActivated(CoreApplicationView sender, IActivatedEventArgs args)
         {
+            if (args is ToastNotificationActivatedEventArgs toast && toast.Argument.StartsWith(UwpNotifications.Prefix,StringComparison.Ordinal))
+                notifications.ReceiveActivation(toast.Argument[UwpNotifications.Prefix.Length..]);
             window.Activate();
             visible = window.Visible;
         }

@@ -13,6 +13,7 @@ Run("Focused UI narration, privacy and suspend", HostFeatureTests.Narration);
 Run("Focused slider narration follows game number formatting", HostFeatureTests.LocalizedSliderNarration);
 Run("System language follows the host independently of game localization", HostFeatureTests.SystemLanguage);
 Run("Storage partitions, interrupted fixed saves and migration", GameStorageTests.Run);
+Run("System notifications replace pending deadlines and retain activation payloads", () => NotificationTests.Run().GetAwaiter().GetResult());
 Run("System dialogs serialize file requests and preserve exports on failure", () => SystemInteractionTests.RunAsync().GetAwaiter().GetResult());
 Run("Asset mip metadata and variable Basis formats survive packing and software fallback", AssetTextureTests.Codecs);
 Run("App icons generate platform assets and composite optional layers", AppIconTests.Run);

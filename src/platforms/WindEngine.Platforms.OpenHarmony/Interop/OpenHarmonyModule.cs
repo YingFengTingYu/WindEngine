@@ -88,6 +88,7 @@ namespace WindEngine.Platforms.OpenHarmony
                 module.Export(value, "setSafeAreaInsets", module.SetSafeAreaInsets);
                 module.Export(value, "speechVoices", module.SpeechVoices);
                 module.Export(value, "speechCompleted", module.SpeechCompleted);
+                module.Export(value, "notificationActivated", module.NotificationActivated);
                 module.Export(value, "interactionCompleted", module.InteractionCompleted);
                 module.Export(value, "key", module.Key);
                 module.Export(value, "wheel", module.Wheel);
@@ -269,6 +270,7 @@ namespace WindEngine.Platforms.OpenHarmony
                 ResourceDirectory = resourceDirectory,
                 CacheRoot = cacheRoot,
                 Interaction = nextInteraction.Create(),
+                Notifications = nextInteraction.CreateNotifications(),
                 OpenMicrophoneAsync = nextInteraction.OpenMicrophoneAsync,
                 SystemLanguageProvider = GetSystemLanguage,
                 LogicalWidth = width,
@@ -332,6 +334,9 @@ namespace WindEngine.Platforms.OpenHarmony
             var args = Arguments(env, info, 3);
             speech.Complete(ReadInt(env, args[0]), ReadString(env, args[1]), ReadInt(env, args[2]) != 0);
         });
+
+        private napi_value NotificationActivated(napi_env env, napi_callback_info info) => Js(env, () =>
+            options?.Notifications.ReceiveActivation(ReadString(env, Arguments(env, info, 1)[0])));
 
         private napi_value InteractionCompleted(napi_env env, napi_callback_info info) => Js(env, () =>
         {
@@ -439,8 +444,8 @@ namespace WindEngine.Platforms.OpenHarmony
             this.disposed = true;
             DisposalBatch cleanup = new();
             speech.CloseCatalog();
-            interaction?.Close();
             cleanup.Dispose(this.host);
+            interaction?.Close();
             if (this.component != null)
             {
                 cleanup.Run(() => _ = Ace.OH_NativeXComponent_UnregisterOnFrameCallback(this.component));

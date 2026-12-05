@@ -4,6 +4,7 @@ namespace WindEngine.Platforms.OpenHarmony
     {
         public SpeechPlatform Speech { get; init; } = SpeechPlatform.Unavailable;
         public Func<Task<IMicrophoneCapture>> OpenMicrophoneAsync { get; init; }
+        public SystemNotifications Notifications { get; init; }
         public SystemInteraction Interaction { get; init; }
         public Func<string> SystemLanguageProvider { get; init; }
         public string CacheRoot { get; init; }

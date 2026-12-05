@@ -1,3 +1,4 @@
+import { createNotifications } from './wind-notifications.mjs';
 import { createMicrophone } from './wind-microphone.mjs';
 import { createSpeechController } from './wind-speech.mjs';
 import { createBrowserSurface } from './wind-surface.mjs';
@@ -26,6 +27,7 @@ export async function createBrowserHost({
     const speech = createSpeechController({ synthesis: globalThis.speechSynthesis, Utterance: globalThis.SpeechSynthesisUtterance });
     let session = null;
     let disposed = false;
+    const notifications = createNotifications(settingsKey, payload => session?.activateNotification(payload));
     const interaction = createBrowserInteraction((...args) => {
         if (!disposed) session?.completeInteraction(...args);
     });
@@ -67,6 +69,9 @@ export async function createBrowserHost({
         packages = await openBrowserAssets(new URL('./wind-assets/catalogs.list', import.meta.url), fetch,
             globalThis.caches, settingsKey, storage.retainTextures, supports);
         const bridge = {
+            supportsNotifications: notifications.supported,
+            requestNotifications: notifications.request,
+            replaceNotifications: notifications.replace,
             requestLoopPump,
             beginInteraction: interaction.begin,
             openMicrophone: microphone.open,
@@ -172,6 +177,7 @@ export async function createBrowserHost({
             attach(value, framesPerSecond = 60) {
                 if (session || disposed) throw new Error('Browser host already used.');
                 session = value;
+                notifications.attach();
                 requestLoopPump();
                 session.updateSurfaceSize(canvas.width, canvas.height);
                 activeChanged();
@@ -190,6 +196,7 @@ export async function createBrowserHost({
                     session?.dispose();
                 } finally {
                     microphone.close();
+                    notifications.dispose();
                     interaction.dispose();
                     speech.dispose();
                     surface.dispose();
@@ -202,6 +209,7 @@ export async function createBrowserHost({
         };
     } catch (error) {
         microphone.close();
+        notifications.dispose();
         interaction.dispose();
         speech.dispose();
         packages?.dispose();

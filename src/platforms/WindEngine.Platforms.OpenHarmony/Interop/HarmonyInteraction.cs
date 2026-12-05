@@ -14,6 +14,15 @@ internal sealed class HarmonyInteraction(AppLoop loop, string cacheRoot, Action<
         return new HarmonyMicrophone();
     }
 
+    internal SystemNotifications CreateNotifications() => new(NotificationDelivery.SystemScheduled,
+        async () => await RequestAsync("notificationPermission", "", "") == "ok",
+        async items =>
+        {
+            string json = SystemNotifications.Serialize(items);
+            return await (loop.CheckAccess() ? RequestAsync("notifications", json, "") :
+                loop.InvokeAsync(() => RequestAsync("notifications", json, ""))) == "ok";
+        });
+
     internal SystemInteraction Create() => new(PickAsync, SaveAsync, OpenUrlAsync, ShowExceptionAsync);
 
     internal void Complete(int id, string value, string error)
@@ -78,7 +87,7 @@ internal sealed class HarmonyInteraction(AppLoop loop, string cacheRoot, Action<
     private Task<string> RequestAsync(string kind, string value, string details)
     {
         loop.VerifyAccess();
-        loop.Lifetime.ThrowIfCancellationRequested();
+        if (kind != "notifications") loop.Lifetime.ThrowIfCancellationRequested();
         var reply = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         int id = ++nextRequest;
         requests.Add(id, reply);

@@ -139,7 +139,7 @@ namespace WindEngine.Platforms.iOS.Legacy
                 var resourceDirectory = Marshal.PtrToStringUTF8(NativeMethods.WindLegacy_Bundle())!;
                 Application = this.createApp(new(this.backend.Driver, this.input, this.registry, _ =>
                 {
-                }, this.textInput, this.audio, this.musicDecoders, this.loop) { OpenMicrophoneAsync = LegacyMicrophone.OpenAsync, SystemLanguageProvider = static () => Marshal.PtrToStringUTF8(NativeMethods.WindLegacy_Language()), Speech = new(static () => LegacyAccessibilitySpeech.IsSupported, static _ => LegacyAccessibilitySpeech.GetVoicesAsync(), LegacyAccessibilitySpeech.CreateOutput), Storage = storage, Interaction = new LegacyInteraction(loop, storage.CacheDirectory, () => Application).Create(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
+                }, this.textInput, this.audio, this.musicDecoders, this.loop) { OpenMicrophoneAsync = LegacyMicrophone.OpenAsync, SystemLanguageProvider = static () => Marshal.PtrToStringUTF8(NativeMethods.WindLegacy_Language()), Speech = new(static () => LegacyAccessibilitySpeech.IsSupported, static _ => LegacyAccessibilitySpeech.GetVoicesAsync(), LegacyAccessibilitySpeech.CreateOutput), Storage = storage, Notifications = LegacyNotifications.Create(), Interaction = new LegacyInteraction(loop, storage.CacheDirectory, () => Application).Create(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
                 Application.Resize(width, height, Options.LogicalWidth, Options.LogicalHeight);
                 Application.Initialize();
                 if (this.audio != null)
@@ -190,6 +190,8 @@ namespace WindEngine.Platforms.iOS.Legacy
             this.backend.PrepareFrame(width, height, framebuffer);
             double elapsed = this.previousTime > 0 ? Math.Max(0, timestamp - this.previousTime) : 1.0 / 60;
             this.previousTime = timestamp;
+            if (Marshal.PtrToStringUTF8(NativeMethods.WindLegacy_TakeNotification()) is { } payload)
+                Application.Notifications.ReceiveActivation(payload);
             Application.Tick(TimeSpan.FromSeconds(elapsed));
             this.backend.Present();
             if (Application.ExitRequested)

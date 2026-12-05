@@ -26,6 +26,9 @@ namespace WindEngine.Platforms.Web
         void SetClipboardText(string text);
         int QueueAudioPcm(byte[] data, int frameCount);
         void FlushAudio();
+        bool SupportsNotifications();
+        Task<int> RequestNotifications();
+        bool ReplaceNotifications(string items);
         Task<int> OpenMicrophone();
         int ReadMicrophone(int pointer, int samples);
         void CloseMicrophone();

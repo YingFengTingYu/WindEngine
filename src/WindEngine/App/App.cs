@@ -16,6 +16,7 @@ namespace WindEngine
         public ResourceManager Resources { get; }
         public Microphone Microphone { get; } = new();
         public GameStorage Storage { get; }
+        public SystemNotifications Notifications { get; } = new();
         public SystemInteraction Interaction { get; } = SystemInteraction.Unavailable;
         public Localization Localization { get; }
         public FontCatalog Fonts { get; }
@@ -48,6 +49,7 @@ namespace WindEngine
         {
             Microphone.Open = host.OpenMicrophoneAsync;
             Videos.Backend = host.VideoBackend;
+            Notifications = host.Notifications ?? Notifications;
             Interaction = host.Interaction ?? SystemInteraction.Unavailable;
             systemLanguageProvider = host.SystemLanguageProvider;
         }
@@ -302,6 +304,7 @@ namespace WindEngine
             }
 
             if (Videos != null) cleanup.Run(Videos.Shutdown);
+            cleanup.Dispose(Notifications);
             cleanup.Dispose(Narration);
             cleanup.Dispose(Input);
             cleanup.Dispose(UI);

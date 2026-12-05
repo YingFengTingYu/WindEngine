@@ -1,6 +1,18 @@
 import { abilityAccessCtrl, common, Want } from '@kit.AbilityKit';
 import { fileIo, picker } from '@kit.CoreFileKit';
+import { notificationManager, reminderAgentManager } from '@kit.NotificationKit';
 import { UIContext } from '@kit.ArkUI';
+
+interface LocalReminder {
+    id: string;
+    due: number;
+    title: string;
+    body: string;
+    payload: string;
+}
+
+const reminderGroup: string = 'windengine.local';
+let reminderUpdates: Promise<string> = Promise.resolve('');
 
 interface InteractionRequest {
     id: number;
@@ -11,14 +23,22 @@ interface InteractionRequest {
 
 export class WindInteraction {
     private disposed: boolean = false;
+    private readonly context: common.UIAbilityContext;
 
     constructor(
         private readonly ui: UIContext,
         private readonly complete: (id: number, value: string, error: string) => void,
-    ) {}
+    ) {
+        this.context = ui.getHostContext() as common.UIAbilityContext;
+    }
 
     dispose(): void {
         this.disposed = true;
+    }
+
+    finishNotifications(payload: string): void {
+        const request = JSON.parse(payload) as InteractionRequest;
+        if (request.kind === 'notifications') void this.run(request).catch((): void => {});
     }
 
     begin(payload: string): void {
@@ -31,7 +51,17 @@ export class WindInteraction {
     }
 
     private async run(request: InteractionRequest): Promise<string> {
-        const context = this.ui.getHostContext() as common.UIAbilityContext;
+        const context = this.context;
+        if (request.kind === 'notificationPermission') {
+            await notificationManager.requestEnableNotification(context);
+            return await notificationManager.isNotificationEnabled() ? 'ok' : '';
+        }
+        if (request.kind === 'notifications') {
+            const items = JSON.parse(request.value) as LocalReminder[];
+            const update = reminderUpdates.then(() => this.replaceNotifications(context, items));
+            reminderUpdates = update.catch((): string => '');
+            return update;
+        }
         if (request.kind === 'microphone') {
             const permission = await abilityAccessCtrl.createAtManager().requestPermissionsFromUser(context, ['ohos.permission.MICROPHONE']);
             return permission.authResults[0] === 0 ? 'ok' : '';
@@ -73,6 +103,34 @@ export class WindInteraction {
         const uris = await documentPicker.save(options);
         if (this.disposed || uris.length === 0) return '';
         await this.copyFile(request.value, uris[0], fileIo.OpenMode.TRUNC);
+        return 'ok';
+    }
+
+    private async replaceNotifications(context: common.UIAbilityContext, items: LocalReminder[]): Promise<string> {
+        for (const previous of await reminderAgentManager.getAllValidReminders()) {
+            if (previous.reminderReq.groupId === reminderGroup)
+                await reminderAgentManager.cancelReminder(previous.reminderId);
+        }
+        if (items.length === 0) return 'ok';
+        if (!await notificationManager.isNotificationEnabled()) return '';
+        const added: number[] = [];
+        try {
+            for (const item of items) {
+                const seconds = Math.ceil((item.due - Date.now()) / 1000);
+                if (seconds <= 0) continue;
+                const request: reminderAgentManager.ReminderRequestTimer = {
+                    reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_TIMER,
+                    triggerTimeInSeconds: seconds, title: item.title, content: item.body,
+                    groupId: reminderGroup, notificationId: 0x57450000 + added.length,
+                    wantAgent: { pkgName: context.abilityInfo.bundleName, abilityName: context.abilityInfo.name,
+                        parameters: { 'windNotification': item.payload } }
+                };
+                added.push(await reminderAgentManager.publishReminder(request));
+            }
+        } catch (error) {
+            for (const id of added) await reminderAgentManager.cancelReminder(id);
+            throw error;
+        }
         return 'ok';
     }
 

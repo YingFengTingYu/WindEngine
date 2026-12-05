@@ -30,6 +30,7 @@ namespace WindEngine.Platforms.Web
             if (string.IsNullOrEmpty(error)) ready.SetResult();
             else ready.SetException(new IOException(error));
         }
+        public void ActivateNotification(string payload) => Application.Notifications.ReceiveActivation(payload);
         public App Application { get; private set; }
         public BrowserHostOptions Options { get; }
         public nint WindowHandle => 0;
@@ -67,7 +68,7 @@ namespace WindEngine.Platforms.Web
                 var previous = new BrowserRegistry(bridge);
                 string cache = bridge.GetCacheDirectory();
                 var storage = new GameStorage(new KeyValueUserData(previous), string.IsNullOrEmpty(cache) ? null : cache, null) { RestoreCacheFolderAsync = RestoreCacheFolderAsync };
-                Application = createApp(new(this.backend.Driver, this.input, registry ?? previous, SetCursor, this.textInput, this.audio, musicDecoders, this.loop) { OpenMicrophoneAsync = () => BrowserMicrophone.OpenAsync(bridge), SystemLanguageProvider = Options.SystemLanguageProvider, Speech = BrowserAccessibilityOutput.Platform(bridge), Storage = storage, Interaction = interaction.Create(), OpenResourceFile = path => new BrowserAssetStream(bridge, path) });
+                Application = createApp(new(this.backend.Driver, this.input, registry ?? previous, SetCursor, this.textInput, this.audio, musicDecoders, this.loop) { Notifications = bridge.SupportsNotifications() ? new SystemNotifications(NotificationDelivery.WhileRunning, async () => await bridge.RequestNotifications() != 0, items => Task.FromResult(bridge.ReplaceNotifications(SystemNotifications.Serialize(items)))) : new(), OpenMicrophoneAsync = () => BrowserMicrophone.OpenAsync(bridge), SystemLanguageProvider = Options.SystemLanguageProvider, Speech = BrowserAccessibilityOutput.Platform(bridge), Storage = storage, Interaction = interaction.Create(), OpenResourceFile = path => new BrowserAssetStream(bridge, path) });
                 Application.Resize(BackBufferWidth, BackBufferHeight, Options.LogicalWidth, Options.LogicalHeight);
                 Application.Initialize();
             }

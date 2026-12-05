@@ -14,7 +14,7 @@ var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 Visit("StbTrueTypeSharp");
 Visit("StbImageSharp");
 
-var fontFile = new Regex(@"^(?:.*Font|StbGlyph|OpenType|Bidi|Unicode|TextLayout|TextHitMap)", RegexOptions.CultureInvariant);
+var fontFile = new Regex(@"^(?:.*Font|StbGlyph|Cff2|ColorGlyph|OpenType|Bidi|Unicode|TextLayout|TextHitMap)", RegexOptions.CultureInvariant);
 var interop = new Regex(@"\b(?:DllImport|LibraryImport|NativeLibrary|UnmanagedCallersOnly)(?:Attribute)?\b|delegate\s*\*\s*unmanaged");
 foreach (string directory in new[] { "Graphics", "Resources" })
     foreach (string file in Directory.EnumerateFiles(Path.Combine(project, directory), "*.cs"))

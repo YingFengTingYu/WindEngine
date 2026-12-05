@@ -146,6 +146,49 @@ internal static class FontShapingTests
         var normal = Render(regular);
         if (normal.SequenceEqual(Render(bold)) || normal.SequenceEqual(Render(narrow)))
             throw new Exception("Simple and compound outlines must vary.");
+        var paintRef = app.Resources.Get<FontAsset>(new ResourceId("variation", "PaintFixture"));
+        using var paint = app.Fonts.Create(paintRef, 64);
+        using var heavy = app.Fonts.Create(paintRef, new FontFaceRequest(900), 64);
+        int[] Sample(TrueTypeFont selected, string text, Color color)
+        {
+            g.Clear(Color.Transparent);
+            g.SetFont(selected); g.SetColor(color); g.DrawString(text, 6, 64);
+            return surface.Bits.ToArray();
+        }
+        var basePixels = Sample(paint, "A", Color.White);
+        var varied = Sample(heavy, "A", Color.White);
+        if (varied.Count(p => p != 0) <= basePixels.Count(p => p != 0) * 1.3)
+            throw new Exception("CFF2 blend did not widen the cubic outline at wght=900.");
+        var linear = Sample(paint, "B", Color.White);
+        var radial = Sample(paint, "C", Color.White);
+        var sweep = Sample(paint, "D", Color.White);
+        int Pixel(int[] bits, int x, int y) => bits[y * 200 + x];
+        int Red(int p) => (p >> 16) & 255;
+        int Blue(int p) => p & 255;
+        int mid = Pixel(linear, 25, 40);
+        if (Red(Pixel(linear, 8, 40)) < 220 || Blue(Pixel(linear, 40, 40)) < 220 ||
+            Red(mid) is < 165 or > 205 || Blue(mid) is < 165 or > 205 ||
+            Red(Pixel(radial, 25, 39)) < 220 || Blue(Pixel(radial, 8, 39)) < 210 ||
+            sweep.Distinct().Count() < 30 || radial.SequenceEqual(sweep))
+            throw new Exception($"COLR linear, radial or sweep gradient pixel mismatch: {mid:X8}.");
+        var stretched = Sample(heavy, "B", Color.White);
+        if (Red(Pixel(stretched, 40, 40)) < 165) throw new Exception("COLR variable gradient endpoint.");
+        var tinted = Sample(paint, "E", new Color(30, 180, 40, 128));
+        if (tinted.Max(p => (uint)p >> 24) != 128 || tinted.SequenceEqual(Sample(paint, "E", Color.White)))
+            throw new Exception("COLR foreground brush and text opacity.");
+        if (Sample(paint, "F", Color.White).Count(p => p != 0) <= linear.Count(p => p != 0))
+            throw new Exception("Translated COLR composite bounds.");
+        using var large = app.Fonts.Create(600);
+        using var screen = (MemoryImage)driver.CreateImage(680, 720);
+        var canvas = screen.GetGraphics(app.Render);
+        canvas.Clear(Color.Transparent); canvas.SetFont(large); canvas.SetColor(Color.White);
+        canvas.DrawString("国", 10, 600);
+        if (large.MeasureTextWidth("国") < 590 || screen.Bits.Count(p => p != 0) < 60_000)
+            throw new Exception("600px CJK measurement or large atlas rendering.");
+        paint.ScaleX = paint.ScaleY = 8;
+        canvas.Clear(Color.Transparent); canvas.SetFont(paint); canvas.DrawString("A", 5, 510);
+        if (screen.Bits.Count(p => p != 0) < 70_000) throw new Exception("Zoomed CFF2 outline.");
+        canvas.PrepareForReuse();
         g.PrepareForReuse();
     }
 

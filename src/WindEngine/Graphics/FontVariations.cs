@@ -17,6 +17,13 @@ internal sealed partial class FontVariations
         var instance = new FontVariations(new(asset.Bytes, face), axes);
         return instance.coordinates.All(c => c == 0) ? null : instance.Build();
     }
+    internal static byte[] DefaultCff2(OpenTypeTables tables) => new FontVariations(tables).BuildCff2();
+    private FontVariations(OpenTypeTables tables)
+    {
+        this.tables = tables;
+        coordinates = new float[tables["fvar"].Empty ? 0 : tables["fvar"].U16(8)];
+    }
+
     private FontVariations(OpenTypeTables tables, IReadOnlyDictionary<string, float> axes)
     {
         this.tables = tables;
@@ -70,7 +77,8 @@ internal sealed partial class FontVariations
 
     private byte[] Build()
     {
-        if (variations.Empty || tables["glyf"].Empty) throw new NotSupportedException("Variable outlines require TrueType glyf and gvar tables.");
+        if (!tables["CFF2"].Empty) return BuildCff2();
+        if (tables["glyf"].Empty) throw new NotSupportedException("Unknown variable outline format.");
         var replacement = new Dictionary<uint, byte[]>();
         byte[] Copy(string tag)
         {
@@ -113,17 +121,55 @@ internal sealed partial class FontVariations
             replacement[OpenTypeTables.Tag("vmtx")] = vmtx;
         }
         UpdateBounds(replacement[OpenTypeTables.Tag("glyf")], offsets, head, hmtx, vmtx);
-        var excluded = InstanceOnly.Select(OpenTypeTables.Tag).ToHashSet();
-        var records = tables.Records.Where(p => !excluded.Contains(p.Key)).OrderBy(p => p.Key).ToArray();
-        int length = checked(12 + records.Length * 16 + records.Sum(p => (replacement.GetValueOrDefault(p.Key)?.Length ?? p.Value.Length) + 3 & ~3));
-        var result = new byte[length];
-        U32(result, 0, 0x10000); U16(result, 4, records.Length);
-        int power = BitOperations.Log2((uint)records.Length);
-        U16(result, 6, 16 << power); U16(result, 8, power); U16(result, 10, 16 * records.Length - (16 << power));
-        int cursor = 12 + 16 * records.Length, headOffset = 0;
-        for (int i = 0; i < records.Length; i++)
+        return Pack(replacement, 0x10000);
+    }
+
+    private byte[] BuildCff2()
+    {
+        int count = tables["maxp"].U16(4);
+        var replacement = new Dictionary<uint, byte[]>();
+        replacement[OpenTypeTables.Tag("CFF ")] = new Cff2Instance(tables["CFF2"], coordinates).Build(count);
+        var head = tables["head"].Bytes.ToArray();
+        U32(head, 8, 0);
+        replacement[OpenTypeTables.Tag("head")] = head;
+        foreach (bool vertical in new[] {false, true})
         {
-            var (tag, original) = records[i];
+            string header = vertical ? "vhea" : "hhea", metrics = vertical ? "vmtx" : "hmtx";
+            var variation = tables[vertical ? "VVAR" : "HVAR"];
+            if (tables[header].Empty || variation.Empty) continue;
+            byte[] h = tables[header].Bytes.ToArray(), m = new byte[4 * count];
+            U16(h, 34, count);
+            for (int i = 0; i < count; i++)
+            {
+                var metric = Metric(i, vertical);
+                WriteMetric(m, i, (metric.Advance + Round(MetricDelta(variation, 8, i) ?? 0),
+                    metric.Bearing + Round(MetricDelta(variation, 12, i) ?? 0)));
+            }
+            replacement[OpenTypeTables.Tag(header)] = h;
+            replacement[OpenTypeTables.Tag(metrics)] = m;
+        }
+        return Pack(replacement, OpenTypeTables.Tag("OTTO"));
+    }
+
+    private byte[] Pack(Dictionary<uint, byte[]> replacement, uint signature)
+    {
+        var color = tables["COLR"];
+        if (color.Length >= 34 && color.U16(0) == 1 && color.U32(30) != 0 && coordinates.Any(x => x != 0))
+            replacement[OpenTypeTables.Tag("COLR")] = InstancePaints(color);
+        var excluded = InstanceOnly.Select(OpenTypeTables.Tag).ToHashSet();
+        excluded.Add(OpenTypeTables.Tag("CFF2"));
+        var records = tables.Records.Where(p => !excluded.Contains(p.Key)).ToDictionary();
+        foreach (uint tag in replacement.Keys) records.TryAdd(tag, default);
+        var sorted = records.OrderBy(p => p.Key).ToArray();
+        int length = checked(12 + sorted.Length * 16 + sorted.Sum(p => (replacement.GetValueOrDefault(p.Key)?.Length ?? p.Value.Length) + 3 & ~3));
+        var result = new byte[length];
+        U32(result, 0, signature); U16(result, 4, sorted.Length);
+        int power = BitOperations.Log2((uint)sorted.Length);
+        U16(result, 6, 16 << power); U16(result, 8, power); U16(result, 10, 16 * sorted.Length - (16 << power));
+        int cursor = 12 + 16 * sorted.Length, headOffset = 0;
+        for (int i = 0; i < sorted.Length; i++)
+        {
+            var (tag, original) = sorted[i];
             ReadOnlySpan<byte> bytes = replacement.TryGetValue(tag, out var changed) ? changed : original.Bytes.Span;
             bytes.CopyTo(result.AsSpan(cursor));
             int padded = (bytes.Length + 3) & ~3;

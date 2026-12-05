@@ -154,7 +154,7 @@ namespace WindEngine
             FontFaceRequest.ValidateAxes(Axes);
             ValidateFamily();
             Validate(this, "font_style");
-            ValidateNumber(defaultSize, 1f, 256f, "size");
+            ValidateNumber(defaultSize, 1f, 2048f, "size");
             if (LineSpacingOffset < -256 || LineSpacingOffset > 256)
             {
                 throw new InvalidDataException("font_style.line_spacing_offset must be between -256 and 256.");
@@ -233,7 +233,7 @@ namespace WindEngine
 
             if (layer.Size.HasValue)
             {
-                ValidateNumber(layer.Size.Value, 1f, 256f, path + ".size");
+                ValidateNumber(layer.Size.Value, 1f, 2048f, path + ".size");
             }
 
             if (layer.Bold.HasValue)

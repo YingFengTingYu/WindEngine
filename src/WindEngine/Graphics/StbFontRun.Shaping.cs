@@ -199,7 +199,7 @@ internal sealed partial class StbFontRun
                 while (root.AttachedTo != null) { root = root.AttachedTo; x += root.X; dy += root.Y; }
                 float gx = origins[root] + x * scale, gy = y - dy * scale;
                 int before = output.Count;
-                if (!tables["COLR"].Empty)
+                if (!tables["COLR"].Empty && ColorGlyphPaint.Root(tables["COLR"], glyph.Id).Empty)
                     foreach (var layer in tables.ColorLayers(glyph.Id))
                         output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels), gx, gy, layer.Color, Source: glyph.Start));
                 if (before == output.Count) output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels), gx, gy, Source: glyph.Start));

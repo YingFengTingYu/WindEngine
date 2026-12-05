@@ -7,6 +7,7 @@ internal sealed partial class FontVariations
     private Vector2[] Deltas(int id, Vector2[] points, int[] contours)
     {
         var result = new Vector2[points.Length];
+        if (variations.Empty) return result;
         int Offset(int i) => (variations.U16(14) & 1) == 0 ? variations.U16(20 + 2 * i) * 2 : variations.U32(20 + 4 * i);
         int start = Offset(id), size = Offset(id + 1) - start;
         if (size == 0) return result;
@@ -60,7 +61,7 @@ internal sealed partial class FontVariations
         return result;
     }
 
-    private static float Factor(float coordinate, float start, float peak, float end)
+    internal static float Factor(float coordinate, float start, float peak, float end)
     {
         if (peak == 0 || start > peak || end < peak || start < 0 && end > 0) return 1;
         if (coordinate == peak) return 1;
@@ -141,20 +142,25 @@ internal sealed partial class FontVariations
     private float? MetricDelta(FontTable variation, int mapOffset, int glyph)
     {
         if (variation.Empty) return null;
-        int map = variation.U32(mapOffset), outer = 0, inner = glyph;
-        if (map != 0)
-        {
-            var indices = variation.Slice(map);
-            int entryFormat = indices.U8(1), size = 1 + ((entryFormat >> 4) & 3), bits = 1 + (entryFormat & 15);
-            int count = indices.U8(0) == 0 ? indices.U16(2) : indices.U32(2);
-            if (count == 0) return null;
-            int cursor = (indices.U8(0) == 0 ? 4 : 6) + size * Math.Min(count - 1, glyph);
-            uint entry = 0;
-            for (int i = 0; i < size; i++) entry = (entry << 8) | (uint)indices.U8(cursor++);
-            outer = (int)(entry >> bits); inner = (int)(entry & ((1u << bits) - 1));
-        }
-        else if (mapOffset != 8) return null;
-        var store = variation.Slice(variation.U32(4));
+        int map = variation.U32(mapOffset);
+        if (map == 0 && mapOffset != 8) return null;
+        var (outer, inner) = map == 0 ? (0, glyph) : DeltaIndex(variation.Slice(map), glyph);
+        return ItemDelta(variation.Slice(variation.U32(4)), outer, inner);
+    }
+
+    private static (int Outer, int Inner) DeltaIndex(FontTable indices, int glyph)
+    {
+        int entryFormat = indices.U8(1), size = 1 + ((entryFormat >> 4) & 3), bits = 1 + (entryFormat & 15);
+        int count = indices.U8(0) == 0 ? indices.U16(2) : indices.U32(2);
+        if (count == 0) return (0, 0);
+        int cursor = (indices.U8(0) == 0 ? 4 : 6) + size * Math.Min(count - 1, glyph);
+        uint entry = 0;
+        for (int i = 0; i < size; i++) entry = (entry << 8) | (uint)indices.U8(cursor++);
+        return ((int)(entry >> bits), (int)(entry & ((1u << bits) - 1)));
+    }
+
+    private float ItemDelta(FontTable store, int outer, int inner)
+    {
         if (outer >= store.U16(6)) return 0;
         var items = store.Slice(store.U32(8 + 4 * outer));
         if (inner >= items.U16(0)) return 0;

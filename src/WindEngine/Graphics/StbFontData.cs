@@ -16,6 +16,7 @@ namespace WindEngine
         private readonly stbtt_fontinfo info;
         private readonly NativeResidentBuffer buffer;
         private readonly bool ownsBuffer;
+        private readonly NativeResidentBuffer cffInstance;
         private readonly int generation;
         private readonly int ascent;
         private readonly int height;
@@ -63,9 +64,16 @@ namespace WindEngine
                         Bitmaps = new FontBitmapStrikes(Tables);
                     if (Bitmaps == null || !Tables["glyf"].Empty || !Tables["CFF "].Empty)
                     {
+                        var rasterBuffer = buffer;
+                        if (!Tables["CFF2"].Empty)
+                        {
+                            var instance = FontVariations.DefaultCff2(Tables);
+                            cffInstance = rasterBuffer = CopyFont(instance, 0);
+                            offset = faceOffset = 0;
+                        }
                         info = new stbtt_fontinfo { isDataCopy = false };
                         GC.SuppressFinalize(info);
-                        if (stbtt_InitFont(info, buffer.GetPointer(offset), faceOffset) == 0)
+                        if (stbtt_InitFont(info, rasterBuffer.GetPointer(offset), faceOffset) == 0)
                             throw new InvalidDataException("stb could not initialize the font.");
                     }
                 }
@@ -76,6 +84,7 @@ namespace WindEngine
                         this.info.data = null;
                     }
 
+                    ((IDisposable)cffInstance)?.Dispose();
                     if (ownsBuffer)
                     {
                         ((IDisposable)buffer).Dispose();
@@ -224,13 +233,15 @@ namespace WindEngine
             }
         }
 
-        public StbGlyphMetrics GetMetrics(int glyph, float pixels)
+        public StbGlyphMetrics GetMetrics(int glyph, float pixels, bool color = true)
         {
             lock (this.buffer.SyncRoot)
             {
                 EnsureActive();
                 // 字号表示 em 的像素大小；不能把它当作 ascent-descent 的目标高度。
                 float scale = pixels / unitsPerEm;
+                if (color && !Tables["CPAL"].Empty && ColorGlyphPaint.Root(Tables["COLR"], glyph) is { Empty: false } paint)
+                    return ColorGlyphPaint.Metrics(this, pixels, glyph, scale, paint);
                 if (Bitmaps != null)
                 {
                     var bitmap = Bitmaps.Find(glyph, pixels);
@@ -319,6 +330,7 @@ namespace WindEngine
                 this.disposed = true;
                 if (info != null) info.data = null;
                 this.kernings.Clear();
+                ((IDisposable)cffInstance)?.Dispose();
             }
 
             if (this.ownsBuffer)
@@ -328,17 +340,21 @@ namespace WindEngine
         }
     }
 
-    internal readonly record struct StbGlyphMetrics(StbFontFace Face, int GlyphId, float Pixels, float Scale, float Advance, int X, int Y, int Width, int Height, FontBitmap Bitmap = default);
+    internal readonly record struct StbGlyphMetrics(StbFontFace Face, int GlyphId, float Pixels, float Scale, float Advance, int X, int Y, int Width, int Height, FontBitmap Bitmap = default, ColorGlyphPaint Paint = null)
+    {
+        internal bool HasColor => Bitmap.Exists || Paint != null;
+    }
     internal sealed class StbFontData : IDisposable
     {
         private readonly RenderContext renderContext;
         public StbFontData(RenderContext context) => this.renderContext = context ?? throw new ArgumentNullException(nameof(context));
         public const float Resolution = 2f;
         private const int AtlasSize = 1024;
-        internal const long PageBytes = (long)AtlasSize * AtlasSize * 4;
+        internal int AtlasWidthLimit => Math.Min(4096, (renderContext.GraphicsDriver as Assets.IAssetTextureDriver)?.MaxAssetTextureWidth ?? 4096);
+        internal int AtlasHeightLimit => Math.Min(4096, (renderContext.GraphicsDriver as Assets.IAssetTextureDriver)?.MaxAssetTextureHeight ?? 4096);
         private static long atlasClock;
         private int writingAtlas;
-        internal long AtlasBytes { get { lock (SyncRoot) return PageBytes * atlases.Count; } }
+        internal long AtlasBytes { get { lock (SyncRoot) return atlases.Sum(page => page.Bytes); } }
         internal long OldestAtlas
         {
             get
@@ -374,7 +390,7 @@ namespace WindEngine
         private int nextMetricIndex;
         private readonly HashSet<NativeResidentBuffer> residentSources = new();
         internal event Action SourcesInvalidated;
-        private readonly Dictionary<(int Index, int Radius, bool Smoothing, bool BlackOutline, float Inset, bool IntrinsicColor), StbCachedGlyph> glyphs = new(512);
+        private readonly Dictionary<(int Index, int Radius, bool Smoothing, bool BlackOutline, float Inset, bool IntrinsicColor, Color Foreground), StbCachedGlyph> glyphs = new(512);
         private readonly List<GlyphAtlas> atlases = new(4);
         private readonly List<StbFontRun> runs = new(32);
         internal object SyncRoot { get; } = new();
@@ -596,22 +612,23 @@ namespace WindEngine
             }
         }
 
-        public StbCachedGlyph GetGlyph(int index, int radius, bool smoothing, bool blackOutline, float inset = 0f, bool intrinsicColor = true)
+        public StbCachedGlyph GetGlyph(int index, int radius, bool smoothing, bool blackOutline, float inset = 0f, bool intrinsicColor = true, Color foreground = default)
         {
             Interlocked.Increment(ref writingAtlas);
-            try { return GetOrCreateGlyph(index, radius, smoothing, blackOutline, inset, intrinsicColor); }
+            try { return GetOrCreateGlyph(index, radius, smoothing, blackOutline, inset, intrinsicColor, foreground); }
             finally { Interlocked.Decrement(ref writingAtlas); }
         }
 
-        private StbCachedGlyph GetOrCreateGlyph(int index, int radius, bool smoothing, bool blackOutline, float inset, bool intrinsicColor)
+        private StbCachedGlyph GetOrCreateGlyph(int index, int radius, bool smoothing, bool blackOutline, float inset, bool intrinsicColor, Color foreground)
         {
-            (int, int, bool, bool, float, bool) key;
+            (int, int, bool, bool, float, bool, Color) key;
             StbCachedGlyph cached;
             StbGlyphMetrics glyph;
             lock (SyncRoot)
             {
                 glyph = GetMetrics(index);
-                key = (index, radius, smoothing, blackOutline, inset, glyph.Bitmap.Exists && intrinsicColor);
+                key = (index, radius, smoothing, blackOutline, inset, glyph.HasColor && intrinsicColor,
+                    glyph.Paint?.UsesForeground == true && intrinsicColor ? new Color(foreground.Red, foreground.Green, foreground.Blue) : default);
                 if (this.glyphs.TryGetValue(key, out cached))
                 {
                     cached.AtlasUse.Stamp = Interlocked.Increment(ref atlasClock);
@@ -623,9 +640,9 @@ namespace WindEngine
             int padding = radius + insetPadding;
             int width = glyph.Width + padding * 2;
             int height = glyph.Height + padding * 2;
-            if (width + 2 > AtlasSize || height + 2 > AtlasSize)
+            if (width + 2 > AtlasWidthLimit || height + 2 > AtlasHeightLimit)
             {
-                throw new InvalidDataException($"Font glyph exceeds the {AtlasSize}px atlas size.");
+                throw new InvalidDataException($"Font glyph exceeds the {AtlasWidthLimit}x{AtlasHeightLimit} atlas limit.");
             }
 
             byte[] pixels = ArrayPool<byte>.Shared.Rent(checked(width * height * 4));
@@ -635,7 +652,7 @@ namespace WindEngine
                 lock (SyncRoot)
                 {
                     ObjectDisposedException.ThrowIf(this.disposed, this);
-                    RasterizeGlyph(glyph, radius, smoothing, blackOutline, output, insetPadding, intrinsicColor);
+                    RasterizeGlyph(glyph, radius, smoothing, blackOutline, output, insetPadding, intrinsicColor, foreground);
                 }
 
                 if (inset > 0f)
@@ -667,7 +684,8 @@ namespace WindEngine
                 if (atlas == null)
                 {
                     // 驱动可能切换到绘制线程；创建和上传纹理时不能持有 CPU 缓存锁。
-                    GlyphAtlas created = new(this.renderContext, glyph.Face.LifetimeOwner);
+                    GlyphAtlas created = new(this.renderContext, glyph.Face.LifetimeOwner,
+                        Math.Max(Math.Min(AtlasWidthLimit, AtlasSize), width + 2), Math.Max(Math.Min(AtlasHeightLimit, AtlasSize), height + 2));
                     lock (SyncRoot)
                     {
                         if (!this.disposed && !glyph.Face.IsDisposed)
@@ -711,21 +729,22 @@ namespace WindEngine
             return inset > 0f ? (int)MathF.Ceiling(inset * Resolution + 1.5f) : 0;
         }
 
-        internal static void RasterizeGlyph(in StbGlyphMetrics glyph, int radius, bool smoothing, bool blackOutline, Span<byte> output, int insetPadding = 0, bool intrinsicColor = true)
+        internal static void RasterizeGlyph(in StbGlyphMetrics glyph, int radius, bool smoothing, bool blackOutline, Span<byte> output, int insetPadding = 0, bool intrinsicColor = true, Color foreground = default)
         {
             int padding = radius + insetPadding;
             int width = glyph.Width + padding * 2;
             int height = glyph.Height + padding * 2;
-            if (glyph.Bitmap.Exists)
+            if (glyph.HasColor)
             {
-                glyph.Face.PaintBitmap(glyph, output, padding, smoothing);
+                if (glyph.Paint != null) glyph.Paint.Render(glyph, output, padding, foreground);
+                else glyph.Face.PaintBitmap(glyph, output, padding, smoothing);
                 if (intrinsicColor && radius == 0 && insetPadding == 0) return;
             }
             byte[] alphaBuffer = ArrayPool<byte>.Shared.Rent(checked(width * height));
             try
             {
                 Span<byte> alpha = alphaBuffer.AsSpan(0, width * height);
-                if (glyph.Bitmap.Exists)
+                if (glyph.HasColor)
                 {
                     for (int i = 0; i < alpha.Length; i++) alpha[i] = output[4 * i + 3];
                 }
@@ -761,14 +780,14 @@ namespace WindEngine
 
                         int opacity = blackOutline ? fill + ((255 - fill) * expanded + 127) / 255 : expanded;
                         int color = blackOutline ? fill : opacity;
-                        if (!smoothing && !(glyph.Bitmap.Exists && intrinsicColor))
+                        if (!smoothing && !(glyph.HasColor && intrinsicColor))
                         {
                             opacity = opacity >= 128 ? 255 : 0;
                             color = blackOutline ? (fill >= 128 ? 255 : 0) : opacity;
                         }
 
                         int index = (y * width + x) * 4;
-                        if (!glyph.Bitmap.Exists || !intrinsicColor)
+                        if (!glyph.HasColor || !intrinsicColor)
                             output[index] = output[index + 1] = output[index + 2] = (byte)color;
                         output[index + 3] = (byte)opacity;
                     }
@@ -827,20 +846,21 @@ namespace WindEngine
             public object LifetimeOwner { get; }
             internal AtlasUse Use { get; } = new();
 
-            public GlyphAtlas(RenderContext renderContext, object lifetimeOwner)
+            internal long Bytes => (long)Image.TextureWidth * Image.TextureHeight * 4;
+            public GlyphAtlas(RenderContext renderContext, object lifetimeOwner, int width, int height)
             {
                 LifetimeOwner = lifetimeOwner;
                 fixed (stbrp_context* context = &this.packer)
                 {
-                    stbrp_init_target(context, AtlasSize, AtlasSize, null, 0);
+                    stbrp_init_target(context, width, height, null, 0);
                 }
 
-                Image = renderContext.GraphicsDriver.CreateImage(AtlasSize, AtlasSize);
-                byte[] clear = ArrayPool<byte>.Shared.Rent(AtlasSize * AtlasSize * 4);
+                Image = renderContext.GraphicsDriver.CreateImage(width, height);
+                byte[] clear = ArrayPool<byte>.Shared.Rent(width * height * 4);
                 try
                 {
-                    clear.AsSpan(0, AtlasSize * AtlasSize * 4).Clear();
-                    renderContext.GraphicsDriver.SetImageData(Image, new Rect(0, 0, AtlasSize, AtlasSize), clear);
+                    clear.AsSpan(0, width * height * 4).Clear();
+                    renderContext.GraphicsDriver.SetImageData(Image, new Rect(0, 0, width, height), clear);
                 }
                 catch
                 {

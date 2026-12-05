@@ -380,8 +380,13 @@ namespace WindEngine
                 {
                     var metrics = this.data.GetMetrics(position.GlyphIndex);
                     if (metrics.Width == 0 || metrics.Height == 0) continue;
-                    if (inset > 0) this.data.GetGlyph(position.GlyphIndex, radius, layer.Style.Smoothing, false, inset, false);
-                    this.data.GetGlyph(position.GlyphIndex, radius, layer.Style.Smoothing, this.legacy && radius > 0, intrinsicColor: i == layoutLayer);
+                    if (inset > 0)
+                    {
+                        var rim = RasterMetrics(position.GlyphIndex, metrics, radius, inset);
+                        data.GetGlyph(rim.Index, rim.Radius, layer.Style.Smoothing, false, rim.Inset, false);
+                    }
+                    var raster = RasterMetrics(position.GlyphIndex, metrics, radius, 0);
+                    data.GetGlyph(raster.Index, raster.Radius, layer.Style.Smoothing, legacy && radius > 0, intrinsicColor: i == layoutLayer, foreground: Color.White);
                 }
             }
         }
@@ -489,7 +494,7 @@ namespace WindEngine
                 float originY = y + layer.Style.OffsetY * this.ScaleY;
                 if (this.legacy)
                 {
-                    originY += run.Ascent * this.ScaleY - this.Ascent;
+                    originY += (run.Ascent - this.Ascent) * this.ScaleY;
                 }
 
                 if (previousRun != run)
@@ -520,23 +525,42 @@ namespace WindEngine
                     continue;
                 }
 
-                StbCachedGlyph glyph = this.data.GetGlyph(position.GlyphIndex, radius, smoothing, blackOutline, inset, usePalette);
-                float gx = originX + (position.X + glyph.X / StbFontData.Resolution) * this.ScaleX;
-                float gy = originY + (position.Y + glyph.Y / StbFontData.Resolution) * this.ScaleY;
-                float width = glyph.Source.Width / StbFontData.Resolution * this.ScaleX;
-                float height = glyph.Source.Height / StbFontData.Resolution * this.ScaleY;
-                Color color = usePalette && metrics.Bitmap.Exists ? new Color(255, 255, 255, tint.Alpha)
+                var raster = RasterMetrics(position.GlyphIndex, metrics, radius, inset, matrix);
+                float resolution = raster.Resolution;
+                StbCachedGlyph glyph = this.data.GetGlyph(raster.Index, raster.Radius, smoothing, blackOutline, raster.Inset, usePalette, tint);
+                float gx = originX + (position.X + glyph.X / resolution) * this.ScaleX;
+                float gy = originY + (position.Y + glyph.Y / resolution) * this.ScaleY;
+                float width = glyph.Source.Width / resolution * this.ScaleX;
+                float height = glyph.Source.Height / resolution * this.ScaleY;
+                Color color = usePalette && metrics.HasColor ? new Color(255, 255, 255, tint.Alpha)
                     : usePalette && position.PaletteColor is { } palette
                     ? new Color(palette.Red, palette.Green, palette.Blue, palette.Alpha * tint.Alpha / 255) : tint;
                 if (position.Clockwise)
                 {
-                    gx = originX + (position.X - (glyph.Y + glyph.Source.Height) / StbFontData.Resolution) * ScaleX;
-                    gy = originY + (position.Y + glyph.X / StbFontData.Resolution) * ScaleY;
-                    width = glyph.Source.Height / StbFontData.Resolution * ScaleX;
-                    height = glyph.Source.Width / StbFontData.Resolution * ScaleY;
+                    gx = originX + (position.X - (glyph.Y + glyph.Source.Height) / resolution) * ScaleX;
+                    gy = originY + (position.Y + glyph.X / resolution) * ScaleY;
+                    width = glyph.Source.Height / resolution * ScaleX;
+                    height = glyph.Source.Width / resolution * ScaleY;
                 }
                 DrawGlyph(g, glyph, gx, gy, width, height, color, clip, matrix, smoothing, position.Clockwise);
             }
+        }
+
+        private (int Index, int Radius, float Inset, float Resolution) RasterMetrics(int index, StbGlyphMetrics metrics, int radius, float inset, Transform2D? matrix = null)
+        {
+            float xZoom = Math.Abs(ScaleX), yZoom = Math.Abs(ScaleY);
+            if (matrix is { } m)
+            {
+                xZoom *= float.Hypot(m.M00, m.M10);
+                yZoom *= float.Hypot(m.M01, m.M11);
+            }
+            float zoom = metrics.Bitmap.Exists ? 1 : Math.Clamp(MathF.Ceiling(Math.Max(xZoom, yZoom)), 1, 16);
+            int pad = 2 * (radius + StbFontData.GetInsetPadding(inset));
+            zoom = Math.Min(zoom, Math.Min((data.AtlasWidthLimit - 6f) / (metrics.Width + pad + 1),
+                (data.AtlasHeightLimit - 6f) / (metrics.Height + pad + 1)));
+            if (zoom == 1) return (index, radius, inset, StbFontData.Resolution);
+            return (data.GetMetricIndex(metrics.Face, metrics.GlyphId, metrics.Pixels * zoom),
+                (int)MathF.Round(radius * zoom), inset * zoom, StbFontData.Resolution * zoom);
         }
 
         private static void DrawGlyph(Graphics g, StbCachedGlyph glyph, float x, float y, float width, float height, Color color, FRect clip, Transform2D? matrix, bool smoothing, bool clockwise)
@@ -591,8 +615,8 @@ namespace WindEngine
                 }
 
                 FontLayer layer = this.layers[i];
-                int padding = GetRadius(layer) + StbFontData.GetInsetPadding(layer.Style.Inset);
-                float baseline = this.legacy ? layer.Run.Ascent * this.ScaleY - this.Ascent : 0f;
+                int radius = GetRadius(layer);
+                float baseline = this.legacy ? (layer.Run.Ascent - this.Ascent) * this.ScaleY : 0f;
                 if (previousRun != layer.Run)
                 {
                     layout = GetLayout(layer.Run, text);
@@ -607,10 +631,13 @@ namespace WindEngine
                         continue;
                     }
 
-                    float x = (layer.Style.OffsetX + position.X + (glyph.X - padding) / StbFontData.Resolution) * this.ScaleX;
-                    float y = baseline + (layer.Style.OffsetY + position.Y + (glyph.Y - padding) / StbFontData.Resolution) * this.ScaleY;
-                    float x2 = x + (glyph.Width + padding * 2) / StbFontData.Resolution * this.ScaleX;
-                    float y2 = y + (glyph.Height + padding * 2) / StbFontData.Resolution * this.ScaleY;
+                    var raster = RasterMetrics(position.GlyphIndex, glyph, radius, layer.Style.Inset);
+                    if (raster.Index != position.GlyphIndex) glyph = data.GetMetrics(raster.Index);
+                    int padding = raster.Radius + StbFontData.GetInsetPadding(raster.Inset);
+                    float x = (layer.Style.OffsetX + position.X + (glyph.X - padding) / raster.Resolution) * this.ScaleX;
+                    float y = baseline + (layer.Style.OffsetY + position.Y + (glyph.Y - padding) / raster.Resolution) * this.ScaleY;
+                    float x2 = x + (glyph.Width + padding * 2) / raster.Resolution * this.ScaleX;
+                    float y2 = y + (glyph.Height + padding * 2) / raster.Resolution * this.ScaleY;
                     left = Math.Min(left, Math.Min(x, x2));
                     top = Math.Min(top, Math.Min(y, y2));
                     right = Math.Max(right, Math.Max(x, x2));

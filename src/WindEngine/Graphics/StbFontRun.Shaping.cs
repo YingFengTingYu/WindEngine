@@ -70,7 +70,7 @@ internal sealed partial class StbFontRun
         _ => null
     };
 
-    private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells)
+    private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells, bool vertical = false)
     {
         int[] scalars = line.EnumerateRunes().Select(r => r.Value).ToArray();
         var bidi = BidiParagraph.Resolve(scalars);
@@ -123,7 +123,13 @@ internal sealed partial class StbFontRun
             var face = faces[segment.Face];
             var glyphs = segment.Glyphs;
             var tables = face.Tables;
-            ApplySubstitution(glyphs, tables, segment.Script, Language);
+            string script = vertical && segment.Script == "DFLT" ? "hani" : segment.Script;
+            ApplySubstitution(glyphs, tables, script, Language);
+            if (vertical)
+            {
+                var substitutions = new OpenTypeShaper(tables, script, Language, false, glyphs);
+                if (!substitutions.Apply("vrt2")) substitutions.Apply("vert");
+            }
             glyphs.RemoveAll(g => DefaultIgnorable(g.Scalar) && (g.Id == 0 || g.Id == face.FindGlyph(g.Scalar)));
             if (glyphs.Count == 0) continue;
             var gdef = tables["GDEF"];

@@ -396,6 +396,39 @@ namespace WindEngine
             DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, true);
         }
 
+        public Vector2 MeasureVerticalText(string text, float maxHeight = float.PositiveInfinity,
+            int maxColumns = int.MaxValue, VerticalColumnOrder order = VerticalColumnOrder.RightToLeft, TextTrimming trimming = TextTrimming.None)
+        {
+            EnsureActive();
+            if (string.IsNullOrEmpty(text) || maxColumns <= 0) return default;
+            var layout = layers[layoutLayer].Run.Vertical(text, Math.Max(0, maxHeight / Math.Max(ScaleY, float.Epsilon)),
+                LineSpacingOffset, maxColumns, order, trimming, StringWidthCachingEnabled);
+            return new(layout.Width * ScaleX, layout.Height * ScaleY);
+        }
+
+        public void DrawVerticalString(Graphics g, string text, float x, float y, Color color, float maxHeight = float.PositiveInfinity,
+            int maxColumns = int.MaxValue, VerticalColumnOrder order = VerticalColumnOrder.RightToLeft, TextTrimming trimming = TextTrimming.None)
+        {
+            EnsureActive();
+            if (string.IsNullOrEmpty(text) || maxColumns <= 0 || g.ClippingRectangle.IsEmpty()) return;
+            g.Context.EndDrawImageTransformed(g, false);
+            for (int i = 0; i < layers.Length; i++)
+            {
+                var layer = layers[i];
+                if (!enabledLayers[i] || layer.Style.Alpha == 0) continue;
+                var layout = layer.Run.Vertical(text, Math.Max(0, maxHeight / Math.Max(ScaleY, float.Epsilon)), LineSpacingOffset,
+                    maxColumns, order, trimming, StringWidthCachingEnabled);
+                float left = x + g.TransX + layer.Style.OffsetX * ScaleX, top = y + g.TransY + layer.Style.OffsetY * ScaleY;
+                Color tint = GetLayerColor(layer.Style, color);
+                int radius = GetRadius(layer);
+                if (layer.Style.Inset > 0)
+                    DrawGlyphRun(g, layout.Glyphs, left, top, new Color(255, 255, 255, tint.Alpha), g.ClippingRectangle,
+                        null, radius, layer.Style.Smoothing, false, layer.Style.Inset);
+                DrawGlyphRun(g, layout.Glyphs, left, top, tint, g.ClippingRectangle, null, radius, layer.Style.Smoothing,
+                    legacy && radius > 0, 0, i == layoutLayer);
+            }
+        }
+
         public override void DrawStringMatrix(Graphics g, Transform2D matrix, string text, Color color)
         {
             // 与原版 TodDrawStringMatrix（0x511E50）一致：矩阵作用于左侧基线，平移由调用方提供。
@@ -481,21 +514,28 @@ namespace WindEngine
                 float height = glyph.Source.Height / StbFontData.Resolution * this.ScaleY;
                 Color color = usePalette && position.PaletteColor is { } palette
                     ? new Color(palette.Red, palette.Green, palette.Blue, palette.Alpha * tint.Alpha / 255) : tint;
-                DrawGlyph(g, glyph, gx, gy, width, height, color, clip, matrix, smoothing);
+                if (position.Clockwise)
+                {
+                    gx = originX + (position.X - (glyph.Y + glyph.Source.Height) / StbFontData.Resolution) * ScaleX;
+                    gy = originY + (position.Y + glyph.X / StbFontData.Resolution) * ScaleY;
+                    width = glyph.Source.Height / StbFontData.Resolution * ScaleX;
+                    height = glyph.Source.Width / StbFontData.Resolution * ScaleY;
+                }
+                DrawGlyph(g, glyph, gx, gy, width, height, color, clip, matrix, smoothing, position.Clockwise);
             }
         }
 
-        private static void DrawGlyph(Graphics g, StbCachedGlyph glyph, float x, float y, float width, float height, Color color, FRect clip, Transform2D? matrix, bool smoothing)
+        private static void DrawGlyph(Graphics g, StbCachedGlyph glyph, float x, float y, float width, float height, Color color, FRect clip, Transform2D? matrix, bool smoothing, bool clockwise)
         {
             float u = (float)glyph.Source.X / glyph.Image.TextureWidth;
             float v = (float)glyph.Source.Y / glyph.Image.TextureHeight;
             float u2 = (float)(glyph.Source.X + glyph.Source.Width) / glyph.Image.TextureWidth;
             float v2 = (float)(glyph.Source.Y + glyph.Source.Height) / glyph.Image.TextureHeight;
             InlineArray4<TriVertex> vertices = new();
-            vertices[0] = MakeVertex(x, y, u, v, color, matrix);
-            vertices[1] = MakeVertex(x + width, y, u2, v, color, matrix);
-            vertices[2] = MakeVertex(x, y + height, u, v2, color, matrix);
-            vertices[3] = MakeVertex(x + width, y + height, u2, v2, color, matrix);
+            vertices[0] = MakeVertex(x, y, u, clockwise ? v2 : v, color, matrix);
+            vertices[1] = MakeVertex(x + width, y, clockwise ? u : u2, v, color, matrix);
+            vertices[2] = MakeVertex(x, y + height, clockwise ? u2 : u, v2, color, matrix);
+            vertices[3] = MakeVertex(x + width, y + height, u2, clockwise ? v : v2, color, matrix);
             g.DrawTexturedQuad(glyph.Image, vertices, color, (int)g.DrawMode, 0f, 0f, smoothing, clip);
         }
 

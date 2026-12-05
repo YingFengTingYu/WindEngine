@@ -52,5 +52,5 @@ internal static class UnicodeTextData
     public static int Mirror(int scalar) => mirrors.GetValueOrDefault(scalar, scalar);
     public static int Bracket(int scalar) => brackets.GetValueOrDefault(scalar);
     internal static bool EmojiPresentation(int scalar) => emoji.Get(scalar) != 0;
-    public static bool Upright(int scalar) => vertical.Get(scalar) is 1 or 3;
+    public static int VerticalOrientation(int scalar) => vertical.Get(scalar);
 }

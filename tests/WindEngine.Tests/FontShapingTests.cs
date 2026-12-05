@@ -10,6 +10,30 @@ internal static class FontShapingTests
             family.GetResourceIds().Count() != 5 || family.Font != null) throw new Exception("Font family resolution.");
     }
 
+    public static void Vertical()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
+        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        var run = data.GetRun(new[] { face }, 64, 0, false);
+        var right = run.Vertical("甲（A\n乙", 200, 0, 5, VerticalColumnOrder.RightToLeft, TextTrimming.None, true);
+        var left = run.Vertical("甲（A\n乙", 200, 0, 5, VerticalColumnOrder.LeftToRight, TextTrimming.None, true);
+        if (right.Columns != 2 || right.Glyphs[0].X <= right.Glyphs[^1].X || left.Glyphs[0].X >= left.Glyphs[^1].X ||
+            right.Glyphs[0].Clockwise || !right.Glyphs[2].Clockwise || right.Glyphs[1].Clockwise ||
+            data.GetMetrics(right.Glyphs[1].GlyphIndex).GlyphId == face.FindGlyph('（'))
+            throw new Exception("CJK vertical forms, sideways Latin, or column progression.");
+        using var font = app.Fonts.Create(32);
+        var size = font.MeasureVerticalText("東京、ABC。", 72);
+        using var surface = (MemoryImage)driver.CreateImage(180, 120);
+        var g = surface.GetGraphics(app.Render);
+        g.Clear(Color.Transparent);
+        font.DrawVerticalString(g, "東京、ABC。", 4, 4, Color.White, 72);
+        if (size.X <= font.GetHeight() || size.Y > 72 || !surface.Bits.Any(p => p != 0)) throw new Exception("Vertical measurement and rasterization.");
+        g.PrepareForReuse();
+    }
+
     public static void Emoji()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

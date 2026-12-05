@@ -127,6 +127,13 @@ namespace WindEngine.UI
             }
         }
 
+        private VerticalColumnOrder? verticalColumns;
+        public VerticalColumnOrder? VerticalColumns
+        {
+            get => verticalColumns;
+            set { if (verticalColumns != value) { verticalColumns = value; InvalidateMeasure(); } }
+        }
+
         private TextTrimming trimming;
         public TextTrimming Trimming
         {
@@ -213,7 +220,14 @@ namespace WindEngine.UI
 
         protected override UiSize MeasureSelf(UiSize availableSize)
         {
-            UiSize naturalSize = MeasureText(ResolveTextWidth(availableSize));
+            UiSize naturalSize;
+            if (VerticalColumns is { } order && Font is TrueTypeFont vertical)
+            {
+                float limit = Math.Max(0, (Layout.Height ?? availableSize.Height) - Padding.Vertical);
+                var size = vertical.MeasureVerticalText(Text, limit, MaxLines, order, Trimming);
+                naturalSize = new(size.X + Padding.Horizontal, size.Y + Padding.Vertical);
+            }
+            else naturalSize = MeasureText(ResolveTextWidth(availableSize));
             bool stretchX = Layout.AnchorMin.X != Layout.AnchorMax.X || Layout.HorizontalAlignment == UiHorizontalAlignment.Stretch;
             bool stretchY = Layout.AnchorMin.Y != Layout.AnchorMax.Y || Layout.VerticalAlignment == UiVerticalAlignment.Stretch;
             float width = Layout.Width ?? (stretchX ? availableSize.Width : naturalSize.Width);
@@ -228,6 +242,11 @@ namespace WindEngine.UI
                 return;
             }
 
+            if (VerticalColumns is { } order && Font is TrueTypeFont vertical)
+            {
+                DrawVertical(g, vertical, order);
+                return;
+            }
             var layout = BuildLayout(Math.Max(0f, Bounds.Width - Padding.Horizontal));
             float y = Padding.Top + GetVerticalOffset(Bounds.Height - Padding.Vertical, layout.Height);
             foreach (var line in layout.Lines)
@@ -240,6 +259,31 @@ namespace WindEngine.UI
                     DrawText(g, Font, fragment.Text, TextColor, baseline);
                 }
             }
+        }
+
+        private void DrawVertical(Graphics g, TrueTypeFont font, VerticalColumnOrder order)
+        {
+            float limit = Math.Max(0, Bounds.Height - Padding.Vertical);
+            var size = font.MeasureVerticalText(Text, limit, MaxLines, order, Trimming);
+            float room = Bounds.Width - Padding.Horizontal - size.X;
+            float x = Padding.Left + (HorizontalAlignment == UiHorizontalAlignment.Right ? room : HorizontalAlignment == UiHorizontalAlignment.Center ? room / 2 : 0);
+            float y = Padding.Top + GetVerticalOffset(limit, size.Y);
+            UiTransform transform = GetAbsoluteTransform();
+            if (transform.ScaleX <= 0 || transform.ScaleY <= 0) return;
+            float sx = font.ScaleX, sy = font.ScaleY;
+            try
+            {
+                font.ScaleX *= transform.ScaleX;
+                font.ScaleY *= transform.ScaleY;
+                void Draw(UiPoint point, Color color)
+                {
+                    var screen = transform.TransformPoint(point);
+                    font.DrawVerticalString(g, Text, screen.X, screen.Y, color, limit * transform.ScaleY, MaxLines, order, Trimming);
+                }
+                if (ShadowColor.Alpha > 0) Draw(new(x + ShadowOffset.X, y + ShadowOffset.Y), ShadowColor);
+                Draw(new(x, y), TextColor);
+            }
+            finally { font.ScaleX = sx; font.ScaleY = sy; }
         }
 
         private UiSize MeasureText(float availableTextWidth)

@@ -172,6 +172,35 @@ namespace WindEngine
             }
         }
 
+        internal int VerticalOrigin(int glyph)
+        {
+            var vorg = Tables["VORG"];
+            if (!vorg.Empty)
+            {
+                int low = 0, high = vorg.U16(6);
+                while (low < high)
+                {
+                    int mid = (low + high) / 2;
+                    int at = 8 + 4 * mid, id = vorg.U16(at);
+                    if (id < glyph) low = mid + 1;
+                    else if (id > glyph) high = mid;
+                    else return vorg.I16(at + 2);
+                }
+                return vorg.I16(4);
+            }
+            var vertical = Tables["vmtx"];
+            if (vertical.Empty) return ascent;
+            int count = Tables["vhea"].U16(34);
+            int bearing = vertical.I16(glyph < count ? 4 * glyph + 2 : 4 * count + 2 * (glyph - count));
+            lock (buffer.SyncRoot)
+            {
+                EnsureActive();
+                int x0, y0, x1, y1;
+                stbtt_GetGlyphBox(info, glyph, &x0, &y0, &x1, &y1);
+                return y1 + bearing;
+            }
+        }
+
         public int GetAscent(float pixels)
         {
             lock (this.buffer.SyncRoot)

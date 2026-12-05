@@ -18,7 +18,7 @@ internal static class TextLineBreaker
     internal static IEnumerable<TextLineRange> Lines(string text, float width, Func<int, int, float> measure,
         bool wrap = true, bool preserveSpaces = false, float firstIndent = 0)
     {
-        bool[] opportunities = UnicodeBreaks.Opportunities(text);
+        bool[] opportunities = DictionaryLineBreaks.Opportunities(text);
         int[] boundaries = [.. UnicodeBreaks.Starts(text), text.Length];
         int paragraph = 0;
         while (true)
@@ -113,7 +113,7 @@ internal static class TextLineBreaker
             var gaps = new HashSet<int>();
             if (alignment == TextAlignment.Justify && range.SoftWrap && !truncated && float.IsFinite(width))
             {
-                var allowed = UnicodeBreaks.Opportunities(value);
+                var allowed = DictionaryLineBreaks.Opportunities(value);
                 foreach (int offset in UnicodeBreaks.Starts(value))
                     if (offset > 0 && !IsBreakableSpace(value, offset) && allowed[offset]) gaps.Add(range.Start + offset);
             }

@@ -16,6 +16,17 @@ internal static class TextLayoutTests
             Check(lines[2].Start == 1 + 2 * delimiter.Length, "Offsets must refer to unnormalized input.");
             Check(font.StringHeight("A" + delimiter + "A") > font.StringHeight("A"), "Multiline block height.");
         }
+        foreach (var (first, second) in new[] { ("ภาษา", "ไทย"), ("မြန်မာနိုင်ငံ", "ဘာသာစကား") })
+        {
+            string sentence = first + second;
+            float available = font.MeasureTextWidth(first + second[..UnicodeBreaks.GraphemeLength(second)]);
+            var rows = font.LayoutText(sentence, available);
+            Check(rows.Lines.First().Text == first && string.Concat(rows.Lines.Select(x => x.Text)) == sentence,
+                $"Dictionary word wrapping failed for {sentence}.");
+            var boundaries = DictionaryLineBreaks.Opportunities(sentence);
+            Check(boundaries[first.Length] && UnicodeBreaks.Elements(sentence).All(e =>
+                !Enumerable.Range(e.Start + 1, e.Length - 1).Any(i => boundaries[i])), "Word boundary split a grapheme.");
+        }
         string paragraph = "中文标点，和中文标点。";
         int width = font.StringWidth("中文标点");
         var layout = font.LayoutText(paragraph, width);

@@ -527,6 +527,11 @@
                 "file": "licenses/components/Unicode/LICENSE.txt",
                 "sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
                 "source": "https://www.unicode.org/license.txt"
+            },
+            {
+                "file": "licenses/components/Unicode/ICU-LICENSE.txt",
+                "sha256": "451167c55c0fa447cc2d5632714f5e3c567fe4f1e1badefab2c1333852198aca",
+                "source": "https://raw.githubusercontent.com/unicode-org/icu/release-77-1/LICENSE"
             }
         ]
     },

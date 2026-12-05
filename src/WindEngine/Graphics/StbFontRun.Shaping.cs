@@ -42,22 +42,45 @@ internal sealed partial class StbFontRun
         int firstScalar = Font.DecodeRune(cluster, out _).Value;
         bool color = !cluster.Contains('\ufe0e') && (UnicodeTextData.EmojiPresentation(firstScalar)
             || cluster.Contains('\ufe0f') || cluster.Contains('\u20e3'));
-        for (int pass = color ? 0 : 1; pass < 2; pass++)
+        int selected = FindFace(cluster, firstScalar, color, cluster.Contains('\ufe0e'));
+        if (selected >= 0) return selected;
+        var first = Font.DecodeRune(cluster, out int units);
+        return Math.Max(0, FindFace(cluster[..units], first.Value, color, cluster.Contains('\ufe0e')));
+    }
+
+    private int FindFace(ReadOnlySpan<char> cluster, int scalar, bool preferColor, bool textOnly)
+    {
+        for (int pass = preferColor ? 0 : 1; pass < 2; pass++)
         {
-            for (int f = 0; f < faces.Length; f++)
+            for (int f = 0; f < primaryCount; f++)
             {
-                bool colorFace = faces[f].Bitmaps != null || !faces[f].Tables["COLR"].Empty;
-                if (pass == 0 && !colorFace || cluster.Contains('\ufe0e') && colorFace) continue;
-                bool covers = true;
-                foreach (var rune in cluster.EnumerateRunes())
-                    if (!DefaultIgnorable(rune.Value) && faces[f].FindGlyph(rune.Value) == 0) { covers = false; break; }
-                if (covers) return f;
+                var face = faces[f];
+                bool color = face.Bitmaps != null || !face.Tables["COLR"].Empty;
+                if ((pass == 0 && !color) || (textOnly && color)) continue;
+                if (Covers(face, cluster)) return f;
+            }
+            if (Fallbacks == null) continue;
+            int preferred = pass == 0 ? FontFallbackChain.ColorSlot : FontFallbackChain.Preferred(scalar);
+            for (int attempt = -1; attempt < FontFallbackChain.Count; attempt++)
+            {
+                int slot = attempt < 0 ? preferred : attempt;
+                if (attempt == preferred || (pass == 0 && slot != FontFallbackChain.ColorSlot)
+                    || (textOnly && slot == FontFallbackChain.ColorSlot)) continue;
+                int index = primaryCount + slot;
+                var face = faces[index] ??= Fallbacks.Get(slot);
+                if (Covers(face, cluster)) return index;
             }
         }
-        var first = Font.DecodeRune(cluster, out _);
-        var chosen = data.GetMetrics(GetGlyph(first)).Face;
-        return Array.IndexOf(faces, chosen);
+        return -1;
     }
+
+    private static bool Covers(StbFontFace face, ReadOnlySpan<char> cluster)
+    {
+        foreach (var rune in cluster.EnumerateRunes())
+            if (!DefaultIgnorable(rune.Value) && face.FindGlyph(rune.Value) == 0) return false;
+        return true;
+    }
+
     private static string Script(int scalar) => scalar switch
     {
         >= 0x0590 and <= 0x05ff or >= 0xfb1d and <= 0xfb4f => "hebr",

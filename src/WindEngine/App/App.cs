@@ -160,6 +160,7 @@ namespace WindEngine
             finally
             {
                 Render.GraphicsDriver.EndFrame();
+                Fonts.TrimAtlasCache();
             }
         }
 

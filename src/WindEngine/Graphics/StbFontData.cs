@@ -335,6 +335,37 @@ namespace WindEngine
         public StbFontData(RenderContext context) => this.renderContext = context ?? throw new ArgumentNullException(nameof(context));
         public const float Resolution = 2f;
         private const int AtlasSize = 1024;
+        internal const long PageBytes = (long)AtlasSize * AtlasSize * 4;
+        private static long atlasClock;
+        private int writingAtlas;
+        internal long AtlasBytes { get { lock (SyncRoot) return PageBytes * atlases.Count; } }
+        internal long OldestAtlas
+        {
+            get
+            {
+                lock (SyncRoot)
+                {
+                    long min = long.MaxValue;
+                    if (writingAtlas == 0) foreach (var page in atlases) min = Math.Min(min, page.Use.Stamp);
+                    return min;
+                }
+            }
+        }
+        internal bool RetireAtlas(long stamp)
+        {
+            GlyphAtlas page;
+            lock (SyncRoot)
+            {
+                if (writingAtlas != 0) return false;
+                page = atlases.Find(a => a.Use.Stamp == stamp);
+                if (page == null) return false;
+                atlases.Remove(page);
+                foreach (var key in glyphs.Where(p => p.Value.Image == page.Image).Select(p => p.Key).ToArray())
+                    glyphs.Remove(key);
+            }
+            page.Image.Dispose();
+            return true;
+        }
         private bool disposed;
         private readonly Dictionary<FontSourceKey, StbFontFace> faces = new(16);
         private readonly Dictionary<string, StbFontFace> sourcePaths = new(StringComparer.Ordinal);
@@ -546,26 +577,33 @@ namespace WindEngine
             }
         }
 
-        public StbFontRun GetRun(ReadOnlySpan<StbFontFace> runFaces, float pixels, float spacing, bool legacy, ReadOnlySpan<float> sourceScales = default, string language = null)
+        public StbFontRun GetRun(ReadOnlySpan<StbFontFace> runFaces, float pixels, float spacing, bool legacy, ReadOnlySpan<float> sourceScales = default, string language = null, FontFallbackChain fallbacks = null)
         {
             lock (SyncRoot)
             {
                 ObjectDisposedException.ThrowIf(this.disposed, this);
                 foreach (StbFontRun run in this.runs)
                 {
-                    if (run.Language == language && run.Matches(runFaces, pixels, spacing, legacy, sourceScales))
+                    if (run.Language == language && run.Fallbacks == fallbacks && run.Matches(runFaces, pixels, spacing, legacy, sourceScales))
                     {
                         return run;
                     }
                 }
 
-                StbFontRun created = new(this, runFaces.ToArray(), pixels, spacing, legacy, sourceScales.ToArray(), language);
+                StbFontRun created = new(this, runFaces.ToArray(), pixels, spacing, legacy, sourceScales.ToArray(), language, fallbacks);
                 this.runs.Add(created);
                 return created;
             }
         }
 
         public StbCachedGlyph GetGlyph(int index, int radius, bool smoothing, bool blackOutline, float inset = 0f, bool intrinsicColor = true)
+        {
+            Interlocked.Increment(ref writingAtlas);
+            try { return GetOrCreateGlyph(index, radius, smoothing, blackOutline, inset, intrinsicColor); }
+            finally { Interlocked.Decrement(ref writingAtlas); }
+        }
+
+        private StbCachedGlyph GetOrCreateGlyph(int index, int radius, bool smoothing, bool blackOutline, float inset, bool intrinsicColor)
         {
             (int, int, bool, bool, float, bool) key;
             StbCachedGlyph cached;
@@ -576,6 +614,7 @@ namespace WindEngine
                 key = (index, radius, smoothing, blackOutline, inset, glyph.Bitmap.Exists && intrinsicColor);
                 if (this.glyphs.TryGetValue(key, out cached))
                 {
+                    cached.AtlasUse.Stamp = Interlocked.Increment(ref atlasClock);
                     return cached;
                 }
             }
@@ -653,10 +692,11 @@ namespace WindEngine
                     ObjectDisposedException.ThrowIf(this.disposed || glyph.Face.IsDisposed, this);
                     if (!this.glyphs.TryGetValue(key, out cached))
                     {
-                        cached = new StbCachedGlyph(atlas.Image, destination, glyph.X - padding, glyph.Y - padding);
+                        cached = new StbCachedGlyph(atlas.Image, destination, glyph.X - padding, glyph.Y - padding, atlas.Use);
                         this.glyphs.Add(key, cached);
                     }
 
+                    cached.AtlasUse.Stamp = Interlocked.Increment(ref atlasClock);
                     return cached;
                 }
             }
@@ -785,6 +825,7 @@ namespace WindEngine
             private stbrp_context packer;
             public Image Image { get; }
             public object LifetimeOwner { get; }
+            internal AtlasUse Use { get; } = new();
 
             public GlyphAtlas(RenderContext renderContext, object lifetimeOwner)
             {
@@ -832,5 +873,6 @@ namespace WindEngine
         private readonly record struct FontContentKey(int Length, ulong A, ulong B, ulong C, ulong D);
     }
 
-    internal readonly record struct StbCachedGlyph(Image Image, Rect Source, int X, int Y);
+    internal sealed class AtlasUse { internal long Stamp; }
+    internal readonly record struct StbCachedGlyph(Image Image, Rect Source, int X, int Y, AtlasUse AtlasUse);
 }

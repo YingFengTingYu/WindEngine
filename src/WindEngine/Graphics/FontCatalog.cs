@@ -7,9 +7,10 @@ namespace WindEngine
         private readonly ResourceManager resources;
         private readonly EngineResources engineResources;
         private readonly Localization localization;
-        private readonly List<ResourceLease<FontAsset>> leases = new();
+        private readonly Dictionary<ResourceRef<FontAsset>, ResourceLease<FontAsset>> leases = new();
+        private readonly HashSet<StbFontData> customCaches = new();
         private readonly List<(TrueTypeFont Font, string Culture)> fonts = new();
-        private readonly Dictionary<int, StbFontFace[]> fallbackChains = new();
+        private readonly Dictionary<int, FontFallbackChain> fallbackChains = new();
         private bool disposed;
         public string Culture { get; private set; } = "zh-CN";
 
@@ -36,7 +37,7 @@ namespace WindEngine
                 throw new ArgumentOutOfRangeException(nameof(size));
             }
 
-            StbFontFace[] faces = GetFallbacks(culture ?? Culture);
+            StbFontFace[] faces = [GetFallbacks(culture ?? Culture).Get(0)];
             TrueTypeFont font = new(size, stroke, null, data, _ => null, faces);
             Track(font, culture);
             return font;
@@ -112,7 +113,7 @@ namespace WindEngine
                             return customData.LoadFace(instance);
                     }
                     return customData.LoadResidentFace(asset.Bytes, asset.FaceIndex);
-                }, GetFallbacks(culture ?? Culture));
+                }, []);
                 Track(font, culture, customData, lease);
                 return font;
             }
@@ -142,10 +143,12 @@ namespace WindEngine
         private void Track(TrueTypeFont font, string culture, StbFontData customData = null, IDisposable lease = null)
         {
             font.ReplaceFallbackFaces(GetFallbacks(culture ?? Culture), LanguageTag(culture ?? Culture));
+            if (customData != null) customCaches.Add(customData);
             fonts.Add((font, culture));
             font.OnDisposed = () =>
             {
                 fonts.Remove((font, culture));
+                if (customData != null) customCaches.Remove(customData);
                 DisposalBatch cleanup = new();
                 cleanup.Dispose(customData);
                 cleanup.Dispose(lease);
@@ -162,7 +165,7 @@ namespace WindEngine
                 return;
             }
 
-            StbFontFace[] faces = fonts.Count == 0 ? null : GetFallbacks(culture);
+            FontFallbackChain faces = fonts.Count == 0 ? null : GetFallbacks(culture);
             Culture = culture;
             foreach ((TrueTypeFont font, string fixedCulture) in fonts)
             {
@@ -178,42 +181,59 @@ namespace WindEngine
         }
 
         private void OnCultureChanged() => SetCulture(localization.Culture);
-        private StbFontFace[] GetFallbacks(string culture)
+        private long atlasBudget = 64L * 1024 * 1024;
+        public long AtlasBudgetBytes
+        {
+            get => atlasBudget;
+            set { ArgumentOutOfRangeException.ThrowIfNegative(value); atlasBudget = value; }
+        }
+        public long AtlasBytes
+        {
+            get
+            {
+                long bytes = data.AtlasBytes;
+                foreach (var cache in customCaches) bytes += cache.AtlasBytes;
+                return bytes;
+            }
+        }
+        // Call after submitting a frame; App does this after its driver finishes drawing.
+        public void TrimAtlasCache()
+        {
+            while (AtlasBytes > atlasBudget)
+            {
+                var oldest = data;
+                long stamp = data.OldestAtlas;
+                foreach (var cache in customCaches)
+                {
+                    long candidate = cache.OldestAtlas;
+                    if (candidate < stamp) { oldest = cache; stamp = candidate; }
+                }
+                if (stamp == long.MaxValue || !oldest.RetireAtlas(stamp)) break;
+            }
+        }
+        public int LoadedDefaultFontCount { get { lock (leases) return leases.Count; } }
+        private FontFallbackChain GetFallbacks(string culture)
         {
             int faceIndex = GetCjkFaceIndex(culture);
-            if (fallbackChains.TryGetValue(faceIndex, out StbFontFace[] cached))
+            if (!fallbackChains.TryGetValue(faceIndex, out var chain))
             {
-                return cached;
-            }
-
-            if (leases.Count == 0)
-            {
-                List<ResourceLease<FontAsset>> acquired = new();
-                try
+                ResourceRef<FontAsset>[] resources = [engineResources.NotoSansCjk, engineResources.NotoSansSymbols2,
+                    engineResources.NotoEmoji, engineResources.NotoColorEmoji, engineResources.NotoSansArabic,
+                    engineResources.NotoSansHebrew, engineResources.NotoSansDevanagari];
+                chain = new(slot =>
                 {
-                    acquired.Add(engineResources.NotoSansCjk.Load());
-                    acquired.Add(engineResources.NotoSansSymbols2.Load());
-                    acquired.Add(engineResources.NotoEmoji.Load());
-                    acquired.Add(engineResources.NotoColorEmoji.Load());
-                    acquired.Add(engineResources.NotoSansArabic.Load());
-                    acquired.Add(engineResources.NotoSansHebrew.Load());
-                    acquired.Add(engineResources.NotoSansDevanagari.Load());
-                    leases.AddRange(acquired);
-                }
-                catch
-                {
-                    foreach (ResourceLease<FontAsset> lease in acquired)
+                    var resource = resources[slot];
+                    ResourceLease<FontAsset> lease;
+                    lock (leases)
                     {
-                        lease.Dispose();
+                        ObjectDisposedException.ThrowIf(disposed, this);
+                        if (!leases.TryGetValue(resource, out lease)) leases.Add(resource, lease = resource.Load());
                     }
-
-                    throw;
-                }
+                    return data.LoadResidentFace(lease.Value.Bytes, slot == 0 ? faceIndex : lease.Value.FaceIndex);
+                });
+                fallbackChains.Add(faceIndex, chain);
             }
-
-            StbFontFace[] faces = leases.Select((lease, index) => data.LoadResidentFace(lease.Value.Bytes, index == 0 ? faceIndex : lease.Value.FaceIndex)).ToArray();
-            fallbackChains.Add(faceIndex, faces);
-            return faces;
+            return chain;
         }
 
         private static int GetCjkFaceIndex(string culture)
@@ -262,7 +282,7 @@ namespace WindEngine
             }
 
             cleanup.Dispose(data);
-            foreach (ResourceLease<FontAsset> lease in leases)
+            foreach (ResourceLease<FontAsset> lease in leases.Values)
             {
                 cleanup.Dispose(lease);
             }

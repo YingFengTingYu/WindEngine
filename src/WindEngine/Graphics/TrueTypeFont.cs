@@ -179,7 +179,7 @@ namespace WindEngine
             wrapped.Clear();
             LayoutVersion++;
         }
-        internal void ReplaceFallbackFaces(StbFontFace[] faces, string language = null)
+        internal void ReplaceFallbackFaces(FontFallbackChain fallbacks, string language = null)
         {
             if (this.disposed)
             {
@@ -190,15 +190,9 @@ namespace WindEngine
             {
                 ResolvedFontLayer style = this.layers[index].Style;
                 List<StbFontSource> sources = new(this.primarySources[index]);
-                foreach (StbFontFace face in faces)
-                {
-                    if (!sources.Any(source => ReferenceEquals(source.Face, face)))
-                    {
-                        sources.Add(new StbFontSource(face, 1f));
-                    }
-                }
-
-                StbFontRun run = this.data.GetRun(sources.Select(source => source.Face).ToArray(), style.Size * StbFontData.Resolution, style.Spacing, this.legacy, sources.Select(source => source.Scale).ToArray(), language);
+                if (sources.Count == 0) sources.Add(new(fallbacks.Get(0), 1f));
+                StbFontRun run = data.GetRun(sources.Select(s => s.Face).ToArray(), style.Size * StbFontData.Resolution,
+                    style.Spacing, legacy, sources.Select(s => s.Scale).ToArray(), language, fallbacks);
                 this.layers[index] = new FontLayer(style, run);
             }
 

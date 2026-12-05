@@ -39,6 +39,9 @@ internal static class FontShapingTests
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var font = app.Fonts.Create(36);
+        if (app.Fonts.LoadedDefaultFontCount != 1) throw new Exception("Only the primary face should load on first use.");
+        font.MeasureTextWidth("默认 ABC");
+        if (app.Fonts.LoadedDefaultFontCount != 1) throw new Exception("CJK and Latin should share the primary face.");
         using var surface = (MemoryImage)driver.CreateImage(150, 70);
         var g = surface.GetGraphics(app.Render);
         g.SetFont(font);
@@ -69,6 +72,12 @@ internal static class FontShapingTests
         g.DrawString("♥︎", 5, 48);
         if (surface.Bits.Any(c => ((c >> 16) & 255) != ((c >> 8) & 255)))
             throw new Exception("Text presentation selector must preserve monochrome glyphs.");
+        app.Fonts.AtlasBudgetBytes = 0;
+        app.Fonts.TrimAtlasCache();
+        if (app.Fonts.AtlasBytes != 0) throw new Exception("Unused atlas pages exceeded the end-of-frame budget.");
+        g.Clear(Color.Transparent);
+        g.DrawString("🚀", 5, 48);
+        if (!original.SequenceEqual(surface.Bits)) throw new Exception("Evicted glyphs must render identically when reloaded.");
         g.PrepareForReuse();
     }
 

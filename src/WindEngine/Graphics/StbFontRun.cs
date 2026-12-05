@@ -17,6 +17,8 @@ namespace WindEngine
         private readonly Dictionary<int, int> codepoints = new(128);
         private readonly Dictionary<(string, int, bool?), StbTextLayout> layouts = new(32);
         internal string Language { get; }
+        internal FontFallbackChain Fallbacks { get; }
+        private readonly int primaryCount;
         public float Pixels { get; }
         public float Spacing { get; }
         public float Ascent { get; }
@@ -47,11 +49,14 @@ namespace WindEngine
             this.verticalLayouts.Clear();
         }
 
-        public StbFontRun(StbFontData data, StbFontFace[] faces, float pixels, float spacing, bool legacy, float[] sourceScales, string language)
+        public StbFontRun(StbFontData data, StbFontFace[] faces, float pixels, float spacing, bool legacy, float[] sourceScales, string language, FontFallbackChain fallbacks)
         {
             Language = language;
             this.data = data;
-            this.faces = faces;
+            primaryCount = faces.Length;
+            Fallbacks = fallbacks;
+            this.faces = fallbacks == null ? faces : new StbFontFace[primaryCount + FontFallbackChain.Count];
+            if (fallbacks != null) faces.CopyTo(this.faces, 0);
             this.sourceScales = sourceScales;
             this.legacy = legacy;
             Pixels = pixels;
@@ -63,15 +68,15 @@ namespace WindEngine
             LogicalHeight = faces[0].GetHeight(primaryPixels / StbFontData.Resolution);
         }
 
-        private float GetSourceScale(int index) => this.sourceScales.Length == 0 ? 1f : this.sourceScales[index];
+        private float GetSourceScale(int index) => index >= this.sourceScales.Length ? 1f : this.sourceScales[index];
         public bool Matches(ReadOnlySpan<StbFontFace> otherFaces, float pixels, float spacing, bool isLegacy, ReadOnlySpan<float> otherScales)
         {
-            if (!IsValid || Pixels != pixels || Spacing != spacing || this.legacy != isLegacy || this.faces.Length != otherFaces.Length)
+            if (!IsValid || Pixels != pixels || Spacing != spacing || this.legacy != isLegacy || primaryCount != otherFaces.Length)
             {
                 return false;
             }
 
-            for (int i = 0; i < this.faces.Length; i++)
+            for (int i = 0; i < primaryCount; i++)
             {
                 if (this.faces[i] != otherFaces[i] || GetSourceScale(i) != (otherScales.IsEmpty ? 1f : otherScales[i]))
                 {
@@ -92,41 +97,14 @@ namespace WindEngine
                     return index;
                 }
 
-                StbFontFace face = this.faces[0];
-                float sourceScale = GetSourceScale(0);
-                int glyph = 0;
-                for (int i = 0; i < this.faces.Length; i++)
-                {
-                    StbFontFace candidate = this.faces[i];
-                    glyph = candidate.FindGlyph(rune.Value);
-                    if (glyph != 0)
-                    {
-                        face = candidate;
-                        sourceScale = GetSourceScale(i);
-                        break;
-                    }
-                }
-
-                if (glyph == 0)
-                {
-                    for (int i = 0; i < this.faces.Length; i++)
-                    {
-                        StbFontFace candidate = this.faces[i];
-                        glyph = candidate.FindGlyph(Rune.ReplacementChar.Value);
-                        if (glyph != 0)
-                        {
-                            face = candidate;
-                            sourceScale = GetSourceScale(i);
-                            break;
-                        }
-                    }
-
-                    if (glyph == 0)
-                    {
-                        glyph = face.FindGlyph('?');
-                    }
-                }
-
+                Span<char> text = stackalloc char[2];
+                int count = rune.EncodeToUtf16(text);
+                int selected = FindFace(text[..count], rune.Value, UnicodeTextData.EmojiPresentation(rune.Value), false);
+                var face = faces[Math.Max(0, selected)];
+                float sourceScale = GetSourceScale(Math.Max(0, selected));
+                int glyph = face.FindGlyph(rune.Value);
+                if (glyph == 0) glyph = face.FindGlyph(Rune.ReplacementChar.Value);
+                if (glyph == 0) glyph = face.FindGlyph('?');
                 index = this.data.GetMetricIndex(face, glyph, Pixels * sourceScale);
                 if (this.codepoints.Count >= 16384)
                 {

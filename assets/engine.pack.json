@@ -40,10 +40,10 @@
             "source": "fonts/NotoSansDevanagari-Regular.ttf"
         },
         {
-            "id": "Twemoji",
+            "id": "NotoColorEmoji",
             "group": "engine_fonts",
             "type": "wind.font",
-            "source": "fonts/TwemojiMozilla.ttf"
+            "source": "fonts/NotoColorEmoji.ttf"
         }
     ]
 }

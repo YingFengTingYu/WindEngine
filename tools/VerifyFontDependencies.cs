@@ -12,6 +12,7 @@ var target = root.GetProperty("targets").EnumerateObject().First().Value;
 var packages = target.EnumerateObject().ToDictionary(p => p.Name.Split('/')[0], StringComparer.OrdinalIgnoreCase);
 var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 Visit("StbTrueTypeSharp");
+Visit("StbImageSharp");
 
 var fontFile = new Regex(@"^(?:.*Font|StbGlyph|OpenType|Bidi|Unicode|TextLayout|TextHitMap)", RegexOptions.CultureInvariant);
 var interop = new Regex(@"\b(?:DllImport|LibraryImport|NativeLibrary|UnmanagedCallersOnly)(?:Attribute)?\b|delegate\s*\*\s*unmanaged");

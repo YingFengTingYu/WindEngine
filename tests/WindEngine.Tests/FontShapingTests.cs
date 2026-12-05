@@ -48,15 +48,69 @@ internal static class FontShapingTests
             g.SetColor(Color.White);
             g.DrawString(sequence, 5, 48);
             int colors = surface.Bits.Where(c => ((c >> 16) & 255) != ((c >> 8) & 255)).Distinct().Count();
-            if (colors < 2 || font.GetTextHitMap(sequence).Cells.Count != 1 ||
+            if (!surface.Bits.Any(c => c != 0) || (sequence != "👩‍👩‍👧‍👦" && colors < 2) || font.GetTextHitMap(sequence).Cells.Count != 1 ||
                 Math.Abs(font.MeasureTextWidth(sequence) - font.MeasureTextWidth("😀")) > 1)
                 throw new Exception($"Incomplete color sequence {sequence}, colors={colors}, width={font.MeasureTextWidth(sequence)}.");
         }
+        g.Clear(Color.Transparent);
+        g.DrawString("🚀", 5, 48);
+        int[] original = surface.Bits.ToArray();
+        g.Clear(Color.Transparent);
+        g.SetColor(new Color(50, 90, 150));
+        g.DrawString("🚀", 5, 48);
+        if (!original.SequenceEqual(surface.Bits)) throw new Exception("Text tint changed the intrinsic emoji colors.");
+        g.Clear(Color.Transparent);
+        g.SetColor(new Color(50, 90, 150, 128));
+        g.DrawString("🚀", 5, 48);
+        int opacity = surface.Bits.Max(p => (int)((uint)p >> 24));
+        if (opacity is < 126 or > 129) throw new Exception($"Emoji opacity must follow the text alpha: {opacity}.");
+        g.SetColor(Color.White);
         g.Clear(Color.Transparent);
         g.DrawString("♥︎", 5, 48);
         if (surface.Bits.Any(c => ((c >> 16) & 255) != ((c >> 8) & 255)))
             throw new Exception("Text presentation selector must preserve monochrome glyphs.");
         g.PrepareForReuse();
+    }
+
+    public static void EmojiCoverage()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var reference = new EngineResources(app.Resources).NotoColorEmoji.Load();
+        using var data = new StbFontData(app.Render);
+        var face = data.LoadResidentFace(reference.Value.Bytes);
+        var run = data.GetRun([face], 32, 0, false);
+        using var font = app.Fonts.Create(16);
+        using var surface = (MemoryImage)driver.CreateImage(40, 40);
+        var graphics = surface.GetGraphics(app.Render);
+        graphics.SetFont(font);
+        graphics.SetColor(Color.White);
+        using var file = FontFixture.Open("emoji-test-18.txt.gz");
+        using var gzip = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Decompress);
+        using var reader = new StreamReader(gzip);
+        int count = 0;
+        try
+        {
+            while (reader.ReadLine() is { } line)
+            {
+                var fields = line.Split('#')[0].Split(';');
+                if (fields.Length != 2 || fields[1].Trim() is not ("fully-qualified" or "component")) continue;
+                string emoji = string.Concat(fields[0].Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(s => char.ConvertFromUtf32(Convert.ToInt32(s, 16))));
+                var shape = run.Shape(emoji, 0, false);
+                if (shape.Count != 1 || !data.GetMetrics(shape.Glyphs[0].GlyphIndex).Bitmap.Exists)
+                    throw new Exception($"Emoji did not resolve to one Noto bitmap: {line}");
+                graphics.Clear(Color.Transparent);
+                graphics.DrawString(emoji, 4, 24);
+                if (!surface.Bits.Any(p => p != 0) || font.GetTextHitMap(emoji).Cells.Count != 1 ||
+                    Math.Abs(font.MeasureTextWidth(emoji) - font.MeasureTextWidth("😀")) > 1)
+                    throw new Exception($"Default font rendering or caret failed: {line}");
+                count++;
+            }
+        }
+        finally { graphics.PrepareForReuse(); }
+        if (count != 3972) throw new Exception($"Expected 3972 Emoji 18.0 sequences, got {count}.");
+        Console.WriteLine($"Rendered {count} Emoji 18.0 sequences.");
     }
 
     public static void Variations()

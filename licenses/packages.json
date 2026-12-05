@@ -186,6 +186,11 @@
                 "file": "licenses/components/Noto/NotoComplexScripts-OFL.txt",
                 "sha256": "0dab92d0544f7b233403f14b84a663bdbfa746982eda629e7f4f9ffe1b036feb",
                 "source": "provenance/noto-fonts.json"
+            },
+            {
+                "file": "licenses/components/Noto/NotoColorEmoji-OFL.txt",
+                "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+                "source": "provenance/noto-fonts.json"
             }
         ],
         "SDL": [
@@ -523,13 +528,6 @@
                 "sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
                 "source": "https://www.unicode.org/license.txt"
             }
-        ],
-        "Twemoji": [
-            {
-                "file": "licenses/components/Twemoji/LICENSE.md",
-                "sha256": "64419edc28e9163204c3be73f835a8dfc34cd6c9b8f7d067bb685f119f839a99",
-                "source": "provenance/twemoji-font.json"
-            }
         ]
     },
     "packages": {
@@ -568,8 +566,7 @@
                 "ZstdSharp",
                 "Zstandard",
                 "TextureCompressor",
-                "Unicode",
-                "Twemoji"
+                "Unicode"
             ]
         },
         "WindEngine.Platforms.Windows": {

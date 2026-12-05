@@ -1,15 +1,15 @@
-// dotnet run --file tools/CompileTextProperties.cs -- <Unicode 16 UCD directory> <output>
+// dotnet run --file tools/CompileTextProperties.cs -- <Unicode 16 UCD directory> <output> <Unicode 18 emoji-data.txt>
 using System.Globalization;
 using System.Text;
 
-if (args.Length != 2) throw new ArgumentException("Expected a UCD directory and a destination file.");
+if (args.Length != 3) throw new ArgumentException("Expected a Unicode 16 UCD directory, a destination file and Unicode 18 emoji-data.txt.");
 using var output = new BinaryWriter(File.Create(args[1]), Encoding.UTF8);
 WriteRanges("DerivedBidiClass", "L R AL EN ES ET AN CS NSM BN B S WS ON LRE LRO RLE RLO PDF LRI RLI FSI PDI");
 WriteRanges("DerivedJoiningType", "U R L D C T");
 WritePairs("BidiMirroring", false);
 WritePairs("BidiBrackets", true);
 WriteRanges("VerticalOrientation", "R U Tr Tu");
-WriteRanges("emoji-data", "No Emoji_Presentation", "Emoji_Presentation");
+WriteRanges("emoji-presentation", "No Emoji_Presentation", "Emoji_Presentation");
 WriteRanges("GraphemeBreakProperty", "Other CR LF Control Extend ZWJ Regional_Indicator Prepend SpacingMark L V T LV LVT");
 WriteRanges("DerivedCoreProperties", "None Consonant Extend Linker", "InCB");
 WriteRanges("emoji-data", "No Extended_Pictographic", "Extended_Pictographic");
@@ -21,7 +21,7 @@ WriteRanges("DerivedGeneralCategory", "Cn Mc Mn Pi Pf Other");
 List<string[]> Records(string name, bool defaults)
 {
     var result = new List<string[]>();
-    foreach (var input in File.ReadLines(Path.Combine(args[0], name + ".txt")))
+    foreach (var input in File.ReadLines(name == "emoji-presentation" ? args[2] : Path.Combine(args[0], name + ".txt")))
     {
         var line = input.Trim();
         if (defaults != line.StartsWith("# @missing:")) continue;

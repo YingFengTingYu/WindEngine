@@ -194,7 +194,7 @@ namespace WindEngine
                     acquired.Add(engineResources.NotoSansCjk.Load());
                     acquired.Add(engineResources.NotoSansSymbols2.Load());
                     acquired.Add(engineResources.NotoEmoji.Load());
-                    acquired.Add(engineResources.Twemoji.Load());
+                    acquired.Add(engineResources.NotoColorEmoji.Load());
                     acquired.Add(engineResources.NotoSansArabic.Load());
                     acquired.Add(engineResources.NotoSansHebrew.Load());
                     acquired.Add(engineResources.NotoSansDevanagari.Load());

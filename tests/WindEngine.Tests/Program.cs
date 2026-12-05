@@ -6,6 +6,7 @@ int passed = 0;
 Run("Unicode 16 grapheme and line breaking conformance", UnicodeTextTests.Boundaries);
 Run("CJK vertical metrics, punctuation and sideways Latin", FontShapingTests.Vertical);
 Run("Color emoji sequences and text presentation", FontShapingTests.Emoji);
+Run("Noto Color Emoji renders every Emoji 18.0 sequence", FontShapingTests.EmojiCoverage);
 Run("TrueType variations change real outlines and advances", FontShapingTests.Variations);
 Run("Static font family matching", FontShapingTests.Family);
 Run("Contextual shaping, script fallback and visual editing", FontShapingTests.Shape);

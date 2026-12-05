@@ -46,7 +46,7 @@ internal sealed partial class StbFontRun
         {
             for (int f = 0; f < faces.Length; f++)
             {
-                bool colorFace = !faces[f].Tables["COLR"].Empty;
+                bool colorFace = faces[f].Bitmaps != null || !faces[f].Tables["COLR"].Empty;
                 if (pass == 0 && !colorFace || cluster.Contains('\ufe0e') && colorFace) continue;
                 bool covers = true;
                 foreach (var rune in cluster.EnumerateRunes())
@@ -101,6 +101,7 @@ internal sealed partial class StbFontRun
                     var previous = segments[^1].Glyphs[^1];
                     int variant = faces[face].Tables.VariationGlyph(previous.Scalar, rune.Value);
                     if (variant != 0) { previous.Id = variant; continue; }
+                    if (faces[face].FindGlyph(rune.Value) == 0) continue;
                 }
                 int mapped = (level & 1) == 0 ? rune.Value : UnicodeTextData.Mirror(rune.Value);
                 int id = faces[face].FindGlyph(mapped);

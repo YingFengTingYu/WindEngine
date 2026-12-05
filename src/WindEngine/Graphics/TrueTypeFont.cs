@@ -385,8 +385,8 @@ namespace WindEngine
                 {
                     var metrics = this.data.GetMetrics(position.GlyphIndex);
                     if (metrics.Width == 0 || metrics.Height == 0) continue;
-                    if (inset > 0) this.data.GetGlyph(position.GlyphIndex, radius, layer.Style.Smoothing, false, inset);
-                    this.data.GetGlyph(position.GlyphIndex, radius, layer.Style.Smoothing, this.legacy && radius > 0);
+                    if (inset > 0) this.data.GetGlyph(position.GlyphIndex, radius, layer.Style.Smoothing, false, inset, false);
+                    this.data.GetGlyph(position.GlyphIndex, radius, layer.Style.Smoothing, this.legacy && radius > 0, intrinsicColor: i == layoutLayer);
                 }
             }
         }
@@ -525,12 +525,13 @@ namespace WindEngine
                     continue;
                 }
 
-                StbCachedGlyph glyph = this.data.GetGlyph(position.GlyphIndex, radius, smoothing, blackOutline, inset);
+                StbCachedGlyph glyph = this.data.GetGlyph(position.GlyphIndex, radius, smoothing, blackOutline, inset, usePalette);
                 float gx = originX + (position.X + glyph.X / StbFontData.Resolution) * this.ScaleX;
                 float gy = originY + (position.Y + glyph.Y / StbFontData.Resolution) * this.ScaleY;
                 float width = glyph.Source.Width / StbFontData.Resolution * this.ScaleX;
                 float height = glyph.Source.Height / StbFontData.Resolution * this.ScaleY;
-                Color color = usePalette && position.PaletteColor is { } palette
+                Color color = usePalette && metrics.Bitmap.Exists ? new Color(255, 255, 255, tint.Alpha)
+                    : usePalette && position.PaletteColor is { } palette
                     ? new Color(palette.Red, palette.Green, palette.Blue, palette.Alpha * tint.Alpha / 255) : tint;
                 if (position.Clockwise)
                 {

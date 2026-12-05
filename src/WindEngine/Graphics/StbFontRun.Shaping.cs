@@ -1,0 +1,206 @@
+using System.Globalization;
+using System.Text;
+
+namespace WindEngine;
+
+internal sealed partial class StbFontRun
+{
+    private sealed record Segment(int Level, int Face, string Script, List<ShapedGlyph> Glyphs);
+    internal StbTextLayout Shape(string text, int lineSpacing, bool cache)
+    {
+        lock (data.SyncRoot)
+        {
+            ObjectDisposedException.ThrowIf(!IsValid, this);
+            cache &= text.Length <= 4096;
+            if (cache && layouts.TryGetValue((text, lineSpacing), out var existing)) return existing;
+            var output = new List<StbGlyphPosition>();
+            var cells = new List<TextCell>();
+            float width = 0, y = 0;
+            for (int start = 0; start < text.Length;)
+            {
+                int end = start;
+                while (end < text.Length && !TextLineBreaker.IsHardBreak(text[end])) end++;
+                if (end > start) width = Math.Max(width, ShapeLine(text[start..end], start, y, output, cells));
+                if (end == text.Length) break;
+                start = end + (text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? 2 : 1);
+                y += LineHeight + lineSpacing;
+            }
+            var result = new StbTextLayout(output.ToArray(), output.Count, width, cells.ToArray());
+            if (cache)
+            {
+                if (layouts.Count >= 512) layouts.Clear();
+                layouts[(text, lineSpacing)] = result;
+            }
+            return result;
+        }
+    }
+
+    private static bool DefaultIgnorable(int rune) => Font.IsIgnoredModifier(new Rune(rune))
+        || rune is 0x200e or 0x200f or 0x061c or 0x2060 or 0xfeff;
+
+    private int FaceFor(ReadOnlySpan<char> cluster)
+    {
+        for (int f = 0; f < faces.Length; f++)
+        {
+            bool covers = true;
+            foreach (var rune in cluster.EnumerateRunes())
+                if (!DefaultIgnorable(rune.Value) && faces[f].FindGlyph(rune.Value) == 0) { covers = false; break; }
+            if (covers) return f;
+        }
+        var first = Font.DecodeRune(cluster, out _);
+        var chosen = data.GetMetrics(GetGlyph(first)).Face;
+        return Array.IndexOf(faces, chosen);
+    }
+    private static string Script(int scalar) => scalar switch
+    {
+        >= 0x0590 and <= 0x05ff or >= 0xfb1d and <= 0xfb4f => "hebr",
+        >= 0x0600 and <= 0x06ff or >= 0x0750 and <= 0x077f or >= 0x0870 and <= 0x08ff or >= 0xfb50 and <= 0xfdff or >= 0xfe70 and <= 0xfeff => "arab",
+        >= 0x0900 and <= 0x097f or >= 0xa8e0 and <= 0xa8ff => "dev2",
+        >= 0x3040 and <= 0x30ff => "kana",
+        >= 0x3400 and <= 0x9fff or >= 0x20000 and <= 0x323af => "hani",
+        >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= 0xc0 and <= 0x024f => "latn",
+        _ => null
+    };
+
+    private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells)
+    {
+        int[] scalars = line.EnumerateRunes().Select(r => r.Value).ToArray();
+        var bidi = BidiParagraph.Resolve(scalars);
+        var segments = new List<Segment>();
+        int scalarIndex = 0;
+        string inherited = "DFLT";
+        var elements = StringInfo.GetTextElementEnumerator(line);
+        while (elements.MoveNext())
+        {
+            string cluster = elements.GetTextElement();
+            int start = offset + elements.ElementIndex, end = start + cluster.Length;
+            int face = FaceFor(cluster);
+            string script = Script(scalars[scalarIndex]) ?? inherited;
+            inherited = script;
+            foreach (Rune rune in cluster.EnumerateRunes())
+            {
+                int level = bidi.Levels[scalarIndex++];
+                if (level < 0)
+                {
+                    if (rune.Value is not (0x200c or 0x200d) && rune.Value is not (>= 0xe0020 and <= 0xe007f)) continue;
+                    level = segments.Count > 0 ? segments[^1].Level : bidi.BaseLevel;
+                }
+                if (UnicodeTextData.Direction(rune.Value) is BidiClass.LRI or BidiClass.RLI or BidiClass.FSI or BidiClass.PDI) continue;
+                int mapped = (level & 1) == 0 ? rune.Value : UnicodeTextData.Mirror(rune.Value);
+                int id = faces[face].FindGlyph(mapped);
+                if (id == 0 && !DefaultIgnorable(rune.Value))
+                {
+                    id = faces[face].FindGlyph(Rune.ReplacementChar.Value);
+                    if (id == 0) id = faces[face].FindGlyph('?');
+                }
+                if (segments.Count == 0 || segments[^1].Level != level || segments[^1].Face != face || segments[^1].Script != script)
+                    segments.Add(new(level, face, script, []));
+                segments[^1].Glyphs.Add(new(id, rune.Value, start, end));
+            }
+        }
+
+        int[] order = Enumerable.Range(0, segments.Count).ToArray();
+        BidiParagraph.Reorder(order, segments.Select(s => s.Level).ToArray());
+        float pen = 0;
+        bool hasPrevious = false;
+        foreach (int index in order)
+        {
+            var segment = segments[index];
+            var face = faces[segment.Face];
+            var glyphs = segment.Glyphs;
+            var tables = face.Tables;
+            ApplySubstitution(glyphs, tables, segment.Script, Language);
+            glyphs.RemoveAll(g => DefaultIgnorable(g.Scalar) && (g.Id == 0 || g.Id == face.FindGlyph(g.Scalar)));
+            if (glyphs.Count == 0) continue;
+            var gdef = tables["GDEF"];
+            var classes = gdef.Empty ? default : gdef.Offset(4);
+            foreach (var glyph in glyphs)
+                glyph.Advance = classes.Class(glyph.Id) == 3 ? 0 : tables.Advance(glyph.Id);
+            var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs);
+            bool kerned = positioning.Apply("kern");
+            foreach (string feature in PositioningFeatures) positioning.Apply(feature);
+            float pixels = Pixels * GetSourceScale(segment.Face);
+            float scale = pixels / (tables["head"].U16(18) * StbFontData.Resolution);
+            bool rtl = (segment.Level & 1) != 0;
+            if (rtl) glyphs.Reverse();
+            if (hasPrevious) pen += Spacing;
+            hasPrevious = true;
+            var origins = new Dictionary<ShapedGlyph, float>(glyphs.Count);
+            var extents = new Dictionary<(int Start, int End), (float Left, float Right)>();
+            ShapedGlyph previous = null;
+            foreach (var glyph in glyphs)
+            {
+                if (!kerned && previous != null) pen += face.GetKerning(previous.Id, glyph.Id, scale);
+                if (previous != null && previous.Start != glyph.Start) pen += Spacing;
+                origins[glyph] = pen;
+                float right = pen + glyph.Advance * scale;
+                var key = (glyph.Start, glyph.End);
+                extents[key] = extents.TryGetValue(key, out var extent)
+                    ? (Math.Min(extent.Left, pen), Math.Max(extent.Right, right)) : (pen, right);
+                pen = right;
+                previous = glyph;
+            }
+            foreach (var glyph in glyphs)
+            {
+                var root = glyph;
+                float x = root.X, dy = root.Y;
+                while (root.AttachedTo != null) { root = root.AttachedTo; x += root.X; dy += root.Y; }
+                int metric = data.GetMetricIndex(face, glyph.Id, pixels);
+                output.Add(new(metric, origins[root] + x * scale, y - dy * scale));
+            }
+            foreach (var (range, extent) in extents)
+            {
+                int[] starts = StringInfo.ParseCombiningCharacters(line[(range.Start - offset)..(range.End - offset)]);
+                for (int j = 0; j < starts.Length; j++)
+                {
+                    int visual = rtl ? starts.Length - 1 - j : j;
+                    float unit = (extent.Right - extent.Left) / starts.Length;
+                    cells.Add(new(range.Start + starts[j], j + 1 < starts.Length ? range.Start + starts[j + 1] : range.End,
+                        extent.Left + unit * visual, extent.Left + unit * (visual + 1), rtl));
+                }
+            }
+        }
+        return pen;
+    }
+
+    private static readonly string[] PositioningFeatures = ["dist", "abvm", "blwm", "curs", "mark", "mkmk"];
+    private static readonly string[] CommonFeatures = ["rlig", "rclt", "calt", "liga", "clig"];
+    private static readonly string[] IndicFeatures = ["nukt", "akhn", "rphf", "rkrf", "pref", "blwf", "half", "abvf", "pstf", "vatu", "cjct"];
+    private static readonly string[] IndicForms = ["pres", "abvs", "blws", "psts", "haln"];
+
+    private static void ApplySubstitution(List<ShapedGlyph> glyphs, OpenTypeTables tables, string script, string language)
+    {
+        var gsub = new OpenTypeShaper(tables, script, language, false, glyphs);
+        gsub.Apply("locl");
+        gsub.Apply("ccmp");
+        if (script == "arab")
+        {
+            int previous = -1;
+            for (int i = 0; i < glyphs.Count; i++)
+            {
+                var joining = UnicodeTextData.Joining(glyphs[i].Scalar);
+                if (joining == JoiningType.T) continue;
+                bool connects = previous >= 0 && (joining is JoiningType.D or JoiningType.R or JoiningType.C) &&
+                    (UnicodeTextData.Joining(glyphs[previous].Scalar) is JoiningType.D or JoiningType.L or JoiningType.C);
+                glyphs[i].ArabicForm = connects ? "fina" : "isol";
+                if (connects) glyphs[previous].ArabicForm = glyphs[previous].ArabicForm == "fina" ? "medi" : "init";
+                previous = i;
+            }
+            gsub.Apply("isol"); gsub.Apply("fina"); gsub.Apply("medi"); gsub.Apply("init");
+        }
+        if (script == "dev2")
+        {
+            foreach (string feature in IndicFeatures) gsub.Apply(feature);
+            // Reorder the pre-base vowel within its syllable after half/conjunct substitution.
+            for (int i = 1; i < glyphs.Count; i++)
+            {
+                if (glyphs[i].Scalar != 0x093f) continue;
+                int start = i;
+                while (start > 0 && glyphs[start - 1].Start == glyphs[i].Start) start--;
+                if (start < i) { var vowel = glyphs[i]; glyphs.RemoveAt(i); glyphs.Insert(start, vowel); }
+            }
+            foreach (string feature in IndicForms) gsub.Apply(feature);
+        }
+        foreach (string feature in CommonFeatures) gsub.Apply(feature);
+    }
+}

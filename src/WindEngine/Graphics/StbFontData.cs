@@ -19,6 +19,7 @@ namespace WindEngine
         private readonly int generation;
         private readonly int ascent;
         private readonly int height;
+        internal OpenTypeTables Tables { get; }
         internal float EmHeight { get; }
 
         private bool disposed;
@@ -48,6 +49,7 @@ namespace WindEngine
                 {
                     ReadOnlySpan<byte> bytes = buffer.GetSpan().Slice(offset, length);
                     int faceOffset = ValidateFont(bytes, faceIndex);
+                    Tables = new OpenTypeTables(buffer.Memory.Slice(offset, length), faceOffset);
                     this.info = new stbtt_fontinfo
                     {
                         isDataCopy = false
@@ -491,20 +493,20 @@ namespace WindEngine
             }
         }
 
-        public StbFontRun GetRun(ReadOnlySpan<StbFontFace> runFaces, float pixels, float spacing, bool legacy, ReadOnlySpan<float> sourceScales = default)
+        public StbFontRun GetRun(ReadOnlySpan<StbFontFace> runFaces, float pixels, float spacing, bool legacy, ReadOnlySpan<float> sourceScales = default, string language = null)
         {
             lock (SyncRoot)
             {
                 ObjectDisposedException.ThrowIf(this.disposed, this);
                 foreach (StbFontRun run in this.runs)
                 {
-                    if (run.Matches(runFaces, pixels, spacing, legacy, sourceScales))
+                    if (run.Language == language && run.Matches(runFaces, pixels, spacing, legacy, sourceScales))
                     {
                         return run;
                     }
                 }
 
-                StbFontRun created = new(this, runFaces.ToArray(), pixels, spacing, legacy, sourceScales.ToArray());
+                StbFontRun created = new(this, runFaces.ToArray(), pixels, spacing, legacy, sourceScales.ToArray(), language);
                 this.runs.Add(created);
                 return created;
             }

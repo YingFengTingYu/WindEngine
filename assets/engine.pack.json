@@ -20,6 +20,24 @@
             "group": "engine_fonts",
             "type": "wind.font",
             "source": "fonts/NotoEmoji-Variable.ttf"
+        },
+        {
+            "id": "NotoSansArabic",
+            "group": "engine_fonts",
+            "type": "wind.font",
+            "source": "fonts/NotoSansArabic-Regular.ttf"
+        },
+        {
+            "id": "NotoSansHebrew",
+            "group": "engine_fonts",
+            "type": "wind.font",
+            "source": "fonts/NotoSansHebrew-Regular.ttf"
+        },
+        {
+            "id": "NotoSansDevanagari",
+            "group": "engine_fonts",
+            "type": "wind.font",
+            "source": "fonts/NotoSansDevanagari-Regular.ttf"
         }
     ]
 }

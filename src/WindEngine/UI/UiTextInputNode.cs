@@ -502,10 +502,10 @@ namespace WindEngine.UI
             switch (key)
             {
                 case KeyCode.Left:
-                    MoveCursor(GetPreviousTextElementIndex(Text, CursorIndex), IsShiftDown());
+                    MoveCursor(MoveVisually(-1), IsShiftDown());
                     return true;
                 case KeyCode.Right:
-                    MoveCursor(GetNextTextElementIndex(Text, CursorIndex), IsShiftDown());
+                    MoveCursor(MoveVisually(1), IsShiftDown());
                     return true;
                 case KeyCode.Home:
                     MoveCursor(0, IsShiftDown());
@@ -814,38 +814,13 @@ namespace WindEngine.UI
             int start = Math.Min(CursorIndex, this.selectionStart);
             int end = Math.Max(CursorIndex, this.selectionStart);
             string displayText = GetDisplayText();
-            float startX = innerRect.X + MeasureTextWidth(displayText.Substring(0, start)) - this.textOffsetX;
-            float endX = innerRect.X + MeasureTextWidth(displayText.Substring(0, end)) - this.textOffsetX;
-            UiRect localSelection = new(startX, innerRect.Y + 2f, endX - startX, innerRect.Height - 4f);
             g.SetColor(new Color(FocusColor.Red, FocusColor.Green, FocusColor.Blue, 96));
-            g.FillRect(LocalToAbsolute(localSelection).ToRect());
+            foreach (var span in Font.GetTextHitMap(displayText).Selection(start, end))
+                g.FillRect(LocalToAbsolute(new UiRect(innerRect.X + span.Left - textOffsetX, innerRect.Y + 2,
+                    span.Right - span.Left, innerRect.Height - 4)).ToRect());
         }
 
-        private int GetCursorIndexAt(float localX)
-        {
-            if (Font == null || Text.Length == 0)
-            {
-                return 0;
-            }
-
-            string displayText = GetDisplayText();
-            float targetX = localX - Padding.Left + this.textOffsetX;
-            float previousWidth = 0f;
-            for (int i = 0; i < displayText.Length;)
-            {
-                WindEngine.Font.DecodeRune(displayText.AsSpan(i), out int consumed);
-                float nextWidth = MeasureTextWidth(displayText.Substring(0, i + consumed));
-                if (targetX < ((previousWidth + nextWidth) * 0.5f))
-                {
-                    return i;
-                }
-
-                previousWidth = nextWidth;
-                i += consumed;
-            }
-
-            return Text.Length;
-        }
+        private int GetCursorIndexAt(float localX) => Font?.GetTextHitMap(GetDisplayText()).HitTest(localX - Padding.Left + textOffsetX) ?? 0;
 
         private void UpdateTextOffset()
         {
@@ -880,12 +855,7 @@ namespace WindEngine.UI
             string displayText = GetDisplayText();
             int displayCursor = DisplayCaret;
 
-            if (displayCursor <= 0)
-            {
-                return 0f;
-            }
-
-            return MeasureTextWidth(displayText.Substring(0, Math.Min(displayCursor, displayText.Length)));
+            return Font.GetTextHitMap(displayText).CaretX(Math.Clamp(displayCursor, 0, displayText.Length));
         }
 
         private string GetDisplayText()
@@ -909,23 +879,17 @@ namespace WindEngine.UI
             string displayText = GetDisplayText();
             int compositionStart = CompositionStart;
             int compositionEnd = Math.Min(displayText.Length, compositionStart + this.compositionText.Length);
-            float startX = innerRect.X + MeasureTextWidth(displayText.Substring(0, compositionStart)) - this.textOffsetX;
-            float endX = innerRect.X + MeasureTextWidth(displayText.Substring(0, compositionEnd)) - this.textOffsetX;
-            UiPoint underlineStart = LocalToAbsolute(new UiPoint(startX, innerRect.Bottom - 2f));
-            UiPoint underlineEnd = LocalToAbsolute(new UiPoint(endX, innerRect.Bottom - 2f));
+            var map = Font.GetTextHitMap(displayText);
             g.SetColor(CursorColor);
-            g.DrawLine((int)underlineStart.X, (int)underlineStart.Y, (int)underlineEnd.X, (int)underlineEnd.Y);
-            if (this.compositionSelectionLength <= 0)
+            DrawIntervals(compositionStart, compositionEnd, 2, 1);
+            int selectedStart = Math.Min(compositionEnd, compositionStart + compositionSelectionStart);
+            DrawIntervals(selectedStart, Math.Min(compositionEnd, selectedStart + compositionSelectionLength), 4, 3);
+            void DrawIntervals(int from, int to, float bottom, float height)
             {
-                return;
+                foreach (var span in map.Selection(from, to))
+                    g.FillRect(LocalToAbsolute(new UiRect(innerRect.X + span.Left - textOffsetX, innerRect.Bottom - bottom,
+                        span.Right - span.Left, height)).ToRect());
             }
-
-            int selectedStart = Math.Min(compositionEnd, compositionStart + this.compositionSelectionStart);
-            int selectedEnd = Math.Min(compositionEnd, selectedStart + this.compositionSelectionLength);
-            float selectedStartX = innerRect.X + MeasureTextWidth(displayText.Substring(0, selectedStart)) - this.textOffsetX;
-            float selectedEndX = innerRect.X + MeasureTextWidth(displayText.Substring(0, selectedEnd)) - this.textOffsetX;
-            UiRect selection = new(selectedStartX, innerRect.Bottom - 4f, selectedEndX - selectedStartX, 3f);
-            g.FillRect(LocalToAbsolute(selection).ToRect());
         }
 
         private void SelectWordAt(int index)

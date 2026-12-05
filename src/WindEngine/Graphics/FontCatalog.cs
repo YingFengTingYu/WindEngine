@@ -92,8 +92,20 @@ namespace WindEngine
             }
         }
 
+        private static string LanguageTag(string culture)
+        {
+            string name = culture.Replace('_', '-').ToLowerInvariant();
+            return name.Split('-')[0] switch
+            {
+                "ar" => "ARA ", "he" => "IWR ", "hi" => "HIN ", "mr" => "MAR ", "ur" => "URD ", "fa" => "FAR ",
+                "ja" => "JAN ", "ko" => "KOR ", "tr" => "TRK ", "en" => "ENG ",
+                "zh" => GetCjkFaceIndex(name) switch { 4 => "ZHH ", 3 => "ZHT ", _ => "ZHS " }, _ => null
+            };
+        }
+
         private void Track(TrueTypeFont font, string culture, StbFontData customData = null, IDisposable lease = null)
         {
+            font.ReplaceFallbackFaces(GetFallbacks(culture ?? Culture), LanguageTag(culture ?? Culture));
             fonts.Add((font, culture));
             font.OnDisposed = () =>
             {
@@ -120,7 +132,7 @@ namespace WindEngine
             {
                 if (fixedCulture == null)
                 {
-                    font.ReplaceFallbackFaces(faces);
+                    font.ReplaceFallbackFaces(faces, LanguageTag(Culture));
                 }
                 else
                 {
@@ -146,6 +158,9 @@ namespace WindEngine
                     acquired.Add(engineResources.NotoSansCjk.Load());
                     acquired.Add(engineResources.NotoSansSymbols2.Load());
                     acquired.Add(engineResources.NotoEmoji.Load());
+                    acquired.Add(engineResources.NotoSansArabic.Load());
+                    acquired.Add(engineResources.NotoSansHebrew.Load());
+                    acquired.Add(engineResources.NotoSansDevanagari.Load());
                     leases.AddRange(acquired);
                 }
                 catch
@@ -159,7 +174,7 @@ namespace WindEngine
                 }
             }
 
-            StbFontFace[] faces = [data.LoadResidentFace(leases[0].Value.Bytes, faceIndex), data.LoadResidentFace(leases[1].Value.Bytes), data.LoadResidentFace(leases[2].Value.Bytes)];
+            StbFontFace[] faces = leases.Select((lease, index) => data.LoadResidentFace(lease.Value.Bytes, index == 0 ? faceIndex : lease.Value.FaceIndex)).ToArray();
             fallbackChains.Add(faceIndex, faces);
             return faces;
         }

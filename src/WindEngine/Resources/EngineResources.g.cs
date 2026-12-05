@@ -6,12 +6,18 @@ namespace @WindEngine
         public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansCjk { get; }
         public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansSymbols2 { get; }
         public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoEmoji { get; }
+        public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansArabic { get; }
+        public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansHebrew { get; }
+        public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansDevanagari { get; }
 
         public @EngineResources(global::WindEngine.ResourceManager resources)
         {
             this.@NotoSansCjk = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansCjk"));
             this.@NotoSansSymbols2 = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansSymbols2"));
             this.@NotoEmoji = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoEmoji"));
+            this.@NotoSansArabic = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansArabic"));
+            this.@NotoSansHebrew = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansHebrew"));
+            this.@NotoSansDevanagari = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansDevanagari"));
         }
     }
 }

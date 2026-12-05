@@ -1,0 +1,278 @@
+using System.Numerics;
+
+namespace WindEngine;
+
+internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
+{
+    internal int Id = id, Scalar = scalar, Start = start, End = end;
+    internal string ArabicForm;
+    internal float Advance, X, Y;
+    internal ShapedGlyph AttachedTo;
+}
+
+internal sealed partial class OpenTypeShaper
+{
+    private readonly FontTable table, lookups, features, lang, classes, attachmentClasses, markSets;
+    private readonly bool positioning;
+    private readonly List<ShapedGlyph> glyphs;
+    private readonly int maxGlyphs;
+    private int remaining;
+
+    internal OpenTypeShaper(OpenTypeTables font, string script, string language, bool positioning, List<ShapedGlyph> glyphs)
+    {
+        this.positioning = positioning;
+        this.glyphs = glyphs;
+        table = font[positioning ? "GPOS" : "GSUB"];
+        maxGlyphs = checked(64 + glyphs.Count * 32);
+        remaining = checked(4096 + glyphs.Count * 2048);
+        var gdef = font["GDEF"];
+        if (!gdef.Empty)
+        {
+            classes = gdef.Offset(4);
+            attachmentClasses = gdef.Offset(10);
+            if (gdef.U16(2) >= 2) markSets = gdef.Offset(12);
+        }
+        if (table.Empty) return;
+        var scripts = table.Offset(4);
+        var selected = scripts.Record(OpenTypeTables.Tag(script));
+        if (selected.Empty && script == "dev2") selected = scripts.Record(OpenTypeTables.Tag("deva"));
+        if (selected.Empty) selected = scripts.Record(OpenTypeTables.Tag("DFLT"));
+        if (selected.Empty) return;
+        if (language != null)
+        {
+            int count = selected.U16(2);
+            for (int i = 0; i < count; i++)
+                if (selected.Tag(4 + 6 * i) == OpenTypeTables.Tag(language)) lang = selected.Offset(8 + 6 * i);
+        }
+        if (lang.Empty) lang = selected.Offset(0);
+        features = table.Offset(6);
+        lookups = table.Offset(8);
+    }
+
+    internal bool Apply(string name)
+    {
+        if (lang.Empty) return false;
+        uint tag = OpenTypeTables.Tag(name);
+        bool found = false;
+        for (int i = -1; i < lang.U16(4); i++)
+        {
+            int index = i < 0 ? lang.U16(2) : lang.U16(6 + i * 2);
+            if (index == 0xffff || index >= features.U16(0) || features.Tag(2 + 6 * index) != tag) continue;
+            var feature = features.Offset(6 + 6 * index);
+            for (int k = 0; k < feature.U16(2); k++)
+            {
+                var lookup = Lookup(feature.U16(4 + k * 2));
+                if (lookup.Empty) continue;
+                bool reverse = !positioning && lookup.U16(0) == 8;
+                for (int j = reverse ? glyphs.Count - 1 : 0; j >= 0 && j < glyphs.Count;)
+                {
+                    int consumed = 1;
+                    if (name is not ("isol" or "init" or "medi" or "fina") || glyphs[j].ArabicForm == name)
+                        ApplyAt(lookup, j, 0, out consumed);
+                    j += reverse ? -1 : Math.Max(1, consumed);
+                }
+            }
+            found = true;
+        }
+        return found;
+    }
+
+    private FontTable Lookup(int index) => index < lookups.U16(0) ? lookups.Offset(2 + 2 * index) : default;
+    private bool Ignored(FontTable lookup, int i)
+    {
+        int flags = lookup.U16(2), glyph = glyphs[i].Id;
+        if (flags == 0) return false;
+        int kind = classes.Class(glyph);
+        if (kind is >= 1 and <= 3 && (flags & (1 << kind)) != 0) return true;
+        if (kind != 3) return false;
+        if ((flags & 16) != 0 && !markSets.Empty)
+        {
+            int set = lookup.U16(6 + 2 * lookup.U16(4));
+            if (set < markSets.U16(2))
+                return markSets.Slice(markSets.U32(4 + 4 * set)).Coverage(glyph) < 0;
+        }
+        return flags >> 8 != 0 && attachmentClasses.Class(glyph) != flags >> 8;
+    }
+
+    private int Step(FontTable lookup, int i, int direction)
+    {
+        do { i += direction; } while ((uint)i < glyphs.Count && Ignored(lookup, i));
+        return i;
+    }
+
+    private bool ApplyAt(FontTable lookup, int i, int depth, out int consumed)
+    {
+        consumed = 1;
+        if (lookup.Empty || (uint)i >= glyphs.Count || Ignored(lookup, i)) return false;
+        if (depth > 16 || --remaining < 0 || glyphs.Count > maxGlyphs)
+            throw new InvalidDataException("OpenType lookup expansion or recursion limit exceeded.");
+        for (int k = 0; k < lookup.U16(4); k++)
+        {
+            int type = lookup.U16(0);
+            var sub = lookup.Offset(6 + 2 * k);
+            if (sub.Empty) continue;
+            if (type == (positioning ? 9 : 7))
+            {
+                type = sub.U16(2);
+                sub = sub.Slice(sub.U32(4));
+            }
+            if (type == (positioning ? 7 : 5) || type == (positioning ? 8 : 6))
+            {
+                if (Context(lookup, sub, i, type == (positioning ? 8 : 6), depth, out consumed)) return true;
+            }
+            else if (positioning ? Position(lookup, sub, type, i) : Substitute(lookup, sub, type, i, out consumed)) return true;
+        }
+        return false;
+    }
+
+    private bool Substitute(FontTable lookup, FontTable sub, int type, int i, out int consumed)
+    {
+        consumed = 1;
+        var current = glyphs[i];
+        int coverage = sub.Offset(2).Coverage(current.Id);
+        if (coverage < 0) return false;
+        switch (type)
+        {
+            case 1:
+                current.Id = sub.U16(0) == 1 ? (current.Id + sub.I16(4)) & 65535 : sub.U16(6 + coverage * 2);
+                return true;
+            case 2:
+            case 3:
+            {
+                var sequence = sub.Offset(6 + 2 * coverage);
+                int count = sequence.U16(0);
+                if (count == 0) return false;
+                if (count > maxGlyphs - glyphs.Count + 1) throw new InvalidDataException("Overlong glyph sequence.");
+                current.Id = sequence.U16(2);
+                if (type == 2)
+                {
+                    consumed = count;
+                    for (int j = 1; j < count; j++)
+                        glyphs.Insert(i + j, new(sequence.U16(2 + 2 * j), current.Scalar, current.Start, current.End) { ArabicForm = current.ArabicForm });
+                }
+                return true;
+            }
+            case 4:
+            {
+                var set = sub.Offset(6 + 2 * coverage);
+                for (int k = 0; k < set.U16(0); k++)
+                {
+                    var lig = set.Offset(2 + k * 2);
+                    int count = lig.U16(2), next = i, matched = 1;
+                    for (; matched < count; matched++)
+                    {
+                        next = Step(lookup, next, 1);
+                        if (next >= glyphs.Count || glyphs[next].Id != lig.U16(2 + 2 * matched)) break;
+                    }
+                    if (matched != count) continue;
+                    current.Id = lig.U16(0);
+                    for (int j = count - 1; j > 0; j--)
+                    {
+                        current.Start = Math.Min(current.Start, glyphs[next].Start);
+                        current.End = Math.Max(current.End, glyphs[next].End);
+                        int previous = Step(lookup, next, -1);
+                        glyphs.RemoveAt(next);
+                        next = previous;
+                    }
+                    return true;
+                }
+                return false;
+            }
+            case 8:
+            {
+                int at = 4;
+                if (!MatchCoverage(sub, ref at, lookup, i, -1) || !MatchCoverage(sub, ref at, lookup, i, 1)) return false;
+                current.Id = sub.U16(at + 2 + 2 * coverage);
+                return true;
+            }
+            default: return false;
+        }
+    }
+
+    private bool MatchCoverage(FontTable sub, ref int at, FontTable lookup, int cursor, int direction)
+    {
+        int count = sub.U16(at);
+        at += 2;
+        for (int k = 0; k < count; k++, at += 2)
+        {
+            cursor = Step(lookup, cursor, direction);
+            if ((uint)cursor >= glyphs.Count || sub.Offset(at).Coverage(glyphs[cursor].Id) < 0) return false;
+        }
+        return true;
+    }
+
+    private bool Context(FontTable lookup, FontTable sub, int start, bool chained, int depth, out int consumed)
+    {
+        consumed = 1;
+        int format = sub.U16(0);
+        if (format is < 1 or > 3) return false;
+        FontTable inputClass = default, backClass = default, lookClass = default;
+        FontTable set = default;
+        if (format < 3)
+        {
+            int index = sub.Offset(2).Coverage(glyphs[start].Id);
+            if (index < 0) return false;
+            int header = 4;
+            if (format == 2)
+            {
+                if (chained) { backClass = sub.Offset(header); header += 2; }
+                inputClass = sub.Offset(header); header += 2;
+                if (chained) { lookClass = sub.Offset(header); header += 2; }
+                index = inputClass.Class(glyphs[start].Id);
+            }
+            if (index >= sub.U16(header)) return false;
+            set = sub.Offset(header + 2 + 2 * index);
+            if (set.Empty) return false;
+        }
+        int ruleCount = format == 3 ? 1 : set.U16(0);
+        for (int r = 0; r < ruleCount; r++)
+        {
+            FontTable rule = format == 3 ? sub : set.Offset(2 + 2 * r);
+            int at = format == 3 ? 2 : 0;
+            bool Match(int index, FontTable classDef, int word)
+            {
+                if ((uint)index >= glyphs.Count) return false;
+                int glyph = glyphs[index].Id;
+                return format switch { 1 => glyph == word, 2 => classDef.Class(glyph) == word, _ => rule.Slice(word).Coverage(glyph) >= 0 };
+            }
+            bool ContextMatches(int cursor, int direction, FontTable classDef)
+            {
+                int n = rule.U16(at); at += 2;
+                for (int j = 0; j < n; j++, at += 2)
+                {
+                    cursor = Step(lookup, cursor, direction);
+                    if (!Match(cursor, classDef, rule.U16(at))) return false;
+                }
+                return true;
+            }
+            if (chained && !ContextMatches(start, -1, backClass)) continue;
+            int count = rule.U16(at); at += 2;
+            if (count == 0 || count > glyphs.Count - start) continue;
+            int actions = 0;
+            if (!chained) { actions = rule.U16(at); at += 2; }
+            var matches = new List<ShapedGlyph> { glyphs[start] };
+            int cursor = start;
+            if (format == 3) { if (!Match(cursor, default, rule.U16(at))) continue; at += 2; }
+            while (matches.Count < count)
+            {
+                cursor = Step(lookup, cursor, 1);
+                if (!Match(cursor, inputClass, rule.U16(at))) break;
+                at += 2;
+                matches.Add(glyphs[cursor]);
+            }
+            if (matches.Count != count || chained && !ContextMatches(cursor, 1, lookClass)) continue;
+            if (chained) { actions = rule.U16(at); at += 2; }
+            int oldSize = glyphs.Count;
+            for (int a = 0; a < actions; a++, at += 4)
+            {
+                int seq = rule.U16(at);
+                if (seq >= matches.Count) throw new InvalidDataException("Invalid glyph sequence index.");
+                int index = glyphs.IndexOf(matches[seq], start);
+                if (index >= 0) ApplyAt(Lookup(rule.U16(at + 2)), index, depth + 1, out _);
+            }
+            consumed = Math.Max(1, cursor - start + 1 + glyphs.Count - oldSize);
+            return true;
+        }
+        return false;
+    }
+}

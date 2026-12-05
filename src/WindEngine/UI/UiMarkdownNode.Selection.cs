@@ -72,13 +72,6 @@ public sealed partial class UiMarkdownNode
         return boundaries[forward ? ~pos : Math.Max(0, ~pos - 1)];
     }
 
-    private static float PrefixWidth(UiMarkdownLayout.Run run, int chars)
-    {
-        if (chars <= 0) return 0;
-        if (chars >= run.Length) return run.Bounds.Width;
-        return run.Image == null ? run.Font.StringWidth(run.Text[..chars]) * run.Scale : run.Bounds.Width;
-    }
-
     private int HitText(UiPoint point)
     {
         if (flow == null || flow.Runs.Count == 0) return 0;
@@ -98,19 +91,8 @@ public sealed partial class UiMarkdownNode
         }
         if (closest == null) return 0;
         float x = point.X - closest.Bounds.Left;
-        if (x <= 0) return closest.Start;
-        if (x >= closest.Bounds.Width) return closest.Start + closest.Length;
         if (closest.Image != null) return x < closest.Bounds.Width / 2 ? closest.Start : closest.Start + closest.Length;
-        var breaks = StringInfo.ParseCombiningCharacters(closest.Text);
-        int low = 0, high = breaks.Length;
-        while (low < high)
-        {
-            int mid = low + (high - low) / 2;
-            int after = mid + 1 == breaks.Length ? closest.Length : breaks[mid + 1];
-            float center = (PrefixWidth(closest, breaks[mid]) + PrefixWidth(closest, after)) * .5f;
-            if (x < center) high = mid; else low = mid + 1;
-        }
-        return closest.Start + (low == breaks.Length ? closest.Length : breaks[low]);
+        return closest.Start + closest.Font.GetTextHitMap(closest.Text).HitTest(x / closest.Scale);
     }
 
     internal bool CanDragSelection(UiPointerKind kind) => EnableTextSelection && (kind != UiPointerKind.Touch || SelectOnTouchDrag);
@@ -170,7 +152,13 @@ public sealed partial class UiMarkdownNode
         int a = Math.Max(SelectionStart, run.Start) - run.Start;
         int b = Math.Min(SelectionStart + SelectionLength, run.Start + run.Length) - run.Start;
         if (b <= a) return;
-        float x = PrefixWidth(run, a), width = PrefixWidth(run, b) - x;
-        UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(run.Bounds.Left + x, run.Bounds.Top, width, run.Bounds.Height)), Style.SelectionColor);
+        if (run.Image != null)
+        {
+            UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(run.Bounds), Style.SelectionColor);
+            return;
+        }
+        foreach (var span in run.Font.GetTextHitMap(run.Text).Selection(a, b))
+            UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(run.Bounds.Left + span.Left * run.Scale, run.Bounds.Top,
+                (span.Right - span.Left) * run.Scale, run.Bounds.Height)), Style.SelectionColor);
     }
 }

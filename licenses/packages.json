@@ -181,6 +181,11 @@
                 "file": "licenses/components/Noto/NotoSansSymbols2-OFL.txt",
                 "sha256": "b118dd41337806a5d4797052c77caf3bd096aed783e5eb21b4d11154351e1ac0",
                 "source": "provenance/noto-fonts.json"
+            },
+            {
+                "file": "licenses/components/Noto/NotoComplexScripts-OFL.txt",
+                "sha256": "0dab92d0544f7b233403f14b84a663bdbfa746982eda629e7f4f9ffe1b036feb",
+                "source": "provenance/noto-fonts.json"
             }
         ],
         "SDL": [

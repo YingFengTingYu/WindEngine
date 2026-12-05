@@ -52,6 +52,8 @@ namespace WindEngine
             return this.Height + this.LineSpacingOffset;
         }
 
+        public virtual TextHitMap GetTextHitMap(string line) => TextHitMap.Simple(this, line ?? string.Empty);
+
         public TextLayout LayoutText(string text, float width = float.PositiveInfinity, bool wrap = true, int maxLines = int.MaxValue,
             TextAlignment alignment = TextAlignment.Left, TextTrimming trimming = TextTrimming.None, float? lineSpacing = null)
         {
@@ -82,11 +84,10 @@ namespace WindEngine
             return Rune.ReplacementChar;
         }
 
-        // 当前仅显示基础字符，不应用这些选择、连接和 Emoji 修饰效果。
-        // 这是明确的显示降级列表，不能按 Mn 或 Emoji_Component 整类过滤。
+        // These controls participate in shaping but have no independent advance.
         internal static bool IsIgnoredModifier(Rune rune)
         {
-            return rune.Value is >= 0x180B and <= 0x180D or 0x180F or 0x200C or 0x200D or 0x20E3 or >= 0xFE00 and <= 0xFE0F or >= 0x1F3FB and <= 0x1F3FF or >= 0xE0020 and <= 0xE007F or >= 0xE0100 and <= 0xE01EF;
+            return rune.Value is >= 0x180B and <= 0x180D or 0x180F or 0x200C or 0x200D or >= 0xFE00 and <= 0xFE0F or >= 0xE0020 and <= 0xE007F or >= 0xE0100 and <= 0xE01EF;
         }
 
         public virtual int RuneWidth(Rune rune)

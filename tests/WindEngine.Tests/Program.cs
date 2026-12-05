@@ -3,6 +3,7 @@ using WindEngine;
 using WindEngine.Build;
 
 int passed = 0;
+Run("Contextual shaping, script fallback and visual editing", FontShapingTests.Shape);
 Run("Unicode 16 bidirectional conformance", UnicodeTextTests.Bidi);
 Run("Shared line ranges, truncation, justification and block measurement", TextLayoutTests.SharedLayout);
 Run("Searchable virtual combo preserves original indices and IME selection", UiEditingTests.SearchCombo);

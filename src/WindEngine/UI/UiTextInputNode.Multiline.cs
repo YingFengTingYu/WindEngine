@@ -15,28 +15,10 @@ public partial class UiTextInputNode
     private int preferredLine = -1;
     private bool multiline, enterKeyHeld;
 
-    private sealed class VisualLine(int start)
+    private sealed record VisualLine(int Start, int End, TextHitMap Map)
     {
-        internal readonly List<(int Offset, float X)> Stops = [(start, 0)];
-        internal int Start => Stops[0].Offset;
-        internal int End => Stops[^1].Offset;
-        internal int Hit(float x)
-        {
-            for (int i = 1; i < Stops.Count; i++)
-                if (x < (Stops[i - 1].X + Stops[i].X) / 2) return Stops[i - 1].Offset;
-            return End;
-        }
-        internal float X(int offset)
-        {
-            int index = Stops.BinarySearch((offset, 0), OffsetComparer.Instance);
-            return Stops[index < 0 ? Math.Max(0, ~index - 1) : index].X;
-        }
-    }
-
-    private sealed class OffsetComparer : IComparer<(int Offset, float X)>
-    {
-        public static readonly OffsetComparer Instance = new();
-        public int Compare((int Offset, float X) a, (int Offset, float X) b) => a.Offset.CompareTo(b.Offset);
+        internal int Hit(float x) => Start + Map.HitTest(x);
+        internal float X(int offset) => Map.CaretX(offset - Start);
     }
 
     public bool Multiline
@@ -118,16 +100,25 @@ public partial class UiTextInputNode
         float Measure(int start, int end) => Font?.MeasureRange(display, start, end) ?? 0;
         foreach (var range in TextLineBreaker.Lines(display, width, Measure))
         {
-            var line = new VisualLine(range.Start);
-            lines.Add(line);
             int end = range.Next;
             while (end > range.End && TextLineBreaker.IsHardBreak(display[end - 1])) end--;
-            for (int offset = range.Start; offset < end;)
-            {
-                offset += StringInfo.GetNextTextElementLength(display.AsSpan(offset));
-                line.Stops.Add((offset, Measure(range.Start, Math.Min(offset, range.End))));
-            }
+            string value = display[range.Start..end];
+            lines.Add(new(range.Start, end, Font?.GetTextHitMap(value) ?? TextHitMap.Simple(null, value)));
         }
+    }
+
+    private int MoveVisually(int direction)
+    {
+        if (Font == null) return direction < 0 ? GetPreviousTextElementIndex(Text, CursorIndex) : GetNextTextElementIndex(Text, CursorIndex);
+        if (!Multiline) return Font.GetTextHitMap(GetDisplayText()).Move(CursorIndex, direction);
+        LayoutLines();
+        int row = LineAt(CursorIndex);
+        var line = lines[row];
+        int next = line.Start + line.Map.Move(CursorIndex - line.Start, direction);
+        if (next != CursorIndex) return next;
+        int adjacent = row + direction;
+        if ((uint)adjacent >= lines.Count) return next;
+        return lines[adjacent].Hit(direction < 0 ? float.PositiveInfinity : float.NegativeInfinity);
     }
 
     private int LineAt(int index)
@@ -233,9 +224,8 @@ public partial class UiTextInputNode
                 void Mark(int from, int to, float top, float height, Color color)
                 {
                     if (from > line.End || to <= line.Start) return;
-                    float left = line.X(Math.Max(line.Start, from));
-                    float right = to > line.End ? inner.Width : line.X(to);
-                    if (right > left) UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(inner.X + left, top, right - left, height)), color);
+                    foreach (var span in line.Map.Selection(from - line.Start, to - line.Start))
+                        UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(inner.X + span.Left, top, span.Right - span.Left, height)), color);
                 }
             }
             if (IsFocused) UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(

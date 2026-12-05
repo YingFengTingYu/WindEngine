@@ -173,7 +173,7 @@ namespace WindEngine
         }
 
         internal void ClearLayoutCache() => this.wrapped.Clear();
-        internal void ReplaceFallbackFaces(StbFontFace[] faces)
+        internal void ReplaceFallbackFaces(StbFontFace[] faces, string language = null)
         {
             if (this.disposed)
             {
@@ -192,7 +192,7 @@ namespace WindEngine
                     }
                 }
 
-                StbFontRun run = this.data.GetRun(sources.Select(source => source.Face).ToArray(), style.Size * StbFontData.Resolution, style.Spacing, this.legacy, sources.Select(source => source.Scale).ToArray());
+                StbFontRun run = this.data.GetRun(sources.Select(source => source.Face).ToArray(), style.Size * StbFontData.Resolution, style.Spacing, this.legacy, sources.Select(source => source.Scale).ToArray(), language);
                 this.layers[index] = new FontLayer(style, run);
             }
 
@@ -234,45 +234,22 @@ namespace WindEngine
                 return 0f;
             }
 
-            StbFontRun run = this.layers[this.layoutLayer].Run;
-            float width = this.StringWidthCachingEnabled ? run.MeasureWidth(text, this.LineSpacingOffset) : run.MeasureWidth(new StbTextSource(text.AsSpan()));
-            return Math.Max(0f, width * this.ScaleX - GetCharacterOffset(new StbTextSource(text.AsSpan())));
+            var layout = GetLayout(this.layers[this.layoutLayer].Run, text);
+            return Math.Max(0, layout.Width * ScaleX - CharacterOffsetMagic * text.Length);
         }
 
-        public float MeasureTextWidth(ReadOnlySpan<char> text)
+        public float MeasureTextWidth(ReadOnlySpan<char> text) => MeasureTextWidth(text.ToString());
+        internal override float MeasureRange(string text, int start, int end) => MeasureTextWidth(text[start..end]);
+
+        public override int StringWidth(string text) => (int)Math.Ceiling(MeasureTextWidth(text));
+
+        public int StringWidth(StringBuilder text) => StringWidth(text?.ToString());
+
+        public override TextHitMap GetTextHitMap(string line)
         {
             EnsureActive();
-            return Math.Max(0f, this.layers[this.layoutLayer].Run.MeasureWidth(new StbTextSource(text)) * this.ScaleX - GetCharacterOffset(new StbTextSource(text)));
-        }
-
-        internal override float MeasureRange(string text, int start, int end) => MeasureTextWidth(text.AsSpan(start, end - start));
-
-        public override int StringWidth(string text)
-        {
-            return (int)Math.Ceiling(MeasureTextWidth(text));
-        }
-
-        public int StringWidth(StringBuilder text)
-        {
-            EnsureActive();
-            float width = this.layers[this.layoutLayer].Run.MeasureWidth(new StbTextSource(text)) * this.ScaleX - GetCharacterOffset(new StbTextSource(text));
-            return (int)Math.Ceiling(Math.Max(0f, width));
-        }
-
-        private float GetCharacterOffset(StbTextSource source)
-        {
-            if (this.CharacterOffsetMagic == 0)
-            {
-                return 0f;
-            }
-
-            int length = 0;
-            while (source.Read(out Rune rune))
-            {
-                length += rune.Utf16SequenceLength;
-            }
-
-            return this.CharacterOffsetMagic * length;
+            var layout = GetLayout(layers[layoutLayer].Run, line ?? string.Empty);
+            return new(layout.Cells.Select(c => c with { Left = c.Left * ScaleX, Right = c.Right * ScaleX }));
         }
 
         public Vector2 MeasureString(string text)
@@ -375,17 +352,7 @@ namespace WindEngine
             return Math.Max(0f, this.data.GetMetrics(index).Advance / StbFontData.Resolution * this.ScaleX - this.CharacterOffsetMagic * rune.Utf16SequenceLength);
         }
 
-        private StbTextLayout GetLayout(StbFontRun run, StbTextSource source, string text, ref StbGlyphPosition[] scratch)
-        {
-            if (text != null && this.StringWidthCachingEnabled && source.Length <= 4096)
-            {
-                return run.GetLayout(text, this.LineSpacingOffset);
-            }
-
-            scratch ??= ArrayPool<StbGlyphPosition>.Shared.Rent(source.Length);
-            float width = run.BuildLayout(source, this.LineSpacingOffset, scratch, out int count);
-            return new StbTextLayout(scratch, count, width);
-        }
+        private StbTextLayout GetLayout(StbFontRun run, string text) => run.Shape(text, LineSpacingOffset, StringWidthCachingEnabled);
 
         public override void DrawString(Graphics g, int x, int y, string text, Color color, FRect clip)
         {
@@ -397,28 +364,20 @@ namespace WindEngine
         {
             ArgumentNullException.ThrowIfNull(text);
             EnsureActive();
-            StbGlyphPosition[] scratch = null;
-            try
+            for (int i = 0; i < this.layers.Length; i++)
             {
-                for (int i = 0; i < this.layers.Length; i++)
+                FontLayer layer = this.layers[i];
+                if (!this.enabledLayers[i] || layer.Style.Alpha == 0) continue;
+                var layout = GetLayout(layer.Run, text);
+                int radius = GetRadius(layer);
+                float inset = layer.Style.Inset;
+                foreach (var position in layout.Glyphs.AsSpan(0, layout.Count))
                 {
-                    FontLayer layer = this.layers[i];
-                    if (!this.enabledLayers[i] || layer.Style.Alpha == 0) continue;
-                    var layout = GetLayout(layer.Run, new StbTextSource(text.AsSpan()), text, ref scratch);
-                    int radius = GetRadius(layer);
-                    float inset = layer.Style.Inset;
-                    foreach (var position in layout.Glyphs.AsSpan(0, layout.Count))
-                    {
-                        var metrics = this.data.GetMetrics(position.GlyphIndex);
-                        if (metrics.Width == 0 || metrics.Height == 0) continue;
-                        if (inset > 0) this.data.GetGlyph(position.GlyphIndex, radius, layer.Style.Smoothing, false, inset);
-                        this.data.GetGlyph(position.GlyphIndex, radius, layer.Style.Smoothing, this.legacy && radius > 0);
-                    }
+                    var metrics = this.data.GetMetrics(position.GlyphIndex);
+                    if (metrics.Width == 0 || metrics.Height == 0) continue;
+                    if (inset > 0) this.data.GetGlyph(position.GlyphIndex, radius, layer.Style.Smoothing, false, inset);
+                    this.data.GetGlyph(position.GlyphIndex, radius, layer.Style.Smoothing, this.legacy && radius > 0);
                 }
-            }
-            finally
-            {
-                if (scratch != null) ArrayPool<StbGlyphPosition>.Shared.Return(scratch);
             }
         }
 
@@ -429,7 +388,7 @@ namespace WindEngine
 
         public void DrawString(Graphics g, int x, int y, StringBuilder text, Color color)
         {
-            DrawText(g, x + g.TransX, y + g.TransY, new StbTextSource(text), null, color, g.ClippingRectangle, null, false);
+            DrawText(g, x + g.TransX, y + g.TransY, text?.ToString(), color, g.ClippingRectangle, null, false);
         }
 
         public void DrawStringWithoutEffects(Graphics g, int x, int y, string text, Color color, FRect clip)
@@ -455,69 +414,53 @@ namespace WindEngine
 
         private void DrawText(Graphics g, float x, float y, string text, Color color, FRect clip, Transform2D? matrix, bool withoutEffects, int onlyLayer = -1)
         {
-            DrawText(g, x, y, new StbTextSource(text.AsSpan()), text, color, clip, matrix, withoutEffects, onlyLayer);
-        }
-
-        private void DrawText(Graphics g, float x, float y, StbTextSource source, string cacheText, Color color, FRect clip, Transform2D? matrix, bool withoutEffects, int onlyLayer = -1)
-        {
             EnsureActive();
-            if (source.Length == 0 || clip.IsEmpty())
+            if (string.IsNullOrEmpty(text) || clip.IsEmpty())
             {
                 return;
             }
 
             g.Context.EndDrawImageTransformed(g, false);
-            StbGlyphPosition[] scratch = null;
             StbFontRun previousRun = null;
             StbTextLayout layout = default;
-            try
+            for (int i = 0; i < this.layers.Length; i++)
             {
-                for (int i = 0; i < this.layers.Length; i++)
+                FontLayer layer = this.layers[i];
+                if (!this.enabledLayers[i] || (onlyLayer >= 0 && i != onlyLayer) || (withoutEffects && i != this.layoutLayer && (layer.Style.Bold > 0f || layer.Style.Inset > 0f)))
                 {
-                    FontLayer layer = this.layers[i];
-                    if (!this.enabledLayers[i] || (onlyLayer >= 0 && i != onlyLayer) || (withoutEffects && i != this.layoutLayer && (layer.Style.Bold > 0f || layer.Style.Inset > 0f)))
-                    {
-                        continue;
-                    }
-
-                    StbFontRun run = layer.Run;
-                    Color tint = GetLayerColor(layer.Style, color);
-                    if (tint.Alpha == 0)
-                    {
-                        continue;
-                    }
-
-                    int radius = withoutEffects ? 0 : GetRadius(layer);
-                    float inset = withoutEffects ? 0f : layer.Style.Inset;
-                    float originX = x + layer.Style.OffsetX * this.ScaleX;
-                    float originY = y + layer.Style.OffsetY * this.ScaleY;
-                    if (this.legacy)
-                    {
-                        originY += run.Ascent * this.ScaleY - this.Ascent;
-                    }
-
-                    if (previousRun != run)
-                    {
-                        layout = GetLayout(run, source, cacheText, ref scratch);
-                        previousRun = run;
-                    }
-
-                    ReadOnlySpan<StbGlyphPosition> positions = layout.Glyphs.AsSpan(0, layout.Count);
-                    bool smoothing = layer.Style.Smoothing;
-                    if (inset > 0f)
-                    {
-                        DrawGlyphRun(g, positions, originX, originY, new Color(255, 255, 255, tint.Alpha), clip, matrix, radius, smoothing, false, inset);
-                    }
-
-                    DrawGlyphRun(g, positions, originX, originY, tint, clip, matrix, radius, smoothing, this.legacy && radius > 0, 0f);
+                    continue;
                 }
-            }
-            finally
-            {
-                if (scratch != null)
+
+                StbFontRun run = layer.Run;
+                Color tint = GetLayerColor(layer.Style, color);
+                if (tint.Alpha == 0)
                 {
-                    ArrayPool<StbGlyphPosition>.Shared.Return(scratch);
+                    continue;
                 }
+
+                int radius = withoutEffects ? 0 : GetRadius(layer);
+                float inset = withoutEffects ? 0f : layer.Style.Inset;
+                float originX = x + layer.Style.OffsetX * this.ScaleX;
+                float originY = y + layer.Style.OffsetY * this.ScaleY;
+                if (this.legacy)
+                {
+                    originY += run.Ascent * this.ScaleY - this.Ascent;
+                }
+
+                if (previousRun != run)
+                {
+                    layout = GetLayout(run, text);
+                    previousRun = run;
+                }
+
+                ReadOnlySpan<StbGlyphPosition> positions = layout.Glyphs.AsSpan(0, layout.Count);
+                bool smoothing = layer.Style.Smoothing;
+                if (inset > 0f)
+                {
+                    DrawGlyphRun(g, positions, originX, originY, new Color(255, 255, 255, tint.Alpha), clip, matrix, radius, smoothing, false, inset);
+                }
+
+                DrawGlyphRun(g, positions, originX, originY, tint, clip, matrix, radius, smoothing, this.legacy && radius > 0, 0f);
             }
         }
 
@@ -582,51 +525,40 @@ namespace WindEngine
             float top = float.PositiveInfinity;
             float right = float.NegativeInfinity;
             float bottom = float.NegativeInfinity;
-            StbGlyphPosition[] scratch = null;
             StbFontRun previousRun = null;
             StbTextLayout layout = default;
-            try
+            for (int i = 0; i < this.layers.Length; i++)
             {
-                for (int i = 0; i < this.layers.Length; i++)
+                if (!this.enabledLayers[i] || this.layers[i].Style.Alpha == 0)
                 {
-                    if (!this.enabledLayers[i] || this.layers[i].Style.Alpha == 0)
+                    continue;
+                }
+
+                FontLayer layer = this.layers[i];
+                int padding = GetRadius(layer) + StbFontData.GetInsetPadding(layer.Style.Inset);
+                float baseline = this.legacy ? layer.Run.Ascent * this.ScaleY - this.Ascent : 0f;
+                if (previousRun != layer.Run)
+                {
+                    layout = GetLayout(layer.Run, text);
+                    previousRun = layer.Run;
+                }
+
+                foreach (StbGlyphPosition position in layout.Glyphs.AsSpan(0, layout.Count))
+                {
+                    StbGlyphMetrics glyph = this.data.GetMetrics(position.GlyphIndex);
+                    if (glyph.Width == 0 || glyph.Height == 0)
                     {
                         continue;
                     }
 
-                    FontLayer layer = this.layers[i];
-                    int padding = GetRadius(layer) + StbFontData.GetInsetPadding(layer.Style.Inset);
-                    float baseline = this.legacy ? layer.Run.Ascent * this.ScaleY - this.Ascent : 0f;
-                    if (previousRun != layer.Run)
-                    {
-                        layout = GetLayout(layer.Run, new StbTextSource(text.AsSpan()), text, ref scratch);
-                        previousRun = layer.Run;
-                    }
-
-                    foreach (StbGlyphPosition position in layout.Glyphs.AsSpan(0, layout.Count))
-                    {
-                        StbGlyphMetrics glyph = this.data.GetMetrics(position.GlyphIndex);
-                        if (glyph.Width == 0 || glyph.Height == 0)
-                        {
-                            continue;
-                        }
-
-                        float x = (layer.Style.OffsetX + position.X + (glyph.X - padding) / StbFontData.Resolution) * this.ScaleX;
-                        float y = baseline + (layer.Style.OffsetY + position.Y + (glyph.Y - padding) / StbFontData.Resolution) * this.ScaleY;
-                        float x2 = x + (glyph.Width + padding * 2) / StbFontData.Resolution * this.ScaleX;
-                        float y2 = y + (glyph.Height + padding * 2) / StbFontData.Resolution * this.ScaleY;
-                        left = Math.Min(left, Math.Min(x, x2));
-                        top = Math.Min(top, Math.Min(y, y2));
-                        right = Math.Max(right, Math.Max(x, x2));
-                        bottom = Math.Max(bottom, Math.Max(y, y2));
-                    }
-                }
-            }
-            finally
-            {
-                if (scratch != null)
-                {
-                    ArrayPool<StbGlyphPosition>.Shared.Return(scratch);
+                    float x = (layer.Style.OffsetX + position.X + (glyph.X - padding) / StbFontData.Resolution) * this.ScaleX;
+                    float y = baseline + (layer.Style.OffsetY + position.Y + (glyph.Y - padding) / StbFontData.Resolution) * this.ScaleY;
+                    float x2 = x + (glyph.Width + padding * 2) / StbFontData.Resolution * this.ScaleX;
+                    float y2 = y + (glyph.Height + padding * 2) / StbFontData.Resolution * this.ScaleY;
+                    left = Math.Min(left, Math.Min(x, x2));
+                    top = Math.Min(top, Math.Min(y, y2));
+                    right = Math.Max(right, Math.Max(x, x2));
+                    bottom = Math.Max(bottom, Math.Max(y, y2));
                 }
             }
 

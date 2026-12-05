@@ -3,6 +3,33 @@ using WindEngine.UI;
 
 internal static class UiBasicControlTests
 {
+    internal static void TreeView()
+    {
+        var tree = new UiTreeViewNode { ItemHeight = 20 };
+        UiTreeItem[] children = Enumerable.Range(0, 2000).Select(i => new UiTreeItem($"child{i}", $"Item {i}")).ToArray();
+        var folder = new UiTreeItem("folder", "Folder", children);
+        tree.SetItems([folder, new UiTreeItem("other", "Other")]);
+        var root = new UiRoot(tree);
+        root.UpdateViewport(180, 80);
+        root.FocusDefault();
+        var router = root.InputRouter;
+        router.HandleCommand(UiCommand.MoveDown);
+        Check(tree.SelectedItem == folder && !tree.IsExpanded("folder"), "Direction keys initially select collapsed root rows.");
+        router.HandleCommand(UiCommand.MoveRight);
+        router.HandleCommand(UiCommand.MoveRight);
+        Check(tree.IsExpanded("folder") && tree.SelectedItem == children[0], "Right expands a branch and enters its first child.");
+        Check(tree.EnumerateDepthFirst().OfType<UiButtonNode>().Count() <= 7, "Visible hierarchy rows reuse a viewport-sized pool.");
+        tree.SelectItem("child1999");
+        Check(tree.SelectedItem == children[^1], "Selection scrolls to a distant child by its stable ID.");
+        tree.SetExpanded("folder", false);
+        Check(tree.SelectedItem == folder, "Collapsing a selected descendant selects the nearest visible ancestor.");
+        tree.SelectItem("child100");
+        tree.SetItems([new UiTreeItem("other", "Other"), folder]);
+        Check(tree.IsExpanded("folder") && tree.SelectedItem == children[100], "Replacing or reordering items retains state by ID.");
+        router.HandleCommand(UiCommand.MoveLeft);
+        Check(tree.SelectedItem == folder, "Left on a leaf returns to its parent.");
+    }
+
     internal static void SplitView()
     {
         var split = new UiSplitViewNode { FirstMinimumSize = 25, SecondMinimumSize = 30 };

@@ -18,6 +18,7 @@ namespace WindEngine.UI
         private UiThickness padding = new(24f, 8f);
         private Image pressedImage;
         private Color pressedColor = new(42, 64, 88, 245);
+        private UiHorizontalAlignment textAlignment = UiHorizontalAlignment.Center;
         private int pressedPointerId = int.MinValue;
         private string text = string.Empty;
         private Color textColor = Color.White;
@@ -248,6 +249,16 @@ namespace WindEngine.UI
             }
         }
 
+        public UiHorizontalAlignment TextAlignment
+        {
+            get => textAlignment;
+            set
+            {
+                textAlignment = value;
+                InvalidateVisual();
+            }
+        }
+
         public void ApplyStyle(UiStyle style)
         {
             if (style == null)
@@ -345,7 +356,13 @@ namespace WindEngine.UI
                 return;
             }
 
-            float textX = (Bounds.Width - Font.StringWidth(Text)) * 0.5f;
+            float textWidth = Font.StringWidth(Text);
+            float textX = TextAlignment switch
+            {
+                UiHorizontalAlignment.Left => Padding.Left,
+                UiHorizontalAlignment.Right => Bounds.Width - Padding.Right - textWidth,
+                _ => (Bounds.Width - textWidth) * 0.5f
+            };
             float textY = ((Bounds.Height + Font.GetAscent()) * 0.5f) - 2f;
             DrawText(g, Font, Text, TextColor, new UiPoint(textX, textY));
         }

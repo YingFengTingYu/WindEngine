@@ -33,6 +33,7 @@ Run("Inline status severity, action and dismissal", UiBasicControlTests.InfoBar)
 Run("Temporary HUD notices stack and keep input on the page", UiBasicControlTests.Toast);
 Run("UI pickup and drop use captured pointers and focus navigation", UiBasicControlTests.DragDrop);
 Run("Split panes clamp and resize through pointer and focus navigation", UiBasicControlTests.SplitView);
+Run("Tree navigation, stable selection and virtual rows", UiBasicControlTests.TreeView);
 Run("Separator measurement, centered stroke and hit testing", UiBasicControlTests.Separator);
 Run("Expander layout, delegated state changes and retained children", UiBasicControlTests.Expander);
 Run("Anchored combo placement, selection, cancellation and focus", NewUiTests.ComboBox);

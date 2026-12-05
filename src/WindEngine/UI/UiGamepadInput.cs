@@ -47,6 +47,7 @@ namespace WindEngine.UI
             {
                 GamepadCommand.Activate or GamepadCommand.Start => UiCommand.Activate,
                 GamepadCommand.Back or GamepadCommand.Pause => UiCommand.Back,
+                GamepadCommand.SecondaryAction => UiCommand.ContextMenu,
                 GamepadCommand.MoveLeft => UiCommand.MoveLeft,
                 GamepadCommand.MoveRight => UiCommand.MoveRight,
                 GamepadCommand.MoveUp => UiCommand.MoveUp,

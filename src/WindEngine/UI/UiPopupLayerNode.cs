@@ -8,6 +8,38 @@ public sealed class UiPopupLayerNode : UiModalLayerNode
     private UiSize requested;
     private UiPoint? at;
     private int revision;
+    private UiNode tipOwner;
+    private UiToolTipNode tip;
+    private UiRect tipAnchorBounds, tipLayerBounds;
+    public UiToolTipNode VisibleToolTip => tip;
+
+    internal static UiPopupLayerNode Find(UiInputRouter input, UiNode owner)
+    {
+        for (var parent = owner; parent != null; parent = parent.Parent)
+            foreach (var child in parent.Children)
+                if (child is UiPopupLayerNode layer && layer.Visible && layer.Enabled) return layer;
+        return null;
+    }
+
+    internal void DisplayTip(UiNode owner, UiToolTipNode next)
+    {
+        if (HasModal || next == null || next.Parent != null && next != tip) return;
+        var box = owner.GetAbsoluteBounds();
+        var viewport = GetAbsoluteBounds();
+        if (tip == next && tipOwner == owner && !tip.IsMeasureDirty && box == tipAnchorBounds && viewport == tipLayerBounds) return;
+        if (tip != next) { HideTip(); tip = Add(next); }
+        tipAnchorBounds = box;
+        tipLayerBounds = viewport;
+        tipOwner = owner;
+        ArrangeChildren();
+    }
+
+    internal void HideTip()
+    {
+        if (tip != null) RemoveChild(tip);
+        tip = null;
+        tipOwner = null;
+    }
 
     public UiPopupLayerNode()
     {
@@ -27,6 +59,7 @@ public sealed class UiPopupLayerNode : UiModalLayerNode
         if (!float.IsFinite(size.Width) || !float.IsFinite(size.Height) || size.Width <= 0 || size.Height <= 0)
             throw new ArgumentOutOfRangeException(nameof(size));
         Close();
+        HideTip();
         router = input;
         anchor = owner;
         revision = owner.PointerCaptureRevision;
@@ -50,8 +83,18 @@ public sealed class UiPopupLayerNode : UiModalLayerNode
 
     protected override void ArrangeChildren()
     {
-        if (anchor == null || TopModal == null) return;
-        var box = anchor.GetAbsoluteBounds();
+        if (tip != null)
+        {
+            float limit = Math.Min(Bounds.Width, tip.Layout.MaxWidth ?? Bounds.Width);
+            tip.Measure(new(limit, Bounds.Height));
+            Place(tipOwner, tip, new(Math.Min(limit, tip.DesiredSize.Width), tip.DesiredSize.Height), null);
+        }
+        if (anchor != null && TopModal != null) Place(anchor, TopModal, requested, at);
+    }
+
+    private void Place(UiNode owner, UiNode content, UiSize requested, UiPoint? at)
+    {
+        var box = owner.GetAbsoluteBounds();
         var start = AbsoluteToLocal(at ?? new UiPoint(box.Left, box.Top));
         var end = AbsoluteToLocal(at ?? new UiPoint(box.Right, box.Bottom));
         float below = Math.Clamp(Bounds.Height - end.Y, 0, Bounds.Height);
@@ -61,7 +104,7 @@ public sealed class UiPopupLayerNode : UiModalLayerNode
         float width = Math.Min(Bounds.Width, requested.Width);
         UiRect rect = new(Math.Clamp(start.X, 0, Bounds.Width - width),
             Math.Clamp(flip ? start.Y - height : end.Y, 0, Bounds.Height - height), width, height);
-        var content = TopModal;
+        // Tooltip and modal share the same viewport constraints.
         if (content.Bounds == rect && !content.IsMeasureDirty && !content.IsArrangeDirty) return;
         content.Measure(new(width, height));
         content.Arrange(rect);

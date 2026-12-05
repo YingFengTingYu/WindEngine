@@ -51,7 +51,8 @@ namespace WindEngine.UI
         PageUp,
         PageDown,
         PreviousTab,
-        NextTab
+        NextTab,
+        ContextMenu
     }
 
     public enum UiDirection

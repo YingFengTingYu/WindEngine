@@ -94,6 +94,40 @@ internal static class NewUiTests
         list.SetItems(2, (row,i) => row.Text = i.ToString());
         Check(list.SelectedIndex == -1 && list.ScrollY == 0 && list.Children.Count == 2, "Shrinking the source clamps the viewport.");
     }
+    internal static void PopupActions()
+    {
+        var page = new UiPanelNode { Layout = UiLayoutSpec.Size(240, 160) };
+        var target = page.Add(new UiButtonNode { Layout = UiLayoutSpec.Absolute(8, 12, 76, 26) });
+        var layer = page.Add(new UiPopupLayerNode());
+        target.ToolTip = new UiToolTipNode { Text = "Details", Layout = UiLayoutSpec.Size(80, 20) };
+        target.ContextMenu = new UiContextMenu();
+        int primary = 0, actions = 0;
+        target.Activated = _ => primary++;
+        target.ContextMenu.AddItem("Unavailable", _ => throw new Exception(), () => false);
+        target.ContextMenu.AddItem("Equip", ctx => { Check(ctx.Node == target, "Command receives owner."); actions++; });
+        page.Measure(new(240,160)); page.Arrange(new(0,0,240,160));
+        var input = new UiInputRouter(page) { ToolTipDelaySeconds = 0, LongPressSeconds = 0 };
+        void Pointer(UiPointerKind kind, UiPointerPhase phase, UiPointerButton button, float x = 20) =>
+            input.HandlePointer(new(kind, 1, new(x,20), new(x,20), button, phase, 0, true));
+        Pointer(UiPointerKind.Mouse, UiPointerPhase.Move, UiPointerButton.None);
+        input.Update();
+        Check(layer.VisibleToolTip == target.ToolTip && page.HitTest(new(20,20)) == target, "Tooltip is passive.");
+        Pointer(UiPointerKind.Mouse, UiPointerPhase.Down, UiPointerButton.Secondary);
+        Pointer(UiPointerKind.Mouse, UiPointerPhase.Up, UiPointerButton.Secondary);
+        Check(layer.HasModal && layer.VisibleToolTip == null && primary == 0, "Secondary click opens only the context menu.");
+        input.HandleCommand(UiCommand.Activate);
+        Check(actions == 1 && input.FocusedNode == target && !layer.HasModal, "Enabled command and restored focus.");
+        Pointer(UiPointerKind.Touch, UiPointerPhase.Down, UiPointerButton.Primary);
+        input.Update();
+        Pointer(UiPointerKind.Touch, UiPointerPhase.Up, UiPointerButton.Primary);
+        Check(layer.HasModal && primary == 0, "Long press consumes the original release.");
+        input.HandleCommand(UiCommand.Cancel);
+        Pointer(UiPointerKind.Touch, UiPointerPhase.Down, UiPointerButton.Primary);
+        Pointer(UiPointerKind.Touch, UiPointerPhase.Move, UiPointerButton.Primary, 70);
+        input.Update();
+        Pointer(UiPointerKind.Touch, UiPointerPhase.Cancel, UiPointerButton.Primary);
+        Check(!layer.HasModal && input.HandleCommand(UiCommand.ContextMenu), "Dragging cancels the hold, controller command opens the menu.");
+    }
     private static void Check(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);

@@ -109,6 +109,8 @@ namespace WindEngine.UI
             }
         }
 
+        public UiToolTipNode ToolTip { get; set; }
+        public UiContextMenu ContextMenu { get; set; }
         public bool Focusable { get; set; }
         internal virtual bool FocusOnPointerDown => true;
         public bool IsFocused { get; private set; }

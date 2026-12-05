@@ -49,7 +49,7 @@ public class UiComboBoxNode : UiButtonNode
     public bool Open(UiInputRouter router)
     {
         if (IsOpen || options.Length == 0 || !router.CanFocus(this)) return false;
-        var layer = PopupLayer ?? router.RootNode.EnumerateDepthFirst().OfType<UiPopupLayerNode>().FirstOrDefault(x => x.Visible && x.Enabled);
+        var layer = PopupLayer ?? UiPopupLayerNode.Find(router, this);
         if (layer == null) return false;
         var menu = new UiListNode { FillColor = NormalColor, BounceEnabled = false };
         for (int i = 0; i < options.Length; i++)
@@ -61,6 +61,7 @@ public class UiComboBoxNode : UiButtonNode
         }
         menu.Navigation.DefaultFocus = menu.Items[Math.Max(0, selected)];
         float width = Math.Max(Bounds.Width, options.Max(x => Font?.StringWidth(x) ?? 0) + 24);
+        layer.Close();
         router.SetFocus(this, false);
         layer.Show(router, this, menu, new(Math.Max(1, width), UiListNode.ItemHeight * Math.Min(options.Length, Math.Max(1, MaxVisibleItems))));
         list = menu;

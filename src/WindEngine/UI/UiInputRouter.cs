@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace WindEngine.UI
 {
-    public sealed class UiInputRouter
+    public sealed partial class UiInputRouter
     {
         private readonly Dictionary<(UiPointerKind Kind, int Id), PendingDragScroll> pendingDragScrolls = new();
         private readonly Dictionary<(UiPointerKind Kind, int Id), (UiNode Node, UiPointerButton Button, int Revision)> pointerCaptures = new();
@@ -26,6 +26,7 @@ namespace WindEngine.UI
 
         internal void Update()
         {
+            UpdatePopups(Now);
             UpdateScrollViews(RootNode);
         }
 
@@ -69,6 +70,7 @@ namespace WindEngine.UI
             }
 
             SetFocusVisible(false);
+            if (TrackPopupPointer(e)) return true;
             if (e.Phase == UiPointerPhase.Wheel)
             {
                 UiNode wheelTarget = RootNode.HitTest(e.Position);
@@ -88,6 +90,7 @@ namespace WindEngine.UI
                     return false;
                 }
 
+                if (BeginPopupPointer(downTarget, e)) return true;
                 this.pointerCaptures[pointer] = (downTarget, e.Button, downTarget.PointerCaptureRevision);
                 UiScrollViewNode dragScrollView = FindDragScrollAncestor(downTarget);
                 if (e.Button == UiPointerButton.Primary && dragScrollView != null)
@@ -183,6 +186,7 @@ namespace WindEngine.UI
                 this.activeTouchPositions.Clear();
             }
 
+            ResetPopupPointers(kind);
             foreach (var (pointer, capture) in this.pointerCaptures)
             {
                 if (pointer.Kind != kind)
@@ -208,6 +212,7 @@ namespace WindEngine.UI
         internal bool HandleCommand(UiCommand command, UiNode navigationScope)
         {
             SetFocusVisible(true);
+            if (command == UiCommand.ContextMenu && ShowContext(GetValidFocus(), null)) return true;
             if (GetValidFocus()?.RouteCommand(this, command) == true)
             {
                 return true;
@@ -237,6 +242,7 @@ namespace WindEngine.UI
         public bool HandleKeyDown(KeyCode key)
         {
             SetFocusVisible(true);
+            if ((key == KeyCode.Apps || key == KeyCode.F10 && ServicesShiftDown()) && ShowContext(GetValidFocus(), null)) return true;
             return (GetValidFocus() ?? RootNode).RouteKeyDown(this, key);
         }
 

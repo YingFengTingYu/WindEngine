@@ -3,6 +3,32 @@ using WindEngine.UI;
 
 internal static class UiBasicControlTests
 {
+    internal static void InfoBar()
+    {
+        var notice = new UiInfoBarNode { Text = "Could not load", Kind = UiNoticeKind.Error };
+        var root = new UiRoot(notice);
+        root.UpdateViewport(32, 100);
+        Check(notice.GetAccessibilityInfo().Name == "Could not load" && notice.HitTest(new(2, 2)) == null,
+            "Status identifies its message and leaves the surface passive.");
+        using var frame = new ControlFrame();
+        frame.Draw(notice);
+        Check(frame.Pixel(1, 3) == new Color(212, 112, 112).ToInt(), "Severity draws an accent on the project panel.");
+        notice.ActionButton.Visible = notice.DismissButton.Visible = true;
+        int actionCount = 0;
+        int dismissCount = 0;
+        notice.ActionButton.Activated = _ => actionCount++;
+        notice.Dismissed += _ => dismissCount++;
+        root.UpdateViewport(32, 100);
+        Check(notice.DismissButton.GetAbsoluteBounds().Top >= notice.ActionButton.GetAbsoluteBounds().Bottom,
+            "Actions wrap inside a narrow status bar.");
+        root.InputRouter.SetFocus(notice.ActionButton);
+        root.InputRouter.HandleCommand(UiCommand.Activate);
+        root.InputRouter.SetFocus(notice.DismissButton);
+        root.InputRouter.HandleCommand(UiCommand.Activate);
+        notice.Dismiss();
+        Check(actionCount == 1 && dismissCount == 1 && !notice.Visible, "Each activation has one effect.");
+    }
+
     internal static void ProgressBar()
     {
         var track = new Color(24, 30, 38);

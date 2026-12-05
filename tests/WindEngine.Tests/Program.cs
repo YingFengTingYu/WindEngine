@@ -28,6 +28,7 @@ Run("Shared tap, double tap, hold, flick and two-contact pinch", EngineCompletio
 Run("Touch gestures survive mouse cancellation between Android contact edges", EngineCompletionTests.TouchAfterMouseCancel);
 Run("Native Markdown layout, drawing and delegated link activation", UiMarkdownTests.Reader);
 Run("Read-only progress range, orientation and native fill", UiBasicControlTests.ProgressBar);
+Run("Inline status severity, action and dismissal", UiBasicControlTests.InfoBar);
 Run("Separator measurement, centered stroke and hit testing", UiBasicControlTests.Separator);
 Run("Expander layout, delegated state changes and retained children", UiBasicControlTests.Expander);
 Run("Anchored combo placement, selection, cancellation and focus", NewUiTests.ComboBox);

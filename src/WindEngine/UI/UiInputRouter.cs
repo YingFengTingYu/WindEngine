@@ -36,6 +36,7 @@ namespace WindEngine.UI
                 return;
             }
 
+            if (node is UiPopupLayerNode popup) popup.UpdatePlacement();
             if (node is UiScrollViewNode scrollView)
             {
                 scrollView.UpdateScrollPhysics();

@@ -9,6 +9,21 @@ internal static class TextLayoutTests
         using var app = new TestApp(driver);
         using var font = app.Fonts.Create(20);
         void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
+        float interval = 4 * font.MeasureTextWidth(" ");
+        foreach (string beforeTab in new[] { "i", "AAAA", "i\t" })
+        {
+            string value = beforeTab + "\tB";
+            float before = font.MeasureTextWidth(beforeTab);
+            float stop = (MathF.Floor(before / interval) + 1) * interval;
+            var map = font.GetTextHitMap(value);
+            var tab = map.Cells.Single(c => c.Start == beforeTab.Length);
+            Check(Math.Abs(tab.Right - stop) < .01f && map.HitTest(tab.Right - .01f) == beforeTab.Length + 1
+                && Math.Abs(font.LayoutText(value).Width - (stop + font.MeasureTextWidth("B"))) < .01f, "Tab stop and hit area.");
+        }
+        Check(app.Fonts.LoadedDefaultFontCount == 1, "Tabs use the primary space advance without loading fallback faces.");
+        string mixedTabs = "אב\tABC\tג";
+        Check(Math.Abs(font.GetTextHitMap(mixedTabs).Cells.Max(c => c.Right) - font.LayoutText(mixedTabs).Width) < .01f,
+            "RTL tab positions use the same visual line origin during measuring and shaping.");
         foreach (string delimiter in new[] { "\n", "\r", "\r\n", "\u2028" })
         {
             var lines = font.LayoutText("A" + delimiter + delimiter + "A" + delimiter).Lines;
@@ -88,6 +103,8 @@ internal static class TextLayoutTests
             return pixels.Bits.Select(pixel => (int)((uint)pixel >> 24)).ToArray();
         }
         int[] joined = DrawAlpha("بب");
+        Check(DrawAlpha("\t").All(a => a == 0) && DrawAlpha("i\tB").SequenceEqual(DrawAlpha("i\tB", false)),
+            "Tabs advance without painting ink in direct and wrapped drawing.");
         Check(joined.Any(a => a > 0) && joined.SequenceEqual(DrawAlpha("ب^FF0000^ب")) && joined.SequenceEqual(DrawAlpha("ب^FF0000^ب", false)),
             "A color boundary must preserve Arabic joining and visual position.");
         var truncated = font.LayoutText("A👩‍👩‍👦BCD", font.StringWidth("A…"), false, 1, trimming: TextTrimming.Ellipsis);

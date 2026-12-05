@@ -115,12 +115,14 @@ public partial class UiTextInputNode
             {
                 string value = display[run.Start..run.End];
                 if (fragments.Count > 0) x += Font?.RunSpacing ?? 0;
-                var map = Font?.GetTextHitMap(value, run.RightToLeft) ?? TextHitMap.Simple(null, value);
+                float widthOfRun = Font?.MeasureVisualRun(value, run.RightToLeft, x) ?? 0;
+                var map = value == "\t" ? new TextHitMap([new(0, 1, 0, widthOfRun, run.RightToLeft == true)])
+                    : Font?.GetTextHitMap(value, run.RightToLeft) ?? TextHitMap.Simple(null, value);
                 int offset = run.Start - range.Start;
                 foreach (var c in map.Cells)
                     cells.Add(c with { Start = offset + c.Start, End = offset + c.End, Left = x + c.Left, Right = x + c.Right });
                 fragments.Add(new(value, x) { RightToLeft = run.RightToLeft });
-                x += Font?.MeasureRun(value, run.RightToLeft) ?? 0;
+                x += widthOfRun;
             }
             lines.Add(new(range.Start, end, new(cells), fragments.ToArray(), paragraph.IsRightToLeft(range.Start)));
         }

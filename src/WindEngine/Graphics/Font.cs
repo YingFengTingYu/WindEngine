@@ -59,6 +59,11 @@ namespace WindEngine
 
         internal virtual TextHitMap GetTextHitMap(string line, bool? rightToLeft) => GetTextHitMap(line);
         internal virtual float RunSpacing => 0;
+        internal static float TabAdvance(float pen, float interval) =>
+            interval > 0 ? (MathF.Floor(pen / interval) + 1) * interval - pen : 0;
+        internal virtual float TabInterval => 4 * CharWidth(' ');
+        internal float MeasureVisualRun(string text, bool? rightToLeft, float pen) =>
+            text == "\t" ? TabAdvance(pen, TabInterval) : MeasureRun(text, rightToLeft);
         internal virtual float MeasureRun(string text, bool? rightToLeft) => MeasureRange(text, 0, text.Length);
         internal virtual void DrawRun(Graphics g, float x, float y, string text, Color color, FRect clip, bool? rightToLeft) =>
             DrawStringF(g, x, y, text, color, clip);

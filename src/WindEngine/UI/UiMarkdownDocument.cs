@@ -57,11 +57,7 @@ internal sealed class UiMarkdownDocument
         PlainText = plain.ToString();
     }
 
-    internal static string Normalize(string value, bool code)
-    {
-        value = value.Replace("\r\n","\n").Replace('\r','\n');
-        return code ? value.Replace("\t","    ") : value;
-    }
+    internal static string Normalize(string value) => value.Replace("\r\n","\n").Replace('\r','\n');
 
     private static void AppendParagraph(Paragraph p, StringBuilder plain)
     {
@@ -70,7 +66,7 @@ internal sealed class UiMarkdownDocument
         foreach (var span in p.Spans)
         {
             span.Start = plain.Length;
-            plain.Append(Normalize(span.Text, p.Code));
+            plain.Append(Normalize(span.Text));
         }
     }
 

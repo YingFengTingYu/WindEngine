@@ -1067,6 +1067,7 @@ namespace WindEngine
 
         private void DrawColoredLine(ColoredText tagged, BidiText paragraph, int from, int to, float x, float y)
         {
+            float origin = x;
             foreach (var run in paragraph.Line(from, to))
             {
                 string value = tagged.Text[run.Start..run.End];
@@ -1083,7 +1084,7 @@ namespace WindEngine
                         DrawStringF(tagged.Text[start..stop], x + Font.MeasureRange(tagged.Text, run.Start, start), y);
                     start = stop;
                 }
-                x += Font.MeasureRun(value, run.RightToLeft) + Font.RunSpacing;
+                x += Font.MeasureVisualRun(value, run.RightToLeft, x - origin) + Font.RunSpacing;
             }
         }
 

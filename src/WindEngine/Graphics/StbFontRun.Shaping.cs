@@ -97,6 +97,29 @@ internal sealed partial class StbFontRun
 
     private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells, bool vertical = false, bool? rightToLeft = null)
     {
+        if (line.Contains('\t'))
+        {
+            float x = 0;
+            var runs = new BidiText(line, rightToLeft).Line(0, line.Length);
+            for (int i = 0; i < runs.Length; i++)
+            {
+                var run = runs[i];
+                if (i > 0) x += Spacing;
+                if (line[run.Start] == '\t')
+                {
+                    float end = x + Font.TabAdvance(x, TabInterval);
+                    cells.Add(new(offset + run.Start, offset + run.End, x, end, run.RightToLeft == true));
+                    x = end;
+                    continue;
+                }
+                int firstGlyph = output.Count, firstCell = cells.Count;
+                float width = ShapeLine(line[run.Start..run.End], offset + run.Start, y, output, cells, vertical, run.RightToLeft);
+                for (int g = firstGlyph; g < output.Count; g++) output[g] = output[g] with { X = output[g].X + x };
+                for (int c = firstCell; c < cells.Count; c++) cells[c] = cells[c] with { Left = cells[c].Left + x, Right = cells[c].Right + x };
+                x += width;
+            }
+            return x;
+        }
         int[] scalars = line.EnumerateRunes().Select(r => r.Value).ToArray();
         var bidi = rightToLeft.HasValue ? null : BidiParagraph.Resolve(scalars);
         int baseLevel = bidi?.BaseLevel ?? (rightToLeft == true ? 1 : 0);

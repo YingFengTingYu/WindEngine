@@ -129,7 +129,7 @@ internal sealed class UiMarkdownLayout
             }
             formats[s] = new(font, scale, null, 0, text.Length);
             int offset = text.Length;
-            var value = Normalize(span.Text, p.Code);
+            var value = Normalize(span.Text);
             text.Append(value);
             foreach (var element in UnicodeBreaks.Elements(value))
             {
@@ -152,7 +152,7 @@ internal sealed class UiMarkdownLayout
             {
                 var f = formats[spans[run.Start]];
                 if (previous != null && f.Font == previous) advance += f.Font.RunSpacing * f.Scale;
-                advance += f.Image == null ? f.Font.MeasureRun(content[run.Start..run.End], run.RightToLeft) * f.Scale : Math.Min(f.Image.Width, width);
+                advance += f.Image == null ? f.Font.MeasureVisualRun(content[run.Start..run.End], run.RightToLeft, advance / f.Scale) * f.Scale : Math.Min(f.Image.Width, width);
                 previous = f.Image == null ? f.Font : null;
             }
             return advance;
@@ -179,8 +179,8 @@ internal sealed class UiMarkdownLayout
                 int index = spans[run.Start];
                 var f = formats[index];
                 string value = content[run.Start..run.End];
-                float w = f.Image != null ? Math.Min(f.Image.Width, width) : f.Font.MeasureRun(value, run.RightToLeft) * f.Scale;
                 if (Runs.Count > lineStart && Runs[^1].Image == null && Runs[^1].Font == f.Font) x += f.Font.RunSpacing * f.Scale;
+                float w = f.Image != null ? Math.Min(f.Image.Width, width) : f.Font.MeasureVisualRun(value, run.RightToLeft, (x - left) / f.Scale) * f.Scale;
                 float h = f.Image != null ? f.ImageHeight : f.Font.GetHeight() * f.Scale;
                 float baseline = f.Image != null ? h : f.Font.GetAscent() * f.Scale;
                 var parts = new List<(int Start, int Span)> { (run.Start, index) };
@@ -198,7 +198,7 @@ internal sealed class UiMarkdownLayout
                     int from = at - run.Start, to = stop - run.Start;
                     var span = p.Spans[styleIndex];
                     float partLeft = 0, partWidth = w;
-                    TextHitMap partMap = null;
+                    TextHitMap partMap = value == "\t" ? new([new(0, 1, 0, w / f.Scale, run.RightToLeft == true)]) : null;
                     if (map != null)
                     {
                         float l = map.CaretX(from), r = map.CaretX(to);
@@ -210,7 +210,7 @@ internal sealed class UiMarkdownLayout
                     }
                     Runs.Add(new(content[at..stop], f.Font, f.Scale, span.Face | (p.Heading > 0 ? Face.Strong : 0), span.Link, f.Image,
                         new(x + partLeft, y + ascent - baseline, partWidth, h), span.Start + at - formats[styleIndex].TextOffset,
-                        f.Image == null ? stop - at : Normalize(span.Text, p.Code).Length)
+                        f.Image == null ? stop - at : Normalize(span.Text).Length)
                     {
                         RightToLeft = run.RightToLeft, ShapedText = value, ShapedOffset = partLeft, ShapedMap = partMap,
                         ClipLeft = visual > 0, ClipRight = visual + 1 < parts.Count

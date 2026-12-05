@@ -22,6 +22,7 @@ namespace WindEngine
         private readonly int primaryCount;
         public float Pixels { get; }
         public float Spacing { get; }
+        public float TabInterval { get; }
         public float Ascent { get; }
         public float LineHeight { get; }
         public int LogicalAscent { get; }
@@ -64,6 +65,10 @@ namespace WindEngine
             Pixels = pixels;
             Spacing = spacing;
             float primaryPixels = pixels * GetSourceScale(0);
+            var tables = faces[0].Tables;
+            float em = primaryPixels / StbFontData.Resolution;
+            int space = faces[0].FindGlyph(' ');
+            TabInterval = 4 * (space == 0 ? em / 2 : tables.Advance(space) * em / tables["head"].U16(18));
             Ascent = faces[0].GetAscent(primaryPixels) / StbFontData.Resolution;
             LineHeight = faces[0].GetHeight(primaryPixels) / StbFontData.Resolution;
             LogicalAscent = faces[0].GetAscent(primaryPixels / StbFontData.Resolution);

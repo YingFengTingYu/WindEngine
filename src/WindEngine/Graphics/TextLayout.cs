@@ -126,7 +126,7 @@ internal static class TextLineBreaker
                 string slice = value[(run.Start - range.Start)..(run.End - range.Start)];
                 if (fragments.Count > 0) advance += font.RunSpacing;
                 fragments.Add(new(slice, advance) { RightToLeft = run.RightToLeft });
-                advance += font.MeasureRun(slice, run.RightToLeft);
+                advance += font.MeasureVisualRun(slice, run.RightToLeft, advance);
             }
             used = advance;
             float room = float.IsFinite(width) ? Math.Max(0, width - used) : 0;

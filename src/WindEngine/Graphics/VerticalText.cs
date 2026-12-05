@@ -32,7 +32,17 @@ internal sealed partial class StbFontRun
                 }
                 prefix[end] = total;
             }
-            float Measure(int start, int end) => prefix[end] - prefix[start];
+            float Measure(int start, int end)
+            {
+                float pen = 0;
+                for (int tab = text.IndexOf('\t', start, end - start); tab >= 0; tab = text.IndexOf('\t', start, end - start))
+                {
+                    pen += prefix[tab] - prefix[start];
+                    pen += Font.TabAdvance(pen, TabInterval);
+                    start = tab + 1;
+                }
+                return pen + (prefix[end] - prefix[start]);
+            }
             var columns = TextLineBreaker.Lines(text, maxHeight, Measure).Take(maxColumns == int.MaxValue ? maxColumns : maxColumns + 1).ToList();
             int count = Math.Min(columns.Count, maxColumns);
             var output = new List<StbGlyphPosition>();
@@ -48,6 +58,7 @@ internal sealed partial class StbFontRun
                 for (int at = range.Start; at < range.End;)
                 {
                     var unit = units[at];
+                    if (text[at] == '\t') unit = unit with { Advance = Font.TabAdvance(pen, TabInterval) };
                     if (suffix != null && pen + unit.Advance + suffix.Advance > maxHeight) break;
                     int end = at + UnicodeBreaks.GraphemeLength(text.AsSpan(at));
                     if (unit.Sideways)
@@ -89,6 +100,7 @@ internal sealed partial class StbFontRun
 
     private VerticalUnit MakeUnit(string cluster)
     {
+        if (cluster == "\t") return new(TabInterval, false, [], 0, 0);
         int scalar = Font.DecodeRune(cluster, out _).Value;
         int orientation = UnicodeTextData.VerticalOrientation(scalar);
         if (orientation == 0)

@@ -231,6 +231,7 @@ namespace WindEngine
         public float MeasureTextWidth(string text) => MeasureRun(text, null);
 
         internal override float RunSpacing => layers[layoutLayer].Run.Spacing * ScaleX;
+        internal override float TabInterval => layers[layoutLayer].Run.TabInterval * ScaleX;
         internal override float MeasureRun(string text, bool? rightToLeft)
         {
             EnsureActive();
@@ -308,6 +309,8 @@ namespace WindEngine
             }
 
             StbFontRun run = this.layers[this.layoutLayer].Run;
+            if (current.Value == '\t') return TabInterval;
+            if (previous?.Value == '\t') previous = null;
             if (fontFeatures != null)
             {
                 string value = current.ToString();
@@ -362,6 +365,7 @@ namespace WindEngine
                 return 0f;
             }
 
+            if (rune.Value == '\t') return TabInterval;
             if (fontFeatures != null) return MeasureTextWidth(rune.ToString());
             int index = this.layers[this.layoutLayer].Run.GetGlyph(rune);
             return Math.Max(0f, this.data.GetMetrics(index).Advance / StbFontData.Resolution * this.ScaleX - this.CharacterOffsetMagic * rune.Utf16SequenceLength);

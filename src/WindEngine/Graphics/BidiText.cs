@@ -11,9 +11,18 @@ internal sealed class BidiText
     }
     private readonly string text;
     private readonly int[] levels, bases;
-    internal BidiText(string text)
+    internal BidiText(string text, bool? runDirection = null)
     {
         this.text = text;
+        if (runDirection.HasValue)
+        {
+            if (runDirection.Value)
+            {
+                levels = bases = new int[text.Length];
+                Array.Fill(levels, 1);
+            }
+            return;
+        }
         if (!text.EnumerateRunes().Any(r => UnicodeTextData.Direction(r.Value) is
             BidiClass.R or BidiClass.AL or BidiClass.AN or BidiClass.RLE or BidiClass.RLO or BidiClass.LRE or
             BidiClass.LRO or BidiClass.RLI or BidiClass.LRI or BidiClass.FSI)) return;
@@ -44,8 +53,13 @@ internal sealed class BidiText
     {
         if (levels == null) return font.MeasureRange(text, start, end);
         var runs = Line(start, end);
-        float width = Math.Max(0, runs.Length - 1) * font.RunSpacing;
-        foreach (var run in runs) width += font.MeasureRun(text[run.Start..run.End], run.RightToLeft);
+        float width = 0;
+        for (int i = 0; i < runs.Length; i++)
+        {
+            var run = runs[i];
+            if (i > 0) width += font.RunSpacing;
+            width += font.MeasureVisualRun(text[run.Start..run.End], run.RightToLeft, width);
+        }
         return width;
     }
 
@@ -53,6 +67,12 @@ internal sealed class BidiText
     {
         if (end <= start) return [];
         var boundaries = splits?.Where(i => i > start && i < end).ToHashSet();
+        for (int tab = text.IndexOf('\t', start, end - start); tab >= 0; tab = text.IndexOf('\t', tab + 1, end - tab - 1))
+        {
+            boundaries ??= [];
+            if (tab > start) boundaries.Add(tab);
+            if (tab + 1 < end) boundaries.Add(tab + 1);
+        }
         if (levels == null)
         {
             if (boundaries == null || boundaries.Count == 0) return [new(start, end, -1)];

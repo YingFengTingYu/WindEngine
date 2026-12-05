@@ -76,6 +76,10 @@ internal static class TextLayoutTests
         var continuation = font.LayoutText(mixed, continuationWidth).Lines.Last();
         Check(continuation.Text == "123 + ABC" && continuation.Fragments[0].Text == "ABC"
             && continuation.Fragments[^1].Text == "123", "Expected the RTL continuation as ABC, separator, 123. Got " + continuation.Text + " [" + string.Join("|", continuation.Fragments.Select(f => f.Text)) + "]");
+        var clippedRtl = font.LayoutText(mixed + " MORE WORDS", continuationWidth, maxLines: 2, trimming: TextTrimming.Ellipsis).Lines[1];
+        Check(clippedRtl.Text.StartsWith("123", StringComparison.Ordinal) && clippedRtl.Text.EndsWith('…')
+            && clippedRtl.Fragments[0].Text.Contains('…') && clippedRtl.Fragments[^1].Text == "123"
+            && clippedRtl.Width <= continuationWidth, "The ellipsis on a wrapped RTL continuation belongs on the visual left.");
         var splitRtl = new BidiText("אבגד").Line(0, 4, [2]);
         Check(splitRtl[0].Start == 2 && splitRtl[1].Start == 0, "Inline spans must follow visual order.");
         var markdown = new UiMarkdownDocument("אב**גד**");
@@ -129,6 +133,18 @@ internal static class TextLayoutTests
         var truncated = font.LayoutText("A👩‍👩‍👦BCD", font.StringWidth("A…"), false, 1, trimming: TextTrimming.Ellipsis);
         Check(truncated.Lines.Single().Text == "A…", "Ellipsis must fit without splitting an emoji.");
         Check(font.LayoutText("ABC", 0, false, 1, trimming: TextTrimming.Ellipsis).Lines[0].Text.Length == 0, "No room even for ellipsis.");
+        using var fractional = app.Fonts.Create(19);
+        foreach (string kept in new[] { "AB", "אבA", "i\tA", "e\u0301" })
+        {
+            string expectedText = kept + "…";
+            float exact = fractional.LayoutText(expectedText).Width;
+            string source = kept + "WIDE";
+            var row = fractional.LayoutText(source, exact, false, 1, trimming: TextTrimming.Ellipsis).Lines.Single();
+            Check(row.Text == expectedText && row.Length == kept.Length && Math.Abs(row.Width - exact) < .001f,
+                $"An ellipsis at the exact shaped width should retain {kept}.");
+            var narrow = fractional.LayoutText(source, exact - .01f, false, 1, trimming: TextTrimming.Ellipsis).Lines.Single();
+            Check(narrow.Length < kept.Length && narrow.Width <= exact - .01f, "Ellipsis must fit the fractional space available.");
+        }
         var justified = font.LayoutText("中文标题标题", width + 3, alignment: TextAlignment.Justify);
         Check(justified.Lines[0].Fragments.Count > 1 && justified.Lines[0].Width == width + 3 && justified.Lines[^1].Fragments.Count == 1, "Justify only soft lines.");
         foreach (float scale in new[] { 1f, 1.5f })

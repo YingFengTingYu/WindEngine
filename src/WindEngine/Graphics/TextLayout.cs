@@ -117,20 +117,36 @@ internal static class TextLineBreaker
             string value = DisplaySlice(text, range.Start, range.End, range.HyphenAt);
             float used = Measure(range.Start, range.End, range.HyphenAt);
             int length = value.Length;
+            var context = paragraph;
+            int lineStart = range.Start;
             bool truncated = trimming == TextTrimming.Ellipsis && (used > width || (more && lines.Count + 1 == maxLines));
             if (truncated)
             {
                 if (range.HyphenAt >= 0) value = text[range.Start..range.HyphenAt];
                 int[] elements = [.. UnicodeBreaks.Starts(value), value.Length];
-                int low = 0, high = elements.Length;
+                // Keep the paragraph's directional context when measuring the displayed suffix.
+                int paragraphStart = range.Start;
+                if (paragraph.HasResolvedLevels)
+                    while (paragraphStart > 0 && !IsHardBreak(text[paragraphStart - 1])) paragraphStart--;
+                string prefix = text[paragraphStart..range.Start];
+                lineStart = prefix.Length;
+                int low = -1, high = elements.Length;
+                string fitting = string.Empty;
                 while (low + 1 < high)
                 {
                     int mid = low + (high - low) / 2;
-                    if (font.StringWidth(value[..elements[mid]] + "…") <= width) low = mid;
+                    string candidate = value[..elements[mid]] + "…";
+                    var candidateContext = new BidiText(prefix + candidate);
+                    if (candidateContext.Measure(font, lineStart, lineStart + candidate.Length) <= width)
+                    {
+                        low = mid;
+                        fitting = candidate;
+                        context = candidateContext;
+                    }
                     else high = mid;
                 }
-                length = elements[low];
-                value = font.StringWidth("…") <= width ? value[..length] + "…" : string.Empty;
+                length = low < 0 ? 0 : elements[low];
+                value = fitting;
             }
             var gaps = new HashSet<int>();
             if (alignment == TextAlignment.Justify && range.SoftWrap && !truncated && float.IsFinite(width))
@@ -139,13 +155,12 @@ internal static class TextLineBreaker
                 foreach (int offset in UnicodeBreaks.Starts(value))
                     if (offset > 0 && !IsBreakableSpace(value, offset) && allowed[offset]) gaps.Add(range.Start + offset);
             }
-            var context = truncated ? new BidiText(text[..range.Start] + value) : paragraph;
             var fragments = new List<TextFragment>();
-            var runs = context.Line(range.Start, range.Start + value.Length, gaps, truncated ? -1 : range.HyphenAt);
+            var runs = context.Line(lineStart, lineStart + value.Length, gaps, truncated ? -1 : range.HyphenAt);
             float advance = 0;
             foreach (var run in runs)
             {
-                string slice = value[(run.Start - range.Start)..(run.End - range.Start)];
+                string slice = value[(run.Start - lineStart)..(run.End - lineStart)];
                 if (fragments.Count > 0) advance += font.RunSpacing;
                 fragments.Add(new(slice, advance) { RightToLeft = run.RightToLeft });
                 advance += font.MeasureVisualRun(slice, run.RightToLeft, advance);

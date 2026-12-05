@@ -48,6 +48,7 @@ internal sealed class BidiText
     }
 
     internal bool IsRightToLeft(int offset) => bases != null && (uint)offset < bases.Length && bases[offset] == 1;
+    internal bool HasResolvedLevels => levels != null;
 
     internal float Measure(Font font, int start, int end, int hyphenAt = -1)
     {

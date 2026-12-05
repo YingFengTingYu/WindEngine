@@ -27,6 +27,7 @@ Run("Separator measurement, centered stroke and hit testing", UiBasicControlTest
 Run("Expander layout, delegated state changes and retained children", UiBasicControlTests.Expander);
 Run("Anchored combo placement, selection, cancellation and focus", NewUiTests.ComboBox);
 Run("Tab headers, shoulder commands and per-page focus", NewUiTests.Tabs);
+Run("Responsive equal columns and natural-width wrapping", NewUiTests.FlowLayout);
 Run("Input skips detached, hidden and disabled focus targets", UiFocusTests.InvalidFocus);
 Run("Safe-area updates move layout and hit targets and restore the whole window", HostFeatureTests.SafeArea);
 Run("Cocos plist imports and binary definitions", CocosParticleTests.Import);

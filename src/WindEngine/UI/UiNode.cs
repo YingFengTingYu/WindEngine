@@ -324,15 +324,16 @@ namespace WindEngine.UI
         public void Measure(UiSize availableSize)
         {
             UiSize measuredSize = MeasureSelf(availableSize);
-            foreach (UiNode child in this.children)
-            {
-                child.Measure(measuredSize);
-            }
+            MeasureChildren(measuredSize);
 
             DesiredSize = MeasureSelfAfterChildren(availableSize, measuredSize);
             IsMeasureDirty = false;
         }
 
+        protected virtual void MeasureChildren(UiSize availableSize)
+        {
+            foreach (UiNode child in this.children) child.Measure(availableSize);
+        }
         public void Arrange(UiRect bounds)
         {
             Bounds = bounds;

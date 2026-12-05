@@ -8,7 +8,7 @@ namespace WindEngine
         public override bool Get3D() => true;
         public override bool SupportsRenderEffects => graphicsDriver.SupportsRenderEffects;
         public override string RenderEffectBackend => "webgl";
-        public override uint RenderEffectApiVersion => 200;
+        public override uint RenderEffectApiVersion => graphicsDriver.ApiVersion;
 
         protected override int ScoreRenderEffectShader(WindFxShader shader, WindFxShaderStage stage)
         {

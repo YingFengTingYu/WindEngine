@@ -5,6 +5,8 @@ namespace WindEngine
 {
     public sealed partial class WebGLGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver
     {
+        internal uint ApiVersion { get; }
+        public int MaxColorTargets { get; }
         public RenderContext Context => RenderDevice.Context;
 
         private const int InitialVertexCapacity = 16384;
@@ -26,6 +28,8 @@ namespace WindEngine
         private WebGLShaderType batchShaderType;
         private Rect batchClip;
         private RenderEffectParameterSnapshot batchRenderEffectParameters;
+        private ShaderTextureIds effectTextureIds;
+        private ColorTargetIds effectTargetIds;
         private RenderEffectPass? activeRenderEffectPass;
         private RenderEffectParameterSnapshot activeRenderEffectParameters;
         private HRenderContext activeRenderEffectContext;
@@ -38,7 +42,9 @@ namespace WindEngine
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             meshStore = new(host.CreateMesh, host.CreateDynamicMesh, host.UpdateMeshVertices, host.DeleteMesh);
+            ApiVersion = (uint)host.GetApiVersion();
             MaxAssetTextureWidth = host.GetMaxTextureSize();
+            MaxColorTargets = Math.Clamp(host.GetMaxColorTargets(), 1, 8);
             BackBufferWidth = Math.Max(1, width);
             BackBufferHeight = Math.Max(1, height);
             PreferredBackBufferWidth = BackBufferWidth;
@@ -596,6 +602,24 @@ namespace WindEngine
                 return;
             }
 
+            effectTextureIds = default;
+            effectTargetIds = default;
+            for (int i = 0; i < pass.TextureSlots.Length; i++)
+            {
+                if (pass.TextureSlots[i] is not { } image) continue;
+                if (context.ContainsTarget(image) || !TryResolveTextureSource(image, out var source))
+                    throw new ArgumentException("Invalid sampled effect texture.");
+                effectTextureIds[i] = source.TextureId;
+            }
+            for (int i = 1; i < context.TargetCount; i++)
+            {
+                if (!TryResolveDeviceImage(context.GetTarget(i), out var image, out _, out _) || image == null)
+                    throw new ArgumentException("Invalid offscreen color attachment.");
+                var extra = GetTexture(image);
+                if (extra.Driver != this || !extra.IsRenderTarget) throw new ArgumentException("Expected a render target from this device.");
+                EnsureTextureAllocated(extra);
+                effectTargetIds[i] = extra.Id;
+            }
             if (!this.renderEffectPrograms.TryGetValue(pass, out this.activeRenderEffectProgram))
             {
                 this.activeRenderEffectProgram = this.host.CreateRenderEffectProgram(pass.VertexShader.GetSourceText(), pass.PixelShader.GetSourceText(), BuildRenderEffectParameterLayout(pass));
@@ -609,6 +633,8 @@ namespace WindEngine
             List<string> entries = [];
             foreach (WindFxShaderParameter parameter in pass.VertexShader.Parameters.Concat(pass.PixelShader.Parameters))
             {
+                if (parameter.Type == WindFxParameterType.Texture && parameter.Binding >= 0 && names.Add(parameter.Name))
+                    entries.Add($"{parameter.Name}\ttexture\t{parameter.Binding}");
                 if (parameter.Offset < 0 || parameter.Size <= 0 || !names.Add(parameter.Name))
                 {
                     continue;
@@ -1069,8 +1095,18 @@ namespace WindEngine
                 ScissorY = this.batchClip.Y,
                 ScissorWidth = this.batchClip.Width,
                 ScissorHeight = this.batchClip.Height,
+                Targets = (int)this.batchShaderType > 0 ? effectTargetIds : default,
+                Textures = (int)this.batchShaderType > 0 ? effectTextureIds : default,
                 Constants = effectConstants
             };
+            if ((int)this.batchShaderType > 0)
+                for (int i = 1; i < activeRenderEffectContext.TargetCount; i++)
+                    if (TryResolveDeviceImage(activeRenderEffectContext.GetTarget(i), out var image, out _, out _) && image != null)
+                    {
+                        var target = GetTexture(image);
+                        target.HasRenderTargetContent = true;
+                        target.RenderTargetBitsVersion = image.BitsChangedCount;
+                    }
             this.batchConfigured = false;
             this.batchStartVertex = this.vertexCount;
         }

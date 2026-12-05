@@ -14,6 +14,10 @@ namespace WindEngine.Platforms.Web
         public int GetMaxSkinJoints() => bridge.GetMaxSkinJoints(true);
         public int CreateSkinnedMesh(nint vertices, int vertexCount, nint indices, int indexCount, nint weights, int jointCount)
             => bridge.CreateSkinnedMesh(true, (int)vertices, vertexCount, (int)indices, indexCount, (int)weights, jointCount);
+        public int GetMaxColorTargets() => bridge.GetWebGPUMaxColorTargets();
+        public int GetMaxMeshInstances() => bridge.GetMaxMeshInstances(true);
+        public void DrawMeshInstances(int id, int target, int width, int height, int texture, nint constants, nint transforms, int count)
+            => bridge.DrawMeshInstances(true, id, target, width, height, texture, (int)constants, (int)transforms, count);
         public void DrawSkinnedMesh(int id, int target, int width, int height, int texture, nint constants, nint palette, int jointCount)
             => bridge.DrawSkinnedMesh(true, id, target, width, height, texture, (int)constants, (int)palette, jointCount);
         public void UpdateMeshVertices(int id, nint vertices, int vertexCount)

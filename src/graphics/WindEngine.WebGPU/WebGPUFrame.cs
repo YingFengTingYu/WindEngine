@@ -56,6 +56,8 @@ namespace WindEngine
         public int ScissorWidth;
         public int ScissorHeight;
         public RenderEffectParameterSnapshot Constants;
+        public ColorTargetIds Targets;
+        public ShaderTextureIds Textures;
     }
 
     internal sealed class WebGPUTexture

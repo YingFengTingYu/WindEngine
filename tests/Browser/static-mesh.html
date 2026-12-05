@@ -4,6 +4,7 @@
 <title>WindEngine browser mesh readback</title>
 <pre id="results"></pre>
 <script type="module">
+    import { probeEffects } from './effect-targets.mjs';
     import { probeStaticMesh } from './static-mesh.mjs';
     import { probeWebGLSkin } from './webgl-skin.mjs';
     import { probeWebGPUSkinning } from './webgpu-skin.mjs';
@@ -11,6 +12,7 @@
     for (const backend of ['webgl', 'webgl1', 'webgpu']) {
         try {
             log.textContent += backend + ' ' + JSON.stringify(await probeStaticMesh(backend)) + '\n';
+            log.textContent += backend + ' MRT ' + JSON.stringify(await probeEffects(backend)) + '\n';
             const skin = backend === 'webgpu' ? await probeWebGPUSkinning() : await probeWebGLSkin(backend === 'webgl1');
             log.textContent += backend + ' skin ' + JSON.stringify(skin) + '\n';
         } catch (error) {

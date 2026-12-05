@@ -84,6 +84,9 @@ export async function createBrowserHost({
             supportsWebGPUAssetTexture: (...args) => gpu.supportsAssetTexture(...args),
             uploadWebGPUAssetMip: (...args) => gpu.uploadAssetMip(...args),
             getWebGLMaxTextureSize: surface.getMaxTextureSize,
+            getWebGLApiVersion: surface.getApiVersion,
+            getWebGLMaxColorTargets: surface.getMaxColorTargets,
+            getWebGPUMaxColorTargets: () => gpu?.getMaxColorTargets() ?? 1,
             supportsWebGLAssetTexture: surface.supportsAssetTexture,
             uploadWebGLAssetMip: surface.uploadAssetMip,
             uploadTextureFromWasm: surface.uploadTextureFromWasm,
@@ -97,6 +100,9 @@ export async function createBrowserHost({
             getMaxSkinJoints: useGPU => (useGPU ? gpu : surface).meshRenderer().maxSkinJoints,
             createSkinnedMesh: (useGPU, vp, vc, ip, ic, weights, jointCount) =>
                 (useGPU ? gpu : surface).meshRenderer().createSkinnedMesh(vp, vc, ip, ic, weights, jointCount),
+            getMaxMeshInstances: useGPU => (useGPU ? gpu : surface).meshRenderer().maxInstances,
+            drawMeshInstances: (useGPU, id, target, w, h, texture, constants, transforms, count) =>
+                (useGPU ? gpu : surface).meshRenderer().drawInstances(id, target, w, h, texture, constants, transforms, count),
             drawSkinnedMesh: (useGPU, id, target, w, h, texture, constants, palette, jointCount) =>
                 (useGPU ? gpu : surface).meshRenderer().drawSkinnedMesh(id, target, w, h, texture, constants, palette, jointCount),
             updateMeshVertices: (useGPU, id, vp, vc) =>

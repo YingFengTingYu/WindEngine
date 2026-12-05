@@ -7,6 +7,8 @@ namespace WindEngine
         int CreateDynamicMesh(nint vertices, int vertexCount, nint indices, int indexCount) => throw new NotSupportedException();
         int GetMaxSkinJoints() => 0;
         int CreateSkinnedMesh(nint vertices, int vertexCount, nint indices, int indexCount, nint weights, int jointCount) => throw new NotSupportedException();
+        int GetMaxMeshInstances() => 1;
+        void DrawMeshInstances(int id, int target, int width, int height, int texture, nint constants, nint transforms, int count) => throw new NotSupportedException();
         void DrawSkinnedMesh(int id, int target, int width, int height, int texture, nint constants, nint palette, int jointCount) => throw new NotSupportedException();
         void UpdateMeshVertices(int id, nint vertices, int vertexCount) => throw new NotSupportedException();
         void DeleteMesh(int id) => throw new NotSupportedException();
@@ -14,6 +16,8 @@ namespace WindEngine
         void DrawMesh(int id, int target, int width, int height, int texture, nint constants) => throw new NotSupportedException();
         bool AllocateTexture(int id, int width, int height);
         int GetMaxTextureSize() => 4096;
+        int GetApiVersion() => 200;
+        int GetMaxColorTargets() => 1;
         bool SupportsAssetTexture(string encoding) => false;
         bool UploadAssetMip(int id, string encoding, int level, int levels, int width, int height, nint data, int length) => false;
         bool UploadTexture(int id, int width, int height, uint format, nint data, int byteLength, int x, int y, int uploadWidth, int uploadHeight);

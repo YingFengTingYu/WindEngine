@@ -5,6 +5,9 @@ namespace WindEngine.Platforms.Web
         int CreateStaticMesh(bool gpu, int vertices, int vertexCount, int indices, int indexCount);
         int CreateDynamicMesh(bool gpu, int vertices, int vertexCount, int indices, int indexCount);
         int GetMaxSkinJoints(bool gpu);
+        int GetMaxMeshInstances(bool gpu);
+        int GetWebGPUMaxColorTargets();
+        void DrawMeshInstances(bool gpu, int id, int target, int width, int height, int texture, int constants, int transforms, int count);
         int CreateSkinnedMesh(bool gpu, int vertices, int vertexCount, int indices, int indexCount, int weights, int jointCount);
         void DrawSkinnedMesh(bool gpu, int id, int target, int width, int height, int texture, int constants, int palette, int jointCount);
         void UpdateMeshVertices(bool gpu, int id, int vertices, int vertexCount);
@@ -33,6 +36,8 @@ namespace WindEngine.Platforms.Web
         bool SupportsWebGPUAssetTexture(string encoding);
         bool UploadWebGPUAssetMip(int id,string encoding,int level,int levels,int width,int height,int pointer,int length);
         int GetWebGLMaxTextureSize();
+        int GetWebGLApiVersion();
+        int GetWebGLMaxColorTargets();
         bool SupportsWebGLAssetTexture(string encoding);
         bool UploadWebGLAssetMip(int id, string encoding, int level, int levels, int width, int height, int pointer, int length);
         bool UploadTextureFromWasm(int id, int width, int height, uint format, int pointer, int byteLength, int x, int y, int uploadWidth, int uploadHeight);

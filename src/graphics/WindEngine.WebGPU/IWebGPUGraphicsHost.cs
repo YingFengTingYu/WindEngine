@@ -6,6 +6,9 @@ namespace WindEngine
         int CreateDynamicMesh(nint vertices, int vertexCount, nint indices, int indexCount) => throw new NotSupportedException();
         int GetMaxSkinJoints() => 0;
         int CreateSkinnedMesh(nint vertices, int vertexCount, nint indices, int indexCount, nint weights, int jointCount) => throw new NotSupportedException();
+        int GetMaxColorTargets() => 1;
+        int GetMaxMeshInstances() => 1;
+        void DrawMeshInstances(int id, int target, int width, int height, int texture, nint constants, nint transforms, int count) => throw new NotSupportedException();
         void DrawSkinnedMesh(int id, int target, int width, int height, int texture, nint constants, nint palette, int jointCount) => throw new NotSupportedException();
         void UpdateMeshVertices(int id, nint vertices, int vertexCount) => throw new NotSupportedException();
         void DeleteMesh(int id) => throw new NotSupportedException();

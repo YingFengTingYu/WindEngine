@@ -8,24 +8,31 @@ struct Constants { wvp: mat4x4f, tint: vec4f, region: vec4f, sampling: vec4f };
 struct Out {
     @builtin(position) position: vec4f,
     @location(0) uv: vec2f,
-    @location(1) color: vec4f
+    @location(1) color: vec4f,
+    @location(2) emission: vec3f
 };
-fn vertexOut(position: vec4f, uv: vec2f, color: vec4f) -> Out {
+fn vertexOut(position: vec4f, uv: vec2f, color: vec4f, additive: vec3f) -> Out {
     var o: Out;
     o.position = c.wvp * position;
     o.uv = uv;
-    o.color = color * c.tint;
+    let prepared = c.tint.a <= -1.;
+    o.color = color * vec4f(c.tint.rgb, select(c.tint.a, -1.-c.tint.a, prepared));
+    o.emission = select(vec3f(0.), additive, prepared);
     return o;
 }
-@vertex fn vs(@location(0) position: vec3f, @location(1) uv: vec2f, @location(2) color: vec4f) -> Out {
-    return vertexOut(vec4f(position, 1.), uv, color);
+@vertex fn vs(@location(0) position: vec3f, @location(1) uv: vec2f, @location(2) color: vec4f, @location(5) additive: vec3f) -> Out {
+    return vertexOut(vec4f(position, 1.), uv, color, additive);
+}
+@vertex fn vsInstanced(@location(0) position: vec3f, @location(1) uv: vec2f, @location(2) color: vec4f,
+                       @location(5) additive: vec3f, @builtin(instance_index) index: u32) -> Out {
+    return vertexOut(joints[index] * vec4f(position, 1.), uv, color, additive);
 }
 @vertex fn vsSkinned(@location(0) position: vec3f, @location(1) uv: vec2f, @location(2) color: vec4f,
                      @location(3) ids: vec4u, @location(4) weights: vec4f) -> Out {
     let p = vec4f(position, 1.);
     let skinned = (joints[ids.x] * p) * weights.x + (joints[ids.y] * p) * weights.y
                 + (joints[ids.z] * p) * weights.z + (joints[ids.w] * p) * weights.w;
-    return vertexOut(vec4f(skinned.xyz, 1.), uv, color);
+    return vertexOut(vec4f(skinned.xyz, 1.), uv, color, vec3f(0.));
 }
 @fragment fn fs(i: Out) -> @location(0) vec4f {
     var texel: vec4f;
@@ -35,9 +42,9 @@ fn vertexOut(position: vec4f, uv: vec2f, color: vec4f) -> Out {
     } else {
         texel = textureSample(image, repeatSampler, c.region.xy + c.region.zw * i.uv);
     }
-    let result = texel * i.color;
-    if (result.a < c.sampling.x) { discard; }
-    return vec4f(result.rgb, 1.);
+    let base = texel * i.color;
+    if (base.a < c.sampling.x) { discard; }
+    return select(vec4f(base.rgb + i.emission, 1.), vec4f(base.rgb * i.color.a + i.emission * base.a, base.a), c.sampling.x < 0.);
 }`;
 
 export function webGPUMeshes(device, heapBytes, getTarget, textures, whiteView) {
@@ -92,24 +99,27 @@ export function webGPUMeshes(device, heapBytes, getTarget, textures, whiteView) 
         skinLayout = device.createPipelineLayout({bindGroupLayouts:[layout,groupLayout]});
     }
 
-    function pipeline(format, skinned) {
+    function pipeline(format, skinned, blended, instanced) {
         const cache = skinned ? skinPipelines : pipelines;
-        let result = cache.get(format);
+        const key = format + (blended ? '/blend' : '') + (instanced ? '/instance' : '');
+        let result = cache.get(key);
         if (!result) {
             const buffers = [{arrayStride:48,attributes:[
                 {shaderLocation:0,offset:0,format:'float32x3'},
                 {shaderLocation:1,offset:24,format:'float32x2'},
-                {shaderLocation:2,offset:32,format:'float32x4'}]}];
+                {shaderLocation:2,offset:32,format:'float32x4'},
+                {shaderLocation:5,offset:12,format:'float32x3'}]}];
             if (skinned) buffers.push({arrayStride:24,attributes:[
                 {shaderLocation:3,offset:0,format:'uint16x4'}, {shaderLocation:4,offset:8,format:'float32x4'}]});
+            const component = {srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'};
             result = device.createRenderPipeline({
-                layout:skinned ? skinLayout : pipelineLayout,
-                vertex:{module,entryPoint:skinned ? 'vsSkinned' : 'vs',buffers},
-                fragment:{module,entryPoint:'fs',targets:[{format}]},
+                layout:skinned || instanced ? skinLayout : pipelineLayout,
+                vertex:{module,entryPoint:instanced ? 'vsInstanced' : skinned ? 'vsSkinned' : 'vs',buffers},
+                fragment:{module,entryPoint:'fs',targets:[{format,blend:blended ? {color:component,alpha:component} : undefined}]},
                 primitive:{topology:'triangle-list',cullMode:'none'},
-                depthStencil:{format:'depth24plus',depthWriteEnabled:true,depthCompare:'less-equal'},
+                depthStencil:{format:'depth24plus',depthWriteEnabled:!blended,depthCompare:'less-equal'},
             });
-            cache.set(format, result);
+            cache.set(key, result);
         }
         return result;
     }
@@ -229,7 +239,13 @@ export function webGPUMeshes(device, heapBytes, getTarget, textures, whiteView) 
         draw(id,destination,w,h,imageId,pointer,palette,jointCount);
     }
 
-    function draw(id,destination,w,h,imageId,pointer,palette,jointCount) {
+    function drawInstances(id,destination,w,h,imageId,pointer,palette,count) {
+        if (!(count >= 1 && count <= maxSkinJoints)) throw new RangeError('Invalid instance count.');
+        initializeSkin();
+        draw(id,destination,w,h,imageId,pointer,palette,count,true);
+    }
+
+    function draw(id,destination,w,h,imageId,pointer,palette,jointCount,instanced=false) {
         const mesh = meshes.get(id);
         const view = imageId ? textures.get(imageId)?.view : whiteView;
         if (!mesh || !view) throw new Error('Unknown WebGPU mesh or texture.');
@@ -237,7 +253,7 @@ export function webGPUMeshes(device, heapBytes, getTarget, textures, whiteView) 
         if (start + 112 > heap.length || (start & 3)) throw new RangeError('Invalid mesh constants.');
         palette >>>= 0;
         const paletteBytes = jointCount * 64;
-        if ((mesh.jointCount ?? 0) !== jointCount || (jointCount && ((palette & 3) || palette + paletteBytes > heap.length)))
+        if ((mesh.jointCount ?? 0) !== (instanced ? 0 : jointCount) || (jointCount && ((palette & 3) || palette + paletteBytes > heap.length)))
             throw new RangeError('WebGPU skin palette does not match mesh or WASM memory.');
         let paletteStart = jointCount ? Math.ceil(paletteUsed / alignment) * alignment : 0;
         if (pass && (destination !== targetId || w !== targetWidth || h !== targetHeight || drawCount === maxDraws ||
@@ -250,7 +266,7 @@ export function webGPUMeshes(device, heapBytes, getTarget, textures, whiteView) 
         const offset = drawCount * uniformStride;
         const source = (heap.byteOffset + start) / 4;
         for (let i=0; i<28; i++) staged[offset/4+i] = wasmWords[source+i];
-        const desired = pipeline(targetFormat, jointCount > 0);
+        const desired = pipeline(targetFormat, jointCount > 0 && !instanced, wasmWords[source + 24] === 0xbf800000, instanced);
         if (desired !== activePipeline) {
             pass.setPipeline(desired);
             activePipeline = desired;
@@ -264,10 +280,10 @@ export function webGPUMeshes(device, heapBytes, getTarget, textures, whiteView) 
             paletteUsed = paletteStart + paletteBytes;
             paletteOffset[0] = paletteStart;
             pass.setBindGroup(1,paletteGroup,paletteOffset,0,1);
-            pass.setVertexBuffer(1,mesh.skinBuffer);
+            if (!instanced) pass.setVertexBuffer(1,mesh.skinBuffer);
         }
         pass.setIndexBuffer(mesh.ib,'uint32');
-        pass.drawIndexed(mesh.count);
+        pass.drawIndexed(mesh.count, instanced ? jointCount : 1);
         drawCount++;
         mesh.lastBatch = batch;
         if (destination) textures.get(destination).cpuData = null;
@@ -280,5 +296,5 @@ export function webGPUMeshes(device, heapBytes, getTarget, textures, whiteView) 
         uniforms.destroy();
         paletteBuffer?.destroy();
     }
-    return {maxSkinJoints,createMesh,createSkinnedMesh,updateMesh,deleteMesh,clearMeshDepth,drawMesh,drawSkinnedMesh,dropDepth,flush,dispose};
+    return {maxInstances:maxSkinJoints,drawInstances,maxSkinJoints,createMesh,createSkinnedMesh,updateMesh,deleteMesh,clearMeshDepth,drawMesh,drawSkinnedMesh,dropDepth,flush,dispose};
 }

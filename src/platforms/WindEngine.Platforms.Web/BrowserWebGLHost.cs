@@ -12,6 +12,9 @@ namespace WindEngine.Platforms.Web
         public int GetMaxSkinJoints() => bridge.GetMaxSkinJoints(false);
         public int CreateSkinnedMesh(nint vertices, int vertexCount, nint indices, int indexCount, nint weights, int jointCount)
             => bridge.CreateSkinnedMesh(false, (int)vertices, vertexCount, (int)indices, indexCount, (int)weights, jointCount);
+        public int GetMaxMeshInstances() => bridge.GetMaxMeshInstances(false);
+        public void DrawMeshInstances(int id, int target, int width, int height, int texture, nint constants, nint transforms, int count)
+            => bridge.DrawMeshInstances(false, id, target, width, height, texture, (int)constants, (int)transforms, count);
         public void DrawSkinnedMesh(int id, int target, int width, int height, int texture, nint constants, nint palette, int jointCount)
             => bridge.DrawSkinnedMesh(false, id, target, width, height, texture, (int)constants, (int)palette, jointCount);
         public int CreateDynamicMesh(nint vertices, int vertexCount, nint indices, int indexCount)
@@ -28,6 +31,8 @@ namespace WindEngine.Platforms.Web
         }
 
         public int GetMaxTextureSize() => bridge.GetWebGLMaxTextureSize();
+        public int GetApiVersion() => bridge.GetWebGLApiVersion();
+        public int GetMaxColorTargets() => bridge.GetWebGLMaxColorTargets();
         public bool SupportsAssetTexture(string encoding) => bridge.SupportsWebGLAssetTexture(encoding);
         public bool UploadAssetMip(int id,string encoding,int level,int levels,int width,int height,nint data,int length) =>
             bridge.UploadWebGLAssetMip(id,encoding,level,levels,width,height,unchecked((int)data),length);

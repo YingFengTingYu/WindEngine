@@ -2,7 +2,7 @@ import { webGPUMeshes } from './wind-webgpu-mesh.mjs';
 
 export function createWebGPU(getWasmHeapU8) {
     const VERTEX_STRIDE = 20;
-    const DRAW_COMMAND_SIZE = 312;
+    const DRAW_COMMAND_SIZE = 472;
     const UNIFORM_STRIDE = 256;
     const UNIFORM_BINDING_SIZE = 256;
     const MAX_CACHED_UNIFORM_COMMANDS = 256;
@@ -31,7 +31,6 @@ export function createWebGPU(getWasmHeapU8) {
     let clearVertexBuffer = null;
     let standardShaderModule = null;
     let standardBindGroupLayout = null;
-    let renderEffectBindGroupLayout = null;
     let initialized = false;
     let deviceLost = false;
 
@@ -479,7 +478,27 @@ export function createWebGPU(getWasmHeapU8) {
     function createRenderEffectProgram(vertexShaderSource, vertexEntryPoint, fragmentShaderSource, fragmentEntryPoint) {
         requireReady();
         const id = nextRenderEffectProgramId++;
+        const resources = new Map();
+        for (const [source, visibility] of [[vertexShaderSource, GPUShaderStage.VERTEX], [fragmentShaderSource, GPUShaderStage.FRAGMENT]]) {
+            for (const match of source.matchAll(/((?:@\w+\s*\([^)]*\)\s*)+)var\s*(<\s*uniform\s*>)?\s+\w+\s*:\s*([^;]+);/g)) {
+                const index = match[1].match(/@binding\s*\(\s*(\d+)\s*\)/);
+                if (!index) continue;
+                if (!/@group\s*\(\s*0\s*\)/.test(match[1])) throw new Error('WindFX resources must be in group zero.');
+                const binding = Number(index[1]);
+                const type = match[2] ? 'buffer' : match[3].trim() === 'sampler' ? 'sampler' : /^texture_2d\s*</.test(match[3]) ? 'texture' : null;
+                if (!type) throw new Error('Unsupported WindFX resource ' + match[3]);
+                const previous = resources.get(binding);
+                if (previous && previous.type !== type) throw new Error('Incompatible WindFX resources share binding ' + binding);
+                resources.set(binding, { binding, type, visibility: visibility | (previous?.visibility || 0) });
+            }
+        }
+        const bindings = [...resources.values()].sort((a,b) => a.binding - b.binding);
+        const layout = device.createBindGroupLayout({ entries: bindings.map(({binding, type, visibility}) => ({
+            binding, visibility, [type]: type === 'buffer' ? { type: 'uniform', hasDynamicOffset: true, minBindingSize: UNIFORM_BINDING_SIZE } : {}
+        })) });
+        if (bindings.filter(r => r.type === 'buffer').length > 1) throw new Error('WindFX supports one packed uniform block.');
         renderEffectPrograms.set(id, {
+            bindings, layout, hasUniforms: bindings.some(r => r.type === 'buffer'),
             vertexModule: device.createShaderModule({ code: vertexShaderSource }),
             vertexEntryPoint,
             fragmentModule: device.createShaderModule({ code: fragmentShaderSource }),
@@ -503,8 +522,8 @@ export function createWebGPU(getWasmHeapU8) {
         }
     }
 
-    function getPipeline(shaderType, primitiveType, drawMode, targetFormat) {
-        const key = `${shaderType}:${primitiveType}:${drawMode}:${targetFormat}`;
+    function getPipeline(shaderType, primitiveType, drawMode, targetFormat, targetCount = 1) {
+        const key = `${shaderType}:${primitiveType}:${drawMode}:${targetFormat}:${targetCount}`;
         let pipeline = pipelines.get(key);
         if (pipeline) {
             return pipeline;
@@ -514,7 +533,7 @@ export function createWebGPU(getWasmHeapU8) {
             throw new Error(`[WindEngine/WebGPU] Missing render-effect program ${shaderType}.`);
         }
 
-        const layout = effectProgram ? renderEffectBindGroupLayout : standardBindGroupLayout;
+        const layout = effectProgram?.layout || standardBindGroupLayout;
         const vertexModule = effectProgram?.vertexModule || standardShaderModule;
         const fragmentModule = effectProgram?.fragmentModule || standardShaderModule;
         pipeline = device.createRenderPipeline({
@@ -536,7 +555,7 @@ export function createWebGPU(getWasmHeapU8) {
             fragment: {
                 module: fragmentModule,
                 entryPoint: effectProgram?.fragmentEntryPoint || 'fragmentMain',
-                targets: [{ format: targetFormat, blend: blendState(drawMode), writeMask: GPUColorWrite.ALL }],
+                targets: Array.from({ length: targetCount }, () => ({ format: targetFormat, blend: blendState(drawMode), writeMask: GPUColorWrite.ALL })),
             },
             primitive: { topology: primitiveType === PRIMITIVE_LINES ? 'line-list' : 'triangle-list' },
         });
@@ -544,7 +563,31 @@ export function createWebGPU(getWasmHeapU8) {
         return pipeline;
     }
 
-    function getBindGroup(shaderType, textureId) {
+    function getBindGroup(shaderType, textureId, commands, offset, attachments) {
+        if (shaderType > SHADER_STANDARD) {
+            const program = renderEffectPrograms.get(shaderType);
+            let key = shaderType + ':effect';
+            const entries = program.bindings.map(({ binding, type }) => {
+                let resource;
+                if (type === 'buffer') resource = { buffer: uniformBuffer, offset: 0, size: UNIFORM_BINDING_SIZE };
+                else if (type === 'sampler') resource = sampler;
+                else {
+                    if (binding >= 32) throw new Error('WindFX texture binding exceeds the draw command capacity.');
+                    const id = commands.getInt32(offset + 344 + binding * 4, true) || (binding === 0 ? textureId : 0);
+                    const image = id ? textures.get(id) : null;
+                    if (id && (!image || attachments.includes(id))) throw new Error('Invalid WebGPU effect texture ' + id);
+                    key += ':' + id + ':' + (image?.generation || 1);
+                    resource = image?.view || whiteTextureView;
+                }
+                return { binding, resource };
+            });
+            let result = bindGroups.get(key);
+            if (!result) {
+                result = device.createBindGroup({ layout: program.layout, entries });
+                bindGroups.set(key, result);
+            }
+            return result;
+        }
         const entry = textureId === 0 ? null : textures.get(textureId);
         if (textureId !== 0 && !entry) {
             throw new Error(`[WindEngine/WebGPU] Missing texture ${textureId}.`);
@@ -555,16 +598,9 @@ export function createWebGPU(getWasmHeapU8) {
         if (bindGroup) {
             return bindGroup;
         }
-        const renderEffect = shaderType > SHADER_STANDARD;
         bindGroup = device.createBindGroup({
-            layout: renderEffect ? renderEffectBindGroupLayout : standardBindGroupLayout,
-            entries: renderEffect
-                ? [
-                      { binding: 0, resource: entry?.view || whiteTextureView },
-                      { binding: 1, resource: sampler },
-                      { binding: 2, resource: { buffer: uniformBuffer, offset: 0, size: UNIFORM_BINDING_SIZE } },
-                  ]
-                : [
+            layout: standardBindGroupLayout,
+            entries: [
                       { binding: 0, resource: { buffer: uniformBuffer, offset: 0, size: UNIFORM_BINDING_SIZE } },
                       { binding: 1, resource: sampler },
                       { binding: 2, resource: entry?.view || whiteTextureView },
@@ -779,6 +815,7 @@ export function createWebGPU(getWasmHeapU8) {
         let screenView = null;
         let pass = null;
         let currentTargetId = Number.MIN_SAFE_INTEGER;
+        let currentExtras = [];
         let currentTarget = null;
         let appliedBindGroup = null;
         let appliedUniformOffset = -1;
@@ -796,19 +833,29 @@ export function createWebGPU(getWasmHeapU8) {
             if (firstVertex < 0 || drawVertexCount <= 0 || firstVertex + drawVertexCount > vertexCount) {
                 throw new Error(`[WindEngine/WebGPU] Draw command ${index} has an invalid vertex range.`);
             }
-            if (targetId !== currentTargetId) {
+            const extraIds = [];
+            for (let slot = 1; slot < 8; slot++) {
+                const id = commands.getInt32(offset + 312 + slot * 4, true);
+                if (!id) break;
+                extraIds.push(id);
+            }
+            if (targetId !== currentTargetId || extraIds.length !== currentExtras.length || extraIds.some((id,i) => currentExtras[i] !== id)) {
                 pass?.end();
                 if (targetId === 0 && !screenView) {
                     screenView = context.getCurrentTexture().createView();
                 }
                 currentTarget = getTarget(targetId, targetWidth, targetHeight, screenView);
                 pass = encoder.beginRenderPass({
-                    colorAttachments: [{ view: currentTarget.view, loadOp: 'load', storeOp: 'store' }],
+                    colorAttachments: [currentTarget, ...extraIds.map(id => getTarget(id, targetWidth, targetHeight, screenView))].map(t => {
+                        if (t.entry) t.entry.cpuData = null;
+                        return { view: t.view, loadOp: 'load', storeOp: 'store' };
+                    }),
                 });
                 pass.setVertexBuffer(0, vertexBuffer);
                 appliedBindGroup = null;
                 appliedUniformOffset = -1;
                 currentTargetId = targetId;
+                currentExtras = extraIds;
                 if (currentTarget.entry) {
                     currentTarget.entry.cpuData = null;
                 }
@@ -828,11 +875,12 @@ export function createWebGPU(getWasmHeapU8) {
                 continue;
             }
             pass.setScissorRect(scissor.x, scissor.y, scissor.width, scissor.height);
-            pass.setPipeline(getPipeline(shaderType, primitiveType, drawMode, currentTarget.format));
-            const bindGroup = getBindGroup(shaderType, textureId);
+            pass.setPipeline(getPipeline(shaderType, primitiveType, drawMode, currentTarget.format, 1 + extraIds.length));
+            const bindGroup = getBindGroup(shaderType, textureId, commands, offset, [targetId, ...extraIds]);
             const uniformOffset = uniformOffsets[index];
             if (appliedBindGroup !== bindGroup || appliedUniformOffset !== uniformOffset) {
-                pass.setBindGroup(0, bindGroup, uniformOffsets, index, 1);
+                if (shaderType === SHADER_STANDARD || renderEffectPrograms.get(shaderType).hasUniforms) pass.setBindGroup(0, bindGroup, uniformOffsets, index, 1);
+                else pass.setBindGroup(0, bindGroup);
                 appliedBindGroup = bindGroup;
                 appliedUniformOffset = uniformOffset;
             }
@@ -892,21 +940,6 @@ export function createWebGPU(getWasmHeapU8) {
             { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float', viewDimension: '2d' } },
         ];
         standardBindGroupLayout = device.createBindGroupLayout({ entries: layoutEntries });
-        renderEffectBindGroupLayout = device.createBindGroupLayout({
-            entries: [
-                {
-                    binding: 0,
-                    visibility: GPUShaderStage.FRAGMENT,
-                    texture: { sampleType: 'float', viewDimension: '2d' },
-                },
-                { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
-                {
-                    binding: 2,
-                    visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
-                    buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: UNIFORM_BINDING_SIZE },
-                },
-            ],
-        });
         clearVertexBuffer = device.createBuffer({
             size: VERTEX_STRIDE * 6,
             usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -972,10 +1005,10 @@ export function createWebGPU(getWasmHeapU8) {
         clearVertexBuffer = null;
         standardShaderModule = null;
         standardBindGroupLayout = null;
-        renderEffectBindGroupLayout = null;
     }
 
     return {
+        getMaxColorTargets: () => device ? Math.min(device.limits.maxColorAttachments, Math.floor(device.limits.maxColorAttachmentBytesPerSample / 4)) : 1,
         isSupported: () => !!navigator.gpu,
         initialize,
         isTextureFormatSupported,

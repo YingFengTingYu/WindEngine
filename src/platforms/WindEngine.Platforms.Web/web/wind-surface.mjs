@@ -4,6 +4,7 @@ export function createBrowserSurface(getWasmHeapU8) {
     let canvas = null;
     let stage = null;
     let gl = null;
+    let drawBuffersExtension = null;
     let externalRendererActive = false;
     let program = null;
     let vertexBuffer = null;
@@ -71,7 +72,7 @@ export function createBrowserSurface(getWasmHeapU8) {
     let nextRenderEffectProgramId = 1;
     const extensionCache = new Map();
     const WEBGL_VERTEX_STRIDE = 20;
-    const WEBGL_DRAW_COMMAND_SIZE = 312;
+    const WEBGL_DRAW_COMMAND_SIZE = 472;
     const WEBGL_SHADER_STANDARD = 0;
     const WEBGL_PRIMITIVE_TRIANGLES = 0;
     const WEBGL_PRIMITIVE_LINES = 1;
@@ -161,8 +162,8 @@ export function createBrowserSurface(getWasmHeapU8) {
     }
 
     function createRenderEffectProgram(vertexShaderSource, fragmentShaderSource, parameterLayout) {
-        if (!gl || typeof gl.createVertexArray !== 'function') {
-            throw new Error('[WindEngine/WebGL] WindFX source shaders require WebGL 2.');
+        if (!gl) {
+            throw new Error('[WindEngine/WebGL] No active graphics context.');
         }
 
         const prepareSource = (source) => source.replace(/layout\s*\(\s*binding\s*=\s*\d+\s*\)\s*/g, '');
@@ -173,17 +174,16 @@ export function createBrowserSurface(getWasmHeapU8) {
             [1, 'in_TEXCOORD0'],
             [2, 'in_COLOR0'],
         ]);
-        let textureLocation = null;
+        const samplers = new Map();
         const uniformCount = gl.getProgramParameter(effectProgram, gl.ACTIVE_UNIFORMS);
         for (let index = 0; index < uniformCount; index++) {
             const uniform = gl.getActiveUniform(effectProgram, index);
             if (uniform && uniform.type === gl.SAMPLER_2D) {
-                textureLocation = gl.getUniformLocation(effectProgram, uniform.name);
-                break;
+                samplers.set(uniform.name, { location: gl.getUniformLocation(effectProgram, uniform.name), slot: 0 });
             }
         }
 
-        const blockCount = gl.getProgramParameter(effectProgram, gl.ACTIVE_UNIFORM_BLOCKS);
+        const blockCount = gl.uniformBlockBinding ? gl.getProgramParameter(effectProgram, gl.ACTIVE_UNIFORM_BLOCKS) : 0;
         for (let index = 0; index < blockCount; index++) {
             gl.uniformBlockBinding(effectProgram, index, 1);
         }
@@ -195,6 +195,11 @@ export function createBrowserSurface(getWasmHeapU8) {
                 continue;
             }
 
+            if (fields[1] === 'texture') {
+                const sampler = samplers.get(fields[0]);
+                if (sampler) sampler.slot = Number(fields[2]);
+                continue;
+            }
             const location = gl.getUniformLocation(effectProgram, fields[0]);
             const type = Number.parseInt(fields[1], 10);
             const offset = Number.parseInt(fields[2], 10);
@@ -204,7 +209,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         }
 
         const id = nextRenderEffectProgramId++;
-        renderEffectPrograms.set(id, { program: effectProgram, textureLocation, uniforms });
+        renderEffectPrograms.set(id, { program: effectProgram, samplers, uniforms });
         return id;
     }
 
@@ -785,7 +790,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         textures.delete(id);
     }
 
-    function bindWasmTarget(id, width, height) {
+    function bindWasmTarget(id, width, height, attachments) {
         if (id === 0) {
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         } else {
@@ -795,6 +800,20 @@ export function createBrowserSurface(getWasmHeapU8) {
             }
 
             gl.bindFramebuffer(gl.FRAMEBUFFER, ensureFramebuffer(entry));
+            const count = 1 + (attachments?.length || 0);
+            if (count > 1 || entry.colorCount > 1) {
+                const buffers = [gl.COLOR_ATTACHMENT0];
+                for (let slot = 1; slot < Math.max(count, entry.colorCount || 1); slot++) {
+                    const attachment = slot < count ? textures.get(attachments[slot - 1]) : null;
+                    if (slot < count && !attachment) throw new Error('Missing WebGL color attachment.');
+                    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + slot, gl.TEXTURE_2D, attachment?.texture || null, 0);
+                    if (attachment) buffers.push(gl.COLOR_ATTACHMENT0 + slot);
+                }
+                if (gl.drawBuffers) gl.drawBuffers(buffers);
+                else drawBuffersExtension.drawBuffersWEBGL(buffers);
+                if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Incomplete WebGL framebuffer.');
+            }
+            entry.colorCount = count;
         }
 
         gl.viewport(0, 0, width, height);
@@ -1044,7 +1063,13 @@ export function createBrowserSurface(getWasmHeapU8) {
                 throw new Error(`[WindEngine/WebGL] Draw command ${index} has an invalid vertex range.`);
             }
 
-            bindWasmTarget(targetId, targetWidth, targetHeight);
+            let extraTargets;
+            for (let slot = 1; slot < 8; slot++) {
+                const extra = commands.getInt32(offset + 312 + 4 * slot, true);
+                if (!extra) break;
+                (extraTargets ??= []).push(extra);
+            }
+            bindWasmTarget(targetId, targetWidth, targetHeight, extraTargets);
             if (
                 !applyWasmScissor(
                     scissorEnabled,
@@ -1078,10 +1103,16 @@ export function createBrowserSurface(getWasmHeapU8) {
                 }
 
                 configureWasmRenderEffectProgram(effectProgram, commands, offset);
-                gl.bindTexture(gl.TEXTURE_2D, textureEntry?.texture || whiteTexture);
-                if (effectProgram.textureLocation !== null) {
-                    setUniform1i(effectProgram.textureLocation, 0);
+                for (const { location, slot } of effectProgram.samplers.values()) {
+                    const id = commands.getInt32(offset + 344 + 4 * slot, true) || (slot === 0 ? textureId : 0);
+                    if (id && (id === targetId || extraTargets?.includes(id))) throw new Error('Cannot sample a WebGL render attachment.');
+                    const resource = id ? textures.get(id) : null;
+                    if (id && !resource) throw new Error('Missing WebGL effect texture.');
+                    gl.activeTexture(gl.TEXTURE0 + slot);
+                    gl.bindTexture(gl.TEXTURE_2D, resource?.texture || whiteTexture);
+                    setUniform1i(location, slot);
                 }
+                gl.activeTexture(gl.TEXTURE0);
             }
 
             const primitive = primitiveType === WEBGL_PRIMITIVE_LINES ? gl.LINES : gl.TRIANGLES;
@@ -2633,6 +2664,7 @@ export function createBrowserSurface(getWasmHeapU8) {
                 }
 
                 extensionCache.clear();
+                drawBuffersExtension = gl.drawBuffers ? null : gl.getExtension('WEBGL_draw_buffers');
                 program = createProgram();
                 vertexBuffer = gl.createBuffer();
                 renderEffectUniformBuffer = typeof gl.bindBufferBase === 'function' ? gl.createBuffer() : null;
@@ -2690,6 +2722,9 @@ export function createBrowserSurface(getWasmHeapU8) {
         allocateTexture,
         uploadTextureFromWasm,
         getMaxTextureSize: () => gl.getParameter(gl.MAX_TEXTURE_SIZE),
+        getApiVersion: () => gl.drawBuffers ? 200 : 100,
+        getMaxColorTargets: () => gl.drawBuffers ? Math.min(gl.getParameter(gl.MAX_COLOR_ATTACHMENTS), gl.getParameter(gl.MAX_DRAW_BUFFERS)) :
+            drawBuffersExtension ? Math.min(gl.getParameter(drawBuffersExtension.MAX_COLOR_ATTACHMENTS_WEBGL), gl.getParameter(drawBuffersExtension.MAX_DRAW_BUFFERS_WEBGL)) : 1,
         supportsAssetTexture,
         uploadAssetMip,
         readTextureFromWasm,

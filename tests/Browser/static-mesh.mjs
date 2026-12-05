@@ -40,6 +40,31 @@ export async function probeStaticMesh(backend) {
         }
         const clear = gpu ? api.clear : api.clearWebGL;
         const results = {};
+        if (renderer.maxInstances > 1) {
+            clear(target,w,h,0,0,w,h,0,0,0,1);
+            renderer.clearMeshDepth(target,w,h,1);
+            floats.set([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,.5,1, 1,0,0,1, 0,0,1,1, 0,0,0,0],256/4);
+            for (let i=0;i<2;i++) floats.set([.35,0,0,0, 0,.8,0,0, 0,0,1,0, i-.5,0,0,1],512/4+i*16);
+            renderer.drawInstances(mesh,target,w,h,0,256,512,2);
+            await center();
+            for (const x of [8,16,24])
+                check(heap[read+4*(16*w+x)] === (x===16 ? 0 : 255),'instance coverage '+x);
+            results.instances = 2;
+        }
+        clear(target,w,h,0,0,w,h,0,0,0,1);
+        renderer.clearMeshDepth(target,w,h,1);
+        draw(.2,0,[1,0,0,.5],-1);
+        draw(.8,0,[0,1,0,.5],-1);
+        results.transparent = await center();
+        check(Math.abs(results.transparent[0]-64)<=1 && Math.abs(results.transparent[1]-128)<=1 &&
+            results.transparent[2]===0 && results.transparent[3]===255,'transparent color/depth: '+results.transparent);
+        heap.set([128,0,0,128],336);
+        check(api.uploadAssetMip(17,'rgba8888',0,1,1,1,336,4), 'premultiplied asset upload');
+        clear(target,w,h,0,0,w,h,0,0,0,1);
+        renderer.clearMeshDepth(target,w,h,1);
+        draw(.5,17,[1,1,1,1],-1);
+        results.translucentTexture = await center();
+        check(results.translucentTexture.join() === '128,0,0,255', 'premultiplied source: '+results.translucentTexture);
         for (const reverse of [false,true]) {
             clear(target,w,h,0,0,w,h,0,0,0,1);
             renderer.clearMeshDepth(target,w,h,1);
@@ -80,6 +105,12 @@ export async function probeStaticMesh(backend) {
         results.hud=await center();
         check(results.hud.join()==='255,255,255,255','2D HUD overlay: '+results.hud);
         // A shared dynamic mesh can change twice in the same frame. Each draw must keep its vertices.
+        clear(target,w,h,0,0,w,h,0,0,0,1);
+        renderer.clearMeshDepth(target,w,h,1);
+        // Prepared RGB is added after texturing. The normal slot in this fixture carries blue.
+        draw(.4, image, [0,0,0,-2]);
+        results.vertexFog = await center();
+        check(results.vertexFog.join()==='0,0,255,255','fog over textured geometry: '+results.vertexFog);
         const dynamic = renderer.createMesh(0,3,192,3,true);
         clear(target,w,h,0,0,w,h,0,0,0,1);
         renderer.clearMeshDepth(target,w,h,1);

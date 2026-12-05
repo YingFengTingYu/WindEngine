@@ -5,6 +5,20 @@ namespace WindEngine;
 public sealed partial class WebGPUGraphicsDriver : IDynamicMeshDevice, ISkinnedMeshDevice
 {
     private readonly BrowserMeshStore meshStore;
+    private int? maxInstances;
+    public int MaxInstancesPerDraw => maxInstances ??= Math.Max(1, host.GetMaxMeshInstances());
+    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        while (!worlds.IsEmpty)
+        {
+            int count = Math.Min(worlds.Length, MaxInstancesPerDraw);
+            if (count == 1) DrawMesh(mesh, worlds[0] * viewProjection, texture, tint, alphaCutoff);
+            else DrawMeshCore(mesh, worlds[..count], false, viewProjection, texture, tint, alphaCutoff, true);
+            worlds = worlds[count..];
+        }
+    }
+
     private int? maxSkinJoints;
     public int MaxSkinJoints => maxSkinJoints ??= host.GetMaxSkinJoints();
 
@@ -50,10 +64,10 @@ public sealed partial class WebGPUGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         => DrawMeshCore(mesh, palette, true, worldViewProjection, texture, tint, alphaCutoff);
 
     private unsafe void DrawMeshCore(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, bool skinned,
-        in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff)
+        in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff, bool instanced = false)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
-        if (!(alphaCutoff >= 0 && alphaCutoff <= 1)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
+        if (!MeshMaterial3D.IsValidThreshold(alphaCutoff)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
         int id = skinned ? meshStore.GetSkinnedId(mesh, palette) : meshStore.GetId(mesh);
         var target = ResolveTarget(renderDevice.GetCurrentContext(), true);
         var constants = new BrowserMeshConstants(worldViewProjection, tint, alphaCutoff);
@@ -65,11 +79,16 @@ public sealed partial class WebGPUGraphicsDriver : IDynamicMeshDevice, ISkinnedM
                 || !TryResolveTextureSource(texture, out var source))
                 throw new ArgumentException("Texture belongs to a different graphics device.", nameof(texture));
             imageId = source.TextureId;
-            if (target.Id == imageId) throw new ArgumentException("Cannot sample the active render target.", nameof(texture));
+            if (renderDevice.GetCurrentContext().ContainsTarget(texture)) throw new ArgumentException("Cannot sample the active render target.", nameof(texture));
             constants.SetRegion(source.Width, source.Height, source.OffsetX, source.OffsetY, source.SourceWidth, source.SourceHeight, source.FlipY);
         }
         SubmitPendingDraws();
-        if (skinned)
+        if (instanced)
+        {
+            fixed (Matrix4x4* transforms = palette)
+                host.DrawMeshInstances(id, target.Id, target.Width, target.Height, imageId, (nint)(&constants), (nint)transforms, palette.Length);
+        }
+        else if (skinned)
         {
             fixed (Matrix4x4* joints = palette)
                 host.DrawSkinnedMesh(id, target.Id, target.Width, target.Height, imageId, (nint)(&constants), (nint)joints, palette.Length);

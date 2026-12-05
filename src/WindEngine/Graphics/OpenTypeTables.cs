@@ -71,6 +71,64 @@ internal sealed class OpenTypeTables
     internal IEnumerable<KeyValuePair<uint, FontTable>> Records => tables;
     public FontTable this[string tag] => tables.GetValueOrDefault(Tag(tag));
     internal static uint Tag(string tag) => ((uint)tag[0] << 24) | ((uint)tag[1] << 16) | ((uint)tag[2] << 8) | tag[3];
+    internal int VariationGlyph(int scalar, int selector)
+    {
+        var cmap = this["cmap"];
+        if (cmap.Empty) return 0;
+        for (int i = 0; i < cmap.U16(2); i++)
+        {
+            var sub = cmap.Slice(cmap.U32(8 + i * 8));
+            if (sub.U16(0) != 14) continue;
+            int UInt24(FontTable t, int at) => (t.U8(at) << 16) | t.U16(at + 1);
+            for (int k = 0; k < sub.U32(6); k++)
+            {
+                int record = 10 + k * 11;
+                if (UInt24(sub, record) != selector) continue;
+                int offset = sub.U32(record + 7);
+                if (offset == 0) return 0;
+                var mapping = sub.Slice(offset);
+                int low = 0, high = mapping.U32(0);
+                while (low < high)
+                {
+                    int mid = (low + high) / 2, at = 4 + 5 * mid, code = UInt24(mapping, at);
+                    if (code < scalar) low = mid + 1;
+                    else if (code > scalar) high = mid;
+                    else return mapping.U16(at + 3);
+                }
+                return 0;
+            }
+        }
+        return 0;
+    }
+    internal IEnumerable<(int Glyph, Color? Color)> ColorLayers(int glyph)
+    {
+        var colr = this["COLR"];
+        var cpal = this["CPAL"];
+        if (colr.Empty || cpal.Empty) yield break;
+        int low = 0, high = colr.U16(2), baseOffset = colr.U32(4);
+        while (low < high)
+        {
+            int mid = (low + high) / 2;
+            if (colr.U16(baseOffset + 6 * mid) < glyph) low = mid + 1;
+            else high = mid;
+        }
+        if (low >= colr.U16(2) || colr.U16(baseOffset + 6 * low) != glyph) yield break;
+        int first = colr.U16(baseOffset + 6 * low + 2), count = colr.U16(baseOffset + 6 * low + 4);
+        int records = colr.U32(8), palette = cpal.U16(12);
+        if (first + count > colr.U16(12)) throw new InvalidDataException("Invalid COLR layer range.");
+        for (int i = first; i < first + count; i++)
+        {
+            int index = colr.U16(records + 4 * i + 2);
+            Color? color = null;
+            if (index != 65535)
+            {
+                if (index >= cpal.U16(2) || palette + index >= cpal.U16(6)) throw new InvalidDataException("Invalid CPAL entry.");
+                int at = cpal.U32(8) + (palette + index) * 4;
+                color = new Color(cpal.U8(at + 2), cpal.U8(at + 1), cpal.U8(at), cpal.U8(at + 3));
+            }
+            yield return (colr.U16(records + 4 * i), color);
+        }
+    }
     internal int Advance(int glyph, bool vertical = false)
     {
         FontTable header = this[vertical ? "vhea" : "hhea"], metrics = this[vertical ? "vmtx" : "hmtx"];

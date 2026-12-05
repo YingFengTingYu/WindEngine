@@ -460,11 +460,11 @@ namespace WindEngine
                     DrawGlyphRun(g, positions, originX, originY, new Color(255, 255, 255, tint.Alpha), clip, matrix, radius, smoothing, false, inset);
                 }
 
-                DrawGlyphRun(g, positions, originX, originY, tint, clip, matrix, radius, smoothing, this.legacy && radius > 0, 0f);
+                DrawGlyphRun(g, positions, originX, originY, tint, clip, matrix, radius, smoothing, this.legacy && radius > 0, 0f, i == layoutLayer);
             }
         }
 
-        private void DrawGlyphRun(Graphics g, ReadOnlySpan<StbGlyphPosition> positions, float originX, float originY, Color tint, FRect clip, Transform2D? matrix, int radius, bool smoothing, bool blackOutline, float inset)
+        private void DrawGlyphRun(Graphics g, ReadOnlySpan<StbGlyphPosition> positions, float originX, float originY, Color tint, FRect clip, Transform2D? matrix, int radius, bool smoothing, bool blackOutline, float inset, bool usePalette = false)
         {
             foreach (StbGlyphPosition position in positions)
             {
@@ -479,7 +479,9 @@ namespace WindEngine
                 float gy = originY + (position.Y + glyph.Y / StbFontData.Resolution) * this.ScaleY;
                 float width = glyph.Source.Width / StbFontData.Resolution * this.ScaleX;
                 float height = glyph.Source.Height / StbFontData.Resolution * this.ScaleY;
-                DrawGlyph(g, glyph, gx, gy, width, height, tint, clip, matrix, smoothing);
+                Color color = usePalette && position.PaletteColor is { } palette
+                    ? new Color(palette.Red, palette.Green, palette.Blue, palette.Alpha * tint.Alpha / 255) : tint;
+                DrawGlyph(g, glyph, gx, gy, width, height, color, clip, matrix, smoothing);
             }
         }
 

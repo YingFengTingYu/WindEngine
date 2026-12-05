@@ -4,7 +4,7 @@ using System.Text;
 
 namespace WindEngine
 {
-    internal readonly record struct StbGlyphPosition(int GlyphIndex, float X, float Y);
+    internal readonly record struct StbGlyphPosition(int GlyphIndex, float X, float Y, Color? PaletteColor = null);
     internal readonly record struct StbTextLayout(StbGlyphPosition[] Glyphs, int Count, float Width, TextCell[] Cells);
     // 相同字体源、字号和字距共用排版；颜色、偏移、粗细不改变排版缓存。
     internal sealed partial class StbFontRun

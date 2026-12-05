@@ -38,6 +38,12 @@
             "group": "engine_fonts",
             "type": "wind.font",
             "source": "fonts/NotoSansDevanagari-Regular.ttf"
+        },
+        {
+            "id": "Twemoji",
+            "group": "engine_fonts",
+            "type": "wind.font",
+            "source": "fonts/TwemojiMozilla.ttf"
         }
     ]
 }

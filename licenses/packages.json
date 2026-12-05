@@ -523,6 +523,13 @@
                 "sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
                 "source": "https://www.unicode.org/license.txt"
             }
+        ],
+        "Twemoji": [
+            {
+                "file": "licenses/components/Twemoji/LICENSE.md",
+                "sha256": "64419edc28e9163204c3be73f835a8dfc34cd6c9b8f7d067bb685f119f839a99",
+                "source": "provenance/twemoji-font.json"
+            }
         ]
     },
     "packages": {
@@ -561,7 +568,8 @@
                 "ZstdSharp",
                 "Zstandard",
                 "TextureCompressor",
-                "Unicode"
+                "Unicode",
+                "Twemoji"
             ]
         },
         "WindEngine.Platforms.Windows": {

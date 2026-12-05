@@ -9,6 +9,7 @@ WriteRanges("DerivedJoiningType", "U R L D C T");
 WritePairs("BidiMirroring", false);
 WritePairs("BidiBrackets", true);
 WriteRanges("VerticalOrientation", "R U Tr Tu");
+WriteRanges("emoji-data", "No Emoji_Presentation", "Emoji_Presentation");
 
 List<string[]> Records(string name, bool defaults)
 {
@@ -25,12 +26,13 @@ List<string[]> Records(string name, bool defaults)
 }
 int Hex(string value) => int.Parse(value, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
 
-void WriteRanges(string name, string values)
+void WriteRanges(string name, string values, string propertyFilter = null)
 {
     var names = values.Split(' ');
     var table = new byte[0x110000];
     foreach (var row in Records(name, true).Concat(Records(name, false)))
     {
+        if (propertyFilter != null && row[1] != propertyFilter) continue;
         string property = row[1] switch {
             "Left_To_Right" => "L", "Right_To_Left" => "R", "Arabic_Letter" => "AL", "European_Terminator" => "ET",
             "Non_Joining" => "U", "Rotated" => "R", _ => row[1]

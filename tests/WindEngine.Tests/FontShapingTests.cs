@@ -10,6 +10,31 @@ internal static class FontShapingTests
             family.GetResourceIds().Count() != 5 || family.Font != null) throw new Exception("Font family resolution.");
     }
 
+    public static void Emoji()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var font = app.Fonts.Create(36);
+        using var surface = (MemoryImage)driver.CreateImage(150, 70);
+        var g = surface.GetGraphics(app.Render);
+        g.SetFont(font);
+        foreach (var sequence in new[] { "😀", "👩‍👩‍👧‍👦", "👩‍💻", "🇨🇳", "👍🏽", "1️⃣" })
+        {
+            g.Clear(Color.Transparent);
+            g.SetColor(Color.White);
+            g.DrawString(sequence, 5, 48);
+            int colors = surface.Bits.Where(c => ((c >> 16) & 255) != ((c >> 8) & 255)).Distinct().Count();
+            if (colors < 2 || font.GetTextHitMap(sequence).Cells.Count != 1 ||
+                Math.Abs(font.MeasureTextWidth(sequence) - font.MeasureTextWidth("😀")) > 1)
+                throw new Exception($"Incomplete color sequence {sequence}, colors={colors}, width={font.MeasureTextWidth(sequence)}.");
+        }
+        g.Clear(Color.Transparent);
+        g.DrawString("♥︎", 5, 48);
+        if (surface.Bits.Any(c => ((c >> 16) & 255) != ((c >> 8) & 255)))
+            throw new Exception("Text presentation selector must preserve monochrome glyphs.");
+        g.PrepareForReuse();
+    }
+
     public static void Variations()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

@@ -9,6 +9,7 @@ namespace @WindEngine
         public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansArabic { get; }
         public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansHebrew { get; }
         public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansDevanagari { get; }
+        public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @Twemoji { get; }
 
         public @EngineResources(global::WindEngine.ResourceManager resources)
         {
@@ -18,6 +19,7 @@ namespace @WindEngine
             this.@NotoSansArabic = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansArabic"));
             this.@NotoSansHebrew = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansHebrew"));
             this.@NotoSansDevanagari = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansDevanagari"));
+            this.@Twemoji = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "Twemoji"));
         }
     }
 }

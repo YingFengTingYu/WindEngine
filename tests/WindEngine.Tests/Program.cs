@@ -3,6 +3,7 @@ using WindEngine;
 using WindEngine.Build;
 
 int passed = 0;
+Run("Color emoji sequences and text presentation", FontShapingTests.Emoji);
 Run("TrueType variations change real outlines and advances", FontShapingTests.Variations);
 Run("Static font family matching", FontShapingTests.Family);
 Run("Contextual shaping, script fallback and visual editing", FontShapingTests.Shape);

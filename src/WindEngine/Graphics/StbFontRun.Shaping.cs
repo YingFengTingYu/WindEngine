@@ -40,12 +40,20 @@ internal sealed partial class StbFontRun
 
     private int FaceFor(ReadOnlySpan<char> cluster)
     {
-        for (int f = 0; f < faces.Length; f++)
+        int firstScalar = Font.DecodeRune(cluster, out _).Value;
+        bool color = !cluster.Contains('\ufe0e') && (UnicodeTextData.EmojiPresentation(firstScalar)
+            || cluster.Contains('\ufe0f') || cluster.Contains('\u20e3'));
+        for (int pass = color ? 0 : 1; pass < 2; pass++)
         {
-            bool covers = true;
-            foreach (var rune in cluster.EnumerateRunes())
-                if (!DefaultIgnorable(rune.Value) && faces[f].FindGlyph(rune.Value) == 0) { covers = false; break; }
-            if (covers) return f;
+            for (int f = 0; f < faces.Length; f++)
+            {
+                bool colorFace = !faces[f].Tables["COLR"].Empty;
+                if (pass == 0 && !colorFace || cluster.Contains('\ufe0e') && colorFace) continue;
+                bool covers = true;
+                foreach (var rune in cluster.EnumerateRunes())
+                    if (!DefaultIgnorable(rune.Value) && faces[f].FindGlyph(rune.Value) == 0) { covers = false; break; }
+                if (covers) return f;
+            }
         }
         var first = Font.DecodeRune(cluster, out _);
         var chosen = data.GetMetrics(GetGlyph(first)).Face;
@@ -86,6 +94,12 @@ internal sealed partial class StbFontRun
                     level = segments.Count > 0 ? segments[^1].Level : bidi.BaseLevel;
                 }
                 if (UnicodeTextData.Direction(rune.Value) is BidiClass.LRI or BidiClass.RLI or BidiClass.FSI or BidiClass.PDI) continue;
+                if (rune.Value is >= 0xfe00 and <= 0xfe0f or >= 0xe0100 and <= 0xe01ef && segments.Count > 0)
+                {
+                    var previous = segments[^1].Glyphs[^1];
+                    int variant = faces[face].Tables.VariationGlyph(previous.Scalar, rune.Value);
+                    if (variant != 0) { previous.Id = variant; continue; }
+                }
                 int mapped = (level & 1) == 0 ? rune.Value : UnicodeTextData.Mirror(rune.Value);
                 int id = faces[face].FindGlyph(mapped);
                 if (id == 0 && !DefaultIgnorable(rune.Value))
@@ -145,8 +159,12 @@ internal sealed partial class StbFontRun
                 var root = glyph;
                 float x = root.X, dy = root.Y;
                 while (root.AttachedTo != null) { root = root.AttachedTo; x += root.X; dy += root.Y; }
-                int metric = data.GetMetricIndex(face, glyph.Id, pixels);
-                output.Add(new(metric, origins[root] + x * scale, y - dy * scale));
+                float gx = origins[root] + x * scale, gy = y - dy * scale;
+                int before = output.Count;
+                if (!tables["COLR"].Empty)
+                    foreach (var layer in tables.ColorLayers(glyph.Id))
+                        output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels), gx, gy, layer.Color));
+                if (before == output.Count) output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels), gx, gy));
             }
             foreach (var (range, extent) in extents)
             {

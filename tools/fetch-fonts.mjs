@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 const root = path.resolve(import.meta.dirname, '..');
-const records = JSON.parse(fs.readFileSync(path.join(root, 'provenance/noto-fonts.json'), 'utf8'));
+const records = ['noto-fonts.json', 'twemoji-font.json'].flatMap((file) =>
+    JSON.parse(fs.readFileSync(path.join(root, 'provenance', file), 'utf8'))
+);
 const hash = (data) => crypto.createHash('sha256').update(data).digest('hex');
 await Promise.all(
     records.map(async (record) => {

@@ -174,6 +174,19 @@ namespace WindEngine.DirectX11
             return hresult;
         }
 
+        public static int CreateReadOnlyDepth(this ComPtr<ID3D11Device> device, out ComPtr<ID3D11DepthStencilState> state)
+        {
+            StencilFace keep = new() { Fail = 1, DepthFail = 1, Pass = 1, Function = 8 };
+            DepthStencilDescription desc = new() { DepthEnable = 1, DepthFunction = 2, StencilReadMask = 255, StencilWriteMask = 255, Front = keep, Back = keep };
+            ID3D11DepthStencilState* result = null;
+            int hr = ((delegate* unmanaged[Stdcall]<ID3D11Device*, DepthStencilDescription*, ID3D11DepthStencilState**, int>)GetVTable(device)[21])(device.Handle, &desc, &result);
+            state = new() { Handle = result };
+            return hr;
+        }
+
+        public static void SetDepthState(this ComPtr<ID3D11DeviceContext> context, ComPtr<ID3D11DepthStencilState> state)
+            => ((delegate* unmanaged[Stdcall]<ID3D11DeviceContext*, ID3D11DepthStencilState*, uint, void>)GetVTable(context)[36])(context.Handle, state.Handle, 0);
+
         public static int CreateBlendState(this ComPtr<ID3D11Device> device, ref BlendDesc description, ref ComPtr<ID3D11BlendState> blendState)
         {
             ID3D11BlendState* result = null;
@@ -258,6 +271,11 @@ namespace WindEngine.DirectX11
         public static void VSSetShader(this ComPtr<ID3D11DeviceContext> context, ID3D11VertexShader* shader, ID3D11ClassInstance** classInstances, uint classInstanceCount)
         {
             ((delegate* unmanaged[Stdcall]<ID3D11DeviceContext*, ID3D11VertexShader*, ID3D11ClassInstance**, uint, void>)GetVTable(context)[11])(context.Handle, shader, classInstances, classInstanceCount);
+        }
+
+        public static void DrawIndexedInstanced(this ComPtr<ID3D11DeviceContext> context, uint indices, uint instances)
+        {
+            ((delegate* unmanaged[Stdcall]<ID3D11DeviceContext*, uint, uint, uint, int, uint, void>)GetVTable(context)[20])(context.Handle, indices, instances, 0, 0, 0);
         }
 
         public static void DrawIndexed(this ComPtr<ID3D11DeviceContext> context, uint indexCount, uint startIndex, int baseVertex)

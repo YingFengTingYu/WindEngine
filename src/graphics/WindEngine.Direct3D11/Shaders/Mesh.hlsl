@@ -14,6 +14,7 @@ struct VertexInput
     float3 Position : POSITION;
     float2 TexCoord : TEXCOORD0;
     float4 Color : COLOR0;
+    float3 Additive : NORMAL;
 };
 
 struct PixelInput
@@ -21,6 +22,7 @@ struct PixelInput
     float4 Position : SV_Position;
     float2 TexCoord : TEXCOORD0;
     float4 Color : COLOR0;
+    float3 Emission : TEXCOORD2;
 };
 
 PixelInput VSMain(VertexInput input)
@@ -28,7 +30,9 @@ PixelInput VSMain(VertexInput input)
     PixelInput output;
     output.Position = mul(float4(input.Position, 1.0), WorldViewProjection);
     output.TexCoord = input.TexCoord;
-    output.Color = input.Color * Tint;
+    bool prepared = Tint.a <= -1.0;
+    output.Color = input.Color * float4(Tint.rgb, prepared ? -1.0 - Tint.a : Tint.a);
+    output.Emission = prepared ? input.Additive : float3(0, 0, 0);
     return output;
 }
 
@@ -47,13 +51,19 @@ float4 PSMain(PixelInput input) : SV_Target
     }
     float4 color = texel * input.Color;
     if (color.a < Sampling.x) discard;
-    return float4(color.rgb, 1.0);
+    return Sampling.x < 0 ? float4(color.rgb * input.Color.a + input.Emission * color.a, color.a) : float4(color.rgb + input.Emission, 1);
 }
 
 cbuffer MeshPalette : register(b1)
 {
     row_major float4x4 Joints[256];
 };
+
+PixelInput VSInstanced(VertexInput input, uint instance : SV_InstanceID)
+{
+    input.Position = mul(float4(input.Position, 1.0), Joints[instance]).xyz;
+    return VSMain(input);
+}
 
 PixelInput VSSkinned(VertexInput input, uint4 joints : BLENDINDICES, float4 weights : BLENDWEIGHT)
 {

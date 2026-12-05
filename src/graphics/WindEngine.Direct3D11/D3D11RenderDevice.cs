@@ -14,11 +14,20 @@ namespace WindEngine
 
         public override bool SupportsRenderEffects => this.driver.SupportsRenderEffects;
         public override string RenderEffectBackend => "d3d11";
-        public override uint RenderEffectApiVersion => 1100;
+        public override uint RenderEffectApiVersion => driver.EffectFeatureVersion;
 
         protected override int ScoreRenderEffectShader(WindFxShader shader, WindFxShaderStage stage)
         {
-            return base.ScoreRenderEffectShader(shader, stage);
+            int score = base.ScoreRenderEffectShader(shader, stage);
+            if (score < 0) return score;
+            uint feature = shader.Profile switch
+            {
+                "sm_4_0" or "vs_4_0" or "ps_4_0" => 1000,
+                "sm_4_1" or "vs_4_1" or "ps_4_1" => 1010,
+                "sm_5_0" or "vs_5_0" or "ps_5_0" => 1100,
+                _ => 0
+            };
+            return feature <= RenderEffectApiVersion ? score + (int)feature : -1;
         }
 
         protected override void OnRenderEffectStateChanged(RenderEffectPass pass, RenderEffectParameterSnapshot parameters, HRenderContext context)

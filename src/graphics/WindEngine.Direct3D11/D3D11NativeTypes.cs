@@ -374,6 +374,22 @@ namespace WindEngine.DirectX11
     {
     }
 
+    internal struct ID3D11DepthStencilState { }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct DepthStencilDescription
+    {
+        public int DepthEnable, DepthWriteMask, DepthFunction, StencilEnable;
+        public byte StencilReadMask, StencilWriteMask;
+        public StencilFace Front, Back;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct StencilFace
+    {
+        public int Fail, DepthFail, Pass, Function;
+    }
+
     internal struct ID3D11DepthStencilView
     {
     }

@@ -19,12 +19,25 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
     private ComPtr<ID3D11Buffer> meshConstants;
     private MeshConstants lastMeshConstants;
     private bool meshConstantsValid;
+    private ComPtr<ID3D11DepthStencilState> readOnlyDepth;
     private ComPtr<ID3D11SamplerState> meshSampler;
     private ComPtr<ID3D11DepthStencilView> screenDepthView;
     private nuint appliedDepthView;
 
     // Matches the 16 KiB MeshPalette cbuffer in Mesh.hlsl.
     public int MaxSkinJoints => 256;
+    public int MaxInstancesPerDraw => 256;
+    private ComPtr<ID3D11VertexShader> instanceShader;
+
+    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
+    {
+        while (!worlds.IsEmpty)
+        {
+            int count = Math.Min(MaxInstancesPerDraw, worlds.Length);
+            DrawMeshCore(mesh, default, viewProjection, texture, tint, alphaCutoff, worlds[..count]);
+            worlds = worlds[count..];
+        }
+    }
 
     public IStaticMesh CreateSkinnedMesh(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices,
         ReadOnlySpan<MeshSkinWeights> weights, int jointCount)
@@ -112,14 +125,14 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
     }
 
     private void DrawMeshCore(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette,
-        in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff)
+        in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff, ReadOnlySpan<Matrix4x4> instances = default)
     {
         CheckMeshThread();
         if (mesh is not NativeMesh geometry || geometry.Owner != this)
             throw new ArgumentException("Mesh belongs to a different graphics device.", nameof(mesh));
         ObjectDisposedException.ThrowIf(!HasHandle(geometry.Vertices), mesh);
         MeshSkinWeights.ValidatePalette(palette, geometry.JointCount);
-        if (!(alphaCutoff >= 0f && alphaCutoff <= 1f))
+        if (!MeshMaterial3D.IsValidThreshold(alphaCutoff))
             throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
 
         Flush();
@@ -133,7 +146,10 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
             throw new ArgumentException("Cannot sample the active render target.", nameof(texture));
         BindRenderTarget(GetDepthView());
         BindMesh(geometry);
-        ApplyBlendState(replaceBlendState);
+        bool blended = alphaCutoff == MeshMaterial3D.Blended;
+        if (blended && !HasHandle(readOnlyDepth)) Check(device.CreateReadOnlyDepth(out readOnlyDepth));
+        deviceContext.SetDepthState(blended ? readOnlyDepth : default);
+        ApplyBlendState(blended ? blendState : replaceBlendState);
         ApplyScissor(false, default);
         ApplyShaderResource(source.ShaderView);
 
@@ -160,6 +176,19 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
             lastMeshConstants = constants;
             meshConstantsValid = true;
         }
+        if (!instances.IsEmpty)
+        {
+            EnsureSkinnedPipeline();
+            if (!HasHandle(instanceShader))
+            {
+                byte[] code = D3D11MeshShaderBytecode.InstancedVertexShader;
+                fixed (byte* data = code) Check(device.CreateVertexShader(data, (nuint)code.Length, default, ref instanceShader));
+            }
+            deviceContext.VSSetShader(instanceShader.Handle, null, 0);
+            appliedVertexShader = (nuint)instanceShader.Handle;
+            deviceContext.VSSetConstantBuffers(1, 1, ref skinPalette);
+            palette = instances;
+        }
         if (!palette.IsEmpty)
         {
             // Discard preserves the pose used by any earlier draw of this shared mesh.
@@ -168,7 +197,12 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
             palette.CopyTo(new Span<Matrix4x4>(mapped.PData, palette.Length));
             deviceContext.Unmap(skinPalette, 0);
         }
-        deviceContext.DrawIndexed(geometry.IndexCount, 0, 0);
+        if (instances.IsEmpty) deviceContext.DrawIndexed(geometry.IndexCount, 0, 0);
+        else
+        {
+            deviceContext.DrawIndexedInstanced(geometry.IndexCount, (uint)instances.Length);
+            boundMesh = null;
+        }
     }
 
     private void BindMesh(NativeMesh mesh)
@@ -244,17 +278,18 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
         var ps = D3D11MeshShaderBytecode.MeshPixelShader;
         try
         {
-            fixed (byte* vertex = vs, pixel = ps, position = "POSITION\0"u8, uv = "TEXCOORD\0"u8, color = "COLOR\0"u8)
+            fixed (byte* vertex = vs, pixel = ps, position = "POSITION\0"u8, uv = "TEXCOORD\0"u8, normal = "NORMAL\0"u8, color = "COLOR\0"u8)
             {
                 Check(device.CreateVertexShader(vertex, (nuint)vs.Length, default, ref meshVertexShader));
                 Check(device.CreatePixelShader(pixel, (nuint)ps.Length, default, ref meshPixelShader));
-                InputElementDesc* elements = stackalloc InputElementDesc[3]
+                InputElementDesc* elements = stackalloc InputElementDesc[4]
                 {
                     new(position, 0, DxgiFormat.FormatR32G32B32Float, 0, 0, InputClassification.PerVertexData, 0),
+                    new(normal, 0, DxgiFormat.FormatR32G32B32Float, 0, 12, InputClassification.PerVertexData, 0),
                     new(uv, 0, DxgiFormat.FormatR32G32Float, 0, 24, InputClassification.PerVertexData, 0),
                     new(color, 0, DxgiFormat.FormatR32G32B32A32Float, 0, 32, InputClassification.PerVertexData, 0)
                 };
-                Check(device.CreateInputLayout(elements, 3, vertex, (nuint)vs.Length, ref meshInputLayout));
+                Check(device.CreateInputLayout(elements, 4, vertex, (nuint)vs.Length, ref meshInputLayout));
             }
             SamplerDesc sampler = new()
             {
@@ -282,19 +317,20 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
         var vs = D3D11MeshShaderBytecode.SkinnedVertexShader;
         try
         {
-            fixed (byte* vertex = vs, position = "POSITION\0"u8, uv = "TEXCOORD\0"u8, color = "COLOR\0"u8,
+            fixed (byte* vertex = vs, position = "POSITION\0"u8, uv = "TEXCOORD\0"u8, normal = "NORMAL\0"u8, color = "COLOR\0"u8,
                 joints = "BLENDINDICES\0"u8, weights = "BLENDWEIGHT\0"u8)
             {
                 Check(device.CreateVertexShader(vertex, (nuint)vs.Length, default, ref skinnedVertexShader));
-                InputElementDesc* elements = stackalloc InputElementDesc[5]
+                InputElementDesc* elements = stackalloc InputElementDesc[6]
                 {
                     new(position, 0, DxgiFormat.FormatR32G32B32Float, 0, 0, InputClassification.PerVertexData, 0),
+                    new(normal, 0, DxgiFormat.FormatR32G32B32Float, 0, 12, InputClassification.PerVertexData, 0),
                     new(uv, 0, DxgiFormat.FormatR32G32Float, 0, 24, InputClassification.PerVertexData, 0),
                     new(color, 0, DxgiFormat.FormatR32G32B32A32Float, 0, 32, InputClassification.PerVertexData, 0),
                     new(joints, 0, DxgiFormat.FormatR16G16B16A16Uint, 0, 48, InputClassification.PerVertexData, 0),
                     new(weights, 0, DxgiFormat.FormatR32G32B32A32Float, 0, 56, InputClassification.PerVertexData, 0)
                 };
-                Check(device.CreateInputLayout(elements, 5, vertex, (nuint)vs.Length, ref skinnedInputLayout));
+                Check(device.CreateInputLayout(elements, 6, vertex, (nuint)vs.Length, ref skinnedInputLayout));
             }
             CreateDynamicBuffer((uint)(sizeof(Matrix4x4) * MaxSkinJoints), BindFlag.ConstantBuffer, out skinPalette);
         }
@@ -355,6 +391,10 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
     private void ReleaseMeshPipeline()
     {
         ReleaseSkinnedPipeline();
+        DisposeIfSet(readOnlyDepth);
+        readOnlyDepth = default;
+        DisposeIfSet(instanceShader);
+        instanceShader = default;
         meshConstantsValid = false;
         DisposeIfSet(meshConstants);
         DisposeIfSet(meshSampler);

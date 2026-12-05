@@ -136,6 +136,14 @@ namespace WindEngine
         public int ViewportWidth => GetCurrentTargetWidth();
         public int ViewportHeight => GetCurrentTargetHeight();
         public bool SupportsRenderEffects => HasHandle(this.batchPixelShader);
+        public int MaxColorTargets => 8;
+        private Image[] effectTextures = [];
+        internal uint EffectFeatureVersion => selectedFeatureLevel switch
+        {
+            D3DFeatureLevel.Level110 => 1100,
+            D3DFeatureLevel.Level101 => 1010,
+            _ => 1000
+        };
         public string SelectedFeatureLevel => FormatFeatureLevel(this.selectedFeatureLevel);
         public bool SupportsBc7Textures => this.supportsBc7Textures;
         private bool IsScreenTarget => this.currentContext.IsScreen;
@@ -485,6 +493,7 @@ namespace WindEngine
             {
                 Flush();
                 this.currentContext = context;
+                this.appliedRenderTargetValid = false;
             }
             this.currentTransform = GetCurrentTransform();
             this.currentTransformStackVersion = Context.TransformStackVersion;
@@ -689,6 +698,7 @@ namespace WindEngine
         {
             Flush();
             this.activeRenderEffectPass = pass;
+            this.effectTextures = pass?.TextureSlots ?? [];
             this.activeRenderEffectParameters = parameters;
             this.activeRenderEffectContext = context;
             this.activeRenderEffectVertexShader = default;
@@ -751,6 +761,7 @@ namespace WindEngine
                 this.currentTexture = null;
             }
 
+            if (!disposed && currentContext.ContainsNativeTarget(texture)) RenderDevice.SetCurrentContext(HRenderContext.Screen);
             if (this.appliedShaderResourceValid && this.appliedShaderResource == (nuint)texture.ShaderView.Handle)
             {
                 UnbindShaderResource();
@@ -1291,6 +1302,25 @@ namespace WindEngine
             }
 
             D3D11Texture texture = this.currentTexture ?? GetWhitePixelImage().Texture;
+            if (currentContext.ContainsNativeTarget(texture)) throw new InvalidOperationException("Cannot sample an active render attachment.");
+            Image[] slots = renderEffectActive ? this.effectTextures : [];
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i] == null) continue;
+                if (this.currentContext.ContainsTarget(slots[i])) throw new InvalidOperationException("Cannot sample an active render attachment.");
+                D3D11Texture bound = GetTexture(slots[i]);
+                if (bound.Owner != this || bound.IsDisposed) throw new ArgumentException("Expected a live texture from this device.");
+            }
+            for (int i = 0; i < slots.Length; i++)
+            {
+                D3D11Texture bound = slots[i] != null ? GetTexture(slots[i]) : i == 0 ? texture : GetWhitePixelImage().Texture;
+                if (i == 0) texture = bound;
+                else
+                {
+                    this.deviceContext.PSSetShaderResources((uint)i, 1, ref bound.ShaderView);
+                    this.deviceContext.PSSetSamplers((uint)i, 1, ref this.samplerState);
+                }
+            }
             ApplyShaderResource(texture.ShaderView);
             if (lines)
             {
@@ -1301,6 +1331,11 @@ namespace WindEngine
                 this.deviceContext.DrawIndexed((uint)this.indexCount, (uint)startIndex, startVertex);
             }
 
+            for (int i = 1; i < slots.Length; i++)
+            {
+                ID3D11ShaderResourceView* none = null;
+                this.deviceContext.PSSetShaderResources((uint)i, 1, &none);
+            }
             this.vertexCount = 0;
             this.indexCount = 0;
         }
@@ -1367,8 +1402,17 @@ namespace WindEngine
             if (!this.appliedRenderTargetValid || this.appliedRenderTarget != targetAddress || this.appliedDepthView != (nuint)depthView.Handle)
             {
                 UnbindShaderResource();
-                ID3D11RenderTargetView* nativeTarget = target.Handle;
-                this.deviceContext.OMSetRenderTargets(1, &nativeTarget, depthView.Handle);
+                int count = this.currentContext.TargetCount;
+                ID3D11RenderTargetView** views = stackalloc ID3D11RenderTargetView*[count];
+                views[0] = target.Handle;
+                for (int slot = 1; slot < count; slot++)
+                {
+                    D3D11Texture attachment = GetTexture(this.currentContext.GetTarget(slot));
+                    if (attachment.Owner != this || !attachment.IsRenderTarget || !HasHandle(attachment.RenderTargetView))
+                        throw new ArgumentException("Expected a live render target owned by this device.");
+                    views[slot] = attachment.RenderTargetView.Handle;
+                }
+                this.deviceContext.OMSetRenderTargets((uint)count, views, depthView.Handle);
                 this.appliedRenderTargetValid = true;
                 this.appliedRenderTarget = targetAddress;
                 this.appliedDepthView = (nuint)depthView.Handle;

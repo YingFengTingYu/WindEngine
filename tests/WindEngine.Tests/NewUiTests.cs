@@ -71,6 +71,29 @@ internal static class NewUiTests
         wrap.Measure(new(50,80)); wrap.Arrange(new(0,0,50,wrap.DesiredSize.Height));
         Check(tags[1].Bounds.X == 30 && tags[2].Bounds.Y == 12 && wrap.DesiredSize.Height == 22, "Exact fit and wrapped row.");
     }
+    internal static void VirtualList()
+    {
+        var list = new UiVirtualListNode { ItemHeight = 20 };
+        int binds = 0, activations = 0;
+        list.SetItems(10000, (row, i) => { row.Text = $"Row {i}"; binds++; });
+        list.Measure(new(120, 60)); list.Arrange(new(0,0,120,60));
+        var router = new UiInputRouter(list);
+        var pool = list.Children.ToArray();
+        Check(pool.Length <= 6 && list.ContentSize.Height == 200000, "Only visible and buffered rows are realized.");
+        list.ItemActivated += (_, _) => activations++;
+        var point = new UiPoint(10,10);
+        void Pointer(UiPointerPhase phase) => router.HandlePointer(new(UiPointerKind.Touch, 1, point, point, UiPointerButton.Primary, phase, 0, true));
+        Pointer(UiPointerPhase.Down);
+        list.SetScrollOffset(0, 80000);
+        Pointer(UiPointerPhase.Up);
+        Check(activations == 0 && list.Children.SequenceEqual(pool) && binds < 20, "Scrolling recycles a bounded pool and cancels stale presses.");
+        Pointer(UiPointerPhase.Down); Pointer(UiPointerPhase.Up);
+        Check(list.SelectedIndex == 4000 && activations == 1 && router.FocusedNode == list, "Tap binds the new logical index.");
+        router.HandleCommand(UiCommand.PageDown);
+        Check(list.SelectedIndex == 4003 && list.ScrollY > 80000, "Paging scrolls the logical selection into view.");
+        list.SetItems(2, (row,i) => row.Text = i.ToString());
+        Check(list.SelectedIndex == -1 && list.ScrollY == 0 && list.Children.Count == 2, "Shrinking the source clamps the viewport.");
+    }
     private static void Check(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);

@@ -461,7 +461,7 @@ namespace WindEngine.UI
             return offset + (spring * (target - offset));
         }
 
-        private void SetContentMetrics(UiSize nextContentSize, UiSize nextViewportSize)
+        protected void SetContentMetrics(UiSize nextContentSize, UiSize nextViewportSize)
         {
             bool changed = this.contentSize != nextContentSize || this.viewportSize != nextViewportSize;
             this.contentSize = nextContentSize;

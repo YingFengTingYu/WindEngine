@@ -309,6 +309,11 @@ namespace WindEngine.UI
             }
         }
 
+        protected override void OnHiddenFromTree()
+        {
+            this.pressedPointerId = int.MinValue;
+            base.OnHiddenFromTree();
+        }
         protected override UiSize MeasureSelf(UiSize availableSize)
         {
             UiSize naturalSize = GetNaturalSize();

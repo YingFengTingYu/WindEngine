@@ -147,6 +147,22 @@ internal static class UiEditingTests
         foreach (bool multiline in new[] { false, true })
         {
             field.Multiline = multiline;
+            foreach (var (first, second) in new[] { ("ภาษา", "ไทย"), ("မြန်မာနိုင်ငံ", "ဘာသာ"), ("abc", "ไทย") })
+            {
+                field.Text = first + second + "!";
+                var wordMap = font.GetTextHitMap(field.Text);
+                void DoubleClick(float x, int from, int to)
+                {
+                    UiPoint point = new(x, 6);
+                    field.OnPointerEvent(root.InputRouter, new UiPointerEvent(UiPointerKind.Mouse, 0, point, point,
+                        UiPointerButton.Primary, UiPointerPhase.Down, 0, true) { ClickCount = 2 });
+                    Check(field.SelectionStart == from && field.CursorIndex == to,
+                        $"Double-click in {field.Text} selected {field.SelectionStart}..{field.CursorIndex}, expected {from}..{to}.");
+                }
+                var last = wordMap.Cells.Single(c => c.End == first.Length);
+                DoubleClick(last.Right - .1f, 0, first.Length);
+                DoubleClick(wordMap.Cells.Single(c => c.Start == first.Length).Left + .1f, first.Length, first.Length + second.Length);
+            }
             foreach (var (cluster, inside) in new[] { ("e\u0301", 1), ("👩‍💻", 2) })
             {
                 field.Text = cluster + "X";

@@ -397,7 +397,7 @@ namespace WindEngine.UI
                     }
                     else if (e.ClickCount == 2)
                     {
-                        SelectWordAt(pointerCaret.Offset);
+                        SelectWordAt(pointerCaret);
                     }
                     else
                     {
@@ -893,7 +893,7 @@ namespace WindEngine.UI
             }
         }
 
-        private void SelectWordAt(int index)
+        private void SelectWordAt(TextCaret hit)
         {
             if (Text.Length == 0)
             {
@@ -901,27 +901,19 @@ namespace WindEngine.UI
                 return;
             }
 
-            int characterIndex = index >= Text.Length ? GetPreviousTextElementIndex(Text, Text.Length) : ClampCursor(index);
-            bool wordCharacter = IsWordCharacter(Text, characterIndex);
-            int start = characterIndex;
-            int end = GetNextTextElementIndex(Text, characterIndex);
-            while (start > 0)
-            {
-                int previous = GetPreviousTextElementIndex(Text, start);
-                if (IsWordCharacter(Text, previous) != wordCharacter)
-                {
-                    break;
-                }
-
-                start = previous;
-            }
-
-            while (end < Text.Length && IsWordCharacter(Text, end) == wordCharacter)
-            {
-                end = GetNextTextElementIndex(Text, end);
-            }
-
-            SetSelection(start, end);
+            var starts = GetGraphemeStarts();
+            int element = Array.BinarySearch(starts, hit.Offset);
+            if (element < 0) element = ~element - 1;
+            else if (hit.Affinity == TextAffinity.Upstream && element > 0) element--;
+            int at = starts[element];
+            bool dictionary = DictionaryLineBreaks.UsesDictionary(Text[at]);
+            bool word = IsWordCharacter(Text, at);
+            var boundaries = DictionaryLineBreaks.WordBoundaries(Text);
+            bool SameKind(int offset) => dictionary || IsWordCharacter(Text, offset) == word;
+            int first = element, next = element + 1;
+            while (first > 0 && !boundaries[starts[first]] && SameKind(starts[first - 1])) first--;
+            while (next < starts.Length && !boundaries[starts[next]] && SameKind(starts[next])) next++;
+            SetSelection(starts[first], next < starts.Length ? starts[next] : Text.Length);
         }
 
         private void ClearComposition(bool invalidate)
@@ -1015,15 +1007,21 @@ namespace WindEngine.UI
         {
             if (cursorIndex <= 0) return 0;
             if (cursorIndex >= Text.Length) return Text.Length;
+            var starts = GetGraphemeStarts();
+            int found = Array.BinarySearch(starts, cursorIndex);
+            if (found >= 0) return cursorIndex;
+            int next = ~found;
+            return forward ? (next < starts.Length ? starts[next] : Text.Length) : starts[next - 1];
+        }
+
+        private int[] GetGraphemeStarts()
+        {
             if (!ReferenceEquals(boundaryText, Text))
             {
                 graphemeStarts = UnicodeBreaks.Starts(Text);
                 boundaryText = Text;
             }
-            int found = Array.BinarySearch(graphemeStarts, cursorIndex);
-            if (found >= 0) return cursorIndex;
-            int next = ~found;
-            return forward ? (next < graphemeStarts.Length ? graphemeStarts[next] : Text.Length) : graphemeStarts[next - 1];
+            return graphemeStarts;
         }
 
         private static string TruncateInput(string value, int limit)

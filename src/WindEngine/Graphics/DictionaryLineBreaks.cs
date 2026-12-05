@@ -32,6 +32,21 @@ internal static class DictionaryLineBreaks
     internal static bool[] Opportunities(string text)
     {
         var allowed = UnicodeBreaks.Opportunities(text);
+        MarkWords(text, allowed, includeRunEdges: false);
+        return allowed;
+    }
+
+    internal static bool[] WordBoundaries(string text)
+    {
+        var boundaries = new bool[text.Length + 1];
+        MarkWords(text, boundaries, includeRunEdges: true);
+        return boundaries;
+    }
+
+    internal static bool UsesDictionary(char c) => Script(c) != null;
+
+    private static void MarkWords(string text, bool[] allowed, bool includeRunEdges)
+    {
         for (int at = 0; at < text.Length;)
         {
             var dictionary = Script(text[at]);
@@ -43,9 +58,9 @@ internal static class DictionaryLineBreaks
                 at += UnicodeBreaks.GraphemeLength(text.AsSpan(at));
                 offsets.Add(at);
             } while (at < text.Length && Script(text[at]) == dictionary);
+            if (includeRunEdges) allowed[start] = allowed[at] = true;
             if (at - start > 1 && offsets.Count > 2) Segment(text, offsets, dictionary.Value, allowed);
         }
-        return allowed;
     }
 
     private static Lazy<Lexicon> Script(char c)

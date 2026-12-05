@@ -293,14 +293,37 @@ namespace WindEngine.UI
             return new(layout.Width + Padding.Horizontal, layout.Height + Padding.Vertical);
         }
 
-        private TextLayout BuildLayout(float width) => Font.LayoutText(Text, width, Wrapping == UiTextWrapping.Wrap, MaxLines,
-            HorizontalAlignment switch
+        private readonly record struct LayoutKey(Font Font, string Text, float Width, int MaxLines,
+            UiTextWrapping Wrap, UiHorizontalAlignment Alignment, TextTrimming Trim, float Spacing,
+            int Height, int Ascent, int Revision, float ScaleX, float ScaleY, int CharacterOffset);
+
+        // Measuring the natural width and drawing the arranged width can alternate every frame.
+        private (LayoutKey Key, TextLayout Layout) recent, previous;
+        internal TextLayout BuildLayout(float width)
+        {
+            var tt = Font as TrueTypeFont;
+            var key = new LayoutKey(Font, Text, width, MaxLines, Wrapping, HorizontalAlignment, Trimming,
+                LineSpacing, Font.GetHeight(), Font.GetAscent(), Font.MetricsVersion,
+                tt?.ScaleX ?? 1, tt?.ScaleY ?? 1, tt?.CharacterOffsetMagic ?? 0);
+            if (recent.Layout != null && recent.Key == key) return recent.Layout;
+            if (previous.Layout != null && previous.Key == key)
+            {
+                (recent, previous) = (previous, recent);
+                return recent.Layout;
+            }
+            var alignment = HorizontalAlignment switch
             {
                 UiHorizontalAlignment.Center => TextAlignment.Center,
                 UiHorizontalAlignment.Right => TextAlignment.Right,
                 UiHorizontalAlignment.Justify => TextAlignment.Justify,
                 _ => TextAlignment.Left
-            }, Trimming, Font.GetHeight() + LineSpacing);
+            };
+            var layout = Font.LayoutText(Text, width, Wrapping == UiTextWrapping.Wrap, MaxLines,
+                alignment, Trimming, key.Height + LineSpacing);
+            previous = recent;
+            recent = (key, layout);
+            return layout;
+        }
 
         private float ResolveTextWidth(UiSize availableSize)
         {

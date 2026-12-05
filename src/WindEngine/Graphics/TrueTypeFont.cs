@@ -173,6 +173,7 @@ namespace WindEngine
         }
 
         internal int LayoutVersion { get; private set; }
+        public override int MetricsVersion => LayoutVersion;
         internal void ClearLayoutCache()
         {
             wrapped.Clear();

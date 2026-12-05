@@ -52,6 +52,9 @@ namespace WindEngine
             return this.Height + this.LineSpacingOffset;
         }
 
+        // Mutable custom fonts should change this value whenever their advances or shaping data change.
+        public virtual int MetricsVersion => 0;
+
         public virtual TextHitMap GetTextHitMap(string line) => TextHitMap.Simple(this, line ?? string.Empty);
 
         internal virtual TextHitMap GetTextHitMap(string line, bool? rightToLeft) => GetTextHitMap(line);

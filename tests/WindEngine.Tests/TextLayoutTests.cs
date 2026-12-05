@@ -49,6 +49,17 @@ internal static class TextLayoutTests
                 && Math.Abs(formatted.Runs.Sum(r => r.Bounds.Width) - font.MeasureTextWidth(plain)) < 0.01f,
                 "Inline shaping, link bounds and ligature caret geometry must share one glyph run.");
         }
+        var label = new UiLabelNode { Font = font, Text = "设置  Settings  🚀" };
+        var natural = label.BuildLayout(float.PositiveInfinity);
+        var fixedWidth = label.BuildLayout(320);
+        for (int i = 0; i < 32; i++) label.BuildLayout(320);
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++) { label.BuildLayout(float.PositiveInfinity); label.BuildLayout(320); }
+        Check(allocated == GC.GetAllocatedBytesForCurrentThread() && ReferenceEquals(fixedWidth, label.BuildLayout(320))
+            && ReferenceEquals(natural, label.BuildLayout(float.PositiveInfinity)), "Warm label layouts must allocate zero bytes.");
+        font.ScaleX *= 2;
+        Check(!ReferenceEquals(fixedWidth, label.BuildLayout(320)), "Rescaling a shared font must invalidate label layout.");
+        font.ScaleX /= 2;
         var pixels = (MemoryImage)surface;
         int[] DrawAlpha(string marked, bool wrapped = true)
         {

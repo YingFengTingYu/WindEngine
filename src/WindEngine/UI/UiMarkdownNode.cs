@@ -165,9 +165,9 @@ public sealed partial class UiMarkdownNode : UiNode
                     var color = emphasis && style.EmphasisFont == null ? style.EmphasisColor : style.TextColor;
                     if (run.Link >= 0) color = LinkColor(links[run.Link]);
                     var baseline = new UiPoint(run.Bounds.X, run.Bounds.Y + run.Font.GetAscent() * run.Scale);
-                    DrawText(clipped, run.Font, run.Text, color, baseline, run.Scale, run.Scale);
+                    DrawText(clipped, run.Font, run.Text, color, baseline, run.Scale, run.Scale, run.RightToLeft);
                     if (strong && style.StrongFont == null && run.Font != style.HeadingFont)
-                        DrawText(clipped, run.Font, run.Text, color, new(baseline.X + 1, baseline.Y), run.Scale, run.Scale);
+                        DrawText(clipped, run.Font, run.Text, color, new(baseline.X + 1, baseline.Y), run.Scale, run.Scale, run.RightToLeft);
                 }
                 if (run.Link >= 0)
                     UiImageDrawing.FillRectMatrix(clipped, LocalToAbsolute(new UiRect(run.Bounds.X, run.Bounds.Bottom - 1, run.Bounds.Width, 1)), LinkColor(links[run.Link]));

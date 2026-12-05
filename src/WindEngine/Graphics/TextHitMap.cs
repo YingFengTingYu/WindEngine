@@ -9,13 +9,26 @@ public sealed class TextHitMap
     public IReadOnlyList<TextCell> Cells { get; }
     internal TextHitMap(IEnumerable<TextCell> cells) => Cells = cells.OrderBy(c => c.Left).ToArray();
 
+    private Dictionary<int, (float X, int Position)> caretStops;
+    private int[] visualOrder;
+    private void EnsureStops()
+    {
+        if (caretStops != null) return;
+        var stops = new Dictionary<int, (float X, int Position)>();
+        foreach (var cell in Cells)
+            stops.TryAdd(cell.Start, (cell.RightToLeft ? cell.Right : cell.Left, 0));
+        foreach (var cell in Cells)
+            stops.TryAdd(cell.End, (cell.RightToLeft ? cell.Left : cell.Right, 0));
+        visualOrder = stops.OrderBy(pair => pair.Value.X).Select(pair => pair.Key).ToArray();
+        for (int i = 0; i < visualOrder.Length; i++)
+            stops[visualOrder[i]] = (stops[visualOrder[i]].X, i);
+        caretStops = stops;
+    }
     public float CaretX(int offset)
     {
-        foreach (var cell in Cells)
-            if (cell.Start == offset) return cell.RightToLeft ? cell.Right : cell.Left;
-        foreach (var cell in Cells)
-            if (cell.End == offset) return cell.RightToLeft ? cell.Left : cell.Right;
-        return Cells.Count == 0 || offset <= 0 ? 0 : Cells[^1].Right;
+        EnsureStops();
+        return caretStops.TryGetValue(offset, out var stop) ? stop.X
+            : Cells.Count == 0 || offset <= 0 ? 0 : Cells[^1].Right;
     }
     public int HitTest(float x)
     {
@@ -28,9 +41,10 @@ public sealed class TextHitMap
     }
     public int Move(int offset, int direction)
     {
-        var stops = Cells.SelectMany(c => new[] { c.Start, c.End }).Distinct().OrderBy(CaretX).ToArray();
-        int i = Array.IndexOf(stops, offset);
-        return stops.Length == 0 ? 0 : stops[Math.Clamp(i + Math.Sign(direction), 0, stops.Length - 1)];
+        EnsureStops();
+        if (visualOrder.Length == 0) return 0;
+        int i = caretStops.TryGetValue(offset, out var stop) ? stop.Position : 0;
+        return visualOrder[Math.Clamp(i + Math.Sign(direction), 0, visualOrder.Length - 1)];
     }
     public IEnumerable<TextInterval> Selection(int start, int end)
     {

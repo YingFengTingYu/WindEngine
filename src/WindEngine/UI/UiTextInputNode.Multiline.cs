@@ -10,11 +10,12 @@ public partial class UiTextInputNode
     private string cachedText;
     private Font cachedFont;
     private float cachedWidth, scrollY;
+    private (int Version, float Scale, int Offset) cachedMetrics;
     private float? preferredX;
     private int preferredLine = -1;
     private bool multiline, enterKeyHeld;
 
-    private sealed record VisualLine(int Start, int End, TextHitMap Map)
+    private sealed record VisualLine(int Start, int End, TextHitMap Map, TextFragment[] Fragments, bool RightToLeft)
     {
         internal int Hit(float x) => Start + Map.HitTest(x);
         internal float X(int offset) => Map.CaretX(offset - Start);
@@ -91,33 +92,67 @@ public partial class UiTextInputNode
                 for (int i = 0; i < span.Length; i++) span[i] = state.display[i] == '\n' ? '\n' : state.PasswordChar;
             });
         float width = Math.Max(1, Bounds.Width - Padding.Horizontal);
-        if (cachedText == display && cachedFont == Font && cachedWidth == width) return;
+        var metrics = Font is TrueTypeFont tt ? (tt.LayoutVersion, tt.ScaleX, tt.CharacterOffsetMagic) : default;
+        if (cachedText == display && cachedFont == Font && cachedWidth == width && cachedMetrics == metrics) return;
+        cachedMetrics = metrics;
         cachedWidth = width;
         cachedFont = Font;
         cachedText = display;
         lines.Clear();
-        float Measure(int start, int end) => Font?.MeasureRange(display, start, end) ?? 0;
+        var paragraph = new BidiText(display);
+        float Measure(int start, int end) => Font == null ? 0 : paragraph.Measure(Font, start, end);
         foreach (var range in TextLineBreaker.Lines(display, width, Measure))
         {
             int end = range.Next;
             while (end > range.End && TextLineBreaker.IsHardBreak(display[end - 1])) end--;
-            string value = display[range.Start..end];
-            lines.Add(new(range.Start, end, Font?.GetTextHitMap(value) ?? TextHitMap.Simple(null, value)));
+            var fragments = new List<TextFragment>();
+            var cells = new List<TextCell>();
+            float x = 0;
+            foreach (var run in paragraph.Line(range.Start, end))
+            {
+                string value = display[run.Start..run.End];
+                if (fragments.Count > 0) x += Font?.RunSpacing ?? 0;
+                var map = Font?.GetTextHitMap(value, run.RightToLeft) ?? TextHitMap.Simple(null, value);
+                int offset = run.Start - range.Start;
+                foreach (var c in map.Cells)
+                    cells.Add(c with { Start = offset + c.Start, End = offset + c.End, Left = x + c.Left, Right = x + c.Right });
+                fragments.Add(new(value, x) { RightToLeft = run.RightToLeft });
+                x += Font?.MeasureRun(value, run.RightToLeft) ?? 0;
+            }
+            lines.Add(new(range.Start, end, new(cells), fragments.ToArray(), paragraph.IsRightToLeft(range.Start)));
         }
     }
 
-    private int MoveVisually(int direction)
+    private void MoveVisually(int direction)
     {
-        if (Font == null) return direction < 0 ? GetPreviousTextElementIndex(Text, CursorIndex) : GetNextTextElementIndex(Text, CursorIndex);
-        if (!Multiline) return Font.GetTextHitMap(GetDisplayText()).Move(CursorIndex, direction);
+        if (Font == null || PasswordChar != '\0')
+        {
+            int index = direction < 0 ? GetPreviousTextElementIndex(Text, CursorIndex) : GetNextTextElementIndex(Text, CursorIndex);
+            MoveCursor(index, IsShiftDown());
+            return;
+        }
+        if (!Multiline)
+        {
+            MoveCursor(Font.GetTextHitMap(GetDisplayText()).Move(CursorIndex, direction), IsShiftDown());
+            return;
+        }
         LayoutLines();
         int row = LineAt(CursorIndex);
         var line = lines[row];
         int next = line.Start + line.Map.Move(CursorIndex - line.Start, direction);
-        if (next != CursorIndex) return next;
-        int adjacent = row + direction;
-        if ((uint)adjacent >= lines.Count) return next;
-        return lines[adjacent].Hit(direction < 0 ? float.PositiveInfinity : float.NegativeInfinity);
+        if (next == CursorIndex)
+        {
+            int adjacent = row + (line.RightToLeft ? -direction : direction);
+            if ((uint)adjacent < lines.Count)
+            {
+                row = adjacent;
+                next = lines[row].Hit(direction < 0 ? float.PositiveInfinity : float.NegativeInfinity);
+            }
+        }
+        MoveCursor(next, IsShiftDown());
+        preferredLine = row;
+        InvalidateVisual();
+        SyncNativeTextInputState();
     }
 
     private int LineAt(int index)
@@ -151,11 +186,12 @@ public partial class UiTextInputNode
         return new(Padding.Left + lines[i].X(DisplayCaret), Padding.Top + y - scrollY);
     }
 
-    private int GetPointerIndex(UiPoint point)
+    private int GetPointerIndex(UiPoint point, out int row)
     {
+        row = -1;
         if (!Multiline) return GetCursorIndexAt(point.X);
         GetMultilineCaret();
-        int row = Math.Clamp((int)Math.Floor((point.Y - Padding.Top + scrollY) / LineHeight), 0, lines.Count - 1);
+        row = Math.Clamp((int)Math.Floor((point.Y - Padding.Top + scrollY) / LineHeight), 0, lines.Count - 1);
         return lines[row].Hit(point.X - Padding.Left);
     }
 
@@ -216,7 +252,8 @@ public partial class UiTextInputNode
                 if (IsFocused && HasSelection && !IsComposing)
                     Mark(Math.Min(selectionStart, CursorIndex), Math.Max(selectionStart, CursorIndex), y, LineHeight,
                         new(FocusColor.Red, FocusColor.Green, FocusColor.Blue, 96));
-                DrawText(g, Font, cachedText[line.Start..line.End], TextColor, new(inner.X, y + Font.GetAscent()));
+                foreach (var fragment in line.Fragments)
+                    DrawText(g, Font, fragment.Text, TextColor, new(inner.X + fragment.X, y + Font.GetAscent()), 1, 1, fragment.RightToLeft);
                 if (IsComposing)
                     Mark(CompositionStart, CompositionStart + compositionText.Length, y + LineHeight - 1, 1, CursorColor);
 

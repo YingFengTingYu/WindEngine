@@ -1,4 +1,5 @@
 using WindEngine;
+using WindEngine.UI;
 
 internal static class TextLayoutTests
 {
@@ -26,6 +27,33 @@ internal static class TextLayoutTests
         int maxWidth = 0, tail = 0, breaks = 0;
         g.WriteWordWrapped(new(0, 0, width, 100), "^FF0000^" + paragraph, -1, -1, ref maxWidth, -1, ref tail, ref breaks, false);
         Check(breaks + 1 == layout.Lines.Count && maxWidth == (int)Math.Ceiling(layout.Width), "Color tags and Graphics metrics.");
+        // The continuation begins with digits. Its directional context comes from the Hebrew paragraph.
+        int continuationWidth = font.StringWidth("123 + ABC") + 1;
+        string prefix = "א";
+        while (font.StringWidth(prefix + "א ") <= continuationWidth) prefix += "א";
+        string mixed = prefix + " 123 + ABC";
+        var continuation = font.LayoutText(mixed, continuationWidth).Lines.Last();
+        Check(continuation.Text == "123 + ABC" && continuation.Fragments[0].Text == "ABC"
+            && continuation.Fragments[^1].Text == "123", "Expected the RTL continuation as ABC, separator, 123. Got " + continuation.Text + " [" + string.Join("|", continuation.Fragments.Select(f => f.Text)) + "]");
+        var splitRtl = new BidiText("אבגד").Line(0, 4, [2]);
+        Check(splitRtl[0].Start == 2 && splitRtl[1].Start == 0, "Inline spans must follow visual order.");
+        var markdown = new UiMarkdownDocument("אב**גד**");
+        var flow = new UiMarkdownLayout(markdown, new UiMarkdownStyle { Font = font }, 160, _ => null);
+        Check(flow.Runs.Count == 2 && flow.Runs[0].Text == "גד" && flow.Runs[1].Start == 0,
+            "Markdown formatting must retain visual order and original source offsets.");
+        var pixels = (MemoryImage)surface;
+        int[] DrawAlpha(string marked, bool wrapped = true)
+        {
+            g.Clear(Color.Transparent);
+            g.SetColor(Color.White);
+            int measured = 0, last = 0, count = 0;
+            if (wrapped) g.WriteWordWrapped(new(0, 0, 150, 80), marked, -1, -1, ref measured, -1, ref last, ref count, true);
+            else g.DrawStringColor(marked, 0, font.GetAscent() - font.GetAscentPadding());
+            return pixels.Bits.Select(pixel => (int)((uint)pixel >> 24)).ToArray();
+        }
+        int[] joined = DrawAlpha("بب");
+        Check(joined.Any(a => a > 0) && joined.SequenceEqual(DrawAlpha("ب^FF0000^ب")) && joined.SequenceEqual(DrawAlpha("ب^FF0000^ب", false)),
+            "A color boundary must preserve Arabic joining and visual position.");
         var truncated = font.LayoutText("A👩‍👩‍👦BCD", font.StringWidth("A…"), false, 1, trimming: TextTrimming.Ellipsis);
         Check(truncated.Lines.Single().Text == "A…", "Ellipsis must fit without splitting an emoji.");
         Check(font.LayoutText("ABC", 0, false, 1, trimming: TextTrimming.Ellipsis).Lines[0].Text.Length == 0, "No room even for ellipsis.");

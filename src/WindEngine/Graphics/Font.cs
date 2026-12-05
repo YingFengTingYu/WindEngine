@@ -54,6 +54,12 @@ namespace WindEngine
 
         public virtual TextHitMap GetTextHitMap(string line) => TextHitMap.Simple(this, line ?? string.Empty);
 
+        internal virtual TextHitMap GetTextHitMap(string line, bool? rightToLeft) => GetTextHitMap(line);
+        internal virtual float RunSpacing => 0;
+        internal virtual float MeasureRun(string text, bool? rightToLeft) => MeasureRange(text, 0, text.Length);
+        internal virtual void DrawRun(Graphics g, float x, float y, string text, Color color, FRect clip, bool? rightToLeft) =>
+            DrawStringF(g, x, y, text, color, clip);
+
         public TextLayout LayoutText(string text, float width = float.PositiveInfinity, bool wrap = true, int maxLines = int.MaxValue,
             TextAlignment alignment = TextAlignment.Left, TextTrimming trimming = TextTrimming.None, float? lineSpacing = null)
         {

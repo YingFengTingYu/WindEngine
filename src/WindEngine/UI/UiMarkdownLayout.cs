@@ -8,6 +8,10 @@ internal sealed class UiMarkdownLayout
 {
     internal sealed record Run(string Text, Font Font, float Scale, Face Face, int Link, Image Image, UiRect Bounds, int Start, int Length)
     {
+        internal bool? RightToLeft { get; init; }
+        internal bool ParagraphRightToLeft { get; init; }
+        internal int FirstOnLine { get; init; } = -1;
+        internal int LastOnLine { get; init; } = -1;
         internal UiRect? CellClip { get; init; }
         internal UiRect VisibleBounds => CellClip is { } cell ? Bounds with
         {
@@ -129,16 +133,19 @@ internal sealed class UiMarkdownLayout
         }
         string content = text.ToString();
         float widest = 0;
+        var bidi = new BidiText(content);
+        var spans = glyphs.ToDictionary(g => g.Start, g => g.Span);
+        var edges = formats.Select(f => f.TextOffset).ToArray();
         float Measure(int from, int to)
         {
             float advance = 0;
-            for (int i = 0; i < formats.Length; i++)
+            Font previous = null;
+            foreach (var run in bidi.Line(from, to, edges))
             {
-                var f = formats[i];
-                int start = Math.Max(from, f.TextOffset);
-                int end = Math.Min(to, i + 1 < formats.Length ? formats[i + 1].TextOffset : content.Length);
-                if (end > start)
-                    advance += f.Image == null ? f.Font.MeasureRange(content, start, end) * f.Scale : Math.Min(f.Image.Width, width);
+                var f = formats[spans[run.Start]];
+                if (previous != null && f.Font == previous) advance += f.Font.RunSpacing * f.Scale;
+                advance += f.Image == null ? f.Font.MeasureRun(content[run.Start..run.End], run.RightToLeft) * f.Scale : Math.Min(f.Image.Width, width);
+                previous = f.Image == null ? f.Font : null;
             }
             return advance;
         }
@@ -159,30 +166,29 @@ internal sealed class UiMarkdownLayout
             }
             int lineStart = Runs.Count;
             float x = left;
-            for (int i = start; i < end;)
+            foreach (var run in bidi.Line(line.Start, line.End, edges))
             {
-                var first = glyphs[i];
-                var span = p.Spans[first.Span];
-                var f = formats[first.Span];
-                int next = i + 1;
-                while (next < end && glyphs[next].Span == first.Span) next++;
-                string value = content[first.Start..glyphs[next - 1].End];
-                float w = f.Image != null ? Math.Min(f.Image.Width, width) : f.Font.StringWidth(value) * f.Scale;
+                int index = spans[run.Start];
+                var span = p.Spans[index];
+                var f = formats[index];
+                string value = content[run.Start..run.End];
+                float w = f.Image != null ? Math.Min(f.Image.Width, width) : f.Font.MeasureRun(value, run.RightToLeft) * f.Scale;
+                if (Runs.Count > lineStart && Runs[^1].Image == null && Runs[^1].Font == f.Font) x += f.Font.RunSpacing * f.Scale;
                 float h = f.Image != null ? f.ImageHeight : f.Font.GetHeight() * f.Scale;
                 float baseline = f.Image != null ? h : f.Font.GetAscent() * f.Scale;
                 Runs.Add(new(value, f.Font, f.Scale, span.Face | (p.Heading > 0 ? Face.Strong : 0), span.Link, f.Image,
-                    new(x, y + ascent - baseline, w, h), span.Start + first.Start - f.TextOffset, f.Image == null ? value.Length : Normalize(span.Text, p.Code).Length));
+                    new(x, y + ascent - baseline, w, h), span.Start + run.Start - f.TextOffset,
+                    f.Image == null ? value.Length : Normalize(span.Text, p.Code).Length) { RightToLeft = run.RightToLeft });
                 x += w;
-                i = next;
             }
             float room = Math.Max(0, width - (x - left));
             float shift = align switch { TableColumnAlign.Center => room / 2, TableColumnAlign.Right => room, _ => 0 };
-            if (shift > 0)
-                for (int n = lineStart; n < Runs.Count; n++)
-                {
-                    var run = Runs[n];
-                    Runs[n] = run with { Bounds = run.Bounds with { X = run.Bounds.X + shift } };
-                }
+            for (int n = lineStart; n < Runs.Count; n++)
+            {
+                var run = Runs[n];
+                Runs[n] = run with { Bounds = run.Bounds with { X = run.Bounds.X + shift }, FirstOnLine = lineStart,
+                    LastOnLine = Runs.Count - 1, ParagraphRightToLeft = bidi.IsRightToLeft(line.Start) };
+            }
             widest = Math.Max(widest, x - left);
             y += Math.Max(1, ascent + descent);
         }

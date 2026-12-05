@@ -18,7 +18,7 @@ namespace WindEngine
         private readonly int layoutLayer;
         private readonly bool legacy;
         private readonly int legacyStroke;
-        private readonly Dictionary<(string, int, float, float), CachedStringInfo> wrapped = new();
+        private readonly Dictionary<(string, int, float, float, int, int), CachedStringInfo> wrapped = new();
         private bool disposed;
         public float ScaleX = 1f;
         public float ScaleY = 1f;
@@ -172,7 +172,12 @@ namespace WindEngine
             cleanup.ThrowIfFailed();
         }
 
-        internal void ClearLayoutCache() => this.wrapped.Clear();
+        internal int LayoutVersion { get; private set; }
+        internal void ClearLayoutCache()
+        {
+            wrapped.Clear();
+            LayoutVersion++;
+        }
         internal void ReplaceFallbackFaces(StbFontFace[] faces, string language = null)
         {
             if (this.disposed)
@@ -226,7 +231,10 @@ namespace WindEngine
             this.enabledLayers[layer] = enabled;
         }
 
-        public float MeasureTextWidth(string text)
+        public float MeasureTextWidth(string text) => MeasureRun(text, null);
+
+        internal override float RunSpacing => layers[layoutLayer].Run.Spacing * ScaleX;
+        internal override float MeasureRun(string text, bool? rightToLeft)
         {
             EnsureActive();
             if (string.IsNullOrEmpty(text))
@@ -234,7 +242,7 @@ namespace WindEngine
                 return 0f;
             }
 
-            var layout = GetLayout(this.layers[this.layoutLayer].Run, text);
+            var layout = GetLayout(this.layers[this.layoutLayer].Run, text, rightToLeft);
             return Math.Max(0, layout.Width * ScaleX - CharacterOffsetMagic * text.Length);
         }
 
@@ -245,10 +253,12 @@ namespace WindEngine
 
         public int StringWidth(StringBuilder text) => StringWidth(text?.ToString());
 
-        public override TextHitMap GetTextHitMap(string line)
+        public override TextHitMap GetTextHitMap(string line) => GetTextHitMap(line, null);
+
+        internal override TextHitMap GetTextHitMap(string line, bool? rightToLeft)
         {
             EnsureActive();
-            var layout = GetLayout(layers[layoutLayer].Run, line ?? string.Empty);
+            var layout = GetLayout(layers[layoutLayer].Run, line ?? string.Empty, rightToLeft);
             return new(layout.Cells.Select(c => c with { Left = c.Left * ScaleX, Right = c.Right * ScaleX }));
         }
 
@@ -352,7 +362,7 @@ namespace WindEngine
             return Math.Max(0f, this.data.GetMetrics(index).Advance / StbFontData.Resolution * this.ScaleX - this.CharacterOffsetMagic * rune.Utf16SequenceLength);
         }
 
-        private StbTextLayout GetLayout(StbFontRun run, string text) => run.Shape(text, LineSpacingOffset, StringWidthCachingEnabled);
+        private StbTextLayout GetLayout(StbFontRun run, string text, bool? rightToLeft = null) => run.Shape(text, LineSpacingOffset, StringWidthCachingEnabled, rightToLeft);
 
         public override void DrawString(Graphics g, int x, int y, string text, Color color, FRect clip)
         {
@@ -385,6 +395,13 @@ namespace WindEngine
         {
             DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, false);
         }
+
+        internal override void DrawRun(Graphics g, float x, float y, string text, Color color, FRect clip, bool? rightToLeft) =>
+            DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, false, rightToLeft: rightToLeft);
+
+        internal void DrawRunRange(Graphics g, float x, float y, string text, Color color, bool? rightToLeft, int from, int to) =>
+            DrawText(g, x + g.TransX, y + g.TransY, text, color, g.ClippingRectangle, null, false,
+                rightToLeft: rightToLeft, from: from, to: to);
 
         public void DrawString(Graphics g, int x, int y, StringBuilder text, Color color)
         {
@@ -445,7 +462,7 @@ namespace WindEngine
             DrawText(g, x, y, text, color, g.ClippingRectangle, matrix, false, layer);
         }
 
-        private void DrawText(Graphics g, float x, float y, string text, Color color, FRect clip, Transform2D? matrix, bool withoutEffects, int onlyLayer = -1)
+        private void DrawText(Graphics g, float x, float y, string text, Color color, FRect clip, Transform2D? matrix, bool withoutEffects, int onlyLayer = -1, bool? rightToLeft = null, int from = 0, int to = int.MaxValue)
         {
             EnsureActive();
             if (string.IsNullOrEmpty(text) || clip.IsEmpty())
@@ -482,7 +499,7 @@ namespace WindEngine
 
                 if (previousRun != run)
                 {
-                    layout = GetLayout(run, text);
+                    layout = GetLayout(run, text, rightToLeft);
                     previousRun = run;
                 }
 
@@ -490,17 +507,18 @@ namespace WindEngine
                 bool smoothing = layer.Style.Smoothing;
                 if (inset > 0f)
                 {
-                    DrawGlyphRun(g, positions, originX, originY, new Color(255, 255, 255, tint.Alpha), clip, matrix, radius, smoothing, false, inset);
+                    DrawGlyphRun(g, positions, originX, originY, new Color(255, 255, 255, tint.Alpha), clip, matrix, radius, smoothing, false, inset, from: from, to: to);
                 }
 
-                DrawGlyphRun(g, positions, originX, originY, tint, clip, matrix, radius, smoothing, this.legacy && radius > 0, 0f, i == layoutLayer);
+                DrawGlyphRun(g, positions, originX, originY, tint, clip, matrix, radius, smoothing, this.legacy && radius > 0, 0f, i == layoutLayer, from, to);
             }
         }
 
-        private void DrawGlyphRun(Graphics g, ReadOnlySpan<StbGlyphPosition> positions, float originX, float originY, Color tint, FRect clip, Transform2D? matrix, int radius, bool smoothing, bool blackOutline, float inset, bool usePalette = false)
+        private void DrawGlyphRun(Graphics g, ReadOnlySpan<StbGlyphPosition> positions, float originX, float originY, Color tint, FRect clip, Transform2D? matrix, int radius, bool smoothing, bool blackOutline, float inset, bool usePalette = false, int from = 0, int to = int.MaxValue)
         {
             foreach (StbGlyphPosition position in positions)
             {
+                if (position.Source < from || position.Source >= to) continue;
                 StbGlyphMetrics metrics = this.data.GetMetrics(position.GlyphIndex);
                 if (metrics.Width == 0 || metrics.Height == 0)
                 {
@@ -616,7 +634,7 @@ namespace WindEngine
 
         public CachedStringInfo GetWordWrappedSubStrings(string text, Rect rectangle)
         {
-            (string, int, float, float) key = (text, rectangle.Width, this.ScaleX, this.ScaleY);
+            var key = (text, rectangle.Width, ScaleX, ScaleY, LineSpacingOffset, CharacterOffsetMagic);
             if (this.wrapped.TryGetValue(key, out CachedStringInfo cached))
             {
                 return cached;

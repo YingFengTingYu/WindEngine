@@ -1,0 +1,96 @@
+using System.Text;
+
+namespace WindEngine;
+
+// Resolve embedding levels before wrapping, then apply UAX #9 L1/L2 to each displayed line.
+internal sealed class BidiText
+{
+    internal readonly record struct Run(int Start, int End, int Level)
+    {
+        internal bool? RightToLeft => Level < 0 ? null : (Level & 1) != 0;
+    }
+    private readonly string text;
+    private readonly int[] levels, bases;
+    internal BidiText(string text)
+    {
+        this.text = text;
+        if (!text.EnumerateRunes().Any(r => UnicodeTextData.Direction(r.Value) is
+            BidiClass.R or BidiClass.AL or BidiClass.AN or BidiClass.RLE or BidiClass.RLO or BidiClass.LRE or
+            BidiClass.LRO or BidiClass.RLI or BidiClass.LRI or BidiClass.FSI)) return;
+        levels = new int[text.Length];
+        bases = new int[text.Length];
+        for (int start = 0; start < text.Length;)
+        {
+            int end = start;
+            while (end < text.Length && !TextLineBreaker.IsHardBreak(text[end])) end++;
+            var runes = text[start..end].EnumerateRunes().ToArray();
+            var paragraph = BidiParagraph.Resolve(Array.ConvertAll(runes, r => r.Value));
+            int offset = start, inherited = paragraph.BaseLevel;
+            for (int i = 0; i < runes.Length; i++)
+            {
+                if (paragraph.Levels[i] >= 0) inherited = paragraph.Levels[i];
+                int units = runes[i].Utf16SequenceLength;
+                Array.Fill(levels, inherited, offset, units);
+                Array.Fill(bases, paragraph.BaseLevel, offset, units);
+                offset += units;
+            }
+            start = end + 1;
+        }
+    }
+
+    internal bool IsRightToLeft(int offset) => bases != null && (uint)offset < bases.Length && bases[offset] == 1;
+
+    internal float Measure(Font font, int start, int end)
+    {
+        if (levels == null) return font.MeasureRange(text, start, end);
+        var runs = Line(start, end);
+        float width = Math.Max(0, runs.Length - 1) * font.RunSpacing;
+        foreach (var run in runs) width += font.MeasureRun(text[run.Start..run.End], run.RightToLeft);
+        return width;
+    }
+
+    internal Run[] Line(int start, int end, IEnumerable<int> splits = null)
+    {
+        if (end <= start) return [];
+        var boundaries = splits?.Where(i => i > start && i < end).ToHashSet();
+        if (levels == null)
+        {
+            if (boundaries == null || boundaries.Count == 0) return [new(start, end, -1)];
+            var result = new List<Run>();
+            int from = start;
+            foreach (int offset in UnicodeBreaks.Starts(text[start..end]))
+            {
+                int to = start + offset;
+                if (!boundaries.Contains(to)) continue;
+                result.Add(new(from, to, -1));
+                from = to;
+            }
+            result.Add(new(from, end, -1));
+            return result.ToArray();
+        }
+        int trailing = end;
+        while (trailing > start)
+        {
+            Rune.DecodeLastFromUtf16(text.AsSpan(start, trailing - start), out Rune r, out int units);
+            if (UnicodeTextData.Direction(r.Value) is not (BidiClass.WS or BidiClass.S or BidiClass.B or BidiClass.BN
+                or BidiClass.LRI or BidiClass.RLI or BidiClass.FSI or BidiClass.PDI or BidiClass.PDF
+                or BidiClass.RLE or BidiClass.LRE or BidiClass.RLO or BidiClass.LRO)) break;
+            trailing -= units;
+        }
+        var runs = new List<Run>();
+        int runStart = start, level = start < trailing ? levels[start] : bases[start];
+        foreach (var element in UnicodeBreaks.Elements(text[start..end]))
+        {
+            int pos = start + element.Start;
+            int next = pos < trailing ? levels[pos] : bases[start];
+            if (pos == start || (level == next && boundaries?.Contains(pos) != true)) continue;
+            runs.Add(new(runStart, pos, level));
+            runStart = pos;
+            level = next;
+        }
+        runs.Add(new(runStart, end, level));
+        int[] order = Enumerable.Range(0, runs.Count).ToArray();
+        BidiParagraph.Reorder(order, runs.Select(r => r.Level).ToArray());
+        return Array.ConvertAll(order, i => runs[i]);
+    }
+}

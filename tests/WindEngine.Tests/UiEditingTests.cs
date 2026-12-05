@@ -170,6 +170,14 @@ internal static class UiEditingTests
         root.KeyDown(KeyCode.End);
         Check(field.CursorIndex > 1 && field.CursorIndex < 6, "End stops at a soft wrap.");
         int before = field.CursorIndex;
+        int firstRowY = field.GetTextInputState().CaretRectangle.Y;
+        root.KeyDown(KeyCode.Right);
+        Check(field.CursorIndex == before && field.GetTextInputState().CaretRectangle.Y > firstRowY, "Right crosses a soft wrap at the shared text offset.");
+        root.KeyDown(KeyCode.Left);
+        Check(field.CursorIndex == before && field.GetTextInputState().CaretRectangle.Y == firstRowY, "Left restores the previous visual line.");
+        root.KeyDown(KeyCode.Left);
+        Check(field.CursorIndex < before, "Another Left advances through the previous line.");
+        root.KeyDown(KeyCode.End);
         root.KeyDown(KeyCode.Return);
         root.KeyChar(new('\r'));
         root.KeyUp(KeyCode.Return);

@@ -389,7 +389,7 @@ namespace WindEngine.UI
                     ClearComposition(false);
                     this.draggingPointerId = e.PointerId;
                     UiPoint downPoint = AbsoluteToLocal(e.Position);
-                    int cursorIndex = GetPointerIndex(downPoint);
+                    int cursorIndex = GetPointerIndex(downPoint, out int downLine);
                     if (e.ClickCount >= 3)
                     {
                         SetSelection(0, Text.Length);
@@ -401,6 +401,8 @@ namespace WindEngine.UI
                     else
                     {
                         SetCursorIndex(cursorIndex);
+                        preferredLine = downLine;
+                        SyncNativeTextInputState();
                     }
 
                     ITextInputHandler inputHandler = Services?.TextInput;
@@ -414,7 +416,9 @@ namespace WindEngine.UI
                     if (this.draggingPointerId == e.PointerId)
                     {
                         UiPoint movePoint = AbsoluteToLocal(e.Position);
-                        SetSelection(this.selectionStart, GetPointerIndex(movePoint));
+                        SetSelection(this.selectionStart, GetPointerIndex(movePoint, out int moveLine));
+                        preferredLine = moveLine;
+                        SyncNativeTextInputState();
                     }
 
                     return true;
@@ -502,10 +506,10 @@ namespace WindEngine.UI
             switch (key)
             {
                 case KeyCode.Left:
-                    MoveCursor(MoveVisually(-1), IsShiftDown());
+                    MoveVisually(-1);
                     return true;
                 case KeyCode.Right:
-                    MoveCursor(MoveVisually(1), IsShiftDown());
+                    MoveVisually(1);
                     return true;
                 case KeyCode.Home:
                     MoveCursor(0, IsShiftDown());

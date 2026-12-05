@@ -255,8 +255,8 @@ namespace WindEngine.UI
                 {
                     UiPoint baseline = new(Padding.Left + fragment.X, y + line.Baseline);
                     if (ShadowColor.Alpha > 0)
-                        DrawText(g, Font, fragment.Text, ShadowColor, new(baseline.X + ShadowOffset.X, baseline.Y + ShadowOffset.Y));
-                    DrawText(g, Font, fragment.Text, TextColor, baseline);
+                        DrawText(g, Font, fragment.Text, ShadowColor, new(baseline.X + ShadowOffset.X, baseline.Y + ShadowOffset.Y), 1, 1, fragment.RightToLeft);
+                    DrawText(g, Font, fragment.Text, TextColor, baseline, 1, 1, fragment.RightToLeft);
                 }
             }
         }

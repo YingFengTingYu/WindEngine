@@ -5,13 +5,13 @@ namespace WindEngine;
 internal sealed partial class StbFontRun
 {
     private sealed record Segment(int Level, int Face, string Script, List<ShapedGlyph> Glyphs);
-    internal StbTextLayout Shape(string text, int lineSpacing, bool cache)
+    internal StbTextLayout Shape(string text, int lineSpacing, bool cache, bool? rightToLeft = null)
     {
         lock (data.SyncRoot)
         {
             ObjectDisposedException.ThrowIf(!IsValid, this);
             cache &= text.Length <= 4096;
-            if (cache && layouts.TryGetValue((text, lineSpacing), out var existing)) return existing;
+            if (cache && layouts.TryGetValue((text, lineSpacing, rightToLeft), out var existing)) return existing;
             var output = new List<StbGlyphPosition>();
             var cells = new List<TextCell>();
             float width = 0, y = 0;
@@ -19,7 +19,7 @@ internal sealed partial class StbFontRun
             {
                 int end = start;
                 while (end < text.Length && !TextLineBreaker.IsHardBreak(text[end])) end++;
-                if (end > start) width = Math.Max(width, ShapeLine(text[start..end], start, y, output, cells));
+                if (end > start) width = Math.Max(width, ShapeLine(text[start..end], start, y, output, cells, rightToLeft: rightToLeft));
                 if (end == text.Length) break;
                 start = end + (text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? 2 : 1);
                 y += LineHeight + lineSpacing;
@@ -28,7 +28,7 @@ internal sealed partial class StbFontRun
             if (cache)
             {
                 if (layouts.Count >= 512) layouts.Clear();
-                layouts[(text, lineSpacing)] = result;
+                layouts[(text, lineSpacing, rightToLeft)] = result;
             }
             return result;
         }
@@ -69,10 +69,11 @@ internal sealed partial class StbFontRun
         _ => null
     };
 
-    private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells, bool vertical = false)
+    private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells, bool vertical = false, bool? rightToLeft = null)
     {
         int[] scalars = line.EnumerateRunes().Select(r => r.Value).ToArray();
-        var bidi = BidiParagraph.Resolve(scalars);
+        var bidi = rightToLeft.HasValue ? null : BidiParagraph.Resolve(scalars);
+        int baseLevel = bidi?.BaseLevel ?? (rightToLeft == true ? 1 : 0);
         var segments = new List<Segment>();
         int scalarIndex = 0;
         string inherited = "DFLT";
@@ -85,11 +86,14 @@ internal sealed partial class StbFontRun
             inherited = script;
             foreach (Rune rune in cluster.EnumerateRunes())
             {
-                int level = bidi.Levels[scalarIndex++];
+                int level = bidi == null ? baseLevel : bidi.Levels[scalarIndex];
+                scalarIndex++;
+                if (bidi == null && UnicodeTextData.Direction(rune.Value) is BidiClass.BN or BidiClass.LRE or BidiClass.RLE
+                    or BidiClass.LRO or BidiClass.RLO or BidiClass.PDF) level = -1;
                 if (level < 0)
                 {
                     if (rune.Value is not (0x200c or 0x200d) && rune.Value is not (>= 0xe0020 and <= 0xe007f)) continue;
-                    level = segments.Count > 0 ? segments[^1].Level : bidi.BaseLevel;
+                    level = segments.Count > 0 ? segments[^1].Level : baseLevel;
                 }
                 if (UnicodeTextData.Direction(rune.Value) is BidiClass.LRI or BidiClass.RLI or BidiClass.FSI or BidiClass.PDI) continue;
                 if (rune.Value is >= 0xfe00 and <= 0xfe0f or >= 0xe0100 and <= 0xe01ef && segments.Count > 0)
@@ -167,8 +171,8 @@ internal sealed partial class StbFontRun
                 int before = output.Count;
                 if (!tables["COLR"].Empty)
                     foreach (var layer in tables.ColorLayers(glyph.Id))
-                        output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels), gx, gy, layer.Color));
-                if (before == output.Count) output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels), gx, gy));
+                        output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels), gx, gy, layer.Color, Source: glyph.Start));
+                if (before == output.Count) output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels), gx, gy, Source: glyph.Start));
             }
             foreach (var (range, extent) in extents)
             {

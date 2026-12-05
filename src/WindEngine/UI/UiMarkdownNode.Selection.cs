@@ -2,7 +2,7 @@ namespace WindEngine.UI;
 
 public sealed partial class UiMarkdownNode
 {
-    private int selectionAnchor, caret;
+    private int selectionAnchor, caret, visualRun = -1;
     private int[] boundaries;
     private (UiPointerKind, int)? selectionPointer;
     private UiPoint pressPosition;
@@ -19,6 +19,7 @@ public sealed partial class UiMarkdownNode
     {
         if (start < 0 || start > PlainText.Length) throw new ArgumentOutOfRangeException(nameof(start));
         if (length < 0 || length > PlainText.Length - start) throw new ArgumentOutOfRangeException(nameof(length));
+        visualRun = -1;
         selectionAnchor = Snap(start, false);
         caret = length == 0 ? selectionAnchor : Snap(start + length, true);
         InvalidateVisual();
@@ -56,6 +57,7 @@ public sealed partial class UiMarkdownNode
 
     private void ResetSelection()
     {
+        visualRun = -1;
         boundaries = null;
         selectionPointer = null;
         selectionAnchor = caret = 0;
@@ -88,9 +90,10 @@ public sealed partial class UiMarkdownNode
             if (distance == 0) break;
         }
         if (closest == null) return 0;
+        visualRun = flow.Runs.IndexOf(closest);
         float x = point.X - closest.Bounds.Left;
         if (closest.Image != null) return x < closest.Bounds.Width / 2 ? closest.Start : closest.Start + closest.Length;
-        return closest.Start + closest.Font.GetTextHitMap(closest.Text).HitTest(x / closest.Scale);
+        return closest.Start + closest.Font.GetTextHitMap(closest.Text, closest.RightToLeft).HitTest(x / closest.Scale);
     }
 
     internal bool CanDragSelection(UiPointerKind kind) => EnableTextSelection && (kind != UiPointerKind.Touch || SelectOnTouchDrag);
@@ -124,6 +127,41 @@ public sealed partial class UiMarkdownNode
         return CanDragSelection(e.Kind) && e.Phase != UiPointerPhase.Wheel && (selectionPointer != null || e.Button == UiPointerButton.Primary);
     }
 
+    private int MoveSelectionVisually(int direction)
+    {
+        if (flow == null || flow.Runs.Count == 0) return Snap(Math.Clamp(caret + direction, 0, PlainText.Length), direction > 0);
+        var runs = flow.Runs;
+        if ((uint)visualRun >= runs.Count || caret < runs[visualRun].Start || caret > runs[visualRun].Start + runs[visualRun].Length)
+        {
+            visualRun = runs.FindIndex(r => r.Start == caret);
+            if (visualRun < 0) visualRun = runs.FindIndex(r => r.Start <= caret && caret <= r.Start + r.Length);
+            if (visualRun < 0) return Snap(Math.Clamp(caret + direction, 0, PlainText.Length), direction > 0);
+        }
+        var run = runs[visualRun];
+        int Move(UiMarkdownLayout.Run r, int index) => r.Image != null ? (direction < 0 ? r.Start : r.Start + r.Length)
+            : r.Start + r.Font.GetTextHitMap(r.Text, r.RightToLeft).Move(index - r.Start, direction);
+        int next = Move(run, caret);
+        if (next != caret) return next;
+        int neighbor = visualRun + direction;
+        int first = run.FirstOnLine < 0 ? visualRun : run.FirstOnLine;
+        int last = run.LastOnLine < 0 ? visualRun : run.LastOnLine;
+        bool crossing = neighbor < first || neighbor > last;
+        if (crossing)
+        {
+            bool forward = run.ParagraphRightToLeft ? direction < 0 : direction > 0;
+            neighbor = forward ? last + 1 : first - 1;
+            if ((uint)neighbor >= runs.Count) return caret;
+            var row = runs[neighbor];
+            if (row.FirstOnLine >= 0) neighbor = direction < 0 ? row.LastOnLine : row.FirstOnLine;
+        }
+        visualRun = neighbor;
+        var adjacent = runs[neighbor];
+        int edge = adjacent.Image != null ? (direction < 0 ? adjacent.Length : 0)
+            : adjacent.Font.GetTextHitMap(adjacent.Text, adjacent.RightToLeft).HitTest(direction < 0 ? float.PositiveInfinity : float.NegativeInfinity);
+        int entry = adjacent.Start + edge;
+        return entry == caret && !crossing ? Move(adjacent, entry) : entry;
+    }
+
     protected internal override bool OnKeyDown(UiInputRouter router, KeyCode key)
     {
         if (!EnableTextSelection) return false;
@@ -135,8 +173,8 @@ public sealed partial class UiMarkdownNode
         if (Services?.KeyDown?[(int)KeyCode.Shift] != true) return false;
         switch (key)
         {
-            case KeyCode.Left: caret = Snap(Math.Max(0, caret - 1), false); break;
-            case KeyCode.Right: caret = Snap(Math.Min(PlainText.Length, caret + 1), true); break;
+            case KeyCode.Left: caret = MoveSelectionVisually(-1); break;
+            case KeyCode.Right: caret = MoveSelectionVisually(1); break;
             case KeyCode.Home: caret = 0; break;
             case KeyCode.End: caret = PlainText.Length; break;
             default: return false;
@@ -155,7 +193,7 @@ public sealed partial class UiMarkdownNode
             UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(run.Bounds), Style.SelectionColor);
             return;
         }
-        foreach (var span in run.Font.GetTextHitMap(run.Text).Selection(a, b))
+        foreach (var span in run.Font.GetTextHitMap(run.Text, run.RightToLeft).Selection(a, b))
             UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(run.Bounds.Left + span.Left * run.Scale, run.Bounds.Top,
                 (span.Right - span.Left) * run.Scale, run.Bounds.Height)), Style.SelectionColor);
     }

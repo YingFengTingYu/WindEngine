@@ -3,7 +3,10 @@ namespace WindEngine;
 public enum TextAlignment { Left, Center, Right, Justify }
 public enum TextTrimming { None, Ellipsis }
 
-public readonly record struct TextFragment(string Text, float X);
+public readonly record struct TextFragment(string Text, float X)
+{
+    public bool? RightToLeft { get; init; }
+}
 public sealed record TextLayoutLine(int Start, int Length, string Text, float Width, float Top, float Baseline, IReadOnlyList<TextFragment> Fragments);
 public sealed record TextLayout(IReadOnlyList<TextLayoutLine> Lines, float Width, float Height);
 
@@ -80,7 +83,8 @@ internal static class TextLineBreaker
     {
         text ??= string.Empty;
         width = Math.Max(0, width);
-        float Measure(int start, int end) => font.MeasureRange(text, start, end);
+        var paragraph = new BidiText(text);
+        float Measure(int start, int end) => paragraph.Measure(font, start, end);
         var lines = new List<TextLayoutLine>();
         float widest = 0;
         using var ranges = Lines(text, width, Measure, wrap).GetEnumerator();
@@ -105,31 +109,36 @@ internal static class TextLineBreaker
                 }
                 length = elements[low];
                 value = font.StringWidth("…") <= width ? value[..length] + "…" : string.Empty;
-                used = font.MeasureRange(value, 0, value.Length);
             }
-            float remaining = float.IsFinite(width) ? Math.Max(0, width - used) : 0;
-            var fragments = new List<TextFragment>();
-            if (alignment == TextAlignment.Justify && range.SoftWrap && !truncated && remaining > 0)
+            var gaps = new HashSet<int>();
+            if (alignment == TextAlignment.Justify && range.SoftWrap && !truncated && float.IsFinite(width))
             {
-                var elements = UnicodeBreaks.Starts(value);
                 var allowed = UnicodeBreaks.Opportunities(value);
-                var gaps = new List<int>();
-                for (int i = 1; i < elements.Length; i++)
-                    if (!IsBreakableSpace(value, elements[i]) && allowed[elements[i]]) gaps.Add(elements[i]);
-                if (gaps.Count > 0)
-                {
-                    int from = 0;
-                    for (int i = 0; i <= gaps.Count; i++)
-                    {
-                        int to = i < gaps.Count ? gaps[i] : value.Length;
-                        fragments.Add(new(value[from..to], font.MeasureRange(value, 0, from) + remaining * i / gaps.Count));
-                        from = to;
-                    }
-                    used = width;
-                }
+                foreach (int offset in UnicodeBreaks.Starts(value))
+                    if (offset > 0 && !IsBreakableSpace(value, offset) && allowed[offset]) gaps.Add(range.Start + offset);
             }
-            if (fragments.Count == 0)
-                fragments.Add(new(value, alignment switch { TextAlignment.Center => remaining / 2, TextAlignment.Right => remaining, _ => 0 }));
+            var context = truncated ? new BidiText(text[..range.Start] + value) : paragraph;
+            var fragments = new List<TextFragment>();
+            var runs = context.Line(range.Start, range.Start + value.Length, gaps);
+            float advance = 0;
+            foreach (var run in runs)
+            {
+                string slice = value[(run.Start - range.Start)..(run.End - range.Start)];
+                if (fragments.Count > 0) advance += font.RunSpacing;
+                fragments.Add(new(slice, advance) { RightToLeft = run.RightToLeft });
+                advance += font.MeasureRun(slice, run.RightToLeft);
+            }
+            used = advance;
+            float room = float.IsFinite(width) ? Math.Max(0, width - used) : 0;
+            float shift = alignment switch { TextAlignment.Center => room / 2, TextAlignment.Right => room, _ => 0 };
+            for (int i = 0; i < runs.Length; i++)
+            {
+                fragments[i] = fragments[i] with { X = fragments[i].X + shift };
+                if (gaps.Contains(runs[i].RightToLeft == true ? runs[i].Start : runs[i].End))
+                    shift += room / gaps.Count;
+            }
+            if (gaps.Count > 0) used += room;
+            if (fragments.Count == 0) fragments.Add(new(string.Empty, shift));
             float top = lines.Count * lineSpacing;
             lines.Add(new(range.Start, length, value, used, top, top + font.GetAscent(), fragments));
             widest = Math.Max(widest, used);

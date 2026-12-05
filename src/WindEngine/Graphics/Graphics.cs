@@ -387,6 +387,12 @@ namespace WindEngine
             this.Font?.DrawStringF(this, x, y, @string, PickColor(), this.ClippingRectangle);
         }
 
+        public void DrawTextFragment(TextFragment fragment, float x, float y)
+        {
+            if (!ClippingRectangle.IsEmpty())
+                Font?.DrawRun(this, x + fragment.X, y, fragment.Text, PickColor(), ClippingRectangle, fragment.RightToLeft);
+        }
+
         private bool DrawLineClipHelper(ref double startX, ref double startY, ref double endX, ref double endY)
         {
             double clippedStartX = startX;
@@ -999,108 +1005,86 @@ namespace WindEngine
 
         public int WriteString(string @string, int x, int y, int width = -1, int justification = 0, bool drawString = true, int offset = 0, int length = -1, int oldColor = -1)
         {
-            Font aFont = GetFont();
-            if (oldColor == -1)
+            int end = length < 0 ? @string.Length : (int)Math.Min(@string.Length, (long)offset + length);
+            string source = @string[offset..end];
+            Color original = GetColor();
+            Color reset = oldColor == -1 ? original : new Color(oldColor, original.Alpha);
+            var tagged = ReadColoredText(source, -1, reset);
+            Font font = GetFont();
+            int measured = font.StringWidth(tagged.Text);
+            if (!drawString) return measured;
+            x += justification switch { 0 => (width - measured) / 2, 1 => width - measured, _ => 0 };
+            var paragraph = new BidiText(tagged.Text);
+            foreach (var row in TextLineBreaker.Lines(tagged.Text, float.PositiveInfinity, (_, _) => 0, wrap: false))
             {
-                oldColor = unchecked((int)this.Color.ToInt());
+                DrawColoredLine(tagged, paragraph, row.Start, row.End, x, y);
+                y += font.GetLineSpacing();
             }
+            SetColor(tagged.Colors[^1].Color);
+            return measured;
+        }
 
-            if (drawString)
+        private sealed record ColoredText(string Text, (int Offset, Color Color)[] Colors, int[] Offsets, int VisibleLimit);
+
+        private ColoredText ReadColoredText(string source, int maxChars, Color reset)
+        {
+            Color original = GetColor();
+            var plain = new StringBuilder(source.Length);
+            var colors = new List<(int Offset, Color Color)> { (0, original) };
+            int limit = 0;
+            for (int i = 0; i < source.Length;)
             {
-                switch (justification)
+                if (WriteColoredString && source[i] == '^')
                 {
-                    case 0:
-                        x += (width - WriteString(@string, x, y, width, -1, false, offset, length, oldColor)) / 2;
-                        break;
-                    case 1:
-                        x += width - WriteString(@string, x, y, width, -1, false, offset, length, oldColor);
-                        break;
-                }
-            }
-
-            if (length < 0 || offset + length > @string.Length)
-            {
-                length = @string.Length;
-            }
-            else
-            {
-                length = offset + length;
-            }
-
-            StringBuilder aString = new();
-            int aXOffset = 0;
-            for (int i = offset; i < length; i++)
-            {
-                if (@string[i] == '^' && this.WriteColoredString)
-                {
-                    if (i + 1 < length && @string[i + 1] == '^')
-                    {
-                        aString.Append('^');
-                        i++;
-                    }
-                    else if (i > length - 8)
-                    {
-                        break;
-                    }
+                    if (i + 1 < source.Length && source[i + 1] == '^') i++;
                     else
                     {
-                        int aColor = 0;
-                        if (@string[i + 1] == 'o')
+                        if (i + 8 > source.Length) break;
+                        var tag = source.AsSpan(i + 1, 6);
+                        Color tint = reset;
+                        if (!tag.SequenceEqual("oldclr"))
                         {
-                            if (string.CompareOrdinal(@string, i + 1, "oldclr", 0, 6) == 0)
-                            {
-                                aColor = oldColor;
-                            }
+                            int.TryParse(tag, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out int rgb);
+                            tint = new Color(rgb, original.Alpha);
                         }
-                        else
-                        {
-                            for (int aDigitNum = 0; aDigitNum < 6; aDigitNum++)
-                            {
-                                char aChar = @string[i + aDigitNum + 1];
-                                int aVal = 0;
-                                if (aChar >= '0' && aChar <= '9')
-                                {
-                                    aVal = aChar - '0';
-                                }
-                                else if (aChar >= 'A' && aChar <= 'F')
-                                {
-                                    aVal = aChar - 'A' + 10;
-                                }
-                                else if (aChar >= 'a' && aChar <= 'f')
-                                {
-                                    aVal = aChar - 'a' + 10;
-                                }
-
-                                aColor += aVal << ((5 - aDigitNum) * 4);
-                            }
-                        }
-
-                        string aDrawString = aString.ToString();
-                        if (drawString)
-                        {
-                            DrawString(aDrawString, x + aXOffset, y);
-                            SetColor(new Color((aColor >> 16) & 0xFF, (aColor >> 8) & 0xFF, aColor & 0xFF, GetColor().Alpha));
-                        }
-
-                        i += 7;
-                        aXOffset += aFont.StringWidth(aDrawString);
-                        aString.Clear();
+                        colors.Add((plain.Length, tint));
+                        i += 8;
+                        continue;
                     }
                 }
-                else
-                {
-                    aString.Append(@string[i]);
-                }
+                plain.Append(source[i++]);
+                if (maxChars < 0 || i <= maxChars) limit = plain.Length;
             }
-
-            string aFinalString = aString.ToString();
-            if (drawString)
+            string text = plain.ToString();
+            if (limit < text.Length)
             {
-                DrawString(aFinalString, x + aXOffset, y);
+                int[] stops = UnicodeBreaks.Starts(text);
+                int at = Array.BinarySearch(stops, limit);
+                if (at < 0) limit = stops[~at - 1];
             }
+            return new(text, colors.ToArray(), colors.Select(c => c.Offset).ToArray(), limit);
+        }
 
-            aXOffset += aFont.StringWidth(aFinalString);
-            return aXOffset;
+        private void DrawColoredLine(ColoredText tagged, BidiText paragraph, int from, int to, float x, float y)
+        {
+            foreach (var run in paragraph.Line(from, to))
+            {
+                string value = tagged.Text[run.Start..run.End];
+                int colorIndex = Array.BinarySearch(tagged.Offsets, run.Start);
+                if (colorIndex < 0) colorIndex = ~colorIndex - 1;
+                for (int start = run.Start; start < run.End;)
+                {
+                    while (colorIndex + 1 < tagged.Colors.Length && tagged.Offsets[colorIndex + 1] <= start) colorIndex++;
+                    int stop = colorIndex + 1 < tagged.Colors.Length ? Math.Min(run.End, tagged.Offsets[colorIndex + 1]) : run.End;
+                    SetColor(tagged.Colors[colorIndex].Color);
+                    if (Font is TrueTypeFont shaped)
+                        shaped.DrawRunRange(this, x, y, value, PickColor(), run.RightToLeft, start - run.Start, stop - run.Start);
+                    else
+                        DrawStringF(tagged.Text[start..stop], x + Font.MeasureRange(tagged.Text, run.Start, start), y);
+                    start = stop;
+                }
+                x += Font.MeasureRun(value, run.RightToLeft) + Font.RunSpacing;
+            }
         }
 
         public int WriteWordWrapped(Rect rect, string line, int lineSpacing = -1, int justification = -1)
@@ -1158,44 +1142,14 @@ namespace WindEngine
         {
             Font font = GetFont();
             Color original = GetColor();
-            var plain = new StringBuilder(line.Length);
-            var colors = new List<(int Offset, Color Color)> { (0, original) };
-            int visibleLimit = 0;
-            for (int i = 0; i < line.Length;)
-            {
-                if (WriteColoredString && line[i] == '^')
-                {
-                    if (i + 1 < line.Length && line[i + 1] == '^') i++;
-                    else
-                    {
-                        if (i + 8 > line.Length) break;
-                        var tag = line.AsSpan(i + 1, 6);
-                        Color tint = original;
-                        if (!tag.SequenceEqual("oldclr"))
-                        {
-                            int.TryParse(tag, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out int rgb);
-                            tint = new Color((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, original.Alpha);
-                        }
-                        colors.Add((plain.Length, tint));
-                        i += 8;
-                        continue;
-                    }
-                }
-                plain.Append(line[i++]);
-                if (maxChars < 0 || i <= maxChars) visibleLimit = plain.Length;
-            }
-
-            string text = plain.ToString();
-            if (visibleLimit < text.Length)
-            {
-                var stops = UnicodeBreaks.Starts(text);
-                int at = Array.BinarySearch(stops, visibleLimit);
-                if (at < 0) visibleLimit = stops[~at - 1];
-            }
+            var tagged = ReadColoredText(line, maxChars, original);
+            string text = tagged.Text;
+            int visibleLimit = tagged.VisibleLimit;
             int indent = hasLastWidth ? lastWidth : 0;
             int spacing = lineSpacing == -1 ? font.GetLineSpacing() : lineSpacing;
-            int rows = 0, widest = 0, tail = 0, colorIndex = 0;
-            float Measure(int from, int to) => font.MeasureRange(text, from, to);
+            int rows = 0, widest = 0, tail = 0;
+            var paragraph = new BidiText(text);
+            float Measure(int from, int to) => paragraph.Measure(font, from, to);
             try
             {
                 foreach (var row in TextLineBreaker.Lines(text, rect.Width, Measure, firstIndent: indent))
@@ -1206,17 +1160,7 @@ namespace WindEngine
                     int room = rect.Width - indent - used;
                     float x = rect.X + indent + (justification == 1 ? room : justification == 0 ? room / 2 : 0);
                     float y = rect.Y + font.GetAscent() - font.GetAscentPadding() + rows * spacing;
-                    if (drawString)
-                    {
-                        for (int start = row.Start; start < end;)
-                        {
-                            while (colorIndex + 1 < colors.Count && colors[colorIndex + 1].Offset <= start) colorIndex++;
-                            int stop = colorIndex + 1 < colors.Count ? Math.Min(end, colors[colorIndex + 1].Offset) : end;
-                            SetColor(colors[colorIndex].Color);
-                            DrawStringF(text[start..stop], x + Measure(row.Start, start), y);
-                            start = stop;
-                        }
-                    }
+                    if (drawString) DrawColoredLine(tagged, paragraph, row.Start, end, x, y);
                     tail = indent + used;
                     widest = Math.Max(widest, tail);
                     rows++;

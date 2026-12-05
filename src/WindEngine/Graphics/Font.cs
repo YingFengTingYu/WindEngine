@@ -98,10 +98,13 @@ namespace WindEngine
             return Rune.ReplacementChar;
         }
 
-        // These controls participate in shaping but have no independent advance.
+        internal static bool IsBidiControl(int scalar) => scalar is 0x061c or 0x200e or 0x200f
+            or >= 0x202a and <= 0x202e or >= 0x2066 and <= 0x2069;
+
+        // Formatting controls and shaping modifiers have no independent advance.
         internal static bool IsIgnoredModifier(Rune rune)
         {
-            return rune.Value is 0x00AD or >= 0x180B and <= 0x180D or 0x180F or 0x200C or 0x200D or >= 0xFE00 and <= 0xFE0F or >= 0xE0020 and <= 0xE007F or >= 0xE0100 and <= 0xE01EF;
+            return IsBidiControl(rune.Value) || rune.Value is 0x00AD or >= 0x180B and <= 0x180D or 0x180F or 0x200C or 0x200D or >= 0xFE00 and <= 0xFE0F or >= 0xE0020 and <= 0xE007F or >= 0xE0100 and <= 0xE01EF;
         }
 
         public virtual int RuneWidth(Rune rune)

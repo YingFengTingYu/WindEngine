@@ -36,7 +36,7 @@ internal sealed partial class StbFontRun
     }
 
     private static bool DefaultIgnorable(int rune) => Font.IsIgnoredModifier(new Rune(rune))
-        || rune is 0x200e or 0x200f or 0x061c or 0x2060 or 0xfeff;
+        || rune is 0x2060 or 0xfeff;
 
     private int FaceFor(ReadOnlySpan<char> cluster)
     {
@@ -143,6 +143,7 @@ internal sealed partial class StbFontRun
             {
                 int level = bidi == null ? baseLevel : bidi.Levels[scalarIndex];
                 scalarIndex++;
+                if (Font.IsBidiControl(rune.Value)) continue;
                 if (bidi == null && UnicodeTextData.Direction(rune.Value) is BidiClass.BN or BidiClass.LRE or BidiClass.RLE
                     or BidiClass.LRO or BidiClass.RLO or BidiClass.PDF) level = -1;
                 if (level < 0)
@@ -150,7 +151,6 @@ internal sealed partial class StbFontRun
                     if (rune.Value is not (0x200c or 0x200d) && rune.Value is not (>= 0xe0020 and <= 0xe007f)) continue;
                     level = segments.Count > 0 ? segments[^1].Level : baseLevel;
                 }
-                if (UnicodeTextData.Direction(rune.Value) is BidiClass.LRI or BidiClass.RLI or BidiClass.FSI or BidiClass.PDI) continue;
                 if (face < 0) face = FaceFor(cluster);
                 if (rune.Value is >= 0xfe00 and <= 0xfe0f or >= 0xe0100 and <= 0xe01ef && segments.Count > 0)
                 {

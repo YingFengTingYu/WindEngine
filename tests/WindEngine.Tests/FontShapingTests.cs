@@ -45,6 +45,19 @@ internal static class FontShapingTests
         using var surface = (MemoryImage)driver.CreateImage(150, 70);
         var g = surface.GetGraphics(app.Render);
         g.SetFont(font);
+        foreach (char control in "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+        {
+            var rune = new System.Text.Rune(control);
+            if (font.CharWidth(control) != 0 || font.RuneAdvance(rune, new System.Text.Rune('A')) != 0 ||
+                font.RuneAdvance(new System.Text.Rune('A'), rune) != font.RuneAdvance(new System.Text.Rune('A'), null))
+                throw new Exception($"Direction control U+{(int)control:X4} contributed a glyph advance.");
+            g.Clear(Color.Transparent);
+            g.DrawString(control.ToString(), 5, 48);
+            if (surface.Bits.Any(p => p != 0) || font.GetTextHitMap(control.ToString()).Cells.Count != 0 ||
+                app.Fonts.LoadedDefaultFontCount != 1) throw new Exception($"Direction control U+{(int)control:X4} triggered glyph lookup.");
+        }
+        if (font.GetTextHitMap("\u202eAB\u202c").HitTest(0) != 3)
+            throw new Exception("The invisible RTL override must still reverse the visible letters.");
         foreach (var sequence in new[] { "😀", "👩‍👩‍👧‍👦", "👩‍💻", "🇨🇳", "👍🏽", "1️⃣" })
         {
             g.Clear(Color.Transparent);

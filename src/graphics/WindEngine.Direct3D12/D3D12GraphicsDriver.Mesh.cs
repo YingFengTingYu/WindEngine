@@ -11,8 +11,9 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
 {
     private readonly HashSet<NativeMesh> ownedMeshes = new();
     private ComPtr<ID3D12RootSignature> meshSignature;
-    private ComPtr<ID3D12PipelineState> meshPipeline;
-    private ComPtr<ID3D12PipelineState> skinnedMeshPipeline;
+    private enum MeshProgram { Static, Skinned, Instanced }
+    private readonly ComPtr<ID3D12PipelineState>[] opaquePipelines = new ComPtr<ID3D12PipelineState>[3];
+    private readonly ComPtr<ID3D12PipelineState>[] blendedPipelines = new ComPtr<ID3D12PipelineState>[3];
     private ComPtr<ID3D12DescriptorHeap> depthHeap;
     private ComPtr<ID3D12Resource> screenDepth;
     private int depthDescriptorSize;
@@ -45,7 +46,8 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
         ReadOnlySpan<MeshSkinWeights> weights, int jointCount)
     {
         EnsureMeshPipeline();
-        if (jointCount != 0 && !HasHandle(skinnedMeshPipeline)) skinnedMeshPipeline = CreateMeshPipeline(true);
+        if (jointCount != 0 && !HasHandle(opaquePipelines[(int)MeshProgram.Skinned]))
+            opaquePipelines[(int)MeshProgram.Skinned] = CreateMeshPipeline(true);
         NativeMesh mesh = new(this, checked((uint)indices.Length), jointCount);
         try
         {
@@ -135,6 +137,18 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
     public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
         => DrawMeshCore(mesh, default, worldViewProjection, texture, tint, alphaCutoff);
 
+    public int MaxInstancesPerDraw => 256;
+
+    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    {
+        while (!worlds.IsEmpty)
+        {
+            int count = Math.Min(worlds.Length, MaxInstancesPerDraw);
+            DrawMeshCore(mesh, default, viewProjection, texture, tint, alphaCutoff, worlds[..count]);
+            worlds = worlds[count..];
+        }
+    }
+
     public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection,
         Image texture, Vector4 tint, float alphaCutoff = 0)
     {
@@ -143,14 +157,14 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
     }
 
     private void DrawMeshCore(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection,
-        Image texture, Vector4 tint, float alphaCutoff)
+        Image texture, Vector4 tint, float alphaCutoff, ReadOnlySpan<Matrix4x4> instances = default)
     {
         CheckMeshThread();
         if (mesh is not NativeMesh geometry || geometry.Owner != this)
             throw new ArgumentException("Mesh belongs to a different graphics device.", nameof(mesh));
         ObjectDisposedException.ThrowIf(!HasHandle(geometry.Indices), mesh);
         MeshSkinWeights.ValidatePalette(palette, geometry.JointCount);
-        if (!(alphaCutoff >= 0 && alphaCutoff <= 1)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
+        if (!MeshMaterial3D.IsValidThreshold(alphaCutoff)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
         texture ??= GetWhitePixelImage();
         ObjectDisposedException.ThrowIf(texture.IsDisposed, texture);
         D3D12Texture source = GetTexture(texture);
@@ -162,9 +176,10 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
         // Reserve before binding state: exhausting a frame page closes the current command list.
         if (geometry.DynamicVertices != null) PrepareDynamicVertices(geometry);
         ulong paletteAddress = 0;
-        if (!palette.IsEmpty)
+        var matrices = instances.IsEmpty ? palette : instances;
+        if (!matrices.IsEmpty)
         {
-            var bytes = MemoryMarshal.AsBytes(palette);
+            var bytes = MemoryMarshal.AsBytes(matrices);
             // Each draw keeps its own 256-byte-aligned CBV until this upload page's fence completes.
             ref var page = ref ReserveUpload(bytes.Length, 256, out int offset);
             bytes.CopyTo(new Span<byte>(page.Data + offset, bytes.Length));
@@ -172,14 +187,17 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
         }
         Transition(source, ResourceStates.PixelShaderResource);
         EnsureRenderTargetBound(forMeshes: true);
-        ApplyPipelineState(palette.IsEmpty ? meshPipeline : skinnedMeshPipeline, D3DPrimitiveTopology.D3DPrimitiveTopologyTrianglelist);
+        bool blended = alphaCutoff == MeshMaterial3D.Blended;
+        MeshProgram program = !instances.IsEmpty ? MeshProgram.Instanced : palette.IsEmpty ? MeshProgram.Static : MeshProgram.Skinned;
+        ref var pipeline = ref (blended ? blendedPipelines : opaquePipelines)[(int)program];
+        if (!HasHandle(pipeline)) pipeline = CreateMeshPipeline(!palette.IsEmpty, !instances.IsEmpty, blended);
+        ApplyPipelineState(pipeline, D3DPrimitiveTopology.D3DPrimitiveTopologyTrianglelist);
         ApplySrv(source.Srv);
         commandList.IASetVertexBuffers(0, 1, ref geometry.VertexView);
         if (!palette.IsEmpty)
-        {
             commandList.IASetVertexBuffers(1, 1, ref geometry.WeightView);
+        if (!matrices.IsEmpty)
             commandList.SetGraphicsRootConstantBufferView(2, paletteAddress);
-        }
         commandList.IASetIndexBuffer(ref geometry.IndexView);
         TextureRegion region = GetTextureRegion(texture, source);
         MeshConstants constants = new()
@@ -191,7 +209,7 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
                 region.OffsetX != 0 || region.OffsetY != 0 || region.ScaleX != 1 || region.ScaleY != 1 ? 1 : 0)
         };
         commandList.SetGraphicsRoot32BitConstants(0, (uint)sizeof(MeshConstants) / 4, &constants, 0);
-        commandList.DrawIndexedInstanced(geometry.IndexCount, 1, 0, 0, 0);
+        commandList.DrawIndexedInstanced(geometry.IndexCount, (uint)Math.Max(1, instances.Length), 0, 0, 0);
     }
 
     private CpuDescriptorHandle CurrentDepthView()
@@ -215,14 +233,14 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
 
     private void EnsureMeshPipeline()
     {
-        if (HasHandle(meshPipeline)) return;
+        if (HasHandle(opaquePipelines[(int)MeshProgram.Static])) return;
         try
         {
             meshSignature = CreateRootSignature(true);
             DescriptorHeapDesc heap = new(DescriptorHeapType.Dsv, RtvCapacity);
             Check(device.CreateDescriptorHeap(ref heap, out depthHeap));
             depthDescriptorSize = (int)device.GetDescriptorHandleIncrementSize(DescriptorHeapType.Dsv);
-            meshPipeline = CreateMeshPipeline(false);
+            opaquePipelines[(int)MeshProgram.Static] = CreateMeshPipeline(false);
         }
         catch
         {
@@ -231,27 +249,28 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
         }
     }
 
-    private ComPtr<ID3D12PipelineState> CreateMeshPipeline(bool skinned)
+    private ComPtr<ID3D12PipelineState> CreateMeshPipeline(bool skinned, bool instanced = false, bool blended = false)
     {
-        byte[] vs = skinned ? D3D12MeshShaderBytecode.SkinnedVertexShader : D3D12MeshShaderBytecode.MeshVertexShader;
+        byte[] vs = instanced ? D3D12MeshShaderBytecode.InstancedVertexShader : skinned ? D3D12MeshShaderBytecode.SkinnedVertexShader : D3D12MeshShaderBytecode.MeshVertexShader;
         byte[] ps = D3D12MeshShaderBytecode.MeshPixelShader;
-        fixed (byte* vertex = vs, pixel = ps, position = "POSITION\0"u8, uv = "TEXCOORD\0"u8, color = "COLOR\0"u8,
+        fixed (byte* vertex = vs, pixel = ps, position = "POSITION\0"u8, uv = "TEXCOORD\0"u8, normal = "NORMAL\0"u8, color = "COLOR\0"u8,
             joints = "BLENDINDICES\0"u8, weights = "BLENDWEIGHT\0"u8)
         {
-            InputElementDesc* elements = stackalloc InputElementDesc[5]
+            InputElementDesc* elements = stackalloc InputElementDesc[6]
             {
                 new(position, 0, DxgiFormat.FormatR32G32B32Float, 0, 0, InputClassification.PerVertexData, 0),
+                new(normal, 0, DxgiFormat.FormatR32G32B32Float, 0, 12, InputClassification.PerVertexData, 0),
                 new(uv, 0, DxgiFormat.FormatR32G32Float, 0, 24, InputClassification.PerVertexData, 0),
                 new(color, 0, DxgiFormat.FormatR32G32B32A32Float, 0, 32, InputClassification.PerVertexData, 0),
                 new(joints, 0, DxgiFormat.FormatR16G16B16A16Uint, 1, 0, InputClassification.PerVertexData, 0),
                 new(weights, 0, DxgiFormat.FormatR32G32B32A32Float, 1, 8, InputClassification.PerVertexData, 0)
             };
             var desc = CreatePipelineStateDescription(elements, vertex, vs.Length, pixel, ps.Length, PrimitiveTopologyType.Triangle);
-            desc.InputLayout.NumElements = skinned ? 5u : 3u;
+            desc.InputLayout.NumElements = skinned ? 6u : 4u;
             desc.PRootSignature = meshSignature.Handle;
-            desc.BlendState.RenderTarget[0].BlendEnable = false;
+            desc.BlendState.RenderTarget[0].BlendEnable = blended;
             desc.DSVFormat = DxgiFormat.FormatD32Float;
-            desc.DepthStencilState = new(true, DepthWriteMask.All, ComparisonFunc.Less, false, 0, 0);
+            desc.DepthStencilState = new(true, blended ? DepthWriteMask.Zero : DepthWriteMask.All, ComparisonFunc.Less, false, 0, 0);
             Check(device.CreateGraphicsPipelineState(ref desc, out var result));
             return result;
         }
@@ -284,11 +303,12 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
             mesh.Vertices = mesh.Indices = mesh.Weights = default;
         }
         ownedMeshes.Clear();
-        DisposeIfSet(meshPipeline);
-        DisposeIfSet(skinnedMeshPipeline);
+        foreach (var state in opaquePipelines) DisposeIfSet(state);
+        Array.Clear(opaquePipelines);
+        foreach (var state in blendedPipelines) DisposeIfSet(state);
+        Array.Clear(blendedPipelines);
         DisposeIfSet(meshSignature);
         DisposeIfSet(depthHeap);
-        meshPipeline = skinnedMeshPipeline = default;
         meshSignature = default;
         depthHeap = default;
     }

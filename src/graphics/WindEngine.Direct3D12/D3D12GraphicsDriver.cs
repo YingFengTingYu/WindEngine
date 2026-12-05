@@ -26,6 +26,7 @@ namespace WindEngine
 
     public unsafe sealed partial class D3D12GraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver
     {
+        public int MaxColorTargets => 8;
         public RenderContext Context => RenderDevice.Context;
 
         private const int FrameCount = 2;
@@ -54,7 +55,7 @@ namespace WindEngine
         private readonly D3D12Vertex[] vertices = new D3D12Vertex[MaxVertices];
         private readonly ushort[] indices = new ushort[MaxIndices];
         private readonly List<D3D12Texture> ownedTextures = new();
-        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode), D3D12RenderEffectPipeline> renderEffectPipelines = new();
+        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode, int Targets), D3D12RenderEffectPipeline> renderEffectPipelines = new();
         private ComPtr<IDXGIFactory4> factory;
         private ComPtr<ID3D12Device> device;
         private ComPtr<ID3D12CommandQueue> commandQueue;
@@ -116,6 +117,8 @@ namespace WindEngine
         private D3D12PrimitiveType currentPrimitiveType = D3D12PrimitiveType.Triangles;
         private int currentDrawMode;
         private RenderEffectPass activeRenderEffectPass;
+        private Image[] effectTextures = [];
+        private int boundColorCount;
         private RenderEffectParameterSnapshot activeRenderEffectParameters;
         private HRenderContext activeRenderEffectContext;
         private bool currentAdditive;
@@ -753,6 +756,7 @@ namespace WindEngine
         {
             Flush();
             this.activeRenderEffectPass = pass;
+            effectTextures = pass?.TextureSlots ?? [];
             this.activeRenderEffectParameters = parameters;
             this.activeRenderEffectContext = context;
         }
@@ -803,7 +807,7 @@ namespace WindEngine
             {
                 Flush();
                 if (ReferenceEquals(currentTexture, texture)) currentTexture = null;
-                if (currentContext.Image?.GetRenderSource() is D3D12DeviceImage active && ReferenceEquals(active.Texture, texture))
+                if (currentContext.ContainsNativeTarget(texture))
                 {
                     currentContext = HRenderContext.Screen;
                     renderTargetBound = false;
@@ -1133,8 +1137,9 @@ namespace WindEngine
 
         private ComPtr<ID3D12RootSignature> CreateRootSignature(bool forMeshes)
         {
-            DescriptorRange srvRange = new(DescriptorRangeType.Srv, 1, 0, 0, DescriptorRangeOffsetAppend);
-            RootParameter* rootParameters = stackalloc RootParameter[3];
+            uint slotCount = forMeshes ? 1u : 16u;
+            DescriptorRange* ranges = stackalloc DescriptorRange[(int)slotCount];
+            RootParameter* rootParameters = stackalloc RootParameter[17];
             rootParameters[0] = new RootParameter
             {
                 ParameterType = RootParameterType.TypeCbv,
@@ -1145,12 +1150,12 @@ namespace WindEngine
                 ShaderRegister = 0,
                 RegisterSpace = 0
             };
-            rootParameters[1] = new RootParameter
+            for (uint slot = 0; slot < slotCount; slot++)
             {
-                ParameterType = RootParameterType.TypeDescriptorTable,
-                ShaderVisibility = ShaderVisibility.Pixel
-            };
-            rootParameters[1].DescriptorTable = new RootDescriptorTable(1, &srvRange);
+                ranges[slot] = new DescriptorRange(DescriptorRangeType.Srv, 1, slot, 0, DescriptorRangeOffsetAppend);
+                rootParameters[1 + slot] = new RootParameter { ParameterType = RootParameterType.TypeDescriptorTable, ShaderVisibility = ShaderVisibility.Pixel };
+                rootParameters[1 + slot].DescriptorTable = new RootDescriptorTable(1, ranges + slot);
+            }
             if (forMeshes)
             {
                 rootParameters[0].ParameterType = RootParameterType.Type32BitConstants;
@@ -1159,8 +1164,10 @@ namespace WindEngine
                 rootParameters[2].Descriptor = new RootDescriptor { ShaderRegister = 1 };
             }
             TextureAddressMode address = forMeshes ? TextureAddressMode.Wrap : TextureAddressMode.Clamp;
-            StaticSamplerDesc sampler = new(Filter.MinMagMipLinear, address, address, address, 0f, 1, ComparisonFunc.Always, StaticBorderColor.TransparentBlack, 0f, float.MaxValue, 0, 0, ShaderVisibility.Pixel);
-            RootSignatureDesc description = new(forMeshes ? 3u : 2u, rootParameters, 1, &sampler, RootSignatureFlags.AllowInputAssemblerInputLayout | RootSignatureFlags.DenyHullShaderRootAccess | RootSignatureFlags.DenyDomainShaderRootAccess | RootSignatureFlags.DenyGeometryShaderRootAccess);
+            StaticSamplerDesc* samplers = stackalloc StaticSamplerDesc[(int)slotCount];
+            for (uint slot = 0; slot < slotCount; slot++)
+                samplers[slot] = new(Filter.MinMagMipLinear, address, address, address, 0f, 1, ComparisonFunc.Always, StaticBorderColor.TransparentBlack, 0f, float.MaxValue, slot, 0, ShaderVisibility.Pixel);
+            RootSignatureDesc description = new(forMeshes ? 3u : 1u + slotCount, rootParameters, slotCount, samplers, RootSignatureFlags.AllowInputAssemblerInputLayout | RootSignatureFlags.DenyHullShaderRootAccess | RootSignatureFlags.DenyDomainShaderRootAccess | RootSignatureFlags.DenyGeometryShaderRootAccess);
             ComPtr<ID3D10Blob> serializedRootSignature = default;
             ComPtr<ID3D10Blob> errorBlob = default;
             try
@@ -1574,11 +1581,11 @@ namespace WindEngine
                 ExecuteAndWait();
             }
 
-            EnsureRenderTargetBound();
-            if (this.currentTexture != null)
-            {
-                Transition(this.currentTexture, ResourceStates.PixelShaderResource);
-            }
+            bool hasEffect = activeRenderEffectPass != null && currentContext == activeRenderEffectContext;
+            EnsureRenderTargetBound(colorCount: hasEffect ? currentContext.TargetCount : 1);
+            var primary = hasEffect && effectTextures.Length > 0 && effectTextures[0] is { } explicitTexture
+                ? GetTexture(explicitTexture) : currentTexture;
+            if (primary != null) PrepareSample(primary);
 
             int vertexOffset = this.queuedVertexCount;
             int byteOffset = vertexOffset * sizeof(D3D12Vertex);
@@ -1597,20 +1604,19 @@ namespace WindEngine
             if (renderEffectActive)
             {
                 ApplyRenderEffectRootConstants(this.activeRenderEffectParameters);
+                for (int slot = 1; slot < effectTextures.Length; slot++)
+                {
+                    D3D12Texture texture = effectTextures[slot] is { } image ? GetTexture(image) : GetWhitePixelImage().Texture;
+                    PrepareSample(texture);
+                    commandList.SetGraphicsRootDescriptorTable((uint)(1 + slot), texture.Srv);
+                }
             }
             else
             {
                 ApplyBatchRootConstants(this.currentTexture != null ? 1f : 0f);
             }
 
-            if (this.currentTexture != null)
-            {
-                ApplySrv(this.currentTexture.Srv);
-            }
-            else
-            {
-                ApplySrv(GetWhitePixelImage().Texture.Srv);
-            }
+            ApplySrv((primary ?? GetWhitePixelImage().Texture).Srv);
 
             if (lines)
             {
@@ -1634,10 +1640,19 @@ namespace WindEngine
             this.indexCount = 0;
         }
 
-        private void EnsureRenderTargetBound(bool forMeshes = false)
+        private void PrepareSample(D3D12Texture texture)
+        {
+            if (texture.Owner != this || texture.IsDisposed) throw new ArgumentException("Invalid D3D12 texture.");
+            for (int i = 0; !currentContext.IsScreen && i < currentContext.TargetCount; i++)
+                if (ReferenceEquals(texture, GetTexture(currentContext.GetTarget(i))))
+                    throw new InvalidOperationException("Cannot sample an active render target.");
+            Transition(texture, ResourceStates.PixelShaderResource);
+        }
+
+        private void EnsureRenderTargetBound(bool forMeshes = false, int colorCount = 1)
         {
             EnsureCommandList();
-            if (this.renderTargetBound && meshTargetBound == forMeshes)
+            if (this.renderTargetBound && meshTargetBound == forMeshes && boundColorCount == colorCount)
             {
                 return;
             }
@@ -1657,9 +1672,18 @@ namespace WindEngine
                 Transition(texture, ResourceStates.RenderTarget);
             }
 
-            CpuDescriptorHandle renderTargetView = GetCurrentRenderTargetView();
+            CpuDescriptorHandle* views = stackalloc CpuDescriptorHandle[colorCount];
+            views[0] = GetCurrentRenderTargetView();
+            for (int i = 1; i < colorCount; i++)
+            {
+                var attachment = GetTexture(currentContext.GetTarget(i));
+                if (attachment.Owner != this || !attachment.IsRenderTarget || attachment.IsDisposed) throw new ArgumentException("Invalid D3D12 color attachment.");
+                Transition(attachment, ResourceStates.RenderTarget);
+                views[i] = attachment.Rtv;
+            }
+            boundColorCount = colorCount;
             CpuDescriptorHandle depth = forMeshes ? CurrentDepthView() : default;
-            this.commandList.OMSetRenderTargets(1, ref renderTargetView, false, forMeshes ? &depth : null);
+            this.commandList.OMSetRenderTargets((uint)colorCount, ref views[0], false, forMeshes ? &depth : null);
             this.commandList.SetGraphicsRootSignature(forMeshes ? meshSignature : rootSignature);
             this.appliedSrvValid = false;
             meshTargetBound = forMeshes;
@@ -1902,7 +1926,7 @@ namespace WindEngine
         private D3D12RenderEffectPipeline GetRenderEffectPipeline(RenderEffectPass pass, DrawMode drawMode)
         {
             DrawMode blendMode = drawMode == DrawMode.Additive ? DrawMode.Normal : drawMode;
-            var key = (pass, blendMode);
+            var key = (pass, blendMode, currentContext.TargetCount);
             if (!this.renderEffectPipelines.TryGetValue(key, out D3D12RenderEffectPipeline pipeline))
             {
                 pipeline = CreateRenderEffectPipeline(pass, blendMode);
@@ -1970,6 +1994,8 @@ namespace WindEngine
                 fixed (byte* pixelPointer = pixelBytes)
                 {
                     GraphicsPipelineStateDesc description = CreatePipelineStateDescription(inputElements, vertexPointer, vertexBytes.Length, pixelPointer, pixelBytes.Length, PrimitiveTopologyType.Triangle);
+                    description.NumRenderTargets = (uint)currentContext.TargetCount;
+                    for (int i = 1; i < currentContext.TargetCount; i++) description.RTVFormats[i] = description.RTVFormats[0];
                     SetBlendMode(ref description, blendMode);
                     Check(this.device.CreateGraphicsPipelineState(ref description, out createdTrianglePipelineState));
                     description.PrimitiveTopologyType = PrimitiveTopologyType.Line;

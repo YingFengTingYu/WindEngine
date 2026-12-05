@@ -18,7 +18,10 @@ namespace WindEngine.UI
         private string placeholder = string.Empty;
         private Color placeholderColor = new(190, 198, 206, 190);
         private char passwordChar = '\0';
-        private int selectionStart;
+        private TextCaret caret, anchor;
+        private int selectionStart { get => anchor.Offset; set => anchor = new(value); }
+        public TextCaret Caret => caret;
+        public TextCaret SelectionAnchor => anchor;
         private string text = string.Empty;
         private Color textColor = Color.White;
         private float textOffsetX;
@@ -164,7 +167,7 @@ namespace WindEngine.UI
             }
         }
 
-        public int CursorIndex { get; private set; }
+        public int CursorIndex { get => caret.Offset; private set => caret = new(value); }
 
         public override AccessibilityInfo GetAccessibilityInfo()
         {
@@ -226,8 +229,6 @@ namespace WindEngine.UI
 
             if (this.text == newValue)
             {
-                CursorIndex = ClampCursor(CursorIndex);
-                this.selectionStart = ClampCursor(this.selectionStart);
                 return;
             }
 
@@ -247,36 +248,25 @@ namespace WindEngine.UI
             SyncNativeTextInputState();
         }
 
-        public void SetCursorIndex(int cursorIndex)
-        {
-            preferredX = null;
-            preferredLine = -1;
-            int normalizedIndex = ClampCursor(cursorIndex);
-            if (CursorIndex == normalizedIndex && this.selectionStart == normalizedIndex)
-            {
-                return;
-            }
-
-            CursorIndex = normalizedIndex;
-            this.selectionStart = normalizedIndex;
-            ClearComposition(false);
-            InvalidateVisual();
-            SyncNativeTextInputState();
-        }
+        public void SetCursorIndex(int cursorIndex) => SetSelection(cursorIndex, cursorIndex);
 
         public void SetSelection(int start, int end)
         {
-            preferredX = null;
-            preferredLine = -1;
-            int normalizedStart = ClampCursor(start);
-            int normalizedEnd = ClampCursor(end);
-            if (this.selectionStart == normalizedStart && CursorIndex == normalizedEnd)
-            {
-                return;
-            }
+            if (start == selectionStart && end == CursorIndex) return;
+            SetSelection(new TextCaret(start), new TextCaret(end));
+        }
 
-            this.selectionStart = normalizedStart;
-            CursorIndex = normalizedEnd;
+        public void SetSelection(TextCaret start, TextCaret end) => SetVisualSelection(start, end, -1);
+
+        private void SetVisualSelection(TextCaret start, TextCaret end, int row)
+        {
+            start = start with { Offset = ClampCursor(start.Offset) };
+            end = end with { Offset = ClampCursor(end.Offset) };
+            preferredX = null;
+            if (anchor == start && caret == end && preferredLine == row) return;
+            preferredLine = row;
+            anchor = start;
+            caret = end;
             ClearComposition(false);
             InvalidateVisual();
             SyncNativeTextInputState();
@@ -389,20 +379,18 @@ namespace WindEngine.UI
                     ClearComposition(false);
                     this.draggingPointerId = e.PointerId;
                     UiPoint downPoint = AbsoluteToLocal(e.Position);
-                    int cursorIndex = GetPointerIndex(downPoint, out int downLine);
+                    var pointerCaret = GetPointerCaret(downPoint, out int downLine);
                     if (e.ClickCount >= 3)
                     {
                         SetSelection(0, Text.Length);
                     }
                     else if (e.ClickCount == 2)
                     {
-                        SelectWordAt(cursorIndex);
+                        SelectWordAt(pointerCaret.Offset);
                     }
                     else
                     {
-                        SetCursorIndex(cursorIndex);
-                        preferredLine = downLine;
-                        SyncNativeTextInputState();
+                        SetVisualSelection(pointerCaret, pointerCaret, downLine);
                     }
 
                     ITextInputHandler inputHandler = Services?.TextInput;
@@ -416,9 +404,8 @@ namespace WindEngine.UI
                     if (this.draggingPointerId == e.PointerId)
                     {
                         UiPoint movePoint = AbsoluteToLocal(e.Position);
-                        SetSelection(this.selectionStart, GetPointerIndex(movePoint, out int moveLine));
-                        preferredLine = moveLine;
-                        SyncNativeTextInputState();
+                        var moveCaret = GetPointerCaret(movePoint, out int moveLine);
+                        SetVisualSelection(anchor, moveCaret, moveLine);
                     }
 
                     return true;
@@ -706,8 +693,7 @@ namespace WindEngine.UI
             }
 
             this.text = Text.Insert(insertIndex, insertText);
-            CursorIndex = insertIndex + insertText.Length;
-            this.selectionStart = CursorIndex;
+            anchor = caret = new(insertIndex + insertText.Length, TextAffinity.Upstream);
             ClearComposition(false);
             InvalidateVisual();
             if (PasswordChar == '\0') NotifyAccessibilityChanged();
@@ -824,7 +810,7 @@ namespace WindEngine.UI
                     span.Right - span.Left, innerRect.Height - 4)).ToRect());
         }
 
-        private int GetCursorIndexAt(float localX) => Font?.GetTextHitMap(GetDisplayText()).HitTest(localX - Padding.Left + textOffsetX) ?? 0;
+        private TextCaret GetCaretAt(float localX) => Font?.GetTextHitMap(GetDisplayText()).HitTestCaret(localX - Padding.Left + textOffsetX) ?? default;
 
         private void UpdateTextOffset()
         {
@@ -859,7 +845,7 @@ namespace WindEngine.UI
             string displayText = GetDisplayText();
             int displayCursor = DisplayCaret;
 
-            return Font.GetTextHitMap(displayText).CaretX(Math.Clamp(displayCursor, 0, displayText.Length));
+            return Font.GetTextHitMap(displayText).CaretX(new TextCaret(Math.Clamp(displayCursor, 0, displayText.Length), DisplayAffinity));
         }
 
         private string GetDisplayText()

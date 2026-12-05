@@ -144,6 +144,34 @@ internal static class UiEditingTests
         var root = new UiRoot(field);
         root.InputRouter.SetFocus(field);
         field.Arrange(new(0, 0, 160, 48));
+        foreach (bool multiline in new[] { false, true })
+        {
+            field.Multiline = multiline;
+            field.Text = "AאבB";
+            var map = font.GetTextHitMap(field.Text);
+            var upstream = new TextCaret(1, TextAffinity.Upstream);
+            var after = new TextCaret(1);
+            float left = map.CaretX(upstream), right = map.CaretX(after);
+            Check(right - left > 2, "The bidi boundary has two visual positions.");
+            void Pointer(float x, UiPointerPhase phase)
+            {
+                UiPoint point = new(x, 6);
+                field.OnPointerEvent(root.InputRouter, new(UiPointerKind.Mouse, 0, point, point, UiPointerButton.Primary, phase, 0, true));
+            }
+            Pointer(left - .25f, UiPointerPhase.Down);
+            int leftPixel = field.GetTextInputState().CaretRectangle.X;
+            Check(field.Caret == upstream, "Click after the Latin character.");
+            Pointer(right - .25f, UiPointerPhase.Move);
+            Check(field.Caret == after && field.SelectionAnchor == upstream &&
+                field.GetTextInputState().CaretRectangle.X > leftPixel, "Drag preserves both visual endpoints.");
+            Pointer(right - .25f, UiPointerPhase.Up);
+            field.SetSelection(after, after);
+            root.KeyDown(KeyCode.Left);
+            Check(field.CursorIndex == 2, "Left moves through the visually adjacent Hebrew grapheme.");
+            root.KeyDown(KeyCode.Right);
+            Check(field.Caret == after, "Right returns to the same side of the bidi boundary.");
+        }
+        field.Text = "";
         field.CommitTextInput("第一段\r\n第二段很长\r第三段");
         string original = field.Text;
         Check(original == "第一段\n第二段很长\n第三段", "Paste preserves real paragraphs.");

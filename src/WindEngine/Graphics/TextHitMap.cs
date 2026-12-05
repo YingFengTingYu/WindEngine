@@ -1,5 +1,9 @@
 namespace WindEngine;
 
+/// <summary>Upstream follows the preceding logical grapheme; downstream precedes the following one.</summary>
+public enum TextAffinity { Downstream, Upstream }
+public readonly record struct TextCaret(int Offset, TextAffinity Affinity = TextAffinity.Downstream);
+
 public readonly record struct TextCell(int Start, int End, float Left, float Right, bool RightToLeft);
 public readonly record struct TextInterval(float Left, float Right);
 
@@ -30,15 +34,45 @@ public sealed class TextHitMap
         return caretStops.TryGetValue(offset, out var stop) ? stop.X
             : Cells.Count == 0 || offset <= 0 ? 0 : Cells[^1].Right;
     }
-    public int HitTest(float x)
+    private static TextCaret Edge(TextCell c, bool right) => right != c.RightToLeft
+        ? new(c.End, TextAffinity.Upstream) : new(c.Start);
+
+    public float CaretX(TextCaret caret)
+    {
+        if (caret.Affinity == TextAffinity.Upstream)
+            foreach (var cell in Cells)
+                if (cell.End == caret.Offset) return cell.RightToLeft ? cell.Left : cell.Right;
+        return CaretX(caret.Offset);
+    }
+
+    public TextCaret HitTestCaret(float x)
     {
         foreach (var cell in Cells)
         {
-            if (x < (cell.Left + cell.Right) / 2) return cell.RightToLeft ? cell.End : cell.Start;
-            if (x < cell.Right) return cell.RightToLeft ? cell.Start : cell.End;
+            if (x < (cell.Left + cell.Right) / 2) return Edge(cell, false);
+            if (x < cell.Right) return Edge(cell, true);
         }
-        return Cells.Count == 0 ? 0 : Cells[^1].RightToLeft ? Cells[^1].Start : Cells[^1].End;
+        return Cells.Count == 0 ? default : Edge(Cells[^1], true);
     }
+
+    public int HitTest(float x) => HitTestCaret(x).Offset;
+
+    public TextCaret MoveCaret(TextCaret caret, int direction)
+    {
+        float x = CaretX(caret);
+        if (direction > 0)
+        {
+            foreach (var cell in Cells)
+                if (cell.Right > x) return Edge(cell, true);
+        }
+        else if (direction < 0)
+        {
+            for (int i = Cells.Count - 1; i >= 0; i--)
+                if (Cells[i].Left < x) return Edge(Cells[i], false);
+        }
+        return caret;
+    }
+
     public int Move(int offset, int direction)
     {
         EnsureStops();

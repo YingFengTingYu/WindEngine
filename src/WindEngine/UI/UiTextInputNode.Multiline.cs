@@ -4,7 +4,7 @@ namespace WindEngine.UI;
 
 public partial class UiTextInputNode
 {
-    private readonly record struct EditState(string Text, int Anchor, int Caret, int Line);
+    private readonly record struct EditState(string Text, TextCaret Anchor, TextCaret Caret, int Line);
     private readonly List<EditState> undo = [], redo = [];
     private readonly List<VisualLine> lines = [];
     private string cachedText;
@@ -17,8 +17,10 @@ public partial class UiTextInputNode
 
     private sealed record VisualLine(int Start, int End, TextHitMap Map, TextFragment[] Fragments, bool RightToLeft)
     {
-        internal int Hit(float x) => Start + Map.HitTest(x);
-        internal float X(int offset) => Map.CaretX(offset - Start);
+        internal TextCaret Hit(float x) => Absolute(Map.HitTestCaret(x));
+        internal TextCaret Local(TextCaret c) => c with { Offset = c.Offset - Start };
+        internal TextCaret Absolute(TextCaret c) => c with { Offset = c.Offset + Start };
+        internal float X(TextCaret c) => Map.CaretX(Local(c));
     }
 
     public bool Multiline
@@ -45,6 +47,7 @@ public partial class UiTextInputNode
         : GetSingleLineClipboardText(value);
     private float LineHeight => Math.Max(1, Font?.GetHeight() ?? 18);
     private int CompositionStart => Math.Min(CursorIndex, selectionStart);
+    private TextAffinity DisplayAffinity => IsComposing ? TextAffinity.Downstream : caret.Affinity;
     private int DisplayCaret => IsComposing ? CompositionStart + compositionSelectionStart : CursorIndex;
 
     private void RememberEdit()
@@ -52,7 +55,7 @@ public partial class UiTextInputNode
         if (Multiline && PasswordChar == '\0')
         {
             if (undo.Count == 100) undo.RemoveAt(0);
-            undo.Add(new(Text, selectionStart, CursorIndex, preferredLine));
+            undo.Add(new(Text, anchor, caret, preferredLine));
             redo.Clear();
         }
         preferredX = null;
@@ -66,10 +69,10 @@ public partial class UiTextInputNode
         if (IsComposing || source.Count == 0 || PasswordChar != '\0') return false;
         var saved = source[^1];
         source.RemoveAt(source.Count - 1);
-        destination.Add(new(Text, selectionStart, CursorIndex, preferredLine));
+        destination.Add(new(Text, anchor, caret, preferredLine));
         text = saved.Text;
-        selectionStart = saved.Anchor;
-        CursorIndex = saved.Caret;
+        anchor = saved.Anchor;
+        caret = saved.Caret;
         preferredLine = saved.Line;
         preferredX = null;
         InvalidateVisual();
@@ -131,28 +134,32 @@ public partial class UiTextInputNode
             MoveCursor(index, IsShiftDown());
             return;
         }
-        if (!Multiline)
+        int row = -1;
+        if (Multiline) { LayoutLines(); row = LineAt(CursorIndex); }
+        var line = Multiline ? lines[row] : new VisualLine(0, Text.Length, Font.GetTextHitMap(GetDisplayText()), [], false);
+        TextCaret next;
+        if (!IsShiftDown() && HasSelection)
         {
-            MoveCursor(Font.GetTextHitMap(GetDisplayText()).Move(CursorIndex, direction), IsShiftDown());
-            return;
+            int anchorRow = Multiline ? LineAt(anchor.Offset) : row;
+            bool anchorFirst = anchorRow == row ? line.X(anchor) < line.X(caret) : anchorRow < row;
+            bool useAnchor = direction < 0 ? anchorFirst : !anchorFirst;
+            next = useAnchor ? anchor : caret;
+            if (useAnchor) row = anchorRow;
         }
-        LayoutLines();
-        int row = LineAt(CursorIndex);
-        var line = lines[row];
-        int next = line.Start + line.Map.Move(CursorIndex - line.Start, direction);
-        if (next == CursorIndex)
+        else
         {
-            int adjacent = row + (line.RightToLeft ? -direction : direction);
-            if ((uint)adjacent < lines.Count)
+            next = line.Absolute(line.Map.MoveCaret(line.Local(caret), direction));
+            if (Multiline && next == caret)
             {
-                row = adjacent;
-                next = lines[row].Hit(direction < 0 ? float.PositiveInfinity : float.NegativeInfinity);
+                int adjacent = row + (line.RightToLeft ? -direction : direction);
+                if ((uint)adjacent < lines.Count)
+                {
+                    row = adjacent;
+                    next = lines[row].Hit(direction < 0 ? float.PositiveInfinity : float.NegativeInfinity);
+                }
             }
         }
-        MoveCursor(next, IsShiftDown());
-        preferredLine = row;
-        InvalidateVisual();
-        SyncNativeTextInputState();
+        SetVisualSelection(IsShiftDown() ? anchor : next, next, row);
     }
 
     private int LineAt(int index)
@@ -183,13 +190,13 @@ public partial class UiTextInputNode
             lastVisibleCaret = location;
         }
         scrollY = Math.Clamp(scrollY, 0, Math.Max(0, lines.Count * LineHeight - height));
-        return new(Padding.Left + lines[i].X(DisplayCaret), Padding.Top + y - scrollY);
+        return new(Padding.Left + lines[i].X(new(DisplayCaret, DisplayAffinity)), Padding.Top + y - scrollY);
     }
 
-    private int GetPointerIndex(UiPoint point, out int row)
+    private TextCaret GetPointerCaret(UiPoint point, out int row)
     {
         row = -1;
-        if (!Multiline) return GetCursorIndexAt(point.X);
+        if (!Multiline) return GetCaretAt(point.X);
         GetMultilineCaret();
         row = Math.Clamp((int)Math.Floor((point.Y - Padding.Top + scrollY) / LineHeight), 0, lines.Count - 1);
         return lines[row].Hit(point.X - Padding.Left);
@@ -208,21 +215,20 @@ public partial class UiTextInputNode
         if (key is not (KeyCode.Up or KeyCode.Down or KeyCode.Home or KeyCode.End)) return false;
         LayoutLines();
         int row = LineAt(CursorIndex);
-        float column = preferredX ?? lines[row].X(CursorIndex);
-        int index;
+        float column = preferredX ?? lines[row].X(caret);
+        TextCaret next;
         bool vertical = key is KeyCode.Up or KeyCode.Down;
         if (vertical)
         {
             row = Math.Clamp(row + (key == KeyCode.Up ? -1 : 1), 0, lines.Count - 1);
-            index = lines[row].Hit(column);
+            next = lines[row].Hit(column);
         }
         else
         {
             if (IsControlDown()) row = key == KeyCode.Home ? 0 : lines.Count - 1;
-            index = key == KeyCode.Home ? lines[row].Start : lines[row].End;
+            next = key == KeyCode.Home ? new(lines[row].Start) : new(lines[row].End, TextAffinity.Upstream);
         }
-        SetSelection(IsShiftDown() ? selectionStart : index, index);
-        preferredLine = row;
+        SetVisualSelection(IsShiftDown() ? anchor : next, next, row);
         preferredX = vertical ? column : null;
         SyncNativeTextInputState();
         return true;

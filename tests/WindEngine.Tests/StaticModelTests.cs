@@ -38,7 +38,7 @@ internal static class StaticModelTests
             using var resources = new ResourceManager();
             var gpu = new RecordingDevice();
             resources.Register(new ImageResourceLoader(render));
-            resources.Register(new StaticModelResourceLoader(gpu, render.WhiteImage));
+            resources.Register(new StaticModelResourceLoader(gpu, render.WhiteImage, enablePicking: true));
             resources.Mount(packed.Open());
             var scene = resources.Get<StaticModel>(new("garden", "Scene"));
             using (var loaded = scene.Load())
@@ -48,6 +48,13 @@ internal static class StaticModelTests
                 if (loaded.Value.PrimitiveCount != 2 || gpu.Uploads != 1 ||
                     loaded.Value.BoundsMin != new Vec3(2,0,0) || loaded.Value.BoundsMax != new Vec3(3,4,0))
                     throw new Exception("Instances must share uploaded geometry and preserve hierarchy bounds.");
+                var ray = new Ray3D(new(2.25f, 3.25f, 2), -Vec3.UnitZ, 2);
+                if (!loaded.Value.TryPick(ray, out var hit) || hit.Primitive != 1 || hit.Triangle != 0 || hit.Distance != 2 ||
+                    hit.Barycentric != new Vec3(.5f, .25f, .25f) || loaded.Value.TryPick(ray with { MaxDistance = 1.99f }, out _))
+                    throw new Exception("Triangle picking lost the child transform, distance or barycentric weights.");
+                var outside = ray with { Origin = new(2.9f, 3.9f, 2) };
+                if (!loaded.Value.TryPickBounds(outside, out _, out _) || loaded.Value.TryPick(outside, out _))
+                    throw new Exception("A bounds hit outside the triangle passed narrow-phase picking.");
                 loaded.Value.Draw(Matrix4x4.Identity);
                 if (gpu.Draws != 2 || gpu.LastTransform.Translation != new Vec3(2,3,0))
                     throw new Exception("Incorrect child transform.");

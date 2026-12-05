@@ -8,17 +8,20 @@ namespace WindEngine;
 public static class SkinnedModelModule
 {
     public static void Register(App app) => Register(app.Resources, app.Render);
-    public static void Register(ResourceManager resources, RenderContext render)
+    public static void Register(App app, bool enableLighting) => Register(app.Resources, app.Render, enableLighting);
+    public static void Register(ResourceManager resources, RenderContext render) => Register(resources, render, false);
+    public static void Register(ResourceManager resources, RenderContext render, bool enableLighting)
     {
         var device = StaticMeshDevices.Get(render.GraphicsDriver);
         if (device is not ISkinnedMeshDevice && device is not IDynamicMeshDevice)
             throw new NotSupportedException($"{device.GetType().Name} supports neither GPU skinning nor dynamic meshes.");
-        resources.Register(new SkinnedModelResourceLoader(device, render.WhiteImage));
+        resources.Register(new SkinnedModelResourceLoader(device, render.WhiteImage, enableLighting));
     }
 }
 
-public sealed class SkinnedModelResourceLoader(IStaticMeshDevice device, Image whiteImage) : IResourceLoader<SkinnedModel>
+public sealed class SkinnedModelResourceLoader(IStaticMeshDevice device, Image whiteImage, bool enableLighting) : IResourceLoader<SkinnedModel>
 {
+    public SkinnedModelResourceLoader(IStaticMeshDevice device, Image whiteImage) : this(device, whiteImage, false) { }
     public SkinnedModelResourceLoader(IDynamicMeshDevice device, Image whiteImage) : this((IStaticMeshDevice)device, whiteImage) { }
     public string Type => SkinnedModelFormat.Type;
     public int FormatVersion => SkinnedModelFormat.Version;
@@ -46,7 +49,7 @@ public sealed class SkinnedModelResourceLoader(IStaticMeshDevice device, Image w
             string name = reader.Text();
             Vector4 tint = reader.Vector4();
             float cutoff = reader.Scalar();
-            if (!StaticModelFormat.IsColor(tint) || cutoff < 0 || cutoff > 1) throw new InvalidDataException("Invalid skinned material.");
+            if (!StaticModelFormat.IsColor(tint) || !MeshMaterial3D.IsValidThreshold(cutoff)) throw new InvalidDataException("Invalid skinned material.");
             Image texture = whiteImage;
             if (name.Length != 0)
             {
@@ -65,7 +68,7 @@ public sealed class SkinnedModelResourceLoader(IStaticMeshDevice device, Image w
             if (!names.Add(animations[i].Name)) throw new InvalidDataException("Duplicate animation clip name.");
         }
         if (!reader.AtEnd) throw new InvalidDataException("Trailing skinned model data.");
-        return new(device, skeleton, surfaces, geometry, animations);
+        return new(device, skeleton, surfaces, geometry, animations, enableLighting);
     }
 
     public void Unload(SkinnedModel model) => model.Dispose();

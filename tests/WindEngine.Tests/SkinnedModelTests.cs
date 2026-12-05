@@ -82,7 +82,9 @@ internal static class SkinnedModelTests
         }
     }
 
-    private static byte[] Fixture(params int[] palettes)
+    private static byte[] Fixture(params int[] palettes) => FixtureForMode(false, palettes);
+
+    private static byte[] FixtureForMode(bool transparent, params int[] palettes)
     {
         if (palettes.Length == 0) palettes = [2];
         using var stream = new MemoryStream();
@@ -90,7 +92,7 @@ internal static class SkinnedModelTests
         w.Write("WSK1"u8);
         w.Write(1); w.Write(2); w.Write(1); w.Write(palettes.Length); w.Write(3);
         Node("root", -1, 2); Node("joint", 0, 3);
-        Text("Cloth"); Values(1, 1, 1, 1, .5f);
+        Text("Cloth"); Values(1, 1, 1, 1, transparent ? -1 : .5f);
         foreach (int jointCount in palettes)
         {
             w.Write(0); w.Write(jointCount);
@@ -99,8 +101,9 @@ internal static class SkinnedModelTests
             w.Write(3); w.Write(3);
             for (int i = 0; i < 3; i++)
             {
-                if (i == 2) Values(6, i, 0, 1, 1, 0, .25f, .75f);
-                else Values(6, i, 0, 0, 0, 1, .25f, .75f);
+                float depth = transparent ? .25f * jointCount : 0;
+                if (i == 2) Values(6, i, depth, 1, 1, 0, .25f, .75f);
+                else Values(6, i, depth, 0, 0, 1, .25f, .75f);
                 w.Write(uint.MaxValue);
                 foreach (ushort joint in new ushort[] { 0, 1, 0, 1 }) w.Write(joint);
                 if (i == 2) Values(0, 1, 0, 0);
@@ -122,6 +125,33 @@ internal static class SkinnedModelTests
         void Node(string name, int parent, float x) { Text(name); w.Write(parent); Values(x,0,0, 0,0,0,1, 1,1,1); }
         void Bind(int index, float x) { w.Write(index); Values(1,0,0,0, 0,1,0,0, 0,0,1,0, x,0,0,1); }
         void Track(int node, byte property, byte mode) { w.Write(node); w.Write(property); w.Write(mode); w.Write(2); }
+    }
+
+    internal static void LitTransparentPose()
+    {
+        using var render = new RenderContext(new SoftwareGraphicsDriver(new TestHost()));
+        using var resources = new ResourceManager();
+        var device = new RecordingDevice { Recorded = [] };
+        resources.Register(new ImageResourceLoader(render));
+        resources.Register(new SkinnedModelResourceLoader(device, render.WhiteImage, enableLighting: true));
+        var pack = new TestCatalog("cast", [
+            new CompiledResource("Actor", "models", "wind.skinnedModel", 1, FixtureForMode(true, 2, 3), Dependencies: ["Cloth"]),
+            TestCatalog.Image("Cloth", "textures", 1, 1, [255,255,255,255])]);
+        resources.Mount(pack.Open());
+        using var lease = resources.Get<SkinnedModel>(new("cast", "Actor")).Load();
+        using var actor = lease.Value.CreateInstance();
+        var lighting = MeshLighting3D.Unlit with { Fog = new(Vec3.UnitY, new Vec3(0, 0, -10), 0, 1) };
+        actor.Sample(0, .5f);
+        actor.Draw(Matrix4x4.Identity, Matrix4x4.Identity, lighting);
+        if (device.Recorded.Count != 2 || device.Recorded[0].Position.Z != .75f || device.Recorded[1].Position.Z != .5f ||
+            device.Recorded[0].Position.X != 6.25f || device.Recorded[0].Normal != Vec3.UnitY || device.Recorded[0].Color.X != 0)
+            throw new Exception("Skinned fog or transparent pose sorting failed.");
+        int uploads = device.Updates;
+        actor.Draw(Matrix4x4.Identity, Matrix4x4.Identity, lighting);
+        if (device.Updates != uploads) throw new Exception("Identical lit pose uploaded again.");
+        device.Recorded.Clear();
+        actor.Draw(0, 2, Matrix4x4.Identity, Matrix4x4.Identity);
+        if (device.Recorded[0].Position.Z != .5f || device.Recorded[1].Position.Z != .75f) throw new Exception("Explicit primitive range lost source order.");
     }
 
     internal static void SharedGpuGeometry()
@@ -278,6 +308,7 @@ internal static class SkinnedModelTests
     private sealed class RecordingDevice : IDynamicMeshDevice
     {
         public int Created, Updates, Destroyed;
+        public List<MeshVertex3D> Recorded;
         public Vec3 Position;
         public MeshVertex3D Single;
         public Matrix4x4 LastWorld;
@@ -303,6 +334,12 @@ internal static class SkinnedModelTests
         public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff)
         {
             var vertex = ((Mesh)mesh).Vertex;
+            if (Recorded != null)
+            {
+                if (alphaCutoff != MeshMaterial3D.Blended || tint.W != -2) throw new Exception("Lit alpha blend state mismatch.");
+                Recorded.Add(vertex);
+                return;
+            }
             if (texture.IsDisposed || alphaCutoff != .5f || tint != Vector4.One || vertex.TexCoord.X != .25f ||
                 vertex.Color != Vector4.One || vertex.Normal != Vec3.UnitZ) throw new Exception("Skinned material attributes changed.");
             Position = vertex.Position;

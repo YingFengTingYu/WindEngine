@@ -28,6 +28,23 @@ public sealed class SkinnedModel : IDisposable
         internal int[] SingleJoints;
         internal IStaticMesh GpuMesh;
         internal int PaletteOffset;
+        internal Vector4[] SortWeights;
+
+        // A weighted sum of joint-transformed centroids gives the animated primitive center
+        // after its bind vertices have been released by GPU skinning.
+        internal void PrepareSortWeights()
+        {
+            SortWeights = new Vector4[Joints.Length];
+            for (int i = 0; i < Vertices.Length; i++)
+            {
+                var point = new Vector4(Vertices[i].Position, 1f) / Vertices.Length;
+                ref readonly var skin = ref Weights[i];
+                SortWeights[skin.A] += point * skin.Weights.X;
+                SortWeights[skin.B] += point * skin.Weights.Y;
+                SortWeights[skin.C] += point * skin.Weights.Z;
+                SortWeights[skin.D] += point * skin.Weights.W;
+            }
+        }
 
         internal void Prepare(ISkinnedMeshDevice gpu, IDynamicMeshDevice dynamicDevice)
         {
@@ -102,6 +119,8 @@ public sealed class SkinnedModel : IDisposable
 
     internal readonly IDynamicMeshDevice DynamicDevice;
     internal readonly ISkinnedMeshDevice GpuDevice;
+    internal readonly int BlendedCount;
+    internal readonly bool LightingEnabled;
     internal readonly int GpuPaletteLength;
     internal readonly Node[] Nodes;
     internal readonly Material[] Materials;
@@ -109,8 +128,10 @@ public sealed class SkinnedModel : IDisposable
     internal readonly Clip[] Clips;
     internal bool Disposed { get; private set; }
 
-    internal SkinnedModel(IStaticMeshDevice device, Node[] nodes, Material[] materials, Primitive[] primitives, Clip[] clips)
+    internal SkinnedModel(IStaticMeshDevice device, Node[] nodes, Material[] materials, Primitive[] primitives, Clip[] clips, bool enableLighting = false)
     {
+        LightingEnabled = enableLighting;
+        if (enableLighting && device is not IDynamicMeshDevice) throw new NotSupportedException("Lit skinning requires a dynamic mesh device.");
         DynamicDevice = device as IDynamicMeshDevice;
         GpuDevice = device as ISkinnedMeshDevice;
         Nodes = nodes;
@@ -121,7 +142,12 @@ public sealed class SkinnedModel : IDisposable
         {
             foreach (var primitive in primitives)
             {
-                primitive.Prepare(GpuDevice, DynamicDevice);
+                if (materials[primitive.Material].AlphaCutoff == MeshMaterial3D.Blended)
+                {
+                    primitive.PrepareSortWeights();
+                    BlendedCount++;
+                }
+                primitive.Prepare(enableLighting ? null : GpuDevice, DynamicDevice);
                 if (primitive.GpuMesh == null) continue;
                 primitive.PaletteOffset = GpuPaletteLength;
                 GpuPaletteLength = checked(GpuPaletteLength + primitive.Joints.Length);

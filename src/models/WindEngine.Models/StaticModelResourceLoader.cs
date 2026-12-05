@@ -9,12 +9,17 @@ namespace WindEngine;
 public static class StaticModelModule
 {
     public static void Register(App app) => Register(app.Resources, app.Render);
-    public static void Register(ResourceManager resources, RenderContext render) =>
-        resources.Register(new StaticModelResourceLoader(StaticMeshDevices.Get(render.GraphicsDriver), render.WhiteImage));
+    public static void Register(App app, bool enableLighting = false, bool enablePicking = false) =>
+        Register(app.Resources, app.Render, enableLighting, enablePicking);
+    public static void Register(ResourceManager resources, RenderContext render) => Register(resources, render, false, false);
+    public static void Register(ResourceManager resources, RenderContext render, bool enableLighting = false, bool enablePicking = false) =>
+        resources.Register(new StaticModelResourceLoader(StaticMeshDevices.Get(render.GraphicsDriver), render.WhiteImage, enableLighting, enablePicking));
 }
 
-public sealed class StaticModelResourceLoader(IStaticMeshDevice device, Image whiteImage) : IResourceLoader<StaticModel>
+public sealed class StaticModelResourceLoader(IStaticMeshDevice device, Image whiteImage, bool enableLighting = false, bool enablePicking = false) : IResourceLoader<StaticModel>
 {
+    public StaticModelResourceLoader(IStaticMeshDevice device, Image whiteImage) : this(device, whiteImage, false, false) { }
+
     public string Type => StaticModelFormat.Type;
     public int FormatVersion => StaticModelFormat.Version;
     public bool UsesTransientPayload => true;
@@ -33,7 +38,7 @@ public sealed class StaticModelResourceLoader(IStaticMeshDevice device, Image wh
             string textureId = reader.Text();
             Vector4 tint = reader.Color();
             float cutoff = reader.Scalar();
-            if (!StaticModelFormat.IsColor(tint) || cutoff < 0 || cutoff > 1)
+            if (!StaticModelFormat.IsColor(tint) || !MeshMaterial3D.IsValidThreshold(cutoff))
                 throw new InvalidDataException("Invalid static model material.");
             Image texture = whiteImage;
             if (textureId.Length != 0)
@@ -68,8 +73,12 @@ public sealed class StaticModelResourceLoader(IStaticMeshDevice device, Image wh
                 MeshBlock block = reader.Mesh(materialCount);
                 Span<MeshVertex3D> vertices = vertexBuffer.AsSpan(0, block.VertexCount);
                 Span<uint> indices = indexBuffer.AsSpan(0, block.IndexCount);
-                StaticModel.Box bounds = block.Decode(vertices, indices);
-                geometry[i] = new(device.CreateMesh(vertices, indices), block.Material, bounds);
+                BoundingBox3D bounds = block.Decode(vertices, indices);
+                var picking = enablePicking ? new StaticModel.PickingMesh(vertices, indices) : null;
+                IStaticMesh mesh = enableLighting
+                    ? new LitMesh3D(device as IDynamicMeshDevice ?? throw new NotSupportedException("Lit models require a dynamic mesh device."), vertices, indices)
+                    : device.CreateMesh(vertices, indices);
+                geometry[i] = new(mesh, block.Material, bounds, picking);
             }
 
             var instances = new StaticModel.Instance[instanceCount];
@@ -101,7 +110,7 @@ public sealed class StaticModelResourceLoader(IStaticMeshDevice device, Image wh
         internal readonly int Material = material, VertexCount = vertexCount, IndexCount = indexCount;
         private readonly ReadOnlySpan<byte> vertexBytes = packedVertices, indexBytes = packedIndices;
 
-        internal StaticModel.Box Decode(Span<MeshVertex3D> vertices, Span<uint> indices)
+        internal BoundingBox3D Decode(Span<MeshVertex3D> vertices, Span<uint> indices)
         {
             Vec3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);
             for (int i = 0; i < vertices.Length; i++)

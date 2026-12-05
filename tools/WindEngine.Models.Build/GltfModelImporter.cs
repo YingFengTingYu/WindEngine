@@ -185,6 +185,7 @@ internal sealed partial class GltfModelImporter
             var mat = root.GetProperty("materials")[index];
             string mode = mat.TryGetProperty("alphaMode", out var alpha) ? alpha.GetString() : "OPAQUE";
             if (mode == "MASK") cutoff = mat.TryGetProperty("alphaCutoff", out var threshold) ? threshold.GetSingle() : 0.5f;
+            else if (mode == "BLEND") cutoff = MeshMaterial3D.Blended;
             else if (mode != "OPAQUE") throw new NotSupportedException($"Unsupported static material alphaMode {mode}.");
             if (mat.TryGetProperty("pbrMetallicRoughness", out var pbr))
             {

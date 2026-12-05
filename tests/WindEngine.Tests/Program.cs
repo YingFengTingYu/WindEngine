@@ -33,6 +33,7 @@ Run("Cocos FREE, RELATIVE and GROUPED transforms", CocosParticleTests.Transforms
 Run("Cocos resource leases and WindEngine particle rendering", CocosParticleTests.ResourcesAndRendering);
 Run("Bundle packages, scopes and lifetime", ResourceLifetime);
 Run("Bundled static meshes share geometry and lease engine textures", StaticModelTests.BundledInstances);
+Run("Lit skinned pose, fog and transparent draw order", SkinnedModelTests.LitTransparentPose);
 Run("Skeletal clips sample, blend and update independent dynamic meshes", SkinnedModelTests.SampleAndDraw);
 Run("GPU skinning shares geometry, preserves instance palettes, and falls back per primitive", SkinnedModelTests.SharedGpuGeometry);
 Run("glTF skins remap hierarchy, inverse binds, normalized weights and step tracks", SkinnedGltfTests.CompileAndSample);

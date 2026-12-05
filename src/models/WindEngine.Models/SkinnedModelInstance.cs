@@ -15,6 +15,8 @@ public sealed class SkinnedModelInstance : IDisposable
     private readonly bool[] rigid;
     private readonly IStaticMesh[] meshes;
     private readonly MeshVertex3D[] vertices;
+    private readonly (float Depth, int Index)[] blended;
+    private readonly Vector4[] centers;
     private PoseKey lastPose;
     private bool hasSample, dirty = true, transformsDirty = true, disposed;
 
@@ -25,6 +27,8 @@ public sealed class SkinnedModelInstance : IDisposable
     internal SkinnedModelInstance(SkinnedModel model)
     {
         this.model = model;
+        blended = model.BlendedCount == 0 ? [] : new (float, int)[model.BlendedCount];
+        centers = model.BlendedCount == 0 ? [] : new Vector4[model.PrimitiveCount];
         pose = new SkinnedModel.Transform[model.NodeCount];
         blendPose = new SkinnedModel.Transform[model.NodeCount];
         world = new Matrix4x4[model.NodeCount];
@@ -147,7 +151,11 @@ public sealed class SkinnedModelInstance : IDisposable
 
     /// <summary>Draws the current pose. Repeat draws reuse computed palettes and CPU fallback vertices.</summary>
     public void Draw(in Matrix4x4 world, in Matrix4x4 viewProjection, Vector4? tint = null)
-        => Draw(0, model.PrimitiveCount, world, viewProjection, tint);
+        => DrawCore(0, model.PrimitiveCount, world, viewProjection, tint, null, null, true);
+
+    /// <summary>Draws a CPU-skinned pose with world-space lighting and fog. Register with enableLighting.</summary>
+    public void Draw(in Matrix4x4 world, in Matrix4x4 viewProjection, in MeshLighting3D lighting, Vector4? tint = null)
+        => DrawCore(0, model.PrimitiveCount, world, viewProjection, tint, null, lighting, true);
 
     /// <summary>Draws a contiguous range of primitives in source order, for example a character's body or equipment.</summary>
     public void Draw(int firstPrimitive, int primitiveCount, in Matrix4x4 world, in Matrix4x4 viewProjection, Vector4? tint = null)
@@ -155,25 +163,49 @@ public sealed class SkinnedModelInstance : IDisposable
 
     /// <summary>Draws a primitive range with a replacement diffuse image, preserving the rig and material's tint and cutout.</summary>
     public void Draw(int firstPrimitive, int primitiveCount, in Matrix4x4 world, in Matrix4x4 viewProjection,
-        Vector4? tint, Image textureOverride)
+        Vector4? tint, Image textureOverride) => DrawCore(firstPrimitive, primitiveCount, world, viewProjection, tint, textureOverride, null, false);
+
+    private void DrawCore(int firstPrimitive, int primitiveCount, in Matrix4x4 world, in Matrix4x4 viewProjection,
+        Vector4? tint, Image textureOverride, MeshLighting3D? lighting, bool sortBlended)
     {
         CheckLive();
+        if (lighting.HasValue && !model.LightingEnabled) throw new InvalidOperationException("Register SkinnedModelModule with enableLighting.");
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)firstPrimitive, (uint)model.PrimitiveCount);
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)primitiveCount, (uint)(model.PrimitiveCount - firstPrimitive));
         if (primitiveCount == 0) return;
         if (dirty) PreparePose(create: false);
         Matrix4x4 transform = world * viewProjection;
         Vector4 color = tint ?? Vector4.One;
+        int count = 0;
         for (int i = firstPrimitive; i < firstPrimitive + primitiveCount; i++)
         {
-            var primitive = model.Primitives[i];
-            ref readonly var material = ref model.Materials[primitive.Material];
-            Image image = textureOverride ?? material.Texture;
-            if (primitive.GpuMesh != null)
-                model.GpuDevice.DrawSkinnedMesh(primitive.GpuMesh, gpuPalettes.AsSpan(primitive.PaletteOffset, primitive.Joints.Length),
-                    transform, image, color * material.Tint, material.AlphaCutoff);
-            else model.DynamicDevice.DrawMesh(meshes[i], transform, image, color * material.Tint, material.AlphaCutoff);
+            if (sortBlended && model.Primitives[i].SortWeights != null)
+            {
+                Vector4 center = Vector4.Transform(centers[i], transform);
+                blended[count++] = (center.W > 0 ? -center.Z / center.W : float.PositiveInfinity, i);
+            }
+            else Submit(i, world, viewProjection, transform, color, textureOverride, lighting);
         }
+        var order = blended.AsSpan(0, count);
+        order.Sort();
+        foreach (ref readonly var item in order) Submit(item.Index, world, viewProjection, transform, color, textureOverride, lighting);
+    }
+
+    private void Submit(int i, in Matrix4x4 world, in Matrix4x4 viewProjection, in Matrix4x4 transform,
+        Vector4 color, Image textureOverride, MeshLighting3D? lighting)
+    {
+        var primitive = model.Primitives[i];
+        ref readonly var material = ref model.Materials[primitive.Material];
+        Image image = textureOverride ?? material.Texture;
+        if (primitive.GpuMesh != null)
+            model.GpuDevice.DrawSkinnedMesh(primitive.GpuMesh, gpuPalettes.AsSpan(primitive.PaletteOffset, primitive.Joints.Length),
+                transform, image, color * material.Tint, material.AlphaCutoff);
+        else if (meshes[i] is LitMesh3D lit)
+        {
+            var mode = material.AlphaCutoff == MeshMaterial3D.Blended ? MeshAlphaMode.Blend : MeshAlphaMode.Mask;
+            lit.Draw(world, viewProjection, new(image, color * material.Tint, mode, material.AlphaCutoff), lighting ?? MeshLighting3D.Unlit);
+        }
+        else model.DynamicDevice.DrawMesh(meshes[i], transform, image, color * material.Tint, material.AlphaCutoff);
     }
 
     private void PreparePose(bool create)
@@ -184,15 +216,28 @@ public sealed class SkinnedModelInstance : IDisposable
             var primitive = model.Primitives[i];
             if (primitive.GpuMesh != null)
             {
-                FillPalette(primitive.Joints, gpuPalettes.AsSpan(primitive.PaletteOffset, primitive.Joints.Length));
+                var palette = gpuPalettes.AsSpan(primitive.PaletteOffset, primitive.Joints.Length);
+                FillPalette(primitive.Joints, palette);
+                if (primitive.SortWeights != null) centers[i] = PosedCenter(primitive.SortWeights, palette);
                 continue;
             }
             FillPalette(primitive.Joints, skinMatrices);
+            if (primitive.SortWeights != null) centers[i] = PosedCenter(primitive.SortWeights, skinMatrices);
             var skinned = Skin(primitive);
-            if (create) meshes[i] = model.DynamicDevice.CreateDynamicMesh(skinned, primitive.Indices);
+            if (create)
+                meshes[i] = model.LightingEnabled ? new LitMesh3D(model.DynamicDevice, skinned, primitive.Indices) :
+                    model.DynamicDevice.CreateDynamicMesh(skinned, primitive.Indices);
+            else if (meshes[i] is LitMesh3D lit) lit.UpdateVertices(skinned);
             else model.DynamicDevice.UpdateMeshVertices(meshes[i], skinned);
         }
         dirty = false;
+    }
+
+    private static Vector4 PosedCenter(Vector4[] weights, ReadOnlySpan<Matrix4x4> palette)
+    {
+        Vector4 center = default;
+        for (int j = 0; j < weights.Length; j++) center += Vector4.Transform(weights[j], palette[j]);
+        return center;
     }
 
     private void FillPalette(SkinnedModel.Joint[] joints, Span<Matrix4x4> palette)

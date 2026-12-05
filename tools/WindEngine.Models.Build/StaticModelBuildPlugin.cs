@@ -87,7 +87,7 @@ internal sealed class StaticModelCompiler : IResourceCompiler
 
     internal static void WriteMaterial(BinaryWriter writer, ModelSourceMaterial material, HashSet<string> dependencies)
     {
-        if (!StaticModelFormat.IsColor(material.Tint) || !float.IsFinite(material.AlphaCutoff) || material.AlphaCutoff < 0 || material.AlphaCutoff > 1)
+        if (!StaticModelFormat.IsColor(material.Tint) || !MeshMaterial3D.IsValidThreshold(material.AlphaCutoff))
             throw new InvalidDataException("Invalid static model material color or alpha cutoff.");
         if (material.TextureId != null)
         {

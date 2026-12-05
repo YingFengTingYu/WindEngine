@@ -5,7 +5,8 @@ public class UiComboBoxNode : UiButtonNode
     private string[] options = [];
     private int selected = -1;
     private string placeholder = "";
-    private UiListNode list;
+    private UiNode list;
+    protected IReadOnlyList<string> Options => options;
     private UiPopupLayerNode openLayer;
 
     public UiComboBoxNode()
@@ -51,6 +52,19 @@ public class UiComboBoxNode : UiButtonNode
         if (IsOpen || options.Length == 0 || !router.CanFocus(this)) return false;
         var layer = PopupLayer ?? UiPopupLayerNode.Find(router, this);
         if (layer == null) return false;
+        UiNode menu = CreatePopup(out UiSize size);
+        layer.Close();
+        router.SetFocus(this, false);
+        layer.Show(router, this, menu, size);
+        list = menu;
+        openLayer = layer;
+        layer.ModalPopped += OnPopped;
+        if (menu is UiListNode items) items.BringIntoView(menu.Navigation.DefaultFocus);
+        return true;
+    }
+
+    protected virtual UiNode CreatePopup(out UiSize size)
+    {
         var menu = new UiListNode { FillColor = NormalColor, BounceEnabled = false };
         for (int i = 0; i < options.Length; i++)
         {
@@ -61,14 +75,8 @@ public class UiComboBoxNode : UiButtonNode
         }
         menu.Navigation.DefaultFocus = menu.Items[Math.Max(0, selected)];
         float width = Math.Max(Bounds.Width, options.Max(x => Font?.StringWidth(x) ?? 0) + 24);
-        layer.Close();
-        router.SetFocus(this, false);
-        layer.Show(router, this, menu, new(Math.Max(1, width), UiListNode.ItemHeight * Math.Min(options.Length, Math.Max(1, MaxVisibleItems))));
-        list = menu;
-        openLayer = layer;
-        layer.ModalPopped += OnPopped;
-        menu.BringIntoView(menu.Navigation.DefaultFocus);
-        return true;
+        size = new(Math.Max(1, width), UiListNode.ItemHeight * Math.Min(options.Length, Math.Max(1, MaxVisibleItems)));
+        return menu;
     }
 
     public void Close() { if (IsOpen) openLayer.Close(); }

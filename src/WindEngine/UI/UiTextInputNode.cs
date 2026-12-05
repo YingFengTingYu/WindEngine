@@ -25,6 +25,8 @@ namespace WindEngine.UI
         private int lastBackspaceCharUpdate = -1;
         private int lastBackspaceKeyUpdate = -1;
         private int draggingPointerId = int.MinValue;
+        private ITextInputHandler activeTextInput;
+        private UiRect lastInputBounds;
         private string compositionText = string.Empty;
         private int compositionSelectionStart;
         private int compositionSelectionLength;
@@ -337,11 +339,6 @@ namespace WindEngine.UI
                 return;
             }
 
-            if (!Multiline && !string.IsNullOrEmpty(composition.Text) && HasSelection)
-            {
-                DeleteSelection();
-            }
-
             this.compositionText = NormalizeInput(composition.Text);
             this.compositionSelectionStart = Math.Clamp(composition.SelectionStart, 0, this.compositionText.Length);
             this.compositionSelectionLength = Math.Clamp(composition.SelectionLength, 0, this.compositionText.Length - this.compositionSelectionStart);
@@ -350,6 +347,11 @@ namespace WindEngine.UI
 
         internal void CommitTextInput(string value)
         {
+            if (!Multiline && value is "\r" or "\n")
+            {
+                if (!IsComposing && !enterKeyHeld) Submitted?.Invoke(this, Text);
+                return;
+            }
             ClearComposition(false);
             InsertText(NormalizeInput(value));
         }
@@ -433,27 +435,29 @@ namespace WindEngine.UI
         {
             base.OnFocusChanged(focused);
             enterKeyHeld = false;
-            UiServices widgetManager = Services;
             if (focused)
             {
-                widgetManager?.BeginTextInputCapture();
+                Services?.BeginTextInputCapture();
+                activeTextInput = Services?.TextInput;
+                lastInputBounds = GetAbsoluteBounds();
+                activeTextInput?.StartTextInput(GetTextInputState());
             }
-
-            ITextInputHandler imeHandler = widgetManager?.TextInput;
-            if (imeHandler != null)
+            else
             {
-                if (focused)
-                {
-                    imeHandler.StartTextInput(GetTextInputState());
-                }
-                else
-                {
-                    ClearComposition(false);
-                    imeHandler.StopTextInput();
-                }
+                ClearComposition(false);
+                // A popup may already have been detached from its services when focus is restored.
+                var handler = activeTextInput;
+                activeTextInput = null;
+                handler?.StopTextInput();
             }
 
             InvalidateVisual();
+        }
+
+        public override void OnUnreachable()
+        {
+            SetFocused(false);
+            base.OnUnreachable();
         }
 
         protected internal override bool OnKeyDown(UiInputRouter inputRouter, KeyCode key)
@@ -527,6 +531,7 @@ namespace WindEngine.UI
                     DeleteForward();
                     return true;
                 case KeyCode.Return:
+                    enterKeyHeld = true;
                     Submitted?.Invoke(this, Text);
                     return true;
                 case KeyCode.Space:
@@ -558,12 +563,11 @@ namespace WindEngine.UI
 
             if (value == '\r' || value == '\n')
             {
-                if (Multiline)
+                if (!IsComposing && !enterKeyHeld)
                 {
-                    if (!IsComposing && !enterKeyHeld) InsertText("\n");
-                    return true;
+                    if (Multiline) InsertText("\n");
+                    else Submitted?.Invoke(this, Text);
                 }
-                Submitted?.Invoke(this, Text);
                 return true;
             }
 
@@ -601,6 +605,16 @@ namespace WindEngine.UI
             float width = Layout.Width ?? (stretchX ? availableSize.Width : naturalSize.Width);
             float height = Layout.Height ?? (stretchY ? availableSize.Height : naturalSize.Height);
             return new UiSize(ClampSize(width, Layout.MinWidth, Layout.MaxWidth), ClampSize(height, Layout.MinHeight, Layout.MaxHeight));
+        }
+
+        protected override void ArrangeChildren()
+        {
+            base.ArrangeChildren();
+            if (activeTextInput == null) return;
+            UiRect bounds = GetAbsoluteBounds();
+            if (bounds == lastInputBounds) return;
+            lastInputBounds = bounds;
+            SyncNativeTextInputState();
         }
 
         protected override void DrawSelf(Graphics g)
@@ -792,7 +806,7 @@ namespace WindEngine.UI
 
         private void DrawSelection(Graphics g, UiRect innerRect)
         {
-            if (!IsFocused || !HasSelection || Font == null)
+            if (!IsFocused || !HasSelection || IsComposing || Font == null)
             {
                 return;
             }
@@ -864,11 +878,7 @@ namespace WindEngine.UI
             }
 
             string displayText = GetDisplayText();
-            int displayCursor = CursorIndex;
-            if (!string.IsNullOrEmpty(this.compositionText))
-            {
-                displayCursor += this.compositionSelectionStart;
-            }
+            int displayCursor = DisplayCaret;
 
             if (displayCursor <= 0)
             {
@@ -880,7 +890,7 @@ namespace WindEngine.UI
 
         private string GetDisplayText()
         {
-            string displayText = string.IsNullOrEmpty(this.compositionText) ? Text : Text.Insert(CursorIndex, this.compositionText);
+            string displayText = TextWithComposition();
             if (PasswordChar == '\0' || displayText.Length == 0)
             {
                 return displayText;
@@ -897,7 +907,7 @@ namespace WindEngine.UI
             }
 
             string displayText = GetDisplayText();
-            int compositionStart = CursorIndex;
+            int compositionStart = CompositionStart;
             int compositionEnd = Math.Min(displayText.Length, compositionStart + this.compositionText.Length);
             float startX = innerRect.X + MeasureTextWidth(displayText.Substring(0, compositionStart)) - this.textOffsetX;
             float endX = innerRect.X + MeasureTextWidth(displayText.Substring(0, compositionEnd)) - this.textOffsetX;

@@ -3,6 +3,7 @@ using WindEngine;
 using WindEngine.Build;
 
 int passed = 0;
+Run("Searchable virtual combo preserves original indices and IME selection", UiEditingTests.SearchCombo);
 Run("Numeric draft validation, localized steps and bounds", UiEditingTests.NumericInput);
 Run("Exclusive radio options and directional navigation", UiEditingTests.RadioGroup);
 Run("Multiline editing, soft wraps, native composition and undo", UiEditingTests.Multiline);

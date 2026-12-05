@@ -2093,11 +2093,14 @@ export function createBrowserSurface(getWasmHeapU8) {
         }
 
         textInputElement.enterKeyHint = textInputState.multiline ? 'enter' : 'done';
-        textInputElement.value = textInputState.text;
+        if (textInputElement.value !== textInputState.text) textInputElement.value = textInputState.text;
         const start = Math.min(textInputState.anchor, textInputState.caret);
         const end = Math.max(textInputState.anchor, textInputState.caret);
         const direction = textInputState.anchor > textInputState.caret ? 'backward' : 'forward';
-        textInputElement.setSelectionRange(start, end, direction);
+        if (textInputElement.selectionStart !== start || textInputElement.selectionEnd !== end ||
+            (start !== end && textInputElement.selectionDirection !== direction)) {
+            textInputElement.setSelectionRange(start, end, direction);
+        }
     }
 
     function getTextInputElementSelection(text) {
@@ -2187,6 +2190,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         }
 
         const caret = valueOf(state, 'caretRectangle', 'CaretRectangle', null);
+        if (!caret) return;
         const x = valueOf(caret, 'x', 'X', 0);
         const y = valueOf(caret, 'y', 'Y', 0);
         const rect = canvas.getBoundingClientRect();
@@ -2211,7 +2215,7 @@ export function createBrowserSurface(getWasmHeapU8) {
     function setTextInputEnabled(enabled, state) {
         const wasEnabled = textInputEnabled;
         textInputEnabled = enabled === true;
-        textInputPressedKeys.clear();
+        if (wasEnabled !== textInputEnabled) textInputPressedKeys.clear();
         textInputSyncVersion++;
         if (!textInputElement || !imeElement) {
             return;
@@ -2312,6 +2316,13 @@ export function createBrowserSurface(getWasmHeapU8) {
             textCompositionActive = false;
             inputHost?.invokeMethodAsync('DispatchTextComposition', '', 0, 0).catch(() => {});
             window.setTimeout(() => synchronizeTextInput(event), 0);
+        });
+        addTextInputListener('beforeinput', (event) => {
+            if (!textInputEnabled || textInputState?.multiline || event.isComposing || textCompositionActive) return;
+            if (event.inputType === 'insertLineBreak' || event.inputType === 'insertParagraph') {
+                event.preventDefault();
+                inputHost?.invokeMethodAsync('DispatchTextInput', '\r').catch(() => {});
+            }
         });
         addTextInputListener('input', synchronizeTextInput);
         addTextInputListener('select', synchronizeTextInput);

@@ -97,10 +97,13 @@ public partial class UiTextInputNode
         return true;
     }
 
+    private string TextWithComposition() => IsComposing
+        ? Text.Remove(CompositionStart, Math.Abs(selectionStart - CursorIndex)).Insert(CompositionStart, compositionText)
+        : Text;
+
     private void LayoutLines()
     {
-        string display = IsComposing ? Text.Remove(CompositionStart, Math.Abs(selectionStart - CursorIndex))
-            .Insert(CompositionStart, compositionText) : Text;
+        string display = TextWithComposition();
         if (PasswordChar != '\0')
             display = string.Create(display.Length, (display, PasswordChar), static (span, state) =>
             {

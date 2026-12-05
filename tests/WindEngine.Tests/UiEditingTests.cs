@@ -28,6 +28,23 @@ internal static class UiEditingTests
         Check(group.SelectedIndex == 0, "A removed option cannot mutate the group.");
     }
 
+    private sealed class TestKeyboard : ITextInputHandler
+    {
+        public TextInputState State { get; private set; }
+        public bool Enabled { get; private set; }
+        public int VirtualKeyboardHeight => 0;
+        public event EventHandler<TextInputReceivedEventArgs> TextInput { add { } remove { } }
+        public event EventHandler<TextCompositionEventArgs> TextComposition { add { } remove { } }
+        public void StartTextInput(TextInputState state)
+        {
+            if (Enabled) throw new InvalidOperationException("A previous keyboard session is still active.");
+            Enabled = true;
+            State = state;
+        }
+        public void UpdateTextInputState(TextInputState state) => State = state;
+        public void StopTextInput() => Enabled = false;
+    }
+
     internal static void NumericInput()
     {
         var number = new UiNumericInputNode { Step = .25m, NumberFormat = new System.Globalization.NumberFormatInfo { NumberDecimalSeparator = "," } };
@@ -54,6 +71,62 @@ internal static class UiEditingTests
         number.Step = decimal.MaxValue;
         number.StepBy(-1);
         Check(number.Value == decimal.MinValue, "Overflow saturates at the requested bound.");
+    }
+
+    internal static void SearchCombo()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        var native = new TestKeyboard();
+        app.UI.Services.TextInput = native;
+        var page = new UiPanelNode { RootServices = app.UI.Services };
+        var combo = page.Add(new UiSearchComboBoxNode { Layout = UiLayoutSpec.Absolute(0, 0, 150, 24), MaxVisibleItems = 3 });
+        var layer = page.Add(new UiPopupLayerNode());
+        var items = Enumerable.Range(0, 10000).Select(i => i is 200 or 9000 ? "苹果" : $"Item {i}").ToArray();
+        combo.SetItems(items, 9000);
+        var root = new UiRoot(page);
+        page.Measure(new(320, 240)); page.Arrange(new(0, 0, 320, 240));
+        var router = root.InputRouter;
+        Check(combo.Open(router), "Open search popup.");
+        var editor = (UiTextInputNode)router.FocusedNode;
+        var list = layer.TopModal.Children.OfType<UiVirtualListNode>().Single();
+        Check(native.State.CaretRectangle == editor.GetTextInputState().CaretRectangle, "Popup placement updates the native IME caret.");
+        Check(list.Count == 10000 && list.Children.Count < 10 && list.SelectedIndex == 9000, "Bounded row pool on initial open.");
+        int changes = 0;
+        combo.SelectionChanged += (_, _) => changes++;
+        editor.ApplyTextComposition(new("ping", 4, 0));
+        root.KeyDown(KeyCode.Return);
+        Check(combo.IsOpen && list.Count == 10000 && changes == 0, "Composition confirmation cannot accept a result.");
+        editor.CommitTextInput("苹果");
+        Check(list.Count == 2 && list.SelectedIndex == 1, "Duplicate labels retain their source indices.");
+        root.KeyDown(KeyCode.Up);
+        root.KeyDown(KeyCode.Return);
+        Check(combo.SelectedIndex == 200 && changes == 1 && router.FocusedNode == combo, "Accept once and restore focus.");
+        combo.Open(router);
+        editor = (UiTextInputNode)router.FocusedNode;
+        editor.Text = "missing";
+        editor.SetSelection(0, 7);
+        editor.ApplyTextComposition(new("ap", 2, 0));
+        Check(editor.Text == "missing" && layer.TopModal.Children.OfType<UiVirtualListNode>().Single().Count == 0, "Preedit preserves a selected query and its result set.");
+        editor.ApplyTextComposition(new("", 0, 0));
+        root.KeyDown(KeyCode.Return);
+        Check(combo.IsOpen && changes == 1, "No results leaves the current value intact.");
+        root.KeyDown(KeyCode.Escape);
+        Check(!combo.IsOpen && combo.SelectedIndex == 200, "Cancel discards the search draft.");
+        combo.Open(router);
+        editor = (UiTextInputNode)router.FocusedNode;
+        editor.Text = "Item 15";
+        editor.CommitTextInput("\r");
+        Check(!combo.IsOpen && combo.SelectedIndex == 15, "Native keyboard Done accepts the highlighted result.");
+        Check(!native.Enabled, "Detaching the filtered popup releases the native keyboard.");
+        var notes = page.Add(new UiTextInputNode { Multiline = true });
+        router.SetFocus(notes);
+        Check(native.Enabled && native.State.Multiline, "The next field starts a fresh multiline session.");
+        page.RemoveChild(notes);
+        page.Add(notes);
+        router.SetFocus(notes);
+        Check(notes.IsFocused && native.Enabled, "Reattaching the same editor reacquires its keyboard session.");
     }
 
     private static void Check(bool condition, string message)

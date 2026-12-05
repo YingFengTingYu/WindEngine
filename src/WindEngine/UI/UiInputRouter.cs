@@ -261,7 +261,7 @@ namespace WindEngine.UI
         internal UiNode GetValidFocus()
         {
             // Rebuilding a subtree can leave its previous focus in the router.
-            if (FocusedNode != null && !CanFocus(FocusedNode))
+            if (FocusedNode != null && (!FocusedNode.IsFocused || !CanFocus(FocusedNode)))
             {
                 SetFocus(null);
             }
@@ -281,7 +281,7 @@ namespace WindEngine.UI
 
         public void SetFocus(UiNode node, bool bringIntoView)
         {
-            if (FocusedNode == node)
+            if (FocusedNode == node && (node == null || node.IsFocused))
             {
                 return;
             }

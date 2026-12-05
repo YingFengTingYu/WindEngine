@@ -25,6 +25,21 @@ internal static class FontShapingTests
             data.GetMetrics(right.Glyphs[1].GlyphIndex).GlyphId == face.FindGlyph('（'))
             throw new Exception("CJK vertical forms, sideways Latin, or column progression.");
         using var font = app.Fonts.Create(32);
+        foreach (string word in new[] { "AV", "To", "ffi", "office", "甲AV", "AV\tTo" })
+        {
+            var natural = run.Vertical(word, float.PositiveInfinity, 0, 4, VerticalColumnOrder.RightToLeft, TextTrimming.None, true);
+            var fitting = run.Vertical(word, natural.Height + .001f, 0, 4, VerticalColumnOrder.RightToLeft, TextTrimming.None, true);
+            var narrow = run.Vertical(word, natural.Height - .01f, 0, 4, VerticalColumnOrder.RightToLeft, TextTrimming.None, true);
+            if (natural.Columns != 1 || fitting.Columns != 1 || narrow.Columns <= 1 || !natural.Glyphs.SequenceEqual(fitting.Glyphs))
+                throw new Exception($"Vertical wrapping and drawing disagree for {word}.");
+        }
+        var order = VerticalColumnOrder.LeftToRight;
+        var av = run.Vertical("AV", float.PositiveInfinity, 0, 1, order, TextTrimming.None, true);
+        var ellipsis = run.Vertical("…", float.PositiveInfinity, 0, 1, order, TextTrimming.None, true);
+        var trimmed = run.Vertical("AV甲乙丙丁", av.Height + ellipsis.Height + .001f, 0, 1, order, TextTrimming.Ellipsis, true);
+        if (trimmed.Glyphs.Length != av.Glyphs.Length + ellipsis.Glyphs.Length || !av.Glyphs.SequenceEqual(trimmed.Glyphs.Take(av.Glyphs.Length)) ||
+            Math.Abs(trimmed.Height - av.Height - ellipsis.Height) > .001f)
+            throw new Exception("Vertical ellipsis dropped a fitting kerned pair.");
         var size = font.MeasureVerticalText("東京、ABC。", 72);
         using var surface = (MemoryImage)driver.CreateImage(180, 120);
         var g = surface.GetGraphics(app.Render);

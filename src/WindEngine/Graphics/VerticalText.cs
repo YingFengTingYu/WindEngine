@@ -17,33 +17,38 @@ internal sealed partial class StbFontRun
             var key = (text, maxHeight, columnSpacing, maxColumns, order, trimming);
             cache &= text.Length <= 4096;
             if (cache && verticalLayouts.TryGetValue(key, out var cached)) return cached;
-            var elements = UnicodeBreaks.Starts(text);
-            var units = new Dictionary<int, VerticalUnit>();
-            var prefix = new Dictionary<int, float> { [0] = 0 };
-            float total = 0;
-            for (int i = 0; i < elements.Length; i++)
-            {
-                int start = elements[i], end = i + 1 < elements.Length ? elements[i + 1] : text.Length;
-                if (!TextLineBreaker.IsHardBreak(text[start]))
-                {
-                    var unit = MakeUnit(text[start..end]);
-                    units.Add(start, unit);
-                    total += unit.Advance;
-                }
-                prefix[end] = total;
-            }
+            int[] elements = [.. UnicodeBreaks.Starts(text), text.Length];
+            var units = new VerticalUnit[elements.Length - 1];
+            for (int i = 0; i < units.Length; i++)
+                if (!TextLineBreaker.IsHardBreak(text[elements[i]]))
+                    units[i] = MakeUnit(text[elements[i]..elements[i + 1]]);
+
             VerticalUnit hyphen = null;
-            float Measure(int start, int end, int hyphenAt = -1)
+            float LayoutRange(int first, int stop, int hyphenAt, Action<VerticalUnit, float> emit = null)
             {
                 float pen = 0;
-                for (int tab = text.IndexOf('\t', start, end - start); tab >= 0; tab = text.IndexOf('\t', start, end - start))
+                VerticalUnit UnitAt(int i) => elements[i] == hyphenAt ? hyphen ??= MakeUnit("-") : units[i];
+                for (int i = first; i < stop;)
                 {
-                    pen += prefix[tab] - prefix[start];
-                    pen += Font.TabAdvance(pen, TabInterval);
-                    start = tab + 1;
+                    int start = elements[i];
+                    var unit = UnitAt(i++);
+                    if (text[start] == '\t')
+                        pen += Font.TabAdvance(pen, TabInterval);
+                    else
+                    {
+                        if (unit.Sideways)
+                        {
+                            while (i < stop && UnitAt(i).Sideways) i++;
+                            unit = SidewaysUnit(TextLineBreaker.DisplaySlice(text, start, elements[i], hyphenAt));
+                        }
+                        emit?.Invoke(unit, pen);
+                        pen += unit.Advance;
+                    }
                 }
-                return pen + (prefix[end] - prefix[start]) + (hyphenAt < 0 ? 0 : (hyphen ??= MakeUnit("-")).Advance);
+                return pen;
             }
+            float Measure(int start, int end, int hyphenAt) =>
+                LayoutRange(Array.BinarySearch(elements, start), Array.BinarySearch(elements, end), hyphenAt);
             var columns = TextLineBreaker.Lines(text, maxHeight, Measure).Take(maxColumns == int.MaxValue ? maxColumns : maxColumns + 1).ToList();
             int count = Math.Min(columns.Count, maxColumns);
             var output = new List<StbGlyphPosition>();
@@ -52,41 +57,38 @@ internal sealed partial class StbFontRun
             {
                 var range = columns[col];
                 float center = LineHeight / 2 + (order == VerticalColumnOrder.LeftToRight ? col : count - col - 1) * (LineHeight + columnSpacing);
-                float pen = 0;
-                bool ellipsis = trimming == TextTrimming.Ellipsis && (col + 1 == maxColumns && columns.Count > maxColumns ||
-                    Measure(range.Start, range.End) > maxHeight);
-                var suffix = ellipsis ? MakeUnit("…") : null;
-                for (int at = range.Start; at < range.End;)
+                int first = Array.BinarySearch(elements, range.Start), stop = Array.BinarySearch(elements, range.End);
+                int hyphenAt = range.HyphenAt;
+                bool trim = trimming == TextTrimming.Ellipsis && (col + 1 == maxColumns && columns.Count > maxColumns ||
+                    LayoutRange(first, stop, hyphenAt) > maxHeight);
+                var suffix = trim ? MakeUnit("…") : null;
+                if (trim)
                 {
-                    var unit = at == range.HyphenAt && !ellipsis ? hyphen : units[at];
-                    if (text[at] == '\t') unit = unit with { Advance = Font.TabAdvance(pen, TabInterval) };
-                    if (suffix != null && pen + unit.Advance + suffix.Advance > maxHeight) break;
-                    int end = at + UnicodeBreaks.GraphemeLength(text.AsSpan(at));
-                    if (unit.Sideways)
+                    if (suffix.Advance > maxHeight) continue;
+                    hyphenAt = -1;
+                    int low = first, high = stop + 1;
+                    while (low + 1 < high)
                     {
-                        // Shape contiguous sideways text together to retain ligatures and kerning.
-                        while (end < range.End && units[end].Sideways)
-                        {
-                            int next = end + UnicodeBreaks.GraphemeLength(text.AsSpan(end));
-                            if (suffix != null && pen + Measure(at, next) + suffix.Advance > maxHeight) break;
-                            end = next;
-                        }
-                        var horizontal = Shape(TextLineBreaker.DisplaySlice(text, at, end, ellipsis ? -1 : range.HyphenAt), 0, false);
-                        unit = new(horizontal.Width, true, horizontal.Glyphs, 0, Ascent - LineHeight / 2);
+                        int mid = low + (high - low) / 2;
+                        if (LayoutRange(first, mid, hyphenAt) + suffix.Advance <= maxHeight) low = mid;
+                        else high = mid;
                     }
-                    Emit(unit);
-                    at = end;
+                    stop = low;
                 }
-                if (suffix != null && pen + suffix.Advance <= maxHeight) Emit(suffix);
-                height = Math.Max(height, pen);
+                float used = LayoutRange(first, stop, hyphenAt, Emit);
+                if (trim)
+                {
+                    Emit(suffix, used);
+                    used += suffix.Advance;
+                }
+                height = Math.Max(height, used);
 
-                void Emit(VerticalUnit unit)
+                void Emit(VerticalUnit unit, float pen)
                 {
                     foreach (var g in unit.Glyphs)
                         output.Add(unit.Sideways
                             ? g with { X = center - unit.OriginY - g.Y, Y = pen + g.X, Clockwise = true }
                             : g with { X = center - unit.CenterX + g.X, Y = pen + unit.OriginY + g.Y });
-                    pen += unit.Advance;
                 }
             }
             var layout = new VerticalGlyphLayout(output.ToArray(), count == 0 ? 0 : LineHeight + (count - 1) * (LineHeight + columnSpacing), height, count);
@@ -104,11 +106,7 @@ internal sealed partial class StbFontRun
         if (cluster == "\t") return new(TabInterval, false, [], 0, 0);
         int scalar = Font.DecodeRune(cluster, out _).Value;
         int orientation = UnicodeTextData.VerticalOrientation(scalar);
-        if (orientation == 0)
-        {
-            var horizontal = Shape(cluster, 0, true);
-            return new(horizontal.Width, true, horizontal.Glyphs, 0, Ascent - LineHeight / 2);
-        }
+        if (orientation == 0) return SidewaysUnit(cluster);
         var positions = new List<StbGlyphPosition>();
         float width = ShapeLine(cluster, 0, 0, positions, [], true);
         if (positions.Count == 0) return new(0, false, [], 0, 0);
@@ -118,5 +116,11 @@ internal sealed partial class StbFontRun
         float scale = metric.Scale / StbFontData.Resolution;
         return new(metric.Face.Tables.Advance(metric.GlyphId, true) * scale, false, positions.ToArray(),
             width / 2, metric.Face.VerticalOrigin(metric.GlyphId) * scale);
+    }
+
+    private VerticalUnit SidewaysUnit(string text)
+    {
+        var layout = Shape(text, 0, true);
+        return new(layout.Width, true, layout.Glyphs, 0, Ascent - LineHeight / 2);
     }
 }

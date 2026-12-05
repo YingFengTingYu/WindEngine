@@ -128,6 +128,39 @@ internal static class NewUiTests
         Pointer(UiPointerKind.Touch, UiPointerPhase.Cancel, UiPointerButton.Primary);
         Check(!layer.HasModal && input.HandleCommand(UiCommand.ContextMenu), "Dragging cancels the hold, controller command opens the menu.");
     }
+    internal static void MarkdownReading()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(12);
+        var scroll = new UiScrollViewNode { Layout = UiLayoutSpec.Size(180, 42), BounceEnabled = false };
+        var view = scroll.Add(new UiMarkdownNode { Font = font, Markdown =
+            "# Intro\n\n| Item | Value |\n| :--- | ---: |\n| [图鉴](#notes) | 100 |\n| e\u0301 | 2 |\n\n## Notes\n\nDetails\n\n## Notes\n\nEnd\n\nMore\n\nEnd" });
+        scroll.Measure(new(180, 42)); scroll.Arrange(new(0,0,180,42));
+        Check(view.PlainText.Contains("Item\tValue\n图鉴\t100\ne\u0301\t2") && view.Children.Single().AccessibleName == "图鉴", "Native table cell order, plain text and delegated links.");
+        Check(view.TryGetHeadingOffset("notes", out float y) && view.TryGetHeadingOffset("#notes-1", out float later) && later > y &&
+            view.ScrollToHeading("#notes") && Math.Abs(scroll.ScrollY - y) < .1f && !view.ScrollToHeading("missing"), "Unique heading anchors and exact scroll alignment.");
+        string copy = null;
+        view.CopyRequested = s => copy = s;
+        view.SelectText(view.PlainText.IndexOf("e\u0301", StringComparison.Ordinal) + 1, 1);
+        Check(view.CopySelection() && copy == "e\u0301", "Selection preserves a grapheme cluster.");
+        view.SelectText(0, view.PlainText.Length);
+        Check(view.SelectedText.Contains("图鉴\t100"), "Full selection includes table separators.");
+        view.Markdown = "[Link text](help:item) after";
+        view.Measure(new(180, 42)); view.Arrange(new(0,0,180,42));
+        var input = new UiInputRouter(view);
+        int activated = 0;
+        view.LinkActivated = _ => activated++;
+        var link = view.Children.Single().GetAbsoluteBounds();
+        var from = new UiPoint(link.Left + 1, link.Center.Y);
+        var to = new UiPoint(link.Right + 20, link.Center.Y);
+        void Mouse(UiPointerPhase phase, UiPoint point) => input.HandlePointer(new(UiPointerKind.Mouse, 0, point, point, UiPointerButton.Primary, phase, 0, true));
+        Mouse(UiPointerPhase.Down, from); Mouse(UiPointerPhase.Move, to); Mouse(UiPointerPhase.Up, to);
+        Check(view.SelectionLength > 0 && activated == 0, "A selection drag across a link cannot activate it.");
+        Mouse(UiPointerPhase.Down, from); Mouse(UiPointerPhase.Up, from);
+        Check(activated == 1 && view.SelectionLength == 0, "A new click delegates the destination once.");
+    }
     private static void Check(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);

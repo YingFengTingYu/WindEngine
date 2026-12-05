@@ -96,7 +96,7 @@ namespace WindEngine.UI
                 if (e.Button == UiPointerButton.Primary && dragScrollView != null)
                 {
                     dragScrollView.StopScrollMomentum();
-                    if (AllowsAncestorDragScroll(downTarget))
+                    if (AllowsAncestorDragScroll(downTarget, e.Kind))
                     {
                         this.pendingDragScrolls[pointer] = new PendingDragScroll(dragScrollView, e.Position, e.TimestampSeconds);
                     }
@@ -511,9 +511,12 @@ namespace WindEngine.UI
             return null;
         }
 
-        private static bool AllowsAncestorDragScroll(UiNode node)
+        private static bool AllowsAncestorDragScroll(UiNode node, UiPointerKind kind)
         {
-            return node is not UiSliderNode and not UiTextInputNode;
+            if (node is UiSliderNode or UiTextInputNode) return false;
+            for (var n = node; n != null; n = n.Parent)
+                if (n is UiMarkdownNode markdown) return !markdown.CanDragSelection(kind);
+            return true;
         }
 
         private bool TryPromoteAncestorDragScroll(UiPointerEvent e, UiNode capturedNode, out UiNode promotedNode)

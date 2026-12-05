@@ -13,6 +13,7 @@ public sealed record UiMarkdownStyle
     public Color LinkColor { get; init; } = new(112, 191, 255);
     public Color ActiveLinkColor { get; init; } = new(255, 228, 145);
     public Color CodeBackground { get; init; } = new(55, 59, 66);
+    public Color SelectionColor { get; init; } = new(62, 111, 168, 200);
     public Color RuleColor { get; init; } = new(125, 132, 141);
 
     internal Font SelectFont(UiMarkdownDocument.Face face, int heading)
@@ -26,7 +27,7 @@ public sealed record UiMarkdownStyle
 }
 
 /// <summary>A read-only CommonMark view. Use inside a UiScrollViewNode for long documents.</summary>
-public sealed class UiMarkdownNode : UiNode
+public sealed partial class UiMarkdownNode : UiNode
 {
     private string markdown = "";
     private UiMarkdownDocument document = new("");
@@ -40,6 +41,7 @@ public sealed class UiMarkdownNode : UiNode
     public UiMarkdownNode()
     {
         Layout = new UiLayoutSpec { AnchorMax = new(1, 0), HorizontalAlignment = UiHorizontalAlignment.Stretch };
+        Focusable = true;
         HitTestMode = UiHitTestMode.SelfAndChildren;
     }
 
@@ -55,6 +57,7 @@ public sealed class UiMarkdownNode : UiNode
             links.Clear();
             foreach (var (label, target) in parsed.Links) links.Add(Add(new LinkNode(this, label, target)));
             markdown = value;
+            ResetSelection();
             document = parsed;
             RefreshImages();
             NotifyAccessibilityChanged();
@@ -113,7 +116,7 @@ public sealed class UiMarkdownNode : UiNode
         flowWidth = width;
         foreach (var link in links) link.ClearFragments();
         foreach (var run in flow.Runs)
-            if (run.Link >= 0) links[run.Link].AddFragment(run.Bounds);
+            if (run.Link >= 0) links[run.Link].AddFragment(run.VisibleBounds);
     }
 
     protected override UiSize MeasureSelf(UiSize availableSize)
@@ -141,18 +144,25 @@ public sealed class UiMarkdownNode : UiNode
             clipped.ClipRect(GetAbsoluteBounds().ToRect());
             foreach (var d in flow.Decorations)
                 UiImageDrawing.FillRectMatrix(clipped, LocalToAbsolute(d.Bounds), d.Background ? style.CodeBackground : style.RuleColor);
+            var viewportClip = clipped.ClippingRectangle;
             foreach (var run in flow.Runs)
             {
+                clipped.ClippingRectangle = viewportClip;
+                if (run.CellClip is { } cell) clipped.ClipRect(LocalToAbsolute(cell).ToRect());
                 var rect = LocalToAbsolute(run.Bounds);
+                if ((run.Face & UiMarkdownDocument.Face.Code) != 0)
+                    UiImageDrawing.FillRectMatrix(clipped, rect, style.CodeBackground);
                 if (run.Image != null)
+                {
                     UiImageDrawing.DrawImage(clipped, run.Image, null, rect, Color.White);
+                    DrawSelection(clipped, run);
+                }
                 else
                 {
-                    bool code = (run.Face & UiMarkdownDocument.Face.Code) != 0;
+                    DrawSelection(clipped, run);
                     bool strong = (run.Face & UiMarkdownDocument.Face.Strong) != 0;
                     bool emphasis = (run.Face & UiMarkdownDocument.Face.Emphasis) != 0;
                     var color = emphasis && style.EmphasisFont == null ? style.EmphasisColor : style.TextColor;
-                    if (code) UiImageDrawing.FillRectMatrix(clipped, rect, style.CodeBackground);
                     if (run.Link >= 0) color = LinkColor(links[run.Link]);
                     var baseline = new UiPoint(run.Bounds.X, run.Bounds.Y + run.Font.GetAscent() * run.Scale);
                     DrawText(clipped, run.Font, run.Text, color, baseline, run.Scale, run.Scale);
@@ -216,6 +226,7 @@ public sealed class UiMarkdownNode : UiNode
 
         protected internal override bool OnPointerEvent(UiInputRouter router, UiPointerEvent e)
         {
+            bool dragged = owner.TrackSelection(e);
             var id = (e.Kind, e.PointerId);
             if (e.Phase == UiPointerPhase.Cancel)
             {
@@ -226,7 +237,7 @@ public sealed class UiMarkdownNode : UiNode
             if (e.Phase == UiPointerPhase.Down) { pressed = id; return true; }
             if (e.Phase != UiPointerPhase.Up || pressed != id) return false;
             pressed = null;
-            if (ContainsPoint(e.Position) && owner.GetAbsoluteBounds().Contains(e.Position)) Activate(router);
+            if (!dragged && ContainsPoint(e.Position) && owner.GetAbsoluteBounds().Contains(e.Position)) Activate(router);
             return true;
         }
 

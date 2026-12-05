@@ -1,4 +1,7 @@
 using Markdig;
+using Markdig.Extensions.AutoIdentifiers;
+using Markdig.Extensions.Tables;
+using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using System.Globalization;
@@ -10,13 +13,22 @@ internal sealed class UiMarkdownDocument
 {
     [Flags]
     internal enum Face { Normal = 0, Strong = 1, Emphasis = 2, Code = 4 }
-    internal sealed record Span(string Text, Face Face, int Link, string ImageSource = null);
+    internal sealed record Span(string Text, Face Face, int Link, string ImageSource = null)
+    {
+        internal int Start;
+    }
+    internal sealed record PipeTable(TableColumnAlign?[] Alignments, List<Paragraph[]> Rows);
     internal sealed record Paragraph(int Indent, int Quotes, string Marker, int Heading = 0, bool Code = false, bool Rule = false)
     {
         internal readonly List<Span> Spans = [];
+        internal PipeTable Table;
+        internal string HeadingId;
+        internal int Start;
     }
 
-    private static readonly MarkdownPipeline pipeline = new MarkdownPipelineBuilder().DisableHtml().Build();
+    private static readonly MarkdownPipeline pipeline = new MarkdownPipelineBuilder().DisableHtml()
+        .UsePipeTables().UseAutoIdentifiers(AutoIdentifierOptions.GitHub).Build();
+    internal string PlainText { get; }
     internal readonly List<Paragraph> Paragraphs = [];
     internal readonly List<(string Label, string Target)> Links = [];
 
@@ -24,8 +36,61 @@ internal sealed class UiMarkdownDocument
     {
         var document = Markdown.Parse(source, pipeline);
         ReadBlocks(document, 0, 0, null);
+        var plain = new StringBuilder();
+        foreach (var p in Paragraphs)
+        {
+            if (plain.Length > 0) plain.Append("\n\n");
+            if (p.Table is { } table)
+            {
+                for (int row = 0; row < table.Rows.Count; row++)
+                {
+                    if (row > 0) plain.Append('\n');
+                    for (int col = 0; col < table.Rows[row].Length; col++)
+                    {
+                        if (col > 0) plain.Append('\t');
+                        AppendParagraph(table.Rows[row][col], plain);
+                    }
+                }
+            }
+            else AppendParagraph(p, plain);
+        }
+        PlainText = plain.ToString();
     }
 
+    internal static string Normalize(string value, bool code)
+    {
+        value = value.Replace("\r\n","\n").Replace('\r','\n');
+        return code ? value.Replace("\t","    ") : value;
+    }
+
+    private static void AppendParagraph(Paragraph p, StringBuilder plain)
+    {
+        p.Start = plain.Length;
+        if (p.Marker != null) plain.Append(p.Marker).Append(' ');
+        foreach (var span in p.Spans)
+        {
+            span.Start = plain.Length;
+            plain.Append(Normalize(span.Text, p.Code));
+        }
+    }
+
+    private PipeTable ReadTable(Table table)
+    {
+        List<Paragraph[]> rows = [];
+        foreach (TableRow row in table)
+        {
+            var cells = new List<Paragraph>();
+            foreach (TableCell cell in row)
+            {
+                var p = new Paragraph(0, 0, null);
+                foreach (var block in cell)
+                    if (block is LeafBlock { Inline: { } content }) ReadInline(content, p.Spans, row.IsHeader ? Face.Strong : Face.Normal, -1);
+                cells.Add(p);
+            }
+            rows.Add(cells.ToArray());
+        }
+        return new(table.ColumnDefinitions.Select(c => c.Alignment).ToArray(), rows);
+    }
     private void ReadBlocks(ContainerBlock blocks, int indent, int quotes, string marker)
     {
         foreach (var block in blocks)
@@ -34,6 +99,9 @@ internal sealed class UiMarkdownDocument
             {
                 case LinkReferenceDefinitionGroup:
                     continue;
+                case Table table:
+                    Paragraphs.Add(new(indent, quotes, marker) { Table = ReadTable(table) });
+                    break;
                 case QuoteBlock quote:
                     ReadBlocks(quote, indent, quotes + 1, marker);
                     break;
@@ -55,6 +123,7 @@ internal sealed class UiMarkdownDocument
                     break;
                 case LeafBlock { Inline: { } content }:
                     var paragraph = new Paragraph(indent, quotes, marker, block is HeadingBlock h ? h.Level : 0);
+                    if (block is HeadingBlock title) paragraph.HeadingId = title.TryGetAttributes()?.Id;
                     ReadInline(content, paragraph.Spans, Face.Normal, -1);
                     Paragraphs.Add(paragraph);
                     break;

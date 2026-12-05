@@ -30,6 +30,7 @@ Run("Tab headers, shoulder commands and per-page focus", NewUiTests.Tabs);
 Run("Responsive equal columns and natural-width wrapping", NewUiTests.FlowLayout);
 Run("Virtual rows recycle without losing logical input state", NewUiTests.VirtualList);
 Run("Passive tooltips, secondary clicks and cancelable long presses", NewUiTests.PopupActions);
+Run("Native Markdown tables, grapheme selection and heading navigation", NewUiTests.MarkdownReading);
 Run("Input skips detached, hidden and disabled focus targets", UiFocusTests.InvalidFocus);
 Run("Safe-area updates move layout and hit targets and restore the whole window", HostFeatureTests.SafeArea);
 Run("Cocos plist imports and binary definitions", CocosParticleTests.Import);

@@ -3,6 +3,46 @@ using WindEngine.UI;
 
 internal static class UiBasicControlTests
 {
+    internal static void DataGrid()
+    {
+        var grid = new UiDataGridNode { RowHeight = 20 };
+        UiDataGridColumn[] columns = [
+            new ("Rank", i => (i / 2).ToString(), (left, right) => (left / 2).CompareTo(right / 2)),
+            new ("Name", i => $"Row {i}", Weight: 2)
+        ];
+        grid.SetItems(columns, 5000);
+        var root = new UiRoot(grid);
+        root.UpdateViewport(180, 100);
+        var header = grid.Children[0];
+        var body = (UiVirtualListNode)grid.Children[1];
+        var router = root.InputRouter;
+        int activated = -1;
+        grid.ItemActivated += (_, sourceIndex) => activated = sourceIndex;
+        int selectionEvents = 0;
+        grid.SelectionChanged += (_, _) => selectionEvents++;
+
+        void Click(UiPoint point)
+        {
+            router.HandlePointer(new(UiPointerKind.Mouse, 0, point, point, UiPointerButton.Primary, UiPointerPhase.Down, 0, true));
+            router.HandlePointer(new(UiPointerKind.Mouse, 0, point, point, UiPointerButton.Primary, UiPointerPhase.Up, 0, true));
+        }
+
+        Check(header.Children[0].Bounds.Width == 60 && body.Children[0].Children[1].Bounds.Left == 60 && body.Children.Count <= 7,
+            "Column boundaries agree with the header and only visible rows have cells.");
+        Click(new(10, 12));
+        Click(new(10, 12));
+        Click(new(12, 34));
+        Check(grid.SortColumn == 0 && grid.SortDescending && grid.SelectedIndex == 4998 && activated == 4998,
+            "Header toggles numeric ordering, stable ties and callbacks use the source index.");
+        grid.SelectIndex(1);
+        Check(body.ScrollY > 0 && header.Bounds.Top == 0 && grid.SelectedIndex == 1, "Scrolling changes only the body.");
+        grid.SortByColumn(0);
+        Check(grid.SelectedIndex == 1 && body.SelectedIndex == 1 && selectionEvents == 2,
+            "Reordering preserves selection by source row without firing a second change.");
+        grid.SetItems(columns, 1);
+        Check(grid.SelectedIndex == -1 && selectionEvents == 3, "Replacing data clears a vanished selection exactly once.");
+    }
+
     internal static void TreeView()
     {
         var tree = new UiTreeViewNode { ItemHeight = 20 };

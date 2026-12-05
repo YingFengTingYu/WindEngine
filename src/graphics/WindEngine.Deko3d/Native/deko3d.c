@@ -6,6 +6,7 @@
 #include "../Shaders/Batch.h"
 #include "../Shaders/Mesh.h"
 #include "../Shaders/Skin.h"
+#include "../Shaders/Instance.h"
 
 // The managed driver owns all game images and batches. This bridge owns GPU
 // memory and commands only; the Switch host owns the window and presentation.
@@ -61,7 +62,8 @@ static DkCmdBuf commands;
 static DkMemBlock command_memory, data_memory, upload_memory, descriptors, indices;
 static DkSwapchain swapchain;
 static Texture frames[2], *target, *fallback_texture;
-static Program *sprite, *mesh_program, *skinned_program;
+static unsigned active_color_count = 1;
+static Program *sprite, *mesh_program, *skinned_program, *instance_program;
 static DkMemBlock palette_memory;
 static uint32_t palette_offset;
 static int slot = -1, error_state;
@@ -542,6 +544,8 @@ void wind_dk_shutdown(void)
     sprite = NULL;
     wind_dk_program_destroy(mesh_program);
     mesh_program = NULL;
+    wind_dk_program_destroy(instance_program);
+    instance_program = NULL;
     wind_dk_program_destroy(skinned_program);
     skinned_program = NULL;
     wind_dk_texture_destroy(fallback_texture);
@@ -608,6 +612,7 @@ void wind_dk_target(Texture *texture)
         dkCmdBufBarrier(commands, DkBarrier_Fragments, DkInvalidateFlags_Image);
     }
     target = texture;
+    active_color_count = 1;
     Texture *image = texture ? texture : &frames[slot];
     DkImageView view, depth;
     dkImageViewDefaults(&view, &image->image);
@@ -615,6 +620,23 @@ void wind_dk_target(Texture *texture)
     dkCmdBufBindRenderTarget(commands, &view, image->depth_memory ? &depth : NULL);
     DkViewport viewport = {0, 0, image->width, image->height, 0, 1};
     dkCmdBufSetViewports(commands, 0, &viewport, 1);
+}
+
+void wind_dk_targets(Texture *const *attachments, int count)
+{
+    if (count < 1 || count > 8) return;
+    wind_dk_target(attachments[0]);
+    DkImageView views[8], depth;
+    const DkImageView *colors[8];
+    dkCmdBufBarrier(commands, DkBarrier_Fragments, DkInvalidateFlags_Image);
+    for (int i = 0; i < count; ++i)
+    {
+        dkImageViewDefaults(&views[i], &attachments[i]->image);
+        colors[i] = &views[i];
+    }
+    if (target->depth_memory) dkImageViewDefaults(&depth, &target->depth_image);
+    active_color_count = (unsigned)count;
+    dkCmdBufBindRenderTargets(commands, colors, count, target->depth_memory ? &depth : NULL);
 }
 
 void wind_dk_scissor(int x, int y, int width, int height)
@@ -739,7 +761,7 @@ int wind_dk_vertices(const void *data, int size)
 }
 
 static void record_draw(Texture *texture, Program *program, int primitive, int first, int count, int blend_mode,
-                        const float *constants, const Mesh *mesh, const float *palette)
+                        const float *constants, const Mesh *mesh, const float *palette, Texture *const *samples, int sample_count, uint32_t instance_count)
 {
     if (descriptors_dirty || textures_dirty)
     {
@@ -753,7 +775,7 @@ static void record_draw(Texture *texture, Program *program, int primitive, int f
     }
     // Changed uniforms need a private snapshot until their commands finish.
     // Keep the vertex allocation alive when recycling the uniform tail.
-    uint32_t palette_bytes = palette ? mesh->joint_count * 64 : 0;
+    uint32_t palette_bytes = palette ? (instance_count ? instance_count : mesh->joint_count) * 64 : 0;
     uint32_t palette_span = (palette_bytes + DK_UNIFORM_BUF_ALIGNMENT - 1) & ~(DK_UNIFORM_BUF_ALIGNMENT - 1);
     if (command_count >= 512 || data_offset + 256 > DATA_SIZE || palette_offset > PALETTE_SIZE - palette_span)
     {
@@ -793,7 +815,8 @@ static void record_draw(Texture *texture, Program *program, int primitive, int f
     dkCmdBufBindRasterizerState(commands, &rasterizer);
     DkColorState color;
     dkColorStateDefaults(&color);
-    color.blendEnableMask = mesh ? 0 : 1;
+    bool blended_mesh = mesh && constants[24] < 0;
+    color.blendEnableMask = mesh ? (blended_mesh ? 1 : 0) : (1u << active_color_count) - 1;
     dkCmdBufBindColorState(commands, &color);
     DkColorWriteState write;
     dkColorWriteStateDefaults(&write);
@@ -809,10 +832,12 @@ static void record_draw(Texture *texture, Program *program, int primitive, int f
                                blend_mode == BLEND_SCREEN ? DkBlendFactor_InvSrcColor : DkBlendFactor_InvSrcAlpha,
                                DkBlendFactor_One, blend_mode == BLEND_REPLACE ? DkBlendFactor_Zero : DkBlendFactor_InvSrcAlpha);
     }
-    dkCmdBufBindBlendState(commands, 0, &blend);
+    for (unsigned slot = 0; slot < (mesh ? 1u : active_color_count); ++slot)
+        dkCmdBufBindBlendState(commands, slot, &blend);
     DkDepthStencilState depth;
     dkDepthStencilStateDefaults(&depth);
-    depth.depthTestEnable = depth.depthWriteEnable = mesh != NULL;
+    depth.depthTestEnable = mesh != NULL;
+    depth.depthWriteEnable = mesh != NULL && !blended_mesh;
     dkCmdBufBindDepthStencilState(commands, &depth);
     DkVtxAttribState attribs[5] = {{0, 0, 0, DkVtxAttribSize_2x32, DkVtxAttribType_Float, 0},
                                   {0, 0, 8, DkVtxAttribSize_2x32, DkVtxAttribType_Float, 0},
@@ -825,15 +850,17 @@ static void record_draw(Texture *texture, Program *program, int primitive, int f
         attribs[2].offset = 32;
         attribs[2].size = DkVtxAttribSize_4x32;
         attribs[2].type = DkVtxAttribType_Float;
+        attribs[3] = (DkVtxAttribState){0, 0, 12, DkVtxAttribSize_3x32, DkVtxAttribType_Float, 0};
         buffer.stride = 48;
     }
-    if (palette)
+    bool skinned = palette && !instance_count;
+    if (skinned)
     {
         attribs[3] = (DkVtxAttribState){0, 0, 48, DkVtxAttribSize_4x16, DkVtxAttribType_Uint, 0};
         attribs[4] = (DkVtxAttribState){0, 0, 56, DkVtxAttribSize_4x32, DkVtxAttribType_Float, 0};
         buffer.stride = 72;
     }
-    dkCmdBufBindVtxAttribState(commands, attribs, palette ? 5 : 3);
+    dkCmdBufBindVtxAttribState(commands, attribs, skinned ? 5 : mesh ? 4 : 3);
     dkCmdBufBindVtxBufferState(commands, &buffer, 1);
     dkCmdBufBindVtxBuffer(commands, 0, mesh ? dkMemBlockGetGpuAddr(mesh->vertices) : vertex_address,
                           mesh ? mesh->vertex_size : vertex_size);
@@ -841,10 +868,12 @@ static void record_draw(Texture *texture, Program *program, int primitive, int f
     dkCmdBufBindImageDescriptorSet(commands, dkMemBlockGetGpuAddr(descriptors), DESCRIPTORS);
     dkCmdBufBindSamplerDescriptorSet(commands, dkMemBlockGetGpuAddr(descriptors) + DESCRIPTORS * 32, 2);
     dkCmdBufBindTexture(commands, DkStage_Fragment, 0, dkMakeTextureHandle(sampled_texture->descriptor, mesh ? 1 : 0));
+    for (int i = 0; i < sample_count; ++i)
+        dkCmdBufBindTexture(commands, DkStage_Fragment, i, dkMakeTextureHandle(samples[i]->descriptor, 0));
     if (mesh)
     {
         dkCmdBufBindIdxBuffer(commands, DkIdxFormat_Uint32, dkMemBlockGetGpuAddr(mesh->indices));
-        dkCmdBufDrawIndexed(commands, DkPrimitive_Triangles, mesh->index_count, 1, 0, 0, 0);
+        dkCmdBufDrawIndexed(commands, DkPrimitive_Triangles, mesh->index_count, instance_count ? instance_count : 1, 0, 0, 0);
     }
     else if (primitive == 0)
     {
@@ -861,13 +890,31 @@ static void record_draw(Texture *texture, Program *program, int primitive, int f
 void wind_dk_draw(Texture *texture, Program *program, int primitive, int first, int count, int blend_mode,
                   const float *constants)
 {
-    record_draw(texture, program, primitive, first, count, blend_mode, constants, NULL, NULL);
+    record_draw(texture, program, primitive, first, count, blend_mode, constants, NULL, NULL, NULL, 0, 0);
+}
+
+void wind_dk_draw_textures(Texture *texture, Program *program, int primitive, int first, int count, int blend_mode,
+                           const float *constants, Texture *const *samples, int sample_count)
+{
+    if (sample_count < 0 || sample_count > 16) return;
+    record_draw(texture, program, primitive, first, count, blend_mode, constants, NULL, NULL, samples, sample_count, 0);
 }
 
 int wind_dk_draw_mesh(Mesh *mesh, Texture *texture, const float *constants)
 {
     if (!mesh || mesh->joint_count || !prepare_depth()) return 0;
-    record_draw(texture, mesh_program, 0, 0, 0, 0, constants, mesh, NULL);
+    record_draw(texture, mesh_program, 0, 0, 0, 0, constants, mesh, NULL, NULL, 0, 0);
+    mesh->last_draw_submission = current_submission;
+    return !error_state;
+}
+
+int wind_dk_draw_mesh_instances(Mesh *mesh, Texture *texture, const float *constants, const float *worlds, uint32_t count)
+{
+    if (!mesh || mesh->joint_count || !worlds || !count || count > MAX_SKIN_JOINTS || !prepare_depth()) return 0;
+    if (!instance_program) instance_program = wind_dk_program_create(instance_vert, sizeof(instance_vert), mesh_frag, sizeof(mesh_frag));
+    if (!palette_memory) palette_memory = allocate(PALETTE_SIZE, DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached);
+    if (!instance_program || !palette_memory) return 0;
+    record_draw(texture, instance_program, 0, 0, 0, 0, constants, mesh, worlds, NULL, 0, count);
     mesh->last_draw_submission = current_submission;
     return !error_state;
 }
@@ -875,7 +922,7 @@ int wind_dk_draw_mesh(Mesh *mesh, Texture *texture, const float *constants)
 int wind_dk_draw_mesh_skinned(Mesh *mesh, Texture *texture, const float *constants, const float *palette, uint32_t joints)
 {
     if (!mesh || !palette || !joints || mesh->joint_count != joints || !prepare_depth()) return 0;
-    record_draw(texture, skinned_program, 0, 0, 0, 0, constants, mesh, palette);
+    record_draw(texture, skinned_program, 0, 0, 0, 0, constants, mesh, palette, NULL, 0, 0);
     mesh->last_draw_submission = current_submission;
     return !error_state;
 }

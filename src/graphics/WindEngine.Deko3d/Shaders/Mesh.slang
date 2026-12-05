@@ -11,12 +11,15 @@ struct VertexInput
     float3 Position : POSITION;
     float2 TexCoord : TEXCOORD0;
     float4 Color : COLOR0;
+    float3 Additive : NORMAL;
 };
+
 struct PixelInput
 {
     float4 Position : SV_Position;
     float2 TexCoord : TEXCOORD0;
     float4 Color : COLOR0;
+    float3 Emission : TEXCOORD2;
 };
 PixelInput VSMain(VertexInput input)
 {
@@ -25,7 +28,9 @@ PixelInput VSMain(VertexInput input)
     clip.z = 2.0 * clip.z - clip.w;
     output.Position = clip;
     output.TexCoord = input.TexCoord;
-    output.Color = input.Color * Tint;
+    bool prepared = Tint.a <= -1.0;
+    output.Color = input.Color * float4(Tint.rgb, prepared ? -1.0 - Tint.a : Tint.a);
+    output.Emission = prepared ? input.Additive : float3(0, 0, 0);
     return output;
 }
 float4 SampleRegion(float2 uv)
@@ -51,5 +56,5 @@ float4 PSMain(PixelInput input) : SV_Target
     }
     float4 color = texel * input.Color;
     clip(color.a - Sampling.x);
-    return float4(color.rgb, 1);
+    return Sampling.x < 0 ? float4(color.rgb * input.Color.a + input.Emission * color.a, color.a) : float4(color.rgb + input.Emission, 1);
 }

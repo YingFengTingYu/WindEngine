@@ -20,6 +20,7 @@ namespace WindEngine
 
     public unsafe sealed partial class Deko3dGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver
     {
+        public int MaxColorTargets => 8;
         public RenderContext Context => RenderDevice.Context;
 
         private const int MaxVertices = 16384;
@@ -47,6 +48,7 @@ namespace WindEngine
         private Image cachedBatchClipTarget;
         private HRenderContext currentContext = HRenderContext.Screen;
         private RenderEffectPass activeRenderEffectPass;
+        private Image[] effectTextures = [];
         private RenderEffectParameterSnapshot activeRenderEffectParameters;
         private HRenderContext activeRenderEffectContext;
         private nint activeRenderEffectProgram;
@@ -644,6 +646,7 @@ namespace WindEngine
         {
             FlushBatch();
             this.activeRenderEffectPass = pass;
+            effectTextures = pass?.TextureSlots ?? [];
             this.activeRenderEffectParameters = parameters;
             this.activeRenderEffectContext = context;
             this.activeRenderEffectProgram = 0;
@@ -708,6 +711,7 @@ namespace WindEngine
             }
 
             SubmitPendingDraws();
+            if (currentContext.ContainsNativeTarget(texture)) RenderDevice.SetCurrentContext(HRenderContext.Screen);
             Deko3dNative.DestroyTexture(texture.TextureId);
             this.textures.Remove(texture);
         }
@@ -870,6 +874,7 @@ namespace WindEngine
             this.pendingDrawCommands[this.pendingDrawCommandCount++] = new PendingDrawCommand
             {
                 RenderEffectPass = renderEffectActive ? this.activeRenderEffectPass : null,
+                Textures = renderEffectActive ? effectTextures : null,
                 RenderEffectProgram = renderEffectActive ? this.activeRenderEffectProgram : 0,
                 RenderEffectParameterSnapshotIndex = parameterSnapshotIndex,
                 FirstVertex = this.batchStartVertex,
@@ -930,13 +935,39 @@ namespace WindEngine
             fixed (float* ptr = constants)
             {
                 Deko3dTexture texture = command.Texture ?? (command.RenderEffectPass != null ? this.whitePixel.Texture : null);
-                Deko3dNative.Draw(texture?.TextureId ?? 0, command.RenderEffectProgram, (int)command.PrimitiveType, command.FirstVertex, command.VertexCount, command.DrawMode, ptr);
+                int count = command.Textures?.Length ?? 0;
+                nint* samples = stackalloc nint[count];
+                for (int i = 0; i < count; i++)
+                {
+                    var sampled = command.Textures[i] is { } image ? GetTexture(image) : i == 0 ? texture : whitePixel.Texture;
+                    if (sampled == null || sampled.Owner != this || sampled.IsDisposed) throw new ArgumentException("Invalid deko3d effect texture.");
+                    samples[i] = sampled.TextureId;
+                }
+                for (int i = 0; !currentContext.IsScreen && i < currentContext.TargetCount; i++)
+                {
+                    var attachment = GetTexture(currentContext.GetTarget(i));
+                    if (ReferenceEquals(texture, attachment)) throw new InvalidOperationException("Cannot sample a render attachment.");
+                    for (int j = 0; j < count; j++)
+                        if (samples[j] == attachment.TextureId) throw new InvalidOperationException("Cannot sample a render attachment.");
+                }
+                Deko3dNative.DrawTextures(texture?.TextureId ?? 0, command.RenderEffectProgram, (int)command.PrimitiveType, command.FirstVertex, command.VertexCount, command.DrawMode, ptr, samples, count);
             }
         }
 
         private void BindCurrentFramebuffer()
         {
-            Deko3dNative.SetTarget(this.currentContext.IsScreen ? 0 : GetTexture(this.currentContext.Image).TextureId);
+            if (currentContext.TargetCount == 1) Deko3dNative.SetTarget(currentContext.IsScreen ? 0 : GetTexture(currentContext.Image).TextureId);
+            else
+            {
+                nint* attachments = stackalloc nint[currentContext.TargetCount];
+                for (int i = 0; i < currentContext.TargetCount; i++)
+                {
+                    var image = GetTexture(currentContext.GetTarget(i));
+                    if (image.Owner != this || !image.IsRenderTarget || image.IsDisposed) throw new ArgumentException("Invalid deko3d attachment.");
+                    attachments[i] = image.TextureId;
+                }
+                Deko3dNative.SetTargets(attachments, currentContext.TargetCount);
+            }
             UpdateVertexProjection();
         }
 
@@ -1134,6 +1165,7 @@ namespace WindEngine
         {
             public RenderEffectPass RenderEffectPass;
             public nint RenderEffectProgram;
+            public Image[] Textures;
             public int RenderEffectParameterSnapshotIndex;
             public int FirstVertex;
             public int VertexCount;

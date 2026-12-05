@@ -17,6 +17,8 @@ namespace WindEngine
         internal static extern void DestroyMesh(nint mesh);
         [DllImport(Library, EntryPoint = "wind_dk_draw_mesh")]
         internal static extern int DrawMesh(nint mesh, nint texture, float* constants);
+        [DllImport(Library, EntryPoint = "wind_dk_draw_mesh_instances")]
+        internal static extern int DrawInstances(nint mesh, nint texture, float* constants, System.Numerics.Matrix4x4* worlds, uint count);
         [DllImport(Library, EntryPoint = "wind_dk_draw_mesh_skinned")]
         internal static extern int DrawSkinnedMesh(nint mesh, nint texture, float* constants, System.Numerics.Matrix4x4* palette, uint joints);
         [DllImport(Library, EntryPoint = "wind_dk_clear_depth")]
@@ -35,6 +37,10 @@ namespace WindEngine
         internal static extern int ReadTexture(nint texture, void* data, int size);
         [DllImport(Library, EntryPoint = "wind_dk_target")]
         internal static extern void SetTarget(nint texture);
+        [DllImport(Library, EntryPoint = "wind_dk_targets")]
+        internal static extern void SetTargets(nint* textures, int count);
+        [DllImport(Library, EntryPoint = "wind_dk_draw_textures")]
+        internal static extern void DrawTextures(nint texture, nint program, int primitive, int first, int count, int blendMode, float* constants, nint* samples, int sampleCount);
         [DllImport(Library, EntryPoint = "wind_dk_clear")]
         internal static extern void Clear(float red, float green, float blue, float alpha);
         [DllImport(Library, EntryPoint = "wind_dk_scissor")]

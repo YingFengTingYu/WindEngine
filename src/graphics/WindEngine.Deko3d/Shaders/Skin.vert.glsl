@@ -7,6 +7,7 @@ layout(location = 3) in uvec4 joints;
 layout(location = 4) in vec4 weights;
 layout(location = 0) out vec2 outTexCoord;
 layout(location = 1) out vec4 outColor;
+layout(location = 2) out vec3 emission;
 
 layout(std140, binding = 1) uniform MeshConstants {
     mat4 worldViewProjection;
@@ -27,4 +28,5 @@ void main() {
     gl_Position.z = 2.0 * gl_Position.z - gl_Position.w;
     outTexCoord = texCoord;
     outColor = color * tint;
+    emission = vec3(0);
 }

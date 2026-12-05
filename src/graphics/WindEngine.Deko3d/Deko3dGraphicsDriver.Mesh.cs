@@ -81,6 +81,17 @@ public unsafe sealed partial class Deko3dGraphicsDriver : IDynamicMeshDevice, IS
     public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
         => DrawMeshCore(mesh, default, worldViewProjection, texture, tint, alphaCutoff);
 
+    public int MaxInstancesPerDraw => 256;
+    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    {
+        while (!worlds.IsEmpty)
+        {
+            int count = Math.Min(worlds.Length, MaxInstancesPerDraw);
+            DrawMeshCore(mesh, default, viewProjection, texture, tint, alphaCutoff, worlds[..count]);
+            worlds = worlds[count..];
+        }
+    }
+
     public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette,
         in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
     {
@@ -89,14 +100,14 @@ public unsafe sealed partial class Deko3dGraphicsDriver : IDynamicMeshDevice, IS
     }
 
     private void DrawMeshCore(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette,
-        in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff)
+        in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff, ReadOnlySpan<Matrix4x4> instances = default)
     {
         CheckMeshThread();
         if (mesh is not NativeMesh geometry || geometry.Driver != this)
             throw new ArgumentException("Mesh belongs to another deko3d device.", nameof(mesh));
         ObjectDisposedException.ThrowIf(geometry.Handle == 0, mesh);
         MeshSkinWeights.ValidatePalette(palette, geometry.JointCount);
-        if (!(alphaCutoff >= 0 && alphaCutoff <= 1)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
+        if (!MeshMaterial3D.IsValidThreshold(alphaCutoff)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
 
         texture ??= GetWhitePixelImage();
         ObjectDisposedException.ThrowIf(texture.IsDisposed, texture);
@@ -118,9 +129,10 @@ public unsafe sealed partial class Deko3dGraphicsDriver : IDynamicMeshDevice, IS
         bool atlas = region.ScaleX != 1 || region.ScaleY != 1;
         vectors[6] = new(alphaCutoff, atlas ? region.ScaleX * source.Width : 0, region.ScaleY * source.Height, 0);
         fixed (float* data = constants)
-        fixed (Matrix4x4* matrices = palette)
+        fixed (Matrix4x4* matrices = instances.IsEmpty ? palette : instances)
         {
-            int result = palette.IsEmpty ? Deko3dNative.DrawMesh(geometry.Handle, source.TextureId, data) :
+            int result = !instances.IsEmpty ? Deko3dNative.DrawInstances(geometry.Handle, source.TextureId, data, matrices, (uint)instances.Length) :
+                palette.IsEmpty ? Deko3dNative.DrawMesh(geometry.Handle, source.TextureId, data) :
                 Deko3dNative.DrawSkinnedMesh(geometry.Handle, source.TextureId, data, matrices, (uint)palette.Length);
             if (result == 0) throw new InvalidOperationException("deko3d mesh draw failed.");
         }

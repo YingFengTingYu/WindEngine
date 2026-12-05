@@ -28,6 +28,34 @@ internal static class UiEditingTests
         Check(group.SelectedIndex == 0, "A removed option cannot mutate the group.");
     }
 
+    internal static void NumericInput()
+    {
+        var number = new UiNumericInputNode { Step = .25m, NumberFormat = new System.Globalization.NumberFormatInfo { NumberDecimalSeparator = "," } };
+        number.SetRange(-2, 2);
+        number.Arrange(new(0, 0, 150, 32));
+        var root = new UiRoot(number);
+        root.InputRouter.SetFocus(number.Editor);
+        int changes = 0;
+        number.ValueChanged += (_, _) => changes++;
+        number.Editor.Text = "1,25";
+        Check(number.Value == 0 && number.Commit() && number.Value == 1.25m && changes == 1, "Typed drafts use the configured decimal separator.");
+        root.KeyDown(KeyCode.Up);
+        Check(number.Value == 1.5m && number.Editor.Text == "1,50", "Keyboard steps with exact decimal arithmetic.");
+        number.Editor.Text = "-";
+        root.KeyDown(KeyCode.Return);
+        Check(number.Value == 1.5m && number.Editor.Text == "1,50" && changes == 2, "Invalid draft reverts without a change event.");
+        number.Editor.Text = "9999";
+        root.InputRouter.SetFocus(number.IncreaseButton);
+        Check(number.Value == 2 && changes == 3, "Focus loss clamps to the maximum.");
+        root.InputRouter.HandleCommand(UiCommand.Activate);
+        Check(number.Value == 2 && changes == 3, "Stepping against a bound is idempotent.");
+        number.SetRange(decimal.MinValue, decimal.MaxValue);
+        number.Value = decimal.MinValue;
+        number.Step = decimal.MaxValue;
+        number.StepBy(-1);
+        Check(number.Value == decimal.MinValue, "Overflow saturates at the requested bound.");
+    }
+
     private static void Check(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);

@@ -20,6 +20,12 @@
             "group": "engine_fonts",
             "type": "wind.font",
             "source": "fonts/Unifont.otf"
+        },
+        {
+            "id": "UnifontUpper",
+            "group": "engine_fonts",
+            "type": "wind.font",
+            "source": "fonts/UnifontUpper.otf"
         }
     ]
 }

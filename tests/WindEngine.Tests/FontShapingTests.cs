@@ -73,7 +73,7 @@ internal static class FontShapingTests
         }
         if (font.GetTextHitMap("\u202eAB\u202c").HitTest(0) != 3)
             throw new Exception("The invisible RTL override must still reverse the visible letters.");
-        foreach (var sequence in new[] { "😀", "👩‍👩‍👧‍👦", "👩‍💻", "🇨🇳", "👍🏽", "1️⃣" })
+        foreach (var sequence in new[] { "😀", "👩‍👩‍👧‍👦", "👩‍💻", "🇨🇳", "👍🏽", "1️⃣", "\U0001F321\uFE0F" })
         {
             g.Clear(Color.Transparent);
             g.SetColor(Color.White);
@@ -296,22 +296,42 @@ internal static class FontShapingTests
         using var surface = (MemoryImage)driver.CreateImage(150, 70);
         var g = surface.GetGraphics(app.Render);
         g.SetColor(Color.White);
-        foreach (string word in new[] { "♞", "☺︎", "ا", "א", "क", "น้ำ", "ক্ষি", "မြန်မာ" })
+        void CheckDefaultGlyphs(string word, TrueTypeFont expected)
         {
-            int scalar = Font.DecodeRune(word, out _).Value;
-            if (primary.FindGlyph(scalar) != 0 || fallback.FindGlyph(scalar) == 0) throw new Exception($"Expected Unifont coverage for {word}.");
             g.Clear(Color.Transparent);
             g.SetFont(defaults);
             g.DrawString(word, 3, 48);
             int[] rendered = surface.Bits.ToArray();
             g.Clear(Color.Transparent);
-            g.SetFont(reference);
+            g.SetFont(expected);
             g.DrawString(word, 3, 48);
             if (!rendered.Any(p => p != 0) || !rendered.SequenceEqual(surface.Bits) ||
-                defaults.GetTextHitMap(word).Cells.Count == 0 || defaults.MeasureTextWidth(word) != reference.MeasureTextWidth(word))
-                throw new Exception($"Default text fallback did not draw Unifont for {word}.");
+                defaults.GetTextHitMap(word).Cells.Count == 0 || defaults.MeasureTextWidth(word) != expected.MeasureTextWidth(word))
+                throw new Exception($"Default font pixels or metrics differ from the expected face for {word}.");
         }
-        if (app.Fonts.LoadedDefaultFontCount != 2) throw new Exception("Text fallback should load only CJK and Unifont.");
+        foreach (string word in new[] { "♞", "☺︎", "ا", "א", "क", "น้ำ", "ক্ষি", "မြန်မာ" })
+        {
+            int scalar = Font.DecodeRune(word, out _).Value;
+            if (primary.FindGlyph(scalar) != 0 || fallback.FindGlyph(scalar) == 0) throw new Exception($"Expected Unifont coverage for {word}.");
+            CheckDefaultGlyphs(word, reference);
+        }
+        defaults.StringWidth("\uE000"); // A missing BMP private-use character cannot use Upper.
+        if (app.Fonts.LoadedDefaultFontCount != 2) throw new Exception("BMP text should load only CJK and standard Unifont.");
+
+        if (defaults.MeasureTextWidth("\U00018E00") <= 0 || app.Fonts.LoadedDefaultFontCount != 3)
+            throw new Exception("The first Jurchen character should load Unifont Upper on demand.");
+        using var upperAsset = resources.UnifontUpper.Load();
+        var upper = data.LoadResidentFace(upperAsset.Value.Bytes);
+        using var upperReference = new TrueTypeFont(28, 0, null, data, _ => primary, [upper]);
+        foreach (string word in new[] { "\U00018E00", "\U00020000", "\U0001F321", "\U0001F321\uFE0E" })
+        {
+            var rune = Font.DecodeRune(word, out _);
+            if (primary.FindGlyph(rune.Value) != 0 || fallback.FindGlyph(rune.Value) != 0 || upper.FindGlyph(rune.Value) == 0)
+                throw new Exception($"Expected only Unifont Upper to supply the text glyph U+{rune.Value:X}.");
+            if (defaults.RuneWidth(rune) != upperReference.RuneWidth(rune)) throw new Exception($"Incorrect Upper advance for {rune}.");
+            CheckDefaultGlyphs(word, upperReference);
+            if (app.Fonts.LoadedDefaultFontCount != 3) throw new Exception("Supplementary text should load Upper once and reuse it.");
+        }
         g.PrepareForReuse();
         var arabic = ScriptFixture("Arabic");
         var hebrew = ScriptFixture("Hebrew");

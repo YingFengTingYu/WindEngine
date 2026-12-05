@@ -70,6 +70,8 @@ internal sealed partial class StbFontRun
             for (int slot = 0; slot < FontFallbackChain.Count; slot++)
             {
                 if ((slot == FontFallbackChain.ColorSlot) != (pass == 0)) continue;
+                // Upper's only BMP glyph is the space already present in the CJK face.
+                if (slot == FontFallbackChain.UpperSlot && !cluster.ContainsAnyInRange('\ud800', '\udbff')) continue;
                 int index = primaryCount + slot;
                 var face = faces[index] ??= Fallbacks.Get(slot);
                 if (Covers(face, cluster)) return index;

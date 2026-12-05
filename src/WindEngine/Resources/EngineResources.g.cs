@@ -6,12 +6,14 @@ namespace @WindEngine
         public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoSansCjk { get; }
         public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoColorEmoji { get; }
         public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @Unifont { get; }
+        public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @UnifontUpper { get; }
 
         public @EngineResources(global::WindEngine.ResourceManager resources)
         {
             this.@NotoSansCjk = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoSansCjk"));
             this.@NotoColorEmoji = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoColorEmoji"));
             this.@Unifont = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "Unifont"));
+            this.@UnifontUpper = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "UnifontUpper"));
         }
     }
 }

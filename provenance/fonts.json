@@ -78,6 +78,12 @@
         "bytes": 5320384
     },
     {
+        "file": "assets/fonts/UnifontUpper.otf",
+        "url": "https://unifoundry.com/pub/unifont/unifont-18.0.02/font-builds/unifont_upper-18.0.02.otf",
+        "sha256": "3d2b61b5f5b30cd161932f5d0dd6c66a65bcb8e3a25d2430aebe21f2f875140d",
+        "bytes": 6796340
+    },
+    {
         "file": "licenses/components/Unifont/OFL-1.1.txt",
         "url": "https://unifoundry.com/OFL-1.1.txt",
         "sha256": "869692af094c57fb7258c57fe26820c759319603321d0ffeb278de3651763ded",

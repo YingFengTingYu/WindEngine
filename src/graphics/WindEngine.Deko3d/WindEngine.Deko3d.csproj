@@ -12,6 +12,7 @@
         <None Update="Native/deko3d.c" Pack="true" PackagePath="native/Native/deko3d.c" />
         <None Update="Shaders/Batch.h" Pack="true" PackagePath="native/Shaders/Batch.h" />
         <None Update="Shaders/Mesh.h" Pack="true" PackagePath="native/Shaders/Mesh.h" />
+        <None Update="Shaders/Instance.h" Pack="true" PackagePath="native/Shaders/Instance.h" />
         <None Update="Shaders/Skin.h" Pack="true" PackagePath="native/Shaders/Skin.h" />
         <None Update="buildTransitive/*" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
     </ItemGroup>

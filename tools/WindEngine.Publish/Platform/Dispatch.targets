@@ -1,10 +1,24 @@
 <Project>
+  <Import Project="Version.props" />
   <!-- Restore excludes package build imports. Restore the game's AOT graph with the
        selected SDK imported directly, keeping its assets separate from ordinary builds. -->
   <Target Name="Publish" Condition="'$(IsPublishable)' == 'true'">
+    <!-- The MSBuild SDK resolver discovers NuGet.Config independently of RestoreConfigFile.
+         With an explicit restore config, download the SDK through NuGet using the same sources as the game. -->
+    <PropertyGroup Condition="'$(RestoreConfigFile)' != ''">
+      <_WindSdkVersion>$(WindPublishSdkVersion)</_WindSdkVersion>
+      <_WindSdkVersion Condition="'$(_WindPlatformPublishTarget)' == 'switch-arm64'">$(WindPublishSwitchSdkVersion)</_WindSdkVersion>
+      <_WindSdkId>WindEngine.Publish.$(_WindPlatformPublishTarget)</_WindSdkId>
+      <_WindSdkRestoreDir>$(MSBuildProjectExtensionsPath)WindPublish/$(_WindPlatformPublishTarget)/sdk-restore/</_WindSdkRestoreDir>
+      <_WindSdkProps>$(NuGetPackageRoot)/$(_WindSdkId.ToLowerInvariant())/$(_WindSdkVersion.ToLowerInvariant())/Sdk/Sdk.props</_WindSdkProps>
+    </PropertyGroup>
+    <MSBuild Condition="'$(_WindSdkProps)' != ''" Projects="$(_WindPlatformPublishDir)RestoreSdk.proj" Targets="Restore"
+             RemoveProperties="RuntimeIdentifier;RuntimeIdentifiers;PublishAot;SelfContained;TargetFramework;CustomBeforeDirectoryBuildProps"
+             Properties="WindSdkId=$(_WindSdkId);WindSdkVersion=$(_WindSdkVersion);RestoreConfigFile=$(RestoreConfigFile);RestorePackagesPath=$(NuGetPackageRoot);MSBuildProjectExtensionsPath=$(_WindSdkRestoreDir);ImportDirectoryBuildProps=false;ImportDirectoryBuildTargets=false" />
     <PropertyGroup>
       <_WindEntryProperties>
         _WindPublishEntryProject=$(MSBuildProjectFullPath);
+        _WindSdkProps=$(_WindSdkProps);
         _WindPlatformPublishTarget=$(_WindPlatformPublishTarget);
         _IsPublishing=true;
         _WindPreviousBeforeProps=$([MSBuild]::Escape('$(CustomBeforeDirectoryBuildProps)'));

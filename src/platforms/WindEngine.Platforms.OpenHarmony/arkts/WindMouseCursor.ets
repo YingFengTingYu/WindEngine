@@ -55,10 +55,12 @@ export class WindMouseCursor {
 
         try {
             // ArkUI 在窗口布局、悬停区域变化时可能恢复系统光标。
-            const expectedStyle =
+            // The public name for the custom cursor style was added in API 22.
+            const customCursorStyle: number = -100;
+            const expectedStyle: number =
                 this.current.png.byteLength === 0
                     ? this.getSystemStyle(this.current.type)
-                    : pointer.PointerStyle.DEVELOPER_DEFINED_ICON;
+                    : customCursorStyle;
             if (pointer.getPointerStyleSync(this.windowId) !== expectedStyle) {
                 this.schedule(this.current);
             }

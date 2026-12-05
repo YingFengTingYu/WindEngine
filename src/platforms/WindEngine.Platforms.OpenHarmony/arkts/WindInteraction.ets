@@ -1,6 +1,7 @@
 import { abilityAccessCtrl, common, Want } from '@kit.AbilityKit';
 import { fileIo, picker } from '@kit.CoreFileKit';
-import { notificationManager, reminderAgentManager } from '@kit.NotificationKit';
+import { reminderAgentManager } from '@kit.BackgroundTasksKit';
+import { notificationManager } from '@kit.NotificationKit';
 import { UIContext } from '@kit.ArkUI';
 
 interface LocalReminder {
@@ -24,11 +25,15 @@ interface InteractionRequest {
 export class WindInteraction {
     private disposed: boolean = false;
     private readonly context: common.UIAbilityContext;
+    private readonly ui: UIContext;
+    private readonly complete: (id: number, value: string, error: string) => void;
 
     constructor(
-        private readonly ui: UIContext,
-        private readonly complete: (id: number, value: string, error: string) => void,
+        ui: UIContext,
+        complete: (id: number, value: string, error: string) => void,
     ) {
+        this.ui = ui;
+        this.complete = complete;
         this.context = ui.getHostContext() as common.UIAbilityContext;
     }
 
@@ -118,18 +123,23 @@ export class WindInteraction {
             for (const item of items) {
                 const seconds = Math.ceil((item.due - Date.now()) / 1000);
                 if (seconds <= 0) continue;
+                const parameters: Record<string, Object> = { 'windNotification': item.payload };
+                const wantAgent: reminderAgentManager.WantAgent = {
+                    pkgName: context.abilityInfo.bundleName,
+                    abilityName: context.abilityInfo.name,
+                    parameters: parameters,
+                };
                 const request: reminderAgentManager.ReminderRequestTimer = {
                     reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_TIMER,
                     triggerTimeInSeconds: seconds, title: item.title, content: item.body,
                     groupId: reminderGroup, notificationId: 0x57450000 + added.length,
-                    wantAgent: { pkgName: context.abilityInfo.bundleName, abilityName: context.abilityInfo.name,
-                        parameters: { 'windNotification': item.payload } }
+                    wantAgent: wantAgent,
                 };
                 added.push(await reminderAgentManager.publishReminder(request));
             }
         } catch (error) {
             for (const id of added) await reminderAgentManager.cancelReminder(id);
-            throw error;
+            throw new Error((error as Error).message);
         }
         return 'ok';
     }

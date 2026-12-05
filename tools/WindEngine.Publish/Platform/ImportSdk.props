@@ -6,7 +6,8 @@
     <_WindSelectedPublishSdkVersion Condition="'$(_WindPlatformPublishTarget)' == 'switch-arm64'">$(WindPublishSwitchSdkVersion)</_WindSelectedPublishSdkVersion>
   </PropertyGroup>
   <Import Project="Sdk.props" Sdk="WindEngine.Publish.$(_WindPlatformPublishTarget)" Version="$(_WindSelectedPublishSdkVersion)"
-          Condition="'$(MSBuildProjectFullPath)' == '$(_WindPublishEntryProject)'" />
+          Condition="'$(MSBuildProjectFullPath)' == '$(_WindPublishEntryProject)' And '$(_WindSdkProps)' == ''" />
+  <Import Project="$(_WindSdkProps)" Condition="'$(MSBuildProjectFullPath)' == '$(_WindPublishEntryProject)' And '$(_WindSdkProps)' != ''" />
   <PropertyGroup Condition="'$(MSBuildProjectFullPath)' == '$(_WindPublishEntryProject)'">
     <AfterMicrosoftNETSdkTargets>$(AfterMicrosoftNETSdkTargets);$(MSBuildThisFileDirectory)PublishFiles.targets</AfterMicrosoftNETSdkTargets>
   </PropertyGroup>

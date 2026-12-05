@@ -5,7 +5,8 @@ param(
     [string]$Target,
     [string]$Version,
     [string]$SysLib, [string]$LlvmMingw, [string]$CommunityPacks, [string]$JitDirectory,
-    [string]$LibnxRuntime, [string]$DevkitPro, [string]$OutputDirectory = "$PSScriptRoot/../artifacts/packages"
+    [string]$LibnxRuntime, [string]$DevkitPro, [string]$OutputDirectory = "$PSScriptRoot/../artifacts/packages",
+    [string]$WorkingDirectory = "$PSScriptRoot/../artifacts/publish-sdk/$Target"
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path "$PSScriptRoot/..").Path
@@ -14,7 +15,7 @@ if (!$Version) {
     $Version = if ($Target -eq 'switch-arm64') { $versions.WindPublishSwitchSdkVersion } else { $versions.WindPublishSdkVersion }
 }
 $source = "$repo/tools/WindEngine.Publish"
-$work = "$repo/artifacts/publish-sdk/$Target"
+$work = [IO.Path]::GetFullPath($WorkingDirectory)
 New-Item -Force -ItemType Directory $work, $OutputDirectory | Out-Null
 $id = "WindEngine.Publish.$Target"
 $spec = [xml]'<package><metadata><id/><version/><authors>WindEngine contributors</authors><description>Windows x64 NativeAOT publishing tools for WindEngine.</description><packageTypes><packageType name="MSBuildSdk"/></packageTypes></metadata><files/></package>'

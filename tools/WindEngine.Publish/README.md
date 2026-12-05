@@ -14,7 +14,28 @@ Linux 采用 Windows ILC 及 ELF LLD 23.1.6。社区目标包内附目标 framew
 
 Switch 由 Windows ILC 生成 ARM64 对象，沿用 fork 的 `--noinlinetls`、补丁 JIT、循环 GC poll 和按符号的直接 P/Invoke 清单。SDK 调用包内的 devkitA64 为当前平台包的 C 源以及游戏自己的应用 ID 编译，然后链接 libnx 目标静态库，默认使用 nacptool 和 elf2nro 生成 NRO。选择 NSP 时使用 elf2nso、npdmtool 和开发者提供的 hacBrewPack 与 keyset。账号存档的应用 ID、容量和 journal 继续使用平台包属性。包只包含发布时需要运行的 Windows 工具及目标文件；社区 runtime pack 里的 Linux 二进制作为目标数据处理。
 
+## 在独立游戏或 CI 中发布
+
+Windows x64 主机安装 .NET SDK 11 和 .NET 10 Runtime 后，可以调用同一入口发布 SDL 和 Switch 游戏。包源目录要包含游戏依赖的 WindEngine 包、对应版本的发布 SDK，以及社区架构首次还原需要的 runtime packs。
+
+```powershell
+$engine = 'D:/repos/WindEngine'
+$feed = "$engine/artifacts/packages"
+& "$engine/build/publish-nativeaot.ps1" -Project ./Game.SDL/Game.SDL.csproj -Target linux-musl-riscv64 -PackageFeed $feed -OutputDirectory ./dist/linux-musl-riscv64
+& "$engine/build/publish-nativeaot.ps1" -Project ./Game.Switch/Game.Switch.csproj -Target switch-arm64 -PackageFeed $feed -OutputDirectory ./dist/switch
+```
+
+`-PackageFeed` 为本次发布生成 NuGet 源和社区包映射。如果游戏还使用私有源，可以传 `-NuGetConfig <完整配置文件>`。平台包在显式指定 `RestoreConfigFile` 时也使用该配置还原发布 SDK。省略这两个参数时沿用游戏自己的 NuGet 配置。可传 `-ArtifactsPath` 指定中间文件目录。
+
+Linux CI 主机也可以通过 Docker 构建 Switch NRO。需要 Bash、Git、jq、Python 3、Docker 和对应版本的 dotnet SDK。脚本挂载游戏根目录、`RestoreConfigFile` 所在目录及 `NUGET_PACKAGES` 缓存。本地包源和项目引用应位于这些挂载目录内。容器包含 libnx 工具链和资源工具需要的 .NET 10 Runtime。
+
+```bash
+bash "$engine/build/publish-switch-nro.sh" "$PWD" Game.Switch/Game.Switch.csproj dist/Game.nro
+```
+
 ## 制作本地 NuGet 包
+
+Windows x64 runner 可执行 `./build/prepare-linux-publish-sdk.ps1 -RuntimeIdentifier linux-loongarch64 -Feed <本次作业包源>`，为一个 RID 准备并打包工具链。需要 Python 3.11+、Git 和 .NET SDK。社区架构还需要带 C++、CMake 和 Ninja 的 Visual Studio。下方列出手动制包时的输入。
 
 以下步骤面向发布 SDK 的维护者。日常发布游戏直接消费制好的 NuGet 包。`build/pack-windows-aot.ps1` 一次创建一个目标包，默认写入 `artifacts/packages`，版本取 [Platform/Version.props](Platform/Version.props)。各目标可以分别制作。
 
@@ -75,7 +96,7 @@ cmake --build "$stage/jit-build" --parallel 8 --target clrjit_universal_arm64_x6
 
 ### 验证范围
 
-在 Windows 上运行 `./build/verify-platform-publish.ps1` 会为九个目标分别创建只有一个平台包引用的干净游戏项目，使用普通 `dotnet publish`，校验 ELF 架构或 NRO 文件头，并检查游戏的发布后处理只执行一次。可用 `-Target linux-musl-arm64` 验证单个目标。
+在 Windows 上运行 `./build/verify-platform-publish.ps1 -PackageFeed <包源目录>` 会在临时目录为九个目标分别创建只有一个平台包引用的独立游戏项目。验证脚本通过公共发布入口还原 SDK，校验 ELF 架构或 NRO 及 RomFS，并检查游戏的发布后处理只执行一次。可用 `-Target linux-musl-arm64` 验证单个目标。
 
 0.1.0-dev.58 在 Windows x64 SDK 11.0.100 上通过上述九个目标的首次发布。独立 SDL 示例的 ELF 和 SDL 库均通过下述 ABI 检查，Switch 示例在 Eden 中运行到第 120 帧。
 

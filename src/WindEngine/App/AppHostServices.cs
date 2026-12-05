@@ -3,6 +3,7 @@ namespace WindEngine
     public sealed record AppHostServices(IGraphicsDriver Graphics, IInputSource Input, IRegistry Registry, Action<CursorRequest> SetCursor, ITextInputHandler TextInput, IAudioDevice Audio = null, MusicDecoderRegistry MusicDecoders = null, AppLoop Loop = null)
     {
         public SpeechPlatform Speech { get; init; } = SpeechPlatform.Unavailable;
+        public Func<Task<IMicrophoneCapture>> OpenMicrophoneAsync { get; init; }
         public GameStorage Storage { get; init; }
         /// <summary>Optional installation selected by the host. The host keeps it alive until the app is disposed.</summary>
         public Assets.IAssetStorage InstalledAssets { get; init; }

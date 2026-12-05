@@ -64,7 +64,7 @@ namespace WindEngine.Platforms.OpenHarmony
 
                 TextInputHandler = new(this);
                 var resourceDirectory = options.ResourceDirectory;
-                Application = createApp(new(this.backend.GraphicsDriver, this.input, registry, this.setCursor, TextInputHandler, this.audio, musicDecoders, this.loop) { SystemLanguageProvider = options.SystemLanguageProvider, Speech = options.Speech, Storage = storage, Interaction = options.Interaction, ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
+                Application = createApp(new(this.backend.GraphicsDriver, this.input, registry, this.setCursor, TextInputHandler, this.audio, musicDecoders, this.loop) { OpenMicrophoneAsync = options.OpenMicrophoneAsync ?? (static () => Task.FromResult<IMicrophoneCapture>(new HarmonyMicrophone())), SystemLanguageProvider = options.SystemLanguageProvider, Speech = options.Speech, Storage = storage, Interaction = options.Interaction, ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
                 Resize(width, height);
                 Application.Initialize();
             }

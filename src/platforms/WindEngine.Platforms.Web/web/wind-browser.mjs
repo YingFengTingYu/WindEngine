@@ -1,3 +1,4 @@
+import { createMicrophone } from './wind-microphone.mjs';
 import { createSpeechController } from './wind-speech.mjs';
 import { createBrowserSurface } from './wind-surface.mjs';
 import { createWebGPU } from './wind-webgpu.mjs';
@@ -19,6 +20,7 @@ export async function createBrowserHost({
     const storage = await openGameStorage(settingsKey, fileSystem);
     let packages;
     const surface = createBrowserSurface(memory);
+    const microphone = createMicrophone(memory);
     const gpu = backend === 'webgpu' ? createWebGPU(memory) : null;
     const gamepads = createGamepadPoller(navigator, () => !document.hidden && document.hasFocus());
     const speech = createSpeechController({ synthesis: globalThis.speechSynthesis, Utterance: globalThis.SpeechSynthesisUtterance });
@@ -67,6 +69,9 @@ export async function createBrowserHost({
         const bridge = {
             requestLoopPump,
             beginInteraction: interaction.begin,
+            openMicrophone: microphone.open,
+            readMicrophone: microphone.read,
+            closeMicrophone: microphone.close,
             isSpeechSupported: speech.isSupported,
             getSpeechState: speech.getState,
             getSpeechVoicesJson: speech.getVoicesJson,
@@ -177,6 +182,7 @@ export async function createBrowserHost({
                 try {
                     session?.dispose();
                 } finally {
+                    microphone.close();
                     interaction.dispose();
                     speech.dispose();
                     surface.dispose();
@@ -188,6 +194,7 @@ export async function createBrowserHost({
             },
         };
     } catch (error) {
+        microphone.close();
         interaction.dispose();
         speech.dispose();
         packages?.dispose();

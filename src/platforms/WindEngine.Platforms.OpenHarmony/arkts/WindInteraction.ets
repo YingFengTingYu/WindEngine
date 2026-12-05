@@ -1,4 +1,4 @@
-import { common, Want } from '@kit.AbilityKit';
+import { abilityAccessCtrl, common, Want } from '@kit.AbilityKit';
 import { fileIo, picker } from '@kit.CoreFileKit';
 import { UIContext } from '@kit.ArkUI';
 
@@ -32,6 +32,10 @@ export class WindInteraction {
 
     private async run(request: InteractionRequest): Promise<string> {
         const context = this.ui.getHostContext() as common.UIAbilityContext;
+        if (request.kind === 'microphone') {
+            const permission = await abilityAccessCtrl.createAtManager().requestPermissionsFromUser(context, ['ohos.permission.MICROPHONE']);
+            return permission.authResults[0] === 0 ? 'ok' : '';
+        }
         if (request.kind === 'url') {
             const want: Want = {
                 action: 'ohos.want.action.viewData',

@@ -14,6 +14,7 @@ namespace WindEngine
         public AppLoop Loop { get; }
         public RenderContext Render { get; }
         public ResourceManager Resources { get; }
+        public Microphone Microphone { get; } = new();
         public GameStorage Storage { get; }
         public SystemInteraction Interaction { get; } = SystemInteraction.Unavailable;
         public Localization Localization { get; }
@@ -45,6 +46,7 @@ namespace WindEngine
 
         protected App(AppHostServices host, int updatesPerSecond = 60, FrameScheduleOptions frameSchedule = null) : this(host.Graphics, host.Input, host.Registry, host.SetCursor, host.TextInput, updatesPerSecond, host.Audio, host.MusicDecoders, frameSchedule, host.Loop, host.OpenResourceFile, host.Storage, host.ResourceFilesWorkerSafe, host.Speech, host.InstalledAssets)
         {
+            Microphone.Open = host.OpenMicrophoneAsync;
             Videos.Backend = host.VideoBackend;
             Interaction = host.Interaction ?? SystemInteraction.Unavailable;
             systemLanguageProvider = host.SystemLanguageProvider;
@@ -213,6 +215,7 @@ namespace WindEngine
             Input.Reset();
             Videos.SetActive(active);
             Audio?.SetActive(active);
+            Microphone.SetActive(active);
             Narration.Suspend(!active);
             narratedFocus = null;
             OnActiveChanged(active);
@@ -306,6 +309,7 @@ namespace WindEngine
             cleanup.Dispose(Localization);
             cleanup.Dispose(Fonts);
             cleanup.Run(Resources.Shutdown);
+            cleanup.Dispose(Microphone);
             cleanup.Dispose(Audio);
             cleanup.Run(() => this.graphics?.PrepareForReuse());
             cleanup.Run(() => Registry.Flush());

@@ -36,6 +36,72 @@ void wind_nx_audio_close(void)
     }
 }
 
+static AudioInBuffer microphone_buffers[3];
+static int microphone_channels;
+static bool microphone_open;
+
+void wind_nx_microphone_close(void)
+{
+    if (!microphone_open) return;
+    audinStopAudioIn();
+    audinExit();
+    for (size_t i = 0; i < 3; ++i) {
+        free(microphone_buffers[i].buffer);
+        microphone_buffers[i] = (AudioInBuffer){0};
+    }
+    microphone_open = false;
+}
+
+uint32_t wind_nx_microphone_open(int *sample_rate)
+{
+    if (microphone_open) return MAKERESULT(Module_Libnx, LibnxError_BadInput);
+    Result rc = audinInitialize();
+    if (R_FAILED(rc)) return rc;
+    microphone_open = true;
+    *sample_rate = audinGetSampleRate();
+    microphone_channels = audinGetChannelCount();
+    if (audinGetPcmFormat() != PcmFormat_Int16 || *sample_rate <= 0 ||
+        (microphone_channels != 1 && microphone_channels != 2)) {
+        rc = MAKERESULT(Module_Libnx, LibnxError_BadInput);
+        goto failed;
+    }
+    for (size_t i = 0; i < 3; ++i) {
+        AudioInBuffer *b = &microphone_buffers[i];
+        b->buffer = memalign(0x1000, 0x1000);
+        if (!b->buffer) { rc = MAKERESULT(Module_Libnx, LibnxError_OutOfMemory); goto failed; }
+        b->buffer_size = 0x1000;
+        b->data_size = 1024 * microphone_channels * sizeof(int16_t);
+        memset(b->buffer, 0, 0x1000);
+        armDCacheFlush(b->buffer, 0x1000);
+        rc = audinAppendAudioInBuffer(b);
+        if (R_FAILED(rc)) goto failed;
+    }
+    rc = audinStartAudioIn();
+    if (R_SUCCEEDED(rc)) return rc;
+failed:
+    wind_nx_microphone_close();
+    return rc;
+}
+
+// Called by one capture worker. The finite wait lets the owner join before freeing service buffers.
+uint32_t wind_nx_microphone_read(int16_t *destination, int *frames)
+{
+    AudioInBuffer *b = NULL;
+    u32 released = 0;
+    *frames = 0;
+    Result rc = audinWaitCaptureFinish(&b, &released, 50000000);
+    if (rc == KERNELRESULT(TimedOut)) return 0;
+    if (R_FAILED(rc) || !released || !b) return rc;
+    // libnx cleans and invalidates data-cache lines. The CPU only reads queued capture
+    // buffers after the initial flush, so none of its lines contain pending writes.
+    armDCacheFlush(b->buffer, b->buffer_size);
+    const int16_t *pcm = b->buffer;
+    for (int i = 0; i < 1024; ++i)
+        destination[i] = microphone_channels == 1 ? pcm[i] : (int16_t)(((int)pcm[2*i] + pcm[2*i+1]) / 2);
+    *frames = 1024;
+    return audinAppendAudioInBuffer(b);
+}
+
 uint32_t wind_nx_audio_open(int diagnostics)
 {
     Result result = audoutInitialize();

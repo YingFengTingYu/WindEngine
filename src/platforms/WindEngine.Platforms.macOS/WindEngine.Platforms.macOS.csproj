@@ -11,6 +11,8 @@
         <ProjectReference Include="../../graphics/WindEngine.Metal/WindEngine.Metal.csproj" AdditionalProperties="WindEngineAppleTarget=net10.0-macos" />
     </ItemGroup>
     <ItemGroup>
+        <Compile Include="../AppleMicrophone.cs" Link="Audio/AppleMicrophone.cs" />
+        <Compile Include="../AppleInputQueue.cs" Link="Audio/AppleInputQueue.cs" />
         <Compile Include="../AppleGameStorage.cs" Link="Platform/AppleGameStorage.cs" />
     </ItemGroup>
     <ItemGroup>

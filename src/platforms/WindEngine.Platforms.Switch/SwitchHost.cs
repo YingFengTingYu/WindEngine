@@ -75,7 +75,7 @@ namespace WindEngine.Platforms.Switch
                 this.textInput.UsesHardwareKeyboard = () => this.input.HardwareKeyboardUsed;
                 this.input.HardwareTextInput += this.textInput.ReceiveHardwareText;
                 this.input.HardwareKeyRepeat += OnKeyRepeat;
-                Application = createApp(new(this.backend.Driver, this.input, registry, SetCursor, this.textInput, this.audio, musicDecoders, this.loop) { SystemLanguageProvider = SwitchNative.GetSystemLanguage, Storage = storage, Interaction = new(
+                Application = createApp(new(this.backend.Driver, this.input, registry, SetCursor, this.textInput, this.audio, musicDecoders, this.loop) { OpenMicrophoneAsync = static () => Task.FromResult<IMicrophoneCapture>(new SwitchMicrophone()), SystemLanguageProvider = SwitchNative.GetSystemLanguage, Storage = storage, Interaction = new(
                     () => FolderFileDialogs.PickAsync(Application, Path.Combine(storageDirectory, "imports")),
                     (name, source) => FolderFileDialogs.SaveAsync(Path.Combine(storageDirectory, "exports"), name, source),
                     url => ScheduleApplet(() => SwitchNative.OpenUrl(url.AbsoluteUri) == 0),

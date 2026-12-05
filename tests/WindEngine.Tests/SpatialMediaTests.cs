@@ -41,4 +41,50 @@ internal static class SpatialMediaTests
         Check(SpatialMix.Calculate(listener, new AudioEmitter(Vec3.UnitX, Vec3.UnitX * 20)).Rate < 1);
         Check(SpatialMix.Calculate(listener, new AudioEmitter(Vec3.Zero)).Pan == 0);
     }
+
+    internal static async Task Capture()
+    {
+        using var microphone = new Microphone();
+        var pending = new TaskCompletionSource<IMicrophoneCapture>(TaskCreationOptions.RunContinuationsAsynchronously);
+        microphone.Open = () => pending.Task;
+        var start = microphone.StartAsync();
+        microphone.Stop();
+        var stale = new Source();
+        pending.SetResult(stale);
+        try { await start; throw new Exception("Late permission revived stopped capture."); } catch (OperationCanceledException) { }
+        Check(stale.Closed && microphone.SampleRate == 0);
+        pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        start = microphone.StartAsync();
+        microphone.SetActive(false);
+        microphone.SetActive(true);
+        stale = new Source();
+        pending.SetResult(stale);
+        try { await start; throw new Exception("Backgrounded permission request resumed capture."); } catch (OperationCanceledException) { }
+        Check(stale.Closed && microphone.SampleRate == 0);
+        microphone.Open = () => Task.FromException<IMicrophoneCapture>(new UnauthorizedAccessException());
+        try { await microphone.StartAsync(); throw new Exception("Permission error lost."); } catch (UnauthorizedAccessException) { }
+        var source = new Source();
+        microphone.Open = () => Task.FromResult<IMicrophoneCapture>(source);
+        await microphone.StartAsync();
+        short[] samples = new short[4];
+        source.Buffer.Write([1, 2, 3]);
+        Check(microphone.Read(samples.AsSpan(0, 2)) == 2 && samples[1] == 2);
+        source.Buffer.Write([4, 5, 6, 7]);
+        Check(microphone.SampleRate == 44100 && microphone.Read(samples) == 4 && samples.SequenceEqual(new short[] { 4, 5, 6, 7 }));
+        source.Buffer.Write([8, 9, 10, 11, 12]);
+        Check(microphone.Read(samples) == 4 && samples[0] == 9 && samples[3] == 12);
+        microphone.SetActive(false);
+        Check(source.Closed && microphone.Read(samples) == 0);
+        microphone.SetActive(true);
+        Check(microphone.SampleRate == 0);
+    }
+
+    private sealed class Source : IMicrophoneCapture
+    {
+        public int SampleRate => 44100;
+        internal readonly MicrophoneBuffer Buffer = new(4);
+        internal bool Closed;
+        public int Read(Span<short> destination) => Buffer.Read(destination);
+        public void Dispose() => Closed = true;
+    }
 }

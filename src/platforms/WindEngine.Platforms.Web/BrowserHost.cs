@@ -67,7 +67,7 @@ namespace WindEngine.Platforms.Web
                 var previous = new BrowserRegistry(bridge);
                 string cache = bridge.GetCacheDirectory();
                 var storage = new GameStorage(new KeyValueUserData(previous), string.IsNullOrEmpty(cache) ? null : cache, null) { RestoreCacheFolderAsync = RestoreCacheFolderAsync };
-                Application = createApp(new(this.backend.Driver, this.input, registry ?? previous, SetCursor, this.textInput, this.audio, musicDecoders, this.loop) { SystemLanguageProvider = Options.SystemLanguageProvider, Speech = BrowserAccessibilityOutput.Platform(bridge), Storage = storage, Interaction = interaction.Create(), OpenResourceFile = path => new BrowserAssetStream(bridge, path) });
+                Application = createApp(new(this.backend.Driver, this.input, registry ?? previous, SetCursor, this.textInput, this.audio, musicDecoders, this.loop) { OpenMicrophoneAsync = () => BrowserMicrophone.OpenAsync(bridge), SystemLanguageProvider = Options.SystemLanguageProvider, Speech = BrowserAccessibilityOutput.Platform(bridge), Storage = storage, Interaction = interaction.Create(), OpenResourceFile = path => new BrowserAssetStream(bridge, path) });
                 Application.Resize(BackBufferWidth, BackBufferHeight, Options.LogicalWidth, Options.LogicalHeight);
                 Application.Initialize();
             }

@@ -7,6 +7,8 @@
         <string>HelloLegacy</string>
         <key>CFBundleName</key>
         <string>WindEngine</string>
+        <key>NSMicrophoneUsageDescription</key>
+        <string>Record audio when you start microphone capture.</string>
         <key>CFBundleDisplayName</key>
         <string>WindEngine</string>
         <key>CFBundleVersion</key>

@@ -269,6 +269,7 @@ namespace WindEngine.Platforms.OpenHarmony
                 ResourceDirectory = resourceDirectory,
                 CacheRoot = cacheRoot,
                 Interaction = nextInteraction.Create(),
+                OpenMicrophoneAsync = nextInteraction.OpenMicrophoneAsync,
                 SystemLanguageProvider = GetSystemLanguage,
                 LogicalWidth = width,
                 LogicalHeight = height,

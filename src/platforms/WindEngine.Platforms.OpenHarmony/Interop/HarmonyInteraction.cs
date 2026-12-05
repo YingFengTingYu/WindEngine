@@ -7,6 +7,13 @@ internal sealed class HarmonyInteraction(AppLoop loop, string cacheRoot, Action<
     private readonly Dictionary<int, TaskCompletionSource<string>> requests = [];
     private int nextRequest;
 
+    internal async Task<IMicrophoneCapture> OpenMicrophoneAsync()
+    {
+        if (await RequestAsync("microphone", "", "").ConfigureAwait(false) != "ok")
+            throw new UnauthorizedAccessException("Microphone access denied.");
+        return new HarmonyMicrophone();
+    }
+
     internal SystemInteraction Create() => new(PickAsync, SaveAsync, OpenUrlAsync, ShowExceptionAsync);
 
     internal void Complete(int id, string value, string error)

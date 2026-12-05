@@ -76,6 +76,37 @@ namespace WindEngine.Platforms.Android
             base.OnPause();
         }
 
+        private const int MicrophonePermissionRequest = 0x574d;
+        private TaskCompletionSource<bool> microphonePermission;
+
+        internal async Task<IMicrophoneCapture> OpenMicrophoneAsync()
+        {
+            var granted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            RunOnUiThread(() =>
+            {
+                if (IsDestroyed || IsFinishing) { granted.TrySetCanceled(); return; }
+                if (CheckSelfPermission(global::Android.Manifest.Permission.RecordAudio) == Permission.Granted)
+                {
+                    granted.SetResult(true);
+                    return;
+                }
+                microphonePermission = granted;
+                try { RequestPermissions([global::Android.Manifest.Permission.RecordAudio], MicrophonePermissionRequest); }
+                catch (System.Exception error) { microphonePermission = null; granted.TrySetException(error); }
+            });
+            if (!await granted.Task.ConfigureAwait(false)) throw new UnauthorizedAccessException("Microphone permission was denied.");
+            return new AndroidMicrophone();
+        }
+
+        public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grantResults)
+        {
+            base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
+            if (requestCode != MicrophonePermissionRequest) return;
+            var pending = microphonePermission;
+            microphonePermission = null;
+            pending?.TrySetResult(grantResults.Length > 0 && grantResults[0] == Permission.Granted);
+        }
+
         protected override void OnDestroy()
         {
             GravityInput?.Stop();
@@ -87,6 +118,8 @@ namespace WindEngine.Platforms.Android
                 backInvokedCallback = null;
             }
 
+            microphonePermission?.TrySetCanceled();
+            microphonePermission = null;
             Interaction?.Close();
             surfaceView?.DisposeApplication(true);
             surfaceView = null;

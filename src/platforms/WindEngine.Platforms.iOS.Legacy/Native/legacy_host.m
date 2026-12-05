@@ -349,6 +349,25 @@ const char *WindLegacy_Bundle(void)
 {
     return [[[NSBundle mainBundle] resourcePath] UTF8String];
 }
+void WindLegacy_RequestRecording(void *data, void (*complete)(void *, int))
+{
+    if (![[[NSBundle mainBundle] objectForInfoDictionaryKey:@"NSMicrophoneUsageDescription"] length]) {
+        complete(data, -1);
+        return;
+    }
+    [[AVAudioSession sharedInstance] requestRecordPermission:^(BOOL allowed) { complete(data, allowed ? 1 : 0); }];
+}
+
+int WindLegacy_SetRecording(int enabled)
+{
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    if (![session setCategory:(enabled ? AVAudioSessionCategoryPlayAndRecord : AVAudioSessionCategoryPlayback)
+              withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil]) return 0;
+    if ([session setActive:YES error:nil]) return 1;
+    if (enabled) [session setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+    return 0;
+}
+
 const char *WindLegacy_Language(void)
 {
     return [[[NSLocale preferredLanguages] firstObject] UTF8String];

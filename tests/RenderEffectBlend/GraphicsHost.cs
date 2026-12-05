@@ -43,7 +43,13 @@ internal sealed class GraphicsHost : IGraphicsDriverHost, IDisposable
     public bool IsRenderThread => true;
     public void InvokeOnRenderThread(Action action) => action();
     public T InvokeOnRenderThread<T>(Func<T> action) => action();
-    public IGraphicsDriver CreateDriver() => new D3D9GraphicsDriver(this);
+    public IGraphicsDriver CreateDriver() => Environment.GetCommandLineArgs().Skip(1).FirstOrDefault()?.ToUpperInvariant() switch
+    {
+        "DIRECT3D11" => new D3D11GraphicsDriver(this),
+        "DIRECT3D12" => new D3D12GraphicsDriver(this),
+        null or "DIRECT3D9" => new D3D9GraphicsDriver(this),
+        var backend => throw new ArgumentException($"Unknown graphics backend {backend}.")
+    };
     public void Dispose() => DestroyWindow(WindowHandle);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]

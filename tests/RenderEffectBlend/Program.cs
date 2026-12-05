@@ -1,57 +1,221 @@
 using WindEngine;
 using WindEngine.Assets;
 
+#if !MACOS
+string requestedApi = args.FirstOrDefault() ?? (OperatingSystem.IsLinux() ? "OpenGL" : "Direct3D9");
+if (OperatingSystem.IsLinux() || requestedApi is "OpenGLES" or "SdlCapture")
+{
+    bool capture = requestedApi == "SdlCapture";
+    if (capture) Environment.SetEnvironmentVariable("SDL_AUDIODRIVER", "dummy");
+    var api = capture ? GraphicsBackend.OpenGLES : Enum.Parse<GraphicsBackend>(requestedApi);
+    var options = new WindEngine.Platforms.SDL.SdlWindowOptions("SDL2 render test", Path.GetTempPath(), 64, 32, Backend: api, EnableAudio: false);
+    using var sdl = new WindEngine.Platforms.SDL.SdlHost(options);
+    sdl.Run(services => capture ? new CaptureProbe(services) : new ProbeApp(services, RunChecks));
+    return;
+}
+#endif
+#if WINDOWS
+if (requestedApi is "OpenGL" or "Vulkan")
+{
+    var requested = Enum.Parse<GraphicsBackend>(args[0]);
+    var options = new WindEngine.Platforms.Windows.WindowOptions("Render effect test", Path.GetTempPath(), 64, 32, Backend: requested, EnableAudio: false);
+    using var windows = new WindEngine.Platforms.Windows.WindowsHost(options);
+    windows.Run(services => new ProbeApp(services, RunChecks));
+    return;
+}
+#endif
+#if WINDOWS || MACOS
 using var host = new GraphicsHost();
-using var context = new RenderContext(host.CreateDriver());
-var driver = context.GraphicsDriver;
-using var resources = new ResourceManager();
-resources.Register(new RenderEffectResourceLoader());
-var storage = new LooseAssetStorage(name => typeof(GraphicsHost).Assembly.GetManifestResourceStream(name)
-    ?? throw new FileNotFoundException(name));
-resources.Mount(new AssetPackage("wind.spine", "spine.catalog", storage));
-using var shader = resources.Get<RenderEffectDefinition>(new ResourceId("wind.spine", "TwoColor")).Load();
+using var standalone = new RenderContext(host.CreateDriver());
+RunChecks(standalone);
+#endif
 
-// GetImageData returns packed ABGR. Start each pixel at opaque gray and shade the source half red.
-(DrawMode Mode, uint Pixel)[] cases =
-[
-    (DrawMode.Normal, 0xff000080),
-    (DrawMode.Multiply, 0xff000040),
-    (DrawMode.Screen, 0xff8080c0),
-    (DrawMode.SourceAlphaDestinationAlpha, 0xff8080ff),
-    (DrawMode.Additive, 0xff8080ff),
-    (DrawMode.Multiply, 0xff000040)
-];
-const int cell = 8;
-int width = (cases.Length + 1) * cell;
-using var target = driver.CreateRenderTarget(width, cell);
-using var texture = driver.CreateImage(1, 1);
-driver.SetImageData(texture, [unchecked((int)0xff000000)]);
-var graphics = context.CreateGraphics(target);
-var effect = graphics.GetEffect(shader.Value);
-driver.BeginFrame((int)DrawMode.Normal, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
-graphics.Clear(new Color(128, 128, 128));
-effect.SetColor("DarkColor", new Color(128, 0, 0));
-using (var state = new RenderEffectAutoState(graphics, effect))
+static void RunChecks(RenderContext context)
 {
-    if (state.IsDone) throw new InvalidOperationException("Missing SpineTwoColor GPU pass.");
-    for (int i = 0; i < cases.Length; i++)
+    var driver = context.GraphicsDriver;
+    using var resources = new ResourceManager();
+    resources.Register(new RenderEffectResourceLoader());
+    var storage = new LooseAssetStorage(name => typeof(ProbeApp).Assembly.GetManifestResourceStream(name)
+        ?? throw new FileNotFoundException(name));
+    resources.Mount(new AssetPackage("wind.spine", "spine.catalog", storage));
+    using var shader = resources.Get<RenderEffectDefinition>(new ResourceId("wind.spine", "TwoColor")).Load();
+
+    // GetImageData returns packed ABGR. Start each pixel at opaque gray and shade the source half red.
+    (DrawMode Mode, uint Pixel)[] cases =
+    [
+        (DrawMode.Normal, 0xff000080),
+        (DrawMode.Multiply, 0xff000040),
+        (DrawMode.Screen, 0xff8080c0),
+        (DrawMode.SourceAlphaDestinationAlpha, 0xff8080ff),
+        (DrawMode.Additive, 0xff8080ff),
+        (DrawMode.Multiply, 0xff000040)
+    ];
+    const int cell = 8;
+    int width = (cases.Length + 1) * cell;
+    using var target = driver.CreateRenderTarget(width, cell);
+    using var texture = driver.CreateImage(1, 1);
+    driver.SetImageData(texture, [unchecked((int)0xff000000)]);
+    var graphics = context.CreateGraphics(target);
+    var effect = graphics.GetEffect(shader.Value);
+    driver.BeginFrame((int)DrawMode.Normal, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+    graphics.Clear(new Color(128, 128, 128));
+    effect.SetColor("DarkColor", new Color(128, 0, 0));
+    using (var state = new RenderEffectAutoState(graphics, effect))
     {
-        graphics.SetDrawMode(cases[i].Mode);
-        graphics.DrawImage(texture, new Rect(i * cell, 0, cell, cell), new Rect(0, 0, 1, 1));
+        if (state.IsDone) throw new InvalidOperationException("Missing SpineTwoColor GPU pass.");
+        for (int i = 0; i < cases.Length; i++)
+        {
+            graphics.SetDrawMode(cases[i].Mode);
+            graphics.DrawImage(texture, new Rect(i * cell, 0, cell, cell), new Rect(0, 0, 1, 1));
+        }
+        graphics.ClearRect(cases.Length * cell, 0, cell, cell);
     }
-    graphics.ClearRect(cases.Length * cell, 0, cell, cell);
+    driver.EndFrame();
+    var pixels = new int[width * cell];
+    driver.GetImageData(target, pixels);
+    for (int i = 0; i <= cases.Length; i++)
+    {
+        uint actual = unchecked((uint)pixels[(cell / 2) * width + i * cell + cell / 2]);
+        uint expected = i < cases.Length ? cases[i].Pixel : 0;
+        if (actual != expected)
+        {
+            string operation = i < cases.Length ? cases[i].Mode.ToString() : "ClearRect";
+            throw new InvalidOperationException($"{operation} returned {actual:X8}, expected {expected:X8}.");
+        }
+    }
+    if (driver.MaxColorTargets > 1)
+    {
+        using var first = driver.CreateRenderTarget(4, 2);
+        using var second = driver.CreateRenderTarget(4, 2);
+        using var detail = driver.CreateImage(1, 1);
+        driver.SetImageData(detail, [unchecked((int)0xff00ff00)]);
+        using var definition = new RenderEffectDefinition();
+        using var bytes = new MemoryStream();
+        using var embedded = typeof(ProbeApp).Assembly.GetManifestResourceStream("TwoTargets.windfx")!;
+        embedded.CopyTo(bytes);
+        if (!definition.LoadFromMemory(bytes.ToArray())) throw new InvalidDataException(definition.LastError);
+        var mrt = context.CreateGraphics(first, second);
+        var two = mrt.GetEffect(definition);
+        driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+        mrt.Clear(new Color(0,0,255));
+        driver.EndFrame();
+        int[] cleared = new int[8];
+        foreach (var attachment in new[] { first, second })
+        {
+            driver.GetImageData(attachment, cleared);
+            if (cleared.Any(v => (uint)v != 0xffff0000)) throw new Exception("MRT clear failed.");
+        }
+        driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+        two.SetTexture("DetailTexture", detail);
+        using (var pass = new RenderEffectAutoState(mrt, two))
+        {
+            if (pass.IsDone) throw new InvalidOperationException("No MRT pass.");
+            mrt.DrawImage(texture, new Rect(0, 0, 2, 2), new Rect(0, 0, 1, 1));
+            two.SetTexture("DetailTexture", texture);
+            mrt.DrawImage(detail, new Rect(2, 0, 2, 2), new Rect(0, 0, 1, 1));
+        }
+        driver.EndFrame();
+        int[] output = new int[8];
+        driver.GetImageData(first, output);
+        if ((uint)output[0] != 0xff000000 || (uint)output[3] != 0xff00ff00) throw new Exception($"Primary output mismatch: {string.Join(", ", output.Select(v => v.ToString("X8")))}.");
+        driver.GetImageData(second, output);
+        if ((uint)output[0] != 0xff00ff00 || (uint)output[3] != 0xff000000) throw new Exception($"Second output mismatch {output[0]:X8}/{output[3]:X8}.");
+        driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+        two.SetTexture("DetailTexture", null);
+        using (var pass = new RenderEffectAutoState(mrt, two))
+            mrt.DrawImage(texture, new Rect(0,0,4,2), new Rect(0,0,1,1));
+        driver.EndFrame();
+        driver.GetImageData(second, output);
+        if (output.Any(pixel => (uint)pixel != 0xffffffff)) throw new Exception("Clearing a named texture left stale samples.");
+    }
+    if (driver is IStaticMeshDevice meshDevice)
+    {
+        float[] points = [-.38f, -.6f, .5f, .38f, -.6f, .5f, 0f, .6f, .5f];
+        byte[] positions = System.Runtime.InteropServices.MemoryMarshal.AsBytes(points.AsSpan()).ToArray();
+        byte[] colors = [255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255];
+        using var mesh = VertexGeometry.Upload(meshDevice, 3, [new(positions, 12), new(colors, 4)],
+            [new(MeshAttribute.Position, VertexFormat3D.Float3, 0, 0), new(MeshAttribute.Color, VertexFormat3D.Rgba8Normalized, 1, 0)], [0, 1, 2]);
+        using var surface = driver.CreateRenderTarget(32, 16);
+        var g = context.CreateGraphics(surface);
+        driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+        g.Clear(Color.Black);
+        driver.RenderDevice.SetCurrentContext(new HRenderContext(surface));
+        meshDevice.ClearDepth();
+        meshDevice.DrawInstances(mesh, [System.Numerics.Matrix4x4.CreateTranslation(-.5f, 0, 0), System.Numerics.Matrix4x4.CreateTranslation(.5f, 0, 0)],
+            System.Numerics.Matrix4x4.Identity, null, System.Numerics.Vector4.One);
+        driver.EndFrame();
+        var image = new int[32 * 16];
+        driver.GetImageData(surface, image);
+        if ((uint)image[8 * 32 + 8] != 0xff0000ff || (uint)image[8 * 32 + 24] != 0xff0000ff || (uint)image[8 * 32 + 16] != 0xff000000)
+            throw new Exception($"Instanced mesh pixel mismatch {image[264]:X8}/{image[280]:X8}/{image[272]:X8}.");
+        driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+        g.Clear(Color.Black);
+        driver.RenderDevice.SetCurrentContext(new HRenderContext(surface));
+        meshDevice.ClearDepth();
+        var blended = new MeshMaterial3D(null, new(1, 1, 1, .5f), MeshAlphaMode.Blend);
+        meshDevice.DrawMesh(mesh, System.Numerics.Matrix4x4.CreateTranslation(0, 0, -.25f), blended);
+        meshDevice.DrawMesh(mesh, System.Numerics.Matrix4x4.CreateTranslation(0, 0, .25f), blended);
+        driver.EndFrame();
+        driver.GetImageData(surface, image);
+        uint center = (uint)image[8 * 32 + 16];
+        if ((center & 0xffffff00) != 0xff000000 || (center & 255) is < 190 or > 193)
+            throw new Exception($"Transparent color or depth writes incorrect: {center:X8} ({string.Join(",",image.Distinct().Select(v=>v.ToString("X8")))}).");
+    }
+    if (driver is IDynamicMeshDevice dynamicDevice)
+    {
+        var verts = new MeshVertex3D[]
+        {
+            new(new(-.8f,-.8f,.5f), System.Numerics.Vector3.UnitZ, default, System.Numerics.Vector4.One),
+            new(new(.8f,-.8f,.5f), System.Numerics.Vector3.UnitZ, default, System.Numerics.Vector4.One),
+            new(new(0,.8f,.5f), System.Numerics.Vector3.UnitZ, default, System.Numerics.Vector4.One)
+        };
+        using var lit = new LitMesh3D(dynamicDevice, verts, [0,1,2]);
+        using var target3D = driver.CreateRenderTarget(16,16);
+        var surface = context.CreateGraphics(target3D);
+        var words = new int[256];
+        void CheckLighting(MeshMaterial3D material, MeshLighting3D lighting, uint expected)
+        {
+            driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+            surface.Clear(Color.Black);
+            dynamicDevice.ClearDepth();
+            lit.Draw(System.Numerics.Matrix4x4.Identity, System.Numerics.Matrix4x4.Identity, material, lighting);
+            driver.EndFrame();
+            driver.GetImageData(target3D, words);
+            if ((uint)words[136] != expected) throw new Exception($"Lighting/fog pixel {words[136]:X8}, expected {expected:X8}.");
+        }
+        using var translucent = driver.CreateImage(1,1);
+        driver.SetImageData(translucent, [unchecked((int)0x80000080)]);
+        CheckLighting(new(translucent, System.Numerics.Vector4.One, MeshAlphaMode.Blend), MeshLighting3D.Unlit, 0xff000080);
+        CheckLighting(MeshMaterial3D.Default, new(default, System.Numerics.Vector3.UnitX, System.Numerics.Vector3.UnitZ), 0xff0000ff);
+        CheckLighting(new(texture, System.Numerics.Vector4.One), MeshLighting3D.Unlit with
+        {
+            Fog = new(System.Numerics.Vector3.UnitY, new(0, 0, -10), 0, 2)
+        }, 0xff00ff00);
+    }
+    Console.WriteLine($"{driver.RenderDevice.RenderEffectBackend} API {driver.RenderDevice.RenderEffectApiVersion}, {driver.MaxColorTargets} color targets: PASS");
 }
-driver.EndFrame();
-var pixels = new int[width * cell];
-driver.GetImageData(target, pixels);
-for (int i = 0; i <= cases.Length; i++)
+
+internal sealed class CaptureProbe(AppHostServices services) : App(services)
 {
-    uint actual = unchecked((uint)pixels[(cell / 2) * width + i * cell + cell / 2]);
-    uint expected = i < cases.Length ? cases[i].Pixel : 0;
-    if (actual != expected)
+    protected override void OnInitialize()
     {
-        string operation = i < cases.Length ? cases[i].Mode.ToString() : "ClearRect";
-        throw new InvalidOperationException($"{operation} returned {actual:X8}, expected {expected:X8}.");
+        Microphone.StartAsync().GetAwaiter().GetResult();
+        var buffer = new short[1024];
+        if (!SpinWait.SpinUntil(() => Microphone.Read(buffer) > 0, 2000)) throw new IOException("SDL capture timed out.");
+        Console.WriteLine($"SDL2 capture: {Microphone.SampleRate} Hz PCM16");
+        Microphone.Stop();
+        RequestExit();
     }
+    protected override void OnDraw(Graphics graphics, double interpolation) { }
 }
-Console.WriteLine($"{driver.RenderDevice.RenderEffectBackend}: PASS");
+
+internal sealed class ProbeApp(AppHostServices services, Action<RenderContext> check) : App(services)
+{
+    protected override void OnInitialize()
+    {
+        try { check(Render); }
+        catch (Exception e) { Console.Error.WriteLine(e); throw; }
+        RequestExit();
+    }
+    protected override void OnDraw(Graphics graphics, double interpolation) { }
+}

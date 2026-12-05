@@ -295,7 +295,14 @@ namespace WindEngine.UI
 
         private readonly record struct LayoutKey(Font Font, string Text, float Width, int MaxLines,
             UiTextWrapping Wrap, UiHorizontalAlignment Alignment, TextTrimming Trim, float Spacing,
-            int Height, int Ascent, int Revision, float ScaleX, float ScaleY, int CharacterOffset);
+            int Height, int Ascent, int Revision, float ScaleX, float ScaleY, int CharacterOffset)
+        {
+            // Explicit comparisons also avoid generic enum-comparer boxing in the Wasm interpreter.
+            internal bool Matches(in LayoutKey k) => Font == k.Font && Text == k.Text && Width == k.Width &&
+                MaxLines == k.MaxLines && Wrap == k.Wrap && Alignment == k.Alignment && Trim == k.Trim &&
+                Spacing == k.Spacing && Height == k.Height && Ascent == k.Ascent && Revision == k.Revision &&
+                ScaleX == k.ScaleX && ScaleY == k.ScaleY && CharacterOffset == k.CharacterOffset;
+        }
 
         // Measuring the natural width and drawing the arranged width can alternate every frame.
         private (LayoutKey Key, TextLayout Layout) recent, previous;
@@ -305,8 +312,8 @@ namespace WindEngine.UI
             var key = new LayoutKey(Font, Text, width, MaxLines, Wrapping, HorizontalAlignment, Trimming,
                 LineSpacing, Font.GetHeight(), Font.GetAscent(), Font.MetricsVersion,
                 tt?.ScaleX ?? 1, tt?.ScaleY ?? 1, tt?.CharacterOffsetMagic ?? 0);
-            if (recent.Layout != null && recent.Key == key) return recent.Layout;
-            if (previous.Layout != null && previous.Key == key)
+            if (recent.Layout != null && recent.Key.Matches(key)) return recent.Layout;
+            if (previous.Layout != null && previous.Key.Matches(key))
             {
                 (recent, previous) = (previous, recent);
                 return recent.Layout;

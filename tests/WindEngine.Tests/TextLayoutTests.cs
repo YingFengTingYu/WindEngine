@@ -52,11 +52,17 @@ internal static class TextLayoutTests
         var label = new UiLabelNode { Font = font, Text = "设置  Settings  🚀" };
         var natural = label.BuildLayout(float.PositiveInfinity);
         var fixedWidth = label.BuildLayout(320);
-        for (int i = 0; i < 32; i++) label.BuildLayout(320);
+        static void MeasureLabels(UiLabelNode node)
+        {
+            for (int i = 0; i < 1000; i++) { node.BuildLayout(float.PositiveInfinity); node.BuildLayout(320); }
+        }
+        // Warm the same loop used below, including the Wasm interpreter's trace compilation.
+        for (int pass = 0; pass < 10; pass++) MeasureLabels(label);
         long allocated = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 1000; i++) { label.BuildLayout(float.PositiveInfinity); label.BuildLayout(320); }
-        Check(allocated == GC.GetAllocatedBytesForCurrentThread() && ReferenceEquals(fixedWidth, label.BuildLayout(320))
-            && ReferenceEquals(natural, label.BuildLayout(float.PositiveInfinity)), "Warm label layouts must allocate zero bytes.");
+        MeasureLabels(label);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        Check(bytes == 0 && ReferenceEquals(fixedWidth, label.BuildLayout(320))
+            && ReferenceEquals(natural, label.BuildLayout(float.PositiveInfinity)), $"Warm label layouts allocated {bytes} bytes.");
         font.ScaleX *= 2;
         Check(!ReferenceEquals(fixedWidth, label.BuildLayout(320)), "Rescaling a shared font must invalidate label layout.");
         font.ScaleX /= 2;

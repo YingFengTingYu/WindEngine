@@ -58,7 +58,7 @@ public partial class UiTextInputNode
         float edge = direction < 0 ? scrollY : MathF.BitDecrement(scrollY + inner.Height);
         int row = Math.Clamp(layout.GetLineAtY(edge) + direction, 0, layout.Lines.Count - 1);
         var line = layout.Lines[row];
-        var hit = line.HitMap.HitTestCaret(Inside(x, inner.Left, inner.Right) - inner.Left + RowOffset(row));
+        var hit = line.HitMap.HitTestCaret(Inside(x, inner.Left, inner.Right) - inner.Left + RowOffset(layout, row));
         return SourceCaret(hit with { Offset = hit.Offset + line.Start });
     }
 

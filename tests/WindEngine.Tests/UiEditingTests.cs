@@ -66,6 +66,60 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void KeepTrackedCaretInsideViewport()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
+        using var data = new StbFontData(app.Render);
+        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Editor overhang", Spacing = -8 }, data, _ => face);
+        using var image = (MemoryImage)driver.CreateImage(96, 60);
+        var graphics = image.GetGraphics(app.Render);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Padding = UiThickness.Zero,
+            FillColor = Color.Black, FocusColor = Color.Black, TextColor = Color.Transparent, CursorColor = Color.White };
+        var root = new UiRoot(field);
+        root.InputRouter.SetFocus(field);
+        try
+        {
+            var cases = new (string Text, int Width, TextCaret Caret, int Pixel)[]
+            {
+                ("i甲", 96, new(1), 0),
+                ("甲i", 22, new(1, TextAffinity.Upstream), 21),
+            };
+            foreach (bool multiline in new[] { false, true })
+            {
+                field.Multiline = multiline;
+                foreach (var (text, width, caret, edge) in cases)
+                {
+                    field.Text = text;
+                    root.UpdateViewport(width, image.Height);
+                    field.SetSelection(caret, caret);
+                    float x = font.GetTextHitMap(text).CaretX(caret);
+                    Check(x < 0 || x >= width, "Expected the unscrolled caret to be outside the viewport.");
+                    var rectangle = keyboard.State.CaretRectangle;
+                    Check(rectangle == field.GetTextInputState().CaretRectangle && rectangle.X == edge && rectangle.Width == 1,
+                        $"The native caret must be inside the viewport at {edge}, got {rectangle.X} (multiline={multiline}).");
+                    int y = rectangle.Y + 4;
+                    graphics.Clear(Color.Black);
+                    field.DrawTree(graphics);
+                    Check(image.Bits[y * image.Width + edge] == -1, "The caret is drawn at the same edge as the native rectangle.");
+                    root.MouseDown(edge, y, 0, 1);
+                    root.MouseUp(edge, y, 0, 1);
+                    Check(field.Caret == caret, "A click on the scrolled caret must recover its precise source affinity.");
+                }
+            }
+        }
+        finally
+        {
+            root.InputRouter.SetFocus(null);
+            graphics.PrepareForReuse();
+        }
+    }
+
     internal static void CollapseSelectionAtCoincidentCarets()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

@@ -153,6 +153,7 @@ Run("Multiline placeholders paint wrapped rows while preserving the empty caret"
 Run("Vertical navigation takes its preferred column from the reflowed layout", UiEditingTests.NavigateAfterReflow);
 Run("Vertical limits preserve the exact caret among coincident invisible stops", UiEditingTests.NavigateAtVerticalLimits);
 Run("Pointer and keyboard preserve both visual sides of a tracking boundary", UiEditingTests.NavigateTrackingEdges);
+Run("Editor viewports reveal tracked carets that extend past the advance", UiEditingTests.KeepTrackedCaretInsideViewport);
 Run("Arrows collapse coincident selection ends in visual caret order", UiEditingTests.CollapseSelectionAtCoincidentCarets);
 Run("Native selection updates preserve soft-wrap affinity and refresh the preferred column", UiEditingTests.ReconcileNativeSelectionGeometry);
 Run("Home and End visit the displayed line edges and preserve the shift anchor", UiEditingTests.NavigateLineEdges);

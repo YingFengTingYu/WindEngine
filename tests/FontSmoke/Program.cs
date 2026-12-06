@@ -132,6 +132,7 @@ try
     UiEditingTests.NavigateAfterReflow();
     UiEditingTests.NavigateAtVerticalLimits();
     UiEditingTests.NavigateTrackingEdges();
+    UiEditingTests.KeepTrackedCaretInsideViewport();
     UiEditingTests.CollapseSelectionAtCoincidentCarets();
     UiEditingTests.ReconcileNativeSelectionGeometry();
     UiEditingTests.NavigateLineEdges();

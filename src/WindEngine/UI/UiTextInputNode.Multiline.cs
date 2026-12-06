@@ -177,13 +177,14 @@ public partial class UiTextInputNode
     private (TextCaret Caret, float Y, float Height)? lastVisibleCaret;
     private int scrolledRow;
     private float rowOffset;
-    private float RowOffset(int row) => row == scrolledRow ? rowOffset : 0;
+    private float RowOffset(TextLayout layout, int row) => row == scrolledRow ? rowOffset : Math.Min(0, layout.Lines[row].HitMap.VisualLeft);
     private UiPoint GetMultilineCaret(TextLayout layout)
     {
         var caret = new TextCaret(DisplayOffset(DisplayCaret), DisplayAffinity);
         var position = layout.GetCaretPosition(caret);
         scrolledRow = layout.GetLineIndex(caret);
-        rowOffset = Math.Max(0, position.X - Math.Max(0, InnerRect.Width - 1));
+        float first = Math.Min(0, layout.Lines[scrolledRow].HitMap.VisualLeft);
+        rowOffset = Math.Max(first, position.X - Math.Max(0, InnerRect.Width - 1));
         float height = ViewHeight;
         var location = (caret, position.Y, height);
         if (lastVisibleCaret != location)
@@ -215,7 +216,7 @@ public partial class UiTextInputNode
         var inner = InnerRect;
         int row = layout.GetLineAtY(point.Y - inner.Y + scrollY);
         var line = layout.Lines[row];
-        float left = inner.X - RowOffset(row);
+        float left = inner.X - RowOffset(layout, row);
         if (IsFocused && HasSelection && !IsComposing && inner.Contains(point) && line.HitMap.LineBreak is { } marker)
         {
             var (start, end) = MultilineSelectionOffsets(line, Math.Min(selectionStart, CursorIndex), Math.Max(selectionStart, CursorIndex));
@@ -250,14 +251,14 @@ public partial class UiTextInputNode
         var displayCaret = caret with { Offset = DisplayOffset(caret.Offset) };
         int row = layout.GetLineIndex(displayCaret);
         GetMultilineCaret(layout);
-        float column = preferredX ?? layout.GetCaretPosition(displayCaret).X - RowOffset(row);
+        float column = preferredX ?? layout.GetCaretPosition(displayCaret).X - RowOffset(layout, row);
         TextCaret next;
         bool vertical = key is KeyCode.Up or KeyCode.Down;
         if (vertical)
         {
             int targetRow = row + (key == KeyCode.Up ? -1 : 1);
             next = (uint)targetRow < layout.Lines.Count
-                ? layout.HitTestCaret(column + RowOffset(targetRow), layout.Lines[targetRow].Top)
+                ? layout.HitTestCaret(column + RowOffset(layout, targetRow), layout.Lines[targetRow].Top)
                 : displayCaret;
         }
         else
@@ -318,7 +319,7 @@ public partial class UiTextInputNode
             for (int i = first; i < layout.Lines.Count; i++)
             {
                 var line = layout.Lines[i];
-                float left = inner.X - RowOffset(i);
+                float left = inner.X - RowOffset(layout, i);
                 float y = inner.Y + line.Top - scrollY;
                 if (y >= inner.Bottom) break;
                 TextInterval? marker = line.HitMap.LineBreak is { } separator ? VisibleBreakInterval(inner, left, separator) : null;

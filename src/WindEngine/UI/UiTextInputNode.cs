@@ -892,8 +892,10 @@ namespace WindEngine.UI
             var layout = singleLine.Get(Font, displayText);
             float cursorX = layout.HitMap.CaretX(new TextCaret(DisplayOffset(DisplayCaret), DisplayAffinity));
             float visibleWidth = Math.Max(0f, inner.Width - 1f);
+            float first = Math.Min(0f, layout.HitMap.VisualLeft);
+            float last = Math.Max(layout.Width, layout.HitMap.RightmostCaretX);
             textOffsetX = Clamp(textOffsetX, cursorX - visibleWidth, cursorX);
-            textOffsetX = Clamp(textOffsetX, 0f, Math.Max(0f, layout.Width - visibleWidth));
+            textOffsetX = Clamp(textOffsetX, first, Math.Max(first, last - visibleWidth));
             return inner.X + cursorX - textOffsetX;
         }
 

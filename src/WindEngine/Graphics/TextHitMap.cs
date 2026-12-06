@@ -16,6 +16,7 @@ public sealed class TextHitMap
     internal TextCell? LineBreak { get; }
     private volatile VisualCaretStops visualStops;
     internal IReadOnlyList<TextCell> InvisibleCells { get; }
+    internal float VisualLeft { get; }
     internal bool HasControlStops => InvisibleCells != null;
     /// <summary>Builds a run map from source grapheme ranges and their visual edges.</summary>
     public TextHitMap(IEnumerable<TextCell> cells) : this(cells, 0) { }
@@ -47,6 +48,18 @@ public sealed class TextHitMap
         }
         LineBreak = lineBreak;
         InvisibleCells = controls ?? FindInvisibleCells(source.AsSpan(), Cells, rightToLeft);
+        VisualLeft = Cells.Count > 0 ? Math.Min(emptyX, Cells[0].Left) : emptyX;
+        if (InvisibleCells != null)
+            foreach (var cell in InvisibleCells) VisualLeft = Math.Min(VisualLeft, cell.Left);
+    }
+
+    internal float RightmostCaretX
+    {
+        get
+        {
+            var edges = GetVisualStops().Edges;
+            return edges.Length > 0 ? edges[^1].X : emptyX;
+        }
     }
 
     private sealed record VisualCaretStops((TextCaret Caret, float X)[] Edges, Dictionary<TextCaret, int> Indices)

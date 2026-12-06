@@ -48,7 +48,7 @@ public sealed class TextHitMap
         }
     }
 
-    internal static List<TextCell> FindInvisibleCells(ReadOnlySpan<char> text, IReadOnlyList<TextCell> cells, bool rtl)
+    internal static List<TextCell> FindInvisibleCells(ReadOnlySpan<char> text, IReadOnlyList<TextCell> cells, bool rtl, float emptyX = 0)
     {
         if (text.IsEmpty) return null;
         int covered = rtl ? text.Length : 0;
@@ -75,7 +75,7 @@ public sealed class TextHitMap
             else
             {
                 float edge = next > 0 ? (rtl ? logical[next - 1].Left : logical[next - 1].Right)
-                    : logical.Length == 0 ? 0 : rtl ? logical[0].Right : logical[0].Left;
+                    : logical.Length == 0 ? emptyX : rtl ? logical[0].Right : logical[0].Left;
                 (invisible ??= []).Add(new(start, end, edge, edge, rtl));
             }
             start = end;

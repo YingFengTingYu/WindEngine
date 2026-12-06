@@ -302,6 +302,7 @@ internal sealed partial class StbFontRun
                         pendingContextStart: probes.PendingContextStart);
                 }
                 var cells = new List<TextCell>();
+                List<TextCell> invisible = null;
                 float used = units.LayoutRange(first, stop, hyphenAt, Emit);
                 TextInterval? ellipsis = null;
                 if (trim)
@@ -312,7 +313,8 @@ internal sealed partial class StbFontRun
                     used += suffix.Advance;
                 }
                 var marker = trim ? null : range.BreakMarker(text, used, ColumnWidth);
-                lines[col] = new(range.Start, elements[stop], center - ColumnWidth / 2, new(cells, lineBreak: marker), hyphenAt, ellipsis);
+                lines[col] = new(range.Start, elements[stop], center - ColumnWidth / 2,
+                    new(cells, controls: invisible, lineBreak: marker), hyphenAt, ellipsis);
                 height = Math.Max(height, used);
 
                 void Emit(VerticalUnit unit, float pen, int start, int end, float advance)
@@ -320,13 +322,20 @@ internal sealed partial class StbFontRun
                     int offset = start - range.Start;
                     if (unit.Cells != null && start < end)
                     {
-                        foreach (var cell in unit.Cells)
-                            cells.Add(cell with { Start = offset + cell.Start, End = offset + cell.End,
-                                Left = pen + cell.Left, Right = pen + cell.Right });
+                        foreach (var cell in unit.Cells) cells.Add(PlaceCell(cell));
+                        var source = text.AsSpan(start, end - start);
+                        bool rtl = unit.Sideways && unit.Cells.Length != 0 && unit.Cells[0].RightToLeft;
+                        var hidden = TextHitMap.FindInvisibleCells(source, unit.Cells, rtl);
+                        if (hidden != null && unit.Sideways) hidden = SidewaysInvisibleCells(source, unit.Cells, hidden);
+                        if (hidden != null)
+                            foreach (var cell in hidden) (invisible ??= []).Add(PlaceCell(cell));
                     }
                     else cells.Add(new(offset, end - range.Start, pen, pen + advance, false));
                     foreach (var glyph in unit.Glyphs)
                         output.Add(PlaceVerticalGlyph(unit, glyph, center, pen));
+
+                    TextCell PlaceCell(TextCell cell) => cell with { Start = offset + cell.Start, End = offset + cell.End,
+                        Left = pen + cell.Left, Right = pen + cell.Right };
                 }
             }
             var layout = new VerticalGlyphLayout(output.ToArray(), count == 0 ? 0 : ColumnWidth + (count - 1) * (ColumnWidth + columnSpacing), height, lines, ColumnWidth);
@@ -337,6 +346,25 @@ internal sealed partial class StbFontRun
             }
             return layout;
         }
+    }
+
+    private static List<TextCell> SidewaysInvisibleCells(ReadOnlySpan<char> source, TextCell[] cells, List<TextCell> fallback)
+    {
+        var bidi = new BidiText(source.ToString());
+        if (!bidi.HasResolvedLevels) return fallback;
+        List<TextCell> result = null;
+        float edge = 0;
+        foreach (var run in bidi.Line(0, source.Length))
+        {
+            var local = cells.Where(cell => cell.Start >= run.Start && cell.End <= run.End)
+                .Select(cell => cell with { Start = cell.Start - run.Start, End = cell.End - run.Start }).ToArray();
+            var hidden = TextHitMap.FindInvisibleCells(source[run.Start..run.End], local, run.RightToLeft == true, edge);
+            if (hidden != null)
+                foreach (var cell in hidden)
+                    (result ??= []).Add(cell with { Start = cell.Start + run.Start, End = cell.End + run.Start });
+            if (local.Length != 0) edge = local.Max(cell => cell.Right);
+        }
+        return result;
     }
 
     internal VerticalGlyphLayout AlignVerticalLayer(string text, VerticalGlyphLayout body, float reduction, TextFeatureSlice features = default)

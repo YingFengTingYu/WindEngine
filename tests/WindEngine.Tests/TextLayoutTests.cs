@@ -49,6 +49,24 @@ internal static class TextLayoutTests
         if (run.Prepared.HitMap.Move(1, 1) != 2 || run.Prepared.HitMap.Move(2, 1) != 3)
             throw new Exception("Markdown must preserve invisible source offsets in its retained run.");
 
+        var blankColumn = font.LayoutVerticalText("甲\n\u200b\u2060");
+        float blankX = blankColumn.GetCaretPosition(new(2)).X;
+        if (blankColumn.HitTestCaret(blankX, -1).Offset != 2 || blankColumn.HitTestCaret(blankX, 50).Offset != 4 ||
+            blankColumn.GetCaretPosition(new(4)).Y != 0 || blankColumn.Selection(2, 4).Any(rect => rect.Height != 0))
+            throw new Exception("A column of invisible graphemes must retain both source edges.");
+
+        var sideways = font.LayoutVerticalText("\u200bA\u2060");
+        float columnX = sideways.GetCaretPosition(new(0)).X;
+        if (sideways.Height != font.LayoutVerticalText("A").Height || sideways.HitTestCaret(columnX, -1).Offset != 0 ||
+            sideways.HitTestCaret(columnX, sideways.Height + 1).Offset != 3)
+            throw new Exception("Sideways text must retain invisible offsets at both visual edges.");
+
+        var sidewaysRtl = font.LayoutVerticalText("\u200bא\u2060");
+        columnX = sidewaysRtl.GetCaretPosition(new(0)).X;
+        if (sidewaysRtl.HitTestCaret(columnX, -1).Offset != 3 ||
+            sidewaysRtl.HitTestCaret(columnX, sidewaysRtl.Height + 1).Offset != 0)
+            throw new Exception("Sideways right-to-left text must retain the reversed invisible edges.");
+
         void Check(string text, string visible, bool rtl)
         {
             var layout = font.LayoutText(rtl ? TextParagraphDirection.RightToLeft : TextParagraphDirection.LeftToRight, text);

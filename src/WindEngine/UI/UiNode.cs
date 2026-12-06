@@ -745,14 +745,15 @@ namespace WindEngine.UI
                     color, localBaseline, horizontalScale, verticalScale);
         }
 
-        private protected void DrawText(Graphics g, PreparedTextRun run, Color color, UiPoint localBaseline, float horizontalScale = 1, float verticalScale = 1)
+        private protected void DrawText(Graphics g, PreparedTextRun run, Color color, UiPoint localBaseline,
+            float horizontalScale = 1, float verticalScale = 1, int layer = -1)
         {
             UiTransform transform = GetAbsoluteTransform();
             if (run == null || transform.ScaleX <= 0 || transform.ScaleY <= 0) return;
             UiPoint screen = transform.TransformPoint(localBaseline);
             g.SetFont(run.Font);
             g.SetColor(color);
-            g.DrawPreparedRun(run, screen.X, screen.Y, transform.ScaleX * horizontalScale, transform.ScaleY * verticalScale);
+            g.DrawPreparedRun(run, screen.X, screen.Y, transform.ScaleX * horizontalScale, transform.ScaleY * verticalScale, layer);
         }
 
         protected void DrawCenteredText(Graphics g, Font font, string text, Color color, UiPoint localCenterBaseline, float horizontalScale = 1f)

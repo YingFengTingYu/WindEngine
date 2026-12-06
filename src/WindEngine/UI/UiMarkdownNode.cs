@@ -172,13 +172,26 @@ public sealed partial class UiMarkdownNode : UiNode
             foreach (var d in flow.Decorations)
                 UiImageDrawing.FillRectMatrix(clipped, LocalToAbsolute(d.Bounds), d.Background ? style.CodeBackground : style.RuleColor);
             var viewportClip = clipped.ClippingRectangle;
+            int paintLayers = 1;
+            foreach (var run in flow.Runs)
+                paintLayers = Math.Max(paintLayers, run.Prepared?.PaintLayerCount ?? 1);
+            if (paintLayers > 1)
+                foreach (var run in flow.Runs)
+                {
+                    if ((run.Face & UiMarkdownDocument.Face.Code) == 0 && (run.Image != null || SelectionLength == 0)) continue;
+                    SetRunClip(run);
+                    DrawRunBackground(run, LocalToAbsolute(run.Bounds));
+                }
+
+            // A run with fewer layers joins the foreground pass alongside the other runs.
+            for (int depth = paintLayers - 1; depth >= 0; depth--)
             foreach (var run in flow.Runs)
             {
-                clipped.ClippingRectangle = viewportClip;
-                if (run.CellClip is { } cell) clipped.ClipRect(LocalToAbsolute(cell).ToFRect());
+                int layer = (run.Prepared?.PaintLayerCount ?? 1) - 1 - depth;
+                if (layer < 0) continue;
+                SetRunClip(run);
                 var rect = LocalToAbsolute(run.Bounds);
-                if ((run.Face & UiMarkdownDocument.Face.Code) != 0)
-                    UiImageDrawing.FillRectMatrix(clipped, rect, style.CodeBackground);
+                if (paintLayers == 1) DrawRunBackground(run, rect);
                 if (run.Image != null)
                 {
                     UiImageDrawing.DrawImage(clipped, run.Image, null, rect, Color.White);
@@ -186,7 +199,6 @@ public sealed partial class UiMarkdownNode : UiNode
                 }
                 else
                 {
-                    DrawSelection(clipped, run);
                     bool strong = (run.Face & UiMarkdownDocument.Face.Strong) != 0;
                     bool emphasis = (run.Face & UiMarkdownDocument.Face.Emphasis) != 0;
                     var color = emphasis && style.EmphasisFont == null ? style.EmphasisColor : style.TextColor;
@@ -199,13 +211,26 @@ public sealed partial class UiMarkdownNode : UiNode
                         clipped.ClippingRectangle = new(l, savedClip.Y, Math.Max(0, r - l), savedClip.Height);
                     }
                     var baseline = new UiPoint(run.Bounds.X - run.ShapedOffset, run.Bounds.Y + run.Font.LayoutAscent * run.Scale);
-                    DrawText(clipped, run.Prepared, color, baseline, run.Scale, run.Scale);
+                    DrawText(clipped, run.Prepared, color, baseline, run.Scale, run.Scale, layer);
                     if (strong && style.StrongFont == null && run.Font != style.HeadingFont)
-                        DrawText(clipped, run.Prepared, color, new(baseline.X + 1, baseline.Y), run.Scale, run.Scale);
+                        DrawText(clipped, run.Prepared, color, new(baseline.X + 1, baseline.Y), run.Scale, run.Scale, layer);
                     clipped.ClippingRectangle = savedClip;
                 }
-                if (run.Link >= 0)
+                if (depth == 0 && run.Link >= 0)
                     UiImageDrawing.FillRectMatrix(clipped, LocalToAbsolute(new UiRect(run.Bounds.X, run.Bounds.Bottom - 1, run.Bounds.Width, 1)), LinkColor(links[run.Link]));
+            }
+
+            void SetRunClip(UiMarkdownLayout.Run run)
+            {
+                clipped.ClippingRectangle = viewportClip;
+                if (run.CellClip is { } cell) clipped.ClipRect(LocalToAbsolute(cell).ToFRect());
+            }
+
+            void DrawRunBackground(UiMarkdownLayout.Run run, UiRect rect)
+            {
+                if ((run.Face & UiMarkdownDocument.Face.Code) != 0)
+                    UiImageDrawing.FillRectMatrix(clipped, rect, style.CodeBackground);
+                if (run.Image == null) DrawSelection(clipped, run);
             }
         }
         finally { clipped.PrepareForReuse(); }

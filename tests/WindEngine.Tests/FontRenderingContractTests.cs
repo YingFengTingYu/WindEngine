@@ -153,6 +153,51 @@ internal static class FontRenderingContractTests
         finally { g.PrepareForReuse(); }
     }
 
+    public static void MarkdownLayerOrder()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var data = new StbFontData(app.Render);
+        using var source = FontFixture.Open("UprightCaretFixture.ttf");
+        using var bytes = new MemoryStream();
+        source.CopyTo(bytes);
+        var face = data.LoadFace(bytes.ToArray());
+        var shadow = new FontLayerDefinition { Color = [255, 0, 0, 255], ColorMode = "fixed_rgb", Offset = [-24, 0] };
+        using var font = new TrueTypeFont(40, 0, new FontStyleDefinition { Layers = [shadow, new()] }, data, _ => face);
+        using var shadowOnly = new TrueTypeFont(40, 0, new FontStyleDefinition { Layers = [shadow] }, data, _ => face);
+        using var bodyOnly = new TrueTypeFont(40, 0, new FontStyleDefinition(), data, _ => face);
+        using var transparent = new TrueTypeFont(40, 0, new FontStyleDefinition { Color = [255, 255, 255, 0] }, data, _ => face);
+        using var surface = (MemoryImage)driver.CreateImage(180, 90);
+        var g = surface.GetGraphics(app.Render);
+        try
+        {
+            var cases = new[] { ("AA\u202e一\u202cA", false), ("AA\u202e**一**\u202cA", false),
+                ("AA\u202e*一*\u202cA", false), ("**AA**\u202e一\u202cA", true) };
+            foreach (var (text, singleLayerStrong) in cases)
+            {
+                var node = new UiMarkdownNode { RootServices = app.UI.Services, Markdown = text };
+                var root = new UiRoot(node);
+                g.Clear(Color.Transparent);
+                Paint(shadowOnly, singleLayerStrong ? transparent : null);
+                Paint(bodyOnly, singleLayerStrong ? bodyOnly : null);
+                var expected = surface.Bits.ToArray();
+                g.Clear(Color.Transparent);
+                Paint(font, singleLayerStrong ? bodyOnly : null);
+                if (!expected.Any(pixel => pixel != 0) || !expected.SequenceEqual(surface.Bits))
+                    throw new Exception($"Markdown must paint lower layers across styled and directional runs before their foreground ({text}).");
+
+                void Paint(Font selected, Font strong)
+                {
+                    node.Style = new() { Font = selected, StrongFont = strong, EmphasisColor = Color.White };
+                    root.UpdateViewport(surface.Width, surface.Height);
+                    node.DrawTree(g);
+                }
+            }
+        }
+        finally { g.PrepareForReuse(); }
+    }
+
     public static void MatrixTextColor()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

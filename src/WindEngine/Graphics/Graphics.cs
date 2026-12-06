@@ -431,9 +431,11 @@ namespace WindEngine
             else Font?.DrawRun(this, x + fragment.X, y, fragment.Text, PickColor(), ClippingRectangle, fragment.RightToLeft);
         }
 
-        internal void DrawPreparedRun(PreparedTextRun run, float x, float baseline, float scaleX, float scaleY)
+        internal void DrawPreparedRun(PreparedTextRun run, float x, float baseline, float scaleX, float scaleY, int layer = -1)
         {
-            if (!ClippingRectangle.IsEmpty()) run.Draw(this, x, baseline, PickColor(), scaleX, scaleY);
+            if (ClippingRectangle.IsEmpty()) return;
+            if (layer < 0) run.Draw(this, x, baseline, PickColor(), scaleX, scaleY);
+            else run.DrawLayer(this, x, baseline, PickColor(), layer, scaleX, scaleY);
         }
 
         private bool DrawLineClipHelper(ref double startX, ref double startY, ref double endX, ref double endY)

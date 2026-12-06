@@ -8,6 +8,9 @@ on:
       - 'tests/WindEngine.Tests/**'
       - 'assets/**'
       - 'tools/VerifyFontDependencies.cs'
+      - 'tools/CompileTextProperties.cs'
+      - 'tools/WindEngine.Pack/FontCompiler.cs'
+      - 'Directory.Build.*'
       - '.github/workflows/managed-fonts.yml'
   pull_request:
     paths: *font-paths

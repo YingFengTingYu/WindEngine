@@ -13,10 +13,9 @@ public sealed class TextHitMap
     public IReadOnlyList<TextCell> Cells { get; }
     private readonly float emptyX;
     internal TextCell? LineBreak { get; }
-    private readonly (TextCaret Caret, float X)[] controlStops;
-    private readonly Dictionary<TextCaret, int> controlIndices;
+    private volatile VisualCaretStops visualStops;
     internal IReadOnlyList<TextCell> InvisibleCells { get; }
-    internal bool HasControlStops => controlStops != null;
+    internal bool HasControlStops => InvisibleCells != null;
     /// <summary>Builds a run map from source grapheme ranges and their visual edges.</summary>
     public TextHitMap(IEnumerable<TextCell> cells) : this(cells, 0) { }
 
@@ -26,31 +25,53 @@ public sealed class TextHitMap
         Cells = Array.AsReadOnly(cells.OrderBy(c => c.Left).ToArray());
         this.emptyX = emptyX;
         LineBreak = lineBreak;
-        controls ??= FindInvisibleCells(source.AsSpan(), Cells, rightToLeft);
-        InvisibleCells = controls;
-        if (controls == null) return;
-        // Source graphemes without an advance still have two insertion edges.
-        var edges = new List<(TextCaret Caret, float X)>();
-        foreach (var cell in controls.Concat(Cells).OrderBy(c => c.Left).ThenBy(c => c.Right))
+        InvisibleCells = controls ?? FindInvisibleCells(source.AsSpan(), Cells, rightToLeft);
+    }
+
+    private sealed record VisualCaretStops((TextCaret Caret, float X)[] Edges, Dictionary<TextCaret, int> Indices)
+    {
+        internal bool TryIndex(TextCaret caret, out int index) => Indices.TryGetValue(caret, out index) ||
+            Indices.TryGetValue(OppositeAffinity(caret), out index);
+    }
+
+    private VisualCaretStops GetVisualStops()
+    {
+        if (visualStops is { } cached) return cached;
+        IEnumerable<TextCell> cells = HasControlStops ? InvisibleCells.Concat(Cells).OrderBy(c => c.Left).ThenBy(c => c.Right) : Cells;
+        var edges = new List<(TextCaret Caret, float X)>(2 * (Cells.Count + (InvisibleCells?.Count ?? 0)));
+        float previousRight = float.NegativeInfinity;
+        bool ordered = true;
+        foreach (var cell in cells)
         {
+            // The synthetic ellipsis maps to a source caret but creates no insertion stop.
             if (cell.Start == cell.End) continue;
             edges.Add((Edge(cell, false), cell.Left));
             edges.Add((Edge(cell, true), cell.Right));
+            ordered &= cell.Left >= previousRight && cell.Right >= cell.Left;
+            previousRight = cell.Right;
         }
-        // Tracking can make adjacent cells overlap, so order the insertion edges individually.
+        // Gaps expose both affinities, and overlaps can interleave edges of different cells.
         var stops = new List<(TextCaret Caret, float X)>(edges.Count);
-        controlIndices = [];
-        foreach (var (caret, x) in edges.OrderBy(edge => edge.X)) Add(caret, x);
-        controlStops = stops.ToArray();
-
-        void Add(TextCaret caret, float x)
+        var indices = new Dictionary<TextCaret, int>(edges.Count);
+        IEnumerable<(TextCaret Caret, float X)> orderedEdges = ordered ? edges : edges.OrderBy(edge => edge.X);
+        foreach (var (caret, x) in orderedEdges)
         {
-            if (controlIndices.ContainsKey(caret)) return;
-            if (stops.Count == 0 || stops[^1].Caret.Offset != caret.Offset || stops[^1].X != x)
-                stops.Add((caret, x));
-            controlIndices.Add(caret, stops.Count - 1);
+            if (indices.ContainsKey(caret)) continue;
+            if (indices.TryGetValue(OppositeAffinity(caret), out int existing) && stops[existing].X == x)
+            {
+                indices.Add(caret, existing);
+                continue;
+            }
+            indices.Add(caret, stops.Count);
+            stops.Add((caret, x));
         }
+        return visualStops = new(stops.ToArray(), indices);
     }
+
+    private static TextCaret OppositeAffinity(TextCaret caret) => caret with
+    {
+        Affinity = caret.Affinity == TextAffinity.Downstream ? TextAffinity.Upstream : TextAffinity.Downstream
+    };
 
     internal static List<TextCell> FindInvisibleCells(ReadOnlySpan<char> text, IReadOnlyList<TextCell> cells, bool rtl, float emptyX = 0)
     {
@@ -95,12 +116,15 @@ public sealed class TextHitMap
         if (caretStops != null) return;
         var stops = new Dictionary<int, (float X, int Position)>();
         if (HasControlStops)
-            for (int i = 0; i < controlStops.Length; i++)
+        {
+            var visual = GetVisualStops();
+            for (int i = 0; i < visual.Edges.Length; i++)
             {
-                var (caret, x) = controlStops[i];
-                if (TryControlIndex(new(caret.Offset), out int primary) && primary == i)
+                var (caret, x) = visual.Edges[i];
+                if (visual.TryIndex(new(caret.Offset), out int primary) && primary == i)
                     stops.TryAdd(caret.Offset, (x, 0));
             }
+        }
         foreach (var cell in Cells)
             if (cell.Start < cell.End) stops.TryAdd(cell.Start, (LeadingX(cell), 0));
         foreach (var cell in Cells)
@@ -115,7 +139,11 @@ public sealed class TextHitMap
     }
     public float CaretX(int offset)
     {
-        if (HasControlStops && TryControlIndex(new(offset), out int index)) return controlStops[index].X;
+        if (HasControlStops)
+        {
+            var visual = GetVisualStops();
+            if (visual.TryIndex(new(offset), out int index)) return visual.Edges[index].X;
+        }
         EnsureStops();
         if (caretStops.TryGetValue(offset, out var stop)) return stop.X;
         // Hidden controls have no ink. Anchor an interior offset at its logical neighbour.
@@ -153,10 +181,8 @@ public sealed class TextHitMap
 
     public float CaretX(TextCaret caret)
     {
-        if (HasControlStops && TryControlIndex(caret, out int index)) return controlStops[index].X;
-        if (caret.Affinity == TextAffinity.Upstream)
-            foreach (var cell in Cells)
-                if (cell.Start < cell.End && cell.End == caret.Offset) return TrailingX(cell);
+        var visual = GetVisualStops();
+        if (visual.TryIndex(caret, out int index)) return visual.Edges[index].X;
         return CaretX(caret.Offset);
     }
 
@@ -166,6 +192,7 @@ public sealed class TextHitMap
         if (LineBreak is { } separator && x >= separator.Left && x < separator.Right)
             return new(separator.Start, TextAffinity.Upstream);
         // Beyond the visible cells, use the same directional stops as keyboard navigation.
+        var controlStops = HasControlStops ? GetVisualStops().Edges : null;
         if (controlStops is { Length: > 0 } && x < controlStops[0].X && (Cells.Count == 0 || x < Cells[0].Left))
             return controlStops[0].Caret;
         if (Cells.Count > 0 && x < Cells[0].Left) return Edge(Cells[0], false);
@@ -196,28 +223,27 @@ public sealed class TextHitMap
 
     public TextCaret MoveCaret(TextCaret caret, int direction)
     {
-        if (HasControlStops && TryControlIndex(caret, out int index))
+        if (direction == 0) return caret;
+        var visual = GetVisualStops();
+        var edges = visual.Edges;
+        if (visual.TryIndex(caret, out int index))
         {
-            int next = Math.Clamp(index + Math.Sign(direction), 0, controlStops.Length - 1);
-            return next == index ? caret : controlStops[next].Caret;
+            int next = Math.Clamp(index + Math.Sign(direction), 0, edges.Length - 1);
+            return next == index ? caret : edges[next].Caret;
         }
-        float x = CaretX(caret);
+        float x = CaretX(caret.Offset);
         if (direction > 0)
         {
-            foreach (var cell in Cells)
-                if (cell.Start < cell.End && cell.Right > x) return Edge(cell, true);
+            foreach (var edge in edges)
+                if (edge.X > x) return edge.Caret;
         }
-        else if (direction < 0)
+        else
         {
-            for (int i = Cells.Count - 1; i >= 0; i--)
-                if (Cells[i].Start < Cells[i].End && Cells[i].Left < x) return Edge(Cells[i], false);
+            for (int i = edges.Length - 1; i >= 0; i--)
+                if (edges[i].X < x) return edges[i].Caret;
         }
         return caret;
     }
-
-    private bool TryControlIndex(TextCaret caret, out int index) =>
-        controlIndices.TryGetValue(caret, out index) || controlIndices.TryGetValue(new(caret.Offset,
-            caret.Affinity == TextAffinity.Downstream ? TextAffinity.Upstream : TextAffinity.Downstream), out index);
 
     public int Move(int offset, int direction)
     {

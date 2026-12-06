@@ -28,6 +28,44 @@ internal static class UiEditingTests
         Check(group.SelectedIndex == 0, "A removed option cannot mutate the group.");
     }
 
+    internal static void NavigateTrackingEdges()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
+        using var data = new StbFontData(app.Render);
+        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        const string text = "甲乙丙";
+        foreach (int spacing in new[] { 12, -8 })
+        {
+            using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Editor tracking", Spacing = spacing }, data, _ => face);
+            var map = font.GetTextHitMap(text);
+            var left = new TextCaret(1, spacing > 0 ? TextAffinity.Upstream : TextAffinity.Downstream);
+            var right = new TextCaret(1, spacing > 0 ? TextAffinity.Downstream : TextAffinity.Upstream);
+            var field = new UiTextInputNode { Font = font, Padding = UiThickness.Zero, Text = text };
+            var root = new UiRoot(field);
+            root.InputRouter.SetFocus(field);
+            foreach (bool multiline in new[] { false, true })
+            {
+                field.Multiline = multiline;
+                field.Arrange(new(0, 0, 200, 60));
+                var point = new UiPoint(map.CaretX(right), 6);
+                root.InputRouter.HandlePointer(new(UiPointerKind.Mouse, 0, point, point, UiPointerButton.Primary, UiPointerPhase.Down, 0, true));
+                root.InputRouter.HandlePointer(new(UiPointerKind.Mouse, 0, point, point, UiPointerButton.Primary, UiPointerPhase.Up, 0, false));
+                Check(field.Caret == right && field.GetTextInputState().CaretRectangle.X == map.CaretX(right),
+                    "The pointer can place the editor caret at the right edge of the tracking adjustment.");
+                root.KeyDown(KeyCode.Left);
+                Check(field.Caret == left && field.GetTextInputState().CaretRectangle.X == map.CaretX(left),
+                    "Left must reach the other visual side of the same source boundary.");
+                root.KeyDown(KeyCode.Right);
+                Check(field.Caret == right && field.GetTextInputState().CaretRectangle.X == map.CaretX(right),
+                    "Right must return to the exact side placed by the pointer.");
+            }
+            root.InputRouter.SetFocus(null);
+        }
+    }
+
     internal static void UnicodeWordSelection()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

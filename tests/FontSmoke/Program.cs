@@ -130,6 +130,7 @@ try
     UiEditingTests.WrapMultilinePlaceholder();
     UiEditingTests.NavigateAfterReflow();
     UiEditingTests.NavigateAtVerticalLimits();
+    UiEditingTests.NavigateTrackingEdges();
     UiEditingTests.ReconcileNativeSelectionGeometry();
     UiEditingTests.NavigateLineEdges();
     UiEditingTests.NavigateMaskedText();

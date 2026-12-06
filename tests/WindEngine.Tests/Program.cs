@@ -151,6 +151,7 @@ Run("Stationary editor drags outside the viewport continue scrolling and selecti
 Run("Multiline placeholders paint wrapped rows while preserving the empty caret", UiEditingTests.WrapMultilinePlaceholder);
 Run("Vertical navigation takes its preferred column from the reflowed layout", UiEditingTests.NavigateAfterReflow);
 Run("Vertical limits preserve the exact caret among coincident invisible stops", UiEditingTests.NavigateAtVerticalLimits);
+Run("Pointer and keyboard preserve both visual sides of a tracking boundary", UiEditingTests.NavigateTrackingEdges);
 Run("Native selection updates preserve soft-wrap affinity and refresh the preferred column", UiEditingTests.ReconcileNativeSelectionGeometry);
 Run("Home and End visit the displayed line edges and preserve the shift anchor", UiEditingTests.NavigateLineEdges);
 Run("Masked text navigation follows visual wraps and RTL caret stops", UiEditingTests.NavigateMaskedText);

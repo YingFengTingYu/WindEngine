@@ -753,6 +753,8 @@ internal static class TextLayoutTests
                 gaps++;
                 var leftEdge = left.RightToLeft ? new TextCaret(left.Start) : new TextCaret(left.End, TextAffinity.Upstream);
                 var rightEdge = right.RightToLeft ? new TextCaret(right.End, TextAffinity.Upstream) : new TextCaret(right.Start);
+                if (!Visits(leftEdge, rightEdge, 1) || !Visits(rightEdge, leftEdge, -1))
+                    throw new Exception($"Visual movement must visit both edges of the tracking gap at {left.Right} and {right.Left}.");
                 foreach (var (sample, expected, coordinate) in new[]
                 {
                     (left.Right, leftEdge, left.Right), (left.Right + gap / 4, leftEdge, left.Right),
@@ -765,6 +767,20 @@ internal static class TextLayoutTests
                 }
             }
             if (gaps == 0) throw new Exception("Expected positive spacing between shaped cells.");
+
+            bool Visits(TextCaret from, TextCaret to, int direction)
+            {
+                int limit = map.HasControlStops ? 2 * (map.Cells.Count + map.InvisibleCells.Count) : 1;
+                for (int i = 0; i < limit; i++)
+                {
+                    var next = map.MoveCaret(from, direction);
+                    float difference = position(next) - position(to);
+                    if (next == to || (map.HasControlStops && next.Offset == to.Offset && Math.Abs(difference) <= .001f)) return true;
+                    if (next == from || difference * direction > .001f) return false;
+                    from = next;
+                }
+                return false;
+            }
         }
     }
 
@@ -777,14 +793,15 @@ internal static class TextLayoutTests
         using var data = new StbFontData(app.Render);
         var face = data.LoadResidentFace(asset.Value.Bytes, 2);
         using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Overlap test", Spacing = -8 }, data, _ => face);
-        foreach (string text in new[] { "甲\u200e乙丙", "\u202e甲乙丙\u202c" })
+        foreach (string text in new[] { "甲乙丙", "甲\u200e乙丙", "\u202e甲乙丙\u202c" })
             CheckOrder(font.LayoutText(text).Lines.Single().HitMap);
+        CheckOrder(font.LayoutVerticalText("ABC").Layers[0].Lines.Single().Map);
         CheckOrder(font.LayoutVerticalText("\u202eABC\u202c").Layers[0].Lines.Single().Map);
 
         static void CheckOrder(TextHitMap map)
         {
-            if (!map.HasControlStops || !map.Cells.Zip(map.Cells.Skip(1)).Any(pair => pair.First.Right > pair.Second.Left))
-                throw new Exception("Expected an invisible control and overlapping glyph cells.");
+            if (!map.Cells.Zip(map.Cells.Skip(1)).Any(pair => pair.First.Right > pair.Second.Left))
+                throw new Exception("Expected overlapping glyph cells.");
 
             var visited = new List<TextCaret> { map.HitTestCaret(float.NegativeInfinity) };
             for (int i = 0; i < 16; i++)
@@ -797,8 +814,10 @@ internal static class TextLayoutTests
                 visited.Add(next);
             }
 
-            if (visited.Count < 4 || !map.InvisibleCells.Any(control => visited.Any(c => c.Offset == control.Start || c.Offset == control.End)))
-                throw new Exception("The overlapping text must keep the original control boundaries reachable.");
+            var positions = visited.Select(map.CaretX).ToHashSet();
+            if (map.Cells.Any(cell => !positions.Contains(cell.Left) || !positions.Contains(cell.Right)) ||
+                map.InvisibleCells?.Any(control => !visited.Any(c => c.Offset == control.Start) || !visited.Any(c => c.Offset == control.End)) == true)
+                throw new Exception("Every visual insertion edge in the overlapping text must remain reachable.");
             var caret = visited[^1];
             for (int i = visited.Count - 2; i >= 0; i--)
             {

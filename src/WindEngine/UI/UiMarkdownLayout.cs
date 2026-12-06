@@ -8,7 +8,7 @@ internal sealed class UiMarkdownLayout
 {
     internal sealed record Run(string Text, Font Font, float Scale, Face Face, int Link, Image Image, UiRect Bounds, int Start, int Length)
     {
-        internal string ShapedText { get; init; }
+        internal string ShapedText => Prepared?.Text;
         internal float ShapedOffset { get; init; }
         internal bool ClipLeft { get; init; }
         internal bool ClipRight { get; init; }
@@ -215,7 +215,7 @@ internal sealed class UiMarkdownLayout
                         new(x + partLeft, y + ascent - baseline, partWidth, h), span.Start + at - formats[styleIndex].TextOffset,
                         f.Image == null ? stop - at : Normalize(span.Text).Length)
                     {
-                        RightToLeft = run.RightToLeft, Prepared = prepared, ShapedText = value, ShapedOffset = partLeft, ShapedMap = partMap,
+                        RightToLeft = run.RightToLeft, Prepared = prepared, ShapedOffset = partLeft, ShapedMap = partMap,
                         ClipLeft = visual > 0, ClipRight = visual + 1 < parts.Count
                     });
                 }

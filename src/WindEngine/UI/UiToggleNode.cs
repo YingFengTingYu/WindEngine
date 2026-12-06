@@ -12,6 +12,7 @@ namespace WindEngine.UI
         private Color disabledColor = new(52, 58, 64, 180);
         private Color fillColor = new(42, 54, 66, 230);
         private Font font;
+        private readonly TextRunCache textRun = new();
         private Color focusColor = new(255, 236, 120, 255);
         private Color hoverColor = new(66, 88, 110, 240);
         private UiThickness padding = new(6f, 4f);
@@ -345,8 +346,8 @@ namespace WindEngine.UI
             if (Font != null && !string.IsNullOrEmpty(Text))
             {
                 float textX = Padding.Left + BoxSize + Spacing;
-                float textY = ((Bounds.Height + Font.GetAscent()) * 0.5f) - 2f;
-                DrawText(g, Font, Text, TextColor, new UiPoint(textX, textY));
+                float textY = ((Bounds.Height + Font.LayoutAscent) * 0.5f) - 2f;
+                DrawText(g, textRun.Get(Font, Text), TextColor, new UiPoint(textX, textY));
             }
         }
 
@@ -395,8 +396,8 @@ namespace WindEngine.UI
             float height = Padding.Vertical + BoxSize;
             if (Font != null && !string.IsNullOrEmpty(Text))
             {
-                width += Spacing + Font.StringWidth(Text);
-                height = Math.Max(height, Padding.Vertical + Font.GetHeight());
+                width += Spacing + textRun.Get(Font, Text).Width;
+                height = Math.Max(height, Padding.Vertical + Font.LayoutHeight);
             }
 
             return new UiSize(width, height);

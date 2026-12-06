@@ -6,6 +6,7 @@ public enum TextTrimming { None, Ellipsis }
 public readonly record struct TextFragment(string Text, float X)
 {
     public bool? RightToLeft { get; init; }
+    internal int SourceOffset { get; init; }
     internal PreparedTextRun Prepared { get; init; }
 }
 public sealed record TextLayoutLine(int Start, int Length, string Text, float Width, float Top, float Baseline, IReadOnlyList<TextFragment> Fragments)
@@ -205,34 +206,29 @@ internal static class TextLineBreaker
                 foreach (int offset in UnicodeBreaks.Starts(value))
                     if (offset > 0 && !IsBreakableSpace(value, offset) && allowed[offset]) gaps.Add(range.Start + offset);
             }
-            var fragments = new List<TextFragment>();
-            var runs = context.Line(lineStart, lineStart + value.Length, gaps, truncated ? -1 : range.HyphenAt);
-            float advance = 0;
-            foreach (var run in runs)
-            {
-                string slice = value[(run.Start - lineStart)..(run.End - lineStart)];
-                if (fragments.Count > 0) advance += font.RunSpacing;
-                var prepared = font.PrepareRun(slice, run.RightToLeft, advance);
-                fragments.Add(new(slice, advance) { RightToLeft = run.RightToLeft, Prepared = prepared });
-                advance += prepared.Width;
-            }
+            var (fragments, advance) = context.PrepareLine(font, lineStart, lineStart + value.Length, gaps, truncated ? -1 : range.HyphenAt);
             used = advance;
             float room = float.IsFinite(width) ? Math.Max(0, width - used) : 0;
             float shift = alignment switch { TextAlignment.Center => room / 2, TextAlignment.Right => room, _ => 0 };
             var cells = new List<TextCell>();
-            for (int i = 0; i < runs.Length; i++)
+            for (int i = 0; i < fragments.Length; i++)
             {
                 fragments[i] = fragments[i] with { X = fragments[i].X + shift };
                 var fragment = fragments[i];
-                int offset = runs[i].Start - lineStart;
+                int offset = fragment.SourceOffset - lineStart;
                 foreach (var cell in fragment.Prepared.HitMap.Cells)
                     cells.Add(cell with { Start = Math.Min(length, offset + cell.Start), End = Math.Min(length, offset + cell.End),
                         Left = fragment.X + cell.Left, Right = fragment.X + cell.Right });
-                if (gaps.Contains(runs[i].RightToLeft == true ? runs[i].Start : runs[i].End))
-                    shift += room / gaps.Count;
+                if (gaps.Contains(fragment.RightToLeft == true ? fragment.SourceOffset : fragment.SourceOffset + fragment.Text.Length))
+                {
+                    float extra = room / gaps.Count;
+                    if (fragment.Prepared.HitMap.Cells.Count > 0)
+                        cells[^1] = cells[^1] with { Right = cells[^1].Right + extra };
+                    shift += extra;
+                }
             }
             if (gaps.Count > 0) used += room;
-            if (fragments.Count == 0) fragments.Add(new(string.Empty, shift));
+            if (fragments.Length == 0) fragments = [new(string.Empty, shift)];
             float top = lines.Count * lineSpacing;
             lines.Add(new(range.Start, length, value, used, top, top + font.LayoutAscent, fragments)
             {

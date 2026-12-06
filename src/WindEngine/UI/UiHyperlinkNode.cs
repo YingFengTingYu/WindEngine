@@ -6,6 +6,7 @@ namespace WindEngine.UI
     {
         private Color disabledColor = new(140, 140, 140, 180);
         private Font font;
+        private readonly TextRunCache textRun = new();
         private Color focusColor = new(255, 236, 120, 255);
         private UiHorizontalAlignment horizontalAlignment = UiHorizontalAlignment.Center;
         private Color hoverTextColor = new(255, 244, 142, 255);
@@ -228,14 +229,14 @@ namespace WindEngine.UI
             }
 
             Color color = GetDrawColor();
-            float textWidth = Font.StringWidth(Text);
+            float textWidth = textRun.Get(Font, Text).Width;
             float x = GetHorizontalOffset(textWidth);
-            float baselineY = ((Bounds.Height + Font.GetAscent()) * 0.5f) - 1f;
+            float baselineY = ((Bounds.Height + Font.LayoutAscent) * 0.5f) - 1f;
             Graphics clippedGraphics = Graphics.GetNew(g);
             try
             {
                 clippedGraphics.ClipRect(GetAbsoluteBounds().ToRect());
-                DrawText(clippedGraphics, Font, Text, color, new UiPoint(x, baselineY));
+                DrawText(clippedGraphics, textRun.Get(Font, Text), color, new UiPoint(x, baselineY));
                 if (UnderlineSize > 0)
                 {
                     UiRect underline = LocalToAbsolute(new UiRect(x, baselineY + UnderlineOffset, textWidth, UnderlineSize));
@@ -276,7 +277,7 @@ namespace WindEngine.UI
                 return UiSize.Zero;
             }
 
-            return new UiSize(Font.StringWidth(Text) + 4f, Font.GetHeight() + UnderlineOffset + UnderlineSize + 2f);
+            return new UiSize(textRun.Get(Font, Text).Width + 4f, Font.LayoutHeight + UnderlineOffset + UnderlineSize + 2f);
         }
 
         private static float ClampSize(float size, float? minimum, float? maximum)

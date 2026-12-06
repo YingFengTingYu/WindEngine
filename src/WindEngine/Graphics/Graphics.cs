@@ -1033,15 +1033,11 @@ namespace WindEngine
             Color reset = oldColor == -1 ? original : new Color(oldColor, original.Alpha);
             var tagged = ReadColoredText(source, -1, reset);
             Font font = GetFont();
-            int measured = font.StringWidth(tagged.Text);
+            var layout = font.LayoutText(tagged.Text, wrap: false);
+            int measured = (int)Math.Ceiling(layout.Width);
             if (!drawString) return measured;
             x += justification switch { 0 => (width - measured) / 2, 1 => width - measured, _ => 0 };
-            var paragraph = new BidiText(tagged.Text);
-            foreach (var row in TextLineBreaker.Lines(tagged.Text, float.PositiveInfinity, (_, _, _) => 0, wrap: false))
-            {
-                DrawColoredLine(tagged, paragraph, row.Start, row.End, x, y);
-                y += font.GetLineSpacing();
-            }
+            foreach (var row in layout.Lines) DrawColoredLine(tagged, row.Fragments, x, y + row.Top);
             SetColor(tagged.Colors[^1].Color);
             return measured;
         }
@@ -1087,27 +1083,28 @@ namespace WindEngine
             return new(text, colors.ToArray(), colors.Select(c => c.Offset).ToArray(), limit);
         }
 
-        private void DrawColoredLine(ColoredText tagged, BidiText paragraph, int from, int to, float x, float y, int hyphenAt = -1)
+        private void DrawColoredLine(ColoredText tagged, IReadOnlyList<TextFragment> fragments, float x, float y)
         {
-            float origin = x;
-            foreach (var run in paragraph.Line(from, to, hyphenAt: hyphenAt))
+            foreach (var fragment in fragments)
             {
-                string value = TextLineBreaker.DisplaySlice(tagged.Text, run.Start, run.End, hyphenAt);
-                var prepared = Font.PrepareRun(value, run.RightToLeft, x - origin);
-                int colorIndex = Array.BinarySearch(tagged.Offsets, run.Start);
+                if (fragment.Text.Length == 0) continue;
+                int from = fragment.SourceOffset, to = from + fragment.Text.Length;
+                float left = x + fragment.X;
+                int colorIndex = Array.BinarySearch(tagged.Offsets, from);
                 if (colorIndex < 0) colorIndex = ~colorIndex - 1;
-                for (int start = run.Start; start < run.End;)
+                for (int start = from; start < to;)
                 {
                     while (colorIndex + 1 < tagged.Colors.Length && tagged.Offsets[colorIndex + 1] <= start) colorIndex++;
-                    int stop = colorIndex + 1 < tagged.Colors.Length ? Math.Min(run.End, tagged.Offsets[colorIndex + 1]) : run.End;
+                    int stop = colorIndex + 1 < tagged.Colors.Length ? Math.Min(to, tagged.Offsets[colorIndex + 1]) : to;
                     SetColor(tagged.Colors[colorIndex].Color);
                     if (Font is TrueTypeFont shaped)
-                        shaped.DrawRunRange(this, x, y, prepared, PickColor(), start - run.Start, stop - run.Start);
+                        shaped.DrawRunRange(this, left, y, fragment.Prepared, PickColor(), start - from, stop - from);
+                    else if (start == from && stop == to)
+                        fragment.Prepared.Draw(this, left, y, PickColor());
                     else
-                        DrawStringF(value[(start - run.Start)..(stop - run.Start)], x + Font.MeasureRange(value, 0, start - run.Start), y);
+                        DrawStringF(fragment.Text[(start - from)..(stop - from)], left + fragment.Prepared.HitMap.CaretX(start - from), y);
                     start = stop;
                 }
-                x += prepared.Width + Font.RunSpacing;
             }
         }
 
@@ -1170,7 +1167,7 @@ namespace WindEngine
             string text = tagged.Text;
             int visibleLimit = tagged.VisibleLimit;
             int indent = hasLastWidth ? lastWidth : 0;
-            int spacing = lineSpacing == -1 ? font.GetLineSpacing() : lineSpacing;
+            float spacing = lineSpacing == -1 ? font.LayoutLineSpacing : lineSpacing;
             int rows = 0, widest = 0, tail = 0;
             var paragraph = new BidiText(text);
             float Measure(int from, int to, int hyphenAt) => paragraph.Measure(font, from, to, hyphenAt);
@@ -1180,11 +1177,12 @@ namespace WindEngine
                 {
                     if (text.Length == 0 || (row.Start >= visibleLimit && row.Start < text.Length)) break;
                     int end = Math.Min(row.End, visibleLimit);
-                    int used = (int)Math.Ceiling(Measure(row.Start, end, row.HyphenAt));
+                    var prepared = paragraph.PrepareLine(font, row.Start, end, hyphenAt: row.HyphenAt);
+                    int used = (int)Math.Ceiling(prepared.Width);
                     int room = rect.Width - indent - used;
                     float x = rect.X + indent + (justification == 1 ? room : justification == 0 ? room / 2 : 0);
-                    float y = rect.Y + font.GetAscent() - font.GetAscentPadding() + rows * spacing;
-                    if (drawString) DrawColoredLine(tagged, paragraph, row.Start, end, x, y, row.HyphenAt);
+                    float y = rect.Y + font.LayoutAscent - font.GetAscentPadding() + rows * spacing;
+                    if (drawString) DrawColoredLine(tagged, prepared.Fragments, x, y);
                     tail = indent + used;
                     widest = Math.Max(widest, tail);
                     rows++;
@@ -1196,7 +1194,7 @@ namespace WindEngine
             if (hasMaxWidth) maxWidth = widest;
             if (hasLastWidth) lastWidth = tail;
             if (hasLineCount) lineCount = Math.Max(0, rows - 1);
-            return rows == 0 ? 0 : font.GetHeight() - font.GetAscentPadding() + (rows - 1) * spacing;
+            return rows == 0 ? 0 : (int)Math.Ceiling(font.LayoutHeight - font.GetAscentPadding() + (rows - 1) * spacing);
         }
 
         public int DrawStringColor(string line, int x, int y, int oldColor = -1)

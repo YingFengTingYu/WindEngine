@@ -5,6 +5,7 @@ namespace WindEngine.UI
     public class UiTextNode : UiNode
     {
         private Font font;
+        private readonly TextRunCache textRun = new();
         private UiHorizontalAlignment horizontalAlignment = UiHorizontalAlignment.Left;
         private string text = string.Empty;
         private Color textColor = Color.White;
@@ -95,15 +96,15 @@ namespace WindEngine.UI
             float textX = 0f;
             if (HorizontalAlignment == UiHorizontalAlignment.Center)
             {
-                textX = (Bounds.Width - Font.StringWidth(Text)) * 0.5f;
+                textX = (Bounds.Width - textRun.Get(Font, Text).Width) * 0.5f;
             }
             else if (HorizontalAlignment == UiHorizontalAlignment.Right)
             {
-                textX = Bounds.Width - Font.StringWidth(Text);
+                textX = Bounds.Width - textRun.Get(Font, Text).Width;
             }
 
-            float textY = ((Bounds.Height + Font.GetAscent()) * 0.5f) - 2f;
-            DrawText(g, Font, Text, TextColor, new UiPoint(textX, textY));
+            float textY = ((Bounds.Height + Font.LayoutAscent) * 0.5f) - 2f;
+            DrawText(g, textRun.Get(Font, Text), TextColor, new UiPoint(textX, textY));
         }
     }
 }

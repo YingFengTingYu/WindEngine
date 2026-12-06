@@ -43,7 +43,7 @@ namespace WindEngine.UI
         internal string GetKeyboardLabel(GamepadGlyph glyph) => this.keyboardLabels[glyph];
         internal int GetGlyphWidth(GamepadGlyph glyph, Font keyFont, int size, bool keyboard) => keyboard && keyFont != null ? GetKeyboardGlyphWidth(glyph, keyFont, size) + 3 : size;
         private int GetKeyboardGlyphWidth(GamepadGlyph glyph, Font font, int size) => GetKeycapWidth(GetKeyboardLabel(glyph), font, size);
-        internal int GetKeycapWidth(string label, Font font, int size) => Math.Max(size, font.StringWidth(label) + 12);
+        internal int GetKeycapWidth(string label, Font font, int size) => Math.Max(size, (int)Math.Ceiling(keycap.Get(font, label).Width) + 12);
         private void DrawKeyboardGlyph(Graphics g, GamepadGlyph glyph, int x, int y, int size)
         {
             DrawKeycap(g, GetKeyboardLabel(glyph), x, y, size);
@@ -67,7 +67,8 @@ namespace WindEngine.UI
             key.FillRect(x + 2, y + 1, width - 4, size - 6);
             key.SetFont(font);
             key.SetColor(new Color(35, 40, 43));
-            key.DrawString(label, x + (width - font.StringWidth(label)) / 2, y + (size - font.GetHeight()) / 2 + font.GetAscent() - 2);
+            var run = keycap.Get(font, label);
+            key.DrawPreparedRun(run, x + (width - run.Width) / 2, y + (size - font.LayoutHeight) / 2 + font.LayoutAscent - 2, 1, 1);
             key.PrepareForReuse();
         }
     }

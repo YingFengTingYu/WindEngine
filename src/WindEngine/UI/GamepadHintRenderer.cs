@@ -38,6 +38,7 @@ namespace WindEngine.UI
     {
         internal const int IconSize = 26;
         private readonly UiServices services;
+        private readonly TextRunCache hintText = new(), keycap = new();
         internal GamepadHintRenderer(UiServices services) => this.services = services;
         internal Image GetButtons(InputGamePadType type) => this.services.GamepadButtons(type);
         internal void DrawGlyph(Graphics g, InputGamePadType type, GamepadGlyph glyph, int x, int y, int size = IconSize, bool keyboard = false)
@@ -62,7 +63,7 @@ namespace WindEngine.UI
 
         private int GetWidth(GamepadHint hint, Font font, int iconSize = IconSize, bool keyboard = false)
         {
-            return GetHintGlyphsWidth(hint, this.services.HintFont, iconSize, keyboard) + (hint.TextKey == null ? 0 : 4 + font.StringWidth(this.services.Localization.Translate(hint.TextKey)));
+            return GetHintGlyphsWidth(hint, this.services.HintFont, iconSize, keyboard) + (hint.TextKey == null ? 0 : 4 + (int)Math.Ceiling(hintText.Get(font, this.services.Localization.Translate(hint.TextKey)).Width));
         }
 
         internal int GetHintGlyphsWidth(GamepadHint hint, Font keyFont, int iconSize = IconSize, bool keyboard = false)
@@ -86,12 +87,13 @@ namespace WindEngine.UI
             }
 
             string text = this.services.Localization.Translate(hint.TextKey);
-            int baseline = y + (iconSize - font.GetHeight()) / 2 + font.GetAscent();
+            var run = hintText.Get(font, text);
+            float baseline = y + (iconSize - font.LayoutHeight) / 2 + font.LayoutAscent;
             g.SetFont(font);
             g.SetColor(Color.Black);
-            g.DrawString(text, x + 5, baseline + 1);
+            g.DrawPreparedRun(run, x + 5, baseline + 1, 1, 1);
             g.SetColor(Color.White);
-            g.DrawString(text, x + 4, baseline);
+            g.DrawPreparedRun(run, x + 4, baseline, 1, 1);
             void DrawSource(GamepadHintSource source)
             {
                 DrawGlyph(g, source.Type, hint.Glyph, x, y, iconSize, source.Keyboard);

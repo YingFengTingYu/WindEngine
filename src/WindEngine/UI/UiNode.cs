@@ -736,7 +736,10 @@ namespace WindEngine.UI
             => DrawText(g, font, text, color, localBaseline, horizontalScale, 1f);
 
         protected void DrawText(Graphics g, Font font, string text, Color color, UiPoint localBaseline, float horizontalScale, float verticalScale, bool? rightToLeft = null)
-            => DrawText(g, font.PrepareRun(text, rightToLeft, 0), color, localBaseline, horizontalScale, verticalScale);
+        {
+            if (font != null && !string.IsNullOrEmpty(text))
+                DrawText(g, font.PrepareRun(text, rightToLeft, 0), color, localBaseline, horizontalScale, verticalScale);
+        }
 
         private protected void DrawText(Graphics g, PreparedTextRun run, Color color, UiPoint localBaseline, float horizontalScale = 1, float verticalScale = 1)
         {

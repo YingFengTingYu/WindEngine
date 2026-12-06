@@ -151,6 +151,28 @@ internal static class TextLayoutTests
         var shortLine = font.LayoutText("ABCDEF", font.MeasureTextWidth("AB…"), false, 1, trimming: TextTrimming.Ellipsis);
         Check(shortLine.HitTestCaret(999, 0).Offset == 2 && !shortLine.Selection(2, 6).Any(),
             "The synthetic ellipsis must not introduce an editable source character.");
+        // Exercise combinations as well as the fixed reproductions above.
+        var random = new Random(24017);
+        string[] pieces = ["AV", "甲", "אב", "لَا", "e\u0301", "\U00020000\u0301", "👩‍💻", "\t", "\u2066\u2069", "\n"];
+        for (int sample = 0; sample < 32; sample++)
+        {
+            string mixedText = string.Concat(Enumerable.Range(0, 6).Select(_ => pieces[random.Next(pieces.Length)]));
+            scaled.ScaleX = scaled.ScaleY = sample % 2 == 0 ? 1 : 1.5f;
+            scaled.CharacterOffsetMagic = sample % 3;
+            var block = scaled.LayoutText(mixedText, 90, true, 3, (TextAlignment)(sample % 4), TextTrimming.Ellipsis);
+            foreach (var row in block.Lines)
+            {
+                foreach (var cell in row.HitMap.Cells)
+                {
+                    var hit = block.HitTestCaret((cell.Left + cell.Right) / 2, row.Top);
+                    Check(hit.Offset >= row.Start && hit.Offset <= row.Start + row.Length && cell.Right >= cell.Left &&
+                        cell.Start >= 0 && cell.End <= row.Length && float.IsFinite(block.GetCaretPosition(hit).X),
+                        $"Invalid shared geometry for mixed sample {sample}.");
+                }
+            }
+            Check(block.Selection(0, mixedText.Length).All(box => box.Width >= 0 && box.Height > 0),
+                $"Invalid selection rectangle for mixed sample {sample}.");
+        }
         int[] DrawAlpha(string marked, bool wrapped = true, int lineWidth = 150)
         {
             g.Clear(Color.Transparent);

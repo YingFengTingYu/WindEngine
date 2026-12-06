@@ -52,17 +52,36 @@ internal sealed class BidiText
 
     internal float Measure(Font font, int start, int end, int hyphenAt = -1)
     {
-        if (levels == null) return hyphenAt < 0 ? font.MeasureRange(text, start, end)
-            : font.MeasureRun(TextLineBreaker.DisplaySlice(text, start, end, hyphenAt), null);
-        var runs = Line(start, end, hyphenAt: hyphenAt);
-        float width = 0;
+        if (levels == null && !text.AsSpan(start, end - start).Contains('\t'))
+            return hyphenAt < 0 ? font.MeasureRange(text, start, end) : font.MeasureRun(TextLineBreaker.DisplaySlice(text, start, end, hyphenAt), null);
+        return PositionRuns(font, Line(start, end, hyphenAt: hyphenAt), hyphenAt, null);
+    }
+
+    internal (TextFragment[] Fragments, float Width) PrepareLine(Font font, int start, int end, IEnumerable<int> splits = null, int hyphenAt = -1)
+    {
+        var runs = Line(start, end, splits, hyphenAt);
+        var fragments = new TextFragment[runs.Length];
+        float width = PositionRuns(font, runs, hyphenAt, fragments);
+        return (fragments, width);
+    }
+
+    private float PositionRuns(Font font, Run[] runs, int hyphenAt, TextFragment[] fragments)
+    {
+        float x = 0;
         for (int i = 0; i < runs.Length; i++)
         {
             var run = runs[i];
-            if (i > 0) width += font.RunSpacing;
-            width += font.MeasureVisualRun(TextLineBreaker.DisplaySlice(text, run.Start, run.End, hyphenAt), run.RightToLeft, width);
+            if (i > 0) x += font.RunSpacing;
+            string value = TextLineBreaker.DisplaySlice(text, run.Start, run.End, hyphenAt);
+            if (fragments == null) x += font.MeasureVisualRun(value, run.RightToLeft, x);
+            else
+            {
+                var prepared = font.PrepareRun(value, run.RightToLeft, x);
+                fragments[i] = new(value, x) { SourceOffset = run.Start, RightToLeft = run.RightToLeft, Prepared = prepared };
+                x += prepared.Width;
+            }
         }
-        return width;
+        return x;
     }
 
     internal Run[] Line(int start, int end, IEnumerable<int> splits = null, int hyphenAt = -1)

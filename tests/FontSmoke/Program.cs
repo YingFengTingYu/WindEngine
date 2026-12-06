@@ -38,6 +38,7 @@ try
     OpenTypeFixtureTests.SvgPaths();
     OpenTypeFixtureTests.SvgGradients();
     OpenTypeFixtureTests.SvgClips();
+    OpenTypeFixtureTests.SvgMasks();
     OpenTypeFixtureTests.SvgStrokes();
     OpenTypeFixtureTests.SvgDashes();
     OpenTypeFixtureTests.SvgRgb();

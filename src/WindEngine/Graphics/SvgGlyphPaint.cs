@@ -39,6 +39,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
     }
     private readonly record struct Space(Matrix ToFont, V2 Viewport, bool Clip = false);
     private sealed class Unsupported : Exception;
+    private const int WorkLimit = 8192;
     private readonly Node root;
     private readonly V2 viewport;
     private readonly float pathTolerance;
@@ -66,6 +67,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         if (node != null && selected != document)
         {
             node = Clipped(node, document, ids, ancestors, ref work, space);
+            node = Masked(node, document, ids, ancestors, ref work, space);
             if (Property(document, "opacity") is { } opacity) node = WithOpacity(node, Opacity(opacity));
         }
         if (node != null) root = Transformed(node, transform);
@@ -124,24 +126,26 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
     private Node Build(XElement element, Style inherited, Dictionary<string, XElement> ids, HashSet<XElement> ancestors, ref int work,
         Space space, bool rootElement = false)
     {
-        if (++work > 8192 || ancestors.Count >= 64 || !ancestors.Add(element)) throw new Unsupported();
+        if (++work > WorkLimit || ancestors.Count >= 64 || !ancestors.Add(element)) throw new Unsupported();
         try
         {
             string name = element.Name.LocalName;
-            if (name is "defs" or "title" or "desc" or "metadata" or "linearGradient" or "radialGradient" or "pattern" or "filter" or "mask" or "marker" ||
+            bool maskDefinition = name == "mask" && rootElement;
+            if (name is "defs" or "title" or "desc" or "metadata" or "linearGradient" or "radialGradient" or "pattern" or "filter" or "marker" ||
+                name == "mask" && !maskDefinition ||
                 name == "clipPath" && !space.Clip || name.StartsWith("animate", StringComparison.Ordinal) ||
-                Property(element, "display") == "none") return null;
-            foreach (string property in UnsupportedPaint)
-                if (!space.Clip && Property(element, property) is { } v && v != "none") throw new Unsupported();
+                !maskDefinition && Property(element, "display") == "none") return null;
+            if (!space.Clip && !maskDefinition && Property(element, "filter") is { } filter && filter != "none") throw new Unsupported();
             Style style = ReadStyle(element, inherited, space.Clip);
             var local = rootElement ? Matrix.Identity : Transform((string)element.Attribute("transform"));
-            space = space with { ToFont = local * space.ToFont };
             float N(string attribute) => Length((string)element.Attribute(attribute), attribute switch
             {
                 "y" or "y1" or "y2" or "cy" or "height" or "ry" => space.Viewport.Y, "r" => space.Viewport.Length() / MathF.Sqrt(2), _ => space.Viewport.X
             });
+            if (name == "use") local = Matrix.CreateTranslation(N("x"), N("y")) * local;
+            space = space with { ToFont = local * space.ToFont };
             Node node;
-            if (name is "g" or "svg" or "clipPath")
+            if (name is "g" or "svg" or "clipPath" or "mask")
             {
                 var children = new List<Node>();
                 foreach (var child in element.Elements())
@@ -168,8 +172,6 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
                 string reference = (string)element.Attribute("href") ?? (string)element.Attribute(XName.Get("href", "http://www.w3.org/1999/xlink"));
                 if (reference == null || !reference.StartsWith('#') || !ids.TryGetValue(reference[1..], out var target)) throw new Unsupported();
                 node = Build(target, style, ids, ancestors, ref work, space);
-                if (node == null) return null;
-                node = Transformed(node, Matrix.CreateTranslation(N("x"), N("y")));
             }
             else
             {
@@ -228,16 +230,19 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
                 if (widthOfStroke > 0 && style.Visibility is not ("hidden" or "collapse"))
                     node = WithStroke(node, outline, widthOfStroke, style, bounds, ids, space.Viewport, (string)element.Attribute("pathLength"));
             }
-            if (node == null) return null;
+            if (node == null || maskDefinition) return node;
             node = Clipped(node, element, ids, ancestors, ref work, space);
-            if (!space.Clip && Property(element, "opacity") is { } opacity) node = WithOpacity(node, Opacity(opacity));
+            if (!space.Clip)
+            {
+                node = Masked(node, element, ids, ancestors, ref work, space);
+                if (Property(element, "opacity") is { } opacity) node = WithOpacity(node, Opacity(opacity));
+            }
             return Transformed(node, local);
         }
         finally { ancestors.Remove(element); }
     }
 
     private static Node WithOpacity(Node content, float opacity) => content with { Sample = (p, color) => content.Sample(p, color) * opacity };
-    private static readonly string[] UnsupportedPaint = ["mask", "filter"];
     private static V4 ParseColor(string value)
     {
         if (value.StartsWith("rgb(", StringComparison.OrdinalIgnoreCase) || value.StartsWith("rgba(", StringComparison.OrdinalIgnoreCase))

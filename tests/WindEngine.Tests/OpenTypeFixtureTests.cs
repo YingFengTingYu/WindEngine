@@ -693,6 +693,32 @@ internal static class OpenTypeFixtureTests
 
     public static void SvgClips() => CheckSvgRaster("SvgClips", "SvgClips.ttf", 1, 4);
 
+    public static void SvgMasks()
+    {
+        CheckSvgRaster("SvgMasks", "SvgMasks.ttf", 1, 4);
+
+        using var file = FontFixture.Open("SvgMasks.zip");
+        using var archive = new ZipArchive(file);
+        using var source = archive.GetEntry("SvgMaskEdgeCases.ttf").Open();
+        using var copy = new MemoryStream();
+        source.CopyTo(copy);
+        using var face = new StbFontFace(copy.ToArray());
+        if (face.GetMetrics(1, 64) is not { Paint: not null, Width: 0, Height: 0 })
+            throw new Exception("Empty SVG masks must yield empty color glyphs.");
+        for (int id = 2; id <= 3; id++)
+            if (face.GetMetrics(id, 64) != face.GetMetrics(id, 64, color: false))
+                throw new Exception($"Invalid SVG mask in glyph {id} did not fall back to its outline.");
+        if (face.GetMetrics(4, 1000) is not { X: 100, Y: -900, Width: 600, Height: 800, Paint.UsesForeground: true })
+            throw new Exception("The document mask must constrain glyph bounds and use foreground-dependent paint.");
+        var glyph = face.GetMetrics(4, 64);
+        var pixels = new byte[4 * glyph.Width * glyph.Height];
+        int center = 4 * (glyph.Width * (glyph.Height / 2) + glyph.Width / 2);
+        glyph.Paint.Render(glyph, pixels, 0, Color.White);
+        if (pixels[center + 3] != 255) throw new Exception("A white foreground must give the luminance mask full coverage.");
+        glyph.Paint.Render(glyph, pixels, 0, Color.Black);
+        if (pixels.Any(x => x != 0)) throw new Exception("A black foreground must give the luminance mask zero coverage.");
+    }
+
     public static void SvgStrokes() => CheckSvgRaster("SvgStrokes", "SvgStrokes.ttf", 1, 4);
 
     public static void SvgDashes() => CheckSvgRaster("SvgDashes", "SvgDashes.ttf", 1, 4);

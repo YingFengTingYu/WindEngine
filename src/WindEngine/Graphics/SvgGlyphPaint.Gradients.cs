@@ -12,10 +12,12 @@ internal sealed partial class SvgGlyphPaint
 
     private Func<V4, V4> Solid(string value, string inherited)
     {
-        return SolidColor(value, inherited) is { } color ? _ => color : foreground => foreground;
+        if (SolidColor(value, inherited) is not { } color) return foreground => foreground;
+        V4 rgb = color.ToSrgb();
+        return _ => rgb;
     }
 
-    private V4? SolidColor(string value, string inherited)
+    private CssPaintColor? SolidColor(string value, string inherited)
     {
         value = value.Trim();
         if (value.Equals("currentColor", StringComparison.OrdinalIgnoreCase)) value = inherited.Trim();

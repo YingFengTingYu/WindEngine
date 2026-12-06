@@ -70,6 +70,7 @@ try
     OpenTypeFixtureTests.SvgMaskCalculations();
     OpenTypeFixtureTests.SvgMaskPolarColors();
     OpenTypeFixtureTests.SvgMaskWideColors();
+    OpenTypeFixtureTests.SvgMaskColorStops();
     OpenTypeFixtureTests.SvgStyles();
     OpenTypeFixtureTests.SvgStrokes();
     OpenTypeFixtureTests.SvgDashes();

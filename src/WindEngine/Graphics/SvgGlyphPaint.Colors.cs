@@ -5,7 +5,34 @@ namespace WindEngine;
 
 internal sealed partial class SvgGlyphPaint
 {
-    private static V4 CssColor(string value, int function)
+    private readonly record struct CssPaintColor(V4 Components, MaskColorSpace Space = MaskColorSpace.Srgb, bool ColorFunction = false)
+    {
+        internal bool UsesOklabByDefault => ColorFunction || Space is MaskColorSpace.Lab or MaskColorSpace.Lch or
+            MaskColorSpace.Oklab or MaskColorSpace.Oklch || HasMissingChannels(RgbChannels(Components)) || float.IsNaN(Components.W);
+
+        internal V4 ToSrgb()
+        {
+            var rgb = FromMaskColorSpace(ZeroMissingChannels(RgbChannels(Components)), Space);
+            if (!float.IsFinite(rgb.X) || !float.IsFinite(rgb.Y) || !float.IsFinite(rgb.Z)) throw new Unsupported();
+            return new(V3.Clamp(rgb, V3.Zero, V3.One), ZeroMissing(Components.W));
+        }
+
+        internal V4 InSpace(MaskColorSpace space)
+        {
+            if (Space == space) return Components;
+            var source = RgbChannels(Components);
+            var rgb = FromMaskColorSpace(ZeroMissingChannels(source), Space);
+            var converted = ToMaskColorSpace(rgb, space);
+            if (HasMissingChannels(source)) RestoreMissingChannels(ref converted, space, source, Space);
+            return new(converted, Components.W);
+        }
+    }
+
+    private static float ZeroMissing(float value) => float.IsNaN(value) ? 0 : value;
+    private static V3 ZeroMissingChannels(V3 value) => new(ZeroMissing(value.X), ZeroMissing(value.Y), ZeroMissing(value.Z));
+    private static bool HasMissingChannels(V3 value) => float.IsNaN(value.X) || float.IsNaN(value.Y) || float.IsNaN(value.Z);
+
+    private static CssPaintColor CssColor(string value, int function)
     {
         string name = value[..function].ToLowerInvariant();
         if (!value.EndsWith(')')) throw new Unsupported();
@@ -37,7 +64,7 @@ internal sealed partial class SvgGlyphPaint
 
         float Component(string token, float full = 1, bool percentageOnly = false, float percentScale = 1)
         {
-            if (!legacy && token == "none") return 0;
+            if (!legacy && token == "none") return float.NaN;
             var parser = new MaskCalculationParser(token, MaskNumericUnit.Number);
             var number = parser.Read(IsMaskCalculation(token));
             if (number.Type == MaskNumericType.Of(MaskNumericUnit.Percentage))
@@ -47,46 +74,51 @@ internal sealed partial class SvgGlyphPaint
             throw new Unsupported();
         }
 
-        V3 rgb;
+        V3 coordinates;
+        MaskColorSpace space;
         switch (name)
         {
             case "rgb" or "rgba":
-                rgb = new(Component(first, 255), Component(second, 255), Component(third, 255));
+                space = MaskColorSpace.Srgb;
+                coordinates = new(Math.Clamp(Component(first, 255), 0, 1), Math.Clamp(Component(second, 255), 0, 1),
+                    Math.Clamp(Component(third, 255), 0, 1));
                 break;
             case "hsl" or "hsla":
-                rgb = FromHsl(new(Math.Clamp(Component(second, 100, legacy), 0, 1),
-                    Math.Clamp(Component(third, 100, legacy), 0, 1), CssColorHue(first, !legacy)));
+                space = MaskColorSpace.Hsl;
+                coordinates = new(Math.Clamp(Component(second, 100, legacy), 0, 1),
+                    Math.Clamp(Component(third, 100, legacy), 0, 1), CssColorHue(first, !legacy));
                 break;
             case "hwb":
-                rgb = FromHwb(new(Math.Clamp(Component(second, 100), 0, 1),
-                    Math.Clamp(Component(third, 100), 0, 1), CssColorHue(first, true)));
+                space = MaskColorSpace.Hwb;
+                coordinates = new(Math.Clamp(Component(second, 100), 0, 1),
+                    Math.Clamp(Component(third, 100), 0, 1), CssColorHue(first, true));
                 break;
             case "lab" or "oklab":
             {
                 bool ok = name == "oklab";
                 float lightness = ok ? 1 : 100, opponent = ok ? .4f : 125;
-                V3 lab = new(Math.Clamp(Component(first, percentScale: lightness), 0, lightness),
+                space = ok ? MaskColorSpace.Oklab : MaskColorSpace.Lab;
+                coordinates = new(Math.Clamp(Component(first, percentScale: lightness), 0, lightness),
                     Component(second, percentScale: opponent), Component(third, percentScale: opponent));
-                rgb = FromMaskColorSpace(lab, ok ? MaskColorSpace.Oklab : MaskColorSpace.Lab);
                 break;
             }
             case "lch" or "oklch":
             {
                 bool ok = name == "oklch";
                 float lightness = ok ? 1 : 100, chroma = ok ? .4f : 150;
-                V3 lch = new(Math.Clamp(Component(first, percentScale: lightness), 0, lightness),
+                space = ok ? MaskColorSpace.Oklch : MaskColorSpace.Lch;
+                coordinates = new(Math.Clamp(Component(first, percentScale: lightness), 0, lightness),
                     Math.Max(0, Component(second, percentScale: chroma)), CssColorHue(third, true));
-                rgb = FromMaskColorSpace(lch, ok ? MaskColorSpace.Oklch : MaskColorSpace.Lch);
                 break;
             }
             case "color":
-                rgb = FromMaskColorSpace(new(Component(first), Component(second), Component(third)), CssPredefinedColorSpace(tokens[0]));
+                space = CssPredefinedColorSpace(tokens[0]);
+                coordinates = new(Component(first), Component(second), Component(third));
                 break;
             default:
                 throw new Unsupported();
         }
-        if (!float.IsFinite(rgb.X) || !float.IsFinite(rgb.Y) || !float.IsFinite(rgb.Z)) throw new Unsupported();
-        return new(V3.Clamp(rgb, V3.Zero, V3.One), alpha == null ? 1 : Math.Clamp(Component(alpha, 1), 0, 1));
+        return new(new(coordinates, alpha == null ? 1 : Math.Clamp(Component(alpha), 0, 1)), space, predefined);
     }
 
     private static MaskColorSpace CssPredefinedColorSpace(string name) => name switch
@@ -105,12 +137,12 @@ internal sealed partial class SvgGlyphPaint
 
     private static float CssColorHue(string token, bool allowMissing)
     {
-        if (allowMissing && token == "none") return 0;
+        if (allowMissing && token == "none") return float.NaN;
         var parser = new MaskCalculationParser(token, MaskNumericUnit.Number);
         var number = parser.Read(IsMaskCalculation(token));
         double turns = number.Type == MaskNumericType.Of(MaskNumericUnit.Angle) ? number.Resolve(0)
             : number.Type == MaskNumericType.Of(MaskNumericUnit.Number) ? number.Resolve(0) / 360
             : throw new Unsupported();
-        return MaskFloat(turns % 1);
+        return WrapHue(MaskFloat(turns % 1));
     }
 }

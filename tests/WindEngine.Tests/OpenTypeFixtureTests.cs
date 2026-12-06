@@ -1606,6 +1606,23 @@ internal static class OpenTypeFixtureTests
 
     public static void SvgMaskWideColors() => CheckSvgRaster("SvgMaskWideColors", "SvgMaskWideColors.ttf", 1, 14);
 
+    public static void SvgMaskColorStops()
+    {
+        CheckSvgRaster("SvgMaskColorStops", "SvgMaskColorStops.ttf", 1, 7);
+        CheckSvgRaster("SvgMaskColorStops", "SvgMaskColorStops.ttf", 9, 9);
+        using var file = FontFixture.Open("SvgMaskColorStops.zip");
+        using var archive = new ZipArchive(file);
+        using var source = archive.GetEntry("SvgMaskColorStops.ttf").Open();
+        using var copy = new MemoryStream();
+        source.CopyTo(copy);
+        using var face = new StbFontFace(copy.ToArray());
+        var glyph = face.GetMetrics(8, 64);
+        if (glyph.Paint == null) throw new Exception("Missing mask with two unspecified alpha components.");
+        byte[] pixels = new byte[4 * glyph.Width * glyph.Height];
+        glyph.Paint.Render(glyph, pixels, 0, Color.White);
+        if (pixels.AsSpan().ContainsAnyExcept((byte)0)) throw new Exception("Two missing alpha components must render transparent.");
+    }
+
     public static void SvgStrokes() => CheckSvgRaster("SvgStrokes", "SvgStrokes.ttf", 1, 4);
 
     public static void SvgDashes() => CheckSvgRaster("SvgDashes", "SvgDashes.ttf", 1, 4);

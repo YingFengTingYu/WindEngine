@@ -14,6 +14,10 @@ internal sealed partial class SvgGlyphPaint
         new(3.134135853f, -1.617385998f, -.4906622179f),
         new(-.9787954766f, 1.916254377f, .0334428734f),
         new(.0719553926f, -.2289767598f, 1.405386035f));
+    private static readonly MaskColorMatrix LinearSrgbToXyzD65 = new(
+        new(.4123907993f, .3575843394f, .1804807884f),
+        new(.2126390059f, .7151686788f, .0721923154f),
+        new(.0193308187f, .1191947798f, .9505321522f));
     private static readonly MaskColorMatrix XyzD65ToLinearSrgb = new(
         new(3.240969942f, -1.537383178f, -.4986107603f),
         new(-.9692436363f, 1.875967502f, .0415550574f),

@@ -273,7 +273,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
     }
 
     private static Node WithOpacity(Node content, float opacity) => content with { Sample = (p, color) => content.Sample(p, color) * opacity };
-    private static V4 ParseColor(string value)
+    private static CssPaintColor ParseColor(string value)
     {
         int function = value.IndexOf('(');
         if (function > 0) return CssColor(value, function);
@@ -283,13 +283,13 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             if (hex.Length is 3 or 4) hex = string.Concat(hex.Select(c => new string(c, 2)));
             if (hex.Length == 6) hex += "ff";
             if (hex.Length != 8 || !uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint color)) throw new Unsupported();
-            return new V4(color >> 24, color >> 16 & 255, color >> 8 & 255, color & 255) / 255;
+            return new(new V4(color >> 24, color >> 16 & 255, color >> 8 & 255, color & 255) / 255);
         }
         if (value.Equals("transparent", StringComparison.OrdinalIgnoreCase)) return default;
-        if (value.Equals("rebeccapurple", StringComparison.OrdinalIgnoreCase)) return new(.4f, .2f, .6f, 1);
+        if (value.Equals("rebeccapurple", StringComparison.OrdinalIgnoreCase)) return new(new(.4f, .2f, .6f, 1));
         var named = System.Drawing.Color.FromName(value.Replace("grey", "gray", StringComparison.OrdinalIgnoreCase));
         if (!named.IsKnownColor || named.IsSystemColor) throw new Unsupported();
-        return new V4(named.R, named.G, named.B, named.A) / 255;
+        return new(new V4(named.R, named.G, named.B, named.A) / 255);
     }
 
     private static Node Transformed(Node node, Matrix transform)

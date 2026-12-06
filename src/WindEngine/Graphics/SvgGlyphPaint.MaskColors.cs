@@ -7,16 +7,18 @@ internal sealed partial class SvgGlyphPaint
 {
     private enum MaskColorSpace { Srgb, LinearSrgb, Oklab, Oklch, Hsl, Hwb, Lab, Lch, DisplayP3, A98, ProPhoto, Rec2020, LinearDisplayP3, XyzD50, XyzD65 }
     private enum MaskHue { Shorter, Longer, Increasing, Decreasing }
-    private readonly record struct MaskInterpolation(MaskColorSpace Space, MaskHue Hue)
+    private readonly record struct MaskInterpolation(MaskColorSpace Space, MaskHue Hue, bool Explicit = false)
     {
         internal bool IsPolar => Space is MaskColorSpace.Oklch or MaskColorSpace.Hsl or MaskColorSpace.Hwb or MaskColorSpace.Lch;
     }
 
-    private readonly struct MaskGradientColor(V4? value, MaskColorSpace space)
+    private readonly struct MaskGradientColor(CssPaintColor? value, MaskColorSpace space)
     {
-        private readonly V3 coordinates = value.HasValue ? ToMaskColorSpace(RgbChannels(value.Value), space) : default;
-        internal V4 Resolve(V4 foreground) => value ?? foreground;
-        internal V3 Coordinates(V4 foreground) => value.HasValue ? coordinates : ToMaskColorSpace(RgbChannels(foreground), space);
+        private readonly bool hasColor = value.HasValue;
+        private readonly V4 rgb = value?.ToSrgb() ?? default;
+        private readonly V4 coordinates = value?.InSpace(space) ?? default;
+        internal V4 Resolve(V4 foreground) => hasColor ? rgb : foreground;
+        internal V4 Coordinates(V4 foreground) => hasColor ? coordinates : new CssPaintColor(foreground).InSpace(space);
     }
 
     private readonly record struct MaskColorMatrix(V3 X, V3 Y, V3 Z)
@@ -27,27 +29,20 @@ internal sealed partial class SvgGlyphPaint
     private static MaskInterpolation ParseMaskColorInterpolation(ref string[] prelude)
     {
         int index = Array.IndexOf(prelude, "in");
-        if (index < 0) return default; // Legacy sRGB stop syntax defaults to gamma-encoded sRGB.
+        if (index < 0) return default;
         if (index + 1 >= prelude.Length) throw new Unsupported();
 
         var space = prelude[index + 1] switch
         {
-            "srgb" => MaskColorSpace.Srgb,
-            // A linear basis change commutes with premultiplied interpolation.
-            "srgb-linear" or "xyz" or "xyz-d50" or "xyz-d65" or "display-p3-linear" => MaskColorSpace.LinearSrgb,
             "oklab" => MaskColorSpace.Oklab,
             "oklch" => MaskColorSpace.Oklch,
             "hsl" => MaskColorSpace.Hsl,
             "hwb" => MaskColorSpace.Hwb,
             "lab" => MaskColorSpace.Lab,
             "lch" => MaskColorSpace.Lch,
-            "display-p3" => MaskColorSpace.DisplayP3,
-            "a98-rgb" => MaskColorSpace.A98,
-            "prophoto-rgb" => MaskColorSpace.ProPhoto,
-            "rec2020" => MaskColorSpace.Rec2020,
-            _ => throw new Unsupported()
+            _ => CssPredefinedColorSpace(prelude[index + 1])
         };
-        var interpolation = new MaskInterpolation(space, MaskHue.Shorter);
+        var interpolation = new MaskInterpolation(space, MaskHue.Shorter, Explicit: true);
         int end = index + 2;
         if (end < prelude.Length && prelude[end] is "shorter" or "longer" or "increasing" or "decreasing")
         {
@@ -67,17 +62,18 @@ internal sealed partial class SvgGlyphPaint
 
     private static V4 InterpolateMaskColor(MaskGradientColor left, MaskGradientColor right, V4 foreground, float t, MaskInterpolation interpolation)
     {
-        var a = left.Resolve(foreground);
-        var b = right.Resolve(foreground);
-        if (interpolation.Space == MaskColorSpace.Srgb) return V4.Lerp(Premultiply(a), Premultiply(b), t);
-
-        float alpha = float.Lerp(a.W, b.W, t);
-        if (alpha == 0) return default;
         var from = left.Coordinates(foreground);
         var to = right.Coordinates(foreground);
-        var mixed = V3.Lerp(from * a.W, to * b.W, t) / alpha;
-        // Polar color spaces premultiply both non-hue coordinates, leaving hue on its own arc.
-        if (interpolation.IsPolar) mixed.Z = InterpolateMaskHue(from.Z, to.Z, t, interpolation.Hue);
+        float hue = interpolation.IsPolar ? InterpolateMaskHue(from.Z, to.Z, t, interpolation.Hue) : 0;
+        for (int i = 0; i < 4; i++)
+        {
+            if (float.IsNaN(from[i])) from[i] = ZeroMissing(to[i]);
+            if (float.IsNaN(to[i])) to[i] = from[i];
+        }
+        float alpha = float.Lerp(from.W, to.W, t);
+        if (alpha == 0) return default;
+        var mixed = V3.Lerp(RgbChannels(from) * from.W, RgbChannels(to) * to.W, t) / alpha;
+        if (interpolation.IsPolar) mixed.Z = hue;
         // Keep the working space unbounded until conversion to the mask's sRGB channels.
         var rgb = V3.Clamp(FromMaskColorSpace(mixed, interpolation.Space), V3.Zero, V3.One);
         return new(rgb * alpha, alpha);
@@ -105,6 +101,33 @@ internal sealed partial class SvgGlyphPaint
     private static V3 RgbChannels(V4 value) => new(value.X, value.Y, value.Z);
     private static float WrapHue(float turns) => turns - MathF.Floor(turns);
 
+    private enum CssChannel { Red, Green, Blue, Lightness, Colorfulness, Hue, OpponentA, OpponentB, Whiteness, Blackness }
+
+    private static ReadOnlySpan<CssChannel> CssChannels(MaskColorSpace space) => space switch
+    {
+        MaskColorSpace.Lab or MaskColorSpace.Oklab => [CssChannel.Lightness, CssChannel.OpponentA, CssChannel.OpponentB],
+        MaskColorSpace.Lch or MaskColorSpace.Oklch => [CssChannel.Lightness, CssChannel.Colorfulness, CssChannel.Hue],
+        MaskColorSpace.Hsl => [CssChannel.Colorfulness, CssChannel.Lightness, CssChannel.Hue],
+        MaskColorSpace.Hwb => [CssChannel.Whiteness, CssChannel.Blackness, CssChannel.Hue],
+        _ => [CssChannel.Red, CssChannel.Green, CssChannel.Blue]
+    };
+
+    private static void RestoreMissingChannels(ref V3 target, MaskColorSpace targetSpace, V3 source, MaskColorSpace sourceSpace)
+    {
+        var sourceChannels = CssChannels(sourceSpace);
+        var targetChannels = CssChannels(targetSpace);
+        // Unmatched coordinates form an analogous set. Carry the set only if every
+        // source coordinate without an individual counterpart was missing.
+        bool missingSet = true;
+        for (int i = 0; i < 3; i++)
+            if (!targetChannels.Contains(sourceChannels[i]) && !float.IsNaN(source[i])) missingSet = false;
+        for (int i = 0; i < 3; i++)
+        {
+            int analogous = sourceChannels.IndexOf(targetChannels[i]);
+            if (analogous < 0 ? missingSet : float.IsNaN(source[analogous])) target[i] = float.NaN;
+        }
+    }
+
     private static V3 ToMaskColorSpace(V3 rgb, MaskColorSpace space) => space switch
     {
         MaskColorSpace.LinearSrgb => LinearRgb(rgb),
@@ -117,6 +140,9 @@ internal sealed partial class SvgGlyphPaint
         MaskColorSpace.A98 => SignedPower(LinearSrgbToLinearA98.Apply(LinearRgb(rgb)), 256 / 563f),
         MaskColorSpace.ProPhoto => ProPhotoTransfer(LinearSrgbToLinearProPhoto.Apply(LinearRgb(rgb)), encode: true),
         MaskColorSpace.Rec2020 => SignedPower(LinearSrgbToLinearRec2020.Apply(LinearRgb(rgb)), 1 / 2.4f),
+        MaskColorSpace.LinearDisplayP3 => LinearSrgbToLinearP3.Apply(LinearRgb(rgb)),
+        MaskColorSpace.XyzD50 => LinearSrgbToXyzD50.Apply(LinearRgb(rgb)),
+        MaskColorSpace.XyzD65 => LinearSrgbToXyzD65.Apply(LinearRgb(rgb)),
         _ => rgb
     };
 
@@ -202,7 +228,15 @@ internal sealed partial class SvgGlyphPaint
         }
         if (space == MaskColorSpace.Hwb) return new(min, 1 - max, hue);
         float lightness = (max + min) / 2;
-        float saturation = chroma == 0 ? 0 : chroma / (1 - MathF.Abs(2 * lightness - 1));
+        const float powerless = .00001f;
+        float saturation = chroma == 0 || MathF.Abs(lightness) <= powerless || MathF.Abs(1 - lightness) < powerless
+            ? 0 : (max - lightness) / Math.Min(lightness, 1 - lightness);
+        if (saturation < 0)
+        {
+            saturation = -saturation;
+            hue = WrapHue(hue + .5f);
+        }
+        if (saturation <= powerless) return new(0, lightness, float.NaN);
         return new(saturation, lightness, hue);
     }
 

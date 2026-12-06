@@ -9,7 +9,7 @@ internal sealed partial class SvgGlyphPaint
     private enum RadialExtent { FarthestCorner, FarthestSide, ClosestSide, ClosestCorner }
     private readonly record struct MaskGradient(MaskGradientKind Kind, bool Repeating, string Arguments);
     private readonly record struct MaskGradientLine(Func<V2, float> Position, float Length, bool Collapsed = false);
-    private readonly record struct MaskStopDefinition(MaskLength? Position, MaskGradientColor? Color);
+    private readonly record struct MaskStopDefinition(MaskLength? Position, CssPaintColor? Color, bool IsHint = false);
     private readonly record struct MaskColorStop(float Position, MaskGradientColor Color, float Exponent);
 
     private static MaskGradient ParseMaskGradient(string token)
@@ -49,7 +49,7 @@ internal sealed partial class SvgGlyphPaint
             _ => ConicMaskGradient(size, prelude)
         };
         var stops = MaskGradientStops(terms.AsSpan(hasPrelude ? 1 : 0), line.Length, color, gradient.Kind == MaskGradientKind.Conic,
-            interpolation.Space);
+            ref interpolation);
         if (stops.Length == 1) return (_, foreground) => Premultiply(stops[0].Color.Resolve(foreground));
 
         float start = stops[0].Position;
@@ -219,7 +219,7 @@ internal sealed partial class SvgGlyphPaint
     private static float ReadMaskAngle(string value) => ParseMaskMeasurement(value, MaskNumericUnit.Angle, allowPercentage: false).Resolve(0);
 
     private MaskColorStop[] MaskGradientStops(ReadOnlySpan<string[]> terms, float length, string inheritedColor, bool angular,
-        MaskColorSpace colorSpace)
+        ref MaskInterpolation interpolation)
     {
         MaskLength ReadPosition(string token) => angular
             ? ParseMaskMeasurement(token, MaskNumericUnit.Angle, allowPercentage: true)
@@ -229,16 +229,18 @@ internal sealed partial class SvgGlyphPaint
         {
             if (term.Length == 1 && IsMaskLengthToken(term[0]))
             {
-                if (definitions.Count == 0 || definitions[^1].Color == null) throw new Unsupported();
-                definitions.Add(new(ReadPosition(term[0]), null));
+                if (definitions.Count == 0 || definitions[^1].IsHint) throw new Unsupported();
+                definitions.Add(new(ReadPosition(term[0]), null, IsHint: true));
                 continue;
             }
             if (term.Length > 3 || definitions.Count >= WorkLimit - 1) throw new Unsupported();
-            var color = new MaskGradientColor(SolidColor(term[0], inheritedColor), colorSpace);
+            var color = SolidColor(term[0], inheritedColor);
             definitions.Add(new(term.Length > 1 ? ReadPosition(term[1]) : null, color));
             if (term.Length == 3) definitions.Add(new(ReadPosition(term[2]), color));
         }
-        if (definitions.Count == 0 || definitions[^1].Color == null) throw new Unsupported();
+        if (definitions.Count == 0 || definitions[^1].IsHint) throw new Unsupported();
+        if (!interpolation.Explicit && definitions.Any(static definition => definition.Color?.UsesOklabByDefault == true))
+            interpolation = interpolation with { Space = MaskColorSpace.Oklab };
 
         // Resolve specified positions first, then distribute each run of omitted positions.
         var positions = new float[definitions.Count];
@@ -263,7 +265,7 @@ internal sealed partial class SvgGlyphPaint
         {
             var definition = definitions[i];
             float position = positions[i];
-            if (definition.Color == null)
+            if (definition.IsHint)
             {
                 hint = position;
                 continue;
@@ -274,7 +276,7 @@ internal sealed partial class SvgGlyphPaint
                 float midpoint = (hint.Value - stops[^1].Position) / (position - stops[^1].Position);
                 exponent = midpoint >= 1 ? float.PositiveInfinity : -1 / MathF.Log2(midpoint);
             }
-            stops.Add(new(position, definition.Color.Value, exponent));
+            stops.Add(new(position, new MaskGradientColor(definition.Color, interpolation.Space), exponent));
             hint = null;
         }
         return stops.ToArray();
@@ -289,9 +291,9 @@ internal sealed partial class SvgGlyphPaint
             if (stops[mid].Position <= position) low = mid + 1;
             else high = mid;
         }
-        if (low == 0) return Premultiply(stops[0].Color.Resolve(foreground));
+        if (low == 0) return InterpolateMaskColor(stops[0].Color, stops[1].Color, foreground, 0, interpolation);
         var left = stops[low - 1];
-        if (low == stops.Length || position == left.Position) return Premultiply(left.Color.Resolve(foreground));
+        if (low == stops.Length) return InterpolateMaskColor(stops[^2].Color, left.Color, foreground, 1, interpolation);
         var right = stops[low];
         float u = (position - left.Position) / (right.Position - left.Position);
         if (right.Exponent != 1) u = MathF.Pow(u, right.Exponent);

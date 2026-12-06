@@ -296,25 +296,26 @@ internal sealed partial class OpenTypeShaper
             if (count == 0 || count > glyphs.Count - start) continue;
             int actions = 0;
             if (!chained) { actions = rule.U16(at); at += 2; }
-            var matches = new List<ShapedGlyph> { glyphs[start] };
-            int cursor = start;
+            int matched = 1, cursor = start;
             if (format == 3) { if (!Match(cursor, default, rule.U16(at))) continue; at += 2; }
-            while (matches.Count < count)
+            while (matched < count)
             {
                 cursor = Step(lookup, cursor, 1);
                 if (!Match(cursor, inputClass, rule.U16(at))) break;
                 at += 2;
-                matches.Add(glyphs[cursor]);
+                matched++;
             }
-            if (matches.Count != count || chained && !ContextMatches(cursor, 1, lookClass)) continue;
+            if (matched != count || chained && !ContextMatches(cursor, 1, lookClass)) continue;
             if (chained) { actions = rule.U16(at); at += 2; }
             int oldSize = glyphs.Count;
             for (int a = 0; a < actions; a++, at += 4)
             {
                 int seq = rule.U16(at);
-                if (seq >= matches.Count) throw new InvalidDataException("Invalid glyph sequence index.");
-                int index = glyphs.IndexOf(matches[seq], start);
-                if (index >= 0) ApplyAt(Lookup(rule.U16(at + 2)), index, depth + 1, out _);
+                // Sequence indices address the input as modified by earlier nested lookups.
+                int end = Math.Min(glyphs.Count, cursor + 1 + glyphs.Count - oldSize);
+                int index = start;
+                for (int step = 0; step < seq && index < end; step++) index = Step(lookup, index, 1);
+                if (index < end) ApplyAt(Lookup(rule.U16(at + 2)), index, depth + 1, out _);
             }
             consumed = Math.Max(1, cursor - start + 1 + glyphs.Count - oldSize);
             return true;

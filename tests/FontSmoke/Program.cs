@@ -12,9 +12,7 @@ try
     UnicodeTextTests.Bidi();
     UnicodeTextTests.BidiClasses();
     UnicodeTextTests.CanonicalEquivalence();
-    OpenTypeFixtureTests.CharacterMaps();
-    OpenTypeFixtureTests.PairPositioning();
-    OpenTypeFixtureTests.LigatureMarks();
+    OpenTypeFixtureTests.Lookups();
     TextLayoutTests.BundledDictionaries();
     TextLayoutTests.RetainedDrawing();
     TextLayoutTests.BoundedEllipsis();

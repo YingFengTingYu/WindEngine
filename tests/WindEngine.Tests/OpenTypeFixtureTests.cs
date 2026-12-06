@@ -4,31 +4,30 @@ using WindEngine;
 
 internal static class OpenTypeFixtureTests
 {
-    public static void CharacterMaps() => Check(name => name.StartsWith("cmap", StringComparison.Ordinal), 11);
-    public static void PairPositioning() => Check(name => name.StartsWith("gpos2_", StringComparison.Ordinal), 13);
-    public static void LigatureMarks() => Check(name => name == "gpos5.tests", 2);
-
     private static readonly FontFeatureSettings Features = FontFeatureSettings.Create(null, new Dictionary<string, bool> { ["test"] = true });
 
-    private static void Check(Func<string, bool> select, int expected)
+    public static void Lookups()
     {
         using var file = FontFixture.Open("Adobe-OpenType-tests.zip");
         using var archive = new ZipArchive(file);
-        int count = 0;
-        foreach (var suite in archive.Entries.Where(e => e.FullName.StartsWith("tests/", StringComparison.Ordinal) && select(e.Name)))
+        int count = 0, featureRanges = 0, concatenationFlags = 0;
+        foreach (var suite in archive.Entries.Where(e => e.FullName.StartsWith("tests/", StringComparison.Ordinal)))
         {
             using var reader = new StreamReader(suite.Open());
             while (reader.ReadLine() is { } line)
             {
                 if (!line.StartsWith("../", StringComparison.Ordinal)) continue;
                 var fields = line.Split(';');
+                if (fields[1].StartsWith("--features=\"-test[", StringComparison.Ordinal)) { featureRanges++; continue; }
+                if (fields[1].Contains("--show-flags", StringComparison.Ordinal)) { concatenationFlags++; continue; }
                 var tables = ReadFont(archive, fields[0][3..]);
                 string actual = Shape(tables, Scalars(fields[2]), fields[1]);
                 if (actual != fields[3]) throw new Exception($"{suite.Name} {fields[2]} expected {fields[3]}, got {actual}.");
                 count++;
             }
         }
-        if (count != expected) throw new Exception($"Expected {expected} Adobe OpenType cases, ran {count}.");
+        if (count != 271 || featureRanges != 3 || concatenationFlags != 2)
+            throw new Exception($"Unexpected Adobe fixture counts: {count} global-feature tests, {featureRanges} range tests, {concatenationFlags} flag tests.");
     }
 
     private static string Shape(OpenTypeTables tables, int[] scalars, string options)

@@ -1,8 +1,12 @@
-export function createBrowserInteraction(complete) {
+export function createBrowserInteraction(complete, writeClipboard) {
     const dialogs = new Map();
     const noData = new Uint8Array(0);
 
     function begin(id, kind, text, details, data) {
+        if (kind === 'clipboard') {
+            writeClipboard(text).then(accepted => complete(id, accepted ? 1 : 0, '', noData));
+            return;
+        }
         const dialog = document.createElement('dialog');
         const heading = document.createElement('h2');
         const close = document.createElement('button');

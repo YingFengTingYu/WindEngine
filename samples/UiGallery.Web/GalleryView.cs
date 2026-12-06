@@ -43,6 +43,7 @@ namespace WindEngine.Samples.UiGallery
         private readonly Dictionary<string, UiButtonNode> navigation = [];
         private readonly (UiLabelNode Control, UiLabelNode Value)[] logRows = new (UiLabelNode, UiLabelNode)[5];
         private GalleryDemo activeDemo;
+        private long copyRequest;
 
         internal UiPanelNode Preview { get; }
 
@@ -194,6 +195,7 @@ namespace WindEngine.Samples.UiGallery
             hint.Text = demo.Hint;
             types.Text = string.Join(" · ", demo.Types);
             code.Text = demo.Code;
+            copyRequest++;
             copy.Text = "复制";
             sourceScroll.SetScrollOffset(0, 0);
             typeScroll.ScrollToTop();
@@ -252,13 +254,22 @@ namespace WindEngine.Samples.UiGallery
             catalogScroll.ScrollToTop();
         }
 
-        private void CopyCode()
+        private async void CopyCode()
         {
-            if (Services?.TextInput is IClipboardHandler clipboard)
+            long request = ++copyRequest;
+            copy.Text = "复制中";
+            bool accepted = false;
+            try
             {
-                clipboard.SetClipboardText(activeDemo.Code);
-                copy.Text = "已复制";
+                if (Services?.TextInput is IAsyncClipboardHandler clipboard)
+                    accepted = await clipboard.TrySetClipboardTextAsync(activeDemo.Code);
             }
+            catch (OperationCanceledException) { }
+            catch (Exception error)
+            {
+                Console.Error.WriteLine(error);
+            }
+            if (request == copyRequest) copy.Text = accepted ? "已复制" : "复制失败";
         }
 
         private static UiPanelNode Panel(UiNode parent) => parent.Add(new UiPanelNode

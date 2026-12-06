@@ -34,7 +34,7 @@ export async function createBrowserHost({
     const notifications = createNotifications(settingsKey, payload => session?.activateNotification(payload));
     const interaction = createBrowserInteraction((...args) => {
         if (!disposed) session?.completeInteraction(...args);
-    });
+    }, surface.clipboard.setText);
     let loopTimer = null;
     const requestLoopPump = () => {
         if (disposed || loopTimer !== null) return;

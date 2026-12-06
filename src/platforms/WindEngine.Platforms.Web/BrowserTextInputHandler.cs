@@ -2,16 +2,21 @@ using WindEngine;
 
 namespace WindEngine.Platforms.Web
 {
-    internal sealed class BrowserTextInputHandler : ITextInputEditHandler, IClipboardHandler
+    internal sealed class BrowserTextInputHandler : ITextInputEditHandler, IAsyncClipboardHandler
     {
         private readonly Action<bool, TextInputState> setTextInputEnabled;
         private readonly Action<string> setClipboardText;
+        private readonly Func<string, Task<bool>> writeClipboardAsync;
+        private long nextClipboardVersion;
+        private long appliedClipboardVersion;
         private string clipboardText = string.Empty;
         private TextInputState state = TextInputState.CreateEmpty();
-        public BrowserTextInputHandler(Action<bool, TextInputState> setTextInputEnabled, Action<string> setClipboardText)
+        public BrowserTextInputHandler(Action<bool, TextInputState> setTextInputEnabled, Action<string> setClipboardText,
+            Func<string, Task<bool>> writeClipboardAsync)
         {
             this.setTextInputEnabled = setTextInputEnabled ?? throw new ArgumentNullException(nameof(setTextInputEnabled));
             this.setClipboardText = setClipboardText ?? throw new ArgumentNullException(nameof(setClipboardText));
+            this.writeClipboardAsync = writeClipboardAsync ?? throw new ArgumentNullException(nameof(writeClipboardAsync));
         }
 
         public bool Enabled { get; private set; }
@@ -90,12 +95,26 @@ namespace WindEngine.Platforms.Web
 
         public void SetClipboardText(string text)
         {
-            clipboardText = text ?? string.Empty;
+            UpdateClipboardText(text);
             setClipboardText(clipboardText);
+        }
+
+        public async Task<bool> TrySetClipboardTextAsync(string text)
+        {
+            long version = ++nextClipboardVersion;
+            text ??= string.Empty;
+            if (!await writeClipboardAsync(text)) return false;
+            if (version > appliedClipboardVersion)
+            {
+                clipboardText = text;
+                appliedClipboardVersion = version;
+            }
+            return true;
         }
 
         public void UpdateClipboardText(string text)
         {
+            appliedClipboardVersion = ++nextClipboardVersion;
             clipboardText = text ?? string.Empty;
         }
     }

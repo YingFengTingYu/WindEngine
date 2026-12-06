@@ -36,6 +36,9 @@ internal sealed class BrowserInteraction(IBrowserBridge bridge, AppLoop loop)
     private async Task<bool> OpenUrlAsync(Uri url) =>
         (await RequestAsync("url", url.AbsoluteUri, "", [])).Accepted;
 
+    internal async Task<bool> WriteClipboardAsync(string text) =>
+        (await RequestAsync("clipboard", text, "", [])).Accepted;
+
     private async Task ShowExceptionAsync(string title, Exception error) =>
         await RequestAsync("error", title, error.ToString(), []);
 

@@ -36,6 +36,12 @@ namespace WindEngine
         void SetClipboardText(string text);
     }
 
+    /// <summary>Reports whether the platform actually accepted a clipboard write.</summary>
+    public interface IAsyncClipboardHandler : IClipboardHandler
+    {
+        Task<bool> TrySetClipboardTextAsync(string text);
+    }
+
     public readonly record struct TextInputRectangle(int X, int Y, int Width, int Height);
     public sealed class TextInputState
     {

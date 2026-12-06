@@ -2397,15 +2397,14 @@ export function createBrowserSurface(getWasmHeapU8) {
         });
     }
 
-    function setClipboardText(text) {
-        if (!navigator.clipboard?.writeText) {
+    async function setClipboardText(text) {
+        try {
+            if (!navigator.clipboard?.writeText) return false;
+            await navigator.clipboard.writeText(text ?? '');
+            return true;
+        } catch {
             return false;
         }
-
-        navigator.clipboard.writeText(text ?? '').catch((error) => {
-            console.error('Failed to set browser clipboard:', error);
-        });
-        return true;
     }
 
     function clearKeyboardInput() {

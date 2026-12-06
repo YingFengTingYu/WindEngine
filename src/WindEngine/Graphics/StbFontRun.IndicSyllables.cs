@@ -48,9 +48,35 @@ internal sealed partial class StbFontRun
             foreach (int part in grapheme[1..])
             {
                 string script = UnicodeTextData.OpenTypeScript(part);
-                if (script is "gjr2" or "mlm2" or "java") return script;
+                if (script is "gjr2" or "mlm2" or "bali" or "java") return script;
             }
         return null;
+    }
+
+    // Preserve source offsets when OpenType shapes the two pieces of a vowel sign separately.
+    private static void ExpandSplitVowels(List<ShapedGlyph> glyphs, StbFontFace face, Func<int, (int First, int Second)> parts)
+    {
+        List<ShapedGlyph> expanded = null;
+        for (int i = 0; i < glyphs.Count; i++)
+        {
+            var glyph = glyphs[i];
+            var (first, second) = parts(glyph.Scalar);
+            if (first != 0)
+            {
+                int firstId = face.FindGlyph(first), secondId = face.FindGlyph(second);
+                if (firstId != 0 && secondId != 0)
+                {
+                    expanded ??= glyphs.GetRange(0, i);
+                    expanded.Add(new(firstId, first, glyph.Start, glyph.End));
+                    glyph.Scalar = second;
+                    glyph.Id = secondId;
+                }
+            }
+            expanded?.Add(glyph);
+        }
+        if (expanded == null) return;
+        glyphs.Clear();
+        glyphs.AddRange(expanded);
     }
 
     private static bool IndicIsBase(IndicSyllablePart part) => part is IndicSyllablePart.Consonant or IndicSyllablePart.Vowel or IndicSyllablePart.Placeholder or IndicSyllablePart.Circle;

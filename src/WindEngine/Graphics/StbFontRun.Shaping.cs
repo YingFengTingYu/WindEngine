@@ -161,6 +161,11 @@ internal sealed partial class StbFontRun
         if (script == "hang") PrepareHangul(glyphs, face);
         Dictionary<int, (int Start, int End)> reordered = null;
         if (script == "sinh") reordered = ShapeSinhala(glyphs, face, Language, horizontalRtl, ranges);
+        else if (script == "bali")
+        {
+            ExpandSplitVowels(glyphs, face, BalineseVowelParts);
+            reordered = ShapeUse(glyphs, face, script, Language, horizontalRtl, ranges, BalineseCategory);
+        }
         else if (script == "java") reordered = ShapeUse(glyphs, face, script, Language, horizontalRtl, ranges, JavaneseCategory);
         else if (script is "gur2" or "gur3" or "ory2" or "ory3") reordered = ShapeIndicSyllables(glyphs, face, script, Language, horizontalRtl, ranges);
         else if (script is "knd2" or "knd3") reordered = ShapeKannada(glyphs, face, script, Language, horizontalRtl, ranges);
@@ -168,7 +173,7 @@ internal sealed partial class StbFontRun
         else if (script is "gjr2" or "gjr3") reordered = ShapeGujaratiOrMalayalam(glyphs, face, script, Language, horizontalRtl, ranges, GujaratiRules);
         else if (script is "mlm2" or "mlm3")
         {
-            ExpandMalayalamVowels(glyphs, face);
+            ExpandSplitVowels(glyphs, face, MalayalamVowelParts);
             reordered = ShapeGujaratiOrMalayalam(glyphs, face, script, Language, horizontalRtl, ranges, MalayalamRules);
         }
         else if (script is "bng2" or "mym2" or "thai" or "tml2" or "khmr") reordered = ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl, ranges);
@@ -589,7 +594,7 @@ internal sealed partial class StbFontRun
                 "knd2" or "knd3" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "tel2" or "tel3" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag) ||
                     script == "tel3" && UseJoining.Contains(tag),
-                "java" => tag is "rphf" or "pref" || UseInitial.Contains(tag) || UseBasic.Contains(tag) || UseJoining.Contains(tag) || IndicForms.Contains(tag),
+                "bali" or "java" => tag is "rphf" or "pref" || UseInitial.Contains(tag) || UseBasic.Contains(tag) || UseJoining.Contains(tag) || IndicForms.Contains(tag),
                 "mym2" => MyanmarFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "khmr" => KhmerBasic.Contains(tag) || KhmerPresentation.Contains(tag),
                 "sinh" => tag is "rphf" or "pref" || SinhalaInitial.Contains(tag) || SinhalaBasic.Contains(tag) || SinhalaJoining.Contains(tag) || IndicForms.Contains(tag),

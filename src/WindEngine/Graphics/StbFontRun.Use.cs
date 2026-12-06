@@ -8,7 +8,7 @@ internal sealed partial class StbFontRun
     private enum UseSyllablePart : byte
     {
         Symbol, Space, Base, Placeholder, Ignorable, NonJoiner, Nukta, Halant,
-        MedialBelow, MedialRight, VowelLeft, VowelAbove, VowelBelow, VowelRight, SignAbove, SignRight, FinalAbove
+        MedialBelow, MedialRight, VowelLeft, VowelAbove, VowelBelow, VowelRight, SignAbove, SignRight, FinalAbove, SymbolModifier
     }
 
     private static UseSyllablePart UseCommonCategory(int scalar) => scalar switch
@@ -38,6 +38,34 @@ internal sealed partial class StbFontRun
         _ => UseCommonCategory(scalar)
     };
 
+    private static UseSyllablePart BalineseCategory(int scalar) => scalar switch
+    {
+        0x0020 => UseSyllablePart.Symbol,
+        0x002d or 0x00a0 or 0x2010 or 0x2011 => UseSyllablePart.Placeholder,
+        >= 0x1b05 and <= 0x1b33 or >= 0x1b45 and <= 0x1b4c or >= 0x1b50 and <= 0x1b59 => UseSyllablePart.Base,
+        0x1b34 => UseSyllablePart.Nukta,
+        0x1b44 => UseSyllablePart.Halant,
+        >= 0x1b3e and <= 0x1b41 => UseSyllablePart.VowelLeft,
+        0x1b36 or 0x1b37 or 0x1b3c or 0x1b3d or 0x1b42 or 0x1b43 => UseSyllablePart.VowelAbove,
+        >= 0x1b38 and <= 0x1b3b => UseSyllablePart.VowelBelow,
+        0x1b35 => UseSyllablePart.VowelRight,
+        >= 0x1b00 and <= 0x1b02 => UseSyllablePart.SignAbove,
+        0x1b04 => UseSyllablePart.SignRight,
+        0x1b03 => UseSyllablePart.FinalAbove,
+        >= 0x1b6b and <= 0x1b73 => UseSyllablePart.SymbolModifier,
+        _ => UseCommonCategory(scalar)
+    };
+
+    private static (int First, int Second) BalineseVowelParts(int scalar) => scalar switch
+    {
+        0x1b3b => (0x1b3a, 0x1b35),
+        0x1b3d => (0x1b3c, 0x1b35),
+        0x1b40 => (0x1b3e, 0x1b35),
+        0x1b41 => (0x1b3f, 0x1b35),
+        0x1b43 => (0x1b42, 0x1b35),
+        _ => default
+    };
+
     private static List<bool> FindUseSyllables(List<ShapedGlyph> glyphs, Func<int, UseSyllablePart> category)
     {
         var indices = new int[glyphs.Count];
@@ -59,7 +87,11 @@ internal sealed partial class StbFontRun
             bool baseGlyph = initial is UseSyllablePart.Base or UseSyllablePart.Placeholder;
             bool symbol = initial == UseSyllablePart.Symbol;
             int end = start + (baseGlyph || symbol ? 1 : 0);
-            if (initial is not (UseSyllablePart.Space or UseSyllablePart.NonJoiner))
+            if ((symbol || initial == UseSyllablePart.SymbolModifier) && At(end) == UseSyllablePart.SymbolModifier)
+            {
+                do { end++; } while (At(end) == UseSyllablePart.SymbolModifier);
+            }
+            else if (initial is not (UseSyllablePart.Space or UseSyllablePart.NonJoiner))
             {
                 while (At(end) == UseSyllablePart.Nukta) end++;
                 while (At(end) == UseSyllablePart.Halant && At(end + 1) == UseSyllablePart.Base)

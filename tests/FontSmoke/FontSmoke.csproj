@@ -30,6 +30,7 @@
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Malayalam.zip;../WindEngine.Tests/Fixtures/text/Noto-Malayalam.zip" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Tamil.zip" LogicalName="fixture.HarfBuzz-Tamil.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/NotoJavanese.zip" LogicalName="fixture.NotoJavanese.zip" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/NotoBalinese.zip" LogicalName="fixture.NotoBalinese.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Telugu.zip" LogicalName="fixture.HarfBuzz-Telugu.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Khmer.zip" LogicalName="fixture.HarfBuzz-Khmer.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Gurmukhi.zip" LogicalName="fixture.HarfBuzz-Gurmukhi.zip" />

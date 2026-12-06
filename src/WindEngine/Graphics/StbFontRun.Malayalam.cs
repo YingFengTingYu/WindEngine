@@ -20,38 +20,13 @@ internal sealed partial class StbFontRun
         _ => IndicSyllableCommonCategory(scalar)
     };
 
-    // OpenType applies the left and right parts in separate positions even when
-    // canonical normalization has combined them into a single vowel sign.
-    private static void ExpandMalayalamVowels(List<ShapedGlyph> glyphs, StbFontFace face)
+    private static (int First, int Second) MalayalamVowelParts(int scalar) => scalar switch
     {
-        List<ShapedGlyph> expanded = null;
-        for (int i = 0; i < glyphs.Count; i++)
-        {
-            var glyph = glyphs[i];
-            (int left, int right) = glyph.Scalar switch
-            {
-                0x0d4a => (0x0d46, 0x0d3e),
-                0x0d4b => (0x0d47, 0x0d3e),
-                0x0d4c => (0x0d46, 0x0d57),
-                _ => default
-            };
-            if (left != 0)
-            {
-                int leftId = face.FindGlyph(left), rightId = face.FindGlyph(right);
-                if (leftId != 0 && rightId != 0)
-                {
-                    expanded ??= glyphs.GetRange(0, i);
-                    expanded.Add(new(leftId, left, glyph.Start, glyph.End));
-                    glyph.Scalar = right;
-                    glyph.Id = rightId;
-                }
-            }
-            expanded?.Add(glyph);
-        }
-        if (expanded == null) return;
-        glyphs.Clear();
-        glyphs.AddRange(expanded);
-    }
+        0x0d4a => (0x0d46, 0x0d3e),
+        0x0d4b => (0x0d47, 0x0d3e),
+        0x0d4c => (0x0d46, 0x0d57),
+        _ => default
+    };
 
     private static void FinishMalayalamSyllable(List<ShapedGlyph> glyphs, int start, int end, int virama)
     {

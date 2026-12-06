@@ -541,6 +541,53 @@ internal static class UiEditingTests
         finally { g.PrepareForReuse(); }
     }
 
+    internal static void NavigateLineEdges()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Text = "Aאב👩‍💻Z", Padding = UiThickness.Zero };
+        var root = new UiRoot(field);
+        root.UpdateViewport(200, 64);
+        root.InputRouter.SetFocus(field);
+        try
+        {
+            var layout = font.LayoutText(field.Text);
+            var leftOfHebrew = new TextCaret(1, TextAffinity.Upstream);
+            var afterHebrew = new TextCaret(3);
+            Check(layout.GetCaretPosition(leftOfHebrew).X != layout.GetCaretPosition(new(1)).X,
+                "The selection anchor has two different visual positions at the bidi boundary.");
+            foreach (bool multiline in new[] { false, true })
+            {
+                field.Multiline = multiline;
+                foreach (var (key, edge) in new[] { (KeyCode.Home, new TextCaret(0)),
+                    (KeyCode.End, new TextCaret(field.Text.Length, TextAffinity.Upstream)) })
+                {
+                    foreach (var (start, end) in new[] { (leftOfHebrew, afterHebrew), (afterHebrew, leftOfHebrew) })
+                    {
+                        field.SetSelection(start, end);
+                        root.KeyDown(key);
+                        Check(field.Caret == edge && field.SelectionAnchor == edge &&
+                            keyboard.State.CaretRectangle.X == (int)MathF.Floor(layout.GetCaretPosition(edge).X),
+                            $"{key} goes to the laid-out line edge from either selection direction (multiline={multiline}).");
+                    }
+
+                    field.SetSelection(leftOfHebrew, afterHebrew);
+                    app.UI.Services.KeyDown[(int)KeyCode.Shift] = true;
+                    root.KeyDown(key);
+                    app.UI.Services.KeyDown[(int)KeyCode.Shift] = false;
+                    Check(field.SelectionAnchor == leftOfHebrew && field.Caret == edge &&
+                        keyboard.State.SelectionAnchor == leftOfHebrew.Offset && keyboard.State.SelectionCaret == edge.Offset,
+                        $"Shift+{key} preserves the anchor's side of the bidi boundary (multiline={multiline}).");
+                }
+            }
+        }
+        finally { root.InputRouter.SetFocus(null); }
+    }
+
     internal static void NavigateMaskedText()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

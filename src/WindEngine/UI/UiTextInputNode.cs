@@ -538,10 +538,9 @@ namespace WindEngine.UI
                     MoveVisually(1);
                     return true;
                 case KeyCode.Home:
-                    MoveCursor(0, IsShiftDown());
-                    return true;
                 case KeyCode.End:
-                    MoveCursor(Text.Length, IsShiftDown());
+                    var edge = key == KeyCode.Home ? new TextCaret(0) : new TextCaret(Text.Length, TextAffinity.Upstream);
+                    SetSelection(IsShiftDown() ? anchor : edge, edge);
                     return true;
                 case KeyCode.Back:
                     int keyUpdateCount = GetWidgetUpdateCount();

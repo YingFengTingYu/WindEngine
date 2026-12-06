@@ -834,6 +834,14 @@ internal static class OpenTypeFixtureTests
     public static void TaiThamSyllables() => CheckShaping("NotoTaiTham.zip", 1435, checkLtrCells: true,
         pixelSample: ("NotoSansTaiTham-Regular.ttf", "U+1A20,U+1A6E,U+1A75,U+1A60,U+1A20"));
 
+    public static void TaiThamUseSyllables()
+    {
+        CheckShaping("PayapLanna.zip", 1437, checkLtrCells: true,
+            pixelSample: ("PayapLanna-Regular.ttf", "U+1A20,U+1A56,U+1A6E,U+1A75"));
+        CheckShaping("Lamphun.zip", 1447, checkLtrCells: true,
+            pixelSample: ("Lamphun.otf", "U+1A20,U+1A60,U+1A36,U+1A6E"));
+    }
+
     public static void KannadaSyllables()
     {
         CheckShaping("HarfBuzz-Kannada.zip", 18, checkLtrCells: true);

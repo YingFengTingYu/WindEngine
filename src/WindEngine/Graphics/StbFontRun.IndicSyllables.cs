@@ -52,7 +52,7 @@ internal sealed partial class StbFontRun
         foreach (int part in grapheme[1..])
         {
             string script = UnicodeTextData.OpenTypeScript(part);
-            if (script == "gran" || !tamilNumber && (script is "sund" or "tibt" or "cakm" ||
+            if (script == "gran" || !tamilNumber && (script is "sund" or "tibt" or "cakm" or "lana" ||
                 placeholder && script is "gjr2" or "mlm2" or "bali" or "java")) return script;
         }
         return null;

@@ -250,7 +250,7 @@ internal sealed partial class StbFontRun
                 for (int i = start; i < end; i++)
                 {
                     var glyph = glyphs[i];
-                    if (UnicodeTextData.DefaultIgnorable(glyph.Scalar) && (glyph.Id == 0 || glyph.Id == face.FindGlyph(glyph.Scalar))) continue;
+                    if (IsHiddenIgnorable(face, glyph)) continue;
                     var range = (glyph.Start, glyph.End);
                     overlaps |= previous is { } prior && prior != range && range.Start < prior.End;
                     previous = range;

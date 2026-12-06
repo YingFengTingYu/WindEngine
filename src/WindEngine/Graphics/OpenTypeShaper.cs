@@ -62,7 +62,7 @@ internal sealed partial class OpenTypeShaper
     private readonly TextFeatureSlice ranges;
     private Feature currentFeature;
     private List<Feature> sharedFeatures;
-    private bool manualMarkJoiners;
+    private bool manualMarkJoiners, automaticJoinerInputs;
     private Predicate<ShapedGlyph> inputFilter;
     private readonly List<ShapedGlyph> glyphs;
     private readonly int maxGlyphs;
@@ -143,7 +143,7 @@ internal sealed partial class OpenTypeShaper
         };
     }
 
-    private sealed class Stage(bool trackFeatures, string[] syllableFeatures = null)
+    private sealed class Stage(bool trackFeatures, string[] syllableFeatures = null, string manualJoinerFeature = null)
     {
         private readonly SortedSet<int> indices = [];
         private readonly Dictionary<int, List<Feature>> sources = trackFeatures ? new() : null;
@@ -163,7 +163,8 @@ internal sealed partial class OpenTypeShaper
             {
                 var features = sources?[index];
                 if (syllableFeatures != null) shaper.WithinSyllable = features.Any(f => syllableFeatures.Contains(f.Tag));
-                shaper.ApplyLookup(shaper.Lookup(index), new(null, 1, false), null, features);
+                bool autoJoiners = shaper.AutomaticJoinerInputs && (manualJoinerFeature == null || !features.Exists(f => f.Tag == manualJoinerFeature));
+                shaper.ApplyLookup(shaper.Lookup(index), new(null, 1, false), null, features, autoJoiners);
             }
             shaper.WithinSyllable = withinSyllable;
             indices.Clear();
@@ -215,10 +216,10 @@ internal sealed partial class OpenTypeShaper
         if (positioning) FinishCursive();
     }
 
-    internal void ApplyMaskedStage(string[] tags)
+    internal void ApplyMaskedStage(string[] tags, string manualJoinerFeature = null)
     {
         if (lang.Empty) return;
-        var stage = new Stage(true);
+        var stage = new Stage(true, manualJoinerFeature: manualJoinerFeature);
         foreach (string tag in tags) Schedule(tag, stage);
         stage.Run(this);
     }
@@ -312,11 +313,13 @@ internal sealed partial class OpenTypeShaper
     private bool InputEnabled(int index) => (inputFilter == null || inputFilter(glyphs[index])) &&
         (ranges.Empty && (!sinhala || currentFeature.Tag != "rphf") || FeatureValue(glyphs[index], false) > 0);
 
-    private void ApplyLookup(FontTable lookup, Feature feature, Predicate<ShapedGlyph> include, List<Feature> sources = null)
+    private void ApplyLookup(FontTable lookup, Feature feature, Predicate<ShapedGlyph> include, List<Feature> sources = null,
+        bool autoJoiners = true)
     {
         if (lookup.Empty) return;
         currentFeature = feature;
         sharedFeatures = sources;
+        automaticJoinerInputs = autoJoiners && AutomaticJoinerInputs;
         manualMarkJoiners = positioning && sources?.Exists(static source => source.Tag is "mark" or "mkmk") == true;
         bool reverse = !positioning && lookup.U16(0) == 8;
         for (int j = reverse ? glyphs.Count - 1 : 0; j >= 0 && j < glyphs.Count;)
@@ -329,10 +332,10 @@ internal sealed partial class OpenTypeShaper
     }
 
     private FontTable Lookup(int index) => index < lookups.U16(0) ? lookups.Offset(2 + 2 * index) : default;
-    private bool Ignored(FontTable lookup, int i)
+    private bool Ignored(FontTable lookup, int i, bool includeTransparentCgj = false)
     {
         var input = glyphs[i];
-        if (input.TransparentCgj && input.Id == TransparentCgjGlyph) return true;
+        if (!includeTransparentCgj && IsTransparentCgj(input)) return true;
         int flags = lookup.U16(2), glyph = input.Id;
         if (flags == 0) return false;
         int kind = classes.Class(glyph);
@@ -347,7 +350,7 @@ internal sealed partial class OpenTypeShaper
         return flags >> 8 != 0 && attachmentClasses.Class(glyph) != flags >> 8;
     }
 
-    private int Step(FontTable lookup, int i, int direction)
+    private int Step(FontTable lookup, int i, int direction, bool includeTransparentCgj = false)
     {
         int syllable = WithinSyllable ? glyphs[i].Syllable : 0;
         do
@@ -355,29 +358,36 @@ internal sealed partial class OpenTypeShaper
             i += direction;
             if ((uint)i >= glyphs.Count) break;
             if (WithinSyllable && glyphs[i].Syllable != syllable) return direction > 0 ? glyphs.Count : -1;
-        } while (Ignored(lookup, i));
+        } while (Ignored(lookup, i, includeTransparentCgj));
         return i;
     }
 
     private int StepContext(FontTable lookup, int index, int direction, Func<int, bool> matches)
     {
-        do index = Step(lookup, index, direction);
-        while ((uint)index < glyphs.Count && IsContextualJoiner(glyphs[index]) && !matches(index));
+        do index = Step(lookup, index, direction, includeTransparentCgj: true);
+        while ((uint)index < glyphs.Count &&
+            (IsContextualJoiner(glyphs[index]) || IsTransparentCgj(glyphs[index])) && !matches(index));
         return index;
     }
 
     private int StepInput(FontTable lookup, int index, Func<int, bool> matches, ref HashSet<ShapedGlyph> skipped)
     {
-        index = Step(lookup, index, 1);
-        while ((uint)index < glyphs.Count && glyphs[index].Scalar == 0x200d &&
-            glyphs[index].Id == ContextualJoinerGlyph && !matches(index))
+        index = Step(lookup, index, 1, includeTransparentCgj: true);
+        while ((uint)index < glyphs.Count && IsOptionalInput(glyphs[index]) && !matches(index))
         {
-            // Keep transparent joiners for subsequent lookups and mark attachment.
+            // Keep skipped controls available to later lookups.
             (skipped ??= []).Add(glyphs[index]);
-            index = Step(lookup, index, 1);
+            index = Step(lookup, index, 1, includeTransparentCgj: true);
         }
         return index;
     }
+
+    private bool HasOptionalInput => automaticJoinerInputs || TransparentCgjGlyph.HasValue;
+
+    private bool IsOptionalInput(ShapedGlyph glyph) => IsTransparentCgj(glyph) ||
+        automaticJoinerInputs && glyph.Scalar == 0x200d && glyph.Id == ContextualJoinerGlyph;
+
+    private bool IsTransparentCgj(ShapedGlyph glyph) => glyph.TransparentCgj && glyph.Id == TransparentCgjGlyph;
 
     private bool IsContextualJoiner(ShapedGlyph glyph) =>
         glyph.Scalar == 0x200d && glyph.Id == ContextualJoinerGlyph ||
@@ -394,7 +404,7 @@ internal sealed partial class OpenTypeShaper
     private bool ApplyAt(FontTable lookup, int i, int depth, out int consumed)
     {
         consumed = 1;
-        if (lookup.Empty || (uint)i >= glyphs.Count || Ignored(lookup, i)) return false;
+        if (lookup.Empty || (uint)i >= glyphs.Count || Ignored(lookup, i, includeTransparentCgj: true)) return false;
         if (depth > 16 || --remaining < 0 || glyphs.Count > maxGlyphs)
             throw new InvalidDataException("OpenType lookup expansion or recursion limit exceeded.");
         for (int k = 0; k < lookup.U16(4); k++)
@@ -420,6 +430,22 @@ internal sealed partial class OpenTypeShaper
                 if (RecordSubstitutions && consumed != 0) glyphs[i].Substituted = true;
                 return true;
             }
+        }
+        return false;
+    }
+
+    private bool CanLigateInput(FontTable lookup, ShapedGlyph first, int start, ShapedGlyph next)
+    {
+        var owner = first.LigatureOwner;
+        if (owner == null) return next.LigatureOwner == null || next.LigatureOwner == first;
+        if (next.LigatureOwner == owner && next.LigatureComponent == first.LigatureComponent) return true;
+
+        // A lookup can only cross ligature components if it also filters their base.
+        for (int i = start - 1; i >= 0; i--)
+        {
+            var prior = glyphs[i];
+            if (prior == owner) return Ignored(lookup, i, includeTransparentCgj: true);
+            if (prior.LigatureOwner != owner) break;
         }
         return false;
     }
@@ -489,9 +515,10 @@ internal sealed partial class OpenTypeShaper
                     for (; matched < count; matched++)
                     {
                         int expected = lig.U16(2 + 2 * matched);
-                        next = AutomaticJoinerInputs ? StepInput(lookup, next, index => glyphs[index].Id == expected, ref skipped)
+                        next = HasOptionalInput ? StepInput(lookup, next, index => glyphs[index].Id == expected, ref skipped)
                             : Step(lookup, next, 1);
-                        if (next >= glyphs.Count || !InputEnabled(next) || glyphs[next].Id != expected) break;
+                        if (next >= glyphs.Count || !InputEnabled(next) || glyphs[next].Id != expected ||
+                            !CanLigateInput(lookup, current, i, glyphs[next])) break;
                     }
                     if (matched != count)
                     {
@@ -506,7 +533,7 @@ internal sealed partial class OpenTypeShaper
                     for (int index = i + 1; index <= next;)
                     {
                         var part = glyphs[index];
-                        if (Ignored(lookup, index) || skipped?.Contains(part) == true)
+                        if (Ignored(lookup, index, includeTransparentCgj: true) || skipped?.Contains(part) == true)
                         {
                             if (classes.Class(part.Id) == 3)
                             {
@@ -628,7 +655,7 @@ internal sealed partial class OpenTypeShaper
             while (matched < count)
             {
                 int expected = rule.U16(at);
-                cursor = AutomaticJoinerInputs ? StepInput(lookup, cursor, index => Match(index, inputClass, expected), ref skipped)
+                cursor = HasOptionalInput ? StepInput(lookup, cursor, index => Match(index, inputClass, expected), ref skipped)
                     : Step(lookup, cursor, 1);
                 if (!Match(cursor, inputClass, expected) || !InputEnabled(cursor)) break;
                 at += 2;
@@ -650,7 +677,7 @@ internal sealed partial class OpenTypeShaper
                 int index = start;
                 for (int step = 0; step < seq && index < end; step++)
                 {
-                    do { index = Step(lookup, index, 1); }
+                    do { index = Step(lookup, index, 1, includeTransparentCgj: true); }
                     while (index < end && skipped?.Contains(glyphs[index]) == true);
                 }
                 if (index < end) ApplyAt(Lookup(rule.U16(at + 2)), index, depth + 1, out _);

@@ -40,6 +40,7 @@
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/NotoGrantha.zip" LogicalName="fixture.NotoGrantha.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/NotoChakma.zip" LogicalName="fixture.NotoChakma.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/NotoTaiTham.zip" LogicalName="fixture.NotoTaiTham.zip" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/PayapLanna.zip;../WindEngine.Tests/Fixtures/text/Lamphun.zip" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Telugu.zip" LogicalName="fixture.HarfBuzz-Telugu.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Khmer.zip" LogicalName="fixture.HarfBuzz-Khmer.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Gurmukhi.zip" LogicalName="fixture.HarfBuzz-Gurmukhi.zip" />

@@ -66,6 +66,7 @@ Run("Tibetan stacks, Dzongkha vowel order and join controls match HarfBuzz and p
 Run("Grantha conjuncts, split vowels and broken clusters match HarfBuzz and preserve editing geometry", OpenTypeFixtureTests.GranthaSyllables);
 Run("Chakma virama stacks, vowels and broken clusters match HarfBuzz and preserve editing geometry", OpenTypeFixtureTests.ChakmaSyllables);
 Run("Tai Tham sakot and tone marks match HarfBuzz and preserve editing geometry", OpenTypeFixtureTests.TaiThamSyllables);
+Run("Tai Tham USE matches Payap and Lamphun glyphs, positions and editing geometry", OpenTypeFixtureTests.TaiThamUseSyllables);
 Run("Imported EBDT and EBLC strikes preserve tint, pixels and editing geometry", EmbeddedBitmapTests.Strikes);
 Run("Raw CBLC and CBDT color bitmaps preserve pixels and horizontal and vertical geometry", RawColorBitmapTests.Strikes);
 Run("CBDT PNG strikes share direction-specific pixels, advances and editing geometry", RawColorBitmapTests.VerticalPng);

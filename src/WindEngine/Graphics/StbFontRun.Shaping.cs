@@ -197,9 +197,13 @@ internal sealed partial class StbFontRun
         if (glyphs.Count > 0) ShapeGlyphs(glyphs, face, ResolveScript(face, script, horizontalRtl), horizontalRtl, ranges);
         float ppem = pixels / StbFontData.Resolution;
         bool vertical = !horizontalRtl.HasValue;
-        return glyphs.Where(g => !UnicodeTextData.DefaultIgnorable(g.Scalar) || g.Id != face.FindGlyph(g.Scalar) && g.Id != 0)
+        return glyphs.Where(g => !IsHiddenIgnorable(face, g))
             .All(g => textOnly ? face.HasTextGlyph(g.Id, ppem, vertical) : face.HasColor(g.Id, pixels, vertical, ppem));
     }
+
+    private static bool IsHiddenIgnorable(StbFontFace face, ShapedGlyph glyph) =>
+        glyph.ComponentCount == 1 && UnicodeTextData.DefaultIgnorable(glyph.Scalar) &&
+        (glyph.Id == 0 || glyph.Id == face.FindGlyph(glyph.Scalar));
 
     private static string ResolveScript(StbFontFace face, string script, bool? horizontalRtl) =>
         !horizontalRtl.HasValue && script == "DFLT" ? "hani" : face.Tables.ShapingScript(script);
@@ -239,7 +243,7 @@ internal sealed partial class StbFontRun
             reordered = ShapeGujaratiOrMalayalam(glyphs, face, script, Language, horizontalRtl, ranges, MalayalamRules);
         }
         else if (script is "bng2" or "mym2" or "thai" or "tml2" or "khmr") reordered = ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl, ranges);
-        else if (script == "lana") ShapeTaiTham(glyphs, face, horizontalRtl, ranges);
+        else if (script == "lana") reordered = ShapeTaiTham(glyphs, face, horizontalRtl, ranges);
         else ApplySubstitution(glyphs, face.Tables, script, Language, horizontalRtl, ranges);
         if (!horizontalRtl.HasValue)
         {
@@ -411,7 +415,7 @@ internal sealed partial class StbFontRun
                 bool afterJoiner = false;
                 segment.Glyphs.RemoveAll(glyph =>
                 {
-                    if (UnicodeTextData.DefaultIgnorable(glyph.Scalar) && (glyph.Id == 0 || glyph.Id == face.FindGlyph(glyph.Scalar)))
+                    if (IsHiddenIgnorable(face, glyph))
                     {
                         afterJoiner |= glyph.Scalar == 0x200d;
                         return true;
@@ -736,7 +740,7 @@ internal sealed partial class StbFontRun
                 "knd2" or "knd3" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "tel2" or "tel3" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag) ||
                     script == "tel3" && UseJoining.Contains(tag),
-                "bali" or "java" or "sund" or "tibt" or "gran" or "cakm" => tag is "rphf" or "pref" || UseInitial.Contains(tag) || UseBasic.Contains(tag) || UseJoining.Contains(tag) || IndicForms.Contains(tag),
+                "bali" or "java" or "sund" or "tibt" or "gran" or "cakm" or "lana" => tag is "rphf" or "pref" || UseInitial.Contains(tag) || UseBasic.Contains(tag) || UseJoining.Contains(tag) || IndicForms.Contains(tag),
                 "mym2" => MyanmarFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "khmr" => KhmerBasic.Contains(tag) || KhmerPresentation.Contains(tag),
                 "sinh" => tag is "rphf" or "pref" || SinhalaInitial.Contains(tag) || SinhalaBasic.Contains(tag) || SinhalaJoining.Contains(tag) || IndicForms.Contains(tag),

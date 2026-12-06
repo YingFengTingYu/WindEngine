@@ -53,6 +53,7 @@ try
     OpenTypeFixtureTests.GranthaSyllables();
     OpenTypeFixtureTests.ChakmaSyllables();
     OpenTypeFixtureTests.TaiThamSyllables();
+    OpenTypeFixtureTests.TaiThamUseSyllables();
     OpenTypeFixtureTests.BitmapStrikes();
     RawColorBitmapTests.Strikes();
     RawColorBitmapTests.VerticalPng();

@@ -43,6 +43,7 @@ Run("Gurmukhi syllables, below-base forms and positioned marks match upstream gl
 Run("Odia split vowels, reph and joiner behavior match independent glyphs and positions", OpenTypeFixtureTests.OdiaSyllables);
 Run("Kannada syllables, split vowels and reph match upstream glyphs and positions", OpenTypeFixtureTests.KannadaSyllables);
 Run("USE vowel constraints preserve glyph placement and source editing stops", OpenTypeFixtureTests.InvalidIndicVowels);
+Run("Color fallback verifies the same substituted glyphs that retained layout draws", OpenTypeFixtureTests.SubstitutedPresentation);
 Run("Indic font script versions choose substitutions, positioning and mark advances independently", OpenTypeFixtureTests.IndicScriptVersions);
 Run("Sinhala conjuncts, split vowels and editing geometry match upstream glyphs and positions", OpenTypeFixtureTests.SinhalaSyllables);
 Run("Imported EBDT and EBLC strikes preserve tint, pixels and editing geometry", EmbeddedBitmapTests.Strikes);

@@ -35,17 +35,17 @@ internal sealed partial class StbFontRun
         }
     }
 
-    private int FaceFor(string original, out string cluster, out bool partial, TextFeatureSlice ranges)
+    private int FaceFor(string original, string script, bool? horizontalRtl, out string cluster, out bool partial, TextFeatureSlice ranges)
     {
         string canonical = UnicodeTextData.Canonical(original);
         bool textOnly = canonical.Contains('\ufe0e');
         bool color = !textOnly && PrefersColor(canonical);
-        int selected = FindFace(canonical, color, textOnly, out cluster, original, ranges);
+        int selected = FindFace(canonical, color, textOnly, script, horizontalRtl, out cluster, original, ranges);
         partial = selected < 0;
         if (!partial) return selected;
         cluster = UnicodeTextData.Canonical(canonical, compose: false);
         Font.DecodeRune(cluster, out int units);
-        return Math.Max(0, FindFace(cluster[..units], color, textOnly, out _, ranges: ranges));
+        return Math.Max(0, FindFace(cluster[..units], color, textOnly, script, horizontalRtl, out _, ranges: ranges));
     }
 
     private static bool PrefersColor(ReadOnlySpan<char> cluster)
@@ -55,7 +55,7 @@ internal sealed partial class StbFontRun
         return false;
     }
 
-    private int FindFace(string cluster, bool preferColor, bool textOnly, out string rendering, string original = null, TextFeatureSlice ranges = default)
+    private int FindFace(string cluster, bool preferColor, bool textOnly, string script, bool? horizontalRtl, out string rendering, string original = null, TextFeatureSlice ranges = default)
     {
         string decomposed = null;
         bool Match(StbFontFace face, out string value)
@@ -78,7 +78,7 @@ internal sealed partial class StbFontRun
                 bool color = face.Bitmaps?.HasColor == true || face.Svg != null || !face.Tables["COLR"].Empty;
                 if (pass == 0 && !color) continue;
                 if (Match(face, out rendering) && (!color || pass == 1 && !textOnly ||
-                    HasPresentation(face, rendering, Pixels * GetSourceScale(f), textOnly, ranges))) return f;
+                    HasPresentation(face, rendering, Pixels * GetSourceScale(f), textOnly, script, horizontalRtl, ranges))) return f;
             }
             if (Fallbacks == null) continue;
             for (int slot = 0; slot < FontFallbackChain.Count; slot++)
@@ -102,30 +102,55 @@ internal sealed partial class StbFontRun
         return true;
     }
 
-    private bool HasPresentation(StbFontFace face, string cluster, float pixels, bool textOnly, TextFeatureSlice ranges)
+    private bool HasPresentation(StbFontFace face, string cluster, float pixels, bool textOnly, string script, bool? horizontalRtl, TextFeatureSlice ranges)
     {
         var glyphs = new List<ShapedGlyph>();
         foreach (var rune in cluster.EnumerateRunes())
         {
-            if (rune.Value is 0xfe0e or 0xfe0f && glyphs.Count > 0)
+            if (glyphs.Count > 0 && (IsMongolianSelector(rune.Value) || rune.Value is >= 0xfe00 and <= 0xfe0f or >= 0xe0100 and <= 0xe01ef))
             {
                 var last = glyphs[^1];
                 int variant = face.Tables.VariationGlyph(last.Scalar, rune.Value);
-                if (variant != 0) last.Id = variant;
-                continue;
+                if (variant != 0) { last.Id = variant; continue; }
+                if (face.FindGlyph(rune.Value) == 0) continue;
             }
-            glyphs.Add(new(face.FindGlyph(rune.Value), rune.Value, 0, cluster.Length));
+            int mapped = horizontalRtl == true ? UnicodeTextData.Mirror(rune.Value) : rune.Value;
+            int id = face.FindGlyph(mapped);
+            bool mirrored = mapped != rune.Value && id != 0;
+            if (mapped != rune.Value && id == 0) id = face.FindGlyph(rune.Value);
+            glyphs.Add(new(id, rune.Value, 0, cluster.Length) { UnicodeMirrored = mirrored });
         }
-        if (glyphs.Count > 0)
-        {
-            string script = UnicodeTextData.OpenTypeScript(glyphs[0].Scalar) ?? "DFLT";
-            if (script == "tel2") script = face.Tables.ShapingScript(script);
-            if (script == "sinh") ShapeSinhala(glyphs, face, Language, horizontalRtl: null, ranges);
-            else if (script is "tel2" or "tel3") ShapeTelugu(glyphs, face, script, Language, horizontalRtl: null, ranges);
-            else if (glyphs.Count > 1) ApplySubstitution(glyphs, face.Tables, script, Language, ranges: ranges);
-        }
+        if (glyphs.Count > 0) ShapeGlyphs(glyphs, face, ResolveScript(face, script, horizontalRtl), horizontalRtl, ranges);
         return glyphs.Where(g => !UnicodeTextData.DefaultIgnorable(g.Scalar) || g.Id != face.FindGlyph(g.Scalar) && g.Id != 0)
             .All(g => textOnly ? face.HasTextGlyph(g.Id, pixels / StbFontData.Resolution) : face.HasColor(g.Id, pixels));
+    }
+
+    private static string ResolveScript(StbFontFace face, string script, bool? horizontalRtl) =>
+        !horizontalRtl.HasValue && script == "DFLT" ? "hani" : face.Tables.ShapingScript(script);
+
+    private Dictionary<int, (int Start, int End)> ShapeGlyphs(List<ShapedGlyph> glyphs, StbFontFace face,
+        string script, bool? horizontalRtl, TextFeatureSlice ranges)
+    {
+        if (script == "hang") PrepareHangul(glyphs, face);
+        Dictionary<int, (int Start, int End)> reordered = null;
+        if (script == "sinh") reordered = ShapeSinhala(glyphs, face, Language, horizontalRtl, ranges);
+        else if (script is "gur2" or "gur3" or "ory2" or "ory3") reordered = ShapeIndicSyllables(glyphs, face, script, Language, horizontalRtl, ranges);
+        else if (script is "knd2" or "knd3") reordered = ShapeKannada(glyphs, face, script, Language, horizontalRtl, ranges);
+        else if (script is "tel2" or "tel3") reordered = ShapeTelugu(glyphs, face, script, Language, horizontalRtl, ranges);
+        else if (script is "gjr2" or "gjr3") reordered = ShapeGujaratiOrMalayalam(glyphs, face, script, Language, horizontalRtl, ranges, GujaratiRules);
+        else if (script is "mlm2" or "mlm3")
+        {
+            ExpandMalayalamVowels(glyphs, face);
+            reordered = ShapeGujaratiOrMalayalam(glyphs, face, script, Language, horizontalRtl, ranges, MalayalamRules);
+        }
+        else if (script is "bng2" or "mym2" or "thai" or "tml2" or "khmr") reordered = ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl, ranges);
+        else ApplySubstitution(glyphs, face.Tables, script, Language, horizontalRtl, ranges);
+        if (!horizontalRtl.HasValue)
+        {
+            var substitutions = new OpenTypeShaper(face.Tables, script, Language, false, glyphs, Features, ranges: ranges);
+            if (!substitutions.Apply("vrt2")) substitutions.Apply("vert");
+        }
+        return reordered;
     }
 
     private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells, bool vertical = false, bool? rightToLeft = null, float advanceReduction = 0, TextFeatureSlice ranges = default)
@@ -173,12 +198,14 @@ internal sealed partial class StbFontRun
             if (scalar == 0x00ad || Font.IsBidiControl(scalar)) continue;
             if (scalarIndex == firstScalar + 1 && UnicodeTextData.Direction(scalar) == BidiClass.BN && !ShapesBoundaryNeutral(scalar, inherited)) continue;
             int start = offset + element.Start, end = start + original.Length;
-            int face = FaceFor(rendering, out string cluster, out bool partial, ranges.Window(start, original.Length));
             bool constrainedVowel = !ReferenceEquals(rendering, original);
-            int scriptScalar = !constrainedVowel ? Font.DecodeRune(cluster, out _).Value : scalar;
-            string script = UnicodeTextData.OpenTypeScript(scriptScalar) ??
-                IndicPlaceholderScript(scriptScalar, scalars.AsSpan(firstScalar, scalarIndex - firstScalar)) ?? inherited ??
+            string script = UnicodeTextData.OpenTypeScript(scalar) ??
+                IndicPlaceholderScript(scalar, scalars.AsSpan(firstScalar, scalarIndex - firstScalar)) ?? inherited ??
                 scalars.Select(UnicodeTextData.OpenTypeScript).FirstOrDefault(s => s != null) ?? "DFLT";
+            int clusterLevel = bidi?.Levels[firstScalar] ?? baseLevel;
+            if (clusterLevel < 0) clusterLevel = segments.Count > 0 ? segments[^1].Level : baseLevel;
+            bool? clusterRtl = vertical ? null : (clusterLevel & 1) != 0;
+            int face = FaceFor(rendering, script, clusterRtl, out string cluster, out bool partial, ranges.Window(start, original.Length));
             inherited = script;
             if (script == "hang" && cluster.Length > 1 && UnicodeTextData.Grapheme(cluster[0]) == GraphemeClass.LV &&
                 UnicodeTextData.Grapheme(cluster[1]) == GraphemeClass.T)
@@ -221,7 +248,7 @@ internal sealed partial class StbFontRun
                     // nonspacing mark from another face to the base's final visual cell.
                     if (partial && ordinal > 1 && UnicodeTextData.Category(rune.Value) == 2)
                     {
-                        int markFace = FindFace(rune.ToString(), false, true, out _);
+                        int markFace = FindFace(rune.ToString(), false, true, script, clusterRtl, out _);
                         if (markFace >= 0)
                         {
                             var source = faces[markFace];
@@ -249,28 +276,10 @@ internal sealed partial class StbFontRun
             var face = faces[segment.Face];
             var glyphs = segment.Glyphs;
             var tables = face.Tables;
-            string script = vertical && segment.Script == "DFLT" ? "hani" : tables.ShapingScript(segment.Script);
-            if (script == "hang") PrepareHangul(glyphs, face);
             bool rtl = (segment.Level & 1) != 0;
             bool? horizontalRtl = vertical ? null : rtl;
-            Dictionary<int, (int Start, int End)> reordered = null;
-            if (script == "sinh") reordered = ShapeSinhala(glyphs, face, Language, horizontalRtl, ranges);
-            else if (script is "gur2" or "gur3" or "ory2" or "ory3") reordered = ShapeIndicSyllables(glyphs, face, script, Language, horizontalRtl, ranges);
-            else if (script is "knd2" or "knd3") reordered = ShapeKannada(glyphs, face, script, Language, horizontalRtl, ranges);
-            else if (script is "tel2" or "tel3") reordered = ShapeTelugu(glyphs, face, script, Language, horizontalRtl, ranges);
-            else if (script is "gjr2" or "gjr3") reordered = ShapeGujaratiOrMalayalam(glyphs, face, script, Language, horizontalRtl, ranges, GujaratiRules);
-            else if (script is "mlm2" or "mlm3")
-            {
-                ExpandMalayalamVowels(glyphs, face);
-                reordered = ShapeGujaratiOrMalayalam(glyphs, face, script, Language, horizontalRtl, ranges, MalayalamRules);
-            }
-            else if (script is "bng2" or "mym2" or "thai" or "tml2" or "khmr") reordered = ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl, ranges);
-            else ApplySubstitution(glyphs, tables, script, Language, horizontalRtl, ranges);
-            if (vertical)
-            {
-                var substitutions = new OpenTypeShaper(tables, script, Language, false, glyphs, Features, ranges: ranges);
-                if (!substitutions.Apply("vrt2")) substitutions.Apply("vert");
-            }
+            string script = ResolveScript(face, segment.Script, horizontalRtl);
+            var reordered = ShapeGlyphs(glyphs, face, script, horizontalRtl, ranges);
             glyphs.RemoveAll(g => UnicodeTextData.DefaultIgnorable(g.Scalar) && (g.Id == 0 || g.Id == face.FindGlyph(g.Scalar)));
             if (glyphs.Count == 0) continue;
             var gdef = tables["GDEF"];

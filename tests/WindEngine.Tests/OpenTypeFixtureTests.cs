@@ -76,6 +76,54 @@ internal static class OpenTypeFixtureTests
         g.PrepareForReuse();
     }
 
+    public static void SubstitutedPresentation()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var archive = new ZipArchive(FontFixture.Open("ShapedPresentation.zip"));
+        StbFontFace Read(string name)
+        {
+            using var stream = archive.GetEntry(name + ".ttf").Open();
+            using var bytes = new MemoryStream();
+            stream.CopyTo(bytes);
+            return data.LoadFace(bytes.ToArray());
+        }
+        var primary = Read("Primary");
+        var fallback = Read("Fallback");
+        using var surface = (MemoryImage)driver.CreateImage(150, 80);
+        var canvas = surface.GetGraphics(app.Render);
+        canvas.SetColor(Color.White);
+        foreach (bool enabled in new[] { true, false })
+        {
+            var style = new FontStyleDefinition { Font = "Primary", Fallback = ["Fallback"], Features = new() { ["ccmp"] = enabled, ["pres"] = enabled } };
+            using var font = new TrueTypeFont(50, 0, style, data, id => id == "Primary" ? primary : fallback);
+            foreach (var (input, fallbackWidth) in new[] { ("☺\ufe0f", 20f), ("கெ\ufe0f", 40f) })
+            {
+                var paragraph = font.LayoutText(input);
+                float width = enabled ? 27.5f : fallbackWidth;
+                canvas.SetFont(font);
+                canvas.Clear(Color.Transparent);
+                canvas.DrawText(paragraph, 5, 5);
+                int pixel = surface.Bits.First(p => ((uint)p >> 24) >= 128);
+                int blue = pixel & 255, red = pixel >> 16 & 255;
+                if ((blue > red) != enabled || Math.Abs(paragraph.Width - width) > .01f ||
+                    Math.Abs(font.MeasureTextWidth(input) - width) > .01f ||
+                    Math.Abs(paragraph.Selection(0, input.Length).Sum(r => r.Width) - width) > .01f ||
+                    paragraph.HitTestCaret(width * .75f, 0).Offset != input.Length)
+                    throw new Exception($"Shaped fallback for {input}, features={enabled}: width {paragraph.Width}, pixel {pixel:x8}.");
+            }
+            var vertical = font.LayoutVerticalText("一\ufe0f");
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(vertical, 6, 6);
+            int upright = surface.Bits.First(p => ((uint)p >> 24) >= 128);
+            if ((upright & 255) <= (upright >> 16 & 255) || font.MeasureTextWidth("一\ufe0f") != 20 ||
+                Math.Abs(vertical.Selection(0, 2).Single().Height - vertical.Height) > .01f)
+                throw new Exception("Vertical alternate and horizontal fallback chose inconsistent presentations.");
+        }
+        canvas.PrepareForReuse();
+    }
+
     public static void RequiredFeatures()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

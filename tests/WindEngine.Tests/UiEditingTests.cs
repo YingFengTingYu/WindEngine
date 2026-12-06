@@ -760,6 +760,64 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void NativeCaretFollowsAncestorScroll()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var image = (MemoryImage)driver.CreateImage(140, 120);
+        app.Render.ScreenScales.Init(image.Width, image.Height, image.Width, image.Height);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var scroll = new UiScrollViewNode { Layout = UiLayoutSpec.Fill(), RootServices = app.UI.Services, BounceEnabled = false };
+        var document = scroll.Add(new UiPanelNode { Layout = UiLayoutSpec.Size(190, 190) });
+        var field = document.Add(new UiTextInputNode
+        {
+            Layout = UiLayoutSpec.Absolute(38, 48, 88, 32), Font = font, Text = "A甲", CursorColor = new(255, 0, 255)
+        });
+        var root = new UiRoot(scroll) { AutoUpdateViewportFromScreen = false };
+        root.UpdateViewport(image.Width, image.Height);
+        root.InputRouter.SetFocus(field);
+        field.SetCursorIndex(1);
+        var original = keyboard.State;
+        var graphics = image.GetGraphics(app.Render);
+
+        try
+        {
+            scroll.SetScrollOffset(12, 25);
+            Check(!scroll.IsArrangeDirty, "Scrolling the ancestor translates the editor while keeping its arranged size.");
+            root.Draw(graphics);
+            CheckState(12, 25);
+            var moved = keyboard.State.CaretRectangle;
+            var centerY = moved.Y + moved.Height / 2;
+            Check((image.Bits[centerY * image.Width + moved.X] & 0xffffff) == 0xff00ff,
+                "The reported native caret rectangle covers the painted caret.");
+
+            field.SetCursorIndex(0);
+            root.MouseDown(moved.X + 1, centerY, 0, 1);
+            root.MouseUp(moved.X + 1, centerY, 0, 1);
+            Check(field.CursorIndex == 1, "Pointer input at the translated caret hits the same text boundary.");
+
+            scroll.SetScrollOffset(6, 10);
+            root.Update();
+            CheckState(6, 10);
+        }
+        finally
+        {
+            root.InputRouter.SetFocus(null);
+            graphics.PrepareForReuse();
+        }
+
+        void CheckState(int x, int y)
+        {
+            TextInputRectangle Translate(TextInputRectangle rectangle) => rectangle with { X = rectangle.X - x, Y = rectangle.Y - y };
+            Check(keyboard.State.ControlRectangle == Translate(original.ControlRectangle) &&
+                keyboard.State.CaretRectangle == Translate(original.CaretRectangle),
+                "Scrolling republishes both native rectangles before the editor is drawn or updated.");
+        }
+    }
+
     internal static void HitClampedBreakMarker()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

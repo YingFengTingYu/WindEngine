@@ -129,6 +129,7 @@ Run("Root drawing and updates reflow controls when a shared font changes", UiEdi
 Run("Native editor geometry follows the drawn host and viewport origin", UiEditingTests.NativeCaretFollowsRootOrigin);
 Run("Native editor geometry follows virtual keyboard avoidance", UiEditingTests.NativeCaretFollowsKeyboardAvoidance);
 Run("Native editor geometry follows changes in framebuffer scale and origin", UiEditingTests.NativeCaretFollowsScreenScale);
+Run("Native editor geometry follows scrolling ancestors", UiEditingTests.NativeCaretFollowsAncestorScroll);
 Run("Multiline editor hits the clamped hard-break marker it paints", UiEditingTests.HitClampedBreakMarker);
 Run("Multiline placeholders paint wrapped rows while preserving the empty caret", UiEditingTests.WrapMultilinePlaceholder);
 Run("Vertical navigation takes its preferred column from the reflowed layout", UiEditingTests.NavigateAfterReflow);

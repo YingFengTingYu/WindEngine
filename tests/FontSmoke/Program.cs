@@ -112,6 +112,7 @@ try
     UiEditingTests.NativeCaretFollowsRootOrigin();
     UiEditingTests.NativeCaretFollowsKeyboardAvoidance();
     UiEditingTests.NativeCaretFollowsScreenScale();
+    UiEditingTests.NativeCaretFollowsAncestorScroll();
     UiEditingTests.WrapMultilinePlaceholder();
     UiEditingTests.NavigateAfterReflow();
     UiEditingTests.NavigateAtVerticalLimits();

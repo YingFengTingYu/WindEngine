@@ -283,12 +283,13 @@ namespace WindEngine.UI
 
         internal TextInputState GetTextInputState()
         {
-            UiRect bounds = GetAbsoluteBounds();
+            UiTransform transform = GetAbsoluteTransform();
+            UiRect bounds = transform.TransformRect(new UiRect(0f, 0f, Bounds.Width, Bounds.Height));
             UiRect innerRect = InnerRect;
             UiRect localCaret = Multiline ? GetMultilineCaretRect(GetMultilineLayout()) : GetSingleLineCaretRect(innerRect);
             UiPoint origin = WidgetDrawingOrigin;
             Rect scaledControl = ScaleRectangle(bounds.Offset(origin.X, origin.Y));
-            Rect scaledCaret = ScaleRectangle(LocalToAbsolute(localCaret).Offset(origin.X, origin.Y));
+            Rect scaledCaret = ScaleRectangle(transform.TransformRect(localCaret).Offset(origin.X, origin.Y));
             return new TextInputState(Text, this.selectionStart, CursorIndex, MaxLength, ToTextInputRectangle(scaledControl), ToTextInputRectangle(scaledCaret), Multiline);
         }
 

@@ -24,7 +24,7 @@ namespace WindEngine.UI
         private Func<bool> isMouseVisible = defaultIsMouseVisible;
         private UiViewport viewport = UiViewport.Empty;
         private UiPoint previousMousePosition = UiPoint.Zero;
-        private UiTransform nativeTextScreenTransform = UiTransform.Identity;
+        private (UiTransform Editor, UiPoint Origin, UiTransform Screen) nativeTextGeometry;
         private KeyCode repeatingKey = KeyCode.Unknown;
         private UiTextInputNode repeatingTextInput;
         private int keyRepeatUpdateCount;
@@ -471,7 +471,7 @@ namespace WindEngine.UI
             }
 
             RootNode.RootKeyboardOffsetY = nextOffset;
-            textInput?.SyncNativeTextInputState();
+            SyncNativeTextGeometry();
         }
 
         private void UpdateLayoutIfNeeded()
@@ -497,10 +497,10 @@ namespace WindEngine.UI
                 RootNode.Arrange(this.viewport.ScreenBounds);
             }
 
-            SyncNativeTextScreenTransform();
+            SyncNativeTextGeometry();
         }
 
-        private void SyncNativeTextScreenTransform()
+        private void SyncNativeTextGeometry()
         {
             if (InputRouter.FocusedNode is not UiTextInputNode textInput)
             {
@@ -508,11 +508,12 @@ namespace WindEngine.UI
             }
 
             var scales = Services?.ScreenScales;
-            UiTransform next = scales == null ? UiTransform.Identity :
+            UiTransform screen = scales == null ? UiTransform.Identity :
                 new(scales.TranslationX, scales.TranslationY, scales.ScaleRatioX, scales.ScaleRatioY);
-            if (this.nativeTextScreenTransform != next)
+            var geometry = (textInput.GetAbsoluteTransform(), textInput.WidgetDrawingOrigin, screen);
+            if (this.nativeTextGeometry != geometry)
             {
-                this.nativeTextScreenTransform = next;
+                this.nativeTextGeometry = geometry;
                 textInput.SyncNativeTextInputState();
             }
         }

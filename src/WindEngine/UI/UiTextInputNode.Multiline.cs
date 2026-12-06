@@ -111,43 +111,56 @@ public partial class UiTextInputNode
 
     private void MoveVisually(int direction)
     {
-        if (Font == null || PasswordChar != '\0')
+            bool extendSelection = IsShiftDown();
+            if (Font == null || MaskGraphemesJoin())
         {
             int index = direction < 0 ? GetPreviousTextElementIndex(Text, CursorIndex) : GetNextTextElementIndex(Text, CursorIndex);
-            MoveCursor(index, IsShiftDown());
+                MoveCursor(index, extendSelection);
             return;
         }
         var layout = Multiline ? GetMultilineLayout() : null;
-        int row = layout?.GetLineIndex(caret) ?? 0;
+            var singleMap = layout == null ? singleLine.Get(Font, GetDisplayText()).HitMap : null;
+            var displayCaret = caret with { Offset = DisplayOffset(caret.Offset) };
+            int row = layout?.GetLineIndex(displayCaret) ?? 0;
         var line = layout?.Lines[row];
-        var map = line?.HitMap ?? singleLine.Get(Font, GetDisplayText()).HitMap;
+            var map = line?.HitMap ?? singleMap;
         int start = line?.Start ?? 0;
         // Horizontal movement traverses visual stops in each row. Row order must
         // stay consistent across a paragraph boundary, including on the return trip.
         bool rowsRightToLeft = layout?.Lines[0].RightToLeft == true;
-        var local = caret with { Offset = caret.Offset - start };
+            var local = displayCaret with { Offset = displayCaret.Offset - start };
         TextCaret next;
-        if (!IsShiftDown() && HasSelection)
+            if (!extendSelection && HasSelection)
         {
-            int anchorRow = layout?.GetLineIndex(anchor) ?? row;
+                var displayAnchor = anchor with { Offset = DisplayOffset(anchor.Offset) };
+                int anchorRow = layout?.GetLineIndex(displayAnchor) ?? row;
             bool anchorFirst = anchorRow == row
-                ? map.CaretX(anchor with { Offset = anchor.Offset - start }) < map.CaretX(local)
+                    ? map.CaretX(displayAnchor with { Offset = displayAnchor.Offset - start }) < map.CaretX(local)
                 : rowsRightToLeft ? anchorRow > row : anchorRow < row;
             bool useAnchor = direction < 0 ? anchorFirst : !anchorFirst;
-            next = useAnchor ? anchor : caret;
+                next = useAnchor ? displayAnchor : displayCaret;
         }
         else
         {
             next = map.MoveCaret(local, direction);
             next = next with { Offset = next.Offset + start };
-            if (line != null && next == caret)
+                if (line != null && next == displayCaret)
             {
                 int adjacent = row + (rowsRightToLeft ? -direction : direction);
                 if ((uint)adjacent < layout.Lines.Count)
                     next = layout.HitTestCaret(direction < 0 ? float.PositiveInfinity : float.NegativeInfinity, layout.Lines[adjacent].Top);
             }
         }
-        SetSelection(IsShiftDown() ? anchor : next, next);
+            next = SourceCaret(next);
+            SetSelection(extendSelection ? anchor : next, next);
+        }
+
+        private bool MaskGraphemesJoin()
+        {
+            if (PasswordChar == '\0') return false;
+            // Repeated combining marks can form one display grapheme with no interior visual stops.
+            Span<char> pair = stackalloc char[] { PasswordChar, PasswordChar };
+            return UnicodeBreaks.GraphemeLength(pair) == pair.Length;
     }
 
     private float ViewHeight => Math.Max(1, Bounds.Height - Padding.Vertical);

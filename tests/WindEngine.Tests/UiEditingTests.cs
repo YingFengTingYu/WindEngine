@@ -541,6 +541,63 @@ internal static class UiEditingTests
         finally { g.PrepareForReuse(); }
     }
 
+    internal static void NavigateMaskedText()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        const string emoji = "👩‍💻", firstRow = emoji + "e\u0301";
+        var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Multiline = true,
+            Text = firstRow + "甲", PasswordChar = '*', Padding = UiThickness.Zero };
+        field.Arrange(new(0, 0, font.LayoutText("**").Width + 1, 64));
+        var root = new UiRoot(field);
+        root.InputRouter.SetFocus(field);
+        try
+        {
+            var rowEnd = new TextCaret(firstRow.Length, TextAffinity.Upstream);
+            var nextRow = new TextCaret(firstRow.Length);
+            field.SetSelection(nextRow, nextRow);
+            var nextRowRect = keyboard.State.CaretRectangle;
+            field.SetSelection(rowEnd, rowEnd);
+            var rowEndRect = keyboard.State.CaretRectangle;
+            Check(rowEndRect.Y < nextRowRect.Y, "The masked layout wraps between complete source graphemes.");
+
+            root.KeyDown(KeyCode.Right);
+            Check(field.Caret == nextRow && keyboard.State.CaretRectangle == nextRowRect,
+                "Right follows the masked soft wrap without changing the source offset.");
+            root.KeyDown(KeyCode.Left);
+            Check(field.Caret == rowEnd && keyboard.State.CaretRectangle == rowEndRect,
+                "Left returns to the other visible caret at the same source offset.");
+
+            field.Multiline = false;
+            font.ParagraphDirection = TextParagraphDirection.RightToLeft;
+            field.Arrange(new(0, 0, 180, 64));
+            field.SetCursorIndex(0);
+            var startRect = keyboard.State.CaretRectangle;
+            root.KeyDown(KeyCode.Left);
+            Check(field.CursorIndex == emoji.Length && keyboard.State.CaretRectangle.X < startRect.X,
+                "Left moves through the whole source emoji to the next edge of the RTL mask.");
+            root.KeyDown(KeyCode.Right);
+            Check(field.CursorIndex == 0 && keyboard.State.CaretRectangle == startRect,
+                "Right restores the visually adjacent edge of the RTL mask.");
+
+            field.SetSelection(0, firstRow.Length);
+            var leftRect = keyboard.State.CaretRectangle;
+            root.KeyDown(KeyCode.Left);
+            Check(field.CursorIndex == firstRow.Length && field.SelectionStart == firstRow.Length &&
+                keyboard.State.CaretRectangle == leftRect, "Left collapses the selection to its visually left edge.");
+
+            field.PasswordChar = '\u0301';
+            field.SetCursorIndex(0);
+            root.KeyDown(KeyCode.Right);
+            Check(field.CursorIndex == emoji.Length, "A joining mask character keeps each source grapheme editable.");
+        }
+        finally { root.InputRouter.SetFocus(null); }
+    }
+
     internal static void NavigateDuringComposition()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

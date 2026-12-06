@@ -115,6 +115,7 @@ Run("Searchable virtual combo preserves original indices and IME selection", UiE
 Run("Numeric draft validation, localized steps and bounds", UiEditingTests.NumericInput);
 Run("Exclusive radio options and directional navigation", UiEditingTests.RadioGroup);
 Run("Multiline editing, soft wraps, native composition and undo", UiEditingTests.Multiline);
+Run("Masked text navigation follows visual wraps and RTL caret stops", UiEditingTests.NavigateMaskedText);
 Run("IME caret and masked preedit share the shaped grapheme edges", UiEditingTests.CompositionGraphemes);
 Run("Caret navigation preserves the active native preedit and replacement range", UiEditingTests.NavigateDuringComposition);
 Run("Clicking the committed caret cancels preedit and restores native geometry", UiEditingTests.CancelCompositionAtCaret);

@@ -6,6 +6,23 @@ internal static class OpenTypeFixtureTests
 {
     private static readonly FontFeatureSettings Features = FontFeatureSettings.Create(null, new Dictionary<string, bool> { ["test"] = true });
 
+    public static void CoupledAxes()
+    {
+        using var file = FontFixture.Open("HarfBuzz-Avar2.ttf");
+        using var copy = new MemoryStream();
+        file.CopyTo(copy);
+        var font = new FontAsset(copy.ToArray());
+        // Bounds and advances from the independent FontTools glyph set at these design coordinates.
+        foreach (var (weight, width, left, advance) in new[] { (900, 100, 308, 648), (400, 200, 79, 600), (900, 200, 193, 641) })
+        {
+            var bytes = FontVariations.Instantiate(font, new Dictionary<string, float> { ["wght"] = weight, ["wdth"] = width });
+            using var face = new StbFontFace(bytes);
+            var glyph = face.GetMetrics(face.FindGlyph('A'), 1000);
+            if (glyph.X != left || Math.Abs(glyph.Advance - advance) > .1f)
+                throw new Exception($"avar 2 at {weight}/{width}: x={glyph.X}, advance={glyph.Advance}, expected {left}/{advance}.");
+        }
+    }
+
     public static void BitmapStrikes()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

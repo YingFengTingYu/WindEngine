@@ -57,6 +57,21 @@ internal sealed partial class FontVariations
             }
             coordinates[i] = c;
         }
+        if (!avar.Empty && avar.U16(0) == 2 && avar.U32(map + 4) != 0)
+        {
+            var store = avar.Slice(avar.U32(map + 4));
+            var indices = avar.U32(map) == 0 ? default : avar.Slice(avar.U32(map));
+            // Each axis delta is evaluated at the same location, before any axis delta is applied.
+            var adjusted = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                var (outer, inner) = indices.Empty ? (0, i) : DeltaIndex(indices, i);
+                float delta = ItemDelta(store, outer, inner);
+                float position = MathF.Floor(coordinates[i] * 16384 + .5f) + MathF.Floor(delta + .5f);
+                adjusted[i] = Math.Clamp(position / 16384, -1, 1);
+            }
+            coordinates = adjusted;
+        }
         foreach (var (tag, value) in axes)
             if (!known.Contains(tag) || !float.IsFinite(value)) throw new ArgumentException("Invalid variation axis: " + tag);
         variations = tables["gvar"];

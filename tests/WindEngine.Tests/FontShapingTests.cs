@@ -496,6 +496,17 @@ internal static class FontShapingTests
             throw new Exception($"Arabic RTL ligature caret {expected}, glyph {ligatureId} coverage {coverage}.");
 
         using var arabicFont = new TrueTypeFont(48, 0, null, data, _ => arabic);
+        foreach (string word in new[] { "لا", "لأ", "لإ", "لَا" })
+        {
+            float width = arabicFont.LayoutText(word).Width;
+            var exact = arabicFont.LayoutText(word, width).Lines;
+            var narrow = arabicFont.LayoutText(word, width - .1f).Lines;
+            var continued = arabicFont.LayoutText(word + " " + word, width).Lines;
+            if (arabicFont.LayoutText(word[..^1]).Width <= width ||
+                exact.Count != 1 || exact[0].Text != word || exact[0].Width != width ||
+                narrow.Count != 2 || !continued.Select(line => line.Text).SequenceEqual(new[] { word, word }))
+                throw new Exception($"Wrapping must measure the joined form of {word} at the line boundary.");
+        }
         g = surface.GetGraphics(app.Render);
         try
         {

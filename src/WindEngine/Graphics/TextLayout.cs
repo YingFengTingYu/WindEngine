@@ -102,19 +102,24 @@ internal static class TextLineBreaker
                     // Exponential probing avoids measuring the entire remaining paragraph on every line.
                     int fit = start, step = 1;
                     float available = Math.Max(0, width - firstIndent);
-                    int probe;
-                    while ((probe = start + Math.Min(step, limit - start)) <= limit &&
-                        measure(boundaries[start], boundaries[probe], -1) <= available)
+                    bool Fits(int at) => measure(boundaries[start], boundaries[at], -1) <= available;
+                    // Contextual shaping can shrink the prefix when the next grapheme joins it.
+                    int FittingProbe(int at, int last) => Fits(at) ? at : at < last && Fits(at + 1) ? at + 1 : -1;
+                    int high;
+                    while (true)
                     {
-                        fit = probe;
+                        high = start + Math.Min(step, limit - start);
+                        int fitting = FittingProbe(high, limit);
+                        if (fitting < 0) break;
+                        fit = fitting;
                         if (fit == limit) break;
-                        step = (int)Math.Min((long)step * 2, limit - start);
+                        step = (int)Math.Min(2L * (fit - start), limit - start);
                     }
-                    int high = probe;
                     while (fit + 1 < high)
                     {
                         int mid = fit + (high - fit) / 2;
-                        if (measure(boundaries[start], boundaries[mid], -1) <= available) fit = mid;
+                        int fitting = FittingProbe(mid, high - 1);
+                        if (fitting >= 0) fit = fitting;
                         else high = mid;
                     }
                     end = Math.Max(start + 1, fit);

@@ -30,6 +30,7 @@ Run("Adlam and Phags-pa joining match independent glyphs and positions", OpenTyp
 Run("Imported sbix PNG and JPEG strikes retain color, geometry and outline fallback", OpenTypeFixtureTests.BitmapStrikes);
 Run("TIFF sbix strikes match independent PNG pixels across compressions, samples and orientations", OpenTypeFixtureTests.TiffStrikes);
 Run("Imported SVG glyphs honor baselines, document ranges and foreground colors", OpenTypeFixtureTests.SvgGlyphs);
+Run("SVG paths reproduce the independent COLR version of fifteen emoji glyphs", OpenTypeFixtureTests.SvgPaths);
 Run("Presentation selectors choose individual glyphs in mixed color fonts", OpenTypeFixtureTests.MixedPresentation);
 Run("Imported collections preserve nonzero variable TrueType and color CFF2 faces", OpenTypeFixtureTests.CollectionFaces);
 Run("Shared line ranges, truncation, justification and block measurement", TextLayoutTests.SharedLayout);

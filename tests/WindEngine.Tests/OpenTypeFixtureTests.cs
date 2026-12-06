@@ -366,6 +366,7 @@ internal static class OpenTypeFixtureTests
         var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Svg"));
         using var lease = reference.Load();
         using var face = new StbFontFace(lease.Value.Bytes.Span);
+        SvgPathCommands(face);
         var a = face.GetMetrics(face.FindGlyph('A'), 100);
         var b = face.GetMetrics(face.FindGlyph('B'), 100);
         if (a is not { X: 5, Y: -70, Width: 40, Height: 40, Paint.UsesForeground: true } ||
@@ -391,6 +392,74 @@ internal static class OpenTypeFixtureTests
             Draw("☺︎", Color.White).Any(p => (p & 255) != (p >> 16 & 255)))
             throw new Exception("SVG group/use, gzip viewBox, currentColor, or monochrome presentation.");
         canvas.PrepareForReuse();
+    }
+
+    private static void SvgPathCommands(StbFontFace face)
+    {
+        byte[] Pixels(string d, string rule = "nonzero")
+        {
+            var element = new System.Xml.Linq.XElement("path", new System.Xml.Linq.XAttribute("d", d),
+                new System.Xml.Linq.XAttribute("fill-rule", rule));
+            var root = new System.Xml.Linq.XElement("svg", element);
+            var paint = SvgGlyphPaint.Create(root, element, [], 100);
+            var glyph = paint.Metrics(face, 1, 100, 1);
+            byte[] result = new byte[4 * glyph.Width * glyph.Height];
+            paint.Render(glyph, result, 0, Color.White);
+            return result;
+        }
+        const string ring = "M10 10H90V90H10ZM30 30h40v40h-40z";
+        int center = 4 * (40 * 80 + 40) + 3;
+        if (Pixels(ring)[center] != 255 || Pixels(ring, "evenodd")[center] != 0)
+            throw new Exception("SVG subpath winding and even-odd fill rule.");
+        var explicitCurve = Pixels("M10 50 C20 10 30 10 40 50 C50 90 60 90 70 50 Q80 30 90 50 Q100 70 110 50 Z");
+        var compactCurve = Pixels("m1e1 50c10-40 20-40 30 0s20 40 30 0q10-20 20 0t20 0z");
+        if (!explicitCurve.Any(v => v != 0) || !explicitCurve.SequenceEqual(compactCurve))
+            throw new Exception("Relative and reflected cubic and quadratic SVG controls.");
+    }
+
+    public static void SvgPaths()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var file = FontFixture.Open("SvgSmileys.zip");
+        using var archive = new ZipArchive(file);
+        TrueTypeFont FontFrom(string fileName)
+        {
+            using var stream = archive.GetEntry(fileName).Open();
+            using var bytes = new MemoryStream();
+            stream.CopyTo(bytes);
+            var face = data.LoadFace(bytes.ToArray());
+            return new TrueTypeFont(48, 0, new FontStyleDefinition { Font = fileName }, data, _ => face);
+        }
+        using var svg = FontFrom("twemoji_smiley-picosvgz.ttf");
+        using var colr = FontFrom("twemoji_smiley-glyf_colr_1.ttf");
+        using var screen = (MemoryImage)driver.CreateImage(90, 90);
+        var g = screen.GetGraphics(app.Render);
+        g.SetColor(Color.White);
+        foreach (int scalar in new[] { 0x263a, 0x1f601, 0x1f603, 0x1f604, 0x1f605, 0x1f606, 0x1f607, 0x1f608, 0x1f60a, 0x1f60d, 0x1f60e, 0x1f60f, 0x1f619, 0x1f642, 0x1f970 })
+        {
+            string text = char.ConvertFromUtf32(scalar);
+            int[] Draw(TrueTypeFont font)
+            {
+                g.SetFont(font); g.Clear(Color.Transparent); g.DrawText(font.LayoutText(text), 4, 4);
+                return screen.Bits.ToArray();
+            }
+            int[] expected = Draw(colr), actual = Draw(svg);
+            long error = 0;
+            int ink = 0;
+            for (int i = 0; i < actual.Length; i++)
+            {
+                if (actual[i] == 0 && expected[i] == 0) continue;
+                ink++;
+                for (int shift = 0; shift < 32; shift += 8)
+                    error += Math.Abs((actual[i] >> shift & 255) - (expected[i] >> shift & 255));
+            }
+            double mean = (double)error / (4 * Math.Max(1, ink));
+            if (svg.MeasureTextWidth(text) != colr.MeasureTextWidth(text) || ink < 600 || mean > 6)
+                throw new Exception($"SVG U+{scalar:X}: ink {ink}, mean channel difference {mean:F2} of 255.");
+        }
+        g.PrepareForReuse();
     }
 
     public static void ScriptSelection()

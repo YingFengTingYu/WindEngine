@@ -43,7 +43,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         var ancestors = new HashSet<XElement>();
         int work = 0;
         var transform = Viewport(document, em, out viewport) * Transform((string)document.Attribute("transform"));
-        var initial = new Style("black", "currentColor", 1);
+        var initial = new Style("black", "currentColor", 1, "nonzero");
         var node = Build(selected, selected == document ? initial : ReadStyle(document, initial), ids, ancestors, ref work,
             rootElement: selected == document);
         if (node != null && selected != document && Property(document, "opacity") is { } opacity)
@@ -51,7 +51,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         if (node != null) root = Transformed(node, transform);
     }
 
-    private readonly record struct Style(string Fill, string Color, float FillOpacity);
+    private readonly record struct Style(string Fill, string Color, float FillOpacity, string FillRule);
     private static string Property(XElement element, string name)
     {
         string value = (string)element.Attribute(name);
@@ -64,7 +64,8 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         return value;
     }
     private static Style ReadStyle(XElement element, Style inherited) => new(Property(element, "fill") ?? inherited.Fill,
-        Property(element, "color") ?? inherited.Color, Property(element, "fill-opacity") is { } a ? Opacity(a) : inherited.FillOpacity);
+        Property(element, "color") ?? inherited.Color, Property(element, "fill-opacity") is { } a ? Opacity(a) : inherited.FillOpacity,
+        Property(element, "fill-rule") ?? inherited.FillRule);
     private static float Opacity(string value) => Math.Clamp(Length(value, 1), 0, 1);
     private static float Length(string value, float percent = 0)
     {
@@ -152,6 +153,14 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
                     bounds = new(center - radius, center + radius);
                     inside = p => ((p - center) / radius).LengthSquared() <= 1;
                 }
+                else if (name is "path" or "polygon" or "polyline")
+                {
+                    var outline = new PathOutline(Math.Max(.0001f, Math.Min(viewport.X, viewport.Y) / 8192));
+                    outline.Read((string)element.Attribute(name == "path" ? "d" : "points") ?? "", name != "path");
+                    bounds = outline.Box;
+                    bool evenOdd = style.FillRule == "evenodd";
+                    inside = p => outline.Contains(p, evenOdd);
+                }
                 else throw new Unsupported();
                 node = new(bounds, (p, foreground) => inside(p) ? (current ? foreground : solid) * style.FillOpacity : default);
             }
@@ -207,8 +216,13 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         return Matrix.CreateTranslation(-values[0], -values[1]) * Matrix.CreateScale(sx, sy) * Matrix.CreateTranslation(dx, dy);
     }
 
-    private static float[] Numbers(string values) => values.Split([' ', ',', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries)
-        .Select(v => Length(v)).ToArray();
+    private static float[] Numbers(string values)
+    {
+        var input = new PathNumbers(values);
+        var result = new List<float>();
+        while (input.More) result.Add(input.Number());
+        return result.ToArray();
+    }
 
     private static Matrix Transform(string value)
     {

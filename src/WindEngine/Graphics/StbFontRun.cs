@@ -73,7 +73,7 @@ namespace WindEngine
             float em = primaryPixels / StbFontData.Resolution;
             int space = faces[0].FindGlyph(' ');
             float spaceAdvance = space == 0 ? em / 2 : tables.Advance(space) * em / tables["head"].U16(18);
-            if (space != 0 && faces[0].HasMonochromeStrikes)
+            if (space != 0 && faces[0].HasBitmapStrikeMetrics)
             {
                 int metricIndex = data.GetMetricIndex(faces[0], space, primaryPixels);
                 var metrics = data.GetMetrics(metricIndex);

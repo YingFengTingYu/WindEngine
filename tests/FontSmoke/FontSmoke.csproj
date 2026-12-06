@@ -13,9 +13,11 @@
         <Compile Include="../WindEngine.Tests/FontRenderingContractTests.cs" />
         <Compile Include="../WindEngine.Tests/OpenTypeFixtureTests.cs" />
         <Compile Include="../WindEngine.Tests/FontCoverageTests.cs" />
+        <Compile Include="../WindEngine.Tests/RawColorBitmapTests.cs" />
         <EmbeddedResource Include="../../docs/unicode-18-missing-glyphs.txt" LogicalName="fixture.unicode-18-missing-glyphs.txt" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/Adobe-OpenType-tests.zip" LogicalName="fixture.Adobe-OpenType-tests.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/ScriptSelectionFixture.ttf;../WindEngine.Tests/Fixtures/text/SbixFixture.ttf" LogicalName="fixture.%(Filename)%(Extension)" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/RawColorBitmapFixture.ttf" LogicalName="fixture.RawColorBitmapFixture.ttf" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/PointAttachments.zip" LogicalName="fixture.PointAttachments.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/CompositeTransformFixture.ttf" LogicalName="fixture.CompositeTransformFixture.ttf" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/PhantomAttachments.zip" LogicalName="fixture.PhantomAttachments.zip" />

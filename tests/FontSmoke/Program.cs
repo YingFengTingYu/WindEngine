@@ -46,6 +46,7 @@ try
     OpenTypeFixtureTests.JavaneseSyllables();
     OpenTypeFixtureTests.BalineseSyllables();
     OpenTypeFixtureTests.BitmapStrikes();
+    RawColorBitmapTests.Strikes();
     OpenTypeFixtureTests.TiffStrikes();
     OpenTypeFixtureTests.TiffFaxStrikes();
     OpenTypeFixtureTests.SvgGlyphs();

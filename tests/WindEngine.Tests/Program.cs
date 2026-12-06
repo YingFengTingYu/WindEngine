@@ -54,6 +54,7 @@ Run("Sinhala conjuncts, split vowels and editing geometry match upstream glyphs 
 Run("Javanese pasangan, vowel reordering and editing geometry match independent glyphs and positions", OpenTypeFixtureTests.JavaneseSyllables);
 Run("Balinese conjuncts, split vowels and editing geometry match independent glyphs and positions", OpenTypeFixtureTests.BalineseSyllables);
 Run("Imported EBDT and EBLC strikes preserve tint, pixels and editing geometry", EmbeddedBitmapTests.Strikes);
+Run("Raw CBLC and CBDT color bitmaps preserve pixels and horizontal and vertical geometry", RawColorBitmapTests.Strikes);
 Run("EBSC scales substituted bitmap pixels and line geometry", EmbeddedBitmapTests.Scaling);
 Run("Imported sbix PNG and JPEG strikes retain color, geometry and outline fallback", OpenTypeFixtureTests.BitmapStrikes);
 Run("TIFF sbix strikes match independent PNG pixels across compressions, samples and orientations", OpenTypeFixtureTests.TiffStrikes);

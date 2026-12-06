@@ -6,9 +6,10 @@ namespace WindEngine;
 internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int Width, int Height, int Left, int Top,
     int PpemX, int PpemY, bool RelativeToOutline = false, TiffGlyphImage Tiff = null,
     ReadOnlyMemory<byte> Coverage = default, int? StrikeAdvance = null, bool VerticalPlacement = false,
-    (int Width, int Height)? ScaledSize = null, WeakReference<byte[]> Decoded = null)
+    (int Width, int Height)? ScaledSize = null, WeakReference<byte[]> Decoded = null,
+    ReadOnlyMemory<byte>? PremultipliedBgra = null)
 {
-    internal bool HasColor => !ImageBytes.IsEmpty;
+    internal bool HasColor => !ImageBytes.IsEmpty || PremultipliedBgra.HasValue;
     internal bool Exists => HasColor || StrikeAdvance.HasValue;
 
     internal static FontBitmap FromImage(ReadOnlyMemory<byte> bytes)
@@ -22,6 +23,17 @@ internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int 
     internal byte[] Decode()
     {
         if (Decoded?.TryGetTarget(out var cached) == true) return cached;
+        if (PremultipliedBgra is { } bgra)
+        {
+            var pixels = bgra.ToArray();
+            for (int p = 0; p < pixels.Length; p += 4)
+            {
+                byte alpha = pixels[p + 3];
+                (pixels[p], pixels[p + 2]) = (Math.Min(alpha, pixels[p + 2]), Math.Min(alpha, pixels[p]));
+                pixels[p + 1] = Math.Min(alpha, pixels[p + 1]);
+            }
+            return pixels;
+        }
         if (StrikeAdvance.HasValue)
         {
             var coverage = Coverage.Span;
@@ -84,9 +96,15 @@ internal sealed class FontBitmapStrikes
     private readonly FontTable locations, images, sbix;
     private readonly int glyphCount;
     private Dictionary<ReadOnlyMemory<byte>, WeakReference<byte[]>> checkedImages;
+    private readonly record struct ColorIndex(FontTable List, int Count, bool SmallVertical);
     internal EmbeddedBitmapStrikes Embedded { get; }
     internal bool HasColor => !locations.Empty && !images.Empty || !sbix.Empty;
+    internal bool HasRawColor { get; }
     internal bool DrawOutlines => sbix.Length >= 4 && (sbix.U16(2) & 2) != 0;
+
+    private int ColorStrikeCount => locations.Length < 8 || images.Length < 4 ? 0 :
+        (int)Math.Min(locations.Tag(4), (uint)((locations.Length - 8) / 48));
+
     internal FontBitmapStrikes(OpenTypeTables tables)
     {
         locations = tables["CBLC"];
@@ -94,26 +112,45 @@ internal sealed class FontBitmapStrikes
         sbix = tables["sbix"];
         glyphCount = tables["maxp"].U16(4);
         Embedded = new(tables["EBLC"], tables["EBDT"], tables["EBSC"], glyphCount);
+        int count = ColorStrikeCount;
+        if (count == 0 || locations.Tag(0) != 0x00030000 || images.Tag(0) != 0x00030000) return;
+        for (int i = 0; i < count; i++)
+        {
+            int at = 8 + i * 48;
+            if (locations.U8(at + 46) != 32) continue;
+            var list = BitmapGlyphIndex.List(locations, at, out int subtables);
+            if (!BitmapGlyphIndex.HasUncompressedGlyphs(list, subtables)) continue;
+            HasRawColor = true;
+            break;
+        }
     }
 
-    internal FontBitmap Find(int glyph, float pixels)
+    internal FontBitmap Find(int glyph, float pixels, float? bitmapPixels = null, bool vertical = false)
     {
+        if ((uint)glyph >= glyphCount) return default;
         FontBitmap best = default;
-        float distance = float.PositiveInfinity;
-        int count = locations.Length < 8 || images.Length < 4 ? 0 :
-            (int)Math.Min(locations.Tag(4), (uint)((locations.Length - 8) / 48));
+        float distance = float.PositiveInfinity, bestPpem = 0;
+        float rawScale = bitmapPixels is > 0 ? pixels / bitmapPixels.Value : 1;
+        int count = ColorStrikeCount;
         for (int i = 0; i < count; i++)
         {
             int at = 8 + i * 48;
             int x = locations.U8(at + 44), y = locations.U8(at + 45);
-            float difference = Math.Abs(y - pixels);
-            if (x == 0 || y == 0 || difference > distance || (difference == distance && y <= best.PpemY)
-                || glyph < locations.U16(at + 40) || glyph > locations.U16(at + 42)) continue;
+            if (x == 0 || y == 0 || glyph < locations.U16(at + 40) || glyph > locations.U16(at + 42)) continue;
             var list = BitmapGlyphIndex.List(locations, at, out int subtables);
-            var candidate = ReadColor(BitmapGlyphIndex.Find(list, subtables, images, glyph), x, y);
-            if (candidate.Exists) { best = candidate; distance = difference; }
+            var location = BitmapGlyphIndex.Find(list, subtables, images, glyph);
+            bool raw = HasRawColor && locations.U8(at + 46) == 32 && BitmapGlyphLocation.IsUncompressed(location.Format);
+            // Raw strikes carry their own advances and are selected at layout size.
+            // Compare candidates in raster pixels to retain PNG and sbix selection.
+            float ppem = raw ? y * rawScale : y;
+            float difference = Math.Abs(ppem - pixels);
+            if (difference > distance || difference == distance && ppem <= bestPpem) continue;
+            var candidate = raw
+                ? ReadBgra(new(list, subtables, (locations.U8(at + 47) & 3) == 2), glyph, location, x, y, vertical)
+                : ReadPng(location, x, y);
+            if (candidate.Exists) { best = candidate; distance = difference; bestPpem = ppem; }
         }
-        if (sbix.Length < 8 || sbix.U16(0) != 1 || (uint)glyph >= glyphCount) return best;
+        if (sbix.Length < 8 || sbix.U16(0) != 1) return best;
         uint strikeCount = sbix.Tag(4);
         if (strikeCount > (uint)((sbix.Length - 8) / 4)) return best;
         int strikes = (int)strikeCount;
@@ -124,9 +161,9 @@ internal sealed class FontBitmapStrikes
             var strike = new FontTable(sbix.Bytes.Slice((int)start, (int)(end - start)));
             int ppem = strike.U16(0);
             float difference = Math.Abs(ppem - pixels);
-            if (ppem == 0 || difference > distance || difference == distance && ppem <= best.PpemY) continue;
+            if (ppem == 0 || difference > distance || difference == distance && ppem <= bestPpem) continue;
             var bitmap = ReadSbix(strike, glyph, ppem);
-            if (bitmap.Exists) { best = bitmap; distance = difference; }
+            if (bitmap.Exists) { best = bitmap; distance = difference; bestPpem = ppem; }
         }
         return best;
     }
@@ -170,21 +207,101 @@ internal sealed class FontBitmapStrikes
         return default;
     }
 
-    private FontBitmap ReadColor(BitmapGlyphLocation glyph, int x, int y)
+    private FontBitmap ReadPng(BitmapGlyphLocation glyph, int x, int y)
     {
-        int kind = glyph.Format;
-        if (kind is not (17 or 18 or 19) || kind == 19 && glyph.SharedMetrics.Empty) return default;
+        if (glyph.Format is not (17 or 18 or 19)) return default;
+        var metrics = glyph.ReadMetrics(smallVertical: false);
+        if (metrics.Horizontal is not { } placement) return default;
         var data = glyph.Data;
-        var metrics = kind == 19 ? glyph.SharedMetrics : data;
-        int lengthOffset = kind switch { 17 => 5, 18 => 8, _ => 0 };
+        int lengthOffset = glyph.MetricSize;
         if (data.Length < lengthOffset + 4) return default;
         uint length = data.Tag(lengthOffset);
         if (length < 33 || length > data.Length - lengthOffset - 4) return default;
         var png = new FontTable(data.Bytes.Slice(lengthOffset + 4, (int)length));
-        int height = metrics.U8(0), width = metrics.U8(1);
+        int height = metrics.Height, width = metrics.Width;
         if (png.Tag(0) != 0x89504e47 || png.Tag(4) != 0x0d0a1a0a || png.Tag(12) != 0x49484452
             || width == 0 || height == 0 || png.Tag(16) != width || png.Tag(20) != height) return default;
-        return ValidateImage(new(png.Bytes, width, height, (sbyte)metrics.U8(2), -(sbyte)metrics.U8(3), x, y));
+        return ValidateImage(new(png.Bytes, width, height, placement.Left, placement.Top, x, y));
+    }
+
+    private FontBitmap ReadBgra(ColorIndex strike, int id, BitmapGlyphLocation glyph, int x, int y, bool vertical)
+    {
+        var metrics = glyph.ReadMetrics(strike.SmallVertical);
+        if (metrics.ForDirection(vertical) is not { } placement) return default;
+        int length = 4 * metrics.Width * metrics.Height;
+        ReadOnlyMemory<byte> pixels;
+        if (glyph.Format is 8 or 9)
+        {
+            var composed = new byte[length];
+            Span<int> parents = stackalloc int[64];
+            int pixelBudget = 8 * 1024 * 1024, componentBudget = 65536;
+            if (!PaintBgra(strike, id, glyph, composed, metrics.Width, new(0, 0, metrics.Width, metrics.Height),
+                0, 0, parents, 0, ref pixelBudget, ref componentBudget)) return default;
+            pixels = composed;
+        }
+        else
+        {
+            if (glyph.Data.Length - glyph.MetricSize < length) return default;
+            pixels = glyph.Data.Bytes.Slice(glyph.MetricSize, length);
+        }
+        return new(default, metrics.Width, metrics.Height, placement.Left, placement.Top, x, y,
+            StrikeAdvance: placement.Advance, VerticalPlacement: vertical && metrics.Vertical.HasValue, PremultipliedBgra: pixels);
+    }
+
+    private bool PaintBgra(ColorIndex strike, int id, BitmapGlyphLocation glyph, Span<byte> pixels, int stride,
+        Rect clip, int left, int top, Span<int> parents, int depth, ref int pixelBudget, ref int componentBudget)
+    {
+        if (depth == parents.Length || parents[..depth].Contains(id) || --componentBudget < 0) return false;
+        var metrics = glyph.ReadMetrics(strike.SmallVertical);
+        if (metrics == default) return false;
+        clip = clip.Intersection(new(left, top, metrics.Width, metrics.Height));
+        var data = glyph.Data.Slice(glyph.MetricSize);
+        if (glyph.Format is 8 or 9)
+        {
+            if (!BitmapGlyphLocation.TryReadComponents(glyph.Format, data, out var components) || components.Empty) return false;
+            parents[depth] = id;
+            for (int at = 0; at < components.Length; at += 4)
+            {
+                int childId = components.U16(at);
+                if (childId >= glyphCount) return false;
+                var child = BitmapGlyphIndex.Find(strike.List, strike.Count, images, childId);
+                if (!PaintBgra(strike, childId, child, pixels, stride, clip,
+                    left + (sbyte)components.U8(at + 2), top + (sbyte)components.U8(at + 3), parents, depth + 1,
+                    ref pixelBudget, ref componentBudget)) return false;
+            }
+            return true;
+        }
+
+        bool bgra = BitmapGlyphLocation.IsUncompressed(glyph.Format);
+        pixelBudget -= bgra ? clip.Width * clip.Height : metrics.Width * metrics.Height;
+        if (pixelBudget < 0) return false;
+        ReadOnlySpan<byte> source;
+        if (bgra)
+        {
+            if (data.Length < 4 * metrics.Width * metrics.Height) return false;
+            source = data.Bytes.Span;
+        }
+        else
+        {
+            var image = ReadPng(glyph, 0, 0);
+            if (!image.Exists) return false;
+            source = image.Decode();
+        }
+
+        // The offsets position each component's top-left pixel. Blend later
+        // components over earlier ones in the premultiplied destination.
+        for (int row = clip.Y; row < clip.Y + clip.Height; row++)
+            for (int col = clip.X; col < clip.X + clip.Width; col++)
+            {
+                int from = 4 * ((row - top) * metrics.Width + col - left), to = 4 * (row * stride + col);
+                int alpha = source[from + 3], inverse = 255 - alpha;
+                for (int c = 0; c < 4; c++)
+                {
+                    int channel = !bgra && c is 0 or 2 ? 2 - c : c;
+                    pixels[to + c] = (byte)(Math.Min(alpha, source[from + channel]) + (pixels[to + c] * inverse + 127) / 255);
+                }
+            }
+        return true;
     }
 
     private FontBitmap ValidateImage(FontBitmap bitmap)

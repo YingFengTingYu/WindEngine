@@ -148,8 +148,10 @@ internal sealed partial class StbFontRun
             glyphs.Add(new(id, rune.Value, 0, cluster.Length) { UnicodeMirrored = mirrored });
         }
         if (glyphs.Count > 0) ShapeGlyphs(glyphs, face, ResolveScript(face, script, horizontalRtl), horizontalRtl, ranges);
+        float ppem = pixels / StbFontData.Resolution;
+        bool vertical = !horizontalRtl.HasValue;
         return glyphs.Where(g => !UnicodeTextData.DefaultIgnorable(g.Scalar) || g.Id != face.FindGlyph(g.Scalar) && g.Id != 0)
-            .All(g => textOnly ? face.HasTextGlyph(g.Id, pixels / StbFontData.Resolution, !horizontalRtl.HasValue) : face.HasColor(g.Id, pixels));
+            .All(g => textOnly ? face.HasTextGlyph(g.Id, ppem, vertical) : face.HasColor(g.Id, pixels, vertical, ppem));
     }
 
     private static string ResolveScript(StbFontFace face, string script, bool? horizontalRtl) =>
@@ -351,7 +353,7 @@ internal sealed partial class StbFontRun
                         var request = requests[index];
                         bool matches = request.TextOnly ? face.HasTextGlyph(glyph.Id, pixels / StbFontData.Resolution, vertical) :
                             !(hasTextSelector && line.AsSpan(glyph.Start - offset, glyph.End - glyph.Start).Contains('\ufe0e')) &&
-                            face.HasColor(glyph.Id, pixels);
+                            face.HasColor(glyph.Id, pixels, vertical, pixels / StbFontData.Resolution);
                         if (!matches) retry |= (rejected ??= []).Add((request.Start, segment.Face));
                     }
                 }
@@ -508,7 +510,7 @@ internal sealed partial class StbFontRun
         foreach (var glyph in segment.Glyphs)
         {
             glyph.Advance = tables.Advance(glyph.Id);
-            if (face.HasMonochromeStrikes)
+            if (face.HasBitmapStrikeMetrics)
             {
                 var presentation = PresentationFor(glyph, line, offset, hasTextSelector);
                 if (presentation != GlyphPresentation.Default || tables["COLR"].Empty || !tables.ColorLayers(glyph.Id).Any())

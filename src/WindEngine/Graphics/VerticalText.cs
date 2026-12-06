@@ -456,7 +456,6 @@ internal sealed partial class StbFontRun
             int start = boundaries[i], next = i + 1;
             while (boundaries[next] < text.Length && groupStarts[boundaries[next]] == start) next++;
             float advance = 0;
-            float[] stops = null;
             if (groups[start] is { } group)
             {
                 var (baseSegment, baseGlyph) = group[0];
@@ -465,7 +464,7 @@ internal sealed partial class StbFontRun
                 float scale = Scale(baseSegment);
                 bool hasVerticalStrike = false;
                 float natural = face.Tables.Advance(baseGlyph.Id, true) * scale;
-                if (face.HasMonochromeStrikes)
+                if (face.HasBitmapStrikeMetrics)
                 {
                     var presentation = PresentationFor(baseGlyph, text, 0, hasTextSelector);
                     var metric = data.GetMetrics(data.GetMetricIndex(face, baseGlyph.Id, pixels, presentation, verticalBitmap: true));

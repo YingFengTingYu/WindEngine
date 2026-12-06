@@ -31,6 +31,7 @@ namespace WindEngine
         internal FontBitmapStrikes Bitmaps { get; }
         internal SvgGlyphTable Svg { get; }
         internal bool HasMonochromeStrikes => Bitmaps?.Embedded.Exists == true;
+        internal bool HasBitmapStrikeMetrics => HasMonochromeStrikes || Bitmaps?.HasRawColor == true;
 
         private bool disposed;
         private readonly Dictionary<(int, int), int> kernings = new();
@@ -262,13 +263,13 @@ namespace WindEngine
             }
         }
 
-        internal bool HasColor(int glyph, float pixels)
+        internal bool HasColor(int glyph, float pixels, bool vertical = false, float? bitmapPixels = null)
         {
             lock (buffer.SyncRoot)
             {
                 EnsureActive();
                 return !ColorGlyphPaint.Root(Tables["COLR"], glyph).Empty || Tables.ColorLayers(glyph).Any() ||
-                    Bitmaps?.Find(glyph, pixels).Exists == true || Svg?.Find(glyph) != null;
+                    Bitmaps?.Find(glyph, pixels, bitmapPixels, vertical).Exists == true || Svg?.Find(glyph) != null;
             }
         }
 
@@ -315,11 +316,11 @@ namespace WindEngine
                 if (Bitmaps != null)
                 {
                     bool allowBitmap = presentation != GlyphPresentation.Outline;
-                    var bitmap = color ? Bitmaps.Find(glyph, pixels) : default;
+                    var bitmap = color ? Bitmaps.Find(glyph, pixels, bitmapPixels, verticalBitmap) : default;
                     if (allowBitmap && !bitmap.Exists && HasMonochromeStrikes)
                         bitmap = Bitmaps.Embedded.Find(glyph, bitmapPixels ?? pixels, exact: HasOutline(glyph), vertical: verticalBitmap);
                     if (presentation == GlyphPresentation.Text && !bitmap.Exists && info == null)
-                        bitmap = Bitmaps.Find(glyph, pixels);
+                        bitmap = Bitmaps.Find(glyph, pixels, bitmapPixels, verticalBitmap);
                     if (bitmap.Exists || info == null)
                     {
                         float advancePixels = Tables.Advance(glyph) * scale;
@@ -678,8 +679,8 @@ namespace WindEngine
                 ObjectDisposedException.ThrowIf(this.disposed, this);
                 // The cache renders at twice the requested size, but strike choice
                 // belongs to the logical text run and stays fixed when drawing it zoomed.
-                float strikeSize = face.HasMonochromeStrikes ? bitmapPixels ?? pixels / Resolution : 0;
-                verticalBitmap &= face.HasMonochromeStrikes;
+                float strikeSize = face.HasBitmapStrikeMetrics ? bitmapPixels ?? pixels / Resolution : 0;
+                verticalBitmap &= face.HasBitmapStrikeMetrics;
                 var key = (face, glyph, pixels, presentation, strikeSize, verticalBitmap);
                 if (!this.metricIndices.TryGetValue(key, out int result))
                 {

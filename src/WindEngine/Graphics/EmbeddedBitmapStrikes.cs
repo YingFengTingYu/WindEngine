@@ -1,6 +1,35 @@
 namespace WindEngine;
 
-internal readonly record struct BitmapGlyphLocation(int Format, FontTable Data, FontTable SharedMetrics);
+internal readonly record struct BitmapGlyphLocation(int Format, FontTable Data, FontTable SharedMetrics)
+{
+    internal static bool IsUncompressed(int format) => format is 1 or 2 or 5 or 6 or 7 or 8 or 9;
+    internal int MetricSize => Format switch { 1 or 2 or 8 or 17 => 5, 6 or 7 or 9 or 18 => 8, _ => 0 };
+
+    internal BitmapGlyphMetrics ReadMetrics(bool smallVertical)
+    {
+        int size = MetricSize;
+        var metrics = size == 0 ? SharedMetrics : Data;
+        if (metrics.Length < (size == 0 ? 8 : size)) return default;
+
+        bool verticalOnly = size == 5 && smallVertical;
+        BitmapPlacement? horizontal = verticalOnly ? null : new((sbyte)metrics.U8(2), -(sbyte)metrics.U8(3), metrics.U8(4));
+        BitmapPlacement? vertical = size != 5
+            ? new((sbyte)metrics.U8(5), (sbyte)metrics.U8(6), metrics.U8(7))
+            : verticalOnly ? new((sbyte)metrics.U8(3), (sbyte)metrics.U8(2), metrics.U8(4)) : null;
+        return new(metrics.U8(1), metrics.U8(0), horizontal, vertical);
+    }
+
+    internal static bool TryReadComponents(int format, FontTable data, out FontTable components)
+    {
+        components = default;
+        int header = format == 8 ? 3 : 2;
+        if (data.Length < header) return false;
+        int length = 4 * data.U16(header - 2);
+        if (header + length > data.Length) return false;
+        components = new(data.Bytes.Slice(header, length));
+        return true;
+    }
+}
 
 // EBLC and CBLC share the same five index formats.
 internal static class BitmapGlyphIndex
@@ -16,12 +45,27 @@ internal static class BitmapGlyphIndex
             else if (glyph > list.U16(entry + 2)) lo = mid + 1;
             else
             {
-                uint offset = list.Tag(entry + 4);
-                if (offset < 8u * count || offset + 8UL > (uint)list.Length) return default;
-                return Read(list.Slice((int)offset), images, glyph, first, list.U16(entry + 2));
+                var index = Subtable(list, count, entry);
+                return index.Empty ? default : Read(index, images, glyph, first, list.U16(entry + 2));
             }
         }
         return default;
+    }
+
+    internal static bool HasUncompressedGlyphs(FontTable list, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            var index = Subtable(list, count, 8 * i);
+            if (!index.Empty && BitmapGlyphLocation.IsUncompressed(index.U16(2))) return true;
+        }
+        return false;
+    }
+
+    private static FontTable Subtable(FontTable list, int count, int entry)
+    {
+        uint offset = list.Tag(entry + 4);
+        return offset < 8u * count || offset + 8UL > (uint)list.Length ? default : list.Slice((int)offset);
     }
 
     internal static FontTable List(FontTable locations, int strikeOffset, out int count)
@@ -97,6 +141,10 @@ internal static class BitmapGlyphIndex
 }
 
 internal readonly record struct BitmapPlacement(int Left, int Top, int Advance);
+internal readonly record struct BitmapGlyphMetrics(int Width, int Height, BitmapPlacement? Horizontal, BitmapPlacement? Vertical)
+{
+    internal BitmapPlacement? ForDirection(bool vertical) => vertical ? Vertical ?? Horizontal : Horizontal;
+}
 internal readonly record struct BitmapLineMetrics(int Ppem, int Ascent, int Height, int ColumnWidth);
 
 // EBDT coverage is packed most-significant-bit first. Composite offsets are relative
@@ -107,10 +155,11 @@ internal readonly struct EmbeddedBitmapStrikes(FontTable locations, FontTable im
         locations.Tag(0) == 0x00020000 && images.Tag(0) == 0x00020000;
 
     private readonly record struct Strike(FontTable List, int Count, int Depth, bool SmallVertical);
-    private readonly record struct Glyph(int Format, FontTable Data, int Width, int Height,
-        BitmapPlacement? Horizontal, BitmapPlacement? Vertical)
+    private readonly record struct Glyph(int Format, FontTable Data, BitmapGlyphMetrics Metrics)
     {
         internal bool Composite => Format is 8 or 9;
+        internal int Width => Metrics.Width;
+        internal int Height => Metrics.Height;
     }
 
     private int StrikeCount =>
@@ -216,7 +265,7 @@ internal readonly struct EmbeddedBitmapStrikes(FontTable locations, FontTable im
         if (glyphId < locations.U16(at + 40) || glyphId > locations.U16(at + 42)) return default;
         var strike = ReadStrike(at);
         var glyph = ReadGlyph(strike, glyphId);
-        var placement = vertical ? glyph.Vertical ?? glyph.Horizontal : glyph.Horizontal;
+        var placement = glyph.Metrics.ForDirection(vertical);
         if (placement is not { } metrics) return default;
 
         var coverage = new byte[glyph.Width * glyph.Height];
@@ -225,7 +274,7 @@ internal readonly struct EmbeddedBitmapStrikes(FontTable locations, FontTable im
         if (!Paint(strike, glyphId, glyph, coverage, glyph.Width, new(0, 0, glyph.Width, glyph.Height), 0, 0,
             parents, 0, ref pixelBudget, ref componentBudget)) return default;
         return new(default, glyph.Width, glyph.Height, metrics.Left, metrics.Top, x, y,
-            Coverage: coverage, StrikeAdvance: metrics.Advance, VerticalPlacement: vertical && glyph.Vertical.HasValue);
+            Coverage: coverage, StrikeAdvance: metrics.Advance, VerticalPlacement: vertical && glyph.Metrics.Vertical.HasValue);
     }
 
     private static FontBitmap Scale(FontBitmap bitmap, int x, int y)
@@ -250,17 +299,9 @@ internal readonly struct EmbeddedBitmapStrikes(FontTable locations, FontTable im
     {
         if ((uint)glyphId >= glyphCount) return default;
         var glyph = BitmapGlyphIndex.Find(strike.List, strike.Count, images, glyphId);
-        int metricSize = glyph.Format switch { 1 or 2 or 8 => 5, 6 or 7 or 9 => 8, _ => 0 };
-        if (glyph.Format != 5 && metricSize == 0 || glyph.Data.Length < metricSize) return default;
-        var metrics = glyph.Format == 5 ? glyph.SharedMetrics : glyph.Data;
-        if (metrics.Empty) return default;
-        int width = metrics.U8(1), height = metrics.U8(0);
-        bool smallVertical = metricSize == 5 && strike.SmallVertical;
-        BitmapPlacement? horizontal = smallVertical ? null : new((sbyte)metrics.U8(2), -(sbyte)metrics.U8(3), metrics.U8(4));
-        BitmapPlacement? vertical = metricSize != 5
-            ? new((sbyte)metrics.U8(5), (sbyte)metrics.U8(6), metrics.U8(7))
-            : smallVertical ? new((sbyte)metrics.U8(3), (sbyte)metrics.U8(2), metrics.U8(4)) : null;
-        return new(glyph.Format, glyph.Data.Slice(metricSize), width, height, horizontal, vertical);
+        if (!BitmapGlyphLocation.IsUncompressed(glyph.Format)) return default;
+        var metrics = glyph.ReadMetrics(strike.SmallVertical);
+        return metrics == default ? default : new(glyph.Format, glyph.Data.Slice(glyph.MetricSize), metrics);
     }
 
     private bool Paint(Strike strike, int glyphId, Glyph glyph, Span<byte> coverage, int stride,
@@ -272,15 +313,12 @@ internal readonly struct EmbeddedBitmapStrikes(FontTable locations, FontTable im
         if (glyph.Composite)
         {
             parents[depth] = glyphId;
-            int countOffset = glyph.Format == 8 ? 1 : 0;
-            if (data.Length < countOffset + 2) return false;
-            int numComponents = data.U16(countOffset), start = countOffset + 2;
-            if (start + 4 * numComponents > data.Length) return false;
-            for (int i = 0; i < numComponents; i++)
+            if (!BitmapGlyphLocation.TryReadComponents(glyph.Format, data, out var components)) return false;
+            for (int at = 0; at < components.Length; at += 4)
             {
-                int at = start + 4 * i, id = data.U16(at);
+                int id = components.U16(at);
                 if (!Paint(strike, id, ReadGlyph(strike, id), coverage, stride, clip,
-                    left + (sbyte)data.U8(at + 2), top + (sbyte)data.U8(at + 3), parents, depth + 1,
+                    left + (sbyte)components.U8(at + 2), top + (sbyte)components.U8(at + 3), parents, depth + 1,
                     ref pixelBudget, ref componentBudget)) return false;
             }
             return true;

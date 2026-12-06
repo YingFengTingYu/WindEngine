@@ -143,14 +143,8 @@ internal sealed partial class StbFontRun
                         continue;
                     }
                     hyphenAt = -1;
-                    int low = first, high = stop + 1;
-                    while (low + 1 < high)
-                    {
-                        int mid = low + (high - low) / 2;
-                        if (units.LayoutRange(first, mid, hyphenAt) + suffix.Advance <= maxHeight) low = mid;
-                        else high = mid;
-                    }
-                    stop = low;
+                    stop = TextLineBreaker.FitBoundaries(text, first, stop, i => elements[i],
+                        i => units.LayoutRange(first, i, -1) + suffix.Advance <= maxHeight);
                 }
                 var cells = new List<TextCell>();
                 float used = units.LayoutRange(first, stop, hyphenAt, Emit);

@@ -496,7 +496,7 @@ internal static class FontShapingTests
             throw new Exception($"Arabic RTL ligature caret {expected}, glyph {ligatureId} coverage {coverage}.");
 
         using var arabicFont = new TrueTypeFont(48, 0, null, data, _ => arabic);
-        foreach (string word in new[] { "لا", "لأ", "لإ", "لَا" })
+        foreach (string word in new[] { "لا", "لأ", "لإ", "لَا", "بلا", "بَلَا" })
         {
             float width = arabicFont.LayoutText(word).Width;
             var exact = arabicFont.LayoutText(word, width).Lines;
@@ -507,6 +507,12 @@ internal static class FontShapingTests
                 narrow.Count != 2 || !continued.Select(line => line.Text).SequenceEqual(new[] { word, word }))
                 throw new Exception($"Wrapping must measure the joined form of {word} at the line boundary.");
         }
+        const string joiningWord = "بلا";
+        string overflowing = joiningWord + "مممممم";
+        float cutoff = arabicFont.LayoutText(joiningWord + "…").Width + .001f;
+        if (arabicFont.LayoutText(overflowing, cutoff, false, 1, trimming: TextTrimming.Ellipsis).Lines.Single().Text != joiningWord + "…" ||
+            arabicFont.LayoutVerticalText(overflowing, cutoff, 1, trimming: TextTrimming.Ellipsis).Layers[0].Lines.Single().End != joiningWord.Length)
+            throw new Exception("Both ellipsis directions must retain the fitting three-letter Arabic prefix.");
         g = surface.GetGraphics(app.Render);
         try
         {

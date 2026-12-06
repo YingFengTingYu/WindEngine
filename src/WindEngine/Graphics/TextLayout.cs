@@ -99,29 +99,9 @@ internal static class TextLineBreaker
                 int hyphenAt = -1;
                 if (wrapping && start < limit)
                 {
-                    // Exponential probing avoids measuring the entire remaining paragraph on every line.
-                    int fit = start, step = 1;
                     float available = Math.Max(0, width - firstIndent);
-                    bool Fits(int at) => measure(boundaries[start], boundaries[at], -1) <= available;
-                    // Contextual shaping can shrink the prefix when the next grapheme joins it.
-                    int FittingProbe(int at, int last) => Fits(at) ? at : at < last && Fits(at + 1) ? at + 1 : -1;
-                    int high;
-                    while (true)
-                    {
-                        high = start + Math.Min(step, limit - start);
-                        int fitting = FittingProbe(high, limit);
-                        if (fitting < 0) break;
-                        fit = fitting;
-                        if (fit == limit) break;
-                        step = (int)Math.Min(2L * (fit - start), limit - start);
-                    }
-                    while (fit + 1 < high)
-                    {
-                        int mid = fit + (high - fit) / 2;
-                        int fitting = FittingProbe(mid, high - 1);
-                        if (fitting >= 0) fit = fitting;
-                        else high = mid;
-                    }
+                    int fit = FitBoundaries(text, start, limit, i => boundaries[i],
+                        i => measure(boundaries[start], boundaries[i], -1) <= available);
                     end = Math.Max(start + 1, fit);
                     if (end < limit)
                     {
@@ -178,40 +158,71 @@ internal static class TextLineBreaker
     {
         if (!fits(start)) return -1;
         var boundaries = new List<int> { start };
-        void AddBoundary()
+        int Boundary(int index)
         {
-            int at = boundaries[^1];
-            boundaries.Add(at + UnicodeBreaks.GraphemeLength(text.AsSpan(at, end - at)));
+            while (index >= boundaries.Count && boundaries[^1] < end)
+            {
+                int at = boundaries[^1];
+                boundaries.Add(at + UnicodeBreaks.GraphemeLength(text.AsSpan(at, end - at)));
+            }
+            return boundaries[Math.Min(index, boundaries.Count - 1)];
         }
 
-        int fit = 0, probe = 1;
-        while (boundaries[fit] < end)
+        int best = FitBoundaries(text, 0, end - start, Boundary, i => fits(Boundary(i)), findBest, end);
+        return Boundary(best);
+    }
+
+    // Across joining letters an isolated prefix can be wider than the shaped word.
+    // Probe through those connections before treating an overflow as an upper bound.
+    internal static int FitBoundaries(string text, int first, int last, Func<int, int> boundary,
+        Func<int, bool> fits, bool findBest = true, int endOffset = -1)
+    {
+        if (first >= last) return first;
+        if (endOffset < 0) endOffset = boundary(last);
+        int Probe(int index, int stop)
         {
-            while (boundaries.Count <= probe && boundaries[^1] < end) AddBoundary();
-            int high = boundaries.Count - 1;
-            if (fits(boundaries[high])) fit = high;
-            else
+            if (fits(index)) return index;
+            while (index < stop && boundary(index) < endOffset)
             {
-                // A join or ligature can make the next grapheme fit even when its prefix overflows.
-                if (boundaries[high] < end)
-                {
-                    AddBoundary();
-                    if (fits(boundaries[high + 1])) fit = high + 1;
-                }
-                if (fit < high)
-                {
-                    while (findBest && fit + 1 < high)
-                    {
-                        int mid = fit + (high - fit) / 2;
-                        if (fits(boundaries[mid])) fit = mid;
-                        else high = mid;
-                    }
-                    break;
-                }
+                bool joined = JoinsAcross(text, boundary(index));
+                if (fits(++index)) return index;
+                if (!joined) break;
             }
-            probe = (int)Math.Min(2L * fit, int.MaxValue);
+            return -1;
         }
-        return boundaries[fit];
+
+        int best = first, step = 1, high;
+        while (true)
+        {
+            high = first + Math.Min(step, last - first);
+            int found = Probe(high, last);
+            if (found < 0) break;
+            best = found;
+            if (boundary(best) == endOffset) return best;
+            step = (int)Math.Min(2L * (best - first), last - first);
+        }
+        while (findBest && best + 1 < high)
+        {
+            int mid = best + (high - best) / 2;
+            int found = Probe(mid, high - 1);
+            if (found >= 0) best = found;
+            else high = mid;
+        }
+        return best;
+    }
+
+    private static bool JoinsAcross(string text, int offset)
+    {
+        var next = UnicodeTextData.Joining(Font.DecodeRune(text.AsSpan(offset), out _).Value);
+        if (next is not (JoiningType.R or JoiningType.D or JoiningType.C)) return false;
+        while (offset > 0)
+        {
+            System.Text.Rune.DecodeLastFromUtf16(text.AsSpan(0, offset), out var rune, out int length);
+            offset -= length;
+            var previous = UnicodeTextData.Joining(rune.Value);
+            if (previous != JoiningType.T) return previous is JoiningType.L or JoiningType.D or JoiningType.C;
+        }
+        return false;
     }
 
     internal static IEnumerable<TextLineRange> HardLines(string text)

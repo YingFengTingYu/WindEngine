@@ -297,6 +297,12 @@ internal static class OpenTypeFixtureTests
         CheckShaping("NotoGurmukhi.zip", 37, checkLtrCells: true);
     }
 
+    public static void OdiaSyllables()
+    {
+        CheckShaping("HarfBuzz-Odia.zip", 11, checkLtrCells: true);
+        CheckShaping("NotoOdia.zip", 56, checkLtrCells: true);
+    }
+
     public static void IndicScriptVersions() => CheckShaping("IndicScriptVersions.zip", 45, checkLtrCells: true);
     public static void SinhalaSyllables() => CheckShaping("HarfBuzz-Sinhala.zip", 97, checkLtrCells: true);
 

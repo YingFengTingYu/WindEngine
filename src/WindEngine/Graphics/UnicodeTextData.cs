@@ -99,6 +99,7 @@ internal sealed partial class UnicodeTextData
         >= 0x0e00 and <= 0x0e7f => "thai",
         >= 0x0980 and <= 0x09ff => "bng2",
         >= 0x0a00 and <= 0x0a7f => "gur2",
+        >= 0x0b00 and <= 0x0b7f => "ory2",
         >= 0x1000 and <= 0x109f or >= 0xa9e0 and <= 0xa9ff or >= 0xaa60 and <= 0xaa7f => "mym2",
         >= 0x0590 and <= 0x05ff or >= 0xfb1d and <= 0xfb4f => "hebr",
         >= 0x0600 and <= 0x06ff or >= 0x0750 and <= 0x077f or >= 0x0870 and <= 0x08ff or >= 0xfb50 and <= 0xfdff or >= 0xfe70 and <= 0xfeff => "arab",

@@ -11,8 +11,8 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal int Syllable;
     internal KhmerForm KhmerForm;
     internal SinhalaPart SinhalaForm;
-    internal GurmukhiPosition GurmukhiPosition;
-    internal GurmukhiForm GurmukhiForm;
+    internal IndicPosition IndicPosition;
+    internal IndicForm IndicForm;
     internal GujaratiForm GujaratiForm;
     internal StbFontRun.GujaratiPosition GujaratiPosition;
     internal int GujaratiOriginalId;
@@ -396,7 +396,7 @@ internal sealed partial class OpenTypeShaper
                         ShapingForm = current.ShapingForm, UnicodeMirrored = current.UnicodeMirrored, LigatureOwner = current.LigatureOwner,
                         LigatureComponent = current.LigatureComponent, Syllable = current.Syllable, KhmerForm = current.KhmerForm,
                         SinhalaForm = current.SinhalaForm, RephCandidate = current.RephCandidate, ExpansionIndex = j,
-                        GurmukhiPosition = current.GurmukhiPosition, GurmukhiForm = current.GurmukhiForm,
+                        IndicPosition = current.IndicPosition, IndicForm = current.IndicForm,
                         GujaratiForm = current.GujaratiForm,
                         GujaratiPosition = current.GujaratiPosition, GujaratiOriginalId = current.GujaratiOriginalId
                     });

@@ -27,6 +27,8 @@
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Gurmukhi.zip" LogicalName="fixture.HarfBuzz-Gurmukhi.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/GurmukhiForms.zip" LogicalName="fixture.GurmukhiForms.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/NotoGurmukhi.zip" LogicalName="fixture.NotoGurmukhi.zip" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Odia.zip" LogicalName="fixture.HarfBuzz-Odia.zip" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/NotoOdia.zip" LogicalName="fixture.NotoOdia.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/TiffStrikes.zip" LogicalName="fixture.TiffStrikes.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgSmileys.zip" LogicalName="fixture.SvgSmileys.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgGradients.zip" LogicalName="fixture.SvgGradients.zip" />

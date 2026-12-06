@@ -8,6 +8,7 @@ try
 {
     UnicodeTextTests.Boundaries();
     UnicodeTextTests.Bidi();
+    UnicodeTextTests.BidiClasses();
     TextLayoutTests.SharedLayout();
     FontShapingTests.Shape();
     FontShapingTests.Family();

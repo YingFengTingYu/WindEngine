@@ -53,4 +53,37 @@ internal static class UnicodeTextTests
         }
         if (count != 91707) throw new Exception("Incomplete Unicode bidi data.");
     }
+
+    public static void BidiClasses()
+    {
+        // One representative per bidi class, with an unpaired neutral for ON.
+        const string samples = "Aאا1+$١,\u0300\u00ad\u2029\t !\u202a\u202d\u202b\u202e\u202c\u2066\u2067\u2068\u2069";
+        var representatives = samples.ToDictionary(c => UnicodeTextData.Direction(c).ToString(), c => (int)c);
+        using var file = FontFixture.Open("BidiTest-18.txt.gz");
+        using var gzip = new GZipStream(file, CompressionMode.Decompress);
+        using var reader = new StreamReader(gzip);
+        int[] levels = [], order = [];
+        int count = 0;
+        while (reader.ReadLine() is { } line)
+        {
+            if (line.Length == 0 || line[0] == '#') continue;
+            if (line.StartsWith("@Levels:")) { levels = Indices(line[8..]); continue; }
+            if (line.StartsWith("@Reorder:")) { order = Indices(line[9..]); continue; }
+            if (line[0] == '@') continue;
+            var fields = line.Split(';');
+            int[] scalars = fields[0].Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Select(name => representatives[name]).ToArray();
+            int mask = int.Parse(fields[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            for (int direction = -1; direction <= 1; direction++)
+            {
+                if ((mask & (1 << (direction + 1))) == 0) continue;
+                var result = BidiParagraph.Resolve(scalars, direction);
+                if (!result.Levels.SequenceEqual(levels) || !result.VisualOrder.SequenceEqual(order))
+                    throw new Exception($"BidiTest {line} direction {direction}, expected [{string.Join(',', levels)}] [{string.Join(',', order)}], got [{string.Join(',', result.Levels)}] [{string.Join(',', result.VisualOrder)}].");
+                count++;
+            }
+        }
+        if (count != 770241) throw new Exception("Incomplete Unicode bidi class corpus.");
+        static int[] Indices(string field) => field.Split((char[])null, StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => s == "x" ? -1 : int.Parse(s, CultureInfo.InvariantCulture)).ToArray();
+    }
 }

@@ -23,7 +23,7 @@ WriteRanges("EastAsianWidth", "N A F H Na W");
 WriteRanges("extracted/DerivedGeneralCategory", "Cn Mc Mn Pi Pf Other");
 WriteRanges("DerivedCoreProperties", "No Default_Ignorable_Code_Point", "Default_Ignorable_Code_Point");
 
-foreach (string path in new[] { "auxiliary/GraphemeBreakTest", "auxiliary/LineBreakTest", "BidiCharacterTest" })
+foreach (string path in new[] { "auxiliary/GraphemeBreakTest", "auxiliary/LineBreakTest", "BidiCharacterTest", "BidiTest" })
 {
     using var input = zip.GetEntry(path + ".txt").Open();
     using var file = File.Create(Path.Combine(args[2], Path.GetFileName(path) + "-18.txt.gz"));

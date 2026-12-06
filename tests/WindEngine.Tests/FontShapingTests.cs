@@ -494,6 +494,70 @@ internal static class FontShapingTests
         if (coverage < 0 || caret.U16(0) != 1 || lamAlef.Cells.Length != 2 ||
             Math.Abs(new TextHitMap(lamAlef.Cells).CaretX(1) - expected) > .01f)
             throw new Exception($"Arabic RTL ligature caret {expected}, glyph {ligatureId} coverage {coverage}.");
+
+        using var arabicFont = new TrueTypeFont(48, 0, null, data, _ => arabic);
+        g = surface.GetGraphics(app.Render);
+        try
+        {
+            g.SetFont(arabicFont);
+            const int x = 5, y = 58;
+            float splitX = x + arabicFont.GetTextHitMap("لا").CaretX(1);
+            int[] DrawLigature(string text, bool wrapped)
+            {
+                g.Clear(Color.Transparent);
+                g.SetColor(new(0, 0, 255));
+                if (wrapped) g.WriteWordWrapped(new(x, 0, 140, 70), text, -1, -1, true);
+                else g.DrawStringColor(text, x, y);
+                return surface.Bits.ToArray();
+            }
+            foreach (bool wrapped in new[] { false, true })
+            {
+                var original = DrawLigature("لا", wrapped);
+                var tagged = DrawLigature("ل^00FF00^^FF0000^ا", wrapped);
+                if (!original.Select(p => (uint)p >> 24).SequenceEqual(tagged.Select(p => (uint)p >> 24)))
+                    throw new Exception("A color change inside a ligature must preserve its pixel coverage.");
+                int red = 0, blue = 0;
+                for (int pixel = 0; pixel < tagged.Length; pixel++)
+                {
+                    int color = tagged[pixel];
+                    if (color == 0) continue;
+                    float center = pixel % surface.Width + .5f;
+                    if ((color & 0x00ff0000) != 0 && center < splitX) red++;
+                    else if ((color & 0xff) != 0 && center >= splitX) blue++;
+                    else throw new Exception("The last color tag at a source offset must paint the correct visual side of an RTL ligature.");
+                }
+                if (red == 0 || blue == 0)
+                    throw new Exception("Both colors must be visible within the same Arabic ligature.");
+            }
+
+            var retained = arabicFont.PrepareRun("لا", true, 0);
+            TextColorChange[] colors = [new(0, new(0, 0, 255)), new(1, new(255, 0, 0))];
+            int[] DrawSnapshot()
+            {
+                g.Clear(Color.Transparent);
+                retained.DrawColored(g, x, y, colors);
+                return surface.Bits.ToArray();
+            }
+            var snapshot = DrawSnapshot();
+            int redPixel = Array.FindIndex(snapshot, pixel => (pixel & 0x00ff0000) != 0);
+            if (redPixel < 0) throw new Exception("The retained ligature must paint its tagged color.");
+            var clip = new FRect(redPixel % surface.Width, redPixel / surface.Width, 1, 1);
+            g.SetClipRect(clip);
+            var clipped = DrawSnapshot();
+            if (clipped[redPixel] == 0 || clipped.Count(pixel => pixel != 0) != 1 || g.ClippingRectangle != clip)
+                throw new Exception("A color slice must stay inside the graphics clip.");
+            arabicFont.ScaleX = arabicFont.ScaleY = 2;
+            arabicFont.CharacterOffsetMagic = 3;
+            arabicFont.Ascent += 8;
+            arabicFont.EnableLayer(0, false);
+            if (!DrawSnapshot().SequenceEqual(clipped))
+                throw new Exception("A retained and clipped color slice must use its original drawing state.");
+            g.ClearClipRect();
+            if (!DrawSnapshot().SequenceEqual(snapshot))
+                throw new Exception("A retained colored glyph must keep its shaping, scale, ascent and layer visibility.");
+        }
+        finally { g.PrepareForReuse(); }
+
         var vowel = run.Shape("कि", 0, true);
         if (vowel.Count != 2 || data.GetMetrics(vowel.Glyphs[^1].GlyphIndex).GlyphId != deva.FindGlyph('क') ||
             vowel.Cells.Length != 1 || vowel.Cells[0].End != 2) throw new Exception("Devanagari pre-base matra and caret cluster.");

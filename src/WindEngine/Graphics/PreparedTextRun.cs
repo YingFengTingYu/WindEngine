@@ -1,5 +1,30 @@
 namespace WindEngine;
 
+internal readonly record struct TextColorChange(int Start, Color Color)
+{
+    internal static int Find(ReadOnlySpan<TextColorChange> changes, int offset)
+    {
+        int lo = 0, hi = changes.Length;
+        while (lo + 1 < hi)
+        {
+            int mid = lo + (hi - lo) / 2;
+            if (changes[mid].Start <= offset) lo = mid;
+            else hi = mid;
+        }
+        return lo;
+    }
+
+    internal static FRect Clip(FRect clip, float origin, float scale, bool rtl, TextHitMap map,
+        int start, int end, int from, int to)
+    {
+        int left = rtl ? to : from, right = rtl ? from : to;
+        double min = (rtl ? left < end : left > start) ? Math.Max(clip.X, origin + map.StyleEdgeX(left) * scale) : clip.X;
+        double max = clip.X + clip.Width;
+        if (rtl ? right > start : right < end) max = Math.Min(max, origin + map.StyleEdgeX(right) * scale);
+        return new(min, clip.Y, Math.Max(0, max - min), clip.Height);
+    }
+}
+
 // A visual run in local coordinates. Tabs use the pen position of their containing line.
 internal class PreparedTextRun(Font font, string text, bool? rightToLeft, float width, TextHitMap hitMap, Font snapshot = null)
 {
@@ -26,6 +51,23 @@ internal class PreparedTextRun(Font font, string text, bool? rightToLeft, float 
         {
             g.SetFont(previous);
         }
+    }
+
+    internal virtual void DrawColored(Graphics g, float x, float baseline, ReadOnlySpan<TextColorChange> colors)
+    {
+        var clip = g.ClippingRectangle;
+        bool rtl = HitMap.Cells.Count > 0 && HitMap.Cells[0].RightToLeft;
+        try
+        {
+            for (int i = 0; i < colors.Length; i++)
+            {
+                int end = i + 1 < colors.Length ? colors[i + 1].Start : Text.Length;
+                g.ClippingRectangle = TextColorChange.Clip(clip, x + g.TransX, 1, rtl,
+                    HitMap, 0, Text.Length, colors[i].Start, end);
+                if (!g.ClippingRectangle.IsEmpty()) Draw(g, x, baseline, colors[i].Color);
+            }
+        }
+        finally { g.ClippingRectangle = clip; }
     }
 }
 

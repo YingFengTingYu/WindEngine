@@ -254,9 +254,9 @@ namespace WindEngine
                 font.DrawText(g, x + g.TransX, baseline + g.TransY, Text, color, g.ClippingRectangle, null, false,
                     prepared: this, scale: new(sx * scaleX, sy * scaleY));
 
-            internal void DrawRange(Graphics g, float x, float baseline, Color color, int from, int to) =>
-                font.DrawText(g, x + g.TransX, baseline + g.TransY, Text, color, g.ClippingRectangle, null, false,
-                    from: from, to: to, prepared: this, scale: new(sx, sy));
+            internal override void DrawColored(Graphics g, float x, float baseline, ReadOnlySpan<TextColorChange> colors) =>
+                font.DrawText(g, x + g.TransX, baseline + g.TransY, Text, colors[0].Color, g.ClippingRectangle, null, false,
+                    rightToLeft: RightToLeft, prepared: this, scale: new(sx, sy), colors: colors);
         }
 
         internal override PreparedTextRun PrepareRun(string text, bool? rightToLeft, float pen)
@@ -430,11 +430,6 @@ namespace WindEngine
         internal override void DrawRun(Graphics g, float x, float y, string text, Color color, FRect clip, bool? rightToLeft) =>
             DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, false, rightToLeft: rightToLeft);
 
-        internal void DrawRunRange(Graphics g, float x, float y, PreparedTextRun run, Color color, int from, int to)
-        {
-            if (run is GlyphRun glyphs) glyphs.DrawRange(g, x, y, color, from, to);
-        }
-
         public void DrawString(Graphics g, int x, int y, StringBuilder text, Color color)
         {
             DrawText(g, x + g.TransX, y + g.TransY, text?.ToString(), color, g.ClippingRectangle, null, false);
@@ -525,7 +520,9 @@ namespace WindEngine
             DrawText(g, x, y, text, color, g.ClippingRectangle, matrix, false, layer);
         }
 
-        private void DrawText(Graphics g, float x, float y, string text, Color color, FRect clip, Transform2D? matrix, bool withoutEffects, int onlyLayer = -1, bool? rightToLeft = null, int from = 0, int to = int.MaxValue, GlyphRun prepared = null, Vector2? scale = null)
+        private void DrawText(Graphics g, float x, float y, string text, Color color, FRect clip, Transform2D? matrix, bool withoutEffects,
+            int onlyLayer = -1, bool? rightToLeft = null, GlyphRun prepared = null, Vector2? scale = null,
+            ReadOnlySpan<TextColorChange> colors = default)
         {
             EnsureActive();
             if (string.IsNullOrEmpty(text) || clip.IsEmpty())
@@ -536,6 +533,7 @@ namespace WindEngine
             g.Context.EndDrawImageTransformed(g, false);
             StbFontRun previousRun = null;
             StbTextLayout layout = default;
+            TextHitMap colorMap = null;
             var layers = prepared?.Layers ?? this.layers;
             var enabledLayers = prepared?.EnabledLayers ?? this.enabledLayers;
             for (int i = 0; i < layers.Length; i++)
@@ -548,7 +546,7 @@ namespace WindEngine
 
                 StbFontRun run = layer.Run;
                 Color tint = GetLayerColor(layer.Style, color);
-                if (tint.Alpha == 0)
+                if (layer.Style.Alpha == 0 || (colors.IsEmpty && tint.Alpha == 0))
                 {
                     continue;
                 }
@@ -565,6 +563,7 @@ namespace WindEngine
                 if (previousRun != run)
                 {
                     layout = prepared == null ? GetLayout(run, text, rightToLeft) : prepared.Shapes[i];
+                    if (!colors.IsEmpty) colorMap = new(layout.Cells);
                     previousRun = run;
                 }
 
@@ -572,18 +571,21 @@ namespace WindEngine
                 bool smoothing = layer.Style.Smoothing;
                 if (inset > 0f)
                 {
-                    DrawGlyphRun(g, positions, originX, originY, new Color(255, 255, 255, tint.Alpha), clip, matrix, radius, smoothing, false, inset, from: from, to: to, scale: scale);
+                    DrawGlyphRun(g, positions, originX, originY, new Color(255, 255, 255, tint.Alpha), clip, matrix, radius, smoothing, false, inset,
+                        scale: scale, colors: colors, colorMap: colorMap, style: layer.Style, rtl: rightToLeft == true);
                 }
 
-                DrawGlyphRun(g, positions, originX, originY, tint, clip, matrix, radius, smoothing, this.legacy && radius > 0, 0f, i == layoutLayer, from, to, scale);
+                DrawGlyphRun(g, positions, originX, originY, tint, clip, matrix, radius, smoothing, this.legacy && radius > 0, 0f, i == layoutLayer,
+                    scale: scale, colors: colors, colorMap: colorMap, style: layer.Style, rtl: rightToLeft == true);
             }
         }
 
-        private void DrawGlyphRun(Graphics g, ReadOnlySpan<StbGlyphPosition> positions, float originX, float originY, Color tint, FRect clip, Transform2D? matrix, int radius, bool smoothing, bool blackOutline, float inset, bool usePalette = false, int from = 0, int to = int.MaxValue, Vector2? scale = null)
+        private void DrawGlyphRun(Graphics g, ReadOnlySpan<StbGlyphPosition> positions, float originX, float originY, Color tint, FRect clip,
+            Transform2D? matrix, int radius, bool smoothing, bool blackOutline, float inset, bool usePalette = false, Vector2? scale = null,
+            ReadOnlySpan<TextColorChange> colors = default, TextHitMap colorMap = null, ResolvedFontLayer style = null, bool rtl = false)
         {
             foreach (StbGlyphPosition position in positions)
             {
-                if (position.Source < from || position.Source >= to) continue;
                 StbGlyphMetrics metrics = this.data.GetMetrics(position.GlyphIndex);
                 if (metrics.Width == 0 || metrics.Height == 0)
                 {
@@ -591,24 +593,42 @@ namespace WindEngine
                 }
 
                 var raster = RasterMetrics(position.GlyphIndex, metrics, radius, inset, matrix, scale);
-                float resolution = raster.Resolution;
-                StbCachedGlyph glyph = this.data.GetGlyph(raster.Index, raster.Radius, smoothing, blackOutline, raster.Inset, usePalette, tint);
                 float sx = scale?.X ?? ScaleX, sy = scale?.Y ?? ScaleY;
-                float gx = originX + (position.X + glyph.X / resolution) * sx;
-                float gy = originY + (position.Y + glyph.Y / resolution) * sy;
-                float width = glyph.Source.Width / resolution * sx;
-                float height = glyph.Source.Height / resolution * sy;
-                Color color = usePalette && metrics.HasColor ? new Color(255, 255, 255, tint.Alpha)
-                    : usePalette && position.PaletteColor is { } palette
-                    ? new Color(palette.Red, palette.Green, palette.Blue, palette.Alpha * tint.Alpha / 255) : tint;
-                if (position.Clockwise)
+                if (colors.IsEmpty) Paint(tint, clip);
+                else
                 {
-                    gx = originX + (position.X - (glyph.Y + glyph.Source.Height) / resolution) * sx;
-                    gy = originY + (position.Y + glyph.X / resolution) * sy;
-                    width = glyph.Source.Height / resolution * sx;
-                    height = glyph.Source.Width / resolution * sy;
+                    for (int i = TextColorChange.Find(colors, position.Source); i < colors.Length; i++)
+                    {
+                        int end = i + 1 < colors.Length ? colors[i + 1].Start : int.MaxValue;
+                        var partClip = TextColorChange.Clip(clip, originX, sx, rtl, colorMap,
+                            position.Source, position.SourceEnd, colors[i].Start, end);
+                        Color partColor = GetLayerColor(style, colors[i].Color);
+                        if (inset > 0) partColor = new(255, 255, 255, partColor.Alpha);
+                        if (partColor.Alpha != 0 && !partClip.IsEmpty()) Paint(partColor, partClip);
+                        if (end >= position.SourceEnd) break;
+                    }
                 }
-                DrawGlyph(g, glyph, gx, gy, width, height, color, clip, matrix, smoothing, position.Clockwise);
+
+                void Paint(Color tint, FRect clip)
+                {
+                    float resolution = raster.Resolution;
+                    StbCachedGlyph glyph = this.data.GetGlyph(raster.Index, raster.Radius, smoothing, blackOutline, raster.Inset, usePalette, tint);
+                    float gx = originX + (position.X + glyph.X / resolution) * sx;
+                    float gy = originY + (position.Y + glyph.Y / resolution) * sy;
+                    float width = glyph.Source.Width / resolution * sx;
+                    float height = glyph.Source.Height / resolution * sy;
+                    Color color = usePalette && metrics.HasColor ? new Color(255, 255, 255, tint.Alpha)
+                        : usePalette && position.PaletteColor is { } palette
+                        ? new Color(palette.Red, palette.Green, palette.Blue, palette.Alpha * tint.Alpha / 255) : tint;
+                    if (position.Clockwise)
+                    {
+                        gx = originX + (position.X - (glyph.Y + glyph.Source.Height) / resolution) * sx;
+                        gy = originY + (position.Y + glyph.X / resolution) * sy;
+                        width = glyph.Source.Height / resolution * sx;
+                        height = glyph.Source.Width / resolution * sy;
+                    }
+                    DrawGlyph(g, glyph, gx, gy, width, height, color, clip, matrix, smoothing, position.Clockwise);
+                }
             }
         }
 

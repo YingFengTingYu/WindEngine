@@ -1042,13 +1042,13 @@ namespace WindEngine
             return measured;
         }
 
-        private sealed record ColoredText(string Text, (int Offset, Color Color)[] Colors, int[] Offsets, int VisibleLimit);
+        private sealed record ColoredText(string Text, TextColorChange[] Colors, int VisibleLimit);
 
         private ColoredText ReadColoredText(string source, int maxChars, Color reset)
         {
             Color original = GetColor();
             var plain = new StringBuilder(source.Length);
-            var colors = new List<(int Offset, Color Color)> { (0, original) };
+            var colors = new List<TextColorChange> { new(0, original) };
             int limit = 0;
             for (int i = 0; i < source.Length;)
             {
@@ -1065,7 +1065,9 @@ namespace WindEngine
                             int.TryParse(tag, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out int rgb);
                             tint = new Color(rgb, original.Alpha);
                         }
-                        colors.Add((plain.Length, tint));
+                        var change = new TextColorChange(plain.Length, tint);
+                        if (colors[^1].Start == change.Start) colors[^1] = change;
+                        else colors.Add(change);
                         i += 8;
                         continue;
                     }
@@ -1080,7 +1082,7 @@ namespace WindEngine
                 int at = Array.BinarySearch(stops, limit);
                 if (at < 0) limit = stops[~at - 1];
             }
-            return new(text, colors.ToArray(), colors.Select(c => c.Offset).ToArray(), limit);
+            return new(text, colors.ToArray(), limit);
         }
 
         private void DrawColoredLine(ColoredText tagged, IReadOnlyList<TextFragment> fragments, float x, float y)
@@ -1090,21 +1092,22 @@ namespace WindEngine
                 if (fragment.Text.Length == 0) continue;
                 int from = fragment.SourceOffset, to = from + fragment.Text.Length;
                 float left = x + fragment.X;
-                int colorIndex = Array.BinarySearch(tagged.Offsets, from);
-                if (colorIndex < 0) colorIndex = ~colorIndex - 1;
-                for (int start = from; start < to;)
+                int colorIndex = TextColorChange.Find(tagged.Colors, from);
+                SetColor(tagged.Colors[colorIndex].Color);
+                Color first = PickColor();
+                List<TextColorChange> changes = null;
+                Color previous = first;
+                for (int i = colorIndex + 1; i < tagged.Colors.Length && tagged.Colors[i].Start < to; i++)
                 {
-                    while (colorIndex + 1 < tagged.Colors.Length && tagged.Offsets[colorIndex + 1] <= start) colorIndex++;
-                    int stop = colorIndex + 1 < tagged.Colors.Length ? Math.Min(to, tagged.Offsets[colorIndex + 1]) : to;
-                    SetColor(tagged.Colors[colorIndex].Color);
-                    if (Font is TrueTypeFont shaped)
-                        shaped.DrawRunRange(this, left, y, fragment.Prepared, PickColor(), start - from, stop - from);
-                    else if (start == from && stop == to)
-                        fragment.Prepared.Draw(this, left, y, PickColor());
-                    else
-                        DrawStringF(fragment.Text[(start - from)..(stop - from)], left + fragment.Prepared.HitMap.CaretX(start - from), y);
-                    start = stop;
+                    SetColor(tagged.Colors[i].Color);
+                    Color tint = PickColor();
+                    if (tint == previous) continue;
+                    changes ??= [new(0, first)];
+                    changes.Add(new(tagged.Colors[i].Start - from, tint));
+                    previous = tint;
                 }
+                if (changes == null) fragment.Prepared.Draw(this, left, y, first);
+                else fragment.Prepared.DrawColored(this, left, y, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(changes));
             }
         }
 

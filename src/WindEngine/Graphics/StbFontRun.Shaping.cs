@@ -275,21 +275,22 @@ internal sealed partial class StbFontRun
                 int before = output.Count;
                 if (!tables["COLR"].Empty && ColorGlyphPaint.Root(tables["COLR"], glyph.Id).Empty)
                     foreach (var layer in tables.ColorLayers(glyph.Id))
-                        output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels), gx, gy, layer.Color, Source: glyph.Start));
-                if (before == output.Count) output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels), gx, gy, Source: glyph.Start));
+                        output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels), gx, gy, layer.Color, Source: glyph.Start, SourceEnd: glyph.End));
+                if (before == output.Count) output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels), gx, gy, Source: glyph.Start, SourceEnd: glyph.End));
             }
         }
         if (fallbackMarks != null)
         {
-            var centers = new Dictionary<int, float>();
+            var cellsByStart = new Dictionary<int, TextCell>();
             for (int i = lineCellStart; i < cells.Count; i++)
-                centers[cells[i].Start] = (cells[i].Left + cells[i].Right) / 2;
+                cellsByStart[cells[i].Start] = cells[i];
             foreach (var (start, index) in fallbackMarks)
             {
-                if (!centers.TryGetValue(start, out float center)) continue;
+                if (!cellsByStart.TryGetValue(start, out var cell)) continue;
+                float center = (cell.Left + cell.Right) / 2;
                 var metric = data.GetMetrics(index);
                 float inkCenter = (metric.X + metric.Width / 2f) / StbFontData.Resolution;
-                output.Add(new(index, center - inkCenter, y, Source: start));
+                output.Add(new(index, center - inkCenter, y, Source: start, SourceEnd: cell.End));
             }
         }
         if (line.Contains('\u00ad'))

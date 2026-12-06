@@ -444,8 +444,10 @@ internal sealed partial class StbFontRun
             var face = faces[segment.Face];
             string script = ResolveScript(face, segment.Script, null);
             float pixels = Pixels * GetSourceScale(segment.Face);
-            ApplyGlyphPositioning(segment, script, pixels, text, 0, hasTextSelector, ranges, vertical: true,
-                offsetUseMark: false, GlyphClasses(face.Tables));
+            var classes = GlyphClasses(face.Tables);
+            bool kerned = ApplyGlyphPositioning(segment, script, pixels, text, 0, hasTextSelector, ranges, vertical: true,
+                offsetUseMark: false, classes);
+            if (!kerned) ApplyLegacyVerticalKerning(segment, face, classes, ranges);
             if (ReferenceEquals(segment, segments[^1]))
                 foreach (var glyph in segment.Glyphs) pending = Math.Min(pending, glyph.PendingContextStart);
         }
@@ -603,6 +605,27 @@ internal sealed partial class StbFontRun
 
         float Scale(Segment segment) =>
             (Pixels * GetSourceScale(segment.Face) / faces[segment.Face].Tables["head"].U16(18)) / StbFontData.Resolution;
+    }
+
+    private void ApplyLegacyVerticalKerning(Segment segment, StbFontFace face, FontTable classes, TextFeatureSlice ranges)
+    {
+        int enabled = Features?.Number("vkrn") ?? 1;
+        if (face.Tables["kern"].Empty || enabled == 0 && !ranges.Includes("vkrn")) return;
+        ShapedGlyph previous = null;
+        foreach (var glyph in segment.Glyphs)
+        {
+            if (classes.Class(glyph.Id) == 3) continue;
+            if (ranges.Value("vkrn", glyph.Start, enabled) == 0)
+            {
+                previous = null;
+                continue;
+            }
+            // Positive values separate the glyphs. The preceding cell owns the
+            // changed advance so the next glyph and its caret start together.
+            if (previous != null) previous.VerticalAdjustment += face.GetLegacyKerning(previous.Id, glyph.Id, vertical: true);
+            previous = glyph;
+        }
+        if (previous != null) previous.PendingContextStart = Math.Min(previous.PendingContextStart, previous.Start);
     }
 
     private float[] UprightCaretStops(List<StbGlyphPosition> glyphs, int first, int start, int end, int count, float top, float bottom)

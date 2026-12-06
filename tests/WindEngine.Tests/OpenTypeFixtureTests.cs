@@ -617,6 +617,125 @@ internal static class OpenTypeFixtureTests
         }
     }
 
+    public static void VerticalLegacyKerning()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var file = FontFixture.Open("VerticalLegacyKerning.zip");
+        using var archive = new ZipArchive(file);
+        using var surface = (MemoryImage)driver.CreateImage(248, 224);
+        var canvas = surface.GetGraphics(app.Render);
+        canvas.SetColor(Color.White);
+        const string pair = "一二", chain = "一二三";
+        try
+        {
+            foreach (var (name, horizontal) in new[] { ("windows", 124), ("apple", 135) })
+            {
+                var face = Load(name);
+                var style = new FontStyleDefinition { Font = name };
+                using var font = new TrueTypeFont(100, 0, style, data, _ => face);
+                if (font.MeasureTextWidth("AB") != horizontal || font.MeasureTextWidth("BA") != 130)
+                    throw new Exception($"{name} horizontal kern must warm the same glyph pair in its own direction.");
+
+                // Design-unit adjustments −1200 and +200. The equivalent GPOS
+                // HarfBuzz reference matches both absolute positions and height.
+                var upright = font.LayoutVerticalText(chain);
+                Check(upright, [0, 20, 120, 180], [35, 61, 158]);
+                if (font.MeasureVerticalText(chain).Y != 180 || font.MeasureVerticalText("二一").Y != 220 ||
+                    font.MeasureTextWidth("AB") != horizontal)
+                    throw new Exception($"{name} legacy kern must respect direction and pair order.");
+                int[] pixels = Draw(upright);
+                canvas.Clear(Color.Transparent);
+                canvas.DrawText(font.LayoutVerticalText("一"), 12, 16);
+                canvas.DrawText(font.LayoutVerticalText("二"), 12, 36);
+                canvas.DrawText(font.LayoutVerticalText("三"), 12, 136);
+                if (!pixels.Any(pixel => pixel != 0) || !pixels.SequenceEqual(surface.Bits))
+                    throw new Exception($"{name} legacy kern must match individually placed glyph pixels.");
+
+                canvas.Clear(Color.Transparent);
+                font.DrawVerticalString(canvas, chain, 12, 16, Color.White);
+                if (!pixels.SequenceEqual(surface.Bits))
+                    throw new Exception($"{name} direct drawing must use the same vertical legacy kerning.");
+
+                var fitted = font.LayoutVerticalText(pair, 100);
+                Check(fitted, [0, 20, 100], [35, 61]);
+                if (font.MeasureVerticalText(pair, 100).Y != 100)
+                    throw new Exception($"{name} fitting must use the contracted pair even when its first glyph is taller than the column.");
+                var wrapped = font.LayoutVerticalText(chain, 100);
+                var upstream = wrapped.GetCaretPosition(new(2, TextAffinity.Upstream));
+                var downstream = wrapped.GetCaretPosition(new(2));
+                if (wrapped.Layers[0].Columns != 2 || wrapped.Height != 100 ||
+                    upstream.Y != 100 || downstream.Y != 0 || upstream.X == downstream.X ||
+                    !Draw(wrapped).SequenceEqual(Draw(font.LayoutVerticalText("一二\n三"))))
+                    throw new Exception($"{name} column breaks must clear kerning with the following column.");
+
+                var marked = font.LayoutVerticalText("一々二");
+                Check(marked, [0, 20, 20, 100], [35, 10, 61]);
+                pixels = Draw(marked);
+                canvas.Clear(Color.Transparent);
+                canvas.DrawText(font.LayoutVerticalText("一々"), 12, 16);
+                canvas.DrawText(font.LayoutVerticalText("二"), 12, 36);
+                if (!pixels.SequenceEqual(surface.Bits))
+                    throw new Exception($"{name} the legacy pair must leave an intervening mark attached to its base.");
+                Check(font.LayoutVerticalText("一々々二", 100), [0, 20, 20, 20, 100], [35, 10, 10, 61]);
+
+                var scoped = font.LayoutVerticalText(chain, [new("vkrn", 0, 1, 1)]);
+                Check(scoped, [0, 140, 220, 280], [35, 181, 258]);
+                using var disabled = new TrueTypeFont(100, 0, style, data, _ => face, features: new Dictionary<string, bool> { ["vkrn"] = false });
+                Check(disabled.LayoutVerticalText(pair), [0, 140, 220], [35, 181]);
+                var mixed = disabled.LayoutVerticalText("A" + pair, [new("vkrn", 1, 1, 2)]);
+                if (mixed.Height != 160 || mixed.GetCaretPosition(new(2)).Y != 80 ||
+                    !mixed.Layers[0].Glyphs[0].Clockwise)
+                    throw new Exception($"{name} scoped vkrn must use source offsets after sideways text.");
+                using var horizontalDisabled = new TrueTypeFont(100, 0, style, data, _ => face, features: new Dictionary<string, bool> { ["kern"] = false });
+                Check(horizontalDisabled.LayoutVerticalText(pair), [0, 20, 100], [35, 61]);
+                if (horizontalDisabled.MeasureTextWidth("AB") != 130)
+                    throw new Exception($"{name} kern and vkrn must control their own directions.");
+            }
+
+            var gposFace = Load("gpos");
+            using var gpos = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "gpos" }, data, _ => gposFace);
+            Check(gpos.LayoutVerticalText(pair), [0, 80, 160], [35, 121]);
+            Check(gpos.LayoutVerticalText(pair, [new("vkrn", 0, 1, 1)]), [0, 140, 220], [35, 181]);
+            Check(gpos.LayoutVerticalText("二三"), [0, 80, 140], [41, 118]);
+        }
+        finally { canvas.PrepareForReuse(); }
+
+        StbFontFace Load(string name)
+        {
+            using var source = archive.GetEntry(name + ".ttf").Open();
+            using var bytes = new MemoryStream();
+            source.CopyTo(bytes);
+            return data.LoadFace(bytes.ToArray());
+        }
+
+        int[] Draw(VerticalTextLayout layout)
+        {
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(layout, 12, 16);
+            return surface.Bits.ToArray();
+        }
+
+        static void Check(VerticalTextLayout layout, int[] stops, int[] origins)
+        {
+            var glyphs = layout.Layers[0].Glyphs;
+            if (layout.Layers[0].Columns != 1 || Math.Abs(layout.Height - stops[^1]) > .001f ||
+                !glyphs.Select(glyph => (int)Math.Round(glyph.Y)).SequenceEqual(origins))
+                throw new Exception($"Expected vertical kern height {stops[^1]} and glyphs at [{string.Join(", ", origins)}]. " +
+                    $"Got {layout.Layers[0].Columns} columns, height {layout.Height} and glyphs at [{string.Join(", ", glyphs.Select(glyph => glyph.Y))}].");
+            for (int i = 0; i < stops.Length; i++)
+            {
+                var position = layout.GetCaretPosition(new(i));
+                bool distinct = (i == 0 || stops[i] != stops[i - 1]) && (i == stops.Length - 1 || stops[i] != stops[i + 1]);
+                if (Math.Abs(position.Y - stops[i]) > .001f || distinct && layout.HitTestCaret(position.X, position.Y).Offset != i)
+                    throw new Exception($"Expected vertical kern caret {i} at {stops[i]}, got {position}.");
+                if (i + 1 < stops.Length && Math.Abs(layout.Selection(i, i + 1).Sum(rect => rect.Height) - (stops[i + 1] - stops[i])) > .001f)
+                    throw new Exception($"Selection {i} must use the same vertical kern advance as the carets.");
+            }
+        }
+    }
+
     public static void HangulSyllables()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

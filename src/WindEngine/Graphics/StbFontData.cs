@@ -36,7 +36,7 @@ namespace WindEngine
         internal bool HasVerticalBitmapStrikeMetrics => HasBitmapStrikeMetrics || Bitmaps?.HasVerticalPngMetrics == true;
 
         private bool disposed;
-        private readonly Dictionary<(int, int), int> kernings = new();
+        private readonly Dictionary<(int First, int Second, bool Vertical), int> kernings = new();
         internal NativeResidentBuffer ResidentOwner => this.ownsBuffer ? null : this.buffer;
         internal object LifetimeOwner => this.buffer;
         internal int ByteLength { get; }
@@ -359,23 +359,24 @@ namespace WindEngine
             }
         }
 
-        public float GetKerning(int previous, int current, float scale)
+        internal int GetLegacyKerning(int previous, int current, bool vertical = false)
         {
             lock (this.buffer.SyncRoot)
             {
                 EnsureActive();
-                if (!this.kernings.TryGetValue((previous, current), out int value))
+                var key = (previous, current, vertical);
+                if (!this.kernings.TryGetValue(key, out int value))
                 {
-                    value = Tables.LegacyKerning(previous, current);
+                    value = Tables.LegacyKerning(previous, current, vertical);
                     if (this.kernings.Count >= 4096)
                     {
                         this.kernings.Clear();
                     }
 
-                    this.kernings.Add((previous, current), value);
+                    this.kernings.Add(key, value);
                 }
 
-                return value * scale;
+                return value;
             }
         }
 

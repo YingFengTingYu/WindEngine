@@ -21,6 +21,7 @@ try
     OpenTypeFixtureTests.MarkLookupOrder();
     OpenTypeFixtureTests.ExpandedMarkAttachment();
     OpenTypeFixtureTests.LegacyKerning();
+    OpenTypeFixtureTests.VerticalLegacyKerning();
     FontCoverageTests.DefaultFaces();
     OpenTypeFixtureTests.VariableMetrics();
     OpenTypeFixtureTests.CoupledAxes();

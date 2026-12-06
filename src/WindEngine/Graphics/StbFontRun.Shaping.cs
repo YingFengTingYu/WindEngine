@@ -483,7 +483,7 @@ internal sealed partial class StbFontRun
             {
                 if (legacyKerning && previous != null && (ranges.Empty ||
                     ranges.Value("kern", previous.Start, Features?.Number("kern") ?? 1) > 0 && ranges.Value("kern", glyph.Start, Features?.Number("kern") ?? 1) > 0))
-                    pen += face.GetKerning(previous.Id, glyph.Id, scale);
+                    pen += face.GetLegacyKerning(previous.Id, glyph.Id) * scale;
                 // A pre-base vowel can cross an editing boundary. All glyphs in that
                 // reordered syllable share a visual extent while keeping their source
                 // offsets for feature ranges and positioning.

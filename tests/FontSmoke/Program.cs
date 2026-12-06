@@ -25,6 +25,8 @@ try
     OpenTypeFixtureTests.VariableLayout();
     OpenTypeFixtureTests.VariableKerning();
     OpenTypeFixtureTests.ScriptSelection();
+    OpenTypeFixtureTests.IndicScriptVersions();
+    OpenTypeFixtureTests.InvalidIndicVowels();
     OpenTypeFixtureTests.LocalizedForms();
     OpenTypeFixtureTests.HangulSyllables();
     OpenTypeFixtureTests.JoiningScripts();
@@ -40,6 +42,7 @@ try
     OpenTypeFixtureTests.GurmukhiSyllables();
     OpenTypeFixtureTests.OdiaSyllables();
     OpenTypeFixtureTests.KannadaSyllables();
+    OpenTypeFixtureTests.SinhalaSyllables();
     OpenTypeFixtureTests.BitmapStrikes();
     OpenTypeFixtureTests.TiffStrikes();
     OpenTypeFixtureTests.SvgGlyphs();
@@ -55,6 +58,7 @@ try
     OpenTypeFixtureTests.SvgImages();
     OpenTypeFixtureTests.NotoHandwriting();
     OpenTypeFixtureTests.MixedPresentation();
+    OpenTypeFixtureTests.SubstitutedPresentation();
     OpenTypeFixtureTests.CollectionFaces();
     TextLayoutTests.BundledDictionaries();
     TextLayoutTests.RetainedDrawing();

@@ -21,6 +21,8 @@
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Joining.zip" LogicalName="fixture.HarfBuzz-Joining.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Mongolian.zip" LogicalName="fixture.HarfBuzz-Mongolian.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SyriacForms.zip" LogicalName="fixture.SyriacForms.zip" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/IndicVowelConstraints.zip;../WindEngine.Tests/Fixtures/text/IndicScriptVersions.zip" LogicalName="fixture.%(Filename)%(Extension)" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Sinhala.zip;../WindEngine.Tests/Fixtures/text/ShapedPresentation.zip" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Gujarati.zip;../WindEngine.Tests/Fixtures/text/Noto-Gujarati.zip" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Malayalam.zip;../WindEngine.Tests/Fixtures/text/Noto-Malayalam.zip" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Tamil.zip" LogicalName="fixture.HarfBuzz-Tamil.zip" />

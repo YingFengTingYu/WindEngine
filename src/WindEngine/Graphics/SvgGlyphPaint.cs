@@ -69,7 +69,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         if (node != null) root = Transformed(node, transform);
     }
 
-    private readonly record struct Style(string Fill, string Color, float FillOpacity, string FillRule, string Visibility = "visible");
+    private readonly record struct Style(string Fill, string Color, float FillOpacity, string FillRule, string Visibility = "visible", string ImageRendering = "auto");
     private static string Property(XElement element, string name)
     {
         string value = (string)element.Attribute(name);
@@ -83,7 +83,8 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
     }
     private static Style ReadStyle(XElement element, Style inherited, bool clip = false) => new(Property(element, "fill") ?? inherited.Fill,
         Property(element, "color") ?? inherited.Color, Property(element, "fill-opacity") is { } a ? Opacity(a) : inherited.FillOpacity,
-        Property(element, clip ? "clip-rule" : "fill-rule") ?? inherited.FillRule, Property(element, "visibility") ?? inherited.Visibility);
+        Property(element, clip ? "clip-rule" : "fill-rule") ?? inherited.FillRule, Property(element, "visibility") ?? inherited.Visibility,
+        Property(element, "image-rendering") ?? inherited.ImageRendering);
     private static float Opacity(string value) => Math.Clamp(Length(value, 1), 0, 1);
     private static float Length(string value, float percent = 0)
     {
@@ -132,6 +133,10 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
                         }
                     return color;
                 }, children.Select(c => c.Geometry).Aggregate((a, b) => a.Union(b)));
+            }
+            else if (name == "image" && !space.Clip)
+            {
+                node = Image(element, style, space.Viewport);
             }
             else if (name == "use")
             {
@@ -233,15 +238,20 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         var values = Numbers(box);
         if (values.Length != 4 || values[2] <= 0 || values[3] <= 0) throw new Unsupported();
         viewport = new(values[2], values[3]);
-        float sx = w / values[2], sy = h / values[3], dx = 0, dy = 0;
-        string aspect = (string)root.Attribute("preserveAspectRatio") ?? "xMidYMid meet";
+        return Matrix.CreateTranslation(-values[0], -values[1]) * Fit(viewport, new(w, h), (string)root.Attribute("preserveAspectRatio"));
+    }
+
+    private static Matrix Fit(V2 source, V2 target, string aspect)
+    {
+        aspect ??= "xMidYMid meet";
+        float sx = target.X / source.X, sy = target.Y / source.Y, dx = 0, dy = 0;
         if (aspect != "none")
         {
             sx = sy = aspect.Contains("slice", StringComparison.Ordinal) ? Math.Max(sx, sy) : Math.Min(sx, sy);
-            dx = (w - sx * values[2]) * (aspect.Contains("xMax") ? 1 : aspect.Contains("xMid") ? .5f : 0);
-            dy = (h - sy * values[3]) * (aspect.Contains("YMax") ? 1 : aspect.Contains("YMid") ? .5f : 0);
+            dx = (target.X - sx * source.X) * (aspect.Contains("xMax") ? 1 : aspect.Contains("xMid") ? .5f : 0);
+            dy = (target.Y - sy * source.Y) * (aspect.Contains("YMax") ? 1 : aspect.Contains("YMid") ? .5f : 0);
         }
-        return Matrix.CreateTranslation(-values[0], -values[1]) * Matrix.CreateScale(sx, sy) * Matrix.CreateTranslation(dx, dy);
+        return Matrix.CreateScale(sx, sy) * Matrix.CreateTranslation(dx, dy);
     }
 
     private static float[] Numbers(string values)

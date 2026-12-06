@@ -504,6 +504,8 @@ internal static class OpenTypeFixtureTests
 
     public static void SvgClips() => CheckSvgRaster("SvgClips", "SvgClips.ttf", 1, 4);
 
+    public static void SvgImages() => CheckSvgRaster("SvgRasterImages", "SvgRasterImages.ttf", 1, 4);
+
     private static void CheckSvgRaster(string fixture, string fontFile, int first, int last)
     {
         using var file = FontFixture.Open(fixture + ".zip");

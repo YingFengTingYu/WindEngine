@@ -8,18 +8,28 @@ internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int 
 {
     internal bool Exists => !ImageBytes.IsEmpty;
 
+    internal static FontBitmap FromImage(ReadOnlyMemory<byte> bytes)
+    {
+        using var stream = new ReadOnlyMemoryStream(bytes);
+        if (ImageInfo.FromStream(stream) is not { Width: > 0, Height: > 0 } info ||
+            (long)info.Width * info.Height > 16 * 1024 * 1024) return default;
+        return new(bytes, info.Width, info.Height, 0, 0, 0, 0);
+    }
+
+    internal byte[] Decode()
+    {
+        if (Tiff != null) return Tiff.Decode();
+        using var stream = new ReadOnlyMemoryStream(ImageBytes);
+        var rgba = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha).Data;
+        for (int p = 0; p < rgba.Length; p += 4)
+            for (int channel = 0; channel < 3; channel++)
+                rgba[p + channel] = (byte)((rgba[p + channel] * rgba[p + 3] + 127) / 255);
+        return rgba;
+    }
+
     internal void Paint(Span<byte> destination, int width, int height, int padding, bool smoothing)
     {
-        byte[] rgba;
-        if (Tiff != null) rgba = Tiff.Decode();
-        else
-        {
-            using var stream = new ReadOnlyMemoryStream(ImageBytes);
-            rgba = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha).Data;
-            for (int p = 0; p < rgba.Length; p += 4)
-                for (int channel = 0; channel < 3; channel++)
-                    rgba[p + channel] = (byte)((rgba[p + channel] * rgba[p + 3] + 127) / 255);
-        }
+        var rgba = Decode();
         destination.Clear();
         for (int y = 0; y < height; y++)
         {
@@ -120,10 +130,8 @@ internal sealed class FontBitmapStrikes
                 return tiff == null ? default : new(image, tiff.Width, tiff.Height, left, -bottom - tiff.Height, ppem, ppem, RelativeToOutline: true, Tiff: tiff);
             }
             if (type != OpenTypeTables.Tag("png ") && type != OpenTypeTables.Tag("jpg ")) return default;
-            using var stream = new ReadOnlyMemoryStream(image);
-            if (ImageInfo.FromStream(stream) is not { Width: > 0, Height: > 0 } info ||
-                (long)info.Width * info.Height > 16 * 1024 * 1024) return default;
-            return new(image, info.Width, info.Height, left, -bottom - info.Height, ppem, ppem, RelativeToOutline: true);
+            var bitmap = FontBitmap.FromImage(image);
+            return bitmap.Exists ? bitmap with { Left = left, Top = -bottom - bitmap.Height, PpemX = ppem, PpemY = ppem, RelativeToOutline = true } : default;
         }
         return default;
     }

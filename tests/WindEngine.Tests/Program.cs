@@ -35,6 +35,7 @@ Run("Imported SVG glyphs honor baselines, document ranges and foreground colors"
 Run("SVG paths reproduce the independent COLR version of fifteen emoji glyphs", OpenTypeFixtureTests.SvgPaths);
 Run("Nine SVG gradients match independent browser raster references", OpenTypeFixtureTests.SvgGradients);
 Run("SVG clipping geometry, references and bounding boxes match browser pixels", OpenTypeFixtureTests.SvgClips);
+Run("SVG embedded PNG and JPEG glyph images match independent browser pixels", OpenTypeFixtureTests.SvgImages);
 Run("Presentation selectors choose individual glyphs in mixed color fonts", OpenTypeFixtureTests.MixedPresentation);
 Run("Imported collections preserve nonzero variable TrueType and color CFF2 faces", OpenTypeFixtureTests.CollectionFaces);
 Run("Shared line ranges, truncation, justification and block measurement", TextLayoutTests.SharedLayout);

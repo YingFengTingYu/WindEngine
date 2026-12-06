@@ -27,6 +27,11 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal float Advance, X, Y;
     // ValueRecord advance is positive down; Y placement is positive up.
     internal float VerticalAdjustment;
+    internal bool HasVerticalCursive;
+    // Cursive exit anchors can replace the nominal vertical advance.
+    internal float? VerticalCursiveAdvance;
+    // The X contribution from the rest of the cursive attachment chain.
+    internal float VerticalCursiveOffset;
     internal ShapedGlyph AttachedTo;
     internal ShapedGlyph HangulToneBase;
     internal ShapedGlyph LigatureOwner;
@@ -154,14 +159,16 @@ internal sealed partial class OpenTypeShaper
         }
     }
 
-    internal bool ApplyPositioning()
+    internal bool ApplyPositioning(Func<int, int> verticalOrigin = null)
     {
         if (lang.Empty) return false;
+        this.verticalOrigin = verticalOrigin;
         var stage = new Stage(!ranges.Empty);
         bool kern = Schedule(vertical ? "vkrn" : "kern", stage);
         foreach (string feature in PositioningFeatures) Schedule(feature, stage);
         ScheduleRequested(stage);
         stage.Run(this);
+        FinishVerticalCursive();
         return kern;
     }
 

@@ -488,45 +488,46 @@ internal sealed partial class StbFontRun
             {
                 var (baseSegment, baseGlyph) = group[0];
                 var face = faces[baseSegment.Face];
-                float pixels = Pixels * GetSourceScale(baseSegment.Face);
                 float scale = Scale(baseSegment);
-                bool hasVerticalStrike = false;
-                float natural = face.Tables.Advance(baseGlyph.Id, true) * scale;
-                if (face.HasBitmapStrikeMetrics)
-                {
-                    var presentation = PresentationFor(baseGlyph, text, 0, hasTextSelector);
-                    var metric = data.GetMetrics(data.GetMetricIndex(face, baseGlyph.Id, pixels, presentation, verticalBitmap: true));
-                    hasVerticalStrike = metric.Bitmap.VerticalPlacement;
-                    if (hasVerticalStrike) natural = metric.Advance / StbFontData.Resolution;
-                }
-                var classes = GlyphClasses(face.Tables);
-                if (baseGlyph.Advance == 0 && (baseGlyph.AttachedTo != null || classes.Class(baseGlyph.Id) == 3))
-                    natural = 0;
-                float adjustment = 0;
+                var (natural, hasVerticalStrike) = Metrics(baseSegment, baseGlyph, scale);
+                float width = 0, down = 0, cursiveAdvance = 0;
+                Segment previous = null;
                 foreach (var (segment, glyph) in group)
-                    adjustment += glyph.VerticalAdjustment * Scale(segment);
-                advance = Math.Max(0, natural + adjustment - reduction * (boundaries[next] - start));
-
-                if (place)
                 {
-                    float width = 0, down = 0;
-                    Segment previous = null;
-                    foreach (var (segment, glyph) in group)
+                    float glyphScale = Scale(segment);
+                    if (glyph.HasVerticalCursive)
+                    {
+                        var (glyphAdvance, hasStrike) = glyph == baseGlyph
+                            ? (natural, hasVerticalStrike) : Metrics(segment, glyph, glyphScale);
+                        if (place)
+                        {
+                            float x = hasStrike ? 0 : -glyph.Advance * glyphScale / 2;
+                            float y = hasStrike ? 0 : faces[segment.Face].VerticalOrigin(glyph.Id) * glyphScale;
+                            origins[glyph] = (x, pen + down + cursiveAdvance + y);
+                        }
+                        cursiveAdvance += glyph.VerticalCursiveAdvance is float adjusted ? adjusted * glyphScale : glyphAdvance;
+                    }
+                    if (place)
                     {
                         if (previous != null && previous != segment) width += Spacing;
-                        origins[glyph] = (width, down);
-                        float glyphScale = Scale(segment);
+                        if (!glyph.HasVerticalCursive) origins[glyph] = (width, down);
                         width += glyph.Advance * glyphScale;
-                        down += glyph.VerticalAdjustment * glyphScale;
                         previous = segment;
                     }
+                    down += glyph.VerticalAdjustment * glyphScale;
+                }
+                advance = Math.Max(0, (baseGlyph.HasVerticalCursive ? 0 : natural) + down + cursiveAdvance -
+                    reduction * (boundaries[next] - start));
+                if (place)
+                {
                     float center = hasVerticalStrike ? 0 : width / 2;
                     float originY = hasVerticalStrike ? 0 : face.VerticalOrigin(baseGlyph.Id) * scale;
                     foreach (var (_, glyph) in group)
-                    {
-                        var origin = origins[glyph];
-                        origins[glyph] = (origin.X - center, origin.Y + pen + originY);
-                    }
+                        if (!glyph.HasVerticalCursive)
+                        {
+                            var origin = origins[glyph];
+                            origins[glyph] = (origin.X - center, origin.Y + pen + originY);
+                        }
                 }
             }
             spans?.Add((i, next, pen, advance));
@@ -558,7 +559,7 @@ internal sealed partial class StbFontRun
                     }
                     var origin = origins[root];
                     AppendPositionedGlyph(output, face, glyph, pixels,
-                        origin.X + glyph.X * scale, origin.Y - y * scale,
+                        origin.X + (glyph.X + glyph.VerticalCursiveOffset) * scale, origin.Y - y * scale,
                         PresentationFor(glyph, text, 0, hasTextSelector), vertical: true,
                         attachmentSource: groupStarts[root.Start] == start ? -1 : groupStarts[root.Start]);
                 }
@@ -570,7 +571,8 @@ internal sealed partial class StbFontRun
                     {
                         var metric = data.GetMetrics(index);
                         float inkCenter = (metric.X + metric.Width / 2f) / StbFontData.Resolution;
-                        output.Add(new(index, baseGlyph.X * scale - inkCenter, origins[baseGlyph].Y - baseGlyph.Y * scale,
+                        output.Add(new(index, (baseGlyph.X + baseGlyph.VerticalCursiveOffset) * scale - inkCenter,
+                            origins[baseGlyph].Y - baseGlyph.Y * scale,
                             Source: source, SourceEnd: boundaries[next]));
                     }
                 }
@@ -583,6 +585,24 @@ internal sealed partial class StbFontRun
                     stops?[j + 1 - i] ?? (j + 1 == next ? top + advance : top + step * (j + 1 - i)), false));
         }
         return new(pen, false, output.ToArray(), 0, cells.ToArray(), pending);
+
+        (float Advance, bool HasStrike) Metrics(Segment segment, ShapedGlyph glyph, float scale)
+        {
+            var face = faces[segment.Face];
+            bool hasStrike = false;
+            float advance = face.Tables.Advance(glyph.Id, true) * scale;
+            if (face.HasBitmapStrikeMetrics)
+            {
+                float pixels = Pixels * GetSourceScale(segment.Face);
+                var presentation = PresentationFor(glyph, text, 0, hasTextSelector);
+                var metric = data.GetMetrics(data.GetMetricIndex(face, glyph.Id, pixels, presentation, verticalBitmap: true));
+                hasStrike = metric.Bitmap.VerticalPlacement;
+                if (hasStrike) advance = metric.Advance / StbFontData.Resolution;
+            }
+            if (glyph.Advance == 0 && (glyph.AttachedTo != null || GlyphClasses(face.Tables).Class(glyph.Id) == 3))
+                advance = 0;
+            return (advance, hasStrike);
+        }
 
         float Scale(Segment segment) =>
             (Pixels * GetSourceScale(segment.Face) / faces[segment.Face].Tables["head"].U16(18)) / StbFontData.Resolution;

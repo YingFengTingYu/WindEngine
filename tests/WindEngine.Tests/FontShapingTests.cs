@@ -247,6 +247,106 @@ internal static class FontShapingTests
         }
     }
 
+    public static void UprightCursive()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var source = FontFixture.Open("UprightCursiveFixture.ttf");
+        using var bytes = new MemoryStream();
+        source.CopyTo(bytes);
+        var face = data.LoadFace(bytes.ToArray());
+        using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "UprightCursive" }, data, _ => face);
+        using var surface = (MemoryImage)driver.CreateImage(240, 210);
+        var g = surface.GetGraphics(app.Render);
+        g.SetColor(Color.White);
+        try
+        {
+            const string chain = "一二三", marked = "一二々三";
+            var forward = font.LayoutVerticalText(chain, 147);
+            // Positions from the fixture's HarfBuzz TTB oracle, scaled and centered in the column.
+            Check(forward, 147, [(24, 31), (36, 63), (39, 96)], [0, 36, 73, 147]);
+            if (font.MeasureVerticalText(chain, 147).Y != 147)
+                throw new Exception("Cursive column fitting must use the same advances as retained layout.");
+            CheckPixels(forward, (chain[..1], 0, 0), (chain[1..2], 13, 27), (chain[2..], 14, 57));
+
+            var backward = font.LayoutVerticalText(chain, [new("curs", 0, 0, 3), new("ss01", 1, 0, 3)]);
+            Check(backward, 147, [(11, 31), (22, 63), (25, 96)], [0, 36, 73, 147]);
+            CheckPixels(backward, (chain[..1], -13, 0), (chain[1..2], -1, 27), (chain[2..], 0, 57));
+
+            var withMark = font.LayoutVerticalText(marked);
+            Check(withMark, 147, [(24, 31), (36, 63), (51, 29), (39, 96)], [0, 36, 73, 73, 147]);
+            CheckPixels(withMark, (chain[..1], 0, 0), (chain[1..2], 13, 27), ("々", 1, 12), (chain[2..], 14, 57));
+
+            var disabled = font.LayoutVerticalText(chain, [new("curs", 0, 1, 1)]);
+            Check(disabled, 325, [(24, 31), (23, 176), (25, 274)], [0, 140, 235, 325]);
+            foreach (var order in new[] { VerticalColumnOrder.LeftToRight, VerticalColumnOrder.RightToLeft })
+            {
+                var wrapped = font.LayoutVerticalText(chain, 122, order: order);
+                var hardBreak = font.LayoutVerticalText("一二\n三", order: order);
+                var beforeBreak = wrapped.GetCaretPosition(new(2, TextAffinity.Upstream));
+                var afterBreak = wrapped.GetCaretPosition(new(2));
+                if (wrapped.Height != 122 || wrapped.Layers[0].Columns != 2 ||
+                    beforeBreak == afterBreak || beforeBreak.Y != 122 || afterBreak.Y != 0 ||
+                    wrapped.HitTestCaret(beforeBreak.X, beforeBreak.Y) != new TextCaret(2, TextAffinity.Upstream) ||
+                    !Draw(wrapped).SequenceEqual(Draw(hardBreak)))
+                    throw new Exception("A fitted column must retain the first join and reshape at its break.");
+            }
+
+            var mixed = font.LayoutVerticalText("AB" + chain);
+            double sideways = font.MeasureTextWidth("AB");
+            if (mixed.Layers[0].Glyphs.Take(2).Any(glyph => !glyph.Clockwise) ||
+                Math.Abs(mixed.GetCaretPosition(new(2)).Y - sideways) > .001f ||
+                Math.Abs(mixed.Height - sideways - 147) > .001f)
+                throw new Exception("Cursive positioning must keep sideways text on its horizontal advances.");
+        }
+        finally { g.PrepareForReuse(); }
+
+        void Check(VerticalTextLayout layout, float height, (float X, float Y)[] positions, float[] carets)
+        {
+            var glyphs = layout.Layers[0].Glyphs;
+            if (Math.Abs(layout.Height - height) > .001f || glyphs.Length != positions.Length ||
+                layout.Layers[0].Columns != 1)
+                throw new Exception($"Expected one cursive column of height {height}, got {layout.Layers[0].Columns} with height {layout.Height}.");
+            for (int i = 0; i < glyphs.Length; i++)
+            {
+                var glyph = glyphs[i];
+                var (x, y) = positions[i];
+                if (glyph.Source != i || glyph.Clockwise || Math.Abs(glyph.X - x) > .001f || Math.Abs(glyph.Y - y) > .001f)
+                    throw new Exception($"Expected upright cursive glyph {i} at ({x}, {y}), got {glyph}.");
+            }
+            for (int i = 0; i < carets.Length; i++)
+            {
+                var caret = layout.GetCaretPosition(new(i));
+                bool distinctStop = (i == 0 || carets[i] > carets[i - 1]) && (i == carets.Length - 1 || carets[i] < carets[i + 1]);
+                if (Math.Abs(caret.Y - carets[i]) > .001f ||
+                    distinctStop && layout.HitTestCaret(caret.X, caret.Y).Offset != i)
+                    throw new Exception($"Cursive caret {i} must share the adjusted advance at {carets[i]}.");
+                if (i + 1 == carets.Length) continue;
+                double selected = layout.Selection(i, i + 1).Sum(rect => rect.Height);
+                if (Math.Abs(selected - (carets[i + 1] - carets[i])) > .001f)
+                    throw new Exception($"Cursive selection {i} must use the adjusted cell.");
+            }
+        }
+
+        int[] Draw(VerticalTextLayout layout)
+        {
+            g.Clear(Color.Transparent);
+            g.DrawText(layout, 20, 30);
+            return surface.Bits.ToArray();
+        }
+
+        void CheckPixels(VerticalTextLayout layout, params (string Text, int X, int Y)[] reference)
+        {
+            var actual = Draw(layout);
+            g.Clear(Color.Transparent);
+            foreach (var (text, x, y) in reference)
+                g.DrawText(font.LayoutVerticalText(text), 20 + x, 30 + y);
+            if (!actual.Any(pixel => pixel != 0) || !actual.SequenceEqual(surface.Bits))
+                throw new Exception("Cursive pixels must match the glyphs placed individually at the reference positions.");
+        }
+    }
+
     public static void LigatureCarets()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

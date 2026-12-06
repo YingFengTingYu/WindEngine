@@ -4,6 +4,9 @@ namespace WindEngine;
 
 internal sealed partial class OpenTypeShaper
 {
+    private Func<int, int> verticalOrigin;
+    private Dictionary<ShapedGlyph, ShapedGlyph> verticalCursiveParents;
+
     private static int ValueSize(int format) => 2 * BitOperations.PopCount((uint)format);
     private void Adjust(ShapedGlyph glyph, FontTable table, int at, int format)
     {
@@ -73,6 +76,7 @@ internal sealed partial class OpenTypeShaper
         }
         if (type == 3)
         {
+            if (vertical) return PositionVerticalCursive(lookup, sub, i, coverage);
             int next = Step(lookup, i, 1);
             if (next >= glyphs.Count || !InputEnabled(next)) return false;
             int nextCoverage = sub.Offset(2).Coverage(glyphs[next].Id);
@@ -131,8 +135,115 @@ internal sealed partial class OpenTypeShaper
         glyph.Y = Anchor(baseAnchor, 4) - Anchor(markAnchor, 4);
         // Cross-stream placement uses the parent's position at this lookup. Later
         // lookups can move it independently. Only the advance axis follows the chain.
-        if (vertical) glyph.X += glyph.AttachedTo.X;
+        if (vertical)
+        {
+            verticalCursiveParents?.Remove(glyph);
+            glyph.X += glyph.AttachedTo.X + VerticalCursiveParentOffset(glyph.AttachedTo);
+        }
         else glyph.Y += glyph.AttachedTo.Y;
         return true;
+    }
+
+    private bool PositionVerticalCursive(FontTable lookup, FontTable sub, int i, int coverage)
+    {
+        int count = sub.U16(4);
+        if (sub.U16(0) != 1 || coverage >= count) return false;
+        var glyph = glyphs[i];
+        if (!sub.Offset(8 + 4 * coverage).Empty)
+            RecordPendingContext(Step(lookup, i, 1), glyph);
+
+        var entry = sub.Offset(6 + 4 * coverage);
+        if (entry.Empty) return false;
+        int previous = Step(lookup, i, -1);
+        if (previous < 0 || !InputEnabled(previous)) return false;
+        var before = glyphs[previous];
+        int previousCoverage = sub.Offset(2).Coverage(before.Id);
+        if (previousCoverage < 0 || previousCoverage >= count) return false;
+        var exit = sub.Offset(8 + 4 * previousCoverage);
+        if (exit.Empty) return false;
+
+        before.HasVerticalCursive = glyph.HasVerticalCursive = true;
+        // Anchors use the design origin. Y advances are down from the vertical pen.
+        before.VerticalCursiveAdvance = verticalOrigin(before.Id) - before.Y - Anchor(exit, 4);
+        before.VerticalAdjustment = 0;
+        float entryOffset = glyph.Y - verticalOrigin(glyph.Id) + Anchor(entry, 4);
+        glyph.VerticalAdjustment += entryOffset;
+        glyph.Y -= entryOffset;
+
+        // The flag chooses which end stays on the baseline; the run still advances down.
+        float offset = Anchor(exit, 2) - Anchor(entry, 2);
+        if ((lookup.U16(2) & 1) == 0) AttachVerticalCursive(glyph, before, offset);
+        else AttachVerticalCursive(before, glyph, -offset);
+        return true;
+    }
+
+    private void AttachVerticalCursive(ShapedGlyph child, ShapedGlyph parent, float offset)
+    {
+        verticalCursiveParents ??= [];
+        child.AttachedTo = null;
+        // Keep the existing chain joined when a later lookup moves its root.
+        if (verticalCursiveParents.Remove(child, out var prior) && prior != parent)
+        {
+            var reversed = new Stack<(ShapedGlyph Child, ShapedGlyph Parent, float Offset)>();
+            var current = child;
+            do
+            {
+                SpendCursiveOperation();
+                reversed.Push((prior, current, current.Advance / 2 - current.X));
+                current = prior;
+            } while (verticalCursiveParents.Remove(current, out prior) && prior != parent && prior != child);
+            while (reversed.TryPop(out var edge))
+            {
+                verticalCursiveParents[edge.Child] = edge.Parent;
+                edge.Child.X = edge.Child.Advance / 2 + edge.Offset;
+            }
+        }
+        verticalCursiveParents[child] = parent;
+        child.X = child.Advance / 2 + offset;
+        if (verticalCursiveParents.GetValueOrDefault(parent) == child)
+        {
+            verticalCursiveParents.Remove(parent);
+            parent.X = parent.Advance / 2;
+        }
+    }
+
+    private float VerticalCursiveParentOffset(ShapedGlyph glyph)
+    {
+        float offset = 0;
+        if (verticalCursiveParents == null) return offset;
+        for (int links = 1; links < glyphs.Count && verticalCursiveParents.TryGetValue(glyph, out var parent); links++)
+        {
+            SpendCursiveOperation();
+            offset += parent.X - parent.Advance / 2;
+            glyph = parent;
+        }
+        return offset;
+    }
+
+    private void FinishVerticalCursive()
+    {
+        if (verticalCursiveParents == null) return;
+        var chain = new Stack<ShapedGlyph>();
+        foreach (var glyph in glyphs)
+        {
+            var root = glyph;
+            // Removing each traversed link resolves a chain once and bounds cycles.
+            while (verticalCursiveParents.Remove(root, out var parent))
+            {
+                chain.Push(root);
+                root = parent;
+            }
+            float offset = root.X - root.Advance / 2 + root.VerticalCursiveOffset;
+            while (chain.TryPop(out var child))
+            {
+                child.VerticalCursiveOffset = offset;
+                offset += child.X - child.Advance / 2;
+            }
+        }
+    }
+
+    private void SpendCursiveOperation()
+    {
+        if (--remaining < 0) throw new InvalidDataException("OpenType lookup expansion or recursion limit exceeded.");
     }
 }

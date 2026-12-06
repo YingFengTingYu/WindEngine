@@ -86,6 +86,7 @@ try
     FontShapingTests.UprightContext();
     FontShapingTests.LigatureCarets();
     FontShapingTests.UprightPositioning();
+    FontShapingTests.UprightCursive();
     FontShapingTests.ContextualVerticalPunctuation();
     Console.WriteLine("PASS managed font conformance, shaping, editing, variations, color and vertical rendering.");
 }

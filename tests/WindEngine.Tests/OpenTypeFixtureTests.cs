@@ -6,6 +6,66 @@ internal static class OpenTypeFixtureTests
 {
     private static readonly FontFeatureSettings Features = FontFeatureSettings.Create(null, new Dictionary<string, bool> { ["test"] = true });
 
+    public static void Cff2Overlap()
+    {
+        using var input = FontFixture.Open("Cff2OverlapFixture.otf");
+        using var copy = new MemoryStream();
+        input.CopyTo(copy);
+        byte[] bytes = copy.ToArray();
+        var asset = new FontAsset(bytes);
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        var resource = FontFixture.Mount(app.Resources, "cff2-overlap", "Cff2OverlapFixture.otf");
+        using var surface = (MemoryImage)driver.CreateImage(20, 14);
+        var canvas = surface.GetGraphics(app.Render);
+        canvas.SetColor(Color.White);
+
+        // FreeType 2.13.2 with FT_LOAD_NO_HINTING and FT_OUTLINE_OVERLAP, at 16 ppem.
+        foreach (int weight in new[] { 400, 650, 900 })
+        {
+            byte[] instance = FontVariations.Instantiate(asset, new Dictionary<string, float> { ["wght"] = weight },
+                out var location, out _, out bool cff2Outlines);
+            using var face = new StbFontFace(instance ?? bytes, location: location, cff2Outlines: instance != null && cff2Outlines);
+            foreach (char glyph in "AB")
+            {
+                var metric = face.GetMetrics(face.FindGlyph(glyph), 16);
+                int width = glyph == 'A' ? 11 + (weight - 400) / 125 : 11;
+                if ((metric.X, metric.Y, metric.Width, metric.Height, metric.Advance) != (1, -12, width, 12, 16f))
+                    throw new Exception($"CFF2 glyph {glyph} at wght={weight} disagrees with FreeType's bitmap bounds or advance.");
+                var pixels = new byte[width * 12];
+                face.Rasterize(metric, pixels, width, 0);
+                Check(0, 0, 48);
+                Check(5, 0, 64);
+                Check(width - 1, 0, 16);
+                Check(0, 2, 192);
+                Check(5, 2, 255);
+                Check(5, 5, glyph == 'A' ? 255 : 0);
+                Check(width - 1, 2, 64);
+
+                void Check(int x, int y, int expected)
+                {
+                    int coverage = pixels[y * width + x];
+                    if (Math.Abs(coverage - expected) > 15)
+                        throw new Exception($"CFF2 glyph {glyph} at wght={weight} has coverage {coverage} at ({x}, {y}). FreeType gives {expected}.");
+                }
+            }
+
+            using var font = app.Fonts.Create(resource, new FontFaceRequest(weight), 8);
+            canvas.SetFont(font);
+            int overlap = DrawTopEdge(font.LayoutText("A")), control = DrawTopEdge(font.LayoutText("B"));
+            if (overlap == 0 || overlap != control)
+                throw new Exception($"Catalog-rendered CFF2 edge at wght={weight} has coverage {overlap} against {control} for the single contour.");
+        }
+        canvas.PrepareForReuse();
+
+        int DrawTopEdge(TextLayout layout)
+        {
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(layout, 2, 2);
+            return (int)((uint)surface.Bits[2 * surface.Width + 6] >> 24);
+        }
+    }
+
     public static void CollectionFaces()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

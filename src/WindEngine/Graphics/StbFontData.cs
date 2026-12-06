@@ -20,6 +20,7 @@ namespace WindEngine
         private readonly bool ownsBuffer;
         private readonly NativeResidentBuffer cffInstance;
         private readonly TrueTypeCompositeOutlines trueTypeOutlines;
+        private readonly bool cff2Outlines;
         private readonly int generation;
         private readonly int ascent;
         private readonly int height;
@@ -41,8 +42,8 @@ namespace WindEngine
         internal bool IsDisposed => this.disposed || this.generation != this.buffer.Generation;
 
         public StbFontFace(ReadOnlySpan<byte> bytes, int faceIndex = 0, float[] location = null, int paletteIndex = 0,
-            TrueTypePhantomPoints[] phantoms = null)
-            : this(CopyFont(bytes, faceIndex), 0, bytes.Length, true, faceIndex, location, paletteIndex, phantoms)
+            TrueTypePhantomPoints[] phantoms = null, bool cff2Outlines = false)
+            : this(CopyFont(bytes, faceIndex), 0, bytes.Length, true, faceIndex, location, paletteIndex, phantoms, cff2Outlines)
         {
         }
 
@@ -52,7 +53,7 @@ namespace WindEngine
         }
 
         private StbFontFace(NativeResidentBuffer buffer, int offset, int length, bool ownsBuffer, int faceIndex, float[] location = null,
-            int paletteIndex = 0, TrueTypePhantomPoints[] phantoms = null)
+            int paletteIndex = 0, TrueTypePhantomPoints[] phantoms = null, bool cff2Outlines = false)
         {
             this.buffer = buffer;
             this.ownsBuffer = ownsBuffer;
@@ -65,6 +66,8 @@ namespace WindEngine
                     ReadOnlySpan<byte> bytes = buffer.GetSpan().Slice(offset, length);
                     int faceOffset = ValidateFont(bytes, faceIndex);
                     Tables = new OpenTypeTables(buffer.Memory.Slice(offset, length), faceOffset, location, paletteIndex);
+                    bool hasCff2 = !Tables["CFF2"].Empty;
+                    this.cff2Outlines = hasCff2 || cff2Outlines;
                     characterMap = new(Tables["cmap"]);
                     glyphCount = Tables["maxp"].U16(4);
                     if (Tables["glyf"] is { Empty: false } glyf && Tables["loca"] is { Empty: false } loca)
@@ -81,10 +84,10 @@ namespace WindEngine
                     if (!Tables["CBLC"].Empty && !Tables["CBDT"].Empty || !Tables["sbix"].Empty ||
                         !Tables["EBLC"].Empty && !Tables["EBDT"].Empty)
                         Bitmaps = new FontBitmapStrikes(Tables);
-                    if (Bitmaps == null || !Tables["glyf"].Empty || !Tables["CFF "].Empty || !Tables["CFF2"].Empty)
+                    if (Bitmaps == null || !Tables["glyf"].Empty || !Tables["CFF "].Empty || hasCff2)
                     {
                         var rasterBuffer = buffer;
-                        if (!Tables["CFF2"].Empty)
+                        if (hasCff2)
                         {
                             var instance = FontVariations.DefaultCff2(Tables);
                             cffInstance = rasterBuffer = CopyFont(instance, 0);
@@ -398,6 +401,20 @@ namespace WindEngine
                             stbtt_Rasterize(&bitmap, .35f, vertices, shape.Length, glyph.Scale, glyph.Scale, 0, 0,
                                 glyph.X, glyph.Y, 1, this.info.userdata, useOldRasterizer: false);
                     }
+                    else if (cff2Outlines)
+                    {
+                        // CFF2 permits overlaps and requires nonzero winding. The default
+                        // stb rasterizer counts overlapping areas more than once.
+                        stbtt_vertex* vertices;
+                        int count = stbtt_GetGlyphShape(info, glyph.GlyphId, &vertices);
+                        try
+                        {
+                            var bitmap = new stbtt__bitmap { pixels = start, w = glyph.Width, h = glyph.Height, stride = width };
+                            stbtt_Rasterize(&bitmap, .35f, vertices, count, glyph.Scale, glyph.Scale, 0, 0,
+                                glyph.X, glyph.Y, 1, info.userdata, useOldRasterizer: true);
+                        }
+                        finally { stbtt_FreeShape(info, vertices); }
+                    }
                     else stbtt_MakeGlyphBitmap(this.info, start, glyph.Width, glyph.Height, width, glyph.Scale, glyph.Scale, glyph.GlyphId);
                 }
 
@@ -537,7 +554,8 @@ namespace WindEngine
             }
         }
 
-        public StbFontFace LoadFace(ReadOnlySpan<byte> bytes, int faceIndex = 0, float[] location = null, TrueTypePhantomPoints[] phantoms = null)
+        public StbFontFace LoadFace(ReadOnlySpan<byte> bytes, int faceIndex = 0, float[] location = null,
+            TrueTypePhantomPoints[] phantoms = null, bool cff2Outlines = false)
         {
             lock (SyncRoot)
             {
@@ -546,10 +564,11 @@ namespace WindEngine
                 SHA256.HashData(bytes, hash);
                 FontContentKey key = new(bytes.Length, BinaryPrimitives.ReadUInt64LittleEndian(hash), BinaryPrimitives.ReadUInt64LittleEndian(hash[8..]), BinaryPrimitives.ReadUInt64LittleEndian(hash[16..]), BinaryPrimitives.ReadUInt64LittleEndian(hash[24..]));
                 string anchors = phantoms == null ? null : Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(phantoms.AsSpan())));
-                FontSourceKey sourceKey = new(key, null, faceIndex, location == null ? null : Convert.ToHexString(MemoryMarshal.AsBytes(location.AsSpan())), anchors);
+                FontSourceKey sourceKey = new(key, null, faceIndex,
+                    location == null ? null : Convert.ToHexString(MemoryMarshal.AsBytes(location.AsSpan())), anchors, cff2Outlines);
                 if (!this.faces.TryGetValue(sourceKey, out StbFontFace face))
                 {
-                    face = new StbFontFace(bytes, faceIndex, location, paletteIndex, phantoms);
+                    face = new StbFontFace(bytes, faceIndex, location, paletteIndex, phantoms, cff2Outlines);
                     this.faces.Add(sourceKey, face);
                     FontByteCount += bytes.Length;
                 }
@@ -1005,7 +1024,7 @@ namespace WindEngine
         }
 
         private readonly record struct FontSourceKey(FontContentKey Content, NativeResidentBuffer Owner, int FaceIndex,
-            string Location = null, string Anchors = null);
+            string Location = null, string Anchors = null, bool Cff2Outlines = false);
         private readonly record struct FontContentKey(int Length, ulong A, ulong B, ulong C, ulong D);
     }
 

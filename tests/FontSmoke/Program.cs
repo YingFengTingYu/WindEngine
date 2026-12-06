@@ -67,6 +67,7 @@ try
     OpenTypeFixtureTests.SubstitutedPresentation();
     OpenTypeFixtureTests.ContextualPresentation();
     OpenTypeFixtureTests.CollectionFaces();
+    OpenTypeFixtureTests.Cff2Overlap();
     OpenTypeFixtureTests.PointAttachedOutlines();
     OpenTypeFixtureTests.CompositeTransforms();
     OpenTypeFixtureTests.PhantomPointAttachments();

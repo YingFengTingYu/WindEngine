@@ -35,7 +35,7 @@ internal sealed partial class OpenTypeShaper
         if (type == 2)
         {
             int next = Step(lookup, i, 1);
-            if (next >= glyphs.Count) return false;
+            if (next >= glyphs.Count || !InputEnabled(next)) return false;
             int firstFormat = sub.U16(4), secondFormat = sub.U16(6);
             int stride = ValueSize(firstFormat) + ValueSize(secondFormat);
             FontTable pairs = sub;
@@ -68,7 +68,7 @@ internal sealed partial class OpenTypeShaper
         if (type == 3)
         {
             int next = Step(lookup, i, 1);
-            if (next >= glyphs.Count) return false;
+            if (next >= glyphs.Count || !InputEnabled(next)) return false;
             int nextCoverage = sub.Offset(2).Coverage(glyphs[next].Id);
             if (nextCoverage < 0) return false;
             var exit = sub.Offset(8 + 4 * coverage);

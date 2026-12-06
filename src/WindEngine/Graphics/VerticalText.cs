@@ -75,13 +75,17 @@ internal sealed partial class StbFontRun
 {
     private sealed record VerticalUnit(float Advance, bool Sideways, StbGlyphPosition[] Glyphs, float CenterX, float OriginY, TextCell[] Cells = null);
 
-    private sealed class VerticalUnits(StbFontRun run, string text, int[] elements, float reduction)
+    private sealed class VerticalUnits(StbFontRun run, string text, int[] elements, float reduction, TextFeatureSlice features)
     {
         private readonly VerticalUnit[] units = new VerticalUnit[elements.Length - 1];
         private VerticalUnit hyphen;
-        private VerticalUnit UnitAt(int i, int hyphenAt) => elements[i] == hyphenAt
-            ? hyphen ??= run.MakeUnit("-", reduction)
-            : units[i] ??= run.MakeUnit(text[elements[i]..elements[i + 1]], reduction);
+        private VerticalUnit UnitAt(int i, int hyphenAt)
+        {
+            int start = elements[i], end = elements[i + 1];
+            var slice = features.Window(start, end - start);
+            if (start == hyphenAt) return slice.Empty ? hyphen ??= run.MakeUnit("-", reduction) : run.MakeUnit("-", reduction, slice);
+            return units[i] ??= run.MakeUnit(text[start..end], reduction, slice);
+        }
         internal float LayoutRange(int first, int stop, int hyphenAt, Action<VerticalUnit, float, int, int, float> emit = null)
         {
             float pen = 0;
@@ -95,7 +99,7 @@ internal sealed partial class StbFontRun
                 {
                     int next = i;
                     while (i < stop && UnitAt(i, hyphenAt).Sideways) i++;
-                    if (next < i) unit = run.SidewaysUnit(TextLineBreaker.DisplaySlice(text, start, elements[i], hyphenAt), reduction);
+                    if (next < i) unit = run.SidewaysUnit(TextLineBreaker.DisplaySlice(text, start, elements[i], hyphenAt), reduction, features.Window(start, elements[i] - start));
                     advance = unit.Advance;
                 }
                 emit?.Invoke(unit, pen, start, elements[i], advance);
@@ -108,19 +112,19 @@ internal sealed partial class StbFontRun
     private readonly Dictionary<(string, float, int, int, VerticalColumnOrder, TextTrimming, float), VerticalGlyphLayout> verticalLayouts = [];
 
     internal VerticalGlyphLayout Vertical(string text, float maxHeight, int columnSpacing, int maxColumns,
-        VerticalColumnOrder order, TextTrimming trimming, bool cache, float reduction = 0, DictionaryLineBreaks dictionaryBreaks = null)
+        VerticalColumnOrder order, TextTrimming trimming, bool cache, float reduction = 0, DictionaryLineBreaks dictionaryBreaks = null, TextFeatureSlice features = default)
     {
         lock (data.SyncRoot)
         {
             ObjectDisposedException.ThrowIf(!IsValid, this);
             if (text.Length == 0 || maxColumns <= 0) return new([], 0, 0, [], LineHeight);
             var key = (text, maxHeight, columnSpacing, maxColumns, order, trimming, reduction);
-            cache &= text.Length <= 4096;
+            cache &= features.Empty && text.Length <= 4096;
             if (cache && verticalLayouts.TryGetValue(key, out var cached)) return cached;
             int[] elements = [.. UnicodeBreaks.Starts(text), text.Length];
-            var units = new VerticalUnits(this, text, elements, reduction);
-            var measureRun = float.IsFinite(maxHeight) ? ForMeasurement(vertical: true) : this;
-            var probes = measureRun == this ? units : new VerticalUnits(measureRun, text, elements, reduction);
+            var units = new VerticalUnits(this, text, elements, reduction, features);
+            var measureRun = features.Empty && float.IsFinite(maxHeight) ? ForMeasurement(vertical: true) : this;
+            var probes = measureRun == this ? units : new VerticalUnits(measureRun, text, elements, reduction, features);
             float Measure(int start, int end, int hyphenAt) =>
                 probes.LayoutRange(Array.BinarySearch(elements, start), Array.BinarySearch(elements, end), hyphenAt);
             var columns = TextLineBreaker.Lines(text, maxHeight, Measure, dictionaryBreaks, graphemeBoundaries: elements).Take(maxColumns).ToList();
@@ -186,7 +190,7 @@ internal sealed partial class StbFontRun
         }
     }
 
-    internal VerticalGlyphLayout AlignVerticalLayer(string text, VerticalGlyphLayout body, float reduction)
+    internal VerticalGlyphLayout AlignVerticalLayer(string text, VerticalGlyphLayout body, float reduction, TextFeatureSlice features = default)
     {
         lock (data.SyncRoot)
         {
@@ -199,7 +203,7 @@ internal sealed partial class StbFontRun
                 {
                     string display = TextLineBreaker.DisplaySlice(text, column.Start, column.End, column.HyphenAt);
                     int[] elements = [.. UnicodeBreaks.Starts(display), display.Length];
-                    var units = new VerticalUnits(this, display, elements, reduction);
+                    var units = new VerticalUnits(this, display, elements, reduction, features.Window(column.Start, display.Length));
                     var bodyCenters = new Dictionary<int, float>(column.Map.Cells.Count);
                     foreach (var cell in column.Map.Cells)
                         if (cell.Start < cell.End) bodyCenters.TryAdd(cell.Start, (cell.Left + cell.Right) / 2);
@@ -246,28 +250,28 @@ internal sealed partial class StbFontRun
             ? glyph with { X = center - unit.OriginY - glyph.Y, Y = top + glyph.X, Clockwise = true }
             : glyph with { X = center - unit.CenterX + glyph.X, Y = top + unit.OriginY + glyph.Y };
 
-    private VerticalUnit MakeUnit(string cluster, float reduction)
+    private VerticalUnit MakeUnit(string cluster, float reduction, TextFeatureSlice features = default)
     {
         if (cluster == "\t") return new(TabInterval, false, [], 0, 0);
         int scalar = Font.DecodeRune(cluster, out _).Value;
         int orientation = UnicodeTextData.VerticalOrientation(scalar);
-        if (orientation == 0) return SidewaysUnit(cluster, reduction);
+        if (orientation == 0) return SidewaysUnit(cluster, reduction, features);
         var positions = new List<StbGlyphPosition>();
-        float width = ShapeLine(cluster, 0, 0, positions, [], true);
+        float width = ShapeLine(cluster, 0, 0, positions, [], true, ranges: features);
         if (positions.Count == 0) return new(0, false, [], 0, 0);
         var first = positions[0];
         var metric = data.GetMetrics(first.GlyphIndex);
         int baseGlyph = first.BaseGlyphId >= 0 ? first.BaseGlyphId : metric.GlyphId;
         if (orientation == 2 && baseGlyph == metric.Face.FindGlyph(scalar))
-            return SidewaysUnit(cluster, reduction);
+            return SidewaysUnit(cluster, reduction, features);
         float scale = metric.Scale / StbFontData.Resolution;
         return new(Math.Max(0, metric.Face.Tables.Advance(baseGlyph, true) * scale - reduction * cluster.Length), false, positions.ToArray(),
             width / 2, metric.Face.VerticalOrigin(baseGlyph) * scale);
     }
 
-    private VerticalUnit SidewaysUnit(string text, float reduction)
+    private VerticalUnit SidewaysUnit(string text, float reduction, TextFeatureSlice features)
     {
-        var layout = Shape(text, 0, true, advanceReduction: reduction);
+        var layout = Shape(text, 0, true, advanceReduction: reduction, ranges: features);
         return new(layout.Width, true, layout.Glyphs, 0, Ascent - LineHeight / 2, layout.Cells);
     }
 }

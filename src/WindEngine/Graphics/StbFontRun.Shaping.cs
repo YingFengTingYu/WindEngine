@@ -5,12 +5,12 @@ namespace WindEngine;
 internal sealed partial class StbFontRun
 {
     private sealed record Segment(int Level, int Face, string Script, List<ShapedGlyph> Glyphs);
-    internal StbTextLayout Shape(string text, int lineSpacing, bool cache, bool? rightToLeft = null, float advanceReduction = 0)
+    internal StbTextLayout Shape(string text, int lineSpacing, bool cache, bool? rightToLeft = null, float advanceReduction = 0, TextFeatureSlice ranges = default)
     {
         lock (data.SyncRoot)
         {
             ObjectDisposedException.ThrowIf(!IsValid, this);
-            cache &= text.Length <= 4096;
+            cache &= ranges.Empty && text.Length <= 4096;
             var key = (text, lineSpacing, rightToLeft, advanceReduction);
             if (cache && layouts.TryGetValue(key, out var existing)) return existing;
             var output = new List<StbGlyphPosition>();
@@ -20,7 +20,7 @@ internal sealed partial class StbFontRun
             {
                 int end = start;
                 while (end < text.Length && !TextLineBreaker.IsHardBreak(text[end])) end++;
-                if (end > start) width = Math.Max(width, ShapeLine(text[start..end], start, y, output, cells, rightToLeft: rightToLeft, advanceReduction: advanceReduction));
+                if (end > start) width = Math.Max(width, ShapeLine(text[start..end], start, y, output, cells, rightToLeft: rightToLeft, advanceReduction: advanceReduction, ranges: ranges));
                 if (end == text.Length) break;
                 start = end + (text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? 2 : 1);
                 y += LineHeight + lineSpacing;
@@ -35,17 +35,17 @@ internal sealed partial class StbFontRun
         }
     }
 
-    private int FaceFor(string original, out string cluster, out bool partial)
+    private int FaceFor(string original, out string cluster, out bool partial, TextFeatureSlice ranges)
     {
         string canonical = UnicodeTextData.Canonical(original);
         bool textOnly = canonical.Contains('\ufe0e');
         bool color = !textOnly && PrefersColor(canonical);
-        int selected = FindFace(canonical, color, textOnly, out cluster, original);
+        int selected = FindFace(canonical, color, textOnly, out cluster, original, ranges);
         partial = selected < 0;
         if (!partial) return selected;
         cluster = UnicodeTextData.Canonical(canonical, compose: false);
         Font.DecodeRune(cluster, out int units);
-        return Math.Max(0, FindFace(cluster[..units], color, textOnly, out _));
+        return Math.Max(0, FindFace(cluster[..units], color, textOnly, out _, ranges: ranges));
     }
 
     private static bool PrefersColor(ReadOnlySpan<char> cluster)
@@ -55,7 +55,7 @@ internal sealed partial class StbFontRun
         return false;
     }
 
-    private int FindFace(string cluster, bool preferColor, bool textOnly, out string rendering, string original = null)
+    private int FindFace(string cluster, bool preferColor, bool textOnly, out string rendering, string original = null, TextFeatureSlice ranges = default)
     {
         string decomposed = null;
         bool Match(StbFontFace face, out string value)
@@ -78,7 +78,7 @@ internal sealed partial class StbFontRun
                 bool color = face.Bitmaps != null || face.Svg != null || !face.Tables["COLR"].Empty;
                 if (pass == 0 && !color) continue;
                 if (Match(face, out rendering) && (!color || pass == 1 && !textOnly ||
-                    HasPresentation(face, rendering, Pixels * GetSourceScale(f), textOnly))) return f;
+                    HasPresentation(face, rendering, Pixels * GetSourceScale(f), textOnly, ranges))) return f;
             }
             if (Fallbacks == null) continue;
             for (int slot = 0; slot < FontFallbackChain.Count; slot++)
@@ -102,7 +102,7 @@ internal sealed partial class StbFontRun
         return true;
     }
 
-    private bool HasPresentation(StbFontFace face, string cluster, float pixels, bool textOnly)
+    private bool HasPresentation(StbFontFace face, string cluster, float pixels, bool textOnly, TextFeatureSlice ranges)
     {
         var glyphs = new List<ShapedGlyph>();
         foreach (var rune in cluster.EnumerateRunes())
@@ -119,13 +119,13 @@ internal sealed partial class StbFontRun
         if (glyphs.Count > 1)
         {
             string script = UnicodeTextData.OpenTypeScript(glyphs[0].Scalar) ?? "DFLT";
-            ApplySubstitution(glyphs, face.Tables, script, Language);
+            ApplySubstitution(glyphs, face.Tables, script, Language, ranges: ranges);
         }
         return glyphs.Where(g => !UnicodeTextData.DefaultIgnorable(g.Scalar) || g.Id != face.FindGlyph(g.Scalar) && g.Id != 0)
             .All(g => textOnly ? face.HasOutline(g.Id) : face.HasColor(g.Id, pixels));
     }
 
-    private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells, bool vertical = false, bool? rightToLeft = null, float advanceReduction = 0)
+    private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells, bool vertical = false, bool? rightToLeft = null, float advanceReduction = 0, TextFeatureSlice ranges = default)
     {
         if (line.Contains('\t'))
         {
@@ -143,7 +143,7 @@ internal sealed partial class StbFontRun
                     continue;
                 }
                 int firstGlyph = output.Count, firstCell = cells.Count;
-                float width = ShapeLine(line[run.Start..run.End], offset + run.Start, y, output, cells, vertical, run.RightToLeft, advanceReduction);
+                float width = ShapeLine(line[run.Start..run.End], offset + run.Start, y, output, cells, vertical, run.RightToLeft, advanceReduction, ranges);
                 for (int g = firstGlyph; g < output.Count; g++) output[g] = output[g] with { X = output[g].X + x };
                 for (int c = firstCell; c < cells.Count; c++) cells[c] = cells[c] with { Left = cells[c].Left + x, Right = cells[c].Right + x };
                 x += width;
@@ -168,7 +168,7 @@ internal sealed partial class StbFontRun
             if (scalar == 0x00ad || Font.IsBidiControl(scalar)) continue;
             if (scalarIndex == firstScalar + 1 && UnicodeTextData.Direction(scalar) == BidiClass.BN && !ShapesBoundaryNeutral(scalar)) continue;
             int start = offset + element.Start, end = start + original.Length;
-            int face = FaceFor(original, out string cluster, out bool partial);
+            int face = FaceFor(original, out string cluster, out bool partial, ranges.Window(start, original.Length));
             string script = UnicodeTextData.OpenTypeScript(Font.DecodeRune(cluster, out _).Value) ?? inherited ??
                 scalars.Select(UnicodeTextData.OpenTypeScript).FirstOrDefault(s => s != null) ?? "DFLT";
             inherited = script;
@@ -242,11 +242,11 @@ internal sealed partial class StbFontRun
             if (script == "hang") PrepareHangul(glyphs, face);
             bool rtl = (segment.Level & 1) != 0;
             bool? horizontalRtl = vertical ? null : rtl;
-            if (script is "bng2" or "mym2" or "thai") ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl);
-            else ApplySubstitution(glyphs, tables, script, Language, horizontalRtl);
+            if (script is "bng2" or "mym2" or "thai") ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl, ranges);
+            else ApplySubstitution(glyphs, tables, script, Language, horizontalRtl, ranges);
             if (vertical)
             {
-                var substitutions = new OpenTypeShaper(tables, script, Language, false, glyphs, Features);
+                var substitutions = new OpenTypeShaper(tables, script, Language, false, glyphs, Features, ranges: ranges);
                 if (!substitutions.Apply("vrt2")) substitutions.Apply("vert");
             }
             glyphs.RemoveAll(g => UnicodeTextData.DefaultIgnorable(g.Scalar) && (g.Id == 0 || g.Id == face.FindGlyph(g.Scalar)));
@@ -256,9 +256,9 @@ internal sealed partial class StbFontRun
             foreach (var glyph in glyphs)
                 glyph.Advance = classes.Class(glyph.Id) == 3 && glyph.Scalar is not (0x302e or 0x302f) ? 0 : tables.Advance(glyph.Id);
             float pixels = Pixels * GetSourceScale(segment.Face);
-            var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs, Features, pixels / StbFontData.Resolution);
+            var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs, Features, pixels / StbFontData.Resolution, ranges);
             bool kerned = positioning.ApplyPositioning();
-            bool legacyKerning = !kerned && !tables["kern"].Empty && Features?.Value("kern") != false;
+            bool legacyKerning = !kerned && !tables["kern"].Empty && (Features?.Value("kern") != false || ranges.Includes("kern"));
             if (script == "hang") PositionHangulTones(glyphs, face);
             float scale = pixels / (tables["head"].U16(18) * StbFontData.Resolution);
             if (rtl) glyphs.Reverse();
@@ -270,7 +270,9 @@ internal sealed partial class StbFontRun
             ShapedGlyph previous = null;
             foreach (var glyph in glyphs)
             {
-                if (legacyKerning && previous != null) pen += face.GetKerning(previous.Id, glyph.Id, scale);
+                if (legacyKerning && previous != null && (ranges.Empty ||
+                    ranges.Value("kern", previous.Start, Features?.Number("kern") ?? 1) > 0 && ranges.Value("kern", glyph.Start, Features?.Number("kern") ?? 1) > 0))
+                    pen += face.GetKerning(previous.Id, glyph.Id, scale);
                 if (previous != null && previous.Start != glyph.Start) pen += Spacing;
                 origins[glyph] = pen;
                 float right = pen + glyph.Advance * scale;
@@ -430,9 +432,9 @@ internal sealed partial class StbFontRun
         shaper.Apply("ccmp");
     }
 
-    private void ApplySubstitution(List<ShapedGlyph> glyphs, OpenTypeTables tables, string script, string language, bool? horizontalRtl = null)
+    private void ApplySubstitution(List<ShapedGlyph> glyphs, OpenTypeTables tables, string script, string language, bool? horizontalRtl = null, TextFeatureSlice ranges = default)
     {
-        var gsub = new OpenTypeShaper(tables, script, language, false, glyphs, Features);
+        var gsub = new OpenTypeShaper(tables, script, language, false, glyphs, Features, ranges: ranges);
         StartSubstitution(gsub, script, horizontalRtl);
         if (script == "hang") { gsub.Apply("ljmo"); gsub.Apply("vjmo"); gsub.Apply("tjmo"); }
         if (UsesJoiningForms(script))
@@ -489,7 +491,8 @@ internal sealed partial class StbFontRun
             foreach (string feature in CommonFeatures)
             {
                 if (script == "hang" && feature == "calt" && Features?.Value("calt") == null)
-                    gsub.Apply(feature, static glyph => UnicodeTextData.Grapheme(glyph.Scalar) is not (GraphemeClass.L or GraphemeClass.V or GraphemeClass.T));
+                    gsub.Apply(feature, glyph => ranges.Value(feature, glyph.Start, 0) != 0 ||
+                        UnicodeTextData.Grapheme(glyph.Scalar) is not (GraphemeClass.L or GraphemeClass.V or GraphemeClass.T));
                 else gsub.Apply(feature);
             }
         }

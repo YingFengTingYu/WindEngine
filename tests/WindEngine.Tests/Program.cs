@@ -17,6 +17,7 @@ Run("Unicode 18 canonical equivalents preserve their rendering and source bounda
 Run("Adobe OpenType cmap, GSUB and GPOS fixtures", OpenTypeFixtureTests.Lookups);
 Run("Language system required features run before optional consumers", OpenTypeFixtureTests.RequiredFeatures);
 Run("Numeric OpenType features choose alternate outlines and preserve source geometry", OpenTypeFixtureTests.AlternateValues);
+Run("Scoped OpenType features retain UTF-16 ranges through drawing, wrapping and hit tests", OpenTypeFixtureTests.FeatureRanges);
 Run("Shared positioning lookups run once in font order", OpenTypeFixtureTests.SharedPositioning);
 Run("Legacy kerning uses its own horizontal subtables and honors feature selection", OpenTypeFixtureTests.LegacyKerning);
 Run("Bundled font maps match the entire Unicode 18 coverage report", FontCoverageTests.DefaultFaces);

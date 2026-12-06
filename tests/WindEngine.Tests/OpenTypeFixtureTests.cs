@@ -123,6 +123,58 @@ internal static class OpenTypeFixtureTests
         g.PrepareForReuse();
     }
 
+    public static void FeatureRanges()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        var asset = app.Resources.Get<FontAsset>(new ResourceId("variation", "Alternates"));
+        using var font = app.Fonts.Create(asset, 100);
+        TextFeatureRange[] choices = [new("cv01", 1, 1, 3), new("cv01", 2, 1, 2), new("cv01", 3, 3, 1)];
+        var text = "A🄰AB";
+        var layout = font.LayoutText(text, choices);
+        if (font.MeasureTextWidth(text, choices) != layout.Width || !ReferenceEquals(layout, font.LayoutText(text, choices.ToArray())))
+            throw new Exception("Equivalent feature ranges did not reuse the measured layout.");
+        choices[1] = new("cv01", 0, 1, 2);
+        if (layout.Width != 230 || layout.GetCaretPosition(new(3)).X != 120 || layout.HitTestCaret(119, 0).Offset != 3 ||
+            layout.Selection(1, 4).Single().Width != 150 || font.LayoutText(text, choices).Width != 210 || font.LayoutText(text).Width != 180)
+            throw new Exception("Feature-range precedence, UTF-16 offsets or retained geometry.");
+        using var target = (MemoryImage)driver.CreateImage(260, 120);
+        var g = target.GetGraphics(app.Render); g.SetColor(Color.White);
+        g.SetFont(font); g.DrawText(layout, 0, 0); var pixels = target.Bits.ToArray();
+        g.Clear(Color.Transparent);
+        int x = 0;
+        foreach (var (letter, value, width) in new[] { ("A", 0, 50), ("🄰", 2, 70), ("A", 3, 80), ("B", 0, 30) })
+        {
+            using var single = app.Fonts.Create(asset, new FontFaceRequest { FeatureValues = new Dictionary<string, int> { ["cv01"] = value } }, 100);
+            g.SetFont(single); g.DrawText(single.LayoutText(letter), x, 0); x += width;
+        }
+        if (!pixels.SequenceEqual(target.Bits)) throw new Exception("A scoped retained run painted the wrong alternate.");
+        g.PrepareForReuse();
+        var wrapped = font.LayoutText("AAAA", [new("cv01", 2, 2, 2)], 125);
+        var hard = font.LayoutText("AA\nAA", [new("cv01", 2, 3, 2)]);
+        var bidi = font.LayoutText("\u202bAA\u202cAA", [new("cv01", 2, 4, 2)], paragraphDirection: TextParagraphDirection.RightToLeft);
+        var tabs = font.LayoutText("A\tA", [new("cv01", 2, 2, 1)]);
+        float candidate = font.LayoutText("A…", [new("cv01", 2, 0, 1)]).Width;
+        var trimmed = font.LayoutText("B\nAAAAA", [new("cv01", 2, 2, 5)], candidate, maxLines: 2, trimming: TextTrimming.Ellipsis);
+        if (!wrapped.Lines.Select(l => l.Width).SequenceEqual([100f, 70f, 70f]) ||
+            !hard.Lines.Select(l => l.Width).SequenceEqual([100f, 140f]) || bidi.Width != 240 ||
+            Math.Abs(tabs.Width - tabs.GetCaretPosition(new(2)).X - 70) > .01f ||
+            trimmed.Lines[^1].Text != "A…" || Math.Abs(trimmed.Lines[^1].Width - candidate) > .01f)
+            throw new Exception($"Scoped layout widths: wrapped [{string.Join(',', wrapped.Lines.Select(l => l.Width))}], hard [{string.Join(',', hard.Lines.Select(l => l.Width))}], bidi {bidi.Width}, tab {tabs.Width - tabs.GetCaretPosition(new(2)).X}, trimmed '{trimmed.Lines[^1].Text}' {trimmed.Lines[^1].Width}, expected candidate {candidate:R}.");
+        if (font.LayoutText("AB", [new("cv02", 2, 0, 1)]).Width != 100 ||
+            font.LayoutText("BA").Width != 35 || font.LayoutText("BA", [new("liga", 0, 1, 1)]).Width != 80 ||
+            font.LayoutText("BB").Width != 55 || font.LayoutText("BB", [new("kern", 0, 1, 1)]).Width != 60)
+            throw new Exception("Feature ranges must preserve outside context and mask participating ligature and kerning inputs.");
+        var vertical = font.LayoutVerticalText("AAAA", [new("cv01", 2, 2, 2)], maxHeight: 125, order: VerticalColumnOrder.LeftToRight);
+        var edge = vertical.GetCaretPosition(new(4));
+        if (font.MeasureVerticalText("AAAA", [new("cv01", 2, 2, 2)], 125, order: VerticalColumnOrder.LeftToRight).Y != vertical.Height ||
+            !ReferenceEquals(vertical, font.LayoutVerticalText("AAAA", [new("cv01", 2, 2, 2)], 125, order: VerticalColumnOrder.LeftToRight)) ||
+            vertical.Layers[0].Columns != 3 || vertical.Height != 100 || edge.Y != 70 || vertical.HitTestCaret(edge.X, edge.Y).Offset != 4 ||
+            vertical.Selection(2, 4).Sum(r => r.Height) != 140)
+            throw new Exception("Scoped sideways glyphs lost their advances, caret or selection geometry across columns.");
+    }
+
     public static void SharedPositioning()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
@@ -638,7 +690,7 @@ internal static class OpenTypeFixtureTests
             {
                 if (!line.StartsWith("../", StringComparison.Ordinal)) continue;
                 var fields = line.Split(';');
-                if (fields[1].StartsWith("--features=\"-test[", StringComparison.Ordinal)) { featureRanges++; continue; }
+                if (fields[1].StartsWith("--features=\"-test[", StringComparison.Ordinal)) featureRanges++;
                 if (fields[1].Contains("--show-flags", StringComparison.Ordinal)) { concatenationFlags++; continue; }
                 var tables = ReadFont(archive, fields[0][3..]);
                 string actual = Shape(tables, Scalars(fields[2]), fields[1]);
@@ -646,23 +698,37 @@ internal static class OpenTypeFixtureTests
                 count++;
             }
         }
-        if (count != 271 || featureRanges != 3 || concatenationFlags != 2)
-            throw new Exception($"Unexpected Adobe fixture counts: {count} global-feature tests, {featureRanges} range tests, {concatenationFlags} flag tests.");
+        if (count != 274 || featureRanges != 3 || concatenationFlags != 2)
+            throw new Exception($"Unexpected Adobe fixture counts: {count} shaped tests, {featureRanges} range tests, {concatenationFlags} flag tests.");
     }
 
     private static string Shape(OpenTypeTables tables, int[] scalars, string options)
     {
         bool positions = options.EndsWith("--ned", StringComparison.Ordinal);
-        if (!options.StartsWith("--features=\"test\" --single-par --no-clusters --no-glyph-names ", StringComparison.Ordinal) ||
+        int quote = options.IndexOf("\" --single-par --no-clusters --no-glyph-names ", StringComparison.Ordinal);
+        if (!options.StartsWith("--features=\"", StringComparison.Ordinal) || quote < 12 ||
             !positions && !options.Contains("--no-positions", StringComparison.Ordinal))
             throw new Exception($"Unsupported fixture options {options}");
+        string feature = options[12..quote];
+        var ranges = new List<TextFeatureRange>();
+        if (feature != "test")
+            foreach (string requested in feature.Split(','))
+            {
+                int start = requested.IndexOf('['), end = requested.IndexOf(']');
+                if (start < 0 || end <= start || requested[..start].TrimStart('-') != "test") throw new Exception(requested);
+                int value = requested[0] == '-' ? 0 : end + 1 == requested.Length ? 1 : int.Parse(requested.AsSpan(end + 2), CultureInfo.InvariantCulture);
+                int index = int.Parse(requested.AsSpan(start + 1, end - start - 1), CultureInfo.InvariantCulture);
+                ranges.Add(new("test", value, index, 1));
+            }
+        var slice = TextFeatureSlice.Create(ranges, scalars.Length);
         var cmap = new OpenTypeCmap(tables["cmap"]);
         var glyphs = scalars.Select((code, i) => new ShapedGlyph(cmap.Glyph(code), code, i, i + 1)).ToList();
-        new OpenTypeShaper(tables, "DFLT", null, false, glyphs, Features).Apply("test");
+        void Apply(bool positioning) => new OpenTypeShaper(tables, "DFLT", null, positioning, glyphs, slice.Empty ? Features : null, ranges: slice).ApplyRequested();
+        Apply(false);
         var gdef = tables["GDEF"];
         var classes = gdef.Empty ? default : gdef.Offset(4);
         foreach (var glyph in glyphs) glyph.Advance = classes.Class(glyph.Id) == 3 ? 0 : tables.Advance(glyph.Id);
-        new OpenTypeShaper(tables, "DFLT", null, true, glyphs, Features).Apply("test");
+        Apply(true);
 
         float pen = 0;
         var origins = new Dictionary<ShapedGlyph, float>();

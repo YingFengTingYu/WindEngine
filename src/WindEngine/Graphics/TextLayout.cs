@@ -259,13 +259,13 @@ internal static class TextLineBreaker
 
     internal static TextLayout Layout(Font font, string text, float width, bool wrap, int maxLines,
         TextAlignment alignment, TextTrimming trimming, float lineSpacing, bool editable = false, DictionaryLineBreaks dictionaryBreaks = null,
-        int firstIndent = 0, int visibleLimit = int.MaxValue, TextParagraphDirection? direction = null)
+        int firstIndent = 0, int visibleLimit = int.MaxValue, TextParagraphDirection? direction = null, TextFeatureSlice features = default)
     {
         text ??= string.Empty;
         if (maxLines <= 0 || (text.Length == 0 && !editable)) return TextLayout.Empty;
         width = Math.Max(0, width);
         dictionaryBreaks = font.DictionaryBreaks ?? dictionaryBreaks ?? DictionaryLineBreaks.Standalone;
-        var paragraph = new BidiText(text, paragraphDirection: direction ?? font.ParagraphDirection);
+        var paragraph = new BidiText(text, paragraphDirection: direction ?? font.ParagraphDirection, features: features);
         float Measure(int start, int end, int hyphenAt) => paragraph.Measure(font, start, end, hyphenAt);
         var lines = new List<TextLayoutLine>();
         float widest = 0;
@@ -297,7 +297,8 @@ internal static class TextLineBreaker
                 {
                     string candidate = string.Concat(text.AsSpan(range.Start, end - range.Start), "…");
                     var candidateContext = new BidiText(prefix + candidate,
-                        paragraphDirection: paragraph.IsRightToLeft(range.Start) ? TextParagraphDirection.RightToLeft : TextParagraphDirection.LeftToRight);
+                        paragraphDirection: paragraph.IsRightToLeft(range.Start) ? TextParagraphDirection.RightToLeft : TextParagraphDirection.LeftToRight,
+                        features: features.Window(paragraphStart, end - paragraphStart));
                     if (!(candidateContext.Measure(font, lineStart, lineStart + candidate.Length) <= available)) return false;
                     fitting = candidate;
                     context = candidateContext;

@@ -12,9 +12,11 @@ internal sealed class BidiText
     private readonly string text;
     private readonly int[] levels, bases;
     private readonly bool emptyRtl;
-    internal BidiText(string text, bool? runDirection = null, TextParagraphDirection paragraphDirection = TextParagraphDirection.Auto)
+    private readonly TextFeatureSlice features;
+    internal BidiText(string text, bool? runDirection = null, TextParagraphDirection paragraphDirection = TextParagraphDirection.Auto, TextFeatureSlice features = default)
     {
         this.text = text;
+        this.features = features;
         int baseLevel = paragraphDirection switch
         {
             TextParagraphDirection.Auto => -1, TextParagraphDirection.LeftToRight => 0, TextParagraphDirection.RightToLeft => 1,
@@ -61,7 +63,11 @@ internal sealed class BidiText
     internal float Measure(Font font, int start, int end, int hyphenAt = -1)
     {
         if (levels == null && !text.AsSpan(start, end - start).Contains('\t'))
+        {
+            var slice = features.Window(start, end - start);
+            if (!slice.Empty && font is TrueTypeFont shaped) return shaped.MeasureRun(TextLineBreaker.DisplaySlice(text, start, end, hyphenAt), null, slice);
             return hyphenAt < 0 ? font.MeasureRange(text, start, end) : font.MeasureRun(TextLineBreaker.DisplaySlice(text, start, end, hyphenAt), null);
+        }
         return PositionRuns(font, Line(start, end, hyphenAt: hyphenAt), hyphenAt, null);
     }
 
@@ -81,10 +87,12 @@ internal sealed class BidiText
             var run = runs[i];
             if (i > 0) x += font.RunSpacing;
             string value = TextLineBreaker.DisplaySlice(text, run.Start, run.End, hyphenAt);
-            if (fragments == null) x += font.MeasureVisualRun(value, run.RightToLeft, x);
+            var slice = features.Window(run.Start, run.End - run.Start);
+            var shaped = slice.Empty || value == "\t" ? null : font as TrueTypeFont;
+            if (fragments == null) x += shaped == null ? font.MeasureVisualRun(value, run.RightToLeft, x) : shaped.MeasureRun(value, run.RightToLeft, slice);
             else
             {
-                var prepared = font.PrepareRun(value, run.RightToLeft, x);
+                var prepared = shaped == null ? font.PrepareRun(value, run.RightToLeft, x) : shaped.PrepareRun(value, run.RightToLeft, x, slice);
                 fragments[i] = new(value, x) { SourceOffset = run.Start, RightToLeft = run.RightToLeft, Prepared = prepared };
                 x += prepared.Width;
             }

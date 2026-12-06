@@ -22,7 +22,9 @@ internal sealed partial class OpenTypeShaper
     private readonly float pixelsPerEm;
     private readonly FontFeatureSettings settings;
     private HashSet<string> applied;
-    private int alternate = 1;
+    private readonly TextFeatureSlice ranges;
+    private Feature currentFeature;
+    private List<Feature> sharedFeatures;
     private readonly List<ShapedGlyph> glyphs;
     private readonly int maxGlyphs;
     private int remaining;
@@ -30,9 +32,10 @@ internal sealed partial class OpenTypeShaper
     private bool requiredApplied;
 
     internal OpenTypeShaper(OpenTypeTables font, string script, string language, bool positioning, List<ShapedGlyph> glyphs,
-        FontFeatureSettings settings = null, float pixelsPerEm = 0)
+        FontFeatureSettings settings = null, float pixelsPerEm = 0, TextFeatureSlice ranges = default)
     {
         this.settings = settings;
+        this.ranges = ranges;
         this.font = font;
         this.pixelsPerEm = pixelsPerEm;
         this.positioning = positioning;
@@ -60,7 +63,7 @@ internal sealed partial class OpenTypeShaper
             if (legacy != null) selected = scripts.Record(OpenTypeTables.Tag(legacy));
         }
         if (selected.Empty) selected = scripts.Record(OpenTypeTables.Tag("DFLT"));
-        if (selected.Empty && settings != null && script == "DFLT") selected = scripts.Record(OpenTypeTables.Tag("latn"));
+        if (selected.Empty && (settings != null || !ranges.Empty) && script == "DFLT") selected = scripts.Record(OpenTypeTables.Tag("latn"));
         if (selected.Empty) return;
         if (language != null)
         {
@@ -79,14 +82,42 @@ internal sealed partial class OpenTypeShaper
             RequiredFeature = System.Text.Encoding.ASCII.GetString(features.Bytes.Span.Slice(2 + 6 * lang.U16(2), 4));
     }
 
+    private readonly record struct Feature(string Tag, int Value, bool Required)
+    {
+        internal bool AppliesTo(ShapedGlyph glyph) => Tag is not ("isol" or "init" or "medi" or "fina" or "fin2" or "fin3" or "med2" or "ljmo" or "vjmo" or "tjmo") ||
+            glyph.ShapingForm == Tag;
+    }
+
+    private sealed class Stage(bool trackFeatures)
+    {
+        private readonly SortedSet<int> indices = [];
+        private readonly Dictionary<int, List<Feature>> sources = trackFeatures ? new() : null;
+
+        internal void Add(int index, Feature feature)
+        {
+            indices.Add(index);
+            if (sources == null) return;
+            if (!sources.TryGetValue(index, out var list)) sources[index] = list = [];
+            if (!list.Contains(feature)) list.Add(feature);
+        }
+
+        internal void Run(OpenTypeShaper shaper)
+        {
+            foreach (int index in indices)
+                shaper.ApplyLookup(shaper.Lookup(index), new(null, 1, false), null, sources?[index]);
+            indices.Clear();
+            sources?.Clear();
+        }
+    }
+
     internal bool ApplyPositioning()
     {
         if (lang.Empty) return false;
-        var indices = new SortedSet<int>();
-        bool kern = Apply("kern", stage: indices);
-        foreach (string feature in PositioningFeatures) Apply(feature, stage: indices);
-        ApplyRequested(indices);
-        foreach (int index in indices) ApplyLookup(Lookup(index), null, null);
+        var stage = new Stage(!ranges.Empty);
+        bool kern = Schedule("kern", stage);
+        foreach (string feature in PositioningFeatures) Schedule(feature, stage);
+        ScheduleRequested(stage);
+        stage.Run(this);
         return kern;
     }
 
@@ -95,61 +126,53 @@ internal sealed partial class OpenTypeShaper
     internal void ApplyJoiningLigatures()
     {
         if (lang.Empty) return;
-        var indices = new SortedSet<int>();
-        var alternates = settings == null ? null : new Dictionary<int, int>();
-        void RunStage()
-        {
-            foreach (int index in indices) ApplyLookup(Lookup(index), null, null, alternates?.GetValueOrDefault(index, 1) ?? 1);
-            indices.Clear();
-            alternates?.Clear();
-        }
-        Apply("rlig", stage: indices, alternates: alternates);
-        Apply("calt", stage: indices, alternates: alternates);
-        if (!Apply("rclt", stage: indices, alternates: alternates))
-        {
-            RunStage();
-        }
-        Apply("liga", stage: indices, alternates: alternates);
-        Apply("clig", stage: indices, alternates: alternates);
-        RunStage();
+        var stage = new Stage(settings != null || !ranges.Empty);
+        Schedule("rlig", stage);
+        Schedule("calt", stage);
+        if (!Schedule("rclt", stage)) stage.Run(this);
+        Schedule("liga", stage);
+        Schedule("clig", stage);
+        stage.Run(this);
     }
 
     internal void ApplyJoiningStage()
     {
         if (lang.Empty) return;
-        var formsByLookup = new SortedDictionary<int, HashSet<string>>();
-        var indices = new SortedSet<int>();
-        foreach (string form in JoiningForms)
-        {
-            indices.Clear();
-            Apply(form, stage: indices);
-            foreach (int index in indices)
-            {
-                if (!formsByLookup.TryGetValue(index, out var forms)) formsByLookup[index] = forms = [];
-                forms.Add(form);
-            }
-        }
-        foreach (var (index, forms) in formsByLookup)
-            ApplyLookup(Lookup(index), null, glyph => forms.Contains(glyph.ShapingForm), useShapingFormValue: settings != null);
+        var stage = new Stage(true);
+        foreach (string form in JoiningForms) Schedule(form, stage);
+        stage.Run(this);
     }
 
     private static readonly string[] JoiningForms = ["isol", "init", "medi", "fina"];
 
-    internal void ApplyRequested(SortedSet<int> stage = null)
+    internal void ApplyRequested() => ScheduleRequested(null);
+
+    private void ScheduleRequested(Stage stage)
     {
-        if (RequiredFeature != null && !requiredApplied) Apply(RequiredFeature, stage: stage);
-        if (settings == null || lang.Empty) return;
-        foreach (var (tag, value) in settings.Entries)
-            if (value > 0 && tag is not ("vert" or "vrt2") && applied?.Contains(tag) != true) Apply(tag, stage: stage);
+        if (lang.Empty) return;
+        if (RequiredFeature != null && !requiredApplied) Schedule(RequiredFeature, stage);
+        void Request(string tag)
+        {
+            if (tag is not ("vert" or "vrt2") && applied?.Contains(tag) != true)
+                Schedule(tag, stage, defaultEnabled: false);
+        }
+        if (settings != null)
+            foreach (var (tag, value) in settings.Entries)
+                if (value > 0) Request(tag);
+        foreach (var range in ranges.Entries)
+            if (range.Value > 0 && ranges.Includes(range.Tag)) Request(range.Tag);
     }
 
-    internal bool Apply(string name, Predicate<ShapedGlyph> include = null, SortedSet<int> stage = null, Dictionary<int, int> alternates = null)
+    internal bool Apply(string name, Predicate<ShapedGlyph> include = null) => Schedule(name, null, include);
+
+    private bool Schedule(string name, Stage stage, Predicate<ShapedGlyph> include = null, bool defaultEnabled = true)
     {
         if (lang.Empty) return false;
-        int? value = settings?.Number(name);
-        bool? requested = value.HasValue ? value.Value > 0 : null;
-        if (requested == false && name != RequiredFeature) return false;
-        if (requested == true) (applied ??= []).Add(name);
+        int? setting = settings?.Number(name);
+        bool scoped = ranges.Includes(name);
+        var source = new Feature(name, setting ?? (defaultEnabled ? 1 : 0), name == RequiredFeature);
+        if (source.Value == 0 && !scoped && !source.Required) return false;
+        if (setting.HasValue || scoped) (applied ??= []).Add(name);
         uint tag = OpenTypeTables.Tag(name);
         bool found = false;
         for (int i = -1; i < lang.U16(4); i++)
@@ -161,36 +184,51 @@ internal sealed partial class OpenTypeShaper
                 if (requiredApplied) { found = true; continue; }
                 requiredApplied = true;
             }
-            else if (requested == false) continue;
+            else if (setting == 0 && !scoped) continue;
             var feature = font.Feature(features, index, positioning);
             for (int k = 0; k < feature.U16(2); k++)
             {
                 int lookup = feature.U16(4 + k * 2);
-                if (stage == null) ApplyLookup(Lookup(lookup), name, include, Math.Max(1, value ?? 1));
-                else
-                {
-                    stage.Add(lookup);
-                    if (value > 1) alternates?.TryAdd(lookup, value.Value);
-                }
+                if (stage == null) ApplyLookup(Lookup(lookup), source, include);
+                else stage.Add(lookup, source);
             }
             found = true;
         }
         return found;
     }
 
-    private void ApplyLookup(FontTable lookup, string name, Predicate<ShapedGlyph> include, int value = 1, bool useShapingFormValue = false)
+    private int FeatureValue(ShapedGlyph glyph, bool checkForm)
+    {
+        int Value(Feature feature)
+        {
+            if (checkForm && !feature.AppliesTo(glyph)) return 0;
+            int value = ranges.Value(feature.Tag, glyph.Start, feature.Value);
+            return feature.Required ? Math.Max(1, value) : value;
+        }
+        if (sharedFeatures == null) return Value(currentFeature);
+        int result = 0;
+        foreach (var feature in sharedFeatures)
+        {
+            int value = Value(feature);
+            if (value > 1) return value;
+            result |= value;
+        }
+        return result;
+    }
+
+    private bool InputEnabled(int index) => ranges.Empty || FeatureValue(glyphs[index], false) > 0;
+
+    private void ApplyLookup(FontTable lookup, Feature feature, Predicate<ShapedGlyph> include, List<Feature> sources = null)
     {
         if (lookup.Empty) return;
+        currentFeature = feature;
+        sharedFeatures = sources;
         bool reverse = !positioning && lookup.U16(0) == 8;
         for (int j = reverse ? glyphs.Count - 1 : 0; j >= 0 && j < glyphs.Count;)
         {
             int consumed = 1;
-            if ((include == null || include(glyphs[j])) &&
-                (name is not ("isol" or "init" or "medi" or "fina" or "fin2" or "fin3" or "med2" or "ljmo" or "vjmo" or "tjmo") || glyphs[j].ShapingForm == name))
-            {
-                alternate = useShapingFormValue ? Math.Max(1, settings.Number(glyphs[j].ShapingForm) ?? 1) : value;
+            if ((include == null || include(glyphs[j])) && FeatureValue(glyphs[j], true) > 0)
                 ApplyAt(lookup, j, 0, out consumed);
-            }
             j += reverse ? -1 : Math.Max(1, consumed);
         }
     }
@@ -257,7 +295,8 @@ internal sealed partial class OpenTypeShaper
             case 3:
             {
                 var choices = sub.Offset(6 + 2 * coverage);
-                if (alternate > choices.U16(0)) return false;
+                int alternate = FeatureValue(current, false);
+                if (alternate == 0 || alternate > choices.U16(0)) return false;
                 current.Id = choices.U16(2 * alternate);
                 return true;
             }
@@ -287,7 +326,7 @@ internal sealed partial class OpenTypeShaper
                     for (; matched < count; matched++)
                     {
                         next = Step(lookup, next, 1);
-                        if (next >= glyphs.Count || glyphs[next].Id != lig.U16(2 + 2 * matched)) break;
+                        if (next >= glyphs.Count || !InputEnabled(next) || glyphs[next].Id != lig.U16(2 + 2 * matched)) break;
                     }
                     if (matched != count) continue;
                     // Keep the logical component of intervening marks, even if several
@@ -405,7 +444,7 @@ internal sealed partial class OpenTypeShaper
             while (matched < count)
             {
                 cursor = Step(lookup, cursor, 1);
-                if (!Match(cursor, inputClass, rule.U16(at))) break;
+                if (!Match(cursor, inputClass, rule.U16(at)) || !InputEnabled(cursor)) break;
                 at += 2;
                 matched++;
             }

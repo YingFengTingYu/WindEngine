@@ -237,6 +237,19 @@ namespace WindEngine
 
         public float MeasureTextWidth(string text) => NaturalLayout(text).Width;
 
+        public float MeasureTextWidth(string text, IReadOnlyList<TextFeatureRange> features) => LayoutText(text, features).Width;
+
+        /// <summary>Lays out horizontal text using OpenType values at original UTF-16 ranges.</summary>
+        public TextLayout LayoutText(string text, IReadOnlyList<TextFeatureRange> features, float width = float.PositiveInfinity,
+            bool wrap = true, int maxLines = int.MaxValue, TextAlignment alignment = TextAlignment.Left, TextTrimming trimming = TextTrimming.None,
+            float? lineSpacing = null, TextParagraphDirection? paragraphDirection = null)
+        {
+            EnsureActive();
+            var ranges = TextFeatureSlice.Create(features, text?.Length ?? 0);
+            return LayoutBlock(text, width, wrap, maxLines, alignment, trimming, lineSpacing ?? LayoutLineSpacing,
+                direction: paragraphDirection, features: ranges);
+        }
+
         private TextLayout NaturalLayout(string text)
         {
             EnsureActive();
@@ -264,20 +277,24 @@ namespace WindEngine
                 font.DrawPreparedText(g, x + g.TransX, baseline + g.TransY, this, colors[0].Color, Scale, colors);
         }
 
-        internal override PreparedTextRun PrepareRun(string text, bool? rightToLeft, float pen)
+        internal override PreparedTextRun PrepareRun(string text, bool? rightToLeft, float pen) => PrepareRun(text, rightToLeft, pen, default);
+
+        internal PreparedTextRun PrepareRun(string text, bool? rightToLeft, float pen, TextFeatureSlice ranges)
         {
             EnsureActive();
             if (text == "\t") return base.PrepareRun(text, rightToLeft, pen);
             var layers = this.layers;
             var shapes = new StbTextLayout[layers.Length];
             for (int i = 0; i < layers.Length; i++)
-                shapes[i] = i > 0 && layers[i].Run == layers[i - 1].Run ? shapes[i - 1] : GetLayout(layers[i].Run, text, rightToLeft);
+                shapes[i] = i > 0 && layers[i].Run == layers[i - 1].Run ? shapes[i - 1] : GetLayout(layers[i].Run, text, rightToLeft, ranges);
             return new GlyphRun(this, text, rightToLeft, shapes, layers, ScaleX, ScaleY);
         }
 
         internal override float RunSpacing => layers[layoutLayer].Run.Spacing * ScaleX;
         internal override float TabInterval => ScaleX > 0 ? Math.Max(0, layers[layoutLayer].Run.TabInterval * ScaleX - 4f * CharacterOffsetMagic) : 0;
-        protected internal override float MeasureRun(string text, bool? rightToLeft)
+        protected internal override float MeasureRun(string text, bool? rightToLeft) => MeasureRun(text, rightToLeft, default);
+
+        internal float MeasureRun(string text, bool? rightToLeft, TextFeatureSlice ranges)
         {
             EnsureActive();
             if (string.IsNullOrEmpty(text))
@@ -285,7 +302,8 @@ namespace WindEngine
                 return 0f;
             }
 
-            var layout = GetLayout(this.layers[this.layoutLayer].Run.ForMeasurement(), text, rightToLeft);
+            var run = layers[layoutLayer].Run;
+            var layout = GetLayout(ranges.Empty ? run.ForMeasurement() : run, text, rightToLeft, ranges);
             return Math.Max(0, layout.Width * ScaleX);
         }
 
@@ -396,8 +414,8 @@ namespace WindEngine
             ObjectDisposedException.ThrowIf(!IsValid, this);
         }
 
-        private StbTextLayout GetLayout(StbFontRun run, string text, bool? rightToLeft = null) =>
-            run.Shape(text, LineSpacingOffset, StringWidthCachingEnabled, rightToLeft, ScaleX > 0 ? CharacterOffsetMagic / ScaleX : 0);
+        private StbTextLayout GetLayout(StbFontRun run, string text, bool? rightToLeft = null, TextFeatureSlice ranges = default) =>
+            run.Shape(text, LineSpacingOffset, StringWidthCachingEnabled, rightToLeft, ScaleX > 0 ? CharacterOffsetMagic / ScaleX : 0, ranges);
 
         public override void DrawString(Graphics g, int x, int y, string text, Color color, FRect clip)
         {
@@ -460,27 +478,35 @@ namespace WindEngine
             DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, true);
         }
 
-        private (string Text, float Limit, int Count, VerticalColumnOrder Order, TextTrimming Trim, int Revision) verticalKey;
+        private (string Text, float Limit, int Count, VerticalColumnOrder Order, TextTrimming Trim, int Revision, TextFeatureSlice Features) verticalKey;
         private VerticalTextLayout lastVertical;
 
         public VerticalTextLayout LayoutVerticalText(string text, float maxHeight = float.PositiveInfinity,
-            int maxColumns = int.MaxValue, VerticalColumnOrder order = VerticalColumnOrder.RightToLeft, TextTrimming trimming = TextTrimming.None)
+            int maxColumns = int.MaxValue, VerticalColumnOrder order = VerticalColumnOrder.RightToLeft, TextTrimming trimming = TextTrimming.None) =>
+            LayoutVerticalText(text, default(TextFeatureSlice), maxHeight, maxColumns, order, trimming);
+
+        public VerticalTextLayout LayoutVerticalText(string text, IReadOnlyList<TextFeatureRange> features, float maxHeight = float.PositiveInfinity,
+            int maxColumns = int.MaxValue, VerticalColumnOrder order = VerticalColumnOrder.RightToLeft, TextTrimming trimming = TextTrimming.None) =>
+            LayoutVerticalText(text, TextFeatureSlice.Create(features, text?.Length ?? 0), maxHeight, maxColumns, order, trimming);
+
+        private VerticalTextLayout LayoutVerticalText(string text, TextFeatureSlice features, float maxHeight,
+            int maxColumns, VerticalColumnOrder order, TextTrimming trimming)
         {
             EnsureActive();
             text ??= string.Empty;
-            var key = (text, maxHeight, maxColumns, order, trimming, MetricsVersion);
+            var key = (text, maxHeight, maxColumns, order, trimming, MetricsVersion, features);
             bool cache = StringWidthCachingEnabled && text.Length <= 4096;
-            if (cache && lastVertical != null && verticalKey == key) return lastVertical;
+            if (cache && lastVertical != null && verticalKey.Equals(key)) return lastVertical;
             float limit = Math.Max(0, maxHeight / Math.Max(ScaleY, float.Epsilon));
             float reduction = ScaleY > 0 ? CharacterOffsetMagic / ScaleY : 0;
             var bodyRun = layers[layoutLayer].Run;
-            var body = bodyRun.Vertical(text, limit, LineSpacingOffset, maxColumns, order, trimming, cache, reduction, DictionaryBreaks);
+            var body = bodyRun.Vertical(text, limit, LineSpacingOffset, maxColumns, order, trimming, cache, reduction, DictionaryBreaks, features);
             var shapes = new VerticalGlyphLayout[layers.Length];
             for (int i = 0; i < layers.Length; i++)
             {
                 var run = layers[i].Run;
                 shapes[i] = run == bodyRun ? body :
-                    i > 0 && run == layers[i - 1].Run ? shapes[i - 1] : run.AlignVerticalLayer(text, body, reduction);
+                    i > 0 && run == layers[i - 1].Run ? shapes[i - 1] : run.AlignVerticalLayer(text, body, reduction, features);
             }
             var result = new VerticalTextLayout(this, shapes, layoutLayer, enabledLayers, new(ScaleX, ScaleY));
             if (cache) { verticalKey = key; lastVertical = result; }
@@ -491,6 +517,13 @@ namespace WindEngine
             int maxColumns = int.MaxValue, VerticalColumnOrder order = VerticalColumnOrder.RightToLeft, TextTrimming trimming = TextTrimming.None)
         {
             var layout = LayoutVerticalText(text, maxHeight, maxColumns, order, trimming);
+            return new(layout.Width, layout.Height);
+        }
+
+        public Vector2 MeasureVerticalText(string text, IReadOnlyList<TextFeatureRange> features, float maxHeight = float.PositiveInfinity,
+            int maxColumns = int.MaxValue, VerticalColumnOrder order = VerticalColumnOrder.RightToLeft, TextTrimming trimming = TextTrimming.None)
+        {
+            var layout = LayoutVerticalText(text, features, maxHeight, maxColumns, order, trimming);
             return new(layout.Width, layout.Height);
         }
 

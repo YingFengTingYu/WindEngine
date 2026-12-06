@@ -24,7 +24,7 @@ internal sealed class FontFeatureSettings
         }
     }
 
-    private static void ValidateTag(string tag)
+    internal static void ValidateTag(string tag)
     {
         if (tag == null || tag.Length != 4 || tag.Any(c => c is < ' ' or > '~'))
             throw new ArgumentException("An OpenType feature tag must contain four printable ASCII characters.", nameof(tag));

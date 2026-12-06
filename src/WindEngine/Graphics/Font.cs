@@ -112,15 +112,15 @@ namespace WindEngine
 
         private readonly record struct BlockKey(string Text, float Width, bool Wrap, int MaxLines,
             TextAlignment Alignment, TextTrimming Trimming, float Spacing, int Indent, int Limit,
-            float Ascent, float Height, int Revision, DictionaryLineBreaks Dictionaries, TextParagraphDirection Direction);
+            float Ascent, float Height, int Revision, DictionaryLineBreaks Dictionaries, TextParagraphDirection Direction, TextFeatureSlice Features);
         private sealed record CachedBlock(BlockKey Key, TextLayout Layout);
         private volatile CachedBlock lastBlock;
         internal void ClearBlockCache() => lastBlock = null;
 
         private BlockKey MakeBlockKey(string text, float width, bool wrap, int maxLines, TextAlignment alignment,
-            TextTrimming trimming, float spacing, int firstIndent, int visibleLimit, DictionaryLineBreaks dictionaries, TextParagraphDirection direction) =>
+            TextTrimming trimming, float spacing, int firstIndent, int visibleLimit, DictionaryLineBreaks dictionaries, TextParagraphDirection direction, TextFeatureSlice features = default) =>
             new(text, width, wrap, maxLines, alignment, trimming, spacing, firstIndent, visibleLimit,
-                LayoutAscent, LayoutHeight, MetricsVersion, dictionaries, direction);
+                LayoutAscent, LayoutHeight, MetricsVersion, dictionaries, direction, features);
 
         internal TextLayout FindCachedNaturalLayout(string text)
         {
@@ -132,17 +132,17 @@ namespace WindEngine
 
         internal TextLayout LayoutBlock(string text, float width, bool wrap, int maxLines, TextAlignment alignment,
             TextTrimming trimming, float spacing, int firstIndent = 0, int visibleLimit = int.MaxValue,
-            DictionaryLineBreaks dictionaryBreaks = null, TextParagraphDirection? direction = null)
+            DictionaryLineBreaks dictionaryBreaks = null, TextParagraphDirection? direction = null, TextFeatureSlice features = default)
         {
             text ??= string.Empty;
             wrap &= float.IsFinite(width);
             if (visibleLimit >= text.Length) visibleLimit = int.MaxValue;
             dictionaryBreaks = DictionaryBreaks ?? dictionaryBreaks ?? DictionaryLineBreaks.Standalone;
             bool cache = this is TrueTypeFont { StringWidthCachingEnabled: true } && text.Length <= 4096;
-            var key = MakeBlockKey(text, width, wrap, maxLines, alignment, trimming, spacing, firstIndent, visibleLimit, dictionaryBreaks, direction ?? ParagraphDirection);
+            var key = MakeBlockKey(text, width, wrap, maxLines, alignment, trimming, spacing, firstIndent, visibleLimit, dictionaryBreaks, direction ?? ParagraphDirection, features);
             if (cache && lastBlock is { } previous && previous.Key == key) return previous.Layout;
             var layout = TextLineBreaker.Layout(this, text, width, wrap, maxLines, alignment, trimming, spacing,
-                dictionaryBreaks: dictionaryBreaks, firstIndent: firstIndent, visibleLimit: visibleLimit, direction: key.Direction);
+                dictionaryBreaks: dictionaryBreaks, firstIndent: firstIndent, visibleLimit: visibleLimit, direction: key.Direction, features: features);
             if (cache) lastBlock = new(key, layout);
             return layout;
         }

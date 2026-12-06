@@ -223,7 +223,7 @@ namespace WindEngine.UI
 
         public void SetText(string value, bool notify)
         {
-            string newValue = Multiline ? NormalizeInput(value) : value ?? string.Empty;
+            string newValue = NormalizeInput(value);
             if (newValue.Length > MaxLength)
             {
                 newValue = TruncateInput(newValue, MaxLength);
@@ -314,8 +314,8 @@ namespace WindEngine.UI
                     return index < replacementStart ? index : Math.Max(replacementStart, index - extra);
                 }
                 int offset = index - replacementStart;
-                if (Multiline && offset > 0 && offset < edit.Text.Length && edit.Text.Contains('\r'))
-                    return replacementStart + Math.Min(replacementText.Length, NormalizeInput(edit.Text[..offset]).Length);
+                if (offset > 0 && offset < edit.Text.Length)
+                    return replacementStart + MapInputOffset(edit.Text, offset, replacementText.Length);
                 return TextInputState.RemapReplacementIndex(index, replacementStart, edit.Text.Length, replacementText.Length);
             }
             (this.selectionStart, CursorIndex) = ClampSelection(MapSelection(edit.SelectionAnchor), MapSelection(edit.SelectionCaret));
@@ -338,8 +338,9 @@ namespace WindEngine.UI
             }
 
             this.compositionText = NormalizeInput(composition.Text);
-            this.compositionSelectionStart = Math.Clamp(composition.SelectionStart, 0, this.compositionText.Length);
-            this.compositionSelectionLength = Math.Clamp(composition.SelectionLength, 0, this.compositionText.Length - this.compositionSelectionStart);
+            this.compositionSelectionStart = MapInputOffset(composition.Text, composition.SelectionStart, this.compositionText.Length);
+            int selectionEnd = MapInputOffset(composition.Text, composition.SelectionStart + composition.SelectionLength, this.compositionText.Length);
+            this.compositionSelectionLength = selectionEnd - this.compositionSelectionStart;
             InvalidateVisual();
         }
 
@@ -350,8 +351,8 @@ namespace WindEngine.UI
                 if (!IsComposing && !enterKeyHeld) Submitted?.Invoke(this, Text);
                 return;
             }
-            ClearComposition(false);
-            InsertText(NormalizeInput(value));
+            ClearComposition(true);
+            InsertText(value);
         }
 
         public void ApplyStyle(UiStyle style)
@@ -492,7 +493,7 @@ namespace WindEngine.UI
 
                     if (key == (KeyCode)'V')
                     {
-                        InsertText(NormalizeInput(clipboard.GetClipboardText()));
+                        InsertText(clipboard.GetClipboardText());
                         return true;
                     }
                 }
@@ -560,12 +561,12 @@ namespace WindEngine.UI
                 return true;
             }
 
-            if (value == '\r' || value == '\n')
+            if (TextLineBreaker.IsHardBreak(value))
             {
                 if (!IsComposing && !enterKeyHeld)
                 {
-                    if (Multiline) InsertText("\n");
-                    else Submitted?.Invoke(this, Text);
+                    if (Multiline) InsertText(value.ToString());
+                    else if (value is '\r' or '\n') Submitted?.Invoke(this, Text);
                 }
                 return true;
             }
@@ -675,7 +676,8 @@ namespace WindEngine.UI
 
         private void InsertText(string value)
         {
-            if (string.IsNullOrEmpty(value))
+            value = NormalizeInput(value);
+            if (value.Length == 0)
             {
                 return;
             }
@@ -1068,15 +1070,5 @@ namespace WindEngine.UI
             return keyDown != null && keyDown[(int)KeyCode.Shift];
         }
 
-        private static string GetSingleLineClipboardText(string value)
-        {
-            if (string.IsNullOrEmpty(value))
-            {
-                return string.Empty;
-            }
-
-            int length = TextInputState.GetSingleLineLength(value);
-            return length == value.Length ? value : value.Substring(0, length);
-        }
     }
 }

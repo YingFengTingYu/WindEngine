@@ -24,7 +24,7 @@ public partial class UiTextInputNode
             if (multiline == value) return;
             multiline = value;
             ClearComposition(false);
-            SetText(NormalizeInput(Text), true);
+            SetText(Text, true);
             undo.Clear();
             redo.Clear();
             scrollY = 0;
@@ -34,9 +34,28 @@ public partial class UiTextInputNode
         }
     }
 
-    private string NormalizeInput(string value) => Multiline
-        ? (value ?? "").Replace("\r\n", "\n").Replace('\r', '\n')
-        : GetSingleLineClipboardText(value);
+    private string NormalizeInput(string value)
+    {
+        value ??= string.Empty;
+        if (Multiline) return value.Replace("\r\n", "\n").Replace('\r', '\n');
+        int length = TextInputState.GetSingleLineLength(value);
+        return length == value.Length ? value : value[..length];
+    }
+
+    private int MapInputOffset(string value, int offset, int acceptedLength)
+    {
+        if (!Multiline) return Math.Clamp(offset, 0, acceptedLength);
+        int length = Math.Clamp(offset, 0, value.Length);
+        var prefix = value.AsSpan(0, length);
+        int pair;
+        while ((pair = prefix.IndexOf("\r\n", StringComparison.Ordinal)) >= 0)
+        {
+            length--;
+            prefix = prefix[(pair + 2)..];
+        }
+        return Math.Min(length, acceptedLength);
+    }
+
     private float LineHeight => Math.Max(1, Font?.LayoutHeight ?? 18);
     private DictionaryLineBreaks DictionaryBreaks => Font?.DictionaryBreaks ?? Services?.Render.DictionaryBreaks ?? DictionaryLineBreaks.Standalone;
     private int CompositionStart => Math.Min(CursorIndex, selectionStart);
@@ -83,7 +102,8 @@ public partial class UiTextInputNode
         if (PasswordChar != '\0')
             display = string.Create(display.Length, (display, PasswordChar), static (span, state) =>
             {
-                for (int i = 0; i < span.Length; i++) span[i] = state.display[i] == '\n' ? '\n' : state.PasswordChar;
+                for (int i = 0; i < span.Length; i++)
+                    span[i] = TextLineBreaker.IsHardBreak(state.display[i]) ? state.display[i] : state.PasswordChar;
             });
         float width = Math.Max(1, Bounds.Width - Padding.Horizontal);
         int metrics = Font?.MetricsVersion ?? 0;

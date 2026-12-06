@@ -28,13 +28,16 @@ internal static class UiEditingTests
         Check(group.SelectedIndex == 0, "A removed option cannot mutate the group.");
     }
 
-    private sealed class TestKeyboard : ITextInputHandler
+    private sealed class TestKeyboard : ITextInputHandler, IClipboardHandler
     {
         public TextInputState State { get; private set; }
         public bool Enabled { get; private set; }
         public int VirtualKeyboardHeight => 0;
         public event EventHandler<TextInputReceivedEventArgs> TextInput { add { } remove { } }
         public event EventHandler<TextCompositionEventArgs> TextComposition { add { } remove { } }
+        private string clipboardText;
+        public string GetClipboardText() => clipboardText;
+        public void SetClipboardText(string value) => clipboardText = value;
         public void StartTextInput(TextInputState state)
         {
             if (Enabled) throw new InvalidOperationException("A previous keyboard session is still active.");
@@ -277,9 +280,43 @@ internal static class UiEditingTests
         field.SetCursorIndex(field.Text.Length - 1);
         root.KeyDown(KeyCode.Back);
         Check(field.Text == "ab", "Backspace removes a complete grapheme.");
-        field.Multiline = false;
         field.Text = "";
-        field.CommitTextInput("one\ntwo");
-        Check(field.Text == "one" && !field.GetTextInputState().Multiline, "Single-line input retains its paste semantics.");
+        field.Arrange(new(0, 0, 160, font.LayoutHeight * 3));
+        field.ApplyTextComposition(new("甲\r\n乙丙", 4, 0));
+        var compositionCaret = field.GetTextInputState().CaretRectangle;
+        Check(compositionCaret.X == font.StringWidth("乙") && compositionCaret.Y == (int)font.LayoutHeight,
+            "Native composition offsets follow normalization of CRLF.");
+        field.ApplyTextComposition(new("", 0, 0));
+        field.Text = "甲\u2028乙";
+        field.PasswordChar = '*';
+        field.SetCursorIndex(field.Text.Length);
+        Check(field.GetTextInputState().CaretRectangle.Y == (int)font.LayoutHeight, "Password masking preserves a hard break.");
+        field.PasswordChar = '\0';
+        field.Multiline = false;
+        Check(field.Text == "甲" && !field.GetTextInputState().Multiline, "Turning off multiline keeps the first paragraph.");
+        var clipboard = new TestKeyboard();
+        field.RootServices = app.UI.Services;
+        field.Services.TextInput = clipboard;
+        field.Services.KeyDown[(int)KeyCode.Control] = true;
+        foreach (string separator in new[] { "\r", "\n", "\r\n", "\u0085", "\u2028", "\u2029", "\v", "\f" })
+        {
+            string value = "甲" + separator + "乙";
+            field.Text = value;
+            Check(field.Text == "甲", "Programmatic assignment keeps the first paragraph.");
+            field.Text = "";
+            field.CommitTextInput(value);
+            Check(field.Text == "甲", "Native commit keeps the first paragraph.");
+            field.Text = "";
+            field.ApplyTextComposition(new(value, value.Length, 0));
+            Check(field.IsComposing && field.GetTextInputState().CaretRectangle.X == font.StringWidth("甲"),
+                "Native composition keeps the first paragraph and clamps its caret.");
+            field.ApplyTextInputEdit(TextInputEdit.ReplaceRange(0, 0, value, value.Length, value.Length));
+            Check(field.Text == "甲" && field.CursorIndex == 1, "Native replacement maps the caret to the retained paragraph.");
+            field.Text = "";
+            clipboard.SetClipboardText(value);
+            root.KeyDown((KeyCode)'V');
+            Check(field.Text == "甲", "Clipboard insertion keeps the first paragraph.");
+        }
+        field.Services.KeyDown[(int)KeyCode.Control] = false;
     }
 }

@@ -70,8 +70,9 @@ namespace WindEngine
 
         public static int GetSingleLineLength(ReadOnlySpan<char> text)
         {
-            int lineEnd = text.IndexOfAny('\r', '\n');
-            return lineEnd < 0 ? text.Length : lineEnd;
+            for (int i = 0; i < text.Length; i++)
+                if (TextLineBreaker.IsHardBreak(text[i])) return i;
+            return text.Length;
         }
 
         public static int NormalizeUtf16Index(string text, int index)

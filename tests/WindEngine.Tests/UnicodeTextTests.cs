@@ -86,4 +86,26 @@ internal static class UnicodeTextTests
         static int[] Indices(string field) => field.Split((char[])null, StringSplitOptions.RemoveEmptyEntries)
             .Select(s => s == "x" ? -1 : int.Parse(s, CultureInfo.InvariantCulture)).ToArray();
     }
+
+    public static void CanonicalEquivalence()
+    {
+        using var file = FontFixture.Open("NormalizationTest-18.txt.gz");
+        using var gzip = new GZipStream(file, CompressionMode.Decompress);
+        using var reader = new StreamReader(gzip);
+        int count = 0;
+        while (reader.ReadLine() is { } line)
+        {
+            if (line.Length == 0 || line[0] is '#' or '@') continue;
+            string[] forms = line.Split(';').Take(5).Select(column => string.Concat(column.Trim().Split(' ')
+                .Select(s => char.ConvertFromUtf32(int.Parse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture))))).ToArray();
+            for (int i = 0; i < forms.Length; i++)
+            {
+                if (UnicodeTextData.Canonical(forms[i]) != forms[i < 3 ? 1 : 3] ||
+                    UnicodeTextData.Canonical(forms[i], compose: false) != forms[i < 3 ? 2 : 4])
+                    throw new Exception($"NFC/NFD mismatch for column {i + 1} of {line}");
+            }
+            count++;
+        }
+        if (count != 20171) throw new Exception("Incomplete Unicode normalization corpus.");
+    }
 }

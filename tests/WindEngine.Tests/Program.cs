@@ -13,6 +13,7 @@ Run("Static font family matching", FontShapingTests.Family);
 Run("Contextual shaping, script fallback and visual editing", FontShapingTests.Shape);
 Run("Unicode 18 bidirectional conformance", UnicodeTextTests.Bidi);
 Run("Unicode 18 bidirectional class combinations in all paragraph directions", UnicodeTextTests.BidiClasses);
+Run("Unicode 18 canonical equivalents preserve their rendering and source boundaries", UnicodeTextTests.CanonicalEquivalence);
 Run("Shared line ranges, truncation, justification and block measurement", TextLayoutTests.SharedLayout);
 Run("Retained font drawing preserves ink and caret geometry", TextLayoutTests.RetainedDrawing);
 Run("Horizontal ellipsis probes visible text and skips distant fallback glyphs", TextLayoutTests.BoundedEllipsis);

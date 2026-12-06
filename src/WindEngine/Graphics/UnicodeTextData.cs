@@ -2,7 +2,7 @@ namespace WindEngine;
 
 internal enum BidiClass : byte { L, R, AL, EN, ES, ET, AN, CS, NSM, BN, B, S, WS, ON, LRE, LRO, RLE, RLO, PDF, LRI, RLI, FSI, PDI }
 internal enum JoiningType : byte { U, R, L, D, C, T }
-internal sealed class UnicodeTextData
+internal sealed partial class UnicodeTextData
 {
     private sealed class RangeTable(BinaryReader reader)
     {
@@ -63,6 +63,7 @@ internal sealed class UnicodeTextData
         eastAsian = new(reader);
         categories = new(reader);
         ignorable = new(reader);
+        if (reader.BaseStream.Position < reader.BaseStream.Length) normalization = new(reader);
     }
 
     private static Dictionary<int, int> ReadPairs(BinaryReader reader)

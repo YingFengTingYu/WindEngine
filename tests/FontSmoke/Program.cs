@@ -11,6 +11,7 @@ try
     UnicodeTextTests.Boundaries();
     UnicodeTextTests.Bidi();
     UnicodeTextTests.BidiClasses();
+    UnicodeTextTests.CanonicalEquivalence();
     TextLayoutTests.BundledDictionaries();
     TextLayoutTests.RetainedDrawing();
     TextLayoutTests.BoundedEllipsis();

@@ -35,15 +35,17 @@ internal sealed partial class StbFontRun
         }
     }
 
-    private int FaceFor(ReadOnlySpan<char> cluster, out bool partial)
+    private int FaceFor(string original, out string cluster, out bool partial)
     {
-        bool textOnly = cluster.Contains('\ufe0e');
-        bool color = !textOnly && PrefersColor(cluster);
-        int selected = FindFace(cluster, color, textOnly);
+        string canonical = UnicodeTextData.Canonical(original);
+        bool textOnly = canonical.Contains('\ufe0e');
+        bool color = !textOnly && PrefersColor(canonical);
+        int selected = FindFace(canonical, color, textOnly, out cluster, original);
         partial = selected < 0;
         if (!partial) return selected;
+        cluster = UnicodeTextData.Canonical(canonical, compose: false);
         Font.DecodeRune(cluster, out int units);
-        return Math.Max(0, FindFace(cluster[..units], color, textOnly));
+        return Math.Max(0, FindFace(cluster[..units], color, textOnly, out _));
     }
 
     private static bool PrefersColor(ReadOnlySpan<char> cluster)
@@ -53,8 +55,21 @@ internal sealed partial class StbFontRun
         return false;
     }
 
-    private int FindFace(ReadOnlySpan<char> cluster, bool preferColor, bool textOnly)
+    private int FindFace(string cluster, bool preferColor, bool textOnly, out string rendering, string original = null)
     {
+        string decomposed = null;
+        bool Match(StbFontFace face, out string value)
+        {
+            value = cluster;
+            if (Covers(face, cluster)) return true;
+            if (original == null) return false;
+            decomposed ??= UnicodeTextData.Canonical(cluster, compose: false);
+            value = decomposed;
+            if (decomposed != cluster && Covers(face, decomposed)) return true;
+            value = original;
+            return original != cluster && original != decomposed && Covers(face, original);
+        }
+        rendering = cluster;
         for (int pass = preferColor ? 0 : 1; pass < 2; pass++)
         {
             for (int f = 0; f < primaryCount; f++)
@@ -62,17 +77,18 @@ internal sealed partial class StbFontRun
                 var face = faces[f];
                 bool color = face.Bitmaps != null || !face.Tables["COLR"].Empty;
                 if ((pass == 0 && !color) || (textOnly && color)) continue;
-                if (Covers(face, cluster)) return f;
+                if (Match(face, out rendering)) return f;
             }
             if (Fallbacks == null) continue;
             for (int slot = 0; slot < FontFallbackChain.Count; slot++)
             {
                 if ((slot == FontFallbackChain.ColorSlot) != (pass == 0)) continue;
                 // Upper's only BMP glyph is the space already present in the CJK face.
-                if (slot == FontFallbackChain.UpperSlot && !cluster.ContainsAnyInRange('\ud800', '\udbff')) continue;
+                if (slot == FontFallbackChain.UpperSlot && !cluster.AsSpan().ContainsAnyInRange('\ud800', '\udbff') &&
+                    !original.AsSpan().ContainsAnyInRange('\ud800', '\udbff') && !decomposed.AsSpan().ContainsAnyInRange('\ud800', '\udbff')) continue;
                 int index = primaryCount + slot;
                 var face = faces[index] ??= Fallbacks.Get(slot);
-                if (Covers(face, cluster)) return index;
+                if (Match(face, out rendering)) return index;
             }
         }
         return -1;
@@ -134,18 +150,23 @@ internal sealed partial class StbFontRun
         string inherited = "DFLT";
         foreach (var element in UnicodeBreaks.Elements(line))
         {
-            if (line[element.Start] == '\u00ad') { scalarIndex++; continue; }
-            string cluster = line.Substring(element.Start, element.Length);
-            int start = offset + element.Start, end = start + cluster.Length;
-            int face = -1;
-            bool partial = false;
             int firstScalar = scalarIndex;
-            string script = Script(scalars[scalarIndex]) ?? inherited;
+            string original = line.Substring(element.Start, element.Length);
+            scalarIndex += original.EnumerateRunes().Count();
+            int scalar = scalars[firstScalar];
+            if (scalar == 0x00ad || Font.IsBidiControl(scalar)) continue;
+            if (scalarIndex == firstScalar + 1 && UnicodeTextData.Direction(scalar) == BidiClass.BN &&
+                scalar is not (0x200c or 0x200d) && scalar is not (>= 0xe0020 and <= 0xe007f)) continue;
+            int start = offset + element.Start, end = start + original.Length;
+            int face = FaceFor(original, out string cluster, out bool partial);
+            string script = Script(Font.DecodeRune(cluster, out _).Value) ?? inherited;
             inherited = script;
+            int ordinal = 0;
             foreach (Rune rune in cluster.EnumerateRunes())
             {
-                int level = bidi == null ? baseLevel : bidi.Levels[scalarIndex];
-                scalarIndex++;
+                int levelIndex = ReferenceEquals(original, cluster) ? firstScalar + ordinal : firstScalar;
+                int level = bidi == null ? baseLevel : bidi.Levels[levelIndex];
+                ordinal++;
                 if (Font.IsBidiControl(rune.Value)) continue;
                 if (bidi == null && UnicodeTextData.Direction(rune.Value) is BidiClass.BN or BidiClass.LRE or BidiClass.RLE
                     or BidiClass.LRO or BidiClass.RLO or BidiClass.PDF) level = -1;
@@ -154,7 +175,6 @@ internal sealed partial class StbFontRun
                     if (rune.Value is not (0x200c or 0x200d) && rune.Value is not (>= 0xe0020 and <= 0xe007f)) continue;
                     level = segments.Count > 0 ? segments[^1].Level : baseLevel;
                 }
-                if (face < 0) face = FaceFor(cluster, out partial);
                 if (rune.Value is >= 0xfe00 and <= 0xfe0f or >= 0xe0100 and <= 0xe01ef && segments.Count > 0)
                 {
                     var previous = segments[^1].Glyphs[^1];
@@ -168,9 +188,9 @@ internal sealed partial class StbFontRun
                 {
                     // Prefer whole-cluster shaping. If only the base is covered, attach a
                     // nonspacing mark from another face to the base's final visual cell.
-                    if (partial && scalarIndex - 1 > firstScalar && UnicodeTextData.Category(rune.Value) == 2)
+                    if (partial && ordinal > 1 && UnicodeTextData.Category(rune.Value) == 2)
                     {
-                        int markFace = FindFace(rune.ToString(), false, true);
+                        int markFace = FindFace(rune.ToString(), false, true, out _);
                         if (markFace >= 0)
                         {
                             var source = faces[markFace];

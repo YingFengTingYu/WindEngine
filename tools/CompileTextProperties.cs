@@ -22,8 +22,27 @@ WriteRanges("LineBreak", "XX AI AK AL AP AS B2 BA BB BK CB CJ CL CM CP CR EB EM 
 WriteRanges("EastAsianWidth", "N A F H Na W");
 WriteRanges("extracted/DerivedGeneralCategory", "Cn Mc Mn Pi Pf Other");
 WriteRanges("DerivedCoreProperties", "No Default_Ignorable_Code_Point", "Default_Ignorable_Code_Point");
+WriteRanges("extracted/DerivedCombiningClass", string.Join(' ', Enumerable.Range(0, 256)));
+WriteRanges("DerivedNormalizationProps", "Yes N M", "NFC_QC");
+var exclusions = new HashSet<int>();
+foreach (var row in Records("DerivedNormalizationProps", false).Where(r => r[1] == "Full_Composition_Exclusion"))
+{
+    var bounds = row[0].Split("..");
+    for (int c = Hex(bounds[0]); c <= Hex(bounds[^1]); c++) exclusions.Add(c);
+}
+var mappings = Records("UnicodeData", false).Where(r => r[5].Length > 0 && r[5][0] != '<').ToList();
+output.Write(mappings.Count);
+foreach (var row in mappings)
+{
+    int c = Hex(row[0]);
+    var sequence = row[5].Split(' ');
+    output.Write(c);
+    output.Write((byte)sequence.Length);
+    foreach (string part in sequence) output.Write(Hex(part));
+    output.Write(sequence.Length == 2 && !exclusions.Contains(c));
+}
 
-foreach (string path in new[] { "auxiliary/GraphemeBreakTest", "auxiliary/LineBreakTest", "BidiCharacterTest", "BidiTest" })
+foreach (string path in new[] { "auxiliary/GraphemeBreakTest", "auxiliary/LineBreakTest", "BidiCharacterTest", "BidiTest", "NormalizationTest" })
 {
     using var input = zip.GetEntry(path + ".txt").Open();
     using var file = File.Create(Path.Combine(args[2], Path.GetFileName(path) + "-18.txt.gz"));
@@ -56,9 +75,9 @@ void WriteRanges(string name, string values, string propertyFilter = null)
         if (propertyFilter != null && row[1] != propertyFilter) continue;
         string property = row[1] switch {
             "Left_To_Right" => "L", "Right_To_Left" => "R", "Arabic_Letter" => "AL", "European_Terminator" => "ET",
-            "Non_Joining" => "U", "Rotated" => "R", _ => row[1]
+            "Non_Joining" => "U", "Rotated" => "R", "Not_Reordered" => "0", _ => row[1]
         };
-        if (propertyFilter == "InCB") property = row[2];
+        if (propertyFilter is "InCB" or "NFC_QC") property = row[2];
         if (name == "extracted/DerivedGeneralCategory" && !names.Contains(property)) property = "Other";
         int code = Array.IndexOf(names, property);
         if (code < 0) throw new InvalidDataException(property);

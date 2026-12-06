@@ -118,6 +118,8 @@ internal sealed class TiffGlyphImage
         int faxStride = (blockWidth + 7) / 8;
         faxBlockLength = faxStride * blockHeight;
         var samples = new byte[tiled ? faxBlockLength * blocks : faxStride * height];
+        // Bound fill processing even when multiple blocks point to the same encoded bytes.
+        long remainingFillBits = 8L * bytes.Length;
         try
         {
             for (int block = 0; block < blocks; block++)
@@ -126,7 +128,8 @@ internal sealed class TiffGlyphImage
                 if (offset > bytes.Length || count == 0 || count > bytes.Length - offset) return false;
                 int rows = tiled ? blockHeight : Math.Min(blockHeight, height - block * blockHeight);
                 var decoder = new TiffGlyphFaxDecoder(bytes.Span.Slice((int)offset, (int)count), leastSignificantBitFirst);
-                decoder.DecodeBlock(samples.AsSpan(block * faxBlockLength, rows * faxStride), blockWidth, rows, compression, options);
+                decoder.DecodeBlock(samples.AsSpan(block * faxBlockLength, rows * faxStride), blockWidth, rows, compression, options,
+                    ref remainingFillBits);
             }
         }
         catch (InvalidDataException)

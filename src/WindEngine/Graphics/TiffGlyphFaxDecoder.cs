@@ -70,7 +70,7 @@ internal ref struct TiffGlyphFaxDecoder
         this.leastSignificantBitFirst = leastSignificantBitFirst;
     }
 
-    internal void DecodeBlock(Span<byte> output, int width, int rows, int compression, uint options)
+    internal void DecodeBlock(Span<byte> output, int width, int rows, int compression, uint options, ref long remainingFillBits)
     {
         int stride = (width + 7) / 8;
         bool mixed = compression == 3 && (options & TwoDimensional) != 0;
@@ -80,7 +80,7 @@ internal ref struct TiffGlyphFaxDecoder
             bool oneDimensional = compression != 4;
             if (compression == 3)
             {
-                ReadEndOfLine((options & AlignedEol) != 0);
+                ReadEndOfLine((options & AlignedEol) != 0, ref remainingFillBits);
                 oneDimensional = !mixed || ReadBit() == 1;
                 if (row == 0 && !oneDimensional)
                     throw new InvalidDataException("A mixed TIFF Group 3 block must start with a one-dimensional row.");
@@ -113,12 +113,16 @@ internal ref struct TiffGlyphFaxDecoder
         return bit;
     }
 
-    private void ReadEndOfLine(bool aligned)
+    private void ReadEndOfLine(bool aligned, ref long remainingFillBits)
     {
-        int padding = aligned ? (8 - (bitIndex + 12) % 8) % 8 : 0;
-        for (int i = 0; i < padding + 11; i++)
+        // T.4 permits variable-length zero fill before the 12-bit EOL. The
+        // TIFF alignment flag requires the EOL's last bit to end the byte.
+        for (int i = 0; i < 11; i++)
             if (ReadBit() != 0) throw new InvalidDataException("Invalid TIFF Group 3 end-of-line marker.");
-        if (ReadBit() != 1) throw new InvalidDataException("Invalid TIFF Group 3 end-of-line marker.");
+        while (ReadBit() == 0)
+            if (--remainingFillBits < 0) throw new InvalidDataException("Excess TIFF Group 3 fill bits.");
+        if (aligned && bitIndex != 0)
+            throw new InvalidDataException("Unaligned TIFF Group 3 end-of-line marker.");
     }
 
     private int ReadRun(bool black, int remaining)

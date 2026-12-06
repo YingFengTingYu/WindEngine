@@ -10,7 +10,7 @@ internal sealed partial class SvgGlyphPaint
     private static readonly V4 LuminanceCoefficients = new(.2126f, .7152f, .0722f, 0);
     private readonly record struct MaskLayer(Bounds Box, Func<V2, V4, float> Sample, MaskComposite Composite);
 
-    private Node Masked(Node content, XElement element, Dictionary<string, XElement> ids, HashSet<XElement> ancestors,
+    private Node Masked(Node content, XElement element, string color, Dictionary<string, XElement> ids, HashSet<XElement> ancestors,
         ref int work, Space space)
     {
         if (ReadMaskStyle(element) is not { } style) return content;
@@ -22,7 +22,7 @@ internal sealed partial class SvgGlyphPaint
             if (++work > WorkLimit) throw new Unsupported();
             var settings = style.Layers[i];
             if (i == layers.Length - 1) settings = settings with { Composite = MaskComposite.Add };
-            var layer = BuildMaskLayer(settings, style.LegacyReference, content, ids, ancestors, ref work, space);
+            var layer = BuildMaskLayer(settings, style.LegacyReference, color, content, ids, ancestors, ref work, space);
             layers[i] = layer;
             box = layer.Composite switch
             {
@@ -51,15 +51,15 @@ internal sealed partial class SvgGlyphPaint
         }, content.Geometry, content.Stroke);
     }
 
-    private MaskLayer BuildMaskLayer(MaskLayerStyle settings, bool legacyReference, Node content,
+    private MaskLayer BuildMaskLayer(MaskLayerStyle settings, bool legacyReference, string color, Node content,
         Dictionary<string, XElement> ids, HashSet<XElement> ancestors, ref int work, Space space)
     {
-        string reference = settings.Source;
+        string reference = settings.Source.Reference;
         var composite = settings.Composite;
         var empty = new MaskLayer(Bounds.Empty, null, composite);
+        if (settings.Source.IsImage) return BuildImageMaskLayer(settings, color, content, space);
         if (reference == null) return empty;
         if (reference.Length == 0 && !legacyReference) return empty;
-        if (reference.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return BuildImageMaskLayer(settings, content, space);
         if (!reference.StartsWith('#')) throw new Unsupported();
         if (!ids.TryGetValue(Uri.UnescapeDataString(reference[1..]), out var target) || target.Name.LocalName != "mask")
         {

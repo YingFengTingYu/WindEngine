@@ -57,6 +57,7 @@ try
     OpenTypeFixtureTests.SvgClips();
     OpenTypeFixtureTests.SvgMasks();
     OpenTypeFixtureTests.SvgImageMasks();
+    OpenTypeFixtureTests.SvgLinearMaskGradients();
     OpenTypeFixtureTests.SvgStrokes();
     OpenTypeFixtureTests.SvgDashes();
     OpenTypeFixtureTests.SvgRgb();

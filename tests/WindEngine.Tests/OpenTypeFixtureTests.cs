@@ -1333,6 +1333,26 @@ internal static class OpenTypeFixtureTests
                 throw new Exception($"Unusable image mask in glyph {id} must use the outline fallback.");
     }
 
+    public static void SvgLinearMaskGradients()
+    {
+        CheckSvgRaster("SvgLinearMaskGradients", "SvgLinearMaskGradients.ttf", 1, 10);
+
+        using var file = FontFixture.Open("SvgLinearMaskGradients.zip");
+        using var archive = new ZipArchive(file);
+        using var source = archive.GetEntry("SvgLinearMaskGradients.ttf").Open();
+        using var copy = new MemoryStream();
+        source.CopyTo(copy);
+        using var face = new StbFontFace(copy.ToArray());
+        var glyph = face.GetMetrics(11, 64);
+        byte[] pixels = new byte[4 * glyph.Width * glyph.Height];
+        glyph.Paint.Render(glyph, pixels, 0, Color.Black);
+        int center = 4 * (glyph.Width * (glyph.Height / 2) + glyph.Width / 2);
+        if (pixels[center + 3] != 128)
+            throw new Exception("Coincident repeating CSS gradient stops must use the CSS Images average.");
+        if (face.GetMetrics(12, 64) != face.GetMetrics(12, 64, GlyphPresentation.Outline))
+            throw new Exception("A URL containing a gradient expression must preserve the unsupported URL fallback.");
+    }
+
     public static void SvgStrokes() => CheckSvgRaster("SvgStrokes", "SvgStrokes.ttf", 1, 4);
 
     public static void SvgDashes() => CheckSvgRaster("SvgDashes", "SvgDashes.ttf", 1, 4);

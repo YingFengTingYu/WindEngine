@@ -62,13 +62,14 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         var transform = Viewport(document, em, out viewport) * Transform((string)document.Attribute("transform"));
         pathTolerance = em / 8192f;
         var initial = new Style("black", "currentColor", 1, "nonzero");
+        var documentStyle = selected == document ? initial : ReadStyle(document, initial);
         var space = new Space(transform, viewport);
-        var node = Build(selected, selected == document ? initial : ReadStyle(document, initial), ids, ancestors, ref work, space,
+        var node = Build(selected, documentStyle, ids, ancestors, ref work, space,
             rootElement: selected == document);
         if (node != null && selected != document)
         {
             node = Clipped(node, document, ids, ancestors, ref work, space);
-            node = Masked(node, document, ids, ancestors, ref work, space);
+            node = Masked(node, document, documentStyle.Color, ids, ancestors, ref work, space);
             if (Property(document, "opacity") is { } opacity) node = WithOpacity(node, Opacity(opacity));
         }
         if (node != null) root = Transformed(node, transform);
@@ -260,7 +261,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             node = Clipped(node, element, ids, ancestors, ref work, space);
             if (!space.Clip)
             {
-                node = Masked(node, element, ids, ancestors, ref work, space);
+                node = Masked(node, element, style.Color, ids, ancestors, ref work, space);
                 if (Property(element, "opacity") is { } opacity) node = WithOpacity(node, Opacity(opacity));
             }
             return Transformed(node, local);

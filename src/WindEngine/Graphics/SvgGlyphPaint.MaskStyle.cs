@@ -8,7 +8,12 @@ internal sealed partial class SvgGlyphPaint
     private enum MaskComposite { Add, Subtract, Intersect, Exclude }
     private readonly record struct MaskDeclaration(string Value, int Rank);
     private readonly record struct MaskStyle(MaskLayerStyle[] Layers, bool LegacyReference);
-    private readonly record struct MaskLayerStyle(string Source, MaskMode Mode, MaskComposite Composite,
+    private readonly record struct MaskSource(string Reference, MaskGradient? Gradient = null)
+    {
+        internal bool IsNone => Reference == null && Gradient == null;
+        internal bool IsImage => Gradient.HasValue || Reference?.StartsWith("data:", StringComparison.OrdinalIgnoreCase) == true;
+    }
+    private readonly record struct MaskLayerStyle(MaskSource Source, MaskMode Mode, MaskComposite Composite,
         MaskPosition Position, MaskSize Size, MaskRepeat Repeat, MaskGeometry Origin, MaskGeometry Clip);
 
     private static readonly string[] MaskLonghands =
@@ -59,8 +64,8 @@ internal sealed partial class SvgGlyphPaint
             ? [default(MaskLayerStyle)]
             : ParseMaskLayers(shorthand.Value, ParseMaskLayer);
         var sources = images == null ? defaults.Select(layer => layer.Source).ToArray() :
-            InitialMaskValue(images) ? [null] : ParseMaskLayers(images, tokens => ParseMaskSource(SingleMaskToken(tokens)));
-        if (sources is [null]) return null;
+            InitialMaskValue(images) ? [default] : ParseMaskLayers(images, tokens => ParseMaskSource(SingleMaskToken(tokens)));
+        if (sources.Length == 1 && sources[0].IsNone) return null;
 
         T[] Values<T>(string property, Func<MaskLayerStyle, T> fallback, Func<string[], T> parse, bool applies = true)
         {
@@ -73,7 +78,7 @@ internal sealed partial class SvgGlyphPaint
         var modes = Values("mask-mode", layer => layer.Mode, tokens => ParseMaskMode(SingleMaskToken(tokens)));
         var composites = Values("mask-composite", layer => layer.Composite, tokens => ParseMaskComposite(SingleMaskToken(tokens)));
         // Fragment references use the SVG mask element's region and coordinate systems.
-        bool hasImage = sources.Any(source => source?.StartsWith("data:", StringComparison.OrdinalIgnoreCase) == true);
+        bool hasImage = sources.Any(source => source.IsImage);
         var positions = Values("mask-position", layer => layer.Position, tokens => ParseMaskPosition(tokens), hasImage);
         var sizes = Values("mask-size", layer => layer.Size, tokens => ParseMaskSize(tokens), hasImage);
         var repeats = Values("mask-repeat", layer => layer.Repeat, tokens => ParseMaskRepeat(tokens), hasImage);
@@ -87,7 +92,8 @@ internal sealed partial class SvgGlyphPaint
                 origins[i % origins.Length], clips[i % clips.Length]);
 
         // A bare SVG 1.1 presentation reference keeps the existing error handling for bad targets.
-        bool legacy = images == null && shorthand.Rank == 0 && defaults.Length == 1 && MaskTokens(shorthand.Value).Take(2).Count() == 1;
+        bool legacy = images == null && shorthand.Rank == 0 && defaults.Length == 1 &&
+            defaults[0].Source.Reference != null && MaskTokens(shorthand.Value).Take(2).Count() == 1;
         return new(layers, legacy);
     }
 
@@ -114,7 +120,7 @@ internal sealed partial class SvgGlyphPaint
 
     private static MaskLayerStyle ParseMaskLayer(string[] tokens)
     {
-        string source = null;
+        MaskSource source = default;
         bool hasSource = false;
         MaskMode? mode = null;
         MaskComposite? composite = null;
@@ -126,7 +132,7 @@ internal sealed partial class SvgGlyphPaint
         for (int i = 0; i < tokens.Length;)
         {
             string token = tokens[i++];
-            if (token == "none" || token.StartsWith("url(", StringComparison.OrdinalIgnoreCase))
+            if (token == "none" || token.Contains('('))
             {
                 if (hasSource) throw new Unsupported();
                 source = ParseMaskSource(token);
@@ -175,12 +181,12 @@ internal sealed partial class SvgGlyphPaint
             origin ?? default, noClip ? MaskGeometry.NoClip : clip ?? origin ?? default);
     }
 
-    private static string ParseMaskSource(string token)
+    private static MaskSource ParseMaskSource(string token)
     {
-        if (token == "none") return null;
-        if (!token.StartsWith("url(", StringComparison.OrdinalIgnoreCase)) throw new Unsupported();
+        if (token == "none") return default;
+        if (!token.StartsWith("url(", StringComparison.OrdinalIgnoreCase)) return new(null, ParseMaskGradient(token));
         var url = token[4..^1].Trim();
-        return url.Length > 0 && url[0] is '\'' or '"' ? url[1..^1] : url;
+        return new(url.Length > 0 && url[0] is '\'' or '"' ? url[1..^1] : url);
     }
 
     private static IEnumerable<string> MaskTokens(string value)
@@ -208,7 +214,21 @@ internal sealed partial class SvgGlyphPaint
             else
             {
                 if (value[start] is not (',' or '/'))
-                    while (at < value.Length && !char.IsWhiteSpace(value[at]) && value[at] is not (',' or '/')) at++;
+                {
+                    while (at < value.Length && !char.IsWhiteSpace(value[at]) && value[at] is not (',' or '/' or '(')) at++;
+                    if (at < value.Length && value[at] == '(')
+                    {
+                        int depth = 1;
+                        while (++at < value.Length && depth > 0)
+                        {
+                            if (value[at] == '(') depth++;
+                            else if (value[at] == ')') depth--;
+                        }
+                        if (depth != 0) throw new Unsupported();
+                        yield return value[start..at];
+                        continue;
+                    }
+                }
                 yield return value[start..at].ToLowerInvariant();
             }
         }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using V2 = System.Numerics.Vector2;
+using V4 = System.Numerics.Vector4;
 
 namespace WindEngine;
 
@@ -19,29 +20,34 @@ internal sealed partial class SvgGlyphPaint
     private readonly record struct MaskRepeat(MaskTiling X, MaskTiling Y);
     private readonly record struct MaskSize(MaskLength? Width, MaskLength? Height, MaskFit Fit = MaskFit.Explicit)
     {
-        internal V2 Resolve(V2 natural, V2 area, MaskRepeat repeat)
+        internal V2 Resolve(V2? natural, V2 area, MaskRepeat repeat)
         {
-            var scale = area / natural;
             float? width = Width?.Resolve(area.X), height = Height?.Resolve(area.Y);
-            var size = Fit switch
+            V2 size;
+            if (natural is { } pixels)
             {
-                MaskFit.Contain => natural * Math.Min(scale.X, scale.Y),
-                MaskFit.Cover => natural * Math.Max(scale.X, scale.Y),
-                _ => new V2(width ?? (height ?? natural.Y) * natural.X / natural.Y,
-                    height ?? (width ?? natural.X) * natural.Y / natural.X)
-            };
+                var scale = area / pixels;
+                size = Fit switch
+                {
+                    MaskFit.Contain => pixels * Math.Min(scale.X, scale.Y),
+                    MaskFit.Cover => pixels * Math.Max(scale.X, scale.Y),
+                    _ => new(width ?? (height ?? pixels.Y) * pixels.X / pixels.Y,
+                        height ?? (width ?? pixels.X) * pixels.Y / pixels.X)
+                };
+            }
+            else size = Fit == MaskFit.Explicit ? new(width ?? area.X, height ?? area.Y) : area;
             if (size.X <= 0 || size.Y <= 0) return default;
             if (repeat.X == MaskTiling.Round)
             {
                 size.X = RoundMaskTile(size.X, area.X);
-                if (repeat.Y != MaskTiling.Round && Fit == MaskFit.Explicit && Height == null)
-                    size.Y = size.X * natural.Y / natural.X;
+                if (natural is { } image && repeat.Y != MaskTiling.Round && Fit == MaskFit.Explicit && Height == null)
+                    size.Y = size.X * image.Y / image.X;
             }
             if (repeat.Y == MaskTiling.Round)
             {
                 size.Y = RoundMaskTile(size.Y, area.Y);
-                if (repeat.X != MaskTiling.Round && Fit == MaskFit.Explicit && Width == null)
-                    size.X = size.Y * natural.X / natural.Y;
+                if (natural is { } image && repeat.X != MaskTiling.Round && Fit == MaskFit.Explicit && Width == null)
+                    size.X = size.Y * image.X / image.Y;
             }
             return size;
         }
@@ -72,22 +78,13 @@ internal sealed partial class SvgGlyphPaint
         }
     }
 
-    private MaskLayer BuildImageMaskLayer(MaskLayerStyle style, Node content, Space space)
+    private MaskLayer BuildImageMaskLayer(MaskLayerStyle style, string color, Node content, Space space)
     {
         var empty = new MaskLayer(Bounds.Empty, null, style.Composite);
-        Raster raster;
-        try
-        {
-            raster = EmbeddedRaster(style.Source.Trim());
-            if (raster.Pixels.Value.Length != 4 * raster.Bitmap.Width * raster.Bitmap.Height) throw new Unsupported();
-        }
-        catch (Exception error) when (FontBitmapStrikes.InvalidImage(error))
-        {
-            throw new Unsupported();
-        }
+        var raster = style.Source.Gradient.HasValue ? null : RasterMaskImage(style.Source.Reference);
         var area = MaskReferenceBox(style.Origin, content, space, positioning: true);
         var extent = area.Max - area.Min;
-        var natural = new V2(raster.Bitmap.Width, raster.Bitmap.Height);
+        V2? natural = raster == null ? null : new V2(raster.Bitmap.Width, raster.Bitmap.Height);
         var size = style.Size.Resolve(natural, extent, style.Repeat);
         if (!float.IsFinite(extent.X) || !float.IsFinite(extent.Y) ||
             !float.IsFinite(size.X) || !float.IsFinite(size.Y) || size.X <= 0 || size.Y <= 0) return empty;
@@ -101,13 +98,30 @@ internal sealed partial class SvgGlyphPaint
             new(x.Period == 0 ? x.Start + x.Size : clip.Max.X, y.Period == 0 ? y.Start + y.Size : clip.Max.Y)));
         if (!box.HasArea) return empty;
 
-        return new(box, (p, _) =>
+        Func<V2, V4, V4> image = style.Source.Gradient is { } gradient
+            ? BuildMaskGradient(gradient, size, color)
+            : (p, _) => raster.Sample(p / size * natural.Value, nearest: false);
+        return new(box, (p, foreground) =>
         {
             var point = new V2(x.Coordinate(p.X), y.Coordinate(p.Y));
             if (!(point.X >= 0 && point.Y >= 0 && point.X < x.Size && point.Y < y.Size)) return 0;
-            var sample = raster.Sample(point / size * natural, nearest: false);
+            var sample = image(point, foreground);
             return style.Mode == MaskMode.Luminance ? MaskLuminance(sample, linear: false) : sample.W;
         }, style.Composite);
+    }
+
+    private Raster RasterMaskImage(string reference)
+    {
+        try
+        {
+            var raster = EmbeddedRaster(reference.Trim());
+            if (raster.Pixels.Value.Length != 4 * raster.Bitmap.Width * raster.Bitmap.Height) throw new Unsupported();
+            return raster;
+        }
+        catch (Exception error) when (FontBitmapStrikes.InvalidImage(error))
+        {
+            throw new Unsupported();
+        }
     }
 
     private static Bounds MaskReferenceBox(MaskGeometry geometry, Node content, Space space, bool positioning) => geometry switch

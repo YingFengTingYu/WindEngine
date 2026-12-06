@@ -99,7 +99,8 @@ namespace Conformance
                     {
                         null => "passed",
                         _ when vm.Contains(": unavailable framework call '", StringComparison.Ordinal) => "profile-denied",
-                        _ when vm.Contains("ManagedIL.VmLimitException:", StringComparison.Ordinal) ||
+                        _ when vm.Contains("ManagedILInterpreter.VmLimitException:", StringComparison.Ordinal) ||
+                            vm.Contains("ManagedIL.VmLimitException:", StringComparison.Ordinal) ||
                             vm.Contains("WindEngine.Mod.DotNet.VmLimitException:", StringComparison.Ordinal) => "execution-limit",
                         _ => "vm-failed"
                     };

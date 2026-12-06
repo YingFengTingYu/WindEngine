@@ -6,13 +6,6 @@
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Mod.Build'">
         <None Include="$(WindEngineRoot)licenses/components/Mono.Cecil/LICENSE.txt" Pack="true" PackagePath="licenses/Mono.Cecil/" Link="licenses/Mono.Cecil/LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
-    <ItemGroup Condition="'$(MSBuildProjectName)' == 'ManagedIL'">
-        <None Include="$(WindEngineRoot)licenses/components/DotNetRuntime/LICENSE.TXT" Pack="true" PackagePath="licenses/DotNetRuntime/" Link="licenses/DotNetRuntime/LICENSE.TXT" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)licenses/components/DotNetRuntime/THIRD-PARTY-NOTICES.TXT" Pack="true" PackagePath="licenses/DotNetRuntime/" Link="licenses/DotNetRuntime/THIRD-PARTY-NOTICES.TXT" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)licenses/components/Mono.Cecil/LICENSE.txt" Pack="true" PackagePath="licenses/Mono.Cecil/" Link="licenses/Mono.Cecil/LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)licenses/components/System.Formats.Nrbf/LICENSE.txt" Pack="true" PackagePath="licenses/System.Formats.Nrbf/" Link="licenses/System.Formats.Nrbf/LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)licenses/components/System.Formats.Nrbf/THIRD-PARTY-NOTICES.TXT" Pack="true" PackagePath="licenses/System.Formats.Nrbf/" Link="licenses/System.Formats.Nrbf/THIRD-PARTY-NOTICES.TXT" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-    </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Mod.Lua'">
         <None Include="$(WindEngineRoot)licenses/components/LuaCSharp/LICENSE" Pack="true" PackagePath="licenses/LuaCSharp/" Link="licenses/LuaCSharp/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/LuaCSharp/Cysharp-LICENSE.txt" Pack="true" PackagePath="licenses/LuaCSharp/" Link="licenses/LuaCSharp/Cysharp-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />

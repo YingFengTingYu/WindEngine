@@ -1,30 +1,6 @@
 {
     "schemaVersion": 1,
     "components": {
-        "DotNetRuntime": [
-            {
-                "file": "licenses/components/DotNetRuntime/LICENSE.TXT",
-                "sha256": "d7a68596ab69b06f51ca278a6545148e4269a9381c26d597c13df5d88e08cf5b",
-                "source": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.win-x64/10.0.15/microsoft.netcore.app.runtime.win-x64.10.0.15.nupkg"
-            },
-            {
-                "file": "licenses/components/DotNetRuntime/THIRD-PARTY-NOTICES.TXT",
-                "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21",
-                "source": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.win-x64/10.0.15/microsoft.netcore.app.runtime.win-x64.10.0.15.nupkg"
-            }
-        ],
-        "System.Formats.Nrbf": [
-            {
-                "file": "licenses/components/System.Formats.Nrbf/LICENSE.txt",
-                "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310",
-                "source": "https://raw.githubusercontent.com/dotnet/dotnet/8e0f8ed2312954727f8919d7d1c2f78b483b4ee7/src/runtime/LICENSE.TXT"
-            },
-            {
-                "file": "licenses/components/System.Formats.Nrbf/THIRD-PARTY-NOTICES.TXT",
-                "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21",
-                "source": "https://api.nuget.org/v3-flatcontainer/system.formats.nrbf/10.0.15/system.formats.nrbf.10.0.15.nupkg"
-            }
-        ],
         "Mono.Cecil": [
             {
                 "file": "licenses/components/Mono.Cecil/LICENSE.txt",
@@ -531,13 +507,6 @@
         "WindEngine.Mod.Build": {
             "components": [
                 "Mono.Cecil"
-            ]
-        },
-        "ManagedIL": {
-            "components": [
-                "DotNetRuntime",
-                "Mono.Cecil",
-                "System.Formats.Nrbf"
             ]
         },
         "WindEngine.Mod.Lua": {

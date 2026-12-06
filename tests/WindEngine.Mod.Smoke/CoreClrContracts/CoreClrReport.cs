@@ -16,6 +16,8 @@ internal static class CoreClrReport
     private static Observation NormalizeVmNames(Observation row)
     {
         static string? Normalize(string? text) => text?
+            .Replace("ManagedILInterpreter.VmLimitException:", "ManagedIL.VmLimitException:", StringComparison.Ordinal)
+            .Replace("ManagedILInterpreter.VmFaultException:", "ManagedIL.VmFaultException:", StringComparison.Ordinal)
             .Replace("WindEngine.Mod.DotNet.VmLimitException:", "ManagedIL.VmLimitException:", StringComparison.Ordinal)
             .Replace("WindEngine.Mod.DotNet.VmFaultException:", "ManagedIL.VmFaultException:", StringComparison.Ordinal);
         return row with { Vm = Normalize(row.Vm), DefaultVm = Normalize(row.DefaultVm) };

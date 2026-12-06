@@ -7,7 +7,7 @@ if (!$Version) {
 }
 $manifest = Get-Content (Join-Path $repoRoot 'licenses/packages.json') -Raw | ConvertFrom-Json -AsHashtable
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$packages = @(Get-ChildItem (Join-Path $repoRoot "artifacts/packages/*.$Version.nupkg"))
+$packages = @(Get-ChildItem (Join-Path $repoRoot "artifacts/packages/*.$Version.nupkg") -Exclude "ManagedILInterpreter.$Version.nupkg")
 if ($packages.Count -eq 0) {
     throw "No local packages for $Version."
 }

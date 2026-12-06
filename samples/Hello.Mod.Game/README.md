@@ -10,12 +10,12 @@
 dotnet run --project samples/Hello.Mod.Game/Hello.Mod.Game.csproj -c Release
 ```
 
-如果本地还没有这些包，可用下列命令按同一个版本打包核心、织入工具和三个后端，再运行示例。
+首次运行时，先生成解释器包。模组 SDK、织入工具和三个后端使用同一个 `$modVersion`。
 
 ```powershell
 $modVersion = '0.0.0-local.game.1'
+./build/pack-managed-il-interpreter.ps1
 $projects = @(
-    'src/managed/ManagedIL/ManagedIL.csproj'
     'src/mod/WindEngine.Mod/WindEngine.Mod.csproj'
     'src/mod/WindEngine.Mod.Lua/WindEngine.Mod.Lua.csproj'
     'src/mod/WindEngine.Mod.JavaScript/WindEngine.Mod.JavaScript.csproj'

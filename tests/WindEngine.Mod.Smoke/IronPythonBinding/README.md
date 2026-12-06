@@ -20,7 +20,7 @@
 ./tests/WindEngine.Mod.Smoke/IronPythonBinding/verify.ps1 -CheckDesktopWithoutDynamicCode
 ```
 
-附带原版 Windows x64 .NET 8.0.34 `System.Linq.Expressions.dll` 时，可执行原版 DLR 的两个宿主作用域用例。原库按自己的规则绑定和解释表达式树。需要把委托参数提供给 `object[]` 处理器时，Wind 会按该库的 SHA-256 和私有工厂签名识别入口，在解释器中完成装箱、调用和写回。该适配也核对了 Windows x64 .NET 10.0.15 的原版库，可用 `-ThunkOnly` 单独回放。[适配实现](../../../src/managed/ManagedIL/BclDelegateThunks.cs)
+附带原版 Windows x64 .NET 8.0.34 `System.Linq.Expressions.dll` 时，可执行原版 DLR 的两个宿主作用域用例。原库按自己的规则绑定和解释表达式树。需要把委托参数提供给 `object[]` 处理器时，Wind 会按该库的 SHA-256 和私有工厂签名识别入口，在解释器中完成装箱、调用和写回。该适配也核对了 Windows x64 .NET 10.0.15 的原版库，可用 `-ThunkOnly` 单独回放。[适配实现](https://github.com/YingFengTingYu/ManagedILInterpreter/blob/5181aeb2b0c90f7dfcec426797517d5169371d6b/src/ManagedILInterpreter/BclDelegateThunks.cs)
 
 ```powershell
 ./tests/WindEngine.Mod.Smoke/IronPythonBinding/verify.ps1 `

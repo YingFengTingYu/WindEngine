@@ -541,6 +541,59 @@ internal static class UiEditingTests
         finally { g.PrepareForReuse(); }
     }
 
+    internal static void ReflowWhenSharedFontChanges()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var emphasis = app.Fonts.Create(20);
+        using var image = (MemoryImage)driver.CreateImage(256, 240);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var panel = new UiStackPanelNode { RootServices = app.UI.Services, Orientation = UiOrientation.Vertical, Layout = UiLayoutSpec.Fill() };
+        var label = panel.Add(new UiLabelNode { Font = font, Text = "A甲", Layout = new() });
+        var vertical = panel.Add(new UiLabelNode { Font = font, Text = "甲乙", Layout = new(), VerticalColumns = VerticalColumnOrder.RightToLeft });
+        var button = panel.Add(new UiButtonNode { Font = font, Text = "A甲", Layout = new(), Enabled = false });
+        var markdown = panel.Add(new UiMarkdownNode { Style = new() { Font = font, StrongFont = emphasis }, Markdown = "**甲乙**" });
+        var field = panel.Add(new UiTextInputNode { Font = font, Text = "A甲", Layout = new(), Padding = UiThickness.Zero });
+        var root = new UiRoot(panel) { AutoUpdateViewportFromScreen = false };
+        root.UpdateViewport(image.Width, image.Height);
+        root.InputRouter.SetFocus(field);
+        field.SetCursorIndex(2);
+        var originalCaret = keyboard.State.CaretRectangle;
+        float originalButtonWidth = button.Bounds.Width;
+        var graphics = image.GetGraphics(app.Render);
+
+        try
+        {
+            font.ScaleX = 1.5f;
+            font.ScaleY = 1.5f;
+            root.Draw(graphics);
+            var horizontal = font.LayoutText(label.Text);
+            var column = font.LayoutVerticalText(vertical.Text);
+            Check(label.Bounds.Width == horizontal.Width && label.Bounds.Height == horizontal.Height &&
+                vertical.Bounds.Width == column.Width && vertical.Bounds.Height == column.Height && button.Bounds.Width > originalButtonWidth,
+                "Drawing a root remeasures horizontal, vertical and disabled controls that share a changed font.");
+            Check(keyboard.State.CaretRectangle == field.GetTextInputState().CaretRectangle &&
+                keyboard.State.CaretRectangle.X > originalCaret.X && keyboard.State.CaretRectangle.Y > originalCaret.Y,
+                "The same reflow publishes the arranged input and caret geometry to the native session.");
+
+            float markdownHeight = markdown.Bounds.Height;
+            var previousCaret = keyboard.State.CaretRectangle;
+            emphasis.ScaleY = 2.5f;
+            root.Update();
+            Check(markdown.Bounds.Height > markdownHeight && keyboard.State.CaretRectangle.Y > previousCaret.Y &&
+                keyboard.State.CaretRectangle == field.GetTextInputState().CaretRectangle,
+                "Changing a Markdown style font reflows the document and the controls arranged below it.");
+        }
+        finally
+        {
+            root.InputRouter.SetFocus(null);
+            graphics.PrepareForReuse();
+        }
+    }
+
     internal static void HitClampedBreakMarker()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

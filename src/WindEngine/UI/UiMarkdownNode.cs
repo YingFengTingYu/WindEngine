@@ -125,6 +125,15 @@ public sealed partial class UiMarkdownNode : UiNode
             if (run.Link >= 0) links[run.Link].AddFragment(run.VisibleBounds);
     }
 
+    protected internal override void CollectLayoutFonts(Action<Font> collect)
+    {
+        collect(style.Font);
+        collect(style.HeadingFont);
+        collect(style.StrongFont);
+        collect(style.EmphasisFont);
+        collect(style.CodeFont);
+    }
+
     protected override UiSize MeasureSelf(UiSize availableSize)
     {
         float width = Layout.Width ?? Math.Max(0, availableSize.Width - Layout.Margin.Horizontal);

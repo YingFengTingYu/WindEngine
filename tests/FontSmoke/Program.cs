@@ -103,6 +103,7 @@ try
     FontRenderingContractTests.MatrixTextColor();
     FontRenderingContractTests.ColoredTextLiterals();
     UiEditingTests.Multiline();
+    UiEditingTests.ReflowWhenSharedFontChanges();
     UiEditingTests.WrapMultilinePlaceholder();
     UiEditingTests.NavigateAfterReflow();
     UiEditingTests.NavigateAtVerticalLimits();

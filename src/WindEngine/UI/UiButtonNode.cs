@@ -326,6 +326,8 @@ namespace WindEngine.UI
             this.pressedPointerId = int.MinValue;
             base.OnHiddenFromTree();
         }
+        protected internal override void CollectLayoutFonts(Action<Font> collect) => collect(Font);
+
         protected override UiSize MeasureSelf(UiSize availableSize)
         {
             UiSize naturalSize = GetNaturalSize();

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace WindEngine.UI
 {
@@ -15,6 +16,8 @@ namespace WindEngine.UI
         private static readonly Func<bool> defaultIsVisible = () => true;
         private static readonly Func<bool> defaultIsDisabled = () => false;
         private static readonly Func<bool> defaultIsMouseVisible = () => true;
+        private readonly Dictionary<Font, int> layoutFontVersions = new(ReferenceEqualityComparer.Instance);
+        private readonly Action<Font> trackLayoutFont;
         private Func<FPoint> getAbsPos = defaultGetAbsPos;
         private Func<bool> isVisible = defaultIsVisible;
         private Func<bool> isDisabled = defaultIsDisabled;
@@ -32,6 +35,7 @@ namespace WindEngine.UI
         {
             RootNode = rootNode ?? throw new ArgumentNullException(nameof(rootNode));
             InputRouter = new UiInputRouter(rootNode);
+            this.trackLayoutFont = TrackLayoutFont;
         }
 
         public event Action Updating;
@@ -488,16 +492,48 @@ namespace WindEngine.UI
                 RootNode.InvalidateArrange();
             }
 
-            if (RootNode.IsMeasureDirty)
+            if (RootNode.IsMeasureDirty || LayoutFontsChanged())
             {
                 RootNode.Measure(this.viewport.Size);
                 RootNode.Arrange(this.viewport.ScreenBounds);
+                this.layoutFontVersions.Clear();
+                CollectLayoutFonts(RootNode);
                 return;
             }
 
             if (RootNode.IsArrangeDirty)
             {
                 RootNode.Arrange(this.viewport.ScreenBounds);
+            }
+        }
+
+        private bool LayoutFontsChanged()
+        {
+            foreach (var (font, version) in this.layoutFontVersions)
+            {
+                if (font.MetricsVersion != version)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void CollectLayoutFonts(UiNode node)
+        {
+            node.CollectLayoutFonts(this.trackLayoutFont);
+            foreach (UiNode child in node.Children)
+            {
+                CollectLayoutFonts(child);
+            }
+        }
+
+        private void TrackLayoutFont(Font font)
+        {
+            if (font != null && !this.layoutFontVersions.ContainsKey(font))
+            {
+                this.layoutFontVersions.Add(font, font.MetricsVersion);
             }
         }
     }

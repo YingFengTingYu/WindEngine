@@ -636,6 +636,8 @@ namespace WindEngine.UI
             return base.OnCommand(inputRouter, command);
         }
 
+        protected internal override void CollectLayoutFonts(Action<Font> collect) => collect(Font);
+
         protected override UiSize MeasureSelf(UiSize availableSize)
         {
             UiSize naturalSize = GetNaturalSize();

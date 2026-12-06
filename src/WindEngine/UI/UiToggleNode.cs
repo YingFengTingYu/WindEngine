@@ -329,6 +329,8 @@ namespace WindEngine.UI
             return true;
         }
 
+        protected internal override void CollectLayoutFonts(Action<Font> collect) => collect(Font);
+
         protected override UiSize MeasureSelf(UiSize availableSize)
         {
             UiSize naturalSize = GetNaturalSize();

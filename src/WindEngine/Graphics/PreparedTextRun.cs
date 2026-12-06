@@ -74,6 +74,17 @@ internal class PreparedTextRun(Font font, string text, bool? rightToLeft, float 
 // Used by single-line widgets whose content is measured, painted and queried on different frames.
 internal sealed class TextRunCache
 {
+    private sealed class BlockRun(Font font, string text, TextLayout layout, TextHitMap map)
+        : PreparedTextRun(font, text, null, layout.Width, map)
+    {
+        internal override void Draw(Graphics g, float x, float baseline, Color color, float scaleX = 1, float scaleY = 1)
+        {
+            foreach (var line in layout.Lines)
+                foreach (var part in line.Fragments)
+                    part.Prepared?.Draw(g, x + part.X * scaleX, baseline + line.Top * scaleY, color, scaleX, scaleY);
+        }
+    }
+
     private PreparedTextRun run;
     private int revision;
 
@@ -81,7 +92,16 @@ internal sealed class TextRunCache
     {
         if (run == null || run.Font != font || run.Text != text || revision != font.MetricsVersion)
         {
-            run = font.PrepareRun(text, null, 0);
+            var layout = font.LayoutText(text, wrap: false);
+            var lines = layout.Lines;
+            if (lines.Count == 1 && lines[0].Fragments.Count == 1 && lines[0].Fragments[0].Prepared is { } only)
+                run = only;
+            else
+            {
+                var map = lines.Count == 1 ? lines[0].HitMap : new TextHitMap(lines.SelectMany(line =>
+                    line.HitMap.Cells.Select(cell => cell with { Start = line.Start + cell.Start, End = line.Start + cell.End })));
+                run = new BlockRun(font, text, layout, map);
+            }
             revision = font.MetricsVersion;
         }
         return run;

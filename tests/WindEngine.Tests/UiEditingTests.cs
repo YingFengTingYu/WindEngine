@@ -149,6 +149,15 @@ internal static class UiEditingTests
         single.Arrange(new(0, 0, 80, 40));
         var singleRoot = new UiRoot(single);
         singleRoot.InputRouter.SetFocus(single);
+        single.Text = "1\u200FA";
+        single.SetCursorIndex(0);
+        var rtlLine = font.LayoutText(single.Text).Lines.Single();
+        Check(single.GetTextInputState().CaretRectangle.X == 4 + (int)rtlLine.HitMap.CaretX(0),
+            "Single-line editing retains the paragraph's resolved direction at a hidden mark.");
+        UiPoint leftEdge = new(4, 12);
+        single.OnPointerEvent(singleRoot.InputRouter, new(UiPointerKind.Mouse, 0, leftEdge, leftEdge, UiPointerButton.Primary, UiPointerPhase.Down, 0, true));
+        Check(single.Caret == rtlLine.HitMap.HitTestCaret(0), "Single-line hits use the displayed paragraph map.");
+        single.Text = new string('甲', 12);
         single.SetCursorIndex(single.Text.Length);
         Check(keyboard.State.CaretRectangle.X == 75, "Before painting, the native caret fits inside the padded right edge.");
         single.Arrange(new(0, 0, 60, 40));

@@ -177,7 +177,7 @@ internal sealed partial class StbFontRun
             bool constrainedVowel = !ReferenceEquals(rendering, original);
             int scriptScalar = !constrainedVowel ? Font.DecodeRune(cluster, out _).Value : scalar;
             string script = UnicodeTextData.OpenTypeScript(scriptScalar) ??
-                GujaratiPlaceholderScript(scriptScalar, scalars.AsSpan(firstScalar, scalarIndex - firstScalar)) ?? inherited ??
+                IndicPlaceholderScript(scriptScalar, scalars.AsSpan(firstScalar, scalarIndex - firstScalar)) ?? inherited ??
                 scalars.Select(UnicodeTextData.OpenTypeScript).FirstOrDefault(s => s != null) ?? "DFLT";
             inherited = script;
             if (script == "hang" && cluster.Length > 1 && UnicodeTextData.Grapheme(cluster[0]) == GraphemeClass.LV &&
@@ -256,9 +256,14 @@ internal sealed partial class StbFontRun
             Dictionary<int, (int Start, int End)> reordered = null;
             if (script == "sinh") reordered = ShapeSinhala(glyphs, face, Language, horizontalRtl, ranges);
             else if (script is "gur2" or "gur3" or "ory2" or "ory3") reordered = ShapeIndicSyllables(glyphs, face, script, Language, horizontalRtl, ranges);
-            else if (script is "gjr2" or "gjr3") reordered = ShapeGujarati(glyphs, face, script, Language, horizontalRtl, ranges);
             else if (script is "knd2" or "knd3") reordered = ShapeKannada(glyphs, face, script, Language, horizontalRtl, ranges);
             else if (script is "tel2" or "tel3") reordered = ShapeTelugu(glyphs, face, script, Language, horizontalRtl, ranges);
+            else if (script is "gjr2" or "gjr3") reordered = ShapeGujaratiOrMalayalam(glyphs, face, script, Language, horizontalRtl, ranges, GujaratiRules);
+            else if (script is "mlm2" or "mlm3")
+            {
+                ExpandMalayalamVowels(glyphs, face);
+                reordered = ShapeGujaratiOrMalayalam(glyphs, face, script, Language, horizontalRtl, ranges, MalayalamRules);
+            }
             else if (script is "bng2" or "mym2" or "thai" or "tml2" or "khmr") reordered = ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl, ranges);
             else ApplySubstitution(glyphs, tables, script, Language, horizontalRtl, ranges);
             if (vertical)
@@ -452,7 +457,7 @@ internal sealed partial class StbFontRun
 
     private static readonly string[] CommonFeatures = ["rlig", "rclt", "calt", "liga", "clig"];
     private static bool ShapesBoundaryNeutral(int scalar, string script) =>
-        scalar is 0x180e or 0x200c or 0x200d or >= 0xe0020 and <= 0xe007f || scalar == 0x2060 && script == "gjr2";
+        scalar is 0x180e or 0x200c or 0x200d or >= 0xe0020 and <= 0xe007f || scalar == 0x2060 && script is "gjr2" or "mlm2";
     private static bool IsMongolianSelector(int scalar) => scalar is >= 0x180b and <= 0x180d or 0x180f;
     private static readonly string[] IndicFeatures = ["nukt", "akhn", "rphf", "rkrf", "pref", "blwf", "half", "abvf", "pstf", "vatu", "cjct"];
     private static readonly string[] IndicForms = ["pres", "abvs", "blws", "psts", "haln"];
@@ -478,7 +483,7 @@ internal sealed partial class StbFontRun
                 "mym2" => MyanmarFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "khmr" => KhmerBasic.Contains(tag) || KhmerPresentation.Contains(tag),
                 "sinh" => tag is "rphf" or "pref" || SinhalaInitial.Contains(tag) || SinhalaBasic.Contains(tag) || SinhalaJoining.Contains(tag) || IndicForms.Contains(tag),
-                "gjr2" or "gjr3" => GujaratiBasic.Contains(tag) || IndicForms.Contains(tag),
+                "gjr2" or "gjr3" or "mlm2" or "mlm3" => IndicSyllableBasic.Contains(tag) || IndicForms.Contains(tag),
                 _ => false
             };
             if (!scheduled) shaper.Apply(tag);

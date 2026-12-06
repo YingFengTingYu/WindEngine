@@ -32,6 +32,8 @@ try
     OpenTypeFixtureTests.SyriacForms();
     OpenTypeFixtureTests.GujaratiUpstream();
     OpenTypeFixtureTests.GujaratiSyllables();
+    OpenTypeFixtureTests.MalayalamUpstream();
+    OpenTypeFixtureTests.MalayalamSyllables();
     OpenTypeFixtureTests.TamilSyllables();
     OpenTypeFixtureTests.TeluguSyllables();
     OpenTypeFixtureTests.KhmerSyllables();

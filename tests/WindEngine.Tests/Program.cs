@@ -34,6 +34,8 @@ Run("Mongolian variation selectors and joining match upstream glyphs and positio
 Run("Syriac Alaph selects its medial and final forms across marks and joiners", OpenTypeFixtureTests.SyriacForms);
 Run("Gujarati Indic and USE shaping match upstream glyphs and editing geometry", OpenTypeFixtureTests.GujaratiUpstream);
 Run("Noto Sans Gujarati conjuncts, joiners, and vowel marks match independent glyphs and positions", OpenTypeFixtureTests.GujaratiSyllables);
+Run("Malayalam dot reph, pre-base forms and legacy conjuncts match upstream glyphs and editing geometry", OpenTypeFixtureTests.MalayalamUpstream);
+Run("Noto Sans Malayalam words, chillus and split vowels match independent glyphs and positions", OpenTypeFixtureTests.MalayalamSyllables);
 Run("Tamil syllables reorder split vowels and their attached Grantha marks", OpenTypeFixtureTests.TamilSyllables);
 Run("Telugu syllables, subscript forms and editing geometry match upstream glyphs and positions", OpenTypeFixtureTests.TeluguSyllables);
 Run("Khmer syllables, subscripts and split vowels match upstream glyphs and positions", OpenTypeFixtureTests.KhmerSyllables);

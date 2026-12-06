@@ -14,10 +14,10 @@ internal static class FontReadback
         const int width = 240, height = 128;
         using var target = driver.CreateRenderTarget(width, height);
         var canvas = context.CreateGraphics(target);
-        int[] Render(Action paint)
+        int[] Render(Action paint, Color? background = null)
         {
             driver.BeginFrame((int)DrawMode.Normal, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
-            canvas.Clear(Color.Black);
+            canvas.Clear(background ?? Color.Black);
             canvas.SetFont(font);
             canvas.SetColor(Color.White);
             paint();
@@ -72,8 +72,10 @@ internal static class FontReadback
                 throw new Exception($"GPU variable-color TTC readback differs at weight {weight}.");
             prior = fromCollection;
         }
+        EmbeddedBitmapReadback.Run(resources, fonts, canvas, width, driver.RenderDevice.RenderEffectBackend,
+            (paint, background) => Render(paint, background));
         canvas.PrepareForReuse();
-        Console.WriteLine($"PASS font readback on {driver.RenderDevice.RenderEffectBackend}: retained, bidi, Hangul, vertical, emoji, SVG and variable-color TTC.");
+        Console.WriteLine($"PASS font readback on {driver.RenderDevice.RenderEffectBackend}: retained, bidi, Hangul, vertical, emoji, SVG, variable-color TTC, EBDT/EBLC and EBSC.");
     }
 
     private static bool Ink(int pixel) => (pixel & 0x00ffffff) != 0;

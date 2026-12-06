@@ -186,6 +186,14 @@ internal static class EmbeddedBitmapTests
 
         fontTables[ebsc] = new(scales);
         byte[] bytes = FontVariations.PackTables(fontTables, 0x00010000);
+        // The GPU probe embeds the generated font as a raw TTF resource.
+        using (var fixture = FontFixture.Open("EmbeddedBitmapScalingFixture.ttf"))
+        {
+            var readbackFont = new byte[fixture.Length];
+            fixture.ReadExactly(readbackFont);
+            if (!bytes.AsSpan().SequenceEqual(readbackFont))
+                throw new Exception("The embedded GPU scaling fixture differs from the generated EBSC test font.");
+        }
         fontTables.Remove(OpenTypeTables.Tag("glyf"));
         fontTables.Remove(OpenTypeTables.Tag("loca"));
         byte[] bitmapOnly = FontVariations.PackTables(fontTables, 0x00010000);

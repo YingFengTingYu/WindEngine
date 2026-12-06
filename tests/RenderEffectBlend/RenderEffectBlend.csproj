@@ -27,6 +27,7 @@
     <ItemGroup>
         <EmbeddedResource Include="TwoTargets.windfx" LogicalName="TwoTargets.windfx" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/variation.catalog;../WindEngine.Tests/Fixtures/text/*.bundle" LogicalName="fixture.%(Filename)%(Extension)" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/EmbeddedBitmapFixture.ttf;../WindEngine.Tests/Fixtures/text/EmbeddedBitmapScalingFixture.ttf" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../../src/animations/WindEngine.Spine/compiled/*" LogicalName="%(Filename)%(Extension)" />
     </ItemGroup>
 </Project>

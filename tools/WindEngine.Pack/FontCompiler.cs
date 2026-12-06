@@ -19,7 +19,7 @@ namespace WindEngine.Build
 
             var tables = new OpenTypeTables(bytes, StbFontFace.ValidateFont(bytes, faceIndex));
             var layout = new Dictionary<uint, FontTable>();
-            foreach (string tag in new[] { "head", "hhea", "hmtx", "cmap", "maxp", "GDEF", "GPOS", "GSUB", "kern" })
+            foreach (string tag in new[] { "head", "hhea", "hmtx", "vhea", "vmtx", "VORG", "cmap", "maxp", "GDEF", "GPOS", "GSUB", "kern" })
                 if (!tables[tag].Empty) layout.Add(OpenTypeTables.Tag(tag), tables[tag]);
             if (!tables["CBDT"].Empty && !tables["CBLC"].Empty)
             {
@@ -41,7 +41,8 @@ namespace WindEngine.Build
             using var compressor = new ZstdSharp.Compressor();
             var properties = new Dictionary<string, string>(input.Properties)
             {
-                ["layout_metrics"] = Convert.ToBase64String(compressor.Wrap(FontVariations.PackTables(layout, 0x00010000)))
+                ["layout_metrics"] = Convert.ToBase64String(compressor.Wrap(FontVariations.PackTables(layout, 0x00010000))),
+                ["layout_metrics_version"] = "2"
             };
             return new(input.Id, input.Group, Type, FormatVersion, bytes, properties);
         }

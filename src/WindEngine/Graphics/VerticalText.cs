@@ -119,9 +119,11 @@ internal sealed partial class StbFontRun
             if (cache && verticalLayouts.TryGetValue(key, out var cached)) return cached;
             int[] elements = [.. UnicodeBreaks.Starts(text), text.Length];
             var units = new VerticalUnits(this, text, elements, reduction);
+            var measureRun = float.IsFinite(maxHeight) ? ForMeasurement(vertical: true) : this;
+            var probes = measureRun == this ? units : new VerticalUnits(measureRun, text, elements, reduction);
             float Measure(int start, int end, int hyphenAt) =>
-                units.LayoutRange(Array.BinarySearch(elements, start), Array.BinarySearch(elements, end), hyphenAt);
-            var columns = TextLineBreaker.Lines(text, maxHeight, Measure, dictionaryBreaks).Take(maxColumns).ToList();
+                probes.LayoutRange(Array.BinarySearch(elements, start), Array.BinarySearch(elements, end), hyphenAt);
+            var columns = TextLineBreaker.Lines(text, maxHeight, Measure, dictionaryBreaks, graphemeBoundaries: elements).Take(maxColumns).ToList();
             int count = columns.Count;
             var lines = new VerticalColumn[count];
             var output = new List<StbGlyphPosition>();
@@ -133,8 +135,8 @@ internal sealed partial class StbFontRun
                 int first = Array.BinarySearch(elements, range.Start), stop = Array.BinarySearch(elements, range.End);
                 int hyphenAt = range.HyphenAt;
                 bool trim = trimming == TextTrimming.Ellipsis && (col + 1 == maxColumns && TextLineBreaker.HasMore(text, range) ||
-                    units.LayoutRange(first, stop, hyphenAt) > maxHeight);
-                var suffix = trim ? MakeUnit("…", reduction) : null;
+                    probes.LayoutRange(first, stop, hyphenAt) > maxHeight);
+                var suffix = trim ? measureRun.MakeUnit("…", reduction) : null;
                 if (trim)
                 {
                     if (suffix.Advance > maxHeight)
@@ -144,13 +146,14 @@ internal sealed partial class StbFontRun
                     }
                     hyphenAt = -1;
                     stop = TextLineBreaker.FitBoundaries(text, first, stop, i => elements[i],
-                        i => units.LayoutRange(first, i, -1) + suffix.Advance <= maxHeight);
+                        i => probes.LayoutRange(first, i, -1) + suffix.Advance <= maxHeight);
                 }
                 var cells = new List<TextCell>();
                 float used = units.LayoutRange(first, stop, hyphenAt, Emit);
                 TextInterval? ellipsis = null;
                 if (trim)
                 {
+                    if (measureRun != this) suffix = MakeUnit("…", reduction);
                     Emit(suffix, used, elements[stop], elements[stop], suffix.Advance);
                     ellipsis = new(used, used + suffix.Advance);
                     used += suffix.Advance;

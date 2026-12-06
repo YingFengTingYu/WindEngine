@@ -19,7 +19,7 @@ namespace WindEngine
         internal FontFallbackChain Fallbacks { get; }
         private StbFontRun measurementRun;
         // Probes and retained glyphs have separate caches. Only retained glyphs need paint data.
-        internal StbFontRun ForMeasurement() => Fallbacks?.Measurement is { } metrics
+        internal StbFontRun ForMeasurement(bool vertical = false) => Fallbacks?.Measurement is { } metrics && (!vertical || Fallbacks.HasVerticalMeasurement)
             ? measurementRun ??= data.GetRun(faces.AsSpan(0, primaryCount), Pixels, Spacing, legacy, sourceScales, Language, metrics, Features)
             : this;
         private readonly int primaryCount;

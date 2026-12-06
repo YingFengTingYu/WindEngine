@@ -240,7 +240,8 @@ namespace WindEngine
                         return null;
                     using var decoder = new ZstdSharp.Decompressor();
                     return data.LoadFace(decoder.Unwrap(Convert.FromBase64String(metrics), 64 * 1024 * 1024));
-                });
+                }, hasVerticalMeasurement: resources.Skip(1).All(resource =>
+                    resource.Entry.Descriptor.Properties.GetValueOrDefault("layout_metrics_version") == "2"));
                 fallbackChains.Add(faceIndex, chain);
             }
             return chain;

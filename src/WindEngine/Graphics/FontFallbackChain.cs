@@ -9,10 +9,12 @@ internal sealed class FontFallbackChain
     private readonly StbFontFace[] loaded = new StbFontFace[Count];
     private readonly Func<int, StbFontFace> load;
     internal FontFallbackChain Measurement { get; }
+    internal bool HasVerticalMeasurement { get; }
 
-    internal FontFallbackChain(Func<int, StbFontFace> load, Func<int, StbFontFace> loadMetrics = null)
+    internal FontFallbackChain(Func<int, StbFontFace> load, Func<int, StbFontFace> loadMetrics = null, bool hasVerticalMeasurement = false)
     {
         this.load = load;
+        HasVerticalMeasurement = hasVerticalMeasurement;
         if (loadMetrics != null) Measurement = new(slot =>
         {
             lock (loaded) return loaded[slot] ?? loadMetrics(slot) ?? Get(slot);

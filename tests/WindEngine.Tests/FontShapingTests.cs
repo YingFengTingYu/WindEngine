@@ -43,6 +43,7 @@ internal static class FontShapingTests
         var clipped = new string('甲', 80) + "\U00018e00";
         font.MeasureVerticalText(clipped, 64, 1, trimming: TextTrimming.Ellipsis);
         if (app.Fonts.LoadedDefaultFontCount != 1) throw new Exception("Truncated vertical text loaded a font for its hidden tail.");
+        foreach (string tail in new[] { "\U00018e00", "👩‍💻" }) VerticalFallbacks(font, tail);
         font.CharacterOffsetMagic = 3;
         if (Math.Abs(font.MeasureVerticalText("AVATAR").Y - font.MeasureTextWidth("AVATAR")) > .01f)
             throw new Exception("Sideways vertical text must retain the shaped tracking.");
@@ -77,6 +78,28 @@ internal static class FontShapingTests
         g.PrepareForReuse();
         VerticalCarets(app);
         VerticalLayers(data, face);
+    }
+
+    private static void VerticalFallbacks(TrueTypeFont reference, string tail)
+    {
+        string prefix = "甲" + tail;
+        string text = prefix + "甲乙丙丁";
+        var expected = reference.LayoutVerticalText(prefix + "…");
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var font = app.Fonts.Create(32);
+        float shortHeight = font.LayoutVerticalText("甲…").Height;
+        var clipped = font.LayoutVerticalText(text, shortHeight, 1, trimming: TextTrimming.Ellipsis);
+        var column = clipped.Layers[0].Lines.Single();
+        if (column.End != 1 || column.Ellipsis == null || clipped.Height != shortHeight || app.Fonts.LoadedDefaultFontCount != 1)
+            throw new Exception($"Probing the clipped grapheme {tail} must not load a full fallback.");
+
+        var visible = font.LayoutVerticalText(text, expected.Height + .001f, 1, trimming: TextTrimming.Ellipsis);
+        var caret = visible.GetCaretPosition(new(1));
+        if (visible.Layers[0].Lines.Single().End != prefix.Length || visible.Height != expected.Height ||
+            !visible.Selection(1, prefix.Length).SequenceEqual(expected.Selection(1, prefix.Length)) ||
+            visible.HitTestCaret(caret.X, caret.Y).Offset != 1 || app.Fonts.LoadedDefaultFontCount <= 1)
+            throw new Exception($"The visible fallback {tail} must keep its full font's vertical metrics.");
     }
 
     private static void VerticalLayers(StbFontData data, StbFontFace face)

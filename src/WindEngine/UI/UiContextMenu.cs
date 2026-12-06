@@ -39,10 +39,12 @@ public sealed class UiContextMenu
             Layout = new UiLayoutSpec { AnchorMax = new(1,0) }, Orientation = UiOrientation.Vertical,
             HorizontalContentAlignment = UiHorizontalAlignment.Stretch
         });
+        float widest = 0;
         foreach (var entry in entries)
         {
             var row = stack.Add(new UiMenuButtonNode { Text = entry.Label, Font = Font, Enabled = entry.Enabled?.Invoke() ?? true,
                 Layout = new UiLayoutSpec { Height = 32 } });
+            widest = Math.Max(widest, row.MeasureTextWidth());
             row.Activated = _ =>
             {
                 layer.Close();
@@ -54,7 +56,7 @@ public sealed class UiContextMenu
         menu.Navigation.DefaultFocus = stack.Children.FirstOrDefault(x => x.Enabled) ?? menu;
         layer.Close();
         if (router.CanFocus(owner)) router.SetFocus(owner, false);
-        layer.Show(router, owner, menu, new(Math.Max(100, entries.Max(e => Font?.StringWidth(e.Label) ?? 0) + 24), 32 * Math.Min(10, entries.Count)), screenPoint);
+        layer.Show(router, owner, menu, new(Math.Max(100, widest + 24), 32 * Math.Min(10, entries.Count)), screenPoint);
         return true;
     }
 }

@@ -352,12 +352,12 @@ namespace WindEngine.UI
 
             g.SetColor(IsFocusVisible ? FocusColor : new Color(24, 30, 38, 255));
             g.DrawRect(bounds.ToRect());
-            if (Font == null || string.IsNullOrEmpty(Text))
+            var run = GetTextRun();
+            if (run == null)
             {
                 return;
             }
 
-            var run = textRun.Get(Font, Text);
             float textWidth = run.Width;
             float textX = TextAlignment switch
             {
@@ -368,6 +368,11 @@ namespace WindEngine.UI
             float textY = ((Bounds.Height + Font.LayoutAscent) * 0.5f) - 2f;
             DrawText(g, run, TextColor, new UiPoint(textX, textY));
         }
+
+        private PreparedTextRun GetTextRun() =>
+            Font == null || string.IsNullOrEmpty(Text) ? null : textRun.Get(Font, Text);
+
+        internal float MeasureTextWidth() => GetTextRun()?.Width ?? 0;
 
         private Image GetBackgroundImage()
         {
@@ -411,9 +416,9 @@ namespace WindEngine.UI
                 height = Math.Max(height, source.Height);
             }
 
-            if (Font != null && !string.IsNullOrEmpty(Text))
+            if (GetTextRun() is { } run)
             {
-                width = Math.Max(width, textRun.Get(Font, Text).Width + Padding.Horizontal);
+                width = Math.Max(width, run.Width + Padding.Horizontal);
                 height = Math.Max(height, Font.LayoutHeight + Padding.Vertical);
             }
 

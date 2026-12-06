@@ -128,6 +128,113 @@ internal static class NewUiTests
         Pointer(UiPointerKind.Touch, UiPointerPhase.Cancel, UiPointerButton.Primary);
         Check(!layer.HasModal && input.HandleCommand(UiCommand.ContextMenu), "Dragging cancels the hold, controller command opens the menu.");
     }
+
+    private sealed class PopupFont : Font
+    {
+        internal readonly List<PreparedTextRun> Prepared = [];
+        internal readonly List<PreparedTextRun> Drawn = [];
+        internal override PreparedTextRun PrepareRun(string text, bool? rightToLeft, float pen)
+        {
+            var run = new PopupRun(this, text);
+            Prepared.Add(run);
+            return run;
+        }
+
+        private sealed class PopupRun(PopupFont font, string text)
+            : PreparedTextRun(font, text, null, text.Length * 10 + .5f, new([]))
+        {
+            internal override void Draw(Graphics g, float x, float baseline, Color color, float scaleX, float scaleY)
+                => font.Drawn.Add(this);
+        }
+    }
+
+    internal static void RetainedText()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var surface = (MemoryImage)driver.CreateImage(240, 180);
+        var graphics = surface.GetGraphics(app.Render);
+        try
+        {
+            using var popupFont = new PopupFont();
+            string[] captions = ["甲乙", "Setting 設定"];
+            float popupWidth = captions[1].Length * 10 + 24.5f;
+            var page = new UiPanelNode();
+            var combo = page.Add(new UiComboBoxNode { Layout = UiLayoutSpec.Absolute(0, 0, 64, 28), Font = popupFont });
+            var layer = page.Add(new UiPopupLayerNode());
+            combo.SetItems(captions);
+            var context = new UiContextMenu { Font = popupFont };
+            foreach (string caption in captions) context.AddItem(caption, _ => { });
+            page.Measure(new(240, 180));
+            page.Arrange(new(0, 0, 240, 180));
+            var router = new UiInputRouter(page);
+
+            void CheckPopup(Func<bool> open)
+            {
+                popupFont.Prepared.Clear();
+                popupFont.Drawn.Clear();
+                Check(open() && layer.TopModal.Bounds.Width == popupWidth, "Popup width uses the fractional prepared advance.");
+                layer.TopModal.DrawTree(graphics);
+                Check(popupFont.Prepared.Count == captions.Length && popupFont.Drawn.SequenceEqual(popupFont.Prepared),
+                    "Each popup draws the same prepared run it measured.");
+                layer.Close();
+            }
+
+            CheckPopup(() => combo.Open(router));
+            CheckPopup(() => context.Open(router, combo));
+
+            using var font = app.Fonts.Create(20);
+            font.StringWidthCachingEnabled = false;
+            var order = VerticalColumnOrder.RightToLeft;
+            var label = new UiLabelNode { Font = font, Text = "東京（AV）設定", VerticalColumns = order,
+                Padding = new(2), Layout = new UiLayoutSpec { MaxHeight = 64 } };
+            var other = new UiLabelNode { Font = font, Text = "列の順番", VerticalColumns = order };
+            label.Measure(new(240, 180));
+            var measured = label.BuildVerticalLayout(font, 60, order);
+            Check(label.DesiredSize.Width == measured.Width + label.Padding.Horizontal &&
+                label.DesiredSize.Height == measured.Height + label.Padding.Vertical, "Measure honors the label's maximum height and padding.");
+            label.Arrange(new(0, 0, 140, 48));
+            var arranged = label.BuildVerticalLayout(font, 44, order);
+            Check(arranged.Width > measured.Width, "A shorter arranged height wraps to more columns.");
+            other.Measure(new(240, 48));
+            other.Arrange(new(140, 0, 100, 48));
+            graphics.Clear(Color.Transparent);
+            label.DrawTree(graphics);
+            other.DrawTree(graphics);
+            Check(surface.Bits.Any(pixel => pixel != 0), "A retained vertical label draws glyphs.");
+
+            var clipped = Graphics.GetNew(graphics);
+            try
+            {
+                clipped.ClipRect(new(0, 0, 0, 0));
+                void MeasureAndDrawLabels()
+                {
+                    label.Measure(new(240, 180));
+                    other.Measure(new(240, 48));
+                    label.DrawTree(clipped);
+                    other.DrawTree(clipped);
+                }
+                for (int i = 0; i < 1000; i++) MeasureAndDrawLabels();
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < 1000; i++) MeasureAndDrawLabels();
+                long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                Check(allocated == 0 && ReferenceEquals(measured, label.BuildVerticalLayout(font, 60, order)) &&
+                    ReferenceEquals(arranged, label.BuildVerticalLayout(font, 44, order)),
+                    $"Interleaving separately constrained vertical labels allocated {allocated} bytes.");
+            }
+            finally { clipped.PrepareForReuse(); }
+
+            font.ScaleX = 2;
+            var scaled = label.BuildVerticalLayout(font, 44, order);
+            Check(scaled.Width == arranged.Width * 2, "A font metric change invalidates the retained vertical layout.");
+            label.MaxLines = 1;
+            label.Trimming = TextTrimming.Ellipsis;
+            Check(label.BuildVerticalLayout(font, 44, order).Width < scaled.Width, "Column limits invalidate the retained vertical layout.");
+        }
+        finally { graphics.PrepareForReuse(); }
+    }
+
     internal static void MarkdownReading()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

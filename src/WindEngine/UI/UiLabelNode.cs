@@ -223,9 +223,9 @@ namespace WindEngine.UI
             UiSize naturalSize;
             if (VerticalColumns is { } order && Font is TrueTypeFont vertical)
             {
-                float limit = Math.Max(0, (Layout.Height ?? availableSize.Height) - Padding.Vertical);
-                var size = vertical.MeasureVerticalText(Text, limit, MaxLines, order, Trimming);
-                naturalSize = new(size.X + Padding.Horizontal, size.Y + Padding.Vertical);
+                float heightLimit = ClampSize(Layout.Height ?? availableSize.Height, Layout.MinHeight, Layout.MaxHeight);
+                var layout = BuildVerticalLayout(vertical, Math.Max(0, heightLimit - Padding.Vertical), order);
+                naturalSize = new(layout.Width + Padding.Horizontal, layout.Height + Padding.Vertical);
             }
             else naturalSize = MeasureText(ResolveTextWidth(availableSize));
             bool stretchX = Layout.AnchorMin.X != Layout.AnchorMax.X || Layout.HorizontalAlignment == UiHorizontalAlignment.Stretch;
@@ -264,7 +264,7 @@ namespace WindEngine.UI
         private void DrawVertical(Graphics g, TrueTypeFont font, VerticalColumnOrder order)
         {
             float limit = Math.Max(0, Bounds.Height - Padding.Vertical);
-            var layout = font.LayoutVerticalText(Text, limit, MaxLines, order, Trimming);
+            var layout = BuildVerticalLayout(font, limit, order);
             float room = Bounds.Width - Padding.Horizontal - layout.Width;
             float x = Padding.Left + (HorizontalAlignment == UiHorizontalAlignment.Right ? room : HorizontalAlignment == UiHorizontalAlignment.Center ? room / 2 : 0);
             float y = Padding.Top + GetVerticalOffset(limit, layout.Height);
@@ -284,6 +284,30 @@ namespace WindEngine.UI
             if (Font == null || string.IsNullOrEmpty(Text)) return new(Padding.Horizontal, Padding.Vertical);
             var layout = BuildLayout(availableTextWidth);
             return new(layout.Width + Padding.Horizontal, layout.Height + Padding.Vertical);
+        }
+
+        private readonly record struct VerticalLayoutKey(TrueTypeFont Font, string Text, float Height,
+            int MaxLines, VerticalColumnOrder Order, TextTrimming Trimming, int Revision)
+        {
+            internal bool Matches(in VerticalLayoutKey key) => Font == key.Font && Text == key.Text &&
+                Height == key.Height && MaxLines == key.MaxLines && Order == key.Order &&
+                Trimming == key.Trimming && Revision == key.Revision;
+        }
+
+        private (VerticalLayoutKey Key, VerticalTextLayout Layout) recentVertical, previousVertical;
+        internal VerticalTextLayout BuildVerticalLayout(TrueTypeFont font, float height, VerticalColumnOrder order)
+        {
+            var key = new VerticalLayoutKey(font, Text, height, MaxLines, order, Trimming, font.MetricsVersion);
+            if (recentVertical.Layout != null && recentVertical.Key.Matches(key)) return recentVertical.Layout;
+            if (previousVertical.Layout != null && previousVertical.Key.Matches(key))
+            {
+                (recentVertical, previousVertical) = (previousVertical, recentVertical);
+                return recentVertical.Layout;
+            }
+            var layout = font.LayoutVerticalText(Text, height, MaxLines, order, Trimming);
+            previousVertical = recentVertical;
+            recentVertical = (key, layout);
+            return layout;
         }
 
         private readonly record struct LayoutKey(Font Font, string Text, float Width, int MaxLines,

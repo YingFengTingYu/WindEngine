@@ -66,15 +66,17 @@ public class UiComboBoxNode : UiButtonNode
     protected virtual UiNode CreatePopup(out UiSize size)
     {
         var menu = new UiListNode { FillColor = NormalColor, BounceEnabled = false };
+        float widest = 0;
         for (int i = 0; i < options.Length; i++)
         {
             int index = i;
             var item = menu.AddItem(new UiMenuButtonNode { Text = options[i], Font = Font,
                 Layout = new UiLayoutSpec { Height = UiListNode.ItemHeight } });
+            widest = Math.Max(widest, item.MeasureTextWidth());
             item.Activated = _ => { Close(); SelectedIndex = index; };
         }
         menu.Navigation.DefaultFocus = menu.Items[Math.Max(0, selected)];
-        float width = Math.Max(Bounds.Width, options.Max(x => Font?.StringWidth(x) ?? 0) + 24);
+        float width = Math.Max(Bounds.Width, widest + 24);
         size = new(Math.Max(1, width), UiListNode.ItemHeight * Math.Min(options.Length, Math.Max(1, MaxVisibleItems)));
         return menu;
     }

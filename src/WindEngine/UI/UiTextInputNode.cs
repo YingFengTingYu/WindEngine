@@ -245,6 +245,7 @@ namespace WindEngine.UI
             this.text = newValue;
             ClearComposition(false);
             (this.selectionStart, CursorIndex) = ClampSelection(selectionStart, CursorIndex);
+            preferredX = null;
             InvalidateVisual();
             if (notify)
             {

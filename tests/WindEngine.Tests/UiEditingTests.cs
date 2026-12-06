@@ -541,6 +541,50 @@ internal static class UiEditingTests
         finally { g.PrepareForReuse(); }
     }
 
+    internal static void NavigateAfterReflow()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Multiline = true, Padding = UiThickness.Zero };
+        var root = new UiRoot(field);
+        root.InputRouter.SetFocus(field);
+        try
+        {
+            foreach (var (resize, mask) in new[] { (false, '\0'), (true, '\0'), (false, '*') })
+            {
+                int width = 200, height = (int)MathF.Ceiling(font.LayoutHeight * 5);
+                root.UpdateViewport(width, height);
+                field.PasswordChar = mask;
+                field.Text = "甲乙丙丁\n短\n甲乙丙丁戊己";
+                field.SetCursorIndex(3);
+                root.KeyDown(KeyCode.Down);
+                Check(field.CursorIndex == 6, "The first Down retains the preferred column on a short row.");
+
+                if (resize)
+                {
+                    width = (int)MathF.Ceiling(font.LayoutText("甲乙丙").Width + 1);
+                    root.UpdateViewport(width, height);
+                }
+                else field.Text = mask == '\0' ? "甲乙丙\n短字\n甲乙丙丁戊己" : "甲乙丙丁\n新\n甲乙丙丁戊己";
+
+                var layout = font.LayoutText(mask == '\0' ? field.Text : "****\n*\n******", width, lineSpacing: font.LayoutHeight);
+                var position = layout.GetCaretPosition(field.Caret);
+                int row = layout.GetLineIndex(field.Caret);
+                var expected = layout.HitTestCaret(position.X, layout.Lines[row + 1].Top);
+                var destination = layout.GetCaretPosition(expected);
+                root.KeyDown(KeyCode.Down);
+                var rect = keyboard.State.CaretRectangle;
+                Check(field.Caret == expected && rect.X == (int)MathF.Floor(destination.X) && rect.Y == (int)MathF.Floor(destination.Y),
+                    $"Down follows the current rendered column (resize={resize}, masked={mask != '\0'}): expected offset {expected.Offset}, got {field.CursorIndex}.");
+            }
+        }
+        finally { root.InputRouter.SetFocus(null); }
+    }
+
     internal static void NavigateLineEdges()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

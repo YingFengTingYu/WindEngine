@@ -100,6 +100,7 @@ public partial class UiTextInputNode
         var dictionaryBreaks = DictionaryBreaks;
         if (cachedText == display && cachedFont == Font && cachedWidth == width && cachedMetrics == metrics &&
             cachedDictionaryBreaks == dictionaryBreaks) return multilineLayout;
+        preferredX = null;
         cachedMetrics = metrics;
         cachedWidth = width;
         cachedFont = Font;

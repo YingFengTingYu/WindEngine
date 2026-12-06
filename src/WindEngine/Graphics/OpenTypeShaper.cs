@@ -18,9 +18,11 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal int GujaratiOriginalId;
     internal KannadaPosition KannadaPosition;
     internal KannadaForm KannadaForm;
+    internal TeluguPosition TeluguPosition;
+    internal TeluguForm TeluguForm;
     internal string ShapingForm;
     internal bool UnicodeMirrored;
-    internal bool RephCandidate, Substituted;
+    internal bool RephCandidate, Substituted, Multiplied;
     internal int ExpansionIndex;
     internal float Advance, X, Y;
     internal ShapedGlyph AttachedTo;
@@ -391,6 +393,7 @@ internal sealed partial class OpenTypeShaper
                 if (count > maxGlyphs - glyphs.Count + 1) throw new InvalidDataException("Overlong glyph sequence.");
                 current.Id = sequence.U16(2);
                 current.ExpansionIndex = 0;
+                if (count > 1) current.Multiplied = true;
                 consumed = count;
                 for (int j = 1; j < count; j++)
                     glyphs.Insert(i + j, new(sequence.U16(2 + 2 * j), current.Scalar, current.Start, current.End)
@@ -401,7 +404,8 @@ internal sealed partial class OpenTypeShaper
                         IndicPosition = current.IndicPosition, IndicForm = current.IndicForm,
                         GujaratiForm = current.GujaratiForm,
                         GujaratiPosition = current.GujaratiPosition, GujaratiOriginalId = current.GujaratiOriginalId,
-                        KannadaPosition = current.KannadaPosition, KannadaForm = current.KannadaForm
+                        KannadaPosition = current.KannadaPosition, KannadaForm = current.KannadaForm,
+                        TeluguPosition = current.TeluguPosition, TeluguForm = current.TeluguForm, Multiplied = true
                     });
                 return true;
             }
@@ -453,6 +457,7 @@ internal sealed partial class OpenTypeShaper
                     current.Id = lig.U16(0);
                     current.ComponentCount = componentCount;
                     current.ExpansionIndex = 0;
+                    current.Multiplied = false;
                     return true;
                 }
                 return false;

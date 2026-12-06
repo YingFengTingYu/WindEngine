@@ -33,6 +33,7 @@ try
     OpenTypeFixtureTests.GujaratiUpstream();
     OpenTypeFixtureTests.GujaratiSyllables();
     OpenTypeFixtureTests.TamilSyllables();
+    OpenTypeFixtureTests.TeluguSyllables();
     OpenTypeFixtureTests.KhmerSyllables();
     OpenTypeFixtureTests.GurmukhiSyllables();
     OpenTypeFixtureTests.OdiaSyllables();

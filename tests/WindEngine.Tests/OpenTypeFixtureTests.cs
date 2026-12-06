@@ -304,6 +304,7 @@ internal static class OpenTypeFixtureTests
     }
 
     public static void IndicScriptVersions() => CheckShaping("IndicScriptVersions.zip", 45, checkLtrCells: true);
+    public static void TeluguSyllables() => CheckShaping("HarfBuzz-Telugu.zip", 62, checkLtrCells: true);
     public static void SinhalaSyllables() => CheckShaping("HarfBuzz-Sinhala.zip", 97, checkLtrCells: true);
 
     public static void KannadaSyllables()

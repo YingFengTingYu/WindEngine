@@ -119,7 +119,9 @@ internal sealed partial class StbFontRun
         if (glyphs.Count > 0)
         {
             string script = UnicodeTextData.OpenTypeScript(glyphs[0].Scalar) ?? "DFLT";
+            if (script == "tel2") script = face.Tables.ShapingScript(script);
             if (script == "sinh") ShapeSinhala(glyphs, face, Language, horizontalRtl: null, ranges);
+            else if (script is "tel2" or "tel3") ShapeTelugu(glyphs, face, script, Language, horizontalRtl: null, ranges);
             else if (glyphs.Count > 1) ApplySubstitution(glyphs, face.Tables, script, Language, ranges: ranges);
         }
         return glyphs.Where(g => !UnicodeTextData.DefaultIgnorable(g.Scalar) || g.Id != face.FindGlyph(g.Scalar) && g.Id != 0)
@@ -256,6 +258,7 @@ internal sealed partial class StbFontRun
             else if (script is "gur2" or "gur3" or "ory2" or "ory3") reordered = ShapeIndicSyllables(glyphs, face, script, Language, horizontalRtl, ranges);
             else if (script is "gjr2" or "gjr3") reordered = ShapeGujarati(glyphs, face, script, Language, horizontalRtl, ranges);
             else if (script is "knd2" or "knd3") reordered = ShapeKannada(glyphs, face, script, Language, horizontalRtl, ranges);
+            else if (script is "tel2" or "tel3") reordered = ShapeTelugu(glyphs, face, script, Language, horizontalRtl, ranges);
             else if (script is "bng2" or "mym2" or "thai" or "tml2" or "khmr") reordered = ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl, ranges);
             else ApplySubstitution(glyphs, tables, script, Language, horizontalRtl, ranges);
             if (vertical)
@@ -470,6 +473,8 @@ internal sealed partial class StbFontRun
                 "dev2" or "bng2" or "tml2" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "gur2" or "gur3" or "ory2" or "ory3" => IndicFeatures.Contains(tag) || IndicPresentation.Contains(tag),
                 "knd2" or "knd3" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag),
+                "tel2" or "tel3" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag) ||
+                    script == "tel3" && TeluguUseJoining.Contains(tag),
                 "mym2" => MyanmarFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "khmr" => KhmerBasic.Contains(tag) || KhmerPresentation.Contains(tag),
                 "sinh" => tag is "rphf" or "pref" || SinhalaInitial.Contains(tag) || SinhalaBasic.Contains(tag) || SinhalaJoining.Contains(tag) || IndicForms.Contains(tag),
@@ -481,7 +486,7 @@ internal sealed partial class StbFontRun
         shaper.Apply("rvrn");
         if (horizontalRtl == false) { shaper.Apply("ltra"); shaper.Apply("ltrm"); }
         if (horizontalRtl == true) { shaper.Apply("rtla"); shaper.Apply("rtlm", static glyph => !glyph.UnicodeMirrored); }
-        if (deferLocalization || script is "khmr" or "sinh") return;
+        if (deferLocalization || script is "khmr" or "sinh" or "tel2" or "tel3") return;
         shaper.Apply("locl");
         shaper.Apply("ccmp");
     }

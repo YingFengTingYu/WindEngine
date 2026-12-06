@@ -176,7 +176,7 @@ internal sealed partial class StbFontRun
         shaper.WithinSyllable = false;
         shaper.ApplyMaskedStage(SinhalaJoining);
         shaper.ApplyPresentation(IndicForms, CommonFeatures);
-        return MergeSinhalaEditingRanges(glyphs, face, reordered);
+        return MergeIndicEditingRanges(glyphs, face, reordered);
     }
 
     private static Dictionary<int, (int Start, int End)> ReorderSinhala(List<ShapedGlyph> glyphs, HashSet<int> broken, int dottedCircle)
@@ -233,12 +233,11 @@ internal sealed partial class StbFontRun
         return reordered;
     }
 
-    private static Dictionary<int, (int Start, int End)> MergeSinhalaEditingRanges(List<ShapedGlyph> glyphs, StbFontFace face,
+    private static Dictionary<int, (int Start, int End)> MergeIndicEditingRanges(List<ShapedGlyph> glyphs, StbFontFace face,
         Dictionary<int, (int Start, int End)> reordered)
     {
-        // A conjunct can consume part of an editing grapheme and its neighbor.
-        // For example, the yansaya can consume the al-lakuna and ZWJ from the
-        // first cell while leaving that cell's consonant as a separate glyph.
+        // Glyphs that cross source boundaries by reordering or ligation share a
+        // visual extent. Keep original offsets for features and positioning.
         for (int start = 0; start < glyphs.Count;)
         {
             int end = start + 1, syllable = glyphs[start].Syllable;

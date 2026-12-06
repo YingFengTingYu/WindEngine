@@ -133,6 +133,7 @@ try
     UiEditingTests.HitClampedBreakMarker();
     UiEditingTests.PaintFractionalTextGeometry();
     UiEditingTests.PointerSelectionPreservesAnchorAndSource();
+    UiEditingTests.HoldDragOutsideEditorContinuesSelection();
     UiMarkdownTests.Reader();
     UiMarkdownTests.StretchInScrollView();
     UiMarkdownTests.FractionalClipsMatchLinkHits();

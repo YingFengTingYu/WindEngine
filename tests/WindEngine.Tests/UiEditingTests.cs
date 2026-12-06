@@ -1374,6 +1374,86 @@ internal static class UiEditingTests
             root.InputRouter.HandlePointer(new(kind, 0, point, point, button, phase, 0, true));
     }
 
+    internal static void HoldDragOutsideEditorContinuesSelection()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(18);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        const string line = "A甲e\u0301";
+        var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Multiline = true,
+            Padding = UiThickness.Zero, Text = string.Join('\n', Enumerable.Repeat(line, 8)) };
+        var root = new UiRoot(field);
+        int height = (int)MathF.Floor(font.LayoutHeight * 2);
+        root.UpdateViewport(100, height);
+        root.InputRouter.SetFocus(field);
+        Pointer(UiPointerKind.Mouse, new(9, 6), UiPointerPhase.Down, UiPointerButton.Primary);
+        var anchor = field.SelectionAnchor;
+        var below = new UiPoint(9, height + 3 * font.LayoutHeight);
+        Pointer(UiPointerKind.Mouse, below, UiPointerPhase.Move);
+        int firstRow = field.CursorIndex / (line.Length + 1);
+        Check(firstRow == 1, "Moving far outside the editor first selects up to the visible row.");
+        field.UpdateTime(10);
+        int nextRow = field.CursorIndex / (line.Length + 1);
+        Check(nextRow == firstRow + 1 && field.SelectionAnchor == anchor &&
+            keyboard.State.SelectionCaret == field.CursorIndex && keyboard.State.CaretRectangle.Y < height,
+            "A stationary drag below the viewport extends to and reveals the next visual row.");
+        field.UpdateTime(10.01);
+        Check(field.CursorIndex / (line.Length + 1) == nextRow, "Selection scrolling is paced independently of the frame rate.");
+        field.UpdateTime(10.5);
+        Check(field.CursorIndex / (line.Length + 1) == nextRow + 1, "Holding the pointer still advances another row.");
+
+        var above = new UiPoint(9, -.2f);
+        Pointer(UiPointerKind.Mouse, above, UiPointerPhase.Move);
+        int topRow = field.CursorIndex / (line.Length + 1);
+        field.UpdateTime(11);
+        Check(field.CursorIndex / (line.Length + 1) == topRow - 1 && field.SelectionAnchor == anchor,
+            "Moving the held pointer above the editor reverses the scroll without replacing the anchor.");
+        Pointer(UiPointerKind.Mouse, above, UiPointerPhase.Up, UiPointerButton.Primary);
+        var released = field.Caret;
+        field.UpdateTime(12);
+        Check(field.Caret == released, "Releasing the pointer stops automatic selection scrolling.");
+
+        field.Multiline = false;
+        field.Text = "甲👩‍💻乙Z";
+        font.ScaleX = 8;
+        const int width = 26;
+        root.UpdateViewport(width, 40);
+        field.SetCursorIndex(0);
+        Pointer(UiPointerKind.Touch, new(.1f, 8), UiPointerPhase.Down, UiPointerButton.Primary);
+        var right = new UiPoint(width + .2f, 8);
+        Pointer(UiPointerKind.Touch, right, UiPointerPhase.Move);
+        Check(field.CursorIndex == 0, "The pointer initially reaches a wide glyph with its far edge still off-screen.");
+        field.UpdateTime(20);
+        Check(field.CursorIndex == 1 && field.SelectionStart == 0 && keyboard.State.CaretRectangle.X < width,
+            "An off-screen wide glyph can still be selected and revealed while holding outside the single-line viewport.");
+        field.UpdateTime(20.5);
+        Check(field.CursorIndex == 1 + "👩‍💻".Length, $"Horizontal scrolling advances by a complete shaped grapheme, got {field.Caret}.");
+        Pointer(UiPointerKind.Touch, new(width - 2, 8), UiPointerPhase.Move);
+        var inside = field.Caret;
+        field.UpdateTime(20.8);
+        Check(field.Caret == inside, "Returning inside the text viewport stops automatic scrolling during the drag.");
+        Pointer(UiPointerKind.Touch, right, UiPointerPhase.Move);
+        Pointer(UiPointerKind.Touch, right, UiPointerPhase.Cancel);
+        var cancelled = field.Caret;
+        field.UpdateTime(21);
+        Check(field.Caret == cancelled, "A cancelled touch also stops automatic selection scrolling.");
+
+        root.AutoUpdateViewportFromScreen = false;
+        field.SetCursorIndex(0);
+        Pointer(UiPointerKind.Mouse, new(.1f, 8), UiPointerPhase.Down, UiPointerButton.Primary);
+        Pointer(UiPointerKind.Mouse, right, UiPointerPhase.Move);
+        root.Update();
+        Check(field.CursorIndex == 1, "The UI root advances the held selection without a new input event.");
+        Pointer(UiPointerKind.Mouse, right, UiPointerPhase.Up, UiPointerButton.Primary);
+        root.InputRouter.SetFocus(null);
+
+        void Pointer(UiPointerKind kind, UiPoint point, UiPointerPhase phase, UiPointerButton button = UiPointerButton.None) =>
+            root.InputRouter.HandlePointer(new(kind, 0, point, point, button, phase, 0, true));
+    }
+
     internal static void WrapMultilinePlaceholder()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

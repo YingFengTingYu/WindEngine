@@ -69,6 +69,47 @@ internal static class FontRenderingContractTests
         finally { g.PrepareForReuse(); }
     }
 
+    public static void MatrixTextColor()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var surface = (MemoryImage)driver.CreateImage(160, 90);
+        var g = surface.GetGraphics(app.Render);
+        try
+        {
+            const string text = "AV甲👩‍💻";
+            var matrix = new Transform2D(1.25f, -.2f, 25, .15f, .9f, 38, 0, 0, 1);
+            var parent = new Color(120, 180, 96, 128);
+            var child = new Color(210, 170, 90, 224);
+            var expectedColor = new Color(parent.Red * child.Red / 255, parent.Green * child.Green / 255,
+                parent.Blue * child.Blue / 255, parent.Alpha * child.Alpha / 255);
+            g.SetFont(font);
+            g.SetClipRect(15, 8, 106, 65);
+
+            int[] Draw(Color? color = null)
+            {
+                g.Clear(Color.Transparent);
+                g.DrawStringMatrix(text, matrix, color: color);
+                return surface.Bits.ToArray();
+            }
+
+            g.SetColor(child);
+            var ordinary = Draw();
+            g.SetColor(parent);
+            g.PushColorMult();
+            g.SetColor(child);
+            var multiplied = Draw(expectedColor);
+            if (!multiplied.Any(pixel => pixel != 0) || multiplied.SequenceEqual(ordinary) || !Draw().SequenceEqual(multiplied))
+                throw new Exception("Matrix text must inherit the current multiplied color and opacity.");
+            if (!Draw(child).SequenceEqual(ordinary)) throw new Exception("An explicit matrix tint must be used as supplied.");
+            g.PopColorMult();
+            if (!Draw().SequenceEqual(ordinary)) throw new Exception("Popping the color multiplier must restore the default matrix tint.");
+        }
+        finally { g.PrepareForReuse(); }
+    }
+
     public static void WidgetDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

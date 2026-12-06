@@ -187,7 +187,7 @@ namespace WindEngine
         {
             Font selected = font ?? this.Font ?? throw new InvalidOperationException("No font selected.");
             SetAsCurrentContext();
-            selected.DrawStringMatrix(this, transform, text, color ?? this.Color);
+            selected.DrawStringMatrix(this, transform, text, color ?? PickColor());
         }
 
         public void DrawImageTransformHelper(Image image, ref Transform2D transform, Rect srcRect, float x, float y, bool blend)

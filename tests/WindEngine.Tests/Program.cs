@@ -105,6 +105,7 @@ Run("TrueType phantom-point attachments match independent flattened outlines", O
 Run("Shared line ranges, truncation, justification and block measurement", TextLayoutTests.SharedLayout);
 Run("Retained layout preserves editing stops for invisible graphemes", TextLayoutTests.InvisibleGraphemeStops);
 Run("Retained font drawing preserves ink and caret geometry", TextLayoutTests.RetainedDrawing);
+Run("Published font geometry stays read-only while legacy arrays remain caller-owned", TextLayoutTests.ReadOnlyRetainedGeometry);
 Run("Font contexts recover fitting prefixes across wrapping and trimming", TextLayoutTests.ContextualFitting);
 Run("Line fitting crosses several overflowing prefixes of an imported ligature", TextLayoutTests.LigatureFitting);
 Run("Horizontal ellipsis probes visible text and skips distant fallback glyphs", TextLayoutTests.BoundedEllipsis);

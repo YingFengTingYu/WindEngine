@@ -19,7 +19,7 @@ namespace WindEngine
         private readonly int layoutLayer;
         private readonly bool legacy;
         private readonly int legacyStroke;
-        private readonly Dictionary<(string, int, float, float, int, int, int, int, TextParagraphDirection), CachedStringInfo> wrapped = new();
+        private readonly Dictionary<(string, int, float, float, int, int, int, int, TextParagraphDirection), TextLayout> wrapped = new();
         private bool disposed;
         public float ScaleX = 1f;
         public float ScaleY = 1f;
@@ -834,26 +834,26 @@ namespace WindEngine
             return new Rect(originX, originY, (int)Math.Ceiling(right) - originX, (int)Math.Ceiling(bottom) - originY);
         }
 
+        /// <summary>Returns caller-owned line and size arrays with a shared, read-only positioned layout.</summary>
         public CachedStringInfo GetWordWrappedSubStrings(string text, Rect rectangle)
         {
             EnsureActive();
             if (!StringWidthCachingEnabled) return new(LayoutText(text, rectangle.Width));
             text ??= string.Empty;
             var key = (text, rectangle.Width, ScaleX, ScaleY, LineSpacingOffset, CharacterOffsetMagic, Ascent, Height, ParagraphDirection);
-            if (this.wrapped.TryGetValue(key, out CachedStringInfo cached))
+            if (this.wrapped.TryGetValue(key, out TextLayout cached))
             {
-                return cached;
+                return new(cached);
             }
 
             var layout = LayoutText(text, rectangle.Width);
-            cached = new CachedStringInfo(layout);
             if (this.wrapped.Count >= 256)
             {
                 this.wrapped.Clear();
             }
 
-            this.wrapped.Add(key, cached);
-            return cached;
+            this.wrapped.Add(key, layout);
+            return new(layout);
         }
 
         private readonly record struct FontLayer(ResolvedFontLayer Style, StbFontRun Run);

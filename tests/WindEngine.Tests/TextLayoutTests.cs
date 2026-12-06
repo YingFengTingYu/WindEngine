@@ -465,6 +465,44 @@ internal static class TextLayoutTests
         g.PrepareForReuse();
     }
 
+    public static void ReadOnlyRetainedGeometry()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        const string text = "Aאב\n字";
+        var bounds = new Rect(0, 0, 160, 80);
+        var initial = font.GetWordWrappedSubStrings(text, bounds);
+        var layout = initial.Layout;
+        var line = layout.Lines[0];
+        var fragment = line.Fragments[0];
+        var cell = line.HitMap.Cells[0];
+        var oldCaret = layout.GetCaretPosition(new(1, TextAffinity.Upstream));
+        var oldSelection = layout.Selection(0, 3).ToArray();
+
+        initial.Strings[0] = "replacement";
+        initial.StringDimensions[0] = new(1, 1);
+        var later = font.GetWordWrappedSubStrings(text, bounds);
+        if (!ReferenceEquals(layout, later.Layout) || later.Strings[0] != line.Text ||
+            later.StringDimensions[0] != new Vector2(line.Width, layout.LineHeight))
+            throw new Exception("Legacy writable strings and sizes must be isolated from the next measurement and its retained layout.");
+
+        CheckReadOnly(layout.Lines, line with { Width = 0 });
+        CheckReadOnly(line.Fragments, fragment with { X = fragment.X + 75 });
+        CheckReadOnly(line.HitMap.Cells, cell with { Left = cell.Left + 75 });
+        if (layout.GetCaretPosition(new(1, TextAffinity.Upstream)) != oldCaret || !layout.Selection(0, 3).SequenceEqual(oldSelection))
+            throw new Exception("Draw and editing geometry must stay fixed when callers inspect a cached layout.");
+
+        static void CheckReadOnly<T>(IReadOnlyList<T> list, T replacement)
+        {
+            if (list is not IList<T> items) return;
+            try { items[0] = replacement; }
+            catch (NotSupportedException) { return; }
+            throw new Exception($"A published layout allows callers to overwrite a {typeof(T).Name}.");
+        }
+    }
+
     public static void RetainedDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

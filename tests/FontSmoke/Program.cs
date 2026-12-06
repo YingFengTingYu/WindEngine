@@ -91,6 +91,7 @@ try
     OpenTypeFixtureTests.PhantomPointAttachments();
     TextLayoutTests.BundledDictionaries();
     TextLayoutTests.RetainedDrawing();
+    TextLayoutTests.ReadOnlyRetainedGeometry();
     TextLayoutTests.ContextualFitting();
     TextLayoutTests.ContextualEllipsis();
     TextLayoutTests.LigatureFitting();

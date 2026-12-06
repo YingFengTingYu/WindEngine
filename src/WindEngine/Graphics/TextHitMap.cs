@@ -23,7 +23,7 @@ public sealed class TextHitMap
     internal TextHitMap(IEnumerable<TextCell> cells, float emptyX = 0, List<TextCell> controls = null, TextCell? lineBreak = null,
         string source = null, bool rightToLeft = false)
     {
-        Cells = cells.OrderBy(c => c.Left).ToArray();
+        Cells = Array.AsReadOnly(cells.OrderBy(c => c.Left).ToArray());
         this.emptyX = emptyX;
         LineBreak = lineBreak;
         controls ??= FindInvisibleCells(source.AsSpan(), Cells, rightToLeft);

@@ -393,13 +393,13 @@ internal static class TextLineBreaker
             bool rtl = paragraph.IsRightToLeft(range.Start);
             var marker = !truncated && range.Next <= visibleLimit
                 ? range.BreakMarker(text, rtl ? fragments[0].X : fragments[0].X + advance, font.LayoutHeight, rtl) : null;
-            lines.Add(new(range.Start, length, value, used, top, top + font.LayoutAscent, fragments)
+            lines.Add(new(range.Start, length, value, used, top, top + font.LayoutAscent, Array.AsReadOnly(fragments))
             {
                 HitMap = new(cells, shift, controls, marker), RightToLeft = rtl
             });
             widest = Math.Max(widest, used);
         }
-        return new(lines, widest, lines.Count == 0 ? 0 : lines[^1].Top + font.LayoutHeight);
+        return new(lines.AsReadOnly(), widest, lines.Count == 0 ? 0 : lines[^1].Top + font.LayoutHeight);
     }
 
     private static int[] VisualGapOwners(TextFragment[] fragments, HashSet<int> gaps)

@@ -74,10 +74,11 @@ internal static class TextLineBreaker
 {
     // Input and output offsets always refer to the original UTF-16 text, including CRLF.
     internal static IEnumerable<TextLineRange> Lines(string text, float width, Func<int, int, int, float> measure,
-        DictionaryLineBreaks dictionaryBreaks, bool wrap = true, bool preserveSpaces = false, float firstIndent = 0)
+        DictionaryLineBreaks dictionaryBreaks, bool wrap = true, bool preserveSpaces = false, float firstIndent = 0,
+        int[] graphemeBoundaries = null)
     {
         bool[] opportunities = (dictionaryBreaks ?? DictionaryLineBreaks.Standalone).Opportunities(text);
-        int[] boundaries = [.. UnicodeBreaks.Starts(text), text.Length];
+        int[] boundaries = graphemeBoundaries ?? [.. UnicodeBreaks.Starts(text), text.Length];
         int paragraph = 0;
         while (true)
         {

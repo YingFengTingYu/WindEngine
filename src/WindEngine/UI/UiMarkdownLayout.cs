@@ -10,11 +10,16 @@ internal sealed class UiMarkdownLayout
     {
         internal string ShapedText => Prepared?.Text;
         internal float ShapedOffset { get; init; }
+        internal int? ShapedStart { get; init; }
+        internal int TextStart => ShapedStart ?? Start;
+        internal int TextEnd => TextStart + (Prepared?.Text.Length ?? Length);
         internal bool ClipLeft { get; init; }
         internal bool ClipRight { get; init; }
         internal PreparedTextRun Prepared { get; init; }
         internal TextHitMap ShapedMap { get; init; }
         internal TextHitMap HitMap => ShapedMap ?? Prepared?.HitMap ?? TextHitMap.Simple(null, Text);
+        internal int FirstInShape { get; init; } = -1;
+        internal int LastInShape { get; init; } = -1;
         internal bool? RightToLeft { get; init; }
         internal bool ParagraphRightToLeft { get; init; }
         internal int FirstOnLine { get; init; } = -1;
@@ -26,7 +31,6 @@ internal sealed class UiMarkdownLayout
         } : Bounds;
     }
     internal readonly record struct Decoration(UiRect Bounds, bool Background);
-    private readonly record struct Glyph(int Start, int End, int Span);
     private readonly record struct Format(Font Font, float Scale, Image Image, float ImageHeight, int TextOffset);
 
     internal readonly List<Run> Runs = [];
@@ -116,7 +120,6 @@ internal sealed class UiMarkdownLayout
     private float AddParagraph(Paragraph p, UiMarkdownStyle style, float left, float width, ref float y, Func<string, Image> resolve, TableColumnAlign? align = null)
     {
         var text = new StringBuilder();
-        var glyphs = new List<Glyph>();
         var formats = new Format[p.Spans.Count];
         for (int s = 0; s < p.Spans.Count; s++)
         {
@@ -128,32 +131,46 @@ internal sealed class UiMarkdownLayout
             {
                 float w = Math.Min(image.Width, width);
                 formats[s] = new(font, 1, image, image.Height * (w / image.Width), text.Length);
-                glyphs.Add(new(text.Length, text.Length + 1, s));
                 text.Append('\uFFFC');
                 continue;
             }
             formats[s] = new(font, scale, null, 0, text.Length);
-            int offset = text.Length;
-            var value = Normalize(span.Text);
-            text.Append(value);
-            foreach (var element in UnicodeBreaks.Elements(value))
-            {
-                int start = offset + element.Start;
-                glyphs.Add(new(start, start + element.Length, s));
-            }
+            text.Append(Normalize(span.Text));
         }
         string content = text.ToString();
         float widest = 0;
         var bidi = new BidiText(content);
-        var spans = glyphs.ToDictionary(g => g.Start, g => g.Span);
-        var edges = formats.Where((f, i) => i > 0 && (f.Image != null || formats[i - 1].Image != null
-            || f.Font is not TrueTypeFont || f.Font != formats[i - 1].Font || f.Scale != formats[i - 1].Scale))
-            .Select(f => f.TextOffset).ToArray();
+        var boundaries = new List<int>();
+        var spans = new Dictionary<int, int>();
+        var edges = new List<int>();
+        int format = 0, previousFormat = -1, boundary = 0;
+        // Only resolved images interrupt graphemes. Ordinary Markdown span edges may be inside them.
+        foreach (var image in formats.Where(f => f.Image != null).Select(f => f.TextOffset).Append(content.Length))
+        {
+            while (boundary <= image && boundary < content.Length)
+            {
+                while (format + 1 < formats.Length && formats[format + 1].TextOffset <= boundary) format++;
+                var current = formats[format];
+                if (previousFormat >= 0 && previousFormat != format)
+                {
+                    var previous = formats[previousFormat];
+                    if (current.Image != null || previous.Image != null || current.Font is not TrueTypeFont ||
+                        current.Font != previous.Font || current.Scale != previous.Scale) edges.Add(boundary);
+                }
+                previousFormat = format;
+                boundaries.Add(boundary);
+                spans.Add(boundary, format);
+                boundary += boundary == image ? 1 : UnicodeBreaks.GraphemeLength(content.AsSpan(boundary, image - boundary));
+            }
+        }
+        boundaries.Add(content.Length);
+        int[] graphemes = boundaries.ToArray();
+        BidiText.Run[] Line(int start, int end, int hyphenAt) => bidi.Line(start, end, edges, hyphenAt, graphemes);
         float Measure(int from, int to, int hyphenAt)
         {
             float advance = 0;
             Font previous = null;
-            foreach (var run in bidi.Line(from, to, edges, hyphenAt))
+            foreach (var run in Line(from, to, hyphenAt))
             {
                 var f = formats[spans[run.Start]];
                 if (previous != null && f.Font == previous) advance += f.Font.RunSpacing * f.Scale;
@@ -163,23 +180,19 @@ internal sealed class UiMarkdownLayout
             return advance;
         }
 
-        int pos = 0;
-        foreach (var line in TextLineBreaker.Lines(content, width, Measure, dictionaryBreaks, preserveSpaces: p.Code))
+        foreach (var line in TextLineBreaker.Lines(content, width, Measure, dictionaryBreaks, preserveSpaces: p.Code, graphemeBoundaries: graphemes))
         {
-            while (pos < glyphs.Count && glyphs[pos].Start < line.Start) pos++;
-            int start = pos;
-            while (pos < glyphs.Count && glyphs[pos].Start < line.End) pos++;
-            int end = pos;
+            var visualRuns = Line(line.Start, line.End, line.HyphenAt);
             float ascent = style.Font.LayoutAscent, descent = style.Font.LayoutHeight - ascent;
-            for (int i = start; i < end; i++)
+            foreach (var run in visualRuns)
             {
-                var f = formats[glyphs[i].Span];
+                var f = formats[spans[run.Start]];
                 ascent = Math.Max(ascent, f.Image != null ? f.ImageHeight : f.Font.LayoutAscent * f.Scale);
                 descent = Math.Max(descent, (f.Font.LayoutHeight - f.Font.LayoutAscent) * f.Scale);
             }
             int lineStart = Runs.Count;
             float x = left;
-            foreach (var run in bidi.Line(line.Start, line.End, edges, line.HyphenAt))
+            foreach (var run in visualRuns)
             {
                 int index = spans[run.Start];
                 var f = formats[index];
@@ -190,12 +203,15 @@ internal sealed class UiMarkdownLayout
                 float h = f.Image != null ? f.ImageHeight : f.Font.LayoutHeight * f.Scale;
                 float baseline = f.Image != null ? h : f.Font.LayoutAscent * f.Scale;
                 var parts = new List<(int Start, int Span)> { (run.Start, index) };
-                foreach (int local in UnicodeBreaks.Starts(value))
+                for (int s = index + 1; s < formats.Length && formats[s].TextOffset < run.End; s++)
                 {
-                    int at = run.Start + local;
-                    if (spans[at] != parts[^1].Span) parts.Add((at, spans[at]));
+                    int at = formats[s].TextOffset;
+                    if (at == parts[^1].Start) parts[^1] = (at, s);
+                    else parts.Add((at, s));
                 }
                 var map = parts.Count > 1 ? prepared?.HitMap : null;
+                int firstInShape = Runs.Count;
+                int shapedStart = p.Spans[index].Start + run.Start - f.TextOffset;
                 for (int visual = 0; visual < parts.Count; visual++)
                 {
                     int i = run.RightToLeft == true ? parts.Count - visual - 1 : visual;
@@ -207,18 +223,21 @@ internal sealed class UiMarkdownLayout
                     TextHitMap partMap = null;
                     if (map != null)
                     {
-                        float l = map.CaretX(from), r = map.CaretX(to);
+                        float l = map.StyleEdgeX(from), r = map.StyleEdgeX(to);
                         float min = Math.Min(l, r);
+                        float max = Math.Max(l, r);
                         partLeft = min * f.Scale;
-                        partWidth = Math.Abs(r - l) * f.Scale;
-                        partMap = new(map.Cells.Where(c => c.Start >= from && c.End <= to).Select(c =>
-                            c with { Start = c.Start - from, End = c.End - from, Left = c.Left - min, Right = c.Right - min }));
+                        partWidth = (max - min) * f.Scale;
+                        partMap = new(map.Cells.Where(c => c.Start < to && c.End > from).Select(c =>
+                            c with { Start = Math.Max(c.Start, from) - from, End = Math.Min(c.End, to) - from,
+                                Left = Math.Clamp(c.Left, min, max) - min, Right = Math.Clamp(c.Right, min, max) - min }));
                     }
                     Runs.Add(new(value[from..to], f.Font, f.Scale, span.Face | (p.Heading > 0 ? Face.Strong : 0), span.Link, f.Image,
                         new(x + partLeft, y + ascent - baseline, partWidth, h), span.Start + at - formats[styleIndex].TextOffset,
                         f.Image == null ? stop - at : Normalize(span.Text).Length)
                     {
-                        RightToLeft = run.RightToLeft, Prepared = prepared, ShapedOffset = partLeft, ShapedMap = partMap,
+                        RightToLeft = run.RightToLeft, Prepared = prepared, ShapedStart = shapedStart, ShapedOffset = partLeft, ShapedMap = partMap,
+                        FirstInShape = firstInShape, LastInShape = firstInShape + parts.Count - 1,
                         ClipLeft = visual > 0, ClipRight = visual + 1 < parts.Count
                     });
                 }

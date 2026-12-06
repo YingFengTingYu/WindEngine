@@ -47,6 +47,21 @@ public sealed class TextHitMap
         if (before is { } previous) return previous.RightToLeft ? previous.Left : previous.Right;
         return after is { } next ? (next.RightToLeft ? next.Right : next.Left) : emptyX;
     }
+
+    // Style boundaries can fall inside a grapheme without creating editable caret stops.
+    internal float StyleEdgeX(int offset)
+    {
+        EnsureStops();
+        if (caretStops.TryGetValue(offset, out var stop)) return stop.X;
+        foreach (var cell in Cells)
+        {
+            if (offset <= cell.Start || offset >= cell.End) continue;
+            float fraction = (float)(offset - cell.Start) / (cell.End - cell.Start);
+            return cell.Left + (cell.Right - cell.Left) * (cell.RightToLeft ? 1 - fraction : fraction);
+        }
+        return CaretX(offset);
+    }
+
     private static TextCaret Edge(TextCell c, bool right) => right != c.RightToLeft
         ? new(c.End, TextAffinity.Upstream) : new(c.Start);
 

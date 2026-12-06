@@ -84,7 +84,7 @@ internal sealed class BidiText
         return x;
     }
 
-    internal Run[] Line(int start, int end, IEnumerable<int> splits = null, int hyphenAt = -1)
+    internal Run[] Line(int start, int end, IEnumerable<int> splits = null, int hyphenAt = -1, int[] graphemeBoundaries = null)
     {
         if (end <= start) return [];
         var boundaries = splits?.Where(i => i > start && i < end).ToHashSet();
@@ -99,9 +99,8 @@ internal sealed class BidiText
             if (boundaries == null || boundaries.Count == 0) return [new(start, end, -1)];
             var result = new List<Run>();
             int from = start;
-            foreach (int offset in UnicodeBreaks.Starts(text[start..end]))
+            foreach (int to in GraphemeStarts(start, end, graphemeBoundaries))
             {
-                int to = start + offset;
                 if (!boundaries.Contains(to)) continue;
                 result.Add(new(from, to, -1));
                 from = to;
@@ -120,9 +119,8 @@ internal sealed class BidiText
         }
         var runs = new List<Run>();
         int runStart = start, level = start < trailing ? levels[start] : bases[start];
-        foreach (var element in UnicodeBreaks.Elements(text[start..end]))
+        foreach (int pos in GraphemeStarts(start, end, graphemeBoundaries))
         {
-            int pos = start + element.Start;
             int next = pos < trailing ? levels[pos] : bases[start];
             if (pos == start || (level == next && boundaries?.Contains(pos) != true)) continue;
             runs.Add(new(runStart, pos, level));
@@ -133,5 +131,18 @@ internal sealed class BidiText
         int[] order = Enumerable.Range(0, runs.Count).ToArray();
         BidiParagraph.Reorder(order, runs.Select(r => r.Level).ToArray());
         return Array.ConvertAll(order, i => runs[i]);
+    }
+
+    private IEnumerable<int> GraphemeStarts(int start, int end, int[] boundaries)
+    {
+        if (boundaries == null)
+        {
+            foreach (var element in UnicodeBreaks.Elements(text[start..end]))
+                yield return start + element.Start;
+            yield break;
+        }
+        int i = Array.BinarySearch(boundaries, start);
+        for (i = i < 0 ? ~i : i; i < boundaries.Length && boundaries[i] < end; i++)
+            yield return boundaries[i];
     }
 }

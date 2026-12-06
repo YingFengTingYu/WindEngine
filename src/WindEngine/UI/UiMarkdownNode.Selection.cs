@@ -93,7 +93,7 @@ public sealed partial class UiMarkdownNode
         visualRun = flow.Runs.IndexOf(closest);
         float x = point.X - closest.Bounds.Left;
         if (closest.Image != null) return x < closest.Bounds.Width / 2 ? closest.Start : closest.Start + closest.Length;
-        return closest.Start + closest.HitMap.HitTest(x / closest.Scale);
+        return closest.TextStart + closest.Prepared.HitMap.HitTest((x + closest.ShapedOffset) / closest.Scale);
     }
 
     internal bool CanDragSelection(UiPointerKind kind) => EnableTextSelection && (kind != UiPointerKind.Touch || SelectOnTouchDrag);
@@ -131,18 +131,19 @@ public sealed partial class UiMarkdownNode
     {
         if (flow == null || flow.Runs.Count == 0) return Snap(Math.Clamp(caret + direction, 0, PlainText.Length), direction > 0);
         var runs = flow.Runs;
-        if ((uint)visualRun >= runs.Count || caret < runs[visualRun].Start || caret > runs[visualRun].Start + runs[visualRun].Length)
+        if ((uint)visualRun >= runs.Count || caret < runs[visualRun].TextStart || caret > runs[visualRun].TextEnd)
         {
-            visualRun = runs.FindIndex(r => r.Start == caret);
-            if (visualRun < 0) visualRun = runs.FindIndex(r => r.Start <= caret && caret <= r.Start + r.Length);
+            visualRun = runs.FindIndex(r => r.TextStart == caret);
+            if (visualRun < 0) visualRun = runs.FindIndex(r => r.TextStart <= caret && caret <= r.TextEnd);
             if (visualRun < 0) return Snap(Math.Clamp(caret + direction, 0, PlainText.Length), direction > 0);
         }
         var run = runs[visualRun];
         int Move(UiMarkdownLayout.Run r, int index) => r.Image != null ? (direction < 0 ? r.Start : r.Start + r.Length)
-            : r.Start + r.HitMap.Move(index - r.Start, direction);
+            : r.TextStart + r.Prepared.HitMap.Move(index - r.TextStart, direction);
         int next = Move(run, caret);
         if (next != caret) return next;
-        int neighbor = visualRun + direction;
+        int shapeEdge = direction < 0 ? run.FirstInShape : run.LastInShape;
+        int neighbor = (shapeEdge < 0 ? visualRun : shapeEdge) + direction;
         int first = run.FirstOnLine < 0 ? visualRun : run.FirstOnLine;
         int last = run.LastOnLine < 0 ? visualRun : run.LastOnLine;
         bool crossing = neighbor < first || neighbor > last;
@@ -157,8 +158,8 @@ public sealed partial class UiMarkdownNode
         visualRun = neighbor;
         var adjacent = runs[neighbor];
         int edge = adjacent.Image != null ? (direction < 0 ? adjacent.Length : 0)
-            : adjacent.HitMap.HitTest(direction < 0 ? float.PositiveInfinity : float.NegativeInfinity);
-        int entry = adjacent.Start + edge;
+            : adjacent.Prepared.HitMap.HitTest(direction < 0 ? float.PositiveInfinity : float.NegativeInfinity);
+        int entry = adjacent.TextStart + edge;
         return entry == caret && !crossing ? Move(adjacent, entry) : entry;
     }
 

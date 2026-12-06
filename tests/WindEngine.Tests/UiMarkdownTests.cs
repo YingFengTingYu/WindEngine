@@ -58,6 +58,44 @@ internal static class UiMarkdownTests
         view.Markdown = "plain";
         Check(!router.HandleCommand(UiCommand.Activate) && calls.Count == 2, "A replaced document must discard old link targets.");
 
+        const string flags = "🇨🇳🇺🇸";
+        const string linkedFlags = "🇨[🇳🇺🇸](#x)";
+        const string strongFlags = "🇨**🇳🇺🇸**";
+        foreach (string source in new[] { linkedFlags, strongFlags })
+        {
+            var parsed = new UiMarkdownDocument(source);
+            var layout = new UiMarkdownLayout(parsed, view.Style, 160, _ => null);
+            var plain = layout.Runs.Single(r => r.Start == 0);
+            var styled = layout.Runs.Single(r => r.Start == 2);
+            Check(parsed.PlainText == flags && plain.Text == "🇨" && styled.Text == "🇳🇺🇸" &&
+                ReferenceEquals(plain.Prepared, styled.Prepared) && plain.Prepared.HitMap.Cells.Select(c => c.End).SequenceEqual([4, 8]),
+                "Formatting inside a flag preserves the original text and shapes full graphemes.");
+            Check(styled.Bounds.Left == plain.Bounds.Right && plain.Bounds.Width > 0 && styled.Bounds.Width > 0 &&
+                (source == linkedFlags ? styled.Link == 0 : styled.Face == UiMarkdownDocument.Face.Strong),
+                "The portions of a flag on either side of a Markdown span retain their own hit and paint bounds.");
+        }
+        using var strongFont = app.Fonts.Create(16);
+        var distinctFont = new UiMarkdownLayout(new(strongFlags), view.Style with { StrongFont = strongFont }, 160, _ => null);
+        Check(distinctFont.Runs.Count == 3 && distinctFont.Runs.Take(2).All(r => r.Font == font && r.ShapedText == flags[..4]) &&
+            distinctFont.Runs[2].Start == 4 && distinctFont.Runs[2].Font == strongFont,
+            "A font change inside a grapheme takes effect at the next complete grapheme.");
+
+        view.Markdown = linkedFlags;
+        view.Measure(new(160, 80));
+        view.Arrange(new(0, 0, 160, 80));
+        var flagLink = view.Children.Single();
+        var flagLinkBounds = flagLink.GetAbsoluteBounds();
+        Check(view.HitTest(new(flagLinkBounds.Left + 0.1f, flagLinkBounds.Top + 1)) == flagLink &&
+            view.HitTest(new(flagLinkBounds.Left - 0.1f, flagLinkBounds.Top + 1)) != flagLink,
+            "Only the linked part of the combined flag is clickable.");
+        view.SelectText(2, 1);
+        Check(view.SelectedText == flags[..4], "Selection snaps to the whole grapheme across an inline boundary.");
+
+        var inlineImage = new UiMarkdownLayout(new("![alt](icon)\u0301x"), view.Style, 160, view.ResolveImage);
+        Check(inlineImage.Runs[0].Image != null && inlineImage.Runs[0].Length == 3 &&
+            inlineImage.Runs[1].Text == "\u0301x" && inlineImage.Runs[1].Start == 3,
+            "An attached mark cannot consume the adjacent resolved image or be swallowed by it.");
+
         view.Markdown = "[Hi](app:hi)";
         view.Measure(new(32, 32));
         view.Arrange(new(2, 2, 26, 20));

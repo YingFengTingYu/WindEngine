@@ -64,6 +64,7 @@ try
     OpenTypeFixtureTests.CollectionFaces();
     TextLayoutTests.BundledDictionaries();
     TextLayoutTests.RetainedDrawing();
+    TextLayoutTests.LigatureFitting();
     TextLayoutTests.BoundedEllipsis();
     TextLayoutTests.NaturalDrawing();
     FontRenderingContractTests.WidgetDrawing();

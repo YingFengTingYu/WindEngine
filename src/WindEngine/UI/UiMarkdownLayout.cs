@@ -180,7 +180,21 @@ internal sealed class UiMarkdownLayout
             return advance;
         }
 
-        foreach (var line in TextLineBreaker.Lines(content, width, Measure, dictionaryBreaks, preserveSpaces: p.Code, graphemeBoundaries: graphemes))
+        int PendingLigatureStart(int from, int to)
+        {
+            foreach (var run in Line(from, to, -1))
+                if (run.End == to)
+                {
+                    var f = formats[spans[run.Start]];
+                    if (f.Image == null && f.Font is TrueTypeFont font)
+                        return font.PendingLigatureStart(content, run.Start, to, run.RightToLeft);
+                    break;
+                }
+            return int.MaxValue;
+        }
+
+        foreach (var line in TextLineBreaker.Lines(content, width, Measure, dictionaryBreaks, preserveSpaces: p.Code, graphemeBoundaries: graphemes,
+            pendingLigatureStart: PendingLigatureStart))
         {
             var visualRuns = Line(line.Start, line.End, line.HyphenAt);
             float ascent = style.Font.LayoutAscent, descent = style.Font.LayoutHeight - ascent;

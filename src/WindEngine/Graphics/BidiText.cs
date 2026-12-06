@@ -71,6 +71,16 @@ internal sealed class BidiText
         return PositionRuns(font, Line(start, end, hyphenAt: hyphenAt), hyphenAt, null);
     }
 
+    internal int PendingLigatureStart(TrueTypeFont font, int start, int end)
+    {
+        if (levels == null && !text.AsSpan(start, end - start).Contains('\t'))
+            return font.PendingLigatureStart(text, start, end, null, features.Window(start, end - start));
+        foreach (var run in Line(start, end))
+            if (run.End == end)
+                return font.PendingLigatureStart(text, run.Start, end, run.RightToLeft, features.Window(run.Start, end - run.Start));
+        return int.MaxValue;
+    }
+
     internal (TextFragment[] Fragments, float Width) PrepareLine(Font font, int start, int end, IEnumerable<int> splits = null, int hyphenAt = -1)
     {
         var runs = Line(start, end, splits, hyphenAt);

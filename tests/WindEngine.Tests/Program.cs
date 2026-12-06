@@ -68,6 +68,7 @@ Run("Presentation selectors choose individual glyphs in mixed color fonts", Open
 Run("Imported collections preserve nonzero variable TrueType and color CFF2 faces", OpenTypeFixtureTests.CollectionFaces);
 Run("Shared line ranges, truncation, justification and block measurement", TextLayoutTests.SharedLayout);
 Run("Retained font drawing preserves ink and caret geometry", TextLayoutTests.RetainedDrawing);
+Run("Line fitting crosses several overflowing prefixes of an imported ligature", TextLayoutTests.LigatureFitting);
 Run("Horizontal ellipsis probes visible text and skips distant fallback glyphs", TextLayoutTests.BoundedEllipsis);
 Run("Natural font metrics, painting, bounds and atlas preparation share positioned runs", TextLayoutTests.NaturalDrawing);
 Run("Widget text helpers paint the same pixels as the retained paragraph", FontRenderingContractTests.WidgetDrawing);

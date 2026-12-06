@@ -50,6 +50,7 @@
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/LegacyKerning.zip" LogicalName="fixture.LegacyKerning.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/RequiredFeaturesFixture.ttf" LogicalName="fixture.RequiredFeaturesFixture.ttf" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SharedPositioningFixture.ttf" LogicalName="fixture.SharedPositioningFixture.ttf" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/LigatureFitFixture.ttf" LogicalName="fixture.LigatureFitFixture.ttf" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/MarkLookupOrder.zip" LogicalName="fixture.MarkLookupOrder.zip" />
         <EmbeddedResource Include="../../assets/compiled/*.catalog;../../assets/compiled/*.bundle" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/Noto*.ttf;../WindEngine.Tests/Fixtures/text/*.gz;../WindEngine.Tests/Fixtures/text/*.catalog;../WindEngine.Tests/Fixtures/text/*.bundle" LogicalName="fixture.%(Filename)%(Extension)" />

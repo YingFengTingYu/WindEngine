@@ -29,6 +29,7 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal ShapedGlyph HangulToneBase;
     internal ShapedGlyph LigatureOwner;
     internal int LigatureComponent, ComponentCount = 1;
+    internal int PendingLigatureStart = int.MaxValue;
 }
 
 internal sealed partial class OpenTypeShaper
@@ -421,7 +422,14 @@ internal sealed partial class OpenTypeShaper
                         next = Step(lookup, next, 1);
                         if (next >= glyphs.Count || !InputEnabled(next) || glyphs[next].Id != lig.U16(2 + 2 * matched)) break;
                     }
-                    if (matched != count) continue;
+                    if (matched != count)
+                    {
+                        // A matched prefix ending at the run boundary may form a ligature
+                        // when line fitting adds another grapheme.
+                        if (next >= glyphs.Count && (!WithinSyllable || glyphs[^1].Syllable == current.Syllable))
+                            current.PendingLigatureStart = Math.Min(current.PendingLigatureStart, current.Start);
+                        continue;
+                    }
                     // Keep the logical component of intervening marks, even if several
                     // input glyphs share the same source grapheme or are already ligatures.
                     int componentCount = current.ComponentCount;
@@ -446,6 +454,7 @@ internal sealed partial class OpenTypeShaper
                         componentCount += part.ComponentCount;
                         current.Start = Math.Min(current.Start, part.Start);
                         current.End = Math.Max(current.End, part.End);
+                        current.PendingLigatureStart = Math.Min(current.PendingLigatureStart, part.PendingLigatureStart);
                         glyphs.RemoveAt(index);
                         next--;
                     }

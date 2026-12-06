@@ -94,7 +94,7 @@ internal static class TextLineBreaker
     // Input and output offsets always refer to the original UTF-16 text, including CRLF.
     internal static IEnumerable<TextLineRange> Lines(string text, float width, Func<int, int, int, float> measure,
         DictionaryLineBreaks dictionaryBreaks, bool wrap = true, bool preserveSpaces = false, float firstIndent = 0,
-        int[] graphemeBoundaries = null)
+        int[] graphemeBoundaries = null, Func<int, int, int> pendingLigatureStart = null)
     {
         bool wrapping = wrap && float.IsFinite(width);
         if (!wrapping && graphemeBoundaries == null)
@@ -119,7 +119,7 @@ internal static class TextLineBreaker
                 {
                     float available = Math.Max(0, width - firstIndent);
                     int fit = FitBoundaries(text, start, limit, i => boundaries[i],
-                        i => measure(boundaries[start], boundaries[i], -1) <= available);
+                        i => measure(boundaries[start], boundaries[i], -1) <= available, pendingLigatureStart: pendingLigatureStart);
                     end = Math.Max(start + 1, fit);
                     if (end < limit)
                     {
@@ -172,7 +172,8 @@ internal static class TextLineBreaker
 
     internal static bool IsHardBreak(char c) => c is '\r' or '\n' or '\u0085' or '\u2028' or '\u2029' or '\v' or '\f';
 
-    private static int FitPrefix(string text, int start, int end, Func<int, bool> fits, bool findBest)
+    private static int FitPrefix(string text, int start, int end, Func<int, bool> fits, bool findBest,
+        Func<int, int, int> pendingLigatureStart)
     {
         if (!fits(start)) return -1;
         var boundaries = new List<int> { start };
@@ -186,25 +187,27 @@ internal static class TextLineBreaker
             return boundaries[Math.Min(index, boundaries.Count - 1)];
         }
 
-        int best = FitBoundaries(text, 0, end - start, Boundary, i => fits(Boundary(i)), findBest, end);
+        int best = FitBoundaries(text, 0, end - start, Boundary, i => fits(Boundary(i)), findBest, end, pendingLigatureStart);
         return Boundary(best);
     }
 
-    // Across joining letters an isolated prefix can be wider than the shaped word.
-    // Probe through those connections before treating an overflow as an upper bound.
+    // An isolated prefix can be wider than the same text with its joining or ligature context.
     internal static int FitBoundaries(string text, int first, int last, Func<int, int> boundary,
-        Func<int, bool> fits, bool findBest = true, int endOffset = -1)
+        Func<int, bool> fits, bool findBest = true, int endOffset = -1, Func<int, int, int> pendingLigatureStart = null)
     {
         if (first >= last) return first;
         if (endOffset < 0) endOffset = boundary(last);
         int Probe(int index, int stop)
         {
             if (fits(index)) return index;
-            while (index < stop && boundary(index) < endOffset)
+            int overflow = boundary(index), offset = overflow;
+            while (index < stop && offset < endOffset)
             {
-                bool joined = JoinsAcross(text, boundary(index));
+                // Follow a partial ligature only while its first glyph is still in the overflowing prefix.
+                bool continues = JoinsAcross(text, offset) || pendingLigatureStart?.Invoke(boundary(first), offset) < overflow;
                 if (fits(++index)) return index;
-                if (!joined) break;
+                if (!continues) break;
+                offset = boundary(index);
             }
             return -1;
         }
@@ -267,9 +270,12 @@ internal static class TextLineBreaker
         dictionaryBreaks = font.DictionaryBreaks ?? dictionaryBreaks ?? DictionaryLineBreaks.Standalone;
         var paragraph = new BidiText(text, paragraphDirection: direction ?? font.ParagraphDirection, features: features);
         float Measure(int start, int end, int hyphenAt) => paragraph.Measure(font, start, end, hyphenAt);
+        Func<int, int, int> pendingLigatureStart = font is TrueTypeFont shaped
+            ? (start, end) => paragraph.PendingLigatureStart(shaped, start, end) : null;
         var lines = new List<TextLayoutLine>();
         float widest = 0;
-        foreach (var next in Lines(text, width, Measure, dictionaryBreaks, wrap, preserveSpaces: editable, firstIndent: firstIndent).Take(maxLines))
+        foreach (var next in Lines(text, width, Measure, dictionaryBreaks, wrap, preserveSpaces: editable, firstIndent: firstIndent,
+            pendingLigatureStart: pendingLigatureStart).Take(maxLines))
         {
             if (next.Start >= visibleLimit && visibleLimit < text.Length) break;
             var range = next;
@@ -283,7 +289,8 @@ internal static class TextLineBreaker
             int lineStart = range.Start;
             bool truncated = trimming == TextTrimming.Ellipsis && ((more && lines.Count + 1 == maxLines) ||
                 float.IsFinite(available) && (wrap ? Measure(range.Start, range.End, range.HyphenAt) > available :
-                    FitPrefix(text, range.Start, range.End, end => Measure(range.Start, end, -1) <= available, findBest: false) != range.End));
+                    FitPrefix(text, range.Start, range.End, end => Measure(range.Start, end, -1) <= available, findBest: false,
+                        pendingLigatureStart) != range.End));
             if (truncated)
             {
                 // Keep the paragraph's directional context when measuring the displayed suffix.
@@ -305,7 +312,7 @@ internal static class TextLineBreaker
                     return true;
                 }
                 int prefixEnd = range.HyphenAt >= 0 ? Math.Min(range.HyphenAt, range.End) : range.End;
-                int fit = FitPrefix(text, range.Start, prefixEnd, FitsEllipsis, findBest: true);
+                int fit = FitPrefix(text, range.Start, prefixEnd, FitsEllipsis, findBest: true, pendingLigatureStart);
                 length = Math.Max(0, fit - range.Start);
                 value = fitting;
             }

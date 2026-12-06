@@ -26,16 +26,19 @@ internal sealed partial class StbFontRun
             var output = new List<StbGlyphPosition>();
             var cells = new List<TextCell>();
             float width = 0, y = 0;
+            int pendingLigatureStart = int.MaxValue;
             for (int start = 0; start < text.Length;)
             {
                 int end = start;
                 while (end < text.Length && !TextLineBreaker.IsHardBreak(text[end])) end++;
-                if (end > start) width = Math.Max(width, ShapeLine(text[start..end], start, y, output, cells, rightToLeft: rightToLeft, advanceReduction: advanceReduction, ranges: ranges));
+                if (end > start) width = Math.Max(width, ShapeLine(text[start..end], start, y, output, cells,
+                    out pendingLigatureStart, rightToLeft: rightToLeft, advanceReduction: advanceReduction, ranges: ranges));
                 if (end == text.Length) break;
+                pendingLigatureStart = int.MaxValue;
                 start = end + (text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? 2 : 1);
                 y += LineHeight + lineSpacing;
             }
-            var result = new StbTextLayout(output.ToArray(), output.Count, width, cells.ToArray());
+            var result = new StbTextLayout(output.ToArray(), output.Count, width, cells.ToArray(), pendingLigatureStart);
             if (cache)
             {
                 if (layouts.Count >= 512) layouts.Clear();
@@ -277,8 +280,10 @@ internal sealed partial class StbFontRun
         return segments;
     }
 
-    private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells, bool vertical = false, bool? rightToLeft = null, float advanceReduction = 0, TextFeatureSlice ranges = default)
+    private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells,
+        out int pendingLigatureStart, bool vertical = false, bool? rightToLeft = null, float advanceReduction = 0, TextFeatureSlice ranges = default)
     {
+        pendingLigatureStart = int.MaxValue;
         if (line.Contains('\t'))
         {
             float x = 0;
@@ -295,7 +300,9 @@ internal sealed partial class StbFontRun
                     continue;
                 }
                 int firstGlyph = output.Count, firstCell = cells.Count;
-                float width = ShapeLine(line[run.Start..run.End], offset + run.Start, y, output, cells, vertical, run.RightToLeft, advanceReduction, ranges);
+                float width = ShapeLine(line[run.Start..run.End], offset + run.Start, y, output, cells,
+                    out int runPending, vertical, run.RightToLeft, advanceReduction, ranges);
+                if (run.End == line.Length) pendingLigatureStart = runPending;
                 for (int g = firstGlyph; g < output.Count; g++) output[g] = output[g] with { X = output[g].X + x };
                 for (int c = firstCell; c < cells.Count; c++) cells[c] = cells[c] with { Left = cells[c].Left + x, Right = cells[c].Right + x };
                 x += width;
@@ -311,12 +318,15 @@ internal sealed partial class StbFontRun
         {
             segments = BuildSegments(line, offset, vertical, rightToLeft, ranges, rejected, out fallbackMarks);
             bool retry = false;
+            int candidatePending = int.MaxValue;
             foreach (var segment in segments)
             {
                 var face = faces[segment.Face];
                 bool? horizontalRtl = vertical ? null : (segment.Level & 1) != 0;
                 string script = ResolveScript(face, segment.Script, horizontalRtl);
                 segment.Reordered = ShapeGlyphs(segment.Glyphs, face, script, horizontalRtl, ranges);
+                if (ReferenceEquals(segment, segments[^1]))
+                    foreach (var glyph in segment.Glyphs) candidatePending = Math.Min(candidatePending, glyph.PendingLigatureStart);
                 segment.Glyphs.RemoveAll(g => UnicodeTextData.DefaultIgnorable(g.Scalar) && (g.Id == 0 || g.Id == face.FindGlyph(g.Scalar)));
                 if (segment.Requests is not { } requests) continue;
                 float pixels = Pixels * GetSourceScale(segment.Face);
@@ -336,7 +346,11 @@ internal sealed partial class StbFontRun
             }
             // Retry the failed preferences together. Their new faces can split or join
             // segments, so the remaining tentative preferences need revalidation.
-            if (!retry) break;
+            if (!retry)
+            {
+                pendingLigatureStart = candidatePending;
+                break;
+            }
         }
         int[] order = Enumerable.Range(0, segments.Count).ToArray();
         BidiParagraph.Reorder(order, segments.Select(s => s.Level).ToArray());

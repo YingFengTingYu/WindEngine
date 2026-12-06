@@ -433,6 +433,60 @@ internal static class TextLayoutTests
         }
     }
 
+    public static void LigatureFitting()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var source = FontFixture.Open("LigatureFitFixture.ttf");
+        using var bytes = new MemoryStream();
+        source.CopyTo(bytes);
+        var face = data.LoadFace(bytes.ToArray());
+        using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "Ligature Fit" }, data, _ => face);
+
+        // The independently shaped fixture gives f, ff, ffi and ffnin advances of 600, 1200, 400 and 350 units.
+        if (font.MeasureTextWidth("f") != 60 || font.MeasureTextWidth("ff") != 120 ||
+            font.MeasureTextWidth("ffi") != 40 || font.MeasureTextWidth("ffi…") != 50 || font.MeasureTextWidth("ffnin") != 35)
+            throw new Exception("The imported font did not shape to the reference ligature advances.");
+
+        var wrapped = font.LayoutText("ffix", 40).Lines[0];
+        var rtl = font.LayoutText(TextParagraphDirection.RightToLeft, "ffix", 40).Lines[0];
+        var later = font.LayoutText("AAAffix", 100).Lines[0];
+        var longer = font.LayoutText("ffninx", 35).Lines[0];
+        var plain = font.LayoutText("ffi", 40, wrap: false, trimming: TextTrimming.Ellipsis).Lines.Single();
+        var trimmed = font.LayoutText("ffix", 50, wrap: false, trimming: TextTrimming.Ellipsis).Lines.Single();
+        var wrappedTrimmed = font.LayoutText("ffix", 50, maxLines: 1, trimming: TextTrimming.Ellipsis).Lines.Single();
+        var vertical = font.LayoutVerticalText("ffix", 40, maxColumns: 1);
+        float verticalLimit = font.LayoutVerticalText("…").Height + 40;
+        var verticalTrimmed = font.LayoutVerticalText("ffix", verticalLimit, maxColumns: 1, trimming: TextTrimming.Ellipsis);
+        var markdown = new UiMarkdownLayout(new("ffix"), new UiMarkdownStyle { Font = font }, 40, _ => null);
+        var scoped = font.LayoutText("ffix", [new("liga", 0, 2, 1)], 40).Lines[0];
+        var legacy = font.GetWordWrappedSubStrings("ffix", new(0, 0, 40, 300)).Strings[0];
+        if (wrapped.Text != "ffi" || wrapped.Width != 40 || rtl.Text != "ffi" || rtl.Width != 40 ||
+            later.Text != "AAAffi" || later.Width != 100 || legacy != "ffi" ||
+            longer.Text != "ffnin" || longer.Width != 35 || plain.Text != "ffi" || plain.Width != 40 ||
+            trimmed.Text != "ffi…" || trimmed.Length != 3 || trimmed.Width != 50 ||
+            wrappedTrimmed.Text != "ffi…" || wrappedTrimmed.Length != 3 || wrappedTrimmed.Width != 50 ||
+            vertical.Height != 40 || vertical.Selection(0, 3).Sum(box => box.Height) != 40 ||
+            verticalTrimmed.Height != verticalLimit || verticalTrimmed.Selection(0, 3).Sum(box => box.Height) != 40 ||
+            markdown.Runs[0].Text != "ffi" || markdown.Runs[0].Bounds.Width != 40 || scoped.Text != "f" || scoped.Width != 60)
+            throw new Exception($"Ligature fitting: wrapped '{wrapped.Text}'/{wrapped.Width}, RTL '{rtl.Text}'/{rtl.Width}, later '{later.Text}'/{later.Width}, " +
+                $"legacy '{legacy}', longer '{longer.Text}'/{longer.Width}, " +
+                $"plain '{plain.Text}'/{plain.Width}, trimmed '{trimmed.Text}'/{trimmed.Width}, wrapped and trimmed '{wrappedTrimmed.Text}'/{wrappedTrimmed.Width}, " +
+                $"vertical {vertical.Height}/{vertical.Selection(0, 3).Sum(box => box.Height)}, vertical and trimmed {verticalTrimmed.Height}/{verticalTrimmed.Selection(0, 3).Sum(box => box.Height)} " +
+                $"at {verticalLimit}, Markdown '{markdown.Runs[0].Text}'/{markdown.Runs[0].Bounds.Width}, ligature disabled '{scoped.Text}'/{scoped.Width}.");
+
+        string longLine = new('f', 100_000);
+        int probes = 0;
+        int fit = TextLineBreaker.FitBoundaries(longLine, 0, longLine.Length, i => i, i =>
+        {
+            probes++;
+            return i <= 256;
+        }, pendingLigatureStart: (_, end) => end - 2);
+        if (fit != 256 || probes > 40)
+            throw new Exception($"New ligature starts beyond the first overflow extended the search to {probes} probes for offset {fit}.");
+    }
+
     public static void BoundedEllipsis()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

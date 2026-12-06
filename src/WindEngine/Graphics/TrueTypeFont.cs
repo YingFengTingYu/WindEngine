@@ -302,9 +302,19 @@ namespace WindEngine
                 return 0f;
             }
 
+            return Math.Max(0, MeasureLayout(text, rightToLeft, ranges).Width * ScaleX);
+        }
+
+        internal int PendingLigatureStart(string text, int start, int end, bool? rightToLeft, TextFeatureSlice ranges = default)
+        {
+            var layout = MeasureLayout(text[start..end], rightToLeft, ranges);
+            return layout.PendingLigatureStart == int.MaxValue ? int.MaxValue : start + layout.PendingLigatureStart;
+        }
+
+        private StbTextLayout MeasureLayout(string text, bool? rightToLeft, TextFeatureSlice ranges)
+        {
             var run = layers[layoutLayer].Run;
-            var layout = GetLayout(ranges.Empty ? run.ForMeasurement() : run, text, rightToLeft, ranges);
-            return Math.Max(0, layout.Width * ScaleX);
+            return GetLayout(ranges.Empty ? run.ForMeasurement() : run, text, rightToLeft, ranges);
         }
 
         public float MeasureTextWidth(ReadOnlySpan<char> text) => MeasureTextWidth(text.ToString());

@@ -103,20 +103,32 @@ internal static class TextLayoutTests
         fixture.CopyTo(bytes);
         var face = data.LoadFace(bytes.ToArray());
         using var font = new TrueTypeFont(40, 0, new FontStyleDefinition { Font = "Invisible ligature carets" }, data, _ => face);
-        foreach (var (text, visible) in new[] { ("a\u200bb", "ab"), ("一\u200b二三", "一二三") })
+        using var image = (MemoryImage)driver.CreateImage(80, 135);
+        var graphics = image.GetGraphics(app.Render);
+        var cases = new[] { ("a\u200bb", "ab"), ("一\u200b二三", "一二三"), ("一\u2060二三", "一二三") };
+        try
+        {
+            graphics.SetColor(Color.White);
+            foreach (var (text, visible) in cases)
             foreach (int tracking in new[] { 0, 2 })
             {
                 font.CharacterOffsetMagic = tracking;
                 var horizontal = font.LayoutText(text);
                 var plain = font.LayoutText(visible);
                 Check(horizontal.Lines.Single().HitMap, plain.Lines.Single().HitMap, horizontal.Width, plain.Width);
-                if (visible == "ab")
-                {
-                    var vertical = font.LayoutVerticalText(text);
-                    var plainVertical = font.LayoutVerticalText(visible);
-                    Check(vertical.Layers[0].Lines.Single().Map, plainVertical.Layers[0].Lines.Single().Map, vertical.Height, plainVertical.Height);
-                }
+                var vertical = font.LayoutVerticalText(text);
+                var plainVertical = font.LayoutVerticalText(visible);
+                Check(vertical.Layers[0].Lines.Single().Map, plainVertical.Layers[0].Lines.Single().Map, vertical.Height, plainVertical.Height);
+                graphics.Clear(Color.Transparent);
+                graphics.DrawText(plainVertical, 4, 4);
+                var ink = image.Bits.ToArray();
+                graphics.Clear(Color.Transparent);
+                graphics.DrawText(vertical, 4, 4);
+                if (!ink.Any(pixel => pixel != 0) || !ink.SequenceEqual(image.Bits))
+                    throw new Exception("A hidden character inside the vertical ligature must leave the same rendered ink.");
             }
+        }
+        finally { graphics.PrepareForReuse(); }
 
         static void Check(TextHitMap map, TextHitMap plain, float advance, float plainAdvance)
         {

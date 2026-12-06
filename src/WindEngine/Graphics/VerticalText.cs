@@ -88,8 +88,31 @@ internal sealed partial class StbFontRun
         private static readonly VerticalUnit Tab = new(0, false, [], 0);
         private readonly Dictionary<(string Text, TextFeatureSlice Features, bool Place), VerticalUnit> upright = [];
 
-        private int OrientationAt(int offset, int hyphenAt) => offset == hyphenAt || text[offset] == '\t'
-            ? 0 : UnicodeTextData.VerticalOrientation(Font.DecodeRune(text.AsSpan(offset), out _).Value);
+        private int[] Orientations(int first, int stop, int hyphenAt)
+        {
+            var orientations = new int[stop - first];
+            for (int i = first; i < stop; i++)
+            {
+                int offset = elements[i];
+                if (offset == hyphenAt || text[offset] == '\t') continue;
+                int scalar = Font.DecodeRune(text.AsSpan(offset), out _).Value;
+                orientations[i - first] = UnicodeTextData.DefaultIgnorable(scalar) && IsIgnorableGrapheme(text.AsSpan(offset, elements[i + 1] - offset))
+                    ? -1 : UnicodeTextData.VerticalOrientation(scalar);
+            }
+            for (int i = 0; i < orientations.Length;)
+            {
+                if (orientations[i] >= 0) { i++; continue; }
+                int begin = i++;
+                while (i < orientations.Length && orientations[i] < 0) i++;
+                int before = begin == 0 ? -1 : orientations[begin - 1];
+                int after = i == orientations.Length ? -1 : orientations[i];
+                // A hidden grapheme alone must not split an upright shaping span.
+                // At a rotation boundary it stays with the sideways text, which resolves bidi.
+                int orientation = before == 0 || after == 0 || (before < 0 && after < 0) ? 0 : 1;
+                Array.Fill(orientations, orientation, begin, i - begin);
+            }
+            return orientations;
+        }
 
         private VerticalUnit UprightAt(string display, TextFeatureSlice ranges, bool place)
         {
@@ -148,11 +171,12 @@ internal sealed partial class StbFontRun
         private (bool[] Sideways, Dictionary<int, UprightShape> Shapes) Classify(int first, int stop, int hyphenAt, out int pending)
         {
             pending = int.MaxValue;
+            var orientations = Orientations(first, stop, hyphenAt);
             var sideways = new bool[stop - first];
             Dictionary<int, UprightShape> shapes = null;
             for (int i = first; i < stop;)
             {
-                int orientation = OrientationAt(elements[i], hyphenAt);
+                int orientation = orientations[i - first];
                 if (orientation == 0)
                 {
                     sideways[i++ - first] = true;
@@ -165,7 +189,7 @@ internal sealed partial class StbFontRun
                 {
                     sideways[i++ - first] = orientation == 2;
                     hasTransformed |= orientation == 2;
-                } while (i < stop && (orientation = OrientationAt(elements[i], hyphenAt)) != 0);
+                } while (i < stop && (orientation = orientations[i - first]) != 0);
                 if (!hasTransformed) continue;
 
                 // Resolve Tr inside the candidate upright span of this column.
@@ -532,8 +556,10 @@ internal sealed partial class StbFontRun
                     }
                     down += glyph.VerticalAdjustment * glyphScale;
                 }
-                advance = Math.Max(0, (baseGlyph.HasVerticalCursive ? 0 : natural) + down + cursiveAdvance -
-                    reduction * (boundaries[next] - start));
+                int trackedLength = boundaries[next] - start;
+                if (reduction != 0 && next > i + 1)
+                    trackedLength = new ClusterCaretRanges(text, boundaries.AsSpan(i, next - i), boundaries[next]).VisibleLength;
+                advance = Math.Max(0, (baseGlyph.HasVerticalCursive ? 0 : natural) + down + cursiveAdvance - reduction * trackedLength);
                 if (place)
                 {
                     float center = baseGlyph.UsesVerticalBitmap ? baseGlyph.VerticalOriginX * scale : width / 2;
@@ -598,12 +624,11 @@ internal sealed partial class StbFontRun
                     }
                 }
             }
-            int count = next - i;
-            float[] stops = count > 1 ? UprightCaretStops(output, firstGlyph, start, boundaries[next], count - 1, top, top + advance) : null;
-            float step = advance / count;
-            for (int j = i; j < next; j++)
-                cells.Add(new(boundaries[j], boundaries[j + 1], stops?[j - i] ?? top + step * (j - i),
-                    stops?[j + 1 - i] ?? (j + 1 == next ? top + advance : top + step * (j + 1 - i)), false));
+            var carets = new ClusterCaretRanges(text, boundaries.AsSpan(i, next - i), boundaries[next]);
+            float bottom = top + advance;
+            float[] stops = carets.VisibleCount > 1
+                ? UprightCaretStops(output, firstGlyph, start, boundaries[next], carets.VisibleCount - 1, top, bottom) : null;
+            carets.Append(cells, 0, top, bottom, rtl: false, stops);
         }
         return new(pen, false, output.ToArray(), 0, cells.ToArray(), pending);
 

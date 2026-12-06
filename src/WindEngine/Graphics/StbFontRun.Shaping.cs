@@ -578,22 +578,26 @@ internal sealed partial class StbFontRun
         private readonly int end;
         private readonly bool[] hidden;
         internal int VisibleCount { get; }
+        internal int VisibleLength { get; }
 
         internal ClusterCaretRanges(ReadOnlySpan<char> text, ReadOnlySpan<int> starts, int end)
         {
             this.starts = starts;
             this.end = end;
-            int visible = starts.Length;
+            int visible = starts.Length, length = end - starts[0];
             if (starts.Length > 1)
                 for (int i = 0; i < starts.Length; i++)
                 {
-                    if (!IsIgnorableGrapheme(text[starts[i]..EndAt(i)])) continue;
+                    int limit = EndAt(i);
+                    if (!IsIgnorableGrapheme(text[starts[i]..limit])) continue;
                     (hidden ??= new bool[starts.Length])[i] = true;
                     visible--;
+                    length -= limit - starts[i];
                 }
             // Keep the full span when shaping explicitly painted an all-ignorable group.
             if (visible == 0) hidden = null;
             VisibleCount = visible == 0 ? starts.Length : visible;
+            VisibleLength = visible == 0 ? end - starts[0] : length;
         }
 
         private int EndAt(int i) => i + 1 < starts.Length ? starts[i + 1] : end;

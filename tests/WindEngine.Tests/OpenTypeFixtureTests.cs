@@ -175,6 +175,26 @@ internal static class OpenTypeFixtureTests
             throw new Exception("Scoped sideways glyphs lost their advances, caret or selection geometry across columns.");
     }
 
+    public static void MarkLookupOrder()
+    {
+        CheckShaping("MarkLookupOrder.zip", 4, checkLtrCells: true);
+        using var file = FontFixture.Open("MarkLookupOrder.zip");
+        using var archive = new ZipArchive(file);
+        using var source = archive.GetEntry("MarkOrder.ttf").Open();
+        using var bytes = new MemoryStream();
+        source.CopyTo(bytes);
+        using var face = new StbFontFace(bytes.ToArray());
+        foreach (int baseId in new[] { 1, 2 })
+        {
+            List<ShapedGlyph> glyphs = [new(baseId, 64 + baseId, 0, 3), new(3, 0x338, 0, 3), new(4, 0x307, 0, 3)];
+            var shaper = new OpenTypeShaper(face.Tables, "latn", null, true, glyphs, vertical: true);
+            shaper.ApplyPositioning();
+            int early = baseId == 2 ? 50 : 0;
+            if (glyphs[1].X != 305 + early || glyphs[2].X != 340 + early || glyphs[2].AttachedTo != glyphs[1])
+                throw new Exception("Vertical positioning must capture the horizontal offset when each mark attaches.");
+        }
+    }
+
     public static void SharedPositioning()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

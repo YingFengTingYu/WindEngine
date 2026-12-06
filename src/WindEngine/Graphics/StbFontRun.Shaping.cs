@@ -257,10 +257,10 @@ internal sealed partial class StbFontRun
             foreach (var glyph in glyphs)
                 glyph.Advance = script != "tml2" && classes.Class(glyph.Id) == 3 && glyph.Scalar is not (0x302e or 0x302f) ? 0 : tables.Advance(glyph.Id);
             float pixels = Pixels * GetSourceScale(segment.Face);
-            var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs, Features, pixels / StbFontData.Resolution, ranges);
+            var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs, Features, pixels / StbFontData.Resolution, ranges, vertical);
             bool kerned = positioning.ApplyPositioning();
             bool legacyKerning = !kerned && !tables["kern"].Empty && (Features?.Value("kern") != false || ranges.Includes("kern"));
-            if (script == "hang") PositionHangulTones(glyphs, face);
+            if (script == "hang") PositionHangulTones(glyphs, face, vertical);
             float scale = pixels / (tables["head"].U16(18) * StbFontData.Resolution);
             if (rtl) glyphs.Reverse();
             if (hasPrevious) pen += Spacing;
@@ -317,7 +317,11 @@ internal sealed partial class StbFontRun
             {
                 var root = glyph;
                 float x = root.X, dy = root.Y;
-                while (root.AttachedTo != null) { root = root.AttachedTo; x += root.X; dy += root.Y; }
+                while (root.AttachedTo != null)
+                {
+                    root = root.AttachedTo;
+                    if (vertical) dy += root.Y; else x += root.X;
+                }
                 float gx = origins[root] + x * scale, gy = y - dy * scale;
                 // Attached marks follow their base; an RTL ligature starts at its visual left edge.
                 if (shifts != null) gx += shifts[rtl ? root.End - 1 : root.Start];

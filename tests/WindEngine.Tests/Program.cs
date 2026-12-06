@@ -19,6 +19,7 @@ Run("Language system required features run before optional consumers", OpenTypeF
 Run("Numeric OpenType features choose alternate outlines and preserve source geometry", OpenTypeFixtureTests.AlternateValues);
 Run("Scoped OpenType features retain UTF-16 ranges through drawing, wrapping and hit tests", OpenTypeFixtureTests.FeatureRanges);
 Run("Shared positioning lookups run once in font order", OpenTypeFixtureTests.SharedPositioning);
+Run("Attached and stacked marks preserve cross-stream placement at lookup time", OpenTypeFixtureTests.MarkLookupOrder);
 Run("Legacy kerning uses its own horizontal subtables and honors feature selection", OpenTypeFixtureTests.LegacyKerning);
 Run("Bundled font maps match the entire Unicode 18 coverage report", FontCoverageTests.DefaultFaces);
 Run("Global variable metrics match independent static Noto instances", OpenTypeFixtureTests.VariableMetrics);

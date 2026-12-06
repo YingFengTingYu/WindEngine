@@ -123,6 +123,10 @@ internal sealed partial class OpenTypeShaper
         glyph.AttachedTo = glyphs[parent];
         glyph.X = Anchor(baseAnchor, 2) - Anchor(markAnchor, 2);
         glyph.Y = Anchor(baseAnchor, 4) - Anchor(markAnchor, 4);
+        // Cross-stream placement uses the parent's position at this lookup. Later
+        // lookups can move it independently. Only the advance axis follows the chain.
+        if (vertical) glyph.X += glyph.AttachedTo.X;
+        else glyph.Y += glyph.AttachedTo.Y;
         return true;
     }
 }

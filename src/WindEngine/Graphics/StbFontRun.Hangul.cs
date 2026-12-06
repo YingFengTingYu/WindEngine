@@ -43,7 +43,7 @@ internal sealed partial class StbFontRun
         }
     }
 
-    private static void PositionHangulTones(List<ShapedGlyph> glyphs, StbFontFace face)
+    private static void PositionHangulTones(List<ShapedGlyph> glyphs, StbFontFace face, bool vertical)
     {
         foreach (var tone in glyphs)
         {
@@ -53,6 +53,7 @@ internal sealed partial class StbFontRun
             var ink = face.GetMetrics(tone.Id, face.Tables["head"].U16(18), color: false);
             tone.AttachedTo = parent;
             tone.X += (parent.Advance - ink.Width) / 2 - ink.X;
+            if (vertical) tone.X += parent.X; else tone.Y += parent.Y;
             tone.Advance = 0;
         }
     }

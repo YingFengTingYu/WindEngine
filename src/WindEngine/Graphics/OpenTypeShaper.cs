@@ -19,6 +19,7 @@ internal sealed partial class OpenTypeShaper
 {
     private readonly FontTable table, lookups, features, lang, classes, attachmentClasses, markSets;
     private readonly bool positioning;
+    private readonly bool vertical;
     private readonly OpenTypeTables font;
     private readonly float pixelsPerEm;
     private readonly FontFeatureSettings settings;
@@ -34,13 +35,14 @@ internal sealed partial class OpenTypeShaper
     private bool requiredApplied;
 
     internal OpenTypeShaper(OpenTypeTables font, string script, string language, bool positioning, List<ShapedGlyph> glyphs,
-        FontFeatureSettings settings = null, float pixelsPerEm = 0, TextFeatureSlice ranges = default)
+        FontFeatureSettings settings = null, float pixelsPerEm = 0, TextFeatureSlice ranges = default, bool vertical = false)
     {
         this.settings = settings;
         this.ranges = ranges;
         this.font = font;
         this.pixelsPerEm = pixelsPerEm;
         this.positioning = positioning;
+        this.vertical = vertical;
         this.glyphs = glyphs;
         table = font[positioning ? "GPOS" : "GSUB"];
         maxGlyphs = checked(64 + glyphs.Count * 32);

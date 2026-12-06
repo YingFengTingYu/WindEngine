@@ -35,12 +35,13 @@ internal sealed partial class StbFontRun
         }
     }
 
-    private int FaceFor(ReadOnlySpan<char> cluster)
+    private int FaceFor(ReadOnlySpan<char> cluster, out bool partial)
     {
         bool textOnly = cluster.Contains('\ufe0e');
         bool color = !textOnly && PrefersColor(cluster);
         int selected = FindFace(cluster, color, textOnly);
-        if (selected >= 0) return selected;
+        partial = selected < 0;
+        if (!partial) return selected;
         Font.DecodeRune(cluster, out int units);
         return Math.Max(0, FindFace(cluster[..units], color, textOnly));
     }
@@ -127,6 +128,7 @@ internal sealed partial class StbFontRun
         var bidi = rightToLeft.HasValue ? null : BidiParagraph.Resolve(scalars);
         int baseLevel = bidi?.BaseLevel ?? (rightToLeft == true ? 1 : 0);
         int lineCellStart = cells.Count;
+        List<(int Start, int Metric)> fallbackMarks = null;
         var segments = new List<Segment>();
         int scalarIndex = 0;
         string inherited = "DFLT";
@@ -136,6 +138,8 @@ internal sealed partial class StbFontRun
             string cluster = line.Substring(element.Start, element.Length);
             int start = offset + element.Start, end = start + cluster.Length;
             int face = -1;
+            bool partial = false;
+            int firstScalar = scalarIndex;
             string script = Script(scalars[scalarIndex]) ?? inherited;
             inherited = script;
             foreach (Rune rune in cluster.EnumerateRunes())
@@ -150,7 +154,7 @@ internal sealed partial class StbFontRun
                     if (rune.Value is not (0x200c or 0x200d) && rune.Value is not (>= 0xe0020 and <= 0xe007f)) continue;
                     level = segments.Count > 0 ? segments[^1].Level : baseLevel;
                 }
-                if (face < 0) face = FaceFor(cluster);
+                if (face < 0) face = FaceFor(cluster, out partial);
                 if (rune.Value is >= 0xfe00 and <= 0xfe0f or >= 0xe0100 and <= 0xe01ef && segments.Count > 0)
                 {
                     var previous = segments[^1].Glyphs[^1];
@@ -162,6 +166,19 @@ internal sealed partial class StbFontRun
                 int id = faces[face].FindGlyph(mapped);
                 if (id == 0 && !UnicodeTextData.DefaultIgnorable(rune.Value))
                 {
+                    // Prefer whole-cluster shaping. If only the base is covered, attach a
+                    // nonspacing mark from another face to the base's final visual cell.
+                    if (partial && scalarIndex - 1 > firstScalar && UnicodeTextData.Category(rune.Value) == 2)
+                    {
+                        int markFace = FindFace(rune.ToString(), false, true);
+                        if (markFace >= 0)
+                        {
+                            var source = faces[markFace];
+                            int metric = data.GetMetricIndex(source, source.FindGlyph(rune.Value), Pixels * GetSourceScale(markFace));
+                            (fallbackMarks ??= []).Add((start, metric));
+                            continue;
+                        }
+                    }
                     id = faces[face].FindGlyph(Rune.ReplacementChar.Value);
                     if (id == 0) id = faces[face].FindGlyph('?');
                 }
@@ -260,6 +277,19 @@ internal sealed partial class StbFontRun
                     foreach (var layer in tables.ColorLayers(glyph.Id))
                         output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels), gx, gy, layer.Color, Source: glyph.Start));
                 if (before == output.Count) output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels), gx, gy, Source: glyph.Start));
+            }
+        }
+        if (fallbackMarks != null)
+        {
+            var centers = new Dictionary<int, float>();
+            for (int i = lineCellStart; i < cells.Count; i++)
+                centers[cells[i].Start] = (cells[i].Left + cells[i].Right) / 2;
+            foreach (var (start, index) in fallbackMarks)
+            {
+                if (!centers.TryGetValue(start, out float center)) continue;
+                var metric = data.GetMetrics(index);
+                float inkCenter = (metric.X + metric.Width / 2f) / StbFontData.Resolution;
+                output.Add(new(index, center - inkCenter, y, Source: start));
             }
         }
         if (line.Contains('\u00ad'))

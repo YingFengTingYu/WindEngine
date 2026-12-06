@@ -361,6 +361,18 @@ internal static class FontShapingTests
             if (app.Fonts.LoadedDefaultFontCount != 3) throw new Exception("Supplementary text should load Upper once and reuse it.");
         }
         g.PrepareForReuse();
+        var mixedRun = data.GetRun([primary, fallback, upper], 48, 0, false);
+        foreach (var baseText in new[] { "\U00020000", "\U00018e00" })
+        {
+            string accented = baseText + "\u0301";
+            var plain = mixedRun.Shape(baseText, 0, false);
+            var combined = mixedRun.Shape(accented, 0, false);
+            if (combined.Count != 2 || combined.Cells.Length != 1 || combined.Cells[0].End != accented.Length ||
+                combined.Width != plain.Width || data.GetMetrics(combined.Glyphs[1].GlyphIndex).Face != primary ||
+                data.GetMetrics(combined.Glyphs[1].GlyphIndex).GlyphId != primary.FindGlyph(0x301) ||
+                defaults.LayoutText(accented).Width != defaults.LayoutText(baseText).Width)
+                throw new Exception("A cross-font accent must share its base's advance and caret cell.");
+        }
         var arabic = ScriptFixture("Arabic");
         var hebrew = ScriptFixture("Hebrew");
         var deva = ScriptFixture("Devanagari");

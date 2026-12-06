@@ -1102,13 +1102,19 @@ internal static class OpenTypeFixtureTests
     public static void SvgMasks()
     {
         CheckSvgRaster("SvgMasks", "SvgMasks.ttf", 1, 4);
+        CheckSvgRaster("SvgMasks", "SvgMaskLayers.ttf", 5, 15);
 
         using var file = FontFixture.Open("SvgMasks.zip");
         using var archive = new ZipArchive(file);
-        using var source = archive.GetEntry("SvgMaskEdgeCases.ttf").Open();
-        using var copy = new MemoryStream();
-        source.CopyTo(copy);
-        using var face = new StbFontFace(copy.ToArray());
+        StbFontFace OpenMaskFace(string name)
+        {
+            using var source = archive.GetEntry(name).Open();
+            using var copy = new MemoryStream();
+            source.CopyTo(copy);
+            return new StbFontFace(copy.ToArray());
+        }
+
+        using var face = OpenMaskFace("SvgMaskEdgeCases.ttf");
         if (face.GetMetrics(1, 64) is not { Paint: not null, Width: 0, Height: 0 })
             throw new Exception("Empty SVG masks must yield empty color glyphs.");
         for (int id = 2; id <= 3; id++)
@@ -1123,6 +1129,20 @@ internal static class OpenTypeFixtureTests
         if (pixels[center + 3] != 255) throw new Exception("A white foreground must give the luminance mask full coverage.");
         glyph.Paint.Render(glyph, pixels, 0, Color.Black);
         if (pixels.Any(x => x != 0)) throw new Exception("A black foreground must give the luminance mask zero coverage.");
+
+        // CSS Masking makes none within a list and failed local mask references transparent.
+        // The SVG 1.1 presentation attribute still follows the legacy reference error handling.
+        using var layered = OpenMaskFace("SvgMaskLayers.ttf");
+        for (int id = 16; id <= 18; id++)
+        {
+            var masked = layered.GetMetrics(id, 64);
+            if (masked is not { Paint: not null, Width: 0, Height: 0 } ||
+                masked.Advance != layered.GetMetrics(id, 64, GlyphPresentation.Outline).Advance)
+                throw new Exception($"Transparent CSS mask layers in glyph {id} must preserve the empty SVG glyph and its advance.");
+        }
+        for (int id = 19; id <= 21; id++)
+            if (layered.GetMetrics(id, 64) != layered.GetMetrics(id, 64, GlyphPresentation.Outline))
+                throw new Exception($"Legacy or external mask reference in glyph {id} must use the outline fallback.");
     }
 
     public static void SvgStrokes() => CheckSvgRaster("SvgStrokes", "SvgStrokes.ttf", 1, 4);

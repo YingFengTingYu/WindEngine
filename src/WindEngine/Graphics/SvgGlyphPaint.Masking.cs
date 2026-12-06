@@ -8,21 +8,66 @@ namespace WindEngine;
 internal sealed partial class SvgGlyphPaint
 {
     private static readonly V4 LuminanceCoefficients = new(.2126f, .7152f, .0722f, 0);
+    private readonly record struct MaskLayer(Bounds Box, Func<V2, V4, float> Sample, MaskComposite Composite);
 
     private Node Masked(Node content, XElement element, Dictionary<string, XElement> ids, HashSet<XElement> ancestors,
         ref int work, Space space)
     {
-        string value = Property(element, "mask")?.Trim();
-        if (value is null or "none") return content;
-        if (!value.EndsWith(')') || value.IndexOf(')') != value.Length - 1) throw new Unsupported();
-        var target = LocalReference(value, ids);
-        if (target.Name.LocalName != "mask") throw new Unsupported();
+        if (ReadMaskStyle(element) is not { } style) return content;
+        var layers = new MaskLayer[style.Sources.Length];
+        var box = Bounds.Empty;
+        // The first CSS layer is on top. Each layer sees the already-composited layers below it.
+        for (int i = layers.Length - 1; i >= 0; i--)
+        {
+            if (++work > WorkLimit) throw new Unsupported();
+            var mode = style.Modes[i % style.Modes.Length];
+            var composite = i == layers.Length - 1 ? MaskComposite.Add : style.Composites[i % style.Composites.Length];
+            var layer = BuildMaskLayer(style.Sources[i], mode, composite, style.LegacyReference, content, ids, ancestors, ref work, space);
+            layers[i] = layer;
+            box = composite switch
+            {
+                MaskComposite.Subtract => layer.Box,
+                MaskComposite.Intersect => layer.Box.Intersect(box),
+                _ => layer.Box.Union(box)
+            };
+        }
+        return new(box, (p, foreground) =>
+        {
+            if (!box.Contains(p)) return default;
+            float coverage = 0;
+            for (int i = layers.Length - 1; i >= 0; i--)
+            {
+                var layer = layers[i];
+                float source = layer.Sample != null && layer.Box.Contains(p) ? layer.Sample(p, foreground) : 0;
+                coverage = layer.Composite switch
+                {
+                    MaskComposite.Subtract => source * (1 - coverage),
+                    MaskComposite.Intersect => source * coverage,
+                    MaskComposite.Exclude => source * (1 - coverage) + coverage * (1 - source),
+                    _ => source + coverage * (1 - source)
+                };
+            }
+            return coverage > 0 ? content.Sample(p, foreground) * coverage : default;
+        }, content.Geometry);
+    }
+
+    private MaskLayer BuildMaskLayer(string reference, MaskMode mode, MaskComposite composite, bool legacyReference, Node content,
+        Dictionary<string, XElement> ids, HashSet<XElement> ancestors, ref int work, Space space)
+    {
+        var empty = new MaskLayer(Bounds.Empty, null, composite);
+        if (reference == null) return empty;
+        if (reference.Length == 0 && !legacyReference) return empty;
+        if (!reference.StartsWith('#')) throw new Unsupported();
+        if (!ids.TryGetValue(Uri.UnescapeDataString(reference[1..]), out var target) || target.Name.LocalName != "mask")
+        {
+            if (legacyReference) throw new Unsupported();
+            return empty;
+        }
 
         bool relativeRegion = (string)target.Attribute("maskUnits") != "userSpaceOnUse";
         bool relativeContent = (string)target.Attribute("maskContentUnits") == "objectBoundingBox";
         var geometry = content.Geometry;
-        if (!content.Box.HasArea || (relativeRegion || relativeContent) && !geometry.HasArea)
-            return new(Bounds.Empty, (_, _) => default, geometry);
+        if (!content.Box.HasArea || (relativeRegion || relativeContent) && !geometry.HasArea) return empty;
 
         var extent = relativeRegion ? V2.One : space.Viewport;
         var origin = new V2(Length(Property(target, "x") ?? "-10%", extent.X), Length(Property(target, "y") ?? "-10%", extent.Y));
@@ -33,7 +78,7 @@ internal sealed partial class SvgGlyphPaint
         var region = new Bounds(origin, origin + size);
         if (relativeRegion) region = region.Transform(units);
         var box = content.Box.Intersect(region);
-        if (!box.HasArea) return new(Bounds.Empty, (_, _) => default, geometry);
+        if (!box.HasArea) return empty;
 
         var parents = target.Ancestors().Take(WorkLimit - work + 1).ToArray();
         work += parents.Length;
@@ -43,21 +88,19 @@ internal sealed partial class SvgGlyphPaint
         var transform = relativeContent ? units : Matrix.Identity;
         var maskContent = Build(target, style, ids, ancestors, ref work, space with { ToFont = transform * space.ToFont }, rootElement: true);
         var mask = maskContent == null ? null : Transformed(maskContent, transform);
-        if (mask == null) return new(Bounds.Empty, (_, _) => default, geometry);
+        if (mask == null) return empty;
 
         box = box.Intersect(mask.Box);
-        string mode = Property(element, "mask-mode");
-        bool alpha = mode == "alpha" || mode != "luminance" && Property(target, "mask-type") == "alpha";
+        bool alpha = mode == MaskMode.Alpha || mode == MaskMode.MatchSource &&
+            string.Equals(Property(target, "mask-type")?.Trim(), "alpha", StringComparison.OrdinalIgnoreCase);
         bool linear = !alpha && target.AncestorsAndSelf().Select(n => Property(n, "color-interpolation"))
             .FirstOrDefault(x => x is "sRGB" or "linearRGB" or "auto") == "linearRGB";
         return new(box, (p, foreground) =>
         {
-            if (!box.Contains(p)) return default;
             var sample = mask.Sample(p, foreground);
-            if (sample.W <= 0) return default;
-            float coverage = alpha ? sample.W : MaskLuminance(sample, linear);
-            return coverage > 0 ? content.Sample(p, foreground) * coverage : default;
-        }, geometry);
+            if (sample.W <= 0) return 0;
+            return alpha ? sample.W : MaskLuminance(sample, linear);
+        }, composite);
     }
 
     private static float MaskLuminance(V4 sample, bool linear)

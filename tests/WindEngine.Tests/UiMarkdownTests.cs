@@ -130,25 +130,36 @@ internal static class UiMarkdownTests
         var graphics = surface.GetGraphics(app.Render);
         try
         {
-            var implicitAnchors = Draw();
+            float width = surface.Width - margin.Horizontal;
+            var implicitAnchors = Draw(width, margin.Left);
             view.Layout = new() { AnchorMax = new(1, 0), HorizontalAlignment = UiHorizontalAlignment.Stretch, Margin = margin };
-            var explicitAnchors = Draw();
+            var explicitAnchors = Draw(width, margin.Left);
             Check(implicitAnchors.SequenceEqual(explicitAnchors),
                 "Implicit stretch and explicit full-width anchors paint the same Markdown rows.");
+
+            float narrowWidth = surface.Width * .5f - margin.Horizontal;
+            float narrowLeft = surface.Width * .25f + margin.Left;
+            view.Layout = new() { Width = narrowWidth, Margin = margin, Offset = new(surface.Width * .25f, 0) };
+            var fixedWidth = Draw(narrowWidth, narrowLeft);
+            view.Layout = new() { AnchorMin = new(.25f, 0), AnchorMax = new(.75f, 0), Margin = margin };
+            var anchoredWidth = Draw(narrowWidth, narrowLeft);
+            Check(fixedWidth.SequenceEqual(anchoredWidth),
+                "Partial anchors and an equivalent fixed-width column paint the same Markdown rows.");
         }
         finally { graphics.PrepareForReuse(); }
 
-        int[] Draw()
+        int[] Draw(float width, float left)
         {
             root.UpdateViewport(surface.Width, surface.Height);
             graphics.Clear(Color.Transparent);
             root.Draw(graphics);
-            float width = surface.Width - margin.Horizontal;
+            var expected = new UiMarkdownLayout(new(view.Markdown), view.Style, width, _ => null);
             var link = view.Children.Single();
-            Check(view.DesiredSize.Width == width && view.Bounds.Width == width && view.Bounds.X == margin.Left &&
-                view.Bounds.Height == view.DesiredSize.Height && view.HitTest(link.GetAbsoluteBounds().Center) == link &&
+            Check(view.DesiredSize.Width == width && view.Bounds.Width == width && view.Bounds.X == left &&
+                view.DesiredSize.Height == expected.Size.Height && view.Bounds.Height == view.DesiredSize.Height &&
+                view.HitTest(link.GetAbsoluteBounds().Center) == link &&
                 surface.Bits.Any(pixel => pixel != 0),
-                "Stretch fills the viewport minus margins and keeps the painted link hittable.");
+                "The resolved column width determines the measured height and the painted link remains hittable.");
             return surface.Bits.ToArray();
         }
     }

@@ -17,6 +17,9 @@ namespace WindEngine.UI
         public UiHorizontalAlignment HorizontalAlignment { get; set; } = UiHorizontalAlignment.Left;
         public UiVerticalAlignment VerticalAlignment { get; set; } = UiVerticalAlignment.Top;
 
+        internal bool StretchesWidth => HorizontalAlignment == UiHorizontalAlignment.Stretch || AnchorMin.X != AnchorMax.X;
+        internal bool StretchesHeight => VerticalAlignment == UiVerticalAlignment.Stretch || AnchorMin.Y != AnchorMax.Y;
+
         public static UiLayoutSpec Fill()
         {
             return Stretch(0f, 0f, 0f, 0f);
@@ -161,6 +164,16 @@ namespace WindEngine.UI
             return new UiRect(x, y, Math.Max(0f, width), Math.Max(0f, height));
         }
 
+        internal UiSize ResolveMeasureSize(UiSize availableSize)
+        {
+            UiRect anchors = GetAnchorRect(new(0f, 0f, availableSize.Width, availableSize.Height));
+            float width = ResolveWidth(anchors, availableSize);
+            float height = ResolveHeight(anchors, availableSize);
+            // Unbounded measure constraints have no finite anchor coordinates.
+            return new(float.IsNaN(width) ? ClampSize(availableSize.Width, MinWidth, MaxWidth) : width,
+                float.IsNaN(height) ? ClampSize(availableSize.Height, MinHeight, MaxHeight) : height);
+        }
+
         private UiRect GetAnchorRect(UiRect parentBounds)
         {
             bool fillWidth = !Width.HasValue && HorizontalAlignment == UiHorizontalAlignment.Stretch && AnchorMin.X == AnchorMax.X;
@@ -179,7 +192,7 @@ namespace WindEngine.UI
             {
                 width = Width.Value;
             }
-            else if (HorizontalAlignment == UiHorizontalAlignment.Stretch || AnchorMin.X != AnchorMax.X)
+            else if (StretchesWidth)
             {
                 width = anchorRect.Width;
             }
@@ -198,7 +211,7 @@ namespace WindEngine.UI
             {
                 height = Height.Value;
             }
-            else if (VerticalAlignment == UiVerticalAlignment.Stretch || AnchorMin.Y != AnchorMax.Y)
+            else if (StretchesHeight)
             {
                 height = anchorRect.Height;
             }

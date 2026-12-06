@@ -136,12 +136,21 @@ public sealed partial class UiMarkdownNode : UiNode
 
     protected override UiSize MeasureSelf(UiSize availableSize)
     {
-        float width = Layout.Width ?? Math.Max(0, availableSize.Width - Layout.Margin.Horizontal);
-        width = Math.Clamp(width, Layout.MinWidth ?? 0, Layout.MaxWidth ?? float.MaxValue);
+        bool fixedWidth = Layout.Width.HasValue || Layout.StretchesWidth;
+        bool fixedHeight = Layout.Height.HasValue || Layout.StretchesHeight;
+        UiSize slot = Layout.ResolveMeasureSize(availableSize);
+        float widthLimit = fixedWidth ? slot.Width :
+            UiLayoutSpec.ClampSize(availableSize.Width - Layout.Margin.Horizontal, Layout.MinWidth, Layout.MaxWidth);
+        float width = Math.Min(widthLimit, float.MaxValue);
         Reflow(width);
-        bool stretch = Layout.AnchorMin.X != Layout.AnchorMax.X || Layout.HorizontalAlignment == UiHorizontalAlignment.Stretch;
-        return new(Layout.Width.HasValue || stretch ? width : flow.Size.Width,
-            Math.Clamp(Layout.Height ?? flow.Size.Height, Layout.MinHeight ?? 0, Layout.MaxHeight ?? float.MaxValue));
+        if (!fixedWidth)
+        {
+            width = UiLayoutSpec.ClampSize(flow.Size.Width, Layout.MinWidth, Layout.MaxWidth);
+            Reflow(width);
+        }
+
+        float height = fixedHeight ? slot.Height : UiLayoutSpec.ClampSize(flow.Size.Height, Layout.MinHeight, Layout.MaxHeight);
+        return new(width, height);
     }
 
     protected override void ArrangeChildren()

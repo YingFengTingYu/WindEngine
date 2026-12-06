@@ -222,17 +222,12 @@ namespace WindEngine.UI
 
         protected override UiSize MeasureSelf(UiSize availableSize)
         {
-            bool fixedWidth = Layout.Width.HasValue || Layout.AnchorMin.X != Layout.AnchorMax.X ||
-                Layout.HorizontalAlignment == UiHorizontalAlignment.Stretch;
-            bool fixedHeight = Layout.Height.HasValue || Layout.AnchorMin.Y != Layout.AnchorMax.Y ||
-                Layout.VerticalAlignment == UiVerticalAlignment.Stretch;
-            UiRect slot = Layout.Arrange(new(0f, 0f, availableSize.Width, availableSize.Height), availableSize);
-            // Unbounded measure constraints have no finite anchor coordinates.
-            float widthLimit = float.IsNaN(slot.Width) ? UiLayoutSpec.ClampSize(availableSize.Width, Layout.MinWidth, Layout.MaxWidth) : slot.Width;
-            float heightLimit = float.IsNaN(slot.Height) ? UiLayoutSpec.ClampSize(availableSize.Height, Layout.MinHeight, Layout.MaxHeight) : slot.Height;
-            float ResolveWidth(float content) => fixedWidth ? widthLimit :
+            bool fixedWidth = Layout.Width.HasValue || Layout.StretchesWidth;
+            bool fixedHeight = Layout.Height.HasValue || Layout.StretchesHeight;
+            UiSize slot = Layout.ResolveMeasureSize(availableSize);
+            float ResolveWidth(float content) => fixedWidth ? slot.Width :
                 UiLayoutSpec.ClampSize(content + Padding.Horizontal, Layout.MinWidth, Layout.MaxWidth);
-            float ResolveHeight(float content) => fixedHeight ? heightLimit :
+            float ResolveHeight(float content) => fixedHeight ? slot.Height :
                 UiLayoutSpec.ClampSize(content + Padding.Vertical, Layout.MinHeight, Layout.MaxHeight);
 
             if (Font == null || Text.Length == 0) return new(ResolveWidth(0), ResolveHeight(0));
@@ -240,7 +235,7 @@ namespace WindEngine.UI
             // Resolve the inline extent before measuring the space taken up by rows or columns.
             if (VerticalColumns is { } order && Font is TrueTypeFont vertical)
             {
-                float limit = Math.Max(0f, heightLimit - Padding.Vertical);
+                float limit = Math.Max(0f, slot.Height - Padding.Vertical);
                 var layout = BuildVerticalLayout(vertical, limit, order);
                 float height = ResolveHeight(layout.Height);
                 float innerHeight = Math.Max(0f, height - Padding.Vertical);
@@ -249,7 +244,7 @@ namespace WindEngine.UI
             }
 
             bool constrainText = fixedWidth || Wrapping == UiTextWrapping.Wrap || Trimming == TextTrimming.Ellipsis;
-            float textLimit = constrainText ? Math.Max(0f, widthLimit - Padding.Horizontal) : float.PositiveInfinity;
+            float textLimit = constrainText ? Math.Max(0f, slot.Width - Padding.Horizontal) : float.PositiveInfinity;
             var horizontal = BuildLayout(textLimit);
             float width = ResolveWidth(horizontal.Width);
             float innerWidth = Math.Max(0f, width - Padding.Horizontal);

@@ -169,11 +169,12 @@ internal sealed partial class StbFontRun
             int scalar = scalars[firstScalar];
             string rendering = vowelConstraints.Expand(original, scalars.AsSpan(firstScalar, scalarIndex - firstScalar));
             if (scalar == 0x00ad || Font.IsBidiControl(scalar)) continue;
-            if (scalarIndex == firstScalar + 1 && UnicodeTextData.Direction(scalar) == BidiClass.BN && !ShapesBoundaryNeutral(scalar)) continue;
+            if (scalarIndex == firstScalar + 1 && UnicodeTextData.Direction(scalar) == BidiClass.BN && !ShapesBoundaryNeutral(scalar, inherited)) continue;
             int start = offset + element.Start, end = start + original.Length;
             int face = FaceFor(rendering, out string cluster, out bool partial, ranges.Window(start, original.Length));
             int scriptScalar = ReferenceEquals(rendering, original) ? Font.DecodeRune(cluster, out _).Value : scalar;
-            string script = UnicodeTextData.OpenTypeScript(scriptScalar) ?? inherited ??
+            string script = UnicodeTextData.OpenTypeScript(scriptScalar) ??
+                GujaratiPlaceholderScript(scriptScalar, scalars.AsSpan(firstScalar, scalarIndex - firstScalar)) ?? inherited ??
                 scalars.Select(UnicodeTextData.OpenTypeScript).FirstOrDefault(s => s != null) ?? "DFLT";
             inherited = script;
             if (script == "hang" && cluster.Length > 1 && UnicodeTextData.Grapheme(cluster[0]) == GraphemeClass.LV &&
@@ -193,7 +194,7 @@ internal sealed partial class StbFontRun
                     or BidiClass.LRO or BidiClass.RLO or BidiClass.PDF) level = -1;
                 if (level < 0)
                 {
-                    if (!ShapesBoundaryNeutral(rune.Value)) continue;
+                    if (!ShapesBoundaryNeutral(rune.Value, script)) continue;
                     level = segments.Count > 0 ? segments[^1].Level : baseLevel;
                 }
                 if ((IsMongolianSelector(rune.Value) || rune.Value is >= 0xfe00 and <= 0xfe0f or >= 0xe0100 and <= 0xe01ef) &&
@@ -249,6 +250,7 @@ internal sealed partial class StbFontRun
             Dictionary<int, (int Start, int End)> reordered = null;
             if (script == "sinh") reordered = ShapeSinhala(glyphs, face, Language, horizontalRtl, ranges);
             else if (script is "gur2" or "gur3") reordered = ShapeGurmukhi(glyphs, face, script, Language, horizontalRtl, ranges);
+            else if (script is "gjr2" or "gjr3") reordered = ShapeGujarati(glyphs, face, script, Language, horizontalRtl, ranges);
             else if (script is "bng2" or "mym2" or "thai" or "tml2" or "khmr") reordered = ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl, ranges);
             else ApplySubstitution(glyphs, tables, script, Language, horizontalRtl, ranges);
             if (vertical)
@@ -426,14 +428,15 @@ internal sealed partial class StbFontRun
     }
 
     private static readonly string[] CommonFeatures = ["rlig", "rclt", "calt", "liga", "clig"];
-    private static bool ShapesBoundaryNeutral(int scalar) => scalar is 0x180e or 0x200c or 0x200d or >= 0xe0020 and <= 0xe007f;
+    private static bool ShapesBoundaryNeutral(int scalar, string script) =>
+        scalar is 0x180e or 0x200c or 0x200d or >= 0xe0020 and <= 0xe007f || scalar == 0x2060 && script == "gjr2";
     private static bool IsMongolianSelector(int scalar) => scalar is >= 0x180b and <= 0x180d or 0x180f;
     private static readonly string[] IndicFeatures = ["nukt", "akhn", "rphf", "rkrf", "pref", "blwf", "half", "abvf", "pstf", "vatu", "cjct"];
     private static readonly string[] IndicForms = ["pres", "abvs", "blws", "psts", "haln"];
     private static bool UsesJoiningForms(string script) => script is "adlm" or "arab" or "chrs" or "rohg" or "mand"
         or "mani" or "mong" or "nko " or "ougr" or "phag" or "phlp" or "sogd" or "syrc";
 
-    private static void StartSubstitution(OpenTypeShaper shaper, string script, bool? horizontalRtl)
+    private static void StartSubstitution(OpenTypeShaper shaper, string script, bool? horizontalRtl, bool deferLocalization = false)
     {
         if (shaper.RequiredFeature is { } tag)
         {
@@ -449,6 +452,7 @@ internal sealed partial class StbFontRun
                 "mym2" => MyanmarFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "khmr" => KhmerBasic.Contains(tag) || KhmerPresentation.Contains(tag),
                 "sinh" => tag is "rphf" or "pref" || SinhalaInitial.Contains(tag) || SinhalaBasic.Contains(tag) || SinhalaJoining.Contains(tag) || IndicForms.Contains(tag),
+                "gjr2" or "gjr3" => GujaratiBasic.Contains(tag) || IndicForms.Contains(tag),
                 _ => false
             };
             if (!scheduled) shaper.Apply(tag);
@@ -456,7 +460,7 @@ internal sealed partial class StbFontRun
         shaper.Apply("rvrn");
         if (horizontalRtl == false) { shaper.Apply("ltra"); shaper.Apply("ltrm"); }
         if (horizontalRtl == true) { shaper.Apply("rtla"); shaper.Apply("rtlm", static glyph => !glyph.UnicodeMirrored); }
-        if (script is "khmr" or "sinh") return; // These scripts schedule localization and composition within syllables.
+        if (deferLocalization || script is "khmr" or "sinh") return;
         shaper.Apply("locl");
         shaper.Apply("ccmp");
     }

@@ -284,6 +284,10 @@ internal static class OpenTypeFixtureTests
 
     public static void SyriacForms() => CheckShaping("SyriacForms.zip", 21);
 
+    public static void GujaratiUpstream() => CheckShaping("HarfBuzz-Gujarati.zip", 40, checkLtrCells: true);
+
+    public static void GujaratiSyllables() => CheckShaping("Noto-Gujarati.zip", 45, checkLtrCells: true);
+
     public static void TamilSyllables() => CheckShaping("HarfBuzz-Tamil.zip", 27, checkLtrCells: true);
     public static void KhmerSyllables() => CheckShaping("HarfBuzz-Khmer.zip", 135, checkLtrCells: true);
     public static void GurmukhiSyllables()

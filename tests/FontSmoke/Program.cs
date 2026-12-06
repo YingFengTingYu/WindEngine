@@ -30,6 +30,8 @@ try
     OpenTypeFixtureTests.JoiningScripts();
     OpenTypeFixtureTests.MongolianForms();
     OpenTypeFixtureTests.SyriacForms();
+    OpenTypeFixtureTests.GujaratiUpstream();
+    OpenTypeFixtureTests.GujaratiSyllables();
     OpenTypeFixtureTests.TamilSyllables();
     OpenTypeFixtureTests.KhmerSyllables();
     OpenTypeFixtureTests.GurmukhiSyllables();

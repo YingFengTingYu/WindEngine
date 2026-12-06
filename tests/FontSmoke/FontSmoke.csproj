@@ -21,6 +21,7 @@
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Joining.zip" LogicalName="fixture.HarfBuzz-Joining.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Mongolian.zip" LogicalName="fixture.HarfBuzz-Mongolian.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SyriacForms.zip" LogicalName="fixture.SyriacForms.zip" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Gujarati.zip;../WindEngine.Tests/Fixtures/text/Noto-Gujarati.zip" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Tamil.zip" LogicalName="fixture.HarfBuzz-Tamil.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Khmer.zip" LogicalName="fixture.HarfBuzz-Khmer.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Gurmukhi.zip" LogicalName="fixture.HarfBuzz-Gurmukhi.zip" />

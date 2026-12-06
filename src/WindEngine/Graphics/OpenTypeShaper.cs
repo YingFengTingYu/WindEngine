@@ -13,6 +13,9 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal SinhalaPart SinhalaForm;
     internal GurmukhiPosition GurmukhiPosition;
     internal GurmukhiForm GurmukhiForm;
+    internal GujaratiForm GujaratiForm;
+    internal StbFontRun.GujaratiPosition GujaratiPosition;
+    internal int GujaratiOriginalId;
     internal string ShapingForm;
     internal bool UnicodeMirrored;
     internal bool RephCandidate, Substituted;
@@ -45,6 +48,7 @@ internal sealed partial class OpenTypeShaper
     internal string SelectedScript { get; }
     internal bool WithinSyllable { get; set; }
     internal bool RecordSubstitutions { get; set; }
+    internal int? ContextualJoinerGlyph { get; set; }
     private bool requiredApplied;
 
     internal OpenTypeShaper(OpenTypeTables font, string script, string language, bool positioning, List<ShapedGlyph> glyphs,
@@ -318,6 +322,13 @@ internal sealed partial class OpenTypeShaper
         return i;
     }
 
+    private int StepContext(FontTable lookup, int index, int direction, Func<int, bool> matches)
+    {
+        do index = Step(lookup, index, direction);
+        while ((uint)index < glyphs.Count && glyphs[index].Scalar == 0x200d && glyphs[index].Id == ContextualJoinerGlyph && !matches(index));
+        return index;
+    }
+
     private bool ApplyAt(FontTable lookup, int i, int depth, out int consumed)
     {
         consumed = 1;
@@ -385,7 +396,9 @@ internal sealed partial class OpenTypeShaper
                         ShapingForm = current.ShapingForm, UnicodeMirrored = current.UnicodeMirrored, LigatureOwner = current.LigatureOwner,
                         LigatureComponent = current.LigatureComponent, Syllable = current.Syllable, KhmerForm = current.KhmerForm,
                         SinhalaForm = current.SinhalaForm, RephCandidate = current.RephCandidate, ExpansionIndex = j,
-                        GurmukhiPosition = current.GurmukhiPosition, GurmukhiForm = current.GurmukhiForm
+                        GurmukhiPosition = current.GurmukhiPosition, GurmukhiForm = current.GurmukhiForm,
+                        GujaratiForm = current.GujaratiForm,
+                        GujaratiPosition = current.GujaratiPosition, GujaratiOriginalId = current.GujaratiOriginalId
                     });
                 return true;
             }
@@ -458,8 +471,9 @@ internal sealed partial class OpenTypeShaper
         at += 2;
         for (int k = 0; k < count; k++, at += 2)
         {
-            cursor = Step(lookup, cursor, direction);
-            if ((uint)cursor >= glyphs.Count || sub.Offset(at).Coverage(glyphs[cursor].Id) < 0) return false;
+            var coverage = sub.Offset(at);
+            cursor = ContextualJoinerGlyph.HasValue ? StepContext(lookup, cursor, direction, i => coverage.Coverage(glyphs[i].Id) >= 0) : Step(lookup, cursor, direction);
+            if ((uint)cursor >= glyphs.Count || coverage.Coverage(glyphs[cursor].Id) < 0) return false;
         }
         return true;
     }
@@ -503,8 +517,9 @@ internal sealed partial class OpenTypeShaper
                 int n = rule.U16(at); at += 2;
                 for (int j = 0; j < n; j++, at += 2)
                 {
-                    cursor = Step(lookup, cursor, direction);
-                    if (!Match(cursor, classDef, rule.U16(at))) return false;
+                    int word = rule.U16(at);
+                    cursor = ContextualJoinerGlyph.HasValue ? StepContext(lookup, cursor, direction, i => Match(i, classDef, word)) : Step(lookup, cursor, direction);
+                    if (!Match(cursor, classDef, word)) return false;
                 }
                 return true;
             }

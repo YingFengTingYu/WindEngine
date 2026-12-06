@@ -217,6 +217,8 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
     private static readonly string[] UnsupportedPaint = ["mask", "filter"];
     private static V4 ParseColor(string value)
     {
+        if (value.StartsWith("rgb(", StringComparison.OrdinalIgnoreCase) || value.StartsWith("rgba(", StringComparison.OrdinalIgnoreCase))
+            return Rgb(value);
         if (value.StartsWith('#'))
         {
             string hex = value[1..];
@@ -229,6 +231,35 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         var named = System.Drawing.Color.FromName(value.Replace("grey", "gray", StringComparison.OrdinalIgnoreCase));
         if (!named.IsKnownColor || named.IsSystemColor) throw new Unsupported();
         return new V4(named.R, named.G, named.B, named.A) / 255;
+    }
+
+    private static V4 Rgb(string value)
+    {
+        if (!value.EndsWith(')')) throw new Unsupported();
+        string body = value[(value.IndexOf('(') + 1)..^1];
+        string[] channels;
+        string alpha = null;
+        if (body.Contains(','))
+        {
+            channels = body.Split(',', StringSplitOptions.TrimEntries);
+            if (channels.Length is not (3 or 4)) throw new Unsupported();
+            if (channels.Length == 4) alpha = channels[3];
+        }
+        else
+        {
+            var parts = body.Split('/', StringSplitOptions.TrimEntries);
+            if (parts.Length > 2) throw new Unsupported();
+            if (parts.Length == 2) alpha = parts[1];
+            channels = parts[0].Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            if (channels.Length != 3) throw new Unsupported();
+        }
+        static float Channel(ReadOnlySpan<char> token, int unit)
+        {
+            if (token.EndsWith("%")) { token = token[..^1]; unit = 100; }
+            if (!float.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out float number) || !float.IsFinite(number)) throw new Unsupported();
+            return Math.Clamp(number / unit, 0, 1);
+        }
+        return new(Channel(channels[0], 255), Channel(channels[1], 255), Channel(channels[2], 255), alpha == null ? 1 : Channel(alpha, 1));
     }
 
     private static Node Transformed(Node node, Matrix transform)

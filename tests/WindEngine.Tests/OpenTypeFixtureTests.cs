@@ -616,6 +616,8 @@ internal static class OpenTypeFixtureTests
 
     public static void SvgDashes() => CheckSvgRaster("SvgDashes", "SvgDashes.ttf", 1, 4);
 
+    public static void SvgRgb() => CheckSvgRaster("SvgRgb", "SvgRgb.ttf", 1, 4);
+
     public static void SvgImages() => CheckSvgRaster("SvgRasterImages", "SvgRasterImages.ttf", 1, 4);
 
     public static void NotoHandwriting() => CheckSvgRaster("NotoHandwritingSvg", "noto_handwriting-untouchedsvgz.ttf", 7, 12);

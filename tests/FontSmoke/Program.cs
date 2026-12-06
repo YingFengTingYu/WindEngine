@@ -73,6 +73,7 @@ try
     OpenTypeFixtureTests.SvgStrokes();
     OpenTypeFixtureTests.SvgDashes();
     OpenTypeFixtureTests.SvgRgb();
+    OpenTypeFixtureTests.SvgCssColors();
     OpenTypeFixtureTests.SvgPalettes();
     OpenTypeFixtureTests.SvgVariables();
     OpenTypeFixtureTests.SelectPalette();

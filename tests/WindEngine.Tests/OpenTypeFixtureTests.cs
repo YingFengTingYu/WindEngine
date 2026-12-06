@@ -1604,6 +1604,18 @@ internal static class OpenTypeFixtureTests
 
     public static void SvgRgb() => CheckSvgRaster("SvgRgb", "SvgRgb.ttf", 1, 4);
 
+    public static void SvgCssColors()
+    {
+        CheckSvgRaster("SvgCssColors", "SvgCssColors.ttf", 1, 6);
+        string[] invalid = ["hsl(calc(90deg + 20%) 50% 50%)", "hsl(120, 50, 50%)", "hwb(120, 10%, 15%)"];
+        foreach (string color in invalid)
+        {
+            var document = System.Xml.Linq.XElement.Parse($"<svg><rect width='12' height='12' fill='{color}'/></svg>");
+            if (SvgGlyphPaint.Create(document, document, new(), 1000) != null)
+                throw new Exception($"Invalid SVG color function {color} must use the outline fallback.");
+        }
+    }
+
     public static void SvgPalettes() => CheckSvgRaster("SvgPalettes", "SvgPalettes.ttf", 1, 4);
 
     public static void SvgVariables()

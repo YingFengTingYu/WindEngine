@@ -88,6 +88,7 @@ Run("SVG glyph stylesheets match browser pixels for selector, paint and mask cas
 Run("SVG stroked glyphs match browser pixels for caps, joins, gradients and transformed shapes", OpenTypeFixtureTests.SvgStrokes);
 Run("SVG dashed glyphs match browser pixels across curved paths and closed seams", OpenTypeFixtureTests.SvgDashes);
 Run("Numerical SVG colors and inherited currentColor match browser pixels", OpenTypeFixtureTests.SvgRgb);
+Run("SVG CSS color functions, currentColor and gradient stops match browser pixels", OpenTypeFixtureTests.SvgCssColors);
 Run("SVG font palette variables, opacity and fallback colors match browser pixels", OpenTypeFixtureTests.SvgPalettes);
 Run("SVG custom properties, fallback cycles, paint and CSS masks match browser pixels", OpenTypeFixtureTests.SvgVariables);
 Run("Imported SVG and COLR faces honor request and style palettes in retained layouts", OpenTypeFixtureTests.SelectPalette);

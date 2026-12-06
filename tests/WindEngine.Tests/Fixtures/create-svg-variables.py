@@ -124,8 +124,8 @@ def svg(glyphs, reference=False):
             f'<style><![CDATA[{STYLE}]]></style><defs>{DEFS}</defs>{groups}</svg>')
 
 
-def render(chrome, directory):
-    images = [b64encode(svg([(i, body)], reference=True).encode()).decode() for i, (_, body) in enumerate(CASES, 1)]
+def render(chrome, directory, documents):
+    images = [b64encode(document.encode()).decode() for document in documents]
     script = """
         (async () => {
             const canvas = document.createElement("canvas");
@@ -193,7 +193,8 @@ def main(chrome):
     stream = BytesIO()
     font.save(stream)
     with TemporaryDirectory() as temporary:
-        references = list(render(chrome, Path(temporary)))
+        documents = (svg([(i, body)], reference=True) for i, (_, body) in enumerate(CASES, 1))
+        references = list(render(chrome, Path(temporary), documents))
     assert len(references) == len(CASES) and all(sum(r[3::4]) > 200 * 255 for r in references)
     with ZipFile(fixtures / "SvgVariables.zip", "w") as archive:
         def write(name, data):

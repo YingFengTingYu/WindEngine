@@ -65,6 +65,7 @@
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgStrokes.zip" LogicalName="fixture.SvgStrokes.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgDashes.zip" LogicalName="fixture.SvgDashes.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgRgb.zip" LogicalName="fixture.SvgRgb.zip" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgCssColors.zip" LogicalName="fixture.SvgCssColors.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgPalettes.zip" LogicalName="fixture.SvgPalettes.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgVariables.zip" LogicalName="fixture.SvgVariables.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgRasterImages.zip" LogicalName="fixture.SvgRasterImages.zip" />

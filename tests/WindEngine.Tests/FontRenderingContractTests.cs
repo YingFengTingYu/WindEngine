@@ -404,6 +404,66 @@ internal static class FontRenderingContractTests
         }
     }
 
+    public static void SplitPaneTextConstraints()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var surface = (MemoryImage)driver.CreateImage(208, 160);
+        var panel = new UiNode { Layout = UiLayoutSpec.Fill(), RootServices = app.UI.Services };
+        var split = panel.Add(new UiSplitViewNode
+        {
+            Layout = new() { AnchorMin = new(.25f, 0), AnchorMax = new(.75f, 1) }
+        });
+        var label = split.FirstPane.Add(new UiLabelNode
+        {
+            Layout = new() { AnchorMax = new(1, 0) }, Font = font, Text = "甲", Wrapping = UiTextWrapping.Wrap
+        });
+        var root = new UiRoot(panel);
+        root.UpdateViewport(surface.Width, surface.Height);
+        label.Text = "甲乙丙丁戊己";
+        root.UpdateViewport(surface.Width, surface.Height);
+        var expected = font.LayoutText(label.Text, 48, lineSpacing: font.LayoutHeight + label.LineSpacing);
+        CheckHeight("Updating the text");
+
+        var allocated = split.Bounds;
+        split.Measure(new(400, surface.Height));
+        split.Arrange(allocated);
+        CheckHeight("Arranging the pane after a wider size probe");
+
+        var graphics = surface.GetGraphics(app.Render);
+        try
+        {
+            UiRect bounds = label.GetAbsoluteBounds();
+            graphics.Clear(Color.Transparent);
+            graphics.SetColor(Color.White);
+            graphics.DrawText(expected, bounds.X, bounds.Y);
+            var expectedInk = CopyPanePixels(bounds);
+            graphics.Clear(Color.Transparent);
+            root.Draw(graphics);
+            if (!expectedInk.Any(pixel => pixel != 0) || !expectedInk.SequenceEqual(CopyPanePixels(bounds)))
+                throw new Exception("The split pane draws the measured rows at its allocated width.");
+        }
+        finally { graphics.PrepareForReuse(); }
+
+        void CheckHeight(string operation)
+        {
+            if (expected.Lines.Count != 3 || label.Bounds.Width != 48 ||
+                label.DesiredSize.Height != expected.Height || label.Bounds.Height != expected.Height)
+                throw new Exception($"{operation} must restore measurements for the allocated pane width.");
+        }
+
+        int[] CopyPanePixels(UiRect bounds)
+        {
+            var pixels = new List<int>();
+            for (int y = (int)bounds.Top; y < (int)bounds.Bottom; y++)
+            for (int x = (int)bounds.Left; x < (int)bounds.Right; x++)
+                pixels.Add(surface.Bits[y * surface.Width + x]);
+            return pixels.ToArray();
+        }
+    }
+
     public static void WidgetDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

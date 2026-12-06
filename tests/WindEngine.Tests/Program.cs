@@ -116,6 +116,7 @@ Run("Widget text helpers paint the same pixels as the retained paragraph", FontR
 Run("Label measurement and drawing share width and height constraints", FontRenderingContractTests.LabelLayoutConstraints);
 Run("Padded stacks measure the rows and columns that they draw", FontRenderingContractTests.StackPanelTextConstraints);
 Run("Anchored grid and wrap panels measure the text rows they place", FontRenderingContractTests.AnchoredFlowTextConstraints);
+Run("Split panes remeasure text at the allocated size", FontRenderingContractTests.SplitPaneTextConstraints);
 Run("Status bar rows and actions share the arranged text width", FontRenderingContractTests.InfoBarWrappedContent);
 Run("Direct multiline drawing shares centered and right-aligned retained rows", FontRenderingContractTests.AlignedUnwrappedDrawing);
 Run("Matrix text drawing honors the current multiplied color and opacity", FontRenderingContractTests.MatrixTextColor);

@@ -8,6 +8,7 @@ namespace WindEngine.UI
         private float ratio = 0.5f;
         private float firstMinimumSize = 32f;
         private float secondMinimumSize = 32f;
+        private (UiSize? First, UiSize? Divider, UiSize? Second) measuredParts;
 
         public UiSplitViewNode()
         {
@@ -59,10 +60,6 @@ namespace WindEngine.UI
         public float FirstMinimumSize { get => firstMinimumSize; set => SetMinimum(ref firstMinimumSize, value); }
         public float SecondMinimumSize { get => secondMinimumSize; set => SetMinimum(ref secondMinimumSize, value); }
 
-        protected override UiSize MeasureSelf(UiSize availableSize) =>
-            new UiSize(UiLayoutSpec.ClampSize(Layout.Width ?? availableSize.Width, Layout.MinWidth, Layout.MaxWidth),
-                UiLayoutSpec.ClampSize(Layout.Height ?? availableSize.Height, Layout.MinHeight, Layout.MaxHeight));
-
         protected override void MeasureChildren(UiSize availableSize) => LayoutPanes(availableSize, arrange: false);
 
         protected override void ArrangeChildren() => LayoutPanes(new UiSize(Bounds.Width, Bounds.Height), arrange: true);
@@ -87,17 +84,18 @@ namespace WindEngine.UI
             float bar = Math.Min(length, DividerSize);
             float usable = length - bar;
             float first = ConstrainFirst(usable, usable * Ratio);
-            LayoutPart(FirstPane, 0f, first, cross, arrange);
-            LayoutPart(Divider, first, bar, cross, arrange);
-            LayoutPart(SecondPane, first + bar, usable - first, cross, arrange);
+            LayoutPart(FirstPane, 0f, first, cross, arrange, ref measuredParts.First);
+            LayoutPart(Divider, first, bar, cross, arrange, ref measuredParts.Divider);
+            LayoutPart(SecondPane, first + bar, usable - first, cross, arrange, ref measuredParts.Second);
         }
 
-        private void LayoutPart(UiNode part, float start, float length, float cross, bool arrange)
+        private void LayoutPart(UiNode part, float start, float length, float cross, bool arrange, ref UiSize? measured)
         {
             UiSize size = IsHorizontal ? new UiSize(length, cross) : new UiSize(cross, length);
-            if (!arrange || part.IsMeasureDirty || part.Bounds.Width != size.Width || part.Bounds.Height != size.Height)
+            if (!arrange || part.IsMeasureDirty || measured != size)
             {
                 part.Measure(size);
+                measured = size;
             }
 
             if (arrange)

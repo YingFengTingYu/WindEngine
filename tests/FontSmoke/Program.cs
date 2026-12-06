@@ -102,6 +102,7 @@ try
     FontRenderingContractTests.LabelLayoutConstraints();
     FontRenderingContractTests.StackPanelTextConstraints();
     FontRenderingContractTests.AnchoredFlowTextConstraints();
+    FontRenderingContractTests.SplitPaneTextConstraints();
     FontRenderingContractTests.InfoBarWrappedContent();
     FontRenderingContractTests.AlignedUnwrappedDrawing();
     FontRenderingContractTests.MatrixTextColor();

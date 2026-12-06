@@ -221,6 +221,14 @@ public sealed class TextHitMap
 
     public int HitTest(float x) => HitTestCaret(x).Offset;
 
+    internal int CompareVisualCarets(TextCaret first, TextCaret second)
+    {
+        var visual = GetVisualStops();
+        // Coincident carets can still have distinct positions in keyboard traversal.
+        if (visual.TryIndex(first, out int a) && visual.TryIndex(second, out int b)) return a.CompareTo(b);
+        return CaretX(first).CompareTo(CaretX(second));
+    }
+
     public TextCaret MoveCaret(TextCaret caret, int direction)
     {
         if (direction == 0) return caret;

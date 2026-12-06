@@ -144,7 +144,7 @@ public partial class UiTextInputNode
             var displayAnchor = anchor with { Offset = DisplayOffset(anchor.Offset) };
             int anchorRow = layout?.GetLineIndex(displayAnchor) ?? row;
             bool anchorFirst = anchorRow == row
-                ? map.CaretX(displayAnchor with { Offset = displayAnchor.Offset - start }) < map.CaretX(local)
+                ? map.CompareVisualCarets(displayAnchor with { Offset = displayAnchor.Offset - start }, local) < 0
                 : rowsRightToLeft ? anchorRow > row : anchorRow < row;
             bool useAnchor = direction < 0 ? anchorFirst : !anchorFirst;
             next = useAnchor ? displayAnchor : displayCaret;

@@ -131,6 +131,7 @@ try
     UiEditingTests.NavigateAfterReflow();
     UiEditingTests.NavigateAtVerticalLimits();
     UiEditingTests.NavigateTrackingEdges();
+    UiEditingTests.CollapseSelectionAtCoincidentCarets();
     UiEditingTests.ReconcileNativeSelectionGeometry();
     UiEditingTests.NavigateLineEdges();
     UiEditingTests.NavigateMaskedText();

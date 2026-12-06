@@ -66,6 +66,45 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void CollapseSelectionAtCoincidentCarets()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(22);
+        var field = new UiTextInputNode { Font = font, Padding = UiThickness.Zero };
+        var root = new UiRoot(field);
+        root.InputRouter.SetFocus(field);
+        var cases = new (string Text, TextCaret Left, TextCaret Right)[]
+        {
+            ("A\u200bB", new(1), new(2)),
+            ("א\u200bב", new(2), new(1)),
+            ("AאבB", new(1, TextAffinity.Upstream), new(3, TextAffinity.Upstream)),
+        };
+        foreach (bool multiline in new[] { false, true })
+        {
+            field.Multiline = multiline;
+            field.Arrange(new(0, 0, 200, 60));
+            foreach (var (text, left, right) in cases)
+            {
+                var map = font.GetTextHitMap(text);
+                Check(Math.Abs(map.CaretX(left) - map.CaretX(right)) < .001f, "Expected coincident caret positions.");
+                foreach (bool reverse in new[] { false, true })
+                foreach (var (key, expected) in new[] { (KeyCode.Left, left), (KeyCode.Right, right) })
+                {
+                    field.Text = text;
+                    field.SetSelection(reverse ? right : left, reverse ? left : right);
+                    root.KeyDown(key);
+                    Check(field.Caret == expected && field.SelectionStart == expected.Offset,
+                        $"{key} should collapse the selection to {expected}, reached {field.Caret}.");
+                    field.CommitTextInput("X");
+                    Check(field.Text == text.Insert(expected.Offset, "X"), "Insertion uses the collapsed source offset.");
+                }
+            }
+        }
+        root.InputRouter.SetFocus(null);
+    }
+
     internal static void UnicodeWordSelection()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

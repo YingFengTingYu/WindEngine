@@ -109,35 +109,6 @@ internal sealed partial class OpenTypeTables
         string selected = IndicTableScript(gsub.Offset(4), requested);
         return selected == tags.Legacy ? tags.Indic : selected;
     }
-    internal int VariationGlyph(int scalar, int selector)
-    {
-        var cmap = this["cmap"];
-        if (cmap.Empty) return 0;
-        for (int i = 0; i < cmap.U16(2); i++)
-        {
-            var sub = cmap.Slice(cmap.U32(8 + i * 8));
-            if (sub.U16(0) != 14) continue;
-            int UInt24(FontTable t, int at) => (t.U8(at) << 16) | t.U16(at + 1);
-            for (int k = 0; k < sub.U32(6); k++)
-            {
-                int record = 10 + k * 11;
-                if (UInt24(sub, record) != selector) continue;
-                int offset = sub.U32(record + 7);
-                if (offset == 0) return 0;
-                var mapping = sub.Slice(offset);
-                int low = 0, high = mapping.U32(0);
-                while (low < high)
-                {
-                    int mid = (low + high) / 2, at = 4 + 5 * mid, code = UInt24(mapping, at);
-                    if (code < scalar) low = mid + 1;
-                    else if (code > scalar) high = mid;
-                    else return mapping.U16(at + 3);
-                }
-                return 0;
-            }
-        }
-        return 0;
-    }
     internal Color? PaletteEntry(int index)
     {
         var cpal = this["CPAL"];

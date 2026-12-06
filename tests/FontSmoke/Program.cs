@@ -101,6 +101,7 @@ try
     FontShapingTests.UprightCursive();
     FontShapingTests.HorizontalCursive();
     FontShapingTests.VariationSelectorSource();
+    FontShapingTests.VariationSelectorFallback();
     FontShapingTests.UprightBitmapCursive();
     FontShapingTests.ContextualVerticalPunctuation();
     Console.WriteLine("PASS managed font conformance, shaping, editing, variations, color and vertical rendering.");

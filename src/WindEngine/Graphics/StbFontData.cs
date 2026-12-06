@@ -204,6 +204,16 @@ namespace WindEngine
             }
         }
 
+        internal int FindVariationGlyph(int codepoint, int selector)
+        {
+            lock (buffer.SyncRoot)
+            {
+                EnsureActive();
+                int glyph = characterMap.VariationGlyph(codepoint, selector);
+                return glyph < glyphCount ? glyph : 0;
+            }
+        }
+
         internal int VerticalOrigin(int glyph)
         {
             if (Tables.VerticalOrigin(glyph) is int origin) return origin;

@@ -56,8 +56,18 @@ internal sealed partial class StbFontRun
         string canonical = preserveVariation ? original : UnicodeTextData.Canonical(original);
         bool textOnly = canonical.Contains('\ufe0e');
         bool color = !textOnly && PrefersColor(canonical);
+        if (preserveVariation && HasExplicitFontVariant(canonical))
+        {
+            int exact = FindFace(canonical, color, textOnly, script, horizontalRtl, out cluster, out verifyPresentation,
+                ranges: ranges, start: start, rejected: rejected, hasSelectors: true, requireVariant: true);
+            if (exact >= 0)
+            {
+                partial = false;
+                return exact;
+            }
+        }
         int selected = FindFace(canonical, color, textOnly, script, horizontalRtl, out cluster, out verifyPresentation,
-            preserveVariation ? null : original, ranges, start, rejected);
+            preserveVariation ? null : original, ranges, start, rejected, hasSelectors: preserveVariation);
         partial = selected < 0;
         if (!partial) return selected;
         cluster = preserveVariation ? original : UnicodeTextData.Canonical(canonical, compose: false);
@@ -74,13 +84,13 @@ internal sealed partial class StbFontRun
 
     private int FindFace(string cluster, bool preferColor, bool textOnly, string script, bool? horizontalRtl,
         out string rendering, out bool verifyPresentation, string original = null, TextFeatureSlice ranges = default,
-        int start = -1, HashSet<(int Start, int Face)> rejected = null)
+        int start = -1, HashSet<(int Start, int Face)> rejected = null, bool hasSelectors = false, bool requireVariant = false)
     {
         string decomposed = null;
         bool Match(StbFontFace face, out string value)
         {
             value = cluster;
-            if (Covers(face, cluster)) return true;
+            if (Covers(face, cluster, hasSelectors, requireVariant)) return true;
             if (original == null) return false;
             decomposed ??= UnicodeTextData.Canonical(cluster, compose: false);
             value = decomposed;
@@ -113,21 +123,51 @@ internal sealed partial class StbFontRun
             for (int slot = 0; slot < FontFallbackChain.Count; slot++)
             {
                 if ((slot == FontFallbackChain.ColorSlot) != (pass == 0)) continue;
-                // Upper's only BMP glyph is the space already present in the CJK face.
-                if (slot == FontFallbackChain.UpperSlot && !cluster.AsSpan().ContainsAnyInRange('\ud800', '\udbff') &&
-                    !original.AsSpan().ContainsAnyInRange('\ud800', '\udbff') && !decomposed.AsSpan().ContainsAnyInRange('\ud800', '\udbff')) continue;
+                // Selectors can use surrogate pairs without needing a supplementary glyph.
+                if (slot == FontFallbackChain.UpperSlot && !HasSupplementaryGlyph(cluster) &&
+                    !HasSupplementaryGlyph(original) && !HasSupplementaryGlyph(decomposed)) continue;
                 int index = primaryCount + slot;
+                var probe = faces[index] ?? (requireVariant ? Fallbacks.Measurement?.Get(slot) : null);
+                if (probe == null) probe = faces[index] = Fallbacks.Get(slot);
+                if (!Match(probe, out rendering)) continue;
                 var face = faces[index] ??= Fallbacks.Get(slot);
-                if (Match(face, out rendering)) return index;
+                if (face == probe || Match(face, out rendering)) return index;
             }
         }
         return -1;
     }
 
-    private static bool Covers(StbFontFace face, ReadOnlySpan<char> cluster)
+    private static bool HasSupplementaryGlyph(ReadOnlySpan<char> text)
     {
-        foreach (var rune in cluster.EnumerateRunes())
-            if (!UnicodeTextData.DefaultIgnorable(rune.Value) && face.FindGlyph(rune.Value) == 0) return false;
+        if (!text.ContainsAnyInRange('\ud800', '\udbff')) return false;
+        foreach (var rune in text.EnumerateRunes())
+            if (rune.Value > 0xffff && !UnicodeTextData.DefaultIgnorable(rune.Value)) return true;
+        return false;
+    }
+
+    private static bool Covers(StbFontFace face, ReadOnlySpan<char> cluster, bool hasSelectors = false, bool requireVariant = false)
+    {
+        var runes = cluster.EnumerateRunes();
+        while (runes.MoveNext())
+        {
+            int scalar = runes.Current.Value;
+            if (UnicodeTextData.DefaultIgnorable(scalar)) continue;
+            if (hasSelectors)
+            {
+                var next = runes;
+                if (next.MoveNext() && IsFontVariationSelector(next.Current.Value))
+                {
+                    int selector = next.Current.Value;
+                    if (face.FindVariationGlyph(scalar, selector) != 0)
+                    {
+                        runes = next;
+                        continue;
+                    }
+                    if (requireVariant && IsExplicitFontVariantSelector(selector)) return false;
+                }
+            }
+            if (face.FindGlyph(scalar) == 0) return false;
+        }
         return true;
     }
 
@@ -144,7 +184,7 @@ internal sealed partial class StbFontRun
             {
                 var last = glyphs[^1];
                 int variant = last.Scalar == previousScalar && !IsFontVariationSelector(previousScalar)
-                    ? face.Tables.VariationGlyph(previousScalar, rune.Value) : 0;
+                    ? face.FindVariationGlyph(previousScalar, rune.Value) : 0;
                 if (variant != 0) { last.Id = variant; continue; }
                 if (face.FindGlyph(rune.Value) == 0) continue;
             }
@@ -267,7 +307,7 @@ internal sealed partial class StbFontRun
                 {
                     var previous = segments[^1].Glyphs[^1];
                     int variant = previous.Scalar == previousScalar && !IsFontVariationSelector(previousScalar)
-                        ? faces[face].Tables.VariationGlyph(previousScalar, rune.Value) : 0;
+                        ? faces[face].FindVariationGlyph(previousScalar, rune.Value) : 0;
                     if (variant != 0) { previous.Id = variant; continue; }
                     if (faces[face].FindGlyph(rune.Value) == 0) continue;
                 }
@@ -654,6 +694,21 @@ internal sealed partial class StbFontRun
     private static bool IsMongolianSelector(int scalar) => scalar is >= 0x180b and <= 0x180d or 0x180f;
     private static bool IsFontVariationSelector(int scalar) =>
         IsMongolianSelector(scalar) || scalar is >= 0xfe00 and <= 0xfe0f or >= 0xe0100 and <= 0xe01ef;
+
+    // Emoji presentation and Mongolian joining keep their existing shaping
+    // and fallback rules. Other selectors can request a specific cmap form.
+    private static bool IsExplicitFontVariantSelector(int scalar) => scalar is >= 0xfe00 and <= 0xfe0d or >= 0xe0100 and <= 0xe01ef;
+
+    private static bool HasExplicitFontVariant(string text)
+    {
+        int previous = -1;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (previous >= 0 && IsExplicitFontVariantSelector(rune.Value) && !UnicodeTextData.DefaultIgnorable(previous)) return true;
+            previous = rune.Value;
+        }
+        return false;
+    }
     private static readonly string[] IndicFeatures = ["nukt", "akhn", "rphf", "rkrf", "pref", "blwf", "half", "abvf", "pstf", "vatu", "cjct"];
     private static readonly string[] IndicForms = ["pres", "abvs", "blws", "psts", "haln"];
     private static bool UsesJoiningForms(string script) => script is "adlm" or "arab" or "chrs" or "rohg" or "mand"

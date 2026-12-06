@@ -308,6 +308,107 @@ internal static class FontShapingTests
         finally { canvas.PrepareForReuse(); }
     }
 
+    public static void VariationSelectorFallback()
+    {
+        using var input = FontFixture.Open("HorizontalCursiveFixture.ttf");
+        using var buffer = new MemoryStream();
+        input.CopyTo(buffer);
+        var tables = new OpenTypeTables(buffer.ToArray(), 0).Records.ToDictionary();
+        var primaryMap = Convert.FromBase64String(
+            "AAAAAQADAAoAAAAMAAwAAAAAADQAAAAAAAAAAwAAgqYAAIKmAAAAAQAAgqcAAIKnAAAAAQAAgqgAAIKoAAAAAQ==");
+        // The U+82A6 pair follows the format 14 example. The first selector
+        // uses a non-default glyph, including two bases absent from the fallback's nominal map.
+        // The second selector has a default range from U+82A6 through U+82A7.
+        var mappedMap = Convert.FromBase64String(
+            "AAAAAgAAAAUAAAAUAAMACgAAAE8ADgAAADsAAAACDgEAAAAAAAAAACAOAQEAAAAzAAAAAAAAAAMAgqYAAwCCqAADAIKpAAMAAAABAIKmAQAMAAAAAABAAAAAAAAAAAQAAE4AAABOAAAAAAMAAE4BAABOAQAAAAIAAIKmAACCpgAAAAIAAIKnAACCpwAAAAI=");
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        var primary = Load(primaryMap);
+        var mapped = Load(mappedMap);
+        var style = new FontStyleDefinition { Font = "Primary", Fallback = ["Mapped"] };
+        using var font = new TrueTypeFont(100, 0, style, data, name => name == "Primary" ? primary : mapped);
+        var run = data.GetRun([primary, mapped], 100 * StbFontData.Resolution, 0, false);
+        foreach (var (text, face, id, width, height) in new[]
+        {
+            ("\u82a6", primary, 1, 60, 140),
+            ("\u82a6\U000e0100", mapped, 3, 50, 90),
+            ("\u82a6\U000e0101", mapped, 2, 70, 85),
+            ("\u82a7\U000e0101", mapped, 2, 70, 85),
+            ("\u82a8\U000e0100", mapped, 3, 50, 90),
+            ("\u82a9\U000e0100", mapped, 3, 50, 90),
+            ("\u82a8\U000e0101", primary, 1, 60, 140),
+            ("\u82a6\U000e01ef", primary, 1, 60, 140)
+        })
+        {
+            var layout = font.LayoutText(text);
+            var upright = font.LayoutVerticalText(text);
+            var normal = data.GetMetrics(run.Shape(text, 0, false).Glyphs.Single().GlyphIndex);
+            var vertical = data.GetMetrics(upright.Layers[0].Glyphs.Single().GlyphIndex);
+            if (normal.Face != face || vertical.Face != face || normal.GlyphId != id || vertical.GlyphId != id ||
+                layout.Width != width || font.MeasureTextWidth(text) != width ||
+                upright.Height != height || font.MeasureVerticalText(text).Y != height)
+                throw new Exception($"Variation fallback lost glyph {id} or its advances for {text}.");
+            var caret = layout.GetCaretPosition(new(text.Length));
+            var uprightCaret = upright.GetCaretPosition(new(text.Length));
+            if (caret.X != width || uprightCaret.Y != height ||
+                layout.HitTestCaret(caret.X, caret.Y).Offset != text.Length ||
+                upright.HitTestCaret(uprightCaret.X, uprightCaret.Y).Offset != text.Length ||
+                layout.Selection(0, text.Length).Single().Width != width ||
+                upright.Selection(0, text.Length).Single().Height != height)
+                throw new Exception("A fallback variation sequence must remain one editing cell on either axis.");
+        }
+
+        var brokenMap = (byte[])mappedMap.Clone();
+        // A format 14 data offset that points past its subtable into the nominal map.
+        brokenMap[40] = 0x40;
+        var broken = Load(brokenMap);
+        var brokenRun = data.GetRun([primary, broken], 100 * StbFontData.Resolution, 0, false);
+        var brokenGlyph = data.GetMetrics(brokenRun.Shape("\u82a6\U000e0100", 0, false).Glyphs.Single().GlyphIndex);
+        if (brokenGlyph.Face != primary || brokenGlyph.GlyphId != 1)
+            throw new Exception("A malformed variation record must leave nominal fallback usable.");
+
+        var slots = new List<int>();
+        var probes = new List<int>();
+        var fallbacks = new FontFallbackChain(slot =>
+        {
+            slots.Add(slot);
+            return slot == 0 ? mapped : primary;
+        }, slot =>
+        {
+            probes.Add(slot);
+            return slot == 0 ? mapped : primary;
+        }, hasVerticalMeasurement: true);
+        using var lazy = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "Primary" }, data, _ => primary);
+        lazy.ReplaceFallbackFaces(fallbacks);
+        if (lazy.LayoutText("\u82a6\U000e0100").Width != 50 || lazy.MeasureTextWidth("\u82a6\U000e01ef") != 60 ||
+            !slots.SequenceEqual([0]) || !probes.Contains(0) || probes.Contains(FontFallbackChain.UpperSlot))
+            throw new Exception("Probe the coverage of variation fallbacks and load outlines only for the selected BMP face.");
+
+        using var surface = (MemoryImage)driver.CreateImage(125, 235);
+        var canvas = surface.GetGraphics(app.Render);
+        canvas.SetColor(Color.White);
+        try
+        {
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(font.LayoutText("\u82a6\U000e0100"), 8, 0);
+            canvas.DrawText(font.LayoutVerticalText("\u82a6\U000e0100"), 8, 110);
+            var variant = surface.Bits.ToArray();
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(font.LayoutText("一"), 8, 0);
+            canvas.DrawText(font.LayoutVerticalText("一"), 8, 110);
+            if (!variant.Any(pixel => pixel != 0) || !surface.Bits.SequenceEqual(variant))
+                throw new Exception("A variant selected from fallback must paint the reference outline on both axes.");
+        }
+        finally { canvas.PrepareForReuse(); }
+
+        StbFontFace Load(byte[] map)
+        {
+            tables[OpenTypeTables.Tag("cmap")] = new(map);
+            return data.LoadFace(FontVariations.PackTables(tables, 0x00010000));
+        }
+    }
+
     public static void HorizontalCursive()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

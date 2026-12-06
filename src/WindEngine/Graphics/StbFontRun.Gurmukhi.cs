@@ -152,7 +152,7 @@ internal sealed partial class StbFontRun
             FinishGurmukhiSyllable(glyphs, start, end);
             for (int i = start + 1; i < end; i++)
             {
-                if (glyphs[i - 1].Start <= glyphs[i].Start) continue;
+                if (glyphs[i - 1].Start <= glyphs[i].Start && glyphs[i - 1].End <= glyphs[i].End) continue;
                 var syllable = glyphs.GetRange(start, end - start);
                 (reordered ??= [])[glyphs[start].Syllable] = (syllable.Min(g => g.Start), syllable.Max(g => g.End));
                 break;

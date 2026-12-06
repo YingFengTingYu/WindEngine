@@ -289,6 +289,7 @@ internal static class OpenTypeFixtureTests
     public static void GurmukhiSyllables()
     {
         CheckShaping("HarfBuzz-Gurmukhi.zip", 26, checkLtrCells: true);
+        CheckShaping("GurmukhiForms.zip", 10, checkLtrCells: true);
         CheckShaping("NotoGurmukhi.zip", 37, checkLtrCells: true);
     }
 

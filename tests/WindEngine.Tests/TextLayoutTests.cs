@@ -499,9 +499,66 @@ internal static class TextLayoutTests
         {
             probes++;
             return i <= 256;
-        }, pendingLigatureStart: (_, end) => end - 2);
+        }, pendingContextStart: (_, end) => end - 2);
         if (fit != 256 || probes > 40)
             throw new Exception($"New ligature starts beyond the first overflow extended the search to {probes} probes for offset {fit}.");
+    }
+
+    public static void ContextualFitting()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var source = FontFixture.Open("ContextualFitFixture.ttf");
+        using var bytes = new MemoryStream();
+        source.CopyTo(bytes);
+        var face = data.LoadFace(bytes.ToArray());
+        using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "Contextual Fit" }, data, _ => face);
+
+        // The fixture generator verifies these advances independently with HarfBuzz.
+        (string Word, int[] Widths)[] cases =
+        [
+            ("abcd", [60, 70, 80, 35]), // GSUB context
+            ("efgh", [10, 70, 80, 35]), // GSUB backtrack and lookahead
+            ("ijkl", [60, 70, 80, 35]), // GSUB reverse chaining
+            ("mnop", [60, 70, 80, 35]), // GPOS extension with lookahead
+            ("qrrs", [60, 60, 60, 30]), // GPOS pair that skips two marks
+            ("uvwx", [60, 70, 80, 35]), // GPOS context with multiple input glyphs
+        ];
+        float verticalEllipsis = font.LayoutVerticalText("…").Height;
+        foreach (var (word, widths) in cases)
+        {
+            for (int i = 1; i <= word.Length; i++)
+            {
+                string prefix = word[..i];
+                if (font.MeasureTextWidth(prefix) != widths[i - 1] || font.MeasureTextWidth(prefix + "…") != widths[i - 1] + 10)
+                    throw new Exception($"Unexpected shaping advance for '{prefix}'.");
+            }
+
+            string text = word + "Z";
+            float width = widths[^1];
+            var wrapped = font.LayoutText(text, width).Lines[0];
+            var unwrapped = font.LayoutText(word, width, wrap: false, trimming: TextTrimming.Ellipsis).Lines.Single();
+            var trimmed = font.LayoutText(text, width + 10, wrap: false, trimming: TextTrimming.Ellipsis).Lines.Single();
+            var wrappedTrimmed = font.LayoutText(text, width + 10, maxLines: 1, trimming: TextTrimming.Ellipsis).Lines.Single();
+            var vertical = font.LayoutVerticalText(text, width, maxColumns: 1);
+            var verticalTrimmed = font.LayoutVerticalText(text, width + verticalEllipsis, maxColumns: 1, trimming: TextTrimming.Ellipsis);
+            var markdown = new UiMarkdownLayout(new(text), new UiMarkdownStyle { Font = font }, width, _ => null);
+            if (wrapped.Text != word || wrapped.Width != width || unwrapped.Text != word || unwrapped.Width != width ||
+                trimmed.Text != word + "…" || trimmed.Length != word.Length || trimmed.Width != width + 10 ||
+                wrappedTrimmed.Text != trimmed.Text || wrappedTrimmed.Length != trimmed.Length || wrappedTrimmed.Width != trimmed.Width ||
+                vertical.Height != width || verticalTrimmed.Height != width + verticalEllipsis ||
+                markdown.Runs[0].Text != word || markdown.Runs[0].Bounds.Width != width)
+                throw new Exception($"Contextual fitting for '{word}': wrapped '{wrapped.Text}'/{wrapped.Width}, " +
+                    $"unwrapped '{unwrapped.Text}'/{unwrapped.Width}, trimmed '{trimmed.Text}'/{trimmed.Width}, " +
+                    $"wrapped and trimmed '{wrappedTrimmed.Text}'/{wrappedTrimmed.Width}, vertical {vertical.Height}, " +
+                    $"vertical and trimmed {verticalTrimmed.Height}, Markdown '{markdown.Runs[0].Text}'/{markdown.Runs[0].Bounds.Width}.");
+        }
+
+        var disabled = font.LayoutText("ZabcdZ", [new("calt", 0, 2, 1)], 105).Lines[0];
+        var enabled = font.LayoutText("ZabcdZ", 105).Lines[0];
+        if (disabled.Text != "Z" || enabled.Text != "Zabcd" || enabled.Width != 105)
+            throw new Exception($"Contextual fitting with scoped features: enabled '{enabled.Text}', disabled '{disabled.Text}'.");
     }
 
     public static void BoundedEllipsis()

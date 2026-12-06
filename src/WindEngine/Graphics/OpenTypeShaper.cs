@@ -29,7 +29,7 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal ShapedGlyph HangulToneBase;
     internal ShapedGlyph LigatureOwner;
     internal int LigatureComponent, ComponentCount = 1;
-    internal int PendingLigatureStart = int.MaxValue;
+    internal int PendingContextStart = int.MaxValue;
 }
 
 internal sealed partial class OpenTypeShaper
@@ -334,6 +334,14 @@ internal sealed partial class OpenTypeShaper
         return index;
     }
 
+    // A rule that reaches the run boundary can change the advance of an already
+    // measured prefix when the line fitter adds more graphemes.
+    private void RecordPendingContext(int cursor, ShapedGlyph glyph)
+    {
+        if (cursor == glyphs.Count && (!WithinSyllable || glyphs[^1].Syllable == glyph.Syllable))
+            glyph.PendingContextStart = Math.Min(glyph.PendingContextStart, glyph.Start);
+    }
+
     private bool ApplyAt(FontTable lookup, int i, int depth, out int consumed)
     {
         consumed = 1;
@@ -424,10 +432,7 @@ internal sealed partial class OpenTypeShaper
                     }
                     if (matched != count)
                     {
-                        // A matched prefix ending at the run boundary may form a ligature
-                        // when line fitting adds another grapheme.
-                        if (next >= glyphs.Count && (!WithinSyllable || glyphs[^1].Syllable == current.Syllable))
-                            current.PendingLigatureStart = Math.Min(current.PendingLigatureStart, current.Start);
+                        RecordPendingContext(next, current);
                         continue;
                     }
                     // Keep the logical component of intervening marks, even if several
@@ -454,7 +459,7 @@ internal sealed partial class OpenTypeShaper
                         componentCount += part.ComponentCount;
                         current.Start = Math.Min(current.Start, part.Start);
                         current.End = Math.Max(current.End, part.End);
-                        current.PendingLigatureStart = Math.Min(current.PendingLigatureStart, part.PendingLigatureStart);
+                        current.PendingContextStart = Math.Min(current.PendingContextStart, part.PendingContextStart);
                         glyphs.RemoveAt(index);
                         next--;
                     }
@@ -484,13 +489,18 @@ internal sealed partial class OpenTypeShaper
 
     private bool MatchCoverage(FontTable sub, ref int at, FontTable lookup, int cursor, int direction)
     {
+        var origin = glyphs[cursor];
         int count = sub.U16(at);
         at += 2;
         for (int k = 0; k < count; k++, at += 2)
         {
             var coverage = sub.Offset(at);
             cursor = ContextualJoinerGlyph.HasValue ? StepContext(lookup, cursor, direction, i => coverage.Coverage(glyphs[i].Id) >= 0) : Step(lookup, cursor, direction);
-            if ((uint)cursor >= glyphs.Count || coverage.Coverage(glyphs[cursor].Id) < 0) return false;
+            if ((uint)cursor >= glyphs.Count || coverage.Coverage(glyphs[cursor].Id) < 0)
+            {
+                RecordPendingContext(cursor, origin);
+                return false;
+            }
         }
         return true;
     }
@@ -536,13 +546,17 @@ internal sealed partial class OpenTypeShaper
                 {
                     int word = rule.U16(at);
                     cursor = ContextualJoinerGlyph.HasValue ? StepContext(lookup, cursor, direction, i => Match(i, classDef, word)) : Step(lookup, cursor, direction);
-                    if (!Match(cursor, classDef, word)) return false;
+                    if (!Match(cursor, classDef, word))
+                    {
+                        RecordPendingContext(cursor, glyphs[start]);
+                        return false;
+                    }
                 }
                 return true;
             }
             if (chained && !ContextMatches(start, -1, backClass)) continue;
             int count = rule.U16(at); at += 2;
-            if (count == 0 || count > glyphs.Count - start) continue;
+            if (count == 0) continue;
             int actions = 0;
             if (!chained) { actions = rule.U16(at); at += 2; }
             int matched = 1, cursor = start;
@@ -554,7 +568,12 @@ internal sealed partial class OpenTypeShaper
                 at += 2;
                 matched++;
             }
-            if (matched != count || chained && !ContextMatches(cursor, 1, lookClass)) continue;
+            if (matched != count)
+            {
+                RecordPendingContext(cursor, glyphs[start]);
+                continue;
+            }
+            if (chained && !ContextMatches(cursor, 1, lookClass)) continue;
             if (chained) { actions = rule.U16(at); at += 2; }
             int oldSize = glyphs.Count;
             for (int a = 0; a < actions; a++, at += 4)

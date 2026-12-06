@@ -305,10 +305,10 @@ namespace WindEngine
             return Math.Max(0, MeasureLayout(text, rightToLeft, ranges).Width * ScaleX);
         }
 
-        internal int PendingLigatureStart(string text, int start, int end, bool? rightToLeft, TextFeatureSlice ranges = default)
+        internal int PendingContextStart(string text, int start, int end, bool? rightToLeft, TextFeatureSlice ranges = default)
         {
             var layout = MeasureLayout(text[start..end], rightToLeft, ranges);
-            return layout.PendingLigatureStart == int.MaxValue ? int.MaxValue : start + layout.PendingLigatureStart;
+            return layout.PendingContextStart == int.MaxValue ? int.MaxValue : start + layout.PendingContextStart;
         }
 
         private StbTextLayout MeasureLayout(string text, bool? rightToLeft, TextFeatureSlice ranges)

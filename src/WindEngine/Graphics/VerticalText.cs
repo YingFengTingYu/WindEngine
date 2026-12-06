@@ -74,7 +74,7 @@ public sealed class VerticalTextLayout
 internal sealed partial class StbFontRun
 {
     private sealed record VerticalUnit(float Advance, bool Sideways, StbGlyphPosition[] Glyphs, float CenterX, float OriginY,
-        TextCell[] Cells = null, int PendingLigatureStart = int.MaxValue);
+        TextCell[] Cells = null, int PendingContextStart = int.MaxValue);
 
     private sealed class VerticalUnits(StbFontRun run, string text, int[] elements, float reduction, TextFeatureSlice features)
     {
@@ -109,12 +109,12 @@ internal sealed partial class StbFontRun
             return pen;
         }
 
-        internal int PendingLigatureStart(int from, int to)
+        internal int PendingContextStart(int from, int to)
         {
             int pending = int.MaxValue;
             LayoutRange(Array.BinarySearch(elements, from), Array.BinarySearch(elements, to), -1, (unit, _, start, end, _) =>
             {
-                if (end == to && unit.PendingLigatureStart != int.MaxValue) pending = start + unit.PendingLigatureStart;
+                if (end == to && unit.PendingContextStart != int.MaxValue) pending = start + unit.PendingContextStart;
             });
             return pending;
         }
@@ -139,7 +139,7 @@ internal sealed partial class StbFontRun
             float Measure(int start, int end, int hyphenAt) =>
                 probes.LayoutRange(Array.BinarySearch(elements, start), Array.BinarySearch(elements, end), hyphenAt);
             var columns = TextLineBreaker.Lines(text, maxHeight, Measure, dictionaryBreaks, graphemeBoundaries: elements,
-                pendingLigatureStart: probes.PendingLigatureStart).Take(maxColumns).ToList();
+                pendingContextStart: probes.PendingContextStart).Take(maxColumns).ToList();
             int count = columns.Count;
             var lines = new VerticalColumn[count];
             var output = new List<StbGlyphPosition>();
@@ -163,7 +163,7 @@ internal sealed partial class StbFontRun
                     hyphenAt = -1;
                     stop = TextLineBreaker.FitBoundaries(text, first, stop, i => elements[i],
                         i => probes.LayoutRange(first, i, -1) + suffix.Advance <= maxHeight,
-                        pendingLigatureStart: probes.PendingLigatureStart);
+                        pendingContextStart: probes.PendingContextStart);
                 }
                 var cells = new List<TextCell>();
                 float used = units.LayoutRange(first, stop, hyphenAt, Emit);
@@ -288,6 +288,6 @@ internal sealed partial class StbFontRun
     private VerticalUnit SidewaysUnit(string text, float reduction, TextFeatureSlice features)
     {
         var layout = Shape(text, 0, true, advanceReduction: reduction, ranges: features);
-        return new(layout.Width, true, layout.Glyphs, 0, Ascent - LineHeight / 2, layout.Cells, layout.PendingLigatureStart);
+        return new(layout.Width, true, layout.Glyphs, 0, Ascent - LineHeight / 2, layout.Cells, layout.PendingContextStart);
     }
 }

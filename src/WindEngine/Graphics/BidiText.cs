@@ -71,13 +71,13 @@ internal sealed class BidiText
         return PositionRuns(font, Line(start, end, hyphenAt: hyphenAt), hyphenAt, null);
     }
 
-    internal int PendingLigatureStart(TrueTypeFont font, int start, int end)
+    internal int PendingContextStart(TrueTypeFont font, int start, int end)
     {
         if (levels == null && !text.AsSpan(start, end - start).Contains('\t'))
-            return font.PendingLigatureStart(text, start, end, null, features.Window(start, end - start));
+            return font.PendingContextStart(text, start, end, null, features.Window(start, end - start));
         foreach (var run in Line(start, end))
             if (run.End == end)
-                return font.PendingLigatureStart(text, run.Start, end, run.RightToLeft, features.Window(run.Start, end - run.Start));
+                return font.PendingContextStart(text, run.Start, end, run.RightToLeft, features.Window(run.Start, end - run.Start));
         return int.MaxValue;
     }
 

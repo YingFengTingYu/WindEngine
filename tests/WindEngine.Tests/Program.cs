@@ -69,6 +69,7 @@ Run("Imported collections preserve nonzero variable TrueType and color CFF2 face
 Run("Imported TrueType point attachments match independent flattened outlines", OpenTypeFixtureTests.PointAttachedOutlines);
 Run("Shared line ranges, truncation, justification and block measurement", TextLayoutTests.SharedLayout);
 Run("Retained font drawing preserves ink and caret geometry", TextLayoutTests.RetainedDrawing);
+Run("Font contexts recover fitting prefixes across wrapping and trimming", TextLayoutTests.ContextualFitting);
 Run("Line fitting crosses several overflowing prefixes of an imported ligature", TextLayoutTests.LigatureFitting);
 Run("Horizontal ellipsis probes visible text and skips distant fallback glyphs", TextLayoutTests.BoundedEllipsis);
 Run("Natural font metrics, painting, bounds and atlas preparation share positioned runs", TextLayoutTests.NaturalDrawing);

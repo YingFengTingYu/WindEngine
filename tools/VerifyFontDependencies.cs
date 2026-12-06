@@ -13,9 +13,10 @@ var packages = target.EnumerateObject().ToDictionary(p => p.Name.Split('/')[0], 
 var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 Visit("StbTrueTypeSharp");
 Visit("StbImageSharp");
+Visit("ZstdSharp.Port");
 
-var fontFile = new Regex(@"^(?:.*Font|StbGlyph|Cff2|ColorGlyph|OpenType|Bidi|Unicode|TextLayout|TextHitMap)", RegexOptions.CultureInvariant);
-var interop = new Regex(@"\b(?:DllImport|LibraryImport|NativeLibrary|UnmanagedCallersOnly)(?:Attribute)?\b|delegate\s*\*\s*unmanaged");
+var fontFile = new Regex(@"^(?:.*Font|StbGlyph|Cff2|ColorGlyph|TiffGlyph|SvgGlyph|OpenType|Bidi|Unicode|TextLayout|TextHitMap)", RegexOptions.CultureInvariant);
+var interop = new Regex(@"\b(?:DllImport|LibraryImport|NativeLibrary|UnmanagedCallersOnly)(?:Attribute)?\b|delegate\s*\*\s*unmanaged|\b(?:ZLibStream|GZipStream|DeflateStream)\b");
 foreach (string directory in new[] { "Graphics", "Resources" })
     foreach (string file in Directory.EnumerateFiles(Path.Combine(project, directory), "*.cs"))
         if (fontFile.IsMatch(Path.GetFileName(file)) && interop.IsMatch(File.ReadAllText(file)))

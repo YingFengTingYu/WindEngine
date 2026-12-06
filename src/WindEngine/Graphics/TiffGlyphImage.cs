@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using System.IO.Compression;
+using StbImageSharp;
 
 namespace WindEngine;
 
@@ -149,15 +149,15 @@ internal sealed class TiffGlyphImage
         return rgba;
     }
 
-    private ReadOnlyMemory<byte> Decompress(ReadOnlyMemory<byte> source, int length)
+    private unsafe ReadOnlyMemory<byte> Decompress(ReadOnlyMemory<byte> source, int length)
     {
         if (compression == 1) return source[..length];
         byte[] output = new byte[length];
         if (compression is 8 or 32946)
         {
-            using var input = new ReadOnlyMemoryStream(source);
-            using var zlib = new ZLibStream(input, CompressionMode.Decompress);
-            zlib.ReadExactly(output);
+            fixed (byte* input = source.Span, destination = output)
+                if (StbImage.stbi_zlib_decode_buffer((sbyte*)destination, length, (sbyte*)input, source.Length) != length)
+                    throw new InvalidDataException("Invalid TIFF Deflate block.");
         }
         else if (compression == 5) DecodeLzw(source.Span, output);
         else

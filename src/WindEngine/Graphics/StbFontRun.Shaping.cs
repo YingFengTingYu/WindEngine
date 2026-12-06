@@ -212,6 +212,7 @@ internal sealed partial class StbFontRun
             var glyphs = segment.Glyphs;
             var tables = face.Tables;
             string script = vertical && segment.Script == "DFLT" ? "hani" : segment.Script;
+            if (script == "hang") PrepareHangul(glyphs, face);
             if (script is "bng2" or "mym2" or "thai") ShapeSouthAsian(glyphs, face, script, Language);
             else ApplySubstitution(glyphs, tables, script, Language);
             if (vertical)
@@ -224,13 +225,14 @@ internal sealed partial class StbFontRun
             var gdef = tables["GDEF"];
             var classes = gdef.Empty ? default : gdef.Offset(4);
             foreach (var glyph in glyphs)
-                glyph.Advance = classes.Class(glyph.Id) == 3 ? 0 : tables.Advance(glyph.Id);
+                glyph.Advance = classes.Class(glyph.Id) == 3 && glyph.Scalar is not (0x302e or 0x302f) ? 0 : tables.Advance(glyph.Id);
             float pixels = Pixels * GetSourceScale(segment.Face);
             var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs, Features, pixels / StbFontData.Resolution);
             bool kerned = positioning.Apply("kern");
             bool legacyKerning = !kerned && Features?.Value("kern") != false;
             foreach (string feature in PositioningFeatures) positioning.Apply(feature);
             positioning.ApplyRequested();
+            if (script == "hang") PositionHangulTones(glyphs, face);
             float scale = pixels / (tables["head"].U16(18) * StbFontData.Resolution);
             bool rtl = (segment.Level & 1) != 0;
             if (rtl) glyphs.Reverse();
@@ -370,18 +372,6 @@ internal sealed partial class StbFontRun
     private void ApplySubstitution(List<ShapedGlyph> glyphs, OpenTypeTables tables, string script, string language)
     {
         var gsub = new OpenTypeShaper(tables, script, language, false, glyphs, Features);
-        if (script == "hang")
-        {
-            for (int i = 0; i + 1 < glyphs.Count; i++)
-            {
-                if (UnicodeTextData.Grapheme(glyphs[i].Scalar) != GraphemeClass.L ||
-                    UnicodeTextData.Grapheme(glyphs[i + 1].Scalar) != GraphemeClass.V) continue;
-                glyphs[i].ShapingForm = "ljmo";
-                glyphs[++i].ShapingForm = "vjmo";
-                if (i + 1 < glyphs.Count && UnicodeTextData.Grapheme(glyphs[i + 1].Scalar) == GraphemeClass.T)
-                    glyphs[++i].ShapingForm = "tjmo";
-            }
-        }
         gsub.Apply("rvrn");
         gsub.Apply("locl");
         gsub.Apply("ccmp");

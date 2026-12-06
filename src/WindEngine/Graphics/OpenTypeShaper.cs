@@ -8,6 +8,7 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal string ShapingForm;
     internal float Advance, X, Y;
     internal ShapedGlyph AttachedTo;
+    internal ShapedGlyph HangulToneBase;
     internal ShapedGlyph LigatureOwner;
     internal int LigatureComponent, ComponentCount = 1;
 }

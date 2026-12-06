@@ -13,7 +13,7 @@ internal static class OpenTypeFixtureTests
         using var data = new StbFontData(app.Render);
         using var file = FontFixture.Open("HarfBuzz-Hangul.zip");
         using var archive = new ZipArchive(file);
-        void Check(string font, string input, params int[] expected)
+        void Check(string font, string input, int[] expected, int[] origins = null, int? advance = null)
         {
             using var inputFont = archive.GetEntry(font + ".ttf").Open();
             using var copy = new MemoryStream();
@@ -22,14 +22,26 @@ internal static class OpenTypeFixtureTests
             var layout = data.GetRun([face], 40, 0, false).Shape(input, 0, false);
             var actual = layout.Glyphs.Select(g => data.GetMetrics(g.GlyphIndex).GlyphId);
             if (!actual.SequenceEqual(expected)) throw new Exception($"Hangul {input}: expected [{string.Join(',', expected)}], got [{string.Join(',', actual)}].");
+            float units = face.Tables["head"].U16(18) * StbFontData.Resolution / 40;
+            if (origins != null && (!layout.Glyphs.Select(g => (int)MathF.Round(g.X * units)).SequenceEqual(origins) ||
+                (int)MathF.Round(layout.Width * units) != advance))
+                throw new Exception($"Hangul tone {input}: origins [{string.Join(',', layout.Glyphs.Select(g => g.X * units))}], advance {layout.Width * units}.");
         }
-        Check("Syllable", "\uac00\u11eb", 5, 6, 7);
-        Check("Syllable", "\u1100\u1161\u11eb", 5, 6, 7);
-        Check("Syllable", "\uac00", 1);
-        Check("Context", "\u1100\u1100", 6, 6);
-        Check("Context", "\uac00=>", 1, 9);
-        Check("Context", "\uac00\ub098", 8);
-        Check("Context", "\ub098\ub098", 11);
+        Check("Syllable", "\uac00\u11eb", [5, 6, 7]);
+        Check("Syllable", "\u1100\u1161\u11eb", [5, 6, 7]);
+        Check("Syllable", "\uac00", [1]);
+        Check("Context", "\u1100\u1100", [6, 6]);
+        Check("Context", "\uac00=>", [1, 9]);
+        Check("Context", "\uac00\ub098", [8]);
+        Check("Context", "\ub098\ub098", [11]);
+        Check("Tone", "\uac00\u302e", [2, 5], [0, 200], 700);
+        Check("Tone", "\uac00\u302f", [5, 3], [0, 50], 500);
+        Check("Tone", "\u302e", [2, 4], [0, 200], 700);
+        Check("Tone", "\u302f", [4, 3], [0, 50], 500);
+        Check("Tone", "\u25cc\u302e", [2, 4], [0, 200], 700);
+        Check("Tone", "\u25cc\u302f", [4, 3], [0, 50], 500);
+        Check("Tone", "\u1100\u302e", [1, 2, 4], [0, 50, 500], 1000);
+        Check("Tone", "\u1100\u302f", [1, 4, 3], [0, 500, 550], 1000);
     }
 
     public static void VariableLayout()

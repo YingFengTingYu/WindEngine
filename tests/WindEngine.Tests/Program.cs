@@ -38,6 +38,7 @@ Run("Imported SVG glyphs honor baselines, document ranges and foreground colors"
 Run("SVG paths reproduce the independent COLR version of fifteen emoji glyphs", OpenTypeFixtureTests.SvgPaths);
 Run("Nine SVG gradients match independent browser raster references", OpenTypeFixtureTests.SvgGradients);
 Run("SVG clipping geometry, references and bounding boxes match browser pixels", OpenTypeFixtureTests.SvgClips);
+Run("SVG stroked glyphs match browser pixels for caps, joins, gradients and transformed shapes", OpenTypeFixtureTests.SvgStrokes);
 Run("SVG embedded PNG and JPEG glyph images match independent browser pixels", OpenTypeFixtureTests.SvgImages);
 Run("Original Noto writing-hand SVGs match browser references for every skin tone", OpenTypeFixtureTests.NotoHandwriting);
 Run("Presentation selectors choose individual glyphs in mixed color fonts", OpenTypeFixtureTests.MixedPresentation);

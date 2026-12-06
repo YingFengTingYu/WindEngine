@@ -69,7 +69,8 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         if (node != null) root = Transformed(node, transform);
     }
 
-    private readonly record struct Style(string Fill, string Color, float FillOpacity, string FillRule, string Visibility = "visible", string ImageRendering = "auto");
+    private readonly record struct Style(string Fill, string Color, float FillOpacity, string FillRule, string Visibility = "visible",
+        string ImageRendering = "auto", StrokeStyle Stroke = default);
     private static string Property(XElement element, string name)
     {
         string value = (string)element.Attribute(name);
@@ -84,7 +85,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
     private static Style ReadStyle(XElement element, Style inherited, bool clip = false) => new(Property(element, "fill") ?? inherited.Fill,
         Property(element, "color") ?? inherited.Color, Property(element, "fill-opacity") is { } a ? Opacity(a) : inherited.FillOpacity,
         Property(element, clip ? "clip-rule" : "fill-rule") ?? inherited.FillRule, Property(element, "visibility") ?? inherited.Visibility,
-        Property(element, "image-rendering") ?? inherited.ImageRendering);
+        Property(element, "image-rendering") ?? inherited.ImageRendering, clip ? default : StrokeStyle.Read(element, inherited.Stroke));
     private static float Opacity(string value) => Math.Clamp(Length(value, 1), 0, 1);
     private static float Length(string value, float percent = 0)
     {
@@ -114,7 +115,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             space = space with { ToFont = local * space.ToFont };
             float N(string attribute) => Length((string)element.Attribute(attribute), attribute switch
             {
-                "y" or "cy" or "height" or "ry" => space.Viewport.Y, "r" => space.Viewport.Length() / MathF.Sqrt(2), _ => space.Viewport.X
+                "y" or "y1" or "y2" or "cy" or "height" or "ry" => space.Viewport.Y, "r" => space.Viewport.Length() / MathF.Sqrt(2), _ => space.Viewport.X
             });
             Node node;
             if (name is "g" or "svg" or "clipPath")
@@ -151,6 +152,12 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             {
                 Func<V2, bool> inside;
                 Bounds bounds;
+                float widthOfStroke = space.Clip || style.Stroke.Paint is null or "none" ? 0 :
+                    Length(style.Stroke.Width ?? "1", space.Viewport.Length() / MathF.Sqrt(2));
+                var world = space.ToFont;
+                float stretch = MathF.Sqrt(world.M11 * world.M11 + world.M12 * world.M12 + world.M21 * world.M21 + world.M22 * world.M22);
+                float tolerance = pathTolerance / Math.Max(stretch, float.Epsilon);
+                PathOutline outline = widthOfStroke > 0 ? new(tolerance, true) : null;
                 if (name == "rect")
                 {
                     var min = new V2(N("x"), N("y"));
@@ -159,6 +166,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
                     bounds = new(min, min + new V2(width, height));
                     float rx = Math.Clamp(element.Attribute("rx") == null ? N("ry") : N("rx"), 0, width / 2);
                     float ry = Math.Clamp(element.Attribute("ry") == null ? N("rx") : N("ry"), 0, height / 2);
+                    outline?.Rectangle(bounds, new(rx, ry));
                     inside = p =>
                     {
                         if (!bounds.Contains(p)) return false;
@@ -173,16 +181,14 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
                     var radius = name == "circle" ? new V2(N("r")) : new V2(N("rx"), N("ry"));
                     if (radius.X <= 0 || radius.Y <= 0) return null;
                     bounds = new(center - radius, center + radius);
+                    outline?.Ellipse(center, radius);
                     inside = p => ((p - center) / radius).LengthSquared() <= 1;
                 }
-                else if (name is "path" or "polygon" or "polyline")
+                else if (name is "path" or "polygon" or "polyline" or "line")
                 {
-                    // Flatten in font space so a magnified small path retains its curvature.
-                    var world = space.ToFont;
-                    float stretch = MathF.Sqrt(world.M11 * world.M11 + world.M12 * world.M12 +
-                        world.M21 * world.M21 + world.M22 * world.M22);
-                    var outline = new PathOutline(pathTolerance / Math.Max(stretch, float.Epsilon));
-                    outline.Read((string)element.Attribute(name == "path" ? "d" : "points") ?? "", name != "path");
+                    outline ??= new(tolerance);
+                    if (name == "line") outline.Segment(new(N("x1"), N("y1")), new(N("x2"), N("y2")));
+                    else outline.Read((string)element.Attribute(name == "path" ? "d" : "points") ?? "", name != "path", name == "polygon");
                     bounds = outline.Box;
                     bool evenOdd = style.FillRule == "evenodd";
                     inside = p => outline.Contains(p, evenOdd);
@@ -196,6 +202,8 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
                     var fill = Brush(style, bounds, ids);
                     node = new(bounds, (p, foreground) => inside(p) ? fill(p, foreground) * style.FillOpacity : default);
                 }
+                if (widthOfStroke > 0 && style.Visibility is not ("hidden" or "collapse"))
+                    node = WithStroke(node, outline, widthOfStroke, style, bounds, ids);
             }
             if (node == null) return null;
             node = Clipped(node, element, ids, ancestors, ref work, space);
@@ -206,7 +214,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
     }
 
     private static Node WithOpacity(Node content, float opacity) => content with { Sample = (p, color) => content.Sample(p, color) * opacity };
-    private static readonly string[] UnsupportedPaint = ["stroke", "mask", "filter"];
+    private static readonly string[] UnsupportedPaint = ["mask", "filter"];
     private static V4 ParseColor(string value)
     {
         if (value.StartsWith('#'))

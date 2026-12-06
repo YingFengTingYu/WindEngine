@@ -549,6 +549,18 @@ internal static class OpenTypeFixtureTests
         }
         if (Parse("<defs><clipPath id='edge' clip-path='url(#edge)'><circle r='5'/></clipPath></defs>" + rectangle) != null)
             throw new Exception("A recursive SVG clip should use the font outline fallback.");
+        const string line = "<line id='glyph1' x1='10' x2='90' y1='35' y2='35' stroke='currentColor' stroke-width='10' clip-path='url(#edge)'/>";
+        var clipped = Parse("<defs><clipPath id='edge'><rect x='35' width='20' height='80'/></clipPath></defs>" + line);
+        var cropped = clipped.Metrics(face, 1, 1000, 1);
+        if (!clipped.UsesForeground || cropped is not { X: 35, Y: 30, Width: 20, Height: 10 })
+            throw new Exception("User-space clipping lost the stroke of a horizontal SVG line.");
+        var pixels = new byte[cropped.Width * cropped.Height * 4];
+        clipped.Render(cropped, pixels, 0, new Color(0x30, 0x60, 0x90));
+        if (!pixels.AsSpan(0, 4).SequenceEqual(new byte[] { 0x30, 0x60, 0x90, 255 }))
+            throw new Exception("A clipped SVG stroke lost its foreground tint.");
+        var degenerate = Parse("<defs><clipPath id='edge' clipPathUnits='objectBoundingBox'><rect width='1' height='1'/></clipPath></defs>" + line);
+        if (degenerate.Metrics(face, 1, 1000, 1).Height != 0)
+            throw new Exception("A stroked line with a degenerate object bounding box acquired an object-relative clip.");
     }
 
     public static void SvgPaths()
@@ -599,6 +611,8 @@ internal static class OpenTypeFixtureTests
     public static void SvgGradients() => CheckSvgRaster("SvgGradients", "samples-picosvgz.ttf", 19, 27);
 
     public static void SvgClips() => CheckSvgRaster("SvgClips", "SvgClips.ttf", 1, 4);
+
+    public static void SvgStrokes() => CheckSvgRaster("SvgStrokes", "SvgStrokes.ttf", 1, 4);
 
     public static void SvgImages() => CheckSvgRaster("SvgRasterImages", "SvgRasterImages.ttf", 1, 4);
 

@@ -24,7 +24,7 @@ internal sealed partial class SvgGlyphPaint
         bool relative = (string)target.Attribute("clipPathUnits") == "objectBoundingBox";
         var geometry = content.Geometry;
         Node clip = null;
-        if (geometry.HasArea)
+        if (!relative || geometry.HasArea)
         {
             var units = relative ? Matrix.CreateScale(geometry.Max - geometry.Min) * Matrix.CreateTranslation(geometry.Min) : Matrix.Identity;
             var transform = units * Transform((string)target.Attribute("transform"));

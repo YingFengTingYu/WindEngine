@@ -49,11 +49,12 @@ internal sealed partial class SvgGlyphPaint
         internal V2 Point() => new(Number(), Number());
     }
 
-    private sealed class PathOutline(float tolerance)
+    private sealed partial class PathOutline(float tolerance, bool keepContours = false)
     {
         private readonly record struct Edge(V2 A, V2 B);
         private readonly List<Edge> edges = [];
         private readonly List<V2> contour = [];
+        private readonly List<(V2[] Points, bool Closed)> subpaths = keepContours ? [] : null;
         private int points;
         private V2 current, start, control;
         private char previous;
@@ -67,15 +68,16 @@ internal sealed partial class SvgGlyphPaint
             contour.Add(target);
             current = target;
         }
-        private void Close()
+        private void Close(bool closed = false)
         {
-            if (contour.Count >= 3)
+            if (contour.Count != 0)
             {
+                subpaths?.Add((contour.ToArray(), closed));
                 V2 a = contour[^1];
                 foreach (var b in contour)
                 {
                     Box = Box.Union(new(b, b));
-                    if (a.Y != b.Y) edges.Add(new(a, b));
+                    if (contour.Count >= 3 && a.Y != b.Y) edges.Add(new(a, b));
                     a = b;
                 }
             }
@@ -123,13 +125,13 @@ internal sealed partial class SvgGlyphPaint
             }
             Line(end);
         }
-        internal void Read(string source, bool polygon)
+        internal void Read(string source, bool coordinates, bool closed)
         {
             var input = new PathNumbers(source);
             char cmd = '\0';
             while (input.More)
             {
-                cmd = polygon ? (previous == '\0' ? 'M' : 'L') : input.Command(cmd);
+                cmd = coordinates ? (previous == '\0' ? 'M' : 'L') : input.Command(cmd);
                 char op = char.ToUpperInvariant(cmd);
                 var offset = char.IsLower(cmd) ? current : default;
                 V2 Point() => input.Point() + offset;
@@ -139,7 +141,8 @@ internal sealed partial class SvgGlyphPaint
                     case 'M':
                         Close(); current = start = Point(); cmd = char.IsLower(cmd) ? 'l' : 'L'; break;
                     case 'Z':
-                        Close(); current = start; cmd = '\0'; break;
+                        if (previous == 'M' || previous == 'm') Line(start);
+                        Close(true); current = start; cmd = '\0'; break;
                     case 'L': Line(Point()); break;
                     case 'H': Line(new(input.Number() + offset.X, current.Y)); break;
                     case 'V': Line(new(current.X, input.Number() + offset.Y)); break;
@@ -169,8 +172,13 @@ internal sealed partial class SvgGlyphPaint
                 }
                 previous = op;
             }
-            Close();
-            if (edges.Count == 0 || Box.Max.Y <= Box.Min.Y) { Box = default; return; }
+            Close(closed);
+            IndexEdges();
+        }
+
+        private void IndexEdges()
+        {
+            if (edges.Count == 0 || !Box.HasArea) return;
             bands = new List<Edge>[Math.Min(32, edges.Count)];
             for (int i = 0; i < bands.Length; i++) bands[i] = [];
             foreach (var edge in edges)

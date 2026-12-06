@@ -408,7 +408,7 @@ namespace WindEngine.UI
                     if (scrollY != before) SyncNativeTextInputState();
                     return scrollY != before;
                 case UiPointerPhase.Down:
-                    ClearComposition(false);
+                    bool clearedComposition = ClearComposition(true);
                     this.draggingPointerId = e.PointerId;
                     UiPoint downPoint = AbsoluteToLocal(e.Position);
                     var pointerCaret = GetPointerCaret(downPoint);
@@ -430,6 +430,7 @@ namespace WindEngine.UI
                     {
                         inputHandler.StartTextInput(GetTextInputState());
                     }
+                    else if (clearedComposition) SyncNativeTextInputState();
 
                     return true;
                 case UiPointerPhase.Move:
@@ -942,11 +943,11 @@ namespace WindEngine.UI
             SetSelection(starts[first], next < starts.Length ? starts[next] : Text.Length);
         }
 
-        private void ClearComposition(bool invalidate)
+        private bool ClearComposition(bool invalidate)
         {
             if (string.IsNullOrEmpty(this.compositionText) && this.compositionSelectionStart == 0 && this.compositionSelectionLength == 0)
             {
-                return;
+                return false;
             }
 
             this.compositionText = string.Empty;
@@ -958,6 +959,7 @@ namespace WindEngine.UI
             {
                 InvalidateVisual();
             }
+            return true;
         }
 
         private void SyncNativeTextInputState()

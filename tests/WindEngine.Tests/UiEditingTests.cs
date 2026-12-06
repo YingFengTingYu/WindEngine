@@ -541,6 +541,50 @@ internal static class UiEditingTests
         finally { g.PrepareForReuse(); }
     }
 
+    internal static void CancelCompositionAtCaret()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var image = (MemoryImage)driver.CreateImage(128, 64);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var graphics = image.GetGraphics(app.Render);
+        try
+        {
+            foreach (bool multiline in new[] { false, true })
+            {
+                var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Multiline = multiline,
+                    Text = "A", Padding = UiThickness.Zero };
+                field.Arrange(new(0, 0, image.Width, image.Height));
+                var root = new UiRoot(field);
+                root.InputRouter.SetFocus(field);
+                var committedCaret = keyboard.State.CaretRectangle;
+                int[] Draw()
+                {
+                    graphics.Clear(Color.Black);
+                    field.DrawTree(graphics);
+                    return image.Bits.ToArray();
+                }
+                var committedPixels = Draw();
+                field.ApplyTextComposition(new("甲乙", 2, 0));
+                Check(keyboard.State.CaretRectangle.X > committedCaret.X && !Draw().SequenceEqual(committedPixels),
+                    "Preedit moves the native caret and changes the displayed text.");
+
+                UiPoint point = new(.25f, 6);
+                field.OnPointerEvent(root.InputRouter, new(UiPointerKind.Mouse, 0, point, point, UiPointerButton.Primary, UiPointerPhase.Down, 0, true));
+                Check(field.Caret == new TextCaret(0) && field.Text == "A" && !field.IsComposing,
+                    "Clicking the existing insertion point cancels preedit and preserves the source text.");
+                Check(keyboard.State.CaretRectangle == committedCaret,
+                    $"Cancelling preedit must restore the native caret even when the selection stays put (multiline={multiline}).");
+                Check(Draw().SequenceEqual(committedPixels), "The editor draws the committed text again after cancellation.");
+                root.InputRouter.SetFocus(null);
+            }
+        }
+        finally { graphics.PrepareForReuse(); }
+    }
+
     private static void CheckMarkedRangePainting(SoftwareGraphicsDriver driver, TestApp app, UiTextInputNode field, Font font)
     {
         using var image = (MemoryImage)driver.CreateImage(80, 150);

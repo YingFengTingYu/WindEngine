@@ -22,6 +22,7 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal int IndicSyllableInputId;
     internal string ShapingForm;
     internal bool UnicodeMirrored;
+    internal bool FollowsHiddenJoiner;
     internal bool RephCandidate, Substituted, Multiplied;
     internal int ExpansionIndex;
     internal float Advance, X, Y;
@@ -54,6 +55,7 @@ internal sealed partial class OpenTypeShaper
     private readonly TextFeatureSlice ranges;
     private Feature currentFeature;
     private List<Feature> sharedFeatures;
+    private bool manualMarkJoiners;
     private Predicate<ShapedGlyph> inputFilter;
     private readonly List<ShapedGlyph> glyphs;
     private readonly int maxGlyphs;
@@ -163,7 +165,7 @@ internal sealed partial class OpenTypeShaper
     {
         if (lang.Empty) return false;
         this.verticalOrigin = verticalOrigin;
-        var stage = new Stage(!ranges.Empty);
+        var stage = new Stage(!ranges.Empty || glyphs.Any(static glyph => glyph.FollowsHiddenJoiner));
         bool kern = Schedule(vertical ? "vkrn" : "kern", stage);
         foreach (string feature in PositioningFeatures) Schedule(feature, stage);
         ScheduleRequested(stage);
@@ -300,6 +302,7 @@ internal sealed partial class OpenTypeShaper
         if (lookup.Empty) return;
         currentFeature = feature;
         sharedFeatures = sources;
+        manualMarkJoiners = positioning && sources?.Exists(static source => source.Tag is "mark" or "mkmk") == true;
         bool reverse = !positioning && lookup.U16(0) == 8;
         for (int j = reverse ? glyphs.Count - 1 : 0; j >= 0 && j < glyphs.Count;)
         {

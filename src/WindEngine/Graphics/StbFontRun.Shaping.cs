@@ -342,7 +342,21 @@ internal sealed partial class StbFontRun
                 segment.Reordered = ShapeGlyphs(segment.Glyphs, face, script, horizontalRtl, ranges);
                 if (ReferenceEquals(segment, segments[^1]))
                     foreach (var glyph in segment.Glyphs) candidatePending = Math.Min(candidatePending, glyph.PendingContextStart);
-                segment.Glyphs.RemoveAll(g => UnicodeTextData.DefaultIgnorable(g.Scalar) && (g.Id == 0 || g.Id == face.FindGlyph(g.Scalar)));
+                bool afterJoiner = false;
+                segment.Glyphs.RemoveAll(glyph =>
+                {
+                    if (UnicodeTextData.DefaultIgnorable(glyph.Scalar) && (glyph.Id == 0 || glyph.Id == face.FindGlyph(glyph.Scalar)))
+                    {
+                        afterJoiner |= glyph.Scalar == 0x200d;
+                        return true;
+                    }
+                    if (afterJoiner)
+                    {
+                        glyph.FollowsHiddenJoiner = true;
+                        afterJoiner = false;
+                    }
+                    return false;
+                });
                 if (segment.Requests is not { } requests) continue;
                 float pixels = Pixels * GetSourceScale(segment.Face);
                 foreach (var glyph in segment.Glyphs)

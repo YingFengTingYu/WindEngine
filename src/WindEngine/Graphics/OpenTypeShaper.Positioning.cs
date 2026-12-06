@@ -104,13 +104,12 @@ internal sealed partial class OpenTypeShaper
         }
         if (type is not (4 or 5 or 6)) return false;
         int parent = i - 1;
-        if (type == 6)
+        while (parent >= 0)
         {
-            while (parent >= 0 && Ignored(lookup, parent)) parent--;
-        }
-        else
-        {
-            while (parent >= 0 && (classes.Class(glyphs[parent].Id) == 3 || Ignored(lookup, parent))) parent--;
+            // The mark and mkmk features treat ZWJ as a boundary during parent lookup.
+            if (manualMarkJoiners && glyphs[parent + 1].FollowsHiddenJoiner) return false;
+            if ((type == 6 || classes.Class(glyphs[parent].Id) != 3) && !Ignored(lookup, parent)) break;
+            parent--;
         }
         if (parent < 0) return false;
         int baseIndex = sub.Offset(4).Coverage(glyphs[parent].Id);

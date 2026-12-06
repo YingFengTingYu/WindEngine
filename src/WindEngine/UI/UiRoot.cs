@@ -24,7 +24,6 @@ namespace WindEngine.UI
         private Func<bool> isMouseVisible = defaultIsMouseVisible;
         private UiViewport viewport = UiViewport.Empty;
         private UiPoint previousMousePosition = UiPoint.Zero;
-        private float keyboardAvoidanceOffsetY;
         private KeyCode repeatingKey = KeyCode.Unknown;
         private UiTextInputNode repeatingTextInput;
         private int keyRepeatUpdateCount;
@@ -124,7 +123,7 @@ namespace WindEngine.UI
         {
             UpdateLayoutIfNeeded();
             Graphics uiGraphics = Graphics.GetNew(g);
-            uiGraphics.Translate((int)this.viewport.WidgetOrigin.X, (int)(this.viewport.WidgetOrigin.Y + this.keyboardAvoidanceOffsetY));
+            uiGraphics.Translate((int)this.viewport.WidgetOrigin.X, (int)this.viewport.WidgetOrigin.Y + RootNode.RootKeyboardOffsetY);
             RootNode.DrawTree(uiGraphics);
             DrawGamepadHints?.Invoke(uiGraphics);
             if (DebugDrawEnabled)
@@ -445,40 +444,33 @@ namespace WindEngine.UI
 
         private UiPoint ApplyKeyboardAvoidanceToInput(UiPoint point)
         {
-            return new UiPoint(point.X, point.Y - this.keyboardAvoidanceOffsetY);
+            return new UiPoint(point.X, point.Y - RootNode.RootKeyboardOffsetY);
         }
 
         private void UpdateKeyboardAvoidance()
         {
-            float nextOffset = 0f;
-            ITextInputHandler inputHandler = Services?.TextInput;
-            if (InputRouter.FocusedNode is UiTextInputNode textInput && inputHandler is { Enabled: true, VirtualKeyboardHeight: > 0 })
+            var textInput = InputRouter.FocusedNode as UiTextInputNode;
+            int nextOffset = 0;
+            int keyboardHeight = textInput != null && Services?.TextInput is { Enabled: true } inputHandler
+                ? inputHandler.VirtualKeyboardHeight : 0;
+            if (keyboardHeight > 0 && Services?.ScreenScales is { } screenScales)
             {
-                float keyboardHeight = GetVirtualKeyboardHeightInUiUnits(inputHandler.VirtualKeyboardHeight);
-                float keyboardTop = Math.Max(0f, this.viewport.Size.Height - keyboardHeight);
+                float origin = RootNode.RootOrigin.Y;
+                float screenTop = screenScales.InvMapTouchY(0) - origin;
+                float keyboardTop = screenScales.InvMapTouchY(Math.Max(0, screenScales.Height - keyboardHeight)) - origin;
                 UiRect inputBounds = textInput.GetAbsoluteBounds();
                 const float Margin = 16f;
-                if (inputBounds.Bottom + Margin > keyboardTop)
-                {
-                    nextOffset = keyboardTop - inputBounds.Bottom - Margin;
-                    nextOffset = Math.Max(nextOffset, Margin - inputBounds.Top);
-                }
+                float target = Math.Max(keyboardTop - inputBounds.Bottom - Margin, screenTop + Margin - inputBounds.Top);
+                nextOffset = (int)MathF.Floor(Math.Min(0f, target));
             }
 
-            this.keyboardAvoidanceOffsetY = nextOffset;
-        }
-
-        private float GetVirtualKeyboardHeightInUiUnits(int keyboardHeight)
-        {
-            ScreenScales screenScales = Services?.ScreenScales;
-            if (screenScales == null || keyboardHeight <= 0)
+            if (RootNode.RootKeyboardOffsetY == nextOffset)
             {
-                return 0f;
+                return;
             }
 
-            float bottom = screenScales.InvMapTouchY(screenScales.Height);
-            float top = screenScales.InvMapTouchY(Math.Max(0, screenScales.Height - keyboardHeight));
-            return Math.Abs(bottom - top);
+            RootNode.RootKeyboardOffsetY = nextOffset;
+            textInput?.SyncNativeTextInputState();
         }
 
         private void UpdateLayoutIfNeeded()

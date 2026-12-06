@@ -54,6 +54,8 @@ namespace WindEngine.UI
         internal UiServices RootServices { get; set; }
         internal UiPoint RootOrigin { get; set; }
         internal UiPoint WidgetOrigin => Parent?.WidgetOrigin ?? RootOrigin;
+        internal int RootKeyboardOffsetY { get; set; }
+        internal UiPoint WidgetDrawingOrigin => Parent?.WidgetDrawingOrigin ?? new(RootOrigin.X, RootOrigin.Y + RootKeyboardOffsetY);
         public UiServices Services => Parent?.Services ?? RootServices;
         public UiNode Parent { get; private set; }
         internal int PointerCaptureRevision { get; private set; }

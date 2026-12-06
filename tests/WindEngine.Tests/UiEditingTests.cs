@@ -32,7 +32,7 @@ internal static class UiEditingTests
     {
         public TextInputState State { get; private set; }
         public bool Enabled { get; private set; }
-        public int VirtualKeyboardHeight => 0;
+        public int VirtualKeyboardHeight { get; set; }
         public event EventHandler<TextInputReceivedEventArgs> TextInput { add { } remove { } }
         public event EventHandler<TextCompositionEventArgs> TextComposition { add { } remove { } }
         private string clipboardText;
@@ -653,6 +653,71 @@ internal static class UiEditingTests
 
         bool PaintsCaret(TextInputRectangle caret) =>
             (image.Bits[(caret.Y + caret.Height / 2) * image.Width + caret.X] & 0xffffff) == 0xff00ff;
+    }
+
+    internal static void NativeCaretFollowsKeyboardAvoidance()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var image = (MemoryImage)driver.CreateImage(240, 180);
+        app.Render.ScreenScales.Init(image.Width, image.Height, image.Width, image.Height);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var panel = new UiNode { Layout = UiLayoutSpec.Fill() };
+        var field = panel.Add(new UiTextInputNode
+        {
+            Font = font, Text = "A甲", Layout = UiLayoutSpec.Absolute(8, 40, 110, 32),
+            Padding = new UiThickness(4), CursorColor = new Color(255, 0, 255), Multiline = true
+        });
+        var root = new UiRoot(panel) { DrawWithManager = true, AutoUpdateViewportFromScreen = false };
+        var host = new FPoint(9, 70);
+        root.BindHost(() => host, null, null, null);
+        using var handle = app.UI.AddRoot(root);
+        root.UpdateViewport(11, 6, 120, 100);
+        root.InputRouter.SetFocus(field);
+        field.SetCursorIndex(1);
+        var graphics = image.GetGraphics(app.Render);
+
+        try
+        {
+            CheckFrame(116);
+            keyboard.VirtualKeyboardHeight = 60;
+            root.Update();
+            var raised = CheckFrame(72);
+
+            field.SetCursorIndex(0);
+            int pointerY = raised.Y + raised.Height / 2;
+            Check(app.UI.HandleMouseDown(raised.X + 1, pointerY, 1) && field.CursorIndex == 1,
+                "Pointer hit testing follows the caret moved above the virtual keyboard.");
+            app.UI.HandleMouseUp(raised.X + 1, pointerY, 1);
+
+            keyboard.VirtualKeyboardHeight = 0;
+            root.Update();
+            CheckFrame(116);
+
+            host = new FPoint(9, 0);
+            keyboard.VirtualKeyboardHeight = 60;
+            root.Update();
+            CheckFrame(46);
+        }
+        finally
+        {
+            root.InputRouter.SetFocus(null);
+            graphics.PrepareForReuse();
+        }
+
+        TextInputRectangle CheckFrame(int expectedTop)
+        {
+            graphics.Clear(Color.Black);
+            app.UI.Draw(graphics);
+            var caret = keyboard.State.CaretRectangle;
+            Check(keyboard.State.ControlRectangle == new TextInputRectangle(28, expectedTop, 110, 32) &&
+                (image.Bits[(caret.Y + caret.Height / 2) * image.Width + caret.X] & 0xffffff) == 0xff00ff,
+                $"The native control and caret follow the painted editor at screen Y={expectedTop}.");
+            return caret;
+        }
     }
 
     internal static void HitClampedBreakMarker()

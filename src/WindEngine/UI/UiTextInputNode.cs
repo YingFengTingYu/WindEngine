@@ -286,7 +286,7 @@ namespace WindEngine.UI
             UiRect bounds = GetAbsoluteBounds();
             UiRect innerRect = InnerRect;
             UiRect localCaret = Multiline ? GetMultilineCaretRect(GetMultilineLayout()) : GetSingleLineCaretRect(innerRect);
-            UiPoint origin = WidgetOrigin;
+            UiPoint origin = WidgetDrawingOrigin;
             Rect scaledControl = ScaleRectangle(bounds.Offset(origin.X, origin.Y));
             Rect scaledCaret = ScaleRectangle(LocalToAbsolute(localCaret).Offset(origin.X, origin.Y));
             return new TextInputState(Text, this.selectionStart, CursorIndex, MaxLength, ToTextInputRectangle(scaledControl), ToTextInputRectangle(scaledCaret), Multiline);
@@ -979,7 +979,7 @@ namespace WindEngine.UI
             return true;
         }
 
-        private void SyncNativeTextInputState()
+        internal void SyncNativeTextInputState()
         {
             if (!IsFocused || activeTextInput is not { Enabled: true } handler) return;
             var state = GetTextInputState();

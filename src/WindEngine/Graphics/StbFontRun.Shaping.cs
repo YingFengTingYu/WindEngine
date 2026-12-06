@@ -228,6 +228,8 @@ internal sealed partial class StbFontRun
                 glyph.Advance = classes.Class(glyph.Id) == 3 && glyph.Scalar is not (0x302e or 0x302f) ? 0 : tables.Advance(glyph.Id);
             float pixels = Pixels * GetSourceScale(segment.Face);
             var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs, Features, pixels / StbFontData.Resolution);
+            if (positioning.RequiredFeature is { } required && required != "kern" && !PositioningFeatures.Contains(required))
+                positioning.Apply(required);
             bool kerned = positioning.Apply("kern");
             bool legacyKerning = !kerned && Features?.Value("kern") != false;
             foreach (string feature in PositioningFeatures) positioning.Apply(feature);
@@ -369,12 +371,31 @@ internal sealed partial class StbFontRun
     private static readonly string[] IndicFeatures = ["nukt", "akhn", "rphf", "rkrf", "pref", "blwf", "half", "abvf", "pstf", "vatu", "cjct"];
     private static readonly string[] IndicForms = ["pres", "abvs", "blws", "psts", "haln"];
 
+    private static void StartSubstitution(OpenTypeShaper shaper, string script)
+    {
+        if (shaper.RequiredFeature is { } tag)
+        {
+            // Known features keep their script-specific stage and masks. An unlisted required
+            // feature must still produce input for the subsequent optional substitutions.
+            bool scheduled = tag is "rvrn" or "locl" or "ccmp" || CommonFeatures.Contains(tag) || script switch
+            {
+                "arab" => tag is "isol" or "init" or "medi" or "fina",
+                "hang" => tag is "ljmo" or "vjmo" or "tjmo",
+                "dev2" or "bng2" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag),
+                "mym2" => MyanmarFeatures.Contains(tag) || IndicForms.Contains(tag),
+                _ => false
+            };
+            if (!scheduled) shaper.Apply(tag);
+        }
+        shaper.Apply("rvrn");
+        shaper.Apply("locl");
+        shaper.Apply("ccmp");
+    }
+
     private void ApplySubstitution(List<ShapedGlyph> glyphs, OpenTypeTables tables, string script, string language)
     {
         var gsub = new OpenTypeShaper(tables, script, language, false, glyphs, Features);
-        gsub.Apply("rvrn");
-        gsub.Apply("locl");
-        gsub.Apply("ccmp");
+        StartSubstitution(gsub, script);
         if (script == "hang") { gsub.Apply("ljmo"); gsub.Apply("vjmo"); gsub.Apply("tjmo"); }
         if (script == "arab")
         {

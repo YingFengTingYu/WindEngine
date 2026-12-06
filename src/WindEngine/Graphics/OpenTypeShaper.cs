@@ -24,6 +24,8 @@ internal sealed partial class OpenTypeShaper
     private readonly List<ShapedGlyph> glyphs;
     private readonly int maxGlyphs;
     private int remaining;
+    internal string RequiredFeature { get; }
+    private bool requiredApplied;
 
     internal OpenTypeShaper(OpenTypeTables font, string script, string language, bool positioning, List<ShapedGlyph> glyphs,
         FontFeatureSettings settings = null, float pixelsPerEm = 0)
@@ -67,10 +69,13 @@ internal sealed partial class OpenTypeShaper
         if (lang.Empty) lang = selected.Offset(0);
         features = table.Offset(6);
         lookups = table.Offset(8);
+        if (!lang.Empty && lang.U16(2) < features.U16(0))
+            RequiredFeature = System.Text.Encoding.ASCII.GetString(features.Bytes.Span.Slice(2 + 6 * lang.U16(2), 4));
     }
 
     internal void ApplyRequested()
     {
+        if (RequiredFeature != null && !requiredApplied) Apply(RequiredFeature);
         if (settings == null || lang.Empty) return;
         foreach (var (tag, enabled) in settings.Entries)
             if (enabled && tag is not ("vert" or "vrt2") && applied?.Contains(tag) != true) Apply(tag);
@@ -80,7 +85,7 @@ internal sealed partial class OpenTypeShaper
     {
         if (lang.Empty) return false;
         bool? requested = settings?.Value(name);
-        if (requested == false) return false;
+        if (requested == false && name != RequiredFeature) return false;
         if (requested == true) (applied ??= []).Add(name);
         uint tag = OpenTypeTables.Tag(name);
         bool found = false;
@@ -88,6 +93,12 @@ internal sealed partial class OpenTypeShaper
         {
             int index = i < 0 ? lang.U16(2) : lang.U16(6 + i * 2);
             if (index == 0xffff || index >= features.U16(0) || features.Tag(2 + 6 * index) != tag) continue;
+            if (index == lang.U16(2))
+            {
+                if (requiredApplied) { found = true; continue; }
+                requiredApplied = true;
+            }
+            else if (requested == false) continue;
             var feature = font.Feature(features, index, positioning);
             for (int k = 0; k < feature.U16(2); k++)
             {

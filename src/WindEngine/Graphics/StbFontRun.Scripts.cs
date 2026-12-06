@@ -40,9 +40,7 @@ internal sealed partial class StbFontRun
                 (script == "mym2" && glyphs[end].Scalar is >= 0x102b and <= 0x103e))) end++;
             var syllable = glyphs.GetRange(start, end - start);
             var shaper = new OpenTypeShaper(face.Tables, script, language, false, syllable, Features);
-            shaper.Apply("rvrn");
-            shaper.Apply("locl");
-            shaper.Apply("ccmp");
+            StartSubstitution(shaper, script);
             if (script == "mym2")
             {
                 bool kinzi = syllable.Count > 3 && syllable[0].Scalar is 0x1004 or 0x101b or 0x105a &&

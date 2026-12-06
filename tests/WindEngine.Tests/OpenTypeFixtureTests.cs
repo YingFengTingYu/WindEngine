@@ -6,6 +6,25 @@ internal static class OpenTypeFixtureTests
 {
     private static readonly FontFeatureSettings Features = FontFeatureSettings.Create(null, new Dictionary<string, bool> { ["test"] = true });
 
+    public static void RequiredFeatures()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var file = FontFixture.Open("RequiredFeaturesFixture.ttf");
+        using var copy = new MemoryStream();
+        file.CopyTo(copy);
+        var face = data.LoadFace(copy.ToArray());
+        foreach (bool specify in new[] { false, true })
+        {
+            var requested = specify ? new Dictionary<string, bool> { ["XREQ"] = false, ["YREQ"] = false } : null;
+            using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "Required" }, data, _ => face, features: requested);
+            // The required substitution feeds the optional ligature. Required GPOS adjusts only the single form.
+            if (font.MeasureTextWidth("A") != 65 || font.LayoutText("AA").Width != 40)
+                throw new Exception("Language system required features must feed optional lookups and run once.");
+        }
+    }
+
     public static void HangulSyllables()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

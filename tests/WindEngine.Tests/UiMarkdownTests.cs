@@ -206,6 +206,41 @@ internal static class UiMarkdownTests
         }
     }
 
+    internal static void ReverseAcrossParagraphs()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        var view = new UiMarkdownNode { RootServices = app.UI.Services, Font = font };
+        var root = new UiRoot(view);
+        root.UpdateViewport(180, 90);
+        foreach (bool rtl in new[] { false, true })
+        {
+            view.Markdown = rtl ? "אב\n\nAB" : "AB\n\nאב";
+            view.Arrange(new(0, 0, 180, 90));
+            var first = font.LayoutText(view.PlainText[..2]).Lines[0];
+            var last = font.LayoutText(view.PlainText[4..]).Lines[0];
+            var origin = new UiPoint(rtl ? .25f : first.Width - .25f, 5);
+            foreach (var phase in new[] { UiPointerPhase.Down, UiPointerPhase.Up })
+                root.InputRouter.HandlePointer(new(UiPointerKind.Mouse, 0, origin, origin, UiPointerButton.Primary, phase, 0, true));
+            int start = first.HitMap.HitTest(origin.X);
+            int target = 4 + last.HitMap.HitTest(rtl ? float.PositiveInfinity : float.NegativeInfinity);
+            Check(view.SelectionStart == start && view.SelectionLength == 0, "The pointer lands on the first paragraph's exit edge.");
+
+            app.UI.Services.KeyDown[(int)KeyCode.Shift] = true;
+            try
+            {
+                root.KeyDown(rtl ? KeyCode.Left : KeyCode.Right);
+                Check(view.SelectedText == view.PlainText[start..target], "Shift enters the next paragraph through the adjacent visual edge.");
+                root.KeyDown(rtl ? KeyCode.Right : KeyCode.Left);
+                Check(view.SelectionStart == start && view.SelectionLength == 0,
+                    $"The opposite arrow retraces the same paragraph boundary (rtl={rtl}).");
+            }
+            finally { app.UI.Services.KeyDown[(int)KeyCode.Shift] = false; }
+        }
+    }
+
     private static void Check(bool ok, string message)
     {
         if (!ok) throw new InvalidOperationException(message);

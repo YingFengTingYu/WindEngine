@@ -20,7 +20,6 @@ internal sealed class UiMarkdownLayout
         internal TextHitMap HitMap => ShapedMap ?? Prepared?.HitMap ?? TextHitMap.Simple(null, Text);
         internal int FirstInShape { get; init; } = -1;
         internal bool? RightToLeft { get; init; }
-        internal bool ParagraphRightToLeft { get; init; }
         internal int FirstOnLine { get; init; } = -1;
         internal int LastOnLine { get; init; } = -1;
         internal UiRect? CellClip { get; init; }
@@ -37,6 +36,8 @@ internal sealed class UiMarkdownLayout
     internal readonly List<Decoration> Decorations = [];
     internal readonly Dictionary<string, float> Headings = new(StringComparer.Ordinal);
     internal UiSize Size { get; private set; }
+    private bool? rowsRightToLeft;
+    internal bool RowsRightToLeft => rowsRightToLeft == true;
     private readonly DictionaryLineBreaks dictionaryBreaks;
 
     internal TextHitMap GetLineHitMap(int index)
@@ -294,11 +295,12 @@ internal sealed class UiMarkdownLayout
             }
             float room = Math.Max(0, width - (x - left));
             float shift = align switch { TableColumnAlign.Center => room / 2, TableColumnAlign.Right => room, _ => 0 };
+            if (lineStart < Runs.Count) rowsRightToLeft ??= bidi.IsRightToLeft(line.Start);
             for (int n = lineStart; n < Runs.Count; n++)
             {
                 var run = Runs[n];
                 Runs[n] = run with { Bounds = run.Bounds with { X = run.Bounds.X + shift }, FirstOnLine = lineStart,
-                    LastOnLine = Runs.Count - 1, ParagraphRightToLeft = bidi.IsRightToLeft(line.Start) };
+                    LastOnLine = Runs.Count - 1 };
             }
             widest = Math.Max(widest, x - left);
             y += Math.Max(1, ascent + descent);

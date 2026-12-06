@@ -140,7 +140,8 @@ public sealed partial class UiMarkdownNode
         if (next != caret) return next;
         int first = run.FirstOnLine < 0 ? visualRun : run.FirstOnLine;
         int last = run.LastOnLine < 0 ? visualRun : run.LastOnLine;
-        bool forward = run.ParagraphRightToLeft ? direction < 0 : direction > 0;
+        // Keep the same row order on both trips across paragraphs with different base directions.
+        bool forward = flow.RowsRightToLeft ? direction < 0 : direction > 0;
         int neighbor = forward ? last + 1 : first - 1;
         if ((uint)neighbor >= runs.Count) return caret;
         visualRun = neighbor;

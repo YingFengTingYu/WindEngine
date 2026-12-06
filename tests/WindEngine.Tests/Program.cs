@@ -145,6 +145,7 @@ Run("Touch gestures survive mouse cancellation between Android contact edges", E
 Run("Native Markdown layout, drawing and delegated link activation", UiMarkdownTests.Reader);
 Run("Markdown pointer and keyboard selection follow the retained visual line", UiMarkdownTests.VisualSelection);
 Run("Markdown clicks and drags prefer the displayed row before its horizontal edge", UiMarkdownTests.HitWrappedRows);
+Run("Markdown visual selection reverses across paragraphs of different directions", UiMarkdownTests.ReverseAcrossParagraphs);
 Run("Read-only progress range, orientation and native fill", UiBasicControlTests.ProgressBar);
 Run("Compact loading ring rotates in the progress palette", UiBasicControlTests.ProgressRing);
 Run("Inline status severity, action and dismissal", UiBasicControlTests.InfoBar);

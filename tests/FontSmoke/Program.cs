@@ -40,6 +40,7 @@ try
     OpenTypeFixtureTests.SvgDashes();
     OpenTypeFixtureTests.SvgRgb();
     OpenTypeFixtureTests.SvgPalettes();
+    OpenTypeFixtureTests.SelectPalette();
     OpenTypeFixtureTests.SvgImages();
     OpenTypeFixtureTests.NotoHandwriting();
     OpenTypeFixtureTests.MixedPresentation();

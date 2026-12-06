@@ -620,6 +620,46 @@ internal static class OpenTypeFixtureTests
 
     public static void SvgPalettes() => CheckSvgRaster("SvgPalettes", "SvgPalettes.ttf", 1, 4);
 
+    public static void SelectPalette()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        var resource = app.Resources.Get<FontAsset>(new ResourceId("variation", "Palette"));
+        var style = app.Resources.Get<FontStyle>(new ResourceId("variation", "GreenPalette"));
+        using var lease = resource.Load();
+        if (lease.Value.GetColorPaletteCount() != 2) throw new Exception("Imported face lost its two CPAL palettes.");
+        using var red = app.Fonts.Create(resource, 40);
+        using var green = app.Fonts.Create(resource, new FontFaceRequest { PaletteIndex = 1 }, 40);
+        using var styled = app.Fonts.Create(style, 40);
+        using var overridden = app.Fonts.Create(style, new FontFaceRequest { PaletteIndex = 0 }, 40);
+        using var missing = app.Fonts.Create(resource, new FontFaceRequest { PaletteIndex = 2 }, 40);
+        using var screen = (MemoryImage)driver.CreateImage(128, 80);
+        var g = screen.GetGraphics(app.Render);
+        g.SetColor(Color.White);
+        void Check(TrueTypeFont font, uint expected)
+        {
+            g.SetFont(font);
+            var layout = font.LayoutText("ABC");
+            if (Math.Abs(layout.Width - 78) > .01f || Math.Abs(font.MeasureTextWidth("ABC") - layout.Width) > .01f ||
+                layout.GetCaretPosition(new(1)).X != 26 || layout.Selection(1, 2).Single().Width != 26 || layout.HitTestCaret(26, 0).Offset != 1)
+                throw new Exception("Changing the palette altered retained glyph advances or caret geometry.");
+            g.Clear(Color.Transparent);
+            g.DrawText(layout, 4, 4);
+            for (int column = 0; column < 3; column++)
+            {
+                int ink = 0;
+                for (int y = 0; y < screen.Height; y++)
+                for (int x = 4 + 26 * column; x < 4 + 26 * (column + 1); x++)
+                    if ((uint)screen.Bits[y * screen.Width + x] == expected) ink++;
+                if (ink < 100) throw new Exception($"Palette color {expected:X8} in glyph {column + 1} covers only {ink} pixels.");
+            }
+        }
+        Check(red, 0xffff0000); Check(green, 0xff00ff00); Check(styled, 0xff00ff00);
+        Check(overridden, 0xffff0000); Check(missing, 0xffff0000); Check(red, 0xffff0000);
+        g.PrepareForReuse();
+    }
+
     public static void SvgImages() => CheckSvgRaster("SvgRasterImages", "SvgRasterImages.ttf", 1, 4);
 
     public static void NotoHandwriting() => CheckSvgRaster("NotoHandwritingSvg", "noto_handwriting-untouchedsvgz.ttf", 7, 12);

@@ -98,6 +98,10 @@ namespace WindEngine
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed class FontStyleDefinition : FontLayerDefinition
     {
+        [JsonPropertyName("palette_index")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int PaletteIndex { get; set; }
+
         [JsonPropertyName("features")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, bool>? Features { get; set; }
@@ -161,6 +165,7 @@ namespace WindEngine
 
             FontFeatureSettings.Validate(Features);
             FontFeatureSettings.ValidateValues(FeatureValues);
+            if (PaletteIndex is < 0 or >= ushort.MaxValue) throw new InvalidDataException("Invalid font palette index.");
             FontFaceRequest.ValidateAxes(Axes);
             ValidateFamily();
             Validate(this, "font_style");

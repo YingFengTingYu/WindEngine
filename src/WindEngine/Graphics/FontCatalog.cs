@@ -98,7 +98,7 @@ namespace WindEngine
 
         private TrueTypeFont CreateCustom(IDisposable lease, FontStyleDefinition definition, Func<string, FontAsset> resolve, float size, int stroke, string culture, FontFaceRequest request = null)
         {
-            StbFontData customData = new(render);
+            StbFontData customData = new(render, request?.PaletteIndex ?? definition?.PaletteIndex ?? 0);
             try
             {
                 TrueTypeFont font = new(size, stroke, definition, customData, id =>

@@ -35,15 +35,17 @@ namespace WindEngine
         internal int ByteLength { get; }
         internal bool IsDisposed => this.disposed || this.generation != this.buffer.Generation;
 
-        public StbFontFace(ReadOnlySpan<byte> bytes, int faceIndex = 0, float[] location = null) : this(CopyFont(bytes, faceIndex), 0, bytes.Length, true, faceIndex, location)
+        public StbFontFace(ReadOnlySpan<byte> bytes, int faceIndex = 0, float[] location = null, int paletteIndex = 0)
+            : this(CopyFont(bytes, faceIndex), 0, bytes.Length, true, faceIndex, location, paletteIndex)
         {
         }
 
-        internal StbFontFace(NativeResidentBuffer buffer, int offset, int length, int faceIndex = 0) : this(buffer, offset, length, false, faceIndex)
+        internal StbFontFace(NativeResidentBuffer buffer, int offset, int length, int faceIndex = 0, int paletteIndex = 0)
+            : this(buffer, offset, length, false, faceIndex, paletteIndex: paletteIndex)
         {
         }
 
-        private StbFontFace(NativeResidentBuffer buffer, int offset, int length, bool ownsBuffer, int faceIndex, float[] location = null)
+        private StbFontFace(NativeResidentBuffer buffer, int offset, int length, bool ownsBuffer, int faceIndex, float[] location = null, int paletteIndex = 0)
         {
             this.buffer = buffer;
             this.ownsBuffer = ownsBuffer;
@@ -55,7 +57,7 @@ namespace WindEngine
                 {
                     ReadOnlySpan<byte> bytes = buffer.GetSpan().Slice(offset, length);
                     int faceOffset = ValidateFont(bytes, faceIndex);
-                    Tables = new OpenTypeTables(buffer.Memory.Slice(offset, length), faceOffset, location);
+                    Tables = new OpenTypeTables(buffer.Memory.Slice(offset, length), faceOffset, location, paletteIndex);
                     characterMap = new(Tables["cmap"]);
                     glyphCount = Tables["maxp"].U16(4);
                     unitsPerEm = Tables["head"].U16(18);
@@ -392,7 +394,12 @@ namespace WindEngine
     internal sealed class StbFontData : IDisposable
     {
         private readonly RenderContext renderContext;
-        public StbFontData(RenderContext context) => this.renderContext = context ?? throw new ArgumentNullException(nameof(context));
+        private readonly int paletteIndex;
+        public StbFontData(RenderContext context, int paletteIndex = 0)
+        {
+            renderContext = context ?? throw new ArgumentNullException(nameof(context));
+            this.paletteIndex = paletteIndex;
+        }
         public const float Resolution = 2f;
         private const int AtlasSize = 1024;
         internal int AtlasWidthLimit => Math.Min(4096, (renderContext.GraphicsDriver as Assets.IAssetTextureDriver)?.MaxAssetTextureWidth ?? 4096);
@@ -489,7 +496,7 @@ namespace WindEngine
                 FontSourceKey sourceKey = new(key, null, faceIndex, location == null ? null : Convert.ToHexString(MemoryMarshal.AsBytes(location.AsSpan())));
                 if (!this.faces.TryGetValue(sourceKey, out StbFontFace face))
                 {
-                    face = new StbFontFace(bytes, faceIndex, location);
+                    face = new StbFontFace(bytes, faceIndex, location, paletteIndex);
                     this.faces.Add(sourceKey, face);
                     FontByteCount += bytes.Length;
                 }
@@ -518,7 +525,7 @@ namespace WindEngine
                     FontSourceKey key = new(content, owner, faceIndex);
                     if (!this.faces.TryGetValue(key, out StbFontFace face))
                     {
-                        face = new StbFontFace(owner, start, length, faceIndex);
+                        face = new StbFontFace(owner, start, length, faceIndex, paletteIndex);
                         this.faces.Add(key, face);
                         if (!this.faces.Keys.Any(existing => existing != key && existing.Content == content && existing.Owner == owner))
                         {

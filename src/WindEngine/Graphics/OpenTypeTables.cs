@@ -59,8 +59,10 @@ internal readonly struct FontTable(ReadOnlyMemory<byte> bytes)
 internal sealed partial class OpenTypeTables
 {
     private readonly Dictionary<uint, FontTable> tables = [];
-    public OpenTypeTables(ReadOnlyMemory<byte> font, int faceOffset, float[] location = null)
+    private readonly int paletteIndex;
+    public OpenTypeTables(ReadOnlyMemory<byte> font, int faceOffset, float[] location = null, int paletteIndex = 0)
     {
+        this.paletteIndex = paletteIndex;
         FontTable dir = new(font[faceOffset..]);
         for (int i = 0; i < dir.U16(4); i++)
         {
@@ -109,7 +111,8 @@ internal sealed partial class OpenTypeTables
     {
         var cpal = this["CPAL"];
         if (cpal.Empty || (uint)index >= cpal.U16(2) || cpal.U16(4) == 0) return null;
-        int record = cpal.U16(12) + index;
+        int palette = (uint)paletteIndex < cpal.U16(4) ? paletteIndex : 0;
+        int record = cpal.U16(12 + 2 * palette) + index;
         if (record >= cpal.U16(6)) throw new InvalidDataException("Invalid CPAL color record.");
         int at = checked(cpal.U32(8) + record * 4);
         return new Color(cpal.U8(at + 2), cpal.U8(at + 1), cpal.U8(at), cpal.U8(at + 3));

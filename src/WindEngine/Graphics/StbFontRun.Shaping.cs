@@ -364,6 +364,7 @@ internal sealed partial class StbFontRun
     private void ApplySubstitution(List<ShapedGlyph> glyphs, OpenTypeTables tables, string script, string language)
     {
         var gsub = new OpenTypeShaper(tables, script, language, false, glyphs, Features);
+        gsub.Apply("rvrn");
         gsub.Apply("locl");
         gsub.Apply("ccmp");
         if (script == "arab")

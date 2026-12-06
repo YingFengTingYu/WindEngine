@@ -15,6 +15,7 @@ try
     OpenTypeFixtureTests.Lookups();
     OpenTypeFixtureTests.VariableMetrics();
     OpenTypeFixtureTests.CoupledAxes();
+    OpenTypeFixtureTests.VariableLayout();
     OpenTypeFixtureTests.ScriptSelection();
     OpenTypeFixtureTests.BitmapStrikes();
     TextLayoutTests.BundledDictionaries();

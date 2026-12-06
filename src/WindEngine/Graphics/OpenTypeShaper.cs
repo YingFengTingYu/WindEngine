@@ -16,6 +16,7 @@ internal sealed partial class OpenTypeShaper
 {
     private readonly FontTable table, lookups, features, lang, classes, attachmentClasses, markSets;
     private readonly bool positioning;
+    private readonly OpenTypeTables font;
     private readonly FontFeatureSettings settings;
     private HashSet<string> applied;
     private readonly List<ShapedGlyph> glyphs;
@@ -25,6 +26,7 @@ internal sealed partial class OpenTypeShaper
     internal OpenTypeShaper(OpenTypeTables font, string script, string language, bool positioning, List<ShapedGlyph> glyphs, FontFeatureSettings settings = null)
     {
         this.settings = settings;
+        this.font = font;
         this.positioning = positioning;
         this.glyphs = glyphs;
         table = font[positioning ? "GPOS" : "GSUB"];
@@ -82,7 +84,7 @@ internal sealed partial class OpenTypeShaper
         {
             int index = i < 0 ? lang.U16(2) : lang.U16(6 + i * 2);
             if (index == 0xffff || index >= features.U16(0) || features.Tag(2 + 6 * index) != tag) continue;
-            var feature = features.Offset(6 + 6 * index);
+            var feature = font.Feature(features, index, positioning);
             for (int k = 0; k < feature.U16(2); k++)
             {
                 var lookup = Lookup(feature.U16(4 + k * 2));

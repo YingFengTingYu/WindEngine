@@ -6,6 +6,20 @@ internal static class OpenTypeFixtureTests
 {
     private static readonly FontFeatureSettings Features = FontFeatureSettings.Create(null, new Dictionary<string, bool> { ["test"] = true });
 
+    public static void VariableLayout()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "VariableLayout"));
+        foreach (var (weight, single, pair) in new[] { (400, 40, 79), (649, 40, 79), (650, 70, 130), (900, 70, 130) })
+        {
+            using var font = app.Fonts.Create(reference, new FontFaceRequest(weight), 100);
+            if (Math.Abs(font.MeasureTextWidth("A") - single) > .01f || Math.Abs(font.LayoutText("AA").Width - pair) > .01f)
+                throw new Exception($"Variation layout at wght={weight}: expected {single}/{pair}, got {font.MeasureTextWidth("A")}/{font.LayoutText("AA").Width}.");
+        }
+    }
+
     public static void CoupledAxes()
     {
         using var file = FontFixture.Open("HarfBuzz-Avar2.ttf");
@@ -15,7 +29,7 @@ internal static class OpenTypeFixtureTests
         // Bounds and advances from the independent FontTools glyph set at these design coordinates.
         foreach (var (weight, width, left, advance) in new[] { (900, 100, 308, 648), (400, 200, 79, 600), (900, 200, 193, 641) })
         {
-            var bytes = FontVariations.Instantiate(font, new Dictionary<string, float> { ["wght"] = weight, ["wdth"] = width });
+            var bytes = FontVariations.Instantiate(font, new Dictionary<string, float> { ["wght"] = weight, ["wdth"] = width }, out _);
             using var face = new StbFontFace(bytes);
             var glyph = face.GetMetrics(face.FindGlyph('A'), 1000);
             if (glyph.X != left || Math.Abs(glyph.Advance - advance) > .1f)
@@ -84,7 +98,7 @@ internal static class OpenTypeFixtureTests
         var asset = new FontAsset(copy.ToArray());
         foreach (var (weight, width, xHeight, strikePosition) in new[] { (150, 80, 528, 317), (300, 90, 532, 319) })
         {
-            var instance = FontVariations.Instantiate(asset, new Dictionary<string, float> { ["wght"] = weight, ["wdth"] = width });
+            var instance = FontVariations.Instantiate(asset, new Dictionary<string, float> { ["wght"] = weight, ["wdth"] = width }, out _);
             var metrics = new OpenTypeTables(instance, 0)["OS/2"];
             if (metrics.I16(86) != xHeight || metrics.I16(28) != strikePosition)
                 throw new Exception($"Variable metrics at wght={weight}, wdth={width}: {metrics.I16(86)}, {metrics.I16(28)}.");

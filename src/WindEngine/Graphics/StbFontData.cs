@@ -34,7 +34,7 @@ namespace WindEngine
         internal int ByteLength { get; }
         internal bool IsDisposed => this.disposed || this.generation != this.buffer.Generation;
 
-        public StbFontFace(ReadOnlySpan<byte> bytes, int faceIndex = 0) : this(CopyFont(bytes, faceIndex), 0, bytes.Length, true, faceIndex)
+        public StbFontFace(ReadOnlySpan<byte> bytes, int faceIndex = 0, float[] location = null) : this(CopyFont(bytes, faceIndex), 0, bytes.Length, true, faceIndex, location)
         {
         }
 
@@ -42,7 +42,7 @@ namespace WindEngine
         {
         }
 
-        private StbFontFace(NativeResidentBuffer buffer, int offset, int length, bool ownsBuffer, int faceIndex)
+        private StbFontFace(NativeResidentBuffer buffer, int offset, int length, bool ownsBuffer, int faceIndex, float[] location = null)
         {
             this.buffer = buffer;
             this.ownsBuffer = ownsBuffer;
@@ -54,7 +54,7 @@ namespace WindEngine
                 {
                     ReadOnlySpan<byte> bytes = buffer.GetSpan().Slice(offset, length);
                     int faceOffset = ValidateFont(bytes, faceIndex);
-                    Tables = new OpenTypeTables(buffer.Memory.Slice(offset, length), faceOffset);
+                    Tables = new OpenTypeTables(buffer.Memory.Slice(offset, length), faceOffset, location);
                     characterMap = new(Tables["cmap"]);
                     glyphCount = Tables["maxp"].U16(4);
                     unitsPerEm = Tables["head"].U16(18);
@@ -446,7 +446,7 @@ namespace WindEngine
             }
         }
 
-        public StbFontFace LoadFace(ReadOnlySpan<byte> bytes, int faceIndex = 0)
+        public StbFontFace LoadFace(ReadOnlySpan<byte> bytes, int faceIndex = 0, float[] location = null)
         {
             lock (SyncRoot)
             {
@@ -454,10 +454,10 @@ namespace WindEngine
                 Span<byte> hash = stackalloc byte[32];
                 SHA256.HashData(bytes, hash);
                 FontContentKey key = new(bytes.Length, BinaryPrimitives.ReadUInt64LittleEndian(hash), BinaryPrimitives.ReadUInt64LittleEndian(hash[8..]), BinaryPrimitives.ReadUInt64LittleEndian(hash[16..]), BinaryPrimitives.ReadUInt64LittleEndian(hash[24..]));
-                FontSourceKey sourceKey = new(key, null, faceIndex);
+                FontSourceKey sourceKey = new(key, null, faceIndex, location == null ? null : Convert.ToHexString(MemoryMarshal.AsBytes(location.AsSpan())));
                 if (!this.faces.TryGetValue(sourceKey, out StbFontFace face))
                 {
-                    face = new StbFontFace(bytes, faceIndex);
+                    face = new StbFontFace(bytes, faceIndex, location);
                     this.faces.Add(sourceKey, face);
                     FontByteCount += bytes.Length;
                 }
@@ -902,7 +902,7 @@ namespace WindEngine
             }
         }
 
-        private readonly record struct FontSourceKey(FontContentKey Content, NativeResidentBuffer Owner, int FaceIndex);
+        private readonly record struct FontSourceKey(FontContentKey Content, NativeResidentBuffer Owner, int FaceIndex, string Location = null);
         private readonly record struct FontContentKey(int Length, ulong A, ulong B, ulong C, ulong D);
     }
 

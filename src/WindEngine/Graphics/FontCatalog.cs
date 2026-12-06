@@ -114,8 +114,8 @@ namespace WindEngine
                         }
                         if (request?.Axes != null)
                             foreach (var (tag, value) in request.Axes) axes[tag] = value;
-                        if (axes.Count > 0 && FontVariations.Instantiate(asset, axes) is { } instance)
-                            return customData.LoadFace(instance);
+                        if (axes.Count > 0 && FontVariations.Instantiate(asset, axes, out var location) is { } instance)
+                            return customData.LoadFace(instance, location: location);
                     }
                     return customData.LoadResidentFace(asset.Bytes, asset.FaceIndex);
                 }, [], features: request?.Features);

@@ -19,7 +19,7 @@ namespace WindEngine.Build
 
             var tables = new OpenTypeTables(bytes, StbFontFace.ValidateFont(bytes, faceIndex));
             var layout = new Dictionary<uint, FontTable>();
-            foreach (string tag in new[] { "head", "hhea", "hmtx", "vhea", "vmtx", "VORG", "cmap", "maxp", "GDEF", "GPOS", "GSUB", "kern" })
+            foreach (string tag in new[] { "head", "hhea", "hmtx", "vhea", "vmtx", "VORG", "cmap", "maxp", "GDEF", "GPOS", "GSUB", "kern", "fvar" })
                 if (!tables[tag].Empty) layout.Add(OpenTypeTables.Tag(tag), tables[tag]);
             if (!tables["CBDT"].Empty && !tables["CBLC"].Empty)
             {

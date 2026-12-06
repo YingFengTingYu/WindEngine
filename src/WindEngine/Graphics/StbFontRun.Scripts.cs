@@ -40,6 +40,7 @@ internal sealed partial class StbFontRun
                 (script == "mym2" && glyphs[end].Scalar is >= 0x102b and <= 0x103e))) end++;
             var syllable = glyphs.GetRange(start, end - start);
             var shaper = new OpenTypeShaper(face.Tables, script, language, false, syllable, Features);
+            shaper.Apply("rvrn");
             shaper.Apply("locl");
             shaper.Apply("ccmp");
             if (script == "mym2")

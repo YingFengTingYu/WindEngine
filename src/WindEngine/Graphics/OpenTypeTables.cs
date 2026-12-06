@@ -59,7 +59,7 @@ internal readonly struct FontTable(ReadOnlyMemory<byte> bytes)
 internal sealed partial class OpenTypeTables
 {
     private readonly Dictionary<uint, FontTable> tables = [];
-    public OpenTypeTables(ReadOnlyMemory<byte> font, int faceOffset)
+    public OpenTypeTables(ReadOnlyMemory<byte> font, int faceOffset, float[] location = null)
     {
         FontTable dir = new(font[faceOffset..]);
         for (int i = 0; i < dir.U16(4); i++)
@@ -67,6 +67,10 @@ internal sealed partial class OpenTypeTables
             int entry = 12 + 16 * i;
             tables[dir.Tag(entry)] = new FontTable(font.Slice(dir.U32(entry + 8), dir.U32(entry + 12)));
         }
+        var fvar = this["fvar"];
+        Coordinates = location ?? (fvar.Empty ? [] : new float[fvar.U16(8)]);
+        substitutionFeatures = AlternateFeatures(this["GSUB"]);
+        positioningFeatures = AlternateFeatures(this["GPOS"]);
     }
     internal IEnumerable<KeyValuePair<uint, FontTable>> Records => tables;
     public FontTable this[string tag] => tables.GetValueOrDefault(Tag(tag));

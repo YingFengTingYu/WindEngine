@@ -11,10 +11,11 @@ internal sealed partial class FontVariations
     private readonly FontTable variations;
     private static readonly string[] InstanceOnly = ["fvar", "avar", "gvar", "HVAR", "VVAR", "MVAR", "cvar", "STAT", "DSIG"];
 
-    internal static byte[] Instantiate(FontAsset asset, IReadOnlyDictionary<string, float> axes)
+    internal static byte[] Instantiate(FontAsset asset, IReadOnlyDictionary<string, float> axes, out float[] location)
     {
         int face = StbFontFace.ValidateFont(asset.Bytes.Span, asset.FaceIndex);
         var instance = new FontVariations(new(asset.Bytes, face), axes);
+        location = instance.coordinates;
         return instance.coordinates.All(c => c == 0) ? null : instance.Build();
     }
     internal static byte[] DefaultCff2(OpenTypeTables tables) => new FontVariations(tables).BuildCff2();

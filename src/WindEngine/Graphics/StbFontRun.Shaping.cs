@@ -48,17 +48,19 @@ internal sealed partial class StbFontRun
         }
     }
 
-    private int FaceFor(string original, string script, bool? horizontalRtl, out string cluster, out bool partial,
+    private int FaceFor(string original, string script, bool? horizontalRtl, bool preserveVariation, out string cluster, out bool partial,
         out bool verifyPresentation, TextFeatureSlice ranges, int start, HashSet<(int Start, int Face)> rejected)
     {
-        string canonical = UnicodeTextData.Canonical(original);
+        // A cmap variation mapping is keyed by the actual input scalar and
+        // selector. Canonical composition can silently replace that key.
+        string canonical = preserveVariation ? original : UnicodeTextData.Canonical(original);
         bool textOnly = canonical.Contains('\ufe0e');
         bool color = !textOnly && PrefersColor(canonical);
         int selected = FindFace(canonical, color, textOnly, script, horizontalRtl, out cluster, out verifyPresentation,
-            original, ranges, start, rejected);
+            preserveVariation ? null : original, ranges, start, rejected);
         partial = selected < 0;
         if (!partial) return selected;
-        cluster = UnicodeTextData.Canonical(canonical, compose: false);
+        cluster = preserveVariation ? original : UnicodeTextData.Canonical(canonical, compose: false);
         Font.DecodeRune(cluster, out int units);
         return Math.Max(0, FindFace(cluster[..units], color, textOnly, script, horizontalRtl, out _, out _, ranges: ranges));
     }
@@ -132,12 +134,17 @@ internal sealed partial class StbFontRun
     private bool HasPresentation(StbFontFace face, string cluster, float pixels, bool textOnly, string script, bool? horizontalRtl, TextFeatureSlice ranges)
     {
         var glyphs = new List<ShapedGlyph>();
+        bool hasVariation = HasFontVariationSelector(cluster);
+        int precedingScalar = -1;
         foreach (var rune in cluster.EnumerateRunes())
         {
-            if (glyphs.Count > 0 && (IsMongolianSelector(rune.Value) || rune.Value is >= 0xfe00 and <= 0xfe0f or >= 0xe0100 and <= 0xe01ef))
+            int previousScalar = precedingScalar;
+            precedingScalar = rune.Value;
+            if (glyphs.Count > 0 && IsFontVariationSelector(rune.Value))
             {
                 var last = glyphs[^1];
-                int variant = face.Tables.VariationGlyph(last.Scalar, rune.Value);
+                int variant = last.Scalar == previousScalar && !IsFontVariationSelector(previousScalar)
+                    ? face.Tables.VariationGlyph(previousScalar, rune.Value) : 0;
                 if (variant != 0) { last.Id = variant; continue; }
                 if (face.FindGlyph(rune.Value) == 0) continue;
             }
@@ -145,7 +152,7 @@ internal sealed partial class StbFontRun
             int id = face.FindGlyph(mapped);
             bool mirrored = mapped != rune.Value && id != 0;
             if (mapped != rune.Value && id == 0) id = face.FindGlyph(rune.Value);
-            glyphs.Add(new(id, rune.Value, 0, cluster.Length) { UnicodeMirrored = mirrored });
+            glyphs.Add(new(id, rune.Value, 0, cluster.Length) { UnicodeMirrored = mirrored, HasVariationSelector = hasVariation });
         }
         if (glyphs.Count > 0) ShapeGlyphs(glyphs, face, ResolveScript(face, script, horizontalRtl), horizontalRtl, ranges);
         float ppem = pixels / StbFontData.Resolution;
@@ -227,20 +234,23 @@ internal sealed partial class StbFontRun
             int clusterLevel = bidi?.Levels[firstScalar] ?? baseLevel;
             if (clusterLevel < 0) clusterLevel = segments.Count > 0 ? segments[^1].Level : baseLevel;
             bool? clusterRtl = vertical ? null : (clusterLevel & 1) != 0;
-            int face = FaceFor(rendering, script, clusterRtl, out string cluster, out bool partial,
+            bool hasVariation = HasFontVariationSelector(original);
+            int face = FaceFor(rendering, script, clusterRtl, hasVariation, out string cluster, out bool partial,
                 out bool verifyPresentation, ranges.Window(start, original.Length), start, rejected);
             bool textOnly = verifyPresentation && original.Contains('\ufe0e');
             inherited = script;
-            if (script == "hang" && cluster.Length > 1 && UnicodeTextData.Grapheme(cluster[0]) == GraphemeClass.LV &&
+            if (!hasVariation && script == "hang" && cluster.Length > 1 && UnicodeTextData.Grapheme(cluster[0]) == GraphemeClass.LV &&
                 UnicodeTextData.Grapheme(cluster[1]) == GraphemeClass.T)
             {
                 string jamo = UnicodeTextData.Canonical(cluster, compose: false);
                 if (Covers(faces[face], jamo)) cluster = jamo;
             }
-            int ordinal = 0;
+            int ordinal = 0, precedingScalar = -1;
             bool normalized = !ReferenceEquals(original, cluster);
             foreach (Rune rune in cluster.EnumerateRunes())
             {
+                int previousScalar = precedingScalar;
+                precedingScalar = rune.Value;
                 // Normalized runes share the resolved level for their source grapheme.
                 int level = bidi == null ? baseLevel : normalized ? clusterLevel : bidi.Levels[firstScalar + ordinal];
                 ordinal++;
@@ -252,11 +262,12 @@ internal sealed partial class StbFontRun
                     if (!ShapesBoundaryNeutral(rune.Value, script)) continue;
                     level = segments.Count > 0 ? segments[^1].Level : baseLevel;
                 }
-                if ((IsMongolianSelector(rune.Value) || rune.Value is >= 0xfe00 and <= 0xfe0f or >= 0xe0100 and <= 0xe01ef) &&
+                if (IsFontVariationSelector(rune.Value) &&
                     segments.Count > 0 && segments[^1].Face == face && segments[^1].Glyphs[^1].Start == start)
                 {
                     var previous = segments[^1].Glyphs[^1];
-                    int variant = faces[face].Tables.VariationGlyph(previous.Scalar, rune.Value);
+                    int variant = previous.Scalar == previousScalar && !IsFontVariationSelector(previousScalar)
+                        ? faces[face].Tables.VariationGlyph(previousScalar, rune.Value) : 0;
                     if (variant != 0) { previous.Id = variant; continue; }
                     if (faces[face].FindGlyph(rune.Value) == 0) continue;
                 }
@@ -288,7 +299,7 @@ internal sealed partial class StbFontRun
                 if (segments.Count == 0 || segments[^1].Level != level || segments[^1].Face != face || segments[^1].Script != script)
                     segments.Add(new(level, face, script, []));
                 var segment = segments[^1];
-                segment.Glyphs.Add(new(id, rune.Value, start, end) { UnicodeMirrored = unicodeMirrored });
+                segment.Glyphs.Add(new(id, rune.Value, start, end) { UnicodeMirrored = unicodeMirrored, HasVariationSelector = hasVariation });
                 if (verifyPresentation)
                 {
                     var requests = segment.Requests ??= [];
@@ -633,7 +644,16 @@ internal sealed partial class StbFontRun
     private static readonly string[] CommonFeatures = ["rlig", "rclt", "calt", "liga", "clig"];
     private static bool ShapesBoundaryNeutral(int scalar, string script) =>
         scalar is 0x180e or 0x200c or 0x200d or >= 0xe0020 and <= 0xe007f || scalar == 0x2060 && script is "gjr2" or "mlm2";
+    private static bool HasFontVariationSelector(string text)
+    {
+        foreach (var rune in text.EnumerateRunes())
+            if (IsFontVariationSelector(rune.Value)) return true;
+        return false;
+    }
+
     private static bool IsMongolianSelector(int scalar) => scalar is >= 0x180b and <= 0x180d or 0x180f;
+    private static bool IsFontVariationSelector(int scalar) =>
+        IsMongolianSelector(scalar) || scalar is >= 0xfe00 and <= 0xfe0f or >= 0xe0100 and <= 0xe01ef;
     private static readonly string[] IndicFeatures = ["nukt", "akhn", "rphf", "rkrf", "pref", "blwf", "half", "abvf", "pstf", "vatu", "cjct"];
     private static readonly string[] IndicForms = ["pres", "abvs", "blws", "psts", "haln"];
     private static bool UsesJoiningForms(string script) => script is "adlm" or "arab" or "chrs" or "rohg" or "mand"

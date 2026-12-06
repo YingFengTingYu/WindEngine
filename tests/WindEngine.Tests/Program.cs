@@ -12,6 +12,7 @@ Run("CFF2 VVAR adjusts each glyph's vertical origin and column geometry", FontSh
 Run("Upright OpenType positioning preserves vertical advances, attachments and column geometry", FontShapingTests.UprightPositioning);
 Run("Upright OpenType cursive joins preserve column advances and editing geometry", FontShapingTests.UprightCursive);
 Run("Horizontal OpenType cursive joins follow both directions and preserve editing geometry", FontShapingTests.HorizontalCursive);
+Run("Explicit variation selectors preserve the mapped source character and editing cell", FontShapingTests.VariationSelectorSource);
 Run("Vertical cursive joins align embedded bitmap pixels and editing geometry", FontShapingTests.UprightBitmapCursive);
 Run("Contextual vertical punctuation uses the selected font alternate", FontShapingTests.ContextualVerticalPunctuation);
 Run("Color emoji sequences and text presentation", FontShapingTests.Emoji);

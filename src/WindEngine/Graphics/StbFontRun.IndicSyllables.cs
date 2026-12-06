@@ -65,7 +65,7 @@ internal sealed partial class StbFontRun
         for (int i = 0; i < glyphs.Count; i++)
         {
             var glyph = glyphs[i];
-            var (first, second) = parts(glyph.Scalar);
+            var (first, second) = glyph.HasVariationSelector ? default : parts(glyph.Scalar);
             if (first != 0)
             {
                 int firstId = face.FindGlyph(first), secondId = face.FindGlyph(second);

@@ -22,6 +22,7 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal int IndicSyllableInputId;
     internal string ShapingForm;
     internal bool UnicodeMirrored;
+    internal bool HasVariationSelector;
     internal bool FollowsHiddenJoiner, TransparentCgj;
     internal bool RephCandidate, Substituted, Multiplied;
     internal int ExpansionIndex;

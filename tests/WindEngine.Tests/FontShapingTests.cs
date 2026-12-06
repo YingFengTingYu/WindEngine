@@ -248,6 +248,66 @@ internal static class FontShapingTests
         }
     }
 
+    public static void VariationSelectorSource()
+    {
+        using var input = FontFixture.Open("HorizontalCursiveFixture.ttf");
+        using var buffer = new MemoryStream();
+        input.CopyTo(buffer);
+        var tables = new OpenTypeTables(buffer.ToArray(), 0).Records.ToDictionary();
+        // Synthetic cmap: the compatibility ideograph F900 and its canonical
+        // counterpart 8C48 have distinct outlines. Only F900 has UVS records.
+        // FE00 and E0100 select glyph 3, FE01 selects glyph 2, and FE02 is unregistered.
+        tables[OpenTypeTables.Tag("cmap")] = new(Convert.FromBase64String(
+            "AAAAAgAAAAUAAAAUAAMACgAAAFoADgAAAEYAAAADAP4AAAAAAAAAACsA/gEAAAAAAAAANA4BAAAAAAAAAAA9AAAAAQD5AAADAAAAAQD5AAACAAAAAQD5AAADAAwAAAAAADQAAAAAAAAAAwAATgAAAE4AAAAAAwAAjEgAAIxIAAAAAgAA+QAAAPkAAAAAAQ=="));
+        var imported = FontVariations.PackTables(tables, 0x00010000);
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        var face = data.LoadFace(imported);
+        var run = data.GetRun([face], 100 * StbFontData.Resolution, 0, false);
+        using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "VariationSelectorSource" }, data, _ => face);
+        foreach (var (text, id, width, height) in new[]
+        {
+            ("\uf900\ufe00", 3, 50, 90), ("\uf900\ufe01", 2, 70, 85),
+            ("\uf900\ufe01\ufe00", 2, 70, 85), ("\uf900\U000e0100", 3, 50, 90),
+            ("\uf900\ufe02", 1, 60, 140), ("\uf900", 2, 70, 85)
+        })
+        {
+            var layout = font.LayoutText(text);
+            var upright = font.LayoutVerticalText(text);
+            var glyph = run.Shape(text, 0, false).Glyphs.Single();
+            if (data.GetMetrics(glyph.GlyphIndex).GlyphId != id ||
+                data.GetMetrics(upright.Layers[0].Glyphs.Single().GlyphIndex).GlyphId != id ||
+                layout.Width != width || font.MeasureTextWidth(text) != width ||
+                upright.Height != height || font.MeasureVerticalText(text).Y != height)
+                throw new Exception($"Variation sequence U+{string.Join(" U+", text.EnumerateRunes().Select(r => $"{r.Value:X}"))} must select glyph {id}.");
+            var caret = layout.GetCaretPosition(new(text.Length));
+            var uprightCaret = upright.GetCaretPosition(new(text.Length));
+            if (caret.X != width || layout.HitTestCaret(caret.X, caret.Y).Offset != text.Length ||
+                layout.Selection(0, text.Length).Single().Width != width ||
+                uprightCaret.Y != height || upright.HitTestCaret(uprightCaret.X, uprightCaret.Y).Offset != text.Length ||
+                upright.Selection(0, text.Length).Single().Height != height)
+                throw new Exception("The variation sequence must occupy one editing cell in both directions.");
+        }
+
+        using var surface = (MemoryImage)driver.CreateImage(135, 215);
+        var canvas = surface.GetGraphics(app.Render);
+        canvas.SetColor(Color.White);
+        try
+        {
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(font.LayoutText("\uf900\ufe00"), 8, 0);
+            canvas.DrawText(font.LayoutVerticalText("\uf900\ufe00"), 8, 100);
+            var variant = surface.Bits.ToArray();
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(font.LayoutText("一"), 8, 0);
+            canvas.DrawText(font.LayoutVerticalText("一"), 8, 100);
+            if (!variant.Any(pixel => pixel != 0) || !surface.Bits.SequenceEqual(variant))
+                throw new Exception("Both renderers must paint the specified variation outline.");
+        }
+        finally { canvas.PrepareForReuse(); }
+    }
+
     public static void HorizontalCursive()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

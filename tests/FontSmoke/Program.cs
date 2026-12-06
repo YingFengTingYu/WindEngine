@@ -112,6 +112,7 @@ try
     UiEditingTests.UnicodeWordSelection();
     UiEditingTests.WordEditingShortcuts();
     UiEditingTests.RejectedReplacementPreservesSelection();
+    UiEditingTests.CharacterMessagesCommitWholeScalars();
     UiEditingTests.ReflowWhenSharedFontChanges();
     UiEditingTests.ReflowWhenDictionaryContextChanges();
     UiEditingTests.NativeCaretFollowsRootOrigin();

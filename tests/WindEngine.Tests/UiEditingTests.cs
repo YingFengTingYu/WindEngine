@@ -208,6 +208,46 @@ internal static class UiEditingTests
         root.InputRouter.SetFocus(null);
     }
 
+    internal static void CharacterMessagesCommitWholeScalars()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(18);
+        var field = new UiTextInputNode { Font = font, Text = "XYZ", MaxLength = 3 };
+        var root = new UiRoot(field);
+        root.UpdateViewport(160, 42);
+        root.InputRouter.SetFocus(field);
+        field.SetSelection(1, 2);
+        const string emoji = "😀";
+        var original = field.GetTextInputState();
+        root.KeyChar(new(emoji[0]));
+        Check(field.Text == original.Text && field.SelectionStart == 1 && field.CursorIndex == 2 && !field.Undo(),
+            "The first character message leaves the text, caret and undo history intact.");
+        root.KeyChar(new(emoji[1]));
+        Check(field.Text == original.Text && field.SelectionStart == 1 && field.CursorIndex == 2 && !field.Undo(),
+            "A complete scalar that does not fit preserves the selected text.");
+
+        field.MaxLength = 4;
+        root.KeyChar(new(emoji[0]));
+        root.KeyChar(new(emoji[1]));
+        Check(field.Text == "X😀Z" && field.Caret == new TextCaret(3, TextAffinity.Upstream) && field.Undo() &&
+            field.Text == original.Text && field.SelectionStart == 1 && field.CursorIndex == 2 && !field.Undo(),
+            "The complete emoji paints at its proper caret and is restored by one undo.");
+
+        root.KeyChar(new(emoji[0]));
+        root.InputRouter.SetFocus(null);
+        root.InputRouter.SetFocus(field);
+        root.KeyChar(new(emoji[1]));
+        Check(field.Text == original.Text && field.GetTextInputState().CaretRectangle == original.CaretRectangle,
+            "Partial input cannot travel through a focus change.");
+        root.KeyChar(new(emoji[0]));
+        root.KeyChar(new('Q'));
+        root.KeyChar(new(emoji[1]));
+        Check(field.Text == "XQZ", "Ordinary input discards an incomplete pair and orphaned low surrogates stay out of text.");
+        root.InputRouter.SetFocus(null);
+    }
+
     private class TestKeyboard : ITextInputHandler, IClipboardHandler
     {
         public TextInputState State { get; private set; }

@@ -28,6 +28,7 @@ namespace WindEngine.UI
         private float textOffsetX;
         private int lastBackspaceCharUpdate = -1;
         private int lastBackspaceKeyUpdate = -1;
+        private Utf16TextInput characterInput;
         private int draggingPointerId = int.MinValue;
         private ITextInputHandler activeTextInput;
         private TextInputState lastInputState;
@@ -229,6 +230,7 @@ namespace WindEngine.UI
 
         public void SetText(string value, bool notify)
         {
+            characterInput.Reset();
             string newValue = NormalizeInput(value);
             if (newValue.Length > MaxLength)
             {
@@ -272,6 +274,7 @@ namespace WindEngine.UI
             end = end with { Offset = to };
             preferredX = null;
             if (anchor == start && caret == end) return;
+            characterInput.Reset();
             pendingCut = null;
             anchor = start;
             caret = end;
@@ -297,6 +300,7 @@ namespace WindEngine.UI
 
         internal TextInputState ApplyTextInputEdit(TextInputEdit edit)
         {
+            characterInput.Reset();
             if (edit.Kind == TextInputEditKind.SetSelection)
             {
                 var (from, to) = ClampSelection(edit.SelectionAnchor, edit.SelectionCaret);
@@ -368,6 +372,7 @@ namespace WindEngine.UI
                 return;
             }
 
+            characterInput.Reset();
             this.compositionText = NormalizeInput(composition.Text);
             this.compositionSelectionStart = MapInputOffset(composition.Text, composition.SelectionStart, this.compositionText.Length);
             int selectionEnd = MapInputOffset(composition.Text, composition.SelectionStart + composition.SelectionLength, this.compositionText.Length);
@@ -391,6 +396,7 @@ namespace WindEngine.UI
 
         internal void CommitTextInput(string value)
         {
+            characterInput.Reset();
             if (!Multiline && value is "\r" or "\n")
             {
                 if (!IsComposing && !enterKeyHeld) Submitted?.Invoke(this, Text);
@@ -484,6 +490,7 @@ namespace WindEngine.UI
         protected override void OnFocusChanged(bool focused)
         {
             base.OnFocusChanged(focused);
+            characterInput.Reset();
             enterKeyHeld = false;
             if (focused)
             {
@@ -599,6 +606,13 @@ namespace WindEngine.UI
         protected internal override bool OnTextInput(UiInputRouter inputRouter, TextCharacter character)
         {
             char value = character;
+            if (char.IsSurrogate(value))
+            {
+                if (characterInput.Append(value) is { } text) InsertText(text);
+                return true;
+            }
+
+            characterInput.Reset();
             if (value == '\b')
             {
                 int charUpdateCount = GetWidgetUpdateCount();
@@ -722,6 +736,7 @@ namespace WindEngine.UI
 
         internal void InsertText(string value)
         {
+            characterInput.Reset();
             int start = Math.Min(CursorIndex, selectionStart);
             int end = Math.Max(CursorIndex, selectionStart);
             string insertText = GetAcceptedReplacement(value, start, end);

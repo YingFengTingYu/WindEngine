@@ -65,6 +65,7 @@ public partial class UiTextInputNode
 
     private void RememberEdit()
     {
+        characterInput.Reset();
         pendingCut = null;
         if (PasswordChar == '\0')
         {
@@ -80,6 +81,7 @@ public partial class UiTextInputNode
     private bool RestoreEdit(List<EditState> source, List<EditState> destination)
     {
         if (IsComposing || source.Count == 0 || PasswordChar != '\0') return false;
+        characterInput.Reset();
         pendingCut = null;
         var saved = source[^1];
         source.RemoveAt(source.Count - 1);

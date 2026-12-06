@@ -9,6 +9,7 @@ namespace WindEngine.Platforms.Windows
         private readonly Func<IntPtr> getWindowHandle;
         private IntPtr textInputContext;
         private bool contextDisabled;
+        private Utf16TextInput characterInput;
         private int candidateX;
         private int candidateY;
         public Win32TextInputHandler(Func<IntPtr> getWindowHandle)
@@ -29,6 +30,7 @@ namespace WindEngine.Platforms.Windows
 
         public void StartTextInput(TextInputState state)
         {
+            characterInput.Reset();
             Enabled = true;
             IsComposing = false;
             UpdateTextInputState(state);
@@ -49,6 +51,7 @@ namespace WindEngine.Platforms.Windows
 
         public void StopTextInput()
         {
+            characterInput.Reset();
             Enabled = false;
             IsComposing = false;
             TextComposition?.Invoke(this, new TextCompositionEventArgs(string.Empty, 0, 0));
@@ -57,6 +60,7 @@ namespace WindEngine.Platforms.Windows
 
         public void OnWindowFocusGained()
         {
+            characterInput.Reset();
             IsComposing = false;
             if (Enabled)
             {
@@ -67,6 +71,7 @@ namespace WindEngine.Platforms.Windows
 
         public void OnWindowFocusLost()
         {
+            characterInput.Reset();
             IsComposing = false;
             if (Enabled)
             {
@@ -125,25 +130,31 @@ namespace WindEngine.Platforms.Windows
 
         public void OnImeCompositionStarted()
         {
+            characterInput.Reset();
             IsComposing = Enabled;
         }
 
         public void OnImeCompositionEnded()
         {
+            characterInput.Reset();
             IsComposing = false;
             TextComposition?.Invoke(this, new TextCompositionEventArgs(string.Empty, 0, 0));
         }
 
         public void OnTextInput(char character)
         {
-            if (!char.IsControl(character))
+            if (char.IsControl(character))
             {
-                OnTextInput(character.ToString());
+                characterInput.Reset();
+                return;
             }
+
+            if (characterInput.Append(character) is { } text) OnTextInput(text);
         }
 
         public void OnTextInput(string text)
         {
+            characterInput.Reset();
             if (!string.IsNullOrEmpty(text))
             {
                 TextInput?.Invoke(this, new TextInputReceivedEventArgs(text));

@@ -516,7 +516,8 @@ namespace WindEngine.UI
                 return true;
             }
             if (Multiline && HandleMultilineKey(key)) return true;
-            if (IsControlDown())
+            bool control = IsControlDown();
+            if (control)
             {
                 if (key == (KeyCode)'Z') { if (IsShiftDown()) Redo(); else Undo(); return true; }
                 if (key == (KeyCode)'Y') { Redo(); return true; }
@@ -551,10 +552,10 @@ namespace WindEngine.UI
             switch (key)
             {
                 case KeyCode.Left:
-                    MoveVisually(-1);
+                    if (control) MoveWord(-1); else MoveVisually(-1);
                     return true;
                 case KeyCode.Right:
-                    MoveVisually(1);
+                    if (control) MoveWord(1); else MoveVisually(1);
                     return true;
                 case KeyCode.Home:
                 case KeyCode.End:
@@ -565,10 +566,11 @@ namespace WindEngine.UI
                     int keyUpdateCount = GetWidgetUpdateCount();
                     if (keyUpdateCount >= 0 && this.lastBackspaceCharUpdate == keyUpdateCount)
                     {
+                        this.lastBackspaceCharUpdate = -1;
                         return true;
                     }
 
-                    DeleteBack();
+                    DeleteInDirection(-1, control);
                     if (keyUpdateCount >= 0)
                     {
                         this.lastBackspaceKeyUpdate = keyUpdateCount;
@@ -576,7 +578,7 @@ namespace WindEngine.UI
 
                     return true;
                 case KeyCode.Delete:
-                    DeleteForward();
+                    DeleteInDirection(1, control);
                     return true;
                 case KeyCode.Return:
                     enterKeyHeld = true;
@@ -597,10 +599,11 @@ namespace WindEngine.UI
                 int charUpdateCount = GetWidgetUpdateCount();
                 if (charUpdateCount >= 0 && this.lastBackspaceKeyUpdate == charUpdateCount)
                 {
+                    this.lastBackspaceKeyUpdate = -1;
                     return true;
                 }
 
-                DeleteBack();
+                DeleteInDirection(-1, IsControlDown());
                 if (charUpdateCount >= 0)
                 {
                     this.lastBackspaceCharUpdate = charUpdateCount;
@@ -621,7 +624,7 @@ namespace WindEngine.UI
 
             if (value == '\u007f')
             {
-                DeleteForward();
+                DeleteInDirection(1);
                 return true;
             }
 
@@ -749,71 +752,34 @@ namespace WindEngine.UI
             SyncNativeTextInputState();
         }
 
-        private void DeleteBack()
+        private void DeleteInDirection(int direction, bool byWord = false)
         {
-            if (DeleteSelection())
-            {
-                return;
-            }
-
-            if (CursorIndex <= 0 || Text.Length == 0)
-            {
-                return;
-            }
-
-            int previousIndex = GetPreviousTextElementIndex(Text, CursorIndex);
-            RememberEdit();
-            this.text = Text.Remove(previousIndex, CursorIndex - previousIndex);
-            CursorIndex = ClampCursor(previousIndex);
-            this.selectionStart = CursorIndex;
-            ClearComposition(false);
-            InvalidateVisual();
-            if (PasswordChar == '\0') NotifyAccessibilityChanged();
-            TextChanged?.Invoke(this, Text);
-            SyncNativeTextInputState();
-        }
-
-        private void DeleteForward()
-        {
-            if (DeleteSelection())
-            {
-                return;
-            }
-
-            if (CursorIndex >= Text.Length || Text.Length == 0)
-            {
-                return;
-            }
-
-            int nextIndex = GetNextTextElementIndex(Text, CursorIndex);
-            RememberEdit();
-            this.text = Text.Remove(CursorIndex, nextIndex - CursorIndex);
-            this.selectionStart = CursorIndex = ClampCursor(CursorIndex);
-            ClearComposition(false);
-            InvalidateVisual();
-            if (PasswordChar == '\0') NotifyAccessibilityChanged();
-            TextChanged?.Invoke(this, Text);
-            SyncNativeTextInputState();
+            if (DeleteSelection()) return;
+            int other;
+            if (byWord) other = FindWordStart(direction);
+            else other = direction < 0
+                ? GetPreviousTextElementIndex(Text, CursorIndex) : GetNextTextElementIndex(Text, CursorIndex);
+            DeleteRange(Math.Min(CursorIndex, other), Math.Max(CursorIndex, other));
         }
 
         private bool DeleteSelection()
         {
-            if (!HasSelection)
-            {
-                return false;
-            }
+            if (!HasSelection) return false;
+            DeleteRange(Math.Min(CursorIndex, selectionStart), Math.Max(CursorIndex, selectionStart));
+            return true;
+        }
 
-            int start = Math.Min(CursorIndex, this.selectionStart);
-            int length = Math.Abs(CursorIndex - this.selectionStart);
+        private void DeleteRange(int start, int end)
+        {
+            if (start == end) return;
             RememberEdit();
-            this.text = Text.Remove(start, length);
+            this.text = Text.Remove(start, end - start);
             this.selectionStart = CursorIndex = ClampCursor(start);
             ClearComposition(false);
             InvalidateVisual();
             if (PasswordChar == '\0') NotifyAccessibilityChanged();
             TextChanged?.Invoke(this, Text);
             SyncNativeTextInputState();
-            return true;
         }
 
         private bool HasSelection => CursorIndex != this.selectionStart;

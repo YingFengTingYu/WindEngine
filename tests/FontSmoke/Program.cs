@@ -109,6 +109,7 @@ try
     FontRenderingContractTests.ColoredTextLiterals();
     UiEditingTests.Multiline();
     UiEditingTests.UnicodeWordSelection();
+    UiEditingTests.WordEditingShortcuts();
     UiEditingTests.ReflowWhenSharedFontChanges();
     UiEditingTests.NativeCaretFollowsRootOrigin();
     UiEditingTests.NativeCaretFollowsKeyboardAvoidance();

@@ -74,6 +74,93 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void WordEditingShortcuts()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(16);
+        var services = app.UI.Services;
+        var field = new UiTextInputNode { RootServices = services, Font = font, Padding = UiThickness.Zero };
+        var root = new UiRoot(field);
+        root.InputRouter.SetFocus(field);
+        const string first = "can't  ", number = "3,456.78 ", emoji = "👩‍💻 ", last = "end";
+        const string text = first + number + emoji + last;
+        int emojiStart = first.Length + number.Length;
+        services.KeyDown[(int)KeyCode.Control] = true;
+        foreach (bool multiline in new[] { false, true })
+        {
+            field.Multiline = multiline;
+            field.Arrange(new(0, 0, 400, 80));
+            field.Text = text;
+            field.SetCursorIndex(0);
+            foreach (int expected in new[] { first.Length, emojiStart, emojiStart + emoji.Length, text.Length })
+            {
+                Press(KeyCode.Right);
+                Check(field.CursorIndex == expected && field.SelectionStart == expected, "Ctrl+Right visits full word starts.");
+            }
+
+            var originalAnchor = field.Caret;
+            services.KeyDown[(int)KeyCode.Shift] = true;
+            Press(KeyCode.Left);
+            Press(KeyCode.Left);
+            services.KeyDown[(int)KeyCode.Shift] = false;
+            Check(field.SelectionAnchor == originalAnchor && field.CursorIndex == emojiStart,
+                "Ctrl+Shift preserves the caret anchor and extends by whole words and emoji.");
+            services.UpdateCount++;
+            Press(KeyCode.Back);
+            Check(field.Text == first + number && field.CursorIndex == emojiStart, "A word deletion acts on the existing selection first.");
+            Check(field.Undo() && field.Text == text && field.SelectionAnchor == originalAnchor && field.CursorIndex == emojiStart,
+                "Undo restores the entire selection with its original direction and affinity.");
+
+            field.SetCursorIndex(emojiStart);
+            Press(KeyCode.Delete);
+            Check(field.Text == first + number + last && field.CursorIndex == emojiStart && field.Undo() && field.Text == text,
+                "Ctrl+Delete removes a complete joined emoji and following space in a single edit.");
+
+            foreach (bool characterFirst in new[] { false, true })
+            {
+                services.UpdateCount++;
+                field.SetCursorIndex(emojiStart);
+                if (characterFirst) root.KeyChar(new('\b'));
+                Press(KeyCode.Back);
+                if (!characterFirst) root.KeyChar(new('\b'));
+                Check(field.Text == first + emoji + last && field.CursorIndex == first.Length && field.Undo() && field.Text == text,
+                    "Key and character notifications for Ctrl+Backspace delete together only once.");
+            }
+
+            services.UpdateCount++;
+            field.SetCursorIndex(emojiStart + emoji.Length);
+            root.KeyChar(new('\b'));
+            Press(KeyCode.Back);
+            Press(KeyCode.Back);
+            root.KeyChar(new('\b'));
+            Check(field.Text == first + last && field.CursorIndex == first.Length,
+                "Two paired Ctrl+Backspace presses in one update each delete their own word.");
+
+            field.Text = "ภาษาไทย";
+            field.SetCursorIndex(0);
+            Press(KeyCode.Right);
+            Check(field.CursorIndex == "ภาษา".Length, "Word navigation uses the same dictionary boundary as double-click.");
+        }
+
+        field.Text = "can't next";
+        field.Arrange(new(0, 0, font.MeasureTextWidth("can't ") + .1f, 80));
+        field.SetCursorIndex(0);
+        int firstRowY = field.GetTextInputState().CaretRectangle.Y;
+        Press(KeyCode.Right);
+        Check(field.Caret == new TextCaret("can't ".Length) && field.GetTextInputState().CaretRectangle.Y > firstRowY,
+            "A word start at a soft wrap positions the native caret in the row where the word is drawn.");
+        services.KeyDown[(int)KeyCode.Control] = false;
+        root.InputRouter.SetFocus(null);
+
+        void Press(KeyCode key)
+        {
+            root.KeyDown(key);
+            root.KeyUp(key);
+        }
+    }
+
     private class TestKeyboard : ITextInputHandler, IClipboardHandler
     {
         public TextInputState State { get; private set; }

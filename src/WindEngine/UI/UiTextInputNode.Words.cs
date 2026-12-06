@@ -31,4 +31,34 @@ public partial class UiTextInputNode
         end = Math.Clamp(end, 1, boundaries.Length - 1);
         SetSelection(new TextCaret(boundaries[end - 1]), new TextCaret(boundaries[end], TextAffinity.Upstream));
     }
+
+    private int FindWordStart(int direction)
+    {
+        var boundaries = GetWordBoundaries();
+        int index = Array.BinarySearch(boundaries, CursorIndex);
+        if (index >= 0) index += direction;
+        else index = direction < 0 ? ~index - 1 : ~index;
+        int last = boundaries.Length - 1;
+        while (index > 0 && index < last && char.IsWhiteSpace(Text[boundaries[index]])) index += direction;
+        return boundaries[Math.Clamp(index, 0, last)];
+    }
+
+    private void MoveWord(int direction)
+    {
+        bool extend = IsShiftDown();
+        TextCaret next;
+        if (!extend && HasSelection)
+        {
+            bool anchorFirst = anchor.Offset < caret.Offset;
+            bool useAnchor = direction < 0 ? anchorFirst : !anchorFirst;
+            next = useAnchor ? anchor : caret;
+        }
+        else
+        {
+            int offset = FindWordStart(direction);
+            if (offset == CursorIndex) return;
+            next = new(offset, offset == Text.Length ? TextAffinity.Upstream : TextAffinity.Downstream);
+        }
+        SetSelection(extend ? anchor : next, next);
+    }
 }

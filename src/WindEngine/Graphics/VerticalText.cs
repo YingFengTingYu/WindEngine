@@ -255,12 +255,14 @@ internal sealed partial class StbFontRun
         var positions = new List<StbGlyphPosition>();
         float width = ShapeLine(cluster, 0, 0, positions, [], true);
         if (positions.Count == 0) return new(0, false, [], 0, 0);
-        var metric = data.GetMetrics(positions[0].GlyphIndex);
-        if (orientation == 2 && metric.GlyphId == metric.Face.FindGlyph(scalar))
+        var first = positions[0];
+        var metric = data.GetMetrics(first.GlyphIndex);
+        int baseGlyph = first.BaseGlyphId >= 0 ? first.BaseGlyphId : metric.GlyphId;
+        if (orientation == 2 && baseGlyph == metric.Face.FindGlyph(scalar))
             return SidewaysUnit(cluster, reduction);
         float scale = metric.Scale / StbFontData.Resolution;
-        return new(Math.Max(0, metric.Face.Tables.Advance(metric.GlyphId, true) * scale - reduction * cluster.Length), false, positions.ToArray(),
-            width / 2, metric.Face.VerticalOrigin(metric.GlyphId) * scale);
+        return new(Math.Max(0, metric.Face.Tables.Advance(baseGlyph, true) * scale - reduction * cluster.Length), false, positions.ToArray(),
+            width / 2, metric.Face.VerticalOrigin(baseGlyph) * scale);
     }
 
     private VerticalUnit SidewaysUnit(string text, float reduction)

@@ -28,6 +28,13 @@ internal static class OpenTypeFixtureTests
             bool colored = pixels.Any(p => (p & 255) != (p >> 8 & 255) || (p & 255) != (p >> 16 & 255));
             if (pixels.Length == 0 || colored != expectedColor) throw new Exception($"Wrong presentation for {text}.");
         }
+        var vertical = font.LayoutVerticalText("一一", maxHeight: 80);
+        var selected = vertical.Selection(1, 2).Single();
+        var bracket = font.LayoutVerticalText("〈");
+        if (vertical.Layers[0].Columns != 1 || vertical.Height != 80 || vertical.Layers[0].Glyphs[0].Y != 45 ||
+            selected.Y != 40 || selected.Height != 40 || vertical.GetCaretPosition(new(1)).Y != 40 ||
+            vertical.HitTestCaret(2, 79).Offset != 2 || bracket.Height != 20 || !bracket.Layers[0].Glyphs[0].Clockwise)
+            throw new Exception($"COLR vertical advance, origin or orientation used the paint layer: height {vertical.Height}, bracket {bracket.Height}.");
         g.PrepareForReuse();
     }
 

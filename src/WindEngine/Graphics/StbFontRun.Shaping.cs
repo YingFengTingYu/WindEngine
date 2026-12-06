@@ -318,7 +318,8 @@ internal sealed partial class StbFontRun
                 bool color = !hasTextSelector || !line.AsSpan(glyph.Start - offset, glyph.End - glyph.Start).Contains('\ufe0e');
                 if (color && !tables["COLR"].Empty && ColorGlyphPaint.Root(tables["COLR"], glyph.Id).Empty)
                     foreach (var layer in tables.ColorLayers(glyph.Id))
-                        output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels, color: false), gx, gy, layer.Color, Source: glyph.Start, SourceEnd: glyph.End));
+                        output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels, color: false), gx, gy, layer.Color,
+                            Source: glyph.Start, SourceEnd: glyph.End, BaseGlyphId: glyph.Id));
                 if (before == output.Count)
                 {
                     int metricIndex = data.GetMetricIndex(face, glyph.Id, pixels, color);

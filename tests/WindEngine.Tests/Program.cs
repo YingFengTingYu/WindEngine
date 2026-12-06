@@ -28,6 +28,7 @@ Run("Language-specific forms honor BCP 47 regions, extensions and registered alt
 Run("Hangul syllables select leading, vowel and trailing jamo forms", OpenTypeFixtureTests.HangulSyllables);
 Run("Adlam and Phags-pa joining match independent glyphs and positions", OpenTypeFixtureTests.JoiningScripts);
 Run("Mongolian variation selectors and joining match upstream glyphs and positions", OpenTypeFixtureTests.MongolianForms);
+Run("Syriac Alaph selects its medial and final forms across marks and joiners", OpenTypeFixtureTests.SyriacForms);
 Run("Imported sbix PNG and JPEG strikes retain color, geometry and outline fallback", OpenTypeFixtureTests.BitmapStrikes);
 Run("TIFF sbix strikes match independent PNG pixels across compressions, samples and orientations", OpenTypeFixtureTests.TiffStrikes);
 Run("Imported SVG glyphs honor baselines, document ranges and foreground colors", OpenTypeFixtureTests.SvgGlyphs);

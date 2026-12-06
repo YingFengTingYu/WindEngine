@@ -182,6 +182,8 @@ internal static class OpenTypeFixtureTests
 
     public static void MongolianForms() => CheckJoining("HarfBuzz-Mongolian.zip", 23);
 
+    public static void SyriacForms() => CheckJoining("SyriacForms.zip", 21);
+
     private static void CheckJoining(string fixture, int expectedCount)
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

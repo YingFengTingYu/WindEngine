@@ -414,7 +414,8 @@ internal sealed partial class StbFontRun
             // feature must still produce input for the subsequent optional substitutions.
             bool scheduled = tag is "rvrn" or "locl" or "ccmp" || CommonFeatures.Contains(tag) || script switch
             {
-                _ when UsesJoiningForms(script) => tag is "isol" or "init" or "medi" or "fina",
+                _ when UsesJoiningForms(script) => tag is "isol" or "init" or "medi" or "fina" ||
+                    script == "syrc" && tag is "fin2" or "fin3" or "med2",
                 "hang" => tag is "ljmo" or "vjmo" or "tjmo",
                 "dev2" or "bng2" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "mym2" => MyanmarFeatures.Contains(tag) || IndicForms.Contains(tag),
@@ -446,6 +447,14 @@ internal sealed partial class StbFontRun
                     (UnicodeTextData.Joining(glyphs[previous].Scalar) is JoiningType.D or JoiningType.L or JoiningType.C);
                 glyphs[i].ShapingForm = connects ? "fina" : "isol";
                 if (connects) glyphs[previous].ShapingForm = glyphs[previous].ShapingForm == "fina" ? "medi" : "init";
+                else if (script == "syrc" && previous >= 0 && joining is JoiningType.R or JoiningType.D or JoiningType.C)
+                {
+                    var prior = glyphs[previous];
+                    if (glyphs[i].Scalar == 0x0710)
+                        glyphs[i].ShapingForm = prior.Scalar is 0x0715 or 0x0716 or 0x072a or 0x072f ? "fin3" : "fin2";
+                    if (prior.Scalar == 0x0710)
+                        prior.ShapingForm = prior.ShapingForm == "fina" ? "med2" : "isol";
+                }
                 previous = i;
             }
             if (script == "mong")
@@ -453,7 +462,11 @@ internal sealed partial class StbFontRun
                     if (IsMongolianSelector(glyphs[i].Scalar)) glyphs[i].ShapingForm = glyphs[i - 1].ShapingForm;
             if (script is "arab" or "syrc" or "mong")
             {
-                gsub.Apply("isol"); gsub.Apply("fina"); gsub.Apply("medi"); gsub.Apply("init");
+                gsub.Apply("isol"); gsub.Apply("fina");
+                if (script == "syrc") { gsub.Apply("fin2"); gsub.Apply("fin3"); }
+                gsub.Apply("medi");
+                if (script == "syrc") gsub.Apply("med2");
+                gsub.Apply("init");
             }
             else gsub.ApplyJoiningStage();
         }
@@ -470,7 +483,7 @@ internal sealed partial class StbFontRun
             }
             foreach (string feature in IndicForms) gsub.Apply(feature);
         }
-        if (script == "mong") gsub.ApplyJoiningLigatures();
+        if (script is "mong" or "syrc") gsub.ApplyJoiningLigatures();
         else
         {
             foreach (string feature in CommonFeatures)

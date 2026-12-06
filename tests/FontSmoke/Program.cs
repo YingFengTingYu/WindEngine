@@ -26,6 +26,7 @@ try
     OpenTypeFixtureTests.HangulSyllables();
     OpenTypeFixtureTests.JoiningScripts();
     OpenTypeFixtureTests.MongolianForms();
+    OpenTypeFixtureTests.SyriacForms();
     OpenTypeFixtureTests.BitmapStrikes();
     OpenTypeFixtureTests.TiffStrikes();
     OpenTypeFixtureTests.SvgGlyphs();

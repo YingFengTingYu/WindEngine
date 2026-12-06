@@ -174,7 +174,7 @@ internal sealed partial class OpenTypeShaper
         {
             int consumed = 1;
             if ((include == null || include(glyphs[j])) &&
-                (name is not ("isol" or "init" or "medi" or "fina" or "ljmo" or "vjmo" or "tjmo") || glyphs[j].ShapingForm == name))
+                (name is not ("isol" or "init" or "medi" or "fina" or "fin2" or "fin3" or "med2" or "ljmo" or "vjmo" or "tjmo") || glyphs[j].ShapingForm == name))
                 ApplyAt(lookup, j, 0, out consumed);
             j += reverse ? -1 : Math.Max(1, consumed);
         }

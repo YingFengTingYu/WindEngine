@@ -118,6 +118,7 @@ Run("Searchable virtual combo preserves original indices and IME selection", UiE
 Run("Numeric draft validation, localized steps and bounds", UiEditingTests.NumericInput);
 Run("Exclusive radio options and directional navigation", UiEditingTests.RadioGroup);
 Run("Multiline editing, soft wraps, native composition and undo", UiEditingTests.Multiline);
+Run("Multiline editor hits the clamped hard-break marker it paints", UiEditingTests.HitClampedBreakMarker);
 Run("Multiline placeholders paint wrapped rows while preserving the empty caret", UiEditingTests.WrapMultilinePlaceholder);
 Run("Vertical navigation takes its preferred column from the reflowed layout", UiEditingTests.NavigateAfterReflow);
 Run("Home and End visit the displayed line edges and preserve the shift anchor", UiEditingTests.NavigateLineEdges);

@@ -541,6 +541,52 @@ internal static class UiEditingTests
         finally { g.PrepareForReuse(); }
     }
 
+    internal static void HitClampedBreakMarker()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var image = (MemoryImage)driver.CreateImage(120, 70);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        const string firstLine = "Aאב";
+        var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Multiline = true, Padding = UiThickness.Zero,
+            Text = firstLine + "\nZ", FillColor = Color.Black, FocusColor = new(255, 0, 0), TextColor = Color.Transparent,
+            CursorColor = Color.Transparent };
+        var root = new UiRoot(field);
+        int width = (int)MathF.Ceiling(font.LayoutText(firstLine).Width);
+        root.UpdateViewport(width, image.Height);
+        root.InputRouter.SetFocus(field);
+        var graphics = image.GetGraphics(app.Render);
+        try
+        {
+            int x = width - 3, y = 4;
+            var textHit = font.LayoutText(field.Text, width).HitTestCaret(x, y);
+            Check(textHit.Offset != firstLine.Length, "The visible marker is clamped on top of a different bidi edge.");
+            field.SetSelection(firstLine.Length, firstLine.Length + 1);
+            graphics.Clear(Color.Black);
+            field.DrawTree(graphics);
+            int pixel = image.Bits[y * image.Width + x];
+            Check((pixel >> 16 & 255) > 0, "The clamped break marker paints the pointer's pixel.");
+
+            root.MouseDown(x, y, 0, 1);
+            root.MouseUp(x, y, 0, 1);
+            Check(field.Caret == new TextCaret(firstLine.Length, TextAffinity.Upstream) &&
+                keyboard.State.SelectionAnchor == firstLine.Length && keyboard.State.SelectionCaret == firstLine.Length,
+                "Clicking the marked pixel collapses the selection before the original newline.");
+
+            root.MouseDown(x, y, 0, 1);
+            root.MouseUp(x, y, 0, 1);
+            Check(field.Caret == textHit, "With the marker gone, the same pixel hits the ordinary text edge.");
+        }
+        finally
+        {
+            root.InputRouter.SetFocus(null);
+            graphics.PrepareForReuse();
+        }
+    }
+
     internal static void WrapMultilinePlaceholder()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

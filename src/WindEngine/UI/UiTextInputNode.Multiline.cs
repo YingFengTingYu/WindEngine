@@ -208,8 +208,18 @@ public partial class UiTextInputNode
     {
         var layout = GetMultilineLayout();
         GetMultilineCaret(layout);
-        float y = point.Y - Padding.Top + scrollY;
-        return SourceCaret(layout.HitTestCaret(point.X - Padding.Left + RowOffset(layout.GetLineAtY(y)), y));
+        var inner = InnerRect;
+        int row = layout.GetLineAtY(point.Y - inner.Y + scrollY);
+        var line = layout.Lines[row];
+        float left = inner.X - RowOffset(row);
+        if (IsFocused && HasSelection && !IsComposing && inner.Contains(point) && line.HitMap.LineBreak is { } marker &&
+            BreakMarkerBand(inner, left, inner.Y + line.Top - scrollY, LineHeight, marker).Contains(point) &&
+            MultilineSelectionSpans(line, Math.Min(selectionStart, CursorIndex), Math.Max(selectionStart, CursorIndex))
+                .Any(span => IsBreakMarker(span, marker)))
+            return SourceCaret(new(line.Start + marker.Start, TextAffinity.Upstream));
+
+        var hit = line.HitMap.HitTestCaret(point.X - left);
+        return SourceCaret(hit with { Offset = line.Start + hit.Offset });
     }
 
     private UiRect GetMultilineCaretRect(TextLayout layout)
@@ -257,6 +267,24 @@ public partial class UiTextInputNode
         return base.OnKeyUp(router, key);
     }
 
+    private IEnumerable<TextInterval> MultilineSelectionSpans(TextLayoutLine line, int from, int to)
+    {
+        if (to <= from) return [];
+        from = DisplayOffset(from, forward: false) - line.Start;
+        to = DisplayOffset(to) - line.Start;
+        if (from >= (line.HitMap.LineBreak?.End ?? line.Length) || to <= 0) return [];
+        return line.HitMap.Selection(from, to);
+    }
+
+    private static bool IsBreakMarker(TextInterval span, TextCell marker) => span.Left == marker.Left && span.Right == marker.Right;
+
+    private static UiRect BreakMarkerBand(UiRect inner, float left, float top, float height, TextCell marker)
+    {
+        float width = Math.Min(marker.Right - marker.Left, inner.Width);
+        float offset = Math.Clamp(left - inner.X + marker.Left, 0, inner.Width - width);
+        return new(inner.X + offset, top, width, height);
+    }
+
     private void DrawMultiline(Graphics graphics)
     {
         var layout = GetMultilineLayout();
@@ -297,20 +325,12 @@ public partial class UiTextInputNode
 
                 void Mark(int from, int to, float top, float height, Color color)
                 {
-                    if (to <= from) return;
-                    from = DisplayOffset(from, forward: false);
-                    to = DisplayOffset(to);
-                    if (from >= line.Start + (line.HitMap.LineBreak?.End ?? line.Length) || to <= line.Start) return;
-                    foreach (var span in line.HitMap.Selection(from - line.Start, to - line.Start))
+                    foreach (var span in MultilineSelectionSpans(line, from, to))
                     {
-                        float x = left + span.Left;
-                        float w = span.Right - span.Left;
-                        if (line.HitMap.LineBreak is { } br && span.Left == br.Left && span.Right == br.Right)
-                        {
-                            w = Math.Min(w, inner.Width);
-                            x = Math.Clamp(x, inner.X, inner.Right - w);
-                        }
-                        UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(x, top, w, height)), color);
+                        var band = line.HitMap.LineBreak is { } marker && IsBreakMarker(span, marker)
+                            ? BreakMarkerBand(inner, left, top, height, marker)
+                            : new UiRect(left + span.Left, top, span.Right - span.Left, height);
+                        UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(band), color);
                     }
                 }
             }

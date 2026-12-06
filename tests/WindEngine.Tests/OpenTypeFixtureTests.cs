@@ -113,6 +113,40 @@ internal static class OpenTypeFixtureTests
         }
     }
 
+    public static void CompositeTransforms()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        var asset = FontFixture.Mount(app.Resources, "composite-transform", "CompositeTransformFixture.ttf");
+        using var font = app.Fonts.Create(asset, 100);
+        using var screen = (MemoryImage)driver.CreateImage(160, 140);
+        var canvas = screen.GetGraphics(app.Render);
+        canvas.SetColor(Color.White);
+        try
+        {
+            foreach (char letter in "ABCDEF")
+            {
+                string composite = letter.ToString(), flat = char.ToLowerInvariant(letter).ToString();
+                int[] expected = Draw(flat), actual = Draw(composite);
+                if (!expected.Any(pixel => pixel != 0) || !expected.SequenceEqual(actual) ||
+                    font.GetRenderBounds(composite) != font.GetRenderBounds(flat))
+                    throw new Exception($"Transformed composite {letter} painted {actual.Count(p => p != 0)} pixels. " +
+                        $"The independently expanded outline painted {expected.Count(p => p != 0)}.");
+            }
+        }
+        finally { canvas.PrepareForReuse(); }
+
+        int[] Draw(string value)
+        {
+            var layout = font.LayoutText(value);
+            if (layout.Width != 75 || layout.Selection(0, 1).Single().Width != 75 || layout.HitTestCaret(60, 0).Offset != 1)
+                throw new Exception($"Composite outline metrics and editing stops differ for {value}.");
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(layout, 16, 10);
+            return screen.Bits.ToArray();
+        }
+    }
+
     public static void PhantomPointAttachments()
     {
         using var archive = new ZipArchive(FontFixture.Open("PhantomAttachments.zip"));

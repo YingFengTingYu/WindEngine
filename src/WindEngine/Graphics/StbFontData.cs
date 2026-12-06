@@ -386,7 +386,7 @@ namespace WindEngine
                 fixed (byte* target = pixels)
                 {
                     byte* start = target + padding * width + padding;
-                    if (trueTypeOutlines?.AttachedShape(glyph.GlyphId) is { } shape)
+                    if (trueTypeOutlines?.CompositeShape(glyph.GlyphId) is { } shape)
                     {
                         var bitmap = new stbtt__bitmap { pixels = start, w = glyph.Width, h = glyph.Height, stride = width };
                         fixed (stbtt_vertex* vertices = shape)

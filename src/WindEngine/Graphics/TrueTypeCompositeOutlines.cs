@@ -2,14 +2,14 @@ using static StbTrueTypeSharp.StbTrueType;
 
 namespace WindEngine;
 
-// Resolve point-attached composites before passing their contours to the existing rasterizer.
+// Resolve positioned and transformed TrueType components before rasterizing their contours.
 internal sealed class TrueTypeCompositeOutlines(FontTable glyf, FontTable loca, bool wide, int glyphCount,
     Func<int, FontTable, TrueTypePhantomPoints> readPhantoms)
 {
     private const int MaxDepth = 32;
     internal sealed record Outline(Vector2[] Points, byte[] Flags, int[] Contours, TrueTypePhantomPoints Phantoms);
 
-    private Dictionary<int, bool> attachments;
+    private Dictionary<int, bool> needsResolution;
 
     private FontTable Glyph(int id)
     {
@@ -21,9 +21,9 @@ internal sealed class TrueTypeCompositeOutlines(FontTable glyf, FontTable loca, 
         return new(glyf.Bytes.Slice(start, end - start));
     }
 
-    internal stbtt_vertex[] AttachedShape(int glyph)
+    internal stbtt_vertex[] CompositeShape(int glyph)
     {
-        if (!HasAttachments(glyph, 0)) return null;
+        if (!NeedsResolution(glyph, 0)) return null;
         var outline = Resolve(glyph, []);
         var vertices = new List<stbtt_vertex>(outline.Points.Length + 2 * outline.Contours.Length);
         int first = 0;
@@ -35,21 +35,21 @@ internal sealed class TrueTypeCompositeOutlines(FontTable glyf, FontTable loca, 
         return vertices.ToArray();
     }
 
-    private bool HasAttachments(int glyph, int depth)
+    private bool NeedsResolution(int glyph, int depth)
     {
         if (depth > MaxDepth) throw new InvalidDataException("Composite glyph nesting too deep.");
         var source = Glyph(glyph);
         if (source.Empty || source.I16(0) >= 0) return false;
-        if ((attachments ??= []).TryGetValue(glyph, out bool found)) return found;
+        if ((needsResolution ??= []).TryGetValue(glyph, out bool found)) return found;
         int cursor = 10;
         TrueTypeComponent component;
         do
         {
             component = TrueTypeComponent.Read(source, ref cursor);
-            if (!component.UsesOffsets || HasAttachments(component.Glyph, depth + 1))
-                return attachments[glyph] = true;
+            if (!component.UsesOffsets || !component.Transform.IsEmpty || NeedsResolution(component.Glyph, depth + 1))
+                return needsResolution[glyph] = true;
         } while (component.HasMore);
-        return attachments[glyph] = false;
+        return needsResolution[glyph] = false;
     }
 
     internal Outline Resolve(int glyph, Dictionary<int, Outline> cache, int depth = 0)

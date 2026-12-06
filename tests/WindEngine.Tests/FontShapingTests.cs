@@ -88,8 +88,7 @@ internal static class FontShapingTests
         const string ligature = "\u4e09\u56db", expectedLigature = "\u516d";
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        app.Resources.Mount(new UprightFontFixture());
-        using var font = app.Fonts.Create(app.Resources.Get<FontAsset>(UprightFontFixture.Id), 40);
+        using var font = app.Fonts.Create(FontFixture.Mount(app.Resources, "upright-context", "UprightContextFixture.ttf"), 40);
         using var surface = (MemoryImage)driver.CreateImage(160, 100);
         var g = surface.GetGraphics(app.Render);
         g.SetColor(Color.White);
@@ -149,22 +148,6 @@ internal static class FontShapingTests
             g.DrawText(layout, 8, 8);
             return surface.Bits.ToArray();
         }
-    }
-
-    private sealed class UprightFontFixture : IResourcePackage
-    {
-        internal static readonly ResourceId Id = new("upright-context", "Upright");
-        public string Name => Id.Package;
-        public IReadOnlyList<ResourceDescriptor> Descriptors { get; } =
-            [new(Id, "wind.font", 1, "fonts", "UprightContextFixture.ttf")];
-        public ResourcePayload Acquire(ResourceDescriptor descriptor)
-        {
-            using var source = FontFixture.Open(descriptor.Path);
-            using var bytes = new MemoryStream();
-            source.CopyTo(bytes);
-            return new(bytes.ToArray());
-        }
-        public void Dispose() { }
     }
 
     private static void VerticalFallbacks(TrueTypeFont reference, string tail)

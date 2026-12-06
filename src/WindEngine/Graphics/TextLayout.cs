@@ -19,6 +19,8 @@ public sealed record TextLayoutLine(int Start, int Length, string Text, float Wi
 
 public sealed record TextLayout(IReadOnlyList<TextLayoutLine> Lines, float Width, float Height)
 {
+    internal float LineHeight => Lines.Count == 0 ? 0 : Height - Lines[^1].Top;
+
     /// <summary>Hit-test a point relative to the top-left layout origin and return an original UTF-16 offset.</summary>
     public TextCaret HitTestCaret(float x, float y)
     {
@@ -49,7 +51,7 @@ public sealed record TextLayout(IReadOnlyList<TextLayoutLine> Lines, float Width
     {
         foreach (var line in Lines)
             foreach (var interval in line.HitMap.Selection(start - line.Start, end - line.Start))
-                yield return new(interval.Left, line.Top, interval.Right - interval.Left, Height - Lines[^1].Top);
+                yield return new(interval.Left, line.Top, interval.Right - interval.Left, LineHeight);
     }
 }
 

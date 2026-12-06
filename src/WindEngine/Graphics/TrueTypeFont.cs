@@ -19,7 +19,7 @@ namespace WindEngine
         private readonly int layoutLayer;
         private readonly bool legacy;
         private readonly int legacyStroke;
-        private readonly Dictionary<(string, int, float, float, int, int), CachedStringInfo> wrapped = new();
+        private readonly Dictionary<(string, int, float, float, int, int, int, int), CachedStringInfo> wrapped = new();
         private bool disposed;
         public float ScaleX = 1f;
         public float ScaleY = 1f;
@@ -702,14 +702,15 @@ namespace WindEngine
 
         public CachedStringInfo GetWordWrappedSubStrings(string text, Rect rectangle)
         {
-            var key = (text, rectangle.Width, ScaleX, ScaleY, LineSpacingOffset, CharacterOffsetMagic);
+            EnsureActive();
+            var key = (text, rectangle.Width, ScaleX, ScaleY, LineSpacingOffset, CharacterOffsetMagic, Ascent, Height);
             if (this.wrapped.TryGetValue(key, out CachedStringInfo cached))
             {
                 return cached;
             }
 
             var layout = LayoutText(text, rectangle.Width);
-            cached = new CachedStringInfo(layout.Lines.Select(line => line.Text).ToArray(), MeasureString, 1);
+            cached = new CachedStringInfo(layout);
             if (this.wrapped.Count >= 256)
             {
                 this.wrapped.Clear();

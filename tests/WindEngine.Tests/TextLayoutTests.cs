@@ -112,6 +112,11 @@ internal static class TextLayoutTests
             && clippedRtl.Fragments[0].Text.Contains('…') && clippedRtl.Fragments[^1].Text == "123"
             && clippedRtl.Width <= continuationWidth, "The ellipsis on a wrapped RTL continuation belongs on the visual left.");
         using var scaled = app.Fonts.Create(24);
+        var rtlTabs = scaled.GetWordWrappedSubStrings("אב 12\tA ב 234\tAB", new Rect(0, 0, 49, 100));
+        int tabRow = Array.IndexOf(rtlTabs.Strings, "12\tA");
+        Check(tabRow >= 0 && rtlTabs.StringDimensions[tabRow].X == rtlTabs.Layout.Lines[tabRow].Width
+            && rtlTabs.StringDimensions[tabRow].X <= 49 && scaled.StringWidth(rtlTabs.Strings[tabRow]) > 49,
+            "Cached continuation dimensions must keep the paragraph's directional tab stops.");
         scaled.ScaleY = 2;
         var twoLines = scaled.LayoutText("甲\n乙");
         Check(Math.Abs(twoLines.Height - scaled.StringHeight("甲\n乙")) < 1f

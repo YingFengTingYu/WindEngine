@@ -2,10 +2,9 @@ namespace WindEngine;
 
 internal sealed partial class FontVariations
 {
-    private readonly Dictionary<int, List<TrueTypeComponent>> compounds = [];
-    private readonly Dictionary<int, Vector2[]> outlines = [];
+    private bool hasPointAttachments;
 
-    private void WriteGlyph(int id, FontTable source, Stream output, ref (int Advance, int Bearing) h, ref (int Advance, int Bearing) v)
+    private TrueTypePhantomPoints WriteGlyph(int id, FontTable source, Stream output, ref (int Advance, int Bearing) h, ref (int Advance, int Bearing) v)
     {
         int n = source.Empty ? 0 : source.I16(0), cursor = 10;
         int[] contours = n > 0 ? new int[n] : [];
@@ -18,6 +17,7 @@ internal sealed partial class FontVariations
             do
             {
                 part = TrueTypeComponent.Read(source, ref cursor);
+                hasPointAttachments |= !part.UsesOffsets;
                 parts.Add(part);
             } while (part.HasMore);
             count = parts.Count;
@@ -29,10 +29,8 @@ internal sealed partial class FontVariations
             ReadSimplePoints(source, cursor, pointFlags, points);
         }
         int oldMinX = source.Empty ? 0 : source.I16(2), oldMaxY = source.Empty ? 0 : source.I16(8);
-        points[count].X = oldMinX - h.Bearing;
-        points[count + 1].X = points[count].X + h.Advance;
-        points[count + 2].Y = oldMaxY + v.Bearing;
-        points[count + 3].Y = points[count + 2].Y - v.Advance;
+        var phantoms = TrueTypePhantomPoints.Read(tables, id, source);
+        for (int i = 0; i < 4; i++) points[count + i] = phantoms[i];
         var delta = Deltas(id, points, contours);
         int minX = oldMinX, maxY = oldMaxY;
         if (n > 0)
@@ -40,7 +38,6 @@ internal sealed partial class FontVariations
             var outline = points[..count];
             for (int i = 0; i < count; i++)
                 outline[i] = new(Round(points[i].X + delta[i].X), Round(points[i].Y + delta[i].Y));
-            outlines.Add(id, outline);
             minX = (int)outline.Min(p => p.X);
             maxY = (int)outline.Max(p => p.Y);
             Word(output, n); Word(output, minX); Word(output, (int)outline.Min(p => p.Y));
@@ -67,11 +64,10 @@ internal sealed partial class FontVariations
                 var part = parts[i];
                 int flags = (part.Flags | 1) & ~256; // canonical word arguments, strip bytecode
                 if (part.UsesOffsets)
-                    parts[i] = part = part with { X = part.X + Round(delta[i].X), Y = part.Y + Round(delta[i].Y) };
+                    part = part with { X = part.X + Round(delta[i].X), Y = part.Y + Round(delta[i].Y) };
                 Word(output, flags); Word(output, part.Glyph); Word(output, part.X); Word(output, part.Y);
                 output.Write(part.Transform.Span);
             }
-            compounds.Add(id, parts);
         }
         var hvar = tables["HVAR"];
         h = (h.Advance + Round(MetricDelta(hvar, 8, id) ?? delta[count + 1].X - delta[count].X),
@@ -79,6 +75,10 @@ internal sealed partial class FontVariations
         var vvar = tables["VVAR"];
         v = (v.Advance + Round(MetricDelta(vvar, 8, id) ?? delta[count + 2].Y - delta[count + 3].Y),
             v.Bearing + Round(MetricDelta(vvar, 12, id) ?? oldMaxY - maxY + delta[count + 2].Y));
+
+        // Keep outline anchors at their interpolated positions independently of HVAR/VVAR layout metrics.
+        return new(phantoms.Left + delta[count].X, phantoms.Right + delta[count + 1].X,
+            phantoms.Top + delta[count + 2].Y, phantoms.Bottom + delta[count + 3].Y);
     }
 
     internal static void ReadSimplePoints(FontTable source, int cursor, byte[] pointFlags, Vector2[] points)
@@ -116,37 +116,20 @@ internal sealed partial class FontVariations
         }
     }
 
-    private Vector2[] CompoundPoints(int id, int depth)
-    {
-        if (outlines.TryGetValue(id, out var cached)) return cached;
-        if (!compounds.TryGetValue(id, out var parts)) return [];
-        if (depth > 32) throw new InvalidDataException("Composite glyph nesting too deep.");
-        var points = new List<Vector2>();
-        foreach (var part in parts)
-        {
-            if ((uint)part.Glyph >= (uint)tables["maxp"].U16(4))
-                throw new InvalidDataException("Invalid TrueType component glyph ID.");
-            var child = CompoundPoints(part.Glyph, depth + 1);
-            var transform = part.Matrix();
-            var offset = part.Translation(points, child, transform);
-            if (points.Count + child.Length > ushort.MaxValue) throw new InvalidDataException("Composite glyph point limit exceeded.");
-            foreach (var point in child) points.Add(TrueTypeComponent.Apply(transform, point) + offset);
-        }
-        return outlines[id] = points.ToArray();
-    }
-
-    private void UpdateBounds(byte[] glyf, byte[] loca, byte[] head, byte[] hmtx, byte[] vmtx)
+    private void UpdateBounds(byte[] glyf, byte[] loca, byte[] head, byte[] hmtx, byte[] vmtx, TrueTypePhantomPoints[] phantoms)
     {
         int xmin = short.MaxValue, ymin = short.MaxValue, xmax = short.MinValue, ymax = short.MinValue;
         var offsets = new FontTable(loca);
+        var outlines = new TrueTypeCompositeOutlines(new(glyf), offsets, true, phantoms.Length, (id, _) => phantoms[id]);
+        var cache = new Dictionary<int, TrueTypeCompositeOutlines.Outline>();
         for (int i = 0; i + 1 < loca.Length / 4; i++)
         {
             int at = offsets.U32(i * 4);
             if (at == offsets.U32(i * 4 + 4)) continue;
             var glyph = new FontTable(glyf.AsMemory(at));
-            if (compounds.ContainsKey(i))
+            if (glyph.I16(0) < 0)
             {
-                var points = CompoundPoints(i, 0);
+                var points = outlines.Resolve(i, cache).Points;
                 if (points.Length > 0)
                 {
                     int min = (int)MathF.Floor(points.Min(p => p.X)), max = (int)MathF.Ceiling(points.Max(p => p.Y));

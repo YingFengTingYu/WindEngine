@@ -113,6 +113,65 @@ internal static class OpenTypeFixtureTests
         }
     }
 
+    public static void PhantomPointAttachments()
+    {
+        using var archive = new ZipArchive(FontFixture.Open("PhantomAttachments.zip"));
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        foreach (var (name, weight, flat, characters) in new[]
+        {
+            ("Static", 0, "FlatDefault", "ABCDEF"), ("Variable", 400, "FlatDefault", "ABCDEF"),
+            ("Variable", 900, "FlatHeavy", "ABCDEF"), ("VariableGvar", 900, "FlatHeavy", "ABC")
+        })
+        {
+            var actual = Open(name, weight);
+            var expected = Open(flat);
+            foreach (char character in characters)
+            {
+                int actualId = actual.FindGlyph(character), expectedId = expected.FindGlyph(character);
+                var glyph = actual.GetMetrics(actualId, 1000);
+                var reference = expected.GetMetrics(expectedId, 1000);
+                if ((glyph.X, glyph.Y, glyph.Width, glyph.Height) != (reference.X, reference.Y, reference.Width, reference.Height))
+                    throw new Exception($"Phantom-point bounds differed for {name} {weight} {character}.");
+                var expectedMetrics = name == "VariableGvar" ? character switch
+                {
+                    'A' => (620f, 900, 455),
+                    'B' => (640f, 900, 400),
+                    _ => (620f, 925, 375)
+                } : (reference.Advance, expected.Tables.Advance(expectedId, true), expected.VerticalOrigin(expectedId));
+                if ((glyph.Advance, actual.Tables.Advance(actualId, true), actual.VerticalOrigin(actualId)) != expectedMetrics)
+                    throw new Exception($"Layout metrics differed for {name} {weight} {character}.");
+
+                byte[] pixels = new byte[glyph.Width * glyph.Height], referencePixels = new byte[pixels.Length];
+                actual.Rasterize(glyph, pixels, glyph.Width, 0);
+                expected.Rasterize(reference, referencePixels, reference.Width, 0);
+                if (!referencePixels.Any(pixel => pixel != 0) || !pixels.SequenceEqual(referencePixels))
+                    throw new Exception($"Phantom-point placement differed from the flattened outline for {name} {weight} {character}.");
+            }
+        }
+        foreach (var (name, character) in new[] { ("ForwardReference", 'B'), ("OutOfRange", 'A'), ("FirstComponent", 'A') })
+        {
+            var face = Open(name);
+            var glyph = face.GetMetrics(face.FindGlyph(character), 1000);
+            try { face.Rasterize(glyph, new byte[glyph.Width * glyph.Height], glyph.Width, 0); }
+            catch (InvalidDataException ex) when (ex.Message.Contains("Invalid TrueType composite point attachment", StringComparison.Ordinal)) { continue; }
+            throw new Exception($"Invalid phantom-point attachment {name} was accepted.");
+        }
+
+        StbFontFace Open(string name, int weight = 0)
+        {
+            using var entry = archive.GetEntry(name + ".ttf").Open();
+            using var copy = new MemoryStream();
+            entry.CopyTo(copy);
+            var bytes = copy.ToArray();
+            if (weight != 0 && FontVariations.Instantiate(new FontAsset(bytes), new Dictionary<string, float> { ["wght"] = weight },
+                out var location, out var phantoms) is { } instance)
+                return data.LoadFace(instance, location: location, phantoms: phantoms);
+            return data.LoadFace(bytes);
+        }
+    }
+
     public static void MixedPresentation()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
@@ -744,7 +803,7 @@ internal static class OpenTypeFixtureTests
         // Bounds and advances from the independent FontTools glyph set at these design coordinates.
         foreach (var (weight, width, left, advance) in new[] { (900, 100, 308, 648), (400, 200, 79, 600), (900, 200, 193, 641) })
         {
-            var bytes = FontVariations.Instantiate(font, new Dictionary<string, float> { ["wght"] = weight, ["wdth"] = width }, out _);
+            var bytes = FontVariations.Instantiate(font, new Dictionary<string, float> { ["wght"] = weight, ["wdth"] = width }, out _, out _);
             using var face = new StbFontFace(bytes);
             var glyph = face.GetMetrics(face.FindGlyph('A'), 1000);
             if (glyph.X != left || Math.Abs(glyph.Advance - advance) > .1f)
@@ -1290,7 +1349,7 @@ internal static class OpenTypeFixtureTests
         var asset = new FontAsset(copy.ToArray());
         foreach (var (weight, width, xHeight, strikePosition) in new[] { (150, 80, 528, 317), (300, 90, 532, 319) })
         {
-            var instance = FontVariations.Instantiate(asset, new Dictionary<string, float> { ["wght"] = weight, ["wdth"] = width }, out _);
+            var instance = FontVariations.Instantiate(asset, new Dictionary<string, float> { ["wght"] = weight, ["wdth"] = width }, out _, out _);
             var metrics = new OpenTypeTables(instance, 0)["OS/2"];
             if (metrics.I16(86) != xHeight || metrics.I16(28) != strikePosition)
                 throw new Exception($"Variable metrics at wght={weight}, wdth={width}: {metrics.I16(86)}, {metrics.I16(28)}.");

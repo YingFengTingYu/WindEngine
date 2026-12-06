@@ -6,6 +6,7 @@ internal readonly record struct TrueTypeComponent(int Flags, int Glyph, int X, i
 {
     internal bool UsesOffsets => (Flags & 2) != 0;
     internal bool HasMore => (Flags & 32) != 0;
+    internal bool UsesMyMetrics => (Flags & 0x200) != 0;
 
     internal static TrueTypeComponent Read(FontTable source, ref int cursor)
     {
@@ -34,16 +35,17 @@ internal readonly record struct TrueTypeComponent(int Flags, int Glyph, int X, i
             new(xx, 0, 0, t.Length == 4 ? Scale(2) : xx, 0, 0);
     }
 
-    internal Vector2 Translation(IReadOnlyList<Vector2> parent, Vector2[] child, Matrix3x2 transform)
+    internal Vector2 Translation(Vector2[] parent, int accumulated, TrueTypePhantomPoints parentPhantoms,
+        TrueTypeCompositeOutlines.Outline child, Matrix3x2 transform)
     {
         if (UsesOffsets)
         {
             Vector2 offset = new(X, Y);
             return (Flags & 0x1800) == 0x800 ? Apply(transform, offset) : offset;
         }
-        if ((uint)X >= (uint)parent.Count || (uint)Y >= (uint)child.Length)
-            throw new InvalidDataException("Invalid TrueType composite point attachment.");
-        return parent[X] - Apply(transform, child[Y]);
+        Vector2 parentPoint = X < accumulated ? parent[X] : parentPhantoms[X - parent.Length];
+        Vector2 childPoint = Y < child.Points.Length ? child.Points[Y] : child.Phantoms[Y - child.Points.Length];
+        return parentPoint - Apply(transform, childPoint);
     }
 
     internal static Vector2 Apply(Matrix3x2 transform, Vector2 p) =>

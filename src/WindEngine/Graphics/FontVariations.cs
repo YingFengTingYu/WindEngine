@@ -11,12 +11,14 @@ internal sealed partial class FontVariations
     private readonly FontTable variations;
     private static readonly string[] InstanceOnly = ["fvar", "avar", "gvar", "HVAR", "VVAR", "MVAR", "cvar", "STAT", "DSIG"];
 
-    internal static byte[] Instantiate(FontAsset asset, IReadOnlyDictionary<string, float> axes, out float[] location)
+    internal static byte[] Instantiate(FontAsset asset, IReadOnlyDictionary<string, float> axes, out float[] location,
+        out TrueTypePhantomPoints[] phantoms)
     {
         int face = StbFontFace.ValidateFont(asset.Bytes.Span, asset.FaceIndex);
         var instance = new FontVariations(new(asset.Bytes, face), axes);
         location = instance.coordinates;
-        return instance.coordinates.All(c => c == 0) ? null : instance.Build();
+        phantoms = null;
+        return instance.coordinates.All(c => c == 0) ? null : instance.Build(out phantoms);
     }
     internal static byte[] DefaultCff2(OpenTypeTables tables) => new FontVariations(tables).BuildCff2();
     private FontVariations(OpenTypeTables tables)
@@ -91,8 +93,9 @@ internal sealed partial class FontVariations
         s.Write(bytes);
     }
 
-    private byte[] Build()
+    private byte[] Build(out TrueTypePhantomPoints[] attachmentPhantoms)
     {
+        attachmentPhantoms = null;
         if (!tables["CFF2"].Empty) return BuildCff2();
         if (tables["glyf"].Empty) throw new NotSupportedException("Unknown variable outline format.");
         var replacement = new Dictionary<uint, byte[]>();
@@ -111,6 +114,7 @@ internal sealed partial class FontVariations
         byte[] offsets = new byte[(count + 1) * 4], hmtx = new byte[count * 4];
         bool vertical = !tables["vmtx"].Empty;
         byte[] vmtx = vertical ? new byte[count * 4] : null;
+        var phantoms = new TrueTypePhantomPoints[count];
         using var glyf = new MemoryStream();
         int Offset(int id) => longLoca ? loca.U32(id * 4) : 2 * loca.U16(id * 2);
         for (int id = 0; id < count; id++)
@@ -120,7 +124,7 @@ internal sealed partial class FontVariations
             var glyph = new FontTable(source.Bytes.Slice(start, size));
             var horizontal = Metric(id, false);
             var v = vertical ? Metric(id, true) : default;
-            WriteGlyph(id, glyph, glyf, ref horizontal, ref v);
+            phantoms[id] = WriteGlyph(id, glyph, glyf, ref horizontal, ref v);
             WriteMetric(hmtx, id, horizontal);
             if (vertical) WriteMetric(vmtx, id, v);
             if ((glyf.Position & 1) != 0) glyf.WriteByte(0);
@@ -136,7 +140,8 @@ internal sealed partial class FontVariations
             U16(Copy("vhea"), 34, count);
             replacement[OpenTypeTables.Tag("vmtx")] = vmtx;
         }
-        UpdateBounds(replacement[OpenTypeTables.Tag("glyf")], offsets, head, hmtx, vmtx);
+        UpdateBounds(replacement[OpenTypeTables.Tag("glyf")], offsets, head, hmtx, vmtx, phantoms);
+        if (hasPointAttachments) attachmentPhantoms = phantoms;
         return Pack(replacement, 0x10000);
     }
 
@@ -214,12 +219,7 @@ internal sealed partial class FontVariations
         for (int i = 0; i < data.Length; i += 4) sum = unchecked(sum + BinaryPrimitives.ReadUInt32BigEndian(data[i..]));
         return sum;
     }
-    private (int Advance, int Bearing) Metric(int id, bool vertical)
-    {
-        var metric = tables[vertical ? "vmtx" : "hmtx"];
-        int count = tables[vertical ? "vhea" : "hhea"].U16(34);
-        return (tables.Advance(id, vertical), metric.I16(id < count ? id * 4 + 2 : count * 4 + (id - count) * 2));
-    }
+    private (int Advance, int Bearing) Metric(int id, bool vertical) => (tables.Advance(id, vertical), tables.Bearing(id, vertical));
     private static void WriteMetric(byte[] bytes, int id, (int Advance, int Bearing) metric)
     {
         U16(bytes, id * 4, Math.Clamp(metric.Advance, 0, 65535));

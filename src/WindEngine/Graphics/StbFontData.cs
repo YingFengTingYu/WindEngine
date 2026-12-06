@@ -39,8 +39,9 @@ namespace WindEngine
         internal int ByteLength { get; }
         internal bool IsDisposed => this.disposed || this.generation != this.buffer.Generation;
 
-        public StbFontFace(ReadOnlySpan<byte> bytes, int faceIndex = 0, float[] location = null, int paletteIndex = 0)
-            : this(CopyFont(bytes, faceIndex), 0, bytes.Length, true, faceIndex, location, paletteIndex)
+        public StbFontFace(ReadOnlySpan<byte> bytes, int faceIndex = 0, float[] location = null, int paletteIndex = 0,
+            TrueTypePhantomPoints[] phantoms = null)
+            : this(CopyFont(bytes, faceIndex), 0, bytes.Length, true, faceIndex, location, paletteIndex, phantoms)
         {
         }
 
@@ -49,7 +50,8 @@ namespace WindEngine
         {
         }
 
-        private StbFontFace(NativeResidentBuffer buffer, int offset, int length, bool ownsBuffer, int faceIndex, float[] location = null, int paletteIndex = 0)
+        private StbFontFace(NativeResidentBuffer buffer, int offset, int length, bool ownsBuffer, int faceIndex, float[] location = null,
+            int paletteIndex = 0, TrueTypePhantomPoints[] phantoms = null)
         {
             this.buffer = buffer;
             this.ownsBuffer = ownsBuffer;
@@ -65,7 +67,8 @@ namespace WindEngine
                     characterMap = new(Tables["cmap"]);
                     glyphCount = Tables["maxp"].U16(4);
                     if (Tables["glyf"] is { Empty: false } glyf && Tables["loca"] is { Empty: false } loca)
-                        trueTypeOutlines = new(glyf, loca, Tables["head"].I16(50) == 1, glyphCount);
+                        trueTypeOutlines = new(glyf, loca, Tables["head"].I16(50) == 1, glyphCount,
+                            (glyph, outline) => phantoms == null ? TrueTypePhantomPoints.Read(Tables, glyph, outline) : phantoms[glyph]);
                     unitsPerEm = Tables["head"].U16(18);
                     if (unitsPerEm == 0) throw new InvalidDataException("Font units per em must be positive.");
                     if (!Tables["SVG "].Empty) Svg = new SvgGlyphTable(Tables, unitsPerEm);
@@ -214,8 +217,7 @@ namespace WindEngine
             }
             var vertical = Tables["vmtx"];
             if (vertical.Empty || info == null) return ascent;
-            int count = Tables["vhea"].U16(34);
-            int bearing = vertical.I16(glyph < count ? 4 * glyph + 2 : 4 * count + 2 * (glyph - count));
+            int bearing = Tables.Bearing(glyph, true);
             lock (buffer.SyncRoot)
             {
                 EnsureActive();
@@ -528,7 +530,7 @@ namespace WindEngine
             }
         }
 
-        public StbFontFace LoadFace(ReadOnlySpan<byte> bytes, int faceIndex = 0, float[] location = null)
+        public StbFontFace LoadFace(ReadOnlySpan<byte> bytes, int faceIndex = 0, float[] location = null, TrueTypePhantomPoints[] phantoms = null)
         {
             lock (SyncRoot)
             {
@@ -536,10 +538,11 @@ namespace WindEngine
                 Span<byte> hash = stackalloc byte[32];
                 SHA256.HashData(bytes, hash);
                 FontContentKey key = new(bytes.Length, BinaryPrimitives.ReadUInt64LittleEndian(hash), BinaryPrimitives.ReadUInt64LittleEndian(hash[8..]), BinaryPrimitives.ReadUInt64LittleEndian(hash[16..]), BinaryPrimitives.ReadUInt64LittleEndian(hash[24..]));
-                FontSourceKey sourceKey = new(key, null, faceIndex, location == null ? null : Convert.ToHexString(MemoryMarshal.AsBytes(location.AsSpan())));
+                string anchors = phantoms == null ? null : Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(phantoms.AsSpan())));
+                FontSourceKey sourceKey = new(key, null, faceIndex, location == null ? null : Convert.ToHexString(MemoryMarshal.AsBytes(location.AsSpan())), anchors);
                 if (!this.faces.TryGetValue(sourceKey, out StbFontFace face))
                 {
-                    face = new StbFontFace(bytes, faceIndex, location, paletteIndex);
+                    face = new StbFontFace(bytes, faceIndex, location, paletteIndex, phantoms);
                     this.faces.Add(sourceKey, face);
                     FontByteCount += bytes.Length;
                 }
@@ -994,7 +997,8 @@ namespace WindEngine
             }
         }
 
-        private readonly record struct FontSourceKey(FontContentKey Content, NativeResidentBuffer Owner, int FaceIndex, string Location = null);
+        private readonly record struct FontSourceKey(FontContentKey Content, NativeResidentBuffer Owner, int FaceIndex,
+            string Location = null, string Anchors = null);
         private readonly record struct FontContentKey(int Length, ulong A, ulong B, ulong C, ulong D);
     }
 

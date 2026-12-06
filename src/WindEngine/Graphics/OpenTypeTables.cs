@@ -179,4 +179,11 @@ internal sealed partial class OpenTypeTables
         int last = header.U16(34) - 1;
         return metrics.U16(4 * Math.Min(glyph, last));
     }
+
+    internal int Bearing(int glyph, bool vertical)
+    {
+        FontTable metrics = this[vertical ? "vmtx" : "hmtx"];
+        int count = this[vertical ? "vhea" : "hhea"].U16(34);
+        return metrics.I16(glyph < count ? glyph * 4 + 2 : count * 4 + (glyph - count) * 2);
+    }
 }

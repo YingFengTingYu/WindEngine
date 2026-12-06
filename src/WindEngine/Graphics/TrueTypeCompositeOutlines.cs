@@ -3,13 +3,11 @@ using static StbTrueTypeSharp.StbTrueType;
 namespace WindEngine;
 
 // Resolve point-attached composites before passing their contours to the existing rasterizer.
-internal sealed class TrueTypeCompositeOutlines(FontTable glyf, FontTable loca, bool wide, int glyphCount)
+internal sealed class TrueTypeCompositeOutlines(FontTable glyf, FontTable loca, bool wide, int glyphCount,
+    Func<int, FontTable, TrueTypePhantomPoints> readPhantoms)
 {
     private const int MaxDepth = 32;
-    private sealed record Outline(Vector2[] Points, byte[] Flags, int[] Contours)
-    {
-        internal static readonly Outline Empty = new([], [], []);
-    }
+    internal sealed record Outline(Vector2[] Points, byte[] Flags, int[] Contours, TrueTypePhantomPoints Phantoms);
 
     private Dictionary<int, bool> attachments;
 
@@ -26,7 +24,7 @@ internal sealed class TrueTypeCompositeOutlines(FontTable glyf, FontTable loca, 
     internal stbtt_vertex[] AttachedShape(int glyph)
     {
         if (!HasAttachments(glyph, 0)) return null;
-        var outline = Resolve(glyph, 0, []);
+        var outline = Resolve(glyph, []);
         var vertices = new List<stbtt_vertex>(outline.Points.Length + 2 * outline.Contours.Length);
         int first = 0;
         foreach (int last in outline.Contours)
@@ -54,35 +52,49 @@ internal sealed class TrueTypeCompositeOutlines(FontTable glyf, FontTable loca, 
         return attachments[glyph] = false;
     }
 
-    private Outline Resolve(int glyph, int depth, Dictionary<int, Outline> cache)
+    internal Outline Resolve(int glyph, Dictionary<int, Outline> cache, int depth = 0)
     {
         if (depth > MaxDepth) throw new InvalidDataException("Composite glyph nesting too deep.");
         if (cache.TryGetValue(glyph, out var known)) return known;
         var source = Glyph(glyph);
         int contourCount = source.Empty ? 0 : source.I16(0);
-        if (contourCount == 0) return Outline.Empty;
-        if (contourCount > 0) return cache[glyph] = ReadSimple(source, contourCount);
-        var points = new List<Vector2>();
-        var flags = new List<byte>();
-        var contours = new List<int>();
-        int cursor = 10;
+        var phantoms = readPhantoms(glyph, source);
+        if (contourCount == 0) return cache[glyph] = new([], [], [], phantoms);
+        if (contourCount > 0) return cache[glyph] = ReadSimple(source, contourCount, phantoms);
+        var parts = new List<(TrueTypeComponent Component, Outline Child)>();
+        int cursor = 10, pointCount = 0, totalContours = 0;
         TrueTypeComponent component;
         do
         {
             component = TrueTypeComponent.Read(source, ref cursor);
-            var child = Resolve(component.Glyph, depth + 1, cache);
-            var transform = component.Matrix();
-            var offset = component.Translation(points, child.Points, transform);
-            if (points.Count + child.Points.Length > ushort.MaxValue)
-                throw new InvalidDataException("Composite glyph point limit exceeded.");
-            foreach (int end in child.Contours) contours.Add(points.Count + end);
-            foreach (var point in child.Points) points.Add(TrueTypeComponent.Apply(transform, point) + offset);
-            flags.AddRange(child.Flags);
+            if (parts.Count == 0 && !component.UsesOffsets)
+                throw new InvalidDataException("Invalid TrueType composite point attachment.");
+            var child = Resolve(component.Glyph, cache, depth + 1);
+            pointCount += child.Points.Length;
+            if (pointCount > ushort.MaxValue) throw new InvalidDataException("Composite glyph point limit exceeded.");
+            totalContours += child.Contours.Length;
+            parts.Add((component, child));
         } while (component.HasMore);
-        return cache[glyph] = new(points.ToArray(), flags.ToArray(), contours.ToArray());
+
+        // Parent phantom indices follow the entire outline, even during assembly.
+        var points = new Vector2[pointCount];
+        var flags = new byte[pointCount];
+        var contours = new int[totalContours];
+        int pointIndex = 0, contourIndex = 0;
+        foreach (var (part, child) in parts)
+        {
+            var transform = part.Matrix();
+            var offset = part.Translation(points, pointIndex, phantoms, child, transform);
+            foreach (int end in child.Contours) contours[contourIndex++] = pointIndex + end;
+            child.Flags.CopyTo(flags, pointIndex);
+            foreach (var point in child.Points) points[pointIndex++] = TrueTypeComponent.Apply(transform, point) + offset;
+            // Later components see the selected child's metrics in its own coordinates.
+            if (part.UsesMyMetrics) phantoms = child.Phantoms;
+        }
+        return cache[glyph] = new(points, flags, contours, phantoms);
     }
 
-    private static Outline ReadSimple(FontTable source, int contourCount)
+    private static Outline ReadSimple(FontTable source, int contourCount, TrueTypePhantomPoints phantoms)
     {
         int cursor = 10 + 2 * contourCount;
         if (cursor > source.Length - 2) throw new InvalidDataException("Truncated TrueType contour endpoints.");
@@ -97,7 +109,7 @@ internal sealed class TrueTypeCompositeOutlines(FontTable glyf, FontTable loca, 
         var points = new Vector2[previous + 1];
         var flags = new byte[points.Length];
         FontVariations.ReadSimplePoints(source, cursor, flags, points);
-        return new(points, flags, endpoints);
+        return new(points, flags, endpoints, phantoms);
     }
 
     private static void AddContour(Outline outline, int first, int last, List<stbtt_vertex> vertices)

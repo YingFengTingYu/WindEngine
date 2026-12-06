@@ -721,6 +721,57 @@ internal static class UiEditingTests
         finally { root.InputRouter.SetFocus(null); }
     }
 
+    internal static void ReconcileNativeSelectionGeometry()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Multiline = true, Padding = UiThickness.Zero };
+        var root = new UiRoot(field);
+        root.InputRouter.SetFocus(field);
+        try
+        {
+            const string text = "甲乙丙丁";
+            int width = (int)MathF.Ceiling(font.LayoutText("甲乙").Width) + 1;
+            root.UpdateViewport(width, 80);
+            field.Text = text;
+            var rowEnd = new TextCaret(2, TextAffinity.Upstream);
+            field.SetSelection(rowEnd, rowEnd);
+            var rowEndRect = keyboard.State.CaretRectangle;
+            var echo = field.ApplyTextInputEdit(TextInputEdit.ReplaceRange(0, text.Length, text, 2, 2));
+            Check(field.Caret == rowEnd && field.SelectionAnchor == rowEnd && echo.CaretRectangle == rowEndRect,
+                "A native replacement echo keeps the caret on the same side of a soft wrap.");
+
+            foreach (var edit in new[] { TextInputEdit.SetSelection(0, 2), TextInputEdit.ReplaceRange(0, text.Length, text, 0, 2) })
+            {
+                field.SetSelection(rowEnd, rowEnd);
+                var updated = field.ApplyTextInputEdit(edit);
+                Check(field.Caret == rowEnd && updated.SelectionAnchor == 0 && updated.SelectionCaret == 2 &&
+                    keyboard.State.CaretRectangle == rowEndRect,
+                    "A native change to the anchor preserves the unmoved caret's visual position.");
+            }
+            Check(!field.Undo(), "A native selection update must not record a text edit.");
+
+            root.UpdateViewport(200, 80);
+            const string rows = "甲乙丙丁\n短\n甲乙丙丁";
+            field.Text = rows;
+            foreach (var (nativeCaret, expected) in new[] { (6, 10), (5, 7) })
+            {
+                field.SetCursorIndex(3);
+                root.KeyDown(KeyCode.Down);
+                Check(field.CursorIndex == 6, "Vertical movement clamps to the end of the short row.");
+                field.ApplyTextInputEdit(TextInputEdit.ReplaceRange(0, rows.Length, rows, nativeCaret, nativeCaret));
+                root.KeyDown(KeyCode.Down);
+                Check(field.CursorIndex == expected && keyboard.State.SelectionCaret == expected,
+                    $"The next row must use the correct preferred column after a native selection of {nativeCaret}.");
+            }
+        }
+        finally { root.InputRouter.SetFocus(null); }
+    }
+
     internal static void NavigateLineEdges()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

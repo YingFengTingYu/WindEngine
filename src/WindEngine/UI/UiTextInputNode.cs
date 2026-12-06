@@ -295,7 +295,9 @@ namespace WindEngine.UI
         {
             if (edit.Kind == TextInputEditKind.SetSelection)
             {
-                SetSelection(edit.SelectionAnchor, edit.SelectionCaret);
+                var (from, to) = ClampSelection(edit.SelectionAnchor, edit.SelectionCaret);
+                var (start, end) = GetNativeCarets(from, to, textChanged: false);
+                if (start != anchor || end != caret) SetSelection(start, end);
                 return GetTextInputState();
             }
 
@@ -327,7 +329,10 @@ namespace WindEngine.UI
                     return replacementStart + MapInputOffset(edit.Text, offset, replacementText.Length);
                 return TextInputState.RemapReplacementIndex(index, replacementStart, edit.Text.Length, replacementText.Length);
             }
-            (this.selectionStart, CursorIndex) = ClampSelection(MapSelection(edit.SelectionAnchor), MapSelection(edit.SelectionCaret));
+            var (anchorOffset, caretOffset) = ClampSelection(MapSelection(edit.SelectionAnchor), MapSelection(edit.SelectionCaret));
+            var (newAnchor, newCaret) = GetNativeCarets(anchorOffset, caretOffset, changed);
+            if (newAnchor != anchor || newCaret != caret) preferredX = null;
+            (anchor, caret) = (newAnchor, newCaret);
             InvalidateVisual();
             if (changed)
             {
@@ -338,6 +343,10 @@ namespace WindEngine.UI
             SyncNativeTextInputState();
             return GetTextInputState();
         }
+
+        // Native selection offsets carry no affinity. Keep the existing visual side of unmoved endpoints.
+        private (TextCaret Anchor, TextCaret Caret) GetNativeCarets(int start, int end, bool textChanged) =>
+            (textChanged || start != anchor.Offset ? new(start) : anchor, textChanged || end != caret.Offset ? new(end) : caret);
 
         internal void ApplyTextComposition(TextCompositionEventArgs composition)
         {

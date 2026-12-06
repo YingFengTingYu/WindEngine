@@ -546,7 +546,8 @@ internal sealed partial class StbFontRun
                 float gx = origins[root] + x * scale, gy = y - dy * scale;
                 // Attached marks follow their base; an RTL ligature starts at its visual left edge.
                 if (shifts != null) gx += shifts[rtl ? root.End - 1 : root.Start];
-                AppendPositionedGlyph(output, face, glyph, pixels, gx, gy, PresentationFor(glyph, line, offset, hasTextSelector), vertical: false);
+                AppendPositionedGlyph(output, face, glyph, pixels, gx, gy, PresentationFor(glyph, line, offset, hasTextSelector),
+                    vertical: false, attachmentSource: root == glyph ? -1 : root.Start);
             }
         }
         if (fallbackMarks != null)

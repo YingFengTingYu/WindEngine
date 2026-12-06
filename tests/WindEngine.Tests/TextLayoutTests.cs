@@ -405,7 +405,8 @@ internal static class TextLayoutTests
             Check(narrow.Length < kept.Length && narrow.Width <= exact - .01f, "Ellipsis must fit the fractional space available.");
         }
         var justified = font.LayoutText("中文标题标题", width + 3, alignment: TextAlignment.Justify);
-        Check(justified.Lines[0].Fragments.Count > 1 && justified.Lines[0].Width == width + 3 && justified.Lines[^1].Fragments.Count == 1, "Justify only soft lines.");
+        Check(justified.Lines.Count > 1 && justified.Lines[0].Width == width + 3 &&
+            justified.Lines[^1].Width == font.MeasureTextWidth(justified.Lines[^1].Text), "Justify only soft lines.");
         foreach (var (sentence, limit) in new[]
         {
             ("甲 אבג 中文乙丁戊己", 71f),
@@ -994,6 +995,66 @@ internal static class TextLayoutTests
         var enabled = font.LayoutText("ZabcdZ", 105).Lines[0];
         if (disabled.Text != "Z" || enabled.Text != "Zabcd" || enabled.Width != 105)
             throw new Exception($"Contextual fitting with scoped features: enabled '{enabled.Text}', disabled '{disabled.Text}'.");
+    }
+
+    public static void JustificationPreservesShapedRuns()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var source = FontFixture.Open("ContextualFitFixture.ttf");
+        using var bytes = new MemoryStream();
+        source.CopyTo(bytes);
+        var face = data.LoadFace(bytes.ToArray());
+        using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "Contextual Justification" }, data, _ => face);
+        using var image = (MemoryImage)driver.CreateImage(100, 120);
+        var graphics = image.GetGraphics(app.Render);
+        try
+        {
+            const int naturalWidth = 35, split = 15, extra = 5, x = 4;
+            // Contextual substitution and positioning both reduce an advance across the invisible break.
+            foreach (string sourceText in new[] { "ab\u200bcdZ", "uv\u200bwxZ" })
+            {
+                var natural = font.LayoutText(sourceText, naturalWidth, maxLines: 1);
+                foreach (int width in new[] { naturalWidth, naturalWidth + extra })
+                {
+                    var justified = font.LayoutText(sourceText, width, maxLines: 1, alignment: TextAlignment.Justify);
+                    var row = justified.Lines.Single();
+                    int added = width - naturalWidth;
+                    var atBreak = new TextCaret(3);
+                    if (row.Text != sourceText[..^1] || row.Width != width || justified.Width != width ||
+                        justified.GetCaretPosition(atBreak).X != split + added || justified.HitTestCaret(split + added, 0) != atBreak ||
+                        justified.Selection(0, row.Length).Max(box => box.X + box.Width) != width)
+                        throw new Exception($"The justified row at {width} retained '{row.Text}' at width {row.Width}.");
+
+                    graphics.Clear(Color.Transparent);
+                    graphics.SetColor(Color.White);
+                    graphics.DrawText(justified, x, 0);
+                    var actual = image.Bits.ToArray();
+                    graphics.Clear(Color.Transparent);
+                    graphics.ClippingRectangle = new(0, 0, x + split, image.Height);
+                    graphics.DrawText(natural, x, 0);
+                    graphics.ClippingRectangle = new(x + split + added, 0, image.Width - x - split - added, image.Height);
+                    graphics.DrawText(natural, x + added, 0);
+                    graphics.ClippingRectangle = new(0, 0, image.Width, image.Height);
+                    if (!actual.Any(pixel => pixel != 0) || !actual.SequenceEqual(image.Bits))
+                        throw new Exception("Only the glyphs after the justification gap should move on the rendered row.");
+                }
+            }
+
+            using var ligatureSource = FontFixture.Open("LigatureFitFixture.ttf");
+            using var ligatureBytes = new MemoryStream();
+            ligatureSource.CopyTo(ligatureBytes);
+            var ligatureFace = data.LoadFace(ligatureBytes.ToArray());
+            using var ligatureFont = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "Ligature Justification" }, data, _ => ligatureFace);
+            const string ligatureText = "f\u200bfix";
+            var plainLigature = ligatureFont.LayoutText(ligatureText, 45, maxLines: 1).Lines.Single();
+            var justifiedLigature = ligatureFont.LayoutText(ligatureText, 45, maxLines: 1, alignment: TextAlignment.Justify).Lines.Single();
+            if (justifiedLigature.Text != ligatureText[..^1] || justifiedLigature.Width != 40 ||
+                !plainLigature.HitMap.Cells.SequenceEqual(justifiedLigature.HitMap.Cells))
+                throw new Exception("Do not insert a justification gap inside a ligature.");
+        }
+        finally { graphics.PrepareForReuse(); }
     }
 
     public static void ContextualEllipsis()

@@ -354,20 +354,38 @@ internal static class TextLineBreaker
                 foreach (int offset in UnicodeBreaks.Starts(value))
                     if (offset > 0 && !IsBreakableSpace(value, offset) && allowed[offset]) gaps.Add(range.Start + offset);
             }
-            var (fragments, advance) = context.PrepareLine(font, lineStart, lineStart + value.Length, gaps, truncated ? -1 : range.HyphenAt);
+            // Managed glyph runs can stretch retained positions without changing the shaping context.
+            var (fragments, advance) = context.PrepareLine(font, lineStart, lineStart + value.Length,
+                font is TrueTypeFont ? null : gaps, truncated ? -1 : range.HyphenAt);
             float used = advance;
             float room = float.IsFinite(available) ? Math.Max(0, available - used) : 0;
             float shift = indent + (alignment switch { TextAlignment.Center => room / 2, TextAlignment.Right => room, _ => 0 });
             int[] gapOwners = gaps.Count > 0 && room > 0 ? VisualGapOwners(fragments, gaps) : null;
             int gapCount = gapOwners?.Count(i => i >= 0) ?? 0;
+            TrueTypeFont.JustificationGap[][] runGaps = null;
+            if (font is TrueTypeFont && gapOwners != null && gaps.Count > 0)
+            {
+                var remaining = gaps.Order().ToArray();
+                runGaps = new TrueTypeFont.JustificationGap[fragments.Length][];
+                for (int i = 0; i < fragments.Length; i++)
+                {
+                    runGaps[i] = TrueTypeFont.JustificationGaps(fragments[i], remaining);
+                    gapCount += runGaps[i].Length;
+                }
+            }
             float extra = gapCount > 0 ? room / gapCount : 0;
             var cells = new List<TextCell>();
             List<TextCell> controls = null;
             for (int i = 0; i < fragments.Length; i++)
             {
                 if (gapOwners?[i] >= 0) shift += extra;
-                fragments[i] = fragments[i] with { X = fragments[i].X + shift };
-                var fragment = fragments[i];
+                var fragment = fragments[i] with { X = fragments[i].X + shift };
+                if (runGaps?[i] is { Length: > 0 } withinRun)
+                {
+                    fragment = fragment with { Prepared = TrueTypeFont.ExpandRun(fragment.Prepared, withinRun, extra) };
+                    shift += withinRun.Length * extra;
+                }
+                fragments[i] = fragment;
                 int offset = fragment.SourceOffset - lineStart;
                 var fragmentCells = fragment.Prepared.HitMap.Cells;
                 float leadingExpansion = gapOwners?[i] == i ? extra : 0;
@@ -432,7 +450,7 @@ internal static class TextLineBreaker
         {
             var fragment = fragments[i];
             int edge = fragment.RightToLeft == true ? i + 1 : i;
-            if (edge > 0 && edge < fragments.Length && owners[edge] < 0 && gaps.Contains(fragment.SourceOffset))
+            if (edge > 0 && edge < fragments.Length && owners[edge] < 0 && gaps.Remove(fragment.SourceOffset))
                 owners[edge] = i;
         }
         return owners;

@@ -100,6 +100,7 @@ try
     TextLayoutTests.OverlappingCaretsFollowVisualEdges();
     TextLayoutTests.OverlappingCellsHitNearestEdge();
     TextLayoutTests.ContextualFitting();
+    TextLayoutTests.JustificationPreservesShapedRuns();
     TextLayoutTests.ContextualEllipsis();
     TextLayoutTests.LigatureFitting();
     TextLayoutTests.BoundedEllipsis();

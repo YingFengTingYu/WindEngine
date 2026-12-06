@@ -12,6 +12,7 @@ internal sealed class SvgGlyphTable(OpenTypeTables tables, int unitsPerEm)
     private int lastDocument = -1;
     private XElement root;
     private Dictionary<string, XElement> elements;
+    private SvgGlyphPaint.StyleSheet styles;
 
     internal SvgGlyphPaint Find(int glyph)
     {
@@ -37,10 +38,11 @@ internal sealed class SvgGlyphTable(OpenTypeTables tables, int unitsPerEm)
                     var ids = new Dictionary<string, XElement>(StringComparer.Ordinal);
                     foreach (var node in parsed.DescendantsAndSelf())
                         if ((string)node.Attribute("id") is { } id) ids.TryAdd(id, node);
-                    root = parsed; elements = ids; lastDocument = offset;
+                    root = parsed; elements = ids; styles = null; lastDocument = offset;
                 }
                 var key = "glyph" + glyph.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                var paint = elements.TryGetValue(key, out var selected) ? SvgGlyphPaint.Create(root, selected, elements, unitsPerEm, tables) : null;
+                var paint = elements.TryGetValue(key, out var selected)
+                    ? SvgGlyphPaint.Create(root, selected, elements, unitsPerEm, tables, ref styles) : null;
                 if (glyphs.Count >= 512) glyphs.Clear();
                 return glyphs[glyph] = paint;
             }

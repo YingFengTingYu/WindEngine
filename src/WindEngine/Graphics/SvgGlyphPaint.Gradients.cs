@@ -40,11 +40,17 @@ internal sealed partial class SvgGlyphPaint
         string Attribute(string name) => chain.Select(g => (string)g.Attribute(name)).FirstOrDefault(s => s != null);
         var owner = chain.FirstOrDefault(g => g.Elements().Any(e => e.Name.LocalName == "stop"));
         if (owner == null) return (_, _) => default;
+        string inheritedColor = InitialStyle.Color;
+        var parents = owner.AncestorsAndSelf().Take(65).ToArray();
+        if (parents.Length > 64) throw new Unsupported();
+        for (int i = parents.Length - 1; i >= 0; i--)
+            inheritedColor = PaintProperty(parents[i], "color", inheritedColor, InitialStyle.Color);
         var stops = new List<Stop>();
         foreach (var stop in owner.Elements().Where(e => e.Name.LocalName == "stop"))
         {
             float offset = Math.Clamp(Length((string)stop.Attribute("offset"), 1), stops.Count == 0 ? 0 : stops[^1].Offset, 1);
-            var color = Solid(PaintProperty(stop, "stop-color", "black"), PaintProperty(stop, "color", PaintProperty(owner, "color", style.Color)));
+            var color = Solid(PaintProperty(stop, "stop-color", "black", "black"),
+                PaintProperty(stop, "color", inheritedColor, InitialStyle.Color));
             float opacity = Property(stop, "stop-opacity") is { } alpha ? Opacity(alpha) : 1;
             stops.Add(new(offset, fg => { var c = color(fg); c.W *= opacity; return c; }));
         }

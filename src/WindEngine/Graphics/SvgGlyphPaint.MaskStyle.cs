@@ -6,7 +6,6 @@ internal sealed partial class SvgGlyphPaint
 {
     private enum MaskMode { MatchSource, Alpha, Luminance }
     private enum MaskComposite { Add, Subtract, Intersect, Exclude }
-    private readonly record struct MaskDeclaration(string Value, int Rank);
     private readonly record struct MaskStyle(MaskLayerStyle[] Layers, bool LegacyReference);
     private readonly record struct MaskSource(string Reference, MaskGradient? Gradient = null)
     {
@@ -16,49 +15,15 @@ internal sealed partial class SvgGlyphPaint
     private readonly record struct MaskLayerStyle(MaskSource Source, MaskMode Mode, MaskComposite Composite,
         MaskPosition Position, MaskSize Size, MaskRepeat Repeat, MaskGeometry Origin, MaskGeometry Clip);
 
-    private static readonly string[] MaskLonghands =
-        ["mask-image", "mask-mode", "mask-composite", "mask-position", "mask-size", "mask-repeat", "mask-origin", "mask-clip"];
-
-    private static MaskStyle? ReadMaskStyle(XElement element)
+    private MaskStyle? ReadMaskStyle(XElement element)
     {
-        var shorthand = new MaskDeclaration((string)element.Attribute("mask"), 0);
-        string inline = (string)element.Attribute("style");
-        if (shorthand.Value == null && (string)element.Attribute("mask-image") == null &&
-            (inline == null || !inline.Contains("mask", StringComparison.OrdinalIgnoreCase))) return null;
-
-        var declarations = new Dictionary<string, MaskDeclaration>();
-        foreach (var property in MaskLonghands)
-            if ((string)element.Attribute(property) is { } value) declarations[property] = new(value, 1);
-
-        if (inline != null)
-            foreach (var declaration in StyleDeclarations(inline))
-            {
-                int colon = declaration.IndexOf(':');
-                if (colon <= 0) continue;
-                var name = declaration[..colon].Trim().ToLowerInvariant();
-                if (name != "mask" && !MaskLonghands.Contains(name)) continue;
-                var value = declaration[(colon + 1)..].Trim();
-                int rank = 2;
-                int bang = value.LastIndexOf('!');
-                if (bang >= 0 && value.AsSpan(bang + 1).Trim().Equals("important", StringComparison.OrdinalIgnoreCase))
-                {
-                    value = value[..bang].TrimEnd();
-                    rank = 3;
-                }
-
-                if (name == "mask" && rank >= shorthand.Rank)
-                {
-                    shorthand = new(value, rank);
-                    foreach (var property in MaskLonghands)
-                        if (rank >= declarations.GetValueOrDefault(property).Rank) declarations[property] = new(null, rank);
-                }
-                else if (name != "mask" && rank >= declarations.GetValueOrDefault(name).Rank)
-                {
-                    declarations[name] = new(value, rank);
-                }
-            }
-
-        var images = declarations.GetValueOrDefault("mask-image").Value;
+        var shorthand = Declaration(element, "mask");
+        string Longhand(string property)
+        {
+            var value = Declaration(element, property);
+            return value.Priority.CompareTo(shorthand.Priority) >= 0 ? value.Value : null;
+        }
+        var images = Longhand("mask-image");
         if (shorthand.Value == null && images == null) return null;
         var defaults = shorthand.Value == null || InitialMaskValue(shorthand.Value)
             ? [default(MaskLayerStyle)]
@@ -70,7 +35,7 @@ internal sealed partial class SvgGlyphPaint
         T[] Values<T>(string property, Func<MaskLayerStyle, T> fallback, Func<string[], T> parse, bool applies = true)
         {
             if (!applies) return [default];
-            var value = declarations.GetValueOrDefault(property).Value;
+            var value = Longhand(property);
             return value == null ? defaults.Select(fallback).ToArray() :
                 InitialMaskValue(value) ? [default] : ParseMaskLayers(value, parse);
         }
@@ -92,7 +57,7 @@ internal sealed partial class SvgGlyphPaint
                 origins[i % origins.Length], clips[i % clips.Length]);
 
         // A bare SVG 1.1 presentation reference keeps the existing error handling for bad targets.
-        bool legacy = images == null && shorthand.Rank == 0 && defaults.Length == 1 &&
+        bool legacy = images == null && shorthand.Priority == default && defaults.Length == 1 &&
             defaults[0].Source.Reference != null && MaskTokens(shorthand.Value).Take(2).Count() == 1;
         return new(layers, legacy);
     }

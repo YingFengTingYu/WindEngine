@@ -1378,6 +1378,8 @@ internal static class OpenTypeFixtureTests
                 throw new Exception($"Unsupported CSS mask image in glyph {id} must use the outline fallback.");
     }
 
+    public static void SvgStyles() => CheckSvgRaster("SvgStyles", "SvgStyles.ttf", 1, 9);
+
     public static void SvgStrokes() => CheckSvgRaster("SvgStrokes", "SvgStrokes.ttf", 1, 4);
 
     public static void SvgDashes() => CheckSvgRaster("SvgDashes", "SvgDashes.ttf", 1, 4);

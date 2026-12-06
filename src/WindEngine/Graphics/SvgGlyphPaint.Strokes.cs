@@ -6,14 +6,17 @@ namespace WindEngine;
 internal sealed partial class SvgGlyphPaint
 {
     private readonly record struct StrokeStyle(string Paint, string Width, string Opacity, string Cap, string Join, string MiterLimit,
-        string Dashes, string DashOffset)
-    {
-        internal static StrokeStyle Read(XElement element, StrokeStyle parent, string paint) => new(
-            paint, Property(element, "stroke-width") ?? parent.Width,
-            Property(element, "stroke-opacity") ?? parent.Opacity, Property(element, "stroke-linecap") ?? parent.Cap,
-            Property(element, "stroke-linejoin") ?? parent.Join, Property(element, "stroke-miterlimit") ?? parent.MiterLimit,
-            Property(element, "stroke-dasharray") ?? parent.Dashes, Property(element, "stroke-dashoffset") ?? parent.DashOffset);
-    }
+        string Dashes, string DashOffset);
+
+    private StrokeStyle ReadStroke(XElement element, StrokeStyle inherited) => new(
+        PaintProperty(element, "stroke", inherited.Paint),
+        InheritedValue(Property(element, "stroke-width"), inherited.Width),
+        InheritedValue(Property(element, "stroke-opacity"), inherited.Opacity),
+        InheritedValue(Property(element, "stroke-linecap"), inherited.Cap),
+        InheritedValue(Property(element, "stroke-linejoin"), inherited.Join),
+        InheritedValue(Property(element, "stroke-miterlimit"), inherited.MiterLimit),
+        InheritedValue(Property(element, "stroke-dasharray"), inherited.Dashes),
+        InheritedValue(Property(element, "stroke-dashoffset"), inherited.DashOffset));
 
     private Node WithStroke(Node fill, PathOutline outline, float width, Style style, Bounds geometry, Dictionary<string, XElement> ids,
         V2 viewportSize, string pathLength)

@@ -49,22 +49,45 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
 
     internal static SvgGlyphPaint Create(XElement document, XElement selected, Dictionary<string, XElement> ids, int em, OpenTypeTables tables = null)
     {
-        try { return new SvgGlyphPaint(document, selected, ids, em, tables); }
+        StyleSheet sheet = null;
+        return Create(document, selected, ids, em, tables, ref sheet);
+    }
+
+    internal static SvgGlyphPaint Create(XElement document, XElement selected, Dictionary<string, XElement> ids, int em,
+        OpenTypeTables tables, ref StyleSheet sheet)
+    {
+        try
+        {
+            var paint = new SvgGlyphPaint(document, selected, ids, em, tables, sheet ??= new(document));
+            paint.styleSheet = null;
+            paint.elementStyles = null;
+            return paint;
+        }
         catch (Unsupported) { return null; }
     }
 
-    private SvgGlyphPaint(XElement document, XElement selected, Dictionary<string, XElement> ids, int em, OpenTypeTables tables)
+    private SvgGlyphPaint(XElement document, XElement selected, Dictionary<string, XElement> ids, int em, OpenTypeTables tables, StyleSheet sheet)
     {
         this.tables = tables;
-        if (document.Name.LocalName != "svg" || document.Descendants().Any(n => n.Name.LocalName == "style")) throw new Unsupported();
+        styleSheet = sheet;
+        if (document.Name.LocalName != "svg") throw new Unsupported();
         var ancestors = new HashSet<XElement>();
         int work = 0;
         var transform = Viewport(document, em, out viewport) * Transform((string)document.Attribute("transform"));
         pathTolerance = em / 8192f;
-        var initial = new Style("black", "currentColor", 1, "nonzero");
-        var documentStyle = selected == document ? initial : ReadStyle(document, initial);
+        var documentStyle = InitialStyle;
+        if (selected != document)
+        {
+            if (Property(document, "display") == "none") return;
+            documentStyle = ReadStyle(document, documentStyle);
+        }
+        var selectedStyle = documentStyle;
+        var parents = selected.Ancestors().Take(65).ToArray();
+        if (parents.Length > 64) throw new Unsupported();
+        for (int i = parents.Length - 2; i >= 0; i--)
+            selectedStyle = ReadStyle(parents[i], selectedStyle);
         var space = new Space(transform, viewport);
-        var node = Build(selected, documentStyle, ids, ancestors, ref work, space,
+        var node = Build(selected, selectedStyle, ids, ancestors, ref work, space,
             rootElement: selected == document);
         if (node != null && selected != document)
         {
@@ -77,47 +100,26 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
 
     private readonly record struct Style(string Fill, string Color, float FillOpacity, string FillRule, string Visibility = "visible",
         string ImageRendering = "auto", StrokeStyle Stroke = default);
-    private static string Property(XElement element, string name)
+    private static readonly Style InitialStyle = new("black", "currentColor", 1, "nonzero");
+
+    private Style ReadStyle(XElement element, Style inherited, bool clip = false) => new(
+        PaintProperty(element, "fill", inherited.Fill, InitialStyle.Fill),
+        PaintProperty(element, "color", inherited.Color, InitialStyle.Color),
+        InheritedValue(Property(element, "fill-opacity"), null, "1") is { } a ? Opacity(a) : inherited.FillOpacity,
+        InheritedValue(Property(element, clip ? "clip-rule" : "fill-rule"), inherited.FillRule, InitialStyle.FillRule),
+        InheritedValue(Property(element, "visibility"), inherited.Visibility, InitialStyle.Visibility),
+        InheritedValue(Property(element, "image-rendering"), inherited.ImageRendering, InitialStyle.ImageRendering),
+        clip ? default : ReadStroke(element, inherited.Stroke));
+
+    private static string InheritedValue(string value, string inherited, string initial = null)
     {
-        string value = (string)element.Attribute(name);
-        if ((string)element.Attribute("style") is { } style)
-            foreach (var declaration in StyleDeclarations(style))
-            {
-                int split = declaration.IndexOf(':');
-                if (split > 0 && declaration[..split].Trim() == name) value = declaration[(split + 1)..].Trim();
-            }
-        return value;
+        value = value?.Trim();
+        if (value == null || value.Equals("inherit", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("unset", StringComparison.OrdinalIgnoreCase)) return inherited;
+        return value.Equals("initial", StringComparison.OrdinalIgnoreCase) ? initial : value;
     }
 
-    private static IEnumerable<string> StyleDeclarations(string style)
-    {
-        int start = 0, depth = 0;
-        char quote = '\0';
-        for (int i = 0; i < style.Length; i++)
-        {
-            char c = style[i];
-            if (c == '\\') { i++; continue; }
-            if (quote != '\0')
-            {
-                if (c == quote) quote = '\0';
-            }
-            else if (c is '\'' or '"') quote = c;
-            else if (c == '(') depth++;
-            else if (c == ')' && depth > 0) depth--;
-            else if (c == ';' && depth == 0)
-            {
-                yield return style[start..i];
-                start = i + 1;
-            }
-        }
-        if (start < style.Length) yield return style[start..];
-    }
-    private Style ReadStyle(XElement element, Style inherited, bool clip = false) => new(PaintProperty(element, "fill", inherited.Fill),
-        PaintProperty(element, "color", inherited.Color), Property(element, "fill-opacity") is { } a ? Opacity(a) : inherited.FillOpacity,
-        Property(element, clip ? "clip-rule" : "fill-rule") ?? inherited.FillRule, Property(element, "visibility") ?? inherited.Visibility,
-        Property(element, "image-rendering") ?? inherited.ImageRendering, clip ? default : StrokeStyle.Read(element, inherited.Stroke, PaintProperty(element, "stroke", inherited.Stroke.Paint)));
-
-    private string PaintProperty(XElement element, string name, string inherited)
+    private string PaintProperty(XElement element, string name, string inherited, string initial = null)
     {
         string value = Property(element, name)?.Trim();
         if (value == null) return inherited;
@@ -133,9 +135,8 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             if (comma < 0) return inherited;
             value = body[(comma + 1)..].Trim().ToString();
         }
-        if (value.Equals("inherit", StringComparison.OrdinalIgnoreCase) ||
-            name == "color" && value.Equals("currentColor", StringComparison.OrdinalIgnoreCase)) return inherited;
-        return value;
+        if (name == "color" && value.Equals("currentColor", StringComparison.OrdinalIgnoreCase)) return inherited;
+        return InheritedValue(value, inherited, initial);
     }
     private static float Opacity(string value) => Math.Clamp(Length(value, 1), 0, 1);
     private static float Length(string value, float percent = 0)
@@ -157,7 +158,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         {
             string name = element.Name.LocalName;
             bool maskDefinition = name == "mask" && rootElement;
-            if (name is "defs" or "title" or "desc" or "metadata" or "linearGradient" or "radialGradient" or "pattern" or "filter" or "marker" ||
+            if (name is "defs" or "style" or "title" or "desc" or "metadata" or "linearGradient" or "radialGradient" or "pattern" or "filter" or "marker" ||
                 name == "mask" && !maskDefinition ||
                 name == "clipPath" && !space.Clip || name.StartsWith("animate", StringComparison.Ordinal) ||
                 !maskDefinition && Property(element, "display") == "none") return null;
@@ -198,7 +199,14 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             {
                 string reference = (string)element.Attribute("href") ?? (string)element.Attribute(XName.Get("href", "http://www.w3.org/1999/xlink"));
                 if (reference == null || !reference.StartsWith('#') || !ids.TryGetValue(reference[1..], out var target)) throw new Unsupported();
-                node = Build(target, style, ids, ancestors, ref work, space);
+                // The referenced subtree inherits from use, with its own selector ancestry.
+                var previousScope = selectorScope;
+                try
+                {
+                    selectorScope = target;
+                    node = Build(target, style, ids, ancestors, ref work, space);
+                }
+                finally { selectorScope = previousScope; }
             }
             else
             {

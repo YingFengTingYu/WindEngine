@@ -522,7 +522,7 @@ internal static class TextLayoutTests
             !first.StringDimensions.SequenceEqual(second.StringDimensions))
             throw new Exception("The legacy wrapping helper must measure long text without keeping it in its cache.");
 
-        font.DictionaryBreaks = DictionaryLineBreaks.Standalone;
+        font.DictionaryBreaks = new DictionaryLineBreaks(new EngineResources(app.Resources));
         var reordered = font.LayoutText(shortText, bounds.Width);
         if (ReferenceEquals(reordered, cached) || !ReferenceEquals(reordered, font.GetWordWrappedSubStrings(shortText, bounds).Layout))
             throw new Exception("The legacy helper must share the layout from the current dictionary context.");

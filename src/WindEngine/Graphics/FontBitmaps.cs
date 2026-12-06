@@ -40,52 +40,11 @@ internal readonly record struct FontBitmap(ReadOnlyMemory<byte> Png, int Width, 
 
 internal sealed class FontBitmapStrikes
 {
-    private readonly FontTable locations, images, cmap;
+    private readonly FontTable locations, images;
     internal FontBitmapStrikes(OpenTypeTables tables)
     {
         locations = tables["CBLC"];
         images = tables["CBDT"];
-        var mappings = tables["cmap"];
-        for (int i = 0; i < mappings.U16(2); i++)
-        {
-            int at = 4 + i * 8, platform = mappings.U16(at), encoding = mappings.U16(at + 2);
-            if (platform != 0 && !(platform == 3 && encoding is 1 or 10)) continue;
-            var sub = mappings.Slice(mappings.U32(at + 4));
-            if (sub.U16(0) == 12) { cmap = sub; break; }
-            if (sub.U16(0) == 4) cmap = sub;
-        }
-        if (cmap.Empty) throw new InvalidDataException("Bitmap font has no Unicode character map.");
-    }
-
-    internal int Glyph(int scalar)
-    {
-        if (cmap.U16(0) == 12)
-        {
-            int lo = 0, hi = cmap.U32(12);
-            while (lo < hi)
-            {
-                int mid = (lo + hi) / 2, at = 16 + 12 * mid;
-                int first = cmap.U32(at);
-                if (scalar < first) hi = mid;
-                else if (scalar > cmap.U32(at + 4)) lo = mid + 1;
-                else return checked(cmap.U32(at + 8) + scalar - first);
-            }
-        }
-        else if ((uint)scalar <= 0xffff)
-        {
-            int n = cmap.U16(6) / 2;
-            for (int i = 0; i < n; i++)
-            {
-                if (scalar > cmap.U16(14 + 2 * i)) continue;
-                int first = cmap.U16(16 + 2 * n + 2 * i);
-                if (scalar < first) break;
-                int delta = cmap.I16(16 + 4 * n + 2 * i), at = 16 + 6 * n + 2 * i, offset = cmap.U16(at);
-                if (offset == 0) return (scalar + delta) & 0xffff;
-                int glyph = cmap.U16(at + offset + 2 * (scalar - first));
-                return glyph == 0 ? 0 : (glyph + delta) & 0xffff;
-            }
-        }
-        return 0;
     }
 
     internal FontBitmap Find(int glyph, float pixels)

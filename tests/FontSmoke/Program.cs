@@ -12,6 +12,7 @@ try
     UnicodeTextTests.Bidi();
     UnicodeTextTests.BidiClasses();
     UnicodeTextTests.CanonicalEquivalence();
+    OpenTypeFixtureTests.CharacterMaps();
     TextLayoutTests.BundledDictionaries();
     TextLayoutTests.RetainedDrawing();
     TextLayoutTests.BoundedEllipsis();

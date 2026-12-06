@@ -23,6 +23,8 @@ namespace WindEngine
         internal OpenTypeTables Tables { get; }
         internal float EmHeight { get; }
         private readonly int unitsPerEm;
+        private readonly OpenTypeCmap characterMap;
+        private readonly int glyphCount;
         internal FontBitmapStrikes Bitmaps { get; }
 
         private bool disposed;
@@ -53,6 +55,8 @@ namespace WindEngine
                     ReadOnlySpan<byte> bytes = buffer.GetSpan().Slice(offset, length);
                     int faceOffset = ValidateFont(bytes, faceIndex);
                     Tables = new OpenTypeTables(buffer.Memory.Slice(offset, length), faceOffset);
+                    characterMap = new(Tables["cmap"]);
+                    glyphCount = Tables["maxp"].U16(4);
                     unitsPerEm = Tables["head"].U16(18);
                     if (unitsPerEm == 0) throw new InvalidDataException("Font units per em must be positive.");
                     var hhea = Tables["hhea"];
@@ -176,9 +180,8 @@ namespace WindEngine
             lock (this.buffer.SyncRoot)
             {
                 EnsureActive();
-                int result = info == null ? Bitmaps.Glyph(codepoint) : stbtt_FindGlyphIndex(info, codepoint);
-                GC.KeepAlive(this);
-                return result;
+                int glyph = characterMap.Glyph(codepoint);
+                return glyph < glyphCount ? glyph : 0;
             }
         }
 

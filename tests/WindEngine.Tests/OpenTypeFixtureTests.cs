@@ -95,6 +95,27 @@ internal static class OpenTypeFixtureTests
         }
     }
 
+    public static void SharedPositioning()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var file = FontFixture.Open("SharedPositioningFixture.ttf");
+        using var copy = new MemoryStream();
+        file.CopyTo(copy);
+        var face = data.LoadFace(copy.ToArray());
+        foreach (var (kern, dist, width, x, y) in new[] {
+            (true, true, 45, 30, -70), (true, false, 45, 10, -50), (false, true, 45, 30, -70), (false, false, 40, 10, -50) })
+        {
+            var features = new Dictionary<string, bool> { ["kern"] = kern, ["dist"] = dist };
+            using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "Position" }, data, _ => face, features: features);
+            var layout = data.GetRun([face], 200, 0, false, features: FontFeatureSettings.Create(null, features)).Shape("A\u0338", 0, false);
+            var mark = layout.Glyphs.Last();
+            if (font.MeasureTextWidth("A\u0338") != width || layout.Width != width || mark.X != x || mark.Y != y)
+                throw new Exception($"GPOS kern={kern} dist={dist} expected {width}/{x}/{y}, got {layout.Width}/{mark.X}/{mark.Y}.");
+        }
+    }
+
     public static void HangulSyllables()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

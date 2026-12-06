@@ -14,6 +14,7 @@ try
     UnicodeTextTests.CanonicalEquivalence();
     OpenTypeFixtureTests.Lookups();
     OpenTypeFixtureTests.RequiredFeatures();
+    OpenTypeFixtureTests.SharedPositioning();
     FontCoverageTests.DefaultFaces();
     OpenTypeFixtureTests.VariableMetrics();
     OpenTypeFixtureTests.CoupledAxes();

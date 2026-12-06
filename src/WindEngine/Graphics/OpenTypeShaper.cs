@@ -77,15 +77,28 @@ internal sealed partial class OpenTypeShaper
             RequiredFeature = System.Text.Encoding.ASCII.GetString(features.Bytes.Span.Slice(2 + 6 * lang.U16(2), 4));
     }
 
-    internal void ApplyRequested()
+    internal bool ApplyPositioning()
     {
-        if (RequiredFeature != null && !requiredApplied) Apply(RequiredFeature);
-        if (settings == null || lang.Empty) return;
-        foreach (var (tag, enabled) in settings.Entries)
-            if (enabled && tag is not ("vert" or "vrt2") && applied?.Contains(tag) != true) Apply(tag);
+        if (lang.Empty) return false;
+        var indices = new SortedSet<int>();
+        bool kern = Apply("kern", stage: indices);
+        foreach (string feature in PositioningFeatures) Apply(feature, stage: indices);
+        ApplyRequested(indices);
+        foreach (int index in indices) ApplyLookup(Lookup(index), null, null);
+        return kern;
     }
 
-    internal bool Apply(string name, Predicate<ShapedGlyph> include = null)
+    private static readonly string[] PositioningFeatures = ["dist", "abvm", "blwm", "curs", "mark", "mkmk"];
+
+    internal void ApplyRequested(SortedSet<int> stage = null)
+    {
+        if (RequiredFeature != null && !requiredApplied) Apply(RequiredFeature, stage: stage);
+        if (settings == null || lang.Empty) return;
+        foreach (var (tag, enabled) in settings.Entries)
+            if (enabled && tag is not ("vert" or "vrt2") && applied?.Contains(tag) != true) Apply(tag, stage: stage);
+    }
+
+    internal bool Apply(string name, Predicate<ShapedGlyph> include = null, SortedSet<int> stage = null)
     {
         if (lang.Empty) return false;
         bool? requested = settings?.Value(name);
@@ -106,21 +119,27 @@ internal sealed partial class OpenTypeShaper
             var feature = font.Feature(features, index, positioning);
             for (int k = 0; k < feature.U16(2); k++)
             {
-                var lookup = Lookup(feature.U16(4 + k * 2));
-                if (lookup.Empty) continue;
-                bool reverse = !positioning && lookup.U16(0) == 8;
-                for (int j = reverse ? glyphs.Count - 1 : 0; j >= 0 && j < glyphs.Count;)
-                {
-                    int consumed = 1;
-                    if ((include == null || include(glyphs[j])) &&
-                        (name is not ("isol" or "init" or "medi" or "fina" or "ljmo" or "vjmo" or "tjmo") || glyphs[j].ShapingForm == name))
-                        ApplyAt(lookup, j, 0, out consumed);
-                    j += reverse ? -1 : Math.Max(1, consumed);
-                }
+                int lookup = feature.U16(4 + k * 2);
+                if (stage == null) ApplyLookup(Lookup(lookup), name, include);
+                else stage.Add(lookup);
             }
             found = true;
         }
         return found;
+    }
+
+    private void ApplyLookup(FontTable lookup, string name, Predicate<ShapedGlyph> include)
+    {
+        if (lookup.Empty) return;
+        bool reverse = !positioning && lookup.U16(0) == 8;
+        for (int j = reverse ? glyphs.Count - 1 : 0; j >= 0 && j < glyphs.Count;)
+        {
+            int consumed = 1;
+            if ((include == null || include(glyphs[j])) &&
+                (name is not ("isol" or "init" or "medi" or "fina" or "ljmo" or "vjmo" or "tjmo") || glyphs[j].ShapingForm == name))
+                ApplyAt(lookup, j, 0, out consumed);
+            j += reverse ? -1 : Math.Max(1, consumed);
+        }
     }
 
     private FontTable Lookup(int index) => index < lookups.U16(0) ? lookups.Offset(2 + 2 * index) : default;

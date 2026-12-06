@@ -253,12 +253,8 @@ internal sealed partial class StbFontRun
                 glyph.Advance = classes.Class(glyph.Id) == 3 && glyph.Scalar is not (0x302e or 0x302f) ? 0 : tables.Advance(glyph.Id);
             float pixels = Pixels * GetSourceScale(segment.Face);
             var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs, Features, pixels / StbFontData.Resolution);
-            if (positioning.RequiredFeature is { } required && required != "kern" && !PositioningFeatures.Contains(required))
-                positioning.Apply(required);
-            bool kerned = positioning.Apply("kern");
+            bool kerned = positioning.ApplyPositioning();
             bool legacyKerning = !kerned && Features?.Value("kern") != false;
-            foreach (string feature in PositioningFeatures) positioning.Apply(feature);
-            positioning.ApplyRequested();
             if (script == "hang") PositionHangulTones(glyphs, face);
             float scale = pixels / (tables["head"].U16(18) * StbFontData.Resolution);
             bool rtl = (segment.Level & 1) != 0;
@@ -399,7 +395,6 @@ internal sealed partial class StbFontRun
         return shifts;
     }
 
-    private static readonly string[] PositioningFeatures = ["dist", "abvm", "blwm", "curs", "mark", "mkmk"];
     private static readonly string[] CommonFeatures = ["rlig", "rclt", "calt", "liga", "clig"];
     private static readonly string[] IndicFeatures = ["nukt", "akhn", "rphf", "rkrf", "pref", "blwf", "half", "abvf", "pstf", "vatu", "cjct"];
     private static readonly string[] IndicForms = ["pres", "abvs", "blws", "psts", "haln"];

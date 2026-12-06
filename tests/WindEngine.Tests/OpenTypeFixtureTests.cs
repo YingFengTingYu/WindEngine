@@ -334,11 +334,13 @@ internal static class OpenTypeFixtureTests
 
     public static void GujaratiUpstream() => CheckShaping("HarfBuzz-Gujarati.zip", 40, checkLtrCells: true);
 
-    public static void GujaratiSyllables() => CheckShaping("Noto-Gujarati.zip", 45, checkLtrCells: true);
+    public static void GujaratiSyllables() => CheckShaping("Noto-Gujarati.zip", 45, checkLtrCells: true,
+        pixelSample: ("NotoSansGujarati.ttf", "U+0A95,U+0ACD,U+0AB7,U+0ABF"));
 
     public static void MalayalamUpstream() => CheckShaping("HarfBuzz-Malayalam.zip", 32, checkLtrCells: true);
 
-    public static void MalayalamSyllables() => CheckShaping("Noto-Malayalam.zip", 70, checkLtrCells: true);
+    public static void MalayalamSyllables() => CheckShaping("Noto-Malayalam.zip", 70, checkLtrCells: true,
+        pixelSample: ("NotoSansMalayalam.ttf", "U+0D15,U+0D4A,U+0D1A,U+0D4D,U+0D1A,U+0D3F"));
 
     public static void TamilSyllables() => CheckShaping("HarfBuzz-Tamil.zip", 27, checkLtrCells: true);
     public static void KhmerSyllables() => CheckShaping("HarfBuzz-Khmer.zip", 135, checkLtrCells: true);
@@ -346,23 +348,28 @@ internal static class OpenTypeFixtureTests
     {
         CheckShaping("HarfBuzz-Gurmukhi.zip", 26, checkLtrCells: true);
         CheckShaping("GurmukhiForms.zip", 10, checkLtrCells: true);
-        CheckShaping("NotoGurmukhi.zip", 37, checkLtrCells: true);
+        CheckShaping("NotoGurmukhi.zip", 37, checkLtrCells: true,
+            pixelSample: ("NotoSansGurmukhiFixture.ttf", "U+0A15,U+0A4D,U+0A30,U+0A3F,U+0A2A,U+0A3E"));
     }
 
     public static void OdiaSyllables()
     {
         CheckShaping("HarfBuzz-Odia.zip", 11, checkLtrCells: true);
-        CheckShaping("NotoOdia.zip", 56, checkLtrCells: true);
+        CheckShaping("NotoOdia.zip", 56, checkLtrCells: true,
+            pixelSample: ("NotoSansOriyaFixture.ttf", "U+0B15,U+0B4B"));
     }
 
     public static void IndicScriptVersions() => CheckShaping("IndicScriptVersions.zip", 45, checkLtrCells: true);
-    public static void TeluguSyllables() => CheckShaping("HarfBuzz-Telugu.zip", 62, checkLtrCells: true);
-    public static void SinhalaSyllables() => CheckShaping("HarfBuzz-Sinhala.zip", 97, checkLtrCells: true);
+    public static void TeluguSyllables() => CheckShaping("HarfBuzz-Telugu.zip", 62, checkLtrCells: true,
+        pixelSample: ("NotoTeluguFixture.ttf", "U+0C15,U+0C4D,U+0C24,U+0C4D,U+0C30"));
+    public static void SinhalaSyllables() => CheckShaping("HarfBuzz-Sinhala.zip", 97, checkLtrCells: true,
+        pixelSample: ("NotoSansSinhala-Regular.ttf", "U+0D9A,U+0DDC"));
 
     public static void KannadaSyllables()
     {
         CheckShaping("HarfBuzz-Kannada.zip", 18, checkLtrCells: true);
-        CheckShaping("NotoKannada.zip", 177, checkLtrCells: true);
+        CheckShaping("NotoKannada.zip", 177, checkLtrCells: true,
+            pixelSample: ("NotoSansKannadaFixture.ttf", "U+0CB0,U+0CCD,U+0C95,U+0CCD,U+0CB7,U+0CCB,U+0C82"));
     }
 
     public static void InvalidIndicVowels()
@@ -435,7 +442,8 @@ internal static class OpenTypeFixtureTests
             throw new Exception("Missing synthetic circle did not retain its face's missing glyph.");
     }
 
-    private static void CheckShaping(string fixture, int expectedCount, bool checkLtrCells = false)
+    private static void CheckShaping(string fixture, int expectedCount, bool checkLtrCells = false,
+        (string Face, string Scalars)? pixelSample = null)
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
@@ -444,7 +452,8 @@ internal static class OpenTypeFixtureTests
         using var archive = new ZipArchive(file);
         using var reader = new StreamReader(archive.GetEntry("cases.txt").Open());
         var faces = new Dictionary<string, StbFontFace>();
-        int count = 0;
+        const float size = 32f;
+        int count = 0, pixelChecks = 0;
         var errors = new List<string>();
         while (reader.ReadLine() is { } line)
         {
@@ -457,11 +466,11 @@ internal static class OpenTypeFixtureTests
                 faces.Add(fields[1], face = data.LoadFace(copy.ToArray()));
             }
             var text = string.Concat(Scalars(fields[2]).Select(char.ConvertFromUtf32));
-            float units = face.Tables["head"].U16(18) / 32f;
+            float units = face.Tables["head"].U16(18) / size;
             var style = new FontStyleDefinition { Font = fields[1] };
             if (fields.Length > 7) style.Features = new() { [fields[7]] = true };
             var settings = FontFeatureSettings.Create(style.Features, null);
-            var layout = data.GetRun([face], 64, 0, false, features: settings).Shape(text, 0, false);
+            var layout = data.GetRun([face], size * StbFontData.Resolution, 0, false, features: settings).Shape(text, 0, false);
             var glyphs = layout.Glyphs;
             string Result(Func<StbGlyphPosition, int> value) => string.Join(',', glyphs.Select(value));
             int expectedAdvance = int.Parse(fields[6], CultureInfo.InvariantCulture);
@@ -469,8 +478,13 @@ internal static class OpenTypeFixtureTests
                 Result(g => (int)MathF.Round(g.X * units)) != fields[4] || Result(g => (int)MathF.Round(g.Y * units)) != fields[5] ||
                 (int)MathF.Round(layout.Width * units) != expectedAdvance)
                 errors.Add($"{fields[0]} {fields[2]}: expected glyphs/x/y {fields[3]}/{fields[4]}/{fields[5]}, got {Result(g => data.GetMetrics(g.GlyphIndex).GlyphId)}/{Result(g => (int)MathF.Round(g.X * units))}/{Result(g => (int)MathF.Round(g.Y * units))}.");
-            using var font = new TrueTypeFont(32, 0, style, data, _ => face);
+            using var font = new TrueTypeFont(size, 0, style, data, _ => face);
             var paragraph = font.LayoutText(text);
+            if (pixelSample == (fields[1], fields[2]))
+            {
+                CheckShapingPixels(driver, app, data, face, font, paragraph, text, size, units, fields);
+                pixelChecks++;
+            }
             float expected = expectedAdvance / units;
             double selection = paragraph.Selection(0, text.Length).Sum(rect => rect.Width);
             float caretSpan = Math.Abs(paragraph.GetCaretPosition(new(text.Length)).X - paragraph.GetCaretPosition(new(0)).X);
@@ -492,6 +506,59 @@ internal static class OpenTypeFixtureTests
         }
         if (errors.Count != 0) throw new Exception(string.Join(Environment.NewLine, errors));
         if (count != expectedCount) throw new Exception($"{fixture}: read {count} shaping samples of {expectedCount}.");
+        if (pixelSample.HasValue && pixelChecks != 1)
+            throw new Exception($"{fixture}: matched {pixelChecks} rows for the rendered pixel sample {pixelSample}.");
+    }
+
+    private static void CheckShapingPixels(SoftwareGraphicsDriver driver, TestApp app, StbFontData data,
+        StbFontFace face, TrueTypeFont font, TextLayout paragraph, string text, float size, float units, string[] fields)
+    {
+        const int left = 16, baseline = 56;
+        using var surface = (MemoryImage)driver.CreateImage(160, 96);
+        var canvas = surface.GetGraphics(app.Render);
+        canvas.SetColor(Color.White);
+        canvas.LinearBlend = true;
+        canvas.Clear(Color.Transparent);
+
+        // Use the same outline masks in both drawings. HarfBuzz supplies the glyph IDs and baseline-relative positions
+        // in design units, and the ordinary image blitter paints them without going through text drawing.
+        static int[] Parse(string values) => values.Split(',').Select(value => int.Parse(value, CultureInfo.InvariantCulture)).ToArray();
+        int[] ids = Parse(fields[3]), xs = Parse(fields[4]), ys = Parse(fields[5]);
+        float rasterScale = 1 / StbFontData.Resolution;
+        var scale = Transform2D.CreateScale(rasterScale);
+        string sample = $"{fields[1]} {fields[0]} ({fields[2]})";
+        for (int i = 0; i < ids.Length; i++)
+        {
+            int index = data.GetMetricIndex(face, ids[i], size * StbFontData.Resolution);
+            if (data.GetMetrics(index) is not { Width: > 0, Height: > 0, Bitmap.Exists: false, HasColor: false })
+                throw new Exception($"{sample}: expected a nonempty monochrome outline for glyph {ids[i]}.");
+
+            var glyph = data.GetGlyph(index, 0, smoothing: true, blackOutline: false);
+            float x = left + xs[i] / units + (glyph.X + glyph.Source.Width / 2f) * rasterScale;
+            float y = baseline + ys[i] / units + (glyph.Y + glyph.Source.Height / 2f) * rasterScale;
+            canvas.DrawImageMatrix(glyph.Image, ref scale, glyph.Source, x, y);
+        }
+
+        int[] expected = surface.Bits.ToArray();
+        if (!expected.Any(pixel => pixel != 0))
+            throw new Exception($"{sample}: the positioned outlines produced no ink.");
+
+        canvas.Clear(Color.Transparent);
+        canvas.SetFont(font);
+        canvas.DrawString(text, left, baseline);
+        CheckPixels("immediate");
+
+        canvas.Clear(Color.Transparent);
+        canvas.DrawText(paragraph, left, baseline - face.GetAscent(size));
+        CheckPixels("retained");
+
+        void CheckPixels(string drawing)
+        {
+            for (int i = 0; i < expected.Length; i++)
+                if (surface.Bits[i] != expected[i])
+                    throw new Exception($"{sample}: {drawing} drawing differs from HarfBuzz-positioned outlines at " +
+                        $"({i % surface.Width}, {i / surface.Width}): expected {expected[i]:X8}, got {surface.Bits[i]:X8}.");
+        }
     }
 
     public static void VariableLayout()

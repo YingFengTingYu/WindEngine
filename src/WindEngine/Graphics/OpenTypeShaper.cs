@@ -167,16 +167,17 @@ internal sealed partial class OpenTypeShaper
         }
     }
 
-    internal bool ApplyPositioning(Func<int, int> verticalOrigin = null)
+    internal bool ApplyPositioning(Func<int, int> verticalOrigin = null, bool rightToLeft = false)
     {
         if (lang.Empty) return false;
         this.verticalOrigin = verticalOrigin;
+        horizontalRtl = rightToLeft;
         var stage = new Stage(!ranges.Empty || glyphs.Any(static glyph => glyph.FollowsHiddenJoiner));
         bool kern = Schedule(vertical ? "vkrn" : "kern", stage);
         foreach (string feature in PositioningFeatures) Schedule(feature, stage);
         ScheduleRequested(stage);
         stage.Run(this);
-        FinishVerticalCursive();
+        FinishCursive();
         return kern;
     }
 
@@ -204,7 +205,11 @@ internal sealed partial class OpenTypeShaper
 
     private static readonly string[] JoiningForms = ["isol", "init", "medi", "fina"];
 
-    internal void ApplyRequested() => ScheduleRequested(null);
+    internal void ApplyRequested()
+    {
+        ScheduleRequested(null);
+        if (positioning) FinishCursive();
+    }
 
     internal void ApplyMaskedStage(string[] tags)
     {

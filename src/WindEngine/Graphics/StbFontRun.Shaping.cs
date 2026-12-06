@@ -552,7 +552,7 @@ internal sealed partial class StbFontRun
         }
         var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, segment.Glyphs, Features,
             pixels / StbFontData.Resolution, ranges, vertical);
-        bool kerned = positioning.ApplyPositioning(vertical ? face.VerticalOrigin : null);
+        bool kerned = positioning.ApplyPositioning(vertical ? face.VerticalOrigin : null, rightToLeft: (segment.Level & 1) != 0);
         if (script == "hang") PositionHangulTones(segment.Glyphs, face, vertical);
         return kerned;
     }

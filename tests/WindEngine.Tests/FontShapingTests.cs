@@ -248,6 +248,94 @@ internal static class FontShapingTests
         }
     }
 
+    public static void HorizontalCursive()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var source = FontFixture.Open("HorizontalCursiveFixture.ttf");
+        using var bytes = new MemoryStream();
+        source.CopyTo(bytes);
+        var face = data.LoadFace(bytes.ToArray());
+        var run = data.GetRun([face], 100 * StbFontData.Resolution, 0, false);
+        using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "HorizontalCursive" }, data, _ => face);
+        using var surface = (MemoryImage)driver.CreateImage(245, 245);
+        var canvas = surface.GetGraphics(app.Render);
+        canvas.SetColor(Color.White);
+        const string ltr = "一二三", rtl = "بتث";
+        try
+        {
+            // HarfBuzz 15 positions at 1000 units per em, scaled to 100 px.
+            Check(ltr, [], [(1, 3, -5), (2, 15, 27), (3, 18, 58)], [0, 1, 2, 3], [0, 25, 31, 68]);
+            Check(ltr, Back(3), [(1, 3, -68), (2, 15, -35), (3, 18, -2)], [0, 1, 2, 3], [0, 25, 31, 68]);
+            Check(rtl, [], [(3, 0, 58), (2, 46, 27), (1, 60, -5)], [0, 1, 2, 3], [117, 108, 58, 0]);
+            Check(rtl, Back(3), [(3, 0, -2), (2, 46, -35), (1, 60, -68)], [0, 1, 2, 3], [117, 108, 58, 0]);
+            Check("一二́三", [], [(1, 3, -5), (2, 15, 27), (4, 31, -6), (3, 18, 58)], [0, 1, 3, 4], [0, 25, 31, 68]);
+            Check("بتَث", Back(4), [(3, 0, -2), (4, 62, -67), (2, 46, -35), (1, 60, -68)], [0, 1, 3, 4], [117, 108, 58, 0]);
+            Check("بتَث", [new("ss01", 1, 0, 4)], [(3, 0, -2), (4, 62, -67), (2, 46, -35), (1, 60, -68)],
+                [0, 1, 3, 4], [117, 108, 58, 0]);
+            Check(ltr, [new("curs", 0, 1, 1)], [(1, 3, -5), (2, 68, -6), (3, 130, -2)], [0, 1, 2, 3], [0, 60, 130, 180]);
+            Check(rtl, [new("curs", 0, 1, 1)], [(3, 0, -2), (2, 58, -6), (1, 123, -5)], [0, 1, 2, 3], [180, 120, 50, 0]);
+
+            var fitted = font.LayoutText(ltr, [], width: 68);
+            if (fitted.Lines.Count != 1 || Math.Abs(fitted.Width - 68) > .001f || font.MeasureTextWidth(ltr[..2]) != 77)
+                throw new Exception("The complete cursive chain must fit after its last join shortens the prefix.");
+            var wrapped = font.LayoutText(ltr, [], width: 60);
+            if (wrapped.Lines.Count != 3 || wrapped.Lines[0].Length != 1 || wrapped.Lines[1].Length != 1)
+                throw new Exception("Horizontal text must reshape the chain on each side of a line break.");
+
+            CheckPixels(ltr, fitted, ("一", 3, -5), ("二", 15, 27), ("三", 18, 58));
+            CheckPixels(rtl, font.LayoutText(rtl), ("ث", 0, 58), ("ت", 46, 27), ("ب", 60, -5));
+        }
+        finally { canvas.PrepareForReuse(); }
+
+        static TextFeatureRange[] Back(int length) => [new("curs", 0, 0, length), new("ss01", 1, 0, length)];
+
+        void Check(string text, TextFeatureRange[] features, (int Id, int X, int Y)[] expected, int[] offsets, int[] stops)
+        {
+            var shape = run.Shape(text, 0, false, ranges: TextFeatureSlice.Create(features, text.Length));
+            var layout = font.LayoutText(text, features);
+            int width = Math.Max(stops[0], stops[^1]);
+            if (shape.Glyphs.Length != expected.Length || Math.Abs(shape.Width - width) > .001f || Math.Abs(layout.Width - width) > .001f ||
+                Math.Abs(font.MeasureTextWidth(text, features) - width) > .001f)
+                throw new Exception($"Expected horizontal cursive width {width} for {text}, got {layout.Width}.");
+            for (int i = 0; i < shape.Glyphs.Length; i++)
+            {
+                var glyph = shape.Glyphs[i];
+                var (id, x, y) = expected[i];
+                if (data.GetMetrics(glyph.GlyphIndex).GlyphId != id || Math.Abs(glyph.X - x) > .001f || Math.Abs(glyph.Y - y) > .001f)
+                    throw new Exception($"Expected cursive glyph {id} at ({x},{y}) for {text}, got {glyph}.");
+            }
+            for (int i = 0; i < stops.Length; i++)
+            {
+                var caret = layout.GetCaretPosition(new(offsets[i]));
+                if (Math.Abs(caret.X - stops[i]) > .001f || layout.HitTestCaret(caret.X, caret.Y).Offset != offsets[i])
+                    throw new Exception($"Cursive caret for {text} at {offsets[i]} must hit {stops[i]}, got {caret}.");
+                if (i + 1 < stops.Length &&
+                    Math.Abs(layout.Selection(offsets[i], offsets[i + 1]).Sum(rect => rect.Width) - Math.Abs(stops[i + 1] - stops[i])) > .001f)
+                    throw new Exception($"Cursive selection for {text} must use the same adjusted advances.");
+            }
+        }
+
+        void CheckPixels(string text, TextLayout layout, params (string Text, int X, int Y)[] reference)
+        {
+            const int x = 22, top = 75;
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(layout, x, top);
+            var retained = surface.Bits.ToArray();
+            canvas.Clear(Color.Transparent);
+            foreach (var (single, dx, dy) in reference)
+                canvas.DrawText(font.LayoutText(single, [new("dist", 0, 0, 1), new("kern", 0, 0, 1)]), x + dx, top + dy);
+            if (!retained.Any(pixel => pixel != 0) || !surface.Bits.SequenceEqual(retained))
+                throw new Exception($"Cursive glyph pixels for {text} must match the separately painted reference.");
+            canvas.Clear(Color.Transparent);
+            canvas.SetFont(font);
+            canvas.DrawString(text, x, top + (int)layout.Lines[0].Baseline);
+            if (!surface.Bits.SequenceEqual(retained))
+                throw new Exception($"Immediate and retained cursive glyph pixels differ for {text}.");
+        }
+    }
+
     public static void UprightCursive()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

@@ -1,4 +1,4 @@
-"""Regenerate the upright cursive GPOS fixture and its HarfBuzz reference positions.
+"""Regenerate the horizontal and upright cursive GPOS fixtures and verify HarfBuzz positions.
 
 python -m pip install fonttools==4.69.1 uharfbuzz==0.57.0
 python tests/WindEngine.Tests/Fixtures/create-upright-cursive.py
@@ -9,6 +9,7 @@ import uharfbuzz as hb
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import TTFont
 
 
 def make_font(path):
@@ -105,4 +106,87 @@ for text, features, expected in [
     ])),
 ]:
     actual = shape(font, text, {"curs": 1, "dist": 1, "mark": 1, "vkrn": 1, **features})
+    assert actual == expected, (text, features, actual, expected)
+
+
+horizontal_path = path.with_name("HorizontalCursiveFixture.ttf")
+horizontal = TTFont(path, recalcTimestamp=False)
+for table in horizontal["cmap"].tables:
+    table.cmap.update({0x0301: "mark", 0x0628: "first", 0x062A: "second", 0x062B: "third", 0x064E: "mark"})
+del horizontal["GPOS"]
+del horizontal["GDEF"]
+addOpenTypeFeaturesFromString(horizontal, """
+    languagesystem DFLT dflt;
+    languagesystem hani dflt;
+    languagesystem arab dflt;
+    table GDEF { GlyphClassDef [first second third], , [mark], ; } GDEF;
+    feature dist {
+        pos first <30 40 0 0>;
+        pos second <80 60 0 0>;
+    } dist;
+    lookup LtrChain {
+        lookupflag IgnoreMarks;
+        pos cursive first <anchor NULL> <anchor 220 -50>;
+        pos cursive second <anchor 100 270> <anchor 160 -100>;
+        pos cursive third <anchor 130 230> <anchor NULL>;
+    } LtrChain;
+    lookup LtrBack useExtension {
+        lookupflag RightToLeft IgnoreMarks;
+        pos cursive first <anchor NULL> <anchor 220 -50>;
+        pos cursive second <anchor 100 270> <anchor 160 -100>;
+        pos cursive third <anchor 130 230> <anchor NULL>;
+    } LtrBack;
+    lookup RtlChain {
+        lookupflag IgnoreMarks;
+        pos cursive first <anchor NULL> <anchor 480 -50>;
+        pos cursive second <anchor 620 270> <anchor 120 -100>;
+        pos cursive third <anchor 580 230> <anchor NULL>;
+    } RtlChain;
+    lookup RtlBack useExtension {
+        lookupflag RightToLeft IgnoreMarks;
+        pos cursive first <anchor NULL> <anchor 480 -50>;
+        pos cursive second <anchor 620 270> <anchor 120 -100>;
+        pos cursive third <anchor 580 230> <anchor NULL>;
+    } RtlBack;
+    feature curs {
+        script hani; lookup LtrChain;
+        script arab; lookup RtlChain;
+    } curs;
+    feature ss01 {
+        script hani; lookup LtrBack;
+        script arab; lookup RtlBack;
+    } ss01;
+    markClass mark <anchor 20 20> @Mark;
+    feature mark { pos base second <anchor 180 360> mark @Mark; } mark;
+    feature kern {
+        pos first <0 10 0 0>;
+        pos third <0 20 0 0>;
+    } kern;
+""")
+horizontal.save(horizontal_path)
+horizontal_font = hb.Font(hb.Face(horizontal_path.read_bytes()))
+horizontal_font.ppem = (100, 100)
+
+
+def horizontal_shape(text, script, direction, features):
+    buf = hb.Buffer()
+    buf.add_str(text)
+    buf.direction = direction
+    buf.script = script
+    hb.shape(horizontal_font, buf, {"dist": 1, **features})
+    pen = 0
+    placements = []
+    for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
+        placements.append((info.codepoint, pen + pos.x_offset, -pos.y_offset, pos.x_advance))
+        pen += pos.x_advance
+    return pen, placements
+
+
+for text, script, direction, features, expected in [
+    ("一二三", "hani", "ltr", {}, (680, [(1, 30, -50, 250), (2, 150, 270, 60), (3, 180, 580, 370)])),
+    ("一二́三", "hani", "ltr", {}, (680, [(1, 30, -50, 250), (2, 150, 270, 60), (4, 310, -60, 0), (3, 180, 580, 370)])),
+    ("بتث", "arab", "rtl", {}, (1170, [(3, 0, 580, 580), (2, 460, 270, 500), (1, 600, -50, 90)])),
+    ("بتَث", "arab", "rtl", {"ss01": 1}, (1170, [(3, 0, -20, 580), (4, 620, -670, 0), (2, 460, -350, 500), (1, 600, -680, 90)])),
+]:
+    actual = horizontal_shape(text, script, direction, features)
     assert actual == expected, (text, features, actual, expected)

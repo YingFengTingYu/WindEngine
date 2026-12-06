@@ -148,6 +148,12 @@ internal sealed partial class StbFontRun
             string script = UnicodeTextData.OpenTypeScript(Font.DecodeRune(cluster, out _).Value) ?? inherited ??
                 scalars.Select(UnicodeTextData.OpenTypeScript).FirstOrDefault(s => s != null) ?? "DFLT";
             inherited = script;
+            if (script == "hang" && cluster.Length > 1 && UnicodeTextData.Grapheme(cluster[0]) == GraphemeClass.LV &&
+                UnicodeTextData.Grapheme(cluster[1]) == GraphemeClass.T)
+            {
+                string jamo = UnicodeTextData.Canonical(cluster, compose: false);
+                if (Covers(faces[face], jamo)) cluster = jamo;
+            }
             int ordinal = 0;
             foreach (Rune rune in cluster.EnumerateRunes())
             {
@@ -364,9 +370,22 @@ internal sealed partial class StbFontRun
     private void ApplySubstitution(List<ShapedGlyph> glyphs, OpenTypeTables tables, string script, string language)
     {
         var gsub = new OpenTypeShaper(tables, script, language, false, glyphs, Features);
+        if (script == "hang")
+        {
+            for (int i = 0; i + 1 < glyphs.Count; i++)
+            {
+                if (UnicodeTextData.Grapheme(glyphs[i].Scalar) != GraphemeClass.L ||
+                    UnicodeTextData.Grapheme(glyphs[i + 1].Scalar) != GraphemeClass.V) continue;
+                glyphs[i].ShapingForm = "ljmo";
+                glyphs[++i].ShapingForm = "vjmo";
+                if (i + 1 < glyphs.Count && UnicodeTextData.Grapheme(glyphs[i + 1].Scalar) == GraphemeClass.T)
+                    glyphs[++i].ShapingForm = "tjmo";
+            }
+        }
         gsub.Apply("rvrn");
         gsub.Apply("locl");
         gsub.Apply("ccmp");
+        if (script == "hang") { gsub.Apply("ljmo"); gsub.Apply("vjmo"); gsub.Apply("tjmo"); }
         if (script == "arab")
         {
             int previous = -1;
@@ -376,8 +395,8 @@ internal sealed partial class StbFontRun
                 if (joining == JoiningType.T) continue;
                 bool connects = previous >= 0 && (joining is JoiningType.D or JoiningType.R or JoiningType.C) &&
                     (UnicodeTextData.Joining(glyphs[previous].Scalar) is JoiningType.D or JoiningType.L or JoiningType.C);
-                glyphs[i].ArabicForm = connects ? "fina" : "isol";
-                if (connects) glyphs[previous].ArabicForm = glyphs[previous].ArabicForm == "fina" ? "medi" : "init";
+                glyphs[i].ShapingForm = connects ? "fina" : "isol";
+                if (connects) glyphs[previous].ShapingForm = glyphs[previous].ShapingForm == "fina" ? "medi" : "init";
                 previous = i;
             }
             gsub.Apply("isol"); gsub.Apply("fina"); gsub.Apply("medi"); gsub.Apply("init");
@@ -395,7 +414,12 @@ internal sealed partial class StbFontRun
             }
             foreach (string feature in IndicForms) gsub.Apply(feature);
         }
-        foreach (string feature in CommonFeatures) gsub.Apply(feature);
+        foreach (string feature in CommonFeatures)
+        {
+            if (script == "hang" && feature == "calt" && Features?.Value("calt") == null)
+                gsub.Apply(feature, static glyph => UnicodeTextData.Grapheme(glyph.Scalar) is not (GraphemeClass.L or GraphemeClass.V or GraphemeClass.T));
+            else gsub.Apply(feature);
+        }
         gsub.ApplyRequested();
     }
 }

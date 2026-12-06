@@ -6,6 +6,32 @@ internal static class OpenTypeFixtureTests
 {
     private static readonly FontFeatureSettings Features = FontFeatureSettings.Create(null, new Dictionary<string, bool> { ["test"] = true });
 
+    public static void HangulSyllables()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var file = FontFixture.Open("HarfBuzz-Hangul.zip");
+        using var archive = new ZipArchive(file);
+        void Check(string font, string input, params int[] expected)
+        {
+            using var inputFont = archive.GetEntry(font + ".ttf").Open();
+            using var copy = new MemoryStream();
+            inputFont.CopyTo(copy);
+            var face = data.LoadFace(copy.ToArray());
+            var layout = data.GetRun([face], 40, 0, false).Shape(input, 0, false);
+            var actual = layout.Glyphs.Select(g => data.GetMetrics(g.GlyphIndex).GlyphId);
+            if (!actual.SequenceEqual(expected)) throw new Exception($"Hangul {input}: expected [{string.Join(',', expected)}], got [{string.Join(',', actual)}].");
+        }
+        Check("Syllable", "\uac00\u11eb", 5, 6, 7);
+        Check("Syllable", "\u1100\u1161\u11eb", 5, 6, 7);
+        Check("Syllable", "\uac00", 1);
+        Check("Context", "\u1100\u1100", 6, 6);
+        Check("Context", "\uac00=>", 1, 9);
+        Check("Context", "\uac00\ub098", 8);
+        Check("Context", "\ub098\ub098", 11);
+    }
+
     public static void VariableLayout()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

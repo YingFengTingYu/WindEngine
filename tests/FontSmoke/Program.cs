@@ -18,6 +18,7 @@ try
     OpenTypeFixtureTests.VariableLayout();
     OpenTypeFixtureTests.VariableKerning();
     OpenTypeFixtureTests.ScriptSelection();
+    OpenTypeFixtureTests.HangulSyllables();
     OpenTypeFixtureTests.BitmapStrikes();
     TextLayoutTests.BundledDictionaries();
     TextLayoutTests.RetainedDrawing();

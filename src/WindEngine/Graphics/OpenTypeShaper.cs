@@ -5,7 +5,7 @@ namespace WindEngine;
 internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
 {
     internal int Id = id, Scalar = scalar, Start = start, End = end;
-    internal string ArabicForm;
+    internal string ShapingForm;
     internal float Advance, X, Y;
     internal ShapedGlyph AttachedTo;
     internal ShapedGlyph LigatureOwner;
@@ -75,7 +75,7 @@ internal sealed partial class OpenTypeShaper
             if (enabled && tag is not ("vert" or "vrt2") && applied?.Contains(tag) != true) Apply(tag);
     }
 
-    internal bool Apply(string name)
+    internal bool Apply(string name, Predicate<ShapedGlyph> include = null)
     {
         if (lang.Empty) return false;
         bool? requested = settings?.Value(name);
@@ -96,7 +96,8 @@ internal sealed partial class OpenTypeShaper
                 for (int j = reverse ? glyphs.Count - 1 : 0; j >= 0 && j < glyphs.Count;)
                 {
                     int consumed = 1;
-                    if (name is not ("isol" or "init" or "medi" or "fina") || glyphs[j].ArabicForm == name)
+                    if ((include == null || include(glyphs[j])) &&
+                        (name is not ("isol" or "init" or "medi" or "fina" or "ljmo" or "vjmo" or "tjmo") || glyphs[j].ShapingForm == name))
                         ApplyAt(lookup, j, 0, out consumed);
                     j += reverse ? -1 : Math.Max(1, consumed);
                 }
@@ -179,7 +180,7 @@ internal sealed partial class OpenTypeShaper
                     for (int j = 1; j < count; j++)
                         glyphs.Insert(i + j, new(sequence.U16(2 + 2 * j), current.Scalar, current.Start, current.End)
                         {
-                            ArabicForm = current.ArabicForm, LigatureOwner = current.LigatureOwner,
+                            ShapingForm = current.ShapingForm, LigatureOwner = current.LigatureOwner,
                             LigatureComponent = current.LigatureComponent
                         });
                 }

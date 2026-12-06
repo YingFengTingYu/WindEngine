@@ -1573,6 +1573,29 @@ internal static class OpenTypeFixtureTests
                 throw new Exception($"Unsupported CSS mask calculation in glyph {id} must use the outline fallback.");
     }
 
+    public static void SvgMaskPolarColors()
+    {
+        CheckSvgRaster("SvgMaskPolarColors", "SvgMaskPolarColors.ttf", 1, 15);
+
+        using var file = FontFixture.Open("SvgMaskPolarColors.zip");
+        using var archive = new ZipArchive(file);
+        using var source = archive.GetEntry("SvgMaskPolarColors.ttf").Open();
+        using var copy = new MemoryStream();
+        source.CopyTo(copy);
+        using var face = new StbFontFace(copy.ToArray());
+        for (int id = 16; id <= 17; id++)
+            if (face.GetMetrics(id, 64) != face.GetMetrics(id, 64, GlyphPresentation.Outline))
+                throw new Exception($"Invalid CSS color interpolation method in glyph {id} must use the outline fallback.");
+        var glyph = face.GetMetrics(18, 64);
+        if (glyph.Paint?.UsesForeground != true) throw new Exception("A polar mask gradient must preserve foreground dependency.");
+        byte[] pixels = new byte[4 * glyph.Width * glyph.Height];
+        int nearStart = 4 * (glyph.Width * 4 + glyph.Width / 2) + 3;
+        glyph.Paint.Render(glyph, pixels, 0, Color.Black);
+        if (pixels[nearStart] >= 32) throw new Exception("A black foreground must darken the start of an Oklch gradient.");
+        glyph.Paint.Render(glyph, pixels, 0, Color.White);
+        if (pixels[nearStart] != 255) throw new Exception("A white foreground must illuminate the full Oklch gradient.");
+    }
+
     public static void SvgStrokes() => CheckSvgRaster("SvgStrokes", "SvgStrokes.ttf", 1, 4);
 
     public static void SvgDashes() => CheckSvgRaster("SvgDashes", "SvgDashes.ttf", 1, 4);

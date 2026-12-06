@@ -67,6 +67,7 @@ try
     OpenTypeFixtureTests.SvgLinearMaskGradients();
     OpenTypeFixtureTests.SvgRadialConicMaskGradients();
     OpenTypeFixtureTests.SvgMaskCalculations();
+    OpenTypeFixtureTests.SvgMaskPolarColors();
     OpenTypeFixtureTests.SvgStyles();
     OpenTypeFixtureTests.SvgStrokes();
     OpenTypeFixtureTests.SvgDashes();

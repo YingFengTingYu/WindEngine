@@ -9,8 +9,8 @@ internal sealed partial class SvgGlyphPaint
     private enum RadialExtent { FarthestCorner, FarthestSide, ClosestSide, ClosestCorner }
     private readonly record struct MaskGradient(MaskGradientKind Kind, bool Repeating, string Arguments);
     private readonly record struct MaskGradientLine(Func<V2, float> Position, float Length, bool Collapsed = false);
-    private readonly record struct MaskStopDefinition(MaskLength? Position, Func<V4, V4> Color);
-    private readonly record struct MaskColorStop(float Position, Func<V4, V4> Color, float Exponent);
+    private readonly record struct MaskStopDefinition(MaskLength? Position, MaskGradientColor? Color);
+    private readonly record struct MaskColorStop(float Position, MaskGradientColor Color, float Exponent);
 
     private static MaskGradient ParseMaskGradient(string token)
     {
@@ -41,21 +41,22 @@ internal sealed partial class SvgGlyphPaint
             _ => first is "from" or "at"
         };
         var prelude = hasPrelude ? terms[0] : [];
-        bool linear = MaskGradientColorSpace(ref prelude);
+        var interpolation = ParseMaskColorInterpolation(ref prelude);
         var line = gradient.Kind switch
         {
             MaskGradientKind.Linear => LinearMaskGradient(size, prelude),
             MaskGradientKind.Radial => RadialMaskGradient(size, prelude),
             _ => ConicMaskGradient(size, prelude)
         };
-        var stops = MaskGradientStops(terms.AsSpan(hasPrelude ? 1 : 0), line.Length, color, gradient.Kind == MaskGradientKind.Conic);
-        if (stops.Length == 1) return (_, foreground) => Premultiply(stops[0].Color(foreground));
+        var stops = MaskGradientStops(terms.AsSpan(hasPrelude ? 1 : 0), line.Length, color, gradient.Kind == MaskGradientKind.Conic,
+            interpolation.Space);
+        if (stops.Length == 1) return (_, foreground) => Premultiply(stops[0].Color.Resolve(foreground));
 
         float start = stops[0].Position;
         double period = (double)stops[^1].Position - start;
         if (line.Collapsed || gradient.Repeating && period == 0)
         {
-            if (!gradient.Repeating) return (_, foreground) => Premultiply(stops[^1].Color(foreground));
+            if (!gradient.Repeating) return (_, foreground) => Premultiply(stops[^1].Color.Resolve(foreground));
             // Only currentColor can depend on the caller's foreground. Isolate its contribution
             // so a solid result does not traverse the stop list on every pixel sample.
             var constant = AverageMaskGradient(stops, period, V4.Zero);
@@ -71,38 +72,23 @@ internal sealed partial class SvgGlyphPaint
                 double offset = ((double)position - start) % period;
                 position = start + (float)(offset < 0 ? offset + period : offset);
             }
-            return SampleMaskGradient(stops, position, foreground, linear);
+            return SampleMaskGradient(stops, position, foreground, interpolation);
         };
     }
 
     private static V4 AverageMaskGradient(MaskColorStop[] stops, double period, V4 foreground)
     {
         V4 sum = default;
-        var previous = Premultiply(stops[0].Color(foreground));
+        var previous = Premultiply(stops[0].Color.Resolve(foreground));
         for (int i = 1; i < stops.Length; i++)
         {
             // When repeating stops coincide, CSS Images averages them as if equally spaced.
             float weight = period == 0 ? 1f / (stops.Length - 1) : (float)(((double)stops[i].Position - stops[i - 1].Position) / period);
-            var color = Premultiply(stops[i].Color(foreground));
+            var color = Premultiply(stops[i].Color.Resolve(foreground));
             sum += (previous + color) * (weight / 2);
             previous = color;
         }
         return sum;
-    }
-
-    private static bool MaskGradientColorSpace(ref string[] prelude)
-    {
-        int index = Array.IndexOf(prelude, "in");
-        if (index < 0) return false;
-        if (index + 1 >= prelude.Length) throw new Unsupported();
-        bool linear = prelude[index + 1] switch
-        {
-            "srgb" => false,
-            "srgb-linear" => true,
-            _ => throw new Unsupported()
-        };
-        prelude = [.. prelude.AsSpan(0, index), .. prelude.AsSpan(index + 2)];
-        return linear;
     }
 
     private static MaskGradientLine LinearMaskGradient(V2 size, ReadOnlySpan<string> prelude)
@@ -232,7 +218,8 @@ internal sealed partial class SvgGlyphPaint
 
     private static float ReadMaskAngle(string value) => ParseMaskMeasurement(value, MaskNumericUnit.Angle, allowPercentage: false).Resolve(0);
 
-    private MaskColorStop[] MaskGradientStops(ReadOnlySpan<string[]> terms, float length, string inheritedColor, bool angular)
+    private MaskColorStop[] MaskGradientStops(ReadOnlySpan<string[]> terms, float length, string inheritedColor, bool angular,
+        MaskColorSpace colorSpace)
     {
         MaskLength ReadPosition(string token) => angular
             ? ParseMaskMeasurement(token, MaskNumericUnit.Angle, allowPercentage: true)
@@ -247,7 +234,7 @@ internal sealed partial class SvgGlyphPaint
                 continue;
             }
             if (term.Length > 3 || definitions.Count >= WorkLimit - 1) throw new Unsupported();
-            var color = Solid(term[0], inheritedColor);
+            var color = new MaskGradientColor(SolidColor(term[0], inheritedColor), colorSpace);
             definitions.Add(new(term.Length > 1 ? ReadPosition(term[1]) : null, color));
             if (term.Length == 3) definitions.Add(new(ReadPosition(term[2]), color));
         }
@@ -287,13 +274,13 @@ internal sealed partial class SvgGlyphPaint
                 float midpoint = (hint.Value - stops[^1].Position) / (position - stops[^1].Position);
                 exponent = midpoint >= 1 ? float.PositiveInfinity : -1 / MathF.Log2(midpoint);
             }
-            stops.Add(new(position, definition.Color, exponent));
+            stops.Add(new(position, definition.Color.Value, exponent));
             hint = null;
         }
         return stops.ToArray();
     }
 
-    private static V4 SampleMaskGradient(MaskColorStop[] stops, float position, V4 foreground, bool linear)
+    private static V4 SampleMaskGradient(MaskColorStop[] stops, float position, V4 foreground, MaskInterpolation interpolation)
     {
         int low = 0, high = stops.Length;
         while (low < high)
@@ -302,21 +289,12 @@ internal sealed partial class SvgGlyphPaint
             if (stops[mid].Position <= position) low = mid + 1;
             else high = mid;
         }
-        if (low == 0) return Premultiply(stops[0].Color(foreground));
+        if (low == 0) return Premultiply(stops[0].Color.Resolve(foreground));
         var left = stops[low - 1];
-        if (low == stops.Length || position == left.Position) return Premultiply(left.Color(foreground));
+        if (low == stops.Length || position == left.Position) return Premultiply(left.Color.Resolve(foreground));
         var right = stops[low];
         float u = (position - left.Position) / (right.Position - left.Position);
         if (right.Exponent != 1) u = MathF.Pow(u, right.Exponent);
-        var a = left.Color(foreground);
-        var b = right.Color(foreground);
-        if (!linear) return V4.Lerp(Premultiply(a), Premultiply(b), u);
-
-        a = Premultiply(new V4(LinearChannel(a.X), LinearChannel(a.Y), LinearChannel(a.Z), a.W));
-        b = Premultiply(new V4(LinearChannel(b.X), LinearChannel(b.Y), LinearChannel(b.Z), b.W));
-        var result = V4.Lerp(a, b, u);
-        if (result.W == 0) return default;
-        var straight = result / result.W;
-        return Premultiply(new V4(Srgb(straight.X), Srgb(straight.Y), Srgb(straight.Z), result.W));
+        return InterpolateMaskColor(left.Color, right.Color, foreground, u, interpolation);
     }
 }

@@ -12,11 +12,15 @@ internal sealed partial class SvgGlyphPaint
 
     private Func<V4, V4> Solid(string value, string inherited)
     {
+        return SolidColor(value, inherited) is { } color ? _ => color : foreground => foreground;
+    }
+
+    private V4? SolidColor(string value, string inherited)
+    {
         value = value.Trim();
         if (value.Equals("currentColor", StringComparison.OrdinalIgnoreCase)) value = inherited.Trim();
-        if (value.Equals("currentColor", StringComparison.OrdinalIgnoreCase)) { UsesForeground = true; return foreground => foreground; }
-        var color = ParseColor(value);
-        return _ => color;
+        if (value.Equals("currentColor", StringComparison.OrdinalIgnoreCase)) { UsesForeground = true; return null; }
+        return ParseColor(value);
     }
 
     private Func<V2, V4, V4> Brush(Style style, Bounds box, Dictionary<string, XElement> ids)

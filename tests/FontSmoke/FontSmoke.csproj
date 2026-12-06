@@ -59,6 +59,7 @@
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgLinearMaskGradients.zip" LogicalName="fixture.SvgLinearMaskGradients.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgRadialConicMaskGradients.zip" LogicalName="fixture.SvgRadialConicMaskGradients.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgMaskCalculations.zip" LogicalName="fixture.SvgMaskCalculations.zip" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgMaskPolarColors.zip" LogicalName="fixture.SvgMaskPolarColors.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgStyles.zip" LogicalName="fixture.SvgStyles.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgStrokes.zip" LogicalName="fixture.SvgStrokes.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgDashes.zip" LogicalName="fixture.SvgDashes.zip" />

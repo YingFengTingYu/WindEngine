@@ -18,7 +18,7 @@ from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables.S_V_G_ import SVGDocument
 
 
-FIRST = """
+FIRST = r"""
     /* The brace and semicolon in this comment are not CSS delimiters: }; */
     rect.basic { fill: #2791d2; }
     rect.basic.accent { fill: #1dc578; }
@@ -58,6 +58,50 @@ FIRST = """
     defs > .component .part { fill: currentColor; }
     .label .component .part { fill: red; }
     .component .own { fill: currentColor; }
+
+    #glyph10 [data-present] { fill: #2791d2; }
+    #glyph10 [data-eq="blue" i] { fill: #1dc578; }
+    #glyph10 [data-word~=part] { fill: #c22580; }
+    #glyph10 [data-language|=en] { fill: #3a65dd; }
+    #glyph10 [data-edge^=begin][data-edge$=end] { fill: #e79d38; }
+    #glyph10 [data-cue*="MID" i] { fill: #da641a; }
+    #glyph10 [data-str="a]b,\"c"].badge\+part { fill: #943bdc; }
+    #glyph10 [*|lang=fr] { fill: #77a956; }
+    #glyph10 [|lang=fr], #glyph10 [data-cue^=""], #glyph10 [data-eq="Ä" i] { fill: red !important; }
+
+    #glyph11 .start + g > rect { fill: #2071bd; }
+    #glyph11 .start ~ .late rect { fill: #cb348d; }
+    #glyph11 .outer > .start ~ .late > g > rect.extra { fill: #51ad47; }
+    #glyph11 .late + .neighbor rect { fill: #f09823; }
+    #glyph11 .start + .late rect { fill: red !important; }
+
+    #glyph12 .structural rect:first-child { fill: #a637c2; }
+    #glyph12 .structural rect:nth-of-type(2n) { fill: #51ad47; }
+    #glyph12 .structural rect:nth-child(even) { fill: #f09823; }
+    #glyph12 .structural rect:nth-last-of-type(1):last-child { fill: #2071bd; }
+    #glyph12 .only-child rect:only-child { fill: #d14176; }
+    #glyph12 .only-type rect:only-of-type { fill: #8b4ac8; }
+
+    #glyph13 .empty:empty { fill: #0e91d0; }
+    #glyph13 .empty { fill: #e88210; }
+    #glyph13 .filtered :nth-child(2 of .pick, #unused) { fill: #d9288e; }
+    #glyph13 .filtered :nth-last-child(-n + 1 of .pick) { fill: #2a855d; }
+    #glyph13 .filtered .pick.weighted { fill: #694fca; }
+
+    #glyph14 :is(.logical-is, #unused) { fill: #7f33be; }
+    #glyph14 .logical-not:not(.excluded, #unused) { fill: #c87622; }
+    #glyph14 .low.winner { fill: #2889d0; }
+    #glyph14 :where(#where) { fill: #57bd30; }
+    #glyph14 :is(.forgiving, :unknown-pseudo()) { fill: #34a569; }
+    #glyph14 rect.not-invalid:not(.excluded, :unknown-pseudo()) { fill: red !important; }
+    #glyph14 :unknown-pseudo(), #glyph14 .invalid-list { fill: red !important; }
+
+    #clone-neighbor + #clone-edges { fill: red !important; }
+    #clone-edges:only-child > rect:first-of-type { fill: #226fb5; }
+    #clone-edges .clone-first + rect:last-child { fill: currentColor; }
+    #clone-edges:not(:first-child) > rect { fill: red !important; }
+    :root #clone-edges .clone-first ~ rect { fill: red !important; }
+    :root #glyph15 > .root-match { fill: #26ab60; }
 """
 
 SECOND = """
@@ -113,6 +157,60 @@ CASES = [
     ("Same-document use starts a selector scope and inherits paint from use", """
         <g class="label"><use href="#bit" class="use" style="color:#9d3ee5"/></g>
     """),
+    ("Attribute presence, operators, ASCII flags, namespaces and quoted or escaped tokens", """
+        <rect x="8" y="10" width="18" height="24" data-present=""/>
+        <rect x="28" y="10" width="18" height="24" data-eq="bLuE"/>
+        <rect x="48" y="10" width="18" height="24" data-word="apart part partial"/>
+        <rect x="68" y="10" width="18" height="24" data-language="en-GB"/>
+        <rect x="8" y="37" width="18" height="24" data-edge="begin-end"/>
+        <rect x="28" y="37" width="18" height="24" data-eq="ä" data-cue="pre-Mid-post"/>
+        <rect x="48" y="37" width="18" height="24" data-str="a]b,&quot;c" class="badge+part"/>
+        <rect x="68" y="37" width="18" height="24" xml:lang="fr"/>
+    """),
+    ("Adjacent and general element siblings mixed with children and descendants", """
+        <g class="outer">
+            <rect class="start" x="8" y="10" width="14" height="48" fill="#6c44ad"/>
+            <!-- Comments and whitespace are not siblings for combinator matching. -->
+            <g><rect x="24" y="10" width="14" height="48"/></g>
+            <g class="late"><g>
+                <rect x="40" y="10" width="14" height="48"/>
+                <rect x="56" y="10" width="14" height="48" class="extra"/>
+            </g></g>
+            <g class="neighbor"><rect x="72" y="10" width="14" height="48"/></g>
+        </g>
+    """),
+    ("First, last, only and An+B count element children or same-type element siblings", """
+        <g class="structural">
+            <rect x="8" y="10" width="18" height="24"/>
+            <desc>an intervening non-rect element</desc>
+            <rect x="28" y="10" width="18" height="24"/>
+            <rect x="48" y="10" width="18" height="24"/>
+            <rect x="68" y="10" width="18" height="24"/>
+        </g>
+        <g class="only-child"><rect x="8" y="37" width="36" height="24"/></g>
+        <g class="only-type"><desc>another sibling</desc><rect x="48" y="37" width="38" height="24"/></g>
+    """),
+    ("Filtered nth-child counting and specificity, plus empty elements with comments and whitespace", """
+        <g class="filtered">
+            <rect class="pick weighted" x="8" y="10" width="18" height="24"/>
+            <rect x="28" y="10" width="18" height="24" fill="#277bb5"/>
+            <rect class="pick weighted" x="48" y="10" width="18" height="24"/>
+            <rect class="pick" x="68" y="10" width="18" height="24"/>
+        </g>
+        <rect class="empty" x="8" y="37" width="36" height="24"><!-- comment only --></rect>
+        <rect class="empty" x="48" y="37" width="38" height="24"> </rect>
+    """),
+    ("Logical selector specificity includes the highest branch and zero for where", """
+        <rect class="logical-is low winner" x="8" y="10" width="24" height="24"/>
+        <rect class="logical-not low winner" x="35" y="10" width="24" height="24"/>
+        <rect id="where" class="low winner" x="62" y="10" width="24" height="24"/>
+        <rect class="forgiving not-invalid invalid-list" x="8" y="37" width="36" height="24"/>
+        <rect class="logical-not low winner excluded" x="48" y="37" width="38" height="24"/>
+    """),
+    ("Use clone limits sibling and structural selectors while keeping its internal children", """
+        <use href="#clone-edges" style="color:#cc518c; fill:#459b50"/>
+        <rect class="root-match" x="8" y="38" width="70" height="21" />
+    """),
 ]
 
 DEFS = """
@@ -127,22 +225,27 @@ DEFS = """
         <rect x="8" y="12" width="32" height="46" class="part"/>
         <rect x="44" y="12" width="32" height="46" class="part own"/>
     </g>
+    <rect id="clone-neighbor" width="1" height="1"/>
+    <g id="clone-edges">
+        <rect x="8" y="10" width="32" height="24" class="clone-first"/>
+        <rect x="45" y="10" width="33" height="24"/>
+    </g>
 """.replace("SHEET", SECOND)
 
 
-def svg(glyphs, reference=False):
-    viewport = 'width="96" height="96" viewBox="0 -1000 1500 1500"' if reference else 'width="1500" height="1500"'
-    groups = "".join(
-        f'<g id="glyph{i}" transform="translate(0 -1000) scale(15.625)">{body}</g>'
-        for i, body in glyphs
-    )
+def svg(glyphs, reference=None):
+    viewport = 'width="96" height="96" viewBox="0 -1000 1500 1500"' if reference is not None else 'width="1500" height="1500"'
+    groups = []
+    for i, body in glyphs:
+        display = ' style="display:none"' if reference is not None and reference != i else ""
+        groups.append(f'<g id="glyph{i}" transform="translate(0 -1000) scale(15.625)"{display}>{body}</g>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" {viewport}>'
-            f'<style><![CDATA[{FIRST}]]></style><defs class="inks">{DEFS}</defs>{groups}</svg>')
+            f'<style><![CDATA[{FIRST}]]></style><defs class="inks">{DEFS}</defs>{"".join(groups)}</svg>')
 
 
 def render(chrome, directory):
-    images = [b64encode(svg([(i, body)], reference=True).encode()).decode()
-              for i, (_, body) in enumerate(CASES, 1)]
+    glyphs = [(i, body) for i, (_, body) in enumerate(CASES, 1)]
+    images = [b64encode(svg(glyphs, reference=i).encode()).decode() for i, _ in glyphs]
     page = directory / "references.html"
     script = """
         <pre id="data"></pre><script>
@@ -165,13 +268,22 @@ def render(chrome, directory):
         </script>
     """
     page.write_text(script.replace("IMAGES", json.dumps(images)), encoding="utf-8")
-    process = subprocess.run(
-        [chrome, "--headless", "--disable-gpu", "--no-first-run", "--disable-extensions",
-         f"--user-data-dir={directory / 'chrome'}", "--virtual-time-budget=8000", "--dump-dom", page.as_uri()],
-        capture_output=True, check=True, timeout=40, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
-    output = re.search(r'<pre id="data">([^<]*)</pre>', process.stdout.decode()).group(1)
-    for encoded in json.loads(output):
+    capture = directory / "capture.html"
+    with capture.open("wb") as stdout:
+        try:
+            subprocess.run(
+                [chrome, "--headless", "--disable-gpu", "--no-first-run", "--disable-extensions",
+                 f"--user-data-dir={directory / 'chrome'}", "--virtual-time-budget=8000", "--dump-dom", page.as_uri()],
+                stdout=stdout, stderr=subprocess.DEVNULL, check=True, timeout=15,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except subprocess.TimeoutExpired:
+            # Chromium on Windows can keep the process alive after writing the complete DOM.
+            pass
+    output = re.search(r'<pre id="data">([^<]*)</pre>', capture.read_text(encoding="utf-8"))
+    if output is None or not output.group(1):
+        raise RuntimeError("Chrome did not write the raster reference data.")
+    for encoded in json.loads(output.group(1)):
         pixels = bytearray(b64decode(encoded))
         for at in range(0, len(pixels), 4):
             for channel in range(3):
@@ -187,7 +299,7 @@ def main(chrome):
     font["SVG "].docList = [SVGDocument(document, 1, len(CASES), True)]
     stream = BytesIO()
     font.save(stream)
-    with TemporaryDirectory() as temporary:
+    with TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
         references = list(render(chrome, Path(temporary)))
     assert len(references) == len(CASES) and all(sum(r[3::4]) > 200 * 255 for r in references)
     with ZipFile(fixtures / "SvgStyles.zip", "w") as archive:

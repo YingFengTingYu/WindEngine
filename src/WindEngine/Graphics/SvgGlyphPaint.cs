@@ -61,6 +61,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             var paint = new SvgGlyphPaint(document, selected, ids, em, tables, sheet ??= new(document));
             paint.styleSheet = null;
             paint.elementStyles = null;
+            paint.selectorContext = null;
             return paint;
         }
         catch (Unsupported) { return null; }

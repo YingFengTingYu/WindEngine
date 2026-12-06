@@ -34,7 +34,7 @@ internal sealed class SvgGlyphTable(OpenTypeTables tables, int unitsPerEm)
                     if (document.Length > 1 && document.Span[0] == 31 && document.Span[1] == 139) document = Gunzip(document.Span);
                     using var input = new ReadOnlyMemoryStream(document);
                     using var reader = XmlReader.Create(input, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 4 * 1024 * 1024 });
-                    var parsed = XElement.Load(reader);
+                    var parsed = XElement.Load(reader, LoadOptions.PreserveWhitespace);
                     var ids = new Dictionary<string, XElement>(StringComparer.Ordinal);
                     foreach (var node in parsed.DescendantsAndSelf())
                         if ((string)node.Attribute("id") is { } id) ids.TryAdd(id, node);

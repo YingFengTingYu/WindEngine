@@ -1381,7 +1381,11 @@ internal static class OpenTypeFixtureTests
                 throw new Exception($"Unsupported CSS mask image in glyph {id} must use the outline fallback.");
     }
 
-    public static void SvgStyles() => CheckSvgRaster("SvgStyles", "SvgStyles.ttf", 1, 9);
+    public static void SvgStyles()
+    {
+        CheckSvgRaster("SvgStyles", "SvgStyles.ttf", 1, 9);
+        CheckSvgRaster("SvgStyles", "SvgStyles.ttf", 10, 15, errorTolerance: .5);
+    }
 
     public static void SvgMaskCalculations()
     {
@@ -1454,7 +1458,7 @@ internal static class OpenTypeFixtureTests
 
     public static void NotoHandwriting() => CheckSvgRaster("NotoHandwritingSvg", "noto_handwriting-untouchedsvgz.ttf", 7, 12);
 
-    private static void CheckSvgRaster(string fixture, string fontFile, int first, int last)
+    private static void CheckSvgRaster(string fixture, string fontFile, int first, int last, double errorTolerance = 5)
     {
         using var file = FontFixture.Open(fixture + ".zip");
         using var archive = new ZipArchive(file);
@@ -1483,7 +1487,7 @@ internal static class OpenTypeFixtureTests
                 for (int c = 0; c < 4; c++) error += Math.Abs(reference[at + c] - (sample >= 0 ? pixels[sample + c] : 0));
             }
             double mean = (double)error / (4 * Math.Max(1, ink));
-            if (ink < 200 || mean > 5) throw new Exception($"{fixture} glyph {id}: {ink} ink pixels, mean channel error {mean:F2} of 255.");
+            if (ink < 200 || mean > errorTolerance) throw new Exception($"{fixture} glyph {id}: {ink} ink pixels, mean channel error {mean:F2} of 255.");
         }
     }
 

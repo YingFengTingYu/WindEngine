@@ -18,9 +18,6 @@ public abstract class UiFlowPanelNode : UiPanelNode
     // Zero packs items at their desired widths. Positive counts divide the row into equal cells.
     protected abstract int GetColumns(float width);
 
-    protected override UiSize MeasureSelf(UiSize availableSize) =>
-        new(UiLayoutSpec.ClampSize(Layout.Width ?? availableSize.Width, Layout.MinWidth, Layout.MaxWidth), Layout.Height ?? availableSize.Height);
-
     protected override void MeasureChildren(UiSize availableSize)
     {
         slots.Clear();

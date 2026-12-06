@@ -352,6 +352,58 @@ internal static class FontRenderingContractTests
         }
     }
 
+    public static void AnchoredFlowTextConstraints()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var surface = (MemoryImage)driver.CreateImage(208, 220);
+        var graphics = surface.GetGraphics(app.Render);
+        try
+        {
+            CheckFlow(new UiGridPanelNode { Columns = 2 });
+            CheckFlow(new UiWrapPanelNode());
+        }
+        finally { graphics.PrepareForReuse(); }
+
+        void CheckFlow(UiFlowPanelNode flow)
+        {
+            flow.Layout = new() { AnchorMin = new(.25f, 0), AnchorMax = new(.75f, 0) };
+            flow.Padding = new(8, 4);
+            flow.ColumnSpacing = 6;
+            flow.RowSpacing = 3;
+            var labels = new[] { "甲乙丙丁戊己庚辛", "甲乙丙丁戊己" }
+                .Select(text => flow.Add(new UiLabelNode { Layout = new(), Font = font, Text = text, Wrapping = UiTextWrapping.Wrap }))
+                .ToArray();
+            flow.Add(new UiNode { Layout = UiLayoutSpec.Size(38, 12) });
+            var panel = new UiNode { RootServices = app.UI.Services, Layout = UiLayoutSpec.Fill() };
+            panel.Add(flow);
+            var root = new UiRoot(panel);
+            root.UpdateViewport(surface.Width, surface.Height);
+            float contentBottom = flow.Children.Max(x => x.Bounds.Bottom) + flow.Padding.Bottom;
+            if (flow.Bounds.Width != surface.Width / 2 || flow.DesiredSize.Width != flow.Bounds.Width ||
+                flow.Bounds.Height != contentBottom || flow.DesiredSize.Height != contentBottom)
+                throw new Exception("The anchored panel reserves the full height of its arranged rows.");
+
+            graphics.Clear(Color.Transparent);
+            graphics.SetColor(Color.White);
+            foreach (var label in labels)
+            {
+                var layout = font.LayoutText(label.Text, label.Bounds.Width, lineSpacing: font.LayoutHeight + label.LineSpacing);
+                if (layout.Lines.Count <= 1 || layout.Height != label.Bounds.Height)
+                    throw new Exception("Each text cell reserves the height of its rendered lines.");
+                var bounds = label.GetAbsoluteBounds();
+                graphics.DrawText(layout, bounds.X, bounds.Y);
+            }
+            var expected = surface.Bits.ToArray();
+            graphics.Clear(Color.Transparent);
+            root.Draw(graphics);
+            if (!expected.Any(pixel => pixel != 0) || !expected.SequenceEqual(surface.Bits))
+                throw new Exception("Flow layout measurement agrees with the drawn text cells.");
+        }
+    }
+
     public static void WidgetDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

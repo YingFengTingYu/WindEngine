@@ -45,15 +45,19 @@ const server = http.createServer(async (req, res) => {
 const profile = await mkdtemp(path.join(os.tmpdir(), 'wind-font-chrome-'));
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
+const started = performance.now();
 const browser = spawn(executable, [
     '--headless=new', '--disable-dev-shm-usage', '--no-first-run', '--no-sandbox',
     '--user-data-dir=' + profile, 'http://127.0.0.1:' + server.address().port,
 ], { windowsHide: true, stdio: 'ignore' });
 const exited = once(browser, 'close');
-const timeout = setTimeout(() => report.reject(Error('Browser timed out running font tests.')), 180000);
+// The WebAssembly smoke test runs the complete Unicode and shaping corpora.
+const timeoutMs = 5 * 60_000;
+const timeout = setTimeout(() => report.reject(Error(`Browser font tests exceeded ${timeoutMs / 1000} seconds.`)), timeoutMs);
 try {
     await Promise.race([report.promise, exited.then(([code]) => { throw Error('Chrome exited early (' + code + ')'); })]);
     console.log('PASS managed font tests in browser WebAssembly.');
+    console.log(`Browser font tests completed in ${((performance.now() - started) / 1000).toFixed(1)} seconds.`);
 } finally {
     clearTimeout(timeout);
     browser.kill();

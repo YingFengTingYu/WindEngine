@@ -2,7 +2,7 @@ namespace WindEngine;
 
 internal sealed partial class StbFontRun
 {
-    private void ShapeSouthAsian(List<ShapedGlyph> glyphs, StbFontFace face, string script, string language, bool? horizontalRtl, TextFeatureSlice ranges)
+    private Dictionary<int, (int Start, int End)> ShapeSouthAsian(List<ShapedGlyph> glyphs, StbFontFace face, string script, string language, bool? horizontalRtl, TextFeatureSlice ranges)
     {
         for (int i = 0; i < glyphs.Count; i++)
         {
@@ -11,12 +11,17 @@ internal sealed partial class StbFontRun
             {
                 0x09cb => (0x09c7, 0x09be),
                 0x09cc => (0x09c7, 0x09d7),
+                0x0bca => (0x0bc6, 0x0bbe),
+                0x0bcb => (0x0bc7, 0x0bbe),
+                0x0bcc => (0x0bc6, 0x0bd7),
                 0x0e33 => (0x0e4d, 0x0e32),
                 _ => default
             };
             if (first == 0) continue;
-            var mark = new ShapedGlyph(face.FindGlyph(first), first, g.Start, g.End);
-            g.Id = face.FindGlyph(last);
+            int firstGlyph = face.FindGlyph(first), lastGlyph = face.FindGlyph(last);
+            if (firstGlyph == 0 || lastGlyph == 0) continue;
+            var mark = new ShapedGlyph(firstGlyph, first, g.Start, g.End);
+            g.Id = lastGlyph;
             g.Scalar = last;
             int before = i;
             if (first == 0x0e4d)
@@ -27,8 +32,10 @@ internal sealed partial class StbFontRun
         if (script == "thai")
         {
             ApplySubstitution(glyphs, face.Tables, script, language, horizontalRtl, ranges);
-            return;
+            return null;
         }
+        if (script == "tml2")
+            return ShapeTamil(glyphs, face, language, horizontalRtl, ranges);
 
         // A Myanmar virama can link two Unicode graphemes into one shaping syllable.
         var result = new List<ShapedGlyph>(glyphs.Count);
@@ -78,9 +85,56 @@ internal sealed partial class StbFontRun
         }
         glyphs.Clear();
         glyphs.AddRange(result);
+        return null;
     }
 
     private static readonly string[] MyanmarFeatures = ["rphf", "pref", "blwf", "pstf"];
+
+    private Dictionary<int, (int Start, int End)> ShapeTamil(List<ShapedGlyph> glyphs, StbFontFace face, string language, bool? horizontalRtl, TextFeatureSlice ranges)
+    {
+        // A pulli can connect consonants across Unicode editing-grapheme boundaries.
+        int syllable = 0;
+        for (int i = 1; i < glyphs.Count; i++)
+        {
+            if (glyphs[i].Start != glyphs[i - 1].Start &&
+                !(glyphs[i - 1].Scalar == 0x0bcd && glyphs[i].Scalar is >= 0x0b95 and <= 0x0bb9)) syllable++;
+            glyphs[i].Syllable = syllable;
+        }
+
+        var shaper = new OpenTypeShaper(face.Tables, "tml2", language, false, glyphs, Features, ranges: ranges) { WithinSyllable = true };
+        StartSubstitution(shaper, "tml2", horizontalRtl);
+        Dictionary<int, (int Start, int End)> reordered = null;
+        int front = 0;
+        for (int i = 0; i < glyphs.Count; i++)
+        {
+            if (i == 0 || glyphs[i].Syllable != glyphs[i - 1].Syllable) front = i;
+            if (glyphs[i].Scalar is < 0x0bc6 or > 0x0bc8) continue;
+            int end = i + 1;
+            while (end < glyphs.Count && glyphs[end].Syllable == glyphs[i].Syllable && glyphs[end].Scalar is 0x1133b or 0x1133c) end++;
+            int length = end - i;
+            if (front != i)
+            {
+                if (glyphs[front].Start != glyphs[i].Start)
+                {
+                    int last = end;
+                    while (last < glyphs.Count && glyphs[last].Syllable == glyphs[i].Syllable) last++;
+                    (reordered ??= []).TryAdd(glyphs[i].Syllable, (glyphs[front].Start, glyphs[last - 1].End));
+                }
+                var marks = glyphs.GetRange(i, length);
+                glyphs.RemoveRange(i, length);
+                glyphs.InsertRange(front, marks);
+            }
+            front += length;
+            i = end - 1;
+        }
+        foreach (string feature in IndicFeatures) shaper.Apply(feature);
+        // Contextual alternates can see adjacent syllables. Presentation and requested
+        // features share a stage so the font's lookup order governs their interaction.
+        shaper.WithinSyllable = false;
+        shaper.ApplyPresentation(IndicForms, CommonFeatures);
+        return reordered;
+    }
+
     private static void MoveToFront(List<ShapedGlyph> glyphs, Predicate<int> match)
     {
         int front = 0;

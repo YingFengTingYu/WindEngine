@@ -258,13 +258,15 @@ internal static class OpenTypeFixtureTests
         Check("Tone", "\u1100\u302f", [1, 4, 3], [0, 500, 550], 1000);
     }
 
-    public static void JoiningScripts() => CheckJoining("HarfBuzz-Joining.zip", 15);
+    public static void JoiningScripts() => CheckShaping("HarfBuzz-Joining.zip", 15);
 
-    public static void MongolianForms() => CheckJoining("HarfBuzz-Mongolian.zip", 23);
+    public static void MongolianForms() => CheckShaping("HarfBuzz-Mongolian.zip", 23);
 
-    public static void SyriacForms() => CheckJoining("SyriacForms.zip", 21);
+    public static void SyriacForms() => CheckShaping("SyriacForms.zip", 21);
 
-    private static void CheckJoining(string fixture, int expectedCount)
+    public static void TamilSyllables() => CheckShaping("HarfBuzz-Tamil.zip", 27, checkLtrCells: true);
+
+    private static void CheckShaping(string fixture, int expectedCount, bool checkLtrCells = false)
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
@@ -287,15 +289,18 @@ internal static class OpenTypeFixtureTests
             }
             var text = string.Concat(Scalars(fields[2]).Select(char.ConvertFromUtf32));
             float units = face.Tables["head"].U16(18) / 32f;
-            var layout = data.GetRun([face], 64, 0, false).Shape(text, 0, false);
+            var style = new FontStyleDefinition { Font = fields[1] };
+            if (fields.Length > 7) style.Features = new() { [fields[7]] = true };
+            var settings = FontFeatureSettings.Create(style.Features, null);
+            var layout = data.GetRun([face], 64, 0, false, features: settings).Shape(text, 0, false);
             var glyphs = layout.Glyphs;
             string Result(Func<StbGlyphPosition, int> value) => string.Join(',', glyphs.Select(value));
             int expectedAdvance = int.Parse(fields[6], CultureInfo.InvariantCulture);
             if (Result(g => data.GetMetrics(g.GlyphIndex).GlyphId) != fields[3] ||
                 Result(g => (int)MathF.Round(g.X * units)) != fields[4] || Result(g => (int)MathF.Round(g.Y * units)) != fields[5] ||
                 (int)MathF.Round(layout.Width * units) != expectedAdvance)
-                errors.Add($"{fields[0]} {fields[2]}: expected glyphs {fields[3]}, got {Result(g => data.GetMetrics(g.GlyphIndex).GlyphId)}.");
-            using var font = new TrueTypeFont(32, 0, new FontStyleDefinition { Font = fields[1] }, data, _ => face);
+                errors.Add($"{fields[0]} {fields[2]}: expected glyphs/x/y {fields[3]}/{fields[4]}/{fields[5]}, got {Result(g => data.GetMetrics(g.GlyphIndex).GlyphId)}/{Result(g => (int)MathF.Round(g.X * units))}/{Result(g => (int)MathF.Round(g.Y * units))}.");
+            using var font = new TrueTypeFont(32, 0, style, data, _ => face);
             var paragraph = font.LayoutText(text);
             float expected = expectedAdvance / units;
             double selection = paragraph.Selection(0, text.Length).Sum(rect => rect.Width);
@@ -303,10 +308,21 @@ internal static class OpenTypeFixtureTests
             if (Math.Abs(paragraph.Width - expected) > .02f || Math.Abs(font.MeasureTextWidth(text) - expected) > .02f ||
                 Math.Abs(selection - expected) > .02f || Math.Abs(caretSpan - expected) > .02f)
                 errors.Add($"{fields[0]} {fields[2]}: expected {expected}, layout {paragraph.Width}, selection {selection}, carets {caretSpan}.");
+            if (checkLtrCells)
+                foreach (var (start, length) in UnicodeBreaks.Elements(text))
+                {
+                    int end = start + length;
+                    float left = paragraph.GetCaretPosition(new(start)).X, right = paragraph.GetCaretPosition(new(end)).X;
+                    double selected = paragraph.Selection(start, end).Sum(rect => rect.Width);
+                    if (right < left || Math.Abs(selected - (right - left)) > .02f || right - left > .02f &&
+                        (paragraph.HitTestCaret(left + (right - left) * .25f, 0).Offset != start ||
+                         paragraph.HitTestCaret(left + (right - left) * .75f, 0).Offset != end))
+                        errors.Add($"{fields[0]} {fields[2]}: grapheme {start}..{end} has caret interval {left}..{right} and selection {selected}.");
+                }
             count++;
         }
         if (errors.Count != 0) throw new Exception(string.Join(Environment.NewLine, errors));
-        if (count != expectedCount) throw new Exception($"Missing joining samples: {count} of {expectedCount}.");
+        if (count != expectedCount) throw new Exception($"{fixture}: read {count} shaping samples of {expectedCount}.");
     }
 
     public static void VariableLayout()

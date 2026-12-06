@@ -242,7 +242,8 @@ internal sealed partial class StbFontRun
             if (script == "hang") PrepareHangul(glyphs, face);
             bool rtl = (segment.Level & 1) != 0;
             bool? horizontalRtl = vertical ? null : rtl;
-            if (script is "bng2" or "mym2" or "thai") ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl, ranges);
+            Dictionary<int, (int Start, int End)> reordered = null;
+            if (script is "bng2" or "mym2" or "thai" or "tml2") reordered = ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl, ranges);
             else ApplySubstitution(glyphs, tables, script, Language, horizontalRtl, ranges);
             if (vertical)
             {
@@ -254,7 +255,7 @@ internal sealed partial class StbFontRun
             var gdef = tables["GDEF"];
             var classes = gdef.Empty ? default : gdef.Offset(4);
             foreach (var glyph in glyphs)
-                glyph.Advance = classes.Class(glyph.Id) == 3 && glyph.Scalar is not (0x302e or 0x302f) ? 0 : tables.Advance(glyph.Id);
+                glyph.Advance = script != "tml2" && classes.Class(glyph.Id) == 3 && glyph.Scalar is not (0x302e or 0x302f) ? 0 : tables.Advance(glyph.Id);
             float pixels = Pixels * GetSourceScale(segment.Face);
             var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs, Features, pixels / StbFontData.Resolution, ranges);
             bool kerned = positioning.ApplyPositioning();
@@ -268,15 +269,20 @@ internal sealed partial class StbFontRun
             var ligatures = new Dictionary<(int, int), ShapedGlyph>();
             var extents = new Dictionary<(int Start, int End), (float Left, float Right)>();
             ShapedGlyph previous = null;
+            int previousCell = -1;
             foreach (var glyph in glyphs)
             {
                 if (legacyKerning && previous != null && (ranges.Empty ||
                     ranges.Value("kern", previous.Start, Features?.Number("kern") ?? 1) > 0 && ranges.Value("kern", glyph.Start, Features?.Number("kern") ?? 1) > 0))
                     pen += face.GetKerning(previous.Id, glyph.Id, scale);
-                if (previous != null && previous.Start != glyph.Start) pen += Spacing;
+                // A pre-base vowel can cross an editing boundary. All glyphs in that
+                // reordered syllable share a visual extent while keeping their source
+                // offsets for feature ranges and positioning.
+                var key = reordered?.GetValueOrDefault(glyph.Syllable, (glyph.Start, glyph.End)) ?? (glyph.Start, glyph.End);
+                if (previous != null && previousCell != key.Start) pen += Spacing;
+                previousCell = key.Start;
                 origins[glyph] = pen;
                 float right = pen + glyph.Advance * scale;
-                var key = (glyph.Start, glyph.End);
                 if (classes.Class(glyph.Id) == 2 || !ligatures.ContainsKey(key)) ligatures[key] = glyph;
                 extents[key] = extents.TryGetValue(key, out var extent)
                     ? (Math.Min(extent.Left, pen), Math.Max(extent.Right, right)) : (pen, right);
@@ -419,7 +425,7 @@ internal sealed partial class StbFontRun
                 _ when UsesJoiningForms(script) => tag is "isol" or "init" or "medi" or "fina" ||
                     script == "syrc" && tag is "fin2" or "fin3" or "med2",
                 "hang" => tag is "ljmo" or "vjmo" or "tjmo",
-                "dev2" or "bng2" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag),
+                "dev2" or "bng2" or "tml2" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "mym2" => MyanmarFeatures.Contains(tag) || IndicForms.Contains(tag),
                 _ => false
             };

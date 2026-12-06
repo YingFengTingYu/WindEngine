@@ -5,6 +5,7 @@ namespace WindEngine;
 internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
 {
     internal int Id = id, Scalar = scalar, Start = start, End = end;
+    internal int Syllable;
     internal string ShapingForm;
     internal bool UnicodeMirrored;
     internal float Advance, X, Y;
@@ -29,6 +30,7 @@ internal sealed partial class OpenTypeShaper
     private readonly int maxGlyphs;
     private int remaining;
     internal string RequiredFeature { get; }
+    internal bool WithinSyllable { get; set; }
     private bool requiredApplied;
 
     internal OpenTypeShaper(OpenTypeTables font, string script, string language, bool positioning, List<ShapedGlyph> glyphs,
@@ -147,6 +149,16 @@ internal sealed partial class OpenTypeShaper
 
     internal void ApplyRequested() => ScheduleRequested(null);
 
+    internal void ApplyPresentation(string[] forms, string[] common)
+    {
+        if (lang.Empty) return;
+        var stage = new Stage(settings != null || !ranges.Empty);
+        foreach (string feature in forms) Schedule(feature, stage);
+        foreach (string feature in common) Schedule(feature, stage);
+        ScheduleRequested(stage);
+        stage.Run(this);
+    }
+
     private void ScheduleRequested(Stage stage)
     {
         if (lang.Empty) return;
@@ -252,7 +264,13 @@ internal sealed partial class OpenTypeShaper
 
     private int Step(FontTable lookup, int i, int direction)
     {
-        do { i += direction; } while ((uint)i < glyphs.Count && Ignored(lookup, i));
+        int syllable = WithinSyllable ? glyphs[i].Syllable : 0;
+        do
+        {
+            i += direction;
+            if ((uint)i >= glyphs.Count) break;
+            if (WithinSyllable && glyphs[i].Syllable != syllable) return direction > 0 ? glyphs.Count : -1;
+        } while (Ignored(lookup, i));
         return i;
     }
 
@@ -312,7 +330,7 @@ internal sealed partial class OpenTypeShaper
                     glyphs.Insert(i + j, new(sequence.U16(2 + 2 * j), current.Scalar, current.Start, current.End)
                     {
                         ShapingForm = current.ShapingForm, UnicodeMirrored = current.UnicodeMirrored, LigatureOwner = current.LigatureOwner,
-                        LigatureComponent = current.LigatureComponent
+                        LigatureComponent = current.LigatureComponent, Syllable = current.Syllable
                     });
                 return true;
             }

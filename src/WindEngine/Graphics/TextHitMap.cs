@@ -168,18 +168,28 @@ public sealed class TextHitMap
         // Beyond the visible cells, use the same directional stops as keyboard navigation.
         if (controlStops is { Length: > 0 } && x < controlStops[0].X && (Cells.Count == 0 || x < Cells[0].Left))
             return controlStops[0].Caret;
-        TextCell? preceding = null;
+        if (Cells.Count > 0 && x < Cells[0].Left) return Edge(Cells[0], false);
+
+        TextCaret nearest = default;
+        float nearestX = float.NegativeInfinity, distance = float.PositiveInfinity;
+        bool beyondCells = true;
         foreach (var cell in Cells)
         {
-            // Tracking can separate two visual edges at the same source offset.
-            if (x < cell.Left && preceding is { } prior && x - prior.Right < cell.Left - x)
-                return Edge(prior, true);
-            if (x < (cell.Left + cell.Right) / 2) return Edge(cell, false);
-            if (x < cell.Right) return Edge(cell, true);
-            if (preceding == null || cell.Right >= preceding.Value.Right) preceding = cell;
+            float fromLeft = x - cell.Left, toRight = cell.Right - x;
+            if (toRight > 0) beyondCells = false;
+            // Cells can overlap. Stop only once all later edges must be farther away.
+            if (-fromLeft > distance) break;
+            bool right = fromLeft >= toRight;
+            float candidate = right ? cell.Right : cell.Left;
+            float delta = MathF.Abs(right ? toRight : fromLeft);
+            if (delta > distance || (delta == distance && (candidate < nearestX || (candidate == nearestX && x < candidate))))
+                continue;
+            nearest = Edge(cell, right);
+            nearestX = candidate;
+            distance = delta;
         }
-        if (controlStops is { Length: > 0 } && (x > controlStops[^1].X || Cells.Count == 0)) return controlStops[^1].Caret;
-        return Cells.Count == 0 ? default : Edge(Cells[^1], true);
+        if (beyondCells && controlStops is { Length: > 0 } && (x > controlStops[^1].X || Cells.Count == 0)) return controlStops[^1].Caret;
+        return nearest;
     }
 
     public int HitTest(float x) => HitTestCaret(x).Offset;

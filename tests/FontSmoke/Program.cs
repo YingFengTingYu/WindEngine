@@ -98,6 +98,7 @@ try
     TextLayoutTests.JustificationKeepsInvisibleCaretEdges();
     TextLayoutTests.TrackingGapHitsNearestEdge();
     TextLayoutTests.OverlappingCaretsFollowVisualEdges();
+    TextLayoutTests.OverlappingCellsHitNearestEdge();
     TextLayoutTests.ContextualFitting();
     TextLayoutTests.ContextualEllipsis();
     TextLayoutTests.LigatureFitting();

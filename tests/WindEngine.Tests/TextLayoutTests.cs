@@ -756,6 +756,43 @@ internal static class TextLayoutTests
         }
     }
 
+    public static void OverlappingCellsHitNearestEdge()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
+        using var data = new StbFontData(app.Render);
+        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Overlap hit test", Spacing = -8 }, data, _ => face);
+        foreach (string text in new[] { "甲乙丙", "甲\u200e乙丙", "\u202e甲乙丙\u202c" })
+            CheckHits(font.LayoutText(text).Lines.Single().HitMap);
+        CheckHits(font.LayoutVerticalText("ABC").Layers[0].Lines.Single().Map);
+
+        // An inner cell can end before the outer cell that precedes it visually.
+        CheckHits(new TextHitMap([new(0, 1, 0, 50, false), new(1, 2, 20, 32, false)]));
+
+        static void CheckHits(TextHitMap map)
+        {
+            if (!map.Cells.Zip(map.Cells.Skip(1)).Any(pair => pair.First.Right > pair.Second.Left))
+                throw new Exception("Expected overlapping visual cells.");
+            float[] edges = map.Cells.SelectMany(c => new[] { c.Left, c.Right }).Distinct().Order().ToArray();
+            var positions = edges.Concat(edges.Zip(edges.Skip(1)).SelectMany(pair => new[]
+            {
+                pair.First + (pair.Second - pair.First) * .25f,
+                pair.First + (pair.Second - pair.First) * .75f,
+            })).Append(float.PositiveInfinity).Prepend(float.NegativeInfinity);
+            foreach (float x in positions)
+            {
+                float expected = x == float.NegativeInfinity ? edges[0] : x == float.PositiveInfinity ? edges[^1]
+                    : edges.MinBy(edge => MathF.Abs(x - edge));
+                float actual = map.CaretX(map.HitTestCaret(x));
+                if (MathF.Abs(actual - expected) > .001f)
+                    throw new Exception($"An overlapping hit at {x} reached {actual}, expected the nearest visual edge at {expected}.");
+            }
+        }
+    }
+
     public static void RetainedDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

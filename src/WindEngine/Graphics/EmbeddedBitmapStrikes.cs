@@ -52,14 +52,13 @@ internal static class BitmapGlyphIndex
         return default;
     }
 
-    internal static bool HasUncompressedGlyphs(FontTable list, int count)
+    internal static IEnumerable<int> Formats(FontTable list, int count)
     {
         for (int i = 0; i < count; i++)
         {
             var index = Subtable(list, count, 8 * i);
-            if (!index.Empty && BitmapGlyphLocation.IsUncompressed(index.U16(2))) return true;
+            if (!index.Empty) yield return index.U16(2);
         }
-        return false;
     }
 
     private static FontTable Subtable(FontTable list, int count, int entry)

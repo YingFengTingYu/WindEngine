@@ -33,6 +33,7 @@ namespace WindEngine
         internal SvgGlyphTable Svg { get; }
         internal bool HasMonochromeStrikes => Bitmaps?.Embedded.Exists == true;
         internal bool HasBitmapStrikeMetrics => HasMonochromeStrikes || Bitmaps?.HasRawColor == true;
+        internal bool HasVerticalBitmapStrikeMetrics => HasBitmapStrikeMetrics || Bitmaps?.HasVerticalPngMetrics == true;
 
         private bool disposed;
         private readonly Dictionary<(int, int), int> kernings = new();
@@ -692,8 +693,8 @@ namespace WindEngine
                 ObjectDisposedException.ThrowIf(this.disposed, this);
                 // The cache renders at twice the requested size, but strike choice
                 // belongs to the logical text run and stays fixed when drawing it zoomed.
-                float strikeSize = face.HasBitmapStrikeMetrics ? bitmapPixels ?? pixels / Resolution : 0;
-                verticalBitmap &= face.HasBitmapStrikeMetrics;
+                verticalBitmap &= face.HasVerticalBitmapStrikeMetrics;
+                float strikeSize = verticalBitmap || face.HasBitmapStrikeMetrics ? bitmapPixels ?? pixels / Resolution : 0;
                 var key = (face, glyph, pixels, presentation, strikeSize, verticalBitmap);
                 if (!this.metricIndices.TryGetValue(key, out int result))
                 {

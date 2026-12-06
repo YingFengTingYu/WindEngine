@@ -2,6 +2,95 @@ using WindEngine;
 
 internal static class RawColorBitmapTests
 {
+    internal static void VerticalPng()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var fixture = FontFixture.Open("VerticalPngBitmapFixture.ttf");
+        using var bytes = new MemoryStream();
+        fixture.CopyTo(bytes);
+        var face = data.LoadResidentFace(bytes.ToArray());
+        var style = new FontStyleDefinition { Font = "VerticalPng", Smoothing = false };
+        using var font = new TrueTypeFont(12, 0, style, data, _ => face);
+        using var large = new TrueTypeFont(24, 0, style, data, _ => face);
+        using var surface = (MemoryImage)driver.CreateImage(80, 80);
+        var canvas = surface.GetGraphics(app.Render);
+        const int x = 20, y = 20;
+        const string text = "一二";
+        try
+        {
+            canvas.SetColor(Color.White);
+            // Warm the horizontal cache first. Format 19 keeps the design advance
+            // and uses the 24 ppem PNG chosen for the oversampled raster.
+            var horizontal = font.LayoutText("二");
+            if (font.MeasureTextWidth("二") != 12 || horizontal.Width != 12 ||
+                font.GetRenderBounds("二") != new Rect(1, -2, 1, 1))
+                throw new Exception("Horizontal CBDT format 19 must use its horizontal bearings and design advance.");
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(horizontal, x, y - horizontal.Lines[0].Baseline);
+            CheckPixels((new(x + 1, y - 2, 1, 1), 0xff00ffff));
+            var outline = font.LayoutText("一");
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(outline, x, y - outline.Lines[0].Baseline);
+            if (outline.Width != 12 || !surface.Bits.Any(pixel => pixel != 0) ||
+                surface.Bits.Any(pixel => (pixel & 0xff) != (pixel >> 8 & 0xff) || (pixel & 0xff) != (pixel >> 16 & 0xff)))
+                throw new Exception("Vertical-only CBDT format 17 must use the outline in horizontal layout.");
+
+            var nominal = font.LayoutVerticalText(text, maxHeight: 22);
+            CheckLayout(font, nominal, 22, 9);
+            int center = x + (int)(nominal.Width / 2);
+            var first = (new Rect(center - 2, y + 2, 1, 1), 0x80800000u);
+            var second = (new Rect(center + 2, y + 8, 1, 1), 0xc00060c0u);
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(nominal, x, y);
+            CheckPixels(first, second);
+            canvas.Clear(Color.Transparent);
+            font.DrawVerticalString(canvas, text, x, y, Color.White, 22);
+            CheckPixels(first, second);
+
+            var wrapped = font.LayoutVerticalText(text, maxHeight: 21);
+            if (wrapped.Layers[0].Columns != 2 || wrapped.Height != 13 ||
+                wrapped.GetCaretPosition(new(1, TextAffinity.Upstream)).Y != 9 || wrapped.GetCaretPosition(new(1)).Y != 0)
+                throw new Exception("Column wrapping must use the CBDT strike advances.");
+
+            var enlarged = large.LayoutVerticalText(text, maxHeight: 48);
+            CheckLayout(large, enlarged, 48, 20);
+            center = x + (int)(enlarged.Width / 2);
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(enlarged, x, y);
+            CheckPixels((new(center - 4, y + 4, 2, 2), 0xff00ff00),
+                (new(center + 4, y + 18, 2, 2), 0xff00ffff));
+
+            var horizontalOnly = font.LayoutVerticalText("三");
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(horizontalOnly, x, y);
+            if (horizontalOnly.Height != 12 || !surface.Bits.Contains(unchecked((int)0xffffff00)))
+                throw new Exception("Horizontal-only CBDT format 17 must retain its pixels and design advance in an upright column.");
+        }
+        finally { canvas.PrepareForReuse(); }
+
+        static void CheckLayout(TrueTypeFont selected, VerticalTextLayout layout, int height, int stop)
+        {
+            var caret = layout.GetCaretPosition(new(1));
+            var selection = layout.Selection(1, 2).Single();
+            if (layout.Layers[0].Columns != 1 || layout.Height != height || selected.MeasureVerticalText(text, height).Y != height ||
+                caret.Y != stop || layout.HitTestCaret(caret.X, caret.Y).Offset != 1 ||
+                selection.Y != stop || selection.Height != height - stop)
+                throw new Exception($"Expected a CBDT column of height {height} and a caret at {stop}, got {layout.Height} and {caret}.");
+        }
+
+        void CheckPixels(params (Rect Area, uint Color)[] rectangles)
+        {
+            var expected = new int[surface.Bits.Length];
+            foreach (var (area, color) in rectangles)
+                for (int row = area.Y; row < area.Y + area.Height; row++)
+                    expected.AsSpan(row * surface.Width + area.X, area.Width).Fill(unchecked((int)color));
+            if (!surface.Bits.SequenceEqual(expected))
+                throw new Exception("CBDT PNG pixels must use the selected strike and its direction-specific bearings.");
+        }
+    }
+
     internal static void Strikes()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

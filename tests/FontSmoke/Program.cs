@@ -50,6 +50,7 @@ try
     OpenTypeFixtureTests.TibetanSyllables();
     OpenTypeFixtureTests.BitmapStrikes();
     RawColorBitmapTests.Strikes();
+    RawColorBitmapTests.VerticalPng();
     OpenTypeFixtureTests.TiffStrikes();
     OpenTypeFixtureTests.TiffFaxStrikes();
     OpenTypeFixtureTests.SvgGlyphs();

@@ -528,7 +528,7 @@ internal sealed partial class StbFontRun
         foreach (var glyph in segment.Glyphs)
         {
             glyph.Advance = tables.Advance(glyph.Id);
-            if (face.HasBitmapStrikeMetrics)
+            if (vertical ? face.HasVerticalBitmapStrikeMetrics : face.HasBitmapStrikeMetrics)
             {
                 var presentation = PresentationFor(glyph, line, offset, hasTextSelector);
                 if (presentation != GlyphPresentation.Default || tables["COLR"].Empty || !tables.ColorLayers(glyph.Id).Any())

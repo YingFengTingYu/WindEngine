@@ -18,6 +18,7 @@
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/Adobe-OpenType-tests.zip" LogicalName="fixture.Adobe-OpenType-tests.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/ScriptSelectionFixture.ttf;../WindEngine.Tests/Fixtures/text/SbixFixture.ttf" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/RawColorBitmapFixture.ttf" LogicalName="fixture.RawColorBitmapFixture.ttf" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/VerticalPngBitmapFixture.ttf" LogicalName="fixture.VerticalPngBitmapFixture.ttf" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/PointAttachments.zip" LogicalName="fixture.PointAttachments.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/Cff2OverlapFixture.otf" LogicalName="fixture.Cff2OverlapFixture.otf" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/CompositeTransformFixture.ttf" LogicalName="fixture.CompositeTransformFixture.ttf" />

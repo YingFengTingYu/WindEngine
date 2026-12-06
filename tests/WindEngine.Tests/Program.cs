@@ -60,6 +60,7 @@ Run("Sundanese subjoined letters, pre-base vowels and broken clusters match Harf
 Run("Tibetan stacks, Dzongkha vowel order and join controls match HarfBuzz and preserve editing geometry", OpenTypeFixtureTests.TibetanSyllables);
 Run("Imported EBDT and EBLC strikes preserve tint, pixels and editing geometry", EmbeddedBitmapTests.Strikes);
 Run("Raw CBLC and CBDT color bitmaps preserve pixels and horizontal and vertical geometry", RawColorBitmapTests.Strikes);
+Run("CBDT PNG strikes share direction-specific pixels, advances and editing geometry", RawColorBitmapTests.VerticalPng);
 Run("EBSC scales substituted bitmap pixels and line geometry", EmbeddedBitmapTests.Scaling);
 Run("Imported sbix PNG and JPEG strikes retain color, geometry and outline fallback", OpenTypeFixtureTests.BitmapStrikes);
 Run("TIFF sbix strikes match independent PNG pixels across compressions, samples and orientations", OpenTypeFixtureTests.TiffStrikes);

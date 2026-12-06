@@ -34,7 +34,7 @@ internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int 
             }
             return pixels;
         }
-        if (StrikeAdvance.HasValue)
+        if (!HasColor && StrikeAdvance.HasValue)
         {
             var coverage = Coverage.Span;
             var pixels = new byte[4 * coverage.Length];
@@ -100,6 +100,7 @@ internal sealed class FontBitmapStrikes
     internal EmbeddedBitmapStrikes Embedded { get; }
     internal bool HasColor => !locations.Empty && !images.Empty || !sbix.Empty;
     internal bool HasRawColor { get; }
+    internal bool HasVerticalPngMetrics { get; }
     internal bool DrawOutlines => sbix.Length >= 4 && (sbix.U16(2) & 2) != 0;
 
     private int ColorStrikeCount => locations.Length < 8 || images.Length < 4 ? 0 :
@@ -117,20 +118,27 @@ internal sealed class FontBitmapStrikes
         for (int i = 0; i < count; i++)
         {
             int at = 8 + i * 48;
-            if (locations.U8(at + 46) != 32) continue;
+            bool bgra = locations.U8(at + 46) == 32;
+            bool smallVertical = (locations.U8(at + 47) & 3) == 2;
             var list = BitmapGlyphIndex.List(locations, at, out int subtables);
-            if (!BitmapGlyphIndex.HasUncompressedGlyphs(list, subtables)) continue;
-            HasRawColor = true;
-            break;
+            foreach (int format in BitmapGlyphIndex.Formats(list, subtables))
+            {
+                HasRawColor |= bgra && BitmapGlyphLocation.IsUncompressed(format);
+                HasVerticalPngMetrics |= IsVerticalPng(format, smallVertical);
+                if (HasRawColor && HasVerticalPngMetrics) return;
+            }
         }
     }
+
+    private static bool IsVerticalPng(int format, bool smallVertical) =>
+        format is 18 or 19 || format == 17 && smallVertical;
 
     internal FontBitmap Find(int glyph, float pixels, float? bitmapPixels = null, bool vertical = false)
     {
         if ((uint)glyph >= glyphCount) return default;
         FontBitmap best = default;
         float distance = float.PositiveInfinity, bestPpem = 0;
-        float rawScale = bitmapPixels is > 0 ? pixels / bitmapPixels.Value : 1;
+        float layoutScale = bitmapPixels is > 0 ? pixels / bitmapPixels.Value : 1;
         int count = ColorStrikeCount;
         for (int i = 0; i < count; i++)
         {
@@ -140,14 +148,15 @@ internal sealed class FontBitmapStrikes
             var list = BitmapGlyphIndex.List(locations, at, out int subtables);
             var location = BitmapGlyphIndex.Find(list, subtables, images, glyph);
             bool raw = HasRawColor && locations.U8(at + 46) == 32 && BitmapGlyphLocation.IsUncompressed(location.Format);
-            // Raw strikes carry their own advances and are selected at layout size.
-            // Compare candidates in raster pixels to retain PNG and sbix selection.
-            float ppem = raw ? y * rawScale : y;
+            bool smallVertical = (locations.U8(at + 47) & 3) == 2;
+            // Select strikes with native advances at layout size. Compare all
+            // candidates in raster pixels to preserve ordinary color image selection.
+            float ppem = raw || vertical && IsVerticalPng(location.Format, smallVertical) ? y * layoutScale : y;
             float difference = Math.Abs(ppem - pixels);
             if (difference > distance || difference == distance && ppem <= bestPpem) continue;
             var candidate = raw
-                ? ReadBgra(new(list, subtables, (locations.U8(at + 47) & 3) == 2), glyph, location, x, y, vertical)
-                : ReadPng(location, x, y);
+                ? ReadBgra(new(list, subtables, smallVertical), glyph, location, x, y, vertical)
+                : ReadPng(location, x, y, smallVertical, vertical);
             if (candidate.Exists) { best = candidate; distance = difference; bestPpem = ppem; }
         }
         if (sbix.Length < 8 || sbix.U16(0) != 1) return best;
@@ -207,11 +216,24 @@ internal sealed class FontBitmapStrikes
         return default;
     }
 
-    private FontBitmap ReadPng(BitmapGlyphLocation glyph, int x, int y)
+    private FontBitmap ReadPng(BitmapGlyphLocation glyph, int x, int y, bool smallVertical, bool vertical)
+    {
+        var metrics = glyph.ReadMetrics(smallVertical);
+        if (metrics.ForDirection(vertical) is not { } placement) return default;
+        var bitmap = ReadPngImage(glyph, metrics);
+        if (!bitmap.Exists) return default;
+        bool verticalPlacement = vertical && metrics.Vertical.HasValue;
+        return bitmap with
+        {
+            Left = placement.Left, Top = placement.Top, PpemX = x, PpemY = y,
+            StrikeAdvance = verticalPlacement ? placement.Advance : null, VerticalPlacement = verticalPlacement,
+            HorizontalBearing = metrics.HorizontalBearingForVertical(vertical)
+        };
+    }
+
+    private FontBitmap ReadPngImage(BitmapGlyphLocation glyph, BitmapGlyphMetrics metrics)
     {
         if (glyph.Format is not (17 or 18 or 19)) return default;
-        var metrics = glyph.ReadMetrics(smallVertical: false);
-        if (metrics.Horizontal is not { } placement) return default;
         var data = glyph.Data;
         int lengthOffset = glyph.MetricSize;
         if (data.Length < lengthOffset + 4) return default;
@@ -221,7 +243,7 @@ internal sealed class FontBitmapStrikes
         int height = metrics.Height, width = metrics.Width;
         if (png.Tag(0) != 0x89504e47 || png.Tag(4) != 0x0d0a1a0a || png.Tag(12) != 0x49484452
             || width == 0 || height == 0 || png.Tag(16) != width || png.Tag(20) != height) return default;
-        return ValidateImage(new(png.Bytes, width, height, placement.Left, placement.Top, x, y));
+        return ValidateImage(new(png.Bytes, width, height, 0, 0, 0, 0));
     }
 
     private FontBitmap ReadBgra(ColorIndex strike, int id, BitmapGlyphLocation glyph, int x, int y, bool vertical)
@@ -284,7 +306,7 @@ internal sealed class FontBitmapStrikes
         }
         else
         {
-            var image = ReadPng(glyph, 0, 0);
+            var image = ReadPngImage(glyph, metrics);
             if (!image.Exists) return false;
             source = image.Decode();
         }

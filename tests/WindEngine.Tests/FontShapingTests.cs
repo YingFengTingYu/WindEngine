@@ -363,9 +363,9 @@ internal static class FontShapingTests
         try
         {
             canvas.SetColor(Color.White);
-            foreach (bool color in new[] { false, true })
+            foreach (var (color, format) in new[] { (false, 6), (true, 6), (true, 18) })
             {
-                var (locations, images) = CursiveStrike(color);
+                var (locations, images) = CursiveStrike(color, format);
                 tables[OpenTypeTables.Tag(color ? "CBLC" : "EBLC")] = new(locations);
                 tables[OpenTypeTables.Tag(color ? "CBDT" : "EBDT")] = new(images);
                 var face = data.LoadFace(FontVariations.PackTables(tables, 0x00010000));
@@ -422,9 +422,9 @@ internal static class FontShapingTests
         }
     }
 
-    private static (byte[] Locations, byte[] Images) CursiveStrike(bool color)
+    private static (byte[] Locations, byte[] Images) CursiveStrike(bool color, int format)
     {
-        // Format 6 uses distinct horizontal and vertical bearings. In the 100 ppem
+        // Both image formats use distinct horizontal and vertical bearings. In the 100 ppem
         // strike the vertical origins, relative to the design origin, are (18,17),
         // (20,29), (2,12) and (4,16). The outlines deliberately have other origins.
         byte[][] metrics =
@@ -434,7 +434,11 @@ internal static class FontShapingTests
             [1, 1, 4, 3, 50, 2, 9, 75],
             [1, 1, 2, 4, 20, unchecked((byte)-2), 12, 30],
         ];
-        int version = color ? 0x00030000 : 0x00020000, recordSize = color ? 12 : 9;
+        var png = format == 18
+            ? Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNwaDjwHwAFBAKAPJ4DgAAAAABJRU5ErkJggg==")
+            : [];
+        int version = color ? 0x00030000 : 0x00020000;
+        int recordSize = format == 18 ? 12 + png.Length : color ? 12 : 9;
         byte[] locations = new byte[92], images = new byte[4 + recordSize * metrics.Length];
         BinaryPrimitives.WriteInt32BigEndian(locations, version);
         BinaryPrimitives.WriteInt32BigEndian(images, version);
@@ -449,7 +453,7 @@ internal static class FontShapingTests
         locations[55] = 3;
         locations[63] = 8;
         locations[65] = 1;
-        locations[67] = 6;
+        locations[67] = (byte)format;
         locations[71] = 4;
         ReadOnlySpan<byte> bgra = [0xc0, 0x80, 0x40, 0xff];
         for (int i = 0; i <= metrics.Length; i++)
@@ -458,7 +462,12 @@ internal static class FontShapingTests
             if (i == metrics.Length) break;
             int position = 4 + recordSize * i;
             metrics[i].CopyTo(images.AsSpan(position));
-            if (color) bgra.CopyTo(images.AsSpan(position + 8));
+            if (format == 18)
+            {
+                BinaryPrimitives.WriteInt32BigEndian(images.AsSpan(position + 8), png.Length);
+                png.CopyTo(images.AsSpan(position + 12));
+            }
+            else if (color) bgra.CopyTo(images.AsSpan(position + 8));
             else images[position + 8] = 0x80;
         }
         return (locations, images);

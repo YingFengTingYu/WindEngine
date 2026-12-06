@@ -25,6 +25,8 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal bool RephCandidate, Substituted, Multiplied;
     internal int ExpansionIndex;
     internal float Advance, X, Y;
+    // ValueRecord advance is positive down; Y placement is positive up.
+    internal float VerticalAdjustment;
     internal ShapedGlyph AttachedTo;
     internal ShapedGlyph HangulToneBase;
     internal ShapedGlyph LigatureOwner;
@@ -154,7 +156,7 @@ internal sealed partial class OpenTypeShaper
     {
         if (lang.Empty) return false;
         var stage = new Stage(!ranges.Empty);
-        bool kern = Schedule("kern", stage);
+        bool kern = Schedule(vertical ? "vkrn" : "kern", stage);
         foreach (string feature in PositioningFeatures) Schedule(feature, stage);
         ScheduleRequested(stage);
         stage.Run(this);

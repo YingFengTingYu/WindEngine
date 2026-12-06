@@ -287,7 +287,7 @@ internal sealed partial class StbFontRun
     }
 
     private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells,
-        out int pendingContextStart, bool vertical = false, bool? rightToLeft = null, float advanceReduction = 0, TextFeatureSlice ranges = default)
+        out int pendingContextStart, bool? rightToLeft = null, float advanceReduction = 0, TextFeatureSlice ranges = default)
     {
         pendingContextStart = int.MaxValue;
         if (line.Contains('\t'))
@@ -307,7 +307,7 @@ internal sealed partial class StbFontRun
                 }
                 int firstGlyph = output.Count, firstCell = cells.Count;
                 float width = ShapeLine(line[run.Start..run.End], offset + run.Start, y, output, cells,
-                    out int runPending, vertical, run.RightToLeft, advanceReduction, ranges);
+                    out int runPending, run.RightToLeft, advanceReduction, ranges);
                 if (run.End == line.Length) pendingContextStart = runPending;
                 for (int g = firstGlyph; g < output.Count; g++) output[g] = output[g] with { X = output[g].X + x };
                 for (int c = firstCell; c < cells.Count; c++) cells[c] = cells[c] with { Left = cells[c].Left + x, Right = cells[c].Right + x };
@@ -315,8 +315,8 @@ internal sealed partial class StbFontRun
             }
             return x;
         }
-        var segments = ShapeSegments(line, offset, vertical, rightToLeft, ranges, out var fallbackMarks, out pendingContextStart);
-        return PositionLine(line, offset, y, output, cells, segments, fallbackMarks, vertical, advanceReduction, ranges, ref pendingContextStart);
+        var segments = ShapeSegments(line, offset, false, rightToLeft, ranges, out var fallbackMarks, out pendingContextStart);
+        return PositionLine(line, offset, y, output, cells, segments, fallbackMarks, advanceReduction, ranges, ref pendingContextStart);
     }
 
     private List<Segment> ShapeSegments(string line, int offset, bool vertical, bool? rightToLeft, TextFeatureSlice ranges,
@@ -365,7 +365,7 @@ internal sealed partial class StbFontRun
     }
 
     private float PositionLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells,
-        List<Segment> segments, List<(int Start, int Metric)> fallbackMarks, bool vertical, float advanceReduction, TextFeatureSlice ranges,
+        List<Segment> segments, List<(int Start, int Metric)> fallbackMarks, float advanceReduction, TextFeatureSlice ranges,
         ref int pendingContextStart)
     {
         int lineCellStart = cells.Count;
@@ -381,42 +381,16 @@ internal sealed partial class StbFontRun
             var glyphs = segment.Glyphs;
             var tables = face.Tables;
             bool rtl = (segment.Level & 1) != 0;
-            bool? horizontalRtl = vertical ? null : rtl;
-            string script = ResolveScript(face, segment.Script, horizontalRtl);
+            string script = ResolveScript(face, segment.Script, rtl);
             var reordered = segment.Reordered;
             if (glyphs.Count == 0) continue;
-            var gdef = tables["GDEF"];
-            var classes = gdef.Empty ? default : gdef.Offset(4);
-            bool keepMarkAdvance = script is "dev2" or "bng2" or "gur2" or "gjr2" or "ory2" or "tml2" or "tel2" or "knd2" or "mlm2" or "khmr";
-            bool offsetUseMark = script[3] == '3' && horizontalRtl == false && tables["GPOS"].Empty;
+            var classes = GlyphClasses(tables);
             float pixels = Pixels * GetSourceScale(segment.Face);
-            GlyphPresentation Presentation(ShapedGlyph glyph) =>
-                hasTextSelector && line.AsSpan(glyph.Start - offset, glyph.End - glyph.Start).Contains('\ufe0e')
-                ? GlyphPresentation.Text : GlyphPresentation.Default;
-            foreach (var glyph in glyphs)
-            {
-                glyph.Advance = tables.Advance(glyph.Id);
-                if (face.HasMonochromeStrikes)
-                {
-                    var presentation = Presentation(glyph);
-                    if (presentation != GlyphPresentation.Default || tables["COLR"].Empty || !tables.ColorLayers(glyph.Id).Any())
-                    {
-                        int metricIndex = data.GetMetricIndex(face, glyph.Id, pixels, presentation, verticalBitmap: vertical);
-                        var metrics = data.GetMetrics(metricIndex);
-                        if (metrics.Bitmap is { StrikeAdvance: not null, VerticalPlacement: false })
-                            glyph.Advance = metrics.Advance / metrics.Scale;
-                    }
-                }
-                if (keepMarkAdvance || classes.Class(glyph.Id) != 3 || glyph.Scalar is 0x302e or 0x302f) continue;
-                if (offsetUseMark) glyph.X -= glyph.Advance;
-                glyph.Advance = 0;
-            }
-            var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs, Features, pixels / StbFontData.Resolution, ranges, vertical);
-            bool kerned = positioning.ApplyPositioning();
+            bool kerned = ApplyGlyphPositioning(segment, script, pixels, line, offset, hasTextSelector, ranges, vertical: false,
+                offsetUseMark: !rtl, classes);
             if (index == segments.Count - 1)
                 foreach (var glyph in glyphs) pendingContextStart = Math.Min(pendingContextStart, glyph.PendingContextStart);
             bool legacyKerning = !kerned && !tables["kern"].Empty && (Features?.Value("kern") != false || ranges.Includes("kern"));
-            if (script == "hang") PositionHangulTones(glyphs, face, vertical);
             float scale = pixels / (tables["head"].U16(18) * StbFontData.Resolution);
             if (rtl) glyphs.Reverse();
             if (hasPrevious) pen += Spacing;
@@ -478,25 +452,12 @@ internal sealed partial class StbFontRun
                 while (root.AttachedTo != null)
                 {
                     root = root.AttachedTo;
-                    if (vertical) dy += root.Y; else x += root.X;
+                    x += root.X;
                 }
                 float gx = origins[root] + x * scale, gy = y - dy * scale;
                 // Attached marks follow their base; an RTL ligature starts at its visual left edge.
                 if (shifts != null) gx += shifts[rtl ? root.End - 1 : root.Start];
-                int before = output.Count;
-                var presentation = Presentation(glyph);
-                bool color = presentation == GlyphPresentation.Default;
-                if (color && !tables["COLR"].Empty && !face.HasSvgGlyph(glyph.Id) && ColorGlyphPaint.Root(tables["COLR"], glyph.Id).Empty)
-                    foreach (var layer in tables.ColorLayers(glyph.Id))
-                        output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels, GlyphPresentation.Outline), gx, gy, layer.Color,
-                            Source: glyph.Start, SourceEnd: glyph.End, BaseGlyphId: glyph.Id));
-                if (before == output.Count)
-                {
-                    int metricIndex = data.GetMetricIndex(face, glyph.Id, pixels, presentation, verticalBitmap: vertical);
-                    output.Add(new(metricIndex, gx, gy, Source: glyph.Start, SourceEnd: glyph.End));
-                    if (color && face.Bitmaps?.DrawOutlines == true && data.GetMetrics(metricIndex).Bitmap.RelativeToOutline && face.HasOutline(glyph.Id))
-                        output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels, GlyphPresentation.Outline), gx, gy, Source: glyph.Start, SourceEnd: glyph.End));
-                }
+                AppendPositionedGlyph(output, face, glyph, pixels, gx, gy, PresentationFor(glyph, line, offset, hasTextSelector), vertical: false);
             }
         }
         if (fallbackMarks != null)
@@ -527,6 +488,66 @@ internal sealed partial class StbFontRun
             }
         }
         return pen;
+    }
+
+    private static FontTable GlyphClasses(OpenTypeTables tables)
+    {
+        var gdef = tables["GDEF"];
+        return gdef.Empty ? default : gdef.Offset(4);
+    }
+
+    private bool ApplyGlyphPositioning(Segment segment, string script, float pixels, string line, int offset,
+        bool hasTextSelector, TextFeatureSlice ranges, bool vertical, bool offsetUseMark, FontTable classes)
+    {
+        var face = faces[segment.Face];
+        var tables = face.Tables;
+        offsetUseMark &= script[3] == '3' && tables["GPOS"].Empty;
+        bool keepMarkAdvance = script is "dev2" or "bng2" or "gur2" or "gjr2" or "ory2" or "tml2" or "tel2" or "knd2" or "mlm2" or "khmr";
+        foreach (var glyph in segment.Glyphs)
+        {
+            glyph.Advance = tables.Advance(glyph.Id);
+            if (face.HasMonochromeStrikes)
+            {
+                var presentation = PresentationFor(glyph, line, offset, hasTextSelector);
+                if (presentation != GlyphPresentation.Default || tables["COLR"].Empty || !tables.ColorLayers(glyph.Id).Any())
+                {
+                    int metricIndex = data.GetMetricIndex(face, glyph.Id, pixels, presentation, verticalBitmap: vertical);
+                    var metrics = data.GetMetrics(metricIndex);
+                    if (metrics.Bitmap is { StrikeAdvance: not null, VerticalPlacement: false })
+                        glyph.Advance = metrics.Advance / metrics.Scale;
+                }
+            }
+            if (keepMarkAdvance || classes.Class(glyph.Id) != 3 || glyph.Scalar is 0x302e or 0x302f) continue;
+            if (offsetUseMark) glyph.X -= glyph.Advance;
+            glyph.Advance = 0;
+        }
+        var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, segment.Glyphs, Features,
+            pixels / StbFontData.Resolution, ranges, vertical);
+        bool kerned = positioning.ApplyPositioning();
+        if (script == "hang") PositionHangulTones(segment.Glyphs, face, vertical);
+        return kerned;
+    }
+
+    private static GlyphPresentation PresentationFor(ShapedGlyph glyph, string line, int offset, bool hasTextSelector) =>
+        hasTextSelector && line.AsSpan(glyph.Start - offset, glyph.End - glyph.Start).Contains('\ufe0e')
+        ? GlyphPresentation.Text : GlyphPresentation.Default;
+
+    private void AppendPositionedGlyph(List<StbGlyphPosition> output, StbFontFace face, ShapedGlyph glyph, float pixels,
+        float x, float y, GlyphPresentation presentation, bool vertical, int attachmentSource = -1)
+    {
+        int before = output.Count;
+        var tables = face.Tables;
+        bool color = presentation == GlyphPresentation.Default;
+        if (color && !tables["COLR"].Empty && !face.HasSvgGlyph(glyph.Id) && ColorGlyphPaint.Root(tables["COLR"], glyph.Id).Empty)
+            foreach (var layer in tables.ColorLayers(glyph.Id))
+                output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels, GlyphPresentation.Outline), x, y, layer.Color,
+                    Source: glyph.Start, SourceEnd: glyph.End, BaseGlyphId: glyph.Id, AttachmentSource: attachmentSource));
+        if (before != output.Count) return;
+        int metricIndex = data.GetMetricIndex(face, glyph.Id, pixels, presentation, verticalBitmap: vertical);
+        output.Add(new(metricIndex, x, y, Source: glyph.Start, SourceEnd: glyph.End, AttachmentSource: attachmentSource));
+        if (color && face.Bitmaps?.DrawOutlines == true && data.GetMetrics(metricIndex).Bitmap.RelativeToOutline && face.HasOutline(glyph.Id))
+            output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels, GlyphPresentation.Outline), x, y,
+                Source: glyph.Start, SourceEnd: glyph.End, AttachmentSource: attachmentSource));
     }
 
     private static void MergeLigatureCells(List<TextCell> cells, int start)

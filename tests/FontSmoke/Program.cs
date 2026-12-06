@@ -82,6 +82,7 @@ try
     FontShapingTests.Vertical();
     FontShapingTests.UprightContext();
     FontShapingTests.UprightLigatureCarets();
+    FontShapingTests.UprightPositioning();
     Console.WriteLine("PASS managed font conformance, shaping, editing, variations, color and vertical rendering.");
 }
 catch (Exception error)

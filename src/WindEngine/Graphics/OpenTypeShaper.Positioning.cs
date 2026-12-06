@@ -9,11 +9,12 @@ internal sealed partial class OpenTypeShaper
     {
         if ((format & 1) != 0) { glyph.X += table.I16(at); at += 2; }
         if ((format & 2) != 0) { glyph.Y += table.I16(at); at += 2; }
-        if ((format & 4) != 0) { glyph.Advance += table.I16(at); at += 2; }
-        if ((format & 8) != 0) at += 2;
+        if ((format & 4) != 0) { if (!vertical) glyph.Advance += table.I16(at); at += 2; }
+        if ((format & 8) != 0) { if (vertical) glyph.VerticalAdjustment += table.I16(at); at += 2; }
         if ((format & 16) != 0) { glyph.X += font.LayoutDelta(table.Offset(at), pixelsPerEm); at += 2; }
         if ((format & 32) != 0) { glyph.Y += font.LayoutDelta(table.Offset(at), pixelsPerEm); at += 2; }
-        if ((format & 64) != 0) glyph.Advance += font.LayoutDelta(table.Offset(at), pixelsPerEm);
+        if ((format & 64) != 0) { if (!vertical) glyph.Advance += font.LayoutDelta(table.Offset(at), pixelsPerEm); at += 2; }
+        if ((format & 128) != 0 && vertical) glyph.VerticalAdjustment += font.LayoutDelta(table.Offset(at), pixelsPerEm);
     }
 
     private float Anchor(FontTable anchor, int coordinate) => anchor.I16(coordinate) +

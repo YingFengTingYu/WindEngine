@@ -150,6 +150,103 @@ internal static class FontShapingTests
         }
     }
 
+    public static void UprightPositioning()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var source = FontFixture.Open("UprightPositioningFixture.ttf");
+        using var bytes = new MemoryStream();
+        source.CopyTo(bytes);
+        var face = data.LoadFace(bytes.ToArray());
+        using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "UprightPositioning" }, data, _ => face);
+        using var surface = (MemoryImage)driver.CreateImage(232, 250);
+        var g = surface.GetGraphics(app.Render);
+        g.SetColor(Color.White);
+        try
+        {
+            const string pair = "\u4e00\u4e8c", contextual = "\u4e09\u56db\u4e94";
+            var positioned = font.LayoutVerticalText(pair);
+            // Baseline coordinates and advances in the generated fixture's HarfBuzz TTB oracle.
+            Check(positioned, 155, [(1, 0, 23, 31), (2, 1, 13, 124)]);
+            float y = positioned.GetCaretPosition(new(1)).Y;
+            if (font.MeasureVerticalText(pair).Y != positioned.Height || y != 80 ||
+                positioned.HitTestCaret(50, y).Offset != 1 ||
+                positioned.Selection(1, 2).Single() is not { Y: 80, Height: 75 })
+                throw new Exception("Upright pair positioning must share geometry across measurement, caret and selection.");
+
+            int[] positionedPixels = Draw(positioned);
+            g.Clear(Color.Transparent);
+            g.DrawText(font.LayoutVerticalText("\u4e00"), 15, 16);
+            g.DrawText(font.LayoutVerticalText("\u4e8c"), 10, 103);
+            if (!positionedPixels.Any(pixel => pixel != 0) || !positionedPixels.SequenceEqual(surface.Bits))
+                throw new Exception("Upright pair pixels differ from individually placed reference glyphs.");
+            g.Clear(Color.Transparent);
+            font.DrawVerticalString(g, pair, 12, 20, Color.White);
+            if (!positionedPixels.SequenceEqual(surface.Bits))
+                throw new Exception("Direct vertical drawing must paint the same positioned glyphs as retained drawing.");
+
+            var masked = font.LayoutVerticalText(pair, [new("vkrn", 0, 1, 1)]);
+            Check(masked, 150, [(1, 0, 20, 35), (2, 1, 15, 111)]);
+            var wrapped = font.LayoutVerticalText(pair, 150);
+            if (wrapped.Layers[0].Columns != 2 || wrapped.Height != 80 ||
+                !Draw(wrapped).SequenceEqual(Draw(font.LayoutVerticalText("\u4e00\n\u4e8c"))))
+                throw new Exception("A column break must remove pair placement and advances across the break.");
+            var mixed = font.LayoutVerticalText("A" + pair, [new("vkrn", 0, 2, 1)]);
+            if (!mixed.Layers[0].Glyphs[0].Clockwise ||
+                Math.Abs(mixed.Layers[0].Glyphs[2].Y - mixed.GetCaretPosition(new(1)).Y - 111) > .001f)
+                throw new Exception("The upright vkrn range must stay on the original source after a sideways run.");
+
+            Check(font.LayoutVerticalText("\u4e8c\u4e09"), 222.5f, [(2, 0, 15, 41), (3, 1, 25, 131.5f)]);
+            var contracted = font.LayoutVerticalText(contextual, 57.001f);
+            Check(contracted, 57, [(3, 0, 32, 28), (4, 1, 20, 48), (5, 2, 25, 89.5f)]);
+            if (contracted.Layers[0].Columns != 1 || font.MeasureVerticalText(contextual, 57.001f).Y != contracted.Height ||
+                contracted.GetCaretPosition(new(1)).Y != 5 || contracted.GetCaretPosition(new(2)).Y != 30)
+                throw new Exception("Column fitting must probe past an overflowing prefix with pending upright GPOS context.");
+            Check(font.LayoutVerticalText(contextual[..2]), 155, [(3, 0, 25, 39), (4, 1, 20, 173)]);
+
+            var marked = font.LayoutVerticalText("\u4e00\u3005\u303b\u4e8c");
+            Check(marked, 150, [(1, 0, 20, 35), (6, 1, 40, 8.5f), (7, 2, 47, -8), (2, 3, 15, 111)]);
+            if (marked.Selection(1, 3).Any(r => r.Height > .001f) || marked.GetCaretPosition(new(3)).Y != 70)
+                throw new Exception("Cross-grapheme mark attachments must stay on the parent without adding advance.");
+
+            var style = FontStyleDefinition.Parse("""
+                {"font":"UprightPositioning","layers":[{"name":"body","size":100},{"name":"decoration","size":50}],"layout_layer":"body"}
+                """);
+            using var layered = new TrueTypeFont(100, 0, style, data, _ => face);
+            var decoration = layered.LayoutVerticalText("\u4e00\u3005\u303b\u4e8c").Layers[1].Glyphs;
+            if (Math.Abs(decoration[1].Y - 21.75f) > .001f || Math.Abs(decoration[2].Y - 13.5f) > .001f)
+                throw new Exception("Decorative layers must align an upright mark with its base's body cell.");
+
+            using var smaller = new TrueTypeFont(50, 0, new FontStyleDefinition { Font = "UprightPositioning" }, data, _ => face);
+            if (Math.Abs(smaller.MeasureVerticalText("\u4e94").Y - 12.5f) > .001f)
+                throw new Exception("A vertical device delta must apply only at the requested ppem.");
+        }
+        finally { g.PrepareForReuse(); }
+
+        int[] Draw(VerticalTextLayout layout)
+        {
+            g.Clear(Color.Transparent);
+            g.DrawText(layout, 12, 20);
+            return surface.Bits.ToArray();
+        }
+
+        void Check(VerticalTextLayout layout, float height, (int Id, int Source, float X, float Y)[] expected)
+        {
+            var glyphs = layout.Layers[0].Glyphs;
+            if (Math.Abs(layout.Height - height) > .001f || glyphs.Length != expected.Length)
+                throw new Exception($"Expected upright height {height} with {expected.Length} glyphs, got {layout.Height} with {glyphs.Length} glyphs.");
+            for (int i = 0; i < glyphs.Length; i++)
+            {
+                var (id, cluster, x, positionY) = expected[i];
+                var glyph = glyphs[i];
+                if (data.GetMetrics(glyph.GlyphIndex).GlyphId != id || glyph.Source != cluster || glyph.Clockwise ||
+                    Math.Abs(glyph.X - x) > .001f || Math.Abs(glyph.Y - positionY) > .001f)
+                    throw new Exception($"Expected glyph {id} at ({x}, {positionY}) for {cluster}, got {glyph}.");
+            }
+        }
+    }
+
     public static void UprightLigatureCarets()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

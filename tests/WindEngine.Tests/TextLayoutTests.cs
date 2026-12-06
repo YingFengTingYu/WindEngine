@@ -248,6 +248,27 @@ internal static class TextLayoutTests
         }
         var justified = font.LayoutText("中文标题标题", width + 3, alignment: TextAlignment.Justify);
         Check(justified.Lines[0].Fragments.Count > 1 && justified.Lines[0].Width == width + 3 && justified.Lines[^1].Fragments.Count == 1, "Justify only soft lines.");
+        foreach (var (sentence, limit) in new[]
+        {
+            ("甲 אבג 中文乙丁戊己", 71f),
+            ("אבג 中文乙丁戊己", font.MeasureTextWidth("אבג 中文") + 3)
+        })
+        {
+            var block = font.LayoutText(sentence, limit, alignment: TextAlignment.Justify);
+            var row = block.Lines[0];
+            var last = row.Fragments[^1];
+            var selection = block.Selection(0, row.Length).ToArray();
+            float furthest = row.HitMap.Cells.Max(c => c.Right);
+            Check(block.Lines.Count > 1 && Math.Abs(row.Width - limit) < .01f &&
+                Math.Abs(last.X + last.Prepared.Width - limit) < .01f &&
+                Math.Abs(furthest - limit) < .01f && Math.Abs(selection.Max(r => r.X + r.Width) - limit) < .01f,
+                "Justification must spend its space once across the visual line, including at direction changes.");
+            var rightEdge = block.HitTestCaret(limit, row.Top);
+            Check(Math.Abs(block.GetCaretPosition(rightEdge).X - limit) < .01f,
+                "The justified caret, selection, and last fragment must agree on the visible line edge.");
+            var space = row.HitMap.Cells.First(c => sentence[c.Start] == ' ');
+            Check(space.Right - space.Left > font.MeasureTextWidth(" "), "The appropriate logical space owns its visual expansion.");
+        }
         foreach (float scale in new[] { 1f, 1.5f })
         {
             font.ScaleX = scale;

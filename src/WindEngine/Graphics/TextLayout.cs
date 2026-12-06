@@ -227,24 +227,26 @@ internal static class TextLineBreaker
             used = advance;
             float room = float.IsFinite(width) ? Math.Max(0, width - used) : 0;
             float shift = alignment switch { TextAlignment.Center => room / 2, TextAlignment.Right => room, _ => 0 };
+            int[] gapOwners = gaps.Count > 0 && room > 0 ? VisualGapOwners(fragments, gaps) : null;
+            int gapCount = gapOwners?.Count(i => i >= 0) ?? 0;
+            float extra = gapCount > 0 ? room / gapCount : 0;
             var cells = new List<TextCell>();
             for (int i = 0; i < fragments.Length; i++)
             {
+                if (gapOwners?[i] >= 0) shift += extra;
                 fragments[i] = fragments[i] with { X = fragments[i].X + shift };
                 var fragment = fragments[i];
                 int offset = fragment.SourceOffset - lineStart;
-                foreach (var cell in fragment.Prepared.HitMap.Cells)
-                    cells.Add(cell with { Start = Math.Min(length, offset + cell.Start), End = Math.Min(length, offset + cell.End),
-                        Left = fragment.X + cell.Left, Right = fragment.X + cell.Right });
-                if (gaps.Contains(fragment.RightToLeft == true ? fragment.SourceOffset : fragment.SourceOffset + fragment.Text.Length))
+                var fragmentCells = fragment.Prepared.HitMap.Cells;
+                for (int j = 0; j < fragmentCells.Count; j++)
                 {
-                    float extra = room / gaps.Count;
-                    if (fragment.Prepared.HitMap.Cells.Count > 0)
-                        cells[^1] = cells[^1] with { Right = cells[^1].Right + extra };
-                    shift += extra;
+                    var cell = fragmentCells[j];
+                    cells.Add(cell with { Start = Math.Min(length, offset + cell.Start), End = Math.Min(length, offset + cell.End),
+                        Left = fragment.X + cell.Left - (j == 0 && gapOwners?[i] == i ? extra : 0),
+                        Right = fragment.X + cell.Right + (j == fragmentCells.Count - 1 && gapOwners?[i + 1] == i ? extra : 0) });
                 }
             }
-            if (gaps.Count > 0) used += room;
+            if (gapCount > 0) used += room;
             if (fragments.Length == 0) fragments = [new(string.Empty, shift)];
             float top = lines.Count * lineSpacing;
             lines.Add(new(range.Start, length, value, used, top, top + font.LayoutAscent, fragments)
@@ -254,5 +256,30 @@ internal static class TextLineBreaker
             widest = Math.Max(widest, used);
         }
         return new(lines, widest, lines.Count == 0 ? 0 : lines[^1].Top + font.LayoutHeight);
+    }
+
+    private static int[] VisualGapOwners(TextFragment[] fragments, HashSet<int> gaps)
+    {
+        // A logical boundary can have two visual positions at a direction change.
+        // Give the gap to the preceding logical fragment, typically ending in a space.
+        int[] owners = new int[fragments.Length + 1];
+        Array.Fill(owners, -1);
+        for (int i = 0; i < fragments.Length; i++)
+        {
+            var fragment = fragments[i];
+            int edge = fragment.RightToLeft == true ? i : i + 1;
+            if (edge > 0 && edge < fragments.Length && gaps.Remove(fragment.SourceOffset + fragment.Text.Length))
+                owners[edge] = i;
+        }
+        // If the preceding fragment's logical end is an outer edge, use the next
+        // logical fragment's start when it faces another visual fragment.
+        for (int i = 0; i < fragments.Length && gaps.Count > 0; i++)
+        {
+            var fragment = fragments[i];
+            int edge = fragment.RightToLeft == true ? i + 1 : i;
+            if (edge > 0 && edge < fragments.Length && owners[edge] < 0 && gaps.Contains(fragment.SourceOffset))
+                owners[edge] = i;
+        }
+        return owners;
     }
 }

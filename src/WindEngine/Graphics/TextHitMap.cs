@@ -34,6 +34,7 @@ public sealed class TextHitMap
         controlIndices = [];
         foreach (var cell in controls.Concat(Cells).OrderBy(c => c.Left).ThenBy(c => c.Right))
         {
+            if (cell.Start == cell.End) continue;
             Add(Edge(cell, false), cell.Left);
             Add(Edge(cell, true), cell.Right);
         }
@@ -98,9 +99,12 @@ public sealed class TextHitMap
                     stops.TryAdd(caret.Offset, (x, 0));
             }
         foreach (var cell in Cells)
-            stops.TryAdd(cell.Start, (cell.RightToLeft ? cell.Right : cell.Left, 0));
+            if (cell.Start < cell.End) stops.TryAdd(cell.Start, (LeadingX(cell), 0));
         foreach (var cell in Cells)
-            stops.TryAdd(cell.End, (cell.RightToLeft ? cell.Left : cell.Right, 0));
+            if (cell.Start < cell.End) stops.TryAdd(cell.End, (TrailingX(cell), 0));
+        // Prefer real source edges. An ellipsis-only line uses the leading edge of the marker.
+        foreach (var cell in Cells)
+            if (cell.Start == cell.End) stops.TryAdd(cell.Start, (LeadingX(cell), 0));
         visualOrder = stops.OrderBy(pair => pair.Value.X).Select(pair => pair.Key).ToArray();
         for (int i = 0; i < visualOrder.Length; i++)
             stops[visualOrder[i]] = (stops[visualOrder[i]].X, i);
@@ -115,11 +119,13 @@ public sealed class TextHitMap
         TextCell? before = null, after = null;
         foreach (var cell in Cells)
         {
+            if (cell.Start == cell.End) continue;
             if (cell.End <= offset && (before == null || cell.End > before.Value.End)) before = cell;
             if (cell.Start >= offset && (after == null || cell.Start < after.Value.Start)) after = cell;
         }
-        if (before is { } previous) return previous.RightToLeft ? previous.Left : previous.Right;
-        return after is { } next ? (next.RightToLeft ? next.Right : next.Left) : emptyX;
+        if (before is { } previous) return TrailingX(previous);
+        if (after is { } next) return LeadingX(next);
+        return Cells.Count > 0 ? LeadingX(Cells[0]) : emptyX;
     }
 
     // Style boundaries can fall inside a grapheme without creating editable caret stops.
@@ -136,7 +142,10 @@ public sealed class TextHitMap
         return CaretX(offset);
     }
 
-    private static TextCaret Edge(TextCell c, bool right) => right != c.RightToLeft
+    private static float LeadingX(TextCell cell) => cell.RightToLeft ? cell.Right : cell.Left;
+    private static float TrailingX(TextCell cell) => cell.RightToLeft ? cell.Left : cell.Right;
+
+    private static TextCaret Edge(TextCell c, bool right) => c.Start == c.End || right != c.RightToLeft
         ? new(c.End, TextAffinity.Upstream) : new(c.Start);
 
     public float CaretX(TextCaret caret)
@@ -144,7 +153,7 @@ public sealed class TextHitMap
         if (HasControlStops && TryControlIndex(caret, out int index)) return controlStops[index].X;
         if (caret.Affinity == TextAffinity.Upstream)
             foreach (var cell in Cells)
-                if (cell.End == caret.Offset) return cell.RightToLeft ? cell.Left : cell.Right;
+                if (cell.Start < cell.End && cell.End == caret.Offset) return TrailingX(cell);
         return CaretX(caret.Offset);
     }
 
@@ -154,7 +163,8 @@ public sealed class TextHitMap
         if (LineBreak is { } separator && x >= separator.Left && x < separator.Right)
             return new(separator.Start, TextAffinity.Upstream);
         // Beyond the visible cells, use the same directional stops as keyboard navigation.
-        if (controlStops is { Length: > 0 } && x < controlStops[0].X) return controlStops[0].Caret;
+        if (controlStops is { Length: > 0 } && x < controlStops[0].X && (Cells.Count == 0 || x < Cells[0].Left))
+            return controlStops[0].Caret;
         foreach (var cell in Cells)
         {
             if (x < (cell.Left + cell.Right) / 2) return Edge(cell, false);
@@ -177,12 +187,12 @@ public sealed class TextHitMap
         if (direction > 0)
         {
             foreach (var cell in Cells)
-                if (cell.Right > x) return Edge(cell, true);
+                if (cell.Start < cell.End && cell.Right > x) return Edge(cell, true);
         }
         else if (direction < 0)
         {
             for (int i = Cells.Count - 1; i >= 0; i--)
-                if (Cells[i].Left < x) return Edge(Cells[i], false);
+                if (Cells[i].Start < Cells[i].End && Cells[i].Left < x) return Edge(Cells[i], false);
         }
         return caret;
     }

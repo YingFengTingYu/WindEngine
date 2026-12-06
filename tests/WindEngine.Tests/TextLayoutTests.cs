@@ -576,6 +576,62 @@ internal static class TextLayoutTests
         finally { g.PrepareForReuse(); }
     }
 
+    public static void EllipsisUsesVisibleSourceCaret()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(24);
+        foreach (var (text, prefix) in new[] { ("ABCDEFGH", "AB"), ("אבגדוזח", "אב"), ("א\u200fבגדוזח", "א\u200fב") })
+        {
+            float width = font.MeasureTextWidth(prefix + "…") + .1f;
+            var layout = font.LayoutText(text, width, wrap: false, maxLines: 1, trimming: TextTrimming.Ellipsis);
+            var row = layout.Lines.Single();
+            if (row.Length != prefix.Length || row.Text != prefix + "…") throw new Exception("Expected a clipped horizontal row.");
+            CheckMap(row.HitMap, row.Length, caret => layout.GetCaretPosition(caret).X);
+        }
+
+        foreach (var (text, prefix) in new[] { ("甲乙丙丁", "甲乙"), ("אבגדוזח", "אב") })
+        {
+            float height = font.LayoutVerticalText(prefix + "…").Height + .1f;
+            var vertical = font.LayoutVerticalText(text, height, maxColumns: 1, trimming: TextTrimming.Ellipsis);
+            var column = vertical.Layers[0].Lines.Single();
+            if (!column.Ellipsized || column.End != prefix.Length) throw new Exception("Expected a clipped vertical column.");
+            CheckMap(column.Map, column.End, caret => vertical.GetCaretPosition(caret).Y);
+        }
+
+        var onlyEllipsis = font.LayoutText("甲甲甲", font.MeasureTextWidth("…") + .1f,
+            wrap: false, maxLines: 1, trimming: TextTrimming.Ellipsis).Lines.Single();
+        var onlyMarker = onlyEllipsis.HitMap.Cells.Single();
+        var onlyCaret = onlyEllipsis.HitMap.HitTestCaret((onlyMarker.Left + onlyMarker.Right) / 2);
+        if (onlyEllipsis.Length != 0 || onlyCaret.Offset != 0 || onlyEllipsis.HitMap.CaretX(onlyCaret) != onlyMarker.Left ||
+            onlyEllipsis.HitMap.MoveCaret(onlyCaret, 1) != onlyCaret)
+            throw new Exception("An ellipsis-only line has one source position before the marker.");
+
+        static void CheckMap(TextHitMap map, int end, Func<TextCaret, float> position)
+        {
+            var marker = map.Cells.Single(c => c.Start == end && c.End == end);
+            var preceding = map.Cells.Single(c => c.Start < end && c.End == end);
+            float edge = preceding.RightToLeft ? preceding.Left : preceding.Right;
+            var upstream = new TextCaret(end, TextAffinity.Upstream);
+            var downstream = new TextCaret(end);
+            if (MathF.Abs(position(upstream) - edge) > .001f || MathF.Abs(position(downstream) - edge) > .001f)
+                throw new Exception($"A caret at the retained source edge must be at {edge}, got {position(upstream)} and {position(downstream)}.");
+            float width = marker.Right - marker.Left;
+            foreach (float fraction in new[] { .25f, .75f })
+            {
+                var hit = map.HitTestCaret(marker.Left + width * fraction);
+                if (hit.Offset != end || MathF.Abs(position(hit) - edge) > .001f)
+                    throw new Exception("A click on the ellipsis must resolve to the visible source edge.");
+            }
+            int towardMarker = marker.Left < edge ? -1 : 1;
+            float facingEdge = towardMarker < 0 ? marker.Right : marker.Left;
+            if ((MathF.Abs(facingEdge - edge) <= .001f && map.MoveCaret(downstream, towardMarker) != downstream) ||
+                map.Selection(end, end + 1).Any())
+                throw new Exception("Keyboard navigation and selection must skip the synthetic ellipsis.");
+        }
+    }
+
     public static void RetainedDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

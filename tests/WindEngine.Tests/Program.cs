@@ -108,6 +108,7 @@ Run("Retained font drawing preserves ink and caret geometry", TextLayoutTests.Re
 Run("Published font geometry stays read-only while legacy arrays remain caller-owned", TextLayoutTests.ReadOnlyRetainedGeometry);
 Run("Legacy text wrapping respects the shared layout cache limits and dictionary context", TextLayoutTests.BoundWrappedLayoutCache);
 Run("Vertical wrapping updates measurement, ink and editing when the dictionary changes", TextLayoutTests.VerticalDictionaryChanges);
+Run("Horizontal and vertical ellipses use the final original source caret", TextLayoutTests.EllipsisUsesVisibleSourceCaret);
 Run("Font contexts recover fitting prefixes across wrapping and trimming", TextLayoutTests.ContextualFitting);
 Run("Line fitting crosses several overflowing prefixes of an imported ligature", TextLayoutTests.LigatureFitting);
 Run("Horizontal ellipsis probes visible text and skips distant fallback glyphs", TextLayoutTests.BoundedEllipsis);

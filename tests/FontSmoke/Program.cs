@@ -94,6 +94,7 @@ try
     TextLayoutTests.ReadOnlyRetainedGeometry();
     TextLayoutTests.BoundWrappedLayoutCache();
     TextLayoutTests.VerticalDictionaryChanges();
+    TextLayoutTests.EllipsisUsesVisibleSourceCaret();
     TextLayoutTests.ContextualFitting();
     TextLayoutTests.ContextualEllipsis();
     TextLayoutTests.LigatureFitting();

@@ -91,6 +91,22 @@ internal sealed partial class OpenTypeShaper
 
     private static readonly string[] PositioningFeatures = ["dist", "abvm", "blwm", "curs", "mark", "mkmk"];
 
+    internal void ApplyJoiningLigatures()
+    {
+        if (lang.Empty) return;
+        var indices = new SortedSet<int>();
+        Apply("rlig", stage: indices);
+        Apply("calt", stage: indices);
+        if (!Apply("rclt", stage: indices))
+        {
+            foreach (int index in indices) ApplyLookup(Lookup(index), null, null);
+            indices.Clear();
+        }
+        Apply("liga", stage: indices);
+        Apply("clig", stage: indices);
+        foreach (int index in indices) ApplyLookup(Lookup(index), null, null);
+    }
+
     internal void ApplyJoiningStage()
     {
         if (lang.Empty) return;

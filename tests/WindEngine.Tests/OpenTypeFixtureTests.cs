@@ -178,16 +178,21 @@ internal static class OpenTypeFixtureTests
         Check("Tone", "\u1100\u302f", [1, 4, 3], [0, 500, 550], 1000);
     }
 
-    public static void JoiningScripts()
+    public static void JoiningScripts() => CheckJoining("HarfBuzz-Joining.zip", 15);
+
+    public static void MongolianForms() => CheckJoining("HarfBuzz-Mongolian.zip", 23);
+
+    private static void CheckJoining(string fixture, int expectedCount)
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var data = new StbFontData(app.Render);
-        using var file = FontFixture.Open("HarfBuzz-Joining.zip");
+        using var file = FontFixture.Open(fixture);
         using var archive = new ZipArchive(file);
         using var reader = new StreamReader(archive.GetEntry("cases.txt").Open());
         var faces = new Dictionary<string, StbFontFace>();
         int count = 0;
+        var errors = new List<string>();
         while (reader.ReadLine() is { } line)
         {
             var fields = line.Split(';');
@@ -203,13 +208,23 @@ internal static class OpenTypeFixtureTests
             var layout = data.GetRun([face], 64, 0, false).Shape(text, 0, false);
             var glyphs = layout.Glyphs;
             string Result(Func<StbGlyphPosition, int> value) => string.Join(',', glyphs.Select(value));
+            int expectedAdvance = int.Parse(fields[6], CultureInfo.InvariantCulture);
             if (Result(g => data.GetMetrics(g.GlyphIndex).GlyphId) != fields[3] ||
                 Result(g => (int)MathF.Round(g.X * units)) != fields[4] || Result(g => (int)MathF.Round(g.Y * units)) != fields[5] ||
-                (int)MathF.Round(layout.Width * units) != int.Parse(fields[6], CultureInfo.InvariantCulture))
-                throw new Exception($"Upstream {fields[0]} {fields[2]}: expected glyphs {fields[3]}, got {Result(g => data.GetMetrics(g.GlyphIndex).GlyphId)}.");
+                (int)MathF.Round(layout.Width * units) != expectedAdvance)
+                errors.Add($"{fields[0]} {fields[2]}: expected glyphs {fields[3]}, got {Result(g => data.GetMetrics(g.GlyphIndex).GlyphId)}.");
+            using var font = new TrueTypeFont(32, 0, new FontStyleDefinition { Font = fields[1] }, data, _ => face);
+            var paragraph = font.LayoutText(text);
+            float expected = expectedAdvance / units;
+            double selection = paragraph.Selection(0, text.Length).Sum(rect => rect.Width);
+            float caretSpan = Math.Abs(paragraph.GetCaretPosition(new(text.Length)).X - paragraph.GetCaretPosition(new(0)).X);
+            if (Math.Abs(paragraph.Width - expected) > .02f || Math.Abs(font.MeasureTextWidth(text) - expected) > .02f ||
+                Math.Abs(selection - expected) > .02f || Math.Abs(caretSpan - expected) > .02f)
+                errors.Add($"{fields[0]} {fields[2]}: expected {expected}, layout {paragraph.Width}, selection {selection}, carets {caretSpan}.");
             count++;
         }
-        if (count != 15) throw new Exception($"Missing joining samples: {count}.");
+        if (errors.Count != 0) throw new Exception(string.Join(Environment.NewLine, errors));
+        if (count != expectedCount) throw new Exception($"Missing joining samples: {count} of {expectedCount}.");
     }
 
     public static void VariableLayout()

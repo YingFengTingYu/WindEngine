@@ -166,8 +166,7 @@ internal sealed partial class StbFontRun
             scalarIndex += original.EnumerateRunes().Count();
             int scalar = scalars[firstScalar];
             if (scalar == 0x00ad || Font.IsBidiControl(scalar)) continue;
-            if (scalarIndex == firstScalar + 1 && UnicodeTextData.Direction(scalar) == BidiClass.BN &&
-                scalar is not (0x200c or 0x200d) && scalar is not (>= 0xe0020 and <= 0xe007f)) continue;
+            if (scalarIndex == firstScalar + 1 && UnicodeTextData.Direction(scalar) == BidiClass.BN && !ShapesBoundaryNeutral(scalar)) continue;
             int start = offset + element.Start, end = start + original.Length;
             int face = FaceFor(original, out string cluster, out bool partial);
             string script = UnicodeTextData.OpenTypeScript(Font.DecodeRune(cluster, out _).Value) ?? inherited ??
@@ -190,10 +189,11 @@ internal sealed partial class StbFontRun
                     or BidiClass.LRO or BidiClass.RLO or BidiClass.PDF) level = -1;
                 if (level < 0)
                 {
-                    if (rune.Value is not (0x200c or 0x200d) && rune.Value is not (>= 0xe0020 and <= 0xe007f)) continue;
+                    if (!ShapesBoundaryNeutral(rune.Value)) continue;
                     level = segments.Count > 0 ? segments[^1].Level : baseLevel;
                 }
-                if (rune.Value is >= 0xfe00 and <= 0xfe0f or >= 0xe0100 and <= 0xe01ef && segments.Count > 0)
+                if ((IsMongolianSelector(rune.Value) || rune.Value is >= 0xfe00 and <= 0xfe0f or >= 0xe0100 and <= 0xe01ef) &&
+                    segments.Count > 0 && segments[^1].Face == face && segments[^1].Glyphs[^1].Start == start)
                 {
                     var previous = segments[^1].Glyphs[^1];
                     int variant = faces[face].Tables.VariationGlyph(previous.Scalar, rune.Value);
@@ -399,6 +399,8 @@ internal sealed partial class StbFontRun
     }
 
     private static readonly string[] CommonFeatures = ["rlig", "rclt", "calt", "liga", "clig"];
+    private static bool ShapesBoundaryNeutral(int scalar) => scalar is 0x180e or 0x200c or 0x200d or >= 0xe0020 and <= 0xe007f;
+    private static bool IsMongolianSelector(int scalar) => scalar is >= 0x180b and <= 0x180d or 0x180f;
     private static readonly string[] IndicFeatures = ["nukt", "akhn", "rphf", "rkrf", "pref", "blwf", "half", "abvf", "pstf", "vatu", "cjct"];
     private static readonly string[] IndicForms = ["pres", "abvs", "blws", "psts", "haln"];
     private static bool UsesJoiningForms(string script) => script is "adlm" or "arab" or "chrs" or "rohg" or "mand"
@@ -446,7 +448,10 @@ internal sealed partial class StbFontRun
                 if (connects) glyphs[previous].ShapingForm = glyphs[previous].ShapingForm == "fina" ? "medi" : "init";
                 previous = i;
             }
-            if (script is "arab" or "syrc")
+            if (script == "mong")
+                for (int i = 1; i < glyphs.Count; i++)
+                    if (IsMongolianSelector(glyphs[i].Scalar)) glyphs[i].ShapingForm = glyphs[i - 1].ShapingForm;
+            if (script is "arab" or "syrc" or "mong")
             {
                 gsub.Apply("isol"); gsub.Apply("fina"); gsub.Apply("medi"); gsub.Apply("init");
             }
@@ -465,11 +470,15 @@ internal sealed partial class StbFontRun
             }
             foreach (string feature in IndicForms) gsub.Apply(feature);
         }
-        foreach (string feature in CommonFeatures)
+        if (script == "mong") gsub.ApplyJoiningLigatures();
+        else
         {
-            if (script == "hang" && feature == "calt" && Features?.Value("calt") == null)
-                gsub.Apply(feature, static glyph => UnicodeTextData.Grapheme(glyph.Scalar) is not (GraphemeClass.L or GraphemeClass.V or GraphemeClass.T));
-            else gsub.Apply(feature);
+            foreach (string feature in CommonFeatures)
+            {
+                if (script == "hang" && feature == "calt" && Features?.Value("calt") == null)
+                    gsub.Apply(feature, static glyph => UnicodeTextData.Grapheme(glyph.Scalar) is not (GraphemeClass.L or GraphemeClass.V or GraphemeClass.T));
+                else gsub.Apply(feature);
+            }
         }
         gsub.ApplyRequested();
     }

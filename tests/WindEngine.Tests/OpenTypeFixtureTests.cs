@@ -661,6 +661,9 @@ internal static class OpenTypeFixtureTests
     public static void SundaneseSyllables() => CheckShaping("NotoSundanese.zip", 431, checkLtrCells: true,
         pixelSample: ("NotoSansSundanese-Regular.ttf", "U+1B8A,U+1BA2,U+1BA3,U+1BA6,U+1B81"));
 
+    public static void TibetanSyllables() => CheckShaping("NotoTibetan.zip", 1089, checkLtrCells: true,
+        pixelSample: ("NotoSerifTibetan-Regular.ttf", "U+0F62,U+0F90,U+0FB1,U+0F71,U+0F72,U+0F7E"));
+
     public static void KannadaSyllables()
     {
         CheckShaping("HarfBuzz-Kannada.zip", 18, checkLtrCells: true);

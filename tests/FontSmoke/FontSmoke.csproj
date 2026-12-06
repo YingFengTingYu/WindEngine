@@ -35,6 +35,7 @@
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/NotoJavanese.zip" LogicalName="fixture.NotoJavanese.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/NotoBalinese.zip" LogicalName="fixture.NotoBalinese.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/NotoSundanese.zip" LogicalName="fixture.NotoSundanese.zip" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/NotoTibetan.zip" LogicalName="fixture.NotoTibetan.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Telugu.zip" LogicalName="fixture.HarfBuzz-Telugu.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Khmer.zip" LogicalName="fixture.HarfBuzz-Khmer.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Gurmukhi.zip" LogicalName="fixture.HarfBuzz-Gurmukhi.zip" />

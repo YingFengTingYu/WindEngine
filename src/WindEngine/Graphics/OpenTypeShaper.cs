@@ -22,7 +22,7 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal int IndicSyllableInputId;
     internal string ShapingForm;
     internal bool UnicodeMirrored;
-    internal bool FollowsHiddenJoiner;
+    internal bool FollowsHiddenJoiner, TransparentCgj;
     internal bool RephCandidate, Substituted, Multiplied;
     internal int ExpansionIndex;
     internal float Advance, X, Y;
@@ -69,6 +69,8 @@ internal sealed partial class OpenTypeShaper
     internal bool WithinSyllable { get; set; }
     internal bool RecordSubstitutions { get; set; }
     internal int? ContextualJoinerGlyph { get; set; }
+    internal int? ContextualNonJoinerGlyph { get; set; }
+    internal int? TransparentCgjGlyph { get; set; }
     private bool requiredApplied;
 
     internal OpenTypeShaper(OpenTypeTables font, string script, string language, bool positioning, List<ShapedGlyph> glyphs,
@@ -320,7 +322,9 @@ internal sealed partial class OpenTypeShaper
     private FontTable Lookup(int index) => index < lookups.U16(0) ? lookups.Offset(2 + 2 * index) : default;
     private bool Ignored(FontTable lookup, int i)
     {
-        int flags = lookup.U16(2), glyph = glyphs[i].Id;
+        var input = glyphs[i];
+        if (input.TransparentCgj && input.Id == TransparentCgjGlyph) return true;
+        int flags = lookup.U16(2), glyph = input.Id;
         if (flags == 0) return false;
         int kind = classes.Class(glyph);
         if (kind is >= 1 and <= 3 && (flags & (1 << kind)) != 0) return true;
@@ -349,9 +353,13 @@ internal sealed partial class OpenTypeShaper
     private int StepContext(FontTable lookup, int index, int direction, Func<int, bool> matches)
     {
         do index = Step(lookup, index, direction);
-        while ((uint)index < glyphs.Count && glyphs[index].Scalar == 0x200d && glyphs[index].Id == ContextualJoinerGlyph && !matches(index));
+        while ((uint)index < glyphs.Count && IsContextualJoiner(glyphs[index]) && !matches(index));
         return index;
     }
+
+    private bool IsContextualJoiner(ShapedGlyph glyph) =>
+        glyph.Scalar == 0x200d && glyph.Id == ContextualJoinerGlyph ||
+        glyph.Scalar == 0x200c && glyph.Id == ContextualNonJoinerGlyph;
 
     // A rule that reaches the run boundary can change the advance of an already
     // measured prefix when the line fitter adds more graphemes.

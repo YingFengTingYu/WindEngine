@@ -47,6 +47,7 @@ try
     OpenTypeFixtureTests.JavaneseSyllables();
     OpenTypeFixtureTests.BalineseSyllables();
     OpenTypeFixtureTests.SundaneseSyllables();
+    OpenTypeFixtureTests.TibetanSyllables();
     OpenTypeFixtureTests.BitmapStrikes();
     RawColorBitmapTests.Strikes();
     OpenTypeFixtureTests.TiffStrikes();

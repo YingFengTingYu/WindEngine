@@ -10,6 +10,8 @@ internal sealed partial class UnicodeTextData
     internal static string Canonical(string text, bool compose = true) =>
         text.Length == 0 || text.Length == 1 && text[0] < 128 ? text : Data.normalization?.Convert(text, compose) ?? text;
 
+    internal static int CanonicalCombiningClass(int scalar) => Data.normalization?.CombiningClass(scalar) ?? 0;
+
     private sealed class Normalization
     {
         private const int Hangul = 0xac00, Leading = 0x1100, Vowel = 0x1161, Trailing = 0x11a7;
@@ -32,6 +34,8 @@ internal sealed partial class UnicodeTextData
                 if (reader.ReadBoolean()) compositions.Add((parts[0], parts[1]), scalar);
             }
         }
+
+        internal int CombiningClass(int scalar) => classes.Get(scalar);
 
         internal string Convert(string text, bool compose)
         {

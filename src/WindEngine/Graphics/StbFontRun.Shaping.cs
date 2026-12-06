@@ -168,6 +168,8 @@ internal sealed partial class StbFontRun
             ExpandSplitVowels(glyphs, face, BalineseVowelParts);
             reordered = ShapeUse(glyphs, face, script, Language, horizontalRtl, ranges, BalineseCategory);
         }
+        else if (script == "tibt")
+            reordered = ShapeUse(glyphs, face, script, Language, horizontalRtl, ranges, TibetanCategory, TibetanCombiningOrder);
         else if (script == "sund") reordered = ShapeUse(glyphs, face, script, Language, horizontalRtl, ranges, SundaneseCategory);
         else if (script == "java") reordered = ShapeUse(glyphs, face, script, Language, horizontalRtl, ranges, JavaneseCategory);
         else if (script is "gur2" or "gur3" or "ory2" or "ory3") reordered = ShapeIndicSyllables(glyphs, face, script, Language, horizontalRtl, ranges);
@@ -230,10 +232,11 @@ internal sealed partial class StbFontRun
                 if (Covers(faces[face], jamo)) cluster = jamo;
             }
             int ordinal = 0;
+            bool normalized = !ReferenceEquals(original, cluster);
             foreach (Rune rune in cluster.EnumerateRunes())
             {
-                int levelIndex = ReferenceEquals(original, cluster) ? firstScalar + ordinal : firstScalar;
-                int level = bidi == null ? baseLevel : bidi.Levels[levelIndex];
+                // Normalized runes share the resolved level for their source grapheme.
+                int level = bidi == null ? baseLevel : normalized ? clusterLevel : bidi.Levels[firstScalar + ordinal];
                 ordinal++;
                 if (Font.IsBidiControl(rune.Value)) continue;
                 if (bidi == null && UnicodeTextData.Direction(rune.Value) is BidiClass.BN or BidiClass.LRE or BidiClass.RLE
@@ -641,7 +644,7 @@ internal sealed partial class StbFontRun
                 "knd2" or "knd3" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "tel2" or "tel3" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag) ||
                     script == "tel3" && UseJoining.Contains(tag),
-                "bali" or "java" or "sund" => tag is "rphf" or "pref" || UseInitial.Contains(tag) || UseBasic.Contains(tag) || UseJoining.Contains(tag) || IndicForms.Contains(tag),
+                "bali" or "java" or "sund" or "tibt" => tag is "rphf" or "pref" || UseInitial.Contains(tag) || UseBasic.Contains(tag) || UseJoining.Contains(tag) || IndicForms.Contains(tag),
                 "mym2" => MyanmarFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "khmr" => KhmerBasic.Contains(tag) || KhmerPresentation.Contains(tag),
                 "sinh" => tag is "rphf" or "pref" || SinhalaInitial.Contains(tag) || SinhalaBasic.Contains(tag) || SinhalaJoining.Contains(tag) || IndicForms.Contains(tag),

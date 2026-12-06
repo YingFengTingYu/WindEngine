@@ -7,8 +7,8 @@ internal sealed partial class StbFontRun
     private static readonly string[] UseJoining = ["isol", "init", "medi", "fina"];
     private enum UseSyllablePart : byte
     {
-        Symbol, Space, Base, Placeholder, Ignorable, NonJoiner, Nukta, Subjoined, Halant, InvisibleStacker,
-        MedialBelow, MedialRight, VowelLeft, VowelAbove, VowelBelow, VowelRight, SignAbove, SignRight, FinalAbove, SymbolModifier
+        Symbol, Space, Base, Placeholder, Ignorable, NonJoiner, Nukta, NuktaBelow, Subjoined, Halant, InvisibleStacker,
+        MedialBelow, MedialRight, VowelLeft, VowelAbove, VowelBelow, VowelRight, SignAbove, SignRight, FinalAbove, FinalModifierBelow, SymbolModifier
     }
 
     private static UseSyllablePart UseCommonCategory(int scalar) => scalar switch
@@ -73,6 +73,69 @@ internal sealed partial class StbFontRun
         _ => UseCommonCategory(scalar)
     };
 
+    // Tibetan USE categories from the Unicode 18 Indic syllabic and positional data with USE overrides.
+    private static UseSyllablePart TibetanCategory(int scalar) => scalar switch
+    {
+        0x0020 => UseSyllablePart.Symbol,
+        0x002d or 0x00a0 or 0x2010 or 0x2011 => UseSyllablePart.Placeholder,
+        0x0f00 or 0x0f01 or >= 0x0f04 and <= 0x0f06 or >= 0x0f20 and <= 0x0f33 or
+            >= 0x0f40 and <= 0x0f47 or >= 0x0f49 and <= 0x0f6b or >= 0x0f88 and <= 0x0f8c => UseSyllablePart.Base,
+        >= 0x0f8d and <= 0x0f97 or >= 0x0f99 and <= 0x0fbc => UseSyllablePart.Subjoined,
+        0x0f39 => UseSyllablePart.Nukta,
+        0x0f71 => UseSyllablePart.NuktaBelow,
+        0x0f3f => UseSyllablePart.VowelLeft,
+        0x0f73 or 0x0f74 or >= 0x0f76 and <= 0x0f79 or 0x0f81 => UseSyllablePart.VowelAbove,
+        0x0f18 or 0x0f19 or 0x0f72 or 0x0f75 or >= 0x0f7a and <= 0x0f7d or 0x0f80 or 0x0f84 => UseSyllablePart.VowelBelow,
+        0x0f3e => UseSyllablePart.VowelRight,
+        0x0f7e or 0x0f82 or 0x0f83 or 0x0f86 or 0x0f87 => UseSyllablePart.SignAbove,
+        0x0f35 or 0x0f37 or 0x0fc6 => UseSyllablePart.FinalModifierBelow,
+        _ => UseCommonCategory(scalar)
+    };
+
+    private static int TibetanCombiningOrder(ShapedGlyph glyph) => glyph.Scalar switch
+    {
+        0x0f39 => 127, // TSA -PHRU precedes the vowels.
+        0x0fc6 => 254, // Padma follows the vowels.
+        _ => UnicodeTextData.CanonicalCombiningClass(glyph.Scalar) switch
+        {
+            130 => 132, // Render U before I in Dzongkha vowel combinations.
+            132 => 131,
+            var order => order
+        }
+    };
+
+    private static void ReorderUseMarks(List<ShapedGlyph> glyphs, Func<ShapedGlyph, int> combiningOrder)
+    {
+        for (int i = 0; i < glyphs.Count;)
+        {
+            if (combiningOrder(glyphs[i]) == 0) { i++; continue; }
+            int start = i, last = 0;
+            bool sorted = true;
+            while (i < glyphs.Count)
+            {
+                int order = combiningOrder(glyphs[i]);
+                if (order == 0) break;
+                sorted &= last <= order;
+                last = order;
+                i++;
+            }
+            if (sorted) continue;
+            var ordered = glyphs.GetRange(start, i - start).OrderBy(combiningOrder).ToArray();
+            for (int j = 0; j < ordered.Length; j++) glyphs[start + j] = ordered[j];
+        }
+    }
+
+    private static void MarkTransparentCgj(List<ShapedGlyph> glyphs, Func<ShapedGlyph, int> combiningOrder)
+    {
+        // CGJ is transparent to GSUB when it leaves the neighboring mark order intact.
+        for (int i = 1; i + 1 < glyphs.Count; i++)
+        {
+            if (glyphs[i].Scalar != 0x034f) continue;
+            int next = combiningOrder(glyphs[i + 1]);
+            glyphs[i].TransparentCgj = next == 0 || combiningOrder(glyphs[i - 1]) <= next;
+        }
+    }
+
     private static bool IsUseStacker(UseSyllablePart part) => part is UseSyllablePart.Halant or UseSyllablePart.InvisibleStacker;
 
     private static (int First, int Second) BalineseVowelParts(int scalar) => scalar switch
@@ -99,6 +162,13 @@ internal sealed partial class StbFontRun
         }
         var broken = new List<bool> { false };
         UseSyllablePart At(int i) => i < indices.Length ? category(glyphs[indices[i]].Scalar) : UseSyllablePart.Space;
+        int AfterConsonantModifiers(int i)
+        {
+            while (At(i) == UseSyllablePart.Nukta) i++;
+            while (At(i) == UseSyllablePart.NuktaBelow) i++;
+            return i;
+        }
+
         int previous = -1;
         for (int start = first; start < indices.Length;)
         {
@@ -113,11 +183,11 @@ internal sealed partial class StbFontRun
             }
             else if (initial != UseSyllablePart.Space && !nonJoiner)
             {
-                while (At(end) == UseSyllablePart.Nukta) end++;
+                end = AfterConsonantModifiers(end);
                 while (At(end) == UseSyllablePart.Subjoined || IsUseStacker(At(end)) && At(end + 1) == UseSyllablePart.Base)
                 {
                     end += At(end) == UseSyllablePart.Subjoined ? 1 : 2;
-                    while (At(end) == UseSyllablePart.Nukta) end++;
+                    end = AfterConsonantModifiers(end);
                 }
                 // A stacker without a following base terminates the cluster before vowels and signs.
                 if (At(end) == UseSyllablePart.InvisibleStacker) end++;
@@ -132,6 +202,7 @@ internal sealed partial class StbFontRun
                     while (At(end) == UseSyllablePart.SignAbove) end++;
                     while (At(end) == UseSyllablePart.SignRight) end++;
                     while (At(end) == UseSyllablePart.FinalAbove) end++;
+                    while (At(end) == UseSyllablePart.FinalModifierBelow) end++;
                 }
             }
             bool missingBase = !baseGlyph && !symbol && end > start;
@@ -167,10 +238,18 @@ internal sealed partial class StbFontRun
     }
 
     private Dictionary<int, (int Start, int End)> ShapeUse(List<ShapedGlyph> glyphs, StbFontFace face, string script, string language,
-        bool? horizontalRtl, TextFeatureSlice ranges, Func<int, UseSyllablePart> category)
+        bool? horizontalRtl, TextFeatureSlice ranges, Func<int, UseSyllablePart> category, Func<ShapedGlyph, int> combiningOrder = null)
     {
+        if (combiningOrder != null) ReorderUseMarks(glyphs, combiningOrder);
+        MarkTransparentCgj(glyphs, combiningOrder ?? (static glyph => UnicodeTextData.CanonicalCombiningClass(glyph.Scalar)));
         var broken = FindUseSyllables(glyphs, category);
-        var shaper = new OpenTypeShaper(face.Tables, script, language, false, glyphs, Features, ranges: ranges) { WithinSyllable = true };
+        var shaper = new OpenTypeShaper(face.Tables, script, language, false, glyphs, Features, ranges: ranges)
+        {
+            WithinSyllable = true,
+            ContextualJoinerGlyph = face.FindGlyph(0x200d),
+            ContextualNonJoinerGlyph = face.FindGlyph(0x200c),
+            TransparentCgjGlyph = face.FindGlyph(0x034f)
+        };
         StartSubstitution(shaper, script, horizontalRtl, deferLocalization: true);
         shaper.ApplyMaskedStage(UseInitial);
         shaper.RecordSubstitutions = true;

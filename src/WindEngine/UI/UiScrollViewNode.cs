@@ -220,7 +220,7 @@ namespace WindEngine.UI
         protected override void DrawChildren(Graphics g)
         {
             Graphics clippedGraphics = Graphics.GetNew(g);
-            clippedGraphics.ClipRect(GetAbsoluteBounds().ToRect());
+            clippedGraphics.ClipRect(GetAbsoluteBounds().ToFRect());
             base.DrawChildren(clippedGraphics);
             clippedGraphics.PrepareForReuse();
         }

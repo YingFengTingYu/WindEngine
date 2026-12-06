@@ -135,6 +135,7 @@ try
     UiEditingTests.PointerSelectionPreservesAnchorAndSource();
     UiMarkdownTests.Reader();
     UiMarkdownTests.StretchInScrollView();
+    UiMarkdownTests.FractionalClipsMatchLinkHits();
     UiMarkdownTests.ScrollToLastLinkInNarrowViewport();
     UiMarkdownTests.VisualSelection();
     UiMarkdownTests.HitWrappedRows();

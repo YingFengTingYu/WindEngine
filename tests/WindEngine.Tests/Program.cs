@@ -171,6 +171,7 @@ Run("Shared tap, double tap, hold, flick and two-contact pinch", EngineCompletio
 Run("Touch gestures survive mouse cancellation between Android contact edges", EngineCompletionTests.TouchAfterMouseCancel);
 Run("Native Markdown layout, drawing and delegated link activation", UiMarkdownTests.Reader);
 Run("Stretch preserves Markdown rendering and hit testing without explicit anchors", UiMarkdownTests.StretchInScrollView);
+Run("Fractional Markdown and scroll view clips paint where links are hittable", UiMarkdownTests.FractionalClipsMatchLinkHits);
 Run("A narrowed scroll viewport measures the last Markdown row and link", UiMarkdownTests.ScrollToLastLinkInNarrowViewport);
 Run("Markdown pointer and keyboard selection follow the retained visual line", UiMarkdownTests.VisualSelection);
 Run("Markdown clicks and drags prefer the displayed row before its horizontal edge", UiMarkdownTests.HitWrappedRows);

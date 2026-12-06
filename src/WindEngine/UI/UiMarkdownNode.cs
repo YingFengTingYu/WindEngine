@@ -168,14 +168,14 @@ public sealed partial class UiMarkdownNode : UiNode
         var clipped = Graphics.GetNew(g);
         try
         {
-            clipped.ClipRect(GetAbsoluteBounds().ToRect());
+            clipped.ClipRect(GetAbsoluteBounds().ToFRect());
             foreach (var d in flow.Decorations)
                 UiImageDrawing.FillRectMatrix(clipped, LocalToAbsolute(d.Bounds), d.Background ? style.CodeBackground : style.RuleColor);
             var viewportClip = clipped.ClippingRectangle;
             foreach (var run in flow.Runs)
             {
                 clipped.ClippingRectangle = viewportClip;
-                if (run.CellClip is { } cell) clipped.ClipRect(LocalToAbsolute(cell).ToRect());
+                if (run.CellClip is { } cell) clipped.ClipRect(LocalToAbsolute(cell).ToFRect());
                 var rect = LocalToAbsolute(run.Bounds);
                 if ((run.Face & UiMarkdownDocument.Face.Code) != 0)
                     UiImageDrawing.FillRectMatrix(clipped, rect, style.CodeBackground);

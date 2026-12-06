@@ -164,6 +164,55 @@ internal static class UiMarkdownTests
         }
     }
 
+    internal static void FractionalClipsMatchLinkHits()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var image = (MemoryImage)driver.CreateImage(64, 64);
+        var style = new UiMarkdownStyle { Font = font, LinkColor = Color.Transparent, ActiveLinkColor = Color.Transparent,
+            SelectionColor = new(255, 0, 0), RuleColor = Color.Transparent };
+        const string source = "[甲甲甲](#link)";
+        var view = new UiMarkdownNode { Style = style, Markdown = source, ScaleX = .01f };
+        var scroll = new UiScrollViewNode { ScaleX = .1f, BounceEnabled = false };
+        var insideScroll = scroll.Add(new UiMarkdownNode { Style = style, Markdown = source,
+            Layout = UiLayoutSpec.Absolute(0, 0, 80, 45) });
+
+        var g = image.GetGraphics(app.Render);
+        try
+        {
+            view.Arrange(new(10.1f, 4, 80, 45));
+            view.SelectText(0, view.PlainText.Length);
+            CheckPaintAndHit(view, view.Children.Single(), 10, 9, "The Markdown viewport");
+
+            scroll.Measure(new(8, 45));
+            scroll.Arrange(new(20.1f, 4, 8, 45));
+            scroll.SetScrollOffset(2, 0);
+            Check(scroll.ScrollX == 2, "The narrow parent changes the painted and hittable position of the reader.");
+            insideScroll.SelectText(0, insideScroll.PlainText.Length);
+            CheckPaintAndHit(scroll, insideScroll.Children.Single(), 20, 9, "The scroll viewport");
+
+            view.ScaleX = .02f;
+            view.Markdown = "| [甲甲](#cell) | B |\n| --- | --- |\n| C | D |";
+            view.Arrange(new(30.1f, 4, 90, 55));
+            view.SelectText(view.PlainText.IndexOf('甲'), 2);
+            CheckPaintAndHit(view, view.Children.Single(), 30, 14, "The Markdown table cell");
+        }
+        finally { g.PrepareForReuse(); }
+
+        void CheckPaintAndHit(UiNode parent, UiNode link, int x, int y, string name)
+        {
+            g.Clear(Color.Black);
+            parent.DrawTree(g);
+            Check(parent.HitTest(new(x + .5f, y + .5f)) == link && parent.HitTest(new(x + 1.5f, y + .5f)) != link,
+                $"{name} limits the link hit to the visible pixel.");
+            int at = y * image.Width + x;
+            Check((image.Bits[at] >> 16 & 255) == 255 && (image.Bits[at - 1] >> 16 & 255) == 0 &&
+                (image.Bits[at + 1] >> 16 & 255) == 0, $"{name} paints the same clipped selection as its hit area.");
+        }
+    }
+
     internal static void ScrollToLastLinkInNarrowViewport()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

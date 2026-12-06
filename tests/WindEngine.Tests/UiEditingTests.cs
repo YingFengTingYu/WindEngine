@@ -541,6 +541,56 @@ internal static class UiEditingTests
         finally { g.PrepareForReuse(); }
     }
 
+    internal static void WrapMultilinePlaceholder()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var image = (MemoryImage)driver.CreateImage(160, 100);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Multiline = true, Padding = new(3),
+            FillColor = Color.Black, BorderColor = Color.Black, TextColor = Color.White, PlaceholderColor = Color.White };
+        var root = new UiRoot(field);
+        var graphics = image.GetGraphics(app.Render);
+        try
+        {
+            int[] Draw()
+            {
+                graphics.Clear(Color.Black);
+                field.DrawTree(graphics);
+                return image.Bits.ToArray();
+            }
+
+            foreach (var (row, hint) in new[] { ("甲乙", "甲乙丙丁戊己"), ("甲乙丙", "甲乙丙丁戊己"), ("甲乙丙", "甲乙丙\nAאב") })
+            {
+                int innerWidth = (int)MathF.Ceiling(font.LayoutText(row).Width + 1);
+                root.UpdateViewport(innerWidth + 6, image.Height);
+                field.Placeholder = hint;
+                field.Text = hint;
+                var expected = Draw();
+                var layout = font.LayoutText(hint, innerWidth, lineSpacing: font.LayoutHeight);
+                Check(layout.Lines.Count >= 2 && expected.Skip((int)(3 + layout.Lines[1].Top) * image.Width).Any(p => p != expected[0]),
+                    "The editable text has visible ink on another row.");
+                field.Text = "";
+                Check(Draw().SequenceEqual(expected), "The multiline placeholder paints the same wrapped rows as the same text.");
+            }
+
+            root.InputRouter.SetFocus(field);
+            var emptyCaret = keyboard.State.CaretRectangle;
+            root.MouseDown(10, (int)font.LayoutHeight + 8, 0, 1);
+            root.MouseUp(10, (int)font.LayoutHeight + 8, 0, 1);
+            Check(field.Text.Length == 0 && field.CursorIndex == 0 && keyboard.State.CaretRectangle == emptyCaret,
+                "A click on the second placeholder row leaves the empty editor's caret on the first row.");
+        }
+        finally
+        {
+            root.InputRouter.SetFocus(null);
+            graphics.PrepareForReuse();
+        }
+    }
+
     internal static void NavigateAfterReflow()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

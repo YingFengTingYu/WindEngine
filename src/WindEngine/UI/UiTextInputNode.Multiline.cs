@@ -5,6 +5,7 @@ public partial class UiTextInputNode
     private readonly record struct EditState(string Text, TextCaret Anchor, TextCaret Caret);
     private readonly List<EditState> undo = [], redo = [];
     private TextLayout multilineLayout;
+    private ((Font Font, string Text, float Width, int Metrics, DictionaryLineBreaks Breaks) Key, TextLayout Layout) placeholderBlock;
     private string cachedText;
     private Font cachedFont;
     private DictionaryLineBreaks cachedDictionaryBreaks;
@@ -106,9 +107,12 @@ public partial class UiTextInputNode
         cachedFont = Font;
         cachedText = display;
         cachedDictionaryBreaks = dictionaryBreaks;
-        return multilineLayout = TextLineBreaker.Layout(Font ?? emptyFont, display, width, true, int.MaxValue,
-            TextAlignment.Left, TextTrimming.None, LineHeight, editable: true, dictionaryBreaks: dictionaryBreaks);
+        return multilineLayout = LayoutMultiline(display, width, dictionaryBreaks);
     }
+
+    private TextLayout LayoutMultiline(string display, float width, DictionaryLineBreaks dictionaryBreaks) =>
+        TextLineBreaker.Layout(Font ?? emptyFont, display, width, true, int.MaxValue,
+            TextAlignment.Left, TextTrimming.None, LineHeight, editable: true, dictionaryBreaks: dictionaryBreaks);
 
     private void MoveVisually(int direction)
     {
@@ -258,11 +262,19 @@ public partial class UiTextInputNode
         var layout = GetMultilineLayout();
         var inner = InnerRect;
         var caret = GetMultilineCaretRect(layout);
+        var glyphColor = TextColor;
+        if (cachedText.Length == 0 && Placeholder.Length > 0)
+        {
+            var key = (Font, Placeholder, cachedWidth, cachedMetrics, cachedDictionaryBreaks);
+            if (placeholderBlock.Key != key)
+                placeholderBlock = (key, LayoutMultiline(Placeholder, cachedWidth, cachedDictionaryBreaks));
+            layout = placeholderBlock.Layout;
+            glyphColor = PlaceholderColor;
+        }
         var g = Graphics.GetNew(graphics);
         try
         {
             g.ClipRect(LocalToAbsolute(inner).ToRect());
-            if (cachedText.Length == 0) DrawText(g, Font, Placeholder, PlaceholderColor, new(inner.X, inner.Y + Font.LayoutAscent));
             int first = Math.Clamp((int)(scrollY / LineHeight), 0, layout.Lines.Count - 1);
             for (int i = first; i < layout.Lines.Count; i++)
             {
@@ -274,7 +286,7 @@ public partial class UiTextInputNode
                     Mark(Math.Min(selectionStart, CursorIndex), Math.Max(selectionStart, CursorIndex), y, LineHeight,
                         new(FocusColor.Red, FocusColor.Green, FocusColor.Blue, 96));
                 foreach (var fragment in line.Fragments)
-                    DrawText(g, fragment.Prepared, TextColor, new(left + fragment.X, inner.Y + line.Baseline - scrollY));
+                    DrawText(g, fragment.Prepared, glyphColor, new(left + fragment.X, inner.Y + line.Baseline - scrollY));
                 if (IsComposing)
                 {
                     Mark(CompositionStart, CompositionStart + compositionText.Length, y + LineHeight - 1, 1, CursorColor);

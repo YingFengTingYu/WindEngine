@@ -1614,8 +1614,9 @@ internal static class OpenTypeFixtureTests
 
     public static void SvgCssColors()
     {
-        CheckSvgRaster("SvgCssColors", "SvgCssColors.ttf", 1, 6);
-        string[] invalid = ["hsl(calc(90deg + 20%) 50% 50%)", "hsl(120, 50, 50%)", "hwb(120, 10%, 15%)"];
+        CheckSvgRaster("SvgCssColors", "SvgCssColors.ttf", 1, 12);
+        string[] invalid = ["hsl(calc(90deg + 20%) 50% 50%)", "hsl(120, 50, 50%)", "hwb(120, 10%, 15%)",
+            "color(oklab .5 .2 .1)", "color(display-p3 .2 .3)", "lab(65, 20, 20)", "lch(70 20 23%)"];
         foreach (string color in invalid)
         {
             var document = System.Xml.Linq.XElement.Parse($"<svg><rect width='12' height='12' fill='{color}'/></svg>");

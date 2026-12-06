@@ -5,7 +5,7 @@ namespace WindEngine;
 
 internal sealed partial class SvgGlyphPaint
 {
-    private enum MaskColorSpace { Srgb, LinearSrgb, Oklab, Oklch, Hsl, Hwb, Lab, Lch, DisplayP3, A98, ProPhoto, Rec2020 }
+    private enum MaskColorSpace { Srgb, LinearSrgb, Oklab, Oklch, Hsl, Hwb, Lab, Lch, DisplayP3, A98, ProPhoto, Rec2020, LinearDisplayP3, XyzD50, XyzD65 }
     private enum MaskHue { Shorter, Longer, Increasing, Decreasing }
     private readonly record struct MaskInterpolation(MaskColorSpace Space, MaskHue Hue)
     {
@@ -133,6 +133,9 @@ internal sealed partial class SvgGlyphPaint
         MaskColorSpace.A98 => GammaRgb(LinearA98ToLinearSrgb.Apply(SignedPower(color, 563 / 256f))),
         MaskColorSpace.ProPhoto => GammaRgb(LinearProPhotoToLinearSrgb.Apply(ProPhotoTransfer(color, encode: false))),
         MaskColorSpace.Rec2020 => GammaRgb(LinearRec2020ToLinearSrgb.Apply(SignedPower(color, 2.4f))),
+        MaskColorSpace.LinearDisplayP3 => GammaRgb(LinearP3ToLinearSrgb.Apply(color)),
+        MaskColorSpace.XyzD50 => GammaRgb(XyzD50ToLinearSrgb.Apply(color)),
+        MaskColorSpace.XyzD65 => GammaRgb(XyzD65ToLinearSrgb.Apply(color)),
         _ => color
     };
 

@@ -6,10 +6,15 @@ if (args is ["--preview", var path])
 }
 try
 {
+    // Initialize the engine catalog through the host's asset provider before standalone Unicode queries.
+    TextLayoutTests.SharedLayout();
     UnicodeTextTests.Boundaries();
     UnicodeTextTests.Bidi();
     UnicodeTextTests.BidiClasses();
-    TextLayoutTests.SharedLayout();
+    TextLayoutTests.BundledDictionaries();
+    TextLayoutTests.RetainedDrawing();
+    TextLayoutTests.BoundedEllipsis();
+    TextLayoutTests.NaturalDrawing();
     FontShapingTests.Shape();
     FontShapingTests.Family();
     FontShapingTests.Variations();

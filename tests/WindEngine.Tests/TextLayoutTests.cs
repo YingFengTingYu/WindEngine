@@ -9,7 +9,7 @@ internal static class TextLayoutTests
         using var resources = new ResourceManager(path =>
         {
             if (path.EndsWith(".bundle", StringComparison.Ordinal)) bundleReads++;
-            return File.OpenRead(Path.Combine(AppContext.BaseDirectory, path));
+            return TestApp.OpenAssets?.Invoke(path) ?? File.OpenRead(Path.Combine(AppContext.BaseDirectory, path));
         });
         resources.Register(new BinaryResourceLoader());
         resources.Register(new FontAssetLoader());

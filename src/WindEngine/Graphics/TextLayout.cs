@@ -23,6 +23,20 @@ public sealed record TextLayout(IReadOnlyList<TextLayoutLine> Lines, float Width
 {
     internal static readonly TextLayout Empty = new([], 0, 0);
     internal float LineHeight => Lines.Count == 0 ? 0 : Height - Lines[^1].Top;
+    internal int PaintLayerCount
+    {
+        get
+        {
+            int layers = 1;
+            for (int i = 0; i < Lines.Count; i++)
+            {
+                var fragments = Lines[i].Fragments;
+                for (int j = 0; j < fragments.Count; j++)
+                    layers = Math.Max(layers, fragments[j].Prepared?.PaintLayerCount ?? 1);
+            }
+            return layers;
+        }
+    }
 
     /// <summary>Hit-test a point relative to the top-left layout origin and return an original UTF-16 offset.</summary>
     public TextCaret HitTestCaret(float x, float y)

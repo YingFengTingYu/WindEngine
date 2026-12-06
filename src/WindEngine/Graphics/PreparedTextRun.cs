@@ -33,6 +33,7 @@ internal class PreparedTextRun(Font font, string text, bool? rightToLeft, float 
     internal bool? RightToLeft { get; } = rightToLeft;
     internal float Width { get; } = width;
     internal TextHitMap HitMap { get; } = hitMap;
+    internal virtual int PaintLayerCount => 1;
 
     internal virtual void Draw(Graphics g, float x, float baseline, Color color, float scaleX = 1, float scaleY = 1)
     {
@@ -53,6 +54,11 @@ internal class PreparedTextRun(Font font, string text, bool? rightToLeft, float 
         }
     }
 
+    internal virtual void DrawLayer(Graphics g, float x, float baseline, Color color, int layer, float scaleX = 1, float scaleY = 1)
+    {
+        if (layer == 0) Draw(g, x, baseline, color, scaleX, scaleY);
+    }
+
     internal virtual void DrawColored(Graphics g, float x, float baseline, ReadOnlySpan<TextColorChange> colors)
     {
         var clip = g.ClippingRectangle;
@@ -69,6 +75,11 @@ internal class PreparedTextRun(Font font, string text, bool? rightToLeft, float 
         }
         finally { g.ClippingRectangle = clip; }
     }
+
+    internal virtual void DrawColoredLayer(Graphics g, float x, float baseline, ReadOnlySpan<TextColorChange> colors, int layer)
+    {
+        if (layer == 0) DrawColored(g, x, baseline, colors);
+    }
 }
 
 // Used by single-line widgets whose content is measured, painted and queried on different frames.
@@ -77,12 +88,8 @@ internal sealed class TextRunCache
     private sealed class BlockRun(Font font, string text, TextLayout layout, TextHitMap map)
         : PreparedTextRun(font, text, null, layout.Width, map)
     {
-        internal override void Draw(Graphics g, float x, float baseline, Color color, float scaleX = 1, float scaleY = 1)
-        {
-            foreach (var line in layout.Lines)
-                foreach (var part in line.Fragments)
-                    part.Prepared?.Draw(g, x + part.X * scaleX, baseline + line.Top * scaleY, color, scaleX, scaleY);
-        }
+        internal override void Draw(Graphics g, float x, float baseline, Color color, float scaleX = 1, float scaleY = 1) =>
+            g.DrawRetainedLayout(layout, x, baseline, color, baselineOrigin: true, scaleX, scaleY);
     }
 
     private PreparedTextRun run;

@@ -129,6 +129,7 @@ Run("Split panes remeasure text at the allocated size", FontRenderingContractTes
 Run("Status bar rows and actions share the arranged text width", FontRenderingContractTests.InfoBarWrappedContent);
 Run("Direct multiline drawing shares centered and right-aligned retained rows", FontRenderingContractTests.AlignedUnwrappedDrawing);
 Run("Matrix text drawing honors the current multiplied color and opacity", FontRenderingContractTests.MatrixTextColor);
+Run("Text layer ordering is stable across rows, bidi runs and drawing APIs", FontRenderingContractTests.LayerOrderAcrossRuns);
 Run("Colored drawing accepts literal carets and keeps their visible measurement", FontRenderingContractTests.ColoredTextLiterals);
 Run("Searchable virtual combo preserves original indices and IME selection", UiEditingTests.SearchCombo);
 Run("Numeric draft validation, localized steps and bounds", UiEditingTests.NumericInput);

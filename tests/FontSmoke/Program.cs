@@ -115,6 +115,7 @@ try
     FontRenderingContractTests.InfoBarWrappedContent();
     FontRenderingContractTests.AlignedUnwrappedDrawing();
     FontRenderingContractTests.MatrixTextColor();
+    FontRenderingContractTests.LayerOrderAcrossRuns();
     FontRenderingContractTests.ColoredTextLiterals();
     UiEditingTests.Multiline();
     UiEditingTests.UnicodeWordSelection();

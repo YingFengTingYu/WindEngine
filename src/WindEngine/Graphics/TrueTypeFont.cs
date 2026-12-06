@@ -275,12 +275,19 @@ namespace WindEngine
             internal bool[] EnabledLayers { get; } = font.enabledLayers;
             internal int Ascent { get; } = font.Ascent;
             internal Vector2 Scale { get; } = new(sx, sy);
+            internal override int PaintLayerCount => Layers.Length;
 
             internal override void Draw(Graphics g, float x, float baseline, Color color, float scaleX = 1, float scaleY = 1) =>
-                font.DrawPreparedText(g, x + g.TransX, baseline + g.TransY, this, color, new(Scale.X * scaleX, Scale.Y * scaleY));
+                DrawLayer(g, x, baseline, color, -1, scaleX, scaleY);
+
+            internal override void DrawLayer(Graphics g, float x, float baseline, Color color, int layer, float scaleX = 1, float scaleY = 1) =>
+                font.DrawPreparedText(g, x + g.TransX, baseline + g.TransY, this, color, new(Scale.X * scaleX, Scale.Y * scaleY), layer);
 
             internal override void DrawColored(Graphics g, float x, float baseline, ReadOnlySpan<TextColorChange> colors) =>
-                font.DrawPreparedText(g, x + g.TransX, baseline + g.TransY, this, colors[0].Color, Scale, colors);
+                DrawColoredLayer(g, x, baseline, colors, -1);
+
+            internal override void DrawColoredLayer(Graphics g, float x, float baseline, ReadOnlySpan<TextColorChange> colors, int layer) =>
+                font.DrawPreparedText(g, x + g.TransX, baseline + g.TransY, this, colors[0].Color, Scale, layer, colors);
         }
 
         internal readonly record struct JustificationGap(int Offset, int OwnerStart);
@@ -696,27 +703,30 @@ namespace WindEngine
                 return;
             }
 
-            var lines = LayoutText(text).Lines;
-            for (int i = 0; i < lines.Count; i++)
+            var layout = LayoutText(text);
+            int first = onlyLayer < 0 ? 0 : onlyLayer;
+            int end = onlyLayer < 0 ? layout.PaintLayerCount : Math.Min(onlyLayer + 1, layout.PaintLayerCount);
+            for (int layer = first; layer < end; layer++)
+            for (int i = 0; i < layout.Lines.Count; i++)
             {
-                var line = lines[i];
+                var line = layout.Lines[i];
                 for (int j = 0; j < line.Fragments.Count; j++)
                 {
                     var fragment = line.Fragments[j];
                     if (fragment.Prepared is GlyphRun run)
-                        DrawLayers(g, x + fragment.X, y + line.Top, run, color, clip, run.Scale, matrix, withoutEffects, onlyLayer);
+                        DrawLayers(g, x + fragment.X, y + line.Top, run, color, clip, run.Scale, matrix, withoutEffects, layer);
                 }
             }
         }
 
-        private void DrawPreparedText(Graphics g, float x, float y, GlyphRun run, Color color, Vector2 scale,
+        private void DrawPreparedText(Graphics g, float x, float y, GlyphRun run, Color color, Vector2 scale, int layer,
             ReadOnlySpan<TextColorChange> colors = default)
         {
             EnsureActive();
             FRect clip = g.ClippingRectangle;
             if (clip.IsEmpty() || (colors.IsEmpty && color.Alpha == 0)) return;
             g.Context.EndDrawImageTransformed(g, false);
-            DrawLayers(g, x, y, run, color, clip, scale, colors: colors);
+            DrawLayers(g, x, y, run, color, clip, scale, onlyLayer: layer, colors: colors);
         }
 
         private void DrawLayers(Graphics g, float x, float y, GlyphRun run, Color color, FRect clip, Vector2 scale,
@@ -724,10 +734,12 @@ namespace WindEngine
         {
             TextCell[] previousCells = null;
             TextHitMap colorMap = null;
-            for (int i = 0; i < run.Layers.Length; i++)
+            int first = onlyLayer < 0 ? 0 : onlyLayer;
+            int end = onlyLayer < 0 ? run.Layers.Length : Math.Min(onlyLayer + 1, run.Layers.Length);
+            for (int i = first; i < end; i++)
             {
                 FontLayer layer = run.Layers[i];
-                if (!run.EnabledLayers[i] || (onlyLayer >= 0 && i != onlyLayer) || (withoutEffects && i != this.layoutLayer && (layer.Style.Bold > 0f || layer.Style.Inset > 0f)))
+                if (!run.EnabledLayers[i] || (withoutEffects && i != this.layoutLayer && (layer.Style.Bold > 0f || layer.Style.Inset > 0f)))
                 {
                     continue;
                 }

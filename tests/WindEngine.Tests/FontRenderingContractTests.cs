@@ -69,6 +69,90 @@ internal static class FontRenderingContractTests
         finally { g.PrepareForReuse(); }
     }
 
+    public static void LayerOrderAcrossRuns()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var source = FontFixture.Open("UprightCaretFixture.ttf");
+        using var bytes = new MemoryStream();
+        source.CopyTo(bytes);
+        var face = data.LoadFace(bytes.ToArray());
+        var shadow = new FontLayerDefinition { Color = [255, 0, 0, 255], ColorMode = "fixed_rgb", Offset = [-24, -10] };
+        using var font = new TrueTypeFont(40, 0, new FontStyleDefinition { Layers = [shadow, new()], LineSpacingOffset = -30 }, data, _ => face);
+        using var shadowOnly = new TrueTypeFont(40, 0, new FontStyleDefinition { Layers = [shadow], LineSpacingOffset = -30 }, data, _ => face);
+        using var bodyOnly = new TrueTypeFont(40, 0, new FontStyleDefinition { LineSpacingOffset = -30 }, data, _ => face);
+        using var surface = (MemoryImage)driver.CreateImage(196, 110);
+        var g = surface.GetGraphics(app.Render);
+        try
+        {
+            const string text = "AA\u202e一\u202cA\nAA";
+            const string colored = "A^00FF00^A\u202e一\u202cA\nAA";
+            const int x = 32, y = 54;
+            var layout = font.LayoutText(text);
+            if (layout.Lines.Count != 2 || layout.Lines[0].Fragments.Count < 2)
+                throw new Exception("Expected bidirectional fragments on adjacent rows.");
+
+            var layers = Pixels(() =>
+            {
+                font.DrawStringLayer(g, x, y, text, Color.White, 0);
+                font.DrawStringLayer(g, x, y, text, Color.White, 1);
+            });
+            Check(layers, () => g.DrawStringF(text, x, y), "direct drawing");
+            Check(layers, () => g.DrawText(layout, x, y - layout.Lines[0].Baseline), "retained drawing");
+            var rebuilt = new TextLayout(layout.Lines, layout.Width, layout.Height);
+            Check(layers, () => g.DrawText(rebuilt, x, y - layout.Lines[0].Baseline), "drawing a layout rebuilt from the retained rows");
+            var run = new TextRunCache().Get(font, text);
+            Check(layers, () => g.DrawPreparedRun(run, x, y, 1, 1), "cached block drawing");
+
+            var matrix = new Transform2D(1.1f, -.17f, x, .12f, .95f, y, 0, 0, 1);
+            var transformed = Pixels(() =>
+            {
+                font.DrawStringMatrixLayer(g, 0, 0, text, Color.White, 0, matrix);
+                font.DrawStringMatrixLayer(g, 0, 0, text, Color.White, 1, matrix);
+            });
+            Check(transformed, () => g.DrawStringMatrix(text, matrix), "matrix drawing");
+
+            var scale = new Transform2D(1.25f, 0, x, 0, 1.5f, y, 0, 0, 1);
+            var scaled = Pixels(() =>
+            {
+                font.DrawStringMatrixLayer(g, 0, 0, text, Color.White, 0, scale);
+                font.DrawStringMatrixLayer(g, 0, 0, text, Color.White, 1, scale);
+            });
+            Check(scaled, () => g.DrawPreparedRun(run, x, y, 1.25f, 1.5f), "scaled cached block drawing");
+
+            var coloredLayers = Pixels(() => { DrawTagged(shadowOnly); DrawTagged(bodyOnly); });
+            Check(coloredLayers, () => DrawTagged(font), "colored drawing");
+            var wrappedLayers = Pixels(() => { DrawTagged(shadowOnly, true); DrawTagged(bodyOnly, true); });
+            Check(wrappedLayers, () => DrawTagged(font, true), "wrapped colored drawing");
+
+            void DrawTagged(Font selected, bool wrap = false)
+            {
+                g.SetFont(selected);
+                g.SetColor(Color.White);
+                g.WriteColoredString = true;
+                if (wrap) g.DrawStringWordWrapped(colored, x, y, wrapWidth: 49);
+                else g.DrawStringColor(colored, x, y);
+            }
+
+            int[] Pixels(Action paint)
+            {
+                g.Clear(Color.Transparent);
+                g.SetFont(font);
+                g.SetColor(Color.White);
+                paint();
+                return surface.Bits.ToArray();
+            }
+
+            void Check(int[] expected, Action paint, string operation)
+            {
+                if (!expected.Any(pixel => pixel != 0) || !expected.SequenceEqual(Pixels(paint)))
+                    throw new Exception($"{operation} must paint each font layer across every run before painting the next layer.");
+            }
+        }
+        finally { g.PrepareForReuse(); }
+    }
+
     public static void MatrixTextColor()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

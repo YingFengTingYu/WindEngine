@@ -391,12 +391,29 @@ namespace WindEngine
         public void DrawText(TextLayout layout, float x, float y)
         {
             ArgumentNullException.ThrowIfNull(layout);
+            DrawRetainedLayout(layout, x, y, PickColor(), baselineOrigin: false);
+        }
+
+        internal void DrawRetainedLayout(TextLayout layout, float x, float y, Color color, bool baselineOrigin,
+            float scaleX = 1, float scaleY = 1)
+        {
             if (ClippingRectangle.IsEmpty()) return;
+            int layers = layout.PaintLayerCount;
+            // A font layer spans the entire positioned layout, including separate bidi runs.
+            for (int layer = 0; layer < layers; layer++)
             for (int i = 0; i < layout.Lines.Count; i++)
             {
                 var line = layout.Lines[i];
+                float baseline = y + (baselineOrigin ? line.Top : line.Baseline) * scaleY;
                 for (int j = 0; j < line.Fragments.Count; j++)
-                    DrawTextFragment(line.Fragments[j], x, y + line.Baseline);
+                {
+                    var fragment = line.Fragments[j];
+                    float left = x + fragment.X * scaleX;
+                    if (fragment.Prepared is { } run && run.Text == fragment.Text && run.RightToLeft == fragment.RightToLeft)
+                        run.DrawLayer(this, left, baseline, color, layer, scaleX, scaleY);
+                    else if (layer == 0 && !baselineOrigin)
+                        Font?.DrawRun(this, left, baseline, fragment.Text, color, ClippingRectangle, fragment.RightToLeft);
+                }
             }
         }
 
@@ -1044,7 +1061,7 @@ namespace WindEngine
             if (!drawString) return measured;
             if (width < 0)
                 x += justification switch { 0 => (width - measured) / 2, 1 => width - measured, _ => 0 };
-            foreach (var row in layout.Lines) DrawColoredLine(tagged, row.Fragments, x, y + row.Top);
+            DrawColoredLayout(tagged, layout, x, y, baselineOrigin: true);
             SetColor(tagged.Colors[^1].Color);
             return measured;
         }
@@ -1091,29 +1108,35 @@ namespace WindEngine
             return new(text, colors.ToArray(), limit);
         }
 
-        private void DrawColoredLine(ColoredText tagged, IReadOnlyList<TextFragment> fragments, float x, float y)
+        private void DrawColoredLayout(ColoredText tagged, TextLayout layout, float x, float y, bool baselineOrigin)
         {
-            foreach (var fragment in fragments)
+            List<TextColorChange> changes = null;
+            int layers = layout.PaintLayerCount;
+            for (int layer = 0; layer < layers; layer++)
+            foreach (var row in layout.Lines)
+            foreach (var fragment in row.Fragments)
             {
                 if (fragment.Text.Length == 0) continue;
                 int from = fragment.SourceOffset, to = from + fragment.Text.Length;
                 float left = x + fragment.X;
+                float baseline = y + (baselineOrigin ? row.Top : row.Baseline);
                 int colorIndex = TextColorChange.Find(tagged.Colors, from);
                 SetColor(tagged.Colors[colorIndex].Color);
                 Color first = PickColor();
-                List<TextColorChange> changes = null;
+                changes?.Clear();
                 Color previous = first;
                 for (int i = colorIndex + 1; i < tagged.Colors.Length && tagged.Colors[i].Start < to; i++)
                 {
                     SetColor(tagged.Colors[i].Color);
                     Color tint = PickColor();
                     if (tint == previous) continue;
-                    changes ??= [new(0, first)];
+                    changes ??= [];
+                    if (changes.Count == 0) changes.Add(new(0, first));
                     changes.Add(new(tagged.Colors[i].Start - from, tint));
                     previous = tint;
                 }
-                if (changes == null) fragment.Prepared.Draw(this, left, y, first);
-                else fragment.Prepared.DrawColored(this, left, y, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(changes));
+                if (changes is not { Count: > 0 }) fragment.Prepared.DrawLayer(this, left, baseline, first, layer);
+                else fragment.Prepared.DrawColoredLayer(this, left, baseline, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(changes), layer);
             }
         }
 
@@ -1184,8 +1207,7 @@ namespace WindEngine
                 float top = rect.Y - (baselineOrigin ? layout.Lines[0].Baseline : font.GetAscentPadding());
                 try
                 {
-                    foreach (var row in layout.Lines)
-                        DrawColoredLine(tagged, row.Fragments, rect.X, top + row.Baseline);
+                    DrawColoredLayout(tagged, layout, rect.X, top, baselineOrigin: false);
                 }
                 finally { SetColor(original); }
             }

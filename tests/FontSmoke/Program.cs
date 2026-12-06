@@ -51,6 +51,8 @@ try
     OpenTypeFixtureTests.SundaneseSyllables();
     OpenTypeFixtureTests.TibetanSyllables();
     OpenTypeFixtureTests.GranthaSyllables();
+    OpenTypeFixtureTests.ChakmaSyllables();
+    OpenTypeFixtureTests.TaiThamSyllables();
     OpenTypeFixtureTests.BitmapStrikes();
     RawColorBitmapTests.Strikes();
     RawColorBitmapTests.VerticalPng();

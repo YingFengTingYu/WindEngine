@@ -828,6 +828,12 @@ internal static class OpenTypeFixtureTests
     public static void GranthaSyllables() => CheckShaping("NotoGrantha.zip", 1301, checkLtrCells: true,
         pixelSample: ("NotoSansGrantha-Regular.ttf", "U+11330,U+1134D,U+11315,U+1134B"));
 
+    public static void ChakmaSyllables() => CheckShaping("NotoChakma.zip", 1203, checkLtrCells: true,
+        pixelSample: ("NotoSansChakma-Regular.ttf", "U+11120,U+11133,U+1111A,U+1112C"));
+
+    public static void TaiThamSyllables() => CheckShaping("NotoTaiTham.zip", 1435, checkLtrCells: true,
+        pixelSample: ("NotoSansTaiTham-Regular.ttf", "U+1A20,U+1A6E,U+1A75,U+1A60,U+1A20"));
+
     public static void KannadaSyllables()
     {
         CheckShaping("HarfBuzz-Kannada.zip", 18, checkLtrCells: true);

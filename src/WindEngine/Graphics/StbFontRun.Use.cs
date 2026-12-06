@@ -73,6 +73,50 @@ internal sealed partial class StbFontRun
         _ => UseCommonCategory(scalar)
     };
 
+    private static UseSyllablePart ChakmaCategory(int scalar) => scalar switch
+    {
+        0x0020 => UseSyllablePart.Symbol,
+        0x002d or 0x00a0 or 0x2010 or 0x2011 => UseSyllablePart.Placeholder,
+        >= 0x11103 and <= 0x11126 or >= 0x11136 and <= 0x1113f or 0x11144 or 0x11147 => UseSyllablePart.Base,
+        0x11133 => UseSyllablePart.InvisibleStacker,
+        0x11134 => UseSyllablePart.Nukta,
+        0x1112c => UseSyllablePart.VowelLeft,
+        0x1112a or 0x1112b or 0x1112e or 0x1112f or 0x11131 or 0x11132 => UseSyllablePart.VowelAbove,
+        >= 0x11127 and <= 0x11129 or 0x1112d or 0x11130 => UseSyllablePart.VowelBelow,
+        0x11145 or 0x11146 => UseSyllablePart.VowelRight,
+        >= 0x11100 and <= 0x11102 => UseSyllablePart.SignAbove,
+        _ => UseCommonCategory(scalar)
+    };
+
+    private static (int First, int Second) ChakmaVowelParts(int scalar) => scalar switch
+    {
+        0x1112e => (0x11131, 0x11127),
+        0x1112f => (0x11132, 0x11127),
+        _ => default
+    };
+
+    private static readonly string[] DefaultLocalization = ["locl", "ccmp"];
+
+    private static int TaiThamCombiningOrder(ShapedGlyph glyph) =>
+        glyph.Scalar == 0x1a60 ? 254 : UnicodeTextData.CanonicalCombiningClass(glyph.Scalar);
+
+    private void ShapeTaiTham(List<ShapedGlyph> glyphs, StbFontFace face, bool? horizontalRtl, TextFeatureSlice ranges)
+    {
+        // Tai Tham sakot follows the tone marks even when the font uses DFLT lookups.
+        ReorderUseMarks(glyphs, TaiThamCombiningOrder);
+        MarkTransparentCgj(glyphs, TaiThamCombiningOrder);
+
+        var shaper = new OpenTypeShaper(face.Tables, "lana", Language, false, glyphs, Features, ranges: ranges)
+        {
+            ContextualJoinerGlyph = face.FindGlyph(0x200d),
+            ContextualNonJoinerGlyph = face.FindGlyph(0x200c),
+            TransparentCgjGlyph = face.FindGlyph(0x034f),
+            AutomaticJoinerInputs = glyphs.Any(static glyph => glyph.Scalar == 0x200d)
+        };
+        StartSubstitution(shaper, "lana", horizontalRtl, deferLocalization: true);
+        shaper.ApplyPresentation(DefaultLocalization, CommonFeatures);
+    }
+
     private static UseSyllablePart GranthaCategory(int scalar) => scalar switch
     {
         0x0020 => UseSyllablePart.Symbol,

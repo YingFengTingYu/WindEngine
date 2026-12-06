@@ -72,6 +72,7 @@ internal sealed partial class OpenTypeShaper
     internal bool WithinSyllable { get; set; }
     internal bool RecordSubstitutions { get; set; }
     internal int? ContextualJoinerGlyph { get; set; }
+    internal bool AutomaticJoinerInputs { get; set; }
     internal int? ContextualNonJoinerGlyph { get; set; }
     internal int? TransparentCgjGlyph { get; set; }
     private bool requiredApplied;
@@ -365,6 +366,19 @@ internal sealed partial class OpenTypeShaper
         return index;
     }
 
+    private int StepInput(FontTable lookup, int index, Func<int, bool> matches, ref HashSet<ShapedGlyph> skipped)
+    {
+        index = Step(lookup, index, 1);
+        while ((uint)index < glyphs.Count && glyphs[index].Scalar == 0x200d &&
+            glyphs[index].Id == ContextualJoinerGlyph && !matches(index))
+        {
+            // Keep transparent joiners for subsequent lookups and mark attachment.
+            (skipped ??= []).Add(glyphs[index]);
+            index = Step(lookup, index, 1);
+        }
+        return index;
+    }
+
     private bool IsContextualJoiner(ShapedGlyph glyph) =>
         glyph.Scalar == 0x200d && glyph.Id == ContextualJoinerGlyph ||
         glyph.Scalar == 0x200c && glyph.Id == ContextualNonJoinerGlyph;
@@ -471,10 +485,13 @@ internal sealed partial class OpenTypeShaper
                 {
                     var lig = set.Offset(2 + k * 2);
                     int count = lig.U16(2), next = i, matched = 1;
+                    HashSet<ShapedGlyph> skipped = null;
                     for (; matched < count; matched++)
                     {
-                        next = Step(lookup, next, 1);
-                        if (next >= glyphs.Count || !InputEnabled(next) || glyphs[next].Id != lig.U16(2 + 2 * matched)) break;
+                        int expected = lig.U16(2 + 2 * matched);
+                        next = AutomaticJoinerInputs ? StepInput(lookup, next, index => glyphs[index].Id == expected, ref skipped)
+                            : Step(lookup, next, 1);
+                        if (next >= glyphs.Count || !InputEnabled(next) || glyphs[next].Id != expected) break;
                     }
                     if (matched != count)
                     {
@@ -489,7 +506,7 @@ internal sealed partial class OpenTypeShaper
                     for (int index = i + 1; index <= next;)
                     {
                         var part = glyphs[index];
-                        if (Ignored(lookup, index))
+                        if (Ignored(lookup, index) || skipped?.Contains(part) == true)
                         {
                             if (classes.Class(part.Id) == 3)
                             {
@@ -607,10 +624,13 @@ internal sealed partial class OpenTypeShaper
             if (!chained) { actions = rule.U16(at); at += 2; }
             int matched = 1, cursor = start;
             if (format == 3) { if (!Match(cursor, default, rule.U16(at))) continue; at += 2; }
+            HashSet<ShapedGlyph> skipped = null;
             while (matched < count)
             {
-                cursor = Step(lookup, cursor, 1);
-                if (!Match(cursor, inputClass, rule.U16(at)) || !InputEnabled(cursor)) break;
+                int expected = rule.U16(at);
+                cursor = AutomaticJoinerInputs ? StepInput(lookup, cursor, index => Match(index, inputClass, expected), ref skipped)
+                    : Step(lookup, cursor, 1);
+                if (!Match(cursor, inputClass, expected) || !InputEnabled(cursor)) break;
                 at += 2;
                 matched++;
             }
@@ -628,7 +648,11 @@ internal sealed partial class OpenTypeShaper
                 // Sequence indices address the input as modified by earlier nested lookups.
                 int end = Math.Min(glyphs.Count, cursor + 1 + glyphs.Count - oldSize);
                 int index = start;
-                for (int step = 0; step < seq && index < end; step++) index = Step(lookup, index, 1);
+                for (int step = 0; step < seq && index < end; step++)
+                {
+                    do { index = Step(lookup, index, 1); }
+                    while (index < end && skipped?.Contains(glyphs[index]) == true);
+                }
                 if (index < end) ApplyAt(Lookup(rule.U16(at + 2)), index, depth + 1, out _);
             }
             consumed = Math.Max(0, cursor - start + 1 + glyphs.Count - oldSize);

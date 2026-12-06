@@ -15,6 +15,7 @@ try
     OpenTypeFixtureTests.Lookups();
     OpenTypeFixtureTests.RequiredFeatures();
     OpenTypeFixtureTests.SharedPositioning();
+    OpenTypeFixtureTests.LegacyKerning();
     FontCoverageTests.DefaultFaces();
     OpenTypeFixtureTests.VariableMetrics();
     OpenTypeFixtureTests.CoupledAxes();

@@ -116,6 +116,30 @@ internal static class OpenTypeFixtureTests
         }
     }
 
+    public static void LegacyKerning()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var file = FontFixture.Open("LegacyKerning.zip");
+        using var archive = new ZipArchive(file);
+        foreach (var (name, legacyWidth) in new[] { ("private", 110), ("windows", 105), ("apple", 103) })
+        {
+            using var source = archive.GetEntry(name + ".ttf").Open();
+            using var copy = new MemoryStream();
+            source.CopyTo(copy);
+            var face = data.LoadFace(copy.ToArray());
+            foreach (var (kern, custom) in new[] { (true, false), (false, false), (true, true), (false, true) })
+            {
+                var features = new Dictionary<string, bool> { ["kern"] = kern, ["XTST"] = custom };
+                using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = name }, data, _ => face, features: features);
+                float expected = (kern ? legacyWidth : 110) - (custom ? 15 : 0);
+                if (font.MeasureTextWidth("AB") != expected || font.LayoutText("AB").Width != expected || font.MeasureTextWidth("BA") != 110)
+                    throw new Exception($"Legacy {name} kern={kern} private={custom}: expected {expected}, got {font.MeasureTextWidth("AB")}.");
+            }
+        }
+    }
+
     public static void HangulSyllables()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

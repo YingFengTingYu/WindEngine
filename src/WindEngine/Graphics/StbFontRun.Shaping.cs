@@ -254,7 +254,7 @@ internal sealed partial class StbFontRun
             float pixels = Pixels * GetSourceScale(segment.Face);
             var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs, Features, pixels / StbFontData.Resolution);
             bool kerned = positioning.ApplyPositioning();
-            bool legacyKerning = !kerned && Features?.Value("kern") != false;
+            bool legacyKerning = !kerned && !tables["kern"].Empty && Features?.Value("kern") != false;
             if (script == "hang") PositionHangulTones(glyphs, face);
             float scale = pixels / (tables["head"].U16(18) * StbFontData.Resolution);
             bool rtl = (segment.Level & 1) != 0;

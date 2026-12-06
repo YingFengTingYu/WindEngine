@@ -19,6 +19,7 @@
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Avar2.ttf" LogicalName="fixture.HarfBuzz-Avar2.ttf" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Hangul.zip" LogicalName="fixture.HarfBuzz-Hangul.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/TiffStrikes.zip" LogicalName="fixture.TiffStrikes.zip" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/LegacyKerning.zip" LogicalName="fixture.LegacyKerning.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/RequiredFeaturesFixture.ttf" LogicalName="fixture.RequiredFeaturesFixture.ttf" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SharedPositioningFixture.ttf" LogicalName="fixture.SharedPositioningFixture.ttf" />
         <EmbeddedResource Include="../../assets/compiled/*.catalog;../../assets/compiled/*.bundle" LogicalName="fixture.%(Filename)%(Extension)" />

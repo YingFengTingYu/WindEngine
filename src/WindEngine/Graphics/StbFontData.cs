@@ -299,11 +299,9 @@ namespace WindEngine
             lock (this.buffer.SyncRoot)
             {
                 EnsureActive();
-                if (info == null) return 0;
                 if (!this.kernings.TryGetValue((previous, current), out int value))
                 {
-                    value = stbtt_GetGlyphKernAdvance(this.info, previous, current);
-                    GC.KeepAlive(this);
+                    value = Tables.LegacyKerning(previous, current);
                     if (this.kernings.Count >= 4096)
                     {
                         this.kernings.Clear();

@@ -17,6 +17,7 @@ Run("Unicode 18 canonical equivalents preserve their rendering and source bounda
 Run("Adobe OpenType cmap, GSUB and GPOS fixtures", OpenTypeFixtureTests.Lookups);
 Run("Language system required features run before optional consumers", OpenTypeFixtureTests.RequiredFeatures);
 Run("Shared positioning lookups run once in font order", OpenTypeFixtureTests.SharedPositioning);
+Run("Legacy kerning uses its own horizontal subtables and honors feature selection", OpenTypeFixtureTests.LegacyKerning);
 Run("Bundled font maps match the entire Unicode 18 coverage report", FontCoverageTests.DefaultFaces);
 Run("Global variable metrics match independent static Noto instances", OpenTypeFixtureTests.VariableMetrics);
 Run("Coupled variation axes affect outlines and advances at the same location", OpenTypeFixtureTests.CoupledAxes);

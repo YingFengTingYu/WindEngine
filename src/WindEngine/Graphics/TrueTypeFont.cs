@@ -277,7 +277,7 @@ namespace WindEngine
 
         internal override float RunSpacing => layers[layoutLayer].Run.Spacing * ScaleX;
         internal override float TabInterval => ScaleX > 0 ? Math.Max(0, layers[layoutLayer].Run.TabInterval * ScaleX - 4f * CharacterOffsetMagic) : 0;
-        internal override float MeasureRun(string text, bool? rightToLeft)
+        protected internal override float MeasureRun(string text, bool? rightToLeft)
         {
             EnsureActive();
             if (string.IsNullOrEmpty(text))
@@ -306,7 +306,7 @@ namespace WindEngine
                 { Start = cell.Start + row.Start, End = cell.End + row.Start })));
         }
 
-        internal override TextHitMap GetTextHitMap(string line, bool? rightToLeft)
+        protected internal override TextHitMap GetTextHitMap(string line, bool? rightToLeft)
         {
             EnsureActive();
             var layout = GetLayout(layers[layoutLayer].Run, line ?? string.Empty, rightToLeft);
@@ -447,7 +447,7 @@ namespace WindEngine
             DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, false);
         }
 
-        internal override void DrawRun(Graphics g, float x, float y, string text, Color color, FRect clip, bool? rightToLeft) =>
+        protected internal override void DrawRun(Graphics g, float x, float y, string text, Color color, FRect clip, bool? rightToLeft) =>
             DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, false, rightToLeft: rightToLeft);
 
         public void DrawString(Graphics g, int x, int y, StringBuilder text, Color color)

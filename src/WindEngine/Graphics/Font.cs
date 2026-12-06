@@ -70,7 +70,8 @@ namespace WindEngine
 
         public virtual TextHitMap GetTextHitMap(string line) => TextHitMap.Simple(this, line ?? string.Empty);
 
-        internal virtual TextHitMap GetTextHitMap(string line, bool? rightToLeft) => GetTextHitMap(line);
+        /// <summary>Returns source-indexed cells for a run in its resolved direction.</summary>
+        protected internal virtual TextHitMap GetTextHitMap(string line, bool? rightToLeft) => GetTextHitMap(line);
         internal virtual float LayoutAscent => GetAscent();
         internal virtual float LayoutHeight => GetHeight();
         internal virtual float LayoutLineSpacing => GetLineSpacing();
@@ -88,9 +89,14 @@ namespace WindEngine
         internal virtual float TabInterval => 4 * CharWidth(' ');
         internal float MeasureVisualRun(string text, bool? rightToLeft, float pen) =>
             text == "\t" ? TabAdvance(pen, TabInterval) : MeasureRun(text, rightToLeft);
-        internal virtual float MeasureRun(string text, bool? rightToLeft) => MeasureRange(text, 0, text.Length);
-        internal virtual void DrawRun(Graphics g, float x, float y, string text, Color color, FRect clip, bool? rightToLeft) =>
+        /// <summary>Measures a resolved run. A null direction allows the font to use the natural order.</summary>
+        protected internal virtual float MeasureRun(string text, bool? rightToLeft) => MeasureRange(text, 0, text.Length);
+        /// <summary>Paints the run at its baseline using the same direction as measurement.</summary>
+        protected internal virtual void DrawRun(Graphics g, float x, float y, string text, Color color, FRect clip, bool? rightToLeft) =>
             DrawStringF(g, x, y, text, color, clip);
+        /// <summary>Paints a transformed run, retaining the resolved direction.</summary>
+        protected internal virtual void DrawRunMatrix(Graphics g, Transform2D matrix, string text, Color color, bool? rightToLeft) =>
+            DrawStringMatrix(g, matrix, text, color);
 
         public TextLayout LayoutText(string text, float width = float.PositiveInfinity, bool wrap = true, int maxLines = int.MaxValue,
             TextAlignment alignment = TextAlignment.Left, TextTrimming trimming = TextTrimming.None, float? lineSpacing = null)

@@ -16,6 +16,9 @@ public sealed class TextHitMap
     private readonly (TextCaret Caret, float X)[] controlStops;
     private readonly Dictionary<TextCaret, int> controlIndices;
     internal bool HasControlStops => controlStops != null;
+    /// <summary>Builds a run map from source grapheme ranges and their visual edges.</summary>
+    public TextHitMap(IEnumerable<TextCell> cells) : this(cells, 0) { }
+
     internal TextHitMap(IEnumerable<TextCell> cells, float emptyX = 0, List<TextCell> controls = null, TextCell? lineBreak = null)
     {
         Cells = cells.OrderBy(c => c.Left).ToArray();

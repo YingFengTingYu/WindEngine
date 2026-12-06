@@ -44,8 +44,8 @@ internal class PreparedTextRun(Font font, string text, bool? rightToLeft, float 
             if (scaleX == 1 && scaleY == 1)
                 snapshot.DrawRun(g, x, baseline, Text, color, g.ClippingRectangle, RightToLeft);
             else
-                snapshot.DrawStringMatrix(g,
-                    new(scaleX, 0, x + g.TransX, 0, scaleY, baseline + g.TransY, 0, 0, 1), Text, color);
+                snapshot.DrawRunMatrix(g,
+                    new(scaleX, 0, x + g.TransX, 0, scaleY, baseline + g.TransY, 0, 0, 1), Text, color, RightToLeft);
         }
         finally
         {

@@ -12,6 +12,25 @@ internal static class FontRenderingContractTests
         }
     }
 
+    private sealed class DirectionalFont : Font
+    {
+        protected internal override float MeasureRun(string text, bool? rightToLeft) => text.Length * (rightToLeft == true ? 9 : 6);
+        protected internal override TextHitMap GetTextHitMap(string text, bool? rightToLeft)
+        {
+            bool rtl = rightToLeft == true;
+            int width = rtl ? 9 : 6;
+            return new(Enumerable.Range(0, text.Length).Select(i =>
+            {
+                int left = (rtl ? text.Length - 1 - i : i) * width;
+                return new TextCell(i, i + 1, left, left + width, rtl);
+            }));
+        }
+        protected internal override void DrawRun(Graphics g, float x, float y, string text, Color color, FRect clip, bool? rightToLeft) =>
+            g.FillRect((int)x, (int)y, (int)MeasureRun(text, rightToLeft), 1);
+        protected internal override void DrawRunMatrix(Graphics g, Transform2D matrix, string text, Color color, bool? rightToLeft) =>
+            g.FillRect((int)matrix.M02, (int)matrix.M12, (int)(MeasureRun(text, rightToLeft) * matrix.M00), (int)matrix.M11);
+    }
+
     public static void WidgetDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
@@ -23,6 +42,19 @@ internal static class FontRenderingContractTests
         try
         {
             const float origin = 12, baseline = 36;
+            using var custom = new DirectionalFont { Height = 10 };
+            var customLine = custom.LayoutText("אב");
+            if (customLine.Width != 18 || customLine.GetCaretPosition(new(0)).X != 18 || customLine.HitTestCaret(0, 0).Offset != 2)
+                throw new Exception("Custom directional measurements, source cells and carets must share the same run.");
+            foreach (int scale in new[] { 1, 2 })
+            {
+                node.ScaleX = node.ScaleY = scale;
+                g.Clear(Color.Transparent);
+                node.Paint(g, custom, "אב", 4, 8, false);
+                if (surface.Bits.Count(pixel => pixel != 0) != 18 * scale * scale)
+                    throw new Exception("Custom drawing must receive the resolved direction even when scaled.");
+            }
+            node.ScaleX = node.ScaleY = 1;
             foreach (var (composed, decomposed) in new[] { ("é", "e\u0301"), ("Ç", "C\u0327"), ("が", "か\u3099"),
                 ("각", "각"), ("Å", "A\u030a"), ("й", "и\u0306") })
             {

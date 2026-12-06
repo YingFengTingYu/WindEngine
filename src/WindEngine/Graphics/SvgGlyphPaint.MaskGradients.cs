@@ -1,4 +1,3 @@
-using System.Globalization;
 using V2 = System.Numerics.Vector2;
 using V4 = System.Numerics.Vector4;
 
@@ -146,9 +145,7 @@ internal sealed partial class SvgGlyphPaint
         var center = GradientCenter(size, ref prelude);
         RadialExtent? extent = null;
         bool? circle = null;
-        Span<MaskLength> dimensions = stackalloc MaskLength[2];
-        int count = 0;
-        bool containsPercent = false;
+        var dimensions = new List<string>(2);
         foreach (string token in prelude)
         {
             if (token is "circle" or "ellipse")
@@ -158,15 +155,12 @@ internal sealed partial class SvgGlyphPaint
             }
             else if (IsMaskLengthToken(token))
             {
-                if (count == dimensions.Length || extent.HasValue) throw new Unsupported();
-                var dimension = ParseMaskLength(token);
-                if (dimension.Fraction < 0 || dimension.Pixels < 0) throw new Unsupported();
-                dimensions[count++] = dimension;
-                containsPercent |= token.EndsWith('%');
+                if (dimensions.Count == 2 || extent.HasValue) throw new Unsupported();
+                dimensions.Add(token);
             }
             else
             {
-                if (extent.HasValue || count != 0) throw new Unsupported();
+                if (extent.HasValue || dimensions.Count != 0) throw new Unsupported();
                 extent = token switch
                 {
                     "closest-side" => RadialExtent.ClosestSide,
@@ -178,11 +172,12 @@ internal sealed partial class SvgGlyphPaint
             }
         }
 
-        bool circular = circle ?? count == 1;
+        bool circular = circle ?? dimensions.Count == 1;
         V2 radius;
-        if (count == 0) radius = RadialGradientRadius(size, center, circular, extent ?? RadialExtent.FarthestCorner);
-        else if (circular && count == 1 && !containsPercent) radius = new(dimensions[0].Pixels);
-        else if (!circular && count == 2) radius = new(dimensions[0].Resolve(size.X), dimensions[1].Resolve(size.Y));
+        if (dimensions.Count == 0) radius = RadialGradientRadius(size, center, circular, extent ?? RadialExtent.FarthestCorner);
+        else if (circular && dimensions.Count == 1) radius = new(ParseMaskDimension(dimensions[0], allowPercentage: false).ResolveSize(0));
+        else if (!circular && dimensions.Count == 2)
+            radius = new(ParseMaskDimension(dimensions[0]).ResolveSize(size.X), ParseMaskDimension(dimensions[1]).ResolveSize(size.Y));
         else throw new Unsupported();
         if (!float.IsFinite(radius.X) || !float.IsFinite(radius.Y)) throw new Unsupported();
 
@@ -235,26 +230,13 @@ internal sealed partial class SvgGlyphPaint
         return center;
     }
 
-    private static float ReadMaskAngle(string value)
-    {
-        int end = value.Length;
-        while (end > 0 && char.IsAsciiLetter(value[end - 1])) end--;
-        if (!float.TryParse(value.AsSpan(0, end), NumberStyles.Float, CultureInfo.InvariantCulture, out float number) ||
-            !float.IsFinite(number)) throw new Unsupported();
-        return value[end..] switch
-        {
-            "" when number == 0 => 0,
-            "deg" => number / 360,
-            "grad" => number / 400,
-            "rad" => number / MathF.Tau,
-            "turn" => number,
-            _ => throw new Unsupported()
-        };
-    }
+    private static float ReadMaskAngle(string value) => ParseMaskMeasurement(value, MaskNumericUnit.Angle, allowPercentage: false).Resolve(0);
 
     private MaskColorStop[] MaskGradientStops(ReadOnlySpan<string[]> terms, float length, string inheritedColor, bool angular)
     {
-        MaskLength ReadPosition(string token) => angular && !token.EndsWith('%') ? new(0, ReadMaskAngle(token)) : ParseMaskLength(token);
+        MaskLength ReadPosition(string token) => angular
+            ? ParseMaskMeasurement(token, MaskNumericUnit.Angle, allowPercentage: true)
+            : ParseMaskLength(token);
         var definitions = new List<MaskStopDefinition>();
         foreach (var term in terms)
         {

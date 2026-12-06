@@ -1,4 +1,3 @@
-using System.Globalization;
 using V2 = System.Numerics.Vector2;
 using V4 = System.Numerics.Vector4;
 
@@ -11,10 +10,15 @@ internal sealed partial class SvgGlyphPaint
     private enum MaskFit { Explicit, Contain, Cover }
     private enum MaskAxis { Neither, Horizontal, Vertical, Either }
 
-    private readonly record struct MaskLength(float Fraction, float Pixels)
+    private readonly record struct MaskLength(float Fraction, float Offset, Func<double, double> Expression = null)
     {
-        internal float Resolve(float basis) => Fraction * basis + Pixels;
-        internal MaskLength FromEnd() => new(1 - Fraction, -Pixels);
+        internal float Resolve(float basis) => Expression == null ? Fraction * basis + Offset : MaskFloat(Expression(basis));
+        internal float ResolveSize(float basis) => Math.Max(0, Resolve(basis));
+        internal MaskLength FromEnd()
+        {
+            var expression = Expression;
+            return expression == null ? new(1 - Fraction, -Offset) : new(0, 0, basis => basis - expression(basis));
+        }
     }
     private readonly record struct MaskPosition(MaskLength X, MaskLength Y);
     private readonly record struct MaskRepeat(MaskTiling X, MaskTiling Y);
@@ -22,7 +26,7 @@ internal sealed partial class SvgGlyphPaint
     {
         internal V2 Resolve(V2? natural, V2 area, MaskRepeat repeat)
         {
-            float? width = Width?.Resolve(area.X), height = Height?.Resolve(area.Y);
+            float? width = Width?.ResolveSize(area.X), height = Height?.ResolveSize(area.Y);
             V2 size;
             if (natural is { } pixels)
             {
@@ -84,10 +88,10 @@ internal sealed partial class SvgGlyphPaint
         var raster = style.Source.Gradient.HasValue ? null : RasterMaskImage(style.Source.Reference);
         var area = MaskReferenceBox(style.Origin, content, space, positioning: true);
         var extent = area.Max - area.Min;
+        if (!float.IsFinite(extent.X) || !float.IsFinite(extent.Y)) return empty;
         V2? natural = raster == null ? null : new V2(raster.Bitmap.Width, raster.Bitmap.Height);
         var size = style.Size.Resolve(natural, extent, style.Repeat);
-        if (!float.IsFinite(extent.X) || !float.IsFinite(extent.Y) ||
-            !float.IsFinite(size.X) || !float.IsFinite(size.Y) || size.X <= 0 || size.Y <= 0) return empty;
+        if (!float.IsFinite(size.X) || !float.IsFinite(size.Y) || size.X <= 0 || size.Y <= 0) return empty;
 
         var x = MaskTile.Place(area.Min.X, extent.X, size.X, style.Position.X, style.Repeat.X);
         var y = MaskTile.Place(area.Min.Y, extent.Y, size.Y, style.Position.Y, style.Repeat.Y);
@@ -180,10 +184,7 @@ internal sealed partial class SvgGlyphPaint
 
         static MaskLength? ParseDimension(string value)
         {
-            if (value == "auto") return null;
-            var dimension = ParseMaskLength(value);
-            if (dimension.Fraction < 0 || dimension.Pixels < 0) throw new Unsupported();
-            return dimension;
+            return value == "auto" ? null : ParseMaskDimension(value);
         }
     }
 
@@ -237,29 +238,15 @@ internal sealed partial class SvgGlyphPaint
         return value is "right" or "bottom" ? offset.FromEnd() : offset;
     }
 
-    private static bool IsMaskLengthToken(string value) => value[0] is >= '0' and <= '9' or '+' or '-' or '.';
+    private static bool IsMaskLengthToken(string value) =>
+        value[0] is >= '0' and <= '9' or '+' or '-' or '.' || IsMaskCalculation(value);
 
-    private static MaskLength ParseMaskLength(string value)
+    private static MaskLength ParseMaskLength(string value) => ParseMaskMeasurement(value, MaskNumericUnit.Length, allowPercentage: true);
+
+    private static MaskLength ParseMaskDimension(string value, bool allowPercentage = true)
     {
-        int end = value.Length;
-        if (value.EndsWith('%')) end--;
-        else while (end > 0 && char.IsAsciiLetter(value[end - 1])) end--;
-        if (!float.TryParse(value.AsSpan(0, end), NumberStyles.Float, CultureInfo.InvariantCulture, out float number) ||
-            !float.IsFinite(number)) throw new Unsupported();
-
-        if (value.EndsWith('%')) return new(number / 100, 0);
-        float unit = value[end..] switch
-        {
-            "" when number == 0 => 1,
-            "px" => 1,
-            "in" => 96,
-            "cm" => 96 / 2.54f,
-            "mm" => 96 / 25.4f,
-            "q" => 96 / 101.6f,
-            "pt" => 96 / 72f,
-            "pc" => 16,
-            _ => throw new Unsupported()
-        };
-        return new(0, number * unit);
+        var dimension = ParseMaskMeasurement(value, MaskNumericUnit.Length, allowPercentage);
+        if (!IsMaskCalculation(value) && (dimension.Fraction < 0 || dimension.Offset < 0)) throw new Unsupported();
+        return dimension;
     }
 }

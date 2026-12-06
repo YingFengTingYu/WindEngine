@@ -97,7 +97,7 @@ internal sealed partial class SvgGlyphPaint
         for (int i = 0; i < tokens.Length;)
         {
             string token = tokens[i++];
-            if (token == "none" || token.Contains('('))
+            if (token == "none" || token.Contains('(') && !IsMaskCalculation(token))
             {
                 if (hasSource) throw new Unsupported();
                 source = ParseMaskSource(token);

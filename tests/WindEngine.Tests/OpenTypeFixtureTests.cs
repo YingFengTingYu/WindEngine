@@ -1380,6 +1380,25 @@ internal static class OpenTypeFixtureTests
 
     public static void SvgStyles() => CheckSvgRaster("SvgStyles", "SvgStyles.ttf", 1, 9);
 
+    public static void SvgMaskCalculations()
+    {
+        CheckSvgRaster("SvgMaskCalculations", "SvgMaskCalculations.ttf", 1, 12);
+
+        using var file = FontFixture.Open("SvgMaskCalculations.zip");
+        using var archive = new ZipArchive(file);
+        using var source = archive.GetEntry("SvgMaskCalculations.ttf").Open();
+        using var copy = new MemoryStream();
+        source.CopyTo(copy);
+        using var face = new StbFontFace(copy.ToArray());
+        var empty = face.GetMetrics(13, 64);
+        if (empty is not { Paint: not null, Width: 0, Height: 0 } ||
+            empty.Advance != face.GetMetrics(13, 64, GlyphPresentation.Outline).Advance)
+            throw new Exception("A calculated size below zero must clamp to an empty SVG mask and preserve the glyph advance.");
+        for (int id = 14; id <= 20; id++)
+            if (face.GetMetrics(id, 64) != face.GetMetrics(id, 64, GlyphPresentation.Outline))
+                throw new Exception($"Unsupported CSS mask calculation in glyph {id} must use the outline fallback.");
+    }
+
     public static void SvgStrokes() => CheckSvgRaster("SvgStrokes", "SvgStrokes.ttf", 1, 4);
 
     public static void SvgDashes() => CheckSvgRaster("SvgDashes", "SvgDashes.ttf", 1, 4);

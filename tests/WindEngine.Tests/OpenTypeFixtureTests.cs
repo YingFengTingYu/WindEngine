@@ -717,7 +717,7 @@ internal static class OpenTypeFixtureTests
         if (face.GetMetrics(1, 64) is not { Paint: not null, Width: 0, Height: 0 })
             throw new Exception("Empty SVG masks must yield empty color glyphs.");
         for (int id = 2; id <= 3; id++)
-            if (face.GetMetrics(id, 64) != face.GetMetrics(id, 64, color: false))
+            if (face.GetMetrics(id, 64) != face.GetMetrics(id, 64, GlyphPresentation.Outline))
                 throw new Exception($"Invalid SVG mask in glyph {id} did not fall back to its outline.");
         if (face.GetMetrics(4, 1000) is not { X: 100, Y: -900, Width: 600, Height: 800, Paint.UsesForeground: true })
             throw new Exception("The document mask must constrain glyph bounds and use foreground-dependent paint.");

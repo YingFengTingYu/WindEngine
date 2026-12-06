@@ -10,6 +10,8 @@ using static StbTrueTypeSharp.StbTrueType;
 
 namespace WindEngine
 {
+    internal enum GlyphPresentation { Default, Text, Outline }
+
     internal readonly record struct StbFontSource(StbFontFace Face, float Scale);
     internal sealed unsafe class StbFontFace : IDisposable
     {
@@ -27,6 +29,7 @@ namespace WindEngine
         private readonly int glyphCount;
         internal FontBitmapStrikes Bitmaps { get; }
         internal SvgGlyphTable Svg { get; }
+        internal bool HasMonochromeStrikes => Bitmaps?.Embedded.Exists == true;
 
         private bool disposed;
         private readonly Dictionary<(int, int), int> kernings = new();
@@ -68,7 +71,8 @@ namespace WindEngine
                     int descent = hhea.I16(6);
                     height = ascent - descent + hhea.I16(8);
                     EmHeight = (float)(ascent - descent) / unitsPerEm;
-                    if (!Tables["CBLC"].Empty && !Tables["CBDT"].Empty || !Tables["sbix"].Empty)
+                    if (!Tables["CBLC"].Empty && !Tables["CBDT"].Empty || !Tables["sbix"].Empty ||
+                        !Tables["EBLC"].Empty && !Tables["EBDT"].Empty)
                         Bitmaps = new FontBitmapStrikes(Tables);
                     if (Bitmaps == null || !Tables["glyf"].Empty || !Tables["CFF "].Empty || !Tables["CFF2"].Empty)
                     {
@@ -270,24 +274,40 @@ namespace WindEngine
             }
         }
 
-        public StbGlyphMetrics GetMetrics(int glyph, float pixels, bool color = true)
+        internal bool HasTextGlyph(int glyph, float pixels)
+        {
+            lock (buffer.SyncRoot)
+            {
+                EnsureActive();
+                return HasOutline(glyph) || Bitmaps?.Embedded.Find(glyph, pixels, exact: false, vertical: false).Exists == true;
+            }
+        }
+
+        public StbGlyphMetrics GetMetrics(int glyph, float pixels, GlyphPresentation presentation = GlyphPresentation.Default,
+            float? bitmapPixels = null, bool verticalBitmap = false)
         {
             lock (this.buffer.SyncRoot)
             {
                 EnsureActive();
                 // 字号表示 em 的像素大小；不能把它当作 ascent-descent 的目标高度。
                 float scale = pixels / unitsPerEm;
+                bool color = presentation == GlyphPresentation.Default;
                 if (color && Svg?.Find(glyph) is { } svg) return svg.Metrics(this, glyph, pixels, scale);
                 if (color && !Tables["CPAL"].Empty && ColorGlyphPaint.Root(Tables["COLR"], glyph) is { Empty: false } paint)
                     return ColorGlyphPaint.Metrics(this, pixels, glyph, scale, paint);
                 if (Bitmaps != null)
                 {
-                    var bitmap = color || info == null ? Bitmaps.Find(glyph, pixels) : default;
+                    bool allowBitmap = presentation != GlyphPresentation.Outline;
+                    var bitmap = allowBitmap && (color || info == null) ? Bitmaps.Find(glyph, pixels) : default;
+                    if (allowBitmap && !bitmap.Exists && HasMonochromeStrikes)
+                        bitmap = Bitmaps.Embedded.Find(glyph, bitmapPixels ?? pixels, exact: HasOutline(glyph), vertical: verticalBitmap);
                     if (bitmap.Exists || info == null)
                     {
                         float advancePixels = Tables.Advance(glyph) * scale;
                         if (!bitmap.Exists) return new(this, glyph, pixels, scale, advancePixels, 0, 0, 0, 0);
                         float sx = pixels / bitmap.PpemX, sy = pixels / bitmap.PpemY;
+                        if (bitmap.StrikeAdvance is int strikeAdvance)
+                            advancePixels = strikeAdvance * (bitmap.VerticalPlacement ? sy : sx);
                         float left = bitmap.Left * sx, top = bitmap.Top * sy;
                         if (bitmap.RelativeToOutline && info != null && !Tables["glyf"].Empty)
                         {
@@ -299,8 +319,8 @@ namespace WindEngine
                             }
                         }
                         return new(this, glyph, pixels, scale, advancePixels, (int)MathF.Round(left),
-                            (int)MathF.Round(top), Math.Max(1, (int)MathF.Round(bitmap.Width * sx)),
-                            Math.Max(1, (int)MathF.Round(bitmap.Height * sy)), bitmap);
+                            (int)MathF.Round(top), bitmap.Width == 0 ? 0 : Math.Max(1, (int)MathF.Round(bitmap.Width * sx)),
+                            bitmap.Height == 0 ? 0 : Math.Max(1, (int)MathF.Round(bitmap.Height * sy)), bitmap);
                     }
                 }
                 int advance;
@@ -388,8 +408,10 @@ namespace WindEngine
 
     internal readonly record struct StbGlyphMetrics(StbFontFace Face, int GlyphId, float Pixels, float Scale, float Advance, int X, int Y, int Width, int Height, FontBitmap Bitmap = default, IFontGlyphPaint Paint = null)
     {
-        internal bool HasColor => Bitmap.Exists || Paint != null;
-        internal bool OutlineOnly { get; init; }
+        internal bool HasColor => Bitmap.HasColor || Paint != null;
+        internal float BitmapPixels { get; init; }
+        internal GlyphPresentation Presentation { get; init; }
+        internal bool VerticalBitmap { get; init; }
     }
     internal sealed class StbFontData : IDisposable
     {
@@ -437,7 +459,7 @@ namespace WindEngine
         private bool disposed;
         private readonly Dictionary<FontSourceKey, StbFontFace> faces = new(16);
         private readonly Dictionary<string, StbFontFace> sourcePaths = new(StringComparer.Ordinal);
-        private readonly Dictionary<(StbFontFace Face, int Glyph, float Pixels, bool Color), int> metricIndices = new(512);
+        private readonly Dictionary<(StbFontFace Face, int Glyph, float Pixels, GlyphPresentation Presentation, float BitmapPixels, bool VerticalBitmap), int> metricIndices = new(512);
         private readonly Dictionary<int, StbGlyphMetrics> metrics = new(512);
         private int nextMetricIndex;
         private readonly HashSet<NativeResidentBuffer> residentSources = new();
@@ -619,16 +641,24 @@ namespace WindEngine
             }
         }
 
-        public int GetMetricIndex(StbFontFace face, int glyph, float pixels, bool color = true)
+        public int GetMetricIndex(StbFontFace face, int glyph, float pixels, GlyphPresentation presentation = GlyphPresentation.Default,
+            float? bitmapPixels = null, bool verticalBitmap = false)
         {
             lock (SyncRoot)
             {
                 ObjectDisposedException.ThrowIf(this.disposed, this);
-                var key = (face, glyph, pixels, color);
+                // The cache renders at twice the requested size, but strike choice
+                // belongs to the logical text run and stays fixed when drawing it zoomed.
+                float strikeSize = face.HasMonochromeStrikes ? bitmapPixels ?? pixels / Resolution : 0;
+                verticalBitmap &= face.HasMonochromeStrikes;
+                var key = (face, glyph, pixels, presentation, strikeSize, verticalBitmap);
                 if (!this.metricIndices.TryGetValue(key, out int result))
                 {
                     result = checked(this.nextMetricIndex++);
-                    this.metrics.Add(result, face.GetMetrics(glyph, pixels, color) with { OutlineOnly = !color });
+                    this.metrics.Add(result, face.GetMetrics(glyph, pixels, presentation, strikeSize, verticalBitmap) with
+                    {
+                        BitmapPixels = strikeSize, Presentation = presentation, VerticalBitmap = verticalBitmap
+                    });
                     this.metricIndices.Add(key, result);
                 }
 
@@ -787,17 +817,18 @@ namespace WindEngine
             int padding = radius + insetPadding;
             int width = glyph.Width + padding * 2;
             int height = glyph.Height + padding * 2;
-            if (glyph.HasColor)
+            bool painted = glyph.Bitmap.Exists || glyph.Paint != null;
+            if (painted)
             {
                 if (glyph.Paint != null) glyph.Paint.Render(glyph, output, padding, foreground);
                 else glyph.Face.PaintBitmap(glyph, output, padding, smoothing);
-                if (intrinsicColor && radius == 0 && insetPadding == 0) return;
+                if ((intrinsicColor || !glyph.HasColor) && radius == 0 && insetPadding == 0) return;
             }
             byte[] alphaBuffer = ArrayPool<byte>.Shared.Rent(checked(width * height));
             try
             {
                 Span<byte> alpha = alphaBuffer.AsSpan(0, width * height);
-                if (glyph.HasColor)
+                if (painted)
                 {
                     for (int i = 0; i < alpha.Length; i++) alpha[i] = output[4 * i + 3];
                 }
@@ -833,7 +864,7 @@ namespace WindEngine
 
                         int opacity = blackOutline ? fill + ((255 - fill) * expanded + 127) / 255 : expanded;
                         int color = blackOutline ? fill : opacity;
-                        if (!smoothing && !(glyph.HasColor && intrinsicColor))
+                        if (!smoothing && !(glyph.HasColor && intrinsicColor) && !glyph.Bitmap.StrikeAdvance.HasValue)
                         {
                             opacity = opacity >= 128 ? 255 : 0;
                             color = blackOutline ? (fill >= 128 ? 255 : 0) : opacity;

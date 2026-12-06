@@ -50,7 +50,7 @@ internal sealed partial class StbFontRun
             var parent = tone.HangulToneBase;
             if (parent == null || tone.AttachedTo != null || !glyphs.Contains(parent)) continue;
             // Fonts without an anchor can center a combining tone on its base's advance.
-            var ink = face.GetMetrics(tone.Id, face.Tables["head"].U16(18), color: false);
+            var ink = face.GetMetrics(tone.Id, face.Tables["head"].U16(18), GlyphPresentation.Text);
             tone.AttachedTo = parent;
             tone.X += (parent.Advance - ink.Width) / 2 - ink.X;
             if (vertical) tone.X += parent.X; else tone.Y += parent.Y;

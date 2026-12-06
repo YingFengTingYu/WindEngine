@@ -75,7 +75,7 @@ internal sealed partial class StbFontRun
             for (int f = 0; f < primaryCount; f++)
             {
                 var face = faces[f];
-                bool color = face.Bitmaps != null || face.Svg != null || !face.Tables["COLR"].Empty;
+                bool color = face.Bitmaps?.HasColor == true || face.Svg != null || !face.Tables["COLR"].Empty;
                 if (pass == 0 && !color) continue;
                 if (Match(face, out rendering) && (!color || pass == 1 && !textOnly ||
                     HasPresentation(face, rendering, Pixels * GetSourceScale(f), textOnly, ranges))) return f;
@@ -123,7 +123,7 @@ internal sealed partial class StbFontRun
             else if (glyphs.Count > 1) ApplySubstitution(glyphs, face.Tables, script, Language, ranges: ranges);
         }
         return glyphs.Where(g => !UnicodeTextData.DefaultIgnorable(g.Scalar) || g.Id != face.FindGlyph(g.Scalar) && g.Id != 0)
-            .All(g => textOnly ? face.HasOutline(g.Id) : face.HasColor(g.Id, pixels));
+            .All(g => textOnly ? face.HasTextGlyph(g.Id, pixels / StbFontData.Resolution) : face.HasColor(g.Id, pixels));
     }
 
     private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells, bool vertical = false, bool? rightToLeft = null, float advanceReduction = 0, TextFeatureSlice ranges = default)
@@ -264,14 +264,28 @@ internal sealed partial class StbFontRun
             var classes = gdef.Empty ? default : gdef.Offset(4);
             bool keepMarkAdvance = script is "dev2" or "bng2" or "gur2" or "gjr2" or "ory2" or "tml2" or "tel2" or "knd2" or "mlm2" or "khmr";
             bool offsetUseMark = script[3] == '3' && horizontalRtl == false && tables["GPOS"].Empty;
+            float pixels = Pixels * GetSourceScale(segment.Face);
+            GlyphPresentation Presentation(ShapedGlyph glyph) =>
+                hasTextSelector && line.AsSpan(glyph.Start - offset, glyph.End - glyph.Start).Contains('\ufe0e')
+                ? GlyphPresentation.Text : GlyphPresentation.Default;
             foreach (var glyph in glyphs)
             {
                 glyph.Advance = tables.Advance(glyph.Id);
+                if (face.HasMonochromeStrikes)
+                {
+                    var presentation = Presentation(glyph);
+                    if (presentation != GlyphPresentation.Default || tables["COLR"].Empty || !tables.ColorLayers(glyph.Id).Any())
+                    {
+                        int metricIndex = data.GetMetricIndex(face, glyph.Id, pixels, presentation, verticalBitmap: vertical);
+                        var metrics = data.GetMetrics(metricIndex);
+                        if (metrics.Bitmap is { StrikeAdvance: not null, VerticalPlacement: false })
+                            glyph.Advance = metrics.Advance / metrics.Scale;
+                    }
+                }
                 if (keepMarkAdvance || classes.Class(glyph.Id) != 3 || glyph.Scalar is 0x302e or 0x302f) continue;
                 if (offsetUseMark) glyph.X -= glyph.Advance;
                 glyph.Advance = 0;
             }
-            float pixels = Pixels * GetSourceScale(segment.Face);
             var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs, Features, pixels / StbFontData.Resolution, ranges, vertical);
             bool kerned = positioning.ApplyPositioning();
             bool legacyKerning = !kerned && !tables["kern"].Empty && (Features?.Value("kern") != false || ranges.Includes("kern"));
@@ -343,17 +357,18 @@ internal sealed partial class StbFontRun
                 // Attached marks follow their base; an RTL ligature starts at its visual left edge.
                 if (shifts != null) gx += shifts[rtl ? root.End - 1 : root.Start];
                 int before = output.Count;
-                bool color = !hasTextSelector || !line.AsSpan(glyph.Start - offset, glyph.End - glyph.Start).Contains('\ufe0e');
+                var presentation = Presentation(glyph);
+                bool color = presentation == GlyphPresentation.Default;
                 if (color && !tables["COLR"].Empty && !face.HasSvgGlyph(glyph.Id) && ColorGlyphPaint.Root(tables["COLR"], glyph.Id).Empty)
                     foreach (var layer in tables.ColorLayers(glyph.Id))
-                        output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels, color: false), gx, gy, layer.Color,
+                        output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels, GlyphPresentation.Outline), gx, gy, layer.Color,
                             Source: glyph.Start, SourceEnd: glyph.End, BaseGlyphId: glyph.Id));
                 if (before == output.Count)
                 {
-                    int metricIndex = data.GetMetricIndex(face, glyph.Id, pixels, color);
+                    int metricIndex = data.GetMetricIndex(face, glyph.Id, pixels, presentation, verticalBitmap: vertical);
                     output.Add(new(metricIndex, gx, gy, Source: glyph.Start, SourceEnd: glyph.End));
                     if (color && face.Bitmaps?.DrawOutlines == true && data.GetMetrics(metricIndex).Bitmap.RelativeToOutline && face.HasOutline(glyph.Id))
-                        output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels, color: false), gx, gy, Source: glyph.Start, SourceEnd: glyph.End));
+                        output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels, GlyphPresentation.Outline), gx, gy, Source: glyph.Start, SourceEnd: glyph.End));
                 }
             }
         }

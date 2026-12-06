@@ -264,6 +264,9 @@ internal sealed partial class StbFontRun
         int baseGlyph = first.BaseGlyphId >= 0 ? first.BaseGlyphId : metric.GlyphId;
         if (orientation == 2 && baseGlyph == metric.Face.FindGlyph(scalar))
             return SidewaysUnit(cluster, reduction, features);
+        if (metric.Bitmap.VerticalPlacement)
+            return new(Math.Max(0, metric.Advance / StbFontData.Resolution - reduction * cluster.Length),
+                false, positions.ToArray(), 0, 0);
         float scale = metric.Scale / StbFontData.Resolution;
         return new(Math.Max(0, metric.Face.Tables.Advance(baseGlyph, true) * scale - reduction * cluster.Length), false, positions.ToArray(),
             width / 2, metric.Face.VerticalOrigin(baseGlyph) * scale);

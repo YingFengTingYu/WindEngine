@@ -166,7 +166,7 @@ internal sealed partial class ColorGlyphPaint : IFontGlyphPaint
         if (format is >= 4 and <= 9) return Gradient(t, format);
         if (format == 10)
         {
-            var glyph = face.GetMetrics(t.U16(4), pixels, false);
+            var glyph = face.GetMetrics(t.U16(4), pixels, GlyphPresentation.Outline);
             var bounds = new Box(new(glyph.X / glyph.Scale, -(glyph.Y + glyph.Height) / glyph.Scale),
                 new((glyph.X + glyph.Width) / glyph.Scale, -glyph.Y / glyph.Scale));
             var fill = Read(Child(t, 1), depth + 1);

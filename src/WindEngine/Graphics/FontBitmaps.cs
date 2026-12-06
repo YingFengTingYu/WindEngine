@@ -2,11 +2,13 @@ using StbImageSharp;
 
 namespace WindEngine;
 
-// A strike stores its own bearings and pixels per em. Layout advances still come from hmtx.
+// A strike stores its own bearings and pixels per em.
 internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int Width, int Height, int Left, int Top,
-    int PpemX, int PpemY, bool RelativeToOutline = false, TiffGlyphImage Tiff = null)
+    int PpemX, int PpemY, bool RelativeToOutline = false, TiffGlyphImage Tiff = null,
+    ReadOnlyMemory<byte> Coverage = default, int? StrikeAdvance = null, bool VerticalPlacement = false)
 {
-    internal bool Exists => !ImageBytes.IsEmpty;
+    internal bool HasColor => !ImageBytes.IsEmpty;
+    internal bool Exists => HasColor || StrikeAdvance.HasValue;
 
     internal static FontBitmap FromImage(ReadOnlyMemory<byte> bytes)
     {
@@ -18,6 +20,14 @@ internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int 
 
     internal byte[] Decode()
     {
+        if (StrikeAdvance.HasValue)
+        {
+            var coverage = Coverage.Span;
+            var pixels = new byte[4 * coverage.Length];
+            for (int i = 0; i < coverage.Length; i++)
+                pixels.AsSpan(4 * i, 4).Fill(coverage[i]);
+            return pixels;
+        }
         if (Tiff != null) return Tiff.Decode();
         using var stream = new ReadOnlyMemoryStream(ImageBytes);
         var rgba = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha).Data;
@@ -30,6 +40,9 @@ internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int 
     internal void Paint(Span<byte> destination, int width, int height, int padding, bool smoothing)
     {
         var rgba = Decode();
+        // Replicate native grayscale samples in the oversampled atlas. The draw
+        // sampler applies smoothing when the finished text is transformed.
+        smoothing &= HasColor;
         destination.Clear();
         for (int y = 0; y < height; y++)
         {
@@ -57,6 +70,8 @@ internal sealed class FontBitmapStrikes
 {
     private readonly FontTable locations, images, sbix;
     private readonly int glyphCount;
+    internal EmbeddedBitmapStrikes Embedded { get; }
+    internal bool HasColor => !locations.Empty && !images.Empty || !sbix.Empty;
     internal bool DrawOutlines => !sbix.Empty && (sbix.U16(2) & 2) != 0;
     internal FontBitmapStrikes(OpenTypeTables tables)
     {
@@ -64,6 +79,7 @@ internal sealed class FontBitmapStrikes
         images = tables["CBDT"];
         sbix = tables["sbix"];
         glyphCount = tables["maxp"].U16(4);
+        Embedded = new(tables["EBLC"], tables["EBDT"], glyphCount);
     }
 
     internal FontBitmap Find(int glyph, float pixels)
@@ -78,17 +94,9 @@ internal sealed class FontBitmapStrikes
             float difference = Math.Abs(y - pixels);
             if (x == 0 || y == 0 || difference > distance || (difference == distance && y <= best.PpemY)
                 || glyph < locations.U16(at + 40) || glyph > locations.U16(at + 42)) continue;
-            int list = locations.U32(at);
-            for (int j = 0; j < locations.U32(at + 8); j++)
-            {
-                int entry = list + 8 * j, first = locations.U16(entry);
-                if (glyph < first) break;
-                if (glyph > locations.U16(entry + 2)) continue;
-                var index = locations.Slice(checked(list + locations.U32(entry + 4)));
-                var candidate = Read(index, glyph, first, x, y);
-                if (candidate.Exists) { best = candidate; distance = difference; }
-                break;
-            }
+            var list = BitmapGlyphIndex.List(locations, at, out int subtables);
+            var candidate = ReadColor(BitmapGlyphIndex.Find(list, subtables, images, glyph), x, y);
+            if (candidate.Exists) { best = candidate; distance = difference; }
         }
         if (sbix.Empty || sbix.U16(0) != 1 || (uint)glyph >= glyphCount) return best;
         int strikes = sbix.U32(4);
@@ -136,41 +144,12 @@ internal sealed class FontBitmapStrikes
         return default;
     }
 
-    private FontBitmap Read(FontTable index, int glyph, int first, int x, int y)
+    private static FontBitmap ReadColor(BitmapGlyphLocation glyph, int x, int y)
     {
-        int format = index.U16(0), kind = index.U16(2), slot = glyph - first;
-        if (kind is not (17 or 18 or 19)) return default;
-        int start, end;
-        if (format is 1 or 3)
-        {
-            int Offset(int n) => format == 1 ? index.U32(8 + 4 * n) : index.U16(8 + 2 * n);
-            start = Offset(slot);
-            end = Offset(slot + 1);
-        }
-        else if (format is 2 or 4 or 5)
-        {
-            if (format != 2)
-            {
-                int count = index.U32(format == 4 ? 8 : 20), records = format == 4 ? 12 : 24, stride = format == 4 ? 4 : 2;
-                int lo = 0, hi = count;
-                while (lo < hi)
-                {
-                    int mid = (lo + hi) / 2;
-                    if (index.U16(records + stride * mid) < glyph) lo = mid + 1;
-                    else hi = mid;
-                }
-                if (lo == count || index.U16(records + stride * lo) != glyph) return default;
-                slot = lo;
-            }
-            start = format == 4 ? index.U16(14 + 4 * slot) : checked(slot * index.U32(8));
-            end = format == 4 ? index.U16(18 + 4 * slot) : checked(start + index.U32(8));
-        }
-        else return default;
-
-        if (end <= start) return default;
-        var data = new FontTable(images.Bytes.Slice(checked(index.U32(4) + start), end - start));
-        if (kind == 19 && format is not (2 or 5)) return default;
-        var metrics = kind == 19 ? index.Slice(12) : data;
+        int kind = glyph.Format;
+        if (kind is not (17 or 18 or 19) || kind == 19 && glyph.SharedMetrics.Empty) return default;
+        var data = glyph.Data;
+        var metrics = kind == 19 ? glyph.SharedMetrics : data;
         int lengthOffset = kind switch { 17 => 5, 18 => 8, _ => 0 };
         var png = new FontTable(data.Bytes.Slice(lengthOffset + 4, data.U32(lengthOffset)));
         int height = metrics.U8(0), width = metrics.U8(1);

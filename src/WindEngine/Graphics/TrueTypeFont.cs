@@ -723,7 +723,8 @@ namespace WindEngine
             zoom = Math.Min(zoom, Math.Min((data.AtlasWidthLimit - 6f) / (metrics.Width + pad + 1),
                 (data.AtlasHeightLimit - 6f) / (metrics.Height + pad + 1)));
             if (zoom == 1) return (index, radius, inset, StbFontData.Resolution);
-            return (data.GetMetricIndex(metrics.Face, metrics.GlyphId, metrics.Pixels * zoom, color: !metrics.OutlineOnly),
+            return (data.GetMetricIndex(metrics.Face, metrics.GlyphId, metrics.Pixels * zoom, metrics.Presentation,
+                    metrics.BitmapPixels, metrics.VerticalBitmap),
                 (int)MathF.Round(radius * zoom), inset * zoom, StbFontData.Resolution * zoom);
         }
 

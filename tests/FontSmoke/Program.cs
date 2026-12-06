@@ -113,6 +113,7 @@ try
     UiEditingTests.NativeCaretFollowsKeyboardAvoidance();
     UiEditingTests.NativeCaretFollowsScreenScale();
     UiEditingTests.NativeCaretFollowsAncestorScroll();
+    UiEditingTests.CutWaitsForClipboard();
     UiEditingTests.WrapMultilinePlaceholder();
     UiEditingTests.NavigateAfterReflow();
     UiEditingTests.NavigateAtVerticalLimits();

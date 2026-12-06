@@ -32,6 +32,7 @@ namespace WindEngine.UI
         private int draggingPointerId = int.MinValue;
         private ITextInputHandler activeTextInput;
         private TextInputState lastInputState;
+        private (Task<bool> Write, EditState Selection, IAsyncClipboardHandler Clipboard)? pendingCut;
         private string compositionText = string.Empty;
         private string compositionDisplayText;
         private int compositionDisplayCaret;
@@ -242,6 +243,7 @@ namespace WindEngine.UI
 
             undo.Clear();
             redo.Clear();
+            pendingCut = null;
             this.text = newValue;
             ClearComposition(false);
             (this.selectionStart, CursorIndex) = ClampSelection(selectionStart, CursorIndex);
@@ -271,6 +273,7 @@ namespace WindEngine.UI
             end = end with { Offset = to };
             preferredX = null;
             if (anchor == start && caret == end) return;
+            pendingCut = null;
             anchor = start;
             caret = end;
             ClearComposition(false);
@@ -333,7 +336,11 @@ namespace WindEngine.UI
             }
             var (anchorOffset, caretOffset) = ClampSelection(MapSelection(edit.SelectionAnchor), MapSelection(edit.SelectionCaret));
             var (newAnchor, newCaret) = GetNativeCarets(anchorOffset, caretOffset, changed);
-            if (newAnchor != anchor || newCaret != caret) preferredX = null;
+            if (newAnchor != anchor || newCaret != caret)
+            {
+                preferredX = null;
+                pendingCut = null;
+            }
             (anchor, caret) = (newAnchor, newCaret);
             InvalidateVisual();
             if (changed)
@@ -365,6 +372,7 @@ namespace WindEngine.UI
             compositionDisplayCaret = 0;
             if (IsComposing)
             {
+                pendingCut = null;
                 int start = CompositionStart, end = Math.Max(selectionStart, CursorIndex);
                 compositionDisplayText = string.Concat(Text.AsSpan(0, start), compositionText.AsSpan(), Text.AsSpan(end));
                 int requested = start + compositionSelectionStart;
@@ -482,6 +490,7 @@ namespace WindEngine.UI
             else
             {
                 ClearComposition(false);
+                pendingCut = null;
                 // A popup may already have been detached from its services when focus is restored.
                 var handler = activeTextInput;
                 activeTextInput = null;
@@ -528,8 +537,7 @@ namespace WindEngine.UI
 
                     if (key == (KeyCode)'X' && HasSelection)
                     {
-                        clipboard.SetClipboardText(GetSelectedText());
-                        DeleteSelection();
+                        CutSelection(clipboard);
                         return true;
                     }
 
@@ -810,6 +818,45 @@ namespace WindEngine.UI
         }
 
         private bool HasSelection => CursorIndex != this.selectionStart;
+
+        private void CutSelection(IClipboardHandler clipboard)
+        {
+            string selected = GetSelectedText();
+            if (clipboard is IAsyncClipboardHandler asyncClipboard)
+            {
+                var original = new EditState(Text, anchor, caret);
+                pendingCut = (WriteClipboardAsync(asyncClipboard, selected), original, asyncClipboard);
+                CompletePendingCut();
+            }
+            else
+            {
+                clipboard.SetClipboardText(selected);
+                DeleteSelection();
+            }
+        }
+
+        private static async Task<bool> WriteClipboardAsync(IAsyncClipboardHandler clipboard, string text)
+        {
+            try
+            {
+                return await clipboard.TrySetClipboardTextAsync(text).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        internal void CompletePendingCut()
+        {
+            if (pendingCut is not { } cut || !cut.Write.IsCompletedSuccessfully) return;
+            pendingCut = null;
+            if (cut.Write.Result && IsFocused && !IsComposing && ReferenceEquals(activeTextInput, cut.Clipboard) &&
+                ReferenceEquals(Text, cut.Selection.Text) && anchor == cut.Selection.Anchor && caret == cut.Selection.Caret)
+            {
+                DeleteSelection();
+            }
+        }
 
         private string GetSelectedText()
         {

@@ -476,6 +476,7 @@ namespace WindEngine.UI
 
         private void UpdateLayoutIfNeeded()
         {
+            (InputRouter.FocusedNode as UiTextInputNode)?.CompletePendingCut();
             FPoint hostOrigin = GetAbsPos();
             UiPoint origin = new(this.viewport.WidgetOrigin.X + (int)hostOrigin.X,
                 this.viewport.WidgetOrigin.Y + (int)hostOrigin.Y);

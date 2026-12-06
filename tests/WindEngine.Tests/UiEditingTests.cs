@@ -28,7 +28,7 @@ internal static class UiEditingTests
         Check(group.SelectedIndex == 0, "A removed option cannot mutate the group.");
     }
 
-    private sealed class TestKeyboard : ITextInputHandler, IClipboardHandler
+    private class TestKeyboard : ITextInputHandler, IClipboardHandler
     {
         public TextInputState State { get; private set; }
         public bool Enabled { get; private set; }
@@ -46,6 +46,19 @@ internal static class UiEditingTests
         }
         public void UpdateTextInputState(TextInputState state) => State = state;
         public void StopTextInput() => Enabled = false;
+    }
+
+    private sealed class DeferredClipboard : TestKeyboard, IAsyncClipboardHandler
+    {
+        internal string RequestedText { get; private set; }
+        internal TaskCompletionSource<bool> Write { get; private set; }
+
+        public Task<bool> TrySetClipboardTextAsync(string text)
+        {
+            RequestedText = text;
+            Write = new();
+            return Write.Task;
+        }
     }
 
     internal static void NumericInput()
@@ -815,6 +828,70 @@ internal static class UiEditingTests
             Check(keyboard.State.ControlRectangle == Translate(original.ControlRectangle) &&
                 keyboard.State.CaretRectangle == Translate(original.CaretRectangle),
                 "Scrolling republishes both native rectangles before the editor is drawn or updated.");
+        }
+    }
+
+    internal static void CutWaitsForClipboard()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        var keyboard = new DeferredClipboard();
+        app.UI.Services.TextInput = keyboard;
+        const string text = "A甲👩‍💻Z";
+        var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Text = text };
+        var root = new UiRoot(field) { AutoUpdateViewportFromScreen = false };
+        root.UpdateViewport(180, 40);
+        root.InputRouter.SetFocus(field);
+        field.SetSelection(2, 7);
+        var initial = keyboard.State;
+        app.UI.Services.KeyDown[(int)KeyCode.Control] = true;
+        try
+        {
+            StartCut();
+            keyboard.Write.SetResult(false);
+            root.Update();
+            Check(field.Text == text && keyboard.State.CaretRectangle == initial.CaretRectangle &&
+                field.SelectionStart == 2 && field.CursorIndex == 7 && !field.Undo(),
+                "A denied clipboard write preserves the selected text, its caret and the undo history.");
+
+            StartCut();
+            var earlier = keyboard.Write;
+            StartCut();
+            earlier.SetResult(true);
+            root.Update();
+            keyboard.Write.SetResult(false);
+            root.Update();
+            Check(field.Text == text && field.SelectionStart == 2 && field.CursorIndex == 7,
+                "Only the latest cut request can change the editor when clipboard writes overlap.");
+
+            StartCut();
+            keyboard.Write.SetResult(true);
+            root.Update();
+            Check(field.Text == "A甲Z" && keyboard.State.Text == field.Text && field.CursorIndex == 2 &&
+                field.Undo() && field.Text == text && field.SelectionStart == 2 && field.CursorIndex == 7,
+                "The successful write cuts one grapheme and restores the original selection in one undo.");
+
+            StartCut();
+            field.SetSelection(0, 1);
+            field.SetSelection(2, 7);
+            keyboard.Write.SetResult(true);
+            root.Update();
+            Check(field.Text == text && field.SelectionStart == 2 && field.CursorIndex == 7,
+                "A completed clipboard request cannot delete a newer selection.");
+        }
+        finally
+        {
+            app.UI.Services.KeyDown[(int)KeyCode.Control] = false;
+            root.InputRouter.SetFocus(null);
+        }
+
+        void StartCut()
+        {
+            Check(root.KeyDown((KeyCode)'X') && field.Text == text && field.SelectionStart == 2 && field.CursorIndex == 7 &&
+                keyboard.RequestedText == "👩‍💻" && keyboard.Write is { Task.IsCompleted: false },
+                "A deferred cut sends exactly the selected text and waits before deleting it.");
         }
     }
 

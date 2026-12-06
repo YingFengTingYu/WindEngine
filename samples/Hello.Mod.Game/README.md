@@ -10,11 +10,10 @@
 dotnet run --project samples/Hello.Mod.Game/Hello.Mod.Game.csproj -c Release
 ```
 
-首次运行时，先生成解释器包。模组 SDK、织入工具和三个后端使用同一个 `$modVersion`。
+解释器由 NuGet 自动还原。模组 SDK、织入工具和三个后端使用同一个 `$modVersion`。
 
 ```powershell
 $modVersion = '0.0.0-local.game.1'
-./build/pack-managed-il-interpreter.ps1
 $projects = @(
     'src/mod/WindEngine.Mod/WindEngine.Mod.csproj'
     'src/mod/WindEngine.Mod.Lua/WindEngine.Mod.Lua.csproj'

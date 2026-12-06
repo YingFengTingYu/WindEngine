@@ -34,7 +34,7 @@ dotnet run --project samples/Hello.Windows -p:NuGetAudit=false -- Direct3D11 60
 dotnet run --project samples/Hello.Resources -p:NuGetAudit=false
 ```
 
-从源码单独构建 .NET 模组后端或还原整个解决方案前，运行 `./build/pack-managed-il-interpreter.ps1`。脚本从独立仓库的固定提交生成 `ManagedILInterpreter 0.1.0` 并放入本地 feed。`pack-local.ps1` 会自动执行这一步。
+构建 .NET 模组后端时，NuGet 会从 nuget.org 还原解释器 [ManagedILInterpreter 0.1.0](https://www.nuget.org/packages/ManagedILInterpreter/0.1.0)。
 
 本地 feed 为 `artifacts/packages`；示例的 NuGet 源已配置。`NuGetAudit=false` 用于当前环境的离线式验证，不代表依赖安全审计。
 

@@ -11,7 +11,6 @@ if (!$Version) {
 }
 $feed = Join-Path $repoRoot 'artifacts/packages'
 New-Item -ItemType Directory -Path $feed -Force | Out-Null
-& (Join-Path $PSScriptRoot 'pack-managed-il-interpreter.ps1')
 $projects = @('src/WindEngine/WindEngine.csproj')
 foreach ($backend in @('Direct3D9', 'Direct3D11', 'Direct3D12', 'OpenGL', 'Vulkan', 'WebGPU', 'Deko3d')) {
     $projects += "src/graphics/WindEngine.$backend/WindEngine.$backend.csproj"

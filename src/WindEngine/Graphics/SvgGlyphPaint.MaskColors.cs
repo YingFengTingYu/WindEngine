@@ -5,11 +5,11 @@ namespace WindEngine;
 
 internal sealed partial class SvgGlyphPaint
 {
-    private enum MaskColorSpace { Srgb, LinearSrgb, Oklab, Oklch, Hsl, Hwb }
+    private enum MaskColorSpace { Srgb, LinearSrgb, Oklab, Oklch, Hsl, Hwb, Lab, Lch, DisplayP3, A98, ProPhoto, Rec2020 }
     private enum MaskHue { Shorter, Longer, Increasing, Decreasing }
     private readonly record struct MaskInterpolation(MaskColorSpace Space, MaskHue Hue)
     {
-        internal bool IsPolar => Space is MaskColorSpace.Oklch or MaskColorSpace.Hsl or MaskColorSpace.Hwb;
+        internal bool IsPolar => Space is MaskColorSpace.Oklch or MaskColorSpace.Hsl or MaskColorSpace.Hwb or MaskColorSpace.Lch;
     }
 
     private readonly struct MaskGradientColor(V4? value, MaskColorSpace space)
@@ -33,11 +33,18 @@ internal sealed partial class SvgGlyphPaint
         var space = prelude[index + 1] switch
         {
             "srgb" => MaskColorSpace.Srgb,
-            "srgb-linear" => MaskColorSpace.LinearSrgb,
+            // A linear basis change commutes with premultiplied interpolation.
+            "srgb-linear" or "xyz" or "xyz-d50" or "xyz-d65" or "display-p3-linear" => MaskColorSpace.LinearSrgb,
             "oklab" => MaskColorSpace.Oklab,
             "oklch" => MaskColorSpace.Oklch,
             "hsl" => MaskColorSpace.Hsl,
             "hwb" => MaskColorSpace.Hwb,
+            "lab" => MaskColorSpace.Lab,
+            "lch" => MaskColorSpace.Lch,
+            "display-p3" => MaskColorSpace.DisplayP3,
+            "a98-rgb" => MaskColorSpace.A98,
+            "prophoto-rgb" => MaskColorSpace.ProPhoto,
+            "rec2020" => MaskColorSpace.Rec2020,
             _ => throw new Unsupported()
         };
         var interpolation = new MaskInterpolation(space, MaskHue.Shorter);
@@ -71,6 +78,7 @@ internal sealed partial class SvgGlyphPaint
         var mixed = V3.Lerp(from * a.W, to * b.W, t) / alpha;
         // Polar color spaces premultiply both non-hue coordinates, leaving hue on its own arc.
         if (interpolation.IsPolar) mixed.Z = InterpolateMaskHue(from.Z, to.Z, t, interpolation.Hue);
+        // Keep the working space unbounded until conversion to the mask's sRGB channels.
         var rgb = V3.Clamp(FromMaskColorSpace(mixed, interpolation.Space), V3.Zero, V3.One);
         return new(rgb * alpha, alpha);
     }
@@ -103,6 +111,12 @@ internal sealed partial class SvgGlyphPaint
         MaskColorSpace.Oklab => ToOklab(LinearRgb(rgb)),
         MaskColorSpace.Oklch => ToPolarColor(ToOklab(LinearRgb(rgb)), .000004f),
         MaskColorSpace.Hsl or MaskColorSpace.Hwb => ToHslOrHwb(rgb, space),
+        MaskColorSpace.Lab => ToCieLab(LinearRgb(rgb)),
+        MaskColorSpace.Lch => ToPolarColor(ToCieLab(LinearRgb(rgb)), .0015f),
+        MaskColorSpace.DisplayP3 => GammaRgb(LinearSrgbToLinearP3.Apply(LinearRgb(rgb))),
+        MaskColorSpace.A98 => SignedPower(LinearSrgbToLinearA98.Apply(LinearRgb(rgb)), 256 / 563f),
+        MaskColorSpace.ProPhoto => ProPhotoTransfer(LinearSrgbToLinearProPhoto.Apply(LinearRgb(rgb)), encode: true),
+        MaskColorSpace.Rec2020 => SignedPower(LinearSrgbToLinearRec2020.Apply(LinearRgb(rgb)), 1 / 2.4f),
         _ => rgb
     };
 
@@ -113,6 +127,12 @@ internal sealed partial class SvgGlyphPaint
         MaskColorSpace.Oklch => GammaRgb(FromOklab(FromPolarColor(color))),
         MaskColorSpace.Hsl => FromHsl(color),
         MaskColorSpace.Hwb => FromHwb(color),
+        MaskColorSpace.Lab => GammaRgb(FromCieLab(color)),
+        MaskColorSpace.Lch => GammaRgb(FromCieLab(FromPolarColor(color))),
+        MaskColorSpace.DisplayP3 => GammaRgb(LinearP3ToLinearSrgb.Apply(LinearRgb(color))),
+        MaskColorSpace.A98 => GammaRgb(LinearA98ToLinearSrgb.Apply(SignedPower(color, 563 / 256f))),
+        MaskColorSpace.ProPhoto => GammaRgb(LinearProPhotoToLinearSrgb.Apply(ProPhotoTransfer(color, encode: false))),
+        MaskColorSpace.Rec2020 => GammaRgb(LinearRec2020ToLinearSrgb.Apply(SignedPower(color, 2.4f))),
         _ => color
     };
 

@@ -83,6 +83,7 @@ Run("SVG CSS linear and repeating-linear mask gradients match browser pixels", O
 Run("SVG CSS radial, conic and repeating mask gradients match browser pixels", OpenTypeFixtureTests.SvgRadialConicMaskGradients);
 Run("SVG CSS mask and gradient calculations match browser pixels", OpenTypeFixtureTests.SvgMaskCalculations);
 Run("SVG CSS Oklab and polar mask color interpolation match browser pixels", OpenTypeFixtureTests.SvgMaskPolarColors);
+Run("SVG CSS mask gradients match browser pixels for Lab, LCH and wide RGB", OpenTypeFixtureTests.SvgMaskWideColors);
 Run("SVG glyph stylesheets match browser pixels for selector, paint and mask cascade", OpenTypeFixtureTests.SvgStyles);
 Run("SVG stroked glyphs match browser pixels for caps, joins, gradients and transformed shapes", OpenTypeFixtureTests.SvgStrokes);
 Run("SVG dashed glyphs match browser pixels across curved paths and closed seams", OpenTypeFixtureTests.SvgDashes);

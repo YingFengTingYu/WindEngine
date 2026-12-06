@@ -1596,6 +1596,8 @@ internal static class OpenTypeFixtureTests
         if (pixels[nearStart] != 255) throw new Exception("A white foreground must illuminate the full Oklch gradient.");
     }
 
+    public static void SvgMaskWideColors() => CheckSvgRaster("SvgMaskWideColors", "SvgMaskWideColors.ttf", 1, 14);
+
     public static void SvgStrokes() => CheckSvgRaster("SvgStrokes", "SvgStrokes.ttf", 1, 4);
 
     public static void SvgDashes() => CheckSvgRaster("SvgDashes", "SvgDashes.ttf", 1, 4);

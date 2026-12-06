@@ -34,6 +34,7 @@ try
     OpenTypeFixtureTests.SvgGradients();
     OpenTypeFixtureTests.SvgClips();
     OpenTypeFixtureTests.SvgImages();
+    OpenTypeFixtureTests.NotoHandwriting();
     OpenTypeFixtureTests.MixedPresentation();
     OpenTypeFixtureTests.CollectionFaces();
     TextLayoutTests.BundledDictionaries();

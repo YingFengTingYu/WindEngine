@@ -104,7 +104,8 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         try
         {
             string name = element.Name.LocalName;
-            if (name is "defs" or "title" or "desc" or "metadata" || name == "clipPath" && !space.Clip || name.StartsWith("animate", StringComparison.Ordinal) ||
+            if (name is "defs" or "title" or "desc" or "metadata" or "linearGradient" or "radialGradient" or "pattern" or "filter" or "mask" or "marker" ||
+                name == "clipPath" && !space.Clip || name.StartsWith("animate", StringComparison.Ordinal) ||
                 Property(element, "display") == "none") return null;
             foreach (string property in UnsupportedPaint)
                 if (!space.Clip && Property(element, property) is { } v && v != "none") throw new Unsupported();

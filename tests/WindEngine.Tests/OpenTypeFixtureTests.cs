@@ -506,6 +506,8 @@ internal static class OpenTypeFixtureTests
 
     public static void SvgImages() => CheckSvgRaster("SvgRasterImages", "SvgRasterImages.ttf", 1, 4);
 
+    public static void NotoHandwriting() => CheckSvgRaster("NotoHandwritingSvg", "noto_handwriting-untouchedsvgz.ttf", 7, 12);
+
     private static void CheckSvgRaster(string fixture, string fontFile, int first, int last)
     {
         using var file = FontFixture.Open(fixture + ".zip");

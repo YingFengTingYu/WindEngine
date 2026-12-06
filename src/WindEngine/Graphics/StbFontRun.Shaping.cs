@@ -101,20 +101,6 @@ internal sealed partial class StbFontRun
         return true;
     }
 
-    private static string Script(int scalar) => scalar switch
-    {
-        >= 0x0e00 and <= 0x0e7f => "thai",
-        >= 0x0980 and <= 0x09ff => "bng2",
-        >= 0x1000 and <= 0x109f or >= 0xa9e0 and <= 0xa9ff or >= 0xaa60 and <= 0xaa7f => "mym2",
-        >= 0x0590 and <= 0x05ff or >= 0xfb1d and <= 0xfb4f => "hebr",
-        >= 0x0600 and <= 0x06ff or >= 0x0750 and <= 0x077f or >= 0x0870 and <= 0x08ff or >= 0xfb50 and <= 0xfdff or >= 0xfe70 and <= 0xfeff => "arab",
-        >= 0x0900 and <= 0x097f or >= 0xa8e0 and <= 0xa8ff => "dev2",
-        >= 0x3040 and <= 0x30ff => "kana",
-        >= 0x3400 and <= 0x9fff or >= 0x20000 and <= 0x323af => "hani",
-        >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= 0xc0 and <= 0x024f => "latn",
-        _ => null
-    };
-
     private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells, bool vertical = false, bool? rightToLeft = null, float advanceReduction = 0)
     {
         if (line.Contains('\t'))
@@ -147,7 +133,7 @@ internal sealed partial class StbFontRun
         List<(int Start, int Metric)> fallbackMarks = null;
         var segments = new List<Segment>();
         int scalarIndex = 0;
-        string inherited = "DFLT";
+        string inherited = null;
         foreach (var element in UnicodeBreaks.Elements(line))
         {
             int firstScalar = scalarIndex;
@@ -159,7 +145,8 @@ internal sealed partial class StbFontRun
                 scalar is not (0x200c or 0x200d) && scalar is not (>= 0xe0020 and <= 0xe007f)) continue;
             int start = offset + element.Start, end = start + original.Length;
             int face = FaceFor(original, out string cluster, out bool partial);
-            string script = Script(Font.DecodeRune(cluster, out _).Value) ?? inherited;
+            string script = UnicodeTextData.OpenTypeScript(Font.DecodeRune(cluster, out _).Value) ?? inherited ??
+                scalars.Select(UnicodeTextData.OpenTypeScript).FirstOrDefault(s => s != null) ?? "DFLT";
             inherited = script;
             int ordinal = 0;
             foreach (Rune rune in cluster.EnumerateRunes())

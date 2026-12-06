@@ -31,6 +31,8 @@ internal sealed partial class UnicodeTextData
     private static UnicodeTextData Data => Volatile.Read(ref data) ?? Load(null);
     private readonly RangeTable bidi, joining, vertical, emoji, grapheme, indic, pictographic, breaks, eastAsian, categories, ignorable;
     private readonly Dictionary<int, int> mirrors, brackets;
+    private readonly RangeTable scripts;
+    private readonly string[] scriptTags;
 
     internal static void Initialize(ResourceRef<BinaryResource> resource) => _ = Volatile.Read(ref data) ?? Load(resource);
 
@@ -64,6 +66,12 @@ internal sealed partial class UnicodeTextData
         categories = new(reader);
         ignorable = new(reader);
         if (reader.BaseStream.Position < reader.BaseStream.Length) normalization = new(reader);
+        if (reader.BaseStream.Position < reader.BaseStream.Length)
+        {
+            scriptTags = new string[reader.ReadInt32()];
+            for (int i = 0; i < scriptTags.Length; i++) scriptTags[i] = System.Text.Encoding.ASCII.GetString(reader.ReadBytes(4));
+            scripts = new(reader);
+        }
     }
 
     private static Dictionary<int, int> ReadPairs(BinaryReader reader)
@@ -85,5 +93,27 @@ internal sealed partial class UnicodeTextData
     public static int Bracket(int scalar) => Data.brackets.GetValueOrDefault(scalar);
     internal static bool DefaultIgnorable(int scalar) => Data.ignorable.Get(scalar) != 0;
     internal static bool EmojiPresentation(int scalar) => Data.emoji.Get(scalar) != 0;
+    // Catalogs generated before the Unicode script table use the original selection rules.
+    private static string LegacyScript(int scalar) => scalar switch
+    {
+        >= 0x0e00 and <= 0x0e7f => "thai",
+        >= 0x0980 and <= 0x09ff => "bng2",
+        >= 0x1000 and <= 0x109f or >= 0xa9e0 and <= 0xa9ff or >= 0xaa60 and <= 0xaa7f => "mym2",
+        >= 0x0590 and <= 0x05ff or >= 0xfb1d and <= 0xfb4f => "hebr",
+        >= 0x0600 and <= 0x06ff or >= 0x0750 and <= 0x077f or >= 0x0870 and <= 0x08ff or >= 0xfb50 and <= 0xfdff or >= 0xfe70 and <= 0xfeff => "arab",
+        >= 0x0900 and <= 0x097f or >= 0xa8e0 and <= 0xa8ff => "dev2",
+        >= 0x3040 and <= 0x30ff => "kana",
+        >= 0x3400 and <= 0x9fff or >= 0x20000 and <= 0x323af => "hani",
+        >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= 0xc0 and <= 0x024f => "latn",
+        _ => null
+    };
+
+    internal static string OpenTypeScript(int scalar)
+    {
+        var source = Data;
+        if (source.scripts == null) return LegacyScript(scalar);
+        byte script = source.scripts.Get(scalar);
+        return script == 0 ? null : source.scriptTags[script];
+    }
     public static int VerticalOrientation(int scalar) => Data.vertical.Get(scalar);
 }

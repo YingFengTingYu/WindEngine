@@ -14,6 +14,7 @@ try
     UnicodeTextTests.CanonicalEquivalence();
     OpenTypeFixtureTests.Lookups();
     OpenTypeFixtureTests.VariableMetrics();
+    OpenTypeFixtureTests.ScriptSelection();
     TextLayoutTests.BundledDictionaries();
     TextLayoutTests.RetainedDrawing();
     TextLayoutTests.BoundedEllipsis();

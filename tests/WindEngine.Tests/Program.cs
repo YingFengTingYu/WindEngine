@@ -16,6 +16,7 @@ Run("Unicode 18 bidirectional class combinations in all paragraph directions", U
 Run("Unicode 18 canonical equivalents preserve their rendering and source boundaries", UnicodeTextTests.CanonicalEquivalence);
 Run("Adobe OpenType cmap, GSUB and GPOS fixtures", OpenTypeFixtureTests.Lookups);
 Run("Global variable metrics match independent static Noto instances", OpenTypeFixtureTests.VariableMetrics);
+Run("Mixed script runs select their own OpenType layout features", OpenTypeFixtureTests.ScriptSelection);
 Run("Shared line ranges, truncation, justification and block measurement", TextLayoutTests.SharedLayout);
 Run("Retained font drawing preserves ink and caret geometry", TextLayoutTests.RetainedDrawing);
 Run("Horizontal ellipsis probes visible text and skips distant fallback glyphs", TextLayoutTests.BoundedEllipsis);

@@ -6,6 +6,26 @@ internal static class OpenTypeFixtureTests
 {
     private static readonly FontFeatureSettings Features = FontFeatureSettings.Create(null, new Dictionary<string, bool> { ["test"] = true });
 
+    public static void ScriptSelection()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var file = FontFixture.Open("ScriptSelectionFixture.ttf");
+        using var copy = new MemoryStream();
+        file.CopyTo(copy);
+        var face = data.LoadResidentFace(copy.ToArray());
+        using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "ScriptSelection" }, data, _ => face);
+        // Each scalar maps to the same glyph (400 units). Its localized form is 700 units.
+        float unit = font.MeasureTextWidth("A") / 400;
+        foreach (string sample in new[] { "Α", "Б", "Ա", "\U00032500", "\U0001E4D0" })
+        {
+            var layout = font.LayoutText("A" + sample);
+            if (Math.Abs(layout.Width - 1100 * unit) > .01f)
+                throw new Exception($"Script-specific locl not selected for {sample}: {layout.Width}, expected {1100 * unit}.");
+        }
+    }
+
     public static void VariableMetrics()
     {
         // Reference instances from HarfBuzz test/subset/data/expected/mvar_full_instance.

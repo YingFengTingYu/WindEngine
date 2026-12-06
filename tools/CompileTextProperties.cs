@@ -41,6 +41,7 @@ foreach (var row in mappings)
     foreach (string part in sequence) output.Write(Hex(part));
     output.Write(sequence.Length == 2 && !exclusions.Contains(c));
 }
+WriteScripts();
 
 foreach (string path in new[] { "auxiliary/GraphemeBreakTest", "auxiliary/LineBreakTest", "BidiCharacterTest", "BidiTest", "NormalizationTest" })
 {
@@ -84,6 +85,41 @@ void WriteRanges(string name, string values, string propertyFilter = null)
         var bounds = row[0].Split("..");
         Array.Fill(table, (byte)code, Hex(bounds[0]), Hex(bounds[^1]) - Hex(bounds[0]) + 1);
     }
+    WriteTable(table);
+}
+
+void WriteScripts()
+{
+    var aliases = Records("PropertyValueAliases", false).Where(row => row[0] == "sc").ToDictionary(row => row[2], row => row[1]);
+    string Tag(string alias) => alias switch
+    {
+        "Zzzz" or "Zyyy" or "Zinh" => "DFLT",
+        "Hira" or "Hrkt" => "kana", "Laoo" => "lao ", "Nkoo" => "nko ", "Vaii" => "vai ", "Yiii" => "yi  ",
+        "Deva" => "dev2", "Beng" => "bng2", "Mymr" => "mym2", "Gujr" => "gjr2", "Guru" => "gur2",
+        "Knda" => "knd2", "Mlym" => "mlm2", "Orya" => "ory2", "Taml" => "tml2", "Telu" => "tel2",
+        _ => alias.ToLowerInvariant()
+    };
+    string[] tags = ["DFLT", .. aliases.Values.Select(Tag).Where(t => t != "DFLT").Distinct().Order(StringComparer.Ordinal)];
+    var indices = tags.Select((tag, i) => (tag, value: checked((byte)i))).ToDictionary(pair => pair.tag, pair => pair.value);
+    var table = new byte[0x110000];
+    void Fill(string range, string tag)
+    {
+        var bounds = range.Split("..");
+        Array.Fill(table, indices[tag], Hex(bounds[0]), Hex(bounds[^1]) - Hex(bounds[0]) + 1);
+    }
+    foreach (var row in Records("Scripts", false)) Fill(row[0], Tag(aliases[row[1]]));
+    foreach (var row in Records("ScriptExtensions", false))
+    {
+        var scripts = row[1].Split(' ').Select(Tag).Distinct().ToArray();
+        if (scripts.Length == 1) Fill(row[0], scripts[0]);
+    }
+    output.Write(tags.Length);
+    foreach (string tag in tags) output.Write(Encoding.ASCII.GetBytes(tag));
+    WriteTable(table);
+}
+
+void WriteTable(byte[] table)
+{
     var ranges = new List<int> { 0 };
     for (int i = 1; i < table.Length; i++) if (table[i] != table[i - 1]) ranges.Add(i);
     output.Write(ranges.Count);

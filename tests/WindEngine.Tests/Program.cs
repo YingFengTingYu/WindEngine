@@ -51,6 +51,7 @@ Run("Imported EBDT and EBLC strikes preserve tint, pixels and editing geometry",
 Run("EBSC scales substituted bitmap pixels and line geometry", EmbeddedBitmapTests.Scaling);
 Run("Imported sbix PNG and JPEG strikes retain color, geometry and outline fallback", OpenTypeFixtureTests.BitmapStrikes);
 Run("TIFF sbix strikes match independent PNG pixels across compressions, samples and orientations", OpenTypeFixtureTests.TiffStrikes);
+Run("CCITT TIFF sbix strikes match independent pixels and preserve outline fallback for damaged data", OpenTypeFixtureTests.TiffFaxStrikes);
 Run("Imported SVG glyphs honor baselines, document ranges and foreground colors", OpenTypeFixtureTests.SvgGlyphs);
 Run("SVG paths reproduce the independent COLR version of fifteen emoji glyphs", OpenTypeFixtureTests.SvgPaths);
 Run("Nine SVG gradients match independent browser raster references", OpenTypeFixtureTests.SvgGradients);

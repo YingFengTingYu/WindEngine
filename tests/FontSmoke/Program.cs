@@ -45,6 +45,7 @@ try
     OpenTypeFixtureTests.SinhalaSyllables();
     OpenTypeFixtureTests.BitmapStrikes();
     OpenTypeFixtureTests.TiffStrikes();
+    OpenTypeFixtureTests.TiffFaxStrikes();
     OpenTypeFixtureTests.SvgGlyphs();
     OpenTypeFixtureTests.SvgPaths();
     OpenTypeFixtureTests.SvgGradients();

@@ -727,9 +727,13 @@ internal static class OpenTypeFixtureTests
         canvas.PrepareForReuse();
     }
 
-    public static void TiffStrikes()
+    public static void TiffStrikes() => CompareTiffStrikes("TiffStrikes.zip");
+
+    public static void TiffFaxStrikes() => CompareTiffStrikes("TiffFaxStrikes.zip");
+
+    private static void CompareTiffStrikes(string fixture)
     {
-        using var file = FontFixture.Open("TiffStrikes.zip");
+        using var file = FontFixture.Open(fixture);
         using var archive = new ZipArchive(file);
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
@@ -743,30 +747,48 @@ internal static class OpenTypeFixtureTests
         }
         var tiff = Face("tiff.ttf");
         var png = Face("png.ttf");
-        using var actual = new TrueTypeFont(32, 0, new FontStyleDefinition { Font = "TIFF" }, data, _ => tiff);
-        using var expected = new TrueTypeFont(32, 0, new FontStyleDefinition { Font = "PNG" }, data, _ => png);
-        using var screen = (MemoryImage)driver.CreateImage(100, 96);
+        using var screen = (MemoryImage)driver.CreateImage(128, 112);
         var canvas = screen.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
         using var cases = new StreamReader(archive.GetEntry("cases.txt").Open());
         while (cases.ReadLine() is { } description)
         {
             char c = description[0];
+            string text = c.ToString();
             var reference = png.GetMetrics(png.FindGlyph(c), 64).Bitmap;
             var bitmap = tiff.GetMetrics(tiff.FindGlyph(c), 64).Bitmap;
-            if (bitmap.Tiff == null || bitmap.Width != reference.Width || bitmap.Height != reference.Height)
-                throw new Exception($"TIFF strike dimensions for {description}.");
-            byte[] rgba = new byte[4 * bitmap.Width * bitmap.Height];
-            reference.Paint(rgba, bitmap.Width, bitmap.Height, 0, false);
-            if (!rgba.AsSpan().SequenceEqual(bitmap.Tiff.Decode())) throw new Exception($"TIFF decoded pixels for {description}.");
-            int[] Draw(TrueTypeFont font)
+            if (description[1] == '!')
+            {
+                if (bitmap.Exists || reference.Exists)
+                    throw new Exception($"Expected an outline for {description}.");
+            }
+            else
+            {
+                if (bitmap.Tiff == null || bitmap.Width != reference.Width || bitmap.Height != reference.Height)
+                    throw new Exception($"TIFF strike dimensions for {description}.");
+                byte[] rgba = new byte[4 * bitmap.Width * bitmap.Height];
+                reference.Paint(rgba, bitmap.Width, bitmap.Height, 0, false);
+                if (!rgba.AsSpan().SequenceEqual(bitmap.Tiff.Decode())) throw new Exception($"TIFF decoded pixels for {description}.");
+            }
+            // The full-width reference above covers repeated make-up codes. Draw
+            // that large strike at a smaller size to fit the regular font atlas.
+            float size = reference.Width > 1024 ? 5 : 32;
+            using var actual = new TrueTypeFont(size, 0, new FontStyleDefinition { Font = "TIFF" }, data, _ => tiff);
+            using var expected = new TrueTypeFont(size, 0, new FontStyleDefinition { Font = "PNG" }, data, _ => png);
+            var actualLayout = actual.LayoutText(text);
+            var expectedLayout = expected.LayoutText(text);
+            var bounds = actual.GetRenderBounds(text);
+            if (actualLayout.Width != expectedLayout.Width || actualLayout.Height != expectedLayout.Height ||
+                bounds.IsEmpty() || bounds != expected.GetRenderBounds(text))
+                throw new Exception($"TIFF layout advance or ink bounds for {description}.");
+            int[] Draw(TrueTypeFont font, TextLayout layout)
             {
                 canvas.SetFont(font); canvas.Clear(Color.Transparent);
-                canvas.DrawText(font.LayoutText(c.ToString()), 6, 24);
+                canvas.DrawText(layout, 6, 24);
                 return screen.Bits.ToArray();
             }
-            var pixels = Draw(actual);
-            if (!pixels.Any(p => p != 0) || !pixels.SequenceEqual(Draw(expected)))
+            var pixels = Draw(actual, actualLayout);
+            if (!pixels.Any(p => p != 0) || !pixels.SequenceEqual(Draw(expected, expectedLayout)))
                 throw new Exception($"TIFF retained atlas rendering for {description}.");
         }
         canvas.PrepareForReuse();

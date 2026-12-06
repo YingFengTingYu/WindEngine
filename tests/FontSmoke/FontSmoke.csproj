@@ -36,6 +36,7 @@
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Kannada.zip" LogicalName="fixture.HarfBuzz-Kannada.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/NotoKannada.zip" LogicalName="fixture.NotoKannada.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/TiffStrikes.zip" LogicalName="fixture.TiffStrikes.zip" />
+    <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/TiffFaxStrikes.zip" LogicalName="fixture.TiffFaxStrikes.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgSmileys.zip" LogicalName="fixture.SvgSmileys.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgGradients.zip" LogicalName="fixture.SvgGradients.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgClips.zip" LogicalName="fixture.SvgClips.zip" />

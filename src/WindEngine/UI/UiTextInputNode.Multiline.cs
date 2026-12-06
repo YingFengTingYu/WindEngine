@@ -246,8 +246,10 @@ public partial class UiTextInputNode
         bool vertical = key is KeyCode.Up or KeyCode.Down;
         if (vertical)
         {
-            row = Math.Clamp(row + (key == KeyCode.Up ? -1 : 1), 0, layout.Lines.Count - 1);
-            next = layout.HitTestCaret(column + RowOffset(row), layout.Lines[row].Top);
+            int targetRow = row + (key == KeyCode.Up ? -1 : 1);
+            next = (uint)targetRow < layout.Lines.Count
+                ? layout.HitTestCaret(column + RowOffset(targetRow), layout.Lines[targetRow].Top)
+                : displayCaret;
         }
         else
         {

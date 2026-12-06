@@ -681,6 +681,46 @@ internal static class UiEditingTests
         finally { root.InputRouter.SetFocus(null); }
     }
 
+    internal static void NavigateAtVerticalLimits()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Multiline = true, Padding = UiThickness.Zero };
+        var root = new UiRoot(field);
+        root.UpdateViewport(200, 64);
+        root.InputRouter.SetFocus(field);
+        try
+        {
+            foreach (var (text, offset, key) in new[] { ("A\u200b\u2060B\nZ", 2, KeyCode.Up), ("Z\nA\u200b\u2060B", 4, KeyCode.Down) })
+            {
+                field.Text = text;
+                var caret = new TextCaret(offset, TextAffinity.Upstream);
+                field.SetSelection(caret, caret);
+                var position = keyboard.State.CaretRectangle;
+                root.KeyDown(key);
+                Check(field.Caret == caret && field.SelectionAnchor == caret && keyboard.State.CaretRectangle == position,
+                    $"{key} at a vertical limit preserves the exact source stop among coincident invisible carets.");
+
+                var anchor = new TextCaret(offset - 1, TextAffinity.Upstream);
+                field.SetSelection(anchor, caret);
+                app.UI.Services.KeyDown[(int)KeyCode.Shift] = true;
+                root.KeyDown(key);
+                app.UI.Services.KeyDown[(int)KeyCode.Shift] = false;
+                Check(field.Caret == caret && field.SelectionAnchor == anchor && keyboard.State.CaretRectangle == position,
+                    $"Shift+{key} keeps both selection ends when no next row exists.");
+
+                root.KeyDown(key);
+                Check(field.Caret == caret && field.SelectionAnchor == caret && keyboard.State.CaretRectangle == position,
+                    $"{key} collapses the selection to the unchanged active caret at the vertical limit.");
+            }
+        }
+        finally { root.InputRouter.SetFocus(null); }
+    }
+
     internal static void NavigateLineEdges()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

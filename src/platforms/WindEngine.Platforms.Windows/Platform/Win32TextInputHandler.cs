@@ -4,7 +4,7 @@ namespace WindEngine.Platforms.Windows
     using System;
     using System.Runtime.InteropServices;
 
-    internal sealed class Win32TextInputHandler : ITextInputHandler, IClipboardHandler, IDisposable
+    internal sealed class Win32TextInputHandler : ITextInputHandler, IAsyncClipboardHandler, IDisposable
     {
         private readonly Func<IntPtr> getWindowHandle;
         private IntPtr textInputContext;
@@ -181,13 +181,23 @@ namespace WindEngine.Platforms.Windows
             }
         }
 
-        public void SetClipboardText(string text)
+        public void SetClipboardText(string text) => TrySetClipboardText(text);
+
+        public Task<bool> TrySetClipboardTextAsync(string text) => Task.FromResult(TrySetClipboardText(text));
+
+        private bool TrySetClipboardText(string text)
         {
+            IntPtr window = this.getWindowHandle();
+            if (window == IntPtr.Zero)
+            {
+                return false;
+            }
+
             byte[] bytes = System.Text.Encoding.Unicode.GetBytes((text ?? string.Empty) + '\0');
             IntPtr memory = Win32Native.GlobalAlloc(Win32Native.GMEM_MOVEABLE, (UIntPtr)bytes.Length);
             if (memory == IntPtr.Zero)
             {
-                return;
+                return false;
             }
 
             bool transferred = false;
@@ -196,7 +206,7 @@ namespace WindEngine.Platforms.Windows
                 IntPtr pointer = Win32Native.GlobalLock(memory);
                 if (pointer == IntPtr.Zero)
                 {
-                    return;
+                    return false;
                 }
 
                 try
@@ -208,15 +218,16 @@ namespace WindEngine.Platforms.Windows
                     Win32Native.GlobalUnlock(memory);
                 }
 
-                if (!Win32Native.OpenClipboard(this.getWindowHandle()))
+                if (!Win32Native.OpenClipboard(window))
                 {
-                    return;
+                    return false;
                 }
 
                 try
                 {
-                    Win32Native.EmptyClipboard();
-                    transferred = Win32Native.SetClipboardData(Win32Native.CF_UNICODETEXT, memory) != IntPtr.Zero;
+                    transferred = Win32Native.EmptyClipboard() &&
+                        Win32Native.SetClipboardData(Win32Native.CF_UNICODETEXT, memory) != IntPtr.Zero;
+                    return transferred;
                 }
                 finally
                 {

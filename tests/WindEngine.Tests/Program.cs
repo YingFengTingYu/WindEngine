@@ -15,6 +15,7 @@ Run("Unicode 18 bidirectional conformance", UnicodeTextTests.Bidi);
 Run("Unicode 18 bidirectional class combinations in all paragraph directions", UnicodeTextTests.BidiClasses);
 Run("Unicode 18 canonical equivalents preserve their rendering and source boundaries", UnicodeTextTests.CanonicalEquivalence);
 Run("Adobe OpenType cmap, GSUB and GPOS fixtures", OpenTypeFixtureTests.Lookups);
+Run("Bundled font maps match the entire Unicode 18 coverage report", FontCoverageTests.DefaultFaces);
 Run("Global variable metrics match independent static Noto instances", OpenTypeFixtureTests.VariableMetrics);
 Run("Coupled variation axes affect outlines and advances at the same location", OpenTypeFixtureTests.CoupledAxes);
 Run("Imported variable layout selects GSUB and GPOS at inclusive axis boundaries", OpenTypeFixtureTests.VariableLayout);

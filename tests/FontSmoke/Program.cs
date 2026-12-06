@@ -13,6 +13,7 @@ try
     UnicodeTextTests.BidiClasses();
     UnicodeTextTests.CanonicalEquivalence();
     OpenTypeFixtureTests.Lookups();
+    FontCoverageTests.DefaultFaces();
     OpenTypeFixtureTests.VariableMetrics();
     OpenTypeFixtureTests.CoupledAxes();
     OpenTypeFixtureTests.VariableLayout();

@@ -8,6 +8,7 @@ on:
       - 'tests/RenderEffectBlend/**'
       - 'tests/WindEngine.Tests/**'
       - 'assets/**'
+      - 'docs/unicode-18-missing-glyphs.txt'
       - 'tools/VerifyFontDependencies.cs'
       - 'tools/CompileTextProperties.cs'
       - 'tools/WindEngine.Pack/FontCompiler.cs'

@@ -43,7 +43,7 @@ foreach (var row in mappings)
 }
 WriteScripts();
 
-foreach (string path in new[] { "auxiliary/GraphemeBreakTest", "auxiliary/LineBreakTest", "BidiCharacterTest", "BidiTest", "NormalizationTest" })
+foreach (string path in new[] { "auxiliary/GraphemeBreakTest", "auxiliary/LineBreakTest", "BidiCharacterTest", "BidiTest", "NormalizationTest", "extracted/DerivedGeneralCategory" })
 {
     using var input = zip.GetEntry(path + ".txt").Open();
     using var file = File.Create(Path.Combine(args[2], Path.GetFileName(path) + "-18.txt.gz"));

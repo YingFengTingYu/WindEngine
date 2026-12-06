@@ -12,6 +12,8 @@
         <Compile Include="../WindEngine.Tests/TestHost.cs;../WindEngine.Tests/FontFixture.cs;../WindEngine.Tests/FontShapingTests.cs;../WindEngine.Tests/TextLayoutTests.cs;../WindEngine.Tests/UnicodeTextTests.cs" />
         <Compile Include="../WindEngine.Tests/FontRenderingContractTests.cs" />
         <Compile Include="../WindEngine.Tests/OpenTypeFixtureTests.cs" />
+        <Compile Include="../WindEngine.Tests/FontCoverageTests.cs" />
+        <EmbeddedResource Include="../../docs/unicode-18-missing-glyphs.txt" LogicalName="fixture.unicode-18-missing-glyphs.txt" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/Adobe-OpenType-tests.zip" LogicalName="fixture.Adobe-OpenType-tests.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/ScriptSelectionFixture.ttf;../WindEngine.Tests/Fixtures/text/SbixFixture.ttf" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Avar2.ttf" LogicalName="fixture.HarfBuzz-Avar2.ttf" />

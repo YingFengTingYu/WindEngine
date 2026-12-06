@@ -95,6 +95,7 @@ try
     TextLayoutTests.BoundWrappedLayoutCache();
     TextLayoutTests.VerticalDictionaryChanges();
     TextLayoutTests.EllipsisUsesVisibleSourceCaret();
+    TextLayoutTests.JustificationKeepsInvisibleCaretEdges();
     TextLayoutTests.ContextualFitting();
     TextLayoutTests.ContextualEllipsis();
     TextLayoutTests.LigatureFitting();

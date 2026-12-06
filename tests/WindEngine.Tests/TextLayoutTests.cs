@@ -632,6 +632,45 @@ internal static class TextLayoutTests
         }
     }
 
+    public static void JustificationKeepsInvisibleCaretEdges()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(22);
+        foreach (var (text, firstLine) in new[] { ("甲\u200b乙丙丁", "甲\u200b乙"), ("א\u200bב גדוז", "א\u200bב") })
+        {
+            float width = font.MeasureTextWidth(firstLine + " ") + .25f;
+            var layout = font.LayoutText(text, width, alignment: TextAlignment.Justify);
+            var line = layout.Lines[0];
+            if (layout.Lines.Count < 2 || line.Text != firstLine || Math.Abs(line.Width - width) > .001f)
+                throw new Exception($"Expected a justified soft line with an invisible break, got '{line.Text}' at {line.Width}.");
+            var map = line.HitMap;
+            var prior = map.Cells.Single(c => c.End == 1);
+            var following = map.Cells.Single(c => c.Start == 2);
+            float edge = prior.RightToLeft ? prior.Left : prior.Right;
+            if (Math.Abs((following.RightToLeft ? following.Right : following.Left) - edge) > .001f)
+                throw new Exception("The justified gap must join the neighboring visible cells.");
+            foreach (var caret in new[] { new TextCaret(1, TextAffinity.Upstream), new TextCaret(1),
+                new TextCaret(2, TextAffinity.Upstream), new TextCaret(2) })
+            {
+                float x = layout.GetCaretPosition(caret).X;
+                if (Math.Abs(x - edge) > .001f)
+                    throw new Exception($"The invisible break caret {caret} must meet the justified cells at {edge}, got {x}.");
+            }
+            if (layout.Selection(1, 2).Any(box => box.Width > 0)) throw new Exception("The invisible break itself has no selected ink.");
+
+            var current = map.HitTestCaret(float.NegativeInfinity);
+            for (int i = 0; i < 8; i++)
+            {
+                var next = map.MoveCaret(current, 1);
+                if (map.CaretX(next) + .001f < map.CaretX(current))
+                    throw new Exception("Rightward movement must not step backward at a justified invisible break.");
+                current = next;
+            }
+        }
+    }
+
     public static void RetainedDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

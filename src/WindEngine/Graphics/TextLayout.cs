@@ -370,20 +370,31 @@ internal static class TextLineBreaker
                 var fragment = fragments[i];
                 int offset = fragment.SourceOffset - lineStart;
                 var fragmentCells = fragment.Prepared.HitMap.Cells;
+                float leadingExpansion = gapOwners?[i] == i ? extra : 0;
+                float trailingExpansion = gapOwners?[i + 1] == i ? extra : 0;
                 var invisible = fragment.Prepared.HitMap.InvisibleCells;
                 if (invisible == null && font is not TrueTypeFont)
                     invisible = TextHitMap.FindInvisibleCells(fragment.Text, fragmentCells, fragment.RightToLeft == true);
                 if (invisible != null)
                     foreach (var cell in invisible)
-                        if (offset + cell.Start < length)
-                            (controls ??= []).Add(cell with { Start = offset + cell.Start, End = Math.Min(length, offset + cell.End),
-                                Left = fragment.X + cell.Left, Right = fragment.X + cell.Right });
+                    {
+                        if (offset + cell.Start >= length) continue;
+                        float x = fragment.X;
+                        // A zero-width control at an expanded edge stays attached to the same visible boundary.
+                        if (fragmentCells.Count > 0 && cell.Left == cell.Right)
+                        {
+                            if (cell.Left == fragmentCells[0].Left) x -= leadingExpansion;
+                            if (cell.Right == fragmentCells[^1].Right) x += trailingExpansion;
+                        }
+                        (controls ??= []).Add(cell with { Start = offset + cell.Start, End = Math.Min(length, offset + cell.End),
+                            Left = x + cell.Left, Right = x + cell.Right });
+                    }
                 for (int j = 0; j < fragmentCells.Count; j++)
                 {
                     var cell = fragmentCells[j];
                     cells.Add(cell with { Start = Math.Min(length, offset + cell.Start), End = Math.Min(length, offset + cell.End),
-                        Left = fragment.X + cell.Left - (j == 0 && gapOwners?[i] == i ? extra : 0),
-                        Right = fragment.X + cell.Right + (j == fragmentCells.Count - 1 && gapOwners?[i + 1] == i ? extra : 0) });
+                        Left = fragment.X + cell.Left - (j == 0 ? leadingExpansion : 0),
+                        Right = fragment.X + cell.Right + (j == fragmentCells.Count - 1 ? trailingExpansion : 0) });
                 }
             }
             if (gapCount > 0) used += room;

@@ -740,6 +740,91 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void ReflowWhenDictionaryContextChanges()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var resources = new ResourceManager();
+        using var image = (MemoryImage)driver.CreateImage(300, 174);
+        app.Render.ScreenScales.Init(image.Width, image.Height, image.Width, image.Height);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        const string text = "ภาษาไทย";
+        var segmented = font.DictionaryBreaks;
+        var joined = FontFixture.MountThaiDictionary(resources, text);
+        font.DictionaryBreaks = null;
+        app.Render.DictionaryBreaks = joined;
+        float width = font.MeasureTextWidth(text[..5]) + .1f;
+        float height = font.MeasureVerticalText(text[..5]).Y + .1f;
+        var panel = new UiNode { RootServices = app.UI.Services, Layout = UiLayoutSpec.Fill() };
+        var label = panel.Add(new UiLabelNode { Font = font, Text = text, Wrapping = UiTextWrapping.Wrap,
+            Layout = UiLayoutSpec.Absolute(0, 0, width, 50) });
+        var vertical = panel.Add(new UiLabelNode { Font = font, Text = text, VerticalColumns = VerticalColumnOrder.RightToLeft,
+            Layout = UiLayoutSpec.Absolute(150, 0, 110, height) });
+        var markdown = panel.Add(new UiMarkdownNode { Font = font, Markdown = "ภาษา[ไทย](#thai)",
+            Layout = UiLayoutSpec.Absolute(0, 50, width, 55) });
+        var field = panel.Add(new UiTextInputNode { Font = font, Text = text, Multiline = true, Padding = UiThickness.Zero,
+            Layout = UiLayoutSpec.Absolute(0, 110, width, 55) });
+        var root = new UiRoot(panel) { AutoUpdateViewportFromScreen = false };
+        root.UpdateViewport(image.Width, image.Height);
+        root.InputRouter.SetFocus(field);
+        field.SetCursorIndex(4);
+        var startCaret = keyboard.State.CaretRectangle;
+        var link = markdown.Children.Single();
+        var startLink = FindLink();
+        var startLine = label.BuildLayout(width);
+        var startColumn = vertical.BuildVerticalLayout(font, height, vertical.VerticalColumns.Value);
+        Check(startLine.Lines[0].Length == 5 && startLink.Y < 50 + font.LayoutHeight,
+            "The initial horizontal wrap and link use the root dictionary.");
+
+        var g = image.GetGraphics(app.Render);
+        try
+        {
+            int[] original = Draw();
+            app.Render.DictionaryBreaks = segmented;
+            root.Update();
+            var movedLink = FindLink();
+            var currentCaret = keyboard.State.CaretRectangle;
+            Check(label.BuildLayout(width).Lines[0].Length == 4 && movedLink.Y > startLink.Y &&
+                markdown.HitTest(startLink) != link && currentCaret.Y > startCaret.Y &&
+                currentCaret == field.GetTextInputState().CaretRectangle,
+                "A root dictionary change moves the horizontal word, link hit and native caret before drawing.");
+            Check(startColumn.Layers[0].Lines[0].End == 5 &&
+                vertical.BuildVerticalLayout(font, height, vertical.VerticalColumns.Value).Layers[0].Lines[0].End == 4,
+                "The vertical label uses the same root dictionary for measuring and drawing columns.");
+            Check(!Draw().SequenceEqual(original), "Painting uses the new text geometry.");
+            app.Render.DictionaryBreaks = joined;
+            Check(Draw().SequenceEqual(original) && FindLink() == startLink && keyboard.State.CaretRectangle == startCaret,
+                "Switching back restores the original pixels, link hit and native caret.");
+        }
+        finally
+        {
+            root.InputRouter.SetFocus(null);
+            g.PrepareForReuse();
+        }
+
+        int[] Draw()
+        {
+            g.Clear(Color.Transparent);
+            root.Draw(g);
+            return image.Bits.ToArray();
+        }
+
+        UiPoint FindLink()
+        {
+            var bounds = markdown.GetAbsoluteBounds();
+            for (float y = bounds.Top + .5f; y < bounds.Bottom; y++)
+            for (float x = bounds.Left + .5f; x < bounds.Right; x++)
+            {
+                UiPoint point = new(x, y);
+                if (markdown.HitTest(point) == link) return point;
+            }
+            throw new InvalidOperationException("The Markdown link has no visible hit area.");
+        }
+    }
+
     internal static void NativeCaretFollowsRootOrigin()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

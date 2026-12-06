@@ -507,12 +507,12 @@ namespace WindEngine
             int maxColumns = int.MaxValue, VerticalColumnOrder order = VerticalColumnOrder.RightToLeft, TextTrimming trimming = TextTrimming.None) =>
             LayoutVerticalText(text, TextFeatureSlice.Create(features, text?.Length ?? 0), maxHeight, maxColumns, order, trimming);
 
-        private VerticalTextLayout LayoutVerticalText(string text, TextFeatureSlice features, float maxHeight,
-            int maxColumns, VerticalColumnOrder order, TextTrimming trimming)
+        internal VerticalTextLayout LayoutVerticalText(string text, TextFeatureSlice features, float maxHeight,
+            int maxColumns, VerticalColumnOrder order, TextTrimming trimming, DictionaryLineBreaks inheritedBreaks = null)
         {
             EnsureActive();
             text ??= string.Empty;
-            var dictionaryBreaks = DictionaryBreaks ?? DictionaryLineBreaks.Standalone;
+            var dictionaryBreaks = DictionaryBreaks ?? inheritedBreaks ?? DictionaryLineBreaks.Standalone;
             var key = (text, maxHeight, maxColumns, order, trimming, MetricsVersion, features, dictionaryBreaks);
             bool cache = CanCacheTextLayout(text);
             if (cache && lastVertical != null && verticalKey.Equals(key)) return lastVertical;

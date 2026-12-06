@@ -129,6 +129,7 @@ Run("Multiline editing, soft wraps, native composition and undo", UiEditingTests
 Run("Double-click uses Unicode words and whole graphemes", UiEditingTests.UnicodeWordSelection);
 Run("Word shortcuts use shared boundaries and undo one complete edit", UiEditingTests.WordEditingShortcuts);
 Run("Root drawing and updates reflow controls when a shared font changes", UiEditingTests.ReflowWhenSharedFontChanges);
+Run("Root dictionary changes reflow labels, links and the native text caret", UiEditingTests.ReflowWhenDictionaryContextChanges);
 Run("Native editor geometry follows the drawn host and viewport origin", UiEditingTests.NativeCaretFollowsRootOrigin);
 Run("Native editor geometry follows virtual keyboard avoidance", UiEditingTests.NativeCaretFollowsKeyboardAvoidance);
 Run("Native editor geometry follows changes in framebuffer scale and origin", UiEditingTests.NativeCaretFollowsScreenScale);

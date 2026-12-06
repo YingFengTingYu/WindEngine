@@ -17,6 +17,7 @@ namespace WindEngine.UI
         private static readonly Func<bool> defaultIsDisabled = () => false;
         private static readonly Func<bool> defaultIsMouseVisible = () => true;
         private readonly Dictionary<Font, int> layoutFontVersions = new(ReferenceEqualityComparer.Instance);
+        private DictionaryLineBreaks layoutBreaks = DictionaryLineBreaks.Standalone;
         private readonly Action<Font> trackLayoutFont;
         private Func<FPoint> getAbsPos = defaultGetAbsPos;
         private Func<bool> isVisible = defaultIsVisible;
@@ -486,12 +487,14 @@ namespace WindEngine.UI
                 RootNode.InvalidateArrange();
             }
 
-            if (RootNode.IsMeasureDirty || LayoutFontsChanged())
+            var dictionaryBreaks = Services?.Render.DictionaryBreaks ?? DictionaryLineBreaks.Standalone;
+            if (RootNode.IsMeasureDirty || layoutBreaks != dictionaryBreaks || LayoutFontsChanged())
             {
                 RootNode.Measure(this.viewport.Size);
                 RootNode.Arrange(this.viewport.ScreenBounds);
                 this.layoutFontVersions.Clear();
                 CollectLayoutFonts(RootNode);
+                layoutBreaks = dictionaryBreaks;
             }
             else if (RootNode.IsArrangeDirty)
             {

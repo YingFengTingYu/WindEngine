@@ -297,24 +297,28 @@ namespace WindEngine.UI
         }
 
         private readonly record struct VerticalLayoutKey(TrueTypeFont Font, string Text, float Height,
-            int MaxLines, VerticalColumnOrder Order, TextTrimming Trimming, int Revision)
+            int MaxLines, VerticalColumnOrder Order, TextTrimming Trimming, int Revision, DictionaryLineBreaks Breaks)
         {
             internal bool Matches(in VerticalLayoutKey key) => Font == key.Font && Text == key.Text &&
                 Height == key.Height && MaxLines == key.MaxLines && Order == key.Order &&
-                Trimming == key.Trimming && Revision == key.Revision;
+                Trimming == key.Trimming && Revision == key.Revision && Breaks == key.Breaks;
         }
+
+        private DictionaryLineBreaks GetDictionaryBreaks(Font textFont) =>
+            textFont.DictionaryBreaks ?? Services?.Render.DictionaryBreaks ?? DictionaryLineBreaks.Standalone;
 
         private (VerticalLayoutKey Key, VerticalTextLayout Layout) recentVertical, previousVertical;
         internal VerticalTextLayout BuildVerticalLayout(TrueTypeFont font, float height, VerticalColumnOrder order)
         {
-            var key = new VerticalLayoutKey(font, Text, height, MaxLines, order, Trimming, font.MetricsVersion);
+            var breaks = GetDictionaryBreaks(font);
+            var key = new VerticalLayoutKey(font, Text, height, MaxLines, order, Trimming, font.MetricsVersion, breaks);
             if (recentVertical.Layout != null && recentVertical.Key.Matches(key)) return recentVertical.Layout;
             if (previousVertical.Layout != null && previousVertical.Key.Matches(key))
             {
                 (recentVertical, previousVertical) = (previousVertical, recentVertical);
                 return recentVertical.Layout;
             }
-            var layout = font.LayoutVerticalText(Text, height, MaxLines, order, Trimming);
+            var layout = font.LayoutVerticalText(Text, default(TextFeatureSlice), height, MaxLines, order, Trimming, breaks);
             previousVertical = recentVertical;
             recentVertical = (key, layout);
             return layout;
@@ -322,13 +326,13 @@ namespace WindEngine.UI
 
         private readonly record struct LayoutKey(Font Font, string Text, float Width, int MaxLines,
             UiTextWrapping Wrap, UiHorizontalAlignment Alignment, TextTrimming Trim, float Spacing,
-            int Height, int Ascent, int Revision, float ScaleX, float ScaleY, int CharacterOffset)
+            int Height, int Ascent, int Revision, float ScaleX, float ScaleY, int CharacterOffset, DictionaryLineBreaks Breaks)
         {
             // Explicit comparisons also avoid generic enum-comparer boxing in the Wasm interpreter.
             internal bool Matches(in LayoutKey k) => Font == k.Font && Text == k.Text && Width == k.Width &&
                 MaxLines == k.MaxLines && Wrap == k.Wrap && Alignment == k.Alignment && Trim == k.Trim &&
                 Spacing == k.Spacing && Height == k.Height && Ascent == k.Ascent && Revision == k.Revision &&
-                ScaleX == k.ScaleX && ScaleY == k.ScaleY && CharacterOffset == k.CharacterOffset;
+                ScaleX == k.ScaleX && ScaleY == k.ScaleY && CharacterOffset == k.CharacterOffset && Breaks == k.Breaks;
         }
 
         // Measuring the natural width and drawing the arranged width can alternate every frame.
@@ -336,9 +340,10 @@ namespace WindEngine.UI
         internal TextLayout BuildLayout(float width)
         {
             var tt = Font as TrueTypeFont;
+            var breaks = GetDictionaryBreaks(Font);
             var key = new LayoutKey(Font, Text, width, MaxLines, Wrapping, HorizontalAlignment, Trimming,
                 LineSpacing, Font.GetHeight(), Font.GetAscent(), Font.MetricsVersion,
-                tt?.ScaleX ?? 1, tt?.ScaleY ?? 1, tt?.CharacterOffsetMagic ?? 0);
+                tt?.ScaleX ?? 1, tt?.ScaleY ?? 1, tt?.CharacterOffsetMagic ?? 0, breaks);
             if (recent.Layout != null && recent.Key.Matches(key)) return recent.Layout;
             if (previous.Layout != null && previous.Key.Matches(key))
             {
@@ -353,7 +358,7 @@ namespace WindEngine.UI
                 _ => TextAlignment.Left
             };
             var layout = TextLineBreaker.Layout(Font, Text, width, Wrapping == UiTextWrapping.Wrap, MaxLines,
-                alignment, Trimming, Font.LayoutHeight + LineSpacing, dictionaryBreaks: Services?.Render.DictionaryBreaks);
+                alignment, Trimming, Font.LayoutHeight + LineSpacing, dictionaryBreaks: breaks);
             previous = recent;
             recent = (key, layout);
             return layout;

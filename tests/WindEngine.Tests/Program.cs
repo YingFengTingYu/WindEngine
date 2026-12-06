@@ -9,6 +9,7 @@ Run("CJK vertical metrics, punctuation and sideways Latin", FontShapingTests.Ver
 Run("Imported CJK upright context preserves outlines and editing geometry", FontShapingTests.UprightContext);
 Run("Imported GDEF ligature carets preserve upright hit and selection geometry", FontShapingTests.UprightLigatureCarets);
 Run("Upright OpenType positioning preserves vertical advances, attachments and column geometry", FontShapingTests.UprightPositioning);
+Run("Contextual vertical punctuation uses the selected font alternate", FontShapingTests.ContextualVerticalPunctuation);
 Run("Color emoji sequences and text presentation", FontShapingTests.Emoji);
 Run("Noto Color Emoji renders every Emoji 18.0 sequence", FontShapingTests.EmojiCoverage);
 Run("TrueType variations change real outlines and advances", FontShapingTests.Variations);

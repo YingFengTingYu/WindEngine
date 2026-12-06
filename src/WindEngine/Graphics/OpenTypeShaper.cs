@@ -32,6 +32,8 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal ShapedGlyph LigatureOwner;
     internal int LigatureComponent, ComponentCount = 1;
     internal int PendingContextStart = int.MaxValue;
+    internal int BeforeVerticalId = -1;
+    internal bool HasVerticalAlternate => BeforeVerticalId >= 0 && Id != 0 && Id != BeforeVerticalId;
 }
 
 internal sealed partial class OpenTypeShaper
@@ -210,7 +212,8 @@ internal sealed partial class OpenTypeShaper
     private void ScheduleRequested(Stage stage)
     {
         if (lang.Empty) return;
-        if (RequiredFeature != null && !requiredApplied) Schedule(RequiredFeature, stage);
+        if (RequiredFeature != null && !requiredApplied && (positioning || RequiredFeature is not ("vert" or "vrt2")))
+            Schedule(RequiredFeature, stage);
         void Request(string tag)
         {
             if (tag is not ("vert" or "vrt2") && applied?.Contains(tag) != true)

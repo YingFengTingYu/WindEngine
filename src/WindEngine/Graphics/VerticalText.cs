@@ -76,28 +76,20 @@ internal sealed partial class StbFontRun
     private sealed record VerticalUnit(float Advance, bool Sideways, StbGlyphPosition[] Glyphs, float OriginY,
         TextCell[] Cells = null, int PendingContextStart = int.MaxValue);
 
+    private sealed class UprightShape
+    {
+        internal List<Segment> Segments = [];
+        internal List<(int Start, int Metric)> Marks;
+        internal bool HasVerticalAlternate, CrossesOrientation;
+    }
+
     private sealed class VerticalUnits(StbFontRun run, string text, int[] elements, float reduction, TextFeatureSlice features)
     {
-        private readonly VerticalUnit[] units = new VerticalUnit[elements.Length - 1];
+        private static readonly VerticalUnit Tab = new(0, false, [], 0);
         private readonly Dictionary<(string Text, TextFeatureSlice Features, bool Place), VerticalUnit> upright = [];
-        private VerticalUnit hyphen;
-        private VerticalUnit UnitAt(int i, int hyphenAt)
-        {
-            int start = elements[i], end = elements[i + 1];
-            var slice = features.Window(start, end - start);
-            if (start == hyphenAt) return slice.Empty ? hyphen ??= run.MakeUnit("-", reduction) : run.MakeUnit("-", reduction, slice);
-            return units[i] ??= run.MakeUnit(text[start..end], reduction, slice);
-        }
 
-        private bool SidewaysAt(int i, int hyphenAt)
-        {
-            int start = elements[i];
-            if (start == hyphenAt) return true;
-            int orientation = UnicodeTextData.VerticalOrientation(Font.DecodeRune(text.AsSpan(start), out _).Value);
-            // A transformed-rotated grapheme can join the upright run when the
-            // face supplies its vertical form. Otherwise keep it with sideways text.
-            return orientation == 0 || orientation == 2 && UnitAt(i, hyphenAt).Sideways;
-        }
+        private int OrientationAt(int offset, int hyphenAt) => offset == hyphenAt || text[offset] == '\t'
+            ? 0 : UnicodeTextData.VerticalOrientation(Font.DecodeRune(text.AsSpan(offset), out _).Value);
 
         private VerticalUnit UprightAt(string display, TextFeatureSlice ranges, bool place)
         {
@@ -109,8 +101,12 @@ internal sealed partial class StbFontRun
             return unit;
         }
 
-        internal float LayoutRange(int first, int stop, int hyphenAt, Action<VerticalUnit, float, int, int, float> emit = null, bool place = true)
+        internal float LayoutRange(int first, int stop, int hyphenAt, Action<VerticalUnit, float, int, int, float> emit = null)
+            => LayoutRange(first, stop, hyphenAt, out _, emit);
+
+        private float LayoutRange(int first, int stop, int hyphenAt, out int pending, Action<VerticalUnit, float, int, int, float> emit = null)
         {
+            var (sideways, shaped) = Classify(first, stop, hyphenAt, out pending);
             float pen = 0;
             for (int i = first; i < stop;)
             {
@@ -119,22 +115,24 @@ internal sealed partial class StbFontRun
                 float advance;
                 if (text[start] == '\t')
                 {
-                    unit = UnitAt(initial, hyphenAt);
+                    unit = Tab;
                     advance = Font.TabAdvance(pen, run.TabInterval - 4 * reduction);
                 }
                 else
                 {
-                    bool sideways = SidewaysAt(initial, hyphenAt);
-                    while (i < stop && text[elements[i]] != '\t' && SidewaysAt(i, hyphenAt) == sideways) i++;
-                    if (sideways && i == initial + 1) unit = UnitAt(initial, hyphenAt);
-                    else
-                    {
-                        string display = TextLineBreaker.DisplaySlice(text, start, elements[i], hyphenAt);
-                        var slice = features.Window(start, display.Length);
-                        unit = sideways ? run.SidewaysUnit(display, reduction, slice) : UprightAt(display, slice, emit != null && place);
-                    }
+                    bool rotated = sideways[initial - first];
+                    while (i < stop && text[elements[i]] != '\t' && sideways[i - first] == rotated) i++;
+                    string display = TextLineBreaker.DisplaySlice(text, start, elements[i], hyphenAt);
+                    var slice = features.Window(start, display.Length);
+                    bool place = emit != null;
+                    if (rotated) unit = run.SidewaysUnit(display, reduction, slice);
+                    else if (shaped?.GetValueOrDefault(start) is { HasVerticalAlternate: true, CrossesOrientation: false } shape)
+                        unit = run.UprightUnit(display, reduction, slice, place, shape.Segments, shape.Marks, int.MaxValue);
+                    else unit = UprightAt(display, slice, place);
                     advance = unit.Advance;
                 }
+                if (i == stop && unit.PendingContextStart != int.MaxValue)
+                    pending = Math.Min(pending, start + unit.PendingContextStart);
                 emit?.Invoke(unit, pen, start, elements[i], advance);
                 pen += advance;
             }
@@ -143,12 +141,118 @@ internal sealed partial class StbFontRun
 
         internal int PendingContextStart(int from, int to)
         {
-            int pending = int.MaxValue;
-            LayoutRange(Array.BinarySearch(elements, from), Array.BinarySearch(elements, to), -1, (unit, _, start, end, _) =>
-            {
-                if (end == to && unit.PendingContextStart != int.MaxValue) pending = start + unit.PendingContextStart;
-            }, place: false);
+            LayoutRange(Array.BinarySearch(elements, from), Array.BinarySearch(elements, to), -1, out int pending);
             return pending;
+        }
+
+        private (bool[] Sideways, Dictionary<int, UprightShape> Shapes) Classify(int first, int stop, int hyphenAt, out int pending)
+        {
+            pending = int.MaxValue;
+            var sideways = new bool[stop - first];
+            Dictionary<int, UprightShape> shapes = null;
+            for (int i = first; i < stop;)
+            {
+                int orientation = OrientationAt(elements[i], hyphenAt);
+                if (orientation == 0)
+                {
+                    sideways[i++ - first] = true;
+                    continue;
+                }
+
+                int begin = i;
+                bool hasTransformed = false;
+                do
+                {
+                    sideways[i++ - first] = orientation == 2;
+                    hasTransformed |= orientation == 2;
+                } while (i < stop && (orientation = OrientationAt(elements[i], hyphenAt)) != 0);
+                if (!hasTransformed) continue;
+
+                // Resolve Tr inside the candidate upright span of this column.
+                // The selected face, feature ranges and substitutions all precede rotation.
+                int start = elements[begin], end = elements[i];
+                string display = text[start..end];
+                var segments = run.ShapeSegments(display, 0, true, null, features.Window(start, display.Length), out var marks, out int context);
+                if (i == stop && context != int.MaxValue) pending = start + context;
+                bool hasVerticalAlternate = false;
+                foreach (var segment in segments)
+                    foreach (var glyph in segment.Glyphs)
+                    {
+                        if (!glyph.HasVerticalAlternate) continue;
+                        hasVerticalAlternate = true;
+                        int glyphStart = start + glyph.Start;
+                        int element = Array.BinarySearch(elements, begin, i - begin, glyphStart);
+                        for (; element >= 0 && elements[element] < start + glyph.End; element++)
+                        {
+                            if (!sideways[element - first]) continue;
+                            int scalar = Font.DecodeRune(text.AsSpan(elements[element]), out _).Value;
+                            if ((elements[element] != glyphStart || scalar == glyph.Scalar) &&
+                                run.faces[segment.Face].FindGlyph(scalar) != 0)
+                                sideways[element - first] = false;
+                        }
+                    }
+                if (hasVerticalAlternate) SaveUprightShapes(first, begin, i, sideways, segments, marks, shapes ??= []);
+            }
+            return (sideways, shapes);
+        }
+
+        private void SaveUprightShapes(int first, int begin, int stop, bool[] sideways, List<Segment> segments,
+            List<(int Start, int Metric)> marks, Dictionary<int, UprightShape> shapes)
+        {
+            int start = elements[begin];
+            if (!sideways.AsSpan(begin - first, stop - begin).Contains(true))
+            {
+                shapes.Add(start, new() { Segments = segments, Marks = marks, HasVerticalAlternate = true });
+                return;
+            }
+            var owners = new (int Start, int End, UprightShape Shape)[elements[stop] - start];
+            for (int i = begin; i < stop;)
+            {
+                int part = i++;
+                if (sideways[part - first]) continue;
+                while (i < stop && !sideways[i - first]) i++;
+                var shape = new UprightShape();
+                shapes.Add(elements[part], shape);
+                int left = elements[part] - start, right = elements[i] - start;
+                Array.Fill(owners, (left, right, shape), left, right - left);
+            }
+
+            foreach (var segment in segments)
+            {
+                var parts = new Dictionary<UprightShape, Segment>();
+                foreach (var glyph in segment.Glyphs)
+                {
+                    var range = segment.Reordered?.GetValueOrDefault(glyph.Syllable, (glyph.Start, glyph.End)) ?? (glyph.Start, glyph.End);
+                    var (left, right, shape) = owners[range.Start];
+                    if (shape == null || range.End > right)
+                    {
+                        // An ordinary ligature can straddle the rotation boundary.
+                        // Let the affected upright runs shape independently.
+                        for (int offset = range.Start; offset < range.End; offset++)
+                            if (owners[offset].Shape is { } crossed) crossed.CrossesOrientation = true;
+                        continue;
+                    }
+                    if (!parts.TryGetValue(shape, out var part))
+                    {
+                        part = new(segment.Level, segment.Face, segment.Script, []);
+                        parts.Add(shape, part);
+                        shape.Segments.Add(part);
+                    }
+                    if (segment.Reordered?.ContainsKey(glyph.Syllable) == true)
+                        (part.Reordered ??= [])[glyph.Syllable] = (range.Start - left, range.End - left);
+                    shape.HasVerticalAlternate |= glyph.HasVerticalAlternate;
+                    glyph.Start -= left;
+                    glyph.End -= left;
+                    if (glyph.PendingContextStart != int.MaxValue) glyph.PendingContextStart -= left;
+                    part.Glyphs.Add(glyph);
+                }
+            }
+            if (marks == null) return;
+            foreach (var (offset, metric) in marks)
+            {
+                var (left, _, shape) = owners[offset];
+                if (shape != null) (shape.Marks ??= []).Add((offset - left, metric));
+            }
         }
     }
 
@@ -184,7 +288,7 @@ internal sealed partial class StbFontRun
                 int hyphenAt = range.HyphenAt;
                 bool trim = trimming == TextTrimming.Ellipsis && (col + 1 == maxColumns && TextLineBreaker.HasMore(text, range) ||
                     probes.LayoutRange(first, stop, hyphenAt) > maxHeight);
-                var suffix = trim ? measureRun.MakeUnit("…", reduction) : null;
+                var suffix = trim ? measureRun.SidewaysUnit("…", reduction, default) : null;
                 if (trim)
                 {
                     if (suffix.Advance > maxHeight)
@@ -202,7 +306,7 @@ internal sealed partial class StbFontRun
                 TextInterval? ellipsis = null;
                 if (trim)
                 {
-                    if (measureRun != this) suffix = MakeUnit("…", reduction);
+                    if (measureRun != this) suffix = SidewaysUnit("…", reduction, default);
                     Emit(suffix, used, elements[stop], elements[stop], suffix.Advance);
                     ellipsis = new(used, used + suffix.Advance);
                     used += suffix.Advance;
@@ -281,7 +385,7 @@ internal sealed partial class StbFontRun
 
                 if (column.Ellipsis is { } interval)
                 {
-                    var suffix = MakeUnit("…", reduction);
+                    var suffix = SidewaysUnit("…", reduction, default);
                     float top = (interval.Left + interval.Right - suffix.Advance) / 2;
                     foreach (var glyph in suffix.Glyphs)
                         glyphs.Add(PlaceVerticalGlyph(suffix, glyph, center, top));
@@ -295,20 +399,6 @@ internal sealed partial class StbFontRun
         unit.Sideways
             ? glyph with { X = center - unit.OriginY - glyph.Y, Y = top + glyph.X, Clockwise = true }
             : glyph with { X = center + glyph.X, Y = top + glyph.Y };
-
-    private VerticalUnit MakeUnit(string cluster, float reduction, TextFeatureSlice features = default)
-    {
-        if (cluster == "\t") return new(TabInterval, false, [], 0);
-        int scalar = Font.DecodeRune(cluster, out _).Value;
-        int orientation = UnicodeTextData.VerticalOrientation(scalar);
-        if (orientation == 0) return SidewaysUnit(cluster, reduction, features);
-        var unit = UprightUnit(cluster, reduction, features, place: true);
-        if (orientation != 2 || unit.Glyphs.Length == 0) return unit;
-        var first = unit.Glyphs[0];
-        var metric = data.GetMetrics(first.GlyphIndex);
-        int baseGlyph = first.BaseGlyphId >= 0 ? first.BaseGlyphId : metric.GlyphId;
-        return baseGlyph == metric.Face.FindGlyph(scalar) ? SidewaysUnit(cluster, reduction, features) : unit;
-    }
 
     private VerticalUnit UprightUnit(string text, float reduction, TextFeatureSlice ranges, bool place)
     {

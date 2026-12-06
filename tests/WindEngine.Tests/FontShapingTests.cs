@@ -310,6 +310,87 @@ internal static class FontShapingTests
         }
     }
 
+    public static void ContextualVerticalPunctuation()
+    {
+        const string text = "\u3008\u4e00\u4e8c";
+        const string mapped = "\u4e09\u4e00\u4e8c";
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        var resource = FontFixture.Mount(app.Resources, "contextual-vertical", "ContextualVerticalFixture.ttf");
+        using var font = app.Fonts.Create(resource, 40, culture: "zh");
+        using var surface = (MemoryImage)driver.CreateImage(160, 120);
+        var g = surface.GetGraphics(app.Render);
+        g.SetColor(Color.White);
+        try
+        {
+            // The reference maps 三 straight to the 250-unit alternate whose
+            // horizontal advance is 500 and vertical origin is 400 + 100.
+            var contextual = font.LayoutVerticalText(text, 30);
+            Check(contextual, font.LayoutVerticalText(mapped), "Contextual Tr must select the upright outline");
+            var glyph = contextual.Layers[0].Glyphs[0];
+            var caret = contextual.GetCaretPosition(new(1));
+            if (contextual.Height != 30 || font.MeasureVerticalText(text, 30).Y != 30 || glyph.Clockwise ||
+                Math.Abs(glyph.X - (contextual.Width / 2 - 10)) > .001f || Math.Abs(glyph.Y - 20) > .001f ||
+                caret.Y != 10 || contextual.HitTestCaret(caret.X, caret.Y).Offset != 1 ||
+                contextual.Selection(0, 1).Single() is not { Y: 0, Height: 10 })
+                throw new Exception($"Contextual Tr must use its vertical metrics and fit after the second lookahead glyph. Height {contextual.Height}, origin {glyph.X}, {glyph.Y}.");
+
+            // L maps directly to the same raw outline with its 900-unit sideways advance.
+            var wrapped = font.LayoutVerticalText(text, 29);
+            Check(wrapped, font.LayoutVerticalText("L\n\u4e00\u4e8c"), "A column break removes vertical lookup context");
+            if (wrapped.Layers[0].Lines[0].End != 1 || wrapped.Height != 36 || !wrapped.Layers[0].Glyphs[0].Clockwise)
+                throw new Exception("The wrapped punctuation must use its full rotated advance.");
+            Check(font.LayoutVerticalText(text, [new("vert", 0, 0, 1)]),
+                font.LayoutVerticalText("L\u4e00\u4e8c"), "Disabling vert leaves the punctuation rotated");
+            Check(font.LayoutVerticalText("A" + text), font.LayoutVerticalText("A" + mapped),
+                "A preceding sideways run preserves contextual vertical shaping");
+            Check(font.LayoutVerticalText("A" + text, [new("vert", 0, 1, 1)]),
+                font.LayoutVerticalText("AL\u4e00\u4e8c"), "Scoped vert uses the original offset after sideways text");
+
+            // B is a sideways reference for the closing bracket. It supplies
+            // context for the opening glyph and forms a rotated run with Latin.
+            var mixed = font.LayoutVerticalText("\u3008\u4e00\u3009A");
+            Check(mixed, font.LayoutVerticalText("\u4e09\u4e00BA"), "Only the substituted bracket turns upright");
+            if (mixed.Layers[0].Glyphs.Select(glyph => glyph.Clockwise).ToArray() is not [false, false, true, true])
+                throw new Exception("Unsubstituted Tr must remain sideways alongside Latin.");
+
+            Check(font.LayoutVerticalText("\u300a"), font.LayoutVerticalText("X"),
+                "An ordinary locl substitution does not turn Tr upright");
+
+            using var required = app.Fonts.Create(resource, 40, culture: "ja");
+            Check(required.LayoutVerticalText(text, [new("vert", 0, 0, 1)]), font.LayoutVerticalText(mapped),
+                "A language-system required vert substitution still counts as vertical");
+            if (required.MeasureTextWidth(text) != required.MeasureTextWidth("L\u4e00\u4e8c"))
+                throw new Exception("The required vertical feature must stay in the vertical shaping stage.");
+
+            // This face has no glyph for the corner bracket. The default CJK
+            // fallback provides a vertical form, including in a measured column.
+            const string fallback = "\u300c";
+            using var defaultFont = app.Fonts.Create(40, culture: "zh");
+            var fallbackReference = defaultFont.LayoutVerticalText(fallback);
+            var fallbackLayout = font.LayoutVerticalText(fallback, fallbackReference.Height);
+            if (fallbackLayout.Height != fallbackReference.Height || fallbackLayout.Layers[0].Glyphs.Single().Clockwise ||
+                !Draw(fallbackLayout, center: true).SequenceEqual(Draw(fallbackReference, center: true)))
+                throw new Exception("The chosen fallback face must supply the Tr vertical alternate and advance.");
+        }
+        finally { g.PrepareForReuse(); }
+
+        void Check(VerticalTextLayout actual, VerticalTextLayout expected, string message)
+        {
+            var pixels = Draw(actual);
+            if (actual.Width != expected.Width || actual.Height != expected.Height ||
+                !pixels.Any(pixel => pixel != 0) || !pixels.SequenceEqual(Draw(expected)))
+                throw new Exception($"{message}. Heights {actual.Height} and {expected.Height}.");
+        }
+
+        int[] Draw(VerticalTextLayout layout, bool center = false)
+        {
+            g.Clear(Color.Transparent);
+            g.DrawText(layout, center ? 40 - layout.Width / 2 : 8, 8);
+            return surface.Bits.ToArray();
+        }
+    }
+
     private static void VerticalFallbacks(TrueTypeFont reference, string tail)
     {
         string prefix = "甲" + tail;

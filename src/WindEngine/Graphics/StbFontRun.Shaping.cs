@@ -180,8 +180,10 @@ internal sealed partial class StbFontRun
         else ApplySubstitution(glyphs, face.Tables, script, Language, horizontalRtl, ranges);
         if (!horizontalRtl.HasValue)
         {
+            foreach (var glyph in glyphs) glyph.BeforeVerticalId = glyph.Id;
             var substitutions = new OpenTypeShaper(face.Tables, script, Language, false, glyphs, Features, ranges: ranges);
-            if (!substitutions.Apply("vrt2")) substitutions.Apply("vert");
+            if (substitutions.RequiredFeature is "vert" or "vrt2") substitutions.Apply(substitutions.RequiredFeature);
+            else if (!substitutions.Apply("vrt2")) substitutions.Apply("vert");
         }
         return reordered;
     }
@@ -605,7 +607,7 @@ internal sealed partial class StbFontRun
         {
             // Known features keep their script-specific stage and masks. An unlisted required
             // feature must still produce input for the subsequent optional substitutions.
-            bool scheduled = tag is "rvrn" or "locl" or "ccmp" || CommonFeatures.Contains(tag) || script switch
+            bool scheduled = tag is "rvrn" or "locl" or "ccmp" or "vert" or "vrt2" || CommonFeatures.Contains(tag) || script switch
             {
                 _ when UsesJoiningForms(script) => tag is "isol" or "init" or "medi" or "fina" ||
                     script == "syrc" && tag is "fin2" or "fin3" or "med2",

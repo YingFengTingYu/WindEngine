@@ -40,12 +40,40 @@ internal static class FontShapingTests
         if (trimmed.Glyphs.Length != av.Glyphs.Length + ellipsis.Glyphs.Length || !av.Glyphs.SequenceEqual(trimmed.Glyphs.Take(av.Glyphs.Length)) ||
             Math.Abs(trimmed.Height - av.Height - ellipsis.Height) > .001f)
             throw new Exception("Vertical ellipsis dropped a fitting kerned pair.");
+        var clipped = new string('甲', 80) + "\U00018e00";
+        font.MeasureVerticalText(clipped, 64, 1, trimming: TextTrimming.Ellipsis);
+        if (app.Fonts.LoadedDefaultFontCount != 1) throw new Exception("Truncated vertical text loaded a font for its hidden tail.");
+        font.CharacterOffsetMagic = 3;
+        if (Math.Abs(font.MeasureVerticalText("AVATAR").Y - font.MeasureTextWidth("AVATAR")) > .01f)
+            throw new Exception("Sideways vertical text must retain the shaped tracking.");
+        font.CharacterOffsetMagic = 0;
         var size = font.MeasureVerticalText("東京、ABC。", 72);
         using var surface = (MemoryImage)driver.CreateImage(180, 120);
         var g = surface.GetGraphics(app.Render);
         g.Clear(Color.Transparent);
         font.DrawVerticalString(g, "東京、ABC。", 4, 4, Color.White, 72);
         if (size.X <= font.GetHeight() || size.Y > 72 || !surface.Bits.Any(p => p != 0)) throw new Exception("Vertical measurement and rasterization.");
+        foreach (var direction in new[] { VerticalColumnOrder.LeftToRight, VerticalColumnOrder.RightToLeft })
+        {
+            font.ScaleX = font.ScaleY = 1;
+            font.CharacterOffsetMagic = 0;
+            var retained = font.LayoutVerticalText("甲\nAV", 110, order: direction);
+            var band = retained.Selection(2, 3).Single();
+            var pos = retained.GetCaretPosition(new(2));
+            if (Math.Abs(pos.X - band.X) > .001 || Math.Abs(pos.Y - band.Y) > .001 ||
+                retained.HitTestCaret((float)(band.X + band.Width / 2), (float)band.Y + .1f).Offset != 2)
+                throw new Exception("Vertical selection and caret must share original offsets in either column order.");
+            g.SetColor(Color.White);
+            g.Clear(Color.Transparent);
+            g.DrawText(retained, 4, 4);
+            int[] before = surface.Bits.ToArray();
+            font.ScaleX = font.ScaleY = 1.5f;
+            font.CharacterOffsetMagic = 2;
+            g.Clear(Color.Transparent);
+            g.DrawText(retained, 4, 4);
+            if (!before.Any(p => p != 0) || !surface.Bits.SequenceEqual(before))
+                throw new Exception("Drawing a retained vertical layout must reuse its original glyph positions.");
+        }
         g.PrepareForReuse();
     }
 

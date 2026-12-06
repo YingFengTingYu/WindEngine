@@ -139,6 +139,9 @@ internal static class TextLineBreaker
             ? string.Concat(text.AsSpan(start, hyphenAt - start), "-", text.AsSpan(hyphenAt + 1, end - hyphenAt - 1))
             : text[start..end];
 
+    internal static bool HasMore(string text, TextLineRange range) => range.Next < text.Length ||
+        (range.Next > range.Start && IsHardBreak(text[range.Next - 1]));
+
     internal static bool IsHardBreak(char c) => c is '\r' or '\n' or '\u0085' or '\u2028' or '\u2029' or '\v' or '\f';
 
     internal static TextLayout Layout(Font font, string text, float width, bool wrap, int maxLines,
@@ -150,12 +153,10 @@ internal static class TextLineBreaker
         float Measure(int start, int end, int hyphenAt) => paragraph.Measure(font, start, end, hyphenAt);
         var lines = new List<TextLayoutLine>();
         float widest = 0;
-        using var ranges = Lines(text, width, Measure, wrap).GetEnumerator();
-        bool more = ranges.MoveNext();
-        while (more && lines.Count < maxLines)
+        foreach (var next in Lines(text, width, Measure, wrap).Take(maxLines))
         {
-            var range = ranges.Current;
-            more = ranges.MoveNext();
+            var range = next;
+            bool more = HasMore(text, range);
             if (editable)
             {
                 // Editors retain the hit targets for whitespace consumed by a soft wrap.

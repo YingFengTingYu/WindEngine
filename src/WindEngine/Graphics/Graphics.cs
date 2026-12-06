@@ -396,6 +396,12 @@ namespace WindEngine
                     DrawTextFragment(fragment, x, y + line.Baseline);
         }
 
+        public void DrawText(VerticalTextLayout layout, float x, float y)
+        {
+            ArgumentNullException.ThrowIfNull(layout);
+            layout.Font.DrawVertical(this, layout, x, y, PickColor());
+        }
+
         public void DrawTextFragment(TextFragment fragment, float x, float y)
         {
             if (ClippingRectangle.IsEmpty()) return;

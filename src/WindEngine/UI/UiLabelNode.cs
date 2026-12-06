@@ -264,26 +264,19 @@ namespace WindEngine.UI
         private void DrawVertical(Graphics g, TrueTypeFont font, VerticalColumnOrder order)
         {
             float limit = Math.Max(0, Bounds.Height - Padding.Vertical);
-            var size = font.MeasureVerticalText(Text, limit, MaxLines, order, Trimming);
-            float room = Bounds.Width - Padding.Horizontal - size.X;
+            var layout = font.LayoutVerticalText(Text, limit, MaxLines, order, Trimming);
+            float room = Bounds.Width - Padding.Horizontal - layout.Width;
             float x = Padding.Left + (HorizontalAlignment == UiHorizontalAlignment.Right ? room : HorizontalAlignment == UiHorizontalAlignment.Center ? room / 2 : 0);
-            float y = Padding.Top + GetVerticalOffset(limit, size.Y);
+            float y = Padding.Top + GetVerticalOffset(limit, layout.Height);
             UiTransform transform = GetAbsoluteTransform();
             if (transform.ScaleX <= 0 || transform.ScaleY <= 0) return;
-            float sx = font.ScaleX, sy = font.ScaleY;
-            try
+            void Draw(UiPoint point, Color color)
             {
-                font.ScaleX *= transform.ScaleX;
-                font.ScaleY *= transform.ScaleY;
-                void Draw(UiPoint point, Color color)
-                {
-                    var screen = transform.TransformPoint(point);
-                    font.DrawVerticalString(g, Text, screen.X, screen.Y, color, limit * transform.ScaleY, MaxLines, order, Trimming);
-                }
-                if (ShadowColor.Alpha > 0) Draw(new(x + ShadowOffset.X, y + ShadowOffset.Y), ShadowColor);
-                Draw(new(x, y), TextColor);
+                var screen = transform.TransformPoint(point);
+                font.DrawVertical(g, layout, screen.X, screen.Y, color, transform.ScaleX, transform.ScaleY);
             }
-            finally { font.ScaleX = sx; font.ScaleY = sy; }
+            if (ShadowColor.Alpha > 0) Draw(new(x + ShadowOffset.X, y + ShadowOffset.Y), ShadowColor);
+            Draw(new(x, y), TextColor);
         }
 
         private UiSize MeasureText(float availableTextWidth)

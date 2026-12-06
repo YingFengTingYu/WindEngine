@@ -456,14 +456,32 @@ namespace WindEngine
             DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, true);
         }
 
-        public Vector2 MeasureVerticalText(string text, float maxHeight = float.PositiveInfinity,
+        private (string Text, float Limit, int Count, VerticalColumnOrder Order, TextTrimming Trim, int Revision) verticalKey;
+        private VerticalTextLayout lastVertical;
+
+        public VerticalTextLayout LayoutVerticalText(string text, float maxHeight = float.PositiveInfinity,
             int maxColumns = int.MaxValue, VerticalColumnOrder order = VerticalColumnOrder.RightToLeft, TextTrimming trimming = TextTrimming.None)
         {
             EnsureActive();
-            if (string.IsNullOrEmpty(text) || maxColumns <= 0) return default;
-            var layout = layers[layoutLayer].Run.Vertical(text, Math.Max(0, maxHeight / Math.Max(ScaleY, float.Epsilon)),
-                LineSpacingOffset, maxColumns, order, trimming, StringWidthCachingEnabled);
-            return new(layout.Width * ScaleX, layout.Height * ScaleY);
+            text ??= string.Empty;
+            var key = (text, maxHeight, maxColumns, order, trimming, MetricsVersion);
+            bool cache = StringWidthCachingEnabled && text.Length <= 4096;
+            if (cache && lastVertical != null && verticalKey == key) return lastVertical;
+            var shapes = new VerticalGlyphLayout[layers.Length];
+            for (int i = 0; i < layers.Length; i++)
+                shapes[i] = i > 0 && layers[i].Run == layers[i - 1].Run ? shapes[i - 1] :
+                    layers[i].Run.Vertical(text, Math.Max(0, maxHeight / Math.Max(ScaleY, float.Epsilon)), LineSpacingOffset,
+                        maxColumns, order, trimming, cache, ScaleY > 0 ? CharacterOffsetMagic / ScaleY : 0);
+            var result = new VerticalTextLayout(this, shapes, layoutLayer, new(ScaleX, ScaleY));
+            if (cache) { verticalKey = key; lastVertical = result; }
+            return result;
+        }
+
+        public Vector2 MeasureVerticalText(string text, float maxHeight = float.PositiveInfinity,
+            int maxColumns = int.MaxValue, VerticalColumnOrder order = VerticalColumnOrder.RightToLeft, TextTrimming trimming = TextTrimming.None)
+        {
+            var layout = LayoutVerticalText(text, maxHeight, maxColumns, order, trimming);
+            return new(layout.Width, layout.Height);
         }
 
         public void DrawVerticalString(Graphics g, string text, float x, float y, Color color, float maxHeight = float.PositiveInfinity,
@@ -471,21 +489,28 @@ namespace WindEngine
         {
             EnsureActive();
             if (string.IsNullOrEmpty(text) || maxColumns <= 0 || g.ClippingRectangle.IsEmpty()) return;
+            DrawVertical(g, LayoutVerticalText(text, maxHeight, maxColumns, order, trimming), x, y, color);
+        }
+
+        internal void DrawVertical(Graphics g, VerticalTextLayout prepared, float x, float y, Color color, float sx = 1, float sy = 1)
+        {
+            EnsureActive();
+            if (g.ClippingRectangle.IsEmpty()) return;
+            Vector2 scale = new(prepared.Scale.X * sx, prepared.Scale.Y * sy);
             g.Context.EndDrawImageTransformed(g, false);
             for (int i = 0; i < layers.Length; i++)
             {
                 var layer = layers[i];
                 if (!enabledLayers[i] || layer.Style.Alpha == 0) continue;
-                var layout = layer.Run.Vertical(text, Math.Max(0, maxHeight / Math.Max(ScaleY, float.Epsilon)), LineSpacingOffset,
-                    maxColumns, order, trimming, StringWidthCachingEnabled);
-                float left = x + g.TransX + layer.Style.OffsetX * ScaleX, top = y + g.TransY + layer.Style.OffsetY * ScaleY;
+                var layout = prepared.Layers[i];
+                float left = x + g.TransX + layer.Style.OffsetX * scale.X, top = y + g.TransY + layer.Style.OffsetY * scale.Y;
                 Color tint = GetLayerColor(layer.Style, color);
                 int radius = GetRadius(layer);
                 if (layer.Style.Inset > 0)
                     DrawGlyphRun(g, layout.Glyphs, left, top, new Color(255, 255, 255, tint.Alpha), g.ClippingRectangle,
-                        null, radius, layer.Style.Smoothing, false, layer.Style.Inset);
+                        null, radius, layer.Style.Smoothing, false, layer.Style.Inset, scale: scale);
                 DrawGlyphRun(g, layout.Glyphs, left, top, tint, g.ClippingRectangle, null, radius, layer.Style.Smoothing,
-                    legacy && radius > 0, 0, i == layoutLayer);
+                    legacy && radius > 0, 0, i == layoutLayer, scale: scale);
             }
         }
 

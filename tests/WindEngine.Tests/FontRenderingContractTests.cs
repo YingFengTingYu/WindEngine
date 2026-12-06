@@ -151,6 +151,82 @@ internal static class FontRenderingContractTests
         finally { g.PrepareForReuse(); }
     }
 
+    public static void LabelLayoutConstraints()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var surface = (MemoryImage)driver.CreateImage(240, 220);
+        var graphics = surface.GetGraphics(app.Render);
+        const string text = "甲乙丙丁戊己";
+        var padding = new UiThickness(4, 3);
+        float twoCharacters = font.LayoutText("甲乙").Width + padding.Horizontal;
+
+        try
+        {
+            CheckHorizontal(new() { MaxWidth = twoCharacters }, 240, twoCharacters, "Maximum width");
+            CheckHorizontal(new() { Width = 160, MaxWidth = twoCharacters }, 240, twoCharacters, "Clamped explicit width");
+            CheckHorizontal(new() { MinWidth = twoCharacters }, 32, twoCharacters, "Minimum width");
+            CheckHorizontal(new() { AnchorMax = new(.5f, 0), Margin = new(60, 0, 8, 0) }, 240, 52, "Anchored width and margins");
+
+            var column = MakeLabel();
+            column.VerticalColumns = VerticalColumnOrder.RightToLeft;
+            column.Layout = new() { AnchorMax = new(0, .5f), Margin = new(0, 50, 0, 16) };
+            var root = Arrange(column, 240);
+            const float columnHeight = 44;
+            var vertical = font.LayoutVerticalText(text, columnHeight - padding.Vertical);
+            if (vertical.GetCaretPosition(new(0)).X == vertical.GetCaretPosition(new(text.Length)).X ||
+                column.DesiredSize.Width != vertical.Width + padding.Horizontal ||
+                column.Bounds.Width != column.DesiredSize.Width || column.Bounds.Height != columnHeight)
+                throw new Exception("Vertical measurement uses the anchored height including margins.");
+
+            ComparePixels(root, () => font.DrawVertical(graphics, vertical, column.Bounds.X + padding.Left, column.Bounds.Y + padding.Top, Color.White),
+                "Anchored height and margins");
+        }
+        finally { graphics.PrepareForReuse(); }
+
+        UiLabelNode MakeLabel() => new()
+        {
+            Font = font, Text = text, Padding = padding, Wrapping = UiTextWrapping.Wrap,
+            VerticalAlignment = UiVerticalAlignment.Top
+        };
+
+        UiRoot Arrange(UiLabelNode label, int viewportWidth)
+        {
+            var panel = new UiNode { Layout = UiLayoutSpec.Fill(), RootServices = app.UI.Services };
+            panel.Add(label);
+            var root = new UiRoot(panel);
+            root.UpdateViewport(viewportWidth, surface.Height);
+            return root;
+        }
+
+        void CheckHorizontal(UiLayoutSpec spec, int viewportWidth, float width, string name)
+        {
+            var label = MakeLabel();
+            label.Layout = spec;
+            var root = Arrange(label, viewportWidth);
+            var expected = font.LayoutText(text, width - padding.Horizontal, lineSpacing: font.LayoutHeight + label.LineSpacing);
+            if (expected.Lines.Count <= 1 || label.Bounds.Width != width ||
+                label.DesiredSize.Height != expected.Height + padding.Vertical || label.Bounds.Height != label.DesiredSize.Height)
+                throw new Exception($"{name} must measure the height of the wrapped rows drawn at that width.");
+
+            ComparePixels(root, () => graphics.DrawText(expected, label.Bounds.X + padding.Left, label.Bounds.Y + padding.Top), name);
+        }
+
+        void ComparePixels(UiRoot root, Action drawReference, string name)
+        {
+            graphics.Clear(Color.Transparent);
+            graphics.SetColor(Color.White);
+            drawReference();
+            var expectedPixels = surface.Bits.ToArray();
+            graphics.Clear(Color.Transparent);
+            root.Draw(graphics);
+            if (!expectedPixels.Any(pixel => pixel != 0) || !expectedPixels.SequenceEqual(surface.Bits))
+                throw new Exception($"{name} must paint the same rows and columns as the retained layout.");
+        }
+    }
+
     public static void WidgetDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

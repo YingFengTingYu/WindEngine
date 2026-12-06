@@ -222,19 +222,39 @@ namespace WindEngine.UI
 
         protected override UiSize MeasureSelf(UiSize availableSize)
         {
-            UiSize naturalSize;
+            bool fixedWidth = Layout.Width.HasValue || Layout.AnchorMin.X != Layout.AnchorMax.X ||
+                Layout.HorizontalAlignment == UiHorizontalAlignment.Stretch;
+            bool fixedHeight = Layout.Height.HasValue || Layout.AnchorMin.Y != Layout.AnchorMax.Y ||
+                Layout.VerticalAlignment == UiVerticalAlignment.Stretch;
+            UiRect slot = Layout.Arrange(new(0f, 0f, availableSize.Width, availableSize.Height), availableSize);
+            // Unbounded measure constraints have no finite anchor coordinates.
+            float widthLimit = float.IsNaN(slot.Width) ? UiLayoutSpec.ClampSize(availableSize.Width, Layout.MinWidth, Layout.MaxWidth) : slot.Width;
+            float heightLimit = float.IsNaN(slot.Height) ? UiLayoutSpec.ClampSize(availableSize.Height, Layout.MinHeight, Layout.MaxHeight) : slot.Height;
+            float ResolveWidth(float content) => fixedWidth ? widthLimit :
+                UiLayoutSpec.ClampSize(content + Padding.Horizontal, Layout.MinWidth, Layout.MaxWidth);
+            float ResolveHeight(float content) => fixedHeight ? heightLimit :
+                UiLayoutSpec.ClampSize(content + Padding.Vertical, Layout.MinHeight, Layout.MaxHeight);
+
+            if (Font == null || Text.Length == 0) return new(ResolveWidth(0), ResolveHeight(0));
+
+            // Resolve the inline extent before measuring the space taken up by rows or columns.
             if (VerticalColumns is { } order && Font is TrueTypeFont vertical)
             {
-                float heightLimit = ClampSize(Layout.Height ?? availableSize.Height, Layout.MinHeight, Layout.MaxHeight);
-                var layout = BuildVerticalLayout(vertical, Math.Max(0, heightLimit - Padding.Vertical), order);
-                naturalSize = new(layout.Width + Padding.Horizontal, layout.Height + Padding.Vertical);
+                float limit = Math.Max(0f, heightLimit - Padding.Vertical);
+                var layout = BuildVerticalLayout(vertical, limit, order);
+                float height = ResolveHeight(layout.Height);
+                float innerHeight = Math.Max(0f, height - Padding.Vertical);
+                if (innerHeight != limit) layout = BuildVerticalLayout(vertical, innerHeight, order);
+                return new(ResolveWidth(layout.Width), height);
             }
-            else naturalSize = MeasureText(ResolveTextWidth(availableSize));
-            bool stretchX = Layout.AnchorMin.X != Layout.AnchorMax.X || Layout.HorizontalAlignment == UiHorizontalAlignment.Stretch;
-            bool stretchY = Layout.AnchorMin.Y != Layout.AnchorMax.Y || Layout.VerticalAlignment == UiVerticalAlignment.Stretch;
-            float width = Layout.Width ?? (stretchX ? availableSize.Width : naturalSize.Width);
-            float height = Layout.Height ?? (stretchY ? availableSize.Height : naturalSize.Height);
-            return new UiSize(ClampSize(width, Layout.MinWidth, Layout.MaxWidth), ClampSize(height, Layout.MinHeight, Layout.MaxHeight));
+
+            bool constrainText = fixedWidth || Wrapping == UiTextWrapping.Wrap || Trimming == TextTrimming.Ellipsis;
+            float textLimit = constrainText ? Math.Max(0f, widthLimit - Padding.Horizontal) : float.PositiveInfinity;
+            var horizontal = BuildLayout(textLimit);
+            float width = ResolveWidth(horizontal.Width);
+            float innerWidth = Math.Max(0f, width - Padding.Horizontal);
+            if (innerWidth != textLimit) horizontal = BuildLayout(innerWidth);
+            return new(width, ResolveHeight(horizontal.Height));
         }
 
         protected override void DrawSelf(Graphics g)
@@ -279,13 +299,6 @@ namespace WindEngine.UI
             }
             if (ShadowColor.Alpha > 0) Draw(new(x + ShadowOffset.X, y + ShadowOffset.Y), ShadowColor);
             Draw(new(x, y), TextColor);
-        }
-
-        private UiSize MeasureText(float availableTextWidth)
-        {
-            if (Font == null || string.IsNullOrEmpty(Text)) return new(Padding.Horizontal, Padding.Vertical);
-            var layout = BuildLayout(availableTextWidth);
-            return new(layout.Width + Padding.Horizontal, layout.Height + Padding.Vertical);
         }
 
         private readonly record struct VerticalLayoutKey(TrueTypeFont Font, string Text, float Height,
@@ -351,21 +364,6 @@ namespace WindEngine.UI
             return layout;
         }
 
-        private float ResolveTextWidth(UiSize availableSize)
-        {
-            if (Layout.Width.HasValue)
-            {
-                return Math.Max(0f, Layout.Width.Value - Padding.Horizontal);
-            }
-
-            if (Wrapping == UiTextWrapping.Wrap || Trimming == TextTrimming.Ellipsis)
-            {
-                return Math.Max(0f, availableSize.Width - Padding.Horizontal);
-            }
-
-            return float.MaxValue;
-        }
-
         private float GetVerticalOffset(float availableHeight, float textBlockHeight)
         {
             return VerticalAlignment switch
@@ -374,22 +372,6 @@ namespace WindEngine.UI
                 UiVerticalAlignment.Bottom => availableHeight - textBlockHeight,
                 _ => 0f
             };
-        }
-
-        private static float ClampSize(float size, float? minimum, float? maximum)
-        {
-            float result = Math.Max(0f, size);
-            if (minimum.HasValue)
-            {
-                result = Math.Max(result, minimum.Value);
-            }
-
-            if (maximum.HasValue)
-            {
-                result = Math.Min(result, maximum.Value);
-            }
-
-            return Math.Max(0f, result);
         }
     }
 }

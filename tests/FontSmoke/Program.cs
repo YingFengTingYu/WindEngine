@@ -99,6 +99,7 @@ try
     TextLayoutTests.BoundedEllipsis();
     TextLayoutTests.NaturalDrawing();
     FontRenderingContractTests.WidgetDrawing();
+    FontRenderingContractTests.LabelLayoutConstraints();
     FontRenderingContractTests.AlignedUnwrappedDrawing();
     FontRenderingContractTests.MatrixTextColor();
     FontRenderingContractTests.ColoredTextLiterals();

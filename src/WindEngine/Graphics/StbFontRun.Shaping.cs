@@ -516,21 +516,12 @@ internal sealed partial class StbFontRun
             {
                 string source = line[(range.Start - offset)..(range.End - offset)];
                 int[] starts = UnicodeBreaks.Starts(source);
-                bool hasSoftHyphen = source.Contains('\u00ad');
-                if (hasSoftHyphen) starts = starts.Where(i => source[i] != '\u00ad').ToArray();
                 hasLigatureCells |= starts.Length > 1;
                 var ligature = ligatures[range];
-                float[] stops = starts.Length > 1 ? face.CaretStops(ligature.Id, starts.Length - 1, origins[ligature] + ligature.X * scale,
+                var carets = new ClusterCaretRanges(source, starts, source.Length);
+                float[] stops = carets.VisibleCount > 1 ? face.CaretStops(ligature.Id, carets.VisibleCount - 1, origins[ligature] + ligature.X * scale,
                     scale, pixels / StbFontData.Resolution, extent.Left, extent.Right) : null;
-                for (int j = 0; j < starts.Length; j++)
-                {
-                    int visual = rtl ? starts.Length - 1 - j : j;
-                    float unit = (extent.Right - extent.Left) / starts.Length;
-                    int end = hasSoftHyphen ? range.Start + starts[j] + UnicodeBreaks.GraphemeLength(source.AsSpan(starts[j]))
-                        : j + 1 < starts.Length ? range.Start + starts[j + 1] : range.End;
-                    cells.Add(new(range.Start + starts[j], end,
-                        stops?[visual] ?? extent.Left + unit * visual, stops?[visual + 1] ?? extent.Left + unit * (visual + 1), rtl));
-                }
+                carets.Append(cells, range.Start, extent.Left, extent.Right, rtl, stops);
             }
             if (hasLigatureCells && extents.Count > 1) MergeLigatureCells(cells, segmentCellStart);
             var shifts = advanceReduction == 0 ? null : AdjustAdvances(cells, segmentCellStart, advanceReduction, ref pen);
@@ -572,12 +563,63 @@ internal sealed partial class StbFontRun
             {
                 int at = offset + i;
                 while (n < logical.Length && logical[n].Start < at) n++;
+                if (n < logical.Length && logical[n].Start == at) continue;
                 var neighbor = n > 0 ? logical[n - 1] : logical.FirstOrDefault();
                 float x = (n > 0) != neighbor.RightToLeft ? neighbor.Right : neighbor.Left;
                 cells.Add(new(at, at + 1, x, x, neighbor.RightToLeft));
             }
         }
         return pen;
+    }
+
+    private readonly ref struct ClusterCaretRanges
+    {
+        private readonly ReadOnlySpan<int> starts;
+        private readonly int end;
+        private readonly bool[] hidden;
+        internal int VisibleCount { get; }
+
+        internal ClusterCaretRanges(ReadOnlySpan<char> text, ReadOnlySpan<int> starts, int end)
+        {
+            this.starts = starts;
+            this.end = end;
+            int visible = starts.Length;
+            if (starts.Length > 1)
+                for (int i = 0; i < starts.Length; i++)
+                {
+                    if (!IsIgnorableGrapheme(text[starts[i]..EndAt(i)])) continue;
+                    (hidden ??= new bool[starts.Length])[i] = true;
+                    visible--;
+                }
+            // Keep the full span when shaping explicitly painted an all-ignorable group.
+            if (visible == 0) hidden = null;
+            VisibleCount = visible == 0 ? starts.Length : visible;
+        }
+
+        private int EndAt(int i) => i + 1 < starts.Length ? starts[i + 1] : end;
+
+        internal void Append(List<TextCell> cells, int offset, float left, float right, bool rtl, float[] stops)
+        {
+            int count = VisibleCount;
+            float step = (right - left) / count;
+            int before = 0;
+            for (int i = 0; i < starts.Length; i++)
+            {
+                int after = hidden?[i] == true ? before : before + 1;
+                int first = rtl ? count - after : before, last = rtl ? count - before : after;
+                cells.Add(new(offset + starts[i], offset + EndAt(i), Position(first), Position(last), rtl));
+                before = after;
+            }
+
+            float Position(int index) => stops?[index] ?? (index == count ? right : left + index * step);
+        }
+    }
+
+    private static bool IsIgnorableGrapheme(ReadOnlySpan<char> text)
+    {
+        foreach (var rune in text.EnumerateRunes())
+            if (!UnicodeTextData.DefaultIgnorable(rune.Value)) return false;
+        return true;
     }
 
     private static FontTable GlyphClasses(OpenTypeTables tables)
@@ -674,7 +716,7 @@ internal sealed partial class StbFontRun
 
     private static Dictionary<int, float> AdjustAdvances(List<TextCell> cells, int start, float reduction, ref float pen)
     {
-        var visual = cells.Skip(start).OrderBy(c => c.Left).ToArray();
+        var visual = cells.Skip(start).OrderBy(c => c.Left).ThenBy(c => c.Right).ToArray();
         cells.RemoveRange(start, cells.Count - start);
         var shifts = new Dictionary<int, float>(visual.Length);
         float shift = 0;

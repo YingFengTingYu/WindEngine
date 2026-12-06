@@ -101,6 +101,7 @@ try
     TextLayoutTests.OverlappingCellsHitNearestEdge();
     TextLayoutTests.ContextualFitting();
     TextLayoutTests.JustificationPreservesShapedRuns();
+    TextLayoutTests.InvisibleStopsInsideLigatures();
     TextLayoutTests.ContextualEllipsis();
     TextLayoutTests.LigatureFitting();
     TextLayoutTests.BoundedEllipsis();

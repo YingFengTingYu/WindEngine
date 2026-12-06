@@ -115,6 +115,7 @@ Run("Overlapping glyphs preserve visual caret order around invisible controls", 
 Run("Overlapping glyphs hit the nearest visual caret edge", TextLayoutTests.OverlappingCellsHitNearestEdge);
 Run("Font contexts recover fitting prefixes across wrapping and trimming", TextLayoutTests.ContextualFitting);
 Run("Justification preserves contextual shaping across line-break opportunities", TextLayoutTests.JustificationPreservesShapedRuns);
+Run("Invisible graphemes inside ligatures share a caret coordinate", TextLayoutTests.InvisibleStopsInsideLigatures);
 Run("Line fitting crosses several overflowing prefixes of an imported ligature", TextLayoutTests.LigatureFitting);
 Run("Horizontal ellipsis probes visible text and skips distant fallback glyphs", TextLayoutTests.BoundedEllipsis);
 Run("Contextual ellipsis shares glyphs, measurement and source editing geometry", TextLayoutTests.ContextualEllipsis);

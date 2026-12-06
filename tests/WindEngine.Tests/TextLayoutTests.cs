@@ -93,6 +93,45 @@ internal static class TextLayoutTests
         }
     }
 
+    public static void InvisibleStopsInsideLigatures()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var fixture = FontFixture.Open("UprightCaretFixture.ttf");
+        using var bytes = new MemoryStream();
+        fixture.CopyTo(bytes);
+        var face = data.LoadFace(bytes.ToArray());
+        using var font = new TrueTypeFont(40, 0, new FontStyleDefinition { Font = "Invisible ligature carets" }, data, _ => face);
+        foreach (var (text, visible) in new[] { ("a\u200bb", "ab"), ("一\u200b二三", "一二三") })
+            foreach (int tracking in new[] { 0, 2 })
+            {
+                font.CharacterOffsetMagic = tracking;
+                var horizontal = font.LayoutText(text);
+                var plain = font.LayoutText(visible);
+                Check(horizontal.Lines.Single().HitMap, plain.Lines.Single().HitMap, horizontal.Width, plain.Width);
+                if (visible == "ab")
+                {
+                    var vertical = font.LayoutVerticalText(text);
+                    var plainVertical = font.LayoutVerticalText(visible);
+                    Check(vertical.Layers[0].Lines.Single().Map, plainVertical.Layers[0].Lines.Single().Map, vertical.Height, plainVertical.Height);
+                }
+            }
+
+        static void Check(TextHitMap map, TextHitMap plain, float advance, float plainAdvance)
+        {
+            float edge = plain.CaretX(1);
+            if (MathF.Abs(advance - plainAdvance) > .001f || MathF.Abs(map.CaretX(1) - edge) > .001f ||
+                MathF.Abs(map.CaretX(2) - edge) > .001f || map.Selection(1, 2).Any(selection => selection.Right > selection.Left))
+                throw new Exception($"The invisible grapheme inside a ligature should have a zero-width selection at {edge}. " +
+                    $"Got {map.CaretX(1)} to {map.CaretX(2)} with advance {advance}, expected {plainAdvance}.");
+            var before = map.MoveCaret(new(0), 1);
+            var after = map.MoveCaret(before, 1);
+            if (before.Offset != 1 || after.Offset != 2 || map.MoveCaret(after, -1) != before)
+                throw new Exception("Both source edges of an invisible grapheme inside a ligature must remain editable.");
+        }
+    }
+
     public static void SharedLayout()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

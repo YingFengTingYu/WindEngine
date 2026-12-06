@@ -17,6 +17,7 @@ Run("Shared line ranges, truncation, justification and block measurement", TextL
 Run("Retained font drawing preserves ink and caret geometry", TextLayoutTests.RetainedDrawing);
 Run("Horizontal ellipsis probes visible text and skips distant fallback glyphs", TextLayoutTests.BoundedEllipsis);
 Run("Natural font metrics, painting, bounds and atlas preparation share positioned runs", TextLayoutTests.NaturalDrawing);
+Run("Widget text helpers paint the same pixels as the retained paragraph", FontRenderingContractTests.WidgetDrawing);
 Run("Searchable virtual combo preserves original indices and IME selection", UiEditingTests.SearchCombo);
 Run("Numeric draft validation, localized steps and bounds", UiEditingTests.NumericInput);
 Run("Exclusive radio options and directional navigation", UiEditingTests.RadioGroup);

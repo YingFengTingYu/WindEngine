@@ -732,13 +732,17 @@ namespace WindEngine.UI
             return true;
         }
 
+        private TextRunCache paragraphRun;
+        private PreparedTextRun PrepareParagraph(Font font, string text) => (paragraphRun ??= new()).Get(font, text);
+
         protected void DrawText(Graphics g, Font font, string text, Color color, UiPoint localBaseline, float horizontalScale = 1f)
             => DrawText(g, font, text, color, localBaseline, horizontalScale, 1f);
 
         protected void DrawText(Graphics g, Font font, string text, Color color, UiPoint localBaseline, float horizontalScale, float verticalScale, bool? rightToLeft = null)
         {
             if (font != null && !string.IsNullOrEmpty(text))
-                DrawText(g, font.PrepareRun(text, rightToLeft, 0), color, localBaseline, horizontalScale, verticalScale);
+                DrawText(g, rightToLeft.HasValue ? font.PrepareRun(text, rightToLeft, 0) : PrepareParagraph(font, text),
+                    color, localBaseline, horizontalScale, verticalScale);
         }
 
         private protected void DrawText(Graphics g, PreparedTextRun run, Color color, UiPoint localBaseline, float horizontalScale = 1, float verticalScale = 1)
@@ -758,7 +762,7 @@ namespace WindEngine.UI
                 return;
             }
 
-            var run = font.PrepareRun(text, null, 0);
+            var run = PrepareParagraph(font, text);
             float textX = localCenterBaseline.X - run.Width * horizontalScale * 0.5f;
             DrawText(g, run, color, new UiPoint(textX, localCenterBaseline.Y), horizontalScale);
         }

@@ -15,6 +15,7 @@ try
     TextLayoutTests.RetainedDrawing();
     TextLayoutTests.BoundedEllipsis();
     TextLayoutTests.NaturalDrawing();
+    FontRenderingContractTests.WidgetDrawing();
     FontShapingTests.Shape();
     FontShapingTests.Family();
     FontShapingTests.Variations();

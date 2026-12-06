@@ -116,6 +116,7 @@ Run("Numeric draft validation, localized steps and bounds", UiEditingTests.Numer
 Run("Exclusive radio options and directional navigation", UiEditingTests.RadioGroup);
 Run("Multiline editing, soft wraps, native composition and undo", UiEditingTests.Multiline);
 Run("IME caret and masked preedit share the shaped grapheme edges", UiEditingTests.CompositionGraphemes);
+Run("Caret navigation preserves the active native preedit and replacement range", UiEditingTests.NavigateDuringComposition);
 Run("Clicking the committed caret cancels preedit and restores native geometry", UiEditingTests.CancelCompositionAtCaret);
 Run("Concave polygon scan conversion", PolygonAllocation);
 Run("Four physical gamepad seats and frame allocations", HostFeatureTests.Gamepads);

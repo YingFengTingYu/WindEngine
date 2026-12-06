@@ -541,6 +541,47 @@ internal static class UiEditingTests
         finally { g.PrepareForReuse(); }
     }
 
+    internal static void NavigateDuringComposition()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        foreach (bool multiline in new[] { false, true })
+        {
+            var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Multiline = multiline,
+                Text = "ABCDXY", Padding = UiThickness.Zero };
+            field.Arrange(new(0, 0, 180, 64));
+            var root = new UiRoot(field);
+            root.InputRouter.SetFocus(field);
+            try
+            {
+                foreach (char mask in new[] { '\0', '*' })
+                {
+                    field.PasswordChar = mask;
+                    foreach (var key in new[] { KeyCode.Left, KeyCode.Right, KeyCode.Home, KeyCode.End })
+                    {
+                        field.Text = "ABCDXY";
+                        field.SetSelection(1, 4);
+                        field.ApplyTextComposition(new("甲", 1, 0));
+                        var preview = keyboard.State.CaretRectangle;
+                        root.KeyDown(key);
+                        root.KeyUp(key);
+                        Check(field.IsComposing && field.SelectionStart == 1 && field.CursorIndex == 4 &&
+                            keyboard.State.CaretRectangle == preview,
+                            $"{key} must leave the native preedit and its replacement range intact (multiline={multiline}, masked={mask != '\0'}).");
+                        field.CommitTextInput("甲");
+                        Check(field.Text == "A甲XY" && field.CursorIndex == 2,
+                            "The IME result still replaces the original committed range.");
+                    }
+                }
+            }
+            finally { root.InputRouter.SetFocus(null); }
+        }
+    }
+
     internal static void CancelCompositionAtCaret()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

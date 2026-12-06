@@ -485,7 +485,9 @@ namespace WindEngine.UI
 
         protected internal override bool OnKeyDown(UiInputRouter inputRouter, KeyCode key)
         {
-            if (IsComposing && key is KeyCode.Return or KeyCode.Up or KeyCode.Down)
+            // The IME owns navigation until it commits or cancels the preedit.
+            if (IsComposing && key is KeyCode.Return or KeyCode.Up or KeyCode.Down or
+                KeyCode.Left or KeyCode.Right or KeyCode.Home or KeyCode.End)
             {
                 if (key == KeyCode.Return) enterKeyHeld = true;
                 return true;

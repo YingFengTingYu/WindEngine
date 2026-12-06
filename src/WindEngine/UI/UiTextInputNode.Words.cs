@@ -17,19 +17,15 @@ public partial class UiTextInputNode
         return offsets;
     }
 
-    private void SelectWordAt(TextCaret hit)
+    private (TextCaret Start, TextCaret End) WordAt(TextCaret hit)
     {
-        if (Text.Length == 0)
-        {
-            SetCursorIndex(0);
-            return;
-        }
+        if (Text.Length == 0) return default;
 
         var boundaries = GetWordBoundaries();
         int index = Array.BinarySearch(boundaries, hit.Offset);
         int end = index < 0 ? ~index : hit.Affinity == TextAffinity.Upstream ? index : index + 1;
         end = Math.Clamp(end, 1, boundaries.Length - 1);
-        SetSelection(new TextCaret(boundaries[end - 1]), new TextCaret(boundaries[end], TextAffinity.Upstream));
+        return (new TextCaret(boundaries[end - 1]), new TextCaret(boundaries[end], TextAffinity.Upstream));
     }
 
     private int FindWordStart(int direction)

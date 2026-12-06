@@ -121,6 +121,7 @@ try
     UiEditingTests.Multiline();
     UiEditingTests.UnicodeWordSelection();
     UiEditingTests.DoubleClickOverlappingWords();
+    UiEditingTests.DragFromDoubleClickSelectsWholeWords();
     UiEditingTests.WordEditingShortcuts();
     UiEditingTests.RejectedReplacementPreservesSelection();
     UiEditingTests.CharacterMessagesCommitWholeScalars();

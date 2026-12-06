@@ -250,6 +250,76 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void DragFromDoubleClickSelectsWholeWords()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        var field = new UiTextInputNode { Font = font, Padding = UiThickness.Zero };
+        var root = new UiRoot(field);
+        root.UpdateViewport(400, 96);
+        root.InputRouter.SetFocus(field);
+
+        foreach (bool multiline in new[] { false, true })
+        {
+            field.Multiline = multiline;
+            string text = multiline ? "alpha beta\nאבג delta" : "alpha beta אבג delta";
+            field.Text = text;
+            field.Arrange(new(0, 0, 400, 96));
+            var layout = TextLineBreaker.Layout(font, text, 400, multiline, int.MaxValue, TextAlignment.Left, TextTrimming.None,
+                font.LayoutHeight, editable: multiline);
+            var originalStart = new TextCaret(6);
+            var originalEnd = new TextCaret(10, TextAffinity.Upstream);
+            var targetEnd = new TextCaret(14, TextAffinity.Upstream);
+
+            Send(Point(7), UiPointerPhase.Down, 2);
+            Check(field.SelectionAnchor == originalStart && field.Caret == originalEnd, "A double-click starts with the whole original word.");
+            Send(Point(2), UiPointerPhase.Move);
+            Check(field.SelectionAnchor == originalEnd && field.Caret == new TextCaret(0),
+                $"Dragging back keeps the entire initial word selected and stops at the earlier word's beginning (multiline={multiline}).");
+            Send(Point(12), UiPointerPhase.Move);
+            Check(field.SelectionAnchor == originalStart && field.Caret == targetEnd,
+                $"Dragging forward selects the complete RTL word without losing the first word (multiline={multiline}).");
+            Send(Point(7), UiPointerPhase.Move);
+            Check(field.SelectionAnchor == originalStart && field.Caret == originalEnd, "Returning to the starting word restores its full selection.");
+            Send(Point(12), UiPointerPhase.Up);
+            Send(Point(2), UiPointerPhase.Down, 1);
+            Send(Point(12), UiPointerPhase.Move);
+            var characterSelection = field.Caret;
+            Send(Point(12), UiPointerPhase.Up);
+            Check(characterSelection.Offset > 11 && characterSelection.Offset < 14, "A new single-click drag selects by grapheme again.");
+
+            UiPoint Point(int offset)
+            {
+                var line = layout.Lines.Single(row => offset >= row.Start && offset < row.Start + row.Length);
+                var cell = line.HitMap.Cells.Single(cell => line.Start + cell.Start == offset);
+                return new((cell.Left + cell.Right) / 2, line.Top + 6);
+            }
+        }
+        const string repeated = "alpha beta";
+        field.Text = string.Join('\n', Enumerable.Repeat(repeated, 4));
+        int height = (int)MathF.Floor(2 * font.LayoutHeight);
+        root.UpdateViewport(400, height);
+        var letter = font.GetTextHitMap(repeated).Cells.Single(cell => cell.Start == 7);
+        float wordX = (letter.Left + letter.Right) / 2;
+        var outside = new UiPoint(wordX, height + 4);
+        Send(new(wordX, 6), UiPointerPhase.Down, 2);
+        Send(outside, UiPointerPhase.Move);
+        Check(field.Caret == new TextCaret(21, TextAffinity.Upstream), "The visible row is selected by the whole target word.");
+        field.UpdateTime(10);
+        Check(field.SelectionAnchor == new TextCaret(6) && field.Caret == new TextCaret(32, TextAffinity.Upstream),
+            "Holding outside the viewport reveals the next row and preserves whole-word selection.");
+        Send(outside, UiPointerPhase.Up);
+        root.InputRouter.SetFocus(null);
+
+        void Send(UiPoint p, UiPointerPhase phase, int count = 1)
+        {
+            root.InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Mouse, 0, p, p,
+                phase == UiPointerPhase.Move ? UiPointerButton.None : UiPointerButton.Primary, phase, 0, phase != UiPointerPhase.Up) { ClickCount = count });
+        }
+    }
+
     internal static void WordEditingShortcuts()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

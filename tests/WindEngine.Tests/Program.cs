@@ -138,6 +138,7 @@ Run("Exclusive radio options and directional navigation", UiEditingTests.RadioGr
 Run("Multiline editing, soft wraps, native composition and undo", UiEditingTests.Multiline);
 Run("Double-click uses Unicode words and whole graphemes", UiEditingTests.UnicodeWordSelection);
 Run("Double-click uses the visible word at overlapping glyph cells", UiEditingTests.DoubleClickOverlappingWords);
+Run("Dragging a double-click selection preserves whole words across directions and rows", UiEditingTests.DragFromDoubleClickSelectsWholeWords);
 Run("Word shortcuts use shared boundaries and undo one complete edit", UiEditingTests.WordEditingShortcuts);
 Run("Rejected native replacements preserve selected text, visual caret and undo", UiEditingTests.RejectedReplacementPreservesSelection);
 Run("Character messages commit a supplementary scalar as one edit", UiEditingTests.CharacterMessagesCommitWholeScalars);

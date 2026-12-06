@@ -452,7 +452,7 @@ namespace WindEngine.UI
                     }
                     else if (e.ClickCount == 2)
                     {
-                        SelectWordAt(pointerCaret);
+                        BeginWordSelection(pointerCaret);
                     }
                     else
                     {
@@ -470,9 +470,9 @@ namespace WindEngine.UI
                 case UiPointerPhase.Move when draggingPointer == pointer:
                     dragPosition = e.Position;
                     UiPoint movePoint = ClampDragHit(AbsoluteToLocal(e.Position));
-                    var dragCaret = GetPointerCaret(movePoint);
+                    var dragCaret = GetPointerCaret(movePoint, preferContainingCell: IsWordDrag);
                     bool cancelledPreedit = ClearComposition(true);
-                    SetSelection(anchor, dragCaret);
+                    ExtendPointerSelection(dragCaret);
                     if (cancelledPreedit) SyncNativeTextInputState();
                     return true;
                 case UiPointerPhase.Up or UiPointerPhase.Cancel when draggingPointer == pointer:

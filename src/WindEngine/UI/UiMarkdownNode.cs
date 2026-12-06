@@ -175,27 +175,32 @@ public sealed partial class UiMarkdownNode : UiNode
             int paintLayers = 1;
             foreach (var run in flow.Runs)
                 paintLayers = Math.Max(paintLayers, run.Prepared?.PaintLayerCount ?? 1);
-            if (paintLayers > 1)
+            bool backgroundPass = paintLayers > 1 || SelectionLength > 0;
+            if (backgroundPass)
                 foreach (var run in flow.Runs)
                 {
-                    if ((run.Face & UiMarkdownDocument.Face.Code) == 0 && (run.Image != null || SelectionLength == 0)) continue;
+                    if ((run.Face & UiMarkdownDocument.Face.Code) == 0) continue;
                     SetRunClip(run);
-                    DrawRunBackground(run, LocalToAbsolute(run.Bounds));
+                    UiImageDrawing.FillRectMatrix(clipped, LocalToAbsolute(run.Bounds), style.CodeBackground);
                 }
+            clipped.ClippingRectangle = viewportClip;
+            DrawTextSelection(clipped);
 
             // A run with fewer layers joins the foreground pass alongside the other runs.
             for (int depth = paintLayers - 1; depth >= 0; depth--)
-            foreach (var run in flow.Runs)
+            for (int i = 0; i < flow.Runs.Count; i++)
             {
+                var run = flow.Runs[i];
                 int layer = (run.Prepared?.PaintLayerCount ?? 1) - 1 - depth;
                 if (layer < 0) continue;
                 SetRunClip(run);
                 var rect = LocalToAbsolute(run.Bounds);
-                if (paintLayers == 1) DrawRunBackground(run, rect);
+                if (!backgroundPass && (run.Face & UiMarkdownDocument.Face.Code) != 0)
+                    UiImageDrawing.FillRectMatrix(clipped, rect, style.CodeBackground);
                 if (run.Image != null)
                 {
                     UiImageDrawing.DrawImage(clipped, run.Image, null, rect, Color.White);
-                    DrawSelection(clipped, run);
+                    DrawImageSelection(clipped, i, run);
                 }
                 else
                 {
@@ -226,12 +231,6 @@ public sealed partial class UiMarkdownNode : UiNode
                 if (run.CellClip is { } cell) clipped.ClipRect(LocalToAbsolute(cell).ToFRect());
             }
 
-            void DrawRunBackground(UiMarkdownLayout.Run run, UiRect rect)
-            {
-                if ((run.Face & UiMarkdownDocument.Face.Code) != 0)
-                    UiImageDrawing.FillRectMatrix(clipped, rect, style.CodeBackground);
-                if (run.Image == null) DrawSelection(clipped, run);
-            }
         }
         finally { clipped.PrepareForReuse(); }
     }

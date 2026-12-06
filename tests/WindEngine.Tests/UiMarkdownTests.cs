@@ -331,6 +331,58 @@ internal static class UiMarkdownTests
         Check(view.SelectionStart == image.Start, "The visual right of an RTL object is before its alternative text.");
     }
 
+    internal static void PaintSelectionCoverageOnce()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
+        using var data = new StbFontData(app.Render);
+        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Markdown selection", Spacing = -8 }, data, _ => face);
+        using var icon = (MemoryImage)driver.CreateImage(12, 12);
+        var iconGraphics = icon.GetGraphics(app.Render);
+        iconGraphics.Clear(Color.Transparent);
+        iconGraphics.SetColor(new(0, 0, 255));
+        iconGraphics.FillRect(6, 0, 6, 12);
+        iconGraphics.PrepareForReuse();
+        using var image = (MemoryImage)driver.CreateImage(100, 65);
+        var graphics = image.GetGraphics(app.Render);
+        var view = new UiMarkdownNode { RootServices = app.UI.Services, ResolveImage = _ => icon,
+            Style = new() { Font = font, TextColor = Color.Transparent, SelectionColor = new(255, 0, 0, 128) } };
+        var root = new UiRoot(view);
+        try
+        {
+            view.Markdown = "甲\u202ei\u202c";
+            var layout = new UiMarkdownLayout(new(view.Markdown), view.Style, image.Width, view.ResolveImage);
+            Check(layout.Runs[1].Bounds.Left < layout.Runs[0].Bounds.Right && layout.GetLineHitMap(0).Selection(0, view.PlainText.Length).Count() == 1,
+                "Expected one selection interval across overlapping runs on the retained line.");
+            Paint();
+            Check(Red(5, 5) == 128 && Red(16, 5) == 128 && Red(22, 5) == 0,
+                "The highlighted area must match the retained selection and blend once even where glyph cells overlap.");
+
+            view.Markdown = "甲![图](icon)";
+            var withImage = new UiMarkdownLayout(new(view.Markdown), view.Style, image.Width, view.ResolveImage);
+            var picture = withImage.Runs.Single(run => run.Image != null).Bounds;
+            Check(picture.Left + 2 < withImage.Runs[0].Bounds.Right, "Expected a transparent part of the image to overlap the selected text.");
+            Paint();
+            int y = (int)picture.Top + 3, transparentX = (int)picture.Left + 2, blueX = (int)picture.Left + 9;
+            Check(Red(transparentX, y) == 128 && Red(blueX, y) == 128 && (image.Bits[y * image.Width + blueX] & 255) == 127,
+                "Inline images tint after painting, with the same selection opacity across transparent overlap.");
+        }
+        finally { graphics.PrepareForReuse(); }
+
+        void Paint()
+        {
+            root.UpdateViewport(image.Width, image.Height);
+            view.SelectText(0, view.PlainText.Length);
+            graphics.Clear(Color.Black);
+            view.DrawTree(graphics);
+        }
+
+        int Red(int x, int y) => image.Bits[y * image.Width + x] >> 16 & 255;
+    }
+
     internal static void HitWrappedRows()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

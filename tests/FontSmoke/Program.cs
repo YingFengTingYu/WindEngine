@@ -154,6 +154,7 @@ try
     UiMarkdownTests.FractionalClipsMatchLinkHits();
     UiMarkdownTests.ScrollToLastLinkInNarrowViewport();
     UiMarkdownTests.VisualSelection();
+    UiMarkdownTests.PaintSelectionCoverageOnce();
     UiMarkdownTests.HitWrappedRows();
     UiMarkdownTests.ReverseAcrossParagraphs();
     FontShapingTests.Shape();

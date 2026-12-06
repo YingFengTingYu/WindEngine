@@ -190,6 +190,7 @@ Run("Stretch preserves Markdown rendering and hit testing without explicit ancho
 Run("Fractional Markdown and scroll view clips paint where links are hittable", UiMarkdownTests.FractionalClipsMatchLinkHits);
 Run("A narrowed scroll viewport measures the last Markdown row and link", UiMarkdownTests.ScrollToLastLinkInNarrowViewport);
 Run("Markdown pointer and keyboard selection follow the retained visual line", UiMarkdownTests.VisualSelection);
+Run("Markdown blends selection once across overlapping text and inline images", UiMarkdownTests.PaintSelectionCoverageOnce);
 Run("Markdown clicks and drags prefer the displayed row before its horizontal edge", UiMarkdownTests.HitWrappedRows);
 Run("Markdown visual selection reverses across paragraphs of different directions", UiMarkdownTests.ReverseAcrossParagraphs);
 Run("Read-only progress range, orientation and native fill", UiBasicControlTests.ProgressBar);

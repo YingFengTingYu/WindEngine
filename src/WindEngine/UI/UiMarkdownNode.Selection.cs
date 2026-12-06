@@ -171,18 +171,131 @@ public sealed partial class UiMarkdownNode
         return true;
     }
 
-    private void DrawSelection(Graphics g, UiMarkdownLayout.Run run)
+    private readonly record struct SelectionArea(FRect Bounds, bool Exclude = false);
+
+    private bool SelectedRange(UiMarkdownLayout.Run run, out int from, out int to)
     {
-        int a = Math.Max(SelectionStart, run.Start) - run.Start;
-        int b = Math.Min(SelectionStart + SelectionLength, run.Start + run.Length) - run.Start;
-        if (b <= a) return;
-        if (run.Image != null)
+        from = Math.Max(SelectionStart, run.Start) - run.Start;
+        to = Math.Min(SelectionStart + SelectionLength, run.Start + run.Length) - run.Start;
+        return to > from;
+    }
+
+    private void DrawTextSelection(Graphics g)
+    {
+        if (SelectionLength == 0 || Style.SelectionColor.Alpha == 0) return;
+        var clip = SelectionClip(g);
+        var areas = new List<SelectionArea>();
+        foreach (var run in flow.Runs)
         {
-            UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(run.Bounds), Style.SelectionColor);
+            if (!SelectedRange(run, out int from, out int to)) continue;
+            if (run.Image != null)
+            {
+                // Inline images receive their selection after the image itself is drawn.
+                var imageArea = SelectionBounds(run, run.Bounds, clip);
+                if (!imageArea.IsEmpty()) areas.Add(new(imageArea, Exclude: true));
+                continue;
+            }
+            foreach (var span in run.HitMap.Selection(from, to))
+            {
+                var bounds = new UiRect(run.Bounds.Left + span.Left * run.Scale, run.Bounds.Top,
+                    (span.Right - span.Left) * run.Scale, run.Bounds.Height);
+                var area = SelectionBounds(run, bounds, clip);
+                if (!area.IsEmpty()) areas.Add(new(area));
+            }
+        }
+        DrawSelectionCoverage(g, areas);
+    }
+
+    private void DrawImageSelection(Graphics g, int index, UiMarkdownLayout.Run run)
+    {
+        if (SelectionLength == 0 || Style.SelectionColor.Alpha == 0 || !SelectedRange(run, out _, out _)) return;
+        var bounds = SelectionBounds(run, run.Bounds, SelectionClip(g));
+        if (bounds.IsEmpty()) return;
+        List<SelectionArea> areas = null;
+        for (int i = index + 1; i <= run.LastOnLine; i++)
+        {
+            var later = flow.Runs[i];
+            if (later.Image == null || !SelectedRange(later, out _, out _)) continue;
+            var overlap = SelectionBounds(later, later.Bounds, bounds);
+            if (!overlap.IsEmpty()) (areas ??= [new(bounds)]).Add(new(overlap, Exclude: true));
+        }
+        if (areas == null) FillSelectionArea(g, bounds.X, bounds.Y, bounds.Width, bounds.Height);
+        else DrawSelectionCoverage(g, areas);
+    }
+
+    private static FRect SelectionClip(Graphics g)
+    {
+        var clip = g.ClippingRectangle;
+        clip.Offset(-g.TransX, -g.TransY);
+        return clip;
+    }
+
+    private FRect SelectionBounds(UiMarkdownLayout.Run run, UiRect bounds, FRect clip)
+    {
+        if (run.CellClip is { } cell) clip = clip.Intersection(LocalToAbsolute(cell).ToFRect());
+        return LocalToAbsolute(bounds).ToFRect().Intersection(clip);
+    }
+
+    private void DrawSelectionCoverage(Graphics g, List<SelectionArea> areas)
+    {
+        if (areas.Count == 0) return;
+        if (areas.Count == 1)
+        {
+            var area = areas[0];
+            if (!area.Exclude) FillSelectionArea(g, area.Bounds.X, area.Bounds.Y, area.Bounds.Width, area.Bounds.Height);
             return;
         }
-        foreach (var span in run.HitMap.Selection(a, b))
-            UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(run.Bounds.Left + span.Left * run.Scale, run.Bounds.Top,
-                (span.Right - span.Left) * run.Scale, run.Bounds.Height)), Style.SelectionColor);
+
+        // Sweep the clipped areas so each pixel receives the selection tint at most once.
+        var verticalEdges = new List<(double Y, int Area, bool Entering)>(2 * areas.Count);
+        for (int i = 0; i < areas.Count; i++)
+        {
+            var bounds = areas[i].Bounds;
+            verticalEdges.Add((bounds.Y, i, true));
+            verticalEdges.Add((bounds.Y + bounds.Height, i, false));
+        }
+        verticalEdges.Sort(static (a, b) => a.Y.CompareTo(b.Y));
+        var active = new HashSet<int>();
+        var horizontalEdges = new List<(double X, int Draw, int Exclude)>();
+        for (int i = 0; i < verticalEdges.Count;)
+        {
+            double top = verticalEdges[i].Y;
+            do
+            {
+                var edge = verticalEdges[i++];
+                if (edge.Entering) active.Add(edge.Area);
+                else active.Remove(edge.Area);
+            } while (i < verticalEdges.Count && verticalEdges[i].Y == top);
+            if (i == verticalEdges.Count || active.Count == 0) continue;
+            double bottom = verticalEdges[i].Y;
+            horizontalEdges.Clear();
+            foreach (int index in active)
+            {
+                var area = areas[index];
+                int draw = area.Exclude ? 0 : 1, exclude = area.Exclude ? 1 : 0;
+                horizontalEdges.Add((area.Bounds.X, draw, exclude));
+                horizontalEdges.Add((area.Bounds.X + area.Bounds.Width, -draw, -exclude));
+            }
+            horizontalEdges.Sort(static (a, b) => a.X.CompareTo(b.X));
+            double start = 0;
+            int selected = 0, excluded = 0;
+            for (int j = 0; j < horizontalEdges.Count;)
+            {
+                double x = horizontalEdges[j].X;
+                bool wasCovered = selected > 0 && excluded == 0;
+                do
+                {
+                    var edge = horizontalEdges[j++];
+                    selected += edge.Draw;
+                    excluded += edge.Exclude;
+                } while (j < horizontalEdges.Count && horizontalEdges[j].X == x);
+                bool covered = selected > 0 && excluded == 0;
+                if (covered && !wasCovered) start = x;
+                else if (wasCovered && !covered) FillSelectionArea(g, start, top, x - start, bottom - top);
+            }
+        }
     }
+
+    private void FillSelectionArea(Graphics g, double x, double y, double width, double height) =>
+        UiImageDrawing.FillRectMatrix(g, new((float)x, (float)y, (float)width, (float)height), Style.SelectionColor);
 }

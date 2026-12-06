@@ -11,9 +11,16 @@ internal sealed class BidiText
     }
     private readonly string text;
     private readonly int[] levels, bases;
-    internal BidiText(string text, bool? runDirection = null, int paragraphDirection = -1)
+    private readonly bool emptyRtl;
+    internal BidiText(string text, bool? runDirection = null, TextParagraphDirection paragraphDirection = TextParagraphDirection.Auto)
     {
         this.text = text;
+        int baseLevel = paragraphDirection switch
+        {
+            TextParagraphDirection.Auto => -1, TextParagraphDirection.LeftToRight => 0, TextParagraphDirection.RightToLeft => 1,
+            _ => throw new ArgumentOutOfRangeException(nameof(paragraphDirection))
+        };
+        emptyRtl = runDirection ?? baseLevel == 1;
         if (runDirection.HasValue)
         {
             if (runDirection.Value)
@@ -23,7 +30,7 @@ internal sealed class BidiText
             }
             return;
         }
-        if (paragraphDirection != 1 && !text.EnumerateRunes().Any(r => UnicodeTextData.Direction(r.Value) is
+        if (baseLevel != 1 && !text.EnumerateRunes().Any(r => UnicodeTextData.Direction(r.Value) is
             BidiClass.R or BidiClass.AL or BidiClass.AN or BidiClass.RLE or BidiClass.RLO or BidiClass.LRE or
             BidiClass.LRO or BidiClass.RLI or BidiClass.LRI or BidiClass.FSI)) return;
         levels = new int[text.Length];
@@ -33,7 +40,7 @@ internal sealed class BidiText
             int end = start;
             while (end < text.Length && !TextLineBreaker.IsHardBreak(text[end])) end++;
             var runes = text[start..end].EnumerateRunes().ToArray();
-            var paragraph = BidiParagraph.Resolve(Array.ConvertAll(runes, r => r.Value), paragraphDirection);
+            var paragraph = BidiParagraph.Resolve(Array.ConvertAll(runes, r => r.Value), baseLevel);
             int offset = start, inherited = paragraph.BaseLevel;
             for (int i = 0; i < runes.Length; i++)
             {
@@ -43,11 +50,12 @@ internal sealed class BidiText
                 Array.Fill(bases, paragraph.BaseLevel, offset, units);
                 offset += units;
             }
+            if (end < text.Length) bases[end] = paragraph.BaseLevel;
             start = end + 1;
         }
     }
 
-    internal bool IsRightToLeft(int offset) => bases != null && (uint)offset < bases.Length && bases[offset] == 1;
+    internal bool IsRightToLeft(int offset) => bases != null && (uint)offset < bases.Length ? bases[offset] == 1 : emptyRtl;
     internal bool HasResolvedLevels => levels != null;
 
     internal float Measure(Font font, int start, int end, int hyphenAt = -1)

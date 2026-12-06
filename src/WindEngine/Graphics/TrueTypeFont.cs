@@ -19,7 +19,7 @@ namespace WindEngine
         private readonly int layoutLayer;
         private readonly bool legacy;
         private readonly int legacyStroke;
-        private readonly Dictionary<(string, int, float, float, int, int, int, int), CachedStringInfo> wrapped = new();
+        private readonly Dictionary<(string, int, float, float, int, int, int, int, TextParagraphDirection), CachedStringInfo> wrapped = new();
         private bool disposed;
         public float ScaleX = 1f;
         public float ScaleY = 1f;
@@ -793,7 +793,7 @@ namespace WindEngine
             EnsureActive();
             if (!StringWidthCachingEnabled) return new(LayoutText(text, rectangle.Width));
             text ??= string.Empty;
-            var key = (text, rectangle.Width, ScaleX, ScaleY, LineSpacingOffset, CharacterOffsetMagic, Ascent, Height);
+            var key = (text, rectangle.Width, ScaleX, ScaleY, LineSpacingOffset, CharacterOffsetMagic, Ascent, Height, ParagraphDirection);
             if (this.wrapped.TryGetValue(key, out CachedStringInfo cached))
             {
                 return cached;

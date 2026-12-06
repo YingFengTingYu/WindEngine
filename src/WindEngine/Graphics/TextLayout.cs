@@ -2,6 +2,8 @@ namespace WindEngine;
 
 public enum TextAlignment { Left, Center, Right, Justify }
 public enum TextTrimming { None, Ellipsis }
+/// <summary>Base direction of a horizontal paragraph. Auto uses its first strong character.</summary>
+public enum TextParagraphDirection { Auto, LeftToRight, RightToLeft }
 
 public readonly record struct TextFragment(string Text, float X)
 {
@@ -246,13 +248,13 @@ internal static class TextLineBreaker
 
     internal static TextLayout Layout(Font font, string text, float width, bool wrap, int maxLines,
         TextAlignment alignment, TextTrimming trimming, float lineSpacing, bool editable = false, DictionaryLineBreaks dictionaryBreaks = null,
-        int firstIndent = 0, int visibleLimit = int.MaxValue)
+        int firstIndent = 0, int visibleLimit = int.MaxValue, TextParagraphDirection? direction = null)
     {
         text ??= string.Empty;
         if (maxLines <= 0 || (text.Length == 0 && !editable)) return TextLayout.Empty;
         width = Math.Max(0, width);
         dictionaryBreaks = font.DictionaryBreaks ?? dictionaryBreaks ?? DictionaryLineBreaks.Standalone;
-        var paragraph = new BidiText(text);
+        var paragraph = new BidiText(text, paragraphDirection: direction ?? font.ParagraphDirection);
         float Measure(int start, int end, int hyphenAt) => paragraph.Measure(font, start, end, hyphenAt);
         var lines = new List<TextLayoutLine>();
         float widest = 0;
@@ -284,7 +286,7 @@ internal static class TextLineBreaker
                 {
                     string candidate = string.Concat(text.AsSpan(range.Start, end - range.Start), "…");
                     var candidateContext = new BidiText(prefix + candidate,
-                        paragraphDirection: paragraph.IsRightToLeft(range.Start) ? 1 : 0);
+                        paragraphDirection: paragraph.IsRightToLeft(range.Start) ? TextParagraphDirection.RightToLeft : TextParagraphDirection.LeftToRight);
                     if (!(candidateContext.Measure(font, lineStart, lineStart + candidate.Length) <= available)) return false;
                     fitting = candidate;
                     context = candidateContext;

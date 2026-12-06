@@ -40,6 +40,26 @@ internal static class TextLayoutTests
         using var app = new TestApp(driver);
         using var font = app.Fonts.Create(20);
         void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
+        const string neutral = "12 !";
+        var auto = font.LayoutText(neutral);
+        var rtlNumbers = font.LayoutText(TextParagraphDirection.RightToLeft, neutral);
+        Check(!auto.Lines[0].RightToLeft && rtlNumbers.Lines[0].RightToLeft &&
+            rtlNumbers.HitTestCaret(0, 0).Offset == neutral.Length && auto.HitTestCaret(0, 0).Offset == 0 &&
+            font.ParagraphDirection == TextParagraphDirection.Auto, "Per-layout paragraph direction on numbers and punctuation.");
+        font.ParagraphDirection = TextParagraphDirection.RightToLeft;
+        Check(font.LayoutText(neutral).GetCaretPosition(new(0)) == rtlNumbers.GetCaretPosition(new(0)) &&
+            font.GetTextHitMap(neutral).HitTest(0) == neutral.Length &&
+            font.LayoutText("12\r\n\r\n").Lines.All(l => l.RightToLeft), "Empty rows and ordinary font entry points inherit the base direction.");
+        var numericLabel = new UiLabelNode { Font = font, Text = neutral };
+        var rtlLabel = numericLabel.BuildLayout(120);
+        var bounds = new Rect(0, 0, 120, 60);
+        Check(rtlLabel.Lines[0].RightToLeft && font.GetWordWrappedSubStrings(neutral, bounds).Layout.Lines[0].RightToLeft,
+            "Label and wrapped font API inherit the RTL paragraph.");
+        font.ParagraphDirection = TextParagraphDirection.LeftToRight;
+        Check(!numericLabel.BuildLayout(120).Lines[0].RightToLeft && rtlLabel.Lines[0].RightToLeft &&
+            !font.GetWordWrappedSubStrings(neutral, bounds).Layout.Lines[0].RightToLeft,
+            "Changing the direction invalidates widget caches while retained layouts keep their original direction.");
+        font.ParagraphDirection = TextParagraphDirection.Auto;
         float interval = 4 * font.MeasureTextWidth(" ");
         foreach (string beforeTab in new[] { "i", "AAAA", "i\t" })
         {

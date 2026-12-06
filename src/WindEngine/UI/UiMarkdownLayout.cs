@@ -139,7 +139,7 @@ internal sealed class UiMarkdownLayout
         }
         string content = text.ToString();
         float widest = 0;
-        var bidi = new BidiText(content);
+        var bidi = new BidiText(content, paragraphDirection: style.Font.ParagraphDirection);
         var boundaries = new List<int>();
         var spans = new Dictionary<int, int>();
         var edges = new List<int>();

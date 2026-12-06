@@ -10,8 +10,11 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal int Id = id, Scalar = scalar, Start = start, End = end;
     internal int Syllable;
     internal KhmerForm KhmerForm;
+    internal SinhalaPart SinhalaForm;
     internal string ShapingForm;
     internal bool UnicodeMirrored;
+    internal bool RephCandidate, Substituted;
+    internal int ExpansionIndex;
     internal float Advance, X, Y;
     internal ShapedGlyph AttachedTo;
     internal ShapedGlyph HangulToneBase;
@@ -24,6 +27,7 @@ internal sealed partial class OpenTypeShaper
     private readonly FontTable table, lookups, features, lang, classes, attachmentClasses, markSets;
     private readonly bool positioning;
     private readonly bool vertical;
+    private readonly bool sinhala;
     private readonly OpenTypeTables font;
     private readonly float pixelsPerEm;
     private readonly FontFeatureSettings settings;
@@ -36,6 +40,7 @@ internal sealed partial class OpenTypeShaper
     private int remaining;
     internal string RequiredFeature { get; }
     internal bool WithinSyllable { get; set; }
+    internal bool RecordSubstitutions { get; set; }
     private bool requiredApplied;
 
     internal OpenTypeShaper(OpenTypeTables font, string script, string language, bool positioning, List<ShapedGlyph> glyphs,
@@ -47,6 +52,7 @@ internal sealed partial class OpenTypeShaper
         this.pixelsPerEm = pixelsPerEm;
         this.positioning = positioning;
         this.vertical = vertical;
+        sinhala = !positioning && script == "sinh";
         this.glyphs = glyphs;
         table = font[positioning ? "GPOS" : "GSUB"];
         maxGlyphs = checked(64 + glyphs.Count * 32);
@@ -227,6 +233,7 @@ internal sealed partial class OpenTypeShaper
         int Value(Feature feature)
         {
             if (checkForm && !feature.AppliesTo(glyph)) return 0;
+            if (sinhala && feature.Tag == "rphf" && !glyph.RephCandidate) return 0;
             int value = ranges.Value(feature.Tag, glyph.Start, feature.Value);
             return feature.Required ? Math.Max(1, value) : value;
         }
@@ -241,7 +248,8 @@ internal sealed partial class OpenTypeShaper
         return result;
     }
 
-    private bool InputEnabled(int index) => ranges.Empty || FeatureValue(glyphs[index], false) > 0;
+    private bool InputEnabled(int index) => ranges.Empty && (!sinhala || currentFeature.Tag != "rphf") ||
+        FeatureValue(glyphs[index], false) > 0;
 
     private void ApplyLookup(FontTable lookup, Feature feature, Predicate<ShapedGlyph> include, List<Feature> sources = null)
     {
@@ -307,7 +315,15 @@ internal sealed partial class OpenTypeShaper
             {
                 if (Context(lookup, sub, i, type == (positioning ? 8 : 6), depth, out consumed)) return true;
             }
-            else if (positioning ? Position(lookup, sub, type, i, out consumed) : Substitute(lookup, sub, type, i, out consumed)) return true;
+            else if (positioning)
+            {
+                if (Position(lookup, sub, type, i, out consumed)) return true;
+            }
+            else if (Substitute(lookup, sub, type, i, out consumed))
+            {
+                if (RecordSubstitutions) glyphs[i].Substituted = true;
+                return true;
+            }
         }
         return false;
     }
@@ -338,12 +354,14 @@ internal sealed partial class OpenTypeShaper
                 if (count == 0) return false;
                 if (count > maxGlyphs - glyphs.Count + 1) throw new InvalidDataException("Overlong glyph sequence.");
                 current.Id = sequence.U16(2);
+                current.ExpansionIndex = 0;
                 consumed = count;
                 for (int j = 1; j < count; j++)
                     glyphs.Insert(i + j, new(sequence.U16(2 + 2 * j), current.Scalar, current.Start, current.End)
                     {
                         ShapingForm = current.ShapingForm, UnicodeMirrored = current.UnicodeMirrored, LigatureOwner = current.LigatureOwner,
-                        LigatureComponent = current.LigatureComponent, Syllable = current.Syllable, KhmerForm = current.KhmerForm
+                        LigatureComponent = current.LigatureComponent, Syllable = current.Syllable, KhmerForm = current.KhmerForm,
+                        SinhalaForm = current.SinhalaForm, RephCandidate = current.RephCandidate, ExpansionIndex = j
                     });
                 return true;
             }
@@ -394,6 +412,7 @@ internal sealed partial class OpenTypeShaper
                     }
                     current.Id = lig.U16(0);
                     current.ComponentCount = componentCount;
+                    current.ExpansionIndex = 0;
                     return true;
                 }
                 return false;

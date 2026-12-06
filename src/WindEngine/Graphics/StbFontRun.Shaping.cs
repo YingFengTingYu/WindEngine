@@ -116,10 +116,11 @@ internal sealed partial class StbFontRun
             }
             glyphs.Add(new(face.FindGlyph(rune.Value), rune.Value, 0, cluster.Length));
         }
-        if (glyphs.Count > 1)
+        if (glyphs.Count > 0)
         {
             string script = UnicodeTextData.OpenTypeScript(glyphs[0].Scalar) ?? "DFLT";
-            ApplySubstitution(glyphs, face.Tables, script, Language, ranges: ranges);
+            if (script == "sinh") ShapeSinhala(glyphs, face, Language, horizontalRtl: null, ranges);
+            else if (glyphs.Count > 1) ApplySubstitution(glyphs, face.Tables, script, Language, ranges: ranges);
         }
         return glyphs.Where(g => !UnicodeTextData.DefaultIgnorable(g.Scalar) || g.Id != face.FindGlyph(g.Scalar) && g.Id != 0)
             .All(g => textOnly ? face.HasOutline(g.Id) : face.HasColor(g.Id, pixels));
@@ -246,7 +247,8 @@ internal sealed partial class StbFontRun
             bool rtl = (segment.Level & 1) != 0;
             bool? horizontalRtl = vertical ? null : rtl;
             Dictionary<int, (int Start, int End)> reordered = null;
-            if (script is "bng2" or "mym2" or "thai" or "tml2" or "khmr") reordered = ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl, ranges);
+            if (script == "sinh") reordered = ShapeSinhala(glyphs, face, Language, horizontalRtl, ranges);
+            else if (script is "bng2" or "mym2" or "thai" or "tml2" or "khmr") reordered = ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl, ranges);
             else ApplySubstitution(glyphs, tables, script, Language, horizontalRtl, ranges);
             if (vertical)
             {
@@ -294,8 +296,10 @@ internal sealed partial class StbFontRun
                 origins[glyph] = pen;
                 float right = pen + glyph.Advance * scale;
                 if (classes.Class(glyph.Id) == 2 || !ligatures.ContainsKey(key)) ligatures[key] = glyph;
+                // A negative adjustment inside a cell can move its final caret
+                // back from the farthest intermediate glyph origin.
                 extents[key] = extents.TryGetValue(key, out var extent)
-                    ? (Math.Min(extent.Left, pen), Math.Max(extent.Right, right)) : (pen, right);
+                    ? (extent.Left, Math.Max(extent.Left, right)) : (pen, Math.Max(pen, right));
                 pen = right;
                 previous = glyph;
             }
@@ -442,6 +446,7 @@ internal sealed partial class StbFontRun
                 "dev2" or "bng2" or "tml2" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "mym2" => MyanmarFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "khmr" => KhmerBasic.Contains(tag) || KhmerPresentation.Contains(tag),
+                "sinh" => tag is "rphf" or "pref" || SinhalaInitial.Contains(tag) || SinhalaBasic.Contains(tag) || SinhalaJoining.Contains(tag) || IndicForms.Contains(tag),
                 _ => false
             };
             if (!scheduled) shaper.Apply(tag);
@@ -449,7 +454,7 @@ internal sealed partial class StbFontRun
         shaper.Apply("rvrn");
         if (horizontalRtl == false) { shaper.Apply("ltra"); shaper.Apply("ltrm"); }
         if (horizontalRtl == true) { shaper.Apply("rtla"); shaper.Apply("rtlm", static glyph => !glyph.UnicodeMirrored); }
-        if (script == "khmr") return; // Khmer localizes and composes after syllable reordering.
+        if (script is "khmr" or "sinh") return; // These scripts schedule localization and composition within syllables.
         shaper.Apply("locl");
         shaper.Apply("ccmp");
     }

@@ -16,6 +16,7 @@ Run("Unicode 18 bidirectional class combinations in all paragraph directions", U
 Run("Unicode 18 canonical equivalents preserve their rendering and source boundaries", UnicodeTextTests.CanonicalEquivalence);
 Run("Independent OpenType character map fixtures", OpenTypeFixtureTests.CharacterMaps);
 Run("OpenType pair positioning matches the Adobe fixtures", OpenTypeFixtureTests.PairPositioning);
+Run("OpenType marks attach to their source ligature components", OpenTypeFixtureTests.LigatureMarks);
 Run("Shared line ranges, truncation, justification and block measurement", TextLayoutTests.SharedLayout);
 Run("Retained font drawing preserves ink and caret geometry", TextLayoutTests.RetainedDrawing);
 Run("Horizontal ellipsis probes visible text and skips distant fallback glyphs", TextLayoutTests.BoundedEllipsis);

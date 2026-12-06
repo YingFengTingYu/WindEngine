@@ -6,6 +6,7 @@ internal static class OpenTypeFixtureTests
 {
     public static void CharacterMaps() => Check(name => name.StartsWith("cmap", StringComparison.Ordinal), 11);
     public static void PairPositioning() => Check(name => name.StartsWith("gpos2_", StringComparison.Ordinal), 13);
+    public static void LigatureMarks() => Check(name => name == "gpos5.tests", 2);
 
     private static readonly FontFeatureSettings Features = FontFeatureSettings.Create(null, new Dictionary<string, bool> { ["test"] = true });
 

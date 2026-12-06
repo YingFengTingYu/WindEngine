@@ -8,6 +8,8 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal string ArabicForm;
     internal float Advance, X, Y;
     internal ShapedGlyph AttachedTo;
+    internal ShapedGlyph LigatureOwner;
+    internal int LigatureComponent, ComponentCount = 1;
 }
 
 internal sealed partial class OpenTypeShaper
@@ -163,7 +165,11 @@ internal sealed partial class OpenTypeShaper
                 {
                     consumed = count;
                     for (int j = 1; j < count; j++)
-                        glyphs.Insert(i + j, new(sequence.U16(2 + 2 * j), current.Scalar, current.Start, current.End) { ArabicForm = current.ArabicForm });
+                        glyphs.Insert(i + j, new(sequence.U16(2 + 2 * j), current.Scalar, current.Start, current.End)
+                        {
+                            ArabicForm = current.ArabicForm, LigatureOwner = current.LigatureOwner,
+                            LigatureComponent = current.LigatureComponent
+                        });
                 }
                 return true;
             }
@@ -180,15 +186,40 @@ internal sealed partial class OpenTypeShaper
                         if (next >= glyphs.Count || glyphs[next].Id != lig.U16(2 + 2 * matched)) break;
                     }
                     if (matched != count) continue;
-                    current.Id = lig.U16(0);
-                    for (int j = count - 1; j > 0; j--)
+                    // Keep the logical component of intervening marks, even if several
+                    // input glyphs share the same source grapheme or are already ligatures.
+                    int componentCount = current.ComponentCount;
+                    var component = current;
+                    int componentStart = 0;
+                    for (int index = i + 1; index <= next;)
                     {
-                        current.Start = Math.Min(current.Start, glyphs[next].Start);
-                        current.End = Math.Max(current.End, glyphs[next].End);
-                        int previous = Step(lookup, next, -1);
-                        glyphs.RemoveAt(next);
-                        next = previous;
+                        var part = glyphs[index];
+                        if (Ignored(lookup, index))
+                        {
+                            if (classes.Class(part.Id) == 3)
+                            {
+                                part.LigatureComponent = part.LigatureOwner == component
+                                    ? componentStart + part.LigatureComponent : componentCount - 1;
+                                part.LigatureOwner = current;
+                            }
+                            index++;
+                            continue;
+                        }
+                        component = part;
+                        componentStart = componentCount;
+                        componentCount += part.ComponentCount;
+                        current.Start = Math.Min(current.Start, part.Start);
+                        current.End = Math.Max(current.End, part.End);
+                        glyphs.RemoveAt(index);
+                        next--;
                     }
+                    for (int index = next + 1; index < glyphs.Count && glyphs[index].LigatureOwner == component && component != current; index++)
+                    {
+                        glyphs[index].LigatureOwner = current;
+                        glyphs[index].LigatureComponent += componentStart;
+                    }
+                    current.Id = lig.U16(0);
+                    current.ComponentCount = componentCount;
                     return true;
                 }
                 return false;

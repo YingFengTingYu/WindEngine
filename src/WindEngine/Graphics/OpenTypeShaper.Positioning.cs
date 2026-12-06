@@ -105,7 +105,9 @@ internal sealed partial class OpenTypeShaper
         if (type == 5)
         {
             bases = bases.Offset(2 + baseIndex * 2);
-            baseIndex = Math.Max(0, bases.U16(0) - 1);
+            int lastComponent = bases.U16(0) - 1;
+            if (lastComponent < 0) return false;
+            baseIndex = glyph.LigatureOwner == glyphs[parent] ? Math.Min(glyph.LigatureComponent, lastComponent) : lastComponent;
         }
         var baseAnchor = bases.Offset(2 + (baseIndex * columns + markClass) * 2);
         if (markAnchor.Empty || baseAnchor.Empty) return false;

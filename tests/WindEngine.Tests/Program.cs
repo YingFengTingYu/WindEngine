@@ -113,6 +113,7 @@ Run("Justification preserves the visible edges of invisible grapheme carets", Te
 Run("Text tracking gaps hit the nearest retained visual caret", TextLayoutTests.TrackingGapHitsNearestEdge);
 Run("Overlapping glyphs preserve visual caret order around invisible controls", TextLayoutTests.OverlappingCaretsFollowVisualEdges);
 Run("Overlapping glyphs hit the nearest visual caret edge", TextLayoutTests.OverlappingCellsHitNearestEdge);
+Run("Hard break markers stay outside overlapping glyph cells", TextLayoutTests.HardBreakKeepsOverlappingCaretEdges);
 Run("Font contexts recover fitting prefixes across wrapping and trimming", TextLayoutTests.ContextualFitting);
 Run("Justification preserves contextual shaping across line-break opportunities", TextLayoutTests.JustificationPreservesShapedRuns);
 Run("Invisible graphemes inside ligatures share a caret coordinate", TextLayoutTests.InvisibleStopsInsideLigatures);

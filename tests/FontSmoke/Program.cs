@@ -99,6 +99,7 @@ try
     TextLayoutTests.TrackingGapHitsNearestEdge();
     TextLayoutTests.OverlappingCaretsFollowVisualEdges();
     TextLayoutTests.OverlappingCellsHitNearestEdge();
+    TextLayoutTests.HardBreakKeepsOverlappingCaretEdges();
     TextLayoutTests.ContextualFitting();
     TextLayoutTests.JustificationPreservesShapedRuns();
     TextLayoutTests.InvisibleStopsInsideLigatures();

@@ -864,6 +864,56 @@ internal static class TextLayoutTests
         }
     }
 
+    public static void HardBreakKeepsOverlappingCaretEdges()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
+        using var data = new StbFontData(app.Render);
+        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Overlapping break", Spacing = -8 }, data, _ => face);
+
+        const string row = "甲i";
+        var horizontal = font.LayoutText(row);
+        var broken = font.LayoutText(row + "\r\n甲");
+        var first = broken.Lines[0];
+        var selection = broken.Selection(row.Length, row.Length + 2).Single();
+        Check(horizontal.Width, first.Width, horizontal.Lines[0].HitMap, first.HitMap, selection.X, selection.Width);
+
+        const string sideways = "Wi";
+        var vertical = font.LayoutVerticalText(sideways);
+        var brokenVertical = font.LayoutVerticalText(sideways + "\r\n甲", maxColumns: 1);
+        var band = brokenVertical.Selection(sideways.Length, sideways.Length + 2).Single();
+        Check(vertical.Height, brokenVertical.Height, vertical.Layers[0].Lines[0].Map, brokenVertical.Layers[0].Lines[0].Map, band.Y, band.Height);
+
+        var rtlCells = new TextCell[] { new(1, 2, 0, 6, true), new(0, 1, -2, 20, true) };
+        var rtlPlain = new TextHitMap(rtlCells);
+        var rtlBreak = new TextHitMap(rtlCells, lineBreak: new(2, 3, -8, 0, true));
+        var rtlBand = rtlBreak.Selection(2, 3).Single();
+        if (rtlBand.Right != -2 || rtlBand.Left != -10 || rtlBreak.HitTestCaret(-1) != rtlPlain.HitTestCaret(-1) ||
+            rtlBreak.HitTestCaret(-6) != new TextCaret(2, TextAffinity.Upstream))
+            throw new Exception("The RTL break marker must face outward beyond the first visible cell.");
+
+        static void Check(float advance, float brokenAdvance, TextHitMap plain, TextHitMap broken, double selectionStart, double selectionSize)
+        {
+            float outerEdge = plain.Cells.Max(cell => cell.Right);
+            if (outerEdge <= advance + .1f || advance != brokenAdvance)
+                throw new Exception("Expected a whole glyph cell to extend past the natural advance of both layouts.");
+            foreach (float x in new[] { outerEdge - .1f, outerEdge })
+            {
+                var expected = plain.HitTestCaret(x);
+                var actual = broken.HitTestCaret(x);
+                if (expected != actual)
+                    throw new Exception($"The break marker intercepted a visible glyph caret at {x}. Expected {expected}, reached {actual}.");
+            }
+            var marker = broken.LineBreak!.Value;
+            if (marker.Start != 2 || marker.End != 4 || selectionStart != outerEdge || selectionSize <= 0 ||
+                broken.HitTestCaret((float)(selectionStart + selectionSize / 2)) != new TextCaret(2, TextAffinity.Upstream))
+                throw new Exception("The complete CRLF range must be selected and hit at the marker outside the visible text.");
+        }
+    }
+
     public static void RetainedDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

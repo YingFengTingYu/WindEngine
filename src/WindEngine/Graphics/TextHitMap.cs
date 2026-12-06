@@ -12,6 +12,7 @@ public sealed class TextHitMap
 {
     public IReadOnlyList<TextCell> Cells { get; }
     private readonly float emptyX;
+    private readonly bool sharedBreakEdge;
     internal TextCell? LineBreak { get; }
     private volatile VisualCaretStops visualStops;
     internal IReadOnlyList<TextCell> InvisibleCells { get; }
@@ -24,6 +25,26 @@ public sealed class TextHitMap
     {
         Cells = Array.AsReadOnly(cells.OrderBy(c => c.Left).ToArray());
         this.emptyX = emptyX;
+        if (lineBreak is { } separator && Cells.Count > 0)
+        {
+            // Negative tracking can leave a visible cell extending beyond the final advance.
+            // Give the break its own span outside the visual cells, on the paragraph's end side.
+            float width = separator.Right - separator.Left;
+            if (separator.RightToLeft)
+            {
+                float edge = Cells[0].Left;
+                if (edge < separator.Right) lineBreak = separator with { Left = edge - width, Right = edge };
+            }
+            else
+            {
+                float edge = Cells.Max(cell => cell.Right);
+                if (edge > separator.Left)
+                {
+                    lineBreak = separator with { Left = edge, Right = edge + width };
+                    sharedBreakEdge = true;
+                }
+            }
+        }
         LineBreak = lineBreak;
         InvisibleCells = controls ?? FindInvisibleCells(source.AsSpan(), Cells, rightToLeft);
     }
@@ -188,8 +209,8 @@ public sealed class TextHitMap
 
     public TextCaret HitTestCaret(float x)
     {
-        // The break marker belongs to the logical end of this line, even after a reversed run.
-        if (LineBreak is { } separator && x >= separator.Left && x < separator.Right)
+        // The break marker reaches the logical line end while the shared edge still belongs to the visible glyph.
+        if (LineBreak is { } separator && x >= separator.Left && x < separator.Right && (!sharedBreakEdge || x > separator.Left))
             return new(separator.Start, TextAffinity.Upstream);
         // Beyond the visible cells, use the same directional stops as keyboard navigation.
         var controlStops = HasControlStops ? GetVisualStops().Edges : null;

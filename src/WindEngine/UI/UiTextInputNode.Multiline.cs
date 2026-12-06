@@ -132,6 +132,9 @@ public partial class UiTextInputNode
         var line = layout?.Lines[row];
         var map = line?.HitMap ?? singleLine.Get(Font, GetDisplayText()).HitMap;
         int start = line?.Start ?? 0;
+        // Horizontal movement traverses visual stops in each row. Row order must
+        // stay consistent across a paragraph boundary, including on the return trip.
+        bool rowsRightToLeft = layout?.Lines[0].RightToLeft == true;
         var local = caret with { Offset = caret.Offset - start };
         TextCaret next;
         if (!IsShiftDown() && HasSelection)
@@ -139,7 +142,7 @@ public partial class UiTextInputNode
             int anchorRow = layout?.GetLineIndex(anchor) ?? row;
             bool anchorFirst = anchorRow == row
                 ? map.CaretX(anchor with { Offset = anchor.Offset - start }) < map.CaretX(local)
-                : anchorRow < row;
+                : rowsRightToLeft ? anchorRow > row : anchorRow < row;
             bool useAnchor = direction < 0 ? anchorFirst : !anchorFirst;
             next = useAnchor ? anchor : caret;
         }
@@ -149,7 +152,7 @@ public partial class UiTextInputNode
             next = next with { Offset = next.Offset + start };
             if (line != null && next == caret)
             {
-                int adjacent = row + (line.RightToLeft ? -direction : direction);
+                int adjacent = row + (rowsRightToLeft ? -direction : direction);
                 if ((uint)adjacent < layout.Lines.Count)
                     next = layout.HitTestCaret(direction < 0 ? float.PositiveInfinity : float.NegativeInfinity, layout.Lines[adjacent].Top);
             }

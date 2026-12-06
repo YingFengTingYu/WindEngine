@@ -180,6 +180,22 @@ internal static class UiEditingTests
         var root = new UiRoot(field);
         root.InputRouter.SetFocus(field);
         field.Arrange(new(0, 0, 160, 48));
+        foreach (var (paragraphs, forward, back) in new[] {
+            ("A\nא", KeyCode.Right, KeyCode.Left), ("א\nA", KeyCode.Left, KeyCode.Right) })
+        {
+            field.Text = paragraphs;
+            field.SetCursorIndex(0);
+            foreach (int expected in new[] { 1, 3, 2, 2 })
+            {
+                root.KeyDown(forward);
+                Check(field.CursorIndex == expected, "Opposite paragraph directions must not cycle across rows.");
+            }
+            foreach (int expected in new[] { 3, 1, 0, 0 })
+            {
+                root.KeyDown(back);
+                Check(field.CursorIndex == expected, "Reversing direction retraces the same visual stops.");
+            }
+        }
         foreach (bool multiline in new[] { false, true })
         {
             field.Multiline = multiline;

@@ -44,12 +44,13 @@ internal sealed partial class StbFontRun
 
     private static string IndicPlaceholderScript(int scalar, ReadOnlySpan<int> grapheme)
     {
-        if (IndicSyllableCommonCategory(scalar) is IndicSyllablePart.Circle or IndicSyllablePart.Placeholder)
-            foreach (int part in grapheme[1..])
-            {
-                string script = UnicodeTextData.OpenTypeScript(part);
-                if (script is "gjr2" or "mlm2" or "bali" or "java") return script;
-            }
+        bool placeholder = IndicSyllableCommonCategory(scalar) is IndicSyllablePart.Circle or IndicSyllablePart.Placeholder;
+        if (!placeholder && scalar is not (0x0020 or 0x002d or 0x2010)) return null;
+        foreach (int part in grapheme[1..])
+        {
+            string script = UnicodeTextData.OpenTypeScript(part);
+            if (script == "sund" || placeholder && script is "gjr2" or "mlm2" or "bali" or "java") return script;
+        }
         return null;
     }
 

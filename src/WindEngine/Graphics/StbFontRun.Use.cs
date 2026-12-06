@@ -7,7 +7,7 @@ internal sealed partial class StbFontRun
     private static readonly string[] UseJoining = ["isol", "init", "medi", "fina"];
     private enum UseSyllablePart : byte
     {
-        Symbol, Space, Base, Placeholder, Ignorable, NonJoiner, Nukta, Halant,
+        Symbol, Space, Base, Placeholder, Ignorable, NonJoiner, Nukta, Subjoined, Halant, InvisibleStacker,
         MedialBelow, MedialRight, VowelLeft, VowelAbove, VowelBelow, VowelRight, SignAbove, SignRight, FinalAbove, SymbolModifier
     }
 
@@ -56,6 +56,25 @@ internal sealed partial class StbFontRun
         _ => UseCommonCategory(scalar)
     };
 
+    private static UseSyllablePart SundaneseCategory(int scalar) => scalar switch
+    {
+        0x0020 => UseSyllablePart.Symbol,
+        0x002d or 0x00a0 or 0x2010 or 0x2011 => UseSyllablePart.Placeholder,
+        >= 0x1b83 and <= 0x1ba0 or >= 0x1bae and <= 0x1bbf => UseSyllablePart.Base,
+        0x1ba1 or 0x1ba2 or 0x1ba3 or 0x1bac or 0x1bad => UseSyllablePart.Subjoined,
+        0x1bab => UseSyllablePart.InvisibleStacker,
+        0x1ba6 => UseSyllablePart.VowelLeft,
+        0x1ba4 or 0x1ba8 or 0x1ba9 => UseSyllablePart.VowelAbove,
+        0x1ba5 => UseSyllablePart.VowelBelow,
+        0x1ba7 or 0x1baa => UseSyllablePart.VowelRight, // The visible pamaaeh belongs to the vowel sequence.
+        0x1b80 => UseSyllablePart.SignAbove,
+        0x1b82 => UseSyllablePart.SignRight,
+        0x1b81 => UseSyllablePart.FinalAbove,
+        _ => UseCommonCategory(scalar)
+    };
+
+    private static bool IsUseStacker(UseSyllablePart part) => part is UseSyllablePart.Halant or UseSyllablePart.InvisibleStacker;
+
     private static (int First, int Second) BalineseVowelParts(int scalar) => scalar switch
     {
         0x1b3b => (0x1b3a, 0x1b35),
@@ -86,36 +105,42 @@ internal sealed partial class StbFontRun
             var initial = At(start);
             bool baseGlyph = initial is UseSyllablePart.Base or UseSyllablePart.Placeholder;
             bool symbol = initial == UseSyllablePart.Symbol;
-            int end = start + (baseGlyph || symbol ? 1 : 0);
+            bool nonJoiner = initial == UseSyllablePart.NonJoiner;
+            int end = start + (baseGlyph || symbol || nonJoiner ? 1 : 0);
             if ((symbol || initial == UseSyllablePart.SymbolModifier) && At(end) == UseSyllablePart.SymbolModifier)
             {
                 do { end++; } while (At(end) == UseSyllablePart.SymbolModifier);
             }
-            else if (initial is not (UseSyllablePart.Space or UseSyllablePart.NonJoiner))
+            else if (initial != UseSyllablePart.Space && !nonJoiner)
             {
                 while (At(end) == UseSyllablePart.Nukta) end++;
-                while (At(end) == UseSyllablePart.Halant && At(end + 1) == UseSyllablePart.Base)
+                while (At(end) == UseSyllablePart.Subjoined || IsUseStacker(At(end)) && At(end + 1) == UseSyllablePart.Base)
                 {
-                    end += 2;
+                    end += At(end) == UseSyllablePart.Subjoined ? 1 : 2;
                     while (At(end) == UseSyllablePart.Nukta) end++;
                 }
-                if (At(end) == UseSyllablePart.MedialBelow) end++;
-                if (At(end) == UseSyllablePart.MedialRight) end++;
-                if (At(end) == UseSyllablePart.Halant) end++;
+                // A stacker without a following base terminates the cluster before vowels and signs.
+                if (At(end) == UseSyllablePart.InvisibleStacker) end++;
                 else
-                    for (var vowel = UseSyllablePart.VowelLeft; vowel <= UseSyllablePart.VowelRight; vowel++)
-                        while (At(end) == vowel) end++;
-                while (At(end) == UseSyllablePart.SignAbove) end++;
-                while (At(end) == UseSyllablePart.SignRight) end++;
-                while (At(end) == UseSyllablePart.FinalAbove) end++;
+                {
+                    if (At(end) == UseSyllablePart.MedialBelow) end++;
+                    if (At(end) == UseSyllablePart.MedialRight) end++;
+                    if (At(end) == UseSyllablePart.Halant) end++;
+                    else
+                        for (var vowel = UseSyllablePart.VowelLeft; vowel <= UseSyllablePart.VowelRight; vowel++)
+                            while (At(end) == vowel) end++;
+                    while (At(end) == UseSyllablePart.SignAbove) end++;
+                    while (At(end) == UseSyllablePart.SignRight) end++;
+                    while (At(end) == UseSyllablePart.FinalAbove) end++;
+                }
             }
             bool missingBase = !baseGlyph && !symbol && end > start;
             int syllable = broken.Count;
             broken.Add(missingBase);
             end = Math.Max(end, start + 1);
-            if ((baseGlyph || symbol || missingBase) && At(end) == UseSyllablePart.NonJoiner) end++;
+            if (!nonJoiner && (baseGlyph || symbol || missingBase) && At(end) == UseSyllablePart.NonJoiner) end++;
             int from = indices[start], to = end < indices.Length ? indices[end] : glyphs.Count;
-            bool joins = initial == UseSyllablePart.Base || missingBase;
+            bool joins = initial == UseSyllablePart.Base || missingBase && !nonJoiner;
             string form = null;
             if (joins)
             {
@@ -159,7 +184,7 @@ internal sealed partial class StbFontRun
         var result = new List<ShapedGlyph>(glyphs.Count);
         int dottedCircle = face.FindGlyph(0x25cc);
         UseSyllablePart At(int i) => category(result[i].Scalar);
-        bool Halant(int i) => At(i) == UseSyllablePart.Halant && result[i].ComponentCount == 1;
+        bool Stacker(int i) => IsUseStacker(At(i)) && result[i].ComponentCount == 1;
         for (int start = 0; start < glyphs.Count;)
         {
             int end = FindSyllableGlyphEnd(glyphs, start);
@@ -173,12 +198,12 @@ internal sealed partial class StbFontRun
             if (hasReph)
             {
                 int afterBase = front + 1;
-                while (afterBase < result.Count && !Halant(afterBase) && At(afterBase) < UseSyllablePart.MedialBelow) afterBase++;
+                while (afterBase < result.Count && !Stacker(afterBase) && At(afterBase) < UseSyllablePart.MedialBelow) afterBase++;
                 MoveGlyphInSyllable(result, front, afterBase - 1);
             }
             for (int i = front; i < result.Count; i++)
             {
-                if (Halant(i)) front = i + 1;
+                if (Stacker(i)) front = i + 1;
                 else if ((At(i) == UseSyllablePart.VowelLeft || result[i].IndicSyllablePosition == IndicSyllablePosition.Left) &&
                     result[i].ExpansionIndex == 0 && i > front)
                     MoveGlyphInSyllable(result, i, front);

@@ -53,6 +53,7 @@ Run("Indic font script versions choose substitutions, positioning and mark advan
 Run("Sinhala conjuncts, split vowels and editing geometry match upstream glyphs and positions", OpenTypeFixtureTests.SinhalaSyllables);
 Run("Javanese pasangan, vowel reordering and editing geometry match independent glyphs and positions", OpenTypeFixtureTests.JavaneseSyllables);
 Run("Balinese conjuncts, split vowels and editing geometry match independent glyphs and positions", OpenTypeFixtureTests.BalineseSyllables);
+Run("Sundanese subjoined letters, pre-base vowels and broken clusters match HarfBuzz and preserve editing geometry", OpenTypeFixtureTests.SundaneseSyllables);
 Run("Imported EBDT and EBLC strikes preserve tint, pixels and editing geometry", EmbeddedBitmapTests.Strikes);
 Run("Raw CBLC and CBDT color bitmaps preserve pixels and horizontal and vertical geometry", RawColorBitmapTests.Strikes);
 Run("EBSC scales substituted bitmap pixels and line geometry", EmbeddedBitmapTests.Scaling);

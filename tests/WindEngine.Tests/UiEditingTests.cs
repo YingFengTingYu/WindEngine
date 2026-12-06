@@ -453,6 +453,17 @@ internal static class UiEditingTests
         {
             field.CursorColor = new(255, 0, 255);
             field.Arrange(new(0, 0, font.StringWidth("甲") + 1, 140));
+            field.Text = "甲\n\n乙";
+            field.SetCursorIndex(2);
+            g.Clear(Color.Black);
+            field.DrawTree(g);
+            int blankPixel = ((int)font.LayoutHeight + 3) * image.Width + 3;
+            int blank = image.Bits[blankPixel];
+            field.SetSelection(2, 3);
+            g.Clear(Color.Black);
+            field.DrawTree(g);
+            Check(image.Bits[blankPixel] != blank, "Selecting the newline of an empty editor row must highlight it.");
+            field.Text = "";
             int[] Paint(int selected)
             {
                 field.ApplyTextComposition(new("甲乙丙", 0, selected));

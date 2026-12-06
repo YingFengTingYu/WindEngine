@@ -12,13 +12,15 @@ public sealed class TextHitMap
 {
     public IReadOnlyList<TextCell> Cells { get; }
     private readonly float emptyX;
+    internal TextCell? LineBreak { get; }
     private readonly (TextCaret Caret, float X)[] controlStops;
     private readonly Dictionary<TextCaret, int> controlIndices;
     internal bool HasControlStops => controlStops != null;
-    internal TextHitMap(IEnumerable<TextCell> cells, float emptyX = 0, List<TextCell> controls = null)
+    internal TextHitMap(IEnumerable<TextCell> cells, float emptyX = 0, List<TextCell> controls = null, TextCell? lineBreak = null)
     {
         Cells = cells.OrderBy(c => c.Left).ToArray();
         this.emptyX = emptyX;
+        LineBreak = lineBreak;
         if (controls == null) return;
         // Controls take no ink. Their resolved runs still have two insertion edges,
         // which may meet a differently directed run at either visual position.
@@ -152,7 +154,10 @@ public sealed class TextHitMap
     {
         if (end <= start) yield break;
         TextInterval? current = null;
-        foreach (var cell in Cells)
+        IEnumerable<TextCell> selectedCells = Cells;
+        if (LineBreak is { } separator && separator.Start < end && separator.End > start)
+            selectedCells = separator.RightToLeft ? Cells.Prepend(separator) : Cells.Append(separator);
+        foreach (var cell in selectedCells)
         {
             if (cell.Start == cell.End || cell.Start >= end || cell.End <= start) continue;
             if (current is { } previous && cell.Left <= previous.Right + 0.001f)

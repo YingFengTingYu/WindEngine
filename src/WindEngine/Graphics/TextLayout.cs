@@ -76,7 +76,18 @@ public sealed record TextLayout(IReadOnlyList<TextLayoutLine> Lines, float Width
     }
 }
 
-internal readonly record struct TextLineRange(int Start, int End, int Next, bool SoftWrap, int HyphenAt);
+internal readonly record struct TextLineRange(int Start, int End, int Next, bool SoftWrap, int HyphenAt)
+{
+    // A hard break has source offsets and a selection marker, but no layout advance or glyph.
+    internal TextCell? BreakMarker(string text, float edge, float lineHeight, bool rtl = false)
+    {
+        if (SoftWrap || Next <= End || !TextLineBreaker.IsHardBreak(text[Next - 1])) return null;
+        int start = Next - 1;
+        if (text[start] == '\n' && start > Start && text[start - 1] == '\r') start--;
+        float size = Math.Max(1, lineHeight * .25f);
+        return new(start - Start, Next - Start, rtl ? edge - size : edge, rtl ? edge : edge + size, rtl);
+    }
+}
 
 internal static class TextLineBreaker
 {
@@ -334,9 +345,12 @@ internal static class TextLineBreaker
             used += indent;
             if (fragments.Length == 0) fragments = [new(string.Empty, shift)];
             float top = lines.Count * lineSpacing;
+            bool rtl = paragraph.IsRightToLeft(range.Start);
+            var marker = !truncated && range.Next <= visibleLimit
+                ? range.BreakMarker(text, rtl ? fragments[0].X : fragments[0].X + advance, font.LayoutHeight, rtl) : null;
             lines.Add(new(range.Start, length, value, used, top, top + font.LayoutAscent, fragments)
             {
-                HitMap = new(cells, shift, controls), RightToLeft = paragraph.IsRightToLeft(range.Start)
+                HitMap = new(cells, shift, controls, marker), RightToLeft = rtl
             });
             widest = Math.Max(widest, used);
         }

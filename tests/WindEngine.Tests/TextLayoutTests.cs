@@ -96,7 +96,18 @@ internal static class TextLayoutTests
             Check(lines.Count == 4 && lines[1].Text == "" && lines[3].Text == "", "Explicit empty lines must survive.");
             Check(lines[2].Start == 1 + 2 * delimiter.Length, "Offsets must refer to unnormalized input.");
             Check(font.StringHeight("A" + delimiter + "A") > font.StringHeight("A"), "Multiline block height.");
+            var hard = font.LayoutText("A" + delimiter + delimiter + "A");
+            var markers = hard.Selection(1, 1 + 2 * delimiter.Length).ToArray();
+            Check(markers.Length == 2 && markers[0].X == hard.Lines[0].Width && markers[1].X == 0 &&
+                markers[0].Width > 0 && markers[1].Y == hard.Lines[1].Top, "Selected separators mark the preceding row, including an empty row.");
+            var vertical = font.LayoutVerticalText("甲" + delimiter + delimiter + "乙");
+            var columnMarks = vertical.Selection(1, 1 + 2 * delimiter.Length).ToArray();
+            Check(columnMarks.Length == 2 && columnMarks[0].X != columnMarks[1].X && columnMarks[0].Height > 0 &&
+                columnMarks[1].Y == 0, "Hard separators have a selection marker in vertical columns.");
         }
+        var rtlBreak = font.LayoutText(TextParagraphDirection.RightToLeft, "12\n");
+        var rtlMark = rtlBreak.Selection(2, 3).Single();
+        Check(rtlMark.X + rtlMark.Width == 0, "The break marker follows the paragraph's visual end.");
         foreach (var (first, second) in new[] { ("ภาษา", "ไทย"), ("မြန်မာနိုင်ငံ", "ဘာသာစကား") })
         {
             string sentence = first + second;

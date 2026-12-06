@@ -158,7 +158,8 @@ internal sealed partial class StbFontRun
                     ellipsis = new(used, used + suffix.Advance);
                     used += suffix.Advance;
                 }
-                lines[col] = new(range.Start, elements[stop], center - LineHeight / 2, new(cells), hyphenAt, ellipsis);
+                var marker = trim ? null : range.BreakMarker(text, used, LineHeight);
+                lines[col] = new(range.Start, elements[stop], center - LineHeight / 2, new(cells, lineBreak: marker), hyphenAt, ellipsis);
                 height = Math.Max(height, used);
 
                 void Emit(VerticalUnit unit, float pen, int start, int end, float advance)

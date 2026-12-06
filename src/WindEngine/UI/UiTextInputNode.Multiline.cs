@@ -268,9 +268,18 @@ public partial class UiTextInputNode
                 {
                     from = DisplayOffset(from);
                     to = DisplayOffset(to);
-                    if (from >= line.Start + line.Length || to <= line.Start) return;
+                    if (from >= line.Start + (line.HitMap.LineBreak?.End ?? line.Length) || to <= line.Start) return;
                     foreach (var span in line.HitMap.Selection(from - line.Start, to - line.Start))
-                        UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(left + span.Left, top, span.Right - span.Left, height)), color);
+                    {
+                        float x = left + span.Left;
+                        float w = span.Right - span.Left;
+                        if (line.HitMap.LineBreak is { } br && span.Left == br.Left && span.Right == br.Right)
+                        {
+                            w = Math.Min(w, inner.Width);
+                            x = Math.Clamp(x, inner.X, inner.Right - w);
+                        }
+                        UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(x, top, w, height)), color);
+                    }
                 }
             }
             if (IsFocused && !(IsComposing && compositionSelectionLength > 0))

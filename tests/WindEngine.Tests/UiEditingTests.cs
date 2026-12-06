@@ -720,6 +720,46 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void NativeCaretFollowsScreenScale()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        app.Resize(240, 180, 240, 180, UiThickness.Zero);
+        using var font = app.Fonts.Create(20);
+        using var image = (MemoryImage)driver.CreateImage(140, 90);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Text = "A甲", Padding = new(5) };
+        var root = new UiRoot(field) { AutoUpdateViewportFromScreen = false };
+        root.UpdateViewport(image.Width, image.Height);
+        root.InputRouter.SetFocus(field);
+        var logicalBounds = field.Bounds;
+        var original = keyboard.State.CaretRectangle;
+        var graphics = image.GetGraphics(app.Render);
+
+        try
+        {
+            app.Resize(480, 360, 240, 180, UiThickness.Zero);
+            root.Update();
+            var scaled = new TextInputRectangle(original.X * 2, original.Y * 2, original.Width * 2, original.Height * 2);
+            Check(field.Bounds == logicalBounds && keyboard.State.CaretRectangle == scaled &&
+                keyboard.State.ControlRectangle == new TextInputRectangle(0, 0, 280, 180),
+                "Changing the drawable scale republishes the native rectangles without changing the logical editor.");
+
+            app.Render.ScreenScales.Init(480, 360, 240, 180, 11, 17);
+            root.Draw(graphics);
+            Check(field.Bounds == logicalBounds && keyboard.State.CaretRectangle == scaled with { X = scaled.X + 11, Y = scaled.Y + 17 } &&
+                keyboard.State.ControlRectangle == new TextInputRectangle(11, 17, 280, 180),
+                "Drawing at a new framebuffer origin translates both native rectangles while preserving logical layout.");
+        }
+        finally
+        {
+            root.InputRouter.SetFocus(null);
+            graphics.PrepareForReuse();
+        }
+    }
+
     internal static void HitClampedBreakMarker()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

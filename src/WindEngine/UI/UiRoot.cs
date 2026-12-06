@@ -24,6 +24,7 @@ namespace WindEngine.UI
         private Func<bool> isMouseVisible = defaultIsMouseVisible;
         private UiViewport viewport = UiViewport.Empty;
         private UiPoint previousMousePosition = UiPoint.Zero;
+        private UiTransform nativeTextScreenTransform = UiTransform.Identity;
         private KeyCode repeatingKey = KeyCode.Unknown;
         private UiTextInputNode repeatingTextInput;
         private int keyRepeatUpdateCount;
@@ -490,12 +491,29 @@ namespace WindEngine.UI
                 RootNode.Arrange(this.viewport.ScreenBounds);
                 this.layoutFontVersions.Clear();
                 CollectLayoutFonts(RootNode);
+            }
+            else if (RootNode.IsArrangeDirty)
+            {
+                RootNode.Arrange(this.viewport.ScreenBounds);
+            }
+
+            SyncNativeTextScreenTransform();
+        }
+
+        private void SyncNativeTextScreenTransform()
+        {
+            if (InputRouter.FocusedNode is not UiTextInputNode textInput)
+            {
                 return;
             }
 
-            if (RootNode.IsArrangeDirty)
+            var scales = Services?.ScreenScales;
+            UiTransform next = scales == null ? UiTransform.Identity :
+                new(scales.TranslationX, scales.TranslationY, scales.ScaleRatioX, scales.ScaleRatioY);
+            if (this.nativeTextScreenTransform != next)
             {
-                RootNode.Arrange(this.viewport.ScreenBounds);
+                this.nativeTextScreenTransform = next;
+                textInput.SyncNativeTextInputState();
             }
         }
 

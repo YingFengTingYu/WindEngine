@@ -106,6 +106,7 @@ try
     UiEditingTests.ReflowWhenSharedFontChanges();
     UiEditingTests.NativeCaretFollowsRootOrigin();
     UiEditingTests.NativeCaretFollowsKeyboardAvoidance();
+    UiEditingTests.NativeCaretFollowsScreenScale();
     UiEditingTests.WrapMultilinePlaceholder();
     UiEditingTests.NavigateAfterReflow();
     UiEditingTests.NavigateAtVerticalLimits();

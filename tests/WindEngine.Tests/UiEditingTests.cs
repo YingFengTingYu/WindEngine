@@ -170,6 +170,21 @@ internal static class UiEditingTests
         UiPoint leftEdge = new(4, 12);
         single.OnPointerEvent(singleRoot.InputRouter, new(UiPointerKind.Mouse, 0, leftEdge, leftEdge, UiPointerButton.Primary, UiPointerPhase.Down, 0, true));
         Check(single.Caret == rtlLine.HitMap.HitTestCaret(0), "Single-line hits use the displayed paragraph map.");
+        single.Text = "A👩‍💻B";
+        single.SetSelection(6, 1);
+        single.CommitTextInput("字");
+        single.Services.KeyDown[(int)KeyCode.Control] = true;
+        singleRoot.KeyDown((KeyCode)'Z');
+        Check(single.Text == "A👩‍💻B" && single.SelectionStart == 6 && single.CursorIndex == 1,
+            "Undo restores the full grapheme and the original reversed selection in a single-line field.");
+        singleRoot.KeyDown((KeyCode)'Y');
+        single.Services.KeyDown[(int)KeyCode.Control] = false;
+        Check(single.Text == "A字B" && single.CursorIndex == 2 && keyboard.State.Text == single.Text,
+            "Redo restores the committed text, caret, and native input state.");
+        single.PasswordChar = '*';
+        single.CommitTextInput("x");
+        Check(!single.Undo(), "A masked field must keep no edit history.");
+        single.PasswordChar = '\0';
         single.Text = new string('甲', 12);
         single.SetCursorIndex(single.Text.Length);
         Check(keyboard.State.CaretRectangle.X == 75, "Before painting, the native caret fits inside the padded right edge.");

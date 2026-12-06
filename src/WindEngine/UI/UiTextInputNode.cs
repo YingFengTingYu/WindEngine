@@ -478,6 +478,8 @@ namespace WindEngine.UI
             if (Multiline && HandleMultilineKey(key)) return true;
             if (IsControlDown())
             {
+                if (key == (KeyCode)'Z') { if (IsShiftDown()) Redo(); else Undo(); return true; }
+                if (key == (KeyCode)'Y') { Redo(); return true; }
                 if (key == (KeyCode)'A')
                 {
                     SetSelection(0, Text.Length);

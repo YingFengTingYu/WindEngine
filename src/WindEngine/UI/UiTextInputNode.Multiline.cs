@@ -64,7 +64,7 @@ public partial class UiTextInputNode
 
     private void RememberEdit()
     {
-        if (Multiline && PasswordChar == '\0')
+        if (PasswordChar == '\0')
         {
             if (undo.Count == 100) undo.RemoveAt(0);
             undo.Add(new(Text, anchor, caret));
@@ -195,8 +195,6 @@ public partial class UiTextInputNode
 
     private bool HandleMultilineKey(KeyCode key)
     {
-        if (IsControlDown() && key == (KeyCode)'Z') { if (IsShiftDown()) Redo(); else Undo(); return true; }
-        if (IsControlDown() && key == (KeyCode)'Y') { Redo(); return true; }
         if (key == KeyCode.Return)
         {
             enterKeyHeld = true;

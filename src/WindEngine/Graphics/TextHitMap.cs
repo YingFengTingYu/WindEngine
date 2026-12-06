@@ -198,15 +198,27 @@ public sealed class TextHitMap
         int i = caretStops.TryGetValue(offset, out var stop) ? stop.Position : 0;
         return visualOrder[Math.Clamp(i + Math.Sign(direction), 0, visualOrder.Length - 1)];
     }
-    public IEnumerable<TextInterval> Selection(int start, int end)
+    internal bool SelectsLineBreak(int start, int end) => end > start &&
+        LineBreak is { } separator && separator.Start < end && separator.End > start;
+
+    public IEnumerable<TextInterval> Selection(int start, int end) => Selection(start, end, null);
+
+    internal IEnumerable<TextInterval> Selection(int start, int end, TextInterval? breakPlacement)
     {
         if (end <= start) yield break;
         TextInterval? current = null;
-        IEnumerable<TextCell> selectedCells = Cells;
-        if (LineBreak is { } separator && separator.Start < end && separator.End > start)
-            selectedCells = separator.RightToLeft ? Cells.Prepend(separator) : Cells.Append(separator);
-        foreach (var cell in selectedCells)
+        TextCell? marker = SelectsLineBreak(start, end) ? LineBreak : null;
+        if (marker is { } placed && breakPlacement is { } bounds)
+            marker = placed with { Left = bounds.Left, Right = bounds.Right };
+        for (int i = 0; i < Cells.Count || marker.HasValue;)
         {
+            TextCell cell;
+            if (marker is { } separator && (i == Cells.Count || separator.Left <= Cells[i].Left))
+            {
+                cell = separator;
+                marker = null;
+            }
+            else cell = Cells[i++];
             if (cell.Start == cell.End || cell.Start >= end || cell.End <= start) continue;
             if (current is { } previous && cell.Left <= previous.Right + 0.001f)
                 current = previous with { Right = Math.Max(previous.Right, cell.Right) };

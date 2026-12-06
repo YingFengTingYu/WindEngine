@@ -1223,17 +1223,23 @@ internal static class UiEditingTests
             int x = width - 3, y = 4;
             var textHit = font.LayoutText(field.Text, width).HitTestCaret(x, y);
             Check(textHit.Offset != firstLine.Length, "The visible marker is clamped on top of a different bidi edge.");
-            field.SetSelection(firstLine.Length, firstLine.Length + 1);
-            graphics.Clear(Color.Black);
-            field.DrawTree(graphics);
-            int pixel = image.Bits[y * image.Width + x];
-            Check((pixel >> 16 & 255) > 0, "The clamped break marker paints the pointer's pixel.");
+            int markerColor = 0;
+            foreach (int start in new[] { firstLine.Length, 1 })
+            {
+                field.SetSelection(start, firstLine.Length + 1);
+                graphics.Clear(Color.Black);
+                field.DrawTree(graphics);
+                int pixel = image.Bits[y * image.Width + x];
+                if (start == firstLine.Length) markerColor = pixel;
+                Check((pixel >> 16 & 255) > 0 && pixel == markerColor,
+                    "The clamped marker paints exactly once where it overlaps selected text.");
 
-            root.MouseDown(x, y, 0, 1);
-            root.MouseUp(x, y, 0, 1);
-            Check(field.Caret == new TextCaret(firstLine.Length, TextAffinity.Upstream) &&
-                keyboard.State.SelectionAnchor == firstLine.Length && keyboard.State.SelectionCaret == firstLine.Length,
-                "Clicking the marked pixel collapses the selection before the original newline.");
+                root.MouseDown(x, y, 0, 1);
+                root.MouseUp(x, y, 0, 1);
+                Check(field.Caret == new TextCaret(firstLine.Length, TextAffinity.Upstream) &&
+                    keyboard.State.SelectionAnchor == firstLine.Length && keyboard.State.SelectionCaret == firstLine.Length,
+                    "Clicking the marked pixel hits the newline even when the adjacent text is also selected.");
+            }
 
             root.MouseDown(x, y, 0, 1);
             root.MouseUp(x, y, 0, 1);

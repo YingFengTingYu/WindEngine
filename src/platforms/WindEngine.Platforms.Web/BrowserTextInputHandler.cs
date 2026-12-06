@@ -9,6 +9,7 @@ namespace WindEngine.Platforms.Web
         private readonly Func<string, Task<bool>> writeClipboardAsync;
         private long nextClipboardVersion;
         private long appliedClipboardVersion;
+        private int sessionVersion;
         private string clipboardText = string.Empty;
         private TextInputState state = TextInputState.CreateEmpty();
         public BrowserTextInputHandler(Action<bool, TextInputState> setTextInputEnabled, Action<string> setClipboardText,
@@ -22,6 +23,7 @@ namespace WindEngine.Platforms.Web
         public bool Enabled { get; private set; }
         public int VirtualKeyboardHeight => 0;
         internal int EditingRevision { get; private set; }
+        internal TextInputState State => state;
 
         public event EventHandler<TextInputReceivedEventArgs>? TextInput;
         public event EventHandler<TextCompositionEventArgs>? TextComposition;
@@ -35,6 +37,7 @@ namespace WindEngine.Platforms.Web
 
             state = inputState ?? TextInputState.CreateEmpty();
             Enabled = true;
+            sessionVersion++;
             EditingRevision++;
             setTextInputEnabled(true, state);
         }
@@ -58,6 +61,7 @@ namespace WindEngine.Platforms.Web
             }
 
             Enabled = false;
+            sessionVersion++;
             EditingRevision++;
             setTextInputEnabled(false, state);
         }
@@ -77,9 +81,10 @@ namespace WindEngine.Platforms.Web
                 return state;
             }
 
+            int session = sessionVersion;
             TextInputEditEventArgs args = new(edit);
             TextEdit?.Invoke(this, args);
-            StoreState(args.AcceptedState);
+            if (session == sessionVersion) StoreState(args.AcceptedState);
             return state;
         }
 

@@ -270,8 +270,17 @@ namespace WindEngine.Platforms.Web
             });
         }
 
-        public BrowserTextState DispatchTextEdit(int start, int end, string text, int anchor, int caret) => ToBrowserState(this.textInput.DispatchTextEdit(TextInputEdit.ReplaceRange(start, end, text, anchor, caret)));
-        public BrowserTextState DispatchTextSelection(int anchor, int caret) => ToBrowserState(this.textInput.DispatchTextEdit(TextInputEdit.SetSelection(anchor, caret)));
+        public BrowserTextState DispatchTextEdit(int start, int end, string text, int anchor, int caret) =>
+            DispatchNativeTextInput(TextInputEdit.ReplaceRange(start, end, text, anchor, caret));
+        public BrowserTextState DispatchTextSelection(int anchor, int caret) => DispatchNativeTextInput(TextInputEdit.SetSelection(anchor, caret));
+
+        private BrowserTextState DispatchNativeTextInput(TextInputEdit edit)
+        {
+            if (!this.textInput.Enabled) return ToBrowserState(this.textInput.State);
+            int revision = this.textInput.EditingRevision;
+            while (this.input.TryDequeueInputEvent(out var pending)) Application.Input.Dispatch(pending);
+            return ToBrowserState(revision == this.textInput.EditingRevision ? this.textInput.DispatchTextEdit(edit) : this.textInput.State);
+        }
         public void DispatchTextComposition(string text, int start, int length) => this.textInput.DispatchTextComposition(text, start, length);
         public void UpdateClipboardText(string text) => this.textInput.UpdateClipboardText(text);
         private static BrowserTextState ToBrowserState(TextInputState state) => new(state.Text, state.SelectionAnchor, state.SelectionCaret, state.MaxLength, state.Multiline);

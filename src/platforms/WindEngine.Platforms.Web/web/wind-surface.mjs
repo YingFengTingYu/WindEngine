@@ -22,7 +22,7 @@ export function createBrowserSurface(getWasmHeapU8) {
     let textInputState = null;
     let imeFocusTimer = 0;
     let textInputPressedKeys = new Set();
-    let textInputSyncVersion = 0;
+    let textInputSession = 0;
     let clipboardPasteRequest = null;
     let pointerButtons = 0;
     const touchPointers = new Set();
@@ -1193,6 +1193,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         textInputEnabled = false;
         textCompositionActive = false;
         textInputState = null;
+        textInputSession++;
         textInputPressedKeys.clear();
         clipboardPasteRequest = null;
         if (resizeObserver) {
@@ -2123,42 +2124,19 @@ export function createBrowserSurface(getWasmHeapU8) {
             : { anchor: start, caret: end };
     }
 
-    function applyAcceptedTextInputState(accepted, version) {
-        if (!textInputEnabled || !accepted || version !== textInputSyncVersion) {
-            return;
-        }
-
-        updateTextInputState(normalizeTextInputState(accepted));
-        if (!textCompositionActive && textInputElement) {
-            applyStateToTextInputElement();
-        }
-        positionImeElement(accepted);
-    }
-
-    function dispatchTextEdit(start, end, text, anchor, caret) {
-        if (!inputHost || !textInputEnabled) {
-            return;
-        }
-
+    function dispatchNativeTextInput(method, ...args) {
+        if (!inputHost || !textInputEnabled) return;
         clipboardPasteRequest = null;
-        const version = ++textInputSyncVersion;
-        inputHost
-            .invokeMethodAsync('DispatchTextEdit', start, end, text, anchor, caret)
-            .then((accepted) => applyAcceptedTextInputState(accepted, version))
-            .catch(() => {});
-    }
-
-    function dispatchTextSelection(anchor, caret) {
-        if (!inputHost || !textInputEnabled) {
-            return;
+        const session = textInputSession;
+        let accepted;
+        // Reconcile the DOM before the next input event can compute a replacement.
+        try { accepted = inputHost.invokeMethod(method, ...args); } catch {}
+        if (!textInputEnabled || session !== textInputSession) return;
+        if (accepted) {
+            updateTextInputState(normalizeTextInputState(accepted));
+            positionImeElement(accepted);
         }
-
-        if (textInputState?.anchor !== anchor || textInputState?.caret !== caret) clipboardPasteRequest = null;
-        const version = ++textInputSyncVersion;
-        inputHost
-            .invokeMethodAsync('DispatchTextSelection', anchor, caret)
-            .then((accepted) => applyAcceptedTextInputState(accepted, version))
-            .catch(() => {});
+        if (!textCompositionActive) applyStateToTextInputElement();
     }
 
     function synchronizeTextInput(event) {
@@ -2172,7 +2150,8 @@ export function createBrowserSurface(getWasmHeapU8) {
         const anchor = selection.anchor;
         const caret = selection.caret;
         if (text === previous) {
-            dispatchTextSelection(anchor, caret);
+            if (anchor !== textInputState.anchor || caret !== textInputState.caret)
+                dispatchNativeTextInput('DispatchTextSelection', anchor, caret);
             return;
         }
 
@@ -2194,7 +2173,8 @@ export function createBrowserSurface(getWasmHeapU8) {
         const newEnd = text.length - suffix;
         if (normalizeUtf16Index(previous, oldEnd) !== oldEnd || normalizeUtf16Index(text, newEnd) !== newEnd) suffix--;
 
-        dispatchTextEdit(
+        dispatchNativeTextInput(
+            'DispatchTextEdit',
             prefix,
             previous.length - suffix,
             text.substring(prefix, text.length - suffix),
@@ -2235,11 +2215,11 @@ export function createBrowserSurface(getWasmHeapU8) {
         const wasEnabled = textInputEnabled;
         textInputEnabled = enabled === true;
         if (wasEnabled !== textInputEnabled) {
+            textInputSession++;
             textInputPressedKeys.clear();
             clipboardPasteRequest = null;
         }
         updateTextInputState(textInputEnabled ? normalizeTextInputState(state) : null);
-        textInputSyncVersion++;
         if (!textInputElement || !imeElement) {
             return;
         }

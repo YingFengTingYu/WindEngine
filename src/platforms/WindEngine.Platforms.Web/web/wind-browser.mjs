@@ -45,17 +45,16 @@ export async function createBrowserHost({
             if (!disposed) session?.pumpLoop();
         }, 0);
     };
-    const callbacks = {
-        async invokeMethodAsync(name, ...args) {
-            if (!session || disposed) return undefined;
-            if (name === 'UpdateSurfaceMetrics') return updateSurfaceMetrics(session, ...args);
-            if (name === 'Frame') {
-                const pads = gamepads.readFour();
-                for (let slot = 0; slot < pads.length; slot++) session.updateGamepadSlot(slot, ...pads[slot]);
-            }
-            return session[name[0].toLowerCase() + name.slice(1)](...args);
-        },
-    };
+    function invokeMethod(name, ...args) {
+        if (!session || disposed) return undefined;
+        if (name === 'UpdateSurfaceMetrics') return updateSurfaceMetrics(session, ...args);
+        if (name === 'Frame') {
+            const pads = gamepads.readFour();
+            for (let slot = 0; slot < pads.length; slot++) session.updateGamepadSlot(slot, ...pads[slot]);
+        }
+        return session[name[0].toLowerCase() + name.slice(1)](...args);
+    }
+    const callbacks = { invokeMethod, async invokeMethodAsync(...args) { return invokeMethod(...args); } };
     try {
         if (gpu) await gpu.initialize(canvas);
         const size = surface.initialize(

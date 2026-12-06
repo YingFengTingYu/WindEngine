@@ -187,6 +187,9 @@ internal static class UiEditingTests
             var scaled = single.GetTextInputState().CaretRectangle;
             Check(scaled.Width == 2 * unscaled.Width && scaled.Height == 3 * unscaled.Height,
                 $"The native caret follows both axes of the editor transform (multiline={multiline}).");
+            single.ScaleX = .5f;
+            Check(single.GetTextInputState().CaretRectangle.Width == 1,
+                $"A subpixel caret still covers a native pixel (multiline={multiline}).");
         }
         singleRoot.InputRouter.SetFocus(null);
         var field = new UiTextInputNode { Multiline = true, Font = font, Padding = UiThickness.Zero };

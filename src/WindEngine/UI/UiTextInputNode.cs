@@ -954,9 +954,7 @@ namespace WindEngine.UI
 
         private Rect ScaleRectangle(UiRect rectangle)
         {
-            Rect logicalRectangle = rectangle.ToRect();
-            ScreenScales scales = Services?.ScreenScales;
-            return scales == null ? logicalRectangle : scales.Scale(logicalRectangle);
+            return ScreenScales.EnclosingPixels(rectangle.Left, rectangle.Top, rectangle.Right, rectangle.Bottom, Services?.ScreenScales);
         }
 
         private static TextInputRectangle ToTextInputRectangle(Rect rectangle)

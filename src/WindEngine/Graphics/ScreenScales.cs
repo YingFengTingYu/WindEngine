@@ -118,14 +118,16 @@ namespace WindEngine
 
         public void Scale(ref Rect inRect)
         {
-            double left = (ScaleRatioX * inRect.X) + TranslationX;
-            double top = (ScaleRatioY * inRect.Y) + TranslationY;
-            double right = (ScaleRatioX * (inRect.X + inRect.Width)) + TranslationX;
-            double bottom = (ScaleRatioY * (inRect.Y + inRect.Height)) + TranslationY;
-            inRect.X = (int)Math.Floor(left);
-            inRect.Y = (int)Math.Floor(top);
-            inRect.Width = Math.Max(0, (int)Math.Ceiling(right) - inRect.X);
-            inRect.Height = Math.Max(0, (int)Math.Ceiling(bottom) - inRect.Y);
+            inRect = EnclosingPixels(inRect.X, inRect.Y, inRect.X + inRect.Width, inRect.Y + inRect.Height, this);
+        }
+
+        internal static Rect EnclosingPixels(double left, double top, double right, double bottom, ScreenScales scales)
+        {
+            double sx = scales?.ScaleRatioX ?? 1, sy = scales?.ScaleRatioY ?? 1;
+            double tx = scales?.TranslationX ?? 0, ty = scales?.TranslationY ?? 0;
+            int x = (int)Math.Floor(left * sx + tx), y = (int)Math.Floor(top * sy + ty);
+            return new(x, y, Math.Max(0, (int)Math.Ceiling(right * sx + tx) - x),
+                Math.Max(0, (int)Math.Ceiling(bottom * sy + ty) - y));
         }
 
         public Rect Scale(Rect inRect)

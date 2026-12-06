@@ -31,6 +31,44 @@ internal static class FontRenderingContractTests
             g.FillRect((int)matrix.M02, (int)matrix.M12, (int)(MeasureRun(text, rightToLeft) * matrix.M00), (int)matrix.M11);
     }
 
+    public static void AlignedUnwrappedDrawing()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var surface = (MemoryImage)driver.CreateImage(180, 100);
+        var g = surface.GetGraphics(app.Render);
+        try
+        {
+            font.ScaleX = 1.25f;
+            font.ScaleY = 1.2f;
+            const int width = 128, left = 10, baseline = 31;
+            const string text = "AV甲\nאב";
+            g.SetFont(font);
+            g.SetColor(Color.White);
+            g.Translate(7, 4);
+            g.SetClipRect(0, 0, 145, 78);
+            foreach (var (justification, alignment) in new[] { (0, TextAlignment.Center), (1, TextAlignment.Right) })
+            {
+                var layout = font.LayoutText(text, width, wrap: false, alignment: alignment);
+                if (layout.Lines[0].Fragments[0].X == layout.Lines[1].Fragments[0].X)
+                    throw new Exception("The two rows need different horizontal offsets.");
+                g.Clear(Color.Transparent);
+                g.DrawText(layout, left, baseline - layout.Lines[0].Baseline);
+                var expected = surface.Bits.ToArray();
+                g.Clear(Color.Transparent);
+                int measured = g.WriteString("^FFFFFF^" + text, left, baseline, width, justification, drawString: false);
+                if (surface.Bits.Any(pixel => pixel != 0)) throw new Exception("Measuring text painted pixels.");
+                int drawn = g.WriteString("^FFFFFF^" + text, left, baseline, width, justification);
+                if (measured != (int)MathF.Ceiling(layout.Width) || drawn != measured || !expected.Any(pixel => pixel != 0) ||
+                    !expected.SequenceEqual(surface.Bits))
+                    throw new Exception($"Unwrapped {alignment} drawing and measurements must agree with the retained rows.");
+            }
+        }
+        finally { g.PrepareForReuse(); }
+    }
+
     public static void WidgetDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

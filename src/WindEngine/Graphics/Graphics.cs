@@ -1037,10 +1037,13 @@ namespace WindEngine
             Color reset = oldColor == -1 ? original : new Color(oldColor, original.Alpha);
             var tagged = ReadColoredText(source, -1, reset);
             Font font = GetFont();
-            var layout = font.LayoutText(tagged.Text, wrap: false);
+            var alignment = justification switch { 0 => TextAlignment.Center, 1 => TextAlignment.Right, _ => TextAlignment.Left };
+            var layout = width < 0 ? font.LayoutText(tagged.Text, wrap: false)
+                : font.LayoutText(tagged.Text, width, wrap: false, alignment: alignment);
             int measured = (int)Math.Ceiling(layout.Width);
             if (!drawString) return measured;
-            x += justification switch { 0 => (width - measured) / 2, 1 => width - measured, _ => 0 };
+            if (width < 0)
+                x += justification switch { 0 => (width - measured) / 2, 1 => width - measured, _ => 0 };
             foreach (var row in layout.Lines) DrawColoredLine(tagged, row.Fragments, x, y + row.Top);
             SetColor(tagged.Colors[^1].Color);
             return measured;

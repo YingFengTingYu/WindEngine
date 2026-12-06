@@ -6,6 +6,7 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
 {
     internal int Id = id, Scalar = scalar, Start = start, End = end;
     internal string ShapingForm;
+    internal bool UnicodeMirrored;
     internal float Advance, X, Y;
     internal ShapedGlyph AttachedTo;
     internal ShapedGlyph HangulToneBase;
@@ -89,6 +90,27 @@ internal sealed partial class OpenTypeShaper
     }
 
     private static readonly string[] PositioningFeatures = ["dist", "abvm", "blwm", "curs", "mark", "mkmk"];
+
+    internal void ApplyJoiningStage()
+    {
+        if (lang.Empty) return;
+        var formsByLookup = new SortedDictionary<int, HashSet<string>>();
+        var indices = new SortedSet<int>();
+        foreach (string form in JoiningForms)
+        {
+            indices.Clear();
+            Apply(form, stage: indices);
+            foreach (int index in indices)
+            {
+                if (!formsByLookup.TryGetValue(index, out var forms)) formsByLookup[index] = forms = [];
+                forms.Add(form);
+            }
+        }
+        foreach (var (index, forms) in formsByLookup)
+            ApplyLookup(Lookup(index), null, glyph => forms.Contains(glyph.ShapingForm));
+    }
+
+    private static readonly string[] JoiningForms = ["isol", "init", "medi", "fina"];
 
     internal void ApplyRequested(SortedSet<int> stage = null)
     {
@@ -215,7 +237,7 @@ internal sealed partial class OpenTypeShaper
                     for (int j = 1; j < count; j++)
                         glyphs.Insert(i + j, new(sequence.U16(2 + 2 * j), current.Scalar, current.Start, current.End)
                         {
-                            ShapingForm = current.ShapingForm, LigatureOwner = current.LigatureOwner,
+                            ShapingForm = current.ShapingForm, UnicodeMirrored = current.UnicodeMirrored, LigatureOwner = current.LigatureOwner,
                             LigatureComponent = current.LigatureComponent
                         });
                 }

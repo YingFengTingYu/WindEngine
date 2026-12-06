@@ -24,6 +24,7 @@ try
     OpenTypeFixtureTests.ScriptSelection();
     OpenTypeFixtureTests.LocalizedForms();
     OpenTypeFixtureTests.HangulSyllables();
+    OpenTypeFixtureTests.JoiningScripts();
     OpenTypeFixtureTests.BitmapStrikes();
     OpenTypeFixtureTests.TiffStrikes();
     OpenTypeFixtureTests.MixedPresentation();

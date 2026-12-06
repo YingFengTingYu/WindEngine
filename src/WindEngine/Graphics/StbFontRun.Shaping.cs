@@ -202,6 +202,8 @@ internal sealed partial class StbFontRun
                 }
                 int mapped = (level & 1) == 0 ? rune.Value : UnicodeTextData.Mirror(rune.Value);
                 int id = faces[face].FindGlyph(mapped);
+                bool unicodeMirrored = mapped != rune.Value && id != 0;
+                if (mapped != rune.Value && id == 0) id = faces[face].FindGlyph(rune.Value);
                 if (id == 0 && !UnicodeTextData.DefaultIgnorable(rune.Value))
                 {
                     // Prefer whole-cluster shaping. If only the base is covered, attach a
@@ -222,7 +224,7 @@ internal sealed partial class StbFontRun
                 }
                 if (segments.Count == 0 || segments[^1].Level != level || segments[^1].Face != face || segments[^1].Script != script)
                     segments.Add(new(level, face, script, []));
-                segments[^1].Glyphs.Add(new(id, rune.Value, start, end));
+                segments[^1].Glyphs.Add(new(id, rune.Value, start, end) { UnicodeMirrored = unicodeMirrored });
             }
         }
 
@@ -238,8 +240,10 @@ internal sealed partial class StbFontRun
             var tables = face.Tables;
             string script = vertical && segment.Script == "DFLT" ? "hani" : segment.Script;
             if (script == "hang") PrepareHangul(glyphs, face);
-            if (script is "bng2" or "mym2" or "thai") ShapeSouthAsian(glyphs, face, script, Language);
-            else ApplySubstitution(glyphs, tables, script, Language);
+            bool rtl = (segment.Level & 1) != 0;
+            bool? horizontalRtl = vertical ? null : rtl;
+            if (script is "bng2" or "mym2" or "thai") ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl);
+            else ApplySubstitution(glyphs, tables, script, Language, horizontalRtl);
             if (vertical)
             {
                 var substitutions = new OpenTypeShaper(tables, script, Language, false, glyphs, Features);
@@ -257,7 +261,6 @@ internal sealed partial class StbFontRun
             bool legacyKerning = !kerned && !tables["kern"].Empty && Features?.Value("kern") != false;
             if (script == "hang") PositionHangulTones(glyphs, face);
             float scale = pixels / (tables["head"].U16(18) * StbFontData.Resolution);
-            bool rtl = (segment.Level & 1) != 0;
             if (rtl) glyphs.Reverse();
             if (hasPrevious) pen += Spacing;
             hasPrevious = true;
@@ -398,8 +401,10 @@ internal sealed partial class StbFontRun
     private static readonly string[] CommonFeatures = ["rlig", "rclt", "calt", "liga", "clig"];
     private static readonly string[] IndicFeatures = ["nukt", "akhn", "rphf", "rkrf", "pref", "blwf", "half", "abvf", "pstf", "vatu", "cjct"];
     private static readonly string[] IndicForms = ["pres", "abvs", "blws", "psts", "haln"];
+    private static bool UsesJoiningForms(string script) => script is "adlm" or "arab" or "chrs" or "rohg" or "mand"
+        or "mani" or "mong" or "nko " or "ougr" or "phag" or "phlp" or "sogd" or "syrc";
 
-    private static void StartSubstitution(OpenTypeShaper shaper, string script)
+    private static void StartSubstitution(OpenTypeShaper shaper, string script, bool? horizontalRtl)
     {
         if (shaper.RequiredFeature is { } tag)
         {
@@ -407,7 +412,7 @@ internal sealed partial class StbFontRun
             // feature must still produce input for the subsequent optional substitutions.
             bool scheduled = tag is "rvrn" or "locl" or "ccmp" || CommonFeatures.Contains(tag) || script switch
             {
-                "arab" => tag is "isol" or "init" or "medi" or "fina",
+                _ when UsesJoiningForms(script) => tag is "isol" or "init" or "medi" or "fina",
                 "hang" => tag is "ljmo" or "vjmo" or "tjmo",
                 "dev2" or "bng2" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "mym2" => MyanmarFeatures.Contains(tag) || IndicForms.Contains(tag),
@@ -416,29 +421,36 @@ internal sealed partial class StbFontRun
             if (!scheduled) shaper.Apply(tag);
         }
         shaper.Apply("rvrn");
+        if (horizontalRtl == false) { shaper.Apply("ltra"); shaper.Apply("ltrm"); }
+        if (horizontalRtl == true) { shaper.Apply("rtla"); shaper.Apply("rtlm", static glyph => !glyph.UnicodeMirrored); }
         shaper.Apply("locl");
         shaper.Apply("ccmp");
     }
 
-    private void ApplySubstitution(List<ShapedGlyph> glyphs, OpenTypeTables tables, string script, string language)
+    private void ApplySubstitution(List<ShapedGlyph> glyphs, OpenTypeTables tables, string script, string language, bool? horizontalRtl = null)
     {
         var gsub = new OpenTypeShaper(tables, script, language, false, glyphs, Features);
-        StartSubstitution(gsub, script);
+        StartSubstitution(gsub, script, horizontalRtl);
         if (script == "hang") { gsub.Apply("ljmo"); gsub.Apply("vjmo"); gsub.Apply("tjmo"); }
-        if (script == "arab")
+        if (UsesJoiningForms(script))
         {
             int previous = -1;
             for (int i = 0; i < glyphs.Count; i++)
             {
                 var joining = UnicodeTextData.Joining(glyphs[i].Scalar);
                 if (joining == JoiningType.T) continue;
+                if (joining == JoiningType.U) { previous = -1; continue; }
                 bool connects = previous >= 0 && (joining is JoiningType.D or JoiningType.R or JoiningType.C) &&
                     (UnicodeTextData.Joining(glyphs[previous].Scalar) is JoiningType.D or JoiningType.L or JoiningType.C);
                 glyphs[i].ShapingForm = connects ? "fina" : "isol";
                 if (connects) glyphs[previous].ShapingForm = glyphs[previous].ShapingForm == "fina" ? "medi" : "init";
                 previous = i;
             }
-            gsub.Apply("isol"); gsub.Apply("fina"); gsub.Apply("medi"); gsub.Apply("init");
+            if (script is "arab" or "syrc")
+            {
+                gsub.Apply("isol"); gsub.Apply("fina"); gsub.Apply("medi"); gsub.Apply("init");
+            }
+            else gsub.ApplyJoiningStage();
         }
         if (script == "dev2")
         {

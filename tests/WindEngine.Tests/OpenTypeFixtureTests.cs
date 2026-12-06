@@ -178,6 +178,40 @@ internal static class OpenTypeFixtureTests
         Check("Tone", "\u1100\u302f", [1, 4, 3], [0, 500, 550], 1000);
     }
 
+    public static void JoiningScripts()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var file = FontFixture.Open("HarfBuzz-Joining.zip");
+        using var archive = new ZipArchive(file);
+        using var reader = new StreamReader(archive.GetEntry("cases.txt").Open());
+        var faces = new Dictionary<string, StbFontFace>();
+        int count = 0;
+        while (reader.ReadLine() is { } line)
+        {
+            var fields = line.Split(';');
+            if (!faces.TryGetValue(fields[1], out var face))
+            {
+                using var input = archive.GetEntry(fields[1]).Open();
+                using var copy = new MemoryStream();
+                input.CopyTo(copy);
+                faces.Add(fields[1], face = data.LoadFace(copy.ToArray()));
+            }
+            var text = string.Concat(Scalars(fields[2]).Select(char.ConvertFromUtf32));
+            float units = face.Tables["head"].U16(18) / 32f;
+            var layout = data.GetRun([face], 64, 0, false).Shape(text, 0, false);
+            var glyphs = layout.Glyphs;
+            string Result(Func<StbGlyphPosition, int> value) => string.Join(',', glyphs.Select(value));
+            if (Result(g => data.GetMetrics(g.GlyphIndex).GlyphId) != fields[3] ||
+                Result(g => (int)MathF.Round(g.X * units)) != fields[4] || Result(g => (int)MathF.Round(g.Y * units)) != fields[5] ||
+                (int)MathF.Round(layout.Width * units) != int.Parse(fields[6], CultureInfo.InvariantCulture))
+                throw new Exception($"Upstream {fields[0]} {fields[2]}: expected glyphs {fields[3]}, got {Result(g => data.GetMetrics(g.GlyphIndex).GlyphId)}.");
+            count++;
+        }
+        if (count != 15) throw new Exception($"Missing joining samples: {count}.");
+    }
+
     public static void VariableLayout()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

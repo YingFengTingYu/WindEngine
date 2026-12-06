@@ -26,6 +26,7 @@ Run("Roboto kerning tracks the selected variable weight", OpenTypeFixtureTests.V
 Run("Mixed script runs select their own OpenType layout features", OpenTypeFixtureTests.ScriptSelection);
 Run("Language-specific forms honor BCP 47 regions, extensions and registered alternatives", OpenTypeFixtureTests.LocalizedForms);
 Run("Hangul syllables select leading, vowel and trailing jamo forms", OpenTypeFixtureTests.HangulSyllables);
+Run("Adlam and Phags-pa joining match independent glyphs and positions", OpenTypeFixtureTests.JoiningScripts);
 Run("Imported sbix PNG and JPEG strikes retain color, geometry and outline fallback", OpenTypeFixtureTests.BitmapStrikes);
 Run("TIFF sbix strikes match independent PNG pixels across compressions, samples and orientations", OpenTypeFixtureTests.TiffStrikes);
 Run("Presentation selectors choose individual glyphs in mixed color fonts", OpenTypeFixtureTests.MixedPresentation);

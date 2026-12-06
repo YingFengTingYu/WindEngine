@@ -2,7 +2,7 @@ namespace WindEngine;
 
 internal sealed partial class StbFontRun
 {
-    private void ShapeSouthAsian(List<ShapedGlyph> glyphs, StbFontFace face, string script, string language)
+    private void ShapeSouthAsian(List<ShapedGlyph> glyphs, StbFontFace face, string script, string language, bool? horizontalRtl)
     {
         for (int i = 0; i < glyphs.Count; i++)
         {
@@ -26,7 +26,7 @@ internal sealed partial class StbFontRun
         }
         if (script == "thai")
         {
-            ApplySubstitution(glyphs, face.Tables, script, language);
+            ApplySubstitution(glyphs, face.Tables, script, language, horizontalRtl);
             return;
         }
 
@@ -40,7 +40,7 @@ internal sealed partial class StbFontRun
                 (script == "mym2" && glyphs[end].Scalar is >= 0x102b and <= 0x103e))) end++;
             var syllable = glyphs.GetRange(start, end - start);
             var shaper = new OpenTypeShaper(face.Tables, script, language, false, syllable, Features);
-            StartSubstitution(shaper, script);
+            StartSubstitution(shaper, script, horizontalRtl);
             if (script == "mym2")
             {
                 bool kinzi = syllable.Count > 3 && syllable[0].Scalar is 0x1004 or 0x101b or 0x105a &&

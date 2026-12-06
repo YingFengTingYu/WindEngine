@@ -199,6 +199,18 @@ internal static class UiEditingTests
         foreach (bool multiline in new[] { false, true })
         {
             field.Multiline = multiline;
+            foreach (string isolated in new[] { "A\u200e", "A\u2066B\u2069", "\u200e\u200e" })
+            {
+                field.Text = isolated;
+                field.SetCursorIndex(0);
+                for (int i = 0; i < isolated.Length; i++) root.KeyDown(KeyCode.Right);
+                Check(field.CursorIndex == isolated.Length, "Arrow keys can leave a directional isolate before insertion.");
+                root.KeyDown(KeyCode.Left);
+                Check(field.CursorIndex == isolated.Length - 1, "The previous zero-width control is reachable in reverse.");
+                root.KeyDown(KeyCode.Right);
+                field.CommitTextInput("X");
+                Check(field.Text == isolated + "X", "Typing at the end stays outside the isolate.");
+            }
             foreach (var (first, second) in new[] { ("ภาษา", "ไทย"), ("မြန်မာနိုင်ငံ", "ဘာသာ"), ("abc", "ไทย") })
             {
                 field.Text = first + second + "!";

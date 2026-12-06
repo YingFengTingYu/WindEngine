@@ -334,7 +334,7 @@ internal static class TextLineBreaker
             float top = lines.Count * lineSpacing;
             lines.Add(new(range.Start, length, value, used, top, top + font.LayoutAscent, fragments)
             {
-                HitMap = new(cells, shift), RightToLeft = paragraph.IsRightToLeft(range.Start)
+                HitMap = new(cells, shift, value, paragraph.IsRightToLeft(range.Start)), RightToLeft = paragraph.IsRightToLeft(range.Start)
             });
             widest = Math.Max(widest, used);
         }

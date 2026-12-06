@@ -94,7 +94,7 @@ internal sealed class TextRunCache
         {
             var layout = font.LayoutText(text, wrap: false);
             var lines = layout.Lines;
-            if (lines.Count == 1 && lines[0].Fragments.Count == 1 && lines[0].Fragments[0].Prepared is { } only)
+            if (lines.Count == 1 && !lines[0].HitMap.HasControlStops && lines[0].Fragments.Count == 1 && lines[0].Fragments[0].Prepared is { } only)
                 run = only;
             else
             {

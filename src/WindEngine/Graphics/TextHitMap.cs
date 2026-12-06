@@ -12,10 +12,16 @@ public sealed class TextHitMap
 {
     public IReadOnlyList<TextCell> Cells { get; }
     private readonly float emptyX;
-    internal TextHitMap(IEnumerable<TextCell> cells, float emptyX = 0)
+    private readonly string controlText;
+    private readonly bool paragraphRtl;
+    internal bool HasControlStops => controlText != null;
+    internal TextHitMap(IEnumerable<TextCell> cells, float emptyX = 0, string text = null, bool rightToLeft = false)
     {
         Cells = cells.OrderBy(c => c.Left).ToArray();
         this.emptyX = emptyX;
+        if (text != null && text.AsSpan().IndexOfAny("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069") >= 0)
+            controlText = text;
+        paragraphRtl = rightToLeft;
     }
 
     private Dictionary<int, (float X, int Position)> caretStops;
@@ -87,6 +93,15 @@ public sealed class TextHitMap
 
     public TextCaret MoveCaret(TextCaret caret, int direction)
     {
+        // Bidi controls have no painted cell, but typing on either side can change
+        // the direction of inserted text. Keep those logical stops reachable.
+        if (HasControlStops && direction != 0)
+        {
+            bool forward = direction > 0 != paragraphRtl;
+            int index = forward ? caret.Offset : caret.Offset - 1;
+            if ((uint)index < controlText.Length && Font.IsBidiControl(controlText[index]))
+                return forward ? new(index + 1, TextAffinity.Upstream) : new(index);
+        }
         float x = CaretX(caret);
         if (direction > 0)
         {
@@ -103,6 +118,7 @@ public sealed class TextHitMap
 
     public int Move(int offset, int direction)
     {
+        if (HasControlStops) return MoveCaret(new(offset), direction).Offset;
         EnsureStops();
         if (visualOrder.Length == 0) return 0;
         int i = caretStops.TryGetValue(offset, out var stop) ? stop.Position : 0;

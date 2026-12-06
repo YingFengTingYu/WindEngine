@@ -80,6 +80,93 @@ internal static class FontShapingTests
         VerticalLayers(data, face);
     }
 
+    public static void UprightContext()
+    {
+        // The font maps 五 and 六 directly to the contextual vertical alternate and
+        // ligature. Their outlines, vertical advances and bearings are the reference.
+        const string context = "\u4e00\u4e8c", expectedContext = "\u4e94\u4e8c";
+        const string ligature = "\u4e09\u56db", expectedLigature = "\u516d";
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Resources.Mount(new UprightFontFixture());
+        using var font = app.Fonts.Create(app.Resources.Get<FontAsset>(UprightFontFixture.Id), 40);
+        using var surface = (MemoryImage)driver.CreateImage(160, 100);
+        var g = surface.GetGraphics(app.Render);
+        g.SetColor(Color.White);
+        try
+        {
+            var contextual = font.LayoutVerticalText(context);
+            var directlyMapped = font.LayoutVerticalText(expectedContext);
+            int[] pixels = Draw(contextual);
+            if (contextual.Height != 52 || font.MeasureVerticalText(context).Y != 52 ||
+                contextual.GetCaretPosition(new(1)).Y != 20 || contextual.Selection(1, 2).Single() is not { Y: 20, Height: 32 } ||
+                Math.Abs(contextual.Layers[0].Glyphs[0].Y - 25.6f) > .001f ||
+                !contextual.Layers[0].Glyphs.SequenceEqual(directlyMapped.Layers[0].Glyphs) ||
+                !pixels.Any(pixel => pixel != 0) || !pixels.SequenceEqual(Draw(directlyMapped)))
+                throw new Exception($"The upright contextual alternate had height {contextual.Height} or differed from its directly mapped reference.");
+
+            var untransformed = font.LayoutVerticalText(context, [new("vert", 0, 0, 1)]);
+            if (untransformed.Height != 60 || pixels.SequenceEqual(Draw(untransformed)))
+                throw new Exception("The scoped vert value did not prevent the contextual alternate.");
+            var fitting = font.LayoutVerticalText(context, 52);
+            var wrapped = font.LayoutVerticalText(context, 32);
+            var hardBreak = font.LayoutVerticalText("\u4e00\n\u4e8c");
+            if (fitting.Layers[0].Columns != 1 || !fitting.Layers[0].Glyphs.SequenceEqual(contextual.Layers[0].Glyphs) ||
+                wrapped.Layers[0].Lines[0].End != 1 || wrapped.Height != 32 ||
+                !Draw(wrapped).SequenceEqual(Draw(hardBreak)))
+                throw new Exception("Column boundaries must remove the cross-grapheme context before drawing.");
+
+            var mixed = font.LayoutVerticalText("A" + context);
+            var masked = font.LayoutVerticalText("A" + context, [new("vert", 0, 1, 1)]);
+            if (!mixed.Layers[0].Glyphs[0].Clockwise || mixed.Height + 8 != masked.Height ||
+                mixed.Layers[0].Glyphs[1].GlyphIndex != contextual.Layers[0].Glyphs[0].GlyphIndex)
+                throw new Exception("Upright contextual shaping lost its source feature range after a sideways run.");
+
+            var punctuation = font.LayoutVerticalText("\u3008" + context + "\u3002");
+            if (!punctuation.Layers[0].Glyphs[0].Clockwise || punctuation.Layers[0].Glyphs[^1].Clockwise ||
+                punctuation.Layers[0].Glyphs[1].GlyphIndex != contextual.Layers[0].Glyphs[0].GlyphIndex)
+                throw new Exception("Tr fallback and Tu orientation must survive adjacent upright shaping.");
+
+            var contracted = font.LayoutVerticalText(ligature, 20);
+            var single = font.LayoutVerticalText(expectedLigature);
+            var inner = contracted.GetCaretPosition(new(1));
+            if (contracted.Layers[0].Columns != 1 || contracted.Height != 20 ||
+                contracted.Layers[0].Glyphs.Single() is not { Source: 0, SourceEnd: 2, Clockwise: false } ||
+                inner.Y != 10 || contracted.HitTestCaret(inner.X, inner.Y).Offset != 1 ||
+                contracted.Selection(0, 1).Single() is not { Y: 0, Height: 10 } ||
+                contracted.Selection(1, 2).Single() is not { Y: 10, Height: 10 } ||
+                !Draw(contracted).SequenceEqual(Draw(single)))
+                throw new Exception("An upright ligature must use its vertical metrics while preserving both source caret cells.");
+            var separated = font.LayoutVerticalText(ligature, [new("liga", 0, 1, 1)]);
+            if (separated.Height != 56 || separated.Layers[0].Glyphs.Length != 2)
+                throw new Exception("A scoped liga value must disable an upright ligature across its source graphemes.");
+        }
+        finally { g.PrepareForReuse(); }
+
+        int[] Draw(VerticalTextLayout layout)
+        {
+            g.Clear(Color.Transparent);
+            g.DrawText(layout, 8, 8);
+            return surface.Bits.ToArray();
+        }
+    }
+
+    private sealed class UprightFontFixture : IResourcePackage
+    {
+        internal static readonly ResourceId Id = new("upright-context", "Upright");
+        public string Name => Id.Package;
+        public IReadOnlyList<ResourceDescriptor> Descriptors { get; } =
+            [new(Id, "wind.font", 1, "fonts", "UprightContextFixture.ttf")];
+        public ResourcePayload Acquire(ResourceDescriptor descriptor)
+        {
+            using var source = FontFixture.Open(descriptor.Path);
+            using var bytes = new MemoryStream();
+            source.CopyTo(bytes);
+            return new(bytes.ToArray());
+        }
+        public void Dispose() { }
+    }
+
     private static void VerticalFallbacks(TrueTypeFont reference, string tail)
     {
         string prefix = "甲" + tail;

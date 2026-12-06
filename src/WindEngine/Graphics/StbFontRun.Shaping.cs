@@ -310,14 +310,18 @@ internal sealed partial class StbFontRun
             }
             return x;
         }
-        int lineCellStart = cells.Count;
+        var segments = ShapeSegments(line, offset, vertical, rightToLeft, ranges, out var fallbackMarks, out pendingContextStart);
+        return PositionLine(line, offset, y, output, cells, segments, fallbackMarks, vertical, advanceReduction, ranges, ref pendingContextStart);
+    }
+
+    private List<Segment> ShapeSegments(string line, int offset, bool vertical, bool? rightToLeft, TextFeatureSlice ranges,
+        out List<(int Start, int Metric)> fallbackMarks, out int pendingContextStart)
+    {
         bool hasTextSelector = line.Contains('\ufe0e');
-        List<(int Start, int Metric)> fallbackMarks;
-        List<Segment> segments;
         HashSet<(int Start, int Face)> rejected = null;
         while (true)
         {
-            segments = BuildSegments(line, offset, vertical, rightToLeft, ranges, rejected, out fallbackMarks);
+            var segments = BuildSegments(line, offset, vertical, rightToLeft, ranges, rejected, out fallbackMarks);
             bool retry = false;
             int candidatePending = int.MaxValue;
             foreach (var segment in segments)
@@ -350,9 +354,17 @@ internal sealed partial class StbFontRun
             if (!retry)
             {
                 pendingContextStart = candidatePending;
-                break;
+                return segments;
             }
         }
+    }
+
+    private float PositionLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells,
+        List<Segment> segments, List<(int Start, int Metric)> fallbackMarks, bool vertical, float advanceReduction, TextFeatureSlice ranges,
+        ref int pendingContextStart)
+    {
+        int lineCellStart = cells.Count;
+        bool hasTextSelector = line.Contains('\ufe0e');
         int[] order = Enumerable.Range(0, segments.Count).ToArray();
         BidiParagraph.Reorder(order, segments.Select(s => s.Level).ToArray());
         float pen = 0;

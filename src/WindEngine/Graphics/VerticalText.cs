@@ -79,6 +79,7 @@ internal sealed partial class StbFontRun
     private sealed class VerticalUnits(StbFontRun run, string text, int[] elements, float reduction, TextFeatureSlice features)
     {
         private readonly VerticalUnit[] units = new VerticalUnit[elements.Length - 1];
+        private readonly Dictionary<(string Text, TextFeatureSlice Features, bool Place), VerticalUnit> upright = [];
         private VerticalUnit hyphen;
         private VerticalUnit UnitAt(int i, int hyphenAt)
         {
@@ -87,20 +88,51 @@ internal sealed partial class StbFontRun
             if (start == hyphenAt) return slice.Empty ? hyphen ??= run.MakeUnit("-", reduction) : run.MakeUnit("-", reduction, slice);
             return units[i] ??= run.MakeUnit(text[start..end], reduction, slice);
         }
+
+        private bool SidewaysAt(int i, int hyphenAt)
+        {
+            int start = elements[i];
+            if (start == hyphenAt) return true;
+            int orientation = UnicodeTextData.VerticalOrientation(Font.DecodeRune(text.AsSpan(start), out _).Value);
+            // A transformed-rotated grapheme can join the upright run when the
+            // face supplies its vertical form. Otherwise keep it with sideways text.
+            return orientation == 0 || orientation == 2 && UnitAt(i, hyphenAt).Sideways;
+        }
+
+        private VerticalUnit UprightAt(string display, TextFeatureSlice ranges, bool place)
+        {
+            var key = (display, ranges, place);
+            if (upright.TryGetValue(key, out var unit)) return unit;
+            unit = run.UprightUnit(display, reduction, ranges, place);
+            // Repeated short spans can recur across probes and columns.
+            if (display.Length <= 128 && upright.Count < 128) upright.Add(key, unit);
+            return unit;
+        }
+
         internal float LayoutRange(int first, int stop, int hyphenAt, Action<VerticalUnit, float, int, int, float> emit = null)
         {
             float pen = 0;
             for (int i = first; i < stop;)
             {
-                int start = elements[i];
-                var unit = UnitAt(i++, hyphenAt);
-                float advance = unit.Advance;
-                if (text[start] == '\t') advance = Font.TabAdvance(pen, run.TabInterval - 4 * reduction);
-                else if (unit.Sideways)
+                int initial = i, start = elements[i++];
+                VerticalUnit unit;
+                float advance;
+                if (text[start] == '\t')
                 {
-                    int next = i;
-                    while (i < stop && UnitAt(i, hyphenAt).Sideways) i++;
-                    if (next < i) unit = run.SidewaysUnit(TextLineBreaker.DisplaySlice(text, start, elements[i], hyphenAt), reduction, features.Window(start, elements[i] - start));
+                    unit = UnitAt(initial, hyphenAt);
+                    advance = Font.TabAdvance(pen, run.TabInterval - 4 * reduction);
+                }
+                else
+                {
+                    bool sideways = SidewaysAt(initial, hyphenAt);
+                    while (i < stop && text[elements[i]] != '\t' && SidewaysAt(i, hyphenAt) == sideways) i++;
+                    if (i == initial + 1) unit = UnitAt(initial, hyphenAt);
+                    else
+                    {
+                        string display = TextLineBreaker.DisplaySlice(text, start, elements[i], hyphenAt);
+                        var slice = features.Window(start, display.Length);
+                        unit = sideways ? run.SidewaysUnit(display, reduction, slice) : UprightAt(display, slice, emit != null);
+                    }
                     advance = unit.Advance;
                 }
                 emit?.Invoke(unit, pen, start, elements[i], advance);
@@ -270,19 +302,120 @@ internal sealed partial class StbFontRun
         int orientation = UnicodeTextData.VerticalOrientation(scalar);
         if (orientation == 0) return SidewaysUnit(cluster, reduction, features);
         var positions = new List<StbGlyphPosition>();
-        float width = ShapeLine(cluster, 0, 0, positions, [], out _, true, ranges: features);
+        float width = ShapeLine(cluster, 0, 0, positions, [], out int pending, true, ranges: features);
         if (positions.Count == 0) return new(0, false, [], 0, 0);
         var first = positions[0];
         var metric = data.GetMetrics(first.GlyphIndex);
         int baseGlyph = first.BaseGlyphId >= 0 ? first.BaseGlyphId : metric.GlyphId;
         if (orientation == 2 && baseGlyph == metric.Face.FindGlyph(scalar))
             return SidewaysUnit(cluster, reduction, features);
+        var (advance, center, origin) = UprightMetrics(metric, baseGlyph, cluster.Length, reduction, width);
+        return new(advance, false, positions.ToArray(), center, origin, PendingContextStart: pending);
+    }
+
+    private static (float Advance, float Center, float Origin) UprightMetrics(
+        StbGlyphMetrics metric, int baseGlyph, int length, float reduction, float width)
+    {
         if (metric.Bitmap.VerticalPlacement)
-            return new(Math.Max(0, metric.Advance / StbFontData.Resolution - reduction * cluster.Length),
-                false, positions.ToArray(), 0, 0);
+            return (Math.Max(0, metric.Advance / StbFontData.Resolution - reduction * length), 0, 0);
         float scale = metric.Scale / StbFontData.Resolution;
-        return new(Math.Max(0, metric.Face.Tables.Advance(baseGlyph, true) * scale - reduction * cluster.Length), false, positions.ToArray(),
-            width / 2, metric.Face.VerticalOrigin(baseGlyph) * scale);
+        return (VerticalAdvance(metric.Face, baseGlyph, length, reduction, scale), width / 2, metric.Face.VerticalOrigin(baseGlyph) * scale);
+    }
+
+    private static float VerticalAdvance(StbFontFace face, int glyph, int length, float reduction, float scale) =>
+        Math.Max(0, face.Tables.Advance(glyph, true) * scale - reduction * length);
+
+    private VerticalUnit UprightUnit(string text, float reduction, TextFeatureSlice ranges, bool place)
+    {
+        var segments = ShapeSegments(text, 0, true, null, ranges, out var marks, out int pending);
+        // Shape neighboring upright graphemes together. Only a ligature or reordered
+        // syllable that spans multiple graphemes shares their vertical advance.
+        var groupStarts = new int[text.Length];
+        foreach (var segment in segments)
+            foreach (var glyph in segment.Glyphs)
+            {
+                var range = segment.Reordered?.GetValueOrDefault(glyph.Syllable, (glyph.Start, glyph.End)) ?? (glyph.Start, glyph.End);
+                groupStarts[range.Start] = Math.Max(groupStarts[range.Start], range.End);
+            }
+        int[] boundaries = [.. UnicodeBreaks.Starts(text), text.Length];
+        for (int i = 0; i + 1 < boundaries.Length;)
+        {
+            int start = boundaries[i], end = boundaries[++i];
+            for (int at = start; at < end; at++)
+            {
+                end = Math.Max(end, groupStarts[at]);
+                groupStarts[at] = start;
+            }
+            while (boundaries[i] < end) i++;
+        }
+
+        var groups = new List<Segment>[text.Length];
+        foreach (var segment in segments)
+        {
+            int previous = -1;
+            List<ShapedGlyph> glyphs = null;
+            foreach (var glyph in segment.Glyphs)
+            {
+                int start = groupStarts[glyph.Start];
+                if (start != previous)
+                {
+                    glyphs = [];
+                    (groups[start] ??= []).Add(segment with { Glyphs = glyphs });
+                    previous = start;
+                }
+                glyphs.Add(glyph);
+            }
+        }
+        var groupMarks = marks?.ToLookup(mark => groupStarts[mark.Start]);
+        var output = place ? new List<StbGlyphPosition>() : null;
+        var cells = place ? new List<TextCell>(boundaries.Length - 1) : null;
+        var positions = new List<StbGlyphPosition>();
+        var localCells = new List<TextCell>();
+        float pen = 0;
+        for (int i = 0; i + 1 < boundaries.Length;)
+        {
+            int start = boundaries[i], next = i + 1;
+            while (boundaries[next] < text.Length && groupStarts[boundaries[next]] == start) next++;
+            float advance = 0;
+            if (groups[start] is { } group)
+            {
+                int end = boundaries[next];
+                var segment = group[0];
+                var face = faces[segment.Face];
+                if (!place && group.Count == 1 && !face.HasMonochromeStrikes)
+                {
+                    // Upright outline advances depend only on the resulting base glyph.
+                    var glyph = (segment.Level & 1) == 0 ? segment.Glyphs[0] : segment.Glyphs[^1];
+                    float scale = (Pixels * GetSourceScale(segment.Face) / face.Tables["head"].U16(18)) / StbFontData.Resolution;
+                    advance = VerticalAdvance(face, glyph.Id, end - start, reduction, scale);
+                }
+                else
+                {
+                    int groupPending = int.MaxValue;
+                    float width = PositionLine(text[start..end], start, 0, positions, localCells, group,
+                        groupMarks?[start].ToList(), true, 0, ranges, ref groupPending);
+                    var firstGlyph = positions[0];
+                    var metric = data.GetMetrics(firstGlyph.GlyphIndex);
+                    int baseGlyph = firstGlyph.BaseGlyphId >= 0 ? firstGlyph.BaseGlyphId : metric.GlyphId;
+                    (advance, float center, float origin) = UprightMetrics(metric, baseGlyph, end - start, reduction, width);
+                    if (place)
+                        foreach (var glyph in positions)
+                            output.Add(glyph with { X = glyph.X - center, Y = pen + origin + glyph.Y });
+                    positions.Clear();
+                    localCells.Clear();
+                }
+            }
+            if (place)
+            {
+                float step = advance / (next - i);
+                for (int j = i; j < next; j++)
+                    cells.Add(new(boundaries[j], boundaries[j + 1], pen + step * (j - i),
+                        j + 1 == next ? pen + advance : pen + step * (j + 1 - i), false));
+            }
+            i = next;
+            pen += advance;
+        }
+        return new(pen, false, output?.ToArray() ?? [], 0, 0, cells?.ToArray(), pending);
     }
 
     private VerticalUnit SidewaysUnit(string text, float reduction, TextFeatureSlice features)

@@ -227,6 +227,28 @@ internal static class UiEditingTests
         foreach (bool multiline in new[] { false, true })
         {
             field.Multiline = multiline;
+            foreach (var (text, advance, retreat) in new[] {
+                ("A\u2067אב\u2069", KeyCode.Right, KeyCode.Left), ("A\u2067אב\u2069C", KeyCode.Right, KeyCode.Left),
+                ("א\u2066ab\u2069", KeyCode.Left, KeyCode.Right) })
+            {
+                field.Text = text;
+                field.SetCursorIndex(0);
+                var trail = new List<(int Offset, int X)> { (0, field.GetTextInputState().CaretRectangle.X) };
+                for (int i = 0; i < 2 * text.Length && field.CursorIndex != text.Length; i++)
+                {
+                    root.KeyDown(advance);
+                    int x = field.GetTextInputState().CaretRectangle.X;
+                    Check(advance == KeyCode.Right ? x >= trail[^1].X : x <= trail[^1].X, "An isolate must follow its visual edges.");
+                    trail.Add((field.CursorIndex, x));
+                }
+                Check(field.CursorIndex == text.Length && trail.Select(p => p.Offset).Distinct().Count() == text.Length + 1,
+                    "Every insertion boundary inside and outside a reversed isolate must be reachable.");
+                for (int i = trail.Count - 2; i >= 0; i--)
+                {
+                    root.KeyDown(retreat);
+                    Check((field.CursorIndex, field.GetTextInputState().CaretRectangle.X) == trail[i], "Reversing across an isolate must retrace its stops.");
+                }
+            }
             foreach (string isolated in new[] { "A\u200e", "A\u2066B\u2069", "\u200e\u200e" })
             {
                 field.Text = isolated;

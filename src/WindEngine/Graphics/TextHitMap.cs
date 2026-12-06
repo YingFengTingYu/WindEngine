@@ -12,16 +12,32 @@ public sealed class TextHitMap
 {
     public IReadOnlyList<TextCell> Cells { get; }
     private readonly float emptyX;
-    private readonly string controlText;
-    private readonly bool paragraphRtl;
-    internal bool HasControlStops => controlText != null;
-    internal TextHitMap(IEnumerable<TextCell> cells, float emptyX = 0, string text = null, bool rightToLeft = false)
+    private readonly (TextCaret Caret, float X)[] controlStops;
+    private readonly Dictionary<TextCaret, int> controlIndices;
+    internal bool HasControlStops => controlStops != null;
+    internal TextHitMap(IEnumerable<TextCell> cells, float emptyX = 0, List<TextCell> controls = null)
     {
         Cells = cells.OrderBy(c => c.Left).ToArray();
         this.emptyX = emptyX;
-        if (text != null && text.AsSpan().IndexOfAny("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069") >= 0)
-            controlText = text;
-        paragraphRtl = rightToLeft;
+        if (controls == null) return;
+        // Controls take no ink. Their resolved runs still have two insertion edges,
+        // which may meet a differently directed run at either visual position.
+        var stops = new List<(TextCaret Caret, float X)>();
+        controlIndices = [];
+        foreach (var cell in controls.Concat(Cells).OrderBy(c => c.Left).ThenBy(c => c.Right))
+        {
+            Add(Edge(cell, false), cell.Left);
+            Add(Edge(cell, true), cell.Right);
+        }
+        controlStops = stops.ToArray();
+
+        void Add(TextCaret caret, float x)
+        {
+            if (controlIndices.ContainsKey(caret)) return;
+            if (stops.Count == 0 || stops[^1].Caret.Offset != caret.Offset || stops[^1].X != x)
+                stops.Add((caret, x));
+            controlIndices.Add(caret, stops.Count - 1);
+        }
     }
 
     private Dictionary<int, (float X, int Position)> caretStops;
@@ -30,6 +46,13 @@ public sealed class TextHitMap
     {
         if (caretStops != null) return;
         var stops = new Dictionary<int, (float X, int Position)>();
+        if (HasControlStops)
+            for (int i = 0; i < controlStops.Length; i++)
+            {
+                var (caret, x) = controlStops[i];
+                if (TryControlIndex(new(caret.Offset), out int primary) && primary == i)
+                    stops.TryAdd(caret.Offset, (x, 0));
+            }
         foreach (var cell in Cells)
             stops.TryAdd(cell.Start, (cell.RightToLeft ? cell.Right : cell.Left, 0));
         foreach (var cell in Cells)
@@ -41,6 +64,7 @@ public sealed class TextHitMap
     }
     public float CaretX(int offset)
     {
+        if (HasControlStops && TryControlIndex(new(offset), out int index)) return controlStops[index].X;
         EnsureStops();
         if (caretStops.TryGetValue(offset, out var stop)) return stop.X;
         // Hidden controls have no ink. Anchor an interior offset at its logical neighbour.
@@ -73,6 +97,7 @@ public sealed class TextHitMap
 
     public float CaretX(TextCaret caret)
     {
+        if (HasControlStops && TryControlIndex(caret, out int index)) return controlStops[index].X;
         if (caret.Affinity == TextAffinity.Upstream)
             foreach (var cell in Cells)
                 if (cell.End == caret.Offset) return cell.RightToLeft ? cell.Left : cell.Right;
@@ -93,14 +118,10 @@ public sealed class TextHitMap
 
     public TextCaret MoveCaret(TextCaret caret, int direction)
     {
-        // Bidi controls have no painted cell, but typing on either side can change
-        // the direction of inserted text. Keep those logical stops reachable.
-        if (HasControlStops && direction != 0)
+        if (HasControlStops && TryControlIndex(caret, out int index))
         {
-            bool forward = direction > 0 != paragraphRtl;
-            int index = forward ? caret.Offset : caret.Offset - 1;
-            if ((uint)index < controlText.Length && Font.IsBidiControl(controlText[index]))
-                return forward ? new(index + 1, TextAffinity.Upstream) : new(index);
+            int next = Math.Clamp(index + Math.Sign(direction), 0, controlStops.Length - 1);
+            return next == index ? caret : controlStops[next].Caret;
         }
         float x = CaretX(caret);
         if (direction > 0)
@@ -116,9 +137,12 @@ public sealed class TextHitMap
         return caret;
     }
 
+    private bool TryControlIndex(TextCaret caret, out int index) =>
+        controlIndices.TryGetValue(caret, out index) || controlIndices.TryGetValue(new(caret.Offset,
+            caret.Affinity == TextAffinity.Downstream ? TextAffinity.Upstream : TextAffinity.Downstream), out index);
+
     public int Move(int offset, int direction)
     {
-        if (HasControlStops) return MoveCaret(new(offset), direction).Offset;
         EnsureStops();
         if (visualOrder.Length == 0) return 0;
         int i = caretStops.TryGetValue(offset, out var stop) ? stop.Position : 0;

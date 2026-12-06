@@ -30,13 +30,13 @@ namespace WindEngine
         {
         }
 
-        internal TrueTypeFont(float size, int stroke, FontStyleDefinition definition, StbFontData sharedData, Func<string, StbFontFace> readFace, StbFontFace[] defaultFaces = null, Func<string, StbFontSource[]> readSourceChain = null, IReadOnlyDictionary<string, bool> features = null) : this(size, stroke, definition, sharedData, false, null, readFace, defaultFaces, readSourceChain, features)
+        internal TrueTypeFont(float size, int stroke, FontStyleDefinition definition, StbFontData sharedData, Func<string, StbFontFace> readFace, StbFontFace[] defaultFaces = null, Func<string, StbFontSource[]> readSourceChain = null, IReadOnlyDictionary<string, bool> features = null, IReadOnlyDictionary<string, int> featureValues = null) : this(size, stroke, definition, sharedData, false, null, readFace, defaultFaces, readSourceChain, features, featureValues)
         {
         }
 
-        private TrueTypeFont(float size, int stroke, FontStyleDefinition definition, StbFontData fontData, bool ownsData, Func<string, ReadOnlyMemory<byte>> readFont, Func<string, StbFontFace> readFace, StbFontFace[] defaultFaces = null, Func<string, StbFontSource[]> readSourceChain = null, IReadOnlyDictionary<string, bool> features = null)
+        private TrueTypeFont(float size, int stroke, FontStyleDefinition definition, StbFontData fontData, bool ownsData, Func<string, ReadOnlyMemory<byte>> readFont, Func<string, StbFontFace> readFace, StbFontFace[] defaultFaces = null, Func<string, StbFontSource[]> readSourceChain = null, IReadOnlyDictionary<string, bool> features = null, IReadOnlyDictionary<string, int> featureValues = null)
         {
-            fontFeatures = FontFeatureSettings.Create(definition?.Features, features);
+            fontFeatures = FontFeatureSettings.Create(definition?.Features, features, definition?.FeatureValues, featureValues);
             this.legacy = definition == null;
             this.legacyStroke = Math.Max(stroke, 0);
             ResolvedFontLayer[] definitions = (definition ?? new FontStyleDefinition()).Resolve(size);

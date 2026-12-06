@@ -5,6 +5,8 @@ namespace WindEngine;
 public sealed record FontFaceRequest(int Weight = 400, float Width = 100, bool Italic = false)
 {
     public IReadOnlyDictionary<string, bool> Features { get; init; }
+    /// <summary>Zero disables a feature. Positive values select one-based alternates. These values override Features for the same tag.</summary>
+    public IReadOnlyDictionary<string, int> FeatureValues { get; init; }
     public IReadOnlyDictionary<string, float> Axes { get; init; }
 
     internal static void ValidateAxes(IEnumerable<KeyValuePair<string, float>> axes)
@@ -18,6 +20,7 @@ public sealed record FontFaceRequest(int Weight = 400, float Width = 100, bool I
     internal void Validate()
     {
         FontFeatureSettings.Validate(Features);
+        FontFeatureSettings.ValidateValues(FeatureValues);
         ValidateAxes(Axes);
         if (Weight is < 1 or > 1000 || !float.IsFinite(Width) || Width <= 0)
             throw new ArgumentOutOfRangeException(nameof(FontFaceRequest), "Weight must be 1–1000 and width a positive percentage.");

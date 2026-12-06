@@ -22,6 +22,7 @@ internal sealed partial class OpenTypeShaper
     private readonly float pixelsPerEm;
     private readonly FontFeatureSettings settings;
     private HashSet<string> applied;
+    private int alternate = 1;
     private readonly List<ShapedGlyph> glyphs;
     private readonly int maxGlyphs;
     private int remaining;
@@ -95,16 +96,22 @@ internal sealed partial class OpenTypeShaper
     {
         if (lang.Empty) return;
         var indices = new SortedSet<int>();
-        Apply("rlig", stage: indices);
-        Apply("calt", stage: indices);
-        if (!Apply("rclt", stage: indices))
+        var alternates = settings == null ? null : new Dictionary<int, int>();
+        void RunStage()
         {
-            foreach (int index in indices) ApplyLookup(Lookup(index), null, null);
+            foreach (int index in indices) ApplyLookup(Lookup(index), null, null, alternates?.GetValueOrDefault(index, 1) ?? 1);
             indices.Clear();
+            alternates?.Clear();
         }
-        Apply("liga", stage: indices);
-        Apply("clig", stage: indices);
-        foreach (int index in indices) ApplyLookup(Lookup(index), null, null);
+        Apply("rlig", stage: indices, alternates: alternates);
+        Apply("calt", stage: indices, alternates: alternates);
+        if (!Apply("rclt", stage: indices, alternates: alternates))
+        {
+            RunStage();
+        }
+        Apply("liga", stage: indices, alternates: alternates);
+        Apply("clig", stage: indices, alternates: alternates);
+        RunStage();
     }
 
     internal void ApplyJoiningStage()
@@ -123,7 +130,7 @@ internal sealed partial class OpenTypeShaper
             }
         }
         foreach (var (index, forms) in formsByLookup)
-            ApplyLookup(Lookup(index), null, glyph => forms.Contains(glyph.ShapingForm));
+            ApplyLookup(Lookup(index), null, glyph => forms.Contains(glyph.ShapingForm), useShapingFormValue: settings != null);
     }
 
     private static readonly string[] JoiningForms = ["isol", "init", "medi", "fina"];
@@ -132,14 +139,15 @@ internal sealed partial class OpenTypeShaper
     {
         if (RequiredFeature != null && !requiredApplied) Apply(RequiredFeature, stage: stage);
         if (settings == null || lang.Empty) return;
-        foreach (var (tag, enabled) in settings.Entries)
-            if (enabled && tag is not ("vert" or "vrt2") && applied?.Contains(tag) != true) Apply(tag, stage: stage);
+        foreach (var (tag, value) in settings.Entries)
+            if (value > 0 && tag is not ("vert" or "vrt2") && applied?.Contains(tag) != true) Apply(tag, stage: stage);
     }
 
-    internal bool Apply(string name, Predicate<ShapedGlyph> include = null, SortedSet<int> stage = null)
+    internal bool Apply(string name, Predicate<ShapedGlyph> include = null, SortedSet<int> stage = null, Dictionary<int, int> alternates = null)
     {
         if (lang.Empty) return false;
-        bool? requested = settings?.Value(name);
+        int? value = settings?.Number(name);
+        bool? requested = value.HasValue ? value.Value > 0 : null;
         if (requested == false && name != RequiredFeature) return false;
         if (requested == true) (applied ??= []).Add(name);
         uint tag = OpenTypeTables.Tag(name);
@@ -158,15 +166,19 @@ internal sealed partial class OpenTypeShaper
             for (int k = 0; k < feature.U16(2); k++)
             {
                 int lookup = feature.U16(4 + k * 2);
-                if (stage == null) ApplyLookup(Lookup(lookup), name, include);
-                else stage.Add(lookup);
+                if (stage == null) ApplyLookup(Lookup(lookup), name, include, Math.Max(1, value ?? 1));
+                else
+                {
+                    stage.Add(lookup);
+                    if (value > 1) alternates?.TryAdd(lookup, value.Value);
+                }
             }
             found = true;
         }
         return found;
     }
 
-    private void ApplyLookup(FontTable lookup, string name, Predicate<ShapedGlyph> include)
+    private void ApplyLookup(FontTable lookup, string name, Predicate<ShapedGlyph> include, int value = 1, bool useShapingFormValue = false)
     {
         if (lookup.Empty) return;
         bool reverse = !positioning && lookup.U16(0) == 8;
@@ -175,7 +187,10 @@ internal sealed partial class OpenTypeShaper
             int consumed = 1;
             if ((include == null || include(glyphs[j])) &&
                 (name is not ("isol" or "init" or "medi" or "fina" or "fin2" or "fin3" or "med2" or "ljmo" or "vjmo" or "tjmo") || glyphs[j].ShapingForm == name))
+            {
+                alternate = useShapingFormValue ? Math.Max(1, settings.Number(glyphs[j].ShapingForm) ?? 1) : value;
                 ApplyAt(lookup, j, 0, out consumed);
+            }
             j += reverse ? -1 : Math.Max(1, consumed);
         }
     }
@@ -239,24 +254,27 @@ internal sealed partial class OpenTypeShaper
             case 1:
                 current.Id = sub.U16(0) == 1 ? (current.Id + sub.I16(4)) & 65535 : sub.U16(6 + coverage * 2);
                 return true;
-            case 2:
             case 3:
+            {
+                var choices = sub.Offset(6 + 2 * coverage);
+                if (alternate > choices.U16(0)) return false;
+                current.Id = choices.U16(2 * alternate);
+                return true;
+            }
+            case 2:
             {
                 var sequence = sub.Offset(6 + 2 * coverage);
                 int count = sequence.U16(0);
                 if (count == 0) return false;
                 if (count > maxGlyphs - glyphs.Count + 1) throw new InvalidDataException("Overlong glyph sequence.");
                 current.Id = sequence.U16(2);
-                if (type == 2)
-                {
-                    consumed = count;
-                    for (int j = 1; j < count; j++)
-                        glyphs.Insert(i + j, new(sequence.U16(2 + 2 * j), current.Scalar, current.Start, current.End)
-                        {
-                            ShapingForm = current.ShapingForm, UnicodeMirrored = current.UnicodeMirrored, LigatureOwner = current.LigatureOwner,
-                            LigatureComponent = current.LigatureComponent
-                        });
-                }
+                consumed = count;
+                for (int j = 1; j < count; j++)
+                    glyphs.Insert(i + j, new(sequence.U16(2 + 2 * j), current.Scalar, current.Start, current.End)
+                    {
+                        ShapingForm = current.ShapingForm, UnicodeMirrored = current.UnicodeMirrored, LigatureOwner = current.LigatureOwner,
+                        LigatureComponent = current.LigatureComponent
+                    });
                 return true;
             }
             case 4:

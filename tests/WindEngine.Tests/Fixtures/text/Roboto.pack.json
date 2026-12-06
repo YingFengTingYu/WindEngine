@@ -5,6 +5,7 @@
         { "id": "PaintFixture", "type": "wind.font", "group": "paint", "source": "PaintFixture.otf" },
         { "id": "VariableLayout", "type": "wind.font", "group": "layout", "source": "VariationLayoutFixture.ttf" },
         { "id": "Presentation", "type": "wind.font", "group": "presentation", "source": "PresentationFixture.ttf" },
+        { "id": "Alternates", "type": "wind.font", "group": "alternates", "source": "AlternateFixture.ttf" },
         { "id": "Svg", "type": "wind.font", "group": "svg", "source": "SvgFixture.ttf" },
         { "id": "Locale", "type": "wind.font", "group": "locale", "source": "LocaleFixture.ttf" },
         { "id": "CollectionPaint", "type": "wind.font", "group": "collection", "source": "MixedFaces.ttc", "properties": { "face_index": "1" } },

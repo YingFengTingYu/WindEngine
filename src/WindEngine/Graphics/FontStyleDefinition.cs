@@ -102,6 +102,10 @@ namespace WindEngine
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, bool>? Features { get; set; }
 
+        [JsonPropertyName("feature_values")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, int>? FeatureValues { get; set; }
+
         [JsonPropertyName("axes")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, float>? Axes { get; set; }
@@ -156,6 +160,7 @@ namespace WindEngine
             }
 
             FontFeatureSettings.Validate(Features);
+            FontFeatureSettings.ValidateValues(FeatureValues);
             FontFaceRequest.ValidateAxes(Axes);
             ValidateFamily();
             Validate(this, "font_style");

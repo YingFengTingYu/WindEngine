@@ -35,6 +35,10 @@ namespace WindEngine
         public TrueTypeFont Create(float size, int stroke = 0, string culture = null) => Create(size, null, stroke, culture);
 
         public TrueTypeFont Create(float size, IReadOnlyDictionary<string, bool> features, int stroke = 0, string culture = null)
+            => Create(size, features, null, stroke, culture);
+
+        public TrueTypeFont Create(float size, IReadOnlyDictionary<string, bool> features, IReadOnlyDictionary<string, int> featureValues,
+            int stroke = 0, string culture = null)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             if (!float.IsFinite(size) || size <= 0)
@@ -43,7 +47,7 @@ namespace WindEngine
             }
 
             StbFontFace[] faces = [GetFallbacks(OpenTypeLanguages.Resolve(culture ?? Culture).CjkFace).Get(0)];
-            TrueTypeFont font = new(size, stroke, null, data, _ => null, faces, features: features);
+            TrueTypeFont font = new(size, stroke, null, data, _ => null, faces, features: features, featureValues: featureValues);
             Track(font, culture);
             return font;
         }
@@ -118,7 +122,7 @@ namespace WindEngine
                             return customData.LoadFace(instance, location: location);
                     }
                     return customData.LoadResidentFace(asset.Bytes, asset.FaceIndex);
-                }, [], features: request?.Features);
+                }, [], features: request?.Features, featureValues: request?.FeatureValues);
                 Track(font, culture, customData, lease);
                 return font;
             }

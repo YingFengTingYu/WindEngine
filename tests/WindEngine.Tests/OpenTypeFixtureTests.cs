@@ -95,6 +95,34 @@ internal static class OpenTypeFixtureTests
         }
     }
 
+    public static void AlternateValues()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        var resource = app.Resources.Get<FontAsset>(new ResourceId("variation", "Alternates"));
+        using var surface = (MemoryImage)driver.CreateImage(160, 120);
+        var g = surface.GetGraphics(app.Render);
+        var images = new Dictionary<int, int[]>();
+        foreach (var (tag, value, width) in new[] { ("cv01", 0, 80), ("cv01", 1, 95), ("cv01", 2, 100), ("cv01", 3, 110), ("cv01", 4, 80), ("cv02", 2, 100) })
+        {
+            var values = new Dictionary<string, int> { [tag] = value };
+            using var font = app.Fonts.Create(resource, new FontFaceRequest { Features = new Dictionary<string, bool> { [tag] = true }, FeatureValues = values }, 100);
+            values[tag] = 0;
+            var layout = font.LayoutText("AB");
+            if (layout.Width != width || font.MeasureTextWidth("AB") != width || layout.GetCaretPosition(new(2)).X != width ||
+                layout.Selection(0, 2).Single().Width != width || tag == "cv02" && font.MeasureTextWidth("A") != 50)
+                throw new Exception($"Feature {tag}={value}: expected advance {width}, got {layout.Width}.");
+            g.SetFont(font); g.SetColor(Color.White); g.Clear(Color.Transparent); g.DrawText(layout, 4, 4);
+            var pixels = surface.Bits.ToArray();
+            if (!pixels.Any(p => p != 0) || images.TryGetValue(width, out var same) && !pixels.SequenceEqual(same) ||
+                images.Any(pair => pair.Key != width && pair.Value.SequenceEqual(pixels)))
+                throw new Exception($"Feature {tag}={value} selected the wrong outline.");
+            images[width] = pixels;
+        }
+        g.PrepareForReuse();
+    }
+
     public static void SharedPositioning()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

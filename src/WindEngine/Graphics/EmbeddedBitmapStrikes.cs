@@ -97,10 +97,11 @@ internal static class BitmapGlyphIndex
 }
 
 internal readonly record struct BitmapPlacement(int Left, int Top, int Advance);
+internal readonly record struct BitmapLineMetrics(int Ppem, int Ascent, int Height, int ColumnWidth);
 
 // EBDT coverage is packed most-significant-bit first. Composite offsets are relative
 // to the parent's top-left pixel and use the same strike as the parent.
-internal readonly struct EmbeddedBitmapStrikes(FontTable locations, FontTable images, int glyphCount)
+internal readonly struct EmbeddedBitmapStrikes(FontTable locations, FontTable images, FontTable scales, int glyphCount)
 {
     internal bool Exists => locations.Length >= 8 && images.Length >= 4 &&
         locations.Tag(0) == 0x00020000 && images.Tag(0) == 0x00020000;
@@ -112,40 +113,137 @@ internal readonly struct EmbeddedBitmapStrikes(FontTable locations, FontTable im
         internal bool Composite => Format is 8 or 9;
     }
 
+    private int StrikeCount =>
+        Exists && locations.Tag(4) <= (uint)((locations.Length - 8) / 48) ? (int)locations.Tag(4) : 0;
+
+    private int ScaleCount =>
+        scales.Length >= 8 && scales.Tag(0) == 0x00020000 && scales.Tag(4) <= (uint)((scales.Length - 8) / 28)
+            ? (int)scales.Tag(4) : 0;
+
+    // Font sizes are specified by a single em size for both axes. The physical
+    // strike that supplies the bitmap can have different x and y resolutions.
+    private FontTable ScaleRecord(int index, int target)
+    {
+        int at = 8 + 28 * index;
+        return scales.U8(at + 24) == target && scales.U8(at + 25) == target &&
+            scales.U8(at + 26) != 0 && scales.U8(at + 27) != 0 ? scales.Slice(at) : default;
+    }
+
+    internal BitmapLineMetrics ScaledLineMetrics(float pixels)
+    {
+        int target = (int)MathF.Round(pixels, MidpointRounding.AwayFromZero);
+        int strikes = StrikeCount, scaleCount = ScaleCount;
+        if (scaleCount == 0 || HasStrike(strikes, target, target)) return default;
+        for (int i = 0; i < scaleCount; i++)
+        {
+            var record = ScaleRecord(i, target);
+            if (record.Empty || !HasStrike(strikes, record.U8(26), record.U8(27))) continue;
+            int ascent = (sbyte)record.U8(0);
+            return new(target, ascent, ascent - (sbyte)record.U8(1),
+                (sbyte)record.U8(12) - (sbyte)record.U8(13));
+        }
+        return default;
+    }
+
+    private bool HasStrike(int count, int x, int y)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            int at = 8 + i * 48;
+            if (locations.U8(at + 44) == x && locations.U8(at + 45) == y && !ReadStrike(at).List.Empty) return true;
+        }
+        return false;
+    }
+
     internal FontBitmap Find(int glyphId, float pixels, bool exact, bool vertical)
     {
-        if (!Exists || (uint)glyphId >= glyphCount) return default;
-        uint count = locations.Tag(4);
-        if (count > (uint)((locations.Length - 8) / 48)) return default;
-        float distance = float.PositiveInfinity, xDistance = float.PositiveInfinity;
+        if ((uint)glyphId >= glyphCount) return default;
+        int count = StrikeCount, scaleCount = ScaleCount;
         int target = (int)MathF.Round(pixels, MidpointRounding.AwayFromZero);
+        for (int i = 0; i < scaleCount; i++)
+        {
+            var record = ScaleRecord(i, target);
+            if (record.Empty) continue;
+            var physical = FindAtPpem(count, target, target, glyphId, vertical);
+            if (physical.Exists) return physical;
+
+            var substitute = FindAtPpem(count, record.U8(26), record.U8(27), glyphId, vertical);
+            if (substitute.Exists) return Scale(substitute, record.U8(24), record.U8(25));
+        }
+
+        // Use the ordinary embedded strike policy when no usable substitution exists.
         FontBitmap best = default;
-        Span<int> parents = stackalloc int[64];
+        float distance = float.PositiveInfinity, xDistance = float.PositiveInfinity;
         for (int i = 0; i < count; i++)
         {
             int at = 8 + i * 48, x = locations.U8(at + 44), y = locations.U8(at + 45);
-            int depth = locations.U8(at + 46);
-            if (x == 0 || y == 0 || depth is not (1 or 2 or 4 or 8) ||
-                exact && y != target || glyphId < locations.U16(at + 40) || glyphId > locations.U16(at + 42)) continue;
+            if (x == 0 || y == 0 || exact && y != target) continue;
             float difference = Math.Abs(y - pixels), xDifference = Math.Abs(x - pixels);
             if (difference > distance || difference == distance &&
                 (xDifference > xDistance || xDifference == xDistance && y <= best.PpemY)) continue;
 
-            var list = BitmapGlyphIndex.List(locations, at, out int subtables);
-            var strike = new Strike(list, subtables, depth, (locations.U8(at + 47) & 3) == 2);
-            var glyph = ReadGlyph(strike, glyphId);
-            var placement = vertical ? glyph.Vertical ?? glyph.Horizontal : glyph.Horizontal;
-            if (placement is not { } metrics) continue;
-            var coverage = new byte[glyph.Width * glyph.Height];
-            int pixelBudget = 8 * 1024 * 1024, componentBudget = 65536;
-            if (!Paint(strike, glyphId, glyph, coverage, glyph.Width, new(0, 0, glyph.Width, glyph.Height), 0, 0,
-                parents, 0, ref pixelBudget, ref componentBudget)) continue;
-            best = new(default, glyph.Width, glyph.Height, metrics.Left, metrics.Top, x, y,
-                Coverage: coverage, StrikeAdvance: metrics.Advance, VerticalPlacement: vertical && glyph.Vertical.HasValue);
+            var candidate = ReadBitmap(at, x, y, glyphId, vertical);
+            if (!candidate.Exists) continue;
+            best = candidate;
             distance = difference;
             xDistance = xDifference;
         }
         return best;
+    }
+
+    private FontBitmap FindAtPpem(int count, int x, int y, int glyphId, bool vertical)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            int at = 8 + i * 48;
+            if (locations.U8(at + 44) != x || locations.U8(at + 45) != y) continue;
+            var bitmap = ReadBitmap(at, x, y, glyphId, vertical);
+            if (bitmap.Exists) return bitmap;
+        }
+        return default;
+    }
+
+    private Strike ReadStrike(int at)
+    {
+        int depth = locations.U8(at + 46);
+        if (depth is not (1 or 2 or 4 or 8)) return default;
+        var list = BitmapGlyphIndex.List(locations, at, out int subtables);
+        return subtables == 0 ? default : new(list, subtables, depth, (locations.U8(at + 47) & 3) == 2);
+    }
+
+    private FontBitmap ReadBitmap(int at, int x, int y, int glyphId, bool vertical)
+    {
+        if (glyphId < locations.U16(at + 40) || glyphId > locations.U16(at + 42)) return default;
+        var strike = ReadStrike(at);
+        var glyph = ReadGlyph(strike, glyphId);
+        var placement = vertical ? glyph.Vertical ?? glyph.Horizontal : glyph.Horizontal;
+        if (placement is not { } metrics) return default;
+
+        var coverage = new byte[glyph.Width * glyph.Height];
+        Span<int> parents = stackalloc int[64];
+        int pixelBudget = 8 * 1024 * 1024, componentBudget = 65536;
+        if (!Paint(strike, glyphId, glyph, coverage, glyph.Width, new(0, 0, glyph.Width, glyph.Height), 0, 0,
+            parents, 0, ref pixelBudget, ref componentBudget)) return default;
+        return new(default, glyph.Width, glyph.Height, metrics.Left, metrics.Top, x, y,
+            Coverage: coverage, StrikeAdvance: metrics.Advance, VerticalPlacement: vertical && glyph.Vertical.HasValue);
+    }
+
+    private static FontBitmap Scale(FontBitmap bitmap, int x, int y)
+    {
+        int X(int value) => Round(value, x, bitmap.PpemX);
+        int Y(int value) => Round(value, y, bitmap.PpemY);
+        return bitmap with
+        {
+            ScaledSize = (X(bitmap.Width), Y(bitmap.Height)),
+            Left = X(bitmap.Left),
+            Top = Y(bitmap.Top),
+            StrikeAdvance = bitmap.VerticalPlacement ? Y(bitmap.StrikeAdvance.Value) : X(bitmap.StrikeAdvance.Value),
+            PpemX = x,
+            PpemY = y
+        };
+
+        static int Round(int value, int target, int source) =>
+            (int)MathF.Round((float)(value * target) / source, MidpointRounding.AwayFromZero);
     }
 
     private Glyph ReadGlyph(Strike strike, int glyphId)

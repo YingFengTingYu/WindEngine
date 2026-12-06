@@ -152,6 +152,123 @@ internal static class EmbeddedBitmapTests
         finally { g.PrepareForReuse(); }
     }
 
+    public static void Scaling()
+    {
+        using var source = FontFixture.Open("EmbeddedBitmapFixture.ttf");
+        using var buffer = new MemoryStream();
+        source.CopyTo(buffer);
+        var fontTables = new OpenTypeTables(buffer.ToArray(), 0).Records.ToDictionary();
+        uint eblc = OpenTypeTables.Tag("EBLC"), ebsc = OpenTypeTables.Tag("EBSC");
+        byte[] locations = fontTables[eblc].Bytes.ToArray();
+        locations[8 + 44] = 6; // Change the first strike to 6 x 12 ppem.
+        fontTables[eblc] = new(locations);
+
+        var scales = new byte[8 + 5 * 28];
+        BinaryPrimitives.WriteUInt32BigEndian(scales, 0x00020000);
+        BinaryPrimitives.WriteUInt32BigEndian(scales.AsSpan(4), 5);
+        AddScale(0, 17, 6, 12, 13, -3, 0, 0);
+        AddScale(1, 8, 6, 12, 6, -2, 0, 0);
+        AddScale(2, 18, 6, 13, 99, -99, 0, 0); // Missing substitute.
+        AddScale(3, 24, 6, 12, 99, -99, 0, 0); // Native 24 x 24 glyph takes priority.
+        AddScale(4, 21, 12, 12, 14, -4, 8, -8);
+
+        void AddScale(int index, byte target, byte sourceX, byte sourceY, sbyte ascent, sbyte descent, sbyte verticalAscent, sbyte verticalDescent)
+        {
+            var record = scales.AsSpan(8 + 28 * index, 28);
+            record[0] = (byte)ascent;
+            record[1] = unchecked((byte)descent);
+            record[12] = (byte)verticalAscent;
+            record[13] = unchecked((byte)verticalDescent);
+            record[24] = record[25] = target;
+            record[26] = sourceX;
+            record[27] = sourceY;
+        }
+
+        fontTables[ebsc] = new(scales);
+        byte[] bytes = FontVariations.PackTables(fontTables, 0x00010000);
+        fontTables.Remove(OpenTypeTables.Tag("glyf"));
+        fontTables.Remove(OpenTypeTables.Tag("loca"));
+        byte[] bitmapOnly = FontVariations.PackTables(fontTables, 0x00010000);
+
+        using var face = new StbFontFace(bytes);
+        using var bitmapFace = new StbFontFace(bitmapOnly);
+        StbGlyphMetrics At(char c, int ppem) => face.GetMetrics(face.FindGlyph(c), ppem);
+        if (At('A', 17) is not { Width: 9, Height: 3, X: 3, Y: -4, Advance: 20, Bitmap: { PpemX: 17, PpemY: 17 } } ||
+            At('B', 17) is not { Width: 9, Height: 3, X: -3, Y: -3, Advance: 23 } ||
+            At('A', 8) is not { Width: 4, Height: 1, X: 1, Y: -2, Advance: 9 } ||
+            At('O', 17) is not { Bitmap.Exists: false, Width: > 0, Advance: 17 } ||
+            At('A', 18) is not { Bitmap.Exists: false, Width: > 0, Advance: 18 } ||
+            At('A', 24) is not { Width: 1, Height: 1, X: 4, Y: -4, Advance: 9 } ||
+            bitmapFace.GetMetrics(bitmapFace.FindGlyph('A'), 18) is not { Bitmap.PpemY: 24, Advance: 6.75f })
+            throw new Exception("EBSC must scale x and y independently, round metrics, and preserve native and fallback strike selection.");
+
+        BinaryPrimitives.WriteUInt32BigEndian(scales.AsSpan(4), uint.MaxValue);
+        using var malformed = new StbFontFace(FontVariations.PackTables(fontTables, 0x00010000));
+        if (malformed.GetMetrics(malformed.FindGlyph('A'), 17).Bitmap.PpemY != 12)
+            throw new Exception("A truncated EBSC directory must allow nearest-strike fallback.");
+
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        var sourceFace = data.LoadFace(bytes);
+        var style = new FontStyleDefinition { Font = "Scaled" };
+        using var font = new TrueTypeFont(17, 0, style, data, _ => sourceFace);
+        using var small = new TrueTypeFont(8, 0, style, data, _ => sourceFace);
+        using var verticalFont = new TrueTypeFont(21, 0, style, data, _ => sourceFace);
+        using var fallback = new TrueTypeFont(18, 0, style, data, _ => sourceFace);
+        using var native = new TrueTypeFont(24, 0, style, data, _ => sourceFace);
+        using var surface = (MemoryImage)driver.CreateImage(96, 96);
+        var g = surface.GetGraphics(app.Render);
+        var tint = new Color(0, 255, 0);
+        g.SetColor(tint);
+        try
+        {
+            var layout = font.LayoutText("AB");
+            if (Math.Abs(layout.Width - 43) > .001f || font.MeasureTextWidth("AB") != layout.Width ||
+                Math.Abs(layout.GetCaretPosition(new(1)).X - 20) > .001f || layout.HitTestCaret(20, 6).Offset != 1 ||
+                Math.Abs(layout.Selection(1, 2).Single().Width - 23) > .001f || layout.Height != 16 ||
+                layout.Lines[0].Baseline != 13 || font.LayoutText("A\nA").Lines[1].Baseline != 29 ||
+                font.Ascent != 13 || font.Height != 16 ||
+                font.GetRenderBounds("A") != new Rect(3, -4, 9, 3) ||
+                small.Height != 8 || small.Ascent != 6 || fallback.Ascent == 99 || native.Ascent == 99)
+                throw new Exception("EBSC glyph and line metrics must agree with measurement, bounds and editing geometry.");
+
+            CheckPixels(font, ["###...###", "###...###", "...###..."], 3, -4);
+            CheckPixels(small, ["#..#"], 1, -2);
+
+            var vertical = verticalFont.LayoutVerticalText("一一");
+            if (vertical.Width != 16 || vertical.Height != 50 || vertical.GetCaretPosition(new(1)).Y != 25 ||
+                vertical.HitTestCaret(2, 48).Offset != 2 ||
+                vertical.Selection(1, 2).Single() is not { Width: 16, Y: 25, Height: 25 })
+                throw new Exception("EBSC vertical metrics must set column width and advance in the shared layout.");
+            g.Clear(Color.Transparent);
+            g.DrawText(vertical, 8, 8);
+            if (surface.Bits.Count(p => p != 0) != 32)
+                throw new Exception("Both scaled vertical glyphs must paint their full grayscale bitmap.");
+        }
+        finally { g.PrepareForReuse(); }
+
+        void CheckPixels(TrueTypeFont selected, string[] rows, int left, int top)
+        {
+            var retained = selected.LayoutText("A");
+            g.Clear(Color.Transparent);
+            g.DrawText(retained, 8, 8);
+            var actual = surface.Bits.ToArray();
+            var expected = new int[actual.Length];
+            int start = (8 + (int)retained.Lines[0].Baseline + top) * surface.Width + 8 + left;
+            for (int y = 0; y < rows.Length; y++)
+                for (int x = 0; x < rows[y].Length; x++)
+                    if (rows[y][x] == '#') expected[start + y * surface.Width + x] = unchecked((int)tint.ToInt());
+            if (!actual.SequenceEqual(expected))
+                throw new Exception($"Scaled bitmap pixels at ascent {selected.Ascent} do not match the target strike grid.");
+            g.Clear(Color.Transparent);
+            g.SetFont(selected);
+            g.DrawString("A", 8, 8 + selected.Ascent);
+            if (!surface.Bits.SequenceEqual(expected))
+                throw new Exception("Immediate and retained EBSC drawing must match.");
+        }
+    }
+
     private static byte[] Collection(params byte[][] faces)
     {
         int offset = 12 + 4 * faces.Length;

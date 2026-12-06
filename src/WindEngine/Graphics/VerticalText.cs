@@ -117,7 +117,7 @@ internal sealed partial class StbFontRun
         lock (data.SyncRoot)
         {
             ObjectDisposedException.ThrowIf(!IsValid, this);
-            if (text.Length == 0 || maxColumns <= 0) return new([], 0, 0, [], LineHeight);
+            if (text.Length == 0 || maxColumns <= 0) return new([], 0, 0, [], ColumnWidth);
             var key = (text, maxHeight, columnSpacing, maxColumns, order, trimming, reduction);
             cache &= features.Empty && text.Length <= 4096;
             if (cache && verticalLayouts.TryGetValue(key, out var cached)) return cached;
@@ -135,7 +135,7 @@ internal sealed partial class StbFontRun
             for (int col = 0; col < count; col++)
             {
                 var range = columns[col];
-                float center = LineHeight / 2 + (order == VerticalColumnOrder.LeftToRight ? col : count - col - 1) * (LineHeight + columnSpacing);
+                float center = ColumnWidth / 2 + (order == VerticalColumnOrder.LeftToRight ? col : count - col - 1) * (ColumnWidth + columnSpacing);
                 int first = Array.BinarySearch(elements, range.Start), stop = Array.BinarySearch(elements, range.End);
                 int hyphenAt = range.HyphenAt;
                 bool trim = trimming == TextTrimming.Ellipsis && (col + 1 == maxColumns && TextLineBreaker.HasMore(text, range) ||
@@ -145,7 +145,7 @@ internal sealed partial class StbFontRun
                 {
                     if (suffix.Advance > maxHeight)
                     {
-                        lines[col] = new(range.Start, range.Start, center - LineHeight / 2, new([]));
+                        lines[col] = new(range.Start, range.Start, center - ColumnWidth / 2, new([]));
                         continue;
                     }
                     hyphenAt = -1;
@@ -162,8 +162,8 @@ internal sealed partial class StbFontRun
                     ellipsis = new(used, used + suffix.Advance);
                     used += suffix.Advance;
                 }
-                var marker = trim ? null : range.BreakMarker(text, used, LineHeight);
-                lines[col] = new(range.Start, elements[stop], center - LineHeight / 2, new(cells, lineBreak: marker), hyphenAt, ellipsis);
+                var marker = trim ? null : range.BreakMarker(text, used, ColumnWidth);
+                lines[col] = new(range.Start, elements[stop], center - ColumnWidth / 2, new(cells, lineBreak: marker), hyphenAt, ellipsis);
                 height = Math.Max(height, used);
 
                 void Emit(VerticalUnit unit, float pen, int start, int end, float advance)
@@ -180,7 +180,7 @@ internal sealed partial class StbFontRun
                         output.Add(PlaceVerticalGlyph(unit, glyph, center, pen));
                 }
             }
-            var layout = new VerticalGlyphLayout(output.ToArray(), count == 0 ? 0 : LineHeight + (count - 1) * (LineHeight + columnSpacing), height, lines, LineHeight);
+            var layout = new VerticalGlyphLayout(output.ToArray(), count == 0 ? 0 : ColumnWidth + (count - 1) * (ColumnWidth + columnSpacing), height, lines, ColumnWidth);
             if (cache)
             {
                 if (verticalLayouts.Count >= 128) verticalLayouts.Clear();

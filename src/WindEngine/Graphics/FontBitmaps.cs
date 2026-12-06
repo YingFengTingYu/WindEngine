@@ -5,7 +5,8 @@ namespace WindEngine;
 // A strike stores its own bearings and pixels per em.
 internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int Width, int Height, int Left, int Top,
     int PpemX, int PpemY, bool RelativeToOutline = false, TiffGlyphImage Tiff = null,
-    ReadOnlyMemory<byte> Coverage = default, int? StrikeAdvance = null, bool VerticalPlacement = false)
+    ReadOnlyMemory<byte> Coverage = default, int? StrikeAdvance = null, bool VerticalPlacement = false,
+    (int Width, int Height)? ScaledSize = null)
 {
     internal bool HasColor => !ImageBytes.IsEmpty;
     internal bool Exists => HasColor || StrikeAdvance.HasValue;
@@ -46,12 +47,12 @@ internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int 
         destination.Clear();
         for (int y = 0; y < height; y++)
         {
-            float sy = Math.Clamp((y + 0.5f) * Height / height - 0.5f, 0, Height - 1);
+            float sy = SourceCoordinate(y, height, Height, ScaledSize?.Height);
             int y0 = smoothing ? (int)sy : (int)MathF.Round(sy), y1 = Math.Min(y0 + 1, Height - 1);
             float ty = smoothing ? sy - y0 : 0;
             for (int x = 0; x < width; x++)
             {
-                float sx = Math.Clamp((x + 0.5f) * Width / width - 0.5f, 0, Width - 1);
+                float sx = SourceCoordinate(x, width, Width, ScaledSize?.Width);
                 int x0 = smoothing ? (int)sx : (int)MathF.Round(sx), x1 = Math.Min(x0 + 1, Width - 1);
                 float tx = smoothing ? sx - x0 : 0;
                 int dst = 4 * ((y + padding) * (width + 2 * padding) + x + padding);
@@ -63,6 +64,17 @@ internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int 
                 }
             }
         }
+    }
+
+    private static float SourceCoordinate(int pixel, int rasterSize, int sourceSize, int? scaledSize)
+    {
+        if (scaledSize is int target)
+        {
+            // Scale to the EBSC pixel grid, then sample that grid into the atlas.
+            pixel = (int)((pixel + 0.5f) * target / rasterSize);
+            rasterSize = target;
+        }
+        return Math.Clamp((pixel + 0.5f) * sourceSize / rasterSize - 0.5f, 0, sourceSize - 1);
     }
 }
 
@@ -79,7 +91,7 @@ internal sealed class FontBitmapStrikes
         images = tables["CBDT"];
         sbix = tables["sbix"];
         glyphCount = tables["maxp"].U16(4);
-        Embedded = new(tables["EBLC"], tables["EBDT"], glyphCount);
+        Embedded = new(tables["EBLC"], tables["EBDT"], tables["EBSC"], glyphCount);
     }
 
     internal FontBitmap Find(int glyph, float pixels)

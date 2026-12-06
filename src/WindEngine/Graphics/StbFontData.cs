@@ -283,6 +283,15 @@ namespace WindEngine
             }
         }
 
+        internal BitmapLineMetrics GetBitmapLineMetrics(float pixels)
+        {
+            lock (buffer.SyncRoot)
+            {
+                EnsureActive();
+                return Bitmaps?.Embedded.ScaledLineMetrics(pixels) ?? default;
+            }
+        }
+
         public StbGlyphMetrics GetMetrics(int glyph, float pixels, GlyphPresentation presentation = GlyphPresentation.Default,
             float? bitmapPixels = null, bool verticalBitmap = false)
         {
@@ -318,9 +327,10 @@ namespace WindEngine
                                 top -= minY * scale;
                             }
                         }
+                        var (width, height) = bitmap.ScaledSize ?? (bitmap.Width, bitmap.Height);
                         return new(this, glyph, pixels, scale, advancePixels, (int)MathF.Round(left),
-                            (int)MathF.Round(top), bitmap.Width == 0 ? 0 : Math.Max(1, (int)MathF.Round(bitmap.Width * sx)),
-                            bitmap.Height == 0 ? 0 : Math.Max(1, (int)MathF.Round(bitmap.Height * sy)), bitmap);
+                            (int)MathF.Round(top), width == 0 ? 0 : Math.Max(1, (int)MathF.Round(width * sx)),
+                            height == 0 ? 0 : Math.Max(1, (int)MathF.Round(height * sy)), bitmap);
                     }
                 }
                 int advance;

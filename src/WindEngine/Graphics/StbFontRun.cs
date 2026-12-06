@@ -29,6 +29,7 @@ namespace WindEngine
         public float TabInterval { get; }
         public float Ascent { get; }
         public float LineHeight { get; }
+        private float ColumnWidth { get; }
         public int LogicalAscent { get; }
         public int LogicalHeight { get; }
         public int LayoutCount => this.layouts.Count;
@@ -79,10 +80,23 @@ namespace WindEngine
                 if (metrics.Bitmap.StrikeAdvance.HasValue) spaceAdvance = metrics.Advance / StbFontData.Resolution;
             }
             TabInterval = 4 * spaceAdvance;
-            Ascent = faces[0].GetAscent(primaryPixels) / StbFontData.Resolution;
-            LineHeight = faces[0].GetHeight(primaryPixels) / StbFontData.Resolution;
-            LogicalAscent = faces[0].GetAscent(primaryPixels / StbFontData.Resolution);
-            LogicalHeight = faces[0].GetHeight(primaryPixels / StbFontData.Resolution);
+            var lineMetrics = faces[0].HasMonochromeStrikes ? faces[0].GetBitmapLineMetrics(em) : default;
+            if (lineMetrics.Height > 0)
+            {
+                float scale = em / lineMetrics.Ppem;
+                Ascent = MathF.Round(lineMetrics.Ascent * scale * StbFontData.Resolution) / StbFontData.Resolution;
+                LineHeight = MathF.Round(lineMetrics.Height * scale * StbFontData.Resolution) / StbFontData.Resolution;
+                LogicalAscent = (int)MathF.Round(lineMetrics.Ascent * scale);
+                LogicalHeight = (int)MathF.Round(lineMetrics.Height * scale);
+            }
+            else
+            {
+                Ascent = faces[0].GetAscent(primaryPixels) / StbFontData.Resolution;
+                LineHeight = faces[0].GetHeight(primaryPixels) / StbFontData.Resolution;
+                LogicalAscent = faces[0].GetAscent(em);
+                LogicalHeight = faces[0].GetHeight(em);
+            }
+            ColumnWidth = lineMetrics.ColumnWidth > 0 ? lineMetrics.ColumnWidth * em / lineMetrics.Ppem : LineHeight;
         }
 
         private float GetSourceScale(int index) => index >= this.sourceScales.Length ? 1f : this.sourceScales[index];

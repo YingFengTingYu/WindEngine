@@ -21,6 +21,7 @@ namespace WindEngine.Platforms.Web
 
         public bool Enabled { get; private set; }
         public int VirtualKeyboardHeight => 0;
+        internal int EditingRevision { get; private set; }
 
         public event EventHandler<TextInputReceivedEventArgs>? TextInput;
         public event EventHandler<TextCompositionEventArgs>? TextComposition;
@@ -34,6 +35,7 @@ namespace WindEngine.Platforms.Web
 
             state = inputState ?? TextInputState.CreateEmpty();
             Enabled = true;
+            EditingRevision++;
             setTextInputEnabled(true, state);
         }
 
@@ -44,7 +46,7 @@ namespace WindEngine.Platforms.Web
                 return;
             }
 
-            state = inputState ?? TextInputState.CreateEmpty();
+            StoreState(inputState ?? TextInputState.CreateEmpty());
             setTextInputEnabled(true, state);
         }
 
@@ -56,6 +58,7 @@ namespace WindEngine.Platforms.Web
             }
 
             Enabled = false;
+            EditingRevision++;
             setTextInputEnabled(false, state);
         }
 
@@ -76,14 +79,25 @@ namespace WindEngine.Platforms.Web
 
             TextInputEditEventArgs args = new(edit);
             TextEdit?.Invoke(this, args);
-            state = args.AcceptedState;
+            StoreState(args.AcceptedState);
             return state;
+        }
+
+        private void StoreState(TextInputState next)
+        {
+            if (state.Text != next.Text || state.SelectionAnchor != next.SelectionAnchor ||
+                state.SelectionCaret != next.SelectionCaret || state.Multiline != next.Multiline || state.MaxLength != next.MaxLength)
+            {
+                EditingRevision++;
+            }
+            state = next;
         }
 
         public void DispatchTextComposition(string text, int selectionStart, int selectionLength)
         {
             if (Enabled)
             {
+                EditingRevision++;
                 TextComposition?.Invoke(this, new TextCompositionEventArgs(text, selectionStart, selectionLength));
             }
         }

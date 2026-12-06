@@ -24,6 +24,7 @@ namespace WindEngine.Platforms.Web
         void ClearPointerInput();
         void ClearKeyboardInput();
         void DispatchTextInputShortcut(int keyCode);
+        void DispatchClipboardPaste(string text, string expectedText, int anchor, int caret, bool editing);
         void DispatchTextInput(string text);
         BrowserTextState DispatchTextEdit(int start, int end, string text, int anchor, int caret);
         BrowserTextState DispatchTextSelection(int anchor, int caret);

@@ -43,7 +43,7 @@ namespace WindEngine.Platforms.Web
         private InputGamePadFrame pads;
         public bool MouseAvailable { get; private set; } = true;
 
-        private readonly Queue<InputEvent> pendingEvents = [];
+        private readonly Queue<(InputEvent Input, Action? Apply)> pendingEvents = [];
         private bool orderedInputActive;
         public bool SupportsOrderedInput => true;
 
@@ -52,8 +52,24 @@ namespace WindEngine.Platforms.Web
             pendingMouseStates.Clear();
             orderedInputActive = true;
             pendingTouches.Clear();
-            return pendingEvents.TryDequeue(out inputEvent);
+            while (pendingEvents.TryDequeue(out var entry))
+            {
+                if (entry.Apply == null)
+                {
+                    inputEvent = entry.Input;
+                    return true;
+                }
+
+                entry.Apply();
+            }
+
+            inputEvent = default;
+            return false;
         }
+
+        private void QueueInput(InputEvent input) => pendingEvents.Enqueue((input, null));
+
+        internal void QueueInputAction(Action apply) => pendingEvents.Enqueue((default, apply));
 
         private void QueueTouch(InputTouch touch)
         {
@@ -62,7 +78,7 @@ namespace WindEngine.Platforms.Web
                 pendingTouches.Add(touch);
             }
 
-            pendingEvents.Enqueue(InputEvent.Touch(touch));
+            QueueInput(InputEvent.Touch(touch));
         }
 
         public int? MaximumTouchCount => null;
@@ -145,7 +161,7 @@ namespace WindEngine.Platforms.Web
 
             mouseX = x;
             mouseY = y;
-            pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
+            QueueInput(InputEvent.Mouse(GetMouseState()));
         }
 
         public void SetMouseButton(bool leftPressed, bool rightPressed) => SetMouseButton(leftPressed, rightPressed, false);
@@ -161,7 +177,7 @@ namespace WindEngine.Platforms.Web
             if (changed)
             {
                 pendingMouseStates.Enqueue(GetMouseState());
-                pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
+                QueueInput(InputEvent.Mouse(GetMouseState()));
             }
         }
 
@@ -174,13 +190,13 @@ namespace WindEngine.Platforms.Web
             if (delta != 0 || horizontalDelta != 0)
             {
                 pendingMouseStates.Enqueue(GetMouseState());
-                pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
+            QueueInput(InputEvent.Mouse(GetMouseState()));
             }
         }
 
         public void ClearMouseState()
         {
-            pendingEvents.Enqueue(new InputEvent { Kind = InputEventKind.CancelMouse });
+            QueueInput(new InputEvent { Kind = InputEventKind.CancelMouse });
             pendingMouseStates.Clear();
             // 先移出窗口再释放，取消不能变成原位置的有效点击。
             mouseX = -1;
@@ -247,7 +263,7 @@ namespace WindEngine.Platforms.Web
             ClearPointerState();
             ClearKeys();
             pendingEvents.Clear();
-            pendingEvents.Enqueue(new InputEvent { Kind = InputEventKind.Reset, MouseState = GetMouseState() });
+            QueueInput(new InputEvent { Kind = InputEventKind.Reset, MouseState = GetMouseState() });
         }
 
         public void ClearPointerState()
@@ -279,10 +295,12 @@ namespace WindEngine.Platforms.Web
                 pressedKeys.Remove(key);
             }
 
-            pendingEvents.Enqueue(InputEvent.Keyboard(new InputKeyboardState(pressedKeys)));
+            QueueInput(InputEvent.Keyboard(new InputKeyboardState(pressedKeys)));
         }
 
-        public void PulseTextInputShortcut(KeyCode key)
+        public void PulseTextInputShortcut(KeyCode key) => PulseTextInputShortcut(key, QueueInput);
+
+        internal void PulseTextInputShortcut(KeyCode key, Action<InputEvent> dispatch)
         {
             if ((uint)key is not ('A' or 'C' or 'V' or 'X' or 'Y' or 'Z'))
             {
@@ -296,15 +314,15 @@ namespace WindEngine.Platforms.Web
                 KeyCode.Control,
                 key
             };
-            pendingEvents.Enqueue(InputEvent.Keyboard(new InputKeyboardState(shortcut)));
-            pendingEvents.Enqueue(InputEvent.Keyboard(new InputKeyboardState(pressedKeys)));
+            dispatch(InputEvent.Keyboard(new InputKeyboardState(shortcut)));
+            dispatch(InputEvent.Keyboard(new InputKeyboardState(pressedKeys)));
         }
 
         public void ClearKeys()
         {
             pressedKeys.Clear();
             syntheticPressedKeys.Clear();
-            pendingEvents.Enqueue(InputEvent.Keyboard(InputKeyboardState.Empty));
+            QueueInput(InputEvent.Keyboard(InputKeyboardState.Empty));
         }
     }
 }

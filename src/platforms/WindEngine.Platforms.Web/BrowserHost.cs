@@ -245,6 +245,31 @@ namespace WindEngine.Platforms.Web
         }
 
         public void DispatchTextInput(string text) => this.textInput.OnTextInput(text);
+        public void DispatchClipboardPaste(string text, string expectedText, int anchor, int caret, bool editing)
+        {
+            var target = editing ? Application.UI.GetFocusedTextInput() : null;
+            int revision = this.textInput.EditingRevision;
+            this.input.QueueInputAction(() =>
+            {
+                if (revision != this.textInput.EditingRevision) return;
+                if (!editing)
+                {
+                    if (!this.textInput.Enabled && Application.UI.GetFocusedTextInput() == null)
+                    {
+                        this.textInput.UpdateClipboardText(text);
+                        this.input.PulseTextInputShortcut((KeyCode)'V', Application.Input.Dispatch);
+                    }
+                    return;
+                }
+
+                if (!this.textInput.Enabled || target == null || target != Application.UI.GetFocusedTextInput() || target.IsComposing ||
+                    target.Text != expectedText || target.SelectionStart != anchor || target.CursorIndex != caret) return;
+
+                this.textInput.UpdateClipboardText(text);
+                target.InsertText(text);
+            });
+        }
+
         public BrowserTextState DispatchTextEdit(int start, int end, string text, int anchor, int caret) => ToBrowserState(this.textInput.DispatchTextEdit(TextInputEdit.ReplaceRange(start, end, text, anchor, caret)));
         public BrowserTextState DispatchTextSelection(int anchor, int caret) => ToBrowserState(this.textInput.DispatchTextEdit(TextInputEdit.SetSelection(anchor, caret)));
         public void DispatchTextComposition(string text, int start, int length) => this.textInput.DispatchTextComposition(text, start, length);

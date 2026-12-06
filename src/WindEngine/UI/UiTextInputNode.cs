@@ -713,7 +713,7 @@ namespace WindEngine.UI
             return new(GetSingleLineCaretX(inner), inner.Y + inset, 1, Math.Max(1, inner.Height - 2 * inset));
         }
 
-        private void InsertText(string value)
+        internal void InsertText(string value)
         {
             value = NormalizeInput(value);
             if (value.Length == 0)

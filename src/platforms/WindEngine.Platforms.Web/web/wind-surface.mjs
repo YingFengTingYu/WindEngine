@@ -23,8 +23,7 @@ export function createBrowserSurface(getWasmHeapU8) {
     let imeFocusTimer = 0;
     let textInputPressedKeys = new Set();
     let textInputSyncVersion = 0;
-    let clipboardPasteRequestId = 0;
-    let handledClipboardPasteRequestId = 0;
+    let clipboardPasteRequest = null;
     let pointerButtons = 0;
     const touchPointers = new Set();
     const ignoredMousePointers = new Set();
@@ -1195,8 +1194,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         textCompositionActive = false;
         textInputState = null;
         textInputPressedKeys.clear();
-        clipboardPasteRequestId = 0;
-        handledClipboardPasteRequestId = 0;
+        clipboardPasteRequest = null;
         if (resizeObserver) {
             resizeObserver.disconnect();
             resizeObserver = null;
@@ -2001,6 +1999,9 @@ export function createBrowserSurface(getWasmHeapU8) {
         }
 
         const keyCode = mapKeyboardEvent(event);
+        if (pressed && !['Alt', 'Control', 'Meta', 'Shift'].includes(event.key)) {
+            clipboardPasteRequest = null;
+        }
         if (keyCode !== KEY_CODE_UNKNOWN) {
             inputHost.invokeMethodAsync('UpdateKeyboardInput', keyCode, pressed).catch(() => {});
             if (!textEditing) {
@@ -2027,6 +2028,7 @@ export function createBrowserSurface(getWasmHeapU8) {
 
         const shortcut = String(event.key || '').toLowerCase();
         if (shortcut === 'a' || shortcut === 'c' || shortcut === 'x' || (textInputState?.multiline && (shortcut === 'z' || shortcut === 'y'))) {
+            clipboardPasteRequest = null;
             event.preventDefault();
             inputHost
                 .invokeMethodAsync('DispatchTextInputShortcut', (shortcut === 'z' && event.shiftKey ? 'Y' : shortcut.toUpperCase()).charCodeAt(0))
@@ -2042,29 +2044,31 @@ export function createBrowserSurface(getWasmHeapU8) {
         return false;
     }
 
-    function dispatchClipboardPaste(host, text, requestId) {
-        if (!host || host !== inputHost || requestId <= handledClipboardPasteRequestId) {
+    function beginClipboardPaste() {
+        return (clipboardPasteRequest = { host: inputHost, selection: textInputState, handled: false });
+    }
+
+    function dispatchClipboardPaste(request, text) {
+        if (!request.host || request.host !== inputHost || clipboardPasteRequest !== request || request.handled) {
             return;
         }
 
-        handledClipboardPasteRequestId = requestId;
-        host.invokeMethodAsync('UpdateClipboardText', text ?? '')
-            .then(() => host.invokeMethodAsync('DispatchTextInputShortcut', 'V'.charCodeAt(0)))
-            .catch(() => {});
+        request.handled = true;
+        const selection = request.selection;
+        request.host.invokeMethodAsync('DispatchClipboardPaste',
+            text ?? '', selection?.text ?? '', selection?.anchor ?? 0, selection?.caret ?? 0, selection !== null).catch(() => {});
     }
 
     function requestClipboardPaste() {
-        const host = inputHost;
-        const requestId = ++clipboardPasteRequestId;
-        if (!host || !navigator.clipboard?.readText) {
-            return requestId;
+        const request = beginClipboardPaste();
+        if (!request.host || !navigator.clipboard?.readText) {
+            return;
         }
 
         navigator.clipboard
             .readText()
-            .then((text) => window.setTimeout(() => dispatchClipboardPaste(host, text, requestId), 0))
+            .then((text) => window.setTimeout(() => dispatchClipboardPaste(request, text), 0))
             .catch(() => {});
-        return requestId;
     }
 
     function normalizeTextInputState(state) {
@@ -2072,6 +2076,14 @@ export function createBrowserSurface(getWasmHeapU8) {
         const anchor = normalizeUtf16Index(text, valueOf(state, 'selectionAnchor', 'SelectionAnchor', text.length));
         const caret = normalizeUtf16Index(text, valueOf(state, 'selectionCaret', 'SelectionCaret', anchor));
         return { raw: state, text, anchor, caret, multiline: valueOf(state, 'multiline', 'Multiline', false) };
+    }
+
+    function updateTextInputState(next) {
+        if (textInputState?.text !== next?.text || textInputState?.anchor !== next?.anchor ||
+            textInputState?.caret !== next?.caret || textInputState?.multiline !== next?.multiline) {
+            clipboardPasteRequest = null;
+        }
+        textInputState = next;
     }
 
     function normalizeUtf16Index(text, index) {
@@ -2116,7 +2128,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             return;
         }
 
-        textInputState = normalizeTextInputState(accepted);
+        updateTextInputState(normalizeTextInputState(accepted));
         if (!textCompositionActive && textInputElement) {
             applyStateToTextInputElement();
         }
@@ -2128,6 +2140,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             return;
         }
 
+        clipboardPasteRequest = null;
         const version = ++textInputSyncVersion;
         inputHost
             .invokeMethodAsync('DispatchTextEdit', start, end, text, anchor, caret)
@@ -2140,6 +2153,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             return;
         }
 
+        if (textInputState?.anchor !== anchor || textInputState?.caret !== caret) clipboardPasteRequest = null;
         const version = ++textInputSyncVersion;
         inputHost
             .invokeMethodAsync('DispatchTextSelection', anchor, caret)
@@ -2215,14 +2229,17 @@ export function createBrowserSurface(getWasmHeapU8) {
     function setTextInputEnabled(enabled, state) {
         const wasEnabled = textInputEnabled;
         textInputEnabled = enabled === true;
-        if (wasEnabled !== textInputEnabled) textInputPressedKeys.clear();
+        if (wasEnabled !== textInputEnabled) {
+            textInputPressedKeys.clear();
+            clipboardPasteRequest = null;
+        }
+        updateTextInputState(textInputEnabled ? normalizeTextInputState(state) : null);
         textInputSyncVersion++;
         if (!textInputElement || !imeElement) {
             return;
         }
 
         if (textInputEnabled) {
-            textInputState = normalizeTextInputState(state);
             positionImeElement(state);
             textInputElement.style.display = 'ontouchstart' in window ? 'block' : 'none';
             if (!textCompositionActive) {
@@ -2248,7 +2265,6 @@ export function createBrowserSurface(getWasmHeapU8) {
             }
         } else {
             textCompositionActive = false;
-            textInputState = null;
             imeElement.innerHTML = '';
             imeElement.style.display = 'none';
             textInputElement.style.display = 'none';
@@ -2301,6 +2317,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         stage.appendChild(imeElement);
 
         const compositionStart = () => {
+            clipboardPasteRequest = null;
             textCompositionActive = true;
             textInputPressedKeys.clear();
             clearKeyboardInput();
@@ -2382,13 +2399,9 @@ export function createBrowserSurface(getWasmHeapU8) {
             }
 
             event.preventDefault();
-            const host = inputHost;
             const text = event.clipboardData.getData('text');
-            const requestId =
-                clipboardPasteRequestId > handledClipboardPasteRequestId
-                    ? clipboardPasteRequestId
-                    : ++clipboardPasteRequestId;
-            dispatchClipboardPaste(host, text, requestId);
+            const request = clipboardPasteRequest && !clipboardPasteRequest.handled ? clipboardPasteRequest : beginClipboardPaste();
+            dispatchClipboardPaste(request, text);
             window.setTimeout(() => {
                 if (!textCompositionActive && imeElement) {
                     imeElement.innerHTML = '';
@@ -2432,6 +2445,7 @@ export function createBrowserSurface(getWasmHeapU8) {
     }
 
     function resetInput() {
+        clipboardPasteRequest = null;
         clearKeyboardInput();
         clearPointerInput();
         inputHost?.invokeMethodAsync('ResetInput').catch(() => {});
@@ -2464,6 +2478,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             event.preventDefault();
         });
         addInputListener('pointerdown', (event) => {
+            clipboardPasteRequest = null;
             audioHost.unlock();
             retryPendingFullScreenRequest();
             if (event.pointerType === 'touch') {

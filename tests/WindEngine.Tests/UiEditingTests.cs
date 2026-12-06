@@ -639,6 +639,55 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void HitTestCompositionPreview()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        const string committed = "前甲乙丙丁後尾";
+        foreach (bool multiline in new[] { false, true })
+        {
+            var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Multiline = multiline,
+                Padding = UiThickness.Zero };
+            var root = new UiRoot(field);
+            root.InputRouter.SetFocus(field);
+            try
+            {
+                foreach (char mask in new[] { '\0', '*' })
+                {
+                    field.PasswordChar = mask;
+                    string preview = mask == '\0' ? "前拼後尾" : "****";
+                    int width = multiline ? (int)MathF.Ceiling(font.LayoutText(preview[..2]).Width + 1) : 180;
+                    root.UpdateViewport(width, (int)MathF.Ceiling(font.LayoutHeight * 4));
+                    var layout = font.LayoutText(preview, width);
+                    var afterSuffix = layout.GetCaretPosition(new(3, TextAffinity.Upstream));
+                    int x = (int)MathF.Ceiling(afterSuffix.X) - 1, y = (int)MathF.Ceiling(afterSuffix.Y) + 1;
+                    Check(layout.HitTestCaret(x, y).Offset == 3 && (!multiline || y >= font.LayoutHeight),
+                        "The click is on the visible suffix of the preedit, including on a wrapped row.");
+
+                    foreach (bool drag in new[] { false, true })
+                    {
+                        field.Text = committed;
+                        if (drag) root.MouseDown(1, 1, 0, 1);
+                        field.SetSelection(1, 5);
+                        field.ApplyTextComposition(new("拼", 1, 0));
+                        if (drag) root.MouseMove(x, y);
+                        else root.MouseDown(x, y, 0, 1);
+                        root.MouseUp(x, y, 0, 1);
+                        int expectedAnchor = drag ? 1 : 6;
+                        Check(!field.IsComposing && field.Text == committed && field.CursorIndex == 6 &&
+                            keyboard.State.SelectionAnchor == expectedAnchor && keyboard.State.SelectionCaret == 6,
+                            $"The visible suffix maps back to the committed offset (multiline={multiline}, masked={mask != '\0'}, drag={drag}): got {field.CursorIndex}.");
+                    }
+                }
+            }
+            finally { root.InputRouter.SetFocus(null); }
+        }
+    }
+
     internal static void CancelCompositionAtCaret()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

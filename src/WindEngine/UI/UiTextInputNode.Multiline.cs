@@ -111,56 +111,56 @@ public partial class UiTextInputNode
 
     private void MoveVisually(int direction)
     {
-            bool extendSelection = IsShiftDown();
-            if (Font == null || MaskGraphemesJoin())
+        bool extendSelection = IsShiftDown();
+        if (Font == null || MaskGraphemesJoin())
         {
             int index = direction < 0 ? GetPreviousTextElementIndex(Text, CursorIndex) : GetNextTextElementIndex(Text, CursorIndex);
-                MoveCursor(index, extendSelection);
+            MoveCursor(index, extendSelection);
             return;
         }
         var layout = Multiline ? GetMultilineLayout() : null;
-            var singleMap = layout == null ? singleLine.Get(Font, GetDisplayText()).HitMap : null;
-            var displayCaret = caret with { Offset = DisplayOffset(caret.Offset) };
-            int row = layout?.GetLineIndex(displayCaret) ?? 0;
+        var singleMap = layout == null ? singleLine.Get(Font, GetDisplayText()).HitMap : null;
+        var displayCaret = caret with { Offset = DisplayOffset(caret.Offset) };
+        int row = layout?.GetLineIndex(displayCaret) ?? 0;
         var line = layout?.Lines[row];
-            var map = line?.HitMap ?? singleMap;
+        var map = line?.HitMap ?? singleMap;
         int start = line?.Start ?? 0;
         // Horizontal movement traverses visual stops in each row. Row order must
         // stay consistent across a paragraph boundary, including on the return trip.
         bool rowsRightToLeft = layout?.Lines[0].RightToLeft == true;
-            var local = displayCaret with { Offset = displayCaret.Offset - start };
+        var local = displayCaret with { Offset = displayCaret.Offset - start };
         TextCaret next;
-            if (!extendSelection && HasSelection)
+        if (!extendSelection && HasSelection)
         {
-                var displayAnchor = anchor with { Offset = DisplayOffset(anchor.Offset) };
-                int anchorRow = layout?.GetLineIndex(displayAnchor) ?? row;
+            var displayAnchor = anchor with { Offset = DisplayOffset(anchor.Offset) };
+            int anchorRow = layout?.GetLineIndex(displayAnchor) ?? row;
             bool anchorFirst = anchorRow == row
-                    ? map.CaretX(displayAnchor with { Offset = displayAnchor.Offset - start }) < map.CaretX(local)
+                ? map.CaretX(displayAnchor with { Offset = displayAnchor.Offset - start }) < map.CaretX(local)
                 : rowsRightToLeft ? anchorRow > row : anchorRow < row;
             bool useAnchor = direction < 0 ? anchorFirst : !anchorFirst;
-                next = useAnchor ? displayAnchor : displayCaret;
+            next = useAnchor ? displayAnchor : displayCaret;
         }
         else
         {
             next = map.MoveCaret(local, direction);
             next = next with { Offset = next.Offset + start };
-                if (line != null && next == displayCaret)
+            if (line != null && next == displayCaret)
             {
                 int adjacent = row + (rowsRightToLeft ? -direction : direction);
                 if ((uint)adjacent < layout.Lines.Count)
                     next = layout.HitTestCaret(direction < 0 ? float.PositiveInfinity : float.NegativeInfinity, layout.Lines[adjacent].Top);
             }
         }
-            next = SourceCaret(next);
-            SetSelection(extendSelection ? anchor : next, next);
-        }
+        next = SourceCaret(next);
+        SetSelection(extendSelection ? anchor : next, next);
+    }
 
-        private bool MaskGraphemesJoin()
-        {
-            if (PasswordChar == '\0') return false;
-            // Repeated combining marks can form one display grapheme with no interior visual stops.
-            Span<char> pair = stackalloc char[] { PasswordChar, PasswordChar };
-            return UnicodeBreaks.GraphemeLength(pair) == pair.Length;
+    private bool MaskGraphemesJoin()
+    {
+        if (PasswordChar == '\0') return false;
+        // Repeated combining marks can form one display grapheme with no interior visual stops.
+        Span<char> pair = stackalloc char[] { PasswordChar, PasswordChar };
+        return UnicodeBreaks.GraphemeLength(pair) == pair.Length;
     }
 
     private float ViewHeight => Math.Max(1, Bounds.Height - Padding.Vertical);
@@ -189,7 +189,18 @@ public partial class UiTextInputNode
 
     private TextCaret GetPointerCaret(UiPoint point)
     {
-        if (!Multiline) return GetCaretAt(point.X);
+        var hit = Multiline ? GetMultilinePointerCaret(point) : GetCaretAt(point.X);
+        int preeditStart = CompositionStart;
+        if (!IsComposing || hit.Offset <= preeditStart) return hit;
+
+        // The hit is on the preview. Map it back to the committed text before cancelling it.
+        int afterPreedit = hit.Offset - (preeditStart + compositionText.Length);
+        if (afterPreedit < 0) return new(preeditStart);
+        return hit with { Offset = Math.Max(CursorIndex, selectionStart) + afterPreedit };
+    }
+
+    private TextCaret GetMultilinePointerCaret(UiPoint point)
+    {
         var layout = GetMultilineLayout();
         GetMultilineCaret(layout);
         float y = point.Y - Padding.Top + scrollY;

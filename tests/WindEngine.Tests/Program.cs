@@ -119,6 +119,7 @@ Run("Masked text navigation follows visual wraps and RTL caret stops", UiEditing
 Run("IME caret and masked preedit share the shaped grapheme edges", UiEditingTests.CompositionGraphemes);
 Run("Caret navigation preserves the active native preedit and replacement range", UiEditingTests.NavigateDuringComposition);
 Run("Clicking the committed caret cancels preedit and restores native geometry", UiEditingTests.CancelCompositionAtCaret);
+Run("Pointer hits during preedit map visible text back to committed offsets", UiEditingTests.HitTestCompositionPreview);
 Run("Concave polygon scan conversion", PolygonAllocation);
 Run("Four physical gamepad seats and frame allocations", HostFeatureTests.Gamepads);
 Run("Focused UI narration, privacy and suspend", HostFeatureTests.Narration);

@@ -276,6 +276,16 @@ internal static class UiEditingTests
                 field.CommitTextInput("X");
                 Check(field.Text == isolated + "X", "Typing at the end stays outside the isolate.");
             }
+            foreach (string controls in new[] { "\u200e\u200e", "\u200eA\u200e" })
+            {
+                field.Text = controls;
+                field.SetCursorIndex(0);
+                UiPoint beyondText = new(100, 6);
+                field.OnPointerEvent(root.InputRouter, new(UiPointerKind.Mouse, 0, beyondText, beyondText, UiPointerButton.Primary, UiPointerPhase.Down, 0, true));
+                Check(field.CursorIndex == controls.Length, "Clicking after visible text includes its trailing zero-width controls.");
+                field.CommitTextInput("X");
+                Check(field.Text == controls + "X", "Pointer placement and insertion use the final source offset.");
+            }
             foreach (var (first, second) in new[] { ("ภาษา", "ไทย"), ("မြန်မာနိုင်ငံ", "ဘာသာ"), ("abc", "ไทย") })
             {
                 field.Text = first + second + "!";

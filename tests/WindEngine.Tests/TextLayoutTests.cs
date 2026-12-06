@@ -72,6 +72,23 @@ internal static class TextLayoutTests
                 && Math.Abs(font.LayoutText(value).Width - (stop + font.MeasureTextWidth("B"))) < .01f, "Tab stop and hit area.");
         }
         Check(app.Fonts.LoadedDefaultFontCount == 1, "Tabs use the primary space advance without loading fallback faces.");
+        foreach (var (value, direction) in new[]
+        {
+            ("\u200e\u200e", TextParagraphDirection.LeftToRight),
+            ("\u200f\u200f", TextParagraphDirection.RightToLeft),
+            ("\u200eA\u200e", TextParagraphDirection.LeftToRight),
+            ("\u200fא\u200f", TextParagraphDirection.RightToLeft)
+        })
+        {
+            var line = font.LayoutText(direction, value).Lines.Single();
+            int left = direction == TextParagraphDirection.LeftToRight ? 0 : value.Length;
+            int right = value.Length - left;
+            Check(line.HitMap.HitTest(-10) == left && line.HitMap.HitTest(line.Width + 10) == right,
+                $"The hit map must include zero-width controls at the visual edges of {direction} text.");
+            Check(line.HitMap.CaretX(left) == 0 && Math.Abs(line.HitMap.CaretX(right) - line.Width) < .01f &&
+                line.HitMap.Selection(0, 1).Count() == 0 && line.HitMap.Selection(value.Length - 1, value.Length).Count() == 0,
+                "Invisible directional controls contribute caret stops without adding selection ink.");
+        }
         const string discretionary = "co\u00adoperate";
         float hyphenatedWidth = font.MeasureTextWidth("co-");
         var hyphenated = font.LayoutText(discretionary, hyphenatedWidth + .01f).Lines;

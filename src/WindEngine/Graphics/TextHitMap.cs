@@ -111,11 +111,14 @@ public sealed class TextHitMap
 
     public TextCaret HitTestCaret(float x)
     {
+        // Beyond the visible cells, use the same directional stops as keyboard navigation.
+        if (controlStops is { Length: > 0 } && x < controlStops[0].X) return controlStops[0].Caret;
         foreach (var cell in Cells)
         {
             if (x < (cell.Left + cell.Right) / 2) return Edge(cell, false);
             if (x < cell.Right) return Edge(cell, true);
         }
+        if (controlStops is { Length: > 0 } && (x > controlStops[^1].X || Cells.Count == 0)) return controlStops[^1].Caret;
         return Cells.Count == 0 ? default : Edge(Cells[^1], true);
     }
 

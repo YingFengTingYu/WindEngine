@@ -19,7 +19,7 @@ namespace WindEngine
         private readonly int layoutLayer;
         private readonly bool legacy;
         private readonly int legacyStroke;
-        private readonly Dictionary<(string, int, float, float, int, int, int, int, TextParagraphDirection), TextLayout> wrapped = new();
+        private readonly Dictionary<(string, int, float, float, int, int, int, int, TextParagraphDirection, DictionaryLineBreaks), TextLayout> wrapped = new();
         private bool disposed;
         public float ScaleX = 1f;
         public float ScaleY = 1f;
@@ -180,8 +180,13 @@ namespace WindEngine
         {
             ClearBlockCache();
             wrapped.Clear();
+            lastVertical = null;
+            verticalKey = default;
             LayoutVersion++;
         }
+
+        internal bool CanCacheTextLayout(string text) => StringWidthCachingEnabled && text.Length <= 4096;
+
         internal void ReplaceFallbackFaces(FontFallbackChain fallbacks, string language = null)
         {
             if (this.disposed)
@@ -507,7 +512,7 @@ namespace WindEngine
             EnsureActive();
             text ??= string.Empty;
             var key = (text, maxHeight, maxColumns, order, trimming, MetricsVersion, features);
-            bool cache = StringWidthCachingEnabled && text.Length <= 4096;
+            bool cache = CanCacheTextLayout(text);
             if (cache && lastVertical != null && verticalKey.Equals(key)) return lastVertical;
             float limit = Math.Max(0, maxHeight / Math.Max(ScaleY, float.Epsilon));
             float reduction = ScaleY > 0 ? CharacterOffsetMagic / ScaleY : 0;
@@ -838,9 +843,10 @@ namespace WindEngine
         public CachedStringInfo GetWordWrappedSubStrings(string text, Rect rectangle)
         {
             EnsureActive();
-            if (!StringWidthCachingEnabled) return new(LayoutText(text, rectangle.Width));
             text ??= string.Empty;
-            var key = (text, rectangle.Width, ScaleX, ScaleY, LineSpacingOffset, CharacterOffsetMagic, Ascent, Height, ParagraphDirection);
+            if (!CanCacheTextLayout(text)) return new(LayoutText(text, rectangle.Width));
+            var key = (text, rectangle.Width, ScaleX, ScaleY, LineSpacingOffset, CharacterOffsetMagic, Ascent, Height, ParagraphDirection,
+                DictionaryBreaks ?? DictionaryLineBreaks.Standalone);
             if (this.wrapped.TryGetValue(key, out TextLayout cached))
             {
                 return new(cached);

@@ -138,7 +138,7 @@ namespace WindEngine
             wrap &= float.IsFinite(width);
             if (visibleLimit >= text.Length) visibleLimit = int.MaxValue;
             dictionaryBreaks = DictionaryBreaks ?? dictionaryBreaks ?? DictionaryLineBreaks.Standalone;
-            bool cache = this is TrueTypeFont { StringWidthCachingEnabled: true } && text.Length <= 4096;
+            bool cache = this is TrueTypeFont trueType && trueType.CanCacheTextLayout(text);
             var key = MakeBlockKey(text, width, wrap, maxLines, alignment, trimming, spacing, firstIndent, visibleLimit, dictionaryBreaks, direction ?? ParagraphDirection, features);
             if (cache && lastBlock is { } previous && previous.Key == key) return previous.Layout;
             var layout = TextLineBreaker.Layout(this, text, width, wrap, maxLines, alignment, trimming, spacing,

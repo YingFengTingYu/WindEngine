@@ -503,6 +503,31 @@ internal static class TextLayoutTests
         }
     }
 
+    public static void BoundWrappedLayoutCache()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(18);
+        var bounds = new Rect(0, 0, 180, 80);
+        const string shortText = "ภาษาไทย";
+        var cached = font.GetWordWrappedSubStrings(shortText, bounds).Layout;
+        if (!ReferenceEquals(cached, font.GetWordWrappedSubStrings(shortText, bounds).Layout))
+            throw new Exception("Ordinary wrapped text should keep its positioned layout.");
+
+        var longText = new string('A', 4097);
+        var first = font.GetWordWrappedSubStrings(longText, bounds);
+        var second = font.GetWordWrappedSubStrings(longText, bounds);
+        if (ReferenceEquals(first.Layout, second.Layout) || !first.Strings.SequenceEqual(second.Strings) ||
+            !first.StringDimensions.SequenceEqual(second.StringDimensions))
+            throw new Exception("The legacy wrapping helper must measure long text without keeping it in its cache.");
+
+        font.DictionaryBreaks = DictionaryLineBreaks.Standalone;
+        var reordered = font.LayoutText(shortText, bounds.Width);
+        if (ReferenceEquals(reordered, cached) || !ReferenceEquals(reordered, font.GetWordWrappedSubStrings(shortText, bounds).Layout))
+            throw new Exception("The legacy helper must share the layout from the current dictionary context.");
+    }
+
     public static void RetainedDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

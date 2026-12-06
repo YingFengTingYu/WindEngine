@@ -5,12 +5,19 @@ namespace WindEngine;
 internal sealed partial class OpenTypeShaper
 {
     private static int ValueSize(int format) => 2 * BitOperations.PopCount((uint)format);
-    private static void Adjust(ShapedGlyph glyph, FontTable table, int at, int format)
+    private void Adjust(ShapedGlyph glyph, FontTable table, int at, int format)
     {
         if ((format & 1) != 0) { glyph.X += table.I16(at); at += 2; }
         if ((format & 2) != 0) { glyph.Y += table.I16(at); at += 2; }
-        if ((format & 4) != 0) glyph.Advance += table.I16(at);
+        if ((format & 4) != 0) { glyph.Advance += table.I16(at); at += 2; }
+        if ((format & 8) != 0) at += 2;
+        if ((format & 16) != 0) { glyph.X += font.LayoutDelta(table.Offset(at), pixelsPerEm); at += 2; }
+        if ((format & 32) != 0) { glyph.Y += font.LayoutDelta(table.Offset(at), pixelsPerEm); at += 2; }
+        if ((format & 64) != 0) glyph.Advance += font.LayoutDelta(table.Offset(at), pixelsPerEm);
     }
+
+    private float Anchor(FontTable anchor, int coordinate) => anchor.I16(coordinate) +
+        (anchor.U16(0) == 3 ? font.LayoutDelta(anchor.Offset(coordinate + 4), pixelsPerEm) : 0);
 
     private bool Position(FontTable lookup, FontTable sub, int type, int i, out int consumed)
     {
@@ -69,17 +76,19 @@ internal sealed partial class OpenTypeShaper
             if (exit.Empty || entry.Empty) return false;
             if ((lookup.U16(2) & 1) == 0)
             {
-                glyph.Advance = glyph.X + exit.I16(2);
-                glyphs[next].Advance -= entry.I16(2);
-                glyphs[next].X -= entry.I16(2);
-                glyphs[next].Y = glyph.Y + exit.I16(4) - entry.I16(4);
+                glyph.Advance = glyph.X + Anchor(exit, 2);
+                float x = Anchor(entry, 2);
+                glyphs[next].Advance -= x;
+                glyphs[next].X -= x;
+                glyphs[next].Y = glyph.Y + Anchor(exit, 4) - Anchor(entry, 4);
             }
             else
             {
-                glyphs[next].Advance = entry.I16(2) + glyphs[next].X;
-                glyph.Advance -= exit.I16(2);
-                glyph.X -= exit.I16(2);
-                glyph.Y = glyphs[next].Y + entry.I16(4) - exit.I16(4);
+                glyphs[next].Advance = Anchor(entry, 2) + glyphs[next].X;
+                float x = Anchor(exit, 2);
+                glyph.Advance -= x;
+                glyph.X -= x;
+                glyph.Y = glyphs[next].Y + Anchor(entry, 4) - Anchor(exit, 4);
             }
             return true;
         }
@@ -112,8 +121,8 @@ internal sealed partial class OpenTypeShaper
         var baseAnchor = bases.Offset(2 + (baseIndex * columns + markClass) * 2);
         if (markAnchor.Empty || baseAnchor.Empty) return false;
         glyph.AttachedTo = glyphs[parent];
-        glyph.X = baseAnchor.I16(2) - markAnchor.I16(2);
-        glyph.Y = baseAnchor.I16(4) - markAnchor.I16(4);
+        glyph.X = Anchor(baseAnchor, 2) - Anchor(markAnchor, 2);
+        glyph.Y = Anchor(baseAnchor, 4) - Anchor(markAnchor, 4);
         return true;
     }
 }

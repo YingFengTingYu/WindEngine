@@ -18,6 +18,7 @@ Run("Adobe OpenType cmap, GSUB and GPOS fixtures", OpenTypeFixtureTests.Lookups)
 Run("Global variable metrics match independent static Noto instances", OpenTypeFixtureTests.VariableMetrics);
 Run("Coupled variation axes affect outlines and advances at the same location", OpenTypeFixtureTests.CoupledAxes);
 Run("Imported variable layout selects GSUB and GPOS at inclusive axis boundaries", OpenTypeFixtureTests.VariableLayout);
+Run("Roboto kerning tracks the selected variable weight", OpenTypeFixtureTests.VariableKerning);
 Run("Mixed script runs select their own OpenType layout features", OpenTypeFixtureTests.ScriptSelection);
 Run("Imported sbix PNG and JPEG strikes retain color, geometry and outline fallback", OpenTypeFixtureTests.BitmapStrikes);
 Run("Shared line ranges, truncation, justification and block measurement", TextLayoutTests.SharedLayout);

@@ -219,12 +219,12 @@ internal sealed partial class StbFontRun
             var classes = gdef.Empty ? default : gdef.Offset(4);
             foreach (var glyph in glyphs)
                 glyph.Advance = classes.Class(glyph.Id) == 3 ? 0 : tables.Advance(glyph.Id);
-            var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs, Features);
+            float pixels = Pixels * GetSourceScale(segment.Face);
+            var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs, Features, pixels / StbFontData.Resolution);
             bool kerned = positioning.Apply("kern");
             bool legacyKerning = !kerned && Features?.Value("kern") != false;
             foreach (string feature in PositioningFeatures) positioning.Apply(feature);
             positioning.ApplyRequested();
-            float pixels = Pixels * GetSourceScale(segment.Face);
             float scale = pixels / (tables["head"].U16(18) * StbFontData.Resolution);
             bool rtl = (segment.Level & 1) != 0;
             if (rtl) glyphs.Reverse();

@@ -20,6 +20,22 @@ internal static class OpenTypeFixtureTests
         }
     }
 
+    public static void VariableKerning()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Roboto"));
+        foreach (var (weight, expected) in new[] { (400, -99), (900, -208) })
+        {
+            using var font = app.Fonts.Create(reference, new FontFaceRequest(weight), 64);
+            var pair = font.LayoutText("To");
+            float advance = pair.Width - font.MeasureTextWidth("T") - font.MeasureTextWidth("o");
+            if (Math.Abs(advance - expected * 64f / 2048) > .01f)
+                throw new Exception($"Roboto To kerning at weight {weight}: {advance}, expected {expected} design units.");
+        }
+    }
+
     public static void CoupledAxes()
     {
         using var file = FontFixture.Open("HarfBuzz-Avar2.ttf");

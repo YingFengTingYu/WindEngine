@@ -22,7 +22,7 @@ internal sealed partial class OpenTypeTables
             {
                 1 => caret.I16(2) * scale,
                 2 => PointX(glyph, caret.U16(2)) * scale,
-                3 => caret.I16(2) * scale + DeviceDelta(caret.Offset(4), (int)MathF.Round(ppem)),
+                3 => (caret.I16(2) + LayoutDelta(caret.Offset(4), ppem)) * scale,
                 _ => null
             };
             if (!value.HasValue || origin + value <= left || origin + value >= right) return null;
@@ -50,14 +50,22 @@ internal sealed partial class OpenTypeTables
         return points[point].X;
     }
 
-    private static int DeviceDelta(FontTable device, int ppem)
+    internal float LayoutDelta(FontTable device, float pixelsPerEm)
     {
-        if (device.Empty || ppem < device.U16(0) || ppem > device.U16(2)) return 0;
+        if (device.Empty) return 0;
         int format = device.U16(4);
-        if (format is < 1 or > 3) return 0;
+        if (format == 0x8000)
+        {
+            var gdef = this["GDEF"];
+            if (gdef.Length < 18 || gdef.Tag(0) < 0x00010003 || gdef.U32(14) == 0) return 0;
+            return FontVariations.ItemDelta(gdef.Slice(gdef.U32(14)), device.U16(0), device.U16(2), Coordinates.Span);
+        }
+        int ppem = (int)MathF.Round(pixelsPerEm);
+        if (format is < 1 or > 3 || ppem <= 0 || ppem < device.U16(0) || ppem > device.U16(2)) return 0;
         int bits = 1 << format, index = ppem - device.U16(0), perWord = 16 / bits;
         int word = device.U16(6 + index / perWord * 2);
         int value = word >> (16 - (index % perWord + 1) * bits) & ((1 << bits) - 1);
-        return value >= 1 << (bits - 1) ? value - (1 << bits) : value;
+        int pixels = value >= 1 << (bits - 1) ? value - (1 << bits) : value;
+        return pixels * this["head"].U16(18) / pixelsPerEm;
     }
 }

@@ -17,16 +17,19 @@ internal sealed partial class OpenTypeShaper
     private readonly FontTable table, lookups, features, lang, classes, attachmentClasses, markSets;
     private readonly bool positioning;
     private readonly OpenTypeTables font;
+    private readonly float pixelsPerEm;
     private readonly FontFeatureSettings settings;
     private HashSet<string> applied;
     private readonly List<ShapedGlyph> glyphs;
     private readonly int maxGlyphs;
     private int remaining;
 
-    internal OpenTypeShaper(OpenTypeTables font, string script, string language, bool positioning, List<ShapedGlyph> glyphs, FontFeatureSettings settings = null)
+    internal OpenTypeShaper(OpenTypeTables font, string script, string language, bool positioning, List<ShapedGlyph> glyphs,
+        FontFeatureSettings settings = null, float pixelsPerEm = 0)
     {
         this.settings = settings;
         this.font = font;
+        this.pixelsPerEm = pixelsPerEm;
         this.positioning = positioning;
         this.glyphs = glyphs;
         table = font[positioning ? "GPOS" : "GSUB"];

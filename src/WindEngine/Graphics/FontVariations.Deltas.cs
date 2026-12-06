@@ -159,12 +159,15 @@ internal sealed partial class FontVariations
         return ((int)(entry >> bits), (int)(entry & ((1u << bits) - 1)));
     }
 
-    private float ItemDelta(FontTable store, int outer, int inner)
+    private float ItemDelta(FontTable store, int outer, int inner) => ItemDelta(store, outer, inner, coordinates);
+
+    internal static float ItemDelta(FontTable store, int outer, int inner, ReadOnlySpan<float> coordinates)
     {
-        if (outer >= store.U16(6)) return 0;
+        if (store.Empty || store.U16(0) != 1 || outer >= store.U16(6)) return 0;
         var items = store.Slice(store.U32(8 + 4 * outer));
         if (inner >= items.U16(0)) return 0;
         var regions = store.Slice(store.U32(2));
+        if (regions.U16(0) != coordinates.Length) return 0;
         int columns = items.U16(4), words = items.U16(2) & 0x7fff;
         bool wide = (items.U16(2) & 0x8000) != 0;
         int at = 6 + columns * 2 + inner * (words + columns) * (wide ? 2 : 1);

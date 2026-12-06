@@ -75,6 +75,38 @@ internal static class FontShapingTests
                 throw new Exception("Drawing a retained vertical layout must reuse its original glyph positions.");
         }
         g.PrepareForReuse();
+        VerticalCarets(app);
+    }
+
+    private static void VerticalCarets(TestApp app)
+    {
+        using var font = app.Fonts.Create(24);
+        foreach (var order in new[] { VerticalColumnOrder.LeftToRight, VerticalColumnOrder.RightToLeft })
+        {
+            foreach (int spacing in new[] { 0, 8 })
+            {
+                font.LineSpacingOffset = spacing;
+                var hardBreak = font.LayoutVerticalText("\u7532\n\u4e59", order: order);
+                CheckCaret(hardBreak, new(0));
+                CheckCaret(hardBreak, new(2));
+
+                float maxHeight = font.MeasureVerticalText("\u7532").Y;
+                var softWrap = font.LayoutVerticalText("\u7532\u4e59\u4e19", maxHeight, order: order);
+                var upstream = new TextCaret(1, TextAffinity.Upstream);
+                var downstream = new TextCaret(1, TextAffinity.Downstream);
+                if (softWrap.GetCaretPosition(upstream).X == softWrap.GetCaretPosition(downstream).X)
+                    throw new Exception($"Expected a soft wrap in {order} with column spacing {spacing}.");
+                CheckCaret(softWrap, upstream);
+                CheckCaret(softWrap, downstream);
+
+                void CheckCaret(VerticalTextLayout layout, TextCaret caret)
+                {
+                    var position = layout.GetCaretPosition(caret);
+                    if (layout.HitTestCaret(position.X, position.Y) != caret)
+                        throw new Exception($"Vertical caret {caret} at {position} did not round-trip in {order} with column spacing {spacing}.");
+                }
+            }
+        }
     }
 
     public static void Emoji()

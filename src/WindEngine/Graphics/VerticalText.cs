@@ -32,6 +32,12 @@ public sealed class VerticalTextLayout
         float best = float.PositiveInfinity;
         foreach (var column in main.Lines)
         {
+            // The caret sits at its column's left edge, even when it touches the previous column.
+            if (x == column.Left * Scale.X)
+            {
+                nearest = column;
+                break;
+            }
             float distance = Math.Abs(x - (column.Left + main.ColumnWidth / 2) * Scale.X);
             if (distance < best) { best = distance; nearest = column; }
         }

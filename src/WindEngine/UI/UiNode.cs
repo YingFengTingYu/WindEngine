@@ -647,12 +647,7 @@ namespace WindEngine.UI
         /// <summary>Reports fonts whose metric changes require this node to be measured again.</summary>
         protected internal virtual void CollectLayoutFonts(Action<Font> collect) { }
 
-        protected virtual UiSize MeasureSelf(UiSize availableSize)
-        {
-            float width = Layout.Width ?? availableSize.Width;
-            float height = Layout.Height ?? availableSize.Height;
-            return new UiSize(width, height);
-        }
+        protected virtual UiSize MeasureSelf(UiSize availableSize) => Layout.ResolveMeasureSize(availableSize);
 
         protected virtual UiSize MeasureSelfAfterChildren(UiSize availableSize, UiSize measuredSize)
         {

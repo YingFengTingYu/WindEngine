@@ -164,6 +164,65 @@ internal static class UiMarkdownTests
         }
     }
 
+    internal static void ScrollToLastLinkInNarrowViewport()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var surface = (MemoryImage)driver.CreateImage(208, 160);
+        var screen = new UiNode { RootServices = app.UI.Services, Layout = UiLayoutSpec.Fill() };
+        var panel = screen.Add(new UiPanelNode { Layout = UiLayoutSpec.Fill() });
+        var scroll = panel.Add(new UiScrollViewNode());
+        var view = scroll.Add(new UiMarkdownNode
+        {
+            Font = font, Layout = new() { AnchorMax = new(1, 0), Margin = new(7, 0, 7, 0) },
+            Markdown = string.Concat(Enumerable.Repeat("甲乙丙丁戊己庚辛", 4)) + "\n\n[末尾](help:last)"
+        });
+        const int viewportWidth = 104, viewportHeight = 90, documentWidth = 90;
+        var reference = new UiMarkdownLayout(new(view.Markdown), view.Style, documentWidth, _ => null);
+        var root = new UiRoot(screen);
+        var graphics = surface.GetGraphics(app.Render);
+        try
+        {
+            scroll.Layout = new() { AnchorMin = new(.25f, 0), AnchorMax = new(.75f, 0), Height = viewportHeight };
+            CheckViewport();
+            panel.Layout = new() { AnchorMin = new(.25f, 0), AnchorMax = new(.75f, 1) };
+            scroll.Layout = new() { AnchorMax = new(1, 0), Height = viewportHeight };
+            CheckViewport();
+        }
+        finally { graphics.PrepareForReuse(); }
+
+        void CheckViewport()
+        {
+            root.UpdateViewport(surface.Width, surface.Height);
+            Check(scroll.ViewportSize == new UiSize(viewportWidth, viewportHeight) &&
+                view.DesiredSize.Width == documentWidth && view.Bounds.Width == documentWidth &&
+                scroll.ContentSize.Height == reference.Size.Height && scroll.ContentSize.Height > viewportHeight,
+                "Wrapped text contributes its full height to the scroll extent at the resolved viewport width.");
+            scroll.ScrollToBottom();
+            var link = view.Children.Single();
+            UiRect footer = link.GetAbsoluteBounds();
+            var position = new UiPoint((int)footer.Center.X, (int)footer.Center.Y);
+            Check(scroll.ScrollY == reference.Size.Height - viewportHeight && scroll.GetAbsoluteBounds().Contains(position) &&
+                screen.HitTest(position) == link,
+                "The last link can be reached at the bottom of the scrollbar range.");
+
+            graphics.Clear(Color.Transparent);
+            root.Draw(graphics);
+            bool painted = false;
+            for (int y = (int)footer.Top; y < (int)footer.Bottom; y++)
+            for (int x = (int)footer.Left; x < (int)footer.Right; x++)
+                painted |= surface.Bits[y * surface.Width + x] != 0;
+            string destination = null;
+            view.LinkActivated = value => destination = value;
+            root.MouseDown((int)position.X, (int)position.Y, 0, 1);
+            root.MouseUp((int)position.X, (int)position.Y, 0, 1);
+            root.InputRouter.SetFocus(null);
+            Check(painted && destination == "help:last", "The last link is painted and activates at its displayed position.");
+        }
+    }
+
     internal static void VisualSelection()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

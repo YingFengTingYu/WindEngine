@@ -79,8 +79,6 @@ namespace WindEngine.UI
         public override AccessibilityInfo GetAccessibilityInfo() => AccessibilityInfoProvider?.Invoke() ??
             new AccessibilityInfo(string.IsNullOrEmpty(AccessibleName) ? Text : AccessibleName, Description: AccessibleDescription);
 
-        protected override UiSize MeasureSelf(UiSize availableSize) => Layout.ResolveMeasureSize(availableSize);
-
         protected override void MeasureChildren(UiSize availableSize)
         {
             UiSize inner = new(ContentWidth(availableSize.Width), availableSize.Height);

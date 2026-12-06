@@ -123,6 +123,7 @@ try
     UiEditingTests.HitClampedBreakMarker();
     UiMarkdownTests.Reader();
     UiMarkdownTests.StretchInScrollView();
+    UiMarkdownTests.ScrollToLastLinkInNarrowViewport();
     UiMarkdownTests.VisualSelection();
     UiMarkdownTests.HitWrappedRows();
     UiMarkdownTests.ReverseAcrossParagraphs();

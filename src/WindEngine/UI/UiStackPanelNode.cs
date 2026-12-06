@@ -85,8 +85,6 @@ namespace WindEngine.UI
             }
         }
 
-        protected override UiSize MeasureSelf(UiSize availableSize) => Layout.ResolveMeasureSize(availableSize);
-
         protected override void MeasureChildren(UiSize availableSize)
         {
             UiRect inner = GetInnerBounds(availableSize.Width, availableSize.Height);

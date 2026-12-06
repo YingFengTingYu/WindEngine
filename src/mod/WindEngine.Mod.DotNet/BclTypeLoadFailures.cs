@@ -18,7 +18,7 @@ namespace WindEngine.Mod.DotNet
         internal sealed record TypeLoadFailure(Array Types, Array LoaderExceptions);
 
         private static Array PopulateEnumeratedTypes(ManagedVm vm, ModuleDefinition caller, IEnumerable<TypeDefinition> types,
-            Array result, bool exported)
+            Array result, bool exported, bool emitBuilder)
         {
             List<Exception>? failures = null;
             var dependencies = new TypeEnumerationDependencies(vm);
@@ -27,8 +27,16 @@ namespace WindEngine.Mod.DotNet
             {
                 try
                 {
-                    dependencies.Check(type);
-                    result.SetValue(InternType(vm, new BclType(type)), index);
+                    if (emitBuilder && OpenEmitBuilder(type) is { } builder)
+                    {
+                        result.SetValue(builder, index);
+                    }
+                    else
+                    {
+                        EnsureEmitTypeLoadable(vm, type);
+                        dependencies.Check(type);
+                        result.SetValue(InternType(vm, new BclType(type)), index);
+                    }
                     index++;
                 }
                 catch (Exception ex) when (!exported && ex is FileNotFoundException or FileLoadException or TypeLoadException or BadImageFormatException)
@@ -44,6 +52,14 @@ namespace WindEngine.Mod.DotNet
                 throw CreateTypeLoadFailure(vm, caller, result, failures);
             }
             return result;
+        }
+
+        private static void EnsureEmitTypeLoadable(ManagedVm vm, TypeDefinition type)
+        {
+            if (OpenEmitBuilder(type) == null) return;
+            var error = new TypeLoadException($"Could not load type '{type.FullName}' from assembly '{type.Module.Assembly.Name.FullName}'.");
+            vm.MissingTypeNames.Add(error, type.FullName);
+            throw error;
         }
 
         private sealed class TypeEnumerationDependencies(ManagedVm vm)

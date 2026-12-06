@@ -65,6 +65,22 @@ namespace WindEngine.Mod.DotNet
                 return TryLinqSum(vm, method, args, out result);
             }
 
+            var integer = method.Module.TypeSystem.Int32;
+            if (method.Name == "Range" && !method.ExplicitThis && !method.HasGenericParameters &&
+                method.CallingConvention == MethodCallingConvention.Default &&
+                CapabilityType(method.DeclaringType, "System.Linq.Enumerable", "System.Linq") &&
+                IsFrameworkGeneric(method.ReturnType, EnumerableName, integer) &&
+                method.Parameters is [{ ParameterType: var first }, { ParameterType: var count }] &&
+                CapabilityType(first, "System.Int32") && CapabilityType(count, "System.Int32"))
+            {
+                int start = (int)args[0]!;
+                int length = (int)args[1]!;
+                var range = Enumerable.Range(start, length);
+                result = length == 0 ? vm.EmptyArray(integer, GenericContext.Empty) :
+                    NewQuery(method.ReturnType, range.Select(value => { vm.Tick(); return (object)value; }), null);
+                return true;
+            }
+
             if (method is not GenericInstanceMethod generic)
             {
                 return false;
@@ -403,7 +419,7 @@ namespace WindEngine.Mod.DotNet
                 string text when element.MetadataType == MetadataType.Char => text.Cast<object?>(),
                 LinqQuery query => query.Items,
                 BclList list => list.Items,
-                ReadOnlyView or ReadOnlyDictionaryValue or BclLinkedList => new GuestEnumerable(vm, sourceType, element, source),
+                ReadOnlyView or ReadOnlyDictionaryValue or BclLinkedList or ConcurrentMap => new GuestEnumerable(vm, sourceType, element, source),
                 DictionaryView view => view.Items.Select(value => CopyElement(vm, view.Element, value)),
                 MetadataList metadata => metadata.Items,
                 BclSet set => set.Items,

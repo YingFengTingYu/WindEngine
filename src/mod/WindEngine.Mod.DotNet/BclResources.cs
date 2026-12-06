@@ -27,6 +27,7 @@ namespace WindEngine.Mod.DotNet
             {
                 return false;
             }
+            if (receiver is GuestAssembly { EmitType: not null }) throw DynamicAssemblyMemberUnsupported();
 
             var name = (string?)args[^1];
             if (args.Length == 2 && args[0] is BclType type)

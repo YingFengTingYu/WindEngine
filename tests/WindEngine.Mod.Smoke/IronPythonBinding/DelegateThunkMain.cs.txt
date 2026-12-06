@@ -1,0 +1,16 @@
+using System.Runtime.CompilerServices;
+
+public static class DelegateThunkMain
+{
+    public static void Main(string[] args)
+    {
+        switch (args.Single())
+        {
+            case "DynamicCodePolicy": Console.WriteLine(RuntimeFeature.IsDynamicCodeSupported); break;
+            case nameof(ObjectArrayDelegate): ObjectArrayDelegate(); break;
+            default: throw new ArgumentException("Unknown object-array delegate probe case.");
+        }
+    }
+
+    public static void ObjectArrayDelegate() => DelegateThunkProbe.Run();
+}

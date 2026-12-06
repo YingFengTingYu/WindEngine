@@ -17,6 +17,7 @@ namespace WindEngine.Mod.DotNet
             }
 
             if (exact is not { } body || PackageAssemblies.IsFramework(PackageAssemblies.Scope(body.Type)) &&
+                FindGuestType(body.Type) != body.Method.DeclaringType &&
                 ManagedBcl.FrameworkTypeDefinition(body.Type) != body.Method.DeclaringType)
             {
                 throw new VmFaultException($"Method metadata is unavailable for delegate target '{site.FullName}'.");

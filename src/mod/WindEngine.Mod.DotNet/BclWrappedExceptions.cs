@@ -63,6 +63,22 @@ namespace WindEngine.Mod.DotNet
             site.HasThis && ValidScalarSignature(site) && site.Parameters.Count == 0 &&
             site.ReturnType.MetadataType == MetadataType.String && site.Name is "get_FileName" or "get_Message";
 
+        internal static bool IsFileNotFoundExceptionConstructor(MethodReference site) =>
+            CapabilityType(site.DeclaringType, "System.IO.FileNotFoundException", "System.IO") && site.HasThis &&
+            ValidScalarSignature(site) && site.FullName is
+                "System.Void System.IO.FileNotFoundException::.ctor()" or
+                "System.Void System.IO.FileNotFoundException::.ctor(System.String)" or
+                "System.Void System.IO.FileNotFoundException::.ctor(System.String,System.String)" or
+                "System.Void System.IO.FileNotFoundException::.ctor(System.String,System.Exception)" or
+                "System.Void System.IO.FileNotFoundException::.ctor(System.String,System.String,System.Exception)";
+
+        internal static bool IsEndOfStreamExceptionConstructor(MethodReference site) =>
+            CapabilityType(site.DeclaringType, "System.IO.EndOfStreamException", "System.IO") && site.HasThis &&
+            ValidScalarSignature(site) && site.FullName is
+                "System.Void System.IO.EndOfStreamException::.ctor()" or
+                "System.Void System.IO.EndOfStreamException::.ctor(System.String)" or
+                "System.Void System.IO.EndOfStreamException::.ctor(System.String,System.Exception)";
+
         internal static bool IsUnreachableExceptionConstructor(MethodReference site) =>
             site.HasThis && site.Name == ".ctor" && ValidScalarSignature(site) &&
             CapabilityType(site.DeclaringType, "System.Diagnostics.UnreachableException") &&
@@ -224,6 +240,26 @@ namespace WindEngine.Mod.DotNet
                     2 when site.Parameters[1].ParameterType.MetadataType == MetadataType.String => new FileLoadException((string?)args[0], (string?)args[1]),
                     2 => new FileLoadException((string?)args[0], AsException(args[1])),
                     _ => new FileLoadException((string?)args[0], (string?)args[1], AsException(args[2]))
+                };
+            }
+            else if (IsFileNotFoundExceptionConstructor(site))
+            {
+                result = site.Parameters.Count switch
+                {
+                    0 => new FileNotFoundException(),
+                    1 => new FileNotFoundException((string?)args[0]),
+                    2 when site.Parameters[1].ParameterType.MetadataType == MetadataType.String => new FileNotFoundException((string?)args[0], (string?)args[1]),
+                    2 => new FileNotFoundException((string?)args[0], AsException(args[1])),
+                    _ => new FileNotFoundException((string?)args[0], (string?)args[1], AsException(args[2]))
+                };
+            }
+            else if (IsEndOfStreamExceptionConstructor(site))
+            {
+                result = site.Parameters.Count switch
+                {
+                    0 => new EndOfStreamException(),
+                    1 => new EndOfStreamException((string?)args[0]),
+                    _ => new EndOfStreamException((string?)args[0], AsException(args[1]))
                 };
             }
             else if (CapabilityType(site.DeclaringType, "System.TypeLoadException") && site.HasThis &&

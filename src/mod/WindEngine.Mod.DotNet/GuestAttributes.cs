@@ -10,6 +10,7 @@ namespace WindEngine.Mod.DotNet
             result = null;
             var owner = OpenName(site.DeclaringType);
             var name = site.Name;
+            if (TryMarshalAsValue(site, target, out result)) return true;
             if (IsLayoutAttributeGetter(site))
             {
                 if (target is System.Runtime.InteropServices.StructLayoutAttribute layout) { result = (int)layout.Value; return true; }
@@ -19,6 +20,12 @@ namespace WindEngine.Mod.DotNet
                 && name == "get_" + text.Property && args.Length == 0)
             {
                 result = text.Value;
+                return true;
+            }
+            if (target is AssemblyTextAttribute framework && Matches(framework.Type, site.DeclaringType) && site.HasThis &&
+                site.FullName == "System.String System.Runtime.Versioning.TargetFrameworkAttribute::get_FrameworkDisplayName()")
+            {
+                result = framework.FrameworkDisplayName;
                 return true;
             }
             if (owner == "System.Attribute" && name == ".ctor" && target is GuestObject instance && args.Length == 0)
@@ -40,11 +47,8 @@ namespace WindEngine.Mod.DotNet
             bool extension = owner is "System.Reflection.CustomAttributeExtensions" or "System.Attribute"
                             or "System.Reflection.CustomAttributeData";
             object? provider = extension && args.Length > 0 ? args[0] : target;
-            if (provider is CoreLibraryAssembly && owner == "System.Reflection.CustomAttributeExtensions" &&
-                name == "GetCustomAttributes" && !site.HasThis && !site.ExplicitThis &&
-                site is GenericInstanceMethod { GenericArguments: [var requested] } &&
-                site.Parameters is [{ ParameterType: var assembly }] && ReflectionType(assembly, "System.Reflection.Assembly") &&
-                IsFrameworkGeneric(site.ReturnType, EnumerableName, requested) && vm.FindGuestType(requested) != null)
+            if (provider is CoreLibraryAssembly && CoreLibraryAttributeFilter(site, args) is { } requested &&
+                vm.FindGuestType(requested) != null)
             {
                 // The platform assembly cannot reference a package-defined attribute.
                 var attribute = new TypeReference("System", "Attribute", site.Module, site.Module.TypeSystem.CoreLibrary);
@@ -72,6 +76,16 @@ namespace WindEngine.Mod.DotNet
 
             var filter = site is GenericInstanceMethod generic ? generic.GenericArguments[0]
                                 : args.OfType<BclType>().Skip(extension && provider is BclType ? 1 : 0).FirstOrDefault()?.Metadata;
+            if (provider is BclType imported && site.HasThis && ValidScalarSignature(site) &&
+                site.FullName == "System.Boolean System.Reflection.MemberInfo::IsDefined(System.Type,System.Boolean)" &&
+                args is [_, false] && filter != null &&
+                (CapabilityType(filter, "System.Runtime.InteropServices.CoClassAttribute", "System.Runtime.InteropServices") ||
+                 CapabilityType(filter, "System.Runtime.CompilerServices.ExtensionAttribute")) &&
+                FrameworkTypeDefinition(imported.Metadata) is { } frameworkType)
+            {
+                result = frameworkType.CustomAttributes.Any(attribute => Matches(attribute.AttributeType, filter));
+                return true;
+            }
             if (provider is MappedMethod mapped && mapped.Site.DeclaringType is not ArrayType)
             {
                 // Generated array accessors carry no custom attributes. For inherited framework
@@ -89,7 +103,8 @@ namespace WindEngine.Mod.DotNet
             }
             // A framework declaration cannot reference an attribute defined by a mod loaded afterward.
             // For such a filter the empty result is known without exposing host metadata.
-            if (provider is BclType type && type.Metadata is not ArrayType && vm.FindGuestType(type.Metadata) == null &&
+            bool converterMetadata = filter != null && CapabilityType(filter, "System.ComponentModel.TypeConverterAttribute", "System.ObjectModel");
+            if (!converterMetadata && provider is BclType type && type.Metadata is not (ArrayType or GenericParameter) && vm.FindGuestType(type.Metadata) == null &&
                 (filter == null || PackageAssemblies.IsFramework(PackageAssemblies.Scope(filter)) || vm.FindGuestType(filter) == null))
             {
                 throw new VmFaultException($"Attribute lookup requires package-local metadata for '{type.Metadata.FullName}' (filter '{filter?.FullName ?? "*"}').");
@@ -113,9 +128,9 @@ namespace WindEngine.Mod.DotNet
             }
             var applied = new HashSet<string>(StringComparer.Ordinal);
             bool inherited = false;
-            foreach (var declaration in AttributeSources(vm, provider, inherit, extension))
+            foreach (var declaration in AttributeSources(vm, provider, inherit, extension, converterMetadata))
             {
-                foreach (var attribute in DeclaredAttributes(declaration, !dataOnly || !vm.Profile.LayoutPseudoAttributes))
+                foreach (var attribute in DeclaredAttributes(declaration, !dataOnly || !vm.Profile.LayoutPseudoAttributes, includeMarshalAs: !dataOnly))
                 {
                     vm.Tick();
                     if (filter != null && !vm.IsGuestAssignable(attribute.AttributeType, filter))
@@ -170,8 +185,23 @@ namespace WindEngine.Mod.DotNet
             return true;
         }
 
+        private static TypeReference? CoreLibraryAttributeFilter(MethodReference site, object?[] args)
+        {
+            if (site.HasThis && ValidScalarSignature(site) &&
+                site.FullName == "System.Object[] System.Reflection.Assembly::GetCustomAttributes(System.Type,System.Boolean)")
+            {
+                return args[0] == null ? throw new ArgumentNullException("attributeType") : (args[0] as BclType)?.Metadata;
+            }
+
+            return site.DeclaringType.FullName == "System.Reflection.CustomAttributeExtensions" &&
+                site.Name == "GetCustomAttributes" && !site.HasThis && !site.ExplicitThis &&
+                site is GenericInstanceMethod { GenericArguments: [var requested] } &&
+                site.Parameters is [{ ParameterType: var assembly }] && ReflectionType(assembly, "System.Reflection.Assembly") &&
+                IsFrameworkGeneric(site.ReturnType, EnumerableName, requested) ? requested : null;
+        }
+
         private static IEnumerable<Mono.Cecil.ICustomAttributeProvider> AttributeSources(ManagedVm vm, object member,
-            bool inherit, bool extension)
+            bool inherit, bool extension, bool includeFrameworkTypes)
         {
             object? current = member;
             for (int depth = 0; current != null; ++depth)
@@ -185,7 +215,8 @@ namespace WindEngine.Mod.DotNet
                 {
                     case GuestAssembly assembly: yield return assembly.Definition; yield break;
                     case GuestModule module: yield return module.Definition; yield break;
-                    case BclType type when vm.FindGuestType(type.Metadata) is { } d:
+                    case BclType { Metadata: GenericParameter parameter }: yield return parameter; yield break;
+                    case BclType type when (includeFrameworkTypes ? TypeDeclaration(vm, type.Metadata) : vm.FindGuestType(type.Metadata)) is { } d:
                         yield return d;
                         current = d.BaseType == null ? null : new BclType(vm.ResolveType(d.BaseType, GenericContext.For(type.Metadata)));
                         break;
@@ -262,6 +293,7 @@ namespace WindEngine.Mod.DotNet
                                     && PackageAssemblies.IsFramework(PackageAssemblies.Scope(a.AttributeType)));
                 if (usage != null)
                 {
+                    if (PackageAssemblies.IsEmitModule(d.Module)) return EmitAttributeUsage(usage);
                     // AttributeTargets is a platform enum. Read this fixed framework signature
                     // without asking Cecil's loader to resolve a platform assembly on disk.
                     using var data = new BinaryReader(new MemoryStream(usage.GetBlob(), false));
@@ -314,14 +346,82 @@ namespace WindEngine.Mod.DotNet
             return (true, false);
         }
 
+        private static (bool Inherited, bool Multiple) EmitAttributeUsage(CustomAttribute usage)
+        {
+            bool inherited = true;
+            bool multiple = false;
+            if (usage.HasFields || usage.ConstructorArguments is not [{ Type.FullName: "System.AttributeTargets" }])
+            {
+                throw new CustomAttributeFormatException();
+            }
+            foreach (var property in usage.Properties)
+            {
+                switch (property)
+                {
+                    case { Name: "Inherited", Argument.Type.MetadataType: MetadataType.Boolean, Argument.Value: bool value }:
+                        inherited = value;
+                        break;
+                    case { Name: "AllowMultiple", Argument.Type.MetadataType: MetadataType.Boolean, Argument.Value: bool value }:
+                        multiple = value;
+                        break;
+                    default:
+                        throw new CustomAttributeFormatException();
+                }
+            }
+            return (inherited, multiple);
+        }
+
         private static object? MaterializeAttribute(ManagedVm vm, CustomAttribute attribute)
         {
             var type = attribute.AttributeType;
             if (PackageAssemblies.IsFramework(PackageAssemblies.Scope(type)))
             {
+                if (CapabilityType(type, "System.ComponentModel.TypeConverterAttribute", "System.ObjectModel") &&
+                    !attribute.HasFields && !attribute.HasProperties)
+                {
+                    var name = attribute.ConstructorArguments switch
+                    {
+                        [] => string.Empty,
+                        [{ Type.MetadataType: MetadataType.String, Value: string converterName }] => converterName,
+                        [{ Type.FullName: "System.Type", Value: TypeReference converter }] => QualifiedTypeName(vm, converter, includeAssembly: true),
+                        _ => throw new CustomAttributeFormatException(type.FullName)
+                    };
+                    return new AssemblyTextAttribute(type, "ConverterTypeName", name);
+                }
                 if (type.FullName == "System.Runtime.InteropServices.FieldOffsetAttribute" && attribute.ConstructorArguments is [{ Value: int offset }])
                 {
                     return new System.Runtime.InteropServices.FieldOffsetAttribute(offset);
+                }
+                if (type.FullName == MarshalAsAttributeName && attribute.ConstructorArguments is [{ Type.FullName: UnmanagedTypeName, Value: int unmanagedType }])
+                {
+                    return new GuestMarshalAsAttribute(type, unmanagedType);
+                }
+                if (CapabilityType(type, "System.ParamArrayAttribute") && !attribute.HasConstructorArguments &&
+                    !attribute.HasFields && !attribute.HasProperties)
+                {
+                    return new MarkerAttribute(type);
+                }
+                if (CapabilityType(type, "System.Runtime.CompilerServices.NullableAttribute") &&
+                    attribute.ConstructorArguments is [var flags] && !attribute.HasFields && !attribute.HasProperties)
+                {
+                    if (flags is { Type.MetadataType: MetadataType.Byte, Value: byte flag })
+                    {
+                        var flagArray = vm.NewArray(type.Module.TypeSystem.Byte, GenericContext.Empty, 1);
+                        flagArray.SetValue(flag, 0);
+                        return new NullableMetadataAttribute(type, flagArray);
+                    }
+                    if (flags.Type is ArrayType { IsVector: true, ElementType.MetadataType: MetadataType.Byte })
+                    {
+                        return new NullableMetadataAttribute(type, (Array?)AttributeValue(vm, flags));
+                    }
+                    throw new CustomAttributeFormatException(type.FullName);
+                }
+                if (type.FullName == "System.Runtime.Versioning.TargetFrameworkAttribute" &&
+                    attribute.ConstructorArguments is [{ Type.MetadataType: MetadataType.String, Value: string framework }] &&
+                    !attribute.HasFields && attribute.Properties is [] or [{ Name: "FrameworkDisplayName", Argument.Type.MetadataType: MetadataType.String }])
+                {
+                    string? displayName = attribute.HasProperties ? (string?)attribute.Properties[0].Argument.Value : null;
+                    return new AssemblyTextAttribute(type, "FrameworkName", framework, displayName);
                 }
 
                 var property = type.FullName switch
@@ -387,7 +487,23 @@ namespace WindEngine.Mod.DotNet
             return instance;
         }
 
-        private sealed record AssemblyTextAttribute(TypeReference Type, string Property, string? Value) : IFrameworkValue;
+        private sealed record MarkerAttribute(TypeReference Type) : IFrameworkValue;
+
+        private sealed record NullableMetadataAttribute(TypeReference Type, Array? Flags) : IFrameworkValue;
+
+        internal static bool TryNullableAttributeField(FieldReference field, object? target, out object? value)
+        {
+            if (target is NullableMetadataAttribute attribute && Matches(attribute.Type, field.DeclaringType) &&
+                field.Name == "NullableFlags" && field.FieldType is ArrayType { IsVector: true, ElementType.MetadataType: MetadataType.Byte })
+            {
+                value = attribute.Flags;
+                return true;
+            }
+            value = null;
+            return false;
+        }
+
+        private sealed record AssemblyTextAttribute(TypeReference Type, string Property, string? Value, string? FrameworkDisplayName = null) : IFrameworkValue;
 
         private static object? AttributeValue(ManagedVm vm, CustomAttributeArgument argument)
         {

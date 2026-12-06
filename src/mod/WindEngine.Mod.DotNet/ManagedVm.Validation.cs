@@ -23,6 +23,7 @@ namespace WindEngine.Mod.DotNet
 
         private void ValidateMethodBody(MethodDefinition method)
         {
+            ManagedBcl.PrepareDynamicMethod(this, method);
             var state = validation.GetOrCreateValue(method);
             if (state.Body)
             {
@@ -162,6 +163,7 @@ namespace WindEngine.Mod.DotNet
                 }
 
                 ValidateMethodBody(method);
+                var reachable = ReachablePlatformInstructions(method);
                 foreach (var instruction in method.Body.Instructions)
                 {
                     if (depth != 0)
@@ -179,6 +181,8 @@ namespace WindEngine.Mod.DotNet
                     {
                         throw At(method, instruction, $"unsupported IL operation '{instruction.OpCode}'");
                     }
+
+                    if (reachable != null && !reachable.Contains(instruction)) continue;
 
                     if (instruction.Operand is FieldReference field && FindGuestType(field.DeclaringType) is { } fieldType &&
                                         code is Code.Ldsfld or Code.Ldsflda or Code.Stsfld)
@@ -212,7 +216,7 @@ namespace WindEngine.Mod.DotNet
                     var target = FindMethod(called, owner);
                     if (target is { } guest)
                     {
-                        pending.Enqueue(guest.Method);
+                        if (!IsObjectArrayDelegateFactory(guest.Method)) pending.Enqueue(guest.Method);
                     }
                     else if (code == Code.Jmp)
                     {
@@ -262,7 +266,9 @@ namespace WindEngine.Mod.DotNet
                 return false;
             }
 
-            if (ManagedBcl.IsRuntimeCapabilityCall(site))
+            if (ManagedBcl.IsRuntimeCapabilityCall(site) || ManagedBcl.IsAttributeBuilderConstructor(site) || ManagedBcl.IsEmitCall(this, site) ||
+                ManagedBcl.IsSupportedEmitMemberGetter(site) || ManagedBcl.IsEmitDynamicMethodMember(this, site) ||
+                ManagedBcl.IsEmitAssemblyReflection(site))
             {
                 return false;
             }
@@ -303,13 +309,14 @@ namespace WindEngine.Mod.DotNet
             }
 
             if (IsHeapApi(site) || IsHandleApi(site) || ManagedBcl.IsFileLoadExceptionApi(site) ||
-                ManagedBcl.IsFileNotFoundExceptionGetter(site) || ManagedBcl.IsLayoutAttributeGetter(site))
+                ManagedBcl.IsFileNotFoundExceptionGetter(site) || ManagedBcl.IsFileNotFoundExceptionConstructor(site) ||
+                ManagedBcl.IsEndOfStreamExceptionConstructor(site) || ManagedBcl.IsLayoutAttributeGetter(site) || ManagedBcl.IsMarshalAsValueGetter(site))
             {
                 return false;
             }
 
             if (ManagedBcl.IsDomainApi(site) || ManagedBcl.IsTypeDescriptorGetType(site) ||
-                ManagedBcl.IsConsoleApi(Profile, site) || ns == "System.IO" && ManagedBcl.IsMemoryIO(site))
+                ManagedBcl.IsConsoleApi(Profile, site) || ns is "System.IO" or "System.IO.Compression" && ManagedBcl.IsMemoryIO(site))
             {
                 return false;
             }
@@ -328,6 +335,10 @@ namespace WindEngine.Mod.DotNet
             if (ManagedBcl.IsAssemblyStreamApi(site))
             {
                 return Profile.StreamImageCount == 0;
+            }
+            if (ManagedBcl.IsAssemblyFileLoad(site))
+            {
+                return !Profile.PackageFileSystem;
             }
             if (ManagedBcl.IsActivationApi(site))
             {

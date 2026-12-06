@@ -15,6 +15,7 @@ namespace WindEngine.Mod.DotNet
 
         private readonly PackageAssemblies assemblies = new();
         internal PackageAssemblies Assemblies => assemblies;
+        internal AssemblyDefinition? EntryAssembly { get; private set; }
         internal DotNetModProfile Profile => profile;
         private ModContext ActiveHook => drainingFinalizers ? throw new InvalidOperationException("A mod finalizer has no active gameplay hook.") : context;
         private readonly Dictionary<string, TypeState> statics = new(StringComparer.Ordinal);
@@ -39,6 +40,8 @@ namespace WindEngine.Mod.DotNet
             }
 
             var assembly = assemblies.Open(package, libraries);
+            // Hook and ModEntry methods do not create a CLR process entry point.
+            EntryAssembly = assembly.EntryPoint != null ? assembly : null;
             MethodDefinition? entry = null;
             var roots = new List<MethodDefinition>();
             foreach (var method in assembly.Modules.SelectMany(m => m.GetTypes()).SelectMany(t => t.Methods))
@@ -120,12 +123,14 @@ namespace WindEngine.Mod.DotNet
                 instructions = 0;
                 stackBytes = 0;
             }
-            if (depth >= MaximumCallDepth)
+            if (depth >= limits.MaximumCallDepth)
             {
-                throw new VmLimitException("Managed mod call depth exceeded.");
+                throw new VmLimitException($"Managed mod call depth exceeded the configured limit of {limits.MaximumCallDepth}.");
             }
+            CheckHostStack();
 
             depth++;
+            bool outermost = depth == 1;
             try
             {
                 if (depth == 1)
@@ -163,14 +168,10 @@ namespace WindEngine.Mod.DotNet
                     reflectedDefinition = transfer.Definition;
                 }
             }
-            catch (Exception error)
+            catch (Exception error) when (outermost)
             {
-                if (depth == 1)
-                {
-                    continuations.Clear();
-                    PublishExceptionTrace(error);
-                }
-
+                continuations.Clear();
+                PublishExceptionTrace(error);
                 throw;
             }
             finally { depth--; }
@@ -262,6 +263,7 @@ namespace WindEngine.Mod.DotNet
             }
 
             var declared = FindGuestType(owner);
+            ManagedBcl.RequireFinishedType(declared);
             // A reflected definition is already bound. Two overloads can have identical
             // parameter types after substitution, for example M<T>(int) and M<T>(T).
             var exact = reflectedDefinition == null ? (declared == null ? null : FindMethod(method, owner))
@@ -311,11 +313,16 @@ namespace WindEngine.Mod.DotNet
             {
                 InitializeModule(delegateStub.Method.Module);
             }
+            if (exact is { } factory && IsObjectArrayDelegateFactory(factory.Method))
+            {
+                return ManagedBcl.CreateObjectArrayDelegate(this, factory.Method, values);
+            }
             if (!vararg && (exact == null && PackageAssemblies.IsFramework(scope) || PackageAssemblies.IsFSharp(scope)
                 || exact is { } implementation && IsDelegateStub(implementation.Method))
                 && ManagedBcl.TryInvoke(this, CloseForBinding(method, owner, bindings), bindings,
                     method.Name == ".ctor" || receiver is ManagedBcl.GuestTuple && method.Name is "GetHashCode" or "ToString" ||
                     owner.FullName is ManagedBcl.InterpolationHandlerName or ManagedBcl.BuilderHandlerName ||
+                    ManagedBcl.IsDictionaryEntry(owner) ||
                     ManagedBcl.IsInvocationListEnumerator(owner) || ManagedBcl.IsArgumentIterator(owner)
                         ? target : receiver, values, false, out var result))
             {
@@ -438,6 +445,7 @@ namespace WindEngine.Mod.DotNet
 
             bool vararg = IsVarArg(ctor);
             var definition = FindGuestType(owner);
+            ManagedBcl.RequireFinishedType(definition);
             if (vararg && (!cilCallSite || definition == null || ManagedBcl.IsFrameworkMetadata(definition)))
             {
                 throw new NotSupportedException("Variable-argument calls require an interpreted CIL call site and target.");
@@ -707,6 +715,10 @@ namespace WindEngine.Mod.DotNet
             {
                 object? item = null;
                 if (ManagedBcl.TupleField(this, owner, field, target, false, ref item) ||
+                    ManagedBcl.TryCallSiteField(this, owner, field, target, false, ref item) ||
+                    ManagedBcl.TryStrongBoxField(this, owner, field, target, false, ref item) ||
+                    ManagedBcl.TryGuestParameterField(this, field, target, false, ref item) ||
+                    ManagedBcl.TryNullableAttributeField(field, target, out item) ||
                     ManagedBcl.InterfaceMappingField(owner, field, target, false, ref item) ||
                     ManagedBcl.LayoutAttributeField(field, target, false, ref item))
                 {
@@ -767,6 +779,9 @@ namespace WindEngine.Mod.DotNet
 
             var declared = ResolveType(field.DeclaringType, generics);
             if (ManagedBcl.TupleField(this, declared, field, target, true, ref value) ||
+                ManagedBcl.TryCallSiteField(this, declared, field, target, true, ref value) ||
+                ManagedBcl.TryStrongBoxField(this, declared, field, target, true, ref value) ||
+                ManagedBcl.TryGuestParameterField(this, field, target, true, ref value) ||
                 ManagedBcl.InterfaceMappingField(declared, field, target, true, ref value) ||
                 ManagedBcl.LayoutAttributeField(field, target, true, ref value))
             {

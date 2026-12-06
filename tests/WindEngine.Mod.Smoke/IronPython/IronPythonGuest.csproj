@@ -5,6 +5,8 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
+        <EmbeddedResource Include="backpack.py" LogicalName="backpack.py" />
+        <EmbeddedResource Include="shop.py" LogicalName="shop.py" />
         <PackageReference Include="IronPython" Version="3.4.2" />
         <PackageReference Include="DynamicLanguageRuntime" Version="1.3.5" />
     </ItemGroup>

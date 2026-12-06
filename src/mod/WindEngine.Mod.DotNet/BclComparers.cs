@@ -11,6 +11,9 @@ namespace WindEngine.Mod.DotNet
     {
         private const string EqualityComparerName = "System.Collections.Generic.EqualityComparer`1";
         private const string ComparerName = "System.Collections.Generic.Comparer`1";
+        private const string ComparisonComparerName = "System.Collections.Generic.ComparisonComparer`1";
+        private const string ComparerInterfaceName = "System.Collections.Generic.IComparer`1";
+        private const string UntypedComparerName = "System.Collections.IComparer";
 
         private static GenericInstanceType MakeContract(TypeReference element, string ns, string name)
         {
@@ -35,6 +38,7 @@ namespace WindEngine.Mod.DotNet
         {
             public TypeReference Type { get; }
             internal TypeReference Interface { get; }
+            internal TypeReference Element => ((GenericInstanceType)Interface).GenericArguments[0];
             internal MethodReference? TypedCall { get; }
 
             internal DefaultKeyComparer(ManagedVm vm, TypeReference element, bool equality)
@@ -58,6 +62,15 @@ namespace WindEngine.Mod.DotNet
             }
 
             internal bool Implements(TypeReference contract) => Matches(Interface, contract);
+        }
+
+        private sealed class ComparisonKeyComparer(TypeReference element, BclDelegate callback) : IFrameworkValue
+        {
+            public TypeReference Type { get; } = MakeContract(element, "System.Collections.Generic", "ComparisonComparer`1");
+            internal TypeReference Element { get; } = element;
+
+            internal int Compare(ManagedVm vm, object? left, object? right) => (int)InvokeDelegate(vm, callback,
+                [CopyElement(vm, Element, left), CopyElement(vm, Element, right)])!;
         }
 
         private static DefaultKeyComparer GetDefaultComparer(ManagedVm vm, TypeReference element, bool equality)
@@ -254,6 +267,34 @@ namespace WindEngine.Mod.DotNet
                 result = hash.ToHashCode();
                 return true;
             }
+
+            if (method.HasThis && !method.ExplicitThis && method.CallingConvention == MethodCallingConvention.Default &&
+                !method.HasGenericParameters && CapabilityType(method.DeclaringType, UntypedComparerName, "System.Collections.NonGeneric") &&
+                method.Name == "Compare" && CapabilityType(method.ReturnType, "System.Int32") &&
+                method.Parameters is [var left, var right] && CapabilityType(left.ParameterType, "System.Object") &&
+                CapabilityType(right.ParameterType, "System.Object") &&
+                (target is ComparisonKeyComparer || target is DefaultKeyComparer defaultOrder && OpenName(defaultOrder.Type) == ComparerName))
+            {
+                var element = target is ComparisonKeyComparer comparison ? comparison.Element : ((DefaultKeyComparer)target).Element;
+                if (args[0] is null)
+                {
+                    result = args[1] is null ? 0 : -1;
+                    return true;
+                }
+                if (args[1] is null)
+                {
+                    result = 1;
+                    return true;
+                }
+                if (!vm.IsInstance(args[0], element, GenericContext.Empty) || !vm.IsInstance(args[1], element, GenericContext.Empty))
+                {
+                    throw new ArgumentException("Type of argument is not compatible with the generic comparer.");
+                }
+                result = target is ComparisonKeyComparer order ? order.Compare(vm, args[0], args[1]) :
+                    CompareKeys(vm, element, args[0], args[1]);
+                return true;
+            }
+
             if (method.DeclaringType is not GenericInstanceType { GenericArguments.Count: 1 } owner)
             {
                 return false;
@@ -267,6 +308,28 @@ namespace WindEngine.Mod.DotNet
                 result = GetDefaultComparer(vm, type, name == EqualityComparerName);
                 return true;
             }
+            if (name == ComparerName && IsFrameworkGeneric(owner, ComparerName, type) && !method.HasThis && !method.ExplicitThis &&
+                method.CallingConvention == MethodCallingConvention.Default && !method.HasGenericParameters && method.Name == "Create" &&
+                Matches(method.ReturnType, owner) && method.Parameters is [var comparisonParameter] &&
+                IsFrameworkGeneric(comparisonParameter.ParameterType, "System.Comparison`1", type))
+            {
+                ArgumentNullException.ThrowIfNull(args[0], "comparison");
+                if (args[0] is not BclDelegate callback || !vm.IsGuestAssignable(callback.Type, comparisonParameter.ParameterType))
+                {
+                    throw new VmFaultException("Invalid delegate passed to Comparer<T>.Create.");
+                }
+                result = new ComparisonKeyComparer(type, callback);
+                return true;
+            }
+            if (target is ComparisonKeyComparer created && method.HasThis && !method.ExplicitThis &&
+                method.CallingConvention == MethodCallingConvention.Default && !method.HasGenericParameters &&
+                name is ComparerName or ComparerInterfaceName or ComparisonComparerName && IsFrameworkGeneric(owner, name, type) &&
+                vm.IsGuestAssignable(created.Type, owner) && method.Name == "Compare" && CapabilityType(method.ReturnType, "System.Int32") &&
+                method.Parameters is [var first, var second] && Matches(first.ParameterType, type) && Matches(second.ParameterType, type))
+            {
+                result = created.Compare(vm, args[0], args[1]);
+                return true;
+            }
             if (!method.HasThis || target is not DefaultKeyComparer descriptor ||
                 !(Matches(owner, descriptor.Type) || vm.IsGuestAssignable(descriptor.Interface, owner)))
             {
@@ -278,11 +341,11 @@ namespace WindEngine.Mod.DotNet
                 return false;
             }
             // A contravariant projection keeps the comparer semantics of its original T.
-            type = ((GenericInstanceType)descriptor.Interface).GenericArguments[0];
+            type = descriptor.Element;
 
             switch (name, method.Name, args.Length, method.ReturnType.MetadataType)
             {
-                case (ComparerName or "System.Collections.Generic.IComparer`1", "Compare", 2, MetadataType.Int32):
+                case (ComparerName or ComparerInterfaceName, "Compare", 2, MetadataType.Int32):
                     result = CompareKeys(vm, type, args[0], args[1]); return true;
                 case (EqualityComparerName or "System.Collections.Generic.IEqualityComparer`1", "Equals", 2, MetadataType.Boolean):
                     result = new GuestKeyComparer(vm, type).Equals(args[0], args[1]); return true;

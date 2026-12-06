@@ -37,8 +37,11 @@ if (args is ["--emit-adapter", var adapterImage, var adapterType, var adapterEnt
     return;
 }
 
-if (args is not [var image, var entryType, var entryMethod, var mode, ..] || mode is not ("default" or "extended" or "extended-system" or "pseudo" or "gc" or "gc-extended" or "streams" or "mono"))
-    throw new ArgumentException("Expected a guest DLL, entry type, entry method, profile (default, extended, extended-system, pseudo, gc, gc-extended, streams or mono), and optional dependency DLLs.");
+const string instructionBudgetPrefix = "instruction-budget:";
+if (args is not [var image, var entryType, var entryMethod, var mode, ..] ||
+    !mode.StartsWith(instructionBudgetPrefix, StringComparison.Ordinal) && !ConformanceProbe.IsLanguageRuntimeProfile(mode) &&
+    mode is not ("default" or "extended" or "extended-system" or "extended-system-files" or "pseudo" or "gc" or "gc-extended" or "streams" or "mono"))
+    throw new ArgumentException("Expected a guest DLL, entry type, entry method, profile (default, extended, extended-system, extended-system-files, instruction-budget:<count>, language-runtime, dlr-suite, pseudo, gc, gc-extended, streams or mono), and optional dependency DLLs.");
 
 var probe = File.ReadAllBytes(image);
 var package = new Dictionary<string, byte[]>
@@ -47,6 +50,7 @@ var package = new Dictionary<string, byte[]>
     ["Adapter.dll"] = CreateAdapter(probe, entryType, entryMethod)
 };
 var resources = new Dictionary<string, byte[]>();
+var libraryPaths = new List<string>();
 var switches = new Dictionary<string, bool>(StringComparer.Ordinal);
 bool repeat = false;
 bool verifyVisualBasicError = false;
@@ -57,6 +61,7 @@ for (int i = 4; i < args.Length; i++)
         repeat = true;
     }
     else if (args[i] == "--verify-vb-error") verifyVisualBasicError = true;
+    else if (args[i] == "--library") libraryPaths.Add(args[++i]);
     else if (args[i] == "--resource")
     {
         var path = args[++i];
@@ -69,11 +74,18 @@ for (int i = 4; i < args.Length; i++)
     }
     else package.Add(Path.GetFileName(args[i]), File.ReadAllBytes(args[i]));
 }
-var backend = (mode is "gc-extended" or "extended" or "extended-system"
-    ? new DotNetModBackend(new DotNetModLimits(5_000_000, TimeSpan.FromSeconds(15)))
-    : new DotNetModBackend()).WithConsole(Console.Out, Console.Error);
+var backend = (mode switch
+{
+    _ when ConformanceProbe.IsLanguageRuntimeProfile(mode) => ConformanceProbe.CreateLanguageRuntimeBackend(mode),
+    _ when mode.StartsWith(instructionBudgetPrefix, StringComparison.Ordinal) =>
+        new DotNetModBackend(new DotNetModLimits(
+            long.Parse(mode.AsSpan(instructionBudgetPrefix.Length), System.Globalization.CultureInfo.InvariantCulture), TimeSpan.FromSeconds(15))),
+    "gc-extended" or "extended" or "extended-system" or "extended-system-files" => ConformanceProbe.CreateExtendedBackend(),
+    _ => new DotNetModBackend()
+}).WithConsole(Console.Out, Console.Error);
 if (resources.Count != 0)
     backend = backend.WithPackageFileSystem(new ModPackage(resources.Keys.First(), resources));
+backend = ConformanceProbe.WithLibraryFiles(backend, libraryPaths);
 if (switches.Count != 0) backend = backend.WithAppContextSwitches(switches);
 backend = mode switch
 {
@@ -82,6 +94,7 @@ backend = mode switch
     "gc" or "gc-extended" => backend.WithExplicitGarbageCollection(),
     "mono" => backend.WithMonoCompatibility(),
     "extended-system" => backend.WithSystemInformation(),
+    "extended-system-files" => (resources.Count == 0 ? backend.WithPackageFileSystem() : backend).WithSystemInformation(),
     _ => backend
 };
 var hostError = verifyVisualBasicError ? new FormatException("host error") : null;
@@ -96,6 +109,11 @@ try
         if (!ReferenceEquals(state.GetException(), hostError) || state.Erl != 87 || state.Number != 13 || state.Description != "host error")
             throw new InvalidOperationException("The mod changed the host VB error.");
     }
+}
+catch (Exception error) when (DotNetModBackend.GetGuestStackTrace(error) is { } trace)
+{
+    Console.Error.WriteLine(trace);
+    throw;
 }
 finally
 {

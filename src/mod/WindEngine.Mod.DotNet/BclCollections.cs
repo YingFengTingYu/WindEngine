@@ -21,21 +21,143 @@ namespace WindEngine.Mod.DotNet
                 return array;
             }
 
+            CopyGuestCollectionTo(vm, source, contract, element, array, 0);
+            return array;
+        }
+
+        private static void CopyGuestCollectionTo(ManagedVm vm, GuestObject source, TypeReference contract,
+            TypeReference element, Array array, int index)
+        {
             var types = contract.Module.TypeSystem;
             var copy = new MethodReference("CopyTo", types.Void, contract) { HasThis = true };
             copy.Parameters.Add(new ParameterDefinition(new ArrayType(element)));
             copy.Parameters.Add(new ParameterDefinition(types.Int32));
-            vm.Call(copy, GenericContext.Empty, source, [array, 0], true);
-            return array;
+            vm.Call(copy, GenericContext.Empty, source, [array, index], true);
         }
         private const string ListName = "System.Collections.Generic.List`1";
         private const string DictionaryName = "System.Collections.Generic.Dictionary`2";
 
-        private sealed class BclList(TypeReference type) : IFrameworkValue
+        private sealed class BclList(TypeReference type, List<object?>? items = null) : IFrameworkValue
         {
             public TypeReference Type { get; } = type;
-            public readonly List<object?> Items = [];
+            public readonly List<object?> Items = items ?? [];
             public int Version;
+        }
+
+        private static void AddListRange(ManagedVm vm, BclList destination, TypeReference element,
+            TypeReference enumerable, object source)
+        {
+            var items = destination.Items;
+            if (source is BclList list)
+            {
+                // Capture Count before appending: source and destination may be the same list.
+                int count = list.Items.Count;
+                CheckLength(checked(items.Count + count));
+                for (int i = 0; i < count; i++)
+                {
+                    vm.Tick();
+                    items.Add(CopyElement(vm, element, list.Items[i]));
+                }
+                if (count != 0) destination.Version++;
+                return;
+            }
+
+            if (source is GuestObject guest)
+            {
+                var collection = MakeContract(element, "System.Collections.Generic", "ICollection`1");
+                if (vm.IsInstance(guest, collection, GenericContext.Empty))
+                {
+                    int count = CollectionCount(vm, guest, collection);
+                    if (count <= 0) return;
+                    int start = items.Count;
+                    int size = checked(start + count);
+                    CheckLength(size);
+                    int capacity = Math.Min(MaxCollectionLength, items.EnsureCapacity(size));
+                    var array = vm.NewArray(element, GenericContext.Empty, capacity);
+                    for (int i = 0; i < start; i++)
+                    {
+                        vm.Tick();
+                        array.SetValue(CopyElement(vm, element, items[i]), i);
+                    }
+                    CopyGuestCollectionTo(vm, guest, collection, element, array, start);
+                    for (int i = start; i < size; i++)
+                    {
+                        vm.Tick();
+                        items.Add(CopyElement(vm, element, array.GetValue(i)));
+                    }
+                    destination.Version++;
+                    return;
+                }
+            }
+
+            foreach (var value in LinqSource(vm, enumerable, element, source))
+            {
+                vm.Tick();
+                CheckLength(items.Count + 1);
+                items.Add(CopyElement(vm, element, value));
+                destination.Version++;
+            }
+        }
+
+        private static void InsertListRange(ManagedVm vm, BclList destination, TypeReference element,
+            TypeReference enumerable, int index, object source)
+        {
+            var items = destination.Items;
+            if ((uint)index > (uint)items.Count) throw new ArgumentOutOfRangeException(nameof(index));
+
+            var collection = MakeContract(element, "System.Collections.Generic", "ICollection`1");
+            bool guestCollection = source is GuestObject guest && vm.IsInstance(guest, collection, GenericContext.Empty);
+            int? length = source switch
+            {
+                Array { Rank: 1 } array when vm.IsInstance(array, collection, GenericContext.Empty) => array.Length,
+                BclList list when Matches(list.Type, destination.Type) => list.Items.Count,
+                GuestObject guestSource when guestCollection => CollectionCount(vm, guestSource, collection),
+                _ => null
+            };
+
+            if (length is int count)
+            {
+                if (count <= 0) return;
+                int size = checked(items.Count + count);
+                CheckLength(size);
+                var copy = new List<object?>(count);
+                if (guestCollection)
+                {
+                    int capacity = Math.Min(MaxCollectionLength, items.EnsureCapacity(size));
+                    var backing = vm.NewArray(element, GenericContext.Empty, capacity);
+                    for (int i = 0; i < items.Count; i++)
+                    {
+                        vm.Tick();
+                        backing.SetValue(CopyElement(vm, element, items[i]), i < index ? i : i + count);
+                    }
+                    CopyGuestCollectionTo(vm, (GuestObject)source, collection, element, backing, index);
+                    for (int i = index; i < index + count; i++)
+                    {
+                        vm.Tick();
+                        copy.Add(CopyElement(vm, element, backing.GetValue(i)));
+                    }
+                }
+                else
+                {
+                    foreach (var value in LinqSource(vm, enumerable, element, source))
+                    {
+                        vm.Tick();
+                        copy.Add(CopyElement(vm, element, value));
+                    }
+                }
+                items.InsertRange(index, copy);
+                destination.Version++;
+                return;
+            }
+
+            // Enumeration can fail after inserting some of its values.
+            foreach (var value in LinqSource(vm, enumerable, element, source))
+            {
+                vm.Tick();
+                CheckLength(items.Count + 1);
+                items.Insert(index++, CopyElement(vm, element, value));
+                destination.Version++;
+            }
         }
 
         private sealed class BclDictionary(TypeReference type, IEqualityComparer<object?> equality, object? comparer) : IFrameworkValue
@@ -127,11 +249,13 @@ namespace WindEngine.Mod.DotNet
             Rune rune => (object)rune,
             Index index => (object)index,
             Range range => (object)range,
+            System.Collections.DictionaryEntry entry => (object)entry,
             MemoryView memory => (object)memory,
             SegmentView segment => (object)segment,
             SegmentCursor cursor => cursor.Copy(),
             System.Reflection.ParameterModifier modifier => (object)modifier,
             DictionaryViewCursor cursor when cursor.Type.IsValueType => cursor.Copy(),
+            DictionaryEntryCursor cursor => cursor.Copy(),
             BclPair pair => pair with { },
             GuestBuilder builder => builder.Copy(),
             ValueTaskSourceCore core => core.Copy(),
@@ -226,7 +350,9 @@ namespace WindEngine.Mod.DotNet
         {
             result = null;
             var owner = OpenName(method.DeclaringType);
-            if (TryDictionaryView(vm, method, target, args, out result) ||
+            if (TryBitArray(vm, method, target, args, construct, out result) ||
+                TryConcurrentDictionary(vm, method, target, args, construct, out result) ||
+                TryDictionaryView(vm, method, target, args, out result) ||
                 TryReadOnlyDictionary(vm, method, target, args, construct, out result) ||
                 TryReadOnlyCollection(vm, method, target, args, construct, out result))
             {
@@ -253,7 +379,8 @@ namespace WindEngine.Mod.DotNet
                 target = guest.FrameworkBase;
             }
             if (TryLinkedListEnumerator(vm, method, target, args, out result) ||
-                TryLinkedList(vm, method, target, args, construct, out result))
+                TryLinkedList(vm, method, target, args, construct, out result) ||
+                TryUntypedDictionary(vm, method, target, out result))
             {
                 return true;
             }
@@ -277,6 +404,12 @@ namespace WindEngine.Mod.DotNet
             {
                 return CreateCollection(vm, method, args, out result);
             }
+            if (target is BclList legacyList && method.HasThis && args.Length == 0 &&
+                method.FullName == "System.Int32 System.Collections.ICollection::get_Count()" && ValidScalarSignature(method))
+            {
+                result = legacyList.Items.Count;
+                return true;
+            }
             if (target is BclList sequence && owner is ListName or "System.Collections.Generic.IList`1"
                 or "System.Collections.Generic.IReadOnlyList`1" or "System.Collections.Generic.ICollection`1"
                 or "System.Collections.Generic.IReadOnlyCollection`1" or "System.Collections.Generic.IEnumerable`1" or "System.Collections.IEnumerable")
@@ -286,6 +419,48 @@ namespace WindEngine.Mod.DotNet
                 switch (method.Name, args.Length)
                 {
                     case ("get_Count", 0): result = list.Count; return true;
+                    case ("FindIndex", 1) when owner == ListName && method.HasThis && !method.HasGenericParameters &&
+                        CapabilityType(method.ReturnType, "System.Int32") && method.Parameters is [var match] &&
+                        IsFrameworkGeneric(match.ParameterType, "System.Predicate`1", itemType):
+                        var predicate = (BclDelegate?)args[0] ?? throw new ArgumentNullException("match");
+                        result = list.FindIndex(item =>
+                        {
+                            vm.Tick();
+                            return (bool)InvokeDelegate(vm, predicate, [CopyElement(vm, itemType, item)])!;
+                        });
+                        return true;
+                    case ("GetRange", 2) when owner == ListName && method.HasThis && !method.HasGenericParameters &&
+                        Matches(method.ReturnType, sequence.Type) && method.Parameters is [var indexParam, var countParam] &&
+                        CapabilityType(indexParam.ParameterType, "System.Int32") && CapabilityType(countParam.ParameterType, "System.Int32"):
+                        var slice = list.GetRange((int)args[0]!, (int)args[1]!);
+                        for (int i = 0; i < slice.Count; i++)
+                        {
+                            vm.Tick();
+                            slice[i] = CopyElement(vm, itemType, slice[i]);
+                        }
+                        result = new BclList(sequence.Type, slice);
+                        return true;
+                    case ("TrimExcess", 0) when owner == ListName && method.HasThis && !method.HasGenericParameters &&
+                        method.ReturnType.MetadataType == MetadataType.Void && !method.HasParameters:
+                        list.TrimExcess();
+                        return true;
+                    case ("get_Capacity", 0) when owner == ListName && method.HasThis && !method.HasGenericParameters &&
+                        method.ReturnType.MetadataType == MetadataType.Int32 && !method.HasParameters:
+                        result = list.Capacity;
+                        return true;
+                    case ("AddRange", 1) when owner == ListName && method.HasThis && !method.HasGenericParameters &&
+                        method.ReturnType.MetadataType == MetadataType.Void && method.Parameters.Count == 1 &&
+                        IsFrameworkGeneric(method.Parameters[0].ParameterType, EnumerableName, itemType):
+                        AddListRange(vm, sequence, itemType, method.Parameters[0].ParameterType,
+                            args[0] ?? throw new ArgumentNullException("collection"));
+                        return true;
+                    case ("InsertRange", 2) when owner == ListName && method.HasThis && !method.HasGenericParameters &&
+                        method.ReturnType.MetadataType == MetadataType.Void && method.Parameters.Count == 2 &&
+                        CapabilityType(method.Parameters[0].ParameterType, "System.Int32") &&
+                        IsFrameworkGeneric(method.Parameters[1].ParameterType, EnumerableName, itemType):
+                        InsertListRange(vm, sequence, itemType, method.Parameters[1].ParameterType, (int)args[0]!,
+                            args[1] ?? throw new ArgumentNullException("collection"));
+                        return true;
                     case ("CopyTo", 2) when owner is ListName or CollectionName && IsCollectionCopyTo(method, itemType):
                         int destinationIndex = (int)args[1]!;
                         var destination = CollectionCopyDestination(args[0], destinationIndex, list.Count);
@@ -428,6 +603,11 @@ namespace WindEngine.Mod.DotNet
 
                         result = added; return true;
                     case ("ContainsKey", 1): result = items.ContainsKey(Key()); return true;
+                    case ("ContainsValue", 1) when owner == DictionaryName && method.HasThis && !method.ExplicitThis &&
+                        !method.HasGenericParameters && method.CallingConvention == MethodCallingConvention.Default &&
+                        method.ReturnType.MetadataType == MetadataType.Boolean &&
+                        method.Parameters is [{ ParameterType: var valueType }] && Matches(valueType, types[1]):
+                        result = ContainsDictionaryValue(vm, map, types[1], args[0]); return true;
                     case ("Remove", 1):
                         bool removed = items.Remove(Key());
                         if (removed)
@@ -476,6 +656,22 @@ namespace WindEngine.Mod.DotNet
                 }
             }
             return false;
+        }
+
+        private static bool IsPublicCollectionMember(ManagedVm vm, MethodReference site, TypeDefinition? definition = null)
+        {
+            definition ??= FrameworkTypeDefinition(site.DeclaringType);
+            if (definition == null)
+            {
+                return false;
+            }
+
+            var context = GenericContext.For(site.DeclaringType) with
+            {
+                Methods = site is GenericInstanceMethod generic ? generic.GenericArguments.ToArray() : []
+            };
+            return definition.Methods.Any(candidate => candidate.IsPublic && candidate.Name == site.Name &&
+                vm.MatchesSignature(site, context, candidate, context));
         }
 
         private static bool TryArray(ManagedVm vm, MethodReference method, GenericContext generics,
@@ -527,6 +723,23 @@ namespace WindEngine.Mod.DotNet
                         }
                     }
                     result = vm.Default(element, GenericContext.Empty); return true;
+                case "ConvertAll" when method is GenericInstanceMethod { GenericArguments: [var inputType, var outputType] } &&
+                    !method.HasThis && !method.ExplicitThis && method.CallingConvention is MethodCallingConvention.Default or MethodCallingConvention.Generic &&
+                    method.Parameters is [var input, var mapping] &&
+                    ArrayParameter(input.ParameterType, inputType) && ArrayParameter(method.ReturnType, outputType) &&
+                    mapping.ParameterType is GenericInstanceType { GenericArguments: [var fromType, var toType] } converter &&
+                    CapabilityType(converter.ElementType, "System.Converter`2") && Matches(fromType, inputType) && Matches(toType, outputType):
+                    var source = (Array?)args[0] ?? throw new ArgumentNullException("array");
+                    var convert = (BclDelegate?)args[1] ?? throw new ArgumentNullException("converter");
+                    var converted = vm.NewArray(outputType, GenericContext.Empty, source.Length, initializeValueElements: false);
+                    for (int i = 0; i < source.Length; i++)
+                    {
+                        vm.Tick();
+                        var item = InvokeDelegate(vm, convert, [CopyElement(vm, inputType, source.GetValue(i))]);
+                        converted.SetValue(CopyElement(vm, outputType, item), i);
+                    }
+                    result = converted;
+                    return true;
                 case "Copy" when args is [Array origin, Array dest, int length]:
                     CopyArray(vm, origin, 0, dest, 0, length); return true;
                 case "Copy" when args is [Array origin, int start, Array dest, int end, int length]:

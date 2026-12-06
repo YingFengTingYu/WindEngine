@@ -185,13 +185,7 @@ namespace WindEngine.Mod.DotNet
                     var (count, bytes) = vm.RemainingAssemblyStreamBudget();
                     var assembly = context.Scope.LoadStream(image, pdb, count, bytes, out bool added);
                     var reflected = ReflectAssembly(assembly);
-                    if (added && vm.Domain.AssemblyLoadHandlers is BclDelegate notifications)
-                    {
-                        // Load notifications are advisory; a subscriber cannot roll back the committed image.
-                        using var boundary = new IlMachine.ExceptionBoundary();
-                        try { InvokeDelegate(vm, notifications, [vm.Domain, new GuestAssemblyLoadArgs(reflected)]); }
-                        catch (Exception ex) when (IlMachine.Catchable(ex)) { }
-                    }
+                    if (added) NotifyAssemblyLoaded(vm, reflected);
                     result = reflected;
                     return true;
                 default: return false;
@@ -271,6 +265,15 @@ namespace WindEngine.Mod.DotNet
                 }
                 return vm.Call(method, GenericContext.Empty, stream, inputs, virtualCall: true);
             }
+        }
+
+        private static void NotifyAssemblyLoaded(ManagedVm vm, GuestAssembly reflected)
+        {
+            if (vm.Domain.AssemblyLoadHandlers is not BclDelegate notifications) return;
+            // A notification handler cannot roll back the committed image.
+            using var boundary = new IlMachine.ExceptionBoundary();
+            try { InvokeDelegate(vm, notifications, [vm.Domain, new GuestAssemblyLoadArgs(reflected)]); }
+            catch (Exception ex) when (IlMachine.Catchable(ex)) { }
         }
 
         private static AssemblyDefinition? InvokeResolver(ManagedVm vm, GuestLoadContext context, AssemblyName requested)

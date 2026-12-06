@@ -12,24 +12,24 @@ namespace WindEngine.Mod.DotNet
         {
             public BclDictionary Map => map;
             public bool Keys => keys;
-            public TypeReference Type { get; } = Nested((GenericInstanceType)map.Type, keys ? "KeyCollection" : "ValueCollection", false);
+            public TypeReference Type { get; } = MakeDictionaryNestedType((GenericInstanceType)map.Type, keys ? "KeyCollection" : "ValueCollection", false);
             public TypeReference Element => ((GenericInstanceType)map.Type).GenericArguments[keys ? 0 : 1];
             public IEnumerable<object?> Items => keys ? map.Items.Keys : map.Items.Values;
-            public TypeReference CursorType => Nested((GenericInstanceType)Type, "Enumerator", true);
+            public TypeReference CursorType => MakeDictionaryNestedType((GenericInstanceType)Type, "Enumerator", true);
+        }
 
-            private static GenericInstanceType Nested(GenericInstanceType parent, string name, bool valueType)
+        private static GenericInstanceType MakeDictionaryNestedType(GenericInstanceType parent, string name, bool valueType)
+        {
+            var nested = new GenericInstanceType(new TypeReference("", name, parent.Module, parent.Scope, valueType)
             {
-                var nested = new GenericInstanceType(new TypeReference("", name, parent.Module, parent.Scope, valueType)
-                {
-                    DeclaringType = parent.ElementType
-                });
-                foreach (var argument in parent.GenericArguments)
-                {
-                    nested.GenericArguments.Add(argument);
-                }
-
-                return nested;
+                DeclaringType = parent.ElementType
+            });
+            foreach (var argument in parent.GenericArguments)
+            {
+                nested.GenericArguments.Add(argument);
             }
+
+            return nested;
         }
 
         private sealed class DictionaryViewCursor(DictionaryView view) : IFrameworkValue
@@ -98,13 +98,7 @@ namespace WindEngine.Mod.DotNet
                     {
                         result = view.Map.Items.ContainsKey(args[0] ?? throw new ArgumentNullException("key")); return true;
                     }
-                    var equality = new GuestKeyComparer(vm, view.Element);
-                    foreach (var value in view.Items)
-                    {
-                        vm.Tick();
-                        if (equality.Equals(value, args[0])) { result = true; return true; }
-                    }
-                    result = false; return true;
+                    result = ContainsDictionaryValue(vm, view.Map, view.Element, args[0]); return true;
                 case ("CopyTo", 2) when method.Parameters[0].ParameterType is ArrayType || owner == "System.Collections.ICollection":
                     var destination = (Array?)args[0] ?? throw new ArgumentNullException("array");
                     int index = (int)args[1]!;
@@ -137,6 +131,18 @@ namespace WindEngine.Mod.DotNet
                     return true;
                 default: return false;
             }
+        }
+
+        private static bool ContainsDictionaryValue(ManagedVm vm, BclDictionary map, TypeReference element, object? searched)
+        {
+            var equality = new GuestKeyComparer(vm, element);
+            foreach (var value in map.Items.Values)
+            {
+                vm.Tick();
+                if (equality.Equals(value, searched)) return true;
+            }
+
+            return false;
         }
     }
 }

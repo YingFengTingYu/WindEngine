@@ -53,12 +53,15 @@ namespace WindEngine.Mod.DotNet
         // Maintain the distinction between class ancestry and implemented interfaces when
         // following a statically mapped platform relationship. Guest classes use Cecil metadata.
         private static bool FrameworkClassParent(TypeReference t) =>
-            PackageAssemblies.IsFramework(PackageAssemblies.Scope(t)) && t.FullName is
+            PackageAssemblies.IsFramework(PackageAssemblies.Scope(t)) &&
+                (t is GenericInstanceType { ElementType.FullName: Collections + "Comparer`1" } || t.FullName is
                 "System.Object" or "System.ValueType" or "System.Enum" or "System.Array" or "System.Delegate" or "System.MulticastDelegate"
                 or "System.Linq.Expressions.LambdaExpression" or "System.Linq.Expressions.Expression"
+                or ManagedBcl.CallSiteName or ManagedBcl.CallSiteBinderName or ManagedBcl.DynamicMetaObjectBinderName
+                or ManagedBcl.ConvertBinderName or ManagedBcl.GetMemberBinderName or ManagedBcl.SetMemberBinderName
                 or "System.Exception" or "System.SystemException" or "System.AggregateException" or "System.ArgumentException" or "System.ArithmeticException"
                 or "System.IO.IOException" or "System.MissingMemberException" or "System.MemberAccessException" or "System.TypeLoadException"
-                or "System.Reflection.MethodBase" or "System.Reflection.MemberInfo" or "System.Reflection.Binder";
+                or "System.Reflection.MethodBase" or "System.Reflection.MemberInfo" or "System.Reflection.Binder");
 
         private static GenericParameterAttributes FrameworkVariance(GenericInstanceType type, int index)
         {
@@ -155,6 +158,9 @@ namespace WindEngine.Mod.DotNet
                 var element = g.GenericArguments[0];
                 switch (name)
                 {
+                    case ManagedBcl.TypedCallSiteName:
+                        yield return Parent(ManagedBcl.CallSiteName);
+                        break;
                     case "System.Threading.Tasks.Task`1" when g.GenericArguments.Count == 1:
                         yield return Parent("System.Threading.Tasks.Task");
                         break;
@@ -202,7 +208,8 @@ namespace WindEngine.Mod.DotNet
                         yield return Parent(Collections + "IEnumerable`1", element);
                         yield return Parent("System.Collections.ICollection");
                         break;
-                    case Collections + "Dictionary`2" or ManagedBcl.ReadOnlyDictionaryName when g.GenericArguments.Count == 2:
+                    case Collections + "Dictionary`2" or ManagedBcl.ReadOnlyDictionaryName or ManagedBcl.ConcurrentDictionaryName
+                        when g.GenericArguments.Count == 2:
                         yield return Parent(Collections + "IDictionary`2", element, g.GenericArguments[1]);
                         yield return Parent(Collections + "IReadOnlyDictionary`2", element, g.GenericArguments[1]);
                         yield return Parent("System.Collections.IDictionary");
@@ -240,6 +247,7 @@ namespace WindEngine.Mod.DotNet
                         break;
                     case Collections + "Dictionary`2/Enumerator" when g.GenericArguments.Count == 2:
                         yield return Parent(Collections + "IEnumerator`1", Parent(Collections + "KeyValuePair`2", element, g.GenericArguments[1]));
+                        yield return Parent("System.Collections.IDictionaryEnumerator");
                         break;
                     case Collections + "IEnumerator`1":
                         yield return Parent("System.Collections.IEnumerator");
@@ -248,7 +256,11 @@ namespace WindEngine.Mod.DotNet
                     case ManagedBcl.AsyncEnumeratorName:
                         yield return Parent(ManagedBcl.AsyncDisposableName);
                         break;
-                    case Collections + "Comparer`1": yield return Parent(Collections + "IComparer`1", element); break;
+                    case Collections + "Comparer`1":
+                        yield return Parent(Collections + "IComparer`1", element);
+                        yield return Parent("System.Collections.IComparer");
+                        break;
+                    case Collections + "ComparisonComparer`1": yield return Parent(Collections + "Comparer`1", element); break;
                     case Collections + "EqualityComparer`1": yield return Parent(Collections + "IEqualityComparer`1", element); break;
                 }
                 if (name.StartsWith("System.Func`", StringComparison.Ordinal) || name.StartsWith("System.Action`", StringComparison.Ordinal) ||
@@ -259,6 +271,9 @@ namespace WindEngine.Mod.DotNet
             }
             switch (name)
             {
+                case ManagedBcl.DynamicMetaObjectBinderName: yield return Parent(ManagedBcl.CallSiteBinderName); break;
+                case ManagedBcl.ConvertBinderName or ManagedBcl.GetMemberBinderName or ManagedBcl.SetMemberBinderName:
+                    yield return Parent(ManagedBcl.DynamicMetaObjectBinderName); break;
                 case "System.RuntimeType": yield return Parent("System.Reflection.TypeInfo"); break;
                 case "System.DefaultBinder": yield return Parent("System.Reflection.Binder"); break;
                 case "System.Reflection.RuntimeMethodBody": yield return Parent("System.Reflection.MethodBody"); break;
@@ -309,10 +324,12 @@ namespace WindEngine.Mod.DotNet
                 case "System.Diagnostics.UnreachableException": yield return Parent("System.Exception"); break;
                 case "System.Reflection.MethodInfo" or "System.Reflection.ConstructorInfo":
                     yield return Parent("System.Reflection.MethodBase"); break;
-                case "System.Type" or "System.Reflection.MethodBase" or "System.Reflection.FieldInfo" or "System.Reflection.PropertyInfo":
+                case "System.Type" or "System.Reflection.MethodBase" or "System.Reflection.FieldInfo" or
+                    "System.Reflection.PropertyInfo" or "System.Reflection.EventInfo":
                     yield return Parent("System.Reflection.MemberInfo"); break;
                 case "System.MulticastDelegate": yield return Parent("System.Delegate"); break;
-                case "System.AssemblyLoadEventHandler" or ManagedBcl.TypeFilterName: yield return Parent("System.MulticastDelegate"); break;
+                case "System.AssemblyLoadEventHandler" or "System.ResolveEventHandler" or ManagedBcl.TypeFilterName:
+                    yield return Parent("System.MulticastDelegate"); break;
                 case "System.Delegate": yield return Parent("System.ICloneable"); break;
                 case "System.Array":
                     yield return Parent("System.Collections.IList");
@@ -321,6 +338,7 @@ namespace WindEngine.Mod.DotNet
                     yield return Parent("System.Collections.IStructuralEquatable");
                     break;
                 case "System.Collections.IList" or "System.Collections.IDictionary": yield return Parent("System.Collections.ICollection"); break;
+                case ManagedBcl.ExceptionDataDictionaryName: yield return Parent("System.Collections.IDictionary"); break;
                 case "System.Collections.ICollection": yield return Parent("System.Collections.IEnumerable"); break;
                 case "System.Enum":
                     yield return Parent("System.ValueType");
@@ -381,6 +399,10 @@ namespace WindEngine.Mod.DotNet
             if (value is IFrameworkValue model)
             {
                 return vm.IsGuestAssignable(model.Type, expected);
+            }
+            if (EmitBuilderType(value) is { } builderType)
+            {
+                return vm.IsGuestAssignable(builderType, expected);
             }
             if ((IsNumericInterface(expected) || value is System.Numerics.BigInteger || value is (Half or Int128 or UInt128) &&
                 ManagedVm.KnownInterfaceName(OpenName(expected))) && RuntimeTypeOf(vm, expected.Module, value) is { } scalar)

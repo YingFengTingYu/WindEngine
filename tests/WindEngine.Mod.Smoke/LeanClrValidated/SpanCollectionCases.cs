@@ -100,6 +100,10 @@ public static partial class ValidatedCases
         values[1] = 99;
         Console.WriteLine($"list={list[0]}/{list[1]}/{values[1]}");
         ReportFailure("end", () => _ = list[list.Count]);
+        System.Collections.ICollection legacy = list;
+        int before = legacy.Count;
+        list.Add(7);
+        Console.WriteLine($"legacy-count={before}/{legacy.Count}");
     }
 
     public static void DictionaryIndexer()
@@ -114,6 +118,8 @@ public static partial class ValidatedCases
         ReportFailure("missing", () => _ = map["unknown"]);
         ReportFailure("null-key-read", () => _ = map[null!]);
         ReportFailure("null-key-write", () => map[null!] = 42);
+        var labels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["lap"] = null!, ["bonus"] = "First" };
+        Console.WriteLine($"contains={map.ContainsValue(42)}/{map.ContainsValue(7)}/{labels.ContainsValue(null!)}/{labels.ContainsValue("first")}");
     }
 
     public static void DictionaryGuestValueCopies()
@@ -125,5 +131,6 @@ public static partial class ValidatedCases
         var copy = map["lap"];
         copy.Score++;
         Console.WriteLine($"value={map["lap"].Score}/{item.Score}/{copy.Score}/{ReferenceEquals(token, map["lap"].Token)}/{(int)copy.Token!}");
+        Console.WriteLine($"contains={map.ContainsValue(new PrizeSlot(7, token))}/{map.ContainsValue(copy)}");
     }
 }

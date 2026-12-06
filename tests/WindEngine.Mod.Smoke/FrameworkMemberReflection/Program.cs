@@ -8,6 +8,7 @@ switch (args[0])
     case nameof(Cases.Events): Cases.Events(); break;
     case nameof(Cases.ClosedAndInherited): Cases.ClosedAndInherited(); break;
     case nameof(Cases.MemberKinds): Cases.MemberKinds(); break;
+    case nameof(Cases.ReflectedOpCode): Cases.ReflectedOpCode(); break;
     case nameof(Cases.UnboundProperty): Cases.UnboundProperty(); break;
     case nameof(Cases.UnboundInstanceField): Cases.UnboundInstanceField(); break;
     case nameof(Cases.UnboundStaticField): Cases.UnboundStaticField(); break;
@@ -93,7 +94,9 @@ public static class Cases
     public static void UnboundInstanceField() => Console.WriteLine(typeof(string).GetField("_stringLength",
         DeclaredInstance | BindingFlags.NonPublic)!.GetValue("coins"));
 
-    public static void UnboundStaticField() => Console.WriteLine(typeof(OpCodes).GetField(nameof(OpCodes.Nop))!.GetValue(null));
+    public static void ReflectedOpCode() => Console.WriteLine(((OpCode)typeof(OpCodes).GetField(nameof(OpCodes.Nop))!.GetValue(null)!).Name);
+
+    public static void UnboundStaticField() => Console.WriteLine(typeof(OpCodes).GetField(nameof(OpCodes.Prefix7))!.GetValue(null));
 
     public static void UnboundEvent()
     {

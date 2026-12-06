@@ -39,7 +39,7 @@ LeanCLR `coreclr-minimal@9e925700c5c62ba029f28f4382b6c914ee2884d3` 的 schema 2 
 | `ArrayValueOverloads`、`ArrayValueValidation`、`ArrayClone` | `Array.GetValue` 和 `SetValue` 的 1、2、3 个 `int` 或 `long` 索引及 `int[]`、`long[]` 形式，另测 `Clone()` 及 `GetLength(int)`、`GetLowerBound(int)` 和 `GetUpperBound(int)` |
 | `SpanFillAndCopy`、`SpanGuestValueCopies`、`SpanEmptyAndCovariant` | `Span<T>.Fill(T)`、`Span<T>.ToArray()`、`ReadOnlySpan<T>.ToArray()` 和索引器。覆盖 stackalloc、切片、模组值类型和其中的引用、空数组身份和数组协变 |
 | `ArrayGenericInterfaceValues`、`ArrayGenericInterfaceCovariant` | 通过 `IList<T>` 和 `ICollection<T>` 调用索引器、`IndexOf(T)`、`Contains(T)`、`Add(T)`、`Count` 和 `IsReadOnly`。覆盖装箱、副本、固定大小、越界及协变写入的类型检查 |
-| `ListFromSpan`、`DictionaryIndexer`、`DictionaryGuestValueCopies` | `List<int>(IEnumerable<int>)` 及索引器，`Dictionary<string,int>()` 及类和接口索引器。验证更新、缺失键、空键及以模组值类型作为字典值 |
+| `ListFromSpan`、`DictionaryIndexer`、`DictionaryGuestValueCopies` | `List<int>(IEnumerable<int>)`、索引器和非泛型 `ICollection.Count`，`Dictionary<string,int>()` 及类和接口索引器。验证更新、缺失键、空键，以及 `ContainsValue(TValue)` 对空值、字符串和模组值类型的相等比较 |
 | `Join*` | 13 个 `string.Join` 重载。`char` 和 `string` 分隔符分别与 `string[]`、`object[]`、`ReadOnlySpan<string>`、`ReadOnlySpan<object>`、带起点和长度的 `string[]`、`IEnumerable<T>` 搭配，另有 `Join(string, IEnumerable<string>)` |
 | `Concat*` | 15 个 `string.Concat` 重载。固定参数形式有 2 至 4 个 `string`、1 至 3 个 `object`、2 至 4 个 `ReadOnlySpan<char>`。单输入形式有 `string[]`、`object[]`、`ReadOnlySpan<string>`、`ReadOnlySpan<object>`、`IEnumerable<string>` 和 `IEnumerable<T>` |
 
@@ -50,6 +50,8 @@ LeanCLR `coreclr-minimal@9e925700c5c62ba029f28f4382b6c914ee2884d3` 的 schema 2 
 ## 语言运行时依赖
 
 `LanguageReadOnlyDictionary` 验证 IronPython 使用的 DLR 选项包装，包括 `ReadOnlyDictionary<TKey,TValue>(IDictionary<TKey,TValue>)`、泛型索引器、`Count`、`ContainsKey(TKey)`、`TryGetValue(TKey, out TValue)`、泛型枚举、空或缺失键，以及通过字典接口写入时的 `NotSupportedException`。包装对象跟随底层字典更新，也可枚举构建一份独立的 `Dictionary<TKey,TValue>`。该项的结果与上游精确成员清单分开统计。[语言依赖用例](LanguageDependencyCases.cs) · [解释器实现](../../../src/mod/WindEngine.Mod.DotNet/BclReadOnlyDictionaries.cs)
+
+`TypeGuid*` 验证 DLR 扫描 COM 接口时使用的 `Type.GUID`。用例涵盖包内及框架的显式 `GuidAttribute`、类和接口的合成 GUID、嵌套和泛型类型，以及数组、指针、按引用类型和泛型参数的空 GUID。对于 `System.Int32` 和 `List<int>`，合成结果受定义程序集的版本影响。WindEngine 使用 SDK 固定的 .NET 10 框架元数据。针对 .NET 11 的回放分别按两端反射到的 CoreLib 主版本核对这两个值。[GUID 用例](TypeGuidCases.cs) · [CoreCLR 生成规则](https://github.com/dotnet/runtime/blob/v10.0.15/src/coreclr/vm/methodtable.cpp#L5723) · [CoreCLR 使用的元数据](https://github.com/dotnet/runtime/blob/v10.0.15/src/coreclr/vm/interoputil.cpp#L513)
 
 `LanguageEnumerableConcat` 覆盖 `Enumerable.Concat<Type>` 的两段与链式枚举、迭代器类型、惰性执行、提前释放和空数组优化。用例验证空参数异常的参数名，以及空数组所在一侧不改变另一侧序列的引用身份。[语言依赖用例](LanguageDependencyCases.cs) · [解释器实现](../../../src/mod/WindEngine.Mod.DotNet/BclLinq.cs)
 

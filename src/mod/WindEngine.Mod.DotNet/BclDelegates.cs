@@ -8,7 +8,16 @@ namespace WindEngine.Mod.DotNet
         private sealed record Invocation(object? Target, VmFunction? Function,
             DelegateBinding Binding = DelegateBinding.Direct, MethodDefinition? Definition = null, ExprLambda? Lambda = null,
             bool ResumeTask = false, RuntimeAwaitRegistration? AwaitRegistration = null, BclMethod? ReflectedMethod = null,
-            Action<object?>? SourceContinuation = null);
+            Action<object?>? SourceContinuation = null, bool CallSiteUpdate = false, ObjectArrayThunk? ArrayThunk = null);
+
+        private static object DelegateMethod(ManagedVm vm, BclDelegate bound)
+        {
+            var last = bound.CallAt(bound.Count - 1);
+            if (last.ReflectedMethod is { } reflected) return reflected;
+            var body = vm.DescribePointer(last.Function ?? throw new VmFaultException("A mod expression delegate has no package method."),
+                last.Target, last.Definition);
+            return new BclMethod(body.Method, body.Type, body.Type, body.Arguments);
+        }
 
         private static bool TryDelegate(ManagedVm vm, MethodReference method, GenericContext generics,
             object? target, object?[] args, bool construct, out object? result)
@@ -25,18 +34,21 @@ namespace WindEngine.Mod.DotNet
                 return true;
             }
 
+            if (method.FullName == "System.Reflection.MethodInfo System.Reflection.RuntimeReflectionExtensions::GetMethodInfo(System.Delegate)" &&
+                !method.HasThis && args.Length == 1)
+            {
+                ArgumentNullException.ThrowIfNull(args[0], "del");
+                if (args[0] is not BclDelegate source) return false;
+                result = DelegateMethod(vm, source);
+                return true;
+            }
             if (target is BclDelegate bound && owner is "System.Delegate" or "System.MulticastDelegate" && args.Length == 0)
             {
                 var last = bound.CallAt(bound.Count - 1);
                 switch (method.Name)
                 {
                     case "get_Target": result = last.Target; return true;
-                    case "get_Method" when last.ReflectedMethod is { } reflected: result = reflected; return true;
-                    case "get_Method":
-                        var body = vm.DescribePointer(last.Function ?? throw new VmFaultException("A mod expression delegate has no package method."),
-                            last.Target, last.Definition);
-                        result = new BclMethod(body.Method, body.Type, body.Type, body.Arguments);
-                        return true;
+                    case "get_Method": result = DelegateMethod(vm, bound); return true;
                     case "GetInvocationList":
                         var entries = vm.NewArray(((ArrayType)method.ReturnType).ElementType, GenericContext.Empty, bound.Count);
                         vm.ChargeBlock(bound.Count);
@@ -62,6 +74,8 @@ namespace WindEngine.Mod.DotNet
                         CapabilityType(address.ParameterType, "System.IntPtr")
                     || owner == "System.AssemblyLoadEventHandler" && method.HasThis && ValidScalarSignature(method) &&
                         method.FullName == "System.Void System.AssemblyLoadEventHandler::.ctor(System.Object,System.IntPtr)"
+                    || owner == "System.ResolveEventHandler" && method.HasThis && ValidScalarSignature(method) &&
+                        method.FullName == "System.Void System.ResolveEventHandler::.ctor(System.Object,System.IntPtr)"
                     || IsThreadDelegateConstructor(method)
                     || ReflectionType(method.DeclaringType, TypeFilterName) && method.HasThis && ValidScalarSignature(method) &&
                         method.FullName == "System.Void System.Reflection.TypeFilter::.ctor(System.Object,System.IntPtr)"
@@ -96,6 +110,8 @@ namespace WindEngine.Mod.DotNet
                 var call = callback.CallAt(i);
                 vm.Tick();
                 if (call.Lambda is { } lambda) { result = EvaluateLambda(vm, lambda, args); continue; }
+                if (call.CallSiteUpdate) { result = InvokeCallSiteUpdate(vm, callback.Type, args); continue; }
+                if (call.ArrayThunk is { } thunk) { result = InvokeObjectArrayThunk(vm, thunk, args); continue; }
                 if (call.ResumeTask)
                 {
                     ((GuestTask)call.Target!).Resume(vm, AwaitProducer.Guest);

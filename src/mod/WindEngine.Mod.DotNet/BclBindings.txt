@@ -23,8 +23,12 @@ System.Guid | .ctor NewGuid Parse ParseExact TryParse TryParseExact Equals Compa
 System.Version | .ctor get_Major get_Minor get_Build get_Revision ToString
 System.TimeSpan | .ctor FromTicks FromDays FromHours FromMinutes FromSeconds FromMilliseconds FromMicroseconds get_Ticks get_Days get_Hours get_Minutes get_Seconds get_Milliseconds get_Microseconds get_Nanoseconds get_TotalDays get_TotalHours get_TotalMinutes get_TotalSeconds get_TotalMilliseconds get_TotalMicroseconds get_TotalNanoseconds Add Subtract Multiply Divide Duration Negate Compare CompareTo Equals op_Addition op_Subtraction op_Multiply op_Division op_UnaryNegation op_UnaryPlus op_Equality op_Inequality op_LessThan op_LessThanOrEqual op_GreaterThan op_GreaterThanOrEqual
 System.String | .ctor Contains StartsWith EndsWith IndexOf LastIndexOf IndexOfAny Compare CompareOrdinal Equals Remove Split ToCharArray ToLower ToUpper Normalize IsNullOrEmpty IsNullOrWhiteSpace Trim TrimStart TrimEnd
-System.Text.Encoding | get_Default get_UTF8 get_ASCII get_Unicode get_BigEndianUnicode get_UTF32 GetByteCount GetBytes GetCharCount GetChars GetString GetMaxByteCount GetMaxCharCount
+System.Text.Encoding | get_Default get_UTF8 get_ASCII get_Unicode get_BigEndianUnicode get_UTF32 get_CodePage get_EncodingName GetPreamble GetByteCount GetBytes GetCharCount GetChars GetString GetMaxByteCount GetMaxCharCount
 System.Text.UTF8Encoding | .ctor
+System.Text.DecoderReplacementFallback | .ctor get_DefaultString get_MaxCharCount
+System.Text.EncoderReplacementFallback | .ctor get_DefaultString get_MaxCharCount
+System.Text.DecoderExceptionFallback | .ctor get_MaxCharCount
+System.Text.EncoderExceptionFallback | .ctor get_MaxCharCount
 System.Text.Rune | .ctor TryCreate get_Value Equals GetHashCode ToString op_Equality op_Inequality
 System.Double | IsPositiveInfinity IsNegativeInfinity IsNaN IsInfinity IsFinite
 System.Single | IsPositiveInfinity IsNegativeInfinity IsNaN IsInfinity IsFinite

@@ -43,7 +43,7 @@ namespace WindEngine.Mod.DotNet
                 {
                     target = vm.PublishString(target);
                 }
-                bool identityOnly = method.Name == "ReferenceEquals" && method.DeclaringType.MetadataType == MetadataType.Object;
+                bool identityOnly = method.Name == "ReferenceEquals" && method.DeclaringType.MetadataType == MetadataType.Object || IsRuntimeIdentityHash(method);
                 for (int i = 0; i < args.Length; i++)
                 {
                     if (args[i] is string text)
@@ -74,8 +74,15 @@ namespace WindEngine.Mod.DotNet
             var owner = OpenName(method.DeclaringType);
             var name = method.Name;
             result = null;
+            if (IsRuntimeIdentityHash(method))
+            {
+                result = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(args[0]);
+                return true;
+            }
             if (target is BclType reflectedType && TrySignatureReflection(vm, method, reflectedType, args, out result)) return true;
             if (TryArrayPool(vm, method, target, args, construct, out result)) return true;
+            if (owner == LazyName && TryLazy(vm, method, target, args, construct, out result)) return true;
+            if ((owner is StrongBoxName or StrongBoxInterface) && TryStrongBox(vm, method, target, args, construct, out result)) return true;
             if (owner == "System.Math" && name == "DivRem" && TryMathDivRem(vm, method, args, out result)) return true;
             if ((owner == BigIntegerName || target is System.Numerics.BigInteger) &&
                 (TryBigIntegerData(vm, method, target, args, construct, out result) ||
@@ -208,7 +215,8 @@ namespace WindEngine.Mod.DotNet
                 return true;
             }
 
-            if (TryEncodingCodePage(method, args, out result) ||
+            if (TryGuestEncoding(vm, method, target, args, construct, out result) ||
+                TryEncodingCodePage(vm, method, args, out result) ||
                 TryInlineIntrinsic(vm, method, args, out result) || TryBinarySpan(vm, method, args, out result) ||
                 TrySpan(vm, method, target, args, construct, out result) || TryTextSpan(vm, method, target, args, out result))
             {
@@ -234,6 +242,25 @@ namespace WindEngine.Mod.DotNet
                 return true;
             }
 
+            if (construct && IsAttributeBuilderConstructor(method))
+            {
+                result = BuildAttributeData(vm, method, args);
+                return true;
+            }
+            if ((owner == DynamicMethodType || target is BclMethod) && TryEmitDynamicMethod(vm, method, target, args, construct, out result))
+                return true;
+            if (owner == "System.Reflection.Emit.AssemblyBuilder" && TryEmitAssemblyReflection(vm, method, target, args, out result))
+                return true;
+            if (target is EmitLocal && owner == EmitLocalInfoName && TryEmitIL(vm, method, target, args, out result))
+                return true;
+            if (IsEmitCall(vm, method) || IsSupportedEmitMemberGetter(method))
+            {
+                if (TryEmitTypes(vm, method, target, args, out result) ||
+                    TryEmitMembers(vm, method, target, args, out result) ||
+                    TryEmitIL(vm, method, target, args, out result)) return true;
+                RejectEmitCall(vm, method, args, construct);
+            }
+
             if (TryWaitEvent(method, target, args, construct, out result) || TryRuntimeCapability(vm, method, target, args, construct, out result) ||
                 TrySingleThreadApi(vm, method, target, args, out result))
             {
@@ -257,7 +284,7 @@ namespace WindEngine.Mod.DotNet
                 return true;
             }
 
-            if (TryWrappedException(vm, method, target, args, construct, out result))
+            if (TryExceptionData(vm, method, target, args, out result) || TryWrappedException(vm, method, target, args, construct, out result))
             {
                 return true;
             }
@@ -277,6 +304,11 @@ namespace WindEngine.Mod.DotNet
 
                 return true;
             }
+            if (owner == ArgumentRangeExceptionName && TryArgumentRangeGuard(vm, method, target, args, out result))
+            {
+                return true;
+            }
+
             if (owner == "System.ArgumentNullException" && name == "ThrowIfNull" && !method.HasThis && method.ReturnType.MetadataType == MetadataType.Void &&
                 method.Parameters is [{ ParameterType.MetadataType: MetadataType.Object }, { ParameterType.MetadataType: MetadataType.String }])
             {
@@ -370,6 +402,8 @@ namespace WindEngine.Mod.DotNet
                 return true;
             }
 
+            if (TryDynamicBinder(vm, method, target, args, out result) || TryCallSite(vm, method, target, args, out result)) return true;
+
             if (IsInterlocked(method)) { result = InterlockedCall(vm, method, args); return true; }
             if (IsProcessBitness(method)) { result = Environment.Is64BitProcess; return true; }
             if (IsMarshalLayout(method)) { result = MarshalLayout(vm, method, args); return true; }
@@ -389,6 +423,7 @@ namespace WindEngine.Mod.DotNet
             }
 
             if (TryMemory(vm, method, target, args, construct, out result) || TryPair(vm, method, target, args, construct, out result) ||
+                TryDictionaryEntry(vm, method, target, args, construct, out result) ||
                 TryFormatting(vm, method, target, args, construct, out result) ||
                 TryGeneratedScalar(vm, method, target is VmReference reference && name != ".ctor" ? reference.Value : target,
                 args, construct, out result))
@@ -428,6 +463,9 @@ namespace WindEngine.Mod.DotNet
                     ValidScalarSignature(method) && method.FullName == "System.Void System.EventArgs::.ctor()" &&
                     vm.IsGuestAssignable(eventArgs.Type, method.DeclaringType):
                     return true;
+                case "System.IConvertible" when target is IConvertible convertible && method.HasThis && ValidScalarSignature(method) &&
+                    method.FullName == "System.Char System.IConvertible::ToChar(System.IFormatProvider)":
+                    result = convertible.ToChar(NumberFormatProvider(vm, method.Module, args[0])); return true;
                 case "System.Object":
                 case "System.ValueType":
                     switch (name, args.Length)
@@ -500,6 +538,7 @@ namespace WindEngine.Mod.DotNet
                     }
                     return TryArrayShape(vm, method, target, args, out result) ||
                         TryArrayBinarySearch(vm, method, args, out result) ||
+                        TryArraySort(vm, method, args) ||
                         TryArray(vm, method, generics, target as Array, args, out result);
                 case "System.IEquatable`1" when target is Index or System.Range:
                     return TryRangeEquality(method, target, args, out result);
@@ -576,6 +615,8 @@ namespace WindEngine.Mod.DotNet
 
         public static bool TryGetStaticField(ManagedVm vm, FieldReference field, out object? value)
         {
+            if (TryGetEmitOpCode(field, out value)) return true;
+
             if (field.DeclaringType.FullName is "System.Uri" or "System.Net.IPAddress" && TryAddressField(vm, field, out value))
             {
                 return true;
@@ -645,7 +686,8 @@ namespace WindEngine.Mod.DotNet
                 return true;
             }
 
-            if (value is IFrameworkValue framework && Matches(framework.Type, closedType) ||
+            if (EmitBuilderType(value) is { } builder && Matches(builder, closedType) ||
+                value is IFrameworkValue framework && Matches(framework.Type, closedType) ||
                 value is LinqQuery { IteratorType: { } iterator } && Matches(iterator, closedType))
             {
                 return true;
@@ -659,6 +701,7 @@ namespace WindEngine.Mod.DotNet
             return OpenName(closedType) switch
             {
                 "System.Object" => true,
+                StrongBoxInterface => value is GuestStrongBox && CapabilityType(closedType, StrongBoxInterface),
                 TaskName => value is GuestTask && TaskContractType(closedType),
                 CancellationTokenName => value is CancellationToken or GuestCancellationToken && IsCancellationToken(closedType),
                 CancellationRegistrationName => value is GuestCancellationRegistration && IsCancellationRegistration(closedType),
@@ -702,6 +745,7 @@ namespace WindEngine.Mod.DotNet
                 "System.Reflection.AssemblyName" => value is System.Reflection.AssemblyName,
                 "System.Version" => value is Version && ScalarPlatformType(closedType),
                 "System.ValueType" => value is ValueType,
+                DictionaryEntryName => value is System.Collections.DictionaryEntry && IsDictionaryEntry(closedType),
                 "System.String" => value is string,
                 "System.Char" => value is char,
                 "System.Boolean" => value is bool,
@@ -722,16 +766,18 @@ namespace WindEngine.Mod.DotNet
                 "System.UInt128" => value is UInt128 && IsWideNumericType(closedType),
                 BigIntegerName => value is System.Numerics.BigInteger && IsBigIntegerType(closedType),
                 "System.Guid" => value is Guid && ScalarPlatformType(closedType),
-                "System.IO.Stream" => value is MemoryBuffer or NetworkStreamValue && ScalarPlatformType(closedType),
+                "System.IO.Stream" => value is MemoryBuffer or CompressionBuffer or NetworkStreamValue && ScalarPlatformType(closedType),
                 "System.IAsyncDisposable" when value is MemoryBuffer or NetworkStreamValue => CapabilityType(closedType, "System.IAsyncDisposable"),
                 "System.IDisposable" when value is TcpClientValue or NetworkStreamValue or SocketValue => CapabilityType(closedType, "System.IDisposable"),
                 "System.IO.TextWriter" => value is TextBuffer && ScalarPlatformType(closedType),
                 "System.IO.TextReader" => value is ReaderBuffer && ScalarPlatformType(closedType),
-                "System.IDisposable" when value is MemoryBuffer or TextBuffer or ReaderBuffer or BinaryOutput or BinaryInput => true,
+                "System.IDisposable" when value is MemoryBuffer or CompressionBuffer or ConsoleBuffer or TextBuffer or ReaderBuffer or BinaryOutput or BinaryInput => true,
                 "System.ObjectDisposedException" => value is ObjectDisposedException,
                 "System.Decimal" => value is decimal && ScalarPlatformType(closedType),
                 "System.Text.Encoding" => value is System.Text.Encoding && ScalarPlatformType(closedType),
                 "System.Text.UTF8Encoding" => value is System.Text.UTF8Encoding && ScalarPlatformType(closedType),
+                "System.Text.DecoderFallback" => value is System.Text.DecoderFallback && ScalarPlatformType(closedType),
+                "System.Text.EncoderFallback" => value is System.Text.EncoderFallback && ScalarPlatformType(closedType),
                 "System.Text.Rune" => value is Rune && ScalarPlatformType(closedType),
                 "System.TimeSpan" => value is TimeSpan && ScalarPlatformType(closedType),
                 "System.Globalization.CultureInfo" or "System.IFormatProvider" => value is System.Globalization.CultureInfo && ScalarPlatformType(closedType),
@@ -771,6 +817,7 @@ namespace WindEngine.Mod.DotNet
                 "System.Runtime.InteropServices.FieldOffsetAttribute" => value is System.Runtime.InteropServices.FieldOffsetAttribute,
                 "System.Attribute" => value is Attribute or AssemblyTextAttribute,
                 "System.IO.IOException" => value is IOException,
+                "System.IO.InvalidDataException" => value is InvalidDataException && ScalarPlatformType(closedType),
                 "System.IO.EndOfStreamException" => value is EndOfStreamException,
                 SocketExceptionName => value is System.Net.Sockets.SocketException && IsFrameworkErrorType(closedType, SocketExceptionName),
                 Win32ExceptionName => value is System.ComponentModel.Win32Exception && IsFrameworkErrorType(closedType, Win32ExceptionName),
@@ -781,6 +828,7 @@ namespace WindEngine.Mod.DotNet
                     CapabilityType(closedType, "System.Threading.SemaphoreFullException", "System.Threading"),
                 "System.Runtime.ExceptionServices.ExceptionDispatchInfo" => value is GuestDispatchInfo,
                 "System.FieldAccessException" => value is FieldAccessException,
+                "System.MethodAccessException" => value is MethodAccessException && IsFrameworkErrorType(closedType, closedType.FullName),
                 "System.Reflection.TargetException" => value is System.Reflection.TargetException,
                 "System.Reflection.TargetParameterCountException" => value is System.Reflection.TargetParameterCountException,
                 "System.Reflection.TargetInvocationException" => value is System.Reflection.TargetInvocationException,
@@ -793,6 +841,10 @@ namespace WindEngine.Mod.DotNet
                 "System.MemberAccessException" => value is MemberAccessException,
                 "System.Exception" => value is Exception,
                 "System.SystemException" => value is SystemException,
+                "System.Security.SecurityException" => value is System.Security.SecurityException &&
+                    IsFrameworkErrorType(closedType, "System.Security.SecurityException"),
+                "System.Security.VerificationException" => value is System.Security.VerificationException &&
+                    CapabilityType(closedType, "System.Security.VerificationException"),
                 "System.InvalidOperationException" => value is InvalidOperationException,
                 "System.ArgumentException" => value is ArgumentException,
                 "System.Globalization.CultureNotFoundException" => value is System.Globalization.CultureNotFoundException,

@@ -42,7 +42,8 @@ namespace WindEngine.Mod.DotNet
 
                 size += 3;
             }
-            if (size > MaxCollectionLength || depth > ManagedVm.MaximumCallDepth)
+            const int maximumExceptionNesting = 96;
+            if (size > MaxCollectionLength || depth > maximumExceptionNesting)
             {
                 throw new VmLimitException("Aggregate exception exceeds the mod size or nesting limit.");
             }

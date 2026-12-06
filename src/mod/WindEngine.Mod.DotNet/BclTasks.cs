@@ -45,7 +45,7 @@ namespace WindEngine.Mod.DotNet
 
         internal void RunTaskContinuation(Action continuation)
         {
-            if (depth >= MaximumCallDepth / 2)
+            if (depth >= limits.MaximumCallDepth / 2 || !HasExecutionStack)
             {
                 PostContinuation(continuation);
                 return;
@@ -111,6 +111,13 @@ namespace WindEngine.Mod.DotNet
         private const string AwaiterName = Compiler + "TaskAwaiter", ValueAwaiterName = Compiler + "ValueTaskAwaiter";
         private const string YieldName = Compiler + "YieldAwaitable", YieldAwaiterName = YieldName + "/YieldAwaiter";
         private static readonly ConditionalWeakTable<ManagedVm, ManagedVm.AssemblyTypeCache<(string Type, int Value), GuestTask>> TaskResults = new();
+        private sealed record TaskService(TypeReference Type) : IFrameworkValue;
+        private sealed class TaskServices
+        {
+            internal TaskService? Factory;
+            internal TaskService? Scheduler;
+        }
+        private static readonly ConditionalWeakTable<ManagedVm, TaskServices> Services = new();
 
         private readonly record struct GuestTaskError(object Value, GuestStackTrace? Trace);
 
@@ -437,6 +444,22 @@ namespace WindEngine.Mod.DotNet
 
             string owner = OpenName(method.DeclaringType), name = method.Name;
             var type = method.DeclaringType;
+            if (owner == TaskName && name == "get_Factory")
+            {
+                result = Services.GetOrCreateValue(vm).Factory ??= new TaskService(method.ReturnType);
+                return true;
+            }
+            if (owner == Tasks + "TaskScheduler" && name == "get_Default")
+            {
+                result = Services.GetOrCreateValue(vm).Scheduler ??= new TaskService(method.ReturnType);
+                return true;
+            }
+            if (owner == Tasks + "TaskFactory" && name == "StartNew" && target is TaskService)
+            {
+                ArgumentNullException.ThrowIfNull(args[0], "function");
+                ArgumentNullException.ThrowIfNull(args[4], "scheduler");
+                throw new PlatformNotSupportedException("The mod session does not provide a thread pool.");
+            }
             if (owner == SourceCoreName && target is ValueTaskSourceCore core) return core.Invoke(vm, method, args, out result);
             if (IsTaskCompletionSourceApi(method))
             {

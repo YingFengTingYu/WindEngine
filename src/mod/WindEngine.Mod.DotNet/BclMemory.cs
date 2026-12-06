@@ -15,13 +15,15 @@ namespace WindEngine.Mod.DotNet
             slot.Owner == site.ElementMethod;
 
         private sealed record MemoryBuffer(TypeReference Type, MemoryStream Stream) : IFrameworkValue;
-        private sealed record TextBuffer(TypeReference Type, TextWriter Writer, object? Provider, MemoryBuffer? BaseStream = null) : IFrameworkValue;
-        private sealed record ReaderBuffer(TypeReference Type, TextReader Reader, MemoryBuffer? BaseStream = null) : IFrameworkValue;
+        private sealed record TextBuffer(TypeReference Type, TextWriter Writer, object? Provider, IFrameworkValue? BaseStream = null) : IFrameworkValue;
+        private sealed record ReaderBuffer(TypeReference Type, TextReader Reader, IFrameworkValue? BaseStream = null) : IFrameworkValue;
 
         // The verifier and runtime share this list. Calls through Stream or TextWriter
         // are implemented only when the receiver is a buffer created by this VM.
         internal static bool IsMemoryIO(MethodReference method)
         {
+            if (IsCompressionApi(method)) return true;
+
             var owner = method.DeclaringType.FullName;
             if (owner is BinaryReaderName or BinaryWriterName)
             {
@@ -35,8 +37,7 @@ namespace WindEngine.Mod.DotNet
                 return false;
             }
 
-            var fullName = method.FullName;
-            var signature = fullName[..fullName.IndexOf(' ')] + " " + fullName[(fullName.IndexOf("::", StringComparison.Ordinal) + 2)..];
+            var signature = IoSignature(method);
             if (owner is "System.IO.StreamReader" or "System.IO.StreamWriter" && IsTextStreamMember(owner, signature))
             {
                 return true;
@@ -72,12 +73,7 @@ namespace WindEngine.Mod.DotNet
                     return true;
                 }
 
-                return signature is "System.Int64 get_Length()" or "System.Int64 get_Position()" or "System.Void set_Position(System.Int64)" or
-                                    "System.Boolean get_CanRead()" or "System.Boolean get_CanWrite()" or "System.Boolean get_CanSeek()" or
-                                    "System.Int32 ReadByte()" or "System.Void WriteByte(System.Byte)" or "System.Int64 Seek(System.Int64,System.IO.SeekOrigin)" or
-                                    "System.Void SetLength(System.Int64)" or "System.Int32 Read(System.Byte[],System.Int32,System.Int32)" or
-                                    "System.Int32 Read(System.Span`1<System.Byte>)" or "System.Void Write(System.ReadOnlySpan`1<System.Byte>)" or
-                                    "System.Void Write(System.Byte[],System.Int32,System.Int32)";
+                return IsStreamOperation(signature);
             }
             if (owner == "System.IO.StringWriter" && signature is "System.Void .ctor()" or "System.Void .ctor(System.IFormatProvider)" or
                 "System.String ToString()")
@@ -86,13 +82,29 @@ namespace WindEngine.Mod.DotNet
             }
 
             if (signature is "System.String get_NewLine()" or "System.Void set_NewLine(System.String)" or
-                            "System.IFormatProvider get_FormatProvider()" or "System.Void WriteLine()")
+                            "System.IFormatProvider get_FormatProvider()" or "System.Void WriteLine()" or
+                            "System.Text.Encoding get_Encoding()")
             {
                 return true;
             }
 
             return IsTextWrite(method);
         }
+
+        private static string IoSignature(MethodReference method)
+        {
+            var fullName = method.FullName;
+            return fullName[..fullName.IndexOf(' ')] + " " + fullName[(fullName.IndexOf("::", StringComparison.Ordinal) + 2)..];
+        }
+
+        private static bool IsStreamOperation(string signature) => signature is
+            "System.Int64 get_Length()" or "System.Int64 get_Position()" or "System.Void set_Position(System.Int64)" or
+            "System.Boolean get_CanRead()" or "System.Boolean get_CanWrite()" or "System.Boolean get_CanSeek()" or
+            "System.Int32 ReadByte()" or "System.Void WriteByte(System.Byte)" or "System.Int64 Seek(System.Int64,System.IO.SeekOrigin)" or
+            "System.Void SetLength(System.Int64)" or "System.Int32 Read(System.Byte[],System.Int32,System.Int32)" or
+            "System.Int32 Read(System.Span`1<System.Byte>)" or "System.Void Write(System.ReadOnlySpan`1<System.Byte>)" or
+            "System.Void Write(System.Byte[],System.Int32,System.Int32)" or "System.Void CopyTo(System.IO.Stream)" or
+            "System.Void CopyTo(System.IO.Stream,System.Int32)" or "System.Void Dispose()" or "System.Void Close()" or "System.Void Flush()";
 
         private static bool IsTextWrite(MethodReference method)
         {
@@ -133,6 +145,13 @@ namespace WindEngine.Mod.DotNet
             }
 
             result = null;
+            if (TryCompression(vm, method, target, args, construct, out result)) return true;
+            if (target is ConsoleBuffer console && (method.DeclaringType.FullName == "System.IO.Stream" && IsMemoryIO(method) ||
+                method.HasThis && method.FullName == "System.Void System.IDisposable::Dispose()"))
+            {
+                return TryBoundStream(vm, method, console.Stream, args, out result);
+            }
+
             if (construct && method.DeclaringType.FullName == "System.String" && method.HasThis && ValidScalarSignature(method))
             {
                 switch (method.FullName)
@@ -284,55 +303,14 @@ namespace WindEngine.Mod.DotNet
                         stream.SetLength(length); return true;
                     case "ReadByte": result = stream.ReadByte(); return true;
                     case "Read" or "Write" when args is [BclSpan bytes] && Matches(method.Parameters[0].ParameterType, bytes.Type):
-                        bool writing = method.Name == "Write";
-                        CheckLength(bytes.Length);
-                        vm.ChargeBlock(bytes.Length);
-                        if (writing)
-                        {
-                            CheckWrite(stream, bytes.Length);
-                        }
-
-                        if (bytes.Storage is byte[] array)
-                        {
-                            var slice = array.AsSpan(bytes.Start, bytes.Length);
-                            if (writing)
-                            {
-                                stream.Write(slice);
-                            }
-                            else
-                            {
-                                result = stream.Read(slice);
-                            }
-
-                            return true;
-                        }
-                        var buffer = new byte[bytes.Length];
-                        if (writing)
-                        {
-                            for (int i = 0; i < buffer.Length; i++)
-                            {
-                                buffer[i] = (byte)bytes.Address(vm, i).Value!;
-                            }
-
-                            stream.Write(buffer);
-                        }
-                        else
-                        {
-                            int count = stream.Read(buffer);
-                            for (int i = 0; i < count; i++)
-                            {
-                                bytes.Address(vm, i).Value = buffer[i];
-                            }
-
-                            result = count;
-                        }
-                        return true;
+                        result = TransferStreamSpan(vm, new MeteredStream(vm, stream), bytes, method.Name == "Write"); return true;
                     case "Read": result = stream.Read((byte[])args[0]!, (int)args[1]!, (int)args[2]!); return true;
                     case "WriteByte":
                         CheckWrite(stream, 1); stream.WriteByte((byte)args[0]!); return true;
                     case "Write":
                         CheckWrite(stream, (int)args[2]!);
                         stream.Write((byte[])args[0]!, (int)args[1]!, (int)args[2]!); return true;
+                    case "CopyTo": CopyStream(vm, stream, args); return true;
                     case "ToArray": result = vm.TrackScalarArray((ArrayType)method.ReturnType, stream.ToArray()); return true;
                     case "GetBuffer": result = vm.TrackScalarArray((ArrayType)method.ReturnType, stream.GetBuffer()); return true;
                     case "Flush": stream.Flush(); return true;
@@ -351,8 +329,8 @@ namespace WindEngine.Mod.DotNet
                     case "Read" when args.Length == 0: result = source.Read(); return true;
                     case "Read": result = source.Read((char[])args[0]!, (int)args[1]!, (int)args[2]!); return true;
                     case "ReadBlock": result = source.ReadBlock((char[])args[0]!, (int)args[1]!, (int)args[2]!); return true;
-                    case "ReadLine": result = source.ReadLine(); return true;
-                    case "ReadToEnd": result = source.ReadToEnd(); return true;
+                    case "ReadLine": result = input.BaseStream is CompressionBuffer lineStream ? lineStream.Stream.ReadText(source.ReadLine) : source.ReadLine(); return true;
+                    case "ReadToEnd": result = input.BaseStream is CompressionBuffer textStream ? textStream.Stream.ReadText(source.ReadToEnd) : source.ReadToEnd(); return true;
                     case "Close" or "Dispose" when args.Length == 0: source.Dispose(); return true;
                 }
             }
@@ -375,6 +353,30 @@ namespace WindEngine.Mod.DotNet
                 case "Write": case "WriteLine": return WriteText(vm, method, text, args);
             }
             return false;
+        }
+
+        private static object? TransferStreamSpan(ManagedVm vm, Stream stream, BclSpan bytes, bool writing)
+        {
+            CheckLength(bytes.Length);
+            if (bytes.Storage is byte[] array)
+            {
+                var slice = array.AsSpan(bytes.Start, bytes.Length);
+                if (!writing) return stream.Read(slice);
+                stream.Write(slice);
+                return null;
+            }
+
+            var buffer = new byte[bytes.Length];
+            if (writing)
+            {
+                for (int i = 0; i < buffer.Length; i++) buffer[i] = (byte)bytes.Address(vm, i).Value!;
+                stream.Write(buffer);
+                return null;
+            }
+
+            int count = stream.Read(buffer);
+            for (int i = 0; i < count; i++) bytes.Address(vm, i).Value = buffer[i];
+            return count;
         }
 
         private static bool TryGuestIoDispose(ManagedVm vm, MethodReference method, GuestObject target)

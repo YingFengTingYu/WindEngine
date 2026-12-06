@@ -80,7 +80,7 @@ namespace WindEngine.Mod.DotNet
             return null;
         }
 
-        private static object? LookupReflectedType(ManagedVm vm, ModuleDefinition module, MethodReference site, object?[] args)
+        private static object? LookupReflectedType(ManagedVm vm, ModuleDefinition module, MethodReference site, object?[] args, bool emitBuilder)
         {
             bool moduleQuery = site.DeclaringType.FullName == "System.Reflection.Module";
             string parameter = moduleQuery ? "className" : "name";
@@ -93,7 +93,7 @@ namespace WindEngine.Mod.DotNet
             if (throws) parsed = ParsedName.Parse(name, new() { MaxNodes = 128 });
             else ParsedName.TryParse(name, out parsed, new() { MaxNodes = 128 });
             if (parsed?.AssemblyName != null && throws) throw new ArgumentException("An assembly-qualified name is invalid for this lookup.");
-            var scope = moduleQuery ? TypeLookupScope.Module : TypeLookupScope.Assembly;
+            var scope = emitBuilder ? TypeLookupScope.EmitModuleBuilder : moduleQuery ? TypeLookupScope.Module : TypeLookupScope.Assembly;
             return parsed is { AssemblyName: null } ? ResolvePackageTypeName(vm, module, parsed, ignore, throws, lookupScope: scope) : null;
         }
 
@@ -118,7 +118,7 @@ namespace WindEngine.Mod.DotNet
                   CapabilityType(seq.GenericArguments[0], method.Name == "get_DefinedTypes" ? "System.Reflection.TypeInfo" : "System.Type");
         }
 
-        private static Array EnumerateTypes(ManagedVm vm, MethodReference site, ModuleDefinition module)
+        private static Array EnumerateTypes(ManagedVm vm, MethodReference site, ModuleDefinition module, bool emitBuilder)
         {
             bool exported = site.Name is "get_ExportedTypes" or "GetExportedTypes";
             IEnumerable<ModuleDefinition> modules = !exported && site.DeclaringType.FullName == "System.Reflection.Assembly"
@@ -140,9 +140,9 @@ namespace WindEngine.Mod.DotNet
             {
                 AddLinkedExports(vm, module, types);
             }
-            var element = new TypeReference("System", exported ? "Type" : "RuntimeType", site.Module, site.Module.TypeSystem.CoreLibrary);
+            var element = new TypeReference("System", exported || emitBuilder ? "Type" : "RuntimeType", site.Module, site.Module.TypeSystem.CoreLibrary);
             var result = vm.NewArray(element, GenericContext.Empty, types.Count);
-            if (!IsFrameworkModule(module)) return PopulateEnumeratedTypes(vm, site.Module, types, result, exported);
+            if (!IsFrameworkModule(module)) return PopulateEnumeratedTypes(vm, site.Module, types, result, exported, emitBuilder);
             int index = 0;
             foreach (var type in types)
             {

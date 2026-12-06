@@ -7,7 +7,7 @@ namespace WindEngine.Mod.DotNet
         internal void CheckInlineAwaitStack()
         {
             // A registration and its inline callback can each enter several additional interpreter frames.
-            if (depth >= MaximumCallDepth / 4 || !HasExecutionStack)
+            if (depth >= limits.MaximumCallDepth / 4 || !HasExecutionStack)
             {
                 throw new VmLimitException("Managed mod call depth exceeded.");
             }

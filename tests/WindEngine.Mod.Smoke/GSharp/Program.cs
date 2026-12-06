@@ -6,27 +6,38 @@ using WindEngine.Mod;
 using WindEngine.Mod.DotNet;
 
 #if GSHARP_CONFORMANCE_PROBE
+if (args is ["--probe-info"])
+{
+    Console.WriteLine($"{RuntimeInformation.ProcessArchitecture} {System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported} {RuntimeInformation.FrameworkDescription}");
+    return;
+}
 if (args is ["--probe", var guestPath, var adapterPath, .. var options])
 {
     var probeBackend = options switch
     {
-        [] => new DotNetModBackend(),
-        ["gc"] => new DotNetModBackend().WithExplicitGarbageCollection(),
-        ["extended-system", ..] => new DotNetModBackend(new DotNetModLimits(5_000_000, TimeSpan.FromSeconds(15)))
-            .WithSystemInformation(),
-        _ => throw new ArgumentException("Expected --probe <guest.dll> <adapter.dll> [gc | extended-system <dependency.dll> ...].")
+        [] or ["default", ..] => new DotNetModBackend(),
+        [var profile, ..] when ConformanceProbe.IsLanguageRuntimeProfile(profile) => ConformanceProbe.CreateLanguageRuntimeBackend(profile),
+        ["gc", ..] => new DotNetModBackend().WithExplicitGarbageCollection(),
+        ["gc-extended", ..] => ConformanceProbe.CreateExtendedBackend().WithExplicitGarbageCollection(),
+        ["extended-system", ..] => ConformanceProbe.CreateExtendedBackend().WithSystemInformation(),
+        ["extended-system-files", ..] => ConformanceProbe.CreateExtendedBackend()
+            .WithSystemInformation().WithPackageFileSystem(),
+        _ => throw new ArgumentException("Expected --probe <guest.dll> <adapter.dll> [gc[-extended] | extended-system[-files] | language-runtime | dlr-suite] <dependency.dll> ... [--library <framework.dll>].")
     };
     var files = new Dictionary<string, byte[]>
     {
         [Path.GetFileName(guestPath)] = File.ReadAllBytes(guestPath),
         ["Adapter.dll"] = File.ReadAllBytes(adapterPath)
     };
-    if (options is ["extended-system", ..])
+    if (options.Length > 0)
     {
-        foreach (var dependency in options.AsSpan(1))
+        var libraryPaths = new List<string>();
+        for (int i = 1; i < options.Length; i++)
         {
-            files.Add(Path.GetFileName(dependency), File.ReadAllBytes(dependency));
+            if (options[i] == "--library") libraryPaths.Add(options[++i]);
+            else files.Add(Path.GetFileName(options[i]), File.ReadAllBytes(options[i]));
         }
+        probeBackend = ConformanceProbe.WithLibraryFiles(probeBackend, libraryPaths);
     }
     ConformanceProbe.Run(files, probeBackend.WithConsole(Console.Out, Console.Error));
     return;

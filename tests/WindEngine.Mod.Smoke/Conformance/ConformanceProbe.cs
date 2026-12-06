@@ -7,6 +7,34 @@ using WindEngine.Mod.DotNet;
 
 internal static class ConformanceProbe
 {
+    private const string LanguageRuntimeDepthPrefix = "language-runtime:";
+
+    // A full language runtime initializes its module tables, then parses and interprets the script.
+    internal static bool IsLanguageRuntimeProfile(string name) =>
+        name is "language-runtime" or "dlr-suite" || name.StartsWith(LanguageRuntimeDepthPrefix, StringComparison.Ordinal);
+
+    internal static DotNetModBackend CreateLanguageRuntimeBackend(string name)
+    {
+        const int instructions = 100_000_000;
+        // The upstream DLR suite runs hundreds of cases within a single callback.
+        var duration = TimeSpan.FromMinutes(name == "dlr-suite" ? 10 : 3);
+        var limits = name.StartsWith(LanguageRuntimeDepthPrefix, StringComparison.Ordinal)
+            ? new DotNetModLimits(instructions, duration,
+                int.Parse(name.AsSpan(LanguageRuntimeDepthPrefix.Length), System.Globalization.CultureInfo.InvariantCulture))
+            : new DotNetModLimits(instructions, duration);
+        return new DotNetModBackend(limits).WithSystemInformation().WithPackageFileSystem();
+    }
+
+    internal static DotNetModBackend CreateExtendedBackend() =>
+        new(new DotNetModLimits(5_000_000, TimeSpan.FromSeconds(15)));
+
+    internal static DotNetModBackend WithLibraryFiles(DotNetModBackend backend, List<string> paths)
+    {
+        if (paths.Count == 0) return backend;
+        var files = paths.ToDictionary(path => Path.GetFileName(path), File.ReadAllBytes);
+        return backend.WithLibraries(new ModPackage(Path.GetFileName(paths[0]), files));
+    }
+
     internal const string FrameworkIlLibraryPath = "game-libraries/System.Collections.dll";
 
     // Resolving the framework's IL and reflection metadata on the first call can exhaust

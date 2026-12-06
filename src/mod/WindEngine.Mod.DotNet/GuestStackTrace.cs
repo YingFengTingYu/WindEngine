@@ -84,7 +84,7 @@ namespace WindEngine.Mod.DotNet
                     continue;
                 }
                 // Keep host diagnostics readable after this VM and its PDB readers have been released.
-                var frames = trace.Frames.Take(MaximumCallDepth)
+                var frames = trace.Frames.Take(limits.MaximumCallDepth)
                     .Select(f => Assemblies.SourceFrame(f, () => remainingPoints-- > 0)).ToArray();
                 var text = new GuestStackTrace(frames, trace.Remote).ToString();
                 DotNetModBackend.RecordGuestStackTrace(cause, trace.Frames.Length == frames.Length ? text : text + Environment.NewLine + "   ...");

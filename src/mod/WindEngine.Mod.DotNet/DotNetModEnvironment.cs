@@ -164,6 +164,8 @@ namespace WindEngine.Mod.DotNet
                     "get_ProcessArchitecture" or "get_OSArchitecture" => !m.HasParameters,
                     "IsOSPlatform" => IsPlatformSignature(m) && CapabilityType(m.DeclaringType, RuntimeInformationName, RuntimeInformationName) &&
                         CapabilityType(m.ReturnType, "System.Boolean") && m.Parameters is [var platform] && IsOSPlatformType(platform.ParameterType),
+                    "get_FrameworkDescription" => IsPlatformSignature(m) && !m.HasParameters &&
+                        CapabilityType(m.DeclaringType, RuntimeInformationName, RuntimeInformationName) && CapabilityType(m.ReturnType, "System.String"),
                     _ => false
                 };
             }
@@ -244,6 +246,7 @@ namespace WindEngine.Mod.DotNet
                 case "get_MachineName": result = Environment.MachineName; break;
                 case "get_ProcessArchitecture": result = (int)RuntimeInformation.ProcessArchitecture; break;
                 case "get_OSArchitecture": result = (int)RuntimeInformation.OSArchitecture; break;
+                case "get_FrameworkDescription": result = RuntimeInformation.FrameworkDescription; break;
                 case "IsOSPlatform": result = RuntimeInformation.IsOSPlatform((OSPlatform)args[0]!); break;
                 default: return false;
             }

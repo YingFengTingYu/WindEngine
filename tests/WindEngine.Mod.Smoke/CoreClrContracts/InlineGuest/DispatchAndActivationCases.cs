@@ -3,6 +3,18 @@ using System.Runtime.CompilerServices;
 
 public static class DispatchAndActivationCases
 {
+    public static void CustomAttributeBuilderStoresDescription()
+    {
+        var ctor = typeof(System.Diagnostics.DebuggerTypeProxyAttribute).GetConstructor([typeof(Type)])!;
+        var builder = new System.Reflection.Emit.CustomAttributeBuilder(ctor, [typeof(DispatchAndActivationCases)]);
+        if (builder.GetType() != typeof(System.Reflection.Emit.CustomAttributeBuilder))
+        {
+            throw new InvalidOperationException("The builder lost its metadata identity.");
+        }
+        try { _ = new System.Reflection.Emit.CustomAttributeBuilder(ctor, []); throw new InvalidOperationException("Missing attribute argument accepted."); }
+        catch (ArgumentException) { }
+    }
+
     public static void DerivedTextReaderDispatch()
     {
         var derived = new WrappedTextReader(new StringReader("first\nsecond"));

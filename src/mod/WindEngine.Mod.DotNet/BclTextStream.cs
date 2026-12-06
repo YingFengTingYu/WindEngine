@@ -22,9 +22,8 @@ namespace WindEngine.Mod.DotNet
 
         private static IFrameworkValue OpenTextStream(ManagedVm vm, MethodReference method, object?[] args)
         {
-            var buffer = args[0] as MemoryBuffer ?? (args[0] == null ? throw new ArgumentNullException("stream") :
-                throw new NotSupportedException("A mod text stream requires a VM-owned memory stream."));
-            var stream = new MeteredMemoryStream(vm, buffer.Stream);
+            var stream = OpenMeteredStream(vm, args[0]);
+            var buffer = (IFrameworkValue)args[0]!;
             if (method.DeclaringType.Name == "StreamReader")
             {
                 bool detect = args is [_, bool flag] ? flag : args.Length < 3 || (bool)args[2]!;

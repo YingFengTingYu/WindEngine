@@ -8,8 +8,19 @@ namespace WindEngine.Mod.DotNet
 {
     internal static partial class ManagedBcl
     {
-        private sealed record GuestAssembly(AssemblyDefinition Definition);
-        private sealed record GuestModule(ModuleDefinition Definition);
+        private sealed class GuestAssembly(AssemblyDefinition definition)
+        {
+            internal AssemblyDefinition Definition { get; } = definition;
+            internal TypeReference? EmitType { get; set; }
+            internal GuestModule? EmitModule { get; set; }
+        }
+        private sealed class GuestModule(ModuleDefinition definition)
+        {
+            internal ModuleDefinition Definition { get; } = definition;
+            internal TypeReference? EmitType { get; set; }
+            internal GuestAssembly? EmitAssembly { get; init; }
+        }
+        private const string EmitModuleName = "<In Memory Module>";
         // The definitions are private to one loaded package. Weak keys keep reflection identity
         // stable without extending the lifetime of an unloaded mod session.
         private static readonly ConditionalWeakTable<AssemblyDefinition, GuestAssembly> ReflectionAssemblies = new();
@@ -39,10 +50,12 @@ namespace WindEngine.Mod.DotNet
             ("System.Reflection.Assembly" or "System.Reflection.Module", "GetType") => IsAssemblyTypeLookup(method),
             ("System.Reflection.Module", "GetFields" or "GetField" or "GetMethods" or "GetMethod") => IsModuleGlobalsApi(method),
             ("System.Reflection.Assembly", "GetForwardedTypes") => IsForwardedTypeEnumeration(method),
-            ("System.Reflection.Assembly" or "System.Reflection.Module", "GetCustomAttributesData") => method.HasThis && !method.HasGenericParameters &&
-                method.Parameters.Count == 0 && method.ReturnType.FullName == "System.Collections.Generic.IList`1<System.Reflection.CustomAttributeData>",
+            ("System.Reflection.Assembly" or "System.Reflection.Module", "GetCustomAttributes" or "GetCustomAttributesData" or
+                "get_CustomAttributes" or "IsDefined") => IsModuleAttributeApi(method),
             ("System.Type" or "System.Reflection.MemberInfo", "get_Module" or "get_Assembly") => method.Parameters.Count == 0,
             ("System.Reflection.Assembly", "get_Location") => method.HasThis && method.Parameters.Count == 0 && method.ReturnType.MetadataType == MetadataType.String,
+            ("System.Reflection.Assembly", "get_IsDynamic") => method.HasThis && ValidScalarSignature(method) &&
+                method.Parameters.Count == 0 && method.ReturnType.MetadataType == MetadataType.Boolean,
             ("System.Reflection.Assembly", "GetModule") => method.HasThis && method.Parameters is [{ ParameterType.FullName: "System.String" }] &&
                 method.ReturnType.FullName == "System.Reflection.Module",
             ("System.Reflection.Assembly", "GetLoadedModules" or "GetModules") => method.HasThis &&
@@ -51,6 +64,7 @@ namespace WindEngine.Mod.DotNet
                 method.ReturnType.FullName == "System.Collections.Generic.IEnumerable`1<System.Reflection.Module>",
             ("System.Reflection.Module", "IsResource") => method.HasThis && method.Parameters.Count == 0 && method.ReturnType.FullName == "System.Boolean",
             ("System.Reflection.Assembly", "Load") => method.Parameters is [{ ParameterType.FullName: "System.String" or "System.Reflection.AssemblyName" }],
+            ("System.Reflection.Assembly", "GetEntryAssembly") => IsEntryAssemblyQuery(method),
             ("System.Reflection.Assembly", "GetManifestResourceInfo" or "GetManifestResourceStream") => IsManifestResourceMethod(method),
             ("System.Reflection.Assembly", "GetExecutingAssembly" or "GetCallingAssembly" or "get_FullName" or "get_ManifestModule" or
                 "get_ImageRuntimeVersion" or "get_GlobalAssemblyCache" or "get_ReflectionOnly" or "get_EntryPoint" or
@@ -67,6 +81,67 @@ namespace WindEngine.Mod.DotNet
             method.Name == ".ctor" && method.HasThis && method.Parameters.Count == 0 && ValidScalarSignature(method) &&
             method.DeclaringType.FullName is "System.Reflection.Assembly" or "System.Reflection.Module" &&
             ReflectionType(method.DeclaringType, method.DeclaringType.FullName) && CapabilityType(method.ReturnType, "System.Void");
+
+        private static bool IsEntryAssemblyQuery(MethodReference method) => !method.HasThis && ValidScalarSignature(method) &&
+            method.FullName == "System.Reflection.Assembly System.Reflection.Assembly::GetEntryAssembly()";
+
+        private static bool IsModuleAttributeApi(MethodReference site)
+        {
+            if (!site.HasThis || site.ExplicitThis || site.CallingConvention != MethodCallingConvention.Default ||
+                site is MethodSpecification || site.HasGenericParameters || !ReflectionType(site.DeclaringType, site.DeclaringType.FullName))
+                return false;
+
+            bool filter = site.Parameters is [var type, var inherit] && CapabilityType(type.ParameterType, "System.Type") &&
+                CapabilityType(inherit.ParameterType, "System.Boolean");
+            return site.Name switch
+            {
+                "GetCustomAttributes" => ModuleSignatureType(site.ReturnType, "System.Object[]") &&
+                    (filter || site.Parameters is [var flag] && CapabilityType(flag.ParameterType, "System.Boolean")),
+                "IsDefined" => filter && CapabilityType(site.ReturnType, "System.Boolean"),
+                "GetCustomAttributesData" or "get_CustomAttributes" => site.Parameters.Count == 0 &&
+                    site.ReturnType is GenericInstanceType { GenericArguments: [var attribute] } result &&
+                    CapabilityType(result.ElementType, site.Name == "get_CustomAttributes" ?
+                        "System.Collections.Generic.IEnumerable`1" : "System.Collections.Generic.IList`1", "System.Collections") &&
+                    ReflectionType(attribute, "System.Reflection.CustomAttributeData"),
+                _ => false
+            };
+        }
+
+        internal static bool IsEmitAssemblyReflection(MethodReference site) => site.HasThis && !site.ExplicitThis &&
+            site.CallingConvention == MethodCallingConvention.Default && site is not MethodSpecification && !site.HasGenericParameters &&
+            site.DeclaringType.FullName == "System.Reflection.Emit.AssemblyBuilder" &&
+            FrameworkTypeDefinition(site.DeclaringType) is { Module.Assembly.Name.Name: "System.Private.CoreLib" } &&
+            PackageAssemblies.IsFramework(PackageAssemblies.Scope(site.ReturnType.GetElementType())) &&
+            site.Parameters.All(parameter => PackageAssemblies.IsFramework(PackageAssemblies.Scope(parameter.ParameterType.GetElementType()))) &&
+            site.FullName is
+            "System.Boolean System.Reflection.Emit.AssemblyBuilder::get_IsDynamic()" or
+            "System.String System.Reflection.Emit.AssemblyBuilder::get_Location()" or
+            "System.String System.Reflection.Emit.AssemblyBuilder::get_CodeBase()" or
+            "System.Reflection.MethodInfo System.Reflection.Emit.AssemblyBuilder::get_EntryPoint()" or
+            "System.Type[] System.Reflection.Emit.AssemblyBuilder::GetExportedTypes()" or
+            "System.IO.FileStream System.Reflection.Emit.AssemblyBuilder::GetFile(System.String)" or
+            "System.IO.FileStream[] System.Reflection.Emit.AssemblyBuilder::GetFiles(System.Boolean)" or
+            "System.String[] System.Reflection.Emit.AssemblyBuilder::GetManifestResourceNames()" or
+            "System.Reflection.ManifestResourceInfo System.Reflection.Emit.AssemblyBuilder::GetManifestResourceInfo(System.String)" or
+            "System.IO.Stream System.Reflection.Emit.AssemblyBuilder::GetManifestResourceStream(System.String)" or
+            "System.IO.Stream System.Reflection.Emit.AssemblyBuilder::GetManifestResourceStream(System.Type,System.String)";
+
+        private static bool TryEmitAssemblyReflection(ManagedVm vm, MethodReference site, object? target, object?[] args, out object? result)
+        {
+            result = null;
+            if (!IsEmitAssemblyReflection(site) || args.Length != site.Parameters.Count ||
+                target is not GuestAssembly { EmitType: not null }) return false;
+            switch (site.Name)
+            {
+                case "get_IsDynamic": result = true; return true;
+                case "get_Location": result = string.Empty; return true;
+                case "get_EntryPoint": return true;
+                default: throw DynamicAssemblyMemberUnsupported();
+            }
+        }
+
+        private static NotSupportedException DynamicAssemblyMemberUnsupported() =>
+            new("The invoked member is not supported in a dynamic assembly.");
 
         private static bool TryModuleApi(ManagedVm vm, MethodReference method, object? receiver, object?[] args, out object? result)
         {
@@ -117,7 +192,10 @@ namespace WindEngine.Mod.DotNet
                         vm.IsGuestAssignable(custom.Type, method.DeclaringType)) throw new NotImplementedException();
                     return false;
                 }
-                result = lookup ? LookupReflectedType(vm, module, method, args) : EnumerateTypes(vm, method, module);
+                if (receiver is GuestAssembly { EmitType: not null } && name is "get_ExportedTypes" or "GetExportedTypes")
+                    throw DynamicAssemblyMemberUnsupported();
+                bool emitBuilder = receiver is GuestModule { EmitType: not null };
+                result = lookup ? LookupReflectedType(vm, module, method, args, emitBuilder) : EnumerateTypes(vm, method, module, emitBuilder);
                 return true;
             }
             if (TryForwardedTypes(vm, method, receiver, args, out result) ||
@@ -147,10 +225,12 @@ namespace WindEngine.Mod.DotNet
                 {
                     case ("get_FullName" or "ToString", []): result = CoreIdentity.FullName; return true;
                     case ("GetName", [] or [bool]): result = new AssemblyName(CoreIdentity.FullName); return true;
+                    case ("get_IsDynamic", []):
                     case ("get_IsCollectible", []): result = false; return true;
                     case ("get_ManifestModule", []) when FrameworkTypeDefinition(method.Module.TypeSystem.Object) is { } coreType:
                         result = ReflectModule(coreType.Module); return true;
-                    case ("get_Modules", []) when IsModuleApi(method) && FrameworkTypeDefinition(method.Module.TypeSystem.Object) is { } coreType:
+                    case ("GetModules" or "GetLoadedModules" or "get_Modules", [] or [bool])
+                        when IsModuleApi(method) && FrameworkTypeDefinition(method.Module.TypeSystem.Object) is { } coreType:
                         result = EnumerateAssemblyModules(vm, method, coreType.Module.Assembly, includeResources: false); return true;
                 }
             }
@@ -173,6 +253,11 @@ namespace WindEngine.Mod.DotNet
             }
             if (name is "get_MetadataToken" or "get_Module" or "get_Assembly" && args.Length == 0)
             {
+                if (name != "get_MetadataToken" && receiver is BclType typeBuilder && EmitBuilderModule(typeBuilder) is { } builderModule)
+                {
+                    result = name == "get_Module" ? builderModule : builderModule.EmitAssembly;
+                    return true;
+                }
                 var member = MemberDeclaration(vm, receiver);
                 if (member is { } definition)
                 {
@@ -220,6 +305,10 @@ namespace WindEngine.Mod.DotNet
             {
                 switch (name, args)
                 {
+                    case ("LoadFile", [var path]) when vm.Files != null && IsAssemblyFileLoad(method):
+                        result = LoadAssemblyFile(vm, method, (string?)path); return true;
+                    case ("GetEntryAssembly", []) when IsEntryAssemblyQuery(method):
+                        result = vm.EntryAssembly is { } entry ? ReflectAssembly(entry) : null; return true;
                     case ("GetExecutingAssembly" or "GetCallingAssembly", []):
                         result = ReflectAssembly(IlMachine.CurrentAssembly(vm, name == "GetCallingAssembly")); return true;
                     case ("Load", [var id]) when id is string or AssemblyName:
@@ -235,15 +324,17 @@ namespace WindEngine.Mod.DotNet
             if (receiver is GuestAssembly assembly)
             {
                 var definition = assembly.Definition;
+                bool emit = PackageAssemblies.IsEmitModule(definition.MainModule);
                 switch (name, args)
                 {
                     case ("get_FullName" or "ToString", []): result = definition.Name.FullName; return true;
                     case ("GetName", [] or [bool]): result = new AssemblyName(definition.Name.FullName); return true;
                     case ("get_ManifestModule", []): result = ReflectModule(definition.MainModule); return true;
+                    case ("get_IsDynamic", []): result = emit; return true;
                     case ("get_IsCollectible", []):
-                        result = PackageAssemblies.CustomScope(definition.MainModule) is { } scope &&
-                            StreamContexts.TryGetValue(scope, out var context) && context.Collectible;
-                        return true;
+                        result = ModuleIsCollectible(definition.MainModule); return true;
+                    case ("GetModules" or "GetLoadedModules" or "get_Modules", [] or [bool]):
+                        result = EnumerateAssemblyModules(vm, method, definition, args is [true] || name == "get_Modules"); return true;
                 }
                 if (IsFrameworkModule(definition.MainModule))
                 {
@@ -252,8 +343,11 @@ namespace WindEngine.Mod.DotNet
 
                 switch (name, args)
                 {
+                    case ("get_Location", []) when emit: result = string.Empty; return true;
                     case ("get_Location", []):
-                        result = vm.Assemblies.IsStreamModule(definition.MainModule) ? string.Empty : vm.Assemblies.PackagePath(definition.MainModule); return true;
+                        result = vm.AssemblyFilePaths.TryGetValue(definition, out var location) ? location :
+                            vm.Assemblies.IsStreamModule(definition.MainModule) ? string.Empty : vm.Assemblies.PackagePath(definition.MainModule);
+                        return true;
                     case ("GetModule", [var requested]):
                         var moduleName = (string?)requested;
                         ArgumentException.ThrowIfNullOrEmpty(moduleName);
@@ -280,14 +374,14 @@ namespace WindEngine.Mod.DotNet
                             }
                         }
                         return true;
-                    case ("GetModules" or "GetLoadedModules" or "get_Modules", [] or [bool]):
-                        result = EnumerateAssemblyModules(vm, method, definition, args is [true] || name == "get_Modules"); return true;
                     case ("get_ImageRuntimeVersion", []): result = definition.MainModule.RuntimeVersion; return true;
                     case ("get_ReflectionOnly" or "get_GlobalAssemblyCache", []): result = false; return true;
                     case ("get_EntryPoint", []):
                         var entry = definition.EntryPoint;
                         result = entry == null ? null : new BclMethod(entry, entry.DeclaringType, entry.DeclaringType); return true;
-                    case ("GetManifestResourceNames", []): result = definition.MainModule.Resources.Select(r => r.Name).ToArray(); return true;
+                    case ("GetManifestResourceNames", []):
+                        if (assembly.EmitType != null) throw DynamicAssemblyMemberUnsupported();
+                        result = definition.MainModule.Resources.Select(r => r.Name).ToArray(); return true;
                     case ("GetReferencedAssemblies", []):
                         var references = definition.MainModule.AssemblyReferences;
                         var names = vm.NewArray(((ArrayType)method.ReturnType).ElementType, GenericContext.Empty, references.Count);
@@ -310,11 +404,16 @@ namespace WindEngine.Mod.DotNet
                 return TryFrameworkModule(image, vm, name, args, out result);
             }
 
+            bool emitModule = PackageAssemblies.IsEmitModule(image);
             switch (name, args)
             {
                 case ("get_MetadataToken", []): result = image.MetadataToken.ToInt32(); return true;
-                case ("get_Assembly", []): result = ReflectAssembly(image.Assembly); return true;
+                case ("get_Assembly", []): result = (receiver as GuestModule)?.EmitAssembly ?? ReflectAssembly(image.Assembly); return true;
                 case ("ToString" or "get_ScopeName", []): result = image.Name; return true;
+                case ("get_Name", []) when emitModule: result = EmitModuleName; return true;
+                case ("get_FullyQualifiedName", []) when emitModule:
+                    result = receiver is GuestModule { EmitType: not null } ? image.Name : EmitModuleName;
+                    return true;
                 case ("get_Name" or "get_FullyQualifiedName", []):
                     var path = vm.Assemblies.IsStreamModule(image) ? "<Unknown>" : vm.Assemblies.PackagePath(image);
                     result = name == "get_Name" ? Path.GetFileName(path) : path;
@@ -322,6 +421,8 @@ namespace WindEngine.Mod.DotNet
                 case ("IsResource", []): result = false; return true;
                 case ("get_ModuleVersionId", []): result = image.Mvid; return true;
                 case ("get_ModuleHandle", []): result = new GuestModuleHandle(image); return true;
+                case ("ResolveSignature" or "ResolveString", [int]) when emitModule:
+                    throw new NotSupportedException("Raw metadata heaps are unavailable for emitted modules.");
                 case ("ResolveSignature", [int token]):
                     result = vm.Assemblies.ReadMetadata(image, reader => SignatureBlob(reader, token)); return true;
                 case ("ResolveString", [int token]):
@@ -334,7 +435,8 @@ namespace WindEngine.Mod.DotNet
                 case ("ResolveMember" or "ResolveType" or "ResolveField" or "ResolveMethod", [int token, ..]) when args.Length is 1 or 3:
                     var bindings = args.Length == 1 ? GenericContext.Empty : new GenericContext(
                         TokenArguments(args[1]), TokenArguments(args[2]));
-                    result = ResolveToken(vm, image.LookupToken(token), name, bindings) ??
+                    if (emitModule) CheckToken(vm, image, token, "metadataToken");
+                    result = ResolveToken(vm, LookupModuleToken(image, token), name, bindings) ??
                         throw new ArgumentException($"Cannot resolve token 0x{token:X8} with {name} in '{image.Name}'.");
                     return true;
                 default: return false;
@@ -347,6 +449,7 @@ namespace WindEngine.Mod.DotNet
             var mixed = vm.Assemblies.MixedAssemblyModules(assembly);
             // Preserve CoreCLR's GetModules failure for assemblies with only resource File rows.
             if (mixed == null && load && !vm.Profile.MonoCompatibility &&
+                !IsFrameworkModule(assembly.MainModule) && !PackageAssemblies.IsEmitModule(assembly.MainModule) &&
                 vm.Assemblies.ReadMetadata(assembly.MainModule, reader =>
                     reader.AssemblyFiles.Any(file => !reader.GetAssemblyFile(file).ContainsMetadata)))
             {
@@ -485,11 +588,18 @@ namespace WindEngine.Mod.DotNet
         {
             if (member is TypeReference type && name is "ResolveType" or "ResolveMember")
             {
+                if (type is TypeDefinition emitted && PackageAssemblies.IsEmitModule(emitted.Module))
+                {
+                    EnsureEmitTypeLoadable(vm, emitted);
+                    return InternType(vm, new BclType(vm.ResolveType(type, generics)));
+                }
                 return new BclType(vm.ResolveType(type, generics));
             }
 
             if (member is MethodReference site && name is "ResolveMethod" or "ResolveMember")
             {
+                if (site is MethodDefinition emitted && PackageAssemblies.IsEmitModule(emitted.Module))
+                    EnsureEmitTypeLoadable(vm, emitted.DeclaringType);
                 if (frameworkMetadata && site.DeclaringType is ArrayType array)
                 {
                     return ResolveArrayMember(vm, site, array, generics);
@@ -504,6 +614,8 @@ namespace WindEngine.Mod.DotNet
             if (member is FieldReference field && name is "ResolveField" or "ResolveMember" &&
                 vm.MetadataField(field, generics, frameworkMetadata) is { } match)
             {
+                if (field is FieldDefinition emitted && PackageAssemblies.IsEmitModule(emitted.Module))
+                    EnsureEmitTypeLoadable(vm, emitted.DeclaringType);
                 return new BclField(match.Field, match.Owner, match.Owner);
             }
 
@@ -571,7 +683,8 @@ namespace WindEngine.Mod.DotNet
 
         private static void CheckToken(ManagedVm vm, ModuleDefinition module, int token, string parameter)
         {
-            bool valid = IsFrameworkModule(module) ? Catalog.Value.IsOriginalToken(module, token) :
+            bool valid = PackageAssemblies.IsEmitModule(module) ? LookupModuleToken(module, token) != null :
+                IsFrameworkModule(module) ? Catalog.Value.IsOriginalToken(module, token) :
                 vm.Assemblies.ReadMetadata(module, reader => IsTokenInModule(reader, token));
             if (!valid)
             {
@@ -580,7 +693,8 @@ namespace WindEngine.Mod.DotNet
         }
 
         private static IMetadataTokenProvider? LookupModuleToken(ModuleDefinition module, int token) =>
-            IsFrameworkModule(module) ? Catalog.Value.LookupOriginalToken(module, token) : module.LookupToken(token);
+            PackageAssemblies.IsEmitModule(module) ? PackageAssemblies.LookupEmitToken(module, token) :
+                IsFrameworkModule(module) ? Catalog.Value.LookupOriginalToken(module, token) : module.LookupToken(token);
 
         private static bool IsTokenInModule(Metadata.MetadataReader reader, int token)
         {

@@ -5,6 +5,9 @@ namespace WindEngine.Mod.DotNet
 {
     internal static partial class ManagedBcl
     {
+        private const string ParameterInfoName = "System.Reflection.ParameterInfo";
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BclMethod, BclParameter> ReturnParameters = new();
+
         private sealed record BclParameter(BclMethod Method, int Position, BclProperty? Property = null)
         {
             internal ParameterDefinition? Parameter => Position < 0 ? null : Method.Metadata.Parameters[Position];
@@ -35,9 +38,10 @@ namespace WindEngine.Mod.DotNet
             if (target is BclMethod method && site.DeclaringType.FullName is
                 "System.Reflection.MethodBase" or "System.Reflection.MethodInfo" or "System.Reflection.ConstructorInfo")
             {
-                if (site.Name == "get_ReturnParameter")
+                if (site.Name == "get_ReturnParameter" || site.HasThis && ValidScalarSignature(site) &&
+                    site.FullName == "System.Reflection.ICustomAttributeProvider System.Reflection.MethodInfo::get_ReturnTypeCustomAttributes()")
                 {
-                    result = new BclParameter(method, -1);
+                    result = ReturnParameters.GetValue(method, static owner => new BclParameter(owner, -1));
                     return true;
                 }
                 if (site.Name == "GetParameters")
@@ -52,10 +56,15 @@ namespace WindEngine.Mod.DotNet
                     return true;
                 }
             }
-            if (target is not BclParameter parameter || site.DeclaringType.FullName != "System.Reflection.ParameterInfo")
+            if (site.DeclaringType.FullName != ParameterInfoName)
             {
                 return false;
             }
+            if (target is GuestObject subclass)
+            {
+                return TryGuestParameterInfo(vm, site, subclass, args, out result);
+            }
+            if (target is not BclParameter parameter) return false;
 
             var declaration = parameter.Method;
             var p = parameter.Parameter;
@@ -82,6 +91,82 @@ namespace WindEngine.Mod.DotNet
                 default: return false;
             }
         }
+
+        private static bool TryGuestParameterInfo(ManagedVm vm, MethodReference site, GuestObject target,
+            object?[] args, out object? result)
+        {
+            result = null;
+            if (!site.HasThis || !ValidScalarSignature(site) || args.Length != 0 ||
+                FrameworkTypeDefinition(site.DeclaringType) is not { } definition ||
+                !vm.IsStrictSubclass(target.Type, site.DeclaringType) ||
+                !definition.Methods.Any(method => method.Name == site.Name && (method.IsPublic || method.IsFamily) &&
+                    vm.MatchesSignature(site, GenericContext.Empty, method, GenericContext.Empty)))
+            {
+                return false;
+            }
+
+            string? fieldName = site.Name switch
+            {
+                "get_Attributes" => "AttrsImpl",
+                "get_Member" => "MemberImpl",
+                "get_Name" => "NameImpl",
+                "get_ParameterType" => "ClassImpl",
+                "get_Position" => "PositionImpl",
+                _ => null
+            };
+            if (fieldName != null)
+            {
+                result = ReadGuestParameterField(target, definition.Fields.Single(field => field.Name == fieldName));
+                return true;
+            }
+
+            var flag = site.Name switch
+            {
+                "get_IsIn" => System.Reflection.ParameterAttributes.In,
+                "get_IsLcid" => System.Reflection.ParameterAttributes.Lcid,
+                "get_IsOptional" => System.Reflection.ParameterAttributes.Optional,
+                "get_IsOut" => System.Reflection.ParameterAttributes.Out,
+                "get_IsRetval" => System.Reflection.ParameterAttributes.Retval,
+                _ => System.Reflection.ParameterAttributes.None
+            };
+            if (flag != System.Reflection.ParameterAttributes.None)
+            {
+                var getter = MemberSite(definition.Methods.Single(method => method.Name == "get_Attributes"), site.DeclaringType);
+                var attributes = (int)vm.Call(getter, GenericContext.Empty, target, [], virtualCall: true)!;
+                result = (attributes & (int)flag) != 0;
+                return true;
+            }
+
+            switch (site.Name)
+            {
+                case ".ctor": return true;
+                case "get_MetadataToken": result = new MetadataToken(TokenType.Param, 0).ToInt32(); return true;
+                case "GetOptionalCustomModifiers" or "GetRequiredCustomModifiers":
+                    result = TypeArray(vm, site, []);
+                    return true;
+                case "GetModifiedParameterType": throw new NotSupportedException();
+                case "get_DefaultValue" or "get_RawDefaultValue" or "get_HasDefaultValue": throw new NotImplementedException();
+                default: return false;
+            }
+        }
+
+        internal static bool TryGuestParameterField(ManagedVm vm, FieldReference field, object? target, bool write, ref object? value)
+        {
+            if (field.DeclaringType.FullName != ParameterInfoName || target is not GuestObject parameter ||
+                FrameworkTypeDefinition(field.DeclaringType) is not { } type || !vm.IsStrictSubclass(parameter.Type, field.DeclaringType) ||
+                type.Fields.FirstOrDefault(candidate => candidate.IsFamily && !candidate.IsStatic &&
+                    candidate.Name == field.Name && Matches(candidate.FieldType, field.FieldType)) is not { } storage)
+            {
+                return false;
+            }
+
+            if (write) parameter.Fields[storage] = vm.ConvertValue(value, storage.FieldType, GenericContext.Empty);
+            else value = ReadGuestParameterField(parameter, storage);
+            return true;
+        }
+
+        private static object? ReadGuestParameterField(GuestObject target, FieldDefinition field) =>
+            target.Fields.TryGetValue(field, out var value) ? value : field.Name is "AttrsImpl" or "PositionImpl" ? 0 : null;
 
         private static bool CustomModifiers(ManagedVm vm, MethodReference site, object? target, out object? result)
         {

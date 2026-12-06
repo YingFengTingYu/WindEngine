@@ -30,6 +30,13 @@ namespace WindEngine.Mod.DotNet
                     var initializer = definition?.Methods.FirstOrDefault(m => m.IsStatic && m.IsConstructor);
                     result = initializer == null ? null : new BclMethod(initializer, type, type);
                     return true;
+                case ("get_IsCOMObject", 0) when site.FullName == "System.Boolean System.Type::get_IsCOMObject()" &&
+                    site.HasThis && ValidScalarSignature(site):
+                    result = OperatingSystem.IsWindows() && !type.IsValueType && type is not GenericParameter &&
+                        (type is not TypeSpecification || type is GenericInstanceType) &&
+                        vm.Ancestors(type, frameworkMetadata: true).Any(entry => !entry.Definition.IsInterface &&
+                            (entry.Definition.IsImport || CapabilityType(entry.Type, "System.__ComObject")));
+                    return true;
                 case ("get_MemberType", 0) when ValidScalarSignature(site) &&
                     CapabilityType(site.ReturnType, "System.Reflection.MemberTypes"):
                     result = (int)(definition?.IsNested == true && type is not GenericParameter ? MemberTypes.NestedType : MemberTypes.TypeInfo);
@@ -54,6 +61,20 @@ namespace WindEngine.Mod.DotNet
                 case ("get_HasElementType", 0): result = element; return true;
                 case ("get_IsNested", 0): result = definition?.IsNested == true; return true;
                 case ("get_IsNestedPublic", 0): result = definition?.IsNestedPublic == true; return true;
+                case ("get_IsVisible", 0) when site.HasThis && ValidScalarSignature(site) &&
+                    site.FullName == "System.Boolean System.Type::get_IsVisible()":
+                    result = TypeIsVisible(vm, type); return true;
+                case ("get_IsSealed" or "get_IsPublic" or "get_IsNotPublic", 0) when site.HasThis && ValidScalarSignature(site) &&
+                    site.DeclaringType.FullName == "System.Type" && site.ReturnType.MetadataType == MetadataType.Boolean &&
+                    (definition != null || type is ArrayType or ByReferenceType or PointerType or FunctionPointerType or GenericParameter):
+                    // CLR arrays are public and sealed. Other synthesized type shapes have only the public flag.
+                    result = site.Name switch
+                    {
+                        "get_IsSealed" => definition?.IsSealed == true || type is ArrayType,
+                        "get_IsPublic" => definition?.IsPublic ?? true,
+                        _ => definition?.IsNotPublic == true
+                    };
+                    return true;
                 case ("get_IsNestedPrivate" or "get_IsNestedFamily" or "get_IsNestedAssembly" or "get_IsNestedFamORAssem" or "get_IsNestedFamANDAssem", 0)
                     when definition != null || type.DeclaringType == null:
                     result = site.Name switch
@@ -142,6 +163,34 @@ namespace WindEngine.Mod.DotNet
                     return true;
                 default: return false;
             }
+        }
+
+        private static bool TypeIsVisible(ManagedVm vm, TypeReference type, int depth = 0)
+        {
+            const int maximumTypeNesting = 96;
+            if (depth == maximumTypeNesting)
+            {
+                throw new VmLimitException("Reflected visibility type nesting exceeds the mod limit.");
+            }
+
+            if (type is GenericParameter or FunctionPointerType)
+            {
+                return true;
+            }
+            if (type is GenericInstanceType generic)
+            {
+                return TypeIsVisible(vm, generic.ElementType, depth + 1) &&
+                    generic.GenericArguments.All(argument => TypeIsVisible(vm, argument, depth + 1));
+            }
+            if (type is TypeSpecification element)
+            {
+                return TypeIsVisible(vm, element.ElementType, depth + 1);
+            }
+
+            vm.Tick();
+            var definition = vm.FindGuestType(type) ?? FrameworkTypeDefinition(type) ??
+                throw new VmFaultException($"Visibility metadata is unavailable for '{type.FullName}'.");
+            return Visible(definition);
         }
 
         private static string? NestedLookupName(TypeDefinition definition, string name)

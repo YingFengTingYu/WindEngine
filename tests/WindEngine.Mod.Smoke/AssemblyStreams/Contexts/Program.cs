@@ -14,7 +14,27 @@ public static class Program
         else if (args[0] == nameof(CompletedTaskCollection)) CompletedTaskCollection();
         else if (args[0] == nameof(FromResultCollection)) FromResultCollection();
         else if (args[0] == nameof(TypedFromResultCollection)) TypedFromResultCollection();
+        else if (args[0] == nameof(FileAssemblyPaths)) FileAssemblyPaths();
         else throw new ArgumentException(args[0]);
+    }
+
+    public static void FileAssemblyPaths()
+    {
+        string firstPath = Path.GetFullPath("StreamFixture.dll");
+        string secondPath = Path.GetFullPath("SecondFixture.dll");
+        var first = Assembly.LoadFile(firstPath);
+        var second = Assembly.LoadFile(secondPath);
+        Check(ReferenceEquals(first, Assembly.LoadFile(firstPath)) && !ReferenceEquals(first, second), "file load path identity");
+        Check(first.FullName == second.FullName && first.Location == firstPath && second.Location == secondPath, "file locations");
+        Check(AssemblyLoadContext.GetLoadContext(first) is { IsCollectible: false } &&
+            AssemblyLoadContext.GetLoadContext(second) != AssemblyLoadContext.GetLoadContext(first), "file load contexts");
+        Check(Calls(first.GetType("StreamFixture.Entry", true)!) == 0, "file load type metadata");
+
+        string missing = Path.GetFullPath("MissingFixture.dll");
+        try { Assembly.LoadFile(missing); throw new Exception("Accepted a missing assembly file."); }
+        catch (FileNotFoundException error) { Check(error.FileName == missing, "missing file identity"); }
+        try { Assembly.LoadFile("StreamFixture.dll"); throw new Exception("Accepted a relative assembly file."); }
+        catch (ArgumentException error) { Check(error.ParamName == "path", "relative file parameter"); }
     }
 
     public static void Isolation()
@@ -50,6 +70,12 @@ public static class Program
         var oneType = one.GetType("StreamFixture.Entry", true)!;
         var twoType = two.GetType("StreamFixture.Entry", true)!;
         Check(oneType != twoType && oneType.AssemblyQualifiedName == twoType.AssemblyQualifiedName, "type identity");
+        Check(!oneType.IsCollectible && twoType.IsCollectible && twoType.MakeArrayType().IsCollectible, "type collectibility");
+        Check(!oneType.GetField("Calls")!.IsCollectible && twoType.GetField("Calls")!.IsCollectible, "field collectibility");
+        var list = typeof(List<>).MakeGenericType(twoType);
+        var empty = typeof(Enumerable).GetMethod(nameof(Enumerable.Empty))!;
+        Check(list.IsCollectible && list.GetMethod("Add")!.IsCollectible && !empty.IsCollectible &&
+            empty.MakeGenericMethod(twoType).IsCollectible, "generic member collectibility");
         Check(Answer(oneType) == 42 && Answer(oneType) == 42 && Answer(twoType) == 42 && Answer(other.GetType("StreamFixture.Entry", true)!) == 99,
             "isolated execution");
         Check(Calls(oneType) == 2 && Calls(twoType) == 1, "isolated static fields");

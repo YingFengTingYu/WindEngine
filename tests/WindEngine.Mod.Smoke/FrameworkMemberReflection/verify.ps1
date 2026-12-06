@@ -35,7 +35,7 @@ function Invoke-Probe([string[]]$Arguments) {
     finally { $process.Dispose() }
 }
 
-foreach ($case in 'Properties', 'Fields', 'Events', 'ClosedAndInherited', 'MemberKinds') {
+foreach ($case in 'Properties', 'Fields', 'Events', 'ClosedAndInherited', 'MemberKinds', 'ReflectedOpCode') {
     $clr = Invoke-Probe @($fixture, $case)
     $wind = Invoke-Probe @($runner, $fixture, 'Cases', $case, 'default')
     if ($clr.Exit -ne 0 -or $wind.Exit -ne 0 -or $clr.Output -cne $wind.Output) {
@@ -53,7 +53,7 @@ foreach ($case in 'Properties', 'Fields', 'Events', 'ClosedAndInherited', 'Membe
 $denied = [ordered]@{
     UnboundProperty = 'Unsupported mod call ''System.Int32 System.Environment::get_ProcessorCount()'''
     UnboundInstanceField = 'Unsupported framework field ''System.Int32 System.String::_stringLength'''
-    UnboundStaticField = 'Unsupported framework field ''System.Reflection.Emit.OpCode System.Reflection.Emit.OpCodes::Nop'''
+    UnboundStaticField = 'Unsupported framework field ''System.Reflection.Emit.OpCode System.Reflection.Emit.OpCodes::Prefix7'''
     UnboundEvent = 'System.AppDomain::add_ProcessExit'
 }
 foreach ($case in $denied.Keys) {

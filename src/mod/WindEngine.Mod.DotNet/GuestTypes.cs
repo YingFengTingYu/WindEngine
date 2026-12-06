@@ -300,6 +300,7 @@ namespace WindEngine.Mod.DotNet
                 var clone = AllocateObject(source.Type, source.IsStruct);
                 clone.ExceptionState = source.ExceptionState;
                 CopyFields(source, clone);
+                ManagedBcl.CopyEncodingState(source, clone);
                 return clone;
             }
             if (instance is Array array)
@@ -382,6 +383,7 @@ namespace WindEngine.Mod.DotNet
                 MetadataType.ValueType when type.FullName == HandleType => new GuestHandle(null),
                 MetadataType.ValueType when ManagedBcl.IsInterfaceMapping(type) => new ManagedBcl.GuestInterfaceMapping(type),
                 MetadataType.ValueType when ManagedBcl.IsParameterModifier(type) => default(ParameterModifier),
+                MetadataType.ValueType when ManagedBcl.IsDictionaryEntry(type) => default(System.Collections.DictionaryEntry),
                 MetadataType.ValueType when ManagedBcl.IsArgumentHandle(type) => default(GuestArgumentHandle),
                 MetadataType.ValueType when ManagedBcl.IsArgumentIterator(type) => default(GuestArgumentIterator),
                 MetadataType.ValueType when ManagedBcl.IsCancellationToken(type) => CancellationToken.None,

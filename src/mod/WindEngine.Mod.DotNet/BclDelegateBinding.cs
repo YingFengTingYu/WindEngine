@@ -129,6 +129,8 @@ namespace WindEngine.Mod.DotNet
                 "System.Comparison`1" => (system.Int32, [arguments[0], arguments[0]]),
                 "System.EventHandler" => (system.Void, [system.Object, new TypeReference("System", "EventArgs", type.Module, system.CoreLibrary)]),
                 "System.AssemblyLoadEventHandler" => (system.Void, [system.Object, new TypeReference("System", "AssemblyLoadEventArgs", type.Module, system.CoreLibrary)]),
+                "System.ResolveEventHandler" => (new TypeReference("System.Reflection", "Assembly", type.Module, system.CoreLibrary),
+                    [system.Object, new TypeReference("System", "ResolveEventArgs", type.Module, system.CoreLibrary)]),
                 "System.EventHandler`1" => (system.Void, [system.Object, arguments[0]]),
                 "System.EventHandler`2" => (system.Void, arguments),
                 "System.Threading.ThreadStart" when ThreadDelegateType(type) => (system.Void, []),

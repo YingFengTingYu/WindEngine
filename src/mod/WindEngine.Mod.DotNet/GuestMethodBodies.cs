@@ -70,6 +70,8 @@ namespace WindEngine.Mod.DotNet
                     case "get_MaxStackSize": result = body.MaxStackSize; return true;
                     case "get_LocalSignatureMetadataToken": result = body.LocalVarToken.ToInt32(); return true;
                     case "GetILAsByteArray":
+                        if (PackageAssemblies.IsEmitModule(definition.Module))
+                            throw new NotSupportedException("IL bytes are unavailable for emitted methods.");
                         result = descriptor.Il ??= vm.TrackScalarArray((ArrayType)site.ReturnType, vm.Assemblies.MethodBytes(definition));
                         return true;
                     case "get_LocalVariables":
@@ -98,7 +100,14 @@ namespace WindEngine.Mod.DotNet
             if (target is GuestClause clause && site.DeclaringType.FullName == "System.Reflection.ExceptionHandlingClause")
             {
                 var h = clause.Handler;
-                var size = clause.Method.Metadata.Body.CodeSize;
+                var method = clause.Method.Metadata;
+                var body = method.Body;
+                int size = body.CodeSize;
+                if (PackageAssemblies.IsEmitModule(method.Module) && body.Instructions.Count != 0)
+                {
+                    var last = body.Instructions[^1];
+                    size = last.Offset + last.GetSize();
+                }
                 switch (site.Name)
                 {
                     case "get_Flags": result = (int)h.HandlerType; return true;

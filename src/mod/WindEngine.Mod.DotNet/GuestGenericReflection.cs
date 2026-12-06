@@ -32,10 +32,11 @@ namespace WindEngine.Mod.DotNet
                 type.FullName.Contains('`') && FrameworkTypeDefinition(type)?.HasGenericParameters == true
         };
 
-        private static bool ReflectGenericType(ManagedVm vm, MethodReference site, TypeReference type, TypeDefinition? metadata,
+        private static bool ReflectGenericType(ManagedVm vm, MethodReference site, BclType descriptor, TypeDefinition? metadata,
             object?[] args, out object? result)
         {
             result = null;
+            var type = descriptor.Metadata;
             var instance = type as GenericInstanceType;
             var open = instance?.ElementType ?? type;
             var isDefinition = type is not (TypeSpecification or GenericParameter) && (metadata ?? type).HasGenericParameters;
@@ -64,21 +65,23 @@ namespace WindEngine.Mod.DotNet
                     result = (int)(type as GenericParameter ?? throw new InvalidOperationException()).Attributes;
                     return true;
                 case "GetGenericParameterConstraints":
+                    if (descriptor.EmitType?.Name == "GenericTypeParameterBuilder") throw new InvalidOperationException();
                     var parameter = type as GenericParameter ?? throw new InvalidOperationException();
-                    result = TypeArray(vm, site, parameter.Constraints.Select(c => c.ConstraintType));
+                    result = TypeArray(vm, site, parameter.Constraints.Select(c => vm.ResolveType(c.ConstraintType, GenericContext.Empty)));
                     return true;
                 case "GetGenericArguments":
                 case "get_GenericTypeArguments":
                     IEnumerable<TypeReference> arguments = instance != null ? instance.GenericArguments
                         : isDefinition && site.Name == "GetGenericArguments" ? (metadata ?? type).GenericParameters : [];
-                    result = TypeArray(vm, site, arguments);
+                    result = TypeArray(vm, site, arguments, emitParameters: descriptor.EmitType != null);
                     return true;
                 case "GetGenericTypeDefinition":
                     if (!isDefinition && instance == null)
                     {
                         throw new InvalidOperationException("Expected a generic type.");
                     }
-                    result = new BclType(metadata ?? ReflectedTokenType(vm, open));
+                    result = descriptor.EmitGenericDefinition ?? (isDefinition && descriptor.EmitType != null
+                        ? descriptor : new BclType(metadata ?? ReflectedTokenType(vm, open)));
                     return true;
                 case "MakeGenericType" when args.Length == 1:
                     if (!isDefinition)
@@ -90,18 +93,19 @@ namespace WindEngine.Mod.DotNet
                         throw new VmFaultException($"Generic type definition metadata is unavailable for '{type.FullName}'.");
                     }
                     var types = ReadTypeArguments(vm, args[0], metadata.GenericParameters.Count);
-                    if (SameParameters(types, metadata.GenericParameters))
+                    bool projected = descriptor.EmitType != null || HasEmitTypeArgument(args[0]);
+                    if (!projected && SameParameters(types, metadata.GenericParameters))
                     {
                         result = new BclType(metadata);
                         return true;
                     }
-                    ValidateConstraints(vm, metadata.GenericParameters, types, new GenericContext(types, []));
+                    if (!projected) ValidateConstraints(vm, metadata.GenericParameters, types, new GenericContext(types, []));
                     var constructed = new GenericInstanceType(metadata);
                     foreach (var argument in types)
                     {
                         constructed.GenericArguments.Add(argument);
                     }
-                    result = new BclType(constructed);
+                    result = projected ? EmitGenericProjection(site.Module, constructed, descriptor) : new BclType(constructed);
                     return true;
                 default: return false;
             }
@@ -122,14 +126,15 @@ namespace WindEngine.Mod.DotNet
                         || function.MethodArguments.Any(t => IsOpen(vm, t))));
                     return true;
                 case "GetGenericArguments":
-                    result = TypeArray(vm, site, function.MethodArguments is { } types ? types : parameters);
+                    result = TypeArray(vm, site, function.MethodArguments is { } types ? types : parameters,
+                        emitParameters: function.EmitType != null);
                     return true;
                 case "GetGenericMethodDefinition":
                     if (!isGeneric)
                     {
                         throw new InvalidOperationException("Expected a generic method.");
                     }
-                    result = function with { MethodArguments = null };
+                    result = function.EmitGenericDefinition ?? (function with { MethodArguments = null });
                     return true;
                 case "MakeGenericMethod" when args.Length == 1:
                     if (!isGeneric || function.MethodArguments != null)
@@ -137,18 +142,24 @@ namespace WindEngine.Mod.DotNet
                         throw new InvalidOperationException("Expected a generic method definition.");
                     }
                     var arguments = ReadTypeArguments(vm, args[0], parameters.Count);
+                    bool projected = function.EmitType != null || HasEmitTypeArgument(args[0]);
                     // CoreCLR canonicalizes a method instantiated with its own parameters back to
                     // its definition on unshared declaring types. On a reference-shared generic
                     // declaring type the open constructed method retains its instantiation.
-                    if (SameParameters(arguments, parameters) && (function.DeclaringType is not GenericInstanceType declaring
+                    if (!projected && SameParameters(arguments, parameters) && (function.DeclaringType is not GenericInstanceType declaring
                         || declaring.GenericArguments.All(t => t.IsValueType)))
                     {
                         result = function;
                         return true;
                     }
                     var context = GenericContext.For(function.DeclaringType) with { Methods = arguments };
-                    ValidateConstraints(vm, parameters, arguments, context);
-                    result = function with { MethodArguments = arguments };
+                    if (!projected) ValidateConstraints(vm, parameters, arguments, context);
+                    result = function with
+                    {
+                        MethodArguments = arguments,
+                        EmitType = projected ? EmitProjectionType(site.Module, "MethodBuilderInstantiation") : null,
+                        EmitGenericDefinition = projected ? function : null
+                    };
                     return true;
                 default: return false;
             }
@@ -181,17 +192,19 @@ namespace WindEngine.Mod.DotNet
             _ => type.FullName.Replace('/', '+')
         };
 
-        private static Array TypeArray(ManagedVm vm, MethodReference site, IEnumerable<TypeReference> types) =>
-            TypeArray(vm, ((ArrayType)site.ReturnType).ElementType, types);
+        private static Array TypeArray(ManagedVm vm, MethodReference site, IEnumerable<TypeReference> types, bool emitParameters = false) =>
+            TypeArray(vm, ((ArrayType)site.ReturnType).ElementType, types, emitParameters: emitParameters);
 
-        private static Array TypeArray(ManagedVm vm, TypeReference element, IEnumerable<TypeReference> types, bool shareEmpty = true)
+        private static Array TypeArray(ManagedVm vm, TypeReference element, IEnumerable<TypeReference> types, bool shareEmpty = true,
+            bool emitParameters = false)
         {
             var elements = types.ToArray();
             if (shareEmpty && elements.Length == 0) return vm.EmptyArray(element, GenericContext.Empty);
             var result = vm.NewArray(element, GenericContext.Empty, elements.Length);
             for (int i = 0; i < elements.Length; i++)
             {
-                result.SetValue(InternType(vm, new BclType(elements[i])), i);
+                var builder = emitParameters ? EmitParameterDescriptor(elements[i]) : null;
+                result.SetValue(builder ?? InternType(vm, new BclType(elements[i])), i);
             }
             return result;
         }

@@ -78,12 +78,15 @@ try {
             throw "The compiled guest case $name does not reference $($exact[$name])."
         }
         $references[$name] = @($members | Where-Object { $_ -ceq $exact[$name] -or
-            $_ -cmatch ' System\.Array::(?:CreateInstance|GetLength|GetLowerBound|GetUpperBound|GetValue|SetValue|Clone)\(' -or
+            $_ -cmatch ' System\.Array::(?:CreateInstance|GetLength|GetLowerBound|GetUpperBound|GetValue|SetValue|Clone|BinarySearch|Sort)(?:\(|<)' -or
+            $_ -cmatch ' System\.Collections\.(?:Generic\.I?Comparer`1<.+>|IComparer)::(?:Create|Compare)\(' -or
             $_ -cmatch ' System\.String::(?:Join|Concat)(?:\(|<)' -or
             $_ -cmatch ' System\.Linq\.Enumerable::Concat<' -or
             $_ -cmatch ' System\.GC::Collect\(' -or
+            $_ -ceq 'System.Guid System.Type::get_GUID()' -or
+            $_ -ceq 'System.Int32 System.Collections.ICollection::get_Count()' -or
             $_ -cmatch ' System\.(?:ReadOnly)?Span`1<.+>::(?:Fill|ToArray|get_Item)\(' -or
-            $_ -cmatch ' System\.Collections\.Generic\.(?:IList|ICollection|List|Dictionary|IDictionary|IReadOnlyDictionary)`\d<.+>::(?:\.ctor|get_Count|get_IsReadOnly|get_Item|set_Item|Add|Contains|IndexOf)\(' -or
+            $_ -cmatch ' System\.Collections\.Generic\.(?:IList|ICollection|List|Dictionary|IDictionary|IReadOnlyDictionary)`\d<.+>::(?:\.ctor|get_Count|get_IsReadOnly|get_Item|set_Item|Add|Contains|ContainsValue|IndexOf)\(' -or
             $_ -cmatch ' System\.Collections\.ObjectModel\.ReadOnlyDictionary`2<.+>::\.ctor\(' })
     }
 }

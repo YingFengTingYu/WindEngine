@@ -154,22 +154,15 @@ namespace WindEngine.Mod.DotNet
                 length = TerminatedLength(source, chars);
             }
 
-            int byteCount = checked(length * (chars ? 2 : 1));
-            ChargeBlock(byteCount);
-            var buffer = new byte[byteCount];
-            source.Access(buffer, false);
             if (chars)
             {
-                result = TrackConstructedString(string.Create(length, buffer, static (text, data) =>
-                {
-                    for (int i = 0; i < text.Length; i++)
-                    {
-                        text[i] = (char)BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(2 * i));
-                    }
-                }));
+                result = TrackConstructedString(ReadUtf16Memory(source, length));
             }
             else
             {
+                ChargeBlock(length);
+                var buffer = new byte[length];
+                source.Access(buffer, false);
                 var encoding = args.Length == 4 ? (Encoding?)args[3] : null;
                 if (encoding == null && OperatingSystem.IsWindows())
                 {
@@ -179,6 +172,21 @@ namespace WindEngine.Mod.DotNet
                 result = (encoding ?? Encoding.UTF8).GetString(buffer);
             }
             return true;
+        }
+
+        internal string ReadUtf16Memory(VmPointer source, int length)
+        {
+            int byteCount = checked(length * sizeof(char));
+            ChargeBlock(byteCount);
+            var buffer = new byte[byteCount];
+            source.Access(buffer, write: false);
+            return string.Create(length, buffer, static (text, data) =>
+            {
+                for (int i = 0; i < text.Length; i++)
+                {
+                    text[i] = (char)BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(sizeof(char) * i));
+                }
+            });
         }
 
         private int TerminatedLength(VmPointer source, bool chars)

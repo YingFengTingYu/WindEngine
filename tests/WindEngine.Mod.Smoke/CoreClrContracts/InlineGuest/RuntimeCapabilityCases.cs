@@ -60,6 +60,17 @@ public static class RuntimeCapabilityCases
         }
     }
 
+    public static void ThreadPoolRemainsUnavailable()
+    {
+        int calls = 0;
+        try { ThreadPool.QueueUserWorkItem(_ => calls++, null); throw new InvalidOperationException("A task was queued."); }
+        catch (PlatformNotSupportedException) { }
+        if (calls != 0)
+        {
+            throw new InvalidOperationException("Thread pool work ran inline.");
+        }
+    }
+
     public static void LocalEventState()
     {
         using var manual = new ManualResetEvent(false);

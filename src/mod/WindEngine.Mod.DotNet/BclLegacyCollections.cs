@@ -290,6 +290,37 @@ namespace WindEngine.Mod.DotNet
                 }
                 switch (method.FullName)
                 {
+                    case "System.Text.StringBuilder System.Text.StringBuilder::Append(System.Char*,System.Int32)":
+                        int valueCount = (int)args[1]!;
+                        ArgumentOutOfRangeException.ThrowIfNegative(valueCount);
+                        if (valueCount != 0)
+                        {
+                            CheckLength(checked(buffer.Text.Length + valueCount));
+                            buffer.Text.Append(vm.ReadUtf16Memory(vm.AsPointer(args[0]), valueCount));
+                        }
+                        result = buffer;
+                        return true;
+                    case "System.Int32 System.Text.StringBuilder::get_Length()": result = buffer.Text.Length; return true;
+                    case "System.Text.StringBuilder System.Text.StringBuilder::Clear()":
+                        buffer.Text.Clear(); result = buffer; return true;
+                    case "System.Text.StringBuilder System.Text.StringBuilder::Replace(System.Char,System.Char)":
+                        vm.ChargeBlock(buffer.Text.Length);
+                        buffer.Text.Replace((char)args[0]!, (char)args[1]!);
+                        result = buffer;
+                        return true;
+                    case "System.Void System.Text.StringBuilder::set_Length(System.Int32)":
+                        int length = (int)args[0]!;
+                        if (length > buffer.Text.Length)
+                        {
+                            CheckLength(length);
+                            vm.ChargeBlock(length - buffer.Text.Length);
+                        }
+                        buffer.Text.Length = length;
+                        return true;
+                    case "System.Char System.Text.StringBuilder::get_Chars(System.Int32)":
+                        result = buffer.Text[(int)args[0]!]; return true;
+                    case "System.Void System.Text.StringBuilder::set_Chars(System.Int32,System.Char)":
+                        buffer.Text[(int)args[0]!] = (char)args[1]!; return true;
                     case "System.String System.Object::ToString()":
                     case "System.String System.Text.StringBuilder::ToString()": result = buffer.Text.ToString(); return true;
                 }

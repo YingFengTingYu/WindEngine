@@ -5,10 +5,12 @@ param(
     [Parameter(Mandatory)][string]$OutputDirectory,
     [Parameter(Mandatory)][string[]]$Cases,
     [string[]]$Dependencies = @(),
+    [string[]]$Libraries = @(),
     [string]$ClrHost = 'dotnet',
     [string]$WindHost = $ClrHost,
     [string]$WindProfile = 'default',
     [string]$NativePlayer,
+    [string]$ProbePlayer,
     [switch]$CompareLeanClr
 )
 
@@ -19,6 +21,15 @@ $runnerPath = (Resolve-Path -LiteralPath $Runner).Path
 $out = [IO.Directory]::CreateDirectory([IO.Path]::GetFullPath($OutputDirectory)).FullName
 $dependencyPaths = @($Dependencies | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
 $dependencyNames = @($dependencyPaths | ForEach-Object { [IO.Path]::GetFileName($_) })
+$libraryPaths = @($Libraries | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
+$libraryArguments = @(foreach ($path in $libraryPaths) { '--library'; $path })
+if ($NativePlayer -and ($ProbePlayer -or $libraryPaths.Count)) { throw 'Use the probe player to compare with game-provided libraries.' }
+if ($ProbePlayer) {
+    $ProbePlayer = (Resolve-Path -LiteralPath $ProbePlayer).Path
+    $info = & $ProbePlayer --probe-info
+    if ($LASTEXITCODE -or $info -cnotmatch '^X64 False ') { throw "Unexpected native probe player identity '$info'." }
+    $player = [ordered]@{ path = $ProbePlayer; info = $info; sha256 = (Get-FileHash $ProbePlayer).Hash }
+}
 if ($NativePlayer) {
     $NativePlayer = (Resolve-Path -LiteralPath $NativePlayer).Path
     $info = & $NativePlayer --delegate-player-info
@@ -48,7 +59,7 @@ $results = foreach ($case in $Cases) {
     $clr = Invoke-Case $ClrHost @($guestPath, $case) "$log.clr"
     if ($clr.exit -or !$clr.lines.Count) { throw "Desktop CLR fixture $case failed. See $log.clr.stderr.log." }
     [string[]]$expected = $clr.lines
-    $wind = Invoke-Case $WindHost (@($runnerPath, $guestPath, $GuestType, $case, $WindProfile) + $dependencyPaths) "$log.wind"
+    $wind = Invoke-Case $WindHost (@($runnerPath, $guestPath, $GuestType, $case, $WindProfile) + $dependencyPaths + $libraryArguments) "$log.wind"
     $row = [ordered]@{ case = $case; observations = $expected.Count; windExit = $wind.exit
         windMatched = !$wind.exit -and [Linq.Enumerable]::SequenceEqual([string[]]$wind.lines, $expected) }
     if ($CompareLeanClr) {
@@ -69,11 +80,20 @@ $results = foreach ($case in $Cases) {
         $row.nativeExit = $native.exit
         $row.nativeMatched = !$native.exit -and [Linq.Enumerable]::SequenceEqual([string[]]$native.lines, [string[]]($expected + $trailer))
     }
+    if ($ProbePlayer) {
+        $adapter = "$log.Adapter.dll"
+        & $WindHost $runnerPath --emit-adapter $guestPath $GuestType $case $adapter
+        if ($LASTEXITCODE) { throw "Could not build a callback for $case." }
+        $native = Invoke-Case $ProbePlayer (@('--probe', $guestPath, $adapter, $WindProfile) + $dependencyPaths + $libraryArguments) "$log.native"
+        $row.nativeExit = $native.exit
+        $row.nativeMatched = !$native.exit -and [Linq.Enumerable]::SequenceEqual([string[]]$native.lines, $expected)
+    }
     [pscustomobject]$row
 }
 $summary = [ordered]@{
     guestSha256 = (Get-FileHash $guestPath).Hash
     dependencies = @($dependencyPaths | ForEach-Object { [ordered]@{ name = [IO.Path]::GetFileName($_); sha256 = (Get-FileHash $_).Hash } })
+    libraries = @($libraryPaths | ForEach-Object { [ordered]@{ name = [IO.Path]::GetFileName($_); sha256 = (Get-FileHash $_).Hash } })
     backendSha256 = (Get-FileHash (Join-Path (Split-Path $runnerPath) 'WindEngine.Mod.DotNet.dll')).Hash
     clrHost = (Get-Command $ClrHost).Source
     windHost = (Get-Command $WindHost).Source
@@ -83,7 +103,7 @@ $summary = [ordered]@{
     cases = @($results)
 }
 $summary | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $out 'comparison.json')
-if ($results | Where-Object { !$_.windMatched -or ($NativePlayer -and !$_.nativeMatched) -or ($CompareLeanClr -and !$_.leanMatched) }) {
+if ($results | Where-Object { !$_.windMatched -or (($NativePlayer -or $ProbePlayer) -and !$_.nativeMatched) -or ($CompareLeanClr -and !$_.leanMatched) }) {
     throw "Fixture observations differ. See $out/comparison.json."
 }
 Write-Output "$($results.Count) cases matched the desktop CLR. See $out/comparison.json."

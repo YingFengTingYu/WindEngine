@@ -11,8 +11,18 @@ namespace WindEngine.Mod.DotNet
 
         // BinaryReader/Writer provide the actual .NET wire format. All access stays on the VM's
         // memory stream; enforcing limits here includes prefix bytes, decoder reads and sparse writes.
-        private sealed class MeteredMemoryStream(ManagedVm vm, MemoryStream stream) : Stream
+        private sealed class MeteredStream(ManagedVm vm, Stream stream) : Stream
         {
+            private int? remainingReadBytes;
+
+            internal string? ReadText(Func<string?> read)
+            {
+                int? remaining = remainingReadBytes;
+                remainingReadBytes = ManagedVm.MaxBlockBytes;
+                try { return read(); }
+                finally { remainingReadBytes = remaining; }
+            }
+
             public override bool CanRead => stream.CanRead;
             public override bool CanWrite => stream.CanWrite;
             public override bool CanSeek => stream.CanSeek;
@@ -22,29 +32,55 @@ namespace WindEngine.Mod.DotNet
             public override void Flush() => stream.Flush();
             public override void SetLength(long value)
             {
-                if (value > MaxCollectionLength)
+                if (stream is MemoryStream && value > MaxCollectionLength)
                 {
                     throw new VmLimitException("Memory stream exceeds the mod size limit.");
                 }
 
                 stream.SetLength(value);
             }
-            public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                ValidateBufferArguments(buffer, offset, count);
+                return Read(buffer.AsSpan(offset, count));
+            }
             public override int Read(Span<byte> buffer)
             {
+                if (buffer.Length > ManagedVm.MaxBlockBytes)
+                {
+                    throw new VmLimitException("Stream read exceeds the guest block limit.");
+                }
                 int used = stream.Read(buffer);
+                if (remainingReadBytes is { } remaining)
+                {
+                    if (used > remaining)
+                    {
+                        throw new VmLimitException("Text stream read exceeds the guest block limit.");
+                    }
+
+                    remainingReadBytes = remaining - used;
+                }
                 vm.ChargeBlock(used);
                 return used;
             }
             public override int ReadByte() { vm.Tick(); return stream.ReadByte(); }
-            public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                ValidateBufferArguments(buffer, offset, count);
+                Write(buffer.AsSpan(offset, count));
+            }
             public override void Write(ReadOnlySpan<byte> buffer)
             {
-                CheckWrite(stream, buffer.Length);
+                if (stream is MemoryStream memory) CheckWrite(memory, buffer.Length);
                 vm.ChargeBlock(buffer.Length);
                 stream.Write(buffer);
             }
-            public override void WriteByte(byte value) { CheckWrite(stream, 1); vm.Tick(); stream.WriteByte(value); }
+            public override void WriteByte(byte value)
+            {
+                if (stream is MemoryStream memory) CheckWrite(memory, 1);
+                vm.Tick();
+                stream.WriteByte(value);
+            }
             protected override void Dispose(bool disposing) { if (disposing) { stream.Dispose(); } base.Dispose(disposing); }
         }
 
@@ -152,7 +188,7 @@ namespace WindEngine.Mod.DotNet
                     throw new VmFaultException("Binary I/O requires a mod memory stream.");
                 }
 
-                var stream = new MeteredMemoryStream(vm, buffer.Stream);
+                var stream = new MeteredStream(vm, buffer.Stream);
                 var encoding = args.Length > 1 ? (Encoding?)args[1] ?? throw new ArgumentNullException("encoding") : null;
                 bool leaveOpen = args.Length == 3 && (bool)args[2]!;
                 result = write ? new BinaryOutput(site.DeclaringType, buffer, encoding == null ? new BinaryWriter(stream) : new BinaryWriter(stream, encoding, leaveOpen),

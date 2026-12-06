@@ -41,6 +41,7 @@ namespace WindEngine.Mod.DotNet
         internal static object? Execute(ManagedVm vm, MethodDefinition method, GenericContext generics,
             object? target, object?[] args, GuestVariableArgument[]? optional = null)
         {
+            vm.CheckHostStack();
             if (!method.HasBody)
             {
                 throw new VmFaultException($"No managed method body for '{method.FullName}'.");
@@ -65,6 +66,7 @@ namespace WindEngine.Mod.DotNet
             private readonly object?[] locals;
             private readonly Stack<object?> stack = new();
             private readonly bool filter;
+            private readonly bool emitted;
             private Frame? caller;
             private Instruction? next;
             private Instruction current = null!;
@@ -78,6 +80,7 @@ namespace WindEngine.Mod.DotNet
             {
                 Vm = vm;
                 Method = method;
+                emitted = PackageAssemblies.IsEmitModule(method.Module);
                 this.generics = generics;
                 variableArguments = optional == null ? null : new GuestArgumentList(vm, optional);
                 if (args.Length != method.Parameters.Count)
@@ -105,6 +108,7 @@ namespace WindEngine.Mod.DotNet
             {
                 Vm = owner.Vm;
                 Method = owner.Method;
+                emitted = owner.emitted;
                 generics = owner.generics;
                 arguments = owner.arguments;
                 variableArguments = owner.variableArguments;
@@ -145,7 +149,26 @@ namespace WindEngine.Mod.DotNet
 
                         try
                         {
-                            Step(current);
+                            if (emitted && current.Operand is MemberReference member &&
+                                (member is GenericInstanceType or GenericInstanceMethod or GenericParameter || member.DeclaringType is GenericInstanceType))
+                            {
+                                ManagedBcl.CheckEmitOperandConstraints(Vm, member, generics);
+                            }
+                            // Keep the large instruction switch off the host stack across nested calls.
+                            switch (current.OpCode.Code)
+                            {
+                                case Code.Call:
+                                case Code.Callvirt:
+                                case Code.Newobj:
+                                    Call((MethodReference)current.Operand, current.OpCode.Code);
+                                    break;
+                                case Code.Calli:
+                                    CallIndirect((CallSite)current.Operand);
+                                    break;
+                                default:
+                                    Step(current);
+                                    break;
+                            }
                             if (volatileAccess && current.OpCode.OpCodeType != OpCodeType.Prefix)
                             {
                                 Thread.MemoryBarrier();
@@ -159,12 +182,9 @@ namespace WindEngine.Mod.DotNet
                     }
                     return result;
                 }
-                catch (Exception error) when (error is VmFaultException or VmLimitException)
+                catch (Exception error) when (error is VmFaultException or VmLimitException && Vm.ExceptionTrace(error) == null)
                 {
-                    if (Vm.ExceptionTrace(error) == null)
-                    {
-                        Vm.RememberTrace(error, null, Capture(Vm, this, null), false, false);
-                    }
+                    Vm.RememberTrace(error, null, Capture(Vm, this, null), false, false);
                     throw;
                 }
                 finally
@@ -401,10 +421,6 @@ namespace WindEngine.Mod.DotNet
 
                             return;
                         }
-                    case Code.Call:
-                    case Code.Callvirt:
-                    case Code.Newobj:
-                        Call((MethodReference)operand, code); return;
                     case Code.Jmp:
                         Jump((MethodReference)operand); return;
                     case Code.Ldftn:
@@ -414,8 +430,6 @@ namespace WindEngine.Mod.DotNet
                             stack.Push(Vm.FunctionPointer((MethodReference)operand, generics, receiver, constraint: CallConstraint()));
                             return;
                         }
-                    case Code.Calli:
-                        CallIndirect((CallSite)operand); return;
                     case Code.Mkrefany:
                         {
                             var address = PopAddress();

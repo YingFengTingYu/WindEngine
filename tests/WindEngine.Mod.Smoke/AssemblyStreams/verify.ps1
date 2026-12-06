@@ -98,6 +98,20 @@ foreach ($name in 'RecursiveResolving','ResolverCollection') {
     dotnet $runner "$contexts/Contexts.dll" Program $name streams
     if ($LASTEXITCODE) { throw "Wind assembly context contract $name failed." }
 }
+$fileProbes = Join-Path $out 'assembly-files'
+$null = New-Item -ItemType Directory -Force $fileProbes
+$fileFixture = Join-Path $workspace 'out/assembly-stream/fixture'
+Copy-Item -LiteralPath "$fileFixture/StreamFixture.dll" -Destination $fileProbes
+Copy-Item -LiteralPath "$fileFixture/StreamFixture.dll" -Destination "$fileProbes/SecondFixture.dll"
+Push-Location $fileProbes
+try {
+    dotnet "$contexts/Contexts.dll" FileAssemblyPaths
+    if ($LASTEXITCODE) { throw 'Desktop assembly file contract failed.' }
+    dotnet $runner "$contexts/Contexts.dll" Program FileAssemblyPaths streams `
+        --resource StreamFixture.dll --resource SecondFixture.dll
+    if ($LASTEXITCODE) { throw 'Wind assembly file contract failed.' }
+}
+finally { Pop-Location }
 $disabled = dotnet $runner "$contexts/Contexts.dll" Program Isolation default 2>&1
 if ($LASTEXITCODE -eq 0 -or !($disabled -match 'unavailable framework call .*AssemblyLoadContext')) {
     throw 'Assembly context construction and loading must require host authorization.'

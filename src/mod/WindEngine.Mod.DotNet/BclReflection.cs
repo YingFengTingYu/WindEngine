@@ -6,12 +6,42 @@ namespace WindEngine.Mod.DotNet
 {
     internal static partial class ManagedBcl
     {
+        private static TypeCode GetMetadataTypeCode(ManagedVm vm, TypeReference? type)
+        {
+            if (type is null) return TypeCode.Empty;
+            if (type is TypeSpecification and not GenericInstanceType or GenericParameter) return TypeCode.Object;
+            if ((vm.FindGuestType(type) ?? FrameworkTypeDefinition(type)) is { IsEnum: true } enumeration)
+                type = enumeration.Fields.Single(field => field.Name == "value__").FieldType;
+            if (!PackageAssemblies.IsFramework(PackageAssemblies.Scope(type))) return TypeCode.Object;
+            return type.FullName switch
+            {
+                "System.DBNull" => TypeCode.DBNull,
+                "System.Boolean" => TypeCode.Boolean,
+                "System.Char" => TypeCode.Char,
+                "System.SByte" => TypeCode.SByte,
+                "System.Byte" => TypeCode.Byte,
+                "System.Int16" => TypeCode.Int16,
+                "System.UInt16" => TypeCode.UInt16,
+                "System.Int32" => TypeCode.Int32,
+                "System.UInt32" => TypeCode.UInt32,
+                "System.Int64" => TypeCode.Int64,
+                "System.UInt64" => TypeCode.UInt64,
+                "System.Single" => TypeCode.Single,
+                "System.Double" => TypeCode.Double,
+                "System.Decimal" => TypeCode.Decimal,
+                "System.DateTime" => TypeCode.DateTime,
+                "System.String" => TypeCode.String,
+                _ => TypeCode.Object
+            };
+        }
+
         // Guest metadata descriptors never contain a host System.Type, MethodInfo or FieldInfo.
         internal static TypeReference? RuntimeTypeOf(ManagedVm vm, ModuleDefinition module, object? target)
         {
             var standard = module.TypeSystem;
             return target switch
             {
+                object builder when EmitBuilderType(builder) is { } builderType => builderType,
                 GuestObject g => g.Type,
                 GuestEnum e => e.Type,
                 GuestRectangularArray array => array.Type,
@@ -59,6 +89,7 @@ namespace WindEngine.Mod.DotNet
                 DateTimeOffset => new TypeReference("System", "DateTimeOffset", module, standard.CoreLibrary, true),
                 System.Runtime.InteropServices.OSPlatform => new TypeReference("System.Runtime.InteropServices", "OSPlatform", module, standard.CoreLibrary, true),
                 Index => new TypeReference("System", "Index", module, standard.CoreLibrary, true),
+                System.Collections.DictionaryEntry => new TypeReference("System.Collections", "DictionaryEntry", module, standard.CoreLibrary, true),
                 System.Range => new TypeReference("System", "Range", module, standard.CoreLibrary, true),
                 ParameterModifier => new TypeReference("System.Reflection", "ParameterModifier", module, standard.CoreLibrary, true),
                 Rune => new TypeReference("System.Text", "Rune", module, standard.CoreLibrary, true),
@@ -72,6 +103,9 @@ namespace WindEngine.Mod.DotNet
 
         internal sealed record BclType(TypeReference Metadata)
         {
+            internal TypeReference? EmitType { get; init; }
+            internal BclType? EmitGenericDefinition { get; init; }
+            internal BclType? EmitElementType { get; init; }
             internal ModifiedSignature? Signature { get; init; }
             public bool Equals(BclType? other) => ReferenceEquals(this, other) ||
                 Signature == null && other is { Signature: null } && ReflectionKey(Metadata) == ReflectionKey(other.Metadata);
@@ -82,7 +116,7 @@ namespace WindEngine.Mod.DotNet
         // Runtime Type objects have reference identity within the receiving guest session.
         private static BclType InternType(ManagedVm vm, BclType type)
         {
-            if (type.Signature != null) return type;
+            if (type.Signature != null || type.EmitType != null) return type;
             string key = ReflectionKey(type.Metadata);
             if (vm.ReflectedTypes.TryGetValue(key, out var existing) && existing.TryGetTarget(out var descriptor))
             {
@@ -95,10 +129,18 @@ namespace WindEngine.Mod.DotNet
             vm.ReflectedTypes[key] = new(type);
             return type;
         }
-        private sealed record BclField(FieldDefinition Metadata, TypeReference DeclaringType, TypeReference ReflectedType);
+        private sealed record BclField(FieldDefinition Metadata, TypeReference DeclaringType, TypeReference ReflectedType)
+        {
+            internal TypeReference? EmitType { get; init; }
+            internal BclType? EmitDeclaringType { get; init; }
+        }
         private sealed record BclMethod(MethodDefinition Metadata, TypeReference DeclaringType, TypeReference ReflectedType,
             TypeReference[]? MethodArguments = null)
         {
+            internal TypeReference? EmitType { get; init; }
+            internal BclMethod? EmitGenericDefinition { get; init; }
+            internal BclType? EmitDeclaringType { get; init; }
+
             public bool Equals(BclMethod? other) => other is not null && Metadata == other.Metadata
                 && ReflectionKey(ReflectedType) == ReflectionKey(other.ReflectedType)
                 && (MethodArguments is null ? other.MethodArguments is null : other.MethodArguments is { } arguments
@@ -107,6 +149,9 @@ namespace WindEngine.Mod.DotNet
         }
         private sealed record BclProperty(PropertyDefinition Metadata, TypeReference DeclaringType, TypeReference ReflectedType)
         {
+            internal TypeReference? EmitType { get; init; }
+            internal TypeReference[]? EmitIndexTypes { get; init; }
+
             public MethodDefinition? Getter => VisibleAccessor(Metadata.GetMethod);
             public MethodDefinition? Setter => VisibleAccessor(Metadata.SetMethod);
 
@@ -120,6 +165,12 @@ namespace WindEngine.Mod.DotNet
             result = null;
             var owner = OpenName(method.DeclaringType);
             var name = method.Name;
+            if (method.FullName == "System.Boolean System.Reflection.MemberInfo::get_IsCollectible()" &&
+                method.HasThis && ValidScalarSignature(method) && TryMemberCollectibility(vm, target, out var collectible))
+            {
+                result = collectible;
+                return true;
+            }
             if (name == "ToString" && method.HasThis && args.Length == 0 && method.ReturnType.MetadataType == MetadataType.String &&
                 owner is "System.Object" or "System.Reflection.MemberInfo" or "System.Reflection.MethodBase" or "System.Reflection.MethodInfo" or "System.Reflection.ConstructorInfo" &&
                 target is BclMethod entry)
@@ -158,6 +209,47 @@ namespace WindEngine.Mod.DotNet
             if (TryActivateGuest(vm, method, args, out result))
             {
                 return true;
+            }
+            if (!method.HasThis && ValidScalarSignature(method) && args.Length == 1 &&
+                method.FullName == "System.Reflection.MethodInfo System.Reflection.RuntimeReflectionExtensions::GetRuntimeBaseDefinition(System.Reflection.MethodInfo)")
+            {
+                ArgumentNullException.ThrowIfNull(args[0], "method");
+                var site = new MethodReference("GetBaseDefinition", method.ReturnType, method.ReturnType) { HasThis = true };
+                result = vm.Call(site, GenericContext.Empty, args[0], [], true);
+                return true;
+            }
+            if (method.FullName == "System.TypeCode System.Type::GetTypeCode(System.Type)" &&
+                !method.HasThis && args is [null or BclType])
+            {
+                result = (int)GetMetadataTypeCode(vm, (args[0] as BclType)?.Metadata);
+                return true;
+            }
+            if (method.FullName == "System.Boolean System.Type::IsEquivalentTo(System.Type)" &&
+                method.HasThis && target is BclType leftType && args is [null or BclType])
+            {
+                var rightType = args[0] as BclType;
+                if (rightType == null || leftType.Equals(rightType))
+                {
+                    result = rightType != null;
+                    return true;
+                }
+                if (!MayHaveInteropIdentity(leftType.Metadata) || !MayHaveInteropIdentity(rightType.Metadata))
+                {
+                    result = false;
+                    return true;
+                }
+
+                bool MayHaveInteropIdentity(TypeReference candidate)
+                {
+                    if (candidate is TypeSpecification specification)
+                        return candidate is not GenericInstanceType && MayHaveInteropIdentity(specification.ElementType);
+                    var definition = vm.FindGuestType(candidate) ?? FrameworkTypeDefinition(candidate);
+                    return definition != null && (definition.IsImport || definition.CustomAttributes.Any(attribute =>
+                        attribute.AttributeType.FullName == "System.Runtime.InteropServices.TypeIdentifierAttribute") ||
+                        definition.Module.Assembly.CustomAttributes.Any(attribute =>
+                            attribute.AttributeType.FullName is "System.Runtime.InteropServices.ImportedFromTypeLibAttribute" or
+                                "System.Runtime.InteropServices.PrimaryInteropAssemblyAttribute"));
+                }
             }
             if (owner == "System.Nullable" && name == "GetUnderlyingType" && args.Length == 1)
             {
@@ -225,6 +317,12 @@ namespace WindEngine.Mod.DotNet
                 var type = descriptor.Metadata;
                 var guestDefinition = vm.FindGuestType(type);
                 var definition = guestDefinition ?? FrameworkTypeDefinition(type);
+                if (method.FullName == "System.Guid System.Type::get_GUID()" && method.HasThis && ValidScalarSignature(method) &&
+                    TryTypeGuid(vm, type, definition, out var guid))
+                {
+                    result = guid;
+                    return true;
+                }
                 if (TryInvokeNamedMember(vm, method, type, guestDefinition, args, out result))
                 {
                     return true;
@@ -235,11 +333,20 @@ namespace WindEngine.Mod.DotNet
                 }
                 if (TryTypeShape(vm, method, type, definition, args, out result))
                 {
+                    if (descriptor.EmitType != null && result is BclType shaped)
+                    {
+                        if (name is "MakeArrayType" or "MakeByRefType" or "MakePointerType")
+                            result = shaped with { EmitType = EmitProjectionType(method.Module, "SymbolType"), EmitElementType = descriptor };
+                        else if (name == "GetElementType" && descriptor.EmitElementType != null)
+                            result = descriptor.EmitElementType;
+                    }
                     return true;
                 }
 
                 switch (name)
                 {
+                    case "get_BaseType" when descriptor.EmitType?.Name == "GenericTypeParameterBuilder" && type is GenericParameter parameterBuilder:
+                        result = EmitParameterBaseType(parameterBuilder); return true;
                     case "get_BaseType" when definition != null:
                         result = definition.BaseType == null ? null : new BclType(vm.ResolveType(definition.BaseType, GenericContext.For(type)));
                         return true;
@@ -247,6 +354,16 @@ namespace WindEngine.Mod.DotNet
                     case "get_Name": result = type.Name; return true;
                     case "get_FullName": result = QualifiedTypeName(vm, type, includeAssembly: false); return true;
                     case "get_Namespace":
+                        type = type.GetElementType();
+                        if (type is GenericParameter parameterNamespace)
+                        {
+                            type = parameterNamespace.Owner switch
+                            {
+                                MethodReference declaringMethod => declaringMethod.DeclaringType,
+                                TypeReference declaringType => declaringType,
+                                _ => type
+                            };
+                        }
                         while (type.DeclaringType is { } enclosing)
                         {
                             type = enclosing;
@@ -254,6 +371,9 @@ namespace WindEngine.Mod.DotNet
 
                         result = string.IsNullOrEmpty(type.Namespace) ? null : type.Namespace; return true;
                     case "get_IsValueType": result = type.IsValueType; return true;
+                    case "get_IsByRefLike" when method.FullName == "System.Boolean System.Type::get_IsByRefLike()" &&
+                        method.HasThis && args.Length == 0:
+                        result = IsByRefLike(vm, type); return true;
                     case "get_IsClass" or "get_IsInterface" or "get_IsAbstract" when PackageAssemblies.IsFramework(PackageAssemblies.Scope(type)) &&
                         OpenName(type) is "System.IDisposable" or "System.IComparable" or "System.IComparable`1" or "System.IEquatable`1"
                         or "System.Collections.IEnumerable" or "System.Collections.IEnumerator" or "System.Collections.ICollection" or "System.Collections.IList"
@@ -299,7 +419,7 @@ namespace WindEngine.Mod.DotNet
                     case "IsInstanceOfType" when args.Length == 1:
                         result = vm.IsInstance(args[0], type, GenericContext.Empty); return true;
                 }
-                if (ReflectGenericType(vm, method, type, definition, args, out result))
+                if (ReflectGenericType(vm, method, descriptor, definition, args, out result))
                 {
                     return true;
                 }
@@ -336,7 +456,8 @@ namespace WindEngine.Mod.DotNet
                 {
                     case "get_Name": result = field.Metadata.Name; return true;
                     case "get_DeclaringType" or "get_ReflectedType":
-                        result = ReflectedMemberOwner(vm, field.Metadata.DeclaringType, name == "get_DeclaringType" ? field.DeclaringType : field.ReflectedType);
+                        result = field.EmitDeclaringType ?? ReflectedMemberOwner(vm, field.Metadata.DeclaringType,
+                            name == "get_DeclaringType" ? field.DeclaringType : field.ReflectedType);
                         return true;
                     case "get_FieldType": result = new BclType(vm.ResolveType(field.Metadata.FieldType, scope)); return true;
                     case "get_Attributes": result = (int)field.Metadata.Attributes; return true;
@@ -370,6 +491,8 @@ namespace WindEngine.Mod.DotNet
             if (target is BclMethod function && owner is "System.Reflection.MemberInfo" or "System.Reflection.MethodInfo"
                 or "System.Reflection.MethodBase" or "System.Reflection.ConstructorInfo")
             {
+                if (name == "Invoke" && (function.EmitDeclaringType != null || function.EmitGenericDefinition != null))
+                    throw new NotSupportedException("A projected member can be used as an IL operand before runtime reflection is available.");
                 var scope = GenericContext.For(function.DeclaringType) with { Methods = function.MethodArguments ?? [] };
                 if (ReflectGenericMethod(vm, method, function, args, out result))
                 {
@@ -383,7 +506,8 @@ namespace WindEngine.Mod.DotNet
                         result = function.GetHashCode(); return true;
                     case "get_Name": result = function.Metadata.Name; return true;
                     case "get_DeclaringType" or "get_ReflectedType":
-                        result = ReflectedMemberOwner(vm, function.Metadata.DeclaringType, name == "get_DeclaringType" ? function.DeclaringType : function.ReflectedType);
+                        result = function.EmitDeclaringType ?? ReflectedMemberOwner(vm, function.Metadata.DeclaringType,
+                            name == "get_DeclaringType" ? function.DeclaringType : function.ReflectedType);
                         return true;
                     case "get_IsStatic": result = function.Metadata.IsStatic; return true;
                     case "get_IsPublic": result = function.Metadata.IsPublic; return true;
@@ -410,6 +534,7 @@ namespace WindEngine.Mod.DotNet
                         result = (int)convention; return true;
                     case "get_MethodImplementationFlags" or "GetMethodImplementationFlags": result = (int)function.Metadata.ImplAttributes; return true;
                     case "GetMethodBody":
+                        if (function.EmitType != null) throw new InvalidOperationException();
                         result = !IsFrameworkMetadata(function.Metadata.DeclaringType) && function.Metadata.HasBody ? new GuestBody(function) : null;
                         return true;
                     case "GetBaseDefinition":
@@ -446,6 +571,8 @@ namespace WindEngine.Mod.DotNet
 
         private static void CheckFieldTarget(ManagedVm vm, BclField field, object? receiver)
         {
+            if (field.EmitDeclaringType != null)
+                throw new NotSupportedException("A projected field can be used as an IL operand before runtime reflection is available.");
             if (IsOpen(vm, field.DeclaringType))
             {
                 throw new InvalidOperationException("Cannot access a field on a type with unbound generic parameters.");

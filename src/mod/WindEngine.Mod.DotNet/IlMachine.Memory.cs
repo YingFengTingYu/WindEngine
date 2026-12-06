@@ -58,8 +58,12 @@ namespace WindEngine.Mod.DotNet
                 // opcodes can access those bits directly through the typed slot.
                 bool enumIndirect = (type.MetadataType, current.OpCode.Code) is
                     (MetadataType.Int32, Code.Ldind_I4 or Code.Stind_I4) or (MetadataType.UInt32, Code.Ldind_U4);
+                // A managed bool slot uses byte indirect opcodes even when its enclosing value
+                // contains references and has no transferable byte layout.
+                bool booleanIndirect = current.OpCode.Code is Code.Ldind_I1 or Code.Ldind_U1 or Code.Stind_I1;
                 if (address is VmReference slot &&
                     (slot.ElementType == null || ManagedVm.TypeKey(type) == ManagedVm.TypeKey(slot.ElementType) ||
+                    booleanIndirect && slot.ElementType.MetadataType == MetadataType.Boolean ||
                     enumIndirect && ManagedBcl.IsBoundEnumType(slot.ElementType)))
                 {
                     return slot;

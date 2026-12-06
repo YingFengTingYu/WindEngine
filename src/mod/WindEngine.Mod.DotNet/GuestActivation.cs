@@ -102,6 +102,8 @@ namespace WindEngine.Mod.DotNet
                 return false;
             }
 
+            if (args is [BclType { EmitType.Name: EmitInstantiationName }, ..])
+                throw new ArgumentException("Expected a runtime type.", "type");
             if (args.Length is 5 or 6)
             {
                 result = ActivateWithArguments(vm, site, args[0], args.AsSpan(1));
@@ -269,6 +271,11 @@ namespace WindEngine.Mod.DotNet
             if (definition == null || uninitialized && definition.FullName != BigIntegerName &&
                 PackageAssemblies.IsFramework(PackageAssemblies.Scope(type)))
             {
+                if (uninitialized && type.IsValueType && PackageAssemblies.IsFramework(PackageAssemblies.Scope(type)) &&
+                    vm.Default(type, GenericContext.Empty) is { } zeroed)
+                {
+                    return zeroed;
+                }
                 if (!uninitialized && type is GenericInstanceType &&
                     FrameworkTypeDefinition(type) is { } framework)
                 {

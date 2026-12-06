@@ -1,6 +1,7 @@
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using Mono.Cecil;
 using AssemblyDefinition = Mono.Cecil.AssemblyDefinition;
 using MethodDefinition = Mono.Cecil.MethodDefinition;
@@ -15,9 +16,22 @@ namespace WindEngine.Mod.DotNet
     internal sealed partial class PackageAssemblies : IAssemblyResolver
     {
         private const string PlatformKey = "B03F5F7F11D50A3A";
+        private const string ExpressionLibraryName = "System.Linq.Expressions";
         internal const string Sdk = "WindEngine.Mod";
         private static readonly Version SdkVersion = typeof(ModApi).Assembly.GetName().Version!;
         private static readonly Version UnspecifiedVersion = new(0, 0, 0, 0);
+        // Original Windows x64 runtime images for .NET 8.0.34 and .NET 10.0.15.
+        private static readonly Dictionary<string, byte[]> FrameworkLibraryHashes = new(StringComparer.Ordinal)
+        {
+            ["System.Linq.Expressions, Version=8.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a"] =
+                Convert.FromHexString("F7E56E569AFD44AE435A326908C4BD2F6D12462979CBFF50E2EAEA4CE53FECCD"),
+            ["System.Linq.Expressions, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a"] =
+                Convert.FromHexString("A4FCBD909BB6FDD8A058C06F23BD149A9DFB0B9462C2F757DBBC1DA9DFD583E4"),
+            ["Microsoft.CSharp, Version=8.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a"] =
+                Convert.FromHexString("6447482369DD392E2DCD615422C058EF3E82561C4F9027B84AF3B530F492BE4F"),
+            ["Microsoft.CSharp, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a"] =
+                Convert.FromHexString("B48D497A3EC9EF5CF7FD1EEAF01E6F77673D8852C9C04A25B3B513B09E1F1C0B")
+        };
         private readonly Dictionary<string, AssemblyDefinition> assemblies = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<(string Assembly, string Name), TypeDefinition> types = [];
         private readonly Dictionary<(string Assembly, string Name), AssemblyNameReference> forwarders = [];
@@ -52,11 +66,16 @@ namespace WindEngine.Mod.DotNet
             AssemblyDefinition? entry = null;
             var moduleDlls = new HashSet<string>(StringComparer.Ordinal);
             var linkedPaths = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string>? bundledFrameworkNames = null;
             foreach (var path in source.Paths.Where(p => p.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
             {
                 var data = source.ReadBytes(path);
                 using var pe = new PEReader(OpenImageStream(data));
-                var metadata = ManagedMetadata(pe, path, gameLibrary);
+                // Verified framework images can supply managed IL as package dependencies.
+                var bundled = !gameLibrary && path != source.EntryPoint ? BundledFrameworkImage(pe, data, path) : null;
+                if (bundled is { Name: var bundledName } && !(bundledFrameworkNames ??= new(StringComparer.OrdinalIgnoreCase)).Add(bundledName))
+                    throw new InvalidDataException($"Duplicate bundled framework library '{bundledName}' in '{path}'.");
+                var metadata = ManagedMetadata(pe, path, gameLibrary || bundled != null);
                 if (!metadata.IsAssembly)
                 {
                     moduleDlls.Add(path);
@@ -66,7 +85,12 @@ namespace WindEngine.Mod.DotNet
                 // DLLs which impersonate an SDK or platform library may never provide guest method bodies.
                 var name = assembly.Name.Name;
                 bool satellite = path != source.EntryPoint && IsResourceSatellite(metadata, path);
-                if ((gameLibrary ? IsCoreContract(name) : IsReservedName(name)) ||
+                if (bundled is { Hash: var hash } && assemblies.TryGetValue(name, out var existing) && HasImageSha256(existing.MainModule, hash))
+                {
+                    assembly.Dispose();
+                    continue;
+                }
+                if ((gameLibrary ? IsCoreContract(name) : IsReservedName(name) && bundled == null) ||
                     !(satellite ? resourceSatellites.TryAdd((source, path), assembly) : assemblies.TryAdd(name, assembly)))
                 {
                     assembly.Dispose();
@@ -124,6 +148,23 @@ namespace WindEngine.Mod.DotNet
                 throw new BadImageFormatException($"Expected an assembly manifest for '{moduleDlls.First()}'.");
             }
             return entry;
+        }
+
+        private static (string Name, byte[] Hash)? BundledFrameworkImage(PEReader pe, ReadOnlyMemory<byte> image, string path)
+        {
+            if (!pe.HasMetadata) return null;
+            var metadata = pe.GetMetadataReader();
+            if (!metadata.IsAssembly) return null;
+            var identity = metadata.GetAssemblyDefinition();
+            if (!metadata.StringComparer.Equals(identity.Name, ExpressionLibraryName) &&
+                !metadata.StringComparer.Equals(identity.Name, "Microsoft.CSharp")) return null;
+            var name = metadata.GetString(identity.Name);
+            if (!FrameworkLibraryHashes.TryGetValue(identity.GetAssemblyName().FullName!, out var expected) ||
+                !SHA256.HashData(image.Span).AsSpan().SequenceEqual(expected))
+            {
+                throw new InvalidDataException($"Unsupported bundled framework library '{name}' in '{path}'. Include an unmodified supported {name}.dll.");
+            }
+            return (name, expected);
         }
 
         private static readonly HashSet<string> ReservedNames = new(StringComparer.OrdinalIgnoreCase)
@@ -413,6 +454,14 @@ namespace WindEngine.Mod.DotNet
         }
 
         internal string PackagePath(Mono.Cecil.ModuleDefinition module) => ScopeFor(module).images[module].Path;
+        internal bool IsVerifiedExpressionLibrary(Mono.Cecil.ModuleDefinition module) =>
+            module.Assembly.Name.Name == ExpressionLibraryName &&
+            FrameworkLibraryHashes.TryGetValue(module.Assembly.Name.FullName, out var sha256) && HasImageSha256(module, sha256);
+
+        private bool HasImageSha256(Mono.Cecil.ModuleDefinition module, ReadOnlySpan<byte> sha256) =>
+            ScopeFor(module).images.TryGetValue(module, out var image) &&
+            SHA256.HashData(image.Data.Span).AsSpan().SequenceEqual(sha256);
+
         internal IReadOnlyCollection<AssemblyDefinition> Loaded =>
             resourceSatellites.Count == 0 ? assemblies.Values : assemblies.Values.Concat(resourceSatellites.Values).ToArray();
 

@@ -80,6 +80,10 @@ namespace WindEngine.Mod.DotNet
                 ("System.Diagnostics.Debugger", "get_IsAttached" or "IsLogging") => !m.HasThis && m.Parameters.Count == 0,
                 ("System.Environment", "get_NewLine" or "get_HasShutdownStarted") => !m.HasThis && m.Parameters.Count == 0,
                 ("System.Threading.Thread", "get_CurrentThread" or "GetDomainID" or "Yield" or "MemoryBarrier") => !m.HasThis && m.Parameters.Count == 0,
+                ("System.Threading.Thread", "BeginCriticalRegion" or "EndCriticalRegion") =>
+                    !m.HasThis && !m.ExplicitThis && !m.HasGenericParameters && m is not MethodSpecification &&
+                    m.CallingConvention == MethodCallingConvention.Default && m.Parameters.Count == 0 &&
+                    CapabilityType(m.DeclaringType, owner, "System.Threading.Thread") && CapabilityType(m.ReturnType, "System.Void"),
                 ("System.Threading.Thread", "Sleep") => !m.HasThis && m.Parameters is [{ ParameterType.MetadataType: MetadataType.Int32 }],
                 ("System.Threading.Thread", "get_ManagedThreadId" or "get_Priority" or "get_IsAlive") => m.HasThis && m.Parameters.Count == 0,
                 ("System.Threading.Monitor", "Enter" or "TryEnter" or "Exit" or "IsEntered") =>
@@ -141,6 +145,7 @@ namespace WindEngine.Mod.DotNet
                 case ("System.Threading.Thread", "get_Priority"): result = (int)ThreadPriority.Normal; return true;
                 case ("System.Threading.Thread", "get_IsAlive") when target is GuestThreadInfo thread: result = thread.Entry is null; return true;
                 case ("System.Threading.Thread", "MemoryBarrier"): Thread.MemoryBarrier(); return true;
+                case ("System.Threading.Thread", "BeginCriticalRegion" or "EndCriticalRegion"): return true;
                 case ("System.Threading.Thread", "Yield"): result = false; return true;
                 case ("System.Threading.Thread", "Sleep") when args is [0]: return true;
                 case ("System.Threading.Thread", "Sleep"): throw new VmFaultException("Blocking sleeps are unavailable on the synchronous mod thread.");

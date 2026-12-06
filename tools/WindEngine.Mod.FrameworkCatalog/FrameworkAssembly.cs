@@ -47,6 +47,7 @@ sealed class FrameworkAssembly : IDisposable
     public void Write(BinaryWriter writer)
     {
         CopyForwarders();
+        CopyAttributes(source, image);
         foreach (var (original, type) in types)
         {
             type.BaseType = original.BaseType == null ? null : Module.ImportReference(original.BaseType, type);
@@ -302,6 +303,7 @@ sealed class FrameworkAssembly : IDisposable
         {
             if (attribute.AttributeType.FullName is
                 "System.Runtime.CompilerServices.IsReadOnlyAttribute" or
+                "System.Runtime.CompilerServices.ExtensionAttribute" or
                 "System.Runtime.CompilerServices.IsByRefLikeAttribute" or
                 "System.Runtime.CompilerServices.IsUnmanagedAttribute" or
                 "System.Runtime.CompilerServices.ScopedRefAttribute" or
@@ -310,6 +312,11 @@ sealed class FrameworkAssembly : IDisposable
                 "System.Runtime.CompilerServices.DateTimeConstantAttribute" or
                 "System.Diagnostics.CodeAnalysis.UnscopedRefAttribute" or
                 "System.Reflection.DefaultMemberAttribute" or
+                "System.ComponentModel.TypeConverterAttribute" or
+                "System.Runtime.InteropServices.GuidAttribute" or
+                "System.Runtime.InteropServices.CoClassAttribute" or
+                "System.Runtime.InteropServices.ComVisibleAttribute" or
+                "System.Runtime.InteropServices.ComCompatibleVersionAttribute" or
                 "System.ParamArrayAttribute")
             {
                 replacement.CustomAttributes.Add(new CustomAttribute(Module.ImportReference(attribute.Constructor), attribute.GetBlob()));

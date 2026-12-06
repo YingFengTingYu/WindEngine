@@ -49,11 +49,16 @@ namespace WindEngine.Mod.DotNet
         }
 
         // FieldOffset is encoded in the FieldLayout table rather than as a CustomAttribute row.
-        private static IEnumerable<CustomAttribute> DeclaredAttributes(Mono.Cecil.ICustomAttributeProvider provider, bool includeFieldOffset)
+        private static IEnumerable<CustomAttribute> DeclaredAttributes(Mono.Cecil.ICustomAttributeProvider provider, bool includeFieldOffset, bool includeMarshalAs)
         {
             foreach (var attribute in provider.CustomAttributes)
             {
                 yield return attribute;
+            }
+
+            if (includeMarshalAs && MarshalAsAttributeFor(provider) is { } marshalAs)
+            {
+                yield return marshalAs;
             }
 
             if (includeFieldOffset && provider is FieldDefinition { HasLayoutInfo: true } field && field.DeclaringType.IsExplicitLayout)

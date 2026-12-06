@@ -22,23 +22,33 @@ namespace WindEngine.Mod.DotNet
     internal static partial class ManagedBcl
     {
         private sealed record GuestAssemblyLoadArgs(GuestAssembly Loaded);
-        private enum TypeLookupScope { Caller, Assembly, Module }
+        private enum TypeLookupScope { Caller, Assembly, Module, EmitModuleBuilder }
         private sealed record TypeNameResolvers(BclDelegate? Assembly, BclDelegate? Type);
 
         internal static bool IsDomainApi(MethodReference method) => (method.DeclaringType.FullName, method.Name, method.HasThis) switch
         {
             ("System.Type", "GetType", false) => IsTypeNameLookup(method),
-            ("System.AppDomain", "get_CurrentDomain", false) or ("System.AppDomain", "get_SetupInformation", true) =>
-                method.Parameters.Count == 0,
+            ("System.AppDomain", "get_CurrentDomain", false) => IsGuestCurrentDomainGetter(method),
+            ("System.AppDomain", "get_SetupInformation", true) => method.Parameters.Count == 0,
+            ("System.AppDomain", "get_IsFullyTrusted", true) => IsGuestDomainTrustGetter(method),
             ("System.AppDomain", "GetAssemblies", true) => method.Parameters.Count == 0,
             ("System.AppDomain", "add_AssemblyLoad" or "remove_AssemblyLoad", true) => ValidScalarSignature(method) &&
                 method.ReturnType.MetadataType == MetadataType.Void && method.Parameters is [{ ParameterType.FullName: "System.AssemblyLoadEventHandler" }],
+            ("System.AppDomain", "add_AssemblyResolve" or "remove_AssemblyResolve", true) => ValidScalarSignature(method) &&
+                CapabilityType(method.ReturnType, "System.Void") && method.Parameters is [{ ParameterType: var resolver }] &&
+                CapabilityType(resolver, "System.ResolveEventHandler"),
             ("System.AppDomain", "Load", true) => method.Parameters is [{ ParameterType.FullName: "System.String" or "System.Reflection.AssemblyName" }],
             ("System.AppDomain", "GetData", true) => method.Parameters is [{ ParameterType.FullName: "System.String" }],
             ("System.AppDomain", "SetData", true) => method.Parameters is
                 [{ ParameterType.FullName: "System.String" }, { ParameterType.FullName: "System.Object" }],
             _ => false
         };
+
+        internal static bool IsGuestCurrentDomainGetter(MethodReference method) => !method.HasThis && ValidScalarSignature(method) &&
+            method.FullName == "System.AppDomain System.AppDomain::get_CurrentDomain()";
+
+        internal static bool IsGuestDomainTrustGetter(MethodReference method) => method.HasThis && ValidScalarSignature(method) &&
+            method.FullName == "System.Boolean System.AppDomain::get_IsFullyTrusted()";
 
         private static bool TryDomainApi(ManagedVm vm, MethodReference site, object? target, object?[] args, out object? result)
         {
@@ -89,6 +99,9 @@ namespace WindEngine.Mod.DotNet
 
             switch (site.Name)
             {
+                case "get_IsFullyTrusted": result = false; return true;
+                case "add_AssemblyResolve" or "remove_AssemblyResolve":
+                    throw new System.Security.SecurityException("A mod cannot register a process-wide assembly resolver.");
                 case "add_AssemblyLoad":
                 case "remove_AssemblyLoad":
                     if (args[0] != null && (args[0] is not BclDelegate handler || !Matches(handler.Type, site.Parameters[0].ParameterType)))
@@ -196,7 +209,17 @@ namespace WindEngine.Mod.DotNet
             }
             if (resolvers != null) return ResolveWithCallbacks(vm, caller, name, scope, resolvers, ignoreCase, throws);
             var type = ResolveNamedPackageType(vm, caller, MetadataName(name), scope, lookupScope, ignoreCase, throws);
-            return type == null ? MissingNamedType(vm, name.FullName, throws) : InternType(vm, new BclType(type));
+            return ReflectNamedPackageType(vm, name, type, throws, lookupScope);
+        }
+
+        private static object? ReflectNamedPackageType(ManagedVm vm, ParsedName name, TypeReference? type, bool throws, TypeLookupScope lookupScope)
+        {
+            if (type == null) return MissingNamedType(vm, name.FullName, throws);
+            if (type is TypeDefinition definition && OpenEmitBuilder(definition) is { } builder)
+            {
+                return lookupScope == TypeLookupScope.EmitModuleBuilder ? builder : MissingNamedType(vm, name.FullName, throws);
+            }
+            return InternType(vm, new BclType(type));
         }
 
         private static object? MissingNamedType(ManagedVm vm, string name, bool throws)
@@ -228,7 +251,7 @@ namespace WindEngine.Mod.DotNet
             if (scope == null && resolvers.Type == null)
             {
                 var found = ResolveNamedPackageType(vm, caller, MetadataName(name), null, TypeLookupScope.Caller, ignoreCase, throws);
-                return found == null ? MissingNamedType(vm, name.FullName, throws) : InternType(vm, new BclType(found));
+                return ReflectNamedPackageType(vm, name, found, throws, TypeLookupScope.Caller);
             }
             object? assembly = null;
             if (scope != null)
@@ -272,7 +295,8 @@ namespace WindEngine.Mod.DotNet
         private static TypeReference? ResolveNamedPackageType(ManagedVm vm, ModuleDefinition caller, string path, AssemblyName? scope,
             TypeLookupScope lookupScope, bool ignoreCase, bool throws)
         {
-            if (lookupScope == TypeLookupScope.Module && scope == null) return LookupImageType(vm, caller, path, ignoreCase, moduleOnly: true);
+            if (lookupScope is TypeLookupScope.Module or TypeLookupScope.EmitModuleBuilder && scope == null)
+                return LookupImageType(vm, caller, path, ignoreCase, moduleOnly: true);
             var assembly = scope == null ? caller.Assembly : ReflectionImage(vm, scope, caller.Assembly);
             if (assembly != null)
             {

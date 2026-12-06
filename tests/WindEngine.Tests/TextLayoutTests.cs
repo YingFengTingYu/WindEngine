@@ -377,6 +377,59 @@ internal static class TextLayoutTests
         }
     }
 
+    public static void BoundedEllipsis()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var font = app.Fonts.Create(20);
+        string longLine = new string('甲', 80) + "\U00018E00";
+        var clipped = font.LayoutText(longLine, 50, wrap: false, trimming: TextTrimming.Ellipsis);
+        if (clipped.Lines.Single().Text != "甲…" || app.Fonts.LoadedDefaultFontCount != 1)
+            throw new Exception("An ellipsis must leave distant supplementary fallback glyphs unrequested.");
+
+        const int indent = 17;
+        float indentedWidth = font.LayoutText("\u7532\u2026").Width + indent + .01f;
+        var indented = font.LayoutBlock("\u7532\u4e59\u4e19", indentedWidth, false, 1, TextAlignment.Left,
+            TextTrimming.Ellipsis, font.LayoutLineSpacing, firstIndent: indent).Lines.Single();
+        if (indented.Text != "\u7532\u2026" || indented.Fragments[0].X != indent || indented.Width > indentedWidth)
+            throw new Exception("Horizontal ellipsis must deduct the first-line indent before choosing the visible text.");
+
+        float width = font.LayoutText("12…").Width + .01f;
+        var rtl = font.LayoutText("12" + new string('א', 80), width, wrap: false, trimming: TextTrimming.Ellipsis).Lines.Single();
+        if (rtl.Text != "12…" || rtl.Fragments[0].Text != "…" || rtl.HitMap.CaretX(0) <= 0)
+            throw new Exception("The original paragraph direction must put the ellipsis on the visual left.");
+
+        string joined = "لا";
+        float joinedWidth = font.LayoutText(joined).Width;
+        var untrimmed = font.LayoutText(joined, joinedWidth, wrap: false, trimming: TextTrimming.Ellipsis).Lines.Single();
+        if (untrimmed.Text != joined || untrimmed.Width != joinedWidth)
+            throw new Exception("An overflowing initial glyph must not hide a fitting joined run.");
+
+        string[] rows = font.LayoutText("甲\r\n\r\n乙\u2028", wrap: false).Lines.Select(line => line.Text).ToArray();
+        if (!rows.SequenceEqual(new[] { "甲", "", "乙", "" }))
+            throw new Exception("Unwrapped hard line ranges must preserve CRLF and empty lines.");
+
+        foreach (bool wrap in new[] { false, true })
+        {
+            CheckPrefix("ab\n", 1, "a");
+            CheckPrefix("ab\n", 2, "ab");
+            CheckPrefix("ab\n", 3, "ab", "");
+            CheckPrefix("ab\r\n\r\n", 2, "ab");
+            CheckPrefix("ab\r\n\r\n", 3, "ab");
+            CheckPrefix("ab\r\n\r\n", 4, "ab");
+            CheckPrefix("ab\r\n\r\n", 5, "ab", "");
+            CheckPrefix("ab\r\n\r\n", 6, "ab", "", "");
+
+            void CheckPrefix(string text, int limit, params string[] expected)
+            {
+                var block = font.LayoutBlock(text, 100, wrap, int.MaxValue, TextAlignment.Left, TextTrimming.None,
+                    font.LayoutLineSpacing, visibleLimit: limit);
+                if (!block.Lines.Select(line => line.Text).SequenceEqual(expected))
+                    throw new Exception($"Visible prefix {limit} must preserve the expected lines with wrapping {wrap}.");
+            }
+        }
+    }
+
     private abstract class BarFont : Font
     {
         public abstract int Advance { get; set; }

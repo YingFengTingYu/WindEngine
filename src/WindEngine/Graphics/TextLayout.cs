@@ -77,7 +77,23 @@ internal static class TextLineBreaker
         DictionaryLineBreaks dictionaryBreaks, bool wrap = true, bool preserveSpaces = false, float firstIndent = 0,
         int[] graphemeBoundaries = null)
     {
-        bool[] opportunities = (dictionaryBreaks ?? DictionaryLineBreaks.Standalone).Opportunities(text);
+        bool wrapping = wrap && float.IsFinite(width);
+        if (!wrapping && graphemeBoundaries == null)
+        {
+            int start = 0;
+            for (int end = 0; end < text.Length; end++)
+            {
+                if (!IsHardBreak(text[end])) continue;
+                int next = text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? end + 2 : end + 1;
+                yield return new(start, end, next, false, -1);
+                start = next;
+                end = next - 1;
+            }
+            yield return new(start, text.Length, text.Length, false, -1);
+            yield break;
+        }
+
+        bool[] opportunities = wrapping ? (dictionaryBreaks ?? DictionaryLineBreaks.Standalone).Opportunities(text) : null;
         int[] boundaries = graphemeBoundaries ?? [.. UnicodeBreaks.Starts(text), text.Length];
         int paragraph = 0;
         while (true)
@@ -89,7 +105,7 @@ internal static class TextLineBreaker
             {
                 int end = limit;
                 int hyphenAt = -1;
-                if (wrap && float.IsFinite(width) && start < limit)
+                if (wrapping && start < limit)
                 {
                     // Exponential probing avoids measuring the entire remaining paragraph on every line.
                     int fit = start, step = 1;
@@ -161,6 +177,46 @@ internal static class TextLineBreaker
 
     internal static bool IsHardBreak(char c) => c is '\r' or '\n' or '\u0085' or '\u2028' or '\u2029' or '\v' or '\f';
 
+    private static int FitPrefix(string text, int start, int end, Func<int, bool> fits, bool findBest)
+    {
+        if (!fits(start)) return -1;
+        var boundaries = new List<int> { start };
+        void AddBoundary()
+        {
+            int at = boundaries[^1];
+            boundaries.Add(at + UnicodeBreaks.GraphemeLength(text.AsSpan(at, end - at)));
+        }
+
+        int fit = 0, probe = 1;
+        while (boundaries[fit] < end)
+        {
+            while (boundaries.Count <= probe && boundaries[^1] < end) AddBoundary();
+            int high = boundaries.Count - 1;
+            if (fits(boundaries[high])) fit = high;
+            else
+            {
+                // A join or ligature can make the next grapheme fit even when its prefix overflows.
+                if (boundaries[high] < end)
+                {
+                    AddBoundary();
+                    if (fits(boundaries[high + 1])) fit = high + 1;
+                }
+                if (fit < high)
+                {
+                    while (findBest && fit + 1 < high)
+                    {
+                        int mid = fit + (high - fit) / 2;
+                        if (fits(boundaries[mid])) fit = mid;
+                        else high = mid;
+                    }
+                    break;
+                }
+            }
+            probe = (int)Math.Min(2L * fit, int.MaxValue);
+        }
+        return boundaries[fit];
+    }
+
     internal static TextLayout Layout(Font font, string text, float width, bool wrap, int maxLines,
         TextAlignment alignment, TextTrimming trimming, float lineSpacing, bool editable = false, DictionaryLineBreaks dictionaryBreaks = null,
         int firstIndent = 0, int visibleLimit = int.MaxValue)
@@ -174,9 +230,10 @@ internal static class TextLineBreaker
         float widest = 0;
         foreach (var next in Lines(text, width, Measure, dictionaryBreaks, wrap, firstIndent: firstIndent).Take(maxLines))
         {
-            if (next.Start >= visibleLimit && next.Start < text.Length) break;
-            var range = next with { End = Math.Min(next.End, visibleLimit) };
+            if (next.Start >= visibleLimit && visibleLimit < text.Length) break;
+            var range = next;
             float indent = lines.Count == 0 ? firstIndent : 0;
+            float available = Math.Max(0, width - indent);
             bool more = HasMore(text, range);
             if (editable)
             {
@@ -185,40 +242,39 @@ internal static class TextLineBreaker
                 while (end > range.End && IsHardBreak(text[end - 1])) end--;
                 range = range with { End = end };
             }
-            string value = DisplaySlice(text, range.Start, range.End, range.HyphenAt);
-            float used;
-            int length = value.Length;
+            if (range.End > visibleLimit) range = range with { End = visibleLimit };
+            string value;
+            int length = range.End - range.Start;
             var context = paragraph;
             int lineStart = range.Start;
-            bool truncated = trimming == TextTrimming.Ellipsis && ((more && lines.Count + 1 == maxLines) || Measure(range.Start, range.End, range.HyphenAt) > width);
+            bool truncated = trimming == TextTrimming.Ellipsis && ((more && lines.Count + 1 == maxLines) ||
+                float.IsFinite(available) && (wrap ? Measure(range.Start, range.End, range.HyphenAt) > available :
+                    FitPrefix(text, range.Start, range.End, end => Measure(range.Start, end, -1) <= available, findBest: false) != range.End));
             if (truncated)
             {
-                if (range.HyphenAt >= 0) value = text[range.Start..range.HyphenAt];
-                int[] elements = [.. UnicodeBreaks.Starts(value), value.Length];
                 // Keep the paragraph's directional context when measuring the displayed suffix.
                 int paragraphStart = range.Start;
                 if (paragraph.HasResolvedLevels)
                     while (paragraphStart > 0 && !IsHardBreak(text[paragraphStart - 1])) paragraphStart--;
                 string prefix = text[paragraphStart..range.Start];
                 lineStart = prefix.Length;
-                int low = -1, high = elements.Length;
                 string fitting = string.Empty;
-                while (low + 1 < high)
+                bool FitsEllipsis(int end)
                 {
-                    int mid = low + (high - low) / 2;
-                    string candidate = value[..elements[mid]] + "…";
-                    var candidateContext = new BidiText(prefix + candidate);
-                    if (candidateContext.Measure(font, lineStart, lineStart + candidate.Length) <= width)
-                    {
-                        low = mid;
-                        fitting = candidate;
-                        context = candidateContext;
-                    }
-                    else high = mid;
+                    string candidate = string.Concat(text.AsSpan(range.Start, end - range.Start), "…");
+                    var candidateContext = new BidiText(prefix + candidate,
+                        paragraphDirection: paragraph.IsRightToLeft(range.Start) ? 1 : 0);
+                    if (!(candidateContext.Measure(font, lineStart, lineStart + candidate.Length) <= available)) return false;
+                    fitting = candidate;
+                    context = candidateContext;
+                    return true;
                 }
-                length = low < 0 ? 0 : elements[low];
+                int prefixEnd = range.HyphenAt >= 0 ? Math.Min(range.HyphenAt, range.End) : range.End;
+                int fit = FitPrefix(text, range.Start, prefixEnd, FitsEllipsis, findBest: true);
+                length = Math.Max(0, fit - range.Start);
                 value = fitting;
             }
+            else value = DisplaySlice(text, range.Start, range.End, range.HyphenAt);
             var gaps = new HashSet<int>();
             if (alignment == TextAlignment.Justify && range.SoftWrap && !truncated && float.IsFinite(width))
             {
@@ -227,8 +283,8 @@ internal static class TextLineBreaker
                     if (offset > 0 && !IsBreakableSpace(value, offset) && allowed[offset]) gaps.Add(range.Start + offset);
             }
             var (fragments, advance) = context.PrepareLine(font, lineStart, lineStart + value.Length, gaps, truncated ? -1 : range.HyphenAt);
-            used = advance;
-            float room = float.IsFinite(width) ? Math.Max(0, width - indent - used) : 0;
+            float used = advance;
+            float room = float.IsFinite(available) ? Math.Max(0, available - used) : 0;
             float shift = indent + (alignment switch { TextAlignment.Center => room / 2, TextAlignment.Right => room, _ => 0 });
             int[] gapOwners = gaps.Count > 0 && room > 0 ? VisualGapOwners(fragments, gaps) : null;
             int gapCount = gapOwners?.Count(i => i >= 0) ?? 0;

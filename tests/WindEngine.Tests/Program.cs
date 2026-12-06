@@ -14,6 +14,7 @@ Run("Contextual shaping, script fallback and visual editing", FontShapingTests.S
 Run("Unicode 18 bidirectional conformance", UnicodeTextTests.Bidi);
 Run("Shared line ranges, truncation, justification and block measurement", TextLayoutTests.SharedLayout);
 Run("Retained font drawing preserves ink and caret geometry", TextLayoutTests.RetainedDrawing);
+Run("Horizontal ellipsis probes visible text and skips distant fallback glyphs", TextLayoutTests.BoundedEllipsis);
 Run("Searchable virtual combo preserves original indices and IME selection", UiEditingTests.SearchCombo);
 Run("Numeric draft validation, localized steps and bounds", UiEditingTests.NumericInput);
 Run("Exclusive radio options and directional navigation", UiEditingTests.RadioGroup);

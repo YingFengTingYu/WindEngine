@@ -11,7 +11,7 @@ internal sealed class BidiText
     }
     private readonly string text;
     private readonly int[] levels, bases;
-    internal BidiText(string text, bool? runDirection = null)
+    internal BidiText(string text, bool? runDirection = null, int paragraphDirection = -1)
     {
         this.text = text;
         if (runDirection.HasValue)
@@ -23,7 +23,7 @@ internal sealed class BidiText
             }
             return;
         }
-        if (!text.EnumerateRunes().Any(r => UnicodeTextData.Direction(r.Value) is
+        if (paragraphDirection != 1 && !text.EnumerateRunes().Any(r => UnicodeTextData.Direction(r.Value) is
             BidiClass.R or BidiClass.AL or BidiClass.AN or BidiClass.RLE or BidiClass.RLO or BidiClass.LRE or
             BidiClass.LRO or BidiClass.RLI or BidiClass.LRI or BidiClass.FSI)) return;
         levels = new int[text.Length];
@@ -33,7 +33,7 @@ internal sealed class BidiText
             int end = start;
             while (end < text.Length && !TextLineBreaker.IsHardBreak(text[end])) end++;
             var runes = text[start..end].EnumerateRunes().ToArray();
-            var paragraph = BidiParagraph.Resolve(Array.ConvertAll(runes, r => r.Value));
+            var paragraph = BidiParagraph.Resolve(Array.ConvertAll(runes, r => r.Value), paragraphDirection);
             int offset = start, inherited = paragraph.BaseLevel;
             for (int i = 0; i < runes.Length; i++)
             {

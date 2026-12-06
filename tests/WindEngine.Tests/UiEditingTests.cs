@@ -355,6 +355,19 @@ internal static class UiEditingTests
         field.PasswordChar = '\0';
         field.Multiline = false;
         Check(field.Text == "甲" && !field.GetTextInputState().Multiline, "Turning off multiline keeps the first paragraph.");
+        field.PasswordChar = '*';
+        field.Text = "👩‍💻X";
+        field.SetCursorIndex("👩‍💻".Length);
+        Check(field.GetTextInputState().CaretRectangle.X == (int)font.LayoutText("*").Width, "One source grapheme paints one password mask.");
+        field.Multiline = true;
+        field.Arrange(new(0, 0, font.LayoutText("*").Width + .1f, 160));
+        field.SetCursorIndex(0);
+        root.KeyDown(KeyCode.Down);
+        Check(field.CursorIndex == "👩‍💻".Length && field.GetTextInputState().CaretRectangle.Y == (int)font.LayoutHeight,
+            "Moving down one masked row lands after the whole emoji.");
+        field.Multiline = false;
+        field.PasswordChar = '\0';
+        field.Arrange(new(0, 0, 160, font.LayoutHeight * 3));
         var clipboard = new TestKeyboard();
         field.RootServices = app.UI.Services;
         field.Services.TextInput = clipboard;

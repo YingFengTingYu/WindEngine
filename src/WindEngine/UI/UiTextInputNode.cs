@@ -809,7 +809,7 @@ namespace WindEngine.UI
             int end = Math.Max(CursorIndex, this.selectionStart);
             string displayText = GetDisplayText();
             g.SetColor(new Color(FocusColor.Red, FocusColor.Green, FocusColor.Blue, 96));
-            foreach (var span in singleLine.Get(Font, displayText).HitMap.Selection(start, end))
+            foreach (var span in singleLine.Get(Font, displayText).HitMap.Selection(DisplayOffset(start), DisplayOffset(end)))
                 g.FillRect(LocalToAbsolute(new UiRect(innerRect.X + span.Left - textOffsetX, innerRect.Y + 2,
                     span.Right - span.Left, innerRect.Height - 4)).ToRect());
         }
@@ -819,7 +819,7 @@ namespace WindEngine.UI
             if (Font == null) return default;
             var inner = InnerRect;
             GetSingleLineCaretX(inner);
-            return singleLine.Get(Font, GetDisplayText()).HitMap.HitTestCaret(localX - inner.X + textOffsetX);
+            return SourceCaret(singleLine.Get(Font, GetDisplayText()).HitMap.HitTestCaret(localX - inner.X + textOffsetX));
         }
 
         private float GetSingleLineCaretX(UiRect inner)
@@ -832,23 +832,49 @@ namespace WindEngine.UI
 
             string displayText = GetDisplayText();
             var layout = singleLine.Get(Font, displayText);
-            float cursorX = layout.HitMap.CaretX(new TextCaret(Math.Clamp(DisplayCaret, 0, displayText.Length), DisplayAffinity));
+            float cursorX = layout.HitMap.CaretX(new TextCaret(DisplayOffset(DisplayCaret), DisplayAffinity));
             float visibleWidth = Math.Max(0f, inner.Width - 1f);
             textOffsetX = Clamp(textOffsetX, cursorX - visibleWidth, cursorX);
             textOffsetX = Clamp(textOffsetX, 0f, Math.Max(0f, layout.Width - visibleWidth));
             return inner.X + cursorX - textOffsetX;
         }
 
+        private string maskSource, maskedText;
+        private char maskCharacter;
+        private int[] maskBoundaries;
+
         private string GetDisplayText()
         {
-            string displayText = TextWithComposition();
-            if (PasswordChar == '\0' || displayText.Length == 0)
+            string source = TextWithComposition();
+            if (PasswordChar == '\0')
             {
-                return displayText;
+                maskSource = maskedText = null;
+                maskBoundaries = null;
+                return source;
             }
-
-            return new string(PasswordChar, displayText.Length);
+            if (source == maskSource && maskCharacter == PasswordChar) return maskedText;
+            maskSource = source;
+            maskCharacter = PasswordChar;
+            maskBoundaries = [.. UnicodeBreaks.Starts(source), source.Length];
+            return maskedText = string.Create(maskBoundaries.Length - 1, this, static (span, field) =>
+            {
+                for (int i = 0; i < span.Length; i++)
+                {
+                    char first = field.maskSource[field.maskBoundaries[i]];
+                    span[i] = TextLineBreaker.IsHardBreak(first) ? first : field.maskCharacter;
+                }
+            });
         }
+
+        private int DisplayOffset(int source)
+        {
+            if (maskBoundaries == null) return source;
+            int index = Array.BinarySearch(maskBoundaries, Math.Clamp(source, 0, maskSource.Length));
+            return index >= 0 ? index : ~index;
+        }
+
+        private TextCaret SourceCaret(TextCaret display) => maskBoundaries == null ? display :
+            display with { Offset = maskBoundaries[display.Offset] };
 
         private void DrawComposition(Graphics g, UiRect innerRect)
         {
@@ -859,7 +885,7 @@ namespace WindEngine.UI
 
             string displayText = GetDisplayText();
             int compositionStart = CompositionStart;
-            int compositionEnd = Math.Min(displayText.Length, compositionStart + this.compositionText.Length);
+            int compositionEnd = compositionStart + this.compositionText.Length;
             var map = singleLine.Get(Font, displayText).HitMap;
             g.SetColor(CursorColor);
             DrawIntervals(compositionStart, compositionEnd, 2, 1);
@@ -867,7 +893,7 @@ namespace WindEngine.UI
             DrawIntervals(selectedStart, Math.Min(compositionEnd, selectedStart + compositionSelectionLength), 4, 3);
             void DrawIntervals(int from, int to, float bottom, float height)
             {
-                foreach (var span in map.Selection(from, to))
+                foreach (var span in map.Selection(DisplayOffset(from), DisplayOffset(to)))
                     g.FillRect(LocalToAbsolute(new UiRect(innerRect.X + span.Left - textOffsetX, innerRect.Bottom - bottom,
                         span.Right - span.Left, height)).ToRect());
             }

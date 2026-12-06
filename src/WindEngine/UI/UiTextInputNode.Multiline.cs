@@ -98,13 +98,7 @@ public partial class UiTextInputNode
 
     private TextLayout GetMultilineLayout()
     {
-        string display = TextWithComposition();
-        if (PasswordChar != '\0')
-            display = string.Create(display.Length, (display, PasswordChar), static (span, state) =>
-            {
-                for (int i = 0; i < span.Length; i++)
-                    span[i] = TextLineBreaker.IsHardBreak(state.display[i]) ? state.display[i] : state.PasswordChar;
-            });
+        string display = GetDisplayText();
         float width = Math.Max(1, Bounds.Width - Padding.Horizontal);
         int metrics = Font?.MetricsVersion ?? 0;
         var dictionaryBreaks = DictionaryBreaks;
@@ -165,7 +159,7 @@ public partial class UiTextInputNode
     private (TextCaret Caret, float Y, float Height)? lastVisibleCaret;
     private UiPoint GetMultilineCaret(TextLayout layout)
     {
-        var caret = new TextCaret(DisplayCaret, DisplayAffinity);
+        var caret = new TextCaret(DisplayOffset(DisplayCaret), DisplayAffinity);
         var position = layout.GetCaretPosition(caret);
         float height = ViewHeight;
         var location = (caret, position.Y, height);
@@ -184,7 +178,7 @@ public partial class UiTextInputNode
         if (!Multiline) return GetCaretAt(point.X);
         var layout = GetMultilineLayout();
         GetMultilineCaret(layout);
-        return layout.HitTestCaret(point.X - Padding.Left, point.Y - Padding.Top + scrollY);
+        return SourceCaret(layout.HitTestCaret(point.X - Padding.Left, point.Y - Padding.Top + scrollY));
     }
 
     private UiRect GetMultilineCaretRect(TextLayout layout, UiRect inner)
@@ -205,8 +199,9 @@ public partial class UiTextInputNode
         }
         if (key is not (KeyCode.Up or KeyCode.Down or KeyCode.Home or KeyCode.End)) return false;
         var layout = GetMultilineLayout();
-        int row = layout.GetLineIndex(caret);
-        float column = preferredX ?? layout.GetCaretPosition(caret).X;
+        var displayCaret = caret with { Offset = DisplayOffset(caret.Offset) };
+        int row = layout.GetLineIndex(displayCaret);
+        float column = preferredX ?? layout.GetCaretPosition(displayCaret).X;
         TextCaret next;
         bool vertical = key is KeyCode.Up or KeyCode.Down;
         if (vertical)
@@ -220,6 +215,7 @@ public partial class UiTextInputNode
             var line = layout.Lines[row];
             next = key == KeyCode.Home ? new(line.Start) : new(line.Start + line.Length, TextAffinity.Upstream);
         }
+        next = SourceCaret(next);
         SetSelection(IsShiftDown() ? anchor : next, next);
         preferredX = vertical ? column : null;
         return true;
@@ -257,6 +253,8 @@ public partial class UiTextInputNode
 
                 void Mark(int from, int to, float top, float height, Color color)
                 {
+                    from = DisplayOffset(from);
+                    to = DisplayOffset(to);
                     if (from >= line.Start + line.Length || to <= line.Start) return;
                     foreach (var span in line.HitMap.Selection(from - line.Start, to - line.Start))
                         UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(inner.X + span.Left, top, span.Right - span.Left, height)), color);

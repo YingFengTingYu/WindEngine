@@ -384,6 +384,7 @@ internal static class OpenTypeFixtureTests
         using var lease = reference.Load();
         using var face = new StbFontFace(lease.Value.Bytes.Span);
         SvgPathCommands(face);
+        SvgClipBoundaries(face);
         var a = face.GetMetrics(face.FindGlyph('A'), 100);
         var b = face.GetMetrics(face.FindGlyph('B'), 100);
         if (a is not { X: 5, Y: -70, Width: 40, Height: 40, Paint.UsesForeground: true } ||
@@ -434,6 +435,26 @@ internal static class OpenTypeFixtureTests
             throw new Exception("Relative and reflected cubic and quadratic SVG controls.");
     }
 
+    private static void SvgClipBoundaries(StbFontFace face)
+    {
+        SvgGlyphPaint Parse(string contents)
+        {
+            var root = System.Xml.Linq.XElement.Parse("<svg>" + contents + "</svg>");
+            var ids = root.Descendants().Where(e => e.Attribute("id") != null).ToDictionary(e => (string)e.Attribute("id"));
+            return SvgGlyphPaint.Create(root, ids["glyph1"], ids, 1000);
+        }
+        const string rectangle = "<rect id='glyph1' width='60' height='40' clip-path='url(#edge)'/>";
+        foreach (string shape in new[] { "", "<rect x='100' width='8' height='20'/>", "<rect width='30' height='10' visibility='hidden'/>" })
+        {
+            var paint = Parse("<defs><clipPath id='edge'>" + shape + "</clipPath></defs>" + rectangle);
+            var metrics = paint.Metrics(face, 1, 100, .1f);
+            if (metrics.Width != 0 || metrics.Height != 0 || metrics.Advance <= 0)
+                throw new Exception("An empty or disjoint SVG clip changed the advance or retained pixels.");
+        }
+        if (Parse("<defs><clipPath id='edge' clip-path='url(#edge)'><circle r='5'/></clipPath></defs>" + rectangle) != null)
+            throw new Exception("A recursive SVG clip should use the font outline fallback.");
+    }
+
     public static void SvgPaths()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
@@ -479,18 +500,22 @@ internal static class OpenTypeFixtureTests
         g.PrepareForReuse();
     }
 
-    public static void SvgGradients()
+    public static void SvgGradients() => CheckSvgRaster("SvgGradients", "samples-picosvgz.ttf", 19, 27);
+
+    public static void SvgClips() => CheckSvgRaster("SvgClips", "SvgClips.ttf", 1, 4);
+
+    private static void CheckSvgRaster(string fixture, string fontFile, int first, int last)
     {
-        using var file = FontFixture.Open("SvgGradients.zip");
+        using var file = FontFixture.Open(fixture + ".zip");
         using var archive = new ZipArchive(file);
-        using var source = archive.GetEntry("samples-picosvgz.ttf").Open();
+        using var source = archive.GetEntry(fontFile).Open();
         using var copy = new MemoryStream();
         source.CopyTo(copy);
         using var face = new StbFontFace(copy.ToArray());
-        for (int id = 19; id <= 27; id++)
+        for (int id = first; id <= last; id++)
         {
             var glyph = face.GetMetrics(id, 64);
-            if (glyph.Paint == null) throw new Exception($"Missing SVG gradient in glyph {id}.");
+            if (glyph.Paint == null) throw new Exception($"Missing {fixture} paint in glyph {id}.");
             byte[] pixels = new byte[4 * glyph.Width * glyph.Height];
             glyph.Paint.Render(glyph, pixels, 0, Color.Black);
             byte[] reference = new byte[4 * 96 * 96];
@@ -508,7 +533,7 @@ internal static class OpenTypeFixtureTests
                 for (int c = 0; c < 4; c++) error += Math.Abs(reference[at + c] - (sample >= 0 ? pixels[sample + c] : 0));
             }
             double mean = (double)error / (4 * Math.Max(1, ink));
-            if (ink < 200 || mean > 5) throw new Exception($"SVG gradient {id}: {ink} ink pixels, mean channel error {mean:F2} of 255.");
+            if (ink < 200 || mean > 5) throw new Exception($"{fixture} glyph {id}: {ink} ink pixels, mean channel error {mean:F2} of 255.");
         }
     }
 

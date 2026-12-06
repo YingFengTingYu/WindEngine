@@ -26,10 +26,7 @@ internal sealed partial class SvgGlyphPaint
             var color = Solid(fill, style.Color);
             return (_, fg) => Premultiply(color(fg));
         }
-        int close = fill.IndexOf(')');
-        if (close < 4) throw new Unsupported();
-        string id = fill[4..close].Trim(' ', '\'', '"');
-        if (!id.StartsWith('#') || !ids.TryGetValue(id[1..], out var gradient)) throw new Unsupported();
+        var gradient = LocalReference(fill, ids);
         var chain = new List<XElement>();
         for (var element = gradient; element != null;)
         {

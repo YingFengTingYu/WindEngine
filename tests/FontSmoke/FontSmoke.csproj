@@ -24,6 +24,7 @@
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/TiffStrikes.zip" LogicalName="fixture.TiffStrikes.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgSmileys.zip" LogicalName="fixture.SvgSmileys.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgGradients.zip" LogicalName="fixture.SvgGradients.zip" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SvgClips.zip" LogicalName="fixture.SvgClips.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/LegacyKerning.zip" LogicalName="fixture.LegacyKerning.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/RequiredFeaturesFixture.ttf" LogicalName="fixture.RequiredFeaturesFixture.ttf" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/SharedPositioningFixture.ttf" LogicalName="fixture.SharedPositioningFixture.ttf" />

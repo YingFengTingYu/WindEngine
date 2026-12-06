@@ -33,6 +33,7 @@ Run("Adlam and Phags-pa joining match independent glyphs and positions", OpenTyp
 Run("Mongolian variation selectors and joining match upstream glyphs and positions", OpenTypeFixtureTests.MongolianForms);
 Run("Syriac Alaph selects its medial and final forms across marks and joiners", OpenTypeFixtureTests.SyriacForms);
 Run("Tamil syllables reorder split vowels and their attached Grantha marks", OpenTypeFixtureTests.TamilSyllables);
+Run("Khmer syllables, subscripts and split vowels match upstream glyphs and positions", OpenTypeFixtureTests.KhmerSyllables);
 Run("Imported sbix PNG and JPEG strikes retain color, geometry and outline fallback", OpenTypeFixtureTests.BitmapStrikes);
 Run("TIFF sbix strikes match independent PNG pixels across compressions, samples and orientations", OpenTypeFixtureTests.TiffStrikes);
 Run("Imported SVG glyphs honor baselines, document ranges and foreground colors", OpenTypeFixtureTests.SvgGlyphs);

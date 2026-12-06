@@ -285,6 +285,7 @@ internal static class OpenTypeFixtureTests
     public static void SyriacForms() => CheckShaping("SyriacForms.zip", 21);
 
     public static void TamilSyllables() => CheckShaping("HarfBuzz-Tamil.zip", 27, checkLtrCells: true);
+    public static void KhmerSyllables() => CheckShaping("HarfBuzz-Khmer.zip", 135, checkLtrCells: true);
 
     private static void CheckShaping(string fixture, int expectedCount, bool checkLtrCells = false)
     {

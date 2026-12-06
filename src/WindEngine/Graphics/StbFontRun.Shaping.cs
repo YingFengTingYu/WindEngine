@@ -243,7 +243,7 @@ internal sealed partial class StbFontRun
             bool rtl = (segment.Level & 1) != 0;
             bool? horizontalRtl = vertical ? null : rtl;
             Dictionary<int, (int Start, int End)> reordered = null;
-            if (script is "bng2" or "mym2" or "thai" or "tml2") reordered = ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl, ranges);
+            if (script is "bng2" or "mym2" or "thai" or "tml2" or "khmr") reordered = ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl, ranges);
             else ApplySubstitution(glyphs, tables, script, Language, horizontalRtl, ranges);
             if (vertical)
             {
@@ -255,7 +255,7 @@ internal sealed partial class StbFontRun
             var gdef = tables["GDEF"];
             var classes = gdef.Empty ? default : gdef.Offset(4);
             foreach (var glyph in glyphs)
-                glyph.Advance = script != "tml2" && classes.Class(glyph.Id) == 3 && glyph.Scalar is not (0x302e or 0x302f) ? 0 : tables.Advance(glyph.Id);
+                glyph.Advance = script is not ("tml2" or "khmr") && classes.Class(glyph.Id) == 3 && glyph.Scalar is not (0x302e or 0x302f) ? 0 : tables.Advance(glyph.Id);
             float pixels = Pixels * GetSourceScale(segment.Face);
             var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs, Features, pixels / StbFontData.Resolution, ranges, vertical);
             bool kerned = positioning.ApplyPositioning();
@@ -431,6 +431,7 @@ internal sealed partial class StbFontRun
                 "hang" => tag is "ljmo" or "vjmo" or "tjmo",
                 "dev2" or "bng2" or "tml2" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "mym2" => MyanmarFeatures.Contains(tag) || IndicForms.Contains(tag),
+                "khmr" => KhmerBasic.Contains(tag) || KhmerPresentation.Contains(tag),
                 _ => false
             };
             if (!scheduled) shaper.Apply(tag);
@@ -438,6 +439,7 @@ internal sealed partial class StbFontRun
         shaper.Apply("rvrn");
         if (horizontalRtl == false) { shaper.Apply("ltra"); shaper.Apply("ltrm"); }
         if (horizontalRtl == true) { shaper.Apply("rtla"); shaper.Apply("rtlm", static glyph => !glyph.UnicodeMirrored); }
+        if (script == "khmr") return; // Khmer localizes and composes after syllable reordering.
         shaper.Apply("locl");
         shaper.Apply("ccmp");
     }

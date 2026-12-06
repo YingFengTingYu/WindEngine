@@ -4,6 +4,7 @@ internal sealed partial class StbFontRun
 {
     private Dictionary<int, (int Start, int End)> ShapeSouthAsian(List<ShapedGlyph> glyphs, StbFontFace face, string script, string language, bool? horizontalRtl, TextFeatureSlice ranges)
     {
+        List<ShapedGlyph> expanded = null;
         for (int i = 0; i < glyphs.Count; i++)
         {
             var g = glyphs[i];
@@ -15,19 +16,29 @@ internal sealed partial class StbFontRun
                 0x0bcb => (0x0bc7, 0x0bbe),
                 0x0bcc => (0x0bc6, 0x0bd7),
                 0x0e33 => (0x0e4d, 0x0e32),
+                0x17be or 0x17bf or 0x17c0 or 0x17c4 or 0x17c5 => (0x17c1, g.Scalar),
                 _ => default
             };
-            if (first == 0) continue;
-            int firstGlyph = face.FindGlyph(first), lastGlyph = face.FindGlyph(last);
-            if (firstGlyph == 0 || lastGlyph == 0) continue;
-            var mark = new ShapedGlyph(firstGlyph, first, g.Start, g.End);
-            g.Id = lastGlyph;
-            g.Scalar = last;
-            int before = i;
-            if (first == 0x0e4d)
-                while (before > 0 && glyphs[before - 1].Scalar is >= 0x0e48 and <= 0x0e4b) before--;
-            glyphs.Insert(before, mark);
-            i++;
+            if (first != 0)
+            {
+                int firstGlyph = face.FindGlyph(first), lastGlyph = face.FindGlyph(last);
+                if (firstGlyph != 0 && lastGlyph != 0)
+                {
+                    expanded ??= glyphs.GetRange(0, i);
+                    int before = expanded.Count;
+                    if (first == 0x0e4d)
+                        while (before > 0 && expanded[before - 1].Scalar is >= 0x0e48 and <= 0x0e4b) before--;
+                    expanded.Insert(before, new(firstGlyph, first, g.Start, g.End));
+                    g.Id = lastGlyph;
+                    g.Scalar = last;
+                }
+            }
+            expanded?.Add(g);
+        }
+        if (expanded != null)
+        {
+            glyphs.Clear();
+            glyphs.AddRange(expanded);
         }
         if (script == "thai")
         {
@@ -36,6 +47,8 @@ internal sealed partial class StbFontRun
         }
         if (script == "tml2")
             return ShapeTamil(glyphs, face, language, horizontalRtl, ranges);
+        if (script == "khmr")
+            return ShapeKhmer(glyphs, face, language, horizontalRtl, ranges);
 
         // A Myanmar virama can link two Unicode graphemes into one shaping syllable.
         var result = new List<ShapedGlyph>(glyphs.Count);

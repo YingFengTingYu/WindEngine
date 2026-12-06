@@ -2,10 +2,14 @@ using System.Numerics;
 
 namespace WindEngine;
 
+[Flags]
+internal enum KhmerForm : byte { None = 0, Base = 1, PostBase = 2, PreBase = 4, AfterRo = 8 }
+
 internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
 {
     internal int Id = id, Scalar = scalar, Start = start, End = end;
     internal int Syllable;
+    internal KhmerForm KhmerForm;
     internal string ShapingForm;
     internal bool UnicodeMirrored;
     internal float Advance, X, Y;
@@ -88,8 +92,14 @@ internal sealed partial class OpenTypeShaper
 
     private readonly record struct Feature(string Tag, int Value, bool Required)
     {
-        internal bool AppliesTo(ShapedGlyph glyph) => Tag is not ("isol" or "init" or "medi" or "fina" or "fin2" or "fin3" or "med2" or "ljmo" or "vjmo" or "tjmo") ||
-            glyph.ShapingForm == Tag;
+        internal bool AppliesTo(ShapedGlyph glyph) => Tag switch
+        {
+            "isol" or "init" or "medi" or "fina" or "fin2" or "fin3" or "med2" or "ljmo" or "vjmo" or "tjmo" => glyph.ShapingForm == Tag,
+            "pref" when glyph.KhmerForm != KhmerForm.None => (glyph.KhmerForm & KhmerForm.PreBase) != 0,
+            "blwf" or "abvf" or "pstf" when glyph.KhmerForm != KhmerForm.None => (glyph.KhmerForm & KhmerForm.PostBase) != 0,
+            "cfar" when glyph.KhmerForm != KhmerForm.None => (glyph.KhmerForm & KhmerForm.AfterRo) != 0,
+            _ => true
+        };
     }
 
     private sealed class Stage(bool trackFeatures)
@@ -150,6 +160,14 @@ internal sealed partial class OpenTypeShaper
     private static readonly string[] JoiningForms = ["isol", "init", "medi", "fina"];
 
     internal void ApplyRequested() => ScheduleRequested(null);
+
+    internal void ApplyMaskedStage(string[] tags)
+    {
+        if (lang.Empty) return;
+        var stage = new Stage(true);
+        foreach (string tag in tags) Schedule(tag, stage);
+        stage.Run(this);
+    }
 
     internal void ApplyPresentation(string[] forms, string[] common)
     {
@@ -332,7 +350,7 @@ internal sealed partial class OpenTypeShaper
                     glyphs.Insert(i + j, new(sequence.U16(2 + 2 * j), current.Scalar, current.Start, current.End)
                     {
                         ShapingForm = current.ShapingForm, UnicodeMirrored = current.UnicodeMirrored, LigatureOwner = current.LigatureOwner,
-                        LigatureComponent = current.LigatureComponent, Syllable = current.Syllable
+                        LigatureComponent = current.LigatureComponent, Syllable = current.Syllable, KhmerForm = current.KhmerForm
                     });
                 return true;
             }

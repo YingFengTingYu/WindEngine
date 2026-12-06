@@ -257,7 +257,12 @@ public partial class UiTextInputNode
                 foreach (var fragment in line.Fragments)
                     DrawText(g, fragment.Prepared, TextColor, new(left + fragment.X, inner.Y + line.Baseline - scrollY));
                 if (IsComposing)
+                {
                     Mark(CompositionStart, CompositionStart + compositionText.Length, y + LineHeight - 1, 1, CursorColor);
+                    int selected = CompositionStart + compositionSelectionStart;
+                    if (compositionSelectionLength > 0)
+                        Mark(selected, selected + compositionSelectionLength, y + LineHeight - 4, 3, CursorColor);
+                }
 
                 void Mark(int from, int to, float top, float height, Color color)
                 {
@@ -268,7 +273,8 @@ public partial class UiTextInputNode
                         UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(left + span.Left, top, span.Right - span.Left, height)), color);
                 }
             }
-            if (IsFocused) UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(caret), CursorColor);
+            if (IsFocused && !(IsComposing && compositionSelectionLength > 0))
+                UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(caret), CursorColor);
         }
         finally { g.PrepareForReuse(); }
     }

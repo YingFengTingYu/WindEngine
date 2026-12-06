@@ -195,6 +195,7 @@ internal static class UiEditingTests
         var field = new UiTextInputNode { Multiline = true, Font = font, Padding = UiThickness.Zero };
         var root = new UiRoot(field);
         root.InputRouter.SetFocus(field);
+        CheckMarkedRangePainting(driver, app, field, font);
         field.Arrange(new(0, 0, 160, 48));
         foreach (var (text, width, index) in new[] { ("A            B", 40, 9), ("甲", 5, 1) })
         {
@@ -419,5 +420,38 @@ internal static class UiEditingTests
             Check(field.Text == "甲", "Clipboard insertion keeps the first paragraph.");
         }
         field.Services.KeyDown[(int)KeyCode.Control] = false;
+    }
+
+    private static void CheckMarkedRangePainting(SoftwareGraphicsDriver driver, TestApp app, UiTextInputNode field, Font font)
+    {
+        using var image = (MemoryImage)driver.CreateImage(80, 150);
+        var g = image.GetGraphics(app.Render);
+        var previous = field.CursorColor;
+        try
+        {
+            field.CursorColor = new(255, 0, 255);
+            field.Arrange(new(0, 0, font.StringWidth("甲") + 1, 140));
+            int[] Paint(int selected)
+            {
+                field.ApplyTextComposition(new("甲乙丙", 0, selected));
+                g.Clear(Color.Black);
+                field.DrawTree(g);
+                return image.Bits.ToArray();
+            }
+            var plain = Paint(0);
+            var marked = Paint(2);
+            for (int row = 0; row < 3; row++)
+            {
+                int pixel = ((row + 1) * (int)font.LayoutHeight - 3) * image.Width + 5;
+                Check((marked[pixel] != plain[pixel]) == (row < 2),
+                    "The preedit selection underline follows only the selected parts of the wrapped rows.");
+            }
+        }
+        finally
+        {
+            field.ApplyTextComposition(new("", 0, 0));
+            field.CursorColor = previous;
+            g.PrepareForReuse();
+        }
     }
 }

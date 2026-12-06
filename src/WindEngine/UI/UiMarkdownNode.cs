@@ -177,10 +177,10 @@ public sealed partial class UiMarkdownNode : UiNode
                         double r = run.ClipRight ? Math.Min(savedClip.X + savedClip.Width, rect.Right + clipped.TransX) : savedClip.X + savedClip.Width;
                         clipped.ClippingRectangle = new(l, savedClip.Y, Math.Max(0, r - l), savedClip.Height);
                     }
-                    var baseline = new UiPoint(run.Bounds.X - run.ShapedOffset, run.Bounds.Y + run.Font.GetAscent() * run.Scale);
-                    DrawText(clipped, run.Font, run.ShapedText ?? run.Text, color, baseline, run.Scale, run.Scale, run.RightToLeft);
+                    var baseline = new UiPoint(run.Bounds.X - run.ShapedOffset, run.Bounds.Y + run.Font.LayoutAscent * run.Scale);
+                    DrawText(clipped, run.Prepared, color, baseline, run.Scale, run.Scale);
                     if (strong && style.StrongFont == null && run.Font != style.HeadingFont)
-                        DrawText(clipped, run.Font, run.ShapedText ?? run.Text, color, new(baseline.X + 1, baseline.Y), run.Scale, run.Scale, run.RightToLeft);
+                        DrawText(clipped, run.Prepared, color, new(baseline.X + 1, baseline.Y), run.Scale, run.Scale);
                     clipped.ClippingRectangle = savedClip;
                 }
                 if (run.Link >= 0)

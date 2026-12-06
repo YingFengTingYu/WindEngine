@@ -80,6 +80,12 @@ internal static class TextLayoutTests
         Check(clippedRtl.Text.StartsWith("123", StringComparison.Ordinal) && clippedRtl.Text.EndsWith('…')
             && clippedRtl.Fragments[0].Text.Contains('…') && clippedRtl.Fragments[^1].Text == "123"
             && clippedRtl.Width <= continuationWidth, "The ellipsis on a wrapped RTL continuation belongs on the visual left.");
+        using var scaled = app.Fonts.Create(24);
+        scaled.ScaleY = 2;
+        var twoLines = scaled.LayoutText("甲\n乙");
+        Check(Math.Abs(twoLines.Height - scaled.StringHeight("甲\n乙")) < 1f
+            && twoLines.Lines[1].Baseline - twoLines.Lines[0].Baseline >= scaled.GetHeight() * 1.9f,
+            "Scaled line boxes and baselines must follow the measured text.");
         var splitRtl = new BidiText("אבגד").Line(0, 4, [2]);
         Check(splitRtl[0].Start == 2 && splitRtl[1].Start == 0, "Inline spans must follow visual order.");
         var markdown = new UiMarkdownDocument("אב**גד**");
@@ -112,6 +118,32 @@ internal static class TextLayoutTests
         Check(!ReferenceEquals(fixedWidth, label.BuildLayout(320)), "Rescaling a shared font must invalidate label layout.");
         font.ScaleX /= 2;
         var pixels = (MemoryImage)surface;
+        scaled.StringWidthCachingEnabled = false;
+        scaled.ScaleY = 1;
+        var retained = scaled.LayoutText("A\tאב👩‍💻\nxy", 155, alignment: TextAlignment.Center);
+        g.SetColor(Color.White);
+        g.Clear(Color.Transparent);
+        g.DrawText(retained, 2, 2);
+        int[] referencePixels = pixels.Bits.ToArray();
+        var mark = retained.Selection(9, 11).ToArray();
+        var xy = retained.Lines[^1];
+        var xyLeft = retained.GetCaretPosition(new(xy.Start));
+        Check(retained.HitTestCaret(xyLeft.X + .1f, xy.Top).Offset == xy.Start &&
+            retained.Selection(xy.Start, xy.Start + 1).Single().X == xyLeft.X,
+            "Caret, hit testing and selection must use aligned original offsets.");
+        scaled.ScaleX = 2;
+        scaled.ScaleY = 2;
+        scaled.CharacterOffsetMagic = 4;
+        g.Clear(Color.Transparent);
+        g.DrawText(retained, 2, 2);
+        Check(referencePixels.Any(c => c != 0) && pixels.Bits.SequenceEqual(referencePixels)
+            && retained.Selection(9, 11).SequenceEqual(mark), "Drawing or selecting a retained layout must not reshape it.");
+        var controls = font.LayoutText("A\u2066\u2069B");
+        Check(controls.GetCaretPosition(new(1)).X == controls.GetCaretPosition(new(2)).X &&
+            controls.GetCaretPosition(new(2)).X == controls.GetCaretPosition(new(3)).X, "Hidden controls must retain their logical caret position.");
+        var shortLine = font.LayoutText("ABCDEF", font.MeasureTextWidth("AB…"), false, 1, trimming: TextTrimming.Ellipsis);
+        Check(shortLine.HitTestCaret(999, 0).Offset == 2 && !shortLine.Selection(2, 6).Any(),
+            "The synthetic ellipsis must not introduce an editable source character.");
         int[] DrawAlpha(string marked, bool wrapped = true, int lineWidth = 150)
         {
             g.Clear(Color.Transparent);

@@ -12,8 +12,9 @@ internal sealed class UiMarkdownLayout
         internal float ShapedOffset { get; init; }
         internal bool ClipLeft { get; init; }
         internal bool ClipRight { get; init; }
+        internal PreparedTextRun Prepared { get; init; }
         internal TextHitMap ShapedMap { get; init; }
-        internal TextHitMap HitMap => ShapedMap ?? Font.GetTextHitMap(Text, RightToLeft);
+        internal TextHitMap HitMap => ShapedMap ?? Prepared?.HitMap ?? TextHitMap.Simple(null, Text);
         internal bool? RightToLeft { get; init; }
         internal bool ParagraphRightToLeft { get; init; }
         internal int FirstOnLine { get; init; } = -1;
@@ -39,9 +40,9 @@ internal sealed class UiMarkdownLayout
         float y = 0, widest = 0;
         foreach (var paragraph in document.Paragraphs)
         {
-            if (y > 0) y += Math.Max(2, style.Font.GetHeight() * 0.35f);
+            if (y > 0) y += Math.Max(2, style.Font.LayoutHeight * 0.35f);
             float top = y;
-            float indent = Math.Min(width * 0.65f, (paragraph.Indent + paragraph.Quotes) * style.Font.GetHeight());
+            float indent = Math.Min(width * 0.65f, (paragraph.Indent + paragraph.Quotes) * style.Font.LayoutHeight);
             float padding = paragraph.Code ? 4 : 0;
             float left = indent + padding;
             float available = Math.Max(1, width - left - padding);
@@ -62,11 +63,12 @@ internal sealed class UiMarkdownLayout
                 y += padding;
                 if (paragraph.Marker != null)
                 {
-                    float markerWidth = style.Font.StringWidth(paragraph.Marker);
+                    var marker = style.Font.PrepareRun(paragraph.Marker, null, 0);
+                    float markerWidth = marker.Width;
                     left = Math.Max(left, markerWidth + 3);
                     available = Math.Max(1, width - left - padding);
                     Runs.Add(new(paragraph.Marker, style.Font, 1, Face.Normal, -1, null,
-                        new(left - markerWidth - 3, y, markerWidth, style.Font.GetHeight()), paragraph.Start, paragraph.Marker.Length));
+                        new(left - markerWidth - 3, y, markerWidth, style.Font.LayoutHeight), paragraph.Start, paragraph.Marker.Length) { Prepared = marker });
                 }
                 float lineWidth = AddParagraph(paragraph, style, left, available, ref y, resolve);
                 widest = Math.Max(widest, left + lineWidth + padding);
@@ -89,7 +91,7 @@ internal sealed class UiMarkdownLayout
         foreach (var row in table.Rows)
         {
             Decorations.Add(new(new(left, y, width, 1), false));
-            float bottom = y + style.Font.GetHeight() + 2 * inset;
+            float bottom = y + style.Font.LayoutHeight + 2 * inset;
             for (int c = 0; c < row.Length; c++)
             {
                 int firstRun = Runs.Count;
@@ -165,12 +167,12 @@ internal sealed class UiMarkdownLayout
             int start = pos;
             while (pos < glyphs.Count && glyphs[pos].Start < line.End) pos++;
             int end = pos;
-            float ascent = style.Font.GetAscent(), descent = style.Font.GetHeight() - ascent;
+            float ascent = style.Font.LayoutAscent, descent = style.Font.LayoutHeight - ascent;
             for (int i = start; i < end; i++)
             {
                 var f = formats[glyphs[i].Span];
-                ascent = Math.Max(ascent, f.Image != null ? f.ImageHeight : f.Font.GetAscent() * f.Scale);
-                descent = Math.Max(descent, (f.Font.GetHeight() - f.Font.GetAscent()) * f.Scale);
+                ascent = Math.Max(ascent, f.Image != null ? f.ImageHeight : f.Font.LayoutAscent * f.Scale);
+                descent = Math.Max(descent, (f.Font.LayoutHeight - f.Font.LayoutAscent) * f.Scale);
             }
             int lineStart = Runs.Count;
             float x = left;
@@ -180,16 +182,17 @@ internal sealed class UiMarkdownLayout
                 var f = formats[index];
                 string value = TextLineBreaker.DisplaySlice(content, run.Start, run.End, line.HyphenAt);
                 if (Runs.Count > lineStart && Runs[^1].Image == null && Runs[^1].Font == f.Font) x += f.Font.RunSpacing * f.Scale;
-                float w = f.Image != null ? Math.Min(f.Image.Width, width) : f.Font.MeasureVisualRun(value, run.RightToLeft, (x - left) / f.Scale) * f.Scale;
-                float h = f.Image != null ? f.ImageHeight : f.Font.GetHeight() * f.Scale;
-                float baseline = f.Image != null ? h : f.Font.GetAscent() * f.Scale;
+                var prepared = f.Image == null ? f.Font.PrepareRun(value, run.RightToLeft, (x - left) / f.Scale) : null;
+                float w = prepared != null ? prepared.Width * f.Scale : Math.Min(f.Image.Width, width);
+                float h = f.Image != null ? f.ImageHeight : f.Font.LayoutHeight * f.Scale;
+                float baseline = f.Image != null ? h : f.Font.LayoutAscent * f.Scale;
                 var parts = new List<(int Start, int Span)> { (run.Start, index) };
                 foreach (int local in UnicodeBreaks.Starts(value))
                 {
                     int at = run.Start + local;
                     if (spans[at] != parts[^1].Span) parts.Add((at, spans[at]));
                 }
-                var map = parts.Count > 1 ? f.Font.GetTextHitMap(value, run.RightToLeft) : null;
+                var map = parts.Count > 1 ? prepared?.HitMap : null;
                 for (int visual = 0; visual < parts.Count; visual++)
                 {
                     int i = run.RightToLeft == true ? parts.Count - visual - 1 : visual;
@@ -198,7 +201,7 @@ internal sealed class UiMarkdownLayout
                     int from = at - run.Start, to = stop - run.Start;
                     var span = p.Spans[styleIndex];
                     float partLeft = 0, partWidth = w;
-                    TextHitMap partMap = value == "\t" ? new([new(0, 1, 0, w / f.Scale, run.RightToLeft == true)]) : null;
+                    TextHitMap partMap = null;
                     if (map != null)
                     {
                         float l = map.CaretX(from), r = map.CaretX(to);
@@ -212,7 +215,7 @@ internal sealed class UiMarkdownLayout
                         new(x + partLeft, y + ascent - baseline, partWidth, h), span.Start + at - formats[styleIndex].TextOffset,
                         f.Image == null ? stop - at : Normalize(span.Text).Length)
                     {
-                        RightToLeft = run.RightToLeft, ShapedText = value, ShapedOffset = partLeft, ShapedMap = partMap,
+                        RightToLeft = run.RightToLeft, Prepared = prepared, ShapedText = value, ShapedOffset = partLeft, ShapedMap = partMap,
                         ClipLeft = visual > 0, ClipRight = visual + 1 < parts.Count
                     });
                 }

@@ -7,6 +7,7 @@ namespace WindEngine.UI
         private Image disabledImage;
         private Color focusColor = new(235, 211, 91, 255);
         private Font font;
+        private readonly TextRunCache textRun = new();
         private Image hoverImage;
         private Color hoverColor = new(86, 124, 158, 240);
         private bool imageDrawCenter = true;
@@ -356,15 +357,16 @@ namespace WindEngine.UI
                 return;
             }
 
-            float textWidth = Font.StringWidth(Text);
+            var run = textRun.Get(Font, Text);
+            float textWidth = run.Width;
             float textX = TextAlignment switch
             {
                 UiHorizontalAlignment.Left => Padding.Left,
                 UiHorizontalAlignment.Right => Bounds.Width - Padding.Right - textWidth,
                 _ => (Bounds.Width - textWidth) * 0.5f
             };
-            float textY = ((Bounds.Height + Font.GetAscent()) * 0.5f) - 2f;
-            DrawText(g, Font, Text, TextColor, new UiPoint(textX, textY));
+            float textY = ((Bounds.Height + Font.LayoutAscent) * 0.5f) - 2f;
+            DrawText(g, run, TextColor, new UiPoint(textX, textY));
         }
 
         private Image GetBackgroundImage()
@@ -411,8 +413,8 @@ namespace WindEngine.UI
 
             if (Font != null && !string.IsNullOrEmpty(Text))
             {
-                width = Math.Max(width, Font.StringWidth(Text) + Padding.Horizontal);
-                height = Math.Max(height, Font.GetHeight() + Padding.Vertical);
+                width = Math.Max(width, textRun.Get(Font, Text).Width + Padding.Horizontal);
+                height = Math.Max(height, Font.LayoutHeight + Padding.Vertical);
             }
 
             return new UiSize(width, height);

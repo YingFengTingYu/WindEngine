@@ -58,6 +58,17 @@ namespace WindEngine
         public virtual TextHitMap GetTextHitMap(string line) => TextHitMap.Simple(this, line ?? string.Empty);
 
         internal virtual TextHitMap GetTextHitMap(string line, bool? rightToLeft) => GetTextHitMap(line);
+        internal virtual float LayoutAscent => GetAscent();
+        internal virtual float LayoutHeight => GetHeight();
+        internal virtual float LayoutLineSpacing => GetLineSpacing();
+
+        internal virtual PreparedTextRun PrepareRun(string text, bool? rightToLeft, float pen)
+        {
+            float width = MeasureVisualRun(text, rightToLeft, pen);
+            var map = text == "\t" ? new TextHitMap([new(0, 1, 0, width, rightToLeft == true)]) : GetTextHitMap(text, rightToLeft);
+            return new(this, text, rightToLeft, width, map);
+        }
+
         internal virtual float RunSpacing => 0;
         internal static float TabAdvance(float pen, float interval) =>
             interval > 0 ? (MathF.Floor(pen / interval) + 1) * interval - pen : 0;
@@ -71,7 +82,7 @@ namespace WindEngine
         public TextLayout LayoutText(string text, float width = float.PositiveInfinity, bool wrap = true, int maxLines = int.MaxValue,
             TextAlignment alignment = TextAlignment.Left, TextTrimming trimming = TextTrimming.None, float? lineSpacing = null)
         {
-            return TextLineBreaker.Layout(this, text, width, wrap, maxLines, alignment, trimming, lineSpacing ?? GetLineSpacing());
+            return TextLineBreaker.Layout(this, text, width, wrap, maxLines, alignment, trimming, lineSpacing ?? LayoutLineSpacing);
         }
 
         internal virtual float MeasureRange(string text, int start, int end) => StringWidth(text[start..end]);

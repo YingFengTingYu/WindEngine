@@ -6,9 +6,51 @@ public enum TextTrimming { None, Ellipsis }
 public readonly record struct TextFragment(string Text, float X)
 {
     public bool? RightToLeft { get; init; }
+    internal PreparedTextRun Prepared { get; init; }
 }
-public sealed record TextLayoutLine(int Start, int Length, string Text, float Width, float Top, float Baseline, IReadOnlyList<TextFragment> Fragments);
-public sealed record TextLayout(IReadOnlyList<TextLayoutLine> Lines, float Width, float Height);
+public sealed record TextLayoutLine(int Start, int Length, string Text, float Width, float Top, float Baseline, IReadOnlyList<TextFragment> Fragments)
+{
+    /// <summary>Positions are relative to the layout origin. Offsets are relative to this line's Start.</summary>
+    public TextHitMap HitMap { get; internal init; } = EmptyMap;
+    private static readonly TextHitMap EmptyMap = new([]);
+    internal bool RightToLeft { get; init; }
+}
+
+public sealed record TextLayout(IReadOnlyList<TextLayoutLine> Lines, float Width, float Height)
+{
+    /// <summary>Hit-test a point relative to the top-left layout origin and return an original UTF-16 offset.</summary>
+    public TextCaret HitTestCaret(float x, float y)
+    {
+        if (Lines.Count == 0) return default;
+        int i = 0;
+        while (i + 1 < Lines.Count && y >= Lines[i + 1].Top) i++;
+        var line = Lines[i];
+        var caret = line.HitMap.HitTestCaret(x);
+        return caret with { Offset = line.Start + caret.Offset };
+    }
+
+    /// <summary>Return the top of the caret, retaining its affinity at a soft wrap.</summary>
+    public Vector2 GetCaretPosition(TextCaret caret)
+    {
+        if (Lines.Count == 0) return default;
+        int i = 0;
+        while (i + 1 < Lines.Count && Lines[i + 1].Start <= caret.Offset)
+        {
+            if (caret.Affinity == TextAffinity.Upstream && Lines[i].Start + Lines[i].Length == caret.Offset) break;
+            i++;
+        }
+        var line = Lines[i];
+        return new(line.HitMap.CaretX(caret with { Offset = Math.Clamp(caret.Offset - line.Start, 0, line.Length) }), line.Top);
+    }
+
+    /// <summary>Visual rectangles for a logical UTF-16 selection, in layout coordinates.</summary>
+    public IEnumerable<FRect> Selection(int start, int end)
+    {
+        foreach (var line in Lines)
+            foreach (var interval in line.HitMap.Selection(start - line.Start, end - line.Start))
+                yield return new(interval.Left, line.Top, interval.Right - interval.Left, Height - Lines[^1].Top);
+    }
+}
 
 internal readonly record struct TextLineRange(int Start, int End, int Next, bool SoftWrap, int HyphenAt);
 
@@ -30,7 +72,7 @@ internal static class TextLineBreaker
             {
                 int end = limit;
                 int hyphenAt = -1;
-                if (wrap && start < limit)
+                if (wrap && float.IsFinite(width) && start < limit)
                 {
                     // Exponential probing avoids measuring the entire remaining paragraph on every line.
                     int fit = start, step = 1;
@@ -100,7 +142,7 @@ internal static class TextLineBreaker
     internal static bool IsHardBreak(char c) => c is '\r' or '\n' or '\u0085' or '\u2028' or '\u2029' or '\v' or '\f';
 
     internal static TextLayout Layout(Font font, string text, float width, bool wrap, int maxLines,
-        TextAlignment alignment, TextTrimming trimming, float lineSpacing)
+        TextAlignment alignment, TextTrimming trimming, float lineSpacing, bool editable = false)
     {
         text ??= string.Empty;
         width = Math.Max(0, width);
@@ -114,12 +156,19 @@ internal static class TextLineBreaker
         {
             var range = ranges.Current;
             more = ranges.MoveNext();
+            if (editable)
+            {
+                // Editors retain the hit targets for whitespace consumed by a soft wrap.
+                int end = range.Next;
+                while (end > range.End && IsHardBreak(text[end - 1])) end--;
+                range = range with { End = end };
+            }
             string value = DisplaySlice(text, range.Start, range.End, range.HyphenAt);
-            float used = Measure(range.Start, range.End, range.HyphenAt);
+            float used;
             int length = value.Length;
             var context = paragraph;
             int lineStart = range.Start;
-            bool truncated = trimming == TextTrimming.Ellipsis && (used > width || (more && lines.Count + 1 == maxLines));
+            bool truncated = trimming == TextTrimming.Ellipsis && ((more && lines.Count + 1 == maxLines) || Measure(range.Start, range.End, range.HyphenAt) > width);
             if (truncated)
             {
                 if (range.HyphenAt >= 0) value = text[range.Start..range.HyphenAt];
@@ -162,24 +211,34 @@ internal static class TextLineBreaker
             {
                 string slice = value[(run.Start - lineStart)..(run.End - lineStart)];
                 if (fragments.Count > 0) advance += font.RunSpacing;
-                fragments.Add(new(slice, advance) { RightToLeft = run.RightToLeft });
-                advance += font.MeasureVisualRun(slice, run.RightToLeft, advance);
+                var prepared = font.PrepareRun(slice, run.RightToLeft, advance);
+                fragments.Add(new(slice, advance) { RightToLeft = run.RightToLeft, Prepared = prepared });
+                advance += prepared.Width;
             }
             used = advance;
             float room = float.IsFinite(width) ? Math.Max(0, width - used) : 0;
             float shift = alignment switch { TextAlignment.Center => room / 2, TextAlignment.Right => room, _ => 0 };
+            var cells = new List<TextCell>();
             for (int i = 0; i < runs.Length; i++)
             {
                 fragments[i] = fragments[i] with { X = fragments[i].X + shift };
+                var fragment = fragments[i];
+                int offset = runs[i].Start - lineStart;
+                foreach (var cell in fragment.Prepared.HitMap.Cells)
+                    cells.Add(cell with { Start = Math.Min(length, offset + cell.Start), End = Math.Min(length, offset + cell.End),
+                        Left = fragment.X + cell.Left, Right = fragment.X + cell.Right });
                 if (gaps.Contains(runs[i].RightToLeft == true ? runs[i].Start : runs[i].End))
                     shift += room / gaps.Count;
             }
             if (gaps.Count > 0) used += room;
             if (fragments.Count == 0) fragments.Add(new(string.Empty, shift));
             float top = lines.Count * lineSpacing;
-            lines.Add(new(range.Start, length, value, used, top, top + font.GetAscent(), fragments));
+            lines.Add(new(range.Start, length, value, used, top, top + font.LayoutAscent, fragments)
+            {
+                HitMap = new(cells, shift), RightToLeft = paragraph.IsRightToLeft(range.Start)
+            });
             widest = Math.Max(widest, used);
         }
-        return new(lines, widest, lines.Count == 0 ? 0 : lines[^1].Top + font.GetHeight());
+        return new(lines, widest, lines.Count == 0 ? 0 : lines[^1].Top + font.LayoutHeight);
     }
 }

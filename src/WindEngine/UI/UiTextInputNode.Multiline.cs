@@ -10,12 +10,15 @@ public partial class UiTextInputNode
     private string cachedText;
     private Font cachedFont;
     private float cachedWidth, scrollY;
-    private (int Version, float Scale, int Offset) cachedMetrics;
+    private int cachedMetrics;
+    private sealed class EmptyFont : Font { }
+    private static readonly Font emptyFont = new EmptyFont();
+    private readonly TextRunCache singleLine = new();
     private float? preferredX;
     private int preferredLine = -1;
     private bool multiline, enterKeyHeld;
 
-    private sealed record VisualLine(int Start, int End, TextHitMap Map, TextFragment[] Fragments, bool RightToLeft)
+    private sealed record VisualLine(int Start, int End, TextHitMap Map, IReadOnlyList<TextFragment> Fragments, bool RightToLeft)
     {
         internal TextCaret Hit(float x) => Absolute(Map.HitTestCaret(x));
         internal TextCaret Local(TextCaret c) => c with { Offset = c.Offset - Start };
@@ -45,7 +48,7 @@ public partial class UiTextInputNode
     private string NormalizeInput(string value) => Multiline
         ? (value ?? "").Replace("\r\n", "\n").Replace('\r', '\n')
         : GetSingleLineClipboardText(value);
-    private float LineHeight => Math.Max(1, Font?.GetHeight() ?? 18);
+    private float LineHeight => Math.Max(1, Font?.LayoutHeight ?? 18);
     private int CompositionStart => Math.Min(CursorIndex, selectionStart);
     private TextAffinity DisplayAffinity => IsComposing ? TextAffinity.Downstream : caret.Affinity;
     private int DisplayCaret => IsComposing ? CompositionStart + compositionSelectionStart : CursorIndex;
@@ -95,37 +98,17 @@ public partial class UiTextInputNode
                 for (int i = 0; i < span.Length; i++) span[i] = state.display[i] == '\n' ? '\n' : state.PasswordChar;
             });
         float width = Math.Max(1, Bounds.Width - Padding.Horizontal);
-        var metrics = Font is TrueTypeFont tt ? (tt.LayoutVersion, tt.ScaleX, tt.CharacterOffsetMagic) : default;
+        int metrics = Font?.MetricsVersion ?? 0;
         if (cachedText == display && cachedFont == Font && cachedWidth == width && cachedMetrics == metrics) return;
         cachedMetrics = metrics;
         cachedWidth = width;
         cachedFont = Font;
         cachedText = display;
         lines.Clear();
-        var paragraph = new BidiText(display);
-        float Measure(int start, int end, int hyphenAt) => Font == null ? 0 : paragraph.Measure(Font, start, end, hyphenAt);
-        foreach (var range in TextLineBreaker.Lines(display, width, Measure))
-        {
-            int end = range.Next;
-            while (end > range.End && TextLineBreaker.IsHardBreak(display[end - 1])) end--;
-            var fragments = new List<TextFragment>();
-            var cells = new List<TextCell>();
-            float x = 0;
-            foreach (var run in paragraph.Line(range.Start, end, hyphenAt: range.HyphenAt))
-            {
-                string value = TextLineBreaker.DisplaySlice(display, run.Start, run.End, range.HyphenAt);
-                if (fragments.Count > 0) x += Font?.RunSpacing ?? 0;
-                float widthOfRun = Font?.MeasureVisualRun(value, run.RightToLeft, x) ?? 0;
-                var map = value == "\t" ? new TextHitMap([new(0, 1, 0, widthOfRun, run.RightToLeft == true)])
-                    : Font?.GetTextHitMap(value, run.RightToLeft) ?? TextHitMap.Simple(null, value);
-                int offset = run.Start - range.Start;
-                foreach (var c in map.Cells)
-                    cells.Add(c with { Start = offset + c.Start, End = offset + c.End, Left = x + c.Left, Right = x + c.Right });
-                fragments.Add(new(value, x) { RightToLeft = run.RightToLeft });
-                x += widthOfRun;
-            }
-            lines.Add(new(range.Start, end, new(cells), fragments.ToArray(), paragraph.IsRightToLeft(range.Start)));
-        }
+        var layout = TextLineBreaker.Layout(Font ?? emptyFont, display, width, true, int.MaxValue,
+            TextAlignment.Left, TextTrimming.None, LineHeight, editable: true);
+        foreach (var line in layout.Lines)
+            lines.Add(new(line.Start, line.Start + line.Length, line.HitMap, line.Fragments, line.RightToLeft));
     }
 
     private void MoveVisually(int direction)
@@ -138,7 +121,7 @@ public partial class UiTextInputNode
         }
         int row = -1;
         if (Multiline) { LayoutLines(); row = LineAt(CursorIndex); }
-        var line = Multiline ? lines[row] : new VisualLine(0, Text.Length, Font.GetTextHitMap(GetDisplayText()), [], false);
+        var line = Multiline ? lines[row] : new VisualLine(0, Text.Length, singleLine.Get(Font, GetDisplayText()).HitMap, [], false);
         TextCaret next;
         if (!IsShiftDown() && HasSelection)
         {
@@ -250,7 +233,7 @@ public partial class UiTextInputNode
         try
         {
             g.ClipRect(LocalToAbsolute(inner).ToRect());
-            if (cachedText.Length == 0) DrawText(g, Font, Placeholder, PlaceholderColor, new(inner.X, inner.Y + Font.GetAscent()));
+            if (cachedText.Length == 0) DrawText(g, Font, Placeholder, PlaceholderColor, new(inner.X, inner.Y + Font.LayoutAscent));
             int first = Math.Clamp((int)(scrollY / LineHeight), 0, lines.Count - 1);
             for (int i = first; i < lines.Count; i++)
             {
@@ -261,7 +244,7 @@ public partial class UiTextInputNode
                     Mark(Math.Min(selectionStart, CursorIndex), Math.Max(selectionStart, CursorIndex), y, LineHeight,
                         new(FocusColor.Red, FocusColor.Green, FocusColor.Blue, 96));
                 foreach (var fragment in line.Fragments)
-                    DrawText(g, Font, fragment.Text, TextColor, new(inner.X + fragment.X, y + Font.GetAscent()), 1, 1, fragment.RightToLeft);
+                    DrawText(g, fragment.Prepared, TextColor, new(inner.X + fragment.X, y + Font.LayoutAscent));
                 if (IsComposing)
                     Mark(CompositionStart, CompositionStart + compositionText.Length, y + LineHeight - 1, 1, CursorColor);
 

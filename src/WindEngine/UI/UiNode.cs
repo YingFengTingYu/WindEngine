@@ -736,36 +736,16 @@ namespace WindEngine.UI
             => DrawText(g, font, text, color, localBaseline, horizontalScale, 1f);
 
         protected void DrawText(Graphics g, Font font, string text, Color color, UiPoint localBaseline, float horizontalScale, float verticalScale, bool? rightToLeft = null)
+            => DrawText(g, font.PrepareRun(text, rightToLeft, 0), color, localBaseline, horizontalScale, verticalScale);
+
+        private protected void DrawText(Graphics g, PreparedTextRun run, Color color, UiPoint localBaseline, float horizontalScale = 1, float verticalScale = 1)
         {
             UiTransform transform = GetAbsoluteTransform();
-            if (transform.ScaleX <= 0f || transform.ScaleY <= 0f)
-            {
-                return;
-            }
-
-            UiPoint screenBaseline = transform.TransformPoint(localBaseline);
-            g.SetFont(font);
+            if (run == null || transform.ScaleX <= 0 || transform.ScaleY <= 0) return;
+            UiPoint screen = transform.TransformPoint(localBaseline);
+            g.SetFont(run.Font);
             g.SetColor(color);
-            if (font is TrueTypeFont trueTypeFont)
-            {
-                float oldScaleX = trueTypeFont.ScaleX;
-                float oldScaleY = trueTypeFont.ScaleY;
-                try
-                {
-                    trueTypeFont.ScaleX = oldScaleX * transform.ScaleX * horizontalScale;
-                    trueTypeFont.ScaleY = oldScaleY * transform.ScaleY * verticalScale;
-                    g.DrawTextFragment(new(text, 0) { RightToLeft = rightToLeft }, screenBaseline.X, screenBaseline.Y);
-                }
-                finally
-                {
-                    trueTypeFont.ScaleX = oldScaleX;
-                    trueTypeFont.ScaleY = oldScaleY;
-                }
-
-                return;
-            }
-
-            g.DrawTextFragment(new(text, 0) { RightToLeft = rightToLeft }, screenBaseline.X, screenBaseline.Y);
+            g.DrawPreparedRun(run, screen.X, screen.Y, transform.ScaleX * horizontalScale, transform.ScaleY * verticalScale);
         }
 
         protected void DrawCenteredText(Graphics g, Font font, string text, Color color, UiPoint localCenterBaseline, float horizontalScale = 1f)
@@ -775,8 +755,9 @@ namespace WindEngine.UI
                 return;
             }
 
-            float textX = localCenterBaseline.X - font.StringWidth(text) * horizontalScale * 0.5f;
-            DrawText(g, font, text, color, new UiPoint(textX, localCenterBaseline.Y), horizontalScale);
+            var run = font.PrepareRun(text, null, 0);
+            float textX = localCenterBaseline.X - run.Width * horizontalScale * 0.5f;
+            DrawText(g, run, color, new UiPoint(textX, localCenterBaseline.Y), horizontalScale);
         }
 
         protected UiPoint LocalToAbsolute(UiPoint point)

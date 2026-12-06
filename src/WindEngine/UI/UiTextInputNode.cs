@@ -658,8 +658,8 @@ namespace WindEngine.UI
             }
 
             Color color = drawPlaceholder ? PlaceholderColor : TextColor;
-            float baselineY = innerRect.Y + ((innerRect.Height + Font.GetAscent()) * 0.5f) - 2f;
-            DrawText(g, Font, textToDraw, color, new UiPoint(innerRect.X - this.textOffsetX, baselineY));
+            float baselineY = innerRect.Y + ((innerRect.Height + Font.LayoutAscent) * 0.5f) - 2f;
+            DrawText(g, singleLine.Get(Font, textToDraw), color, new UiPoint(innerRect.X - this.textOffsetX, baselineY));
         }
 
         private void DrawCursor(Graphics g, UiRect innerRect)
@@ -816,12 +816,12 @@ namespace WindEngine.UI
             int end = Math.Max(CursorIndex, this.selectionStart);
             string displayText = GetDisplayText();
             g.SetColor(new Color(FocusColor.Red, FocusColor.Green, FocusColor.Blue, 96));
-            foreach (var span in Font.GetTextHitMap(displayText).Selection(start, end))
+            foreach (var span in singleLine.Get(Font, displayText).HitMap.Selection(start, end))
                 g.FillRect(LocalToAbsolute(new UiRect(innerRect.X + span.Left - textOffsetX, innerRect.Y + 2,
                     span.Right - span.Left, innerRect.Height - 4)).ToRect());
         }
 
-        private TextCaret GetCaretAt(float localX) => Font?.GetTextHitMap(GetDisplayText()).HitTestCaret(localX - Padding.Left + textOffsetX) ?? default;
+        private TextCaret GetCaretAt(float localX) => Font == null ? default : singleLine.Get(Font, GetDisplayText()).HitMap.HitTestCaret(localX - Padding.Left + textOffsetX);
 
         private void UpdateTextOffset()
         {
@@ -832,7 +832,7 @@ namespace WindEngine.UI
             }
 
             float visibleWidth = Math.Max(0f, Bounds.Width - Padding.Horizontal);
-            float totalWidth = MeasureTextWidth(GetDisplayText());
+            float totalWidth = singleLine.Get(Font, GetDisplayText()).Width;
             float cursorX = GetTextWidthBeforeCursor();
             if (cursorX - this.textOffsetX > visibleWidth)
             {
@@ -856,7 +856,7 @@ namespace WindEngine.UI
             string displayText = GetDisplayText();
             int displayCursor = DisplayCaret;
 
-            return Font.GetTextHitMap(displayText).CaretX(new TextCaret(Math.Clamp(displayCursor, 0, displayText.Length), DisplayAffinity));
+            return singleLine.Get(Font, displayText).HitMap.CaretX(new TextCaret(Math.Clamp(displayCursor, 0, displayText.Length), DisplayAffinity));
         }
 
         private string GetDisplayText()
@@ -880,7 +880,7 @@ namespace WindEngine.UI
             string displayText = GetDisplayText();
             int compositionStart = CompositionStart;
             int compositionEnd = Math.Min(displayText.Length, compositionStart + this.compositionText.Length);
-            var map = Font.GetTextHitMap(displayText);
+            var map = singleLine.Get(Font, displayText).HitMap;
             g.SetColor(CursorColor);
             DrawIntervals(compositionStart, compositionEnd, 2, 1);
             int selectedStart = Math.Min(compositionEnd, compositionStart + compositionSelectionStart);
@@ -996,7 +996,7 @@ namespace WindEngine.UI
 
         private UiSize GetNaturalSize()
         {
-            float textHeight = Font?.GetHeight() ?? 18f;
+            float textHeight = Font?.LayoutHeight ?? 18f;
             return new UiSize(220f, textHeight * (Multiline ? 4 : 1) + Padding.Vertical);
         }
 
@@ -1079,21 +1079,6 @@ namespace WindEngine.UI
 
             int length = TextInputState.GetSingleLineLength(value);
             return length == value.Length ? value : value.Substring(0, length);
-        }
-
-        private float MeasureTextWidth(string value)
-        {
-            if (Font == null || string.IsNullOrEmpty(value))
-            {
-                return 0f;
-            }
-
-            if (Font is not TrueTypeFont trueTypeFont)
-            {
-                return Font.StringWidth(value);
-            }
-
-            return trueTypeFont.MeasureTextWidth(value);
         }
     }
 }

@@ -387,10 +387,26 @@ namespace WindEngine
             this.Font?.DrawStringF(this, x, y, @string, PickColor(), this.ClippingRectangle);
         }
 
+        /// <summary>Draw a prepared layout from its top-left origin using the current color.</summary>
+        public void DrawText(TextLayout layout, float x, float y)
+        {
+            ArgumentNullException.ThrowIfNull(layout);
+            foreach (var line in layout.Lines)
+                foreach (var fragment in line.Fragments)
+                    DrawTextFragment(fragment, x, y + line.Baseline);
+        }
+
         public void DrawTextFragment(TextFragment fragment, float x, float y)
         {
-            if (!ClippingRectangle.IsEmpty())
-                Font?.DrawRun(this, x + fragment.X, y, fragment.Text, PickColor(), ClippingRectangle, fragment.RightToLeft);
+            if (ClippingRectangle.IsEmpty()) return;
+            if (fragment.Prepared is { } run && run.Text == fragment.Text && run.RightToLeft == fragment.RightToLeft)
+                run.Draw(this, x + fragment.X, y, PickColor());
+            else Font?.DrawRun(this, x + fragment.X, y, fragment.Text, PickColor(), ClippingRectangle, fragment.RightToLeft);
+        }
+
+        internal void DrawPreparedRun(PreparedTextRun run, float x, float baseline, float scaleX, float scaleY)
+        {
+            if (!ClippingRectangle.IsEmpty()) run.Draw(this, x, baseline, PickColor(), scaleX, scaleY);
         }
 
         private bool DrawLineClipHelper(ref double startX, ref double startY, ref double endX, ref double endY)
@@ -1071,6 +1087,7 @@ namespace WindEngine
             foreach (var run in paragraph.Line(from, to, hyphenAt: hyphenAt))
             {
                 string value = TextLineBreaker.DisplaySlice(tagged.Text, run.Start, run.End, hyphenAt);
+                var prepared = Font.PrepareRun(value, run.RightToLeft, x - origin);
                 int colorIndex = Array.BinarySearch(tagged.Offsets, run.Start);
                 if (colorIndex < 0) colorIndex = ~colorIndex - 1;
                 for (int start = run.Start; start < run.End;)
@@ -1079,12 +1096,12 @@ namespace WindEngine
                     int stop = colorIndex + 1 < tagged.Colors.Length ? Math.Min(run.End, tagged.Offsets[colorIndex + 1]) : run.End;
                     SetColor(tagged.Colors[colorIndex].Color);
                     if (Font is TrueTypeFont shaped)
-                        shaped.DrawRunRange(this, x, y, value, PickColor(), run.RightToLeft, start - run.Start, stop - run.Start);
+                        shaped.DrawRunRange(this, x, y, prepared, PickColor(), start - run.Start, stop - run.Start);
                     else
                         DrawStringF(value[(start - run.Start)..(stop - run.Start)], x + Font.MeasureRange(value, 0, start - run.Start), y);
                     start = stop;
                 }
-                x += Font.MeasureVisualRun(value, run.RightToLeft, x - origin) + Font.RunSpacing;
+                x += prepared.Width + Font.RunSpacing;
             }
         }
 

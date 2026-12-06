@@ -11,7 +11,12 @@ public readonly record struct TextInterval(float Left, float Right);
 public sealed class TextHitMap
 {
     public IReadOnlyList<TextCell> Cells { get; }
-    internal TextHitMap(IEnumerable<TextCell> cells) => Cells = cells.OrderBy(c => c.Left).ToArray();
+    private readonly float emptyX;
+    internal TextHitMap(IEnumerable<TextCell> cells, float emptyX = 0)
+    {
+        Cells = cells.OrderBy(c => c.Left).ToArray();
+        this.emptyX = emptyX;
+    }
 
     private Dictionary<int, (float X, int Position)> caretStops;
     private int[] visualOrder;
@@ -31,8 +36,16 @@ public sealed class TextHitMap
     public float CaretX(int offset)
     {
         EnsureStops();
-        return caretStops.TryGetValue(offset, out var stop) ? stop.X
-            : Cells.Count == 0 || offset <= 0 ? 0 : Cells[^1].Right;
+        if (caretStops.TryGetValue(offset, out var stop)) return stop.X;
+        // Hidden controls have no ink. Anchor an interior offset at its logical neighbour.
+        TextCell? before = null, after = null;
+        foreach (var cell in Cells)
+        {
+            if (cell.End <= offset && (before == null || cell.End > before.Value.End)) before = cell;
+            if (cell.Start >= offset && (after == null || cell.Start < after.Value.Start)) after = cell;
+        }
+        if (before is { } previous) return previous.RightToLeft ? previous.Left : previous.Right;
+        return after is { } next ? (next.RightToLeft ? next.Right : next.Left) : emptyX;
     }
     private static TextCaret Edge(TextCell c, bool right) => right != c.RightToLeft
         ? new(c.End, TextAffinity.Upstream) : new(c.Start);
@@ -82,10 +95,11 @@ public sealed class TextHitMap
     }
     public IEnumerable<TextInterval> Selection(int start, int end)
     {
+        if (end <= start) yield break;
         TextInterval? current = null;
         foreach (var cell in Cells)
         {
-            if (cell.Start >= end || cell.End <= start) continue;
+            if (cell.Start == cell.End || cell.Start >= end || cell.End <= start) continue;
             if (current is { } previous && cell.Left <= previous.Right + 0.001f)
                 current = previous with { Right = Math.Max(previous.Right, cell.Right) };
             else

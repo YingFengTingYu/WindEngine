@@ -18,6 +18,7 @@
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/ScriptSelectionFixture.ttf;../WindEngine.Tests/Fixtures/text/SbixFixture.ttf" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Avar2.ttf" LogicalName="fixture.HarfBuzz-Avar2.ttf" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HarfBuzz-Hangul.zip" LogicalName="fixture.HarfBuzz-Hangul.zip" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/TiffStrikes.zip" LogicalName="fixture.TiffStrikes.zip" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/RequiredFeaturesFixture.ttf" LogicalName="fixture.RequiredFeaturesFixture.ttf" />
         <EmbeddedResource Include="../../assets/compiled/*.catalog;../../assets/compiled/*.bundle" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/Noto*.ttf;../WindEngine.Tests/Fixtures/text/*.gz;../WindEngine.Tests/Fixtures/text/*.catalog;../WindEngine.Tests/Fixtures/text/*.bundle" LogicalName="fixture.%(Filename)%(Extension)" />

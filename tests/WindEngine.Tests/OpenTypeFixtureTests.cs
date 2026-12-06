@@ -234,6 +234,51 @@ internal static class OpenTypeFixtureTests
         canvas.PrepareForReuse();
     }
 
+    public static void TiffStrikes()
+    {
+        using var file = FontFixture.Open("TiffStrikes.zip");
+        using var archive = new ZipArchive(file);
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        StbFontFace Face(string name)
+        {
+            using var source = archive.GetEntry(name).Open();
+            using var copy = new MemoryStream();
+            source.CopyTo(copy);
+            return data.LoadFace(copy.ToArray());
+        }
+        var tiff = Face("tiff.ttf");
+        var png = Face("png.ttf");
+        using var actual = new TrueTypeFont(32, 0, new FontStyleDefinition { Font = "TIFF" }, data, _ => tiff);
+        using var expected = new TrueTypeFont(32, 0, new FontStyleDefinition { Font = "PNG" }, data, _ => png);
+        using var screen = (MemoryImage)driver.CreateImage(100, 96);
+        var canvas = screen.GetGraphics(app.Render);
+        canvas.SetColor(Color.White);
+        using var cases = new StreamReader(archive.GetEntry("cases.txt").Open());
+        while (cases.ReadLine() is { } description)
+        {
+            char c = description[0];
+            var reference = png.GetMetrics(png.FindGlyph(c), 64).Bitmap;
+            var bitmap = tiff.GetMetrics(tiff.FindGlyph(c), 64).Bitmap;
+            if (bitmap.Tiff == null || bitmap.Width != reference.Width || bitmap.Height != reference.Height)
+                throw new Exception($"TIFF strike dimensions for {description}.");
+            byte[] rgba = new byte[4 * bitmap.Width * bitmap.Height];
+            reference.Paint(rgba, bitmap.Width, bitmap.Height, 0, false);
+            if (!rgba.AsSpan().SequenceEqual(bitmap.Tiff.Decode())) throw new Exception($"TIFF decoded pixels for {description}.");
+            int[] Draw(TrueTypeFont font)
+            {
+                canvas.SetFont(font); canvas.Clear(Color.Transparent);
+                canvas.DrawText(font.LayoutText(c.ToString()), 6, 24);
+                return screen.Bits.ToArray();
+            }
+            var pixels = Draw(actual);
+            if (!pixels.Any(p => p != 0) || !pixels.SequenceEqual(Draw(expected)))
+                throw new Exception($"TIFF retained atlas rendering for {description}.");
+        }
+        canvas.PrepareForReuse();
+    }
+
     public static void ScriptSelection()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

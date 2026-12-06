@@ -9,7 +9,10 @@ export async function startBrowserGame({ canvas, backend, configure } = {}) {
     const runtime = await bindings.default.boot(new URL('../runtime/wasm', import.meta.url).href);
     const memory = () => runtime.localHeapViewU8?.() || runtime.Module.HEAPU8;
     const game = bindings.BrowserApplication;
-    const host = await createBrowserHost({ canvas, backend, settingsKey: game.getSettingsKey(), fileSystem: runtime.Module.FS, memory });
+    const host = await createBrowserHost({
+        canvas, backend, settingsKey: game.getSettingsKey(), fileSystem: runtime.Module.FS, memory,
+        updateSurfaceMetrics: game.updateSurfaceMetrics,
+    });
     let cleanup;
     let disconnectGravity;
     function dispose() {

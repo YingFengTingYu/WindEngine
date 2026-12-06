@@ -2757,9 +2757,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             scheduleRuntimeLoop(0);
         },
         stopRuntimeLoop,
-        refreshLayout: () => {
-            requestSurfaceSizeRefresh();
-        },
+        refreshLayout: requestSurfaceSizeRefresh,
         getDevicePixelRatio,
         synchronizeSurfaceSize,
         focusCanvas,

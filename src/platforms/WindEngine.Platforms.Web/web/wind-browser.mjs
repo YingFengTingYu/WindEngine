@@ -16,6 +16,10 @@ export async function createBrowserHost({
     backend = 'webgl',
     settingsKey,
     fileSystem,
+    updateSurfaceMetrics = (session, width, height, ...insets) => {
+        if (typeof session.updateSurfaceMetrics === 'function') session.updateSurfaceMetrics(width, height, ...insets);
+        else session.updateSurfaceSize(width, height);
+    },
 }) {
     if (!settingsKey) throw new Error('A game-specific settingsKey is required.');
     const storage = await openGameStorage(settingsKey, fileSystem);
@@ -44,6 +48,7 @@ export async function createBrowserHost({
     const callbacks = {
         async invokeMethodAsync(name, ...args) {
             if (!session || disposed) return undefined;
+            if (name === 'UpdateSurfaceMetrics') return updateSurfaceMetrics(session, ...args);
             if (name === 'Frame') {
                 const pads = gamepads.readFour();
                 for (let slot = 0; slot < pads.length; slot++) session.updateGamepadSlot(slot, ...pads[slot]);
@@ -180,6 +185,7 @@ export async function createBrowserHost({
                 notifications.attach();
                 requestLoopPump();
                 session.updateSurfaceSize(canvas.width, canvas.height);
+                surface.refreshLayout(true);
                 activeChanged();
                 surface.startRuntimeLoop(callbacks, framesPerSecond);
                 surface.focusCanvas();

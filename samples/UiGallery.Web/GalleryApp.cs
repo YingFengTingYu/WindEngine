@@ -4,9 +4,12 @@ namespace WindEngine.Samples.UiGallery
 {
     internal sealed class GalleryApp(AppHostServices host) : App(host)
     {
-        private UiSafeAreaNode gallery;
+        internal static readonly Color Background = new(16, 23, 34);
+        private UiSafeAreaNode safeArea;
+        private GalleryView view;
         private GalleryDemos demos;
-        private string requestedDemo;
+        private GalleryDemo activeDemo;
+        private (string Id, bool SetAddress, bool Reset)? requestedDemo;
 
         protected override void OnInitialize()
         {
@@ -14,41 +17,70 @@ namespace WindEngine.Samples.UiGallery
             Resources.MountAssetCatalog("ui.gallery", "UiGallery.catalog");
             Videos.Backend = new ManagedVideoBackend();
             demos = new GalleryDemos(this);
-            gallery = UI.ScreenRoot.RootNode.Add(new UiSafeAreaNode());
-            global::GalleryExports.App = this;
+            safeArea = UI.ScreenRoot.RootNode.Add(new UiSafeAreaNode());
+            view = safeArea.Add(new GalleryView(this, id => requestedDemo = (id, true, false),
+                () => requestedDemo = (activeDemo.Id, false, true)));
+            LayoutGallery();
+            ShowDemo(GalleryCatalog.Find(GalleryBrowser.ReadDemoId()));
+            GalleryBrowser.App = this;
         }
 
-        internal void RequestDemo(string id) => requestedDemo = id;
+        internal void RequestDemo(string id) => requestedDemo = (id, false, false);
+
+        internal void Report(string control, string value) => view.Report(control, value);
 
         protected override void OnUpdate(TimeSpan elapsed)
         {
-            if (requestedDemo != null)
+            if (requestedDemo is { } request)
             {
-                string next = requestedDemo;
                 requestedDemo = null;
-                gallery.ClearChildren();
-                try
-                {
-                    gallery.Add(demos.Build(next));
-                }
-                catch (Exception error)
-                {
-                    global::GalleryExports.Report("演示加载失败", error.Message);
-                }
+                GalleryDemo next = GalleryCatalog.Find(request.Id);
+                if (request.Reset || next != activeDemo)
+                    ShowDemo(next);
 
-                global::GalleryExports.Ready(next);
+                if (request.SetAddress)
+                    GalleryBrowser.WriteDemoId(next.Id);
             }
 
             demos.Update(elapsed.TotalSeconds);
         }
 
-        protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(16, 23, 34));
+        protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(Background);
+
+        protected override void OnResize() => LayoutGallery();
+
+        protected override void OnSafeAreaChanged() => LayoutGallery();
 
         protected override void OnDispose()
         {
-            global::GalleryExports.App = null;
-            gallery?.ClearChildren();
+            if (GalleryBrowser.App == this)
+                GalleryBrowser.App = null;
+
+            safeArea?.ClearChildren();
             demos?.Dispose();
+        }
+
+        private void LayoutGallery()
+        {
+            UiRect bounds = UI.Services.SafeAreaBounds;
+            view?.Resize(bounds.Width, bounds.Height);
+        }
+
+        private void ShowDemo(GalleryDemo demo)
+        {
+            activeDemo = demo;
+            view.Show(demo);
+            var content = view.Preview.Add(new UiPanelNode { Layout = UiLayoutSpec.Fill() });
+            try
+            {
+                demos.Build(content, demo.Id);
+            }
+            catch (Exception error)
+            {
+                content.ClearChildren();
+                view.ShowError(error.Message);
+                Console.Error.WriteLine(error);
+            }
         }
     }
 }

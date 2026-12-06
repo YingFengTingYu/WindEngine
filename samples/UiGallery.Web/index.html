@@ -2,90 +2,20 @@
 <html lang="zh-CN">
     <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="theme-color" content="#101722" />
         <meta name="description" content="在浏览器里试用 WindEngine 控件，查看 C# 用法和实际交互事件。" />
         <title>WindEngine 控件实验室</title>
-        <link rel="stylesheet" href="./gallery.css" />
+        <style>
+            html, body, main, canvas { width: 100%; height: 100%; margin: 0; }
+            body { background: #101722; color: #eff4fb; font: 1rem system-ui, sans-serif; }
+            canvas { display: block; touch-action: none; }
+            #startup { position: fixed; inset: 1rem 1rem auto; }
+        </style>
     </head>
     <body>
-        <a class="skip-link" href="#preview">跳到预览</a>
-        <header class="site-header">
-            <div class="header-inner">
-                <a class="brand" href="#feedback" aria-label="WindEngine 控件实验室首页">
-                    <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-                    <span>WindEngine</span>
-                </a>
-                <nav aria-label="项目链接" class="site-links">
-                    <a href="https://github.com/YingFengTingYu/WindEngine/blob/main/docs/wiki/输入界面与本地化.md">UI 文档</a>
-                    <a href="https://github.com/YingFengTingYu/WindEngine" class="repo-link">GitHub <span aria-hidden="true">↗</span></a>
-                </nav>
-            </div>
-        </header>
-        <main class="container">
-            <div class="intro">
-                <div>
-                    <p class="intro-label">WINDENGINE UI</p>
-                    <h1>控件实验室</h1>
-                    <p class="intro-description">在画布里操作引擎控件，查看对应的 C# 用法与交互事件。</p>
-                </div>
-                <p class="runtime-status" id="runtime-status" role="status" data-state="loading">WebAssembly 启动中</p>
-            </div>
-
-            <div class="workspace">
-                <aside class="catalog" aria-label="控件目录">
-                    <div class="catalog-header">
-                        <label for="filter">控件目录</label>
-                        <input id="filter" type="search" placeholder="搜索名称或类型" autocomplete="off" />
-                    </div>
-                    <nav id="demo-nav" class="demo-nav" aria-label="控件演示"></nav>
-                    <p id="no-results" class="empty-results" hidden>没有匹配的控件。</p>
-                </aside>
-
-                <section class="demo" aria-labelledby="demo-title">
-                    <div class="demo-heading">
-                        <div>
-                            <h2 id="demo-title">状态反馈</h2>
-                            <p id="demo-description"></p>
-                        </div>
-                        <button id="reset-demo" class="quiet-button" type="button" disabled>重置演示</button>
-                    </div>
-                    <div class="demo-body">
-                        <section class="preview" id="preview" aria-label="交互预览">
-                            <div class="panel-heading">
-                                <h3>交互预览</h3>
-                                <span class="panel-mode">WASM CANVAS</span>
-                            </div>
-                            <div class="preview-stage" id="preview-stage" aria-busy="true">
-                                <canvas id="canvas" tabindex="0" aria-label="WindEngine 控件预览"></canvas>
-                                <div class="stage-message" id="stage-message">
-                                    <span class="spinner" id="spinner" aria-hidden="true"></span>
-                                    <p id="stage-status" role="status">正在加载引擎与示例资源…</p>
-                                    <button id="retry" class="quiet-button" type="button" hidden>重新加载</button>
-                                </div>
-                            </div>
-                            <p class="preview-hint" id="demo-hint"></p>
-                        </section>
-
-                        <div class="inspector">
-                            <section class="detail-panel" aria-labelledby="source-title">
-                                <div class="panel-heading compact">
-                                    <h3 id="source-title">C# 用法</h3>
-                                    <button id="copy-code" class="quiet-button compact-button" type="button">复制</button>
-                                </div>
-                                <pre tabindex="0"><code id="demo-code"></code></pre>
-                                <ul class="type-list" id="demo-types" aria-label="本页控件"></ul>
-                            </section>
-                            <section class="detail-panel event-panel" aria-labelledby="event-title">
-                                <div class="panel-heading compact"><h3 id="event-title">交互事件</h3></div>
-                                <p class="empty-log" id="empty-log">操作预览中的控件后，事件会显示在这里。</p>
-                                <ol id="event-log" aria-live="polite" aria-relevant="additions" aria-label="最近交互事件"></ol>
-                            </section>
-                        </div>
-                    </div>
-                </section>
-            </div>
-        </main>
+        <main><canvas tabindex="0" aria-label="WindEngine 控件实验室"></canvas></main>
+        <p id="startup" role="status">正在启动 WebAssembly…</p>
         <script type="module" src="./gallery.mjs"></script>
     </body>
 </html>

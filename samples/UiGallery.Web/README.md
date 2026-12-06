@@ -1,6 +1,6 @@
 # WindEngine 控件实验室
 
-这个 `browser-wasm` 示例使用公开的 WindEngine UI 控件。左侧目录支持按名称和类型过滤。预览画布显示实时控件，旁边提供 C# 用法和交互事件。URL 的片段可直接分享某组演示，例如 `#data` 或 `#media`。
+这个 `browser-wasm` 示例在引擎画布中用公开的 WindEngine UI 控件呈现目录、搜索、12 个交互演示、C# 用法与事件日志。目录支持按名称和类型过滤。URL 的片段可直接分享某组演示，例如 `#data` 或 `#media`。
 
 [在线控件实验室](https://yingfengtingyu.github.io/WindEngine/) · [UI 文档](../../docs/wiki/输入界面与本地化.md)
 
@@ -22,4 +22,4 @@ node tools/serve-web-sample.mjs samples/UiGallery.Web/bin/Release/site
 
 ## 发布
 
-GitHub Pages 采用 GitHub Actions 发布源。[发布工作流](../../.github/workflows/ui-gallery-pages.yml)在 `main` 更新时构建和部署 Release 站点。也可以手动触发工作流。页面使用相对资源路径，支持 GitHub Pages 的 `/WindEngine/` 子路径。
+Release 使用 Bootsharp NativeAOT-LLVM 生成 WebAssembly，并用 `wasm-opt` 优化。部署 `bin/Release/site` 整个目录。[发布工作流](../../.github/workflows/ui-gallery-pages.yml)在 `main` 更新时构建和部署 Release 站点，也可以手动触发。页面使用相对资源路径，支持 GitHub Pages 的 `/WindEngine/` 子路径。

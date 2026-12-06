@@ -25,11 +25,10 @@ namespace WindEngine.Samples.UiGallery
             smallFont = app.Fonts.Create(16);
         }
 
-        internal UiPanelNode Build(string id)
+        internal void Build(UiPanelNode area, string id)
         {
             runningProgress = null;
             progressNotice = null;
-            var area = new UiPanelNode { Layout = UiLayoutSpec.Fill() };
             switch (id)
             {
                 case "buttons": Buttons(area); break;
@@ -45,8 +44,6 @@ namespace WindEngine.Samples.UiGallery
                 case "drag": Drag(area); break;
                 default: Feedback(area); break;
             }
-
-            return area;
         }
 
         internal void Update(double seconds)
@@ -222,7 +219,7 @@ namespace WindEngine.Samples.UiGallery
 
         private static UiLayoutSpec Place(float x, float y, float width, float height) => UiLayoutSpec.Absolute(x, y, width, height);
 
-        private static void Report(string control, string value) => global::GalleryExports.Report(control, value);
+        private void Report(string control, string value) => app.Report(control, value);
 
         public void Dispose()
         {

@@ -594,6 +594,67 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void NativeCaretFollowsRootOrigin()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var image = (MemoryImage)driver.CreateImage(240, 180);
+        app.Render.ScreenScales.Init(image.Width, image.Height, image.Width, image.Height);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var panel = new UiNode { Layout = UiLayoutSpec.Fill() };
+        var field = panel.Add(new UiTextInputNode
+        {
+            Font = font, Text = "A甲", Layout = UiLayoutSpec.Absolute(8, 10, 110, 40),
+            Padding = new UiThickness(5), CursorColor = new Color(255, 0, 255)
+        });
+        var root = new UiRoot(panel) { DrawWithManager = true, AutoUpdateViewportFromScreen = false };
+        var host = new FPoint(13, 11);
+        root.BindHost(() => host, null, null, null);
+        using var handle = app.UI.AddRoot(root);
+        root.UpdateViewport(21, 17, 140, 90);
+        root.InputRouter.SetFocus(field);
+        var graphics = image.GetGraphics(app.Render);
+
+        try
+        {
+            foreach (bool multiline in new[] { false, true })
+            {
+                field.Multiline = multiline;
+                field.SetCursorIndex(1);
+                graphics.Clear(Color.Black);
+                app.UI.Draw(graphics);
+                var before = keyboard.State.CaretRectangle;
+                Check(keyboard.State.ControlRectangle == new TextInputRectangle(42, 38, 110, 40) && PaintsCaret(before),
+                    "The native editor receives the painted caret and bounds at the combined host and viewport origin.");
+
+                host = new FPoint(29, 35);
+                graphics.Clear(Color.Black);
+                app.UI.Draw(graphics);
+                var moved = keyboard.State.CaretRectangle;
+                Check(moved.X == before.X + 16 && moved.Y == before.Y + 24 && PaintsCaret(moved),
+                    "Moving a focused host republishes the translated caret without requiring an edit.");
+
+                field.SetCursorIndex(0);
+                int pointerY = moved.Y + moved.Height / 2;
+                Check(app.UI.HandleMouseDown(moved.X + 1, pointerY, 1) && field.CursorIndex == 1,
+                    "The painted native caret position also hits the same text boundary.");
+                app.UI.HandleMouseUp(moved.X + 1, pointerY, 1);
+                host = new FPoint(13, 11);
+            }
+        }
+        finally
+        {
+            root.InputRouter.SetFocus(null);
+            graphics.PrepareForReuse();
+        }
+
+        bool PaintsCaret(TextInputRectangle caret) =>
+            (image.Bits[(caret.Y + caret.Height / 2) * image.Width + caret.X] & 0xffffff) == 0xff00ff;
+    }
+
     internal static void HitClampedBreakMarker()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

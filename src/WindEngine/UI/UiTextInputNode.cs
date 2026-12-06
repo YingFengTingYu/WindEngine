@@ -286,8 +286,9 @@ namespace WindEngine.UI
             UiRect bounds = GetAbsoluteBounds();
             UiRect innerRect = InnerRect;
             UiRect localCaret = Multiline ? GetMultilineCaretRect(GetMultilineLayout()) : GetSingleLineCaretRect(innerRect);
-            Rect scaledControl = ScaleRectangle(bounds);
-            Rect scaledCaret = ScaleRectangle(LocalToAbsolute(localCaret));
+            UiPoint origin = WidgetOrigin;
+            Rect scaledControl = ScaleRectangle(bounds.Offset(origin.X, origin.Y));
+            Rect scaledCaret = ScaleRectangle(LocalToAbsolute(localCaret).Offset(origin.X, origin.Y));
             return new TextInputState(Text, this.selectionStart, CursorIndex, MaxLength, ToTextInputRectangle(scaledControl), ToTextInputRectangle(scaledCaret), Multiline);
         }
 

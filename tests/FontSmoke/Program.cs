@@ -104,6 +104,7 @@ try
     FontRenderingContractTests.ColoredTextLiterals();
     UiEditingTests.Multiline();
     UiEditingTests.ReflowWhenSharedFontChanges();
+    UiEditingTests.NativeCaretFollowsRootOrigin();
     UiEditingTests.WrapMultilinePlaceholder();
     UiEditingTests.NavigateAfterReflow();
     UiEditingTests.NavigateAtVerticalLimits();

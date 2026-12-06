@@ -100,6 +100,7 @@ try
     TextLayoutTests.NaturalDrawing();
     FontRenderingContractTests.WidgetDrawing();
     FontRenderingContractTests.LabelLayoutConstraints();
+    FontRenderingContractTests.InfoBarWrappedContent();
     FontRenderingContractTests.AlignedUnwrappedDrawing();
     FontRenderingContractTests.MatrixTextColor();
     FontRenderingContractTests.ColoredTextLiterals();

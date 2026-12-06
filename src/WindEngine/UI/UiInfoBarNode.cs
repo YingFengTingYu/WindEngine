@@ -23,7 +23,7 @@ namespace WindEngine.UI
             FillColor = new Color(32, 38, 48);
             BorderColor = new Color(24, 30, 38);
             DrawBorder = true;
-            message = Add(new UiLabelNode { Wrapping = UiTextWrapping.Wrap });
+            message = Add(new UiLabelNode { Layout = new(), Wrapping = UiTextWrapping.Wrap });
             buttons = Add(new UiWrapPanelNode { ColumnSpacing = Gap, RowSpacing = Gap });
             ActionButton = buttons.Add(CreateButton());
             DismissButton = buttons.Add(CreateButton());
@@ -79,9 +79,12 @@ namespace WindEngine.UI
         public override AccessibilityInfo GetAccessibilityInfo() => AccessibilityInfoProvider?.Invoke() ??
             new AccessibilityInfo(string.IsNullOrEmpty(AccessibleName) ? Text : AccessibleName, Description: AccessibleDescription);
 
+        protected override UiSize MeasureSelf(UiSize availableSize) => Layout.ResolveMeasureSize(availableSize);
+
         protected override void MeasureChildren(UiSize availableSize)
         {
-            UiSize inner = new(Math.Max(0f, availableSize.Width - 2 * Gap - AccentWidth), availableSize.Height);
+            UiSize inner = new(ContentWidth(availableSize.Width), availableSize.Height);
+            message.Layout.MaxWidth = inner.Width;
             message.Measure(inner);
             buttons.Measure(inner);
         }
@@ -91,16 +94,25 @@ namespace WindEngine.UI
             float width = Math.Min(measuredSize.Width, Math.Max(message.DesiredSize.Width,
                 buttons.DesiredSize.Height > 0 ? buttons.DesiredSize.Width : 0f) + 2 * Gap + AccentWidth);
             float height = message.DesiredSize.Height + 2 * Gap + (buttons.DesiredSize.Height > 0 ? Gap + buttons.DesiredSize.Height : 0f);
-            return new UiSize(UiLayoutSpec.ClampSize(Layout.Width ?? width, Layout.MinWidth, Layout.MaxWidth),
-                UiLayoutSpec.ClampSize(Layout.Height ?? height, Layout.MinHeight, Layout.MaxHeight));
+            return new UiSize(Layout.Width.HasValue || Layout.StretchesWidth ? measuredSize.Width :
+                UiLayoutSpec.ClampSize(width, Layout.MinWidth, Layout.MaxWidth),
+                Layout.Height.HasValue || Layout.StretchesHeight ? measuredSize.Height :
+                UiLayoutSpec.ClampSize(height, Layout.MinHeight, Layout.MaxHeight));
         }
 
         protected override void ArrangeChildren()
         {
-            float width = Math.Max(0f, Bounds.Width - 2 * Gap - AccentWidth);
-            message.Arrange(new UiRect(Gap + AccentWidth, Gap, width, message.DesiredSize.Height));
+            float width = ContentWidth(Bounds.Width);
+            if (message.Layout.MaxWidth != width)
+            {
+                MeasureChildren(new(Bounds.Width, Bounds.Height));
+            }
+
+            message.Arrange(new UiRect(Gap + AccentWidth, Gap, message.DesiredSize.Width, message.DesiredSize.Height));
             buttons.Arrange(new UiRect(Gap + AccentWidth, 2 * Gap + message.DesiredSize.Height, width, buttons.DesiredSize.Height));
         }
+
+        private static float ContentWidth(float width) => Math.Max(0f, width - 2 * Gap - AccentWidth);
 
         protected override void DrawSelf(Graphics g)
         {

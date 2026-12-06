@@ -235,6 +235,45 @@ internal static class FontRenderingContractTests
         }
     }
 
+    public static void InfoBarWrappedContent()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var surface = (MemoryImage)driver.CreateImage(240, 180);
+        var panel = new UiNode { RootServices = app.UI.Services, Layout = UiLayoutSpec.Fill() };
+        var notice = panel.Add(new UiInfoBarNode
+        {
+            Font = font, Text = "甲乙丙丁戊己", FillColor = Color.Transparent, DrawBorder = false, AccentColor = Color.Transparent,
+            Layout = new() { AnchorMax = new(.5f, 0), Margin = new(10, 7, 10, 0) }
+        });
+        notice.DismissButton.Visible = true;
+        var root = new UiRoot(panel);
+        root.UpdateViewport(surface.Width, surface.Height);
+        var message = (UiLabelNode)notice.Children[0];
+        var arranged = message.GetAbsoluteBounds();
+        var expected = font.LayoutText(notice.Text, 85, lineSpacing: font.LayoutHeight + message.LineSpacing);
+        var dismiss = notice.DismissButton.GetAbsoluteBounds();
+        if (notice.Bounds.Width != 100 || expected.Lines.Count != 2 || arranged.Height != expected.Height ||
+            dismiss.Top != arranged.Bottom + 6 || notice.GetAbsoluteBounds().Bottom != dismiss.Bottom + 6)
+            throw new Exception("The notice reserves the height of the displayed rows and places the dismiss button below them.");
+
+        var graphics = surface.GetGraphics(app.Render);
+        try
+        {
+            graphics.Clear(Color.Transparent);
+            graphics.SetColor(Color.White);
+            graphics.DrawText(expected, arranged.Left, arranged.Top);
+            var messagePixels = surface.Bits.Take((int)arranged.Bottom * surface.Width).ToArray();
+            graphics.Clear(Color.Transparent);
+            root.Draw(graphics);
+            if (!messagePixels.Any(pixel => pixel != 0) || !messagePixels.SequenceEqual(surface.Bits.Take(messagePixels.Length)))
+                throw new Exception("The status message paints the measured rows above its dismiss button.");
+        }
+        finally { graphics.PrepareForReuse(); }
+    }
+
     public static void WidgetDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

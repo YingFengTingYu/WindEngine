@@ -8,8 +8,8 @@ internal sealed partial class SvgGlyphPaint
     private readonly record struct StrokeStyle(string Paint, string Width, string Opacity, string Cap, string Join, string MiterLimit,
         string Dashes, string DashOffset)
     {
-        internal static StrokeStyle Read(XElement element, StrokeStyle parent) => new(
-            Property(element, "stroke") ?? parent.Paint, Property(element, "stroke-width") ?? parent.Width,
+        internal static StrokeStyle Read(XElement element, StrokeStyle parent, string paint) => new(
+            paint, Property(element, "stroke-width") ?? parent.Width,
             Property(element, "stroke-opacity") ?? parent.Opacity, Property(element, "stroke-linecap") ?? parent.Cap,
             Property(element, "stroke-linejoin") ?? parent.Join, Property(element, "stroke-miterlimit") ?? parent.MiterLimit,
             Property(element, "stroke-dasharray") ?? parent.Dashes, Property(element, "stroke-dashoffset") ?? parent.DashOffset);

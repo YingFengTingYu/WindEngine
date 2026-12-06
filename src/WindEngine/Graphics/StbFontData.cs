@@ -60,7 +60,7 @@ namespace WindEngine
                     glyphCount = Tables["maxp"].U16(4);
                     unitsPerEm = Tables["head"].U16(18);
                     if (unitsPerEm == 0) throw new InvalidDataException("Font units per em must be positive.");
-                    if (!Tables["SVG "].Empty) Svg = new SvgGlyphTable(Tables["SVG "], unitsPerEm);
+                    if (!Tables["SVG "].Empty) Svg = new SvgGlyphTable(Tables, unitsPerEm);
                     var hhea = Tables["hhea"];
                     ascent = hhea.I16(4);
                     int descent = hhea.I16(6);

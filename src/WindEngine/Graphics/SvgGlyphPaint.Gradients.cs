@@ -44,7 +44,7 @@ internal sealed partial class SvgGlyphPaint
         foreach (var stop in owner.Elements().Where(e => e.Name.LocalName == "stop"))
         {
             float offset = Math.Clamp(Length((string)stop.Attribute("offset"), 1), stops.Count == 0 ? 0 : stops[^1].Offset, 1);
-            var color = Solid(Property(stop, "stop-color") ?? "black", Property(stop, "color") ?? Property(owner, "color") ?? style.Color);
+            var color = Solid(PaintProperty(stop, "stop-color", "black"), PaintProperty(stop, "color", PaintProperty(owner, "color", style.Color)));
             float opacity = Property(stop, "stop-opacity") is { } alpha ? Opacity(alpha) : 1;
             stops.Add(new(offset, fg => { var c = color(fg); c.W *= opacity; return c; }));
         }

@@ -43,7 +43,7 @@ internal sealed partial class ColorGlyphPaint : IFontGlyphPaint
     }
     private readonly StbFontFace face;
     private readonly float pixels;
-    private readonly FontTable colr, cpal;
+    private readonly FontTable colr;
     private readonly Node root;
     // All paint slices end at the end of COLR; their length uniquely identifies their offset.
     private Dictionary<int, (Node Node, int Work, int Height)> parsed = [];
@@ -54,7 +54,7 @@ internal sealed partial class ColorGlyphPaint : IFontGlyphPaint
     {
         this.face = face;
         this.pixels = pixels;
-        colr = face.Tables["COLR"]; cpal = face.Tables["CPAL"];
+        colr = face.Tables["COLR"];
         root = Clip(glyph, Read(paint, 0));
         parsed = null;
         heights = null;
@@ -216,9 +216,8 @@ internal sealed partial class ColorGlyphPaint : IFontGlyphPaint
             UsesForeground = true;
             return c => new V4(Linear[c.Foreground.Red], Linear[c.Foreground.Green], Linear[c.Foreground.Blue], 1) * opacity;
         }
-        if (index >= cpal.U16(2)) throw new InvalidDataException("Invalid COLR palette index.");
-        int at = cpal.U32(8) + (cpal.U16(12) + index) * 4;
-        var rgba = new V4(Linear[cpal.U8(at + 2)], Linear[cpal.U8(at + 1)], Linear[cpal.U8(at)], 1) * (opacity * cpal.U8(at + 3) / 255f);
+        var color = face.Tables.PaletteEntry(index) ?? throw new InvalidDataException("Invalid COLR palette index.");
+        var rgba = new V4(Linear[color.Red], Linear[color.Green], Linear[color.Blue], 1) * (opacity * color.Alpha / 255f);
         return _ => rgba;
     }
     private static V4 Over(V4 s, V4 d) => s + d * (1 - s.W);

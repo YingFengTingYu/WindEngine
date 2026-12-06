@@ -105,6 +105,16 @@ internal sealed partial class OpenTypeTables
         }
         return 0;
     }
+    internal Color? PaletteEntry(int index)
+    {
+        var cpal = this["CPAL"];
+        if (cpal.Empty || (uint)index >= cpal.U16(2) || cpal.U16(4) == 0) return null;
+        int record = cpal.U16(12) + index;
+        if (record >= cpal.U16(6)) throw new InvalidDataException("Invalid CPAL color record.");
+        int at = checked(cpal.U32(8) + record * 4);
+        return new Color(cpal.U8(at + 2), cpal.U8(at + 1), cpal.U8(at), cpal.U8(at + 3));
+    }
+
     internal IEnumerable<(int Glyph, Color? Color)> ColorLayers(int glyph)
     {
         var colr = this["COLR"];
@@ -119,18 +129,12 @@ internal sealed partial class OpenTypeTables
         }
         if (low >= colr.U16(2) || colr.U16(baseOffset + 6 * low) != glyph) yield break;
         int first = colr.U16(baseOffset + 6 * low + 2), count = colr.U16(baseOffset + 6 * low + 4);
-        int records = colr.U32(8), palette = cpal.U16(12);
+        int records = colr.U32(8);
         if (first + count > colr.U16(12)) throw new InvalidDataException("Invalid COLR layer range.");
         for (int i = first; i < first + count; i++)
         {
             int index = colr.U16(records + 4 * i + 2);
-            Color? color = null;
-            if (index != 65535)
-            {
-                if (index >= cpal.U16(2) || palette + index >= cpal.U16(6)) throw new InvalidDataException("Invalid CPAL entry.");
-                int at = cpal.U32(8) + (palette + index) * 4;
-                color = new Color(cpal.U8(at + 2), cpal.U8(at + 1), cpal.U8(at), cpal.U8(at + 3));
-            }
+            Color? color = index == 65535 ? null : PaletteEntry(index) ?? throw new InvalidDataException("Invalid COLR palette index.");
             yield return (colr.U16(records + 4 * i), color);
         }
     }

@@ -5,8 +5,9 @@ using StbImageSharp;
 
 namespace WindEngine;
 
-internal sealed class SvgGlyphTable(FontTable table, int unitsPerEm)
+internal sealed class SvgGlyphTable(OpenTypeTables tables, int unitsPerEm)
 {
+    private readonly FontTable table = tables["SVG "];
     private readonly Dictionary<int, SvgGlyphPaint> glyphs = [];
     private int lastDocument = -1;
     private XElement root;
@@ -39,7 +40,7 @@ internal sealed class SvgGlyphTable(FontTable table, int unitsPerEm)
                     root = parsed; elements = ids; lastDocument = offset;
                 }
                 var key = "glyph" + glyph.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                var paint = elements.TryGetValue(key, out var selected) ? SvgGlyphPaint.Create(root, selected, elements, unitsPerEm) : null;
+                var paint = elements.TryGetValue(key, out var selected) ? SvgGlyphPaint.Create(root, selected, elements, unitsPerEm, tables) : null;
                 if (glyphs.Count >= 512) glyphs.Clear();
                 return glyphs[glyph] = paint;
             }

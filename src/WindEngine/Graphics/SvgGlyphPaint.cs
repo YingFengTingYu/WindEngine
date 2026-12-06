@@ -42,16 +42,18 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
     private readonly Node root;
     private readonly V2 viewport;
     private readonly float pathTolerance;
+    private readonly OpenTypeTables tables;
     public bool UsesForeground { get; private set; }
 
-    internal static SvgGlyphPaint Create(XElement document, XElement selected, Dictionary<string, XElement> ids, int em)
+    internal static SvgGlyphPaint Create(XElement document, XElement selected, Dictionary<string, XElement> ids, int em, OpenTypeTables tables = null)
     {
-        try { return new SvgGlyphPaint(document, selected, ids, em); }
+        try { return new SvgGlyphPaint(document, selected, ids, em, tables); }
         catch (Unsupported) { return null; }
     }
 
-    private SvgGlyphPaint(XElement document, XElement selected, Dictionary<string, XElement> ids, int em)
+    private SvgGlyphPaint(XElement document, XElement selected, Dictionary<string, XElement> ids, int em, OpenTypeTables tables)
     {
+        this.tables = tables;
         if (document.Name.LocalName != "svg" || document.Descendants().Any(n => n.Name.LocalName == "style")) throw new Unsupported();
         var ancestors = new HashSet<XElement>();
         int work = 0;
@@ -82,10 +84,31 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             }
         return value;
     }
-    private static Style ReadStyle(XElement element, Style inherited, bool clip = false) => new(Property(element, "fill") ?? inherited.Fill,
-        Property(element, "color") ?? inherited.Color, Property(element, "fill-opacity") is { } a ? Opacity(a) : inherited.FillOpacity,
+    private Style ReadStyle(XElement element, Style inherited, bool clip = false) => new(PaintProperty(element, "fill", inherited.Fill),
+        PaintProperty(element, "color", inherited.Color), Property(element, "fill-opacity") is { } a ? Opacity(a) : inherited.FillOpacity,
         Property(element, clip ? "clip-rule" : "fill-rule") ?? inherited.FillRule, Property(element, "visibility") ?? inherited.Visibility,
-        Property(element, "image-rendering") ?? inherited.ImageRendering, clip ? default : StrokeStyle.Read(element, inherited.Stroke));
+        Property(element, "image-rendering") ?? inherited.ImageRendering, clip ? default : StrokeStyle.Read(element, inherited.Stroke, PaintProperty(element, "stroke", inherited.Stroke.Paint)));
+
+    private string PaintProperty(XElement element, string name, string inherited)
+    {
+        string value = Property(element, name)?.Trim();
+        if (value == null) return inherited;
+        for (int depth = 0; value.StartsWith("var(", StringComparison.OrdinalIgnoreCase); depth++)
+        {
+            if (depth >= 32 || !value.EndsWith(')')) throw new Unsupported();
+            var body = value.AsSpan(4, value.Length - 5);
+            int comma = body.IndexOf(',');
+            var key = (comma < 0 ? body : body[..comma]).Trim();
+            if (key.StartsWith("--color", StringComparison.Ordinal) && key.Length > 7 && (key.Length == 8 || key[7] != '0') &&
+                int.TryParse(key[7..], NumberStyles.None, CultureInfo.InvariantCulture, out int entry) && tables?.PaletteEntry(entry) is { } color)
+                return $"#{color.Red:X2}{color.Green:X2}{color.Blue:X2}{color.Alpha:X2}";
+            if (comma < 0) return inherited;
+            value = body[(comma + 1)..].Trim().ToString();
+        }
+        if (value.Equals("inherit", StringComparison.OrdinalIgnoreCase) ||
+            name == "color" && value.Equals("currentColor", StringComparison.OrdinalIgnoreCase)) return inherited;
+        return value;
+    }
     private static float Opacity(string value) => Math.Clamp(Length(value, 1), 0, 1);
     private static float Length(string value, float percent = 0)
     {

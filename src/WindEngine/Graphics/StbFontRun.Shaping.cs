@@ -149,7 +149,7 @@ internal sealed partial class StbFontRun
         }
         if (glyphs.Count > 0) ShapeGlyphs(glyphs, face, ResolveScript(face, script, horizontalRtl), horizontalRtl, ranges);
         return glyphs.Where(g => !UnicodeTextData.DefaultIgnorable(g.Scalar) || g.Id != face.FindGlyph(g.Scalar) && g.Id != 0)
-            .All(g => textOnly ? face.HasTextGlyph(g.Id, pixels / StbFontData.Resolution) : face.HasColor(g.Id, pixels));
+            .All(g => textOnly ? face.HasTextGlyph(g.Id, pixels / StbFontData.Resolution, !horizontalRtl.HasValue) : face.HasColor(g.Id, pixels));
     }
 
     private static string ResolveScript(StbFontFace face, string script, bool? horizontalRtl) =>
@@ -342,7 +342,7 @@ internal sealed partial class StbFontRun
                     for (; index < requests.Count && requests[index].Start < glyph.End; index++)
                     {
                         var request = requests[index];
-                        bool matches = request.TextOnly ? face.HasTextGlyph(glyph.Id, pixels / StbFontData.Resolution) :
+                        bool matches = request.TextOnly ? face.HasTextGlyph(glyph.Id, pixels / StbFontData.Resolution, vertical) :
                             !(hasTextSelector && line.AsSpan(glyph.Start - offset, glyph.End - glyph.Start).Contains('\ufe0e')) &&
                             face.HasColor(glyph.Id, pixels);
                         if (!matches) retry |= (rejected ??= []).Add((request.Start, segment.Face));

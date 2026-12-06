@@ -279,12 +279,12 @@ namespace WindEngine
             }
         }
 
-        internal bool HasTextGlyph(int glyph, float pixels)
+        internal bool HasTextGlyph(int glyph, float pixels, bool vertical)
         {
             lock (buffer.SyncRoot)
             {
                 EnsureActive();
-                return HasOutline(glyph) || Bitmaps?.Embedded.Find(glyph, pixels, exact: false, vertical: false).Exists == true;
+                return HasOutline(glyph) || Bitmaps?.Embedded.Find(glyph, pixels, exact: false, vertical).Exists == true;
             }
         }
 
@@ -312,9 +312,11 @@ namespace WindEngine
                 if (Bitmaps != null)
                 {
                     bool allowBitmap = presentation != GlyphPresentation.Outline;
-                    var bitmap = allowBitmap && (color || info == null) ? Bitmaps.Find(glyph, pixels) : default;
+                    var bitmap = color ? Bitmaps.Find(glyph, pixels) : default;
                     if (allowBitmap && !bitmap.Exists && HasMonochromeStrikes)
                         bitmap = Bitmaps.Embedded.Find(glyph, bitmapPixels ?? pixels, exact: HasOutline(glyph), vertical: verticalBitmap);
+                    if (presentation == GlyphPresentation.Text && !bitmap.Exists && info == null)
+                        bitmap = Bitmaps.Find(glyph, pixels);
                     if (bitmap.Exists || info == null)
                     {
                         float advancePixels = Tables.Advance(glyph) * scale;

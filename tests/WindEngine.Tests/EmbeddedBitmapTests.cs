@@ -69,6 +69,17 @@ internal static class EmbeddedBitmapTests
         bitmapRecords.Remove(OpenTypeTables.Tag("loca"));
         byte[] openType = FontVariations.PackTables(cffRecords, 0x4f54544f);
         byte[] bitmapOnly = FontVariations.PackTables(bitmapRecords, 0x00010000);
+        uint sbix = OpenTypeTables.Tag("sbix");
+        using (var colorFile = FontFixture.Open("SbixFixture.ttf"))
+        using (var colorBytes = new MemoryStream())
+        {
+            colorFile.CopyTo(colorBytes);
+            using var colorFace = new StbFontFace(colorBytes.ToArray());
+            var png = colorFace.GetMetrics(colorFace.FindGlyph('a'), 16).Bitmap.ImageBytes;
+            bitmapRecords[sbix] = new(ColorStrike(png.Span, face.Tables["maxp"].U16(4),
+                [face.FindGlyph(0x1f600), face.FindGlyph('C'), face.FindGlyph('二')]));
+        }
+        byte[] mixedBitmapOnly = FontVariations.PackTables(bitmapRecords, 0x00010000);
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         var directory = Directory.CreateTempSubdirectory("wind-embedded-bitmap-");
@@ -84,7 +95,7 @@ internal static class EmbeddedBitmapTests
             }
             var catalog = new TestCatalog("bitmap", [
                 Import("Outlined.ttf", bytes), Import("Cff.otf", openType),
-                Import("Collection.ttc", Collection(openType, bitmapOnly), "1")
+                Import("Collection.ttc", Collection(openType, bitmapOnly), "1"), Import("Mixed.ttf", mixedBitmapOnly)
             ]);
             app.Resources.Mount(catalog.Open());
         }
@@ -94,6 +105,7 @@ internal static class EmbeddedBitmapTests
         using var cffFont = app.Fonts.Create(app.Resources.Get<FontAsset>(new("bitmap", "Cff")), 12);
         using var bitmapFont = app.Fonts.Create(app.Resources.Get<FontAsset>(new("bitmap", "Collection")), 18);
         using var bitmapFontExact = app.Fonts.Create(app.Resources.Get<FontAsset>(new("bitmap", "Collection")), 12);
+        using var mixedFont = app.Fonts.Create(app.Resources.Get<FontAsset>(new("bitmap", "Mixed")), 12);
         using var surface = (MemoryImage)driver.CreateImage(96, 96);
         var g = surface.GetGraphics(app.Render);
         g.SetColor(new(0, 255, 0));
@@ -138,6 +150,29 @@ internal static class EmbeddedBitmapTests
                 throw new Exception($"Bitmap-only TTC member at 18 ppem returned advance {nearestAdvance} and {nearestPixels} pixels.");
             if (!a.SequenceEqual(Draw(font, "😀︎")) || Draw(font, "😀️").All(p => p == 0 || (p & 0x00ff00ff) == 0))
                 throw new Exception("VS15 must keep text bitmaps and VS16 must prefer a color glyph where available.");
+            var mixedText = mixedFont.LayoutText("😀︎");
+            var mixedColor = mixedFont.LayoutText("😀️");
+            int[] textPixels = Draw(mixedFont, "😀︎"), colorPixels = Draw(mixedFont, "😀️");
+            if (mixedText.Width != 7 || mixedFont.MeasureTextWidth("😀︎") != 7 ||
+                mixedText.Selection(0, 3).Single().Width != 7 || mixedText.HitTestCaret(6, 0).Offset != 3 ||
+                !a.SequenceEqual(textPixels) || mixedColor.Width != 12 || colorPixels.All(p => p == 0 || (p & 0x00ff00ff) == 0))
+                throw new Exception($"The bitmap-only face must select both presentations. VS15: {mixedText.Width}px, hit {mixedText.HitTestCaret(6, 0).Offset}, " +
+                    $"selection {mixedText.Selection(0, 3).Single().Width}px, equal text pixels {a.SequenceEqual(textPixels)}. VS16: {mixedColor.Width}px, " +
+                    $"{colorPixels.Count(p => (p & 0x00ff00ff) != 0)} colored pixels.");
+
+            using var mixedFace = new StbFontFace(mixedBitmapOnly);
+            if (!mixedFace.GetMetrics(mixedFace.FindGlyph('C'), 12, GlyphPresentation.Text).Bitmap.HasColor)
+                throw new Exception("A bitmap-only face without any text image still has a color fallback.");
+            var mixedVertical = mixedFont.LayoutVerticalText("二︎");
+            if (mixedVertical.Height != 15 || mixedVertical.Selection(0, 2).Single().Height != 15)
+                throw new Exception($"The text selector must preserve the vertical-only monochrome advance, got {mixedVertical.Height}.");
+            g.Clear(Color.Transparent);
+            g.DrawText(mixedVertical, 8, 8);
+            int[] verticalPixels = surface.Bits.ToArray();
+            g.Clear(Color.Transparent);
+            g.DrawText(bitmapFontExact.LayoutVerticalText("二"), 8, 8);
+            if (!verticalPixels.Contains(unchecked((int)0xff00ff00)) || !verticalPixels.SequenceEqual(surface.Bits))
+                throw new Exception("The vertical-only strike must paint its coverage in the text color.");
 
             var vertical = font.LayoutVerticalText("一二");
             if (vertical.Height != 29 || vertical.GetCaretPosition(new(1)).Y != 14 ||
@@ -297,6 +332,29 @@ internal static class EmbeddedBitmapTests
                 BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(offset + at), offset + table);
             }
             offset += face.Length;
+        }
+        return bytes;
+    }
+
+    private static byte[] ColorStrike(ReadOnlySpan<byte> png, int glyphCount, ReadOnlySpan<int> glyphs)
+    {
+        // Single 12 ppem sbix strike with the same valid color image at three glyph IDs.
+        const int strike = 12;
+        int first = 4 + 4 * (glyphCount + 1), size = 8 + png.Length;
+        var bytes = new byte[strike + first + size * glyphs.Length];
+        BinaryPrimitives.WriteUInt32BigEndian(bytes, 0x00010001);
+        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(4), 1);
+        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(8), strike);
+        BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(strike), 12);
+        BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(strike + 2), 72);
+        int at = first;
+        for (int id = 0; id <= glyphCount; id++)
+        {
+            BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(strike + 4 + 4 * id), at);
+            if (!glyphs.Contains(id)) continue;
+            "png "u8.CopyTo(bytes.AsSpan(strike + at + 4));
+            png.CopyTo(bytes.AsSpan(strike + at + 8));
+            at += size;
         }
         return bytes;
     }

@@ -495,7 +495,8 @@ namespace WindEngine
             DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, true);
         }
 
-        private (string Text, float Limit, int Count, VerticalColumnOrder Order, TextTrimming Trim, int Revision, TextFeatureSlice Features) verticalKey;
+        private (string Text, float Limit, int Count, VerticalColumnOrder Order, TextTrimming Trim, int Revision,
+            TextFeatureSlice Features, DictionaryLineBreaks Breaks) verticalKey;
         private VerticalTextLayout lastVertical;
 
         public VerticalTextLayout LayoutVerticalText(string text, float maxHeight = float.PositiveInfinity,
@@ -511,13 +512,14 @@ namespace WindEngine
         {
             EnsureActive();
             text ??= string.Empty;
-            var key = (text, maxHeight, maxColumns, order, trimming, MetricsVersion, features);
+            var dictionaryBreaks = DictionaryBreaks ?? DictionaryLineBreaks.Standalone;
+            var key = (text, maxHeight, maxColumns, order, trimming, MetricsVersion, features, dictionaryBreaks);
             bool cache = CanCacheTextLayout(text);
             if (cache && lastVertical != null && verticalKey.Equals(key)) return lastVertical;
             float limit = Math.Max(0, maxHeight / Math.Max(ScaleY, float.Epsilon));
             float reduction = ScaleY > 0 ? CharacterOffsetMagic / ScaleY : 0;
             var bodyRun = layers[layoutLayer].Run;
-            var body = bodyRun.Vertical(text, limit, LineSpacingOffset, maxColumns, order, trimming, cache, reduction, DictionaryBreaks, features);
+            var body = bodyRun.Vertical(text, limit, LineSpacingOffset, maxColumns, order, trimming, cache, reduction, dictionaryBreaks, features);
             var shapes = new VerticalGlyphLayout[layers.Length];
             for (int i = 0; i < layers.Length; i++)
             {

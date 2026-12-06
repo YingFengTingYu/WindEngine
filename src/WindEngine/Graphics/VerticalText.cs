@@ -256,7 +256,9 @@ internal sealed partial class StbFontRun
         }
     }
 
-    private readonly Dictionary<(string, float, int, int, VerticalColumnOrder, TextTrimming, float), VerticalGlyphLayout> verticalLayouts = [];
+    private readonly record struct VerticalLayoutKey(string Text, float Height, int ColumnSpacing, int MaxColumns,
+        VerticalColumnOrder Order, TextTrimming Trimming, float Reduction, DictionaryLineBreaks Breaks);
+    private readonly Dictionary<VerticalLayoutKey, VerticalGlyphLayout> verticalLayouts = [];
 
     internal VerticalGlyphLayout Vertical(string text, float maxHeight, int columnSpacing, int maxColumns,
         VerticalColumnOrder order, TextTrimming trimming, bool cache, float reduction = 0, DictionaryLineBreaks dictionaryBreaks = null, TextFeatureSlice features = default)
@@ -265,7 +267,7 @@ internal sealed partial class StbFontRun
         {
             ObjectDisposedException.ThrowIf(!IsValid, this);
             if (text.Length == 0 || maxColumns <= 0) return new([], 0, 0, [], ColumnWidth);
-            var key = (text, maxHeight, columnSpacing, maxColumns, order, trimming, reduction);
+            var key = new VerticalLayoutKey(text, maxHeight, columnSpacing, maxColumns, order, trimming, reduction, dictionaryBreaks);
             cache &= features.Empty && text.Length <= 4096;
             if (cache && verticalLayouts.TryGetValue(key, out var cached)) return cached;
             int[] elements = [.. UnicodeBreaks.Starts(text), text.Length];

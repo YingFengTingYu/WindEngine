@@ -528,6 +528,54 @@ internal static class TextLayoutTests
             throw new Exception("The legacy helper must share the layout from the current dictionary context.");
     }
 
+    public static void VerticalDictionaryChanges()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var resources = new ResourceManager();
+        const string text = "ภาษาไทย";
+        var segmented = font.DictionaryBreaks;
+        var joined = FontFixture.MountThaiDictionary(resources, text);
+        float height = font.LayoutVerticalText(text[..5]).Height + .1f;
+        font.DictionaryBreaks = joined;
+        var first = font.LayoutVerticalText(text, height);
+        if (first.Layers[0].Lines[0].End != 5) throw new Exception("Unsegmented text should use the longest fitting column.");
+        var label = new UiLabelNode { Font = font, Text = text, VerticalColumns = VerticalColumnOrder.RightToLeft };
+        var originalLabel = label.BuildVerticalLayout(font, height, label.VerticalColumns.Value);
+        if (!ReferenceEquals(first, originalLabel)) throw new Exception("The label should retain the font's vertical layout.");
+
+        font.DictionaryBreaks = segmented;
+        var current = font.LayoutVerticalText(text, height);
+        if (current.Layers[0].Lines[0].End != 4 || !ReferenceEquals(current, font.LayoutVerticalText(text, height)) ||
+            !ReferenceEquals(current, label.BuildVerticalLayout(font, height, label.VerticalColumns.Value)))
+            throw new Exception("The selected dictionary must replace the positioned columns in both font and label caches.");
+        var wordStart = new TextCaret(4);
+        var caret = current.GetCaretPosition(wordStart);
+        if (caret == first.GetCaretPosition(wordStart) || current.HitTestCaret(caret.X, caret.Y) != wordStart ||
+            current.Selection(4, text.Length).Any(rect => rect.X != caret.X) ||
+            font.MeasureVerticalText(text, height) != new Vector2(current.Width, current.Height))
+            throw new Exception("Vertical measurement, hit testing and selection must all use the new word break.");
+
+        using var image = (MemoryImage)driver.CreateImage(140, 160);
+        var g = image.GetGraphics(app.Render);
+        try
+        {
+            g.Clear(Color.Transparent);
+            font.DrawVertical(g, first, 5, 5, Color.White);
+            var previousInk = image.Bits.ToArray();
+            g.Clear(Color.Transparent);
+            font.DrawVerticalString(g, text, 5, 5, Color.White, height);
+            var currentInk = image.Bits.ToArray();
+            g.Clear(Color.Transparent);
+            font.DrawVertical(g, current, 5, 5, Color.White);
+            if (currentInk.SequenceEqual(previousInk) || !currentInk.SequenceEqual(image.Bits.ToArray()))
+                throw new Exception("Direct drawing must paint the changed columns from the retained layout.");
+        }
+        finally { g.PrepareForReuse(); }
+    }
+
     public static void RetainedDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

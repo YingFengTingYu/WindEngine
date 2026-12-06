@@ -93,6 +93,7 @@ try
     TextLayoutTests.RetainedDrawing();
     TextLayoutTests.ReadOnlyRetainedGeometry();
     TextLayoutTests.BoundWrappedLayoutCache();
+    TextLayoutTests.VerticalDictionaryChanges();
     TextLayoutTests.ContextualFitting();
     TextLayoutTests.ContextualEllipsis();
     TextLayoutTests.LigatureFitting();

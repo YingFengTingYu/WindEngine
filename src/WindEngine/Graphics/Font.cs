@@ -55,7 +55,7 @@ namespace WindEngine
 
         /// <summary>Changes when layout or its captured drawing state needs to be rebuilt.</summary>
         /// <remarks>Mutable custom fonts should include their own layout and drawing revision.</remarks>
-        public virtual int MetricsVersion => HashCode.Combine(Ascent, AscentPadding, Height, LineSpacingOffset, (int)ParagraphDirection);
+        public virtual int MetricsVersion => HashCode.Combine(Ascent, AscentPadding, Height, LineSpacingOffset, (int)ParagraphDirection, DictionaryBreaks);
 
         /// <summary>Default base direction for horizontal text drawn with this font.</summary>
         public TextParagraphDirection ParagraphDirection { get; set; }

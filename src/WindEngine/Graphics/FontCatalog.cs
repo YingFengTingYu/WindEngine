@@ -42,7 +42,7 @@ namespace WindEngine
                 throw new ArgumentOutOfRangeException(nameof(size));
             }
 
-            StbFontFace[] faces = [GetFallbacks(culture ?? Culture).Get(0)];
+            StbFontFace[] faces = [GetFallbacks(OpenTypeLanguages.Resolve(culture ?? Culture).CjkFace).Get(0)];
             TrueTypeFont font = new(size, stroke, null, data, _ => null, faces, features: features);
             Track(font, culture);
             return font;
@@ -134,21 +134,11 @@ namespace WindEngine
             }
         }
 
-        private static string LanguageTag(string culture)
-        {
-            string name = culture.Replace('_', '-').ToLowerInvariant();
-            return name.Split('-')[0] switch
-            {
-                "th" => "THA ", "bn" => "BEN ", "my" => "BRM ", "ar" => "ARA ", "he" => "IWR ", "hi" => "HIN ", "mr" => "MAR ", "ur" => "URD ", "fa" => "FAR ",
-                "ja" => "JAN ", "ko" => "KOR ", "tr" => "TRK ", "en" => "ENG ",
-                "zh" => GetCjkFaceIndex(name) switch { 4 => "ZHH ", 3 => "ZHT ", _ => "ZHS " }, _ => null
-            };
-        }
-
         private void Track(TrueTypeFont font, string culture, StbFontData customData = null, IDisposable lease = null)
         {
             font.DictionaryBreaks = DictionaryBreaks;
-            font.ReplaceFallbackFaces(GetFallbacks(culture ?? Culture), LanguageTag(culture ?? Culture));
+            var language = OpenTypeLanguages.Resolve(culture ?? Culture);
+            font.ReplaceFallbackFaces(GetFallbacks(language.CjkFace), language.Tags);
             if (customData != null) customCaches.Add(customData);
             fonts.Add((font, culture));
             font.OnDisposed = () =>
@@ -171,13 +161,14 @@ namespace WindEngine
                 return;
             }
 
-            FontFallbackChain faces = fonts.Count == 0 ? null : GetFallbacks(culture);
+            var language = OpenTypeLanguages.Resolve(culture);
+            FontFallbackChain faces = fonts.Count == 0 ? null : GetFallbacks(language.CjkFace);
             Culture = culture;
             foreach ((TrueTypeFont font, string fixedCulture) in fonts)
             {
                 if (fixedCulture == null)
                 {
-                    font.ReplaceFallbackFaces(faces, LanguageTag(Culture));
+                    font.ReplaceFallbackFaces(faces, language.Tags);
                 }
                 else
                 {
@@ -218,9 +209,8 @@ namespace WindEngine
             }
         }
         public int LoadedDefaultFontCount { get { lock (leases) return leases.Count; } }
-        private FontFallbackChain GetFallbacks(string culture)
+        private FontFallbackChain GetFallbacks(int faceIndex)
         {
-            int faceIndex = GetCjkFaceIndex(culture);
             if (!fallbackChains.TryGetValue(faceIndex, out var chain))
             {
                 ResourceRef<FontAsset>[] resources = [engineResources.NotoSansCjk, engineResources.NotoColorEmoji, engineResources.Unifont, engineResources.UnifontUpper];
@@ -245,32 +235,6 @@ namespace WindEngine
                 fallbackChains.Add(faceIndex, chain);
             }
             return chain;
-        }
-
-        private static int GetCjkFaceIndex(string culture)
-        {
-            string name = culture.Replace('_', '-').ToLowerInvariant();
-            if (name == "ja" || name.StartsWith("ja-", StringComparison.Ordinal))
-            {
-                return 0;
-            }
-
-            if (name == "ko" || name.StartsWith("ko-", StringComparison.Ordinal))
-            {
-                return 1;
-            }
-
-            if (name is "zh-hk" or "zh-mo" || name.StartsWith("zh-hant-hk", StringComparison.Ordinal))
-            {
-                return 4;
-            }
-
-            if (name == "zh-tw" || name.StartsWith("zh-hant", StringComparison.Ordinal))
-            {
-                return 3;
-            }
-
-            return 2;
         }
 
         public void Dispose()

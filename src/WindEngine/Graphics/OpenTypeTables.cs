@@ -74,7 +74,8 @@ internal sealed partial class OpenTypeTables
     }
     internal IEnumerable<KeyValuePair<uint, FontTable>> Records => tables;
     public FontTable this[string tag] => tables.GetValueOrDefault(Tag(tag));
-    internal static uint Tag(string tag) => ((uint)tag[0] << 24) | ((uint)tag[1] << 16) | ((uint)tag[2] << 8) | tag[3];
+    internal static uint Tag(string tag) => Tag(tag.AsSpan());
+    internal static uint Tag(ReadOnlySpan<char> tag) => ((uint)tag[0] << 24) | ((uint)tag[1] << 16) | ((uint)tag[2] << 8) | tag[3];
     internal int VariationGlyph(int scalar, int selector)
     {
         var cmap = this["cmap"];

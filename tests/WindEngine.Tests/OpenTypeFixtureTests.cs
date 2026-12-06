@@ -299,6 +299,27 @@ internal static class OpenTypeFixtureTests
         }
     }
 
+    public static void LocalizedForms()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Locale"));
+        using var following = app.Fonts.Create(reference, 100);
+        using var fixedLocale = app.Fonts.Create(reference, 100, culture: "sr-Cyrl-RS");
+        foreach (var (culture, text, width) in new[] {
+            ("sr-Cyrl-RS", "Б", 70), ("srp", "Б", 70), ("BG_bg", "Б", 70), ("ru", "Б", 40),
+            ("ro-MD", "A", 70), ("hy-AM", "Ա", 70), ("zh-Hant-MO", "一", 90), ("zh-MO-u-nu-latn", "A", 70),
+            ("yue-HK-u-nu-latn", "一", 70), ("zh-Hant-TW", "一", 40), ("zh-Hans-HK", "一", 70) })
+        {
+            app.Fonts.SetCulture(culture);
+            if (following.MeasureTextWidth(text) != width || following.LayoutText(text).Width != width || fixedLocale.MeasureTextWidth("Б") != 70)
+                throw new Exception($"Incorrect locl or regional selection for {culture} and {text}.");
+        }
+        foreach (var (culture, expected) in new[] { ("ko-KR", 1), ("zh-hk-u-ca-gregory", 4), ("zh-hant-mo", 4), ("zh-Hans-TW", 2), ("zh-TW-x-hk", 3) })
+            if (OpenTypeLanguages.Resolve(culture).CjkFace != expected) throw new Exception($"CJK collection face for {culture}.");
+    }
+
     public static void VariableMetrics()
     {
         // Reference instances from HarfBuzz test/subset/data/expected/mvar_full_instance.

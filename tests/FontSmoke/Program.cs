@@ -20,6 +20,7 @@ try
     OpenTypeFixtureTests.VariableLayout();
     OpenTypeFixtureTests.VariableKerning();
     OpenTypeFixtureTests.ScriptSelection();
+    OpenTypeFixtureTests.LocalizedForms();
     OpenTypeFixtureTests.HangulSyllables();
     OpenTypeFixtureTests.BitmapStrikes();
     OpenTypeFixtureTests.TiffStrikes();

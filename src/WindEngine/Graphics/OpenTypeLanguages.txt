@@ -1,0 +1,1468 @@
+aa AFR
+aae SQI
+aao ARA
+aar AFR
+aat SQI
+ab ABK
+aba
+abh ARA
+abk ABK
+abq ABA
+abs CPP
+abv ARA
+acf FAN CPP
+acm ARA
+acq ARA
+acr ACR MYN
+acw ARA
+acx ARA
+acy ACY ARA
+ada DNG
+adf ARA
+adp DZN
+aeb ARA
+aec ARA
+af AFK
+afb ARA
+afk
+afr AFK
+afs CPP
+agu MYN
+agw
+ahg AGW
+aht ATH
+aig CPP
+aii SWA SYR
+aiw ARI
+ajp ARA
+ajt ARA
+ak AKA
+aka AKA
+akb AKB BTK
+alb SQI
+aln SQI
+als SQI
+am AMH
+amf HBN
+amh AMH
+amw SYR
+an ARG
+aoa CPP
+apa ATH
+apc ARA
+apd ARA
+apj ATH
+apk ATH
+apl ATH
+apm ATH
+apw ATH
+ar ARA
+ara ARA
+arb ARA
+arg ARG
+ari
+ark
+arm HYE0 HYE
+arn MAP
+arq ARA
+ars ARA
+ary MOR ARA
+arz ARA
+as ASM
+asm ASM
+atj RCR
+atv ALT
+auj BBR
+auz ARA
+av AVR
+ava AVR
+avl ARA
+ay AYM
+ayc AYM
+ayh ARA
+ayl ARA
+aym AYM
+ayn ARA
+ayp ARA
+ayr AYM
+az AZE
+azb AZB AZE
+azd NAH
+aze AZE
+azj AZE
+azn NAH
+azz NAH
+ba BSH
+bad BAD0
+bag
+bah CPP
+bai BML
+bak BSH
+bal BLI
+bam BMB
+baq EUQ
+bau
+bbc BBC BTK
+bbj BML
+bbp BAD0
+bbr
+bbz ARA
+bcc BLI
+bch
+bci BAU
+bcl BIK
+bcq BCH
+bcr ATH
+be BEL
+bea ATH
+beb BTI
+bel BEL
+ben BEN
+ber BBR
+bew CPP
+bfl BAD0
+bfq BAD
+bft BLT
+bfu LAH
+bfy BAG
+bg BGR
+bgn BLI
+bgp BLI
+bgq BGQ RAJ
+bgr QIN
+bhb BHI
+bhk BIK
+bhr MLG
+bi BIS CPP
+bil
+bin EDO
+bis BIS CPP
+biu QIN
+bjn MLY
+bjo BAD0
+bjq MLG
+bjs CPP
+bjt BLN
+bkf
+bko BML
+bla BKF
+ble BLN
+blg IBA
+bli
+blk BLK KRN
+bln BIK
+blt
+bm BMB
+bmb
+bml
+bmm MLG
+bn BEN
+bo TIB
+bod TIB
+bos BOS
+bpd BAD0
+bpl CPP
+bpq CPP
+bqi LRC
+bqk BAD0
+br BRE
+bra BRI
+brc CPP
+bre BRE
+bri
+brm
+bs BOS
+bsh
+btb BTI
+btd BTD BTK
+bti
+btj MLY
+btm BTM BTK
+bto BIK
+bts BTS BTK
+btx BTX BTK
+btz BTZ BTK
+bul BGR
+bum BTI
+bur BRM
+bve MLY
+bvu MLY
+bwe KRN
+bxk LUH
+bxo CPP
+bxp BTI
+bxr RBU
+byn BIL
+byv BYV BML
+bzc MLG
+bzj CPP
+bzk CPP
+ca CAT
+caa MYN
+cac MYN
+caf CRR ATH
+cak CAK MYN
+cat CAT
+cbk CBK CPP
+cbl QIN
+ccl CPP
+ccm CPP
+cco CCHN
+ccq ARK
+cdo ZHS
+ce CHE
+cek QIN
+ces CSY
+cey QIN
+cfm HAL QIN
+ch CHA
+cha CHA
+che CHE
+chf MYN
+chg
+chh
+chi ZHS
+chj CCHN
+chk CHK0
+chm HMA LMA
+chn CPP
+chp CHP SAY ATH
+chq CCHN
+chu CSL
+chv CHU
+chz CCHN
+ciw OJB
+cjy ZHS
+cka QIN
+ckb KUR
+ckn QIN
+cks CPP
+ckt CHK
+ckz MYN
+clc ATH
+cld SYR
+cle CCHN
+clj QIN
+cls SAN
+clt QIN
+cmn ZHS
+cmr QIN
+cnb QIN
+cnh QIN
+cnk QIN
+cnl CCHN
+cnp ZHS
+cnr SRB
+cnt CCHN
+cnu BBR
+cnw QIN
+co COS
+coa MLY
+cob MYN
+coq ATH
+cor COR
+cos COS
+cpa CCHN
+cpe CPP
+cpf CPP
+cpi CPP
+cpx ZHS
+cqd HMN
+cqu QUH QUZ
+cr CRE
+cre CRE
+crh CRT
+cri CPP
+crj ECR YCR CRE
+crk WCR YCR CRE
+crl ECR YCR CRE
+crm MCR LCR CRE
+crp CPP
+crr
+crs CPP
+crt
+crx CRR ATH
+cs CSY
+csa CCHN
+csh QIN
+csj QIN
+csl
+cso CCHN
+csp ZHS
+csv QIN
+csw NCR NHC CRE
+csy QIN
+ctc ATH
+ctd QIN
+cte CCHN
+cth QIN
+ctl CCHN
+cts BIK
+ctu MYN
+cu CSL
+cuc CCHN
+cv CHU
+cvn CCHN
+cwd DCR TCR CRE
+cy WEL
+cym WEL
+cze CSY
+czh ZHS
+czo ZHS
+czt QIN
+da DAN
+dan DAN
+dao QIN
+dap NIS
+dcr CPP
+de DEU
+den SLA ATH
+dep CPP
+deu DEU
+dgo DGO DGR
+dgr ATH
+dhd MAW
+dhv
+dib DNK
+dik DNK
+din DNK
+dip DNK
+diq DIQ ZZA
+div DIV DHV
+diw DNK
+dje DJR
+djk CPP
+djr DJR0
+dks DNK
+dng DUN
+dnk
+doi DGR
+drh MNG
+dri
+drw DRI FAR
+dsb LSB
+dty NEP
+dun
+dup MLY
+dut NLD
+dv DIV DHV
+dwk KUI
+dwu DUJ
+dwy DUJ
+dyu JUL
+dz DZN
+dzn
+dzo DZN
+ecr
+ee EWE
+ekk ETI
+eky KRN
+el ELL
+ell ELL
+emk EMK MNK
+emy MYN
+en ENG
+enb KAL
+enf FNE
+eng ENG
+enh TNE
+eo NTO
+epo NTO
+es ESP
+esg GON
+esi IPK
+esk IPK
+est ETI
+et ETI
+eto BTI
+eu EUQ
+euq
+eus EUQ
+eve EVN
+evn EVK
+ewe EWE
+ewo BTI
+eyo KAL
+fa FAR
+fab CPP
+fan FAN0 BTI
+fao FOS
+far
+fas FAR
+fat FAT AKA
+fbl BIK
+ff FUL
+ffm FUL
+fi FIN
+fij FJI
+fil PIL
+fin FIN
+fj FJI
+flm HAL QIN
+fmp FMP BML
+fng CPP
+fo FOS
+fos
+fpe CPP
+fr FRA
+fra FRA
+fre FRA
+fry FRI
+fub FUL
+fuc FUL
+fue FUL
+fuf FTA FUL
+fuh FUL
+fui FUL
+ful FUL
+fuq FUL
+fur FRL
+fuv FUV FUL
+fy FRI
+ga IRI IRT
+gaa GAD
+gac CPP
+gad
+gae
+gal
+gan ZHS
+gar
+gaw
+gax ORO
+gaz ORO
+gbm GAW
+gce ATH
+gcf CPP
+gcl CPP
+gcr CPP
+gd GAE
+gda RAJ
+geo KAT
+ger DEU
+ggo GON
+gha BBR
+ghc IRT
+ghk KRN
+gho BBR
+gib CPP
+gil GIL0
+gju RAJ
+gkp GKP KPL
+gl GAL
+gla GAE
+gld NAN
+gle IRI IRT
+glg GAL
+glv MNX
+gmz
+gn GUA
+gnb QIN
+gno GON
+gnw GUA
+gom KOK
+goq CPP
+gox BAD0
+gpe CPP
+gre ELL
+grn GUA
+gro
+grr BBR
+grt GRO
+gru SOG
+gsw ALS
+gu GUJ
+gua
+gug GUA
+gui GUA
+guj GUJ
+guk GMZ
+gul CPP
+gun GUA
+gv MNX
+gwi ATH
+gyn CPP
+ha HAU
+haa ATH
+hae ORO
+hai HAI0
+hak ZHS
+hal
+har HRI
+hat HAI CPP
+hau HAU
+hax HAI0
+hbn
+hca CPP
+hdn HAI0
+he IWR
+hea HMN
+heb IWR
+her HER
+hi HIN
+hin HIN
+hji MLY
+hlt QIN
+hma HMN
+hmc HMN
+hmd HMD HMN
+hme HMN
+hmg HMN
+hmh HMN
+hmi HMN
+hmj HMN
+hml HMN
+hmm HMN
+hmo HMO CPP
+hmp HMN
+hmq HMN
+hmr QIN
+hms HMN
+hmw HMN
+hmy HMN
+hmz HMZ HMN
+hne CHH
+hnj HMN
+hnm ZHS
+hno HND
+ho HMO CPP
+hoc HO
+hoi ATH
+hoj HAR RAJ
+hr HRV
+hra QIN
+hrm HMN
+hrv HRV
+hsb USB
+hsn ZHS
+ht HAI CPP
+hu HUN
+huj HMN
+hun HUN
+hup ATH
+hus MYN
+hwc CPP
+hy HYE0 HYE
+hye HYE0 HYE
+hyw HYE
+hz HER
+ia INA
+ibo IBO
+iby IJO
+ice ISL
+icr CPP
+id IND MLY
+ida LUH
+idb CPP
+ido IDO
+ie ILE
+ig IBO
+igb EBI
+ihb CPP
+ii YIM
+iii YIM
+ijc IJO
+ije IJO
+ijn IJO
+ijs IJO
+ik IPK
+ike INU INUK
+ikt INU
+iku INU INUK
+ile ILE
+in IND MLY
+ina INA
+ind IND MLY
+ing ATH
+inh ING
+io IDO
+ipk IPK
+iri
+is ISL
+isl ISL
+ism
+it ITA
+ita ITA
+itz MYN
+iu INU INUK
+iw IWR
+ixl MYN
+ja JAN
+jac MYN
+jak MLY
+jam JAM CPP
+jan
+jav JAV
+jax MLY
+jbe BBR
+jbn BBR
+jgo BML
+ji JII
+jii
+jkm KRN
+jkp KRN
+jpn JAN
+jud
+jul
+jv JAV
+jvd CPP
+jw JAV
+ka KAT
+kaa KRK
+kab KAB0 BBR
+kac
+kal GRN
+kam KMB
+kan KAN
+kar KRN
+kas KSH
+kat KAT
+kau KNR
+kaz KAZ
+kbd KAB
+kby KNR
+kca KHK KHS KHV
+kcn CPP
+kdr KRM
+kdt KUY
+kea KEA CPP
+keb
+kek KEK MYN
+kex KKN
+kfa KOD
+kfr KAC
+kfx KUL
+kfy KMN
+kg KON0
+kge
+kha KSI
+khb XBD
+khk MNG
+khm KHM
+khn
+khs
+kht KHT KHN
+khv
+ki KIK
+kik KIK
+kin RUA
+kir KIR
+kis
+kiu KIU ZZA
+kj KUA
+kjb MYN
+kjh KHA
+kjp KJP KRN
+kjt KRN
+kk KAZ
+kkn
+kkz ATH
+kl GRN
+klm
+kln KAL
+km KHM
+kmb MBN
+kmn
+kmo
+kmr KUR
+kms
+kmv CPP
+kmw KMO
+kn KAN
+knc KNR
+kng KON0
+knj MYN
+knn KOK
+knr
+ko KOR KOH
+kod
+koh
+koi KOP KOM
+kom KOM
+kon KON0
+kop
+kor KOR KOH
+koy ATH
+koz
+kpe KPL
+kpl
+kpp KRN
+kpv KOZ KOM
+kpy KYK
+kqs KIS
+kqy KRT
+kr KNR
+krc KAR BAL
+kri KRI CPP
+krk
+krm
+krn
+krt KNR
+kru KUU
+ks KSH
+ksh KSH0
+ksi
+ksm
+kss KIS
+ksw KSW KRN
+ktb KEB
+ktu KON
+ktw ATH
+ku KUR
+kua KUA
+kui
+kul
+kur KUR
+kuu ATH
+kuw BAD0
+kuy
+kv KOM
+kvb MLY
+kvl KRN
+kvq KVQ KRN
+kvr MLY
+kvt KRN
+kvu KRN
+kvy KRN
+kw COR
+kww CPP
+kwy KON0
+kxc KMS
+kxd MLY
+kxf KRN
+kxk KRN
+kxl KUU
+kxu KUI
+ky KIR
+kyk
+kyu KYU KRN
+la LAT
+lac MYN
+lad JUD
+lah
+lak
+lam
+lao LAO
+lat LAT
+lav LVI
+laz
+lb LTZ
+lbe LAK
+lbj LDK
+lbl BIK
+lce MLY
+lcf MLY
+ldi KON0
+ldk
+lg LUG
+li LIM
+lif LMB
+lim LIM
+lin LIN
+lir CPP
+lit LTH
+liw MLY
+liy BAD0
+lkb LUH
+lko LUH
+lks LUH
+lld LAD
+lma
+lmb
+lmn LAM
+lmw
+ln LIN
+lna BAD0
+lnl BAD0
+lo LAO
+lou CPP
+lri LUH
+lrm LUH
+lrt CPP
+lsb
+lsm LUH
+lt LTH
+ltg LVI
+lth
+lto LUH
+lts LUH
+ltz LTZ
+lu LUB
+lub LUB
+lug LUG
+luh ZHS
+lus MIZ QIN
+luy LUH
+luz LRC
+lv LVI
+lvi
+lvs LVI
+lwg LUH
+lzh ZHT
+lzz LAZ
+mac MKD
+mah MAH
+mai MTH
+maj
+mak MKR
+mal MAL MLR
+mam MAM MYN
+man MNK
+mao MRI
+map
+mar MAR
+maw
+max MLY CPP
+may MLY
+mbf CPP
+mbn
+mch
+mcm CPP
+mcr
+mct BTI
+mde
+mdf MOK
+mdy MLE
+men MDE
+meo MLY
+mfa MFA MLY
+mfb MLY
+mfe MFE CPP
+mfp CPP
+mg MLG
+mga SGA
+mh MAH
+mhc MYN
+mhr LMA
+mhv ARK
+mi MRI
+min MIN MLY
+miz
+mk MKD
+mkd MKD
+mkn CPP
+mkr
+mku MNK
+ml MAL MLR
+mle
+mlg MLG
+mln
+mlq MLN MNK
+mlr
+mlt MTS
+mmr HMN
+mn MNG
+mnc MCH
+mnd
+mng
+mnh BAD0
+mnk MND MNK
+mnp ZHS
+mns MAN
+mnw MON MONT
+mnx
+mo MOL ROM
+mod CPP
+mok
+mon MNG
+mop MYN
+mor
+mpe MAJ
+mqg MLY
+mr MAR
+mrh QIN
+mri MRI
+mrj HMA
+ms MLY
+msa MLY
+msc MNK
+msh MLG
+msi MLY CPP
+mt MTS
+mth
+mtr MAW
+mts
+mud CPP
+mui MLY
+mun
+mup RAJ
+muq HMN
+mvb ATH
+mve MAW
+mvf MNG
+mwk MNK
+mwq QIN
+mwr MAW
+mww MWW HMN
+my BRM
+mya BRM
+mym MEN
+myq MNK
+myv ERZ
+mzb BBR
+mzs CPP
+na NAU
+nag NAG CPP
+nan ZHS
+nas
+nau NAU
+nav NAV ATH
+naz NAH
+nb NOR
+nbl NDB
+nch NAH
+nci NAH
+ncj NAH
+ncl NAH
+ncr
+ncx NAH
+nd NDB
+ndb
+nde NDB
+ndg
+ndo NDG
+ne NEP
+nef CPP
+nep NEP
+ng NDG
+ngl LMW
+ngm CPP
+ngo SXT
+ngr
+ngu NAH
+nhc NAH
+nhd GUA
+nhe NAH
+nhg NAH
+nhi NAH
+nhk NAH
+nhm NAH
+nhn NAH
+nhp NAH
+nhq NAH
+nht NAH
+nhv NAH
+nhw NAH
+nhx NAH
+nhy NAH
+nhz NAH
+niq KAL
+nis
+niv GIL
+njt CPP
+njz NIS
+nko
+nkx IJO
+nl NLD
+nla BML
+nld NLD
+nle LUH
+nln NAH
+nlv NAH
+nn NYN
+nnh BML
+nno NYN
+nnz BML
+no NOR
+nob NOR
+nod NTA
+nor NOR
+npi NEP
+npl NAH
+nqo NKO
+nr NDB
+nsk NAS
+nsm
+nsu NAH
+nto
+nue BAD0
+nuu BAD0
+nuz NAH
+nv NAV ATH
+nwe BML
+ny CHI
+nya CHI
+nyd LUH
+nyn NKL
+oc OCI
+oci OCI
+oj OJB
+ojc OJB
+ojg OJB
+oji OJB
+ojs OCR OJB
+ojw OJB
+okd IJO
+oki KAL
+okm KOH
+okr IJO
+om ORO
+onx CPP
+oor CPP
+or ORI
+orc ORO
+ori ORI
+orm ORO
+orn MLY
+oro
+orr IJO
+ors MLY
+ory ORI
+os OSS
+oss OSS
+otw OJB
+oua BBR
+pa PAN
+paa
+pal
+pan PAN
+pap PAP0 CPP
+pas
+pbt PAS
+pbu PAS
+pce PLG
+pck QIN
+pcm CPP
+pdu KRN
+pea CPP
+pel MLY
+per FAR
+pes FAR
+pey CPP
+pga ARA CPP
+pi PAL
+pih PIH CPP
+pil
+pis CPP
+pkh QIN
+pko KAL
+pl PLK
+plg PLG0
+pli PAL
+plk
+pll PLG
+pln CPP
+plp PAP
+plt MLG
+pml CPP
+pmy CPP
+poc MYN
+poh POH MYN
+pol PLK
+por PTG
+pov CPP
+ppa BAG
+pre CPP
+prp GUJ
+prs DRI FAR
+ps PAS
+pse MLY
+pst PAS
+pt PTG
+pub QIN
+pus PAS
+puz QIN
+pwo PWO KRN
+pww KRN
+qu QUZ
+qub QWH QUZ
+quc QUC MYN
+qud QVI QUZ
+que QUZ
+quf QUZ
+qug QVI QUZ
+quh QUH QUZ
+quk QUZ
+qul QUH QUZ
+qum MYN
+qup QVI QUZ
+qur QWH QUZ
+qus QUH QUZ
+quv MYN
+quw QVI QUZ
+qux QWH QUZ
+quy QUZ
+qva QWH QUZ
+qvc QUZ
+qve QUZ
+qvh QWH QUZ
+qvi QVI QUZ
+qvj QVI QUZ
+qvl QWH QUZ
+qvm QWH QUZ
+qvn QWH QUZ
+qvo QVI QUZ
+qvp QWH QUZ
+qvs QUZ
+qvw QWH QUZ
+qvz QVI QUZ
+qwa QWH QUZ
+qwc QUZ
+qwh QWH QUZ
+qws QWH QUZ
+qwt ATH
+qxa QWH QUZ
+qxc QWH QUZ
+qxh QWH QUZ
+qxl QVI QUZ
+qxn QWH QUZ
+qxo QWH QUZ
+qxp QUZ
+qxr QVI QUZ
+qxt QWH QUZ
+qxu QUZ
+qxw QWH QUZ
+rag LUH
+ral QIN
+rbb PLG
+rbl BIK
+rcf CPP
+rif RIF BBR
+rki ARK
+rm RMS
+rmc ROY
+rmf ROY
+rml ROY
+rmn ROY
+rmo ROY
+rms
+rmw ROY
+rmy RMY ROY
+rmz ARK
+rn RUN
+ro ROM
+roh RMS
+rom ROY
+ron ROM
+rop CPP
+rtc QIN
+ru RUS
+rue RSY
+rum ROM
+run RUN
+rus RUS
+rw RUA
+rwr MAW
+sa SAN
+sad
+sag SGO
+sah YAK
+sam PAA
+san SAN
+say
+sc SRD
+scf CPP
+sch QIN
+sci CPP
+sck SAD
+scs SCS SLA ATH
+sd SND
+sdc SRD
+sdh KUR
+sdn SRD
+sds BBR
+se NSM
+seh SNA
+sek ATH
+sez QIN
+sfm SFM HMN
+sg SGO
+sgc KAL
+sgo
+sgw CHG
+sh BOS HRV SRB
+shi SHI BBR
+shl QIN
+shu ARA
+shy BBR
+si SNH
+sib
+sig
+sin SNH
+siz BBR
+sjc ZHS
+sjd KSM
+sjo SIB
+sjs BBR
+sk SKY
+skg MLG
+skr SRK
+sks
+skw CPP
+sky
+sl SLV
+sla
+slk SKY
+slo SKY
+slv SLV
+sm SMO
+sma SSM
+smd MBN
+sme NSM
+smj LSM
+sml
+smn ISM
+smo SMO
+sms SKS
+smt QIN
+sn SNA0
+sna SNA0
+snb IBA
+snd SND
+snh
+so SML
+sog
+som SML
+sot SOT
+spa ESP
+spv ORI
+spy KAL
+sq SQI
+sqi SQI
+sr SRB
+srb
+src SRD
+srd SRD
+srk
+srm CPP
+srn CPP
+sro SRD
+srp SRB
+srs ATH
+ss SWZ
+ssh ARA
+ssl
+ssm
+ssw SWZ
+st SOT
+sta CPP
+stv SIG
+su SUN
+sun SUN
+suq SUR
+sur
+sv SVE
+svc CPP
+sve
+sw SWK
+swa SWK
+swb CMR
+swc SWK
+swe SVE
+swh SWK
+swk
+swn BBR
+swv MAW
+syc SYR
+ta TAM
+taa ATH
+tah THT
+taj
+tam TAM
+taq TAQ TMH BBR
+tas CPP
+tat TAT
+tau ATH
+tcb ATH
+tce ATH
+tch CPP
+tcp QIN
+tcs CPP
+tcy TUL
+tcz QIN
+tdx MLG
+te TEL
+tec KAL
+tel TEL
+tem TMN
+tez BBR
+tfn ATH
+tg TAJ
+tgh CPP
+tgj NIS
+tgk TAJ
+tgl TGL
+tgn
+tgr
+tgx ATH
+tgy
+th THA
+tha THA
+tht ATH
+thv THV TMH BBR
+thz THZ TMH BBR
+ti TGY
+tia BBR
+tib TIB
+tig TGR
+tir TGY
+tjo BBR
+tk TKM
+tkg MLG
+tkm
+tl TGL
+tmg CPP
+tmh TMH BBR
+tmn
+tmw MLY
+tn TNA
+tna
+tne
+tnf DRI FAR
+tng
+to TGN
+tod TOD0
+toi TNG
+toj MYN
+tol ATH
+ton TGN
+tor BAD0
+tpi TPI CPP
+tr TRK
+trf CPP
+trk
+tru TUA SYR
+ts TSG
+tsg
+tsn TNA
+tso TSG
+tt TAT
+ttc MYN
+ttm ATH
+ttq TTQ TMH BBR
+tua
+tuk TKM
+tul
+tur TRK
+tuu ATH
+tuv
+tuy KAL
+tvy CPP
+tw TWI AKA
+twi TWI AKA
+txc ATH
+txy MLG
+ty THT
+tyv TUV
+tzh MYN
+tzj MYN
+tzm TZM BBR
+tzo TZO MYN
+ubl BIK
+ug UYG
+uig UYG
+uk UKR
+uki KUI
+ukr UKR
+uln CPP
+unr MUN
+ur URD
+urd URD
+urk MLY
+usp MYN
+uz UZB
+uzb UZB
+uzn UZB
+uzs UZB
+vap QIN
+ve VEN
+ven VEN
+vi VIT
+vic CPP
+vie VIT
+vit
+vkk MLY
+vkp CPP
+vkt MLY
+vls FLE
+vmw MAK
+vo VOL
+vol VOL
+vro VRO ETI
+vsn SAN
+wa WLN
+wag
+wbm WA
+wbr WAG RAJ
+wea KRN
+wel WEL
+wes CPP
+weu QIN
+wlc CMR
+wle SIG
+wlk ATH
+wln WLN
+wni CMR
+wo WLF
+wol WLF
+wry MAW
+wsg GON
+wuu ZHS
+wya WDT WYN
+xal KLM TOD
+xan SEK
+xbd
+xh XHS
+xho XHS
+xmg BML
+xmm MLY CPP
+xmv MLG
+xmw MLG
+xnj SXT
+xnq SXT
+xnr DGR
+xpe XPE KPL
+xsl SSL SLA ATH
+xst SIG
+xup ATH
+xwo TOD
+yaj BAD0
+yak
+yba
+ybb BML
+ybd ARK
+ycr CPP
+ydd JII
+yi JII
+yid JII
+yih JII
+yim
+yo YBA
+yor YBA
+yos QIN
+yua MYN
+yue ZHH
+za ZHA
+zch ZHA
+zdj CMR
+zeh ZHA
+zen BBR
+zgb ZHA
+zgh ZGH BBR
+zgm ZHA
+zgn ZHA
+zh ZHS
+zha ZHA
+zhd ZHA
+zhn ZHA
+zho ZHS
+zkb KHA
+zlj ZHA
+zlm MLY
+zln ZHA
+zlq ZHA
+zmi MLY
+zmz BAD0
+znd
+zne ZND
+zom QIN
+zqe ZHA
+zsm MLY
+zu ZUL
+zul ZUL
+zum LRC
+zyb ZHA
+zyg ZHA
+zyj ZHA
+zyn ZHA
+zyp QIN
+zzj ZHA

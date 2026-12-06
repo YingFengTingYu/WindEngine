@@ -63,8 +63,12 @@ internal sealed partial class OpenTypeShaper
         if (language != null)
         {
             int count = selected.U16(2);
-            for (int i = 0; i < count; i++)
-                if (selected.Tag(4 + 6 * i) == OpenTypeTables.Tag(language)) lang = selected.Offset(8 + 6 * i);
+            for (int at = 0; at + 4 <= language.Length && lang.Empty; at += 4)
+            {
+                uint tag = OpenTypeTables.Tag(language.AsSpan(at, 4));
+                for (int i = 0; i < count; i++)
+                    if (selected.Tag(4 + 6 * i) == tag) { lang = selected.Offset(8 + 6 * i); break; }
+            }
         }
         if (lang.Empty) lang = selected.Offset(0);
         features = table.Offset(6);

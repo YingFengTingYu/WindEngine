@@ -308,7 +308,7 @@ public partial class UiTextInputNode
         var g = Graphics.GetNew(graphics);
         try
         {
-            g.ClipRect(LocalToAbsolute(inner).ToRect());
+            g.ClipRect(LocalToAbsolute(inner).ToFRect());
             int first = Math.Clamp((int)(scrollY / LineHeight), 0, layout.Lines.Count - 1);
             for (int i = first; i < layout.Lines.Count; i++)
             {

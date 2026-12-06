@@ -53,5 +53,7 @@ namespace WindEngine.UI
         {
             return new Rect((int)X, (int)Y, (int)Width, (int)Height);
         }
+
+        internal FRect ToFRect() => new(X, Y, Width, Height);
     }
 }

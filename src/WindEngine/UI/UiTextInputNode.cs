@@ -701,7 +701,7 @@ namespace WindEngine.UI
             UiRect innerRect = InnerRect;
             UiRect caretRect = GetSingleLineCaretRect(innerRect);
             Graphics clippedGraphics = Graphics.GetNew(g);
-            clippedGraphics.ClipRect(LocalToAbsolute(innerRect).ToRect());
+            clippedGraphics.ClipRect(LocalToAbsolute(innerRect).ToFRect());
             DrawSelection(clippedGraphics, innerRect);
             DrawTextContent(clippedGraphics, innerRect);
             DrawComposition(clippedGraphics, innerRect);
@@ -869,10 +869,10 @@ namespace WindEngine.UI
             int start = Math.Min(CursorIndex, this.selectionStart);
             int end = Math.Max(CursorIndex, this.selectionStart);
             string displayText = GetDisplayText();
-            g.SetColor(new Color(FocusColor.Red, FocusColor.Green, FocusColor.Blue, 96));
+            var color = new Color(FocusColor.Red, FocusColor.Green, FocusColor.Blue, 96);
             foreach (var span in singleLine.Get(Font, displayText).HitMap.Selection(DisplayOffset(start), DisplayOffset(end)))
-                g.FillRect(LocalToAbsolute(new UiRect(innerRect.X + span.Left - textOffsetX, innerRect.Y + 2,
-                    span.Right - span.Left, innerRect.Height - 4)).ToRect());
+                UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(innerRect.X + span.Left - textOffsetX, innerRect.Y + 2,
+                    span.Right - span.Left, innerRect.Height - 4)), color);
         }
 
         private TextCaret GetCaretAt(float localX)
@@ -948,7 +948,6 @@ namespace WindEngine.UI
             int compositionStart = CompositionStart;
             int compositionEnd = compositionStart + this.compositionText.Length;
             var map = singleLine.Get(Font, displayText).HitMap;
-            g.SetColor(CursorColor);
             DrawIntervals(compositionStart, compositionEnd, 2, 1);
             int selectedStart = Math.Min(compositionEnd, compositionStart + compositionSelectionStart);
             DrawIntervals(selectedStart, Math.Min(compositionEnd, selectedStart + compositionSelectionLength), 4, 3);
@@ -956,8 +955,8 @@ namespace WindEngine.UI
             {
                 if (to <= from) return;
                 foreach (var span in map.Selection(DisplayOffset(from, forward: false), DisplayOffset(to)))
-                    g.FillRect(LocalToAbsolute(new UiRect(innerRect.X + span.Left - textOffsetX, innerRect.Bottom - bottom,
-                        span.Right - span.Left, height)).ToRect());
+                    UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(innerRect.X + span.Left - textOffsetX, innerRect.Bottom - bottom,
+                        span.Right - span.Left, height)), CursorColor);
             }
         }
 

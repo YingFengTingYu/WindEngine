@@ -131,6 +131,7 @@ try
     UiEditingTests.CancelCompositionAtCaret();
     UiEditingTests.HitTestCompositionPreview();
     UiEditingTests.HitClampedBreakMarker();
+    UiEditingTests.PaintFractionalTextGeometry();
     UiMarkdownTests.Reader();
     UiMarkdownTests.StretchInScrollView();
     UiMarkdownTests.ScrollToLastLinkInNarrowViewport();

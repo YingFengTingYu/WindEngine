@@ -1246,6 +1246,73 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void PaintFractionalTextGeometry()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var image = (MemoryImage)driver.CreateImage(96, 58);
+        const string letters = "iiiiii";
+        var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Text = letters, Padding = UiThickness.Zero,
+            FillColor = Color.Black, FocusColor = new(255, 0, 0), TextColor = Color.Transparent, CursorColor = Color.Transparent };
+        var root = new UiRoot(field);
+        root.InputRouter.SetFocus(field);
+        var g = image.GetGraphics(app.Render);
+        try
+        {
+            var cell = font.GetTextHitMap(letters).Cells.Single(c => c.Start == 2);
+            field.ScaleX = .8f / (cell.Right - cell.Left);
+            field.Arrange(new(50.1f - field.ScaleX * cell.Left, 6, font.MeasureTextWidth(letters) + 12, 40));
+            field.SetCursorIndex(2);
+            int unselected = Pixel(50, 16);
+            field.SetSelection(3, 2);
+            Check(Pixel(50, 16) != unselected && Pixel(49, 16) == unselected,
+                "A fractional selection paints the pixel inside its shaped bounds.");
+
+            field.SetSelection(2, 3);
+            field.CursorColor = new(0, 255, 0);
+            int unmarked = Pixel(50, 44);
+            field.ApplyTextComposition(new("i", 0, 0));
+            Check(Pixel(50, 44) != unmarked && Pixel(49, 44) == unmarked,
+                "A fractional IME underline paints the pixel inside the same shaped bounds.");
+            field.ApplyTextComposition(new("", 0, 0));
+            field.CursorColor = Color.Transparent;
+
+            field.Text = "甲";
+            field.Padding = new(20, 0);
+            field.ScaleX = .1f;
+            foreach (bool multiline in new[] { false, true })
+            {
+                field.Multiline = multiline;
+                field.Arrange(new(30.1f, 6, 48, 40));
+                field.SetCursorIndex(0);
+                int left = Pixel(31, 16), inside = Pixel(32, 16), right = Pixel(33, 16);
+                field.SetSelection(1, 0);
+                Check(Pixel(32, 16) != inside && Pixel(31, 16) == left && Pixel(33, 16) == right,
+                    $"A subpixel viewport clips selection to its visible content (multiline={multiline}).");
+                var point = new UiPoint(32.5f, 16.5f);
+                root.InputRouter.HandlePointer(new(UiPointerKind.Mouse, 0, point, point,
+                    UiPointerButton.Primary, UiPointerPhase.Down, 0, true));
+                root.InputRouter.HandlePointer(new(UiPointerKind.Mouse, 0, point, point,
+                    UiPointerButton.Primary, UiPointerPhase.Up, 0, true));
+                Check(field.CursorIndex == 0 && field.SelectionStart == 0, "That same visible pixel hits the shaped character.");
+            }
+        }
+        finally
+        {
+            root.InputRouter.SetFocus(null);
+            g.PrepareForReuse();
+        }
+
+        int Pixel(int x, int y)
+        {
+            g.Clear(Color.Black);
+            field.DrawTree(g);
+            return image.Bits[y * image.Width + x];
+        }
+    }
+
     internal static void WrapMultilinePlaceholder()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

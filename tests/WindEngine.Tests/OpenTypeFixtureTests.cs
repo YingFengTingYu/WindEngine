@@ -793,7 +793,83 @@ internal static class OpenTypeFixtureTests
         if (!overlaid.Where((p, i) => p == unchecked((int)0xff00ff00) && (uint)basePixels[i] >> 24 > 240).Any() ||
             !overlaid.Where((p, i) => p == basePixels[i] && (uint)p >> 24 > 240 && p != unchecked((int)0xff00ff00)).Any())
             throw new Exception("The foreground outline must cover part of the bitmap when the sbix draw-outlines flag is set.");
+
+        // Retain a valid PNG header and break only the IDAT zlib stream.
+        var corrupt = tall.Bitmap.ImageBytes.ToArray();
+        int compressed = corrupt.AsSpan().IndexOf("IDAT"u8) + 4;
+        if (compressed < 37) throw new Exception("Expected a complete PNG header followed by IDAT.");
+        corrupt.AsSpan(compressed, 2).Clear();
+        var damagedTable = face.Tables["sbix"].Bytes.ToArray();
+        int imageOffset = damagedTable.AsSpan().IndexOf(tall.Bitmap.ImageBytes.Span);
+        corrupt.CopyTo(damagedTable, imageOffset);
+        records[sbix] = new(damagedTable);
+        var damagedSbix = data.LoadFace(FontVariations.PackTables(records, 0x00010000));
+        int tallGlyph = damagedSbix.FindGlyph('a');
+        if (damagedSbix.GetMetrics(tallGlyph, 16).Bitmap.PpemY != 4)
+            throw new Exception("A damaged nearest sbix strike must leave the next valid size available.");
+        var smallImage = At('a', 4).Bitmap.ImageBytes.Span;
+        int smallOffset = damagedTable.AsSpan().IndexOf(smallImage);
+        int smallCompressed = smallImage.IndexOf("IDAT"u8) + 4;
+        if (smallOffset < 0 || smallCompressed < 37) throw new Exception("Expected a valid PNG at the smaller size.");
+        damagedTable.AsSpan(smallOffset + smallCompressed, 2).Clear();
+        damagedSbix = data.LoadFace(FontVariations.PackTables(records, 0x00010000));
+        records.Remove(sbix);
+        var outlineFace = data.LoadFace(FontVariations.PackTables(records, 0x00010000));
+        CheckDamagedImage(damagedSbix, 'a');
+
+        int colorGlyph = outlineFace.FindGlyph('a');
+        var index = new byte[80];
+        var image = new byte[13 + corrupt.Length];
+        Write32(index, 0, 0x00030000);
+        Write32(index, 4, 1);
+        Write32(index, 8, 56);
+        Write32(index, 12, 24);
+        Write32(index, 16, 1);
+        Write16(index, 48, colorGlyph);
+        Write16(index, 50, colorGlyph);
+        index[52] = index[53] = 16;
+        index[54] = 32;
+        index[55] = 1;
+        Write16(index, 56, colorGlyph);
+        Write16(index, 58, colorGlyph);
+        Write32(index, 60, 8);
+        Write16(index, 64, 1);
+        Write16(index, 66, 17);
+        Write32(index, 68, 4);
+        Write32(index, 76, image.Length - 4);
+        Write32(image, 0, 0x00030000);
+        image[4] = (byte)tall.Bitmap.Height;
+        image[5] = (byte)tall.Bitmap.Width;
+        image[7] = (byte)tall.Bitmap.Height;
+        image[8] = 16;
+        Write32(image, 9, corrupt.Length);
+        records[OpenTypeTables.Tag("CBLC")] = new(index);
+        records[OpenTypeTables.Tag("CBDT")] = new(image);
+        tall.Bitmap.ImageBytes.Span.CopyTo(image.AsSpan(13));
+        var healthyCbdt = data.LoadFace(FontVariations.PackTables(records, 0x00010000));
+        if (!healthyCbdt.HasColor(colorGlyph, 16)) throw new Exception("The synthetic CBDT strike must work before damage.");
+        corrupt.CopyTo(image, 13);
+        CheckDamagedImage(data.LoadFace(FontVariations.PackTables(records, 0x00010000)), 'a');
         canvas.PrepareForReuse();
+
+        void CheckDamagedImage(StbFontFace damaged, char scalar)
+        {
+            int glyph = damaged.FindGlyph(scalar);
+            var ink = damaged.GetMetrics(glyph, 16);
+            bool hasColor = damaged.HasColor(glyph, 16);
+            if (!damaged.HasOutline(glyph) || hasColor || ink is not { Width: > 0, Bitmap.Exists: false })
+                throw new Exception($"Corrupt image must be excluded before selecting color or measuring ink. Outline={damaged.HasOutline(glyph)}, color={hasColor}, strike={ink.Bitmap.PpemY}.");
+            using var fallback = new TrueTypeFont(16, 0, new FontStyleDefinition { Font = "Damaged" }, data, _ => damaged);
+            using var outline = new TrueTypeFont(16, 0, new FontStyleDefinition { Font = "Outline" }, data, _ => outlineFace);
+            var actual = Draw(fallback);
+            if (!actual.Any(pixel => pixel != 0) || !actual.SequenceEqual(Draw(outline)) ||
+                fallback.GetRenderBounds("a") != outline.GetRenderBounds("a") ||
+                fallback.LayoutText("a").Selection(0, 1).Single() != outline.LayoutText("a").Selection(0, 1).Single())
+                throw new Exception("Fallback to the glyph outline must preserve pixels, bounds and selection geometry.");
+        }
+
+        static void Write16(byte[] target, int offset, int value) => System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(target.AsSpan(offset), checked((ushort)value));
+        static void Write32(byte[] target, int offset, int value) => System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(target.AsSpan(offset), value);
     }
 
     public static void TiffStrikes() => CompareTiffStrikes("TiffStrikes.zip");
@@ -859,6 +935,25 @@ internal static class OpenTypeFixtureTests
             var pixels = Draw(actual, actualLayout);
             if (!pixels.Any(p => p != 0) || !pixels.SequenceEqual(Draw(expected, expectedLayout)))
                 throw new Exception($"TIFF retained atlas rendering for {description}.");
+            if (description != "B packbits") continue;
+
+            // The fixture stores a single strip immediately after the classic TIFF header.
+            var tables = tiff.Tables.Records.ToDictionary();
+            uint sbix = OpenTypeTables.Tag("sbix");
+            var table = tables[sbix].Bytes.ToArray();
+            int imageOffset = table.AsSpan().IndexOf(bitmap.ImageBytes.Span);
+            int directory = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(bitmap.ImageBytes.Span[4..]);
+            table.AsSpan(imageOffset + 8, directory - 8).Fill(128); // PackBits no-ops cannot produce any samples.
+            tables[sbix] = new(table);
+            var broken = data.LoadFace(FontVariations.PackTables(tables, 0x00010000));
+            tables.Remove(sbix);
+            var outline = data.LoadFace(FontVariations.PackTables(tables, 0x00010000));
+            using var brokenFont = new TrueTypeFont(size, 0, new FontStyleDefinition { Font = "Broken" }, data, _ => broken);
+            using var outlineFont = new TrueTypeFont(size, 0, new FontStyleDefinition { Font = "Outline" }, data, _ => outline);
+            int glyph = broken.FindGlyph(c);
+            if (broken.HasColor(glyph, size) || brokenFont.GetRenderBounds(text) != outlineFont.GetRenderBounds(text) ||
+                !Draw(brokenFont, brokenFont.LayoutText(text)).SequenceEqual(Draw(outlineFont, outlineFont.LayoutText(text))))
+                throw new Exception("A TIFF with a complete directory and damaged PackBits samples must draw its outline.");
         }
         canvas.PrepareForReuse();
     }

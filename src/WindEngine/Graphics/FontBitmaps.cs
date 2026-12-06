@@ -6,7 +6,7 @@ namespace WindEngine;
 internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int Width, int Height, int Left, int Top,
     int PpemX, int PpemY, bool RelativeToOutline = false, TiffGlyphImage Tiff = null,
     ReadOnlyMemory<byte> Coverage = default, int? StrikeAdvance = null, bool VerticalPlacement = false,
-    (int Width, int Height)? ScaledSize = null)
+    (int Width, int Height)? ScaledSize = null, WeakReference<byte[]> Decoded = null)
 {
     internal bool HasColor => !ImageBytes.IsEmpty;
     internal bool Exists => HasColor || StrikeAdvance.HasValue;
@@ -21,6 +21,7 @@ internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int 
 
     internal byte[] Decode()
     {
+        if (Decoded?.TryGetTarget(out var cached) == true) return cached;
         if (StrikeAdvance.HasValue)
         {
             var coverage = Coverage.Span;
@@ -82,9 +83,10 @@ internal sealed class FontBitmapStrikes
 {
     private readonly FontTable locations, images, sbix;
     private readonly int glyphCount;
+    private Dictionary<ReadOnlyMemory<byte>, WeakReference<byte[]>> checkedImages;
     internal EmbeddedBitmapStrikes Embedded { get; }
     internal bool HasColor => !locations.Empty && !images.Empty || !sbix.Empty;
-    internal bool DrawOutlines => !sbix.Empty && (sbix.U16(2) & 2) != 0;
+    internal bool DrawOutlines => sbix.Length >= 4 && (sbix.U16(2) & 2) != 0;
     internal FontBitmapStrikes(OpenTypeTables tables)
     {
         locations = tables["CBLC"];
@@ -98,7 +100,8 @@ internal sealed class FontBitmapStrikes
     {
         FontBitmap best = default;
         float distance = float.PositiveInfinity;
-        int count = locations.Empty || images.Empty ? 0 : locations.U32(4);
+        int count = locations.Length < 8 || images.Length < 4 ? 0 :
+            (int)Math.Min(locations.Tag(4), (uint)((locations.Length - 8) / 48));
         for (int i = 0; i < count; i++)
         {
             int at = 8 + i * 48;
@@ -110,12 +113,15 @@ internal sealed class FontBitmapStrikes
             var candidate = ReadColor(BitmapGlyphIndex.Find(list, subtables, images, glyph), x, y);
             if (candidate.Exists) { best = candidate; distance = difference; }
         }
-        if (sbix.Empty || sbix.U16(0) != 1 || (uint)glyph >= glyphCount) return best;
-        int strikes = sbix.U32(4);
+        if (sbix.Length < 8 || sbix.U16(0) != 1 || (uint)glyph >= glyphCount) return best;
+        uint strikeCount = sbix.Tag(4);
+        if (strikeCount > (uint)((sbix.Length - 8) / 4)) return best;
+        int strikes = (int)strikeCount;
         for (int i = 0; i < strikes; i++)
         {
-            int start = sbix.U32(8 + 4 * i), end = i + 1 == strikes ? sbix.Length : sbix.U32(12 + 4 * i);
-            var strike = new FontTable(sbix.Bytes.Slice(start, end - start));
+            uint start = sbix.Tag(8 + 4 * i), end = i + 1 == strikes ? (uint)sbix.Length : sbix.Tag(12 + 4 * i);
+            if (start < 8 + 4 * strikes || end > sbix.Length || start > end || end - start < 8 + 4 * glyphCount) continue;
+            var strike = new FontTable(sbix.Bytes.Slice((int)start, (int)(end - start)));
             int ppem = strike.U16(0);
             float difference = Math.Abs(ppem - pixels);
             if (ppem == 0 || difference > distance || difference == distance && ppem <= best.PpemY) continue;
@@ -131,43 +137,76 @@ internal sealed class FontBitmapStrikes
         HashSet<int> duplicates = null;
         while ((uint)glyph < glyphCount)
         {
-            int start = strike.U32(4 + 4 * glyph), end = strike.U32(8 + 4 * glyph);
-            if (start == end) return default;
-            var data = new FontTable(strike.Bytes.Slice(start, end - start));
+            uint start = strike.Tag(4 + 4 * glyph), end = strike.Tag(8 + 4 * glyph);
+            if (start < 8 + 4 * glyphCount || end > strike.Length || start > end || end - start < 8) return default;
+            var data = new FontTable(strike.Bytes.Slice((int)start, (int)(end - start)));
             if (duplicates == null) { left = data.I16(0); bottom = data.I16(2); }
             uint type = data.Tag(4);
             if (type == OpenTypeTables.Tag("dupe"))
             {
+                if (data.Length < 10) return default;
                 duplicates ??= [];
                 if (!duplicates.Add(glyph)) return default;
                 glyph = data.U16(8);
                 continue;
             }
             var image = data.Bytes[8..];
-            if (type == OpenTypeTables.Tag("tiff"))
+            try
             {
-                var tiff = TiffGlyphImage.Open(image);
-                return tiff == null ? default : new(image, tiff.Width, tiff.Height, left, -bottom - tiff.Height, ppem, ppem, RelativeToOutline: true, Tiff: tiff);
+                FontBitmap bitmap;
+                if (type == OpenTypeTables.Tag("tiff"))
+                {
+                    var tiff = TiffGlyphImage.Open(image);
+                    bitmap = tiff == null ? default : new(image, tiff.Width, tiff.Height, 0, 0, 0, 0, Tiff: tiff);
+                }
+                else if (type == OpenTypeTables.Tag("png ") || type == OpenTypeTables.Tag("jpg "))
+                    bitmap = FontBitmap.FromImage(image);
+                else return default;
+                bitmap = ValidateImage(bitmap);
+                return bitmap.Exists ? bitmap with { Left = left, Top = -bottom - bitmap.Height, PpemX = ppem, PpemY = ppem, RelativeToOutline = true } : default;
             }
-            if (type != OpenTypeTables.Tag("png ") && type != OpenTypeTables.Tag("jpg ")) return default;
-            var bitmap = FontBitmap.FromImage(image);
-            return bitmap.Exists ? bitmap with { Left = left, Top = -bottom - bitmap.Height, PpemX = ppem, PpemY = ppem, RelativeToOutline = true } : default;
+            catch (Exception error) when (InvalidImage(error)) { return default; }
         }
         return default;
     }
 
-    private static FontBitmap ReadColor(BitmapGlyphLocation glyph, int x, int y)
+    private FontBitmap ReadColor(BitmapGlyphLocation glyph, int x, int y)
     {
         int kind = glyph.Format;
         if (kind is not (17 or 18 or 19) || kind == 19 && glyph.SharedMetrics.Empty) return default;
         var data = glyph.Data;
         var metrics = kind == 19 ? glyph.SharedMetrics : data;
         int lengthOffset = kind switch { 17 => 5, 18 => 8, _ => 0 };
-        var png = new FontTable(data.Bytes.Slice(lengthOffset + 4, data.U32(lengthOffset)));
+        if (data.Length < lengthOffset + 4) return default;
+        uint length = data.Tag(lengthOffset);
+        if (length < 33 || length > data.Length - lengthOffset - 4) return default;
+        var png = new FontTable(data.Bytes.Slice(lengthOffset + 4, (int)length));
         int height = metrics.U8(0), width = metrics.U8(1);
-        if (png.Length < 33 || png.Tag(0) != 0x89504e47 || png.Tag(4) != 0x0d0a1a0a || png.Tag(12) != 0x49484452
-            || width == 0 || height == 0 || png.U32(16) != width || png.U32(20) != height)
-            throw new InvalidDataException("Invalid embedded glyph PNG dimensions or header.");
-        return new(png.Bytes, width, height, (sbyte)metrics.U8(2), -(sbyte)metrics.U8(3), x, y);
+        if (png.Tag(0) != 0x89504e47 || png.Tag(4) != 0x0d0a1a0a || png.Tag(12) != 0x49484452
+            || width == 0 || height == 0 || png.Tag(16) != width || png.Tag(20) != height) return default;
+        return ValidateImage(new(png.Bytes, width, height, (sbyte)metrics.U8(2), -(sbyte)metrics.U8(3), x, y));
     }
+
+    private FontBitmap ValidateImage(FontBitmap bitmap)
+    {
+        if (!bitmap.Exists) return default;
+        // Face selection and layout precede drawing. Validate encoded pixels here so
+        // a corrupt strike cannot reserve color or ink that the renderer cannot draw.
+        checkedImages ??= [];
+        if (!checkedImages.TryGetValue(bitmap.ImageBytes, out var decoded))
+        {
+            try
+            {
+                byte[] pixels = bitmap.Decode();
+                if (pixels.Length == 4 * bitmap.Width * bitmap.Height) decoded = new(pixels);
+            }
+            catch (Exception error) when (InvalidImage(error)) { }
+            if (checkedImages.Count >= 8192) checkedImages.Clear();
+            checkedImages.Add(bitmap.ImageBytes, decoded);
+        }
+        return decoded != null ? bitmap with { Decoded = decoded } : default;
+    }
+
+    private static bool InvalidImage(Exception error) => error is InvalidDataException or InvalidOperationException or
+        ArgumentException or OverflowException or IndexOutOfRangeException or EndOfStreamException;
 }

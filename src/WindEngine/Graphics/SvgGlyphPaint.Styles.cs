@@ -17,20 +17,25 @@ internal sealed partial class SvgGlyphPaint
             (Important, Inline, Specificity, Order).CompareTo((other.Important, other.Inline, other.Specificity, other.Order));
     }
 
-    internal readonly record struct CssValue(string Value, CssPriority Priority);
+    internal readonly record struct CssValue(string Value, CssPriority Priority, bool Substituted = false);
     private readonly record struct CssDeclaration(string Name, string Value, bool Important, int Order);
     private readonly record struct CssRule(Selector Selector, CssDeclaration[] Declarations);
 
+    private Dictionary<string, CssValue> CascadedDeclarations(XElement element, XElement scope)
+    {
+        if (!styleSheet.HasRules && element.Attribute("style") == null) return null;
+        var key = (element, scope);
+        if (!(elementStyles ??= []).TryGetValue(key, out var values))
+            elementStyles[key] = values = styleSheet.Read(element, scope, selectorContext ??= new());
+        return values;
+    }
+
     private CssValue Declaration(XElement element, string name)
     {
-        if (styleSheet.HasRules || element.Attribute("style") != null)
-        {
-            var key = (element, selectorScope);
-            if (!(elementStyles ??= []).TryGetValue(key, out var values))
-                elementStyles[key] = values = styleSheet.Read(element, selectorScope, selectorContext ??= new());
-            if (values != null && values.TryGetValue(name, out var value)) return value;
-        }
-        return new((string)element.Attribute(name), default);
+        var values = CascadedDeclarations(element, selectorScope);
+        var declaration = values?.TryGetValue(name, out var value) == true
+            ? value : new((string)element.Attribute(name), default);
+        return SubstituteDeclaration(element, name, declaration);
     }
 
     private string Property(XElement element, string name) => Declaration(element, name).Value;
@@ -135,13 +140,18 @@ internal sealed partial class SvgGlyphPaint
             start = end + 1;
             int colon = declaration.IndexOf(':');
             if (colon <= 0) continue;
-            string name = declaration[..colon].Trim().ToString().ToLowerInvariant();
-            if (!StyledProperties.Contains(name)) continue;
+            string name = declaration[..colon].Trim().ToString();
+            bool customProperty = IsCustomPropertyName(name);
+            if (!customProperty)
+            {
+                name = name.ToLowerInvariant();
+                if (!StyledProperties.Contains(name)) continue;
+            }
             var value = declaration[(colon + 1)..].Trim();
             int bang = value.LastIndexOf('!');
             bool important = bang >= 0 && value[(bang + 1)..].Trim().Equals("important", StringComparison.OrdinalIgnoreCase);
             if (important) value = value[..bang].TrimEnd();
-            if (value.IsEmpty) continue;
+            if (value.IsEmpty && !customProperty) continue;
             if (++order > WorkLimit) throw new Unsupported();
             declarations.Add(new(name, value.ToString(), important, order));
         }

@@ -69,6 +69,7 @@ try
     OpenTypeFixtureTests.SvgDashes();
     OpenTypeFixtureTests.SvgRgb();
     OpenTypeFixtureTests.SvgPalettes();
+    OpenTypeFixtureTests.SvgVariables();
     OpenTypeFixtureTests.SelectPalette();
     OpenTypeFixtureTests.SvgImages();
     OpenTypeFixtureTests.NotoHandwriting();

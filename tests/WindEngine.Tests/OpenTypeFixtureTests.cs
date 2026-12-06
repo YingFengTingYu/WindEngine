@@ -1456,6 +1456,59 @@ internal static class OpenTypeFixtureTests
 
     public static void SvgPalettes() => CheckSvgRaster("SvgPalettes", "SvgPalettes.ttf", 1, 4);
 
+    public static void SvgVariables()
+    {
+        CheckSvgRaster("SvgVariables", "SvgVariables.ttf", 1, 10);
+
+        // The declaration can expand far beyond the SVG document's size. A
+        // dependent property still sees its fallback when the expansion limit hits.
+        var declarations = string.Concat(Enumerable.Range(1, 24).Select(i => $"--v{i}:var(--v{i - 1}) var(--v{i - 1});"));
+        CheckFallback("--v0:red;" + declarations, "--v24");
+        // CSS Variables §2.3 includes reference edges inside unused fallbacks.
+        CheckFallback("--safe:red; --a:var(--b,var(--c)); --b:var(--a); --c:var(--b,var(--safe))", "--c");
+        CheckFallback("--safe:red; --a:var(--safe,var(--a))", "--a");
+
+        var combined = Raster("""
+            <svg>
+                <style>
+                    :root { --from: 25%; --width: 4px; }
+                    metadata + rect[data-paint] {
+                        mask: linear-gradient(black,black) calc(var(--from) + .5px) 1px /
+                              calc(var(--width) + 2px) 4px no-repeat;
+                    }
+                </style>
+                <metadata/>
+                <rect data-paint='' width='12' height='12' fill='#6879ab'/>
+            </svg>
+            """);
+        var positioned = Raster("<svg><rect x='2' y='1' width='6' height='4' fill='#6879ab'/></svg>");
+        if (!positioned.Any(value => value != 0) || !combined.SequenceEqual(positioned))
+            throw new Exception("CSS selectors, variables and calculations must share the same mask placement.");
+
+        static byte[] Raster(string svg)
+        {
+            var document = System.Xml.Linq.XElement.Parse(svg);
+            var paint = SvgGlyphPaint.Create(document, document, new(), 1000)
+                ?? throw new Exception("Expected a paint for the combined mask fixture.");
+            var pixels = new byte[12 * 12 * 4];
+            paint.Render(new(null, 0, 1, 1, 0, 0, 0, 12, 12), pixels, 0, Color.Black);
+            return pixels;
+        }
+
+        static void CheckFallback(string declarations, string variable)
+        {
+            var document = System.Xml.Linq.XElement.Parse(
+                $"<svg style='{declarations}'><rect width='12' height='12' fill='var({variable},#6879ab)'/></svg>");
+            var paint = SvgGlyphPaint.Create(document, document, new(), 1000);
+            if (paint == null) throw new Exception("An invalid CSS variable should fall back without rejecting the SVG glyph.");
+            Span<byte> pixel = stackalloc byte[4];
+            paint.Render(new(null, 0, 1, 1, 0, 0, 0, 1, 1), pixel, 0, Color.Black);
+            ReadOnlySpan<byte> expected = [0x68, 0x79, 0xab, 0xff];
+            if (!pixel.SequenceEqual(expected))
+                throw new Exception($"Expected the CSS fallback color for {variable}, got {Convert.ToHexString(pixel)}.");
+        }
+    }
+
     public static void SelectPalette()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

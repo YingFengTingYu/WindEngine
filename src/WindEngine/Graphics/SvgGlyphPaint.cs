@@ -62,6 +62,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             paint.styleSheet = null;
             paint.elementStyles = null;
             paint.selectorContext = null;
+            paint.documentVariables = null;
             return paint;
         }
         catch (Unsupported) { return null; }
@@ -123,20 +124,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
     private string PaintProperty(XElement element, string name, string inherited, string initial = null)
     {
         string value = Property(element, name)?.Trim();
-        if (value == null) return inherited;
-        for (int depth = 0; value.StartsWith("var(", StringComparison.OrdinalIgnoreCase); depth++)
-        {
-            if (depth >= 32 || !value.EndsWith(')')) throw new Unsupported();
-            var body = value.AsSpan(4, value.Length - 5);
-            int comma = body.IndexOf(',');
-            var key = (comma < 0 ? body : body[..comma]).Trim();
-            if (key.StartsWith("--color", StringComparison.Ordinal) && key.Length > 7 && (key.Length == 8 || key[7] != '0') &&
-                int.TryParse(key[7..], NumberStyles.None, CultureInfo.InvariantCulture, out int entry) && tables?.PaletteEntry(entry) is { } color)
-                return $"#{color.Red:X2}{color.Green:X2}{color.Blue:X2}{color.Alpha:X2}";
-            if (comma < 0) return inherited;
-            value = body[(comma + 1)..].Trim().ToString();
-        }
-        if (name == "color" && value.Equals("currentColor", StringComparison.OrdinalIgnoreCase)) return inherited;
+        if (name == "color" && string.Equals(value, "currentColor", StringComparison.OrdinalIgnoreCase)) return inherited;
         return InheritedValue(value, inherited, initial);
     }
     private static float Opacity(string value) => Math.Clamp(Length(value, 1), 0, 1);
@@ -202,12 +190,18 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
                 if (reference == null || !reference.StartsWith('#') || !ids.TryGetValue(reference[1..], out var target)) throw new Unsupported();
                 // The referenced subtree inherits from use, with its own selector ancestry.
                 var previousScope = selectorScope;
+                var previousVariables = useVariables;
                 try
                 {
+                    useVariables = new(target, VariablesFor(element), previousVariables);
                     selectorScope = target;
                     node = Build(target, style, ids, ancestors, ref work, space);
                 }
-                finally { selectorScope = previousScope; }
+                finally
+                {
+                    useVariables = previousVariables;
+                    selectorScope = previousScope;
+                }
             }
             else
             {

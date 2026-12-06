@@ -18,26 +18,23 @@ internal sealed partial class SvgGlyphPaint
     private MaskStyle? ReadMaskStyle(XElement element)
     {
         var shorthand = Declaration(element, "mask");
-        string Longhand(string property)
+        CssValue Longhand(string property)
         {
             var value = Declaration(element, property);
-            return value.Priority.CompareTo(shorthand.Priority) >= 0 ? value.Value : null;
+            return value.Priority.CompareTo(shorthand.Priority) >= 0 ? value : default;
         }
         var images = Longhand("mask-image");
-        if (shorthand.Value == null && images == null) return null;
-        var defaults = shorthand.Value == null || InitialMaskValue(shorthand.Value)
-            ? [default(MaskLayerStyle)]
-            : ParseMaskLayers(shorthand.Value, ParseMaskLayer);
-        var sources = images == null ? defaults.Select(layer => layer.Source).ToArray() :
-            InitialMaskValue(images) ? [default] : ParseMaskLayers(images, tokens => ParseMaskSource(SingleMaskToken(tokens)));
+        if (shorthand == default && images == default) return null;
+        var defaults = MaskValues(shorthand, ParseMaskLayer);
+        var sources = images == default ? defaults.Select(layer => layer.Source).ToArray() :
+            MaskValues(images, tokens => ParseMaskSource(SingleMaskToken(tokens)));
         if (sources.Length == 1 && sources[0].IsNone) return null;
 
         T[] Values<T>(string property, Func<MaskLayerStyle, T> fallback, Func<string[], T> parse, bool applies = true)
         {
             if (!applies) return [default];
             var value = Longhand(property);
-            return value == null ? defaults.Select(fallback).ToArray() :
-                InitialMaskValue(value) ? [default] : ParseMaskLayers(value, parse);
+            return value == default ? defaults.Select(fallback).ToArray() : MaskValues(value, parse);
         }
 
         var modes = Values("mask-mode", layer => layer.Mode, tokens => ParseMaskMode(SingleMaskToken(tokens)));
@@ -57,9 +54,16 @@ internal sealed partial class SvgGlyphPaint
                 origins[i % origins.Length], clips[i % clips.Length]);
 
         // A bare SVG 1.1 presentation reference keeps the existing error handling for bad targets.
-        bool legacy = images == null && shorthand.Priority == default && defaults.Length == 1 &&
+        bool legacy = images == default && shorthand.Priority == default && defaults.Length == 1 &&
             defaults[0].Source.Reference != null && MaskTokens(shorthand.Value).Take(2).Count() == 1;
         return new(layers, legacy);
+    }
+
+    private static T[] MaskValues<T>(CssValue declaration, Func<string[], T> parse)
+    {
+        if (declaration.Value == null || InitialMaskValue(declaration.Value)) return [default];
+        try { return ParseMaskLayers(declaration.Value, parse); }
+        catch (Unsupported) when (declaration.Substituted) { return [default]; }
     }
 
     private static T[] ParseMaskLayers<T>(string value, Func<string[], T> parse)

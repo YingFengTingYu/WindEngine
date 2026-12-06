@@ -153,6 +153,7 @@ internal sealed partial class FontVariations
 
     private byte[] Pack(Dictionary<uint, byte[]> replacement, uint signature)
     {
+        ApplyGlobalMetrics(replacement);
         var color = tables["COLR"];
         if (color.Length >= 34 && color.U16(0) == 1 && color.U32(30) != 0 && coordinates.Any(x => x != 0))
             replacement[OpenTypeTables.Tag("COLR")] = InstancePaints(color);

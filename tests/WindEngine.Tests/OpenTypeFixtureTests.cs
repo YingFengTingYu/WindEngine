@@ -6,6 +6,22 @@ internal static class OpenTypeFixtureTests
 {
     private static readonly FontFeatureSettings Features = FontFeatureSettings.Create(null, new Dictionary<string, bool> { ["test"] = true });
 
+    public static void VariableMetrics()
+    {
+        // Reference instances from HarfBuzz test/subset/data/expected/mvar_full_instance.
+        using var file = FontFixture.Open("NotoSans-VF.abc.ttf");
+        using var copy = new MemoryStream();
+        file.CopyTo(copy);
+        var asset = new FontAsset(copy.ToArray());
+        foreach (var (weight, width, xHeight, strikePosition) in new[] { (150, 80, 528, 317), (300, 90, 532, 319) })
+        {
+            var instance = FontVariations.Instantiate(asset, new Dictionary<string, float> { ["wght"] = weight, ["wdth"] = width });
+            var metrics = new OpenTypeTables(instance, 0)["OS/2"];
+            if (metrics.I16(86) != xHeight || metrics.I16(28) != strikePosition)
+                throw new Exception($"Variable metrics at wght={weight}, wdth={width}: {metrics.I16(86)}, {metrics.I16(28)}.");
+        }
+    }
+
     public static void Lookups()
     {
         using var file = FontFixture.Open("Adobe-OpenType-tests.zip");

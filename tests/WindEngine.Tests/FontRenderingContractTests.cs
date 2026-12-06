@@ -110,6 +110,47 @@ internal static class FontRenderingContractTests
         finally { g.PrepareForReuse(); }
     }
 
+    public static void ColoredTextLiterals()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(18);
+        using var surface = (MemoryImage)driver.CreateImage(192, 95);
+        var g = surface.GetGraphics(app.Render);
+        try
+        {
+            g.SetFont(font);
+            foreach (bool wrap in new[] { false, true })
+            foreach (var (source, visible) in new[] { ("x^2 + y == 5", "x^2 + y == 5"), ("A^123456xB", "A^123456xB"),
+                ("A^BADHEX^B", "A^BADHEX^B"), ("A^ABCDEF", "A^ABCDEF"), ("A^^B^", "A^B^"), ("A^FFFFFF^B^oldclr^C", "ABC") })
+                Compare(source, visible, wrap);
+            Compare("A^B C", "A^", true, 2);
+            Compare("A^^B C", "A^", true, 3);
+
+            void Compare(string source, string visible, bool wrap, int maxChars = -1)
+            {
+                var expected = Draw(visible, wrap, colorTags: false, -1);
+                var actual = Draw(source, wrap, colorTags: true, maxChars);
+                if (actual.Width != expected.Width || actual.Height != expected.Height || !expected.Pixels.Any(pixel => pixel != 0) ||
+                    !actual.Pixels.SequenceEqual(expected.Pixels))
+                    throw new Exception($"The visible text of '{source}' should be '{visible}' (wrap={wrap}, maxChars={maxChars}).");
+            }
+
+            (int Width, int Height, int[] Pixels) Draw(string text, bool wrap, bool colorTags, int maxChars)
+            {
+                g.Clear(Color.Transparent);
+                g.SetColor(Color.White);
+                g.WriteColoredString = colorTags;
+                int width = 0, height = 0;
+                if (wrap) height = g.WriteWordWrapped(new(5, 6, 82, 80), text, -1, -1, ref width, maxChars);
+                else width = g.DrawStringColor(text, 5, 30);
+                return (width, height, surface.Bits.ToArray());
+            }
+        }
+        finally { g.PrepareForReuse(); }
+    }
+
     public static void WidgetDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

@@ -1062,21 +1062,20 @@ namespace WindEngine
                 if (WriteColoredString && source[i] == '^')
                 {
                     if (i + 1 < source.Length && source[i + 1] == '^') i++;
-                    else
+                    else if (i <= source.Length - 8 && source[i + 7] == '^')
                     {
-                        if (i + 8 > source.Length) break;
                         var tag = source.AsSpan(i + 1, 6);
-                        Color tint = reset;
-                        if (!tag.SequenceEqual("oldclr"))
+                        bool restore = tag.SequenceEqual("oldclr");
+                        int rgb = 0;
+                        if (restore || int.TryParse(tag, System.Globalization.NumberStyles.AllowHexSpecifier,
+                            System.Globalization.CultureInfo.InvariantCulture, out rgb))
                         {
-                            int.TryParse(tag, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out int rgb);
-                            tint = new Color(rgb, original.Alpha);
+                            var change = new TextColorChange(plain.Length, restore ? reset : new Color(rgb, original.Alpha));
+                            if (colors[^1].Start == change.Start) colors[^1] = change;
+                            else colors.Add(change);
+                            i += 8;
+                            continue;
                         }
-                        var change = new TextColorChange(plain.Length, tint);
-                        if (colors[^1].Start == change.Start) colors[^1] = change;
-                        else colors.Add(change);
-                        i += 8;
-                        continue;
                     }
                 }
                 plain.Append(source[i++]);

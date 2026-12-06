@@ -3,7 +3,7 @@ using WindEngine;
 using WindEngine.Build;
 
 int passed = 0;
-Run("Unicode 18 grapheme and line breaking conformance", UnicodeTextTests.Boundaries);
+Run("Unicode 18 grapheme, word and line breaking conformance", UnicodeTextTests.Boundaries);
 Run("Engine text data shares the default font bundle and loads dictionaries on demand", TextLayoutTests.BundledDictionaries);
 Run("CJK vertical metrics, punctuation and sideways Latin", FontShapingTests.Vertical);
 Run("Imported CJK upright context preserves outlines and editing geometry", FontShapingTests.UprightContext);
@@ -125,6 +125,7 @@ Run("Searchable virtual combo preserves original indices and IME selection", UiE
 Run("Numeric draft validation, localized steps and bounds", UiEditingTests.NumericInput);
 Run("Exclusive radio options and directional navigation", UiEditingTests.RadioGroup);
 Run("Multiline editing, soft wraps, native composition and undo", UiEditingTests.Multiline);
+Run("Double-click uses Unicode words and whole graphemes", UiEditingTests.UnicodeWordSelection);
 Run("Root drawing and updates reflow controls when a shared font changes", UiEditingTests.ReflowWhenSharedFontChanges);
 Run("Native editor geometry follows the drawn host and viewport origin", UiEditingTests.NativeCaretFollowsRootOrigin);
 Run("Native editor geometry follows virtual keyboard avoidance", UiEditingTests.NativeCaretFollowsKeyboardAvoidance);

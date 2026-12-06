@@ -108,6 +108,7 @@ try
     FontRenderingContractTests.MatrixTextColor();
     FontRenderingContractTests.ColoredTextLiterals();
     UiEditingTests.Multiline();
+    UiEditingTests.UnicodeWordSelection();
     UiEditingTests.ReflowWhenSharedFontChanges();
     UiEditingTests.NativeCaretFollowsRootOrigin();
     UiEditingTests.NativeCaretFollowsKeyboardAvoidance();

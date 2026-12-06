@@ -6,7 +6,7 @@ internal static class UnicodeTextTests
 {
     public static void Boundaries()
     {
-        foreach (string suite in new[] { "GraphemeBreakTest", "LineBreakTest" })
+        foreach (var (suite, total) in new[] { ("GraphemeBreakTest", 853), ("LineBreakTest", 19346), ("WordBreakTest", 1944) })
         {
             using var file = FontFixture.Open(suite + "-18.txt.gz");
             using var gzip = new GZipStream(file, CompressionMode.Decompress);
@@ -24,13 +24,19 @@ internal static class UnicodeTextTests
                     else if (token != "×") buffer.Append(char.ConvertFromUtf32(int.Parse(token, NumberStyles.HexNumber, CultureInfo.InvariantCulture)));
                 }
                 string value = buffer.ToString();
-                int[] actual = suite == "LineBreakTest" ? UnicodeBreaks.Opportunities(value).Select((ok, i) => ok ? i : -1).Where(i => i >= 0).ToArray()
-                    : [.. UnicodeBreaks.Starts(value), value.Length];
+                int[] actual = suite switch
+                {
+                    "LineBreakTest" => Offsets(UnicodeBreaks.Opportunities(value)),
+                    "WordBreakTest" => Offsets(UnicodeBreaks.WordBoundaries(value)),
+                    _ => [.. UnicodeBreaks.Starts(value), value.Length]
+                };
                 if (!actual.SequenceEqual(expected)) throw new Exception($"{suite}: {line}; got {string.Join(',', actual)}");
                 count++;
             }
-            if (count != (suite == "LineBreakTest" ? 19346 : 853)) throw new Exception("Incomplete Unicode boundary data.");
+            if (count != total) throw new Exception($"Incomplete {suite} data.");
         }
+
+        static int[] Offsets(bool[] boundaries) => Enumerable.Range(0, boundaries.Length).Where(i => boundaries[i]).ToArray();
     }
 
     public static void Bidi()

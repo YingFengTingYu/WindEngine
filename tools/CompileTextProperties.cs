@@ -42,8 +42,9 @@ foreach (var row in mappings)
     output.Write(sequence.Length == 2 && !exclusions.Contains(c));
 }
 WriteScripts();
+WriteRanges("auxiliary/WordBreakProperty", "Other CR LF Newline Extend Format ZWJ WSegSpace ALetter Hebrew_Letter Numeric Katakana ExtendNumLet MidLetter MidNum MidNumLet Single_Quote Double_Quote Regional_Indicator");
 
-foreach (string path in new[] { "auxiliary/GraphemeBreakTest", "auxiliary/LineBreakTest", "BidiCharacterTest", "BidiTest", "NormalizationTest", "extracted/DerivedGeneralCategory" })
+foreach (string path in new[] { "auxiliary/GraphemeBreakTest", "auxiliary/LineBreakTest", "auxiliary/WordBreakTest", "BidiCharacterTest", "BidiTest", "NormalizationTest", "extracted/DerivedGeneralCategory" })
 {
     using var input = zip.GetEntry(path + ".txt").Open();
     using var file = File.Create(Path.Combine(args[2], Path.GetFileName(path) + "-18.txt.gz"));

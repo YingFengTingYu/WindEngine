@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 
 namespace WindEngine.UI
 {
@@ -984,30 +983,6 @@ namespace WindEngine.UI
             }
         }
 
-        private void SelectWordAt(TextCaret hit)
-        {
-            if (Text.Length == 0)
-            {
-                SetCursorIndex(0);
-                return;
-            }
-
-            var starts = GetGraphemeStarts();
-            int element = Array.BinarySearch(starts, hit.Offset);
-            if (element < 0) element = ~element - 1;
-            else if (hit.Affinity == TextAffinity.Upstream && element > 0) element--;
-            int at = starts[element];
-            var dictionaryBreaks = DictionaryBreaks;
-            bool dictionary = dictionaryBreaks.UsesDictionary(Text[at]);
-            bool word = IsWordCharacter(Text, at);
-            var boundaries = dictionaryBreaks.WordBoundaries(Text);
-            bool SameKind(int offset) => dictionary || IsWordCharacter(Text, offset) == word;
-            int first = element, next = element + 1;
-            while (first > 0 && !boundaries[starts[first]] && SameKind(starts[first - 1])) first--;
-            while (next < starts.Length && !boundaries[starts[next]] && SameKind(starts[next])) next++;
-            SetSelection(starts[first], next < starts.Length ? starts[next] : Text.Length);
-        }
-
         private bool ClearComposition(bool invalidate)
         {
             if (string.IsNullOrEmpty(this.compositionText) && this.compositionSelectionStart == 0 && this.compositionSelectionLength == 0)
@@ -1081,12 +1056,6 @@ namespace WindEngine.UI
             }
 
             return value.Length;
-        }
-
-        private static bool IsWordCharacter(string value, int index)
-        {
-            UnicodeCategory category = CharUnicodeInfo.GetUnicodeCategory(value, index);
-            return category is UnicodeCategory.UppercaseLetter or UnicodeCategory.LowercaseLetter or UnicodeCategory.TitlecaseLetter or UnicodeCategory.ModifierLetter or UnicodeCategory.OtherLetter or UnicodeCategory.DecimalDigitNumber or UnicodeCategory.LetterNumber or UnicodeCategory.OtherNumber or UnicodeCategory.ConnectorPunctuation;
         }
 
         private UiSize GetNaturalSize()

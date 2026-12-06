@@ -40,12 +40,10 @@ internal sealed class DictionaryLineBreaks(EngineResources resources = null)
 
     internal bool[] WordBoundaries(string text)
     {
-        var boundaries = new bool[text.Length + 1];
+        var boundaries = UnicodeBreaks.WordBoundaries(text);
         MarkWords(text, boundaries, includeRunEdges: true);
         return boundaries;
     }
-
-    internal bool UsesDictionary(char c) => Script(c) != null;
 
     private void MarkWords(string text, bool[] allowed, bool includeRunEdges)
     {
@@ -60,7 +58,11 @@ internal sealed class DictionaryLineBreaks(EngineResources resources = null)
                 at += UnicodeBreaks.GraphemeLength(text.AsSpan(at));
                 offsets.Add(at);
             } while (at < text.Length && Script(text[at]) == dictionary);
-            if (includeRunEdges) allowed[start] = allowed[at] = true;
+            if (includeRunEdges)
+            {
+                allowed[start] = allowed[at] = true;
+                for (int i = 1; i < offsets.Count - 1; i++) allowed[offsets[i]] = false;
+            }
             if (at - start > 1 && offsets.Count > 2) Segment(text, offsets, dictionary.Value, allowed);
         }
     }

@@ -28,6 +28,52 @@ internal static class UiEditingTests
         Check(group.SelectedIndex == 0, "A removed option cannot mutate the group.");
     }
 
+    internal static void UnicodeWordSelection()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(16);
+        var field = new UiTextInputNode { Font = font, Padding = UiThickness.Zero };
+        var root = new UiRoot(field);
+        root.InputRouter.SetFocus(field);
+        foreach (bool multiline in new[] { false, true })
+        {
+            field.Multiline = multiline;
+            field.Arrange(new(0, 0, 400, 60));
+            foreach (var (text, start, length, hit) in new[]
+            {
+                ("One can't wait", 4, 5, 7), ("total 3,456.78!", 6, 8, 11), ("X אב״ג Y", 2, 4, 4),
+                ("Go e\u0301clair", 3, 7, 3), ("!👩‍💻🙂?", 1, 5, 1), ("甲乙丙", 1, 1, 1)
+            })
+            {
+                field.Text = text;
+                field.SetCursorIndex(0);
+                var cell = font.GetTextHitMap(text).Cells.Single(c => c.Start == hit);
+                DoubleClick((cell.Left + cell.Right) / 2);
+                Check(field.SelectionStart == start && field.Caret == new TextCaret(start + length, TextAffinity.Upstream),
+                    $"Double-click selected {field.SelectionStart}..{field.CursorIndex} in {text}, expected {start}..{start + length}.");
+            }
+
+            field.PasswordChar = '*';
+            field.Text = "first second";
+            DoubleClick(font.MeasureTextWidth("*"));
+            Check(field.SelectionStart == 0 && field.CursorIndex == field.Text.Length,
+                "Word selection in a password field does not reveal the positions of source words.");
+            field.PasswordChar = '\0';
+        }
+        root.InputRouter.SetFocus(null);
+
+        void DoubleClick(float x)
+        {
+            UiPoint point = new(x, 6);
+            root.InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Mouse, 0, point, point,
+                UiPointerButton.Primary, UiPointerPhase.Down, 0, true) { ClickCount = 2 });
+            root.InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Mouse, 0, point, point,
+                UiPointerButton.Primary, UiPointerPhase.Up, 0, false));
+        }
+    }
+
     private class TestKeyboard : ITextInputHandler, IClipboardHandler
     {
         public TextInputState State { get; private set; }

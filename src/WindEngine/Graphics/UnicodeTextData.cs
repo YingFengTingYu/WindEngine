@@ -31,7 +31,7 @@ internal sealed partial class UnicodeTextData
     private static UnicodeTextData Data => Volatile.Read(ref data) ?? Load(null);
     private readonly RangeTable bidi, joining, vertical, emoji, grapheme, indic, pictographic, breaks, eastAsian, categories, ignorable;
     private readonly Dictionary<int, int> mirrors, brackets;
-    private readonly RangeTable scripts;
+    private readonly RangeTable scripts, words;
     private readonly string[] scriptTags;
 
     internal static void Initialize(ResourceRef<BinaryResource> resource) => _ = Volatile.Read(ref data) ?? Load(resource);
@@ -72,6 +72,7 @@ internal sealed partial class UnicodeTextData
             for (int i = 0; i < scriptTags.Length; i++) scriptTags[i] = System.Text.Encoding.ASCII.GetString(reader.ReadBytes(4));
             scripts = new(reader);
         }
+        if (reader.BaseStream.Position < reader.BaseStream.Length) words = new(reader);
     }
 
     private static Dictionary<int, int> ReadPairs(BinaryReader reader)
@@ -85,6 +86,7 @@ internal sealed partial class UnicodeTextData
     internal static int Indic(int c) => Data.indic.Get(c);
     internal static bool Pictographic(int c) => Data.pictographic.Get(c) != 0;
     internal static LineClass LineBreak(int c) => (LineClass)Data.breaks.Get(c);
+    internal static WordClass WordBreak(int c) => Data.words is { } table ? (WordClass)table.Get(c) : LegacyWordBreak(c);
     internal static bool EastAsian(int c) => Data.eastAsian.Get(c) is 2 or 3 or 5;
     internal static int Category(int c) => Data.categories.Get(c);
     public static BidiClass Direction(int scalar) => (BidiClass)Data.bidi.Get(scalar);

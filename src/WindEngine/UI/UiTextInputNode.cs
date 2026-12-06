@@ -278,10 +278,9 @@ namespace WindEngine.UI
         {
             UiRect bounds = GetAbsoluteBounds();
             UiRect innerRect = InnerRect;
-            UiPoint localCaret = Multiline ? GetMultilineCaret(GetMultilineLayout()) : new(GetSingleLineCaretX(innerRect), innerRect.Y);
-            UiPoint caretTop = LocalToAbsolute(localCaret);
+            UiRect localCaret = Multiline ? GetMultilineCaretRect(GetMultilineLayout(), innerRect) : GetSingleLineCaretRect(innerRect);
             Rect scaledControl = ScaleRectangle(bounds);
-            Rect scaledCaret = ScaleRectangle(new UiRect(caretTop.X, caretTop.Y, 1f, Multiline ? LineHeight : Math.Max(1f, innerRect.Height)));
+            Rect scaledCaret = ScaleRectangle(LocalToAbsolute(localCaret));
             return new TextInputState(Text, this.selectionStart, CursorIndex, MaxLength, ToTextInputRectangle(scaledControl), ToTextInputRectangle(scaledCaret), Multiline);
         }
 
@@ -634,15 +633,15 @@ namespace WindEngine.UI
 
             if (Multiline) { DrawMultiline(g); return; }
             UiRect innerRect = InnerRect;
-            float caretX = GetSingleLineCaretX(innerRect);
+            UiRect caretRect = GetSingleLineCaretRect(innerRect);
             Graphics clippedGraphics = Graphics.GetNew(g);
             clippedGraphics.ClipRect(LocalToAbsolute(innerRect).ToRect());
             DrawSelection(clippedGraphics, innerRect);
             DrawTextContent(clippedGraphics, innerRect);
             DrawComposition(clippedGraphics, innerRect);
-            if (IsFocused)
+            if (IsFocused && !(IsComposing && compositionSelectionLength > 0))
             {
-                DrawCursor(clippedGraphics, innerRect, caretX);
+                UiImageDrawing.FillRectMatrix(clippedGraphics, LocalToAbsolute(caretRect), CursorColor);
             }
 
             clippedGraphics.PrepareForReuse();
@@ -663,17 +662,10 @@ namespace WindEngine.UI
             DrawText(g, singleLine.Get(Font, textToDraw), color, new UiPoint(innerRect.X - this.textOffsetX, baselineY));
         }
 
-        private void DrawCursor(Graphics g, UiRect innerRect, float cursorX)
+        private UiRect GetSingleLineCaretRect(UiRect inner)
         {
-            if (!string.IsNullOrEmpty(this.compositionText) && this.compositionSelectionLength > 0)
-            {
-                return;
-            }
-
-            UiPoint top = LocalToAbsolute(new UiPoint(cursorX, innerRect.Y + 3f));
-            UiPoint bottom = LocalToAbsolute(new UiPoint(cursorX, innerRect.Bottom - 3f));
-            g.SetColor(CursorColor);
-            g.DrawLine((int)top.X, (int)top.Y, (int)bottom.X, (int)bottom.Y);
+            float inset = Math.Clamp((inner.Height - 1) / 2, 0, 3);
+            return new(GetSingleLineCaretX(inner), inner.Y + inset, 1, Math.Max(1, inner.Height - 2 * inset));
         }
 
         private void InsertText(string value)

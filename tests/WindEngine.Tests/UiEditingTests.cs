@@ -155,6 +155,17 @@ internal static class UiEditingTests
         Check(single.GetTextInputState().CaretRectangle.X == 55, "Resizing updates the single-line caret viewport before painting.");
         single.SetCursorIndex(0);
         Check(keyboard.State.CaretRectangle.X == 4, "Moving back to the beginning immediately scrolls the native caret into view.");
+        foreach (bool multiline in new[] { false, true })
+        {
+            single.Multiline = multiline;
+            single.ScaleX = single.ScaleY = 1;
+            var unscaled = single.GetTextInputState().CaretRectangle;
+            single.ScaleX = 2;
+            single.ScaleY = 3;
+            var scaled = single.GetTextInputState().CaretRectangle;
+            Check(scaled.Width == 2 * unscaled.Width && scaled.Height == 3 * unscaled.Height,
+                $"The native caret follows both axes of the editor transform (multiline={multiline}).");
+        }
         singleRoot.InputRouter.SetFocus(null);
         var field = new UiTextInputNode { Multiline = true, Font = font, Padding = UiThickness.Zero };
         var root = new UiRoot(field);

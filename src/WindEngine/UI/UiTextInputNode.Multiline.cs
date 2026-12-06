@@ -184,6 +184,12 @@ public partial class UiTextInputNode
         return layout.HitTestCaret(point.X - Padding.Left, point.Y - Padding.Top + scrollY);
     }
 
+    private UiRect GetMultilineCaretRect(TextLayout layout, UiRect inner)
+    {
+        var point = GetMultilineCaret(layout);
+        return new(Math.Clamp(point.X, inner.X, Math.Max(inner.X, inner.Right - 1)), point.Y, 1, LineHeight);
+    }
+
     private bool HandleMultilineKey(KeyCode key)
     {
         if (IsControlDown() && key == (KeyCode)'Z') { if (IsShiftDown()) Redo(); else Undo(); return true; }
@@ -225,8 +231,8 @@ public partial class UiTextInputNode
     private void DrawMultiline(Graphics graphics)
     {
         var layout = GetMultilineLayout();
-        var caret = GetMultilineCaret(layout);
-        var inner = new UiRect(Padding.Left, Padding.Top, cachedWidth, Math.Max(0, Bounds.Height - Padding.Vertical));
+        var inner = InnerRect;
+        var caret = GetMultilineCaretRect(layout, inner);
         var g = Graphics.GetNew(graphics);
         try
         {
@@ -253,8 +259,7 @@ public partial class UiTextInputNode
                         UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(inner.X + span.Left, top, span.Right - span.Left, height)), color);
                 }
             }
-            if (IsFocused) UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(
-                Math.Min(caret.X, inner.Right - 1), caret.Y, 1, LineHeight)), CursorColor);
+            if (IsFocused) UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(caret), CursorColor);
         }
         finally { g.PrepareForReuse(); }
     }

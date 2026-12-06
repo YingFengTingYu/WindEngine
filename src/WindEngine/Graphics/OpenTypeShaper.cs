@@ -135,7 +135,7 @@ internal sealed partial class OpenTypeShaper
             {
                 if (Context(lookup, sub, i, type == (positioning ? 8 : 6), depth, out consumed)) return true;
             }
-            else if (positioning ? Position(lookup, sub, type, i) : Substitute(lookup, sub, type, i, out consumed)) return true;
+            else if (positioning ? Position(lookup, sub, type, i, out consumed) : Substitute(lookup, sub, type, i, out consumed)) return true;
         }
         return false;
     }

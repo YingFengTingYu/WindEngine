@@ -12,8 +12,9 @@ internal sealed partial class OpenTypeShaper
         if ((format & 4) != 0) glyph.Advance += table.I16(at);
     }
 
-    private bool Position(FontTable lookup, FontTable sub, int type, int i)
+    private bool Position(FontTable lookup, FontTable sub, int type, int i, out int consumed)
     {
+        consumed = 1;
         int format = sub.U16(0);
         var glyph = glyphs[i];
         int coverage = sub.Offset(2).Coverage(glyph.Id);
@@ -54,6 +55,7 @@ internal sealed partial class OpenTypeShaper
             else return false;
             Adjust(glyph, pairs, at, firstFormat);
             Adjust(glyphs[next], pairs, at + ValueSize(firstFormat), secondFormat);
+            if (secondFormat != 0) consumed = next - i + 1;
             return true;
         }
         if (type == 3)

@@ -271,11 +271,14 @@ namespace WindEngine.UI
             SyncNativeTextInputState();
         }
 
+        private UiRect InnerRect => new(Padding.Left, Padding.Top,
+            Math.Max(0f, Bounds.Width - Padding.Horizontal), Math.Max(0f, Bounds.Height - Padding.Vertical));
+
         internal TextInputState GetTextInputState()
         {
             UiRect bounds = GetAbsoluteBounds();
-            UiRect innerRect = new(Padding.Left, Padding.Top, Math.Max(0f, Bounds.Width - Padding.Horizontal), Math.Max(0f, Bounds.Height - Padding.Vertical));
-            UiPoint localCaret = Multiline ? GetMultilineCaret(GetMultilineLayout()) : new(innerRect.X + GetTextWidthBeforeCursor() - textOffsetX, innerRect.Y);
+            UiRect innerRect = InnerRect;
+            UiPoint localCaret = Multiline ? GetMultilineCaret(GetMultilineLayout()) : new(GetSingleLineCaretX(innerRect), innerRect.Y);
             UiPoint caretTop = LocalToAbsolute(localCaret);
             Rect scaledControl = ScaleRectangle(bounds);
             Rect scaledCaret = ScaleRectangle(new UiRect(caretTop.X, caretTop.Y, 1f, Multiline ? LineHeight : Math.Max(1f, innerRect.Height)));
@@ -630,8 +633,8 @@ namespace WindEngine.UI
             }
 
             if (Multiline) { DrawMultiline(g); return; }
-            UpdateTextOffset();
-            UiRect innerRect = new UiRect(Padding.Left, Padding.Top, Math.Max(0f, Bounds.Width - Padding.Horizontal), Math.Max(0f, Bounds.Height - Padding.Vertical));
+            UiRect innerRect = InnerRect;
+            float caretX = GetSingleLineCaretX(innerRect);
             Graphics clippedGraphics = Graphics.GetNew(g);
             clippedGraphics.ClipRect(LocalToAbsolute(innerRect).ToRect());
             DrawSelection(clippedGraphics, innerRect);
@@ -639,7 +642,7 @@ namespace WindEngine.UI
             DrawComposition(clippedGraphics, innerRect);
             if (IsFocused)
             {
-                DrawCursor(clippedGraphics, innerRect);
+                DrawCursor(clippedGraphics, innerRect, caretX);
             }
 
             clippedGraphics.PrepareForReuse();
@@ -660,14 +663,13 @@ namespace WindEngine.UI
             DrawText(g, singleLine.Get(Font, textToDraw), color, new UiPoint(innerRect.X - this.textOffsetX, baselineY));
         }
 
-        private void DrawCursor(Graphics g, UiRect innerRect)
+        private void DrawCursor(Graphics g, UiRect innerRect, float cursorX)
         {
             if (!string.IsNullOrEmpty(this.compositionText) && this.compositionSelectionLength > 0)
             {
                 return;
             }
 
-            float cursorX = innerRect.X + GetTextWidthBeforeCursor() - this.textOffsetX;
             UiPoint top = LocalToAbsolute(new UiPoint(cursorX, innerRect.Y + 3f));
             UiPoint bottom = LocalToAbsolute(new UiPoint(cursorX, innerRect.Bottom - 3f));
             g.SetColor(CursorColor);
@@ -820,42 +822,29 @@ namespace WindEngine.UI
                     span.Right - span.Left, innerRect.Height - 4)).ToRect());
         }
 
-        private TextCaret GetCaretAt(float localX) => Font == null ? default : singleLine.Get(Font, GetDisplayText()).HitMap.HitTestCaret(localX - Padding.Left + textOffsetX);
+        private TextCaret GetCaretAt(float localX)
+        {
+            if (Font == null) return default;
+            var inner = InnerRect;
+            GetSingleLineCaretX(inner);
+            return singleLine.Get(Font, GetDisplayText()).HitMap.HitTestCaret(localX - inner.X + textOffsetX);
+        }
 
-        private void UpdateTextOffset()
+        private float GetSingleLineCaretX(UiRect inner)
         {
             if (Font == null)
             {
                 this.textOffsetX = 0f;
-                return;
-            }
-
-            float visibleWidth = Math.Max(0f, Bounds.Width - Padding.Horizontal);
-            float totalWidth = singleLine.Get(Font, GetDisplayText()).Width;
-            float cursorX = GetTextWidthBeforeCursor();
-            if (cursorX - this.textOffsetX > visibleWidth)
-            {
-                this.textOffsetX = cursorX - visibleWidth;
-            }
-            else if (cursorX - this.textOffsetX < 0f)
-            {
-                this.textOffsetX = cursorX;
-            }
-
-            this.textOffsetX = Clamp(this.textOffsetX, 0f, Math.Max(0f, totalWidth - visibleWidth));
-        }
-
-        private float GetTextWidthBeforeCursor()
-        {
-            if (Font == null)
-            {
-                return 0f;
+                return inner.X;
             }
 
             string displayText = GetDisplayText();
-            int displayCursor = DisplayCaret;
-
-            return singleLine.Get(Font, displayText).HitMap.CaretX(new TextCaret(Math.Clamp(displayCursor, 0, displayText.Length), DisplayAffinity));
+            var layout = singleLine.Get(Font, displayText);
+            float cursorX = layout.HitMap.CaretX(new TextCaret(Math.Clamp(DisplayCaret, 0, displayText.Length), DisplayAffinity));
+            float visibleWidth = Math.Max(0f, inner.Width - 1f);
+            textOffsetX = Clamp(textOffsetX, cursorX - visibleWidth, cursorX);
+            textOffsetX = Clamp(textOffsetX, 0f, Math.Max(0f, layout.Width - visibleWidth));
+            return inner.X + cursorX - textOffsetX;
         }
 
         private string GetDisplayText()

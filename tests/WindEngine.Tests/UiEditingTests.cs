@@ -149,6 +149,19 @@ internal static class UiEditingTests
         single.Arrange(new(0, 0, 80, 40));
         var singleRoot = new UiRoot(single);
         singleRoot.InputRouter.SetFocus(single);
+        single.Text = "甲";
+        single.SetCursorIndex(1);
+        int committedX = keyboard.State.CaretRectangle.X;
+        single.ApplyTextComposition(new("乙丙", 2, 0));
+        Check(keyboard.State.CaretRectangle == single.GetTextInputState().CaretRectangle && keyboard.State.CaretRectangle.X > committedX &&
+            keyboard.State.Text == "甲", "The native caret follows composition without committing marked text.");
+        single.ApplyTextComposition(new("", 0, 0));
+        Check(keyboard.State.CaretRectangle.X == committedX, "Cancelling preedit restores the native caret immediately.");
+        single.Padding = new(6);
+        single.MaxLength = 75;
+        Check(keyboard.State.CaretRectangle.X == committedX + 2 && keyboard.State.MaxLength == 75,
+            "Presentation and constraint changes update the focused native session at fixed bounds.");
+        single.Padding = new(4);
         single.Text = "1\u200FA";
         single.SetCursorIndex(0);
         var rtlLine = font.LayoutText(single.Text).Lines.Single();

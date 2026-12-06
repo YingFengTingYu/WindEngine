@@ -31,7 +31,7 @@ namespace WindEngine.UI
         private int lastBackspaceKeyUpdate = -1;
         private int draggingPointerId = int.MinValue;
         private ITextInputHandler activeTextInput;
-        private UiRect lastInputBounds;
+        private TextInputState lastInputState;
         private string compositionText = string.Empty;
         private int compositionSelectionStart;
         private int compositionSelectionLength;
@@ -71,6 +71,7 @@ namespace WindEngine.UI
 
                 this.font = value;
                 InvalidateMeasure();
+                SyncNativeTextInputState();
             }
         }
 
@@ -166,6 +167,7 @@ namespace WindEngine.UI
 
                 this.padding = value;
                 InvalidateMeasure();
+                SyncNativeTextInputState();
             }
         }
 
@@ -197,6 +199,7 @@ namespace WindEngine.UI
                 {
                     SetText(Text, true);
                 }
+                else SyncNativeTextInputState();
             }
         }
 
@@ -214,6 +217,7 @@ namespace WindEngine.UI
                 undo.Clear();
                 redo.Clear();
                 InvalidateVisual();
+                SyncNativeTextInputState();
             }
         }
 
@@ -344,6 +348,7 @@ namespace WindEngine.UI
             int selectionEnd = MapInputOffset(composition.Text, composition.SelectionStart + composition.SelectionLength, this.compositionText.Length);
             this.compositionSelectionLength = selectionEnd - this.compositionSelectionStart;
             InvalidateVisual();
+            SyncNativeTextInputState();
         }
 
         internal void CommitTextInput(string value)
@@ -355,6 +360,7 @@ namespace WindEngine.UI
             }
             ClearComposition(true);
             InsertText(value);
+            SyncNativeTextInputState();
         }
 
         public void ApplyStyle(UiStyle style)
@@ -441,8 +447,7 @@ namespace WindEngine.UI
             {
                 Services?.BeginTextInputCapture();
                 activeTextInput = Services?.TextInput;
-                lastInputBounds = GetAbsoluteBounds();
-                activeTextInput?.StartTextInput(GetTextInputState());
+                activeTextInput?.StartTextInput(lastInputState = GetTextInputState());
             }
             else
             {
@@ -450,6 +455,7 @@ namespace WindEngine.UI
                 // A popup may already have been detached from its services when focus is restored.
                 var handler = activeTextInput;
                 activeTextInput = null;
+                lastInputState = null;
                 handler?.StopTextInput();
             }
 
@@ -612,10 +618,6 @@ namespace WindEngine.UI
         protected override void ArrangeChildren()
         {
             base.ArrangeChildren();
-            if (activeTextInput == null) return;
-            UiRect bounds = GetAbsoluteBounds();
-            if (bounds == lastInputBounds) return;
-            lastInputBounds = bounds;
             SyncNativeTextInputState();
         }
 
@@ -941,11 +943,13 @@ namespace WindEngine.UI
 
         private void SyncNativeTextInputState()
         {
-            ITextInputHandler handler = Services?.TextInput;
-            if (IsFocused && handler is { Enabled: true })
-            {
-                handler.UpdateTextInputState(GetTextInputState());
-            }
+            if (!IsFocused || activeTextInput is not { Enabled: true } handler) return;
+            var state = GetTextInputState();
+            if (lastInputState is { } prior && prior.CaretRectangle == state.CaretRectangle && prior.ControlRectangle == state.ControlRectangle &&
+                prior.SelectionAnchor == state.SelectionAnchor && prior.SelectionCaret == state.SelectionCaret && prior.Multiline == state.Multiline &&
+                prior.MaxLength == state.MaxLength && prior.Text == state.Text) return;
+            lastInputState = state;
+            handler.UpdateTextInputState(state);
         }
 
         private Rect ScaleRectangle(UiRect rectangle)

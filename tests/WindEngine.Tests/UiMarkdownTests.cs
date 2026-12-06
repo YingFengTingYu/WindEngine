@@ -171,6 +171,41 @@ internal static class UiMarkdownTests
         Check(view.SelectionStart == image.Start, "The visual right of an RTL object is before its alternative text.");
     }
 
+    internal static void HitWrappedRows()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        var view = new UiMarkdownNode { RootServices = app.UI.Services, Font = font };
+        var root = new UiRoot(view);
+
+        foreach (bool hardBreak in new[] { false, true })
+        {
+            view.Markdown = hardBreak ? "甲乙丙丁戊己  \n短" : "甲乙丙丁";
+            int width = hardBreak ? 180 : (int)MathF.Ceiling(font.LayoutText("甲乙").Width + 1);
+            root.UpdateViewport(width, 64);
+            var layout = font.LayoutText(view.PlainText, width, lineSpacing: font.LayoutHeight);
+            Check(layout.Lines.Count == 2, "The reader displays two text rows.");
+            var second = layout.Lines[1];
+            UiPoint target = hardBreak ? new(layout.Lines[0].Width - .25f, second.Top + font.LayoutHeight / 2)
+                : new(.25f, second.Top);
+            int expected = layout.HitTestCaret(target.X, target.Y).Offset;
+            void Pointer(UiPointerPhase phase, UiPoint point) => root.InputRouter.HandlePointer(new(UiPointerKind.Mouse, 0,
+                point, point, UiPointerButton.Primary, phase, 0, true));
+
+            Pointer(UiPointerPhase.Down, target);
+            Pointer(UiPointerPhase.Up, target);
+            Check(view.SelectionStart == expected && view.SelectionLength == 0,
+                $"A click on the second row follows its displayed position (hardBreak={hardBreak}): expected {expected}, got {view.SelectionStart}.");
+
+            Pointer(UiPointerPhase.Down, new(.25f, 4));
+            Pointer(UiPointerPhase.Move, target);
+            Pointer(UiPointerPhase.Up, target);
+            Check(view.SelectedText == view.PlainText[..expected], "Dragging across rows uses the same hit as a click.");
+        }
+    }
+
     private static void Check(bool ok, string message)
     {
         if (!ok) throw new InvalidOperationException(message);

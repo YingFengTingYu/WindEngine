@@ -78,18 +78,18 @@ public sealed partial class UiMarkdownNode
     {
         visualRun = -1;
         if (flow == null) return default;
-        double best = double.PositiveInfinity;
+        (float Y, float X) best = (float.PositiveInfinity, float.PositiveInfinity);
         for (int i = 0; i < flow.Runs.Count; i++)
         {
             var b = flow.Runs[i].VisibleBounds;
             if (b.Width <= 0 || b.Height <= 0) continue;
-            float dy = Math.Max(0, Math.Max(b.Top - point.Y, point.Y - b.Bottom));
+            if (b.Contains(point)) { visualRun = i; break; }
+            // A point past the end of a short row still belongs to that row's vertical band.
+            float dy = point.Y >= b.Top && point.Y < b.Bottom ? -1 : Math.Max(b.Top - point.Y, point.Y - b.Bottom);
             float dx = Math.Max(0, Math.Max(b.Left - point.X, point.X - b.Right));
-            double distance = (double)dy * dy + (double)dx * dx;
-            if (distance >= best) continue;
+            if (dy > best.Y || dy == best.Y && dx >= best.X) continue;
             visualRun = i;
-            best = distance;
-            if (distance == 0) break;
+            best = (dy, dx);
         }
         return visualRun < 0 ? default : flow.GetLineHitMap(visualRun).HitTestCaret(point.X);
     }

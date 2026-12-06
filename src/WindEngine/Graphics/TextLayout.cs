@@ -25,9 +25,14 @@ public sealed record TextLayout(IReadOnlyList<TextLayoutLine> Lines, float Width
     public TextCaret HitTestCaret(float x, float y)
     {
         if (Lines.Count == 0) return default;
-        int i = 0;
-        while (i + 1 < Lines.Count && y >= Lines[i + 1].Top) i++;
-        var line = Lines[i];
+        int low = 0, high = Lines.Count - 1;
+        while (low < high)
+        {
+            int mid = low + (high - low + 1) / 2;
+            if (y >= Lines[mid].Top) low = mid;
+            else high = mid - 1;
+        }
+        var line = Lines[low];
         var caret = line.HitMap.HitTestCaret(x);
         return caret with { Offset = line.Start + caret.Offset };
     }
@@ -36,14 +41,22 @@ public sealed record TextLayout(IReadOnlyList<TextLayoutLine> Lines, float Width
     public Vector2 GetCaretPosition(TextCaret caret)
     {
         if (Lines.Count == 0) return default;
-        int i = 0;
-        while (i + 1 < Lines.Count && Lines[i + 1].Start <= caret.Offset)
-        {
-            if (caret.Affinity == TextAffinity.Upstream && Lines[i].Start + Lines[i].Length == caret.Offset) break;
-            i++;
-        }
-        var line = Lines[i];
+        var line = Lines[GetLineIndex(caret)];
         return new(line.HitMap.CaretX(caret with { Offset = Math.Clamp(caret.Offset - line.Start, 0, line.Length) }), line.Top);
+    }
+
+    internal int GetLineIndex(TextCaret caret)
+    {
+        int low = 0, high = Lines.Count - 1;
+        while (low < high)
+        {
+            int mid = low + (high - low + 1) / 2;
+            if (Lines[mid].Start <= caret.Offset) low = mid;
+            else high = mid - 1;
+        }
+        if (low > 0 && caret.Affinity == TextAffinity.Upstream && Lines[low].Start == caret.Offset &&
+            Lines[low - 1].Start + Lines[low - 1].Length == caret.Offset) return low - 1;
+        return low;
     }
 
     /// <summary>Visual rectangles for a logical UTF-16 selection, in layout coordinates.</summary>

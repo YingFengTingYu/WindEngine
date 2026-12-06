@@ -206,6 +206,22 @@ internal static class UiEditingTests
             root.KeyDown(KeyCode.Right);
             Check(field.Caret == after, "Right returns to the same side of the bidi boundary.");
         }
+        field.Text = "甲乙丙丁";
+        float firstLineWidth = font.StringWidth("甲乙");
+        field.Arrange(new(0, 0, firstLineWidth + 1, font.LayoutHeight * 2));
+        var endOfFirstLine = new TextCaret(2, TextAffinity.Upstream);
+        var startOfNextLine = new TextCaret(2);
+        field.SetSelection(endOfFirstLine, endOfFirstLine);
+        var upstreamRect = field.GetTextInputState().CaretRectangle;
+        Check(upstreamRect.X == (int)firstLineWidth && upstreamRect.Y == 0, "An upstream caret stays at the end of the first wrapped line.");
+        field.SetSelection(startOfNextLine, startOfNextLine);
+        var downstreamRect = field.GetTextInputState().CaretRectangle;
+        Check(downstreamRect.X == 0 && downstreamRect.Y == (int)font.LayoutHeight, "The same offset with downstream affinity starts the next line.");
+        root.KeyDown(KeyCode.Left);
+        Check(field.Caret == endOfFirstLine && field.GetTextInputState().CaretRectangle == upstreamRect, "Left crosses back to the upstream caret.");
+        UiPoint nextLine = new(0, downstreamRect.Y + 1);
+        field.OnPointerEvent(root.InputRouter, new(UiPointerKind.Mouse, 0, nextLine, nextLine, UiPointerButton.Primary, UiPointerPhase.Down, 0, true));
+        Check(field.Caret == startOfNextLine && field.GetTextInputState().CaretRectangle == downstreamRect, "Pointer hit testing selects the downstream caret on the second line.");
         field.Text = "";
         field.CommitTextInput("第一段\r\n第二段很长\r第三段");
         string original = field.Text;

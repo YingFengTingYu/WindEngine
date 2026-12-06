@@ -257,16 +257,13 @@ namespace WindEngine.UI
             SetSelection(new TextCaret(start), new TextCaret(end));
         }
 
-        public void SetSelection(TextCaret start, TextCaret end) => SetVisualSelection(start, end, -1);
-
-        private void SetVisualSelection(TextCaret start, TextCaret end, int row)
+        public void SetSelection(TextCaret start, TextCaret end)
         {
             var (from, to) = ClampSelection(start.Offset, end.Offset);
             start = start with { Offset = from };
             end = end with { Offset = to };
             preferredX = null;
-            if (anchor == start && caret == end && preferredLine == row) return;
-            preferredLine = row;
+            if (anchor == start && caret == end) return;
             anchor = start;
             caret = end;
             ClearComposition(false);
@@ -278,7 +275,7 @@ namespace WindEngine.UI
         {
             UiRect bounds = GetAbsoluteBounds();
             UiRect innerRect = new(Padding.Left, Padding.Top, Math.Max(0f, Bounds.Width - Padding.Horizontal), Math.Max(0f, Bounds.Height - Padding.Vertical));
-            UiPoint localCaret = Multiline ? GetMultilineCaret() : new(innerRect.X + GetTextWidthBeforeCursor() - textOffsetX, innerRect.Y);
+            UiPoint localCaret = Multiline ? GetMultilineCaret(GetMultilineLayout()) : new(innerRect.X + GetTextWidthBeforeCursor() - textOffsetX, innerRect.Y);
             UiPoint caretTop = LocalToAbsolute(localCaret);
             Rect scaledControl = ScaleRectangle(bounds);
             Rect scaledCaret = ScaleRectangle(new UiRect(caretTop.X, caretTop.Y, 1f, Multiline ? LineHeight : Math.Max(1f, innerRect.Height)));
@@ -380,17 +377,18 @@ namespace WindEngine.UI
             switch (e.Phase)
             {
                 case UiPointerPhase.Wheel when Multiline:
-                    GetMultilineCaret();
+                    var layout = GetMultilineLayout();
+                    GetMultilineCaret(layout);
                     float before = scrollY;
-                    scrollY = Math.Clamp(scrollY - e.WheelSteps * LineHeight * 3, 0,
-                        Math.Max(0, lines.Count * LineHeight - Math.Max(1, Bounds.Height - Padding.Vertical)));
+                    scrollY = Math.Clamp(scrollY - e.WheelSteps * LineHeight * 3, 0, MaxScrollY(layout));
                     InvalidateVisual();
+                    if (scrollY != before) SyncNativeTextInputState();
                     return scrollY != before;
                 case UiPointerPhase.Down:
                     ClearComposition(false);
                     this.draggingPointerId = e.PointerId;
                     UiPoint downPoint = AbsoluteToLocal(e.Position);
-                    var pointerCaret = GetPointerCaret(downPoint, out int downLine);
+                    var pointerCaret = GetPointerCaret(downPoint);
                     if (e.ClickCount >= 3)
                     {
                         SetSelection(0, Text.Length);
@@ -401,7 +399,7 @@ namespace WindEngine.UI
                     }
                     else
                     {
-                        SetVisualSelection(pointerCaret, pointerCaret, downLine);
+                        SetSelection(pointerCaret, pointerCaret);
                     }
 
                     ITextInputHandler inputHandler = Services?.TextInput;
@@ -415,8 +413,7 @@ namespace WindEngine.UI
                     if (this.draggingPointerId == e.PointerId)
                     {
                         UiPoint movePoint = AbsoluteToLocal(e.Position);
-                        var moveCaret = GetPointerCaret(movePoint, out int moveLine);
-                        SetVisualSelection(anchor, moveCaret, moveLine);
+                        SetSelection(anchor, GetPointerCaret(movePoint));
                     }
 
                     return true;

@@ -64,9 +64,9 @@ namespace WindEngine
                     int descent = hhea.I16(6);
                     height = ascent - descent + hhea.I16(8);
                     EmHeight = (float)(ascent - descent) / unitsPerEm;
-                    if (!Tables["CBLC"].Empty && !Tables["CBDT"].Empty)
+                    if (!Tables["CBLC"].Empty && !Tables["CBDT"].Empty || !Tables["sbix"].Empty)
                         Bitmaps = new FontBitmapStrikes(Tables);
-                    if (Bitmaps == null || !Tables["glyf"].Empty || !Tables["CFF "].Empty)
+                    if (Bitmaps == null || !Tables["glyf"].Empty || !Tables["CFF "].Empty || !Tables["CFF2"].Empty)
                     {
                         var rasterBuffer = buffer;
                         if (!Tables["CFF2"].Empty)
@@ -247,14 +247,24 @@ namespace WindEngine
                     return ColorGlyphPaint.Metrics(this, pixels, glyph, scale, paint);
                 if (Bitmaps != null)
                 {
-                    var bitmap = Bitmaps.Find(glyph, pixels);
+                    var bitmap = color || info == null ? Bitmaps.Find(glyph, pixels) : default;
                     if (bitmap.Exists || info == null)
                     {
                         float advancePixels = Tables.Advance(glyph) * scale;
                         if (!bitmap.Exists) return new(this, glyph, pixels, scale, advancePixels, 0, 0, 0, 0);
                         float sx = pixels / bitmap.PpemX, sy = pixels / bitmap.PpemY;
-                        return new(this, glyph, pixels, scale, advancePixels, (int)MathF.Round(bitmap.Left * sx),
-                            (int)MathF.Round(bitmap.Top * sy), Math.Max(1, (int)MathF.Round(bitmap.Width * sx)),
+                        float left = bitmap.Left * sx, top = bitmap.Top * sy;
+                        if (bitmap.RelativeToOutline && info != null && !Tables["glyf"].Empty)
+                        {
+                            int minX, minY, maxX, maxY;
+                            if (stbtt_GetGlyphBox(info, glyph, &minX, &minY, &maxX, &maxY) != 0)
+                            {
+                                left += minX * scale;
+                                top -= minY * scale;
+                            }
+                        }
+                        return new(this, glyph, pixels, scale, advancePixels, (int)MathF.Round(left),
+                            (int)MathF.Round(top), Math.Max(1, (int)MathF.Round(bitmap.Width * sx)),
                             Math.Max(1, (int)MathF.Round(bitmap.Height * sy)), bitmap);
                     }
                 }

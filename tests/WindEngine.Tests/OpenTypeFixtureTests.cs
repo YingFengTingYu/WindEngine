@@ -6,6 +6,38 @@ internal static class OpenTypeFixtureTests
 {
     private static readonly FontFeatureSettings Features = FontFeatureSettings.Create(null, new Dictionary<string, bool> { ["test"] = true });
 
+    public static void BitmapStrikes()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var file = FontFixture.Open("SbixFixture.ttf");
+        using var copy = new MemoryStream();
+        file.CopyTo(copy);
+        var face = data.LoadResidentFace(copy.ToArray());
+        StbGlyphMetrics At(char c, float size) => face.GetMetrics(face.FindGlyph(c), size);
+        var tall = At('a', 16);
+        var wide = At('b', 4);
+        var duplicate = At('c', 4);
+        if (tall is not { Width: 8, Height: 16, Y: -16, Bitmap.PpemY: 16 } ||
+            wide is not { X: 1, Y: -1, Width: 4, Height: 2 } ||
+            duplicate is not { X: -1, Y: -3, Width: 4, Height: 2 } ||
+            !duplicate.Bitmap.ImageBytes.Span.SequenceEqual(wide.Bitmap.ImageBytes.Span) ||
+            At('b', 16).Bitmap.PpemY != 4 || At('d', 16) is not { Width: > 0, Bitmap.Exists: false })
+            throw new Exception("sbix strike selection, bearings, duplicate bitmap or outline fallback.");
+        using var font = new TrueTypeFont(16, 0, new FontStyleDefinition { Font = "Sbix" }, data, _ => face);
+        using var screen = (MemoryImage)driver.CreateImage(128, 64);
+        var canvas = screen.GetGraphics(app.Render);
+        var layout = font.LayoutText("abcde");
+        canvas.SetFont(font); canvas.SetColor(Color.White); canvas.Clear(Color.Transparent);
+        canvas.DrawText(layout, 4, 16);
+        bool Channel(int shift) => screen.Bits.Any(p => ((uint)p >> 24) > 220 && ((p >> shift) & 255) > 220 &&
+            ((p >> ((shift + 8) % 24)) & 255) < 50 && ((p >> ((shift + 16) % 24)) & 255) < 50);
+        if (layout.Width != 80 || !Channel(16) || !Channel(0) || !Channel(8))
+            throw new Exception("sbix layout and pixel readback must include the red and blue PNGs and the green JPEG.");
+        canvas.PrepareForReuse();
+    }
+
     public static void ScriptSelection()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

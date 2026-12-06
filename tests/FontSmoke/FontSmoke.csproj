@@ -13,7 +13,7 @@
         <Compile Include="../WindEngine.Tests/FontRenderingContractTests.cs" />
         <Compile Include="../WindEngine.Tests/OpenTypeFixtureTests.cs" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/Adobe-OpenType-tests.zip" LogicalName="fixture.Adobe-OpenType-tests.zip" />
-        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/ScriptSelectionFixture.ttf" LogicalName="fixture.ScriptSelectionFixture.ttf" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/ScriptSelectionFixture.ttf;../WindEngine.Tests/Fixtures/text/SbixFixture.ttf" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../../assets/compiled/*.catalog;../../assets/compiled/*.bundle" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/Noto*.ttf;../WindEngine.Tests/Fixtures/text/*.gz;../WindEngine.Tests/Fixtures/text/*.catalog;../WindEngine.Tests/Fixtures/text/*.bundle" LogicalName="fixture.%(Filename)%(Extension)" />
     </ItemGroup>

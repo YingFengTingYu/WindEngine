@@ -3,13 +3,14 @@ using StbImageSharp;
 namespace WindEngine;
 
 // A strike stores its own bearings and pixels per em. Layout advances still come from hmtx.
-internal readonly record struct FontBitmap(ReadOnlyMemory<byte> Png, int Width, int Height, int Left, int Top, int PpemX, int PpemY)
+internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int Width, int Height, int Left, int Top,
+    int PpemX, int PpemY, bool RelativeToOutline = false)
 {
-    internal bool Exists => !Png.IsEmpty;
+    internal bool Exists => !ImageBytes.IsEmpty;
 
     internal void Paint(Span<byte> destination, int width, int height, int padding, bool smoothing)
     {
-        using var stream = new ReadOnlyMemoryStream(Png);
+        using var stream = new ReadOnlyMemoryStream(ImageBytes);
         var image = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
         byte[] rgba = image.Data;
         for (int p = 0; p < rgba.Length; p += 4)
@@ -40,18 +41,22 @@ internal readonly record struct FontBitmap(ReadOnlyMemory<byte> Png, int Width, 
 
 internal sealed class FontBitmapStrikes
 {
-    private readonly FontTable locations, images;
+    private readonly FontTable locations, images, sbix;
+    private readonly int glyphCount;
     internal FontBitmapStrikes(OpenTypeTables tables)
     {
         locations = tables["CBLC"];
         images = tables["CBDT"];
+        sbix = tables["sbix"];
+        glyphCount = tables["maxp"].U16(4);
     }
 
     internal FontBitmap Find(int glyph, float pixels)
     {
         FontBitmap best = default;
         float distance = float.PositiveInfinity;
-        for (int i = 0; i < locations.U32(4); i++)
+        int count = locations.Empty || images.Empty ? 0 : locations.U32(4);
+        for (int i = 0; i < count; i++)
         {
             int at = 8 + i * 48;
             int x = locations.U8(at + 44), y = locations.U8(at + 45);
@@ -70,7 +75,47 @@ internal sealed class FontBitmapStrikes
                 break;
             }
         }
+        if (sbix.Empty || sbix.U16(0) != 1 || (uint)glyph >= glyphCount) return best;
+        int strikes = sbix.U32(4);
+        for (int i = 0; i < strikes; i++)
+        {
+            int start = sbix.U32(8 + 4 * i), end = i + 1 == strikes ? sbix.Length : sbix.U32(12 + 4 * i);
+            var strike = new FontTable(sbix.Bytes.Slice(start, end - start));
+            int ppem = strike.U16(0);
+            float difference = Math.Abs(ppem - pixels);
+            if (ppem == 0 || difference > distance || difference == distance && ppem <= best.PpemY) continue;
+            var bitmap = ReadSbix(strike, glyph, ppem);
+            if (bitmap.Exists) { best = bitmap; distance = difference; }
+        }
         return best;
+    }
+
+    private FontBitmap ReadSbix(FontTable strike, int glyph, int ppem)
+    {
+        int left = 0, bottom = 0;
+        HashSet<int> duplicates = null;
+        while ((uint)glyph < glyphCount)
+        {
+            int start = strike.U32(4 + 4 * glyph), end = strike.U32(8 + 4 * glyph);
+            if (start == end) return default;
+            var data = new FontTable(strike.Bytes.Slice(start, end - start));
+            if (duplicates == null) { left = data.I16(0); bottom = data.I16(2); }
+            uint type = data.Tag(4);
+            if (type == OpenTypeTables.Tag("dupe"))
+            {
+                duplicates ??= [];
+                if (!duplicates.Add(glyph)) return default;
+                glyph = data.U16(8);
+                continue;
+            }
+            if (type != OpenTypeTables.Tag("png ") && type != OpenTypeTables.Tag("jpg ")) return default;
+            var image = data.Bytes[8..];
+            using var stream = new ReadOnlyMemoryStream(image);
+            if (ImageInfo.FromStream(stream) is not { Width: > 0, Height: > 0 } info ||
+                (long)info.Width * info.Height > 16 * 1024 * 1024) return default;
+            return new(image, info.Width, info.Height, left, -bottom - info.Height, ppem, ppem, RelativeToOutline: true);
+        }
+        return default;
     }
 
     private FontBitmap Read(FontTable index, int glyph, int first, int x, int y)

@@ -23,6 +23,7 @@ try
     OpenTypeFixtureTests.HangulSyllables();
     OpenTypeFixtureTests.BitmapStrikes();
     OpenTypeFixtureTests.MixedPresentation();
+    OpenTypeFixtureTests.CollectionFaces();
     TextLayoutTests.BundledDictionaries();
     TextLayoutTests.RetainedDrawing();
     TextLayoutTests.BoundedEllipsis();

@@ -4,6 +4,8 @@
         { "id": "Roboto", "type": "wind.font", "group": "fonts", "source": "Roboto-Variable.ttf" },
         { "id": "PaintFixture", "type": "wind.font", "group": "paint", "source": "PaintFixture.otf" },
         { "id": "VariableLayout", "type": "wind.font", "group": "layout", "source": "VariationLayoutFixture.ttf" },
-        { "id": "Presentation", "type": "wind.font", "group": "presentation", "source": "PresentationFixture.ttf" }
+        { "id": "Presentation", "type": "wind.font", "group": "presentation", "source": "PresentationFixture.ttf" },
+        { "id": "CollectionPaint", "type": "wind.font", "group": "collection", "source": "MixedFaces.ttc", "properties": { "face_index": "1" } },
+        { "id": "CollectionLayout", "type": "wind.font", "group": "collection", "source": "MixedFaces.ttc", "properties": { "face_index": "2" } }
     ]
 }

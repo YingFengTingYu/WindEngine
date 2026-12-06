@@ -6,6 +6,44 @@ internal static class OpenTypeFixtureTests
 {
     private static readonly FontFeatureSettings Features = FontFeatureSettings.Create(null, new Dictionary<string, bool> { ["test"] = true });
 
+    public static void CollectionFaces()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        using var surface = (MemoryImage)driver.CreateImage(200, 100);
+        var canvas = surface.GetGraphics(app.Render);
+        canvas.SetColor(Color.White);
+        foreach (var (collection, standalone, index, text) in new[] {
+            ("CollectionPaint", "PaintFixture", 1, "AB"), ("CollectionLayout", "VariableLayout", 2, "AA") })
+        {
+            var packed = app.Resources.Get<FontAsset>(new ResourceId("variation", collection));
+            var single = app.Resources.Get<FontAsset>(new ResourceId("variation", standalone));
+            using var member = packed.Load();
+            using var original = single.Load();
+            if (member.Value.FaceIndex != index || !member.Value.GetVariationAxes().SequenceEqual(original.Value.GetVariationAxes()))
+                throw new Exception($"Selected the wrong axes for collection member {index}.");
+            int[] prior = null;
+            foreach (int weight in new[] { 400, 900 })
+            {
+                using var expected = app.Fonts.Create(single, new FontFaceRequest(weight), 64);
+                using var actual = app.Fonts.Create(packed, new FontFaceRequest(weight), 64);
+                int[] Render(TrueTypeFont font)
+                {
+                    var layout = font.LayoutText(text);
+                    canvas.Clear(Color.Transparent); canvas.SetFont(font); canvas.DrawText(layout, 2, 2);
+                    return surface.Bits.ToArray();
+                }
+                var pixels = Render(actual);
+                if (actual.MeasureTextWidth(text) != expected.MeasureTextWidth(text) || !pixels.SequenceEqual(Render(expected)) ||
+                    !pixels.Any(p => p != 0) || prior != null && pixels.SequenceEqual(prior))
+                    throw new Exception($"TTC member {index} at wght={weight} differs from the independently imported face or ignored its axis.");
+                prior = pixels;
+            }
+        }
+        canvas.PrepareForReuse();
+    }
+
     public static void MixedPresentation()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

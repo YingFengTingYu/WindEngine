@@ -533,7 +533,7 @@
                 "Mono.Cecil"
             ]
         },
-        "WindEngine.Mod.DotNet": {
+        "ManagedIL": {
             "components": [
                 "DotNetRuntime",
                 "Mono.Cecil",

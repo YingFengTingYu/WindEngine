@@ -19,7 +19,7 @@
 | WindEngine.CocosParticle.Build | Cocos plist 参数映射的 MIT 许可和原文件版权声明 |
 | WindEngine.Mo3 | OpenMPT、Opal、NLayer |
 | WindEngine.Mod.Build | Mono.Cecil |
-| WindEngine.Mod.DotNet | .NET Runtime 元数据、Mono.Cecil、System.Formats.Nrbf |
+| ManagedIL | .NET Runtime 元数据、Mono.Cecil、System.Formats.Nrbf |
 | WindEngine.Mod.Lua | 内嵌的 LuaCSharp 运行时，以及其中的 Cysharp 和 .NET Foundation 源码声明 |
 | WindEngine.Mod.JavaScript | Jint、Acornima |
 | WindEngine.Shaders.Build | DXC、Slang、glslang/SPIR-V 组件、HLSLcc、UAM、Vortice、SharpGen |

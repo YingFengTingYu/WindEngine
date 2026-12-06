@@ -44,6 +44,7 @@
     </Folder>
     <Folder Name="/Mod/">
         <Project Path="src/mod/WindEngine.Mod/WindEngine.Mod.csproj" />
+        <Project Path="src/managed/ManagedIL/ManagedIL.csproj" />
         <Project Path="src/mod/WindEngine.Mod.DotNet/WindEngine.Mod.DotNet.csproj" />
         <Project Path="src/mod/WindEngine.Mod.JavaScript/WindEngine.Mod.JavaScript.csproj" />
         <Project Path="src/mod/WindEngine.Mod.Lua/WindEngine.Mod.Lua.csproj" />
@@ -51,9 +52,9 @@
     <Folder Name="/Tools/">
         <Project Path="tools/WindEngine.Build/WindEngine.Build.csproj" />
         <Project Path="tools/WindEngine.CocosParticle.Build/WindEngine.CocosParticle.Build.csproj" />
-        <Project Path="tools/WindEngine.Mod.Bindings/WindEngine.Mod.Bindings.csproj" />
+        <Project Path="tools/ManagedIL.Bindings/ManagedIL.Bindings.csproj" />
         <Project Path="tools/WindEngine.Mod.Build/WindEngine.Mod.Build.csproj" />
-        <Project Path="tools/WindEngine.Mod.FrameworkCatalog/WindEngine.Mod.FrameworkCatalog.csproj" />
+        <Project Path="tools/ManagedIL.FrameworkCatalog/ManagedIL.FrameworkCatalog.csproj" />
         <Project Path="tools/WindEngine.Models.Build/WindEngine.Models.Build.csproj" />
         <Project Path="tools/WindEngine.Pack/WindEngine.Pack.csproj" />
         <Project Path="tools/WindEngine.Shaders.Build/WindEngine.Shaders.Build.csproj" />

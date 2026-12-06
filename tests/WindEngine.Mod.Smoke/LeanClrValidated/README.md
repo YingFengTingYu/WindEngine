@@ -15,7 +15,7 @@ LeanCLR `coreclr-minimal@9e925700c5c62ba029f28f4382b6c914ee2884d3` 的 schema 2 
 | `System.Char System.String::get_Chars(System.Int32)` | `StringCharacter` | UTF-16 代码单元及越界 |
 | `System.Type System.Type::GetTypeFromHandle(System.RuntimeTypeHandle)` | `TypeGetTypeFromHandle` | 包内和框架类型及默认句柄 |
 
-`GarbageCollect` 和 `GarbageWaitForPendingFinalizers` 需要游戏授予显式回收权限。`GarbageKeepAlive` 使用默认配置。[实现](../../../src/mod/WindEngine.Mod.DotNet/BclGarbageCollection.cs)
+`GarbageCollect` 和 `GarbageWaitForPendingFinalizers` 需要游戏授予显式回收权限。`GarbageKeepAlive` 使用默认配置。[实现](../../../src/managed/ManagedIL/BclGarbageCollection.cs)
 
 ## 上游运行时契约
 
@@ -43,17 +43,17 @@ LeanCLR `coreclr-minimal@9e925700c5c62ba029f28f4382b6c914ee2884d3` 的 schema 2 
 | `Join*` | 13 个 `string.Join` 重载。`char` 和 `string` 分隔符分别与 `string[]`、`object[]`、`ReadOnlySpan<string>`、`ReadOnlySpan<object>`、带起点和长度的 `string[]`、`IEnumerable<T>` 搭配，另有 `Join(string, IEnumerable<string>)` |
 | `Concat*` | 15 个 `string.Concat` 重载。固定参数形式有 2 至 4 个 `string`、1 至 3 个 `object`、2 至 4 个 `ReadOnlySpan<char>`。单输入形式有 `string[]`、`object[]`、`ReadOnlySpan<string>`、`ReadOnlySpan<object>`、`IEnumerable<string>` 和 `IEnumerable<T>` |
 
-旧解释器可以调用 13 个 `Join` 重载中的 4 个，其余 9 个在同一份 DLL 的回放中调用失败。扩展用例同时观察空输入、空项、空分隔符、单个有效字符串的引用身份、参数越界和枚举器释放。对象输入调用模组的 `ToString()`。泛型序列中的 `ISpanFormattable` 值类型在单项时调用 `ToString()`，有多项时测试 `TryFormat()` 和结果缓冲区增长。[字符串用例](StringJoinCases.cs) · [解释器实现](../../../src/mod/WindEngine.Mod.DotNet/BclStringJoin.cs)
+旧解释器可以调用 13 个 `Join` 重载中的 4 个，其余 9 个在同一份 DLL 的回放中调用失败。扩展用例同时观察空输入、空项、空分隔符、单个有效字符串的引用身份、参数越界和枚举器释放。对象输入调用模组的 `ToString()`。泛型序列中的 `ISpanFormattable` 值类型在单项时调用 `ToString()`，有多项时测试 `TryFormat()` 和结果缓冲区增长。[字符串用例](StringJoinCases.cs) · [解释器实现](../../../src/managed/ManagedIL/BclStringJoin.cs)
 
-空 `Span<T>` 和 `ReadOnlySpan<T>` 的 `ToArray()` 使用会话内同一份 `Array.Empty<T>()`。非空转换分配独立数组，并按 `T` 的拷贝规则保留值和引用。[跨度与集合用例](SpanCollectionCases.cs) · [解释器实现](../../../src/mod/WindEngine.Mod.DotNet/BclSpans.cs)
+空 `Span<T>` 和 `ReadOnlySpan<T>` 的 `ToArray()` 使用会话内同一份 `Array.Empty<T>()`。非空转换分配独立数组，并按 `T` 的拷贝规则保留值和引用。[跨度与集合用例](SpanCollectionCases.cs) · [解释器实现](../../../src/managed/ManagedIL/BclSpans.cs)
 
 ## 语言运行时依赖
 
-`LanguageReadOnlyDictionary` 验证 IronPython 使用的 DLR 选项包装，包括 `ReadOnlyDictionary<TKey,TValue>(IDictionary<TKey,TValue>)`、泛型索引器、`Count`、`ContainsKey(TKey)`、`TryGetValue(TKey, out TValue)`、泛型枚举、空或缺失键，以及通过字典接口写入时的 `NotSupportedException`。包装对象跟随底层字典更新，也可枚举构建一份独立的 `Dictionary<TKey,TValue>`。该项的结果与上游精确成员清单分开统计。[语言依赖用例](LanguageDependencyCases.cs) · [解释器实现](../../../src/mod/WindEngine.Mod.DotNet/BclReadOnlyDictionaries.cs)
+`LanguageReadOnlyDictionary` 验证 IronPython 使用的 DLR 选项包装，包括 `ReadOnlyDictionary<TKey,TValue>(IDictionary<TKey,TValue>)`、泛型索引器、`Count`、`ContainsKey(TKey)`、`TryGetValue(TKey, out TValue)`、泛型枚举、空或缺失键，以及通过字典接口写入时的 `NotSupportedException`。包装对象跟随底层字典更新，也可枚举构建一份独立的 `Dictionary<TKey,TValue>`。该项的结果与上游精确成员清单分开统计。[语言依赖用例](LanguageDependencyCases.cs) · [解释器实现](../../../src/managed/ManagedIL/BclReadOnlyDictionaries.cs)
 
 `TypeGuid*` 验证 DLR 扫描 COM 接口时使用的 `Type.GUID`。用例涵盖包内及框架的显式 `GuidAttribute`、类和接口的合成 GUID、嵌套和泛型类型，以及数组、指针、按引用类型和泛型参数的空 GUID。对于 `System.Int32` 和 `List<int>`，合成结果受定义程序集的版本影响。WindEngine 使用 SDK 固定的 .NET 10 框架元数据。针对 .NET 11 的回放分别按两端反射到的 CoreLib 主版本核对这两个值。[GUID 用例](TypeGuidCases.cs) · [CoreCLR 生成规则](https://github.com/dotnet/runtime/blob/v10.0.15/src/coreclr/vm/methodtable.cpp#L5723) · [CoreCLR 使用的元数据](https://github.com/dotnet/runtime/blob/v10.0.15/src/coreclr/vm/interoputil.cpp#L513)
 
-`LanguageEnumerableConcat` 覆盖 `Enumerable.Concat<Type>` 的两段与链式枚举、迭代器类型、惰性执行、提前释放和空数组优化。用例验证空参数异常的参数名，以及空数组所在一侧不改变另一侧序列的引用身份。[语言依赖用例](LanguageDependencyCases.cs) · [解释器实现](../../../src/mod/WindEngine.Mod.DotNet/BclLinq.cs)
+`LanguageEnumerableConcat` 覆盖 `Enumerable.Concat<Type>` 的两段与链式枚举、迭代器类型、惰性执行、提前释放和空数组优化。用例验证空参数异常的参数名，以及空数组所在一侧不改变另一侧序列的引用身份。[语言依赖用例](LanguageDependencyCases.cs) · [解释器实现](../../../src/managed/ManagedIL/BclLinq.cs)
 
 ## 复现
 

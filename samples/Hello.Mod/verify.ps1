@@ -31,7 +31,7 @@ if ($FreshPackages) {
 }
 Write-Output "Verifying NuGet $Version for $RuntimeIdentifier"
 foreach ($project in 'src/mod/WindEngine.Mod', 'tools/WindEngine.Mod.Build',
-                     'src/mod/WindEngine.Mod.Lua', 'src/mod/WindEngine.Mod.JavaScript', 'src/mod/WindEngine.Mod.DotNet') {
+                     'src/managed/ManagedIL', 'src/mod/WindEngine.Mod.Lua', 'src/mod/WindEngine.Mod.JavaScript', 'src/mod/WindEngine.Mod.DotNet') {
     $id = Split-Path $project -Leaf
     if (!(Test-Path -LiteralPath (Join-Path $feed "$id.$Version.nupkg"))) {
         Invoke-Dotnet @('pack', (Join-Path $repo $project), '-c', 'Release', "-p:Version=$Version", '-o', $feed.FullName)

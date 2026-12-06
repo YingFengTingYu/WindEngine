@@ -94,6 +94,9 @@ $summary = [ordered]@{
     guestSha256 = (Get-FileHash $guestPath).Hash
     dependencies = @($dependencyPaths | ForEach-Object { [ordered]@{ name = [IO.Path]::GetFileName($_); sha256 = (Get-FileHash $_).Hash } })
     libraries = @($libraryPaths | ForEach-Object { [ordered]@{ name = [IO.Path]::GetFileName($_); sha256 = (Get-FileHash $_).Hash } })
+    coreSha256 = if (Test-Path -LiteralPath (Join-Path (Split-Path $runnerPath) 'ManagedIL.dll')) {
+        (Get-FileHash -LiteralPath (Join-Path (Split-Path $runnerPath) 'ManagedIL.dll')).Hash
+    }
     backendSha256 = (Get-FileHash (Join-Path (Split-Path $runnerPath) 'WindEngine.Mod.DotNet.dll')).Hash
     clrHost = (Get-Command $ClrHost).Source
     windHost = (Get-Command $WindHost).Source

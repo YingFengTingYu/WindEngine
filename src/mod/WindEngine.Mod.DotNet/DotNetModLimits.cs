@@ -4,7 +4,7 @@ namespace WindEngine.Mod.DotNet
     public sealed class DotNetModLimits
     {
         private const int DefaultCallDepth = 256;
-        private const int HighestCallDepth = 512;
+        internal IlLimits Core { get; }
 
         public static DotNetModLimits Default { get; } = new(1_000_000, ModContext.ExecutionTimeout);
 
@@ -15,23 +15,13 @@ namespace WindEngine.Mod.DotNet
 
         public DotNetModLimits(long maximumInstructions, TimeSpan maximumDuration, int maximumCallDepth)
         {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumInstructions);
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCallDepth);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumCallDepth, HighestCallDepth);
-            if (maximumDuration <= TimeSpan.Zero)
-            {
-                throw new ArgumentOutOfRangeException(nameof(maximumDuration));
-            }
-
-            MaximumInstructions = maximumInstructions;
-            MaximumDuration = maximumDuration;
-            MaximumCallDepth = maximumCallDepth;
+            Core = new IlLimits(maximumInstructions, maximumDuration, maximumCallDepth);
         }
 
-        public long MaximumInstructions { get; }
-        public TimeSpan MaximumDuration { get; }
+        public long MaximumInstructions => Core.MaximumInstructions;
+        public TimeSpan MaximumDuration => Core.MaximumDuration;
 
         /// <summary>Maximum nested guest calls. A host with insufficient execution stack may stop a call earlier.</summary>
-        public int MaximumCallDepth { get; }
+        public int MaximumCallDepth => Core.MaximumCallDepth;
     }
 }

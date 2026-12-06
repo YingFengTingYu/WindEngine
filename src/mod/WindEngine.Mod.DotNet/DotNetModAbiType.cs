@@ -6,7 +6,7 @@ namespace WindEngine.Mod.DotNet
     /// <summary>A scalar or a game-declared, fixed-layout structure in a registered import signature.</summary>
     public sealed class DotNetModAbiType
     {
-        internal IReadOnlyDictionary<string, DotNetModAbiField>? Fields { get; }
+        internal IReadOnlyDictionary<string, ImportField>? Fields { get; }
         internal bool IsStruct => Fields != null;
         internal Type? ScalarType { get; }
         internal DotNetModAbiType? Element { get; }
@@ -41,7 +41,7 @@ namespace WindEngine.Mod.DotNet
             Kind = kind;
             TypeName = element.TypeName + "&";
             AssemblyFullName = element.AssemblyFullName;
-            Key = ReferenceKey(kind, element.Key);
+            Key = ImportSymbol.ReferenceKey(kind.ToString(), element.Key);
         }
 
         private DotNetModAbiType(string assemblyFullName, string typeName, int size, DotNetModAbiField[] fields)
@@ -59,7 +59,7 @@ namespace WindEngine.Mod.DotNet
                 throw new ArgumentException("An import structure requires at least one field.", nameof(fields));
             }
 
-            var members = new Dictionary<string, DotNetModAbiField>(StringComparer.Ordinal);
+            var members = new Dictionary<string, ImportField>(StringComparer.Ordinal);
             foreach (var field in fields)
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(field.Name);
@@ -69,7 +69,7 @@ namespace WindEngine.Mod.DotNet
                     throw new ArgumentException($"Invalid ABI type or offset for '{field.Name}'.", nameof(fields));
                 }
 
-                members.Add(field.Name, field);
+                members.Add(field.Name, new ImportField(field.Type, field.Offset));
             }
             int end = 0;
             foreach (var field in members.Values.OrderBy(f => f.Offset))
@@ -85,7 +85,7 @@ namespace WindEngine.Mod.DotNet
             Size = size;
             TypeName = typeName;
             AssemblyFullName = assemblyFullName;
-            Key = StructKey(assemblyFullName, typeName);
+            Key = ImportSymbol.StructKey(assemblyFullName, typeName);
         }
 
         public static implicit operator DotNetModAbiType(Type scalar) => new(scalar);
@@ -97,13 +97,11 @@ namespace WindEngine.Mod.DotNet
         /// <summary>Registers a write-only managed reference parameter.</summary>
         public static DotNetModAbiType Out(DotNetModAbiType element) => new(element, DotNetModReferenceKind.Out);
 
-        internal static string ReferenceKey(DotNetModReferenceKind kind, string element) => $"&{kind}:{element}";
 
         /// <summary>Describes every instance field by its metadata name, scalar type and byte offset.</summary>
         public static DotNetModAbiType Struct(string assemblyFullName, string typeName, int size, params DotNetModAbiField[] fields) =>
             new(assemblyFullName, typeName, size, fields);
 
-        internal static string StructKey(string assembly, string name) => $"[{assembly.Length}]{assembly}{name}";
         internal static int Width(Type type) => type == typeof(byte) || type == typeof(sbyte) ? 1 :
             type == typeof(short) || type == typeof(ushort) ? 2 :
             type == typeof(int) || type == typeof(uint) || type == typeof(float) ? 4 :

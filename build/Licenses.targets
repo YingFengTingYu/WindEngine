@@ -6,7 +6,7 @@
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Mod.Build'">
         <None Include="$(WindEngineRoot)licenses/components/Mono.Cecil/LICENSE.txt" Pack="true" PackagePath="licenses/Mono.Cecil/" Link="licenses/Mono.Cecil/LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
-    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Mod.DotNet'">
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'ManagedIL'">
         <None Include="$(WindEngineRoot)licenses/components/DotNetRuntime/LICENSE.TXT" Pack="true" PackagePath="licenses/DotNetRuntime/" Link="licenses/DotNetRuntime/LICENSE.TXT" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/DotNetRuntime/THIRD-PARTY-NOTICES.TXT" Pack="true" PackagePath="licenses/DotNetRuntime/" Link="licenses/DotNetRuntime/THIRD-PARTY-NOTICES.TXT" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Mono.Cecil/LICENSE.txt" Pack="true" PackagePath="licenses/Mono.Cecil/" Link="licenses/Mono.Cecil/LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />

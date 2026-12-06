@@ -12,6 +12,15 @@ internal static class CoreClrReport
     };
     private sealed record Observation(string Id, string Outcome, string? Vm, string? DefaultVm);
 
+    // Frozen receipts use the original namespace for the same two interpreter diagnostics.
+    private static Observation NormalizeVmNames(Observation row)
+    {
+        static string? Normalize(string? text) => text?
+            .Replace("WindEngine.Mod.DotNet.VmLimitException:", "ManagedIL.VmLimitException:", StringComparison.Ordinal)
+            .Replace("WindEngine.Mod.DotNet.VmFaultException:", "ManagedIL.VmFaultException:", StringComparison.Ordinal);
+        return row with { Vm = Normalize(row.Vm), DefaultVm = Normalize(row.DefaultVm) };
+    }
+
     internal static void Finish(string directory, string filter, string[] args, Dictionary<string, byte[]> inputs, WindEngine.Mod.DotNet.DotNetModLimits limits)
     {
         List<Observation> actual = [];
@@ -86,15 +95,15 @@ internal static class CoreClrReport
                 }
             }
         }
-        const string budgetError = "WindEngine.Mod.DotNet.VmLimitException: Managed mod 'Adapter.dll' exceeded its execution budget of ";
+        const string budgetError = "ManagedIL.VmLimitException: Managed mod 'Adapter.dll' exceeded its execution budget of ";
         string instructionLimit = $"{budgetError}{limits.MaximumInstructions} instructions.";
         string deadlinePrefix = $"{budgetError}{limits.MaximumDuration} at ";
         var differences = new List<string>();
         foreach (var row in actual)
         {
-            var checkedRow = row;
+            var checkedRow = NormalizeVmNames(row);
             const string instructionSuffix = " instructions.";
-            if (budgetLimitedWorkloads.Contains(row.Id, StringComparer.Ordinal) && row.Vm is { } diagnostic &&
+            if (budgetLimitedWorkloads.Contains(row.Id, StringComparer.Ordinal) && checkedRow.Vm is { } diagnostic &&
                 diagnostic.Length > deadlinePrefix.Length + instructionSuffix.Length &&
                 diagnostic.StartsWith(deadlinePrefix, StringComparison.Ordinal) && diagnostic.EndsWith(instructionSuffix, StringComparison.Ordinal) &&
                 long.TryParse(diagnostic.AsSpan(deadlinePrefix.Length, diagnostic.Length - deadlinePrefix.Length - instructionSuffix.Length),
@@ -102,9 +111,9 @@ internal static class CoreClrReport
                 instructions > 0 && instructions <= limits.MaximumInstructions)
             {
                 // Machine speed determines which budget stops these workloads first. Keep the original receipt.
-                checkedRow = row with { Vm = instructionLimit };
+                checkedRow = checkedRow with { Vm = instructionLimit };
             }
-            if (!expected.Remove(row.Id, out var previous) || checkedRow != previous)
+            if (!expected.Remove(row.Id, out var previous) || checkedRow != NormalizeVmNames(previous))
             {
                 differences.Add($"{row.Id}\n  expected {previous}\n  actual   {row}");
             }

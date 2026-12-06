@@ -15,6 +15,7 @@ dotnet run --project samples/Hello.Mod.Game/Hello.Mod.Game.csproj -c Release
 ```powershell
 $modVersion = '0.0.0-local.game.1'
 $projects = @(
+    'src/managed/ManagedIL/ManagedIL.csproj'
     'src/mod/WindEngine.Mod/WindEngine.Mod.csproj'
     'src/mod/WindEngine.Mod.Lua/WindEngine.Mod.Lua.csproj'
     'src/mod/WindEngine.Mod.JavaScript/WindEngine.Mod.JavaScript.csproj'

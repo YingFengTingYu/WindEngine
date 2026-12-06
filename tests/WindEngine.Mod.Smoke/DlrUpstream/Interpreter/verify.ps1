@@ -109,6 +109,9 @@ $report = [ordered]@{
     guestSha256 = (Get-FileHash $guest).Hash
     dependencies = @($dependencies | ForEach-Object { [ordered]@{ name = [IO.Path]::GetFileName($_); sha256 = (Get-FileHash $_).Hash } })
     expressionLibrarySha256 = (Get-FileHash $expressionPath).Hash
+    coreSha256 = if (Test-Path -LiteralPath (Join-Path (Split-Path $runnerPath) 'ManagedIL.dll')) {
+        (Get-FileHash -LiteralPath (Join-Path (Split-Path $runnerPath) 'ManagedIL.dll')).Hash
+    }
     backendSha256 = (Get-FileHash (Join-Path (Split-Path $runnerPath) 'WindEngine.Mod.DotNet.dll')).Hash
     player = $player
     totals = [ordered]@{

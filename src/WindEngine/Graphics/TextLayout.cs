@@ -196,7 +196,9 @@ internal static class TextLineBreaker
     private static int FitPrefix(string text, int start, int end, Func<int, bool> fits, bool findBest,
         Func<int, int, int> pendingContextStart)
     {
-        if (!fits(start)) return -1;
+        bool emptyFits = fits(start);
+        // The ellipsis can become narrower when the font shapes it with a prefix.
+        if (!emptyFits && pendingContextStart == null) return -1;
         var boundaries = new List<int> { start };
         int Boundary(int index)
         {
@@ -209,7 +211,7 @@ internal static class TextLineBreaker
         }
 
         int best = FitBoundaries(text, 0, end - start, Boundary, i => fits(Boundary(i)), findBest, end, pendingContextStart);
-        return Boundary(best);
+        return best == 0 && !emptyFits ? -1 : Boundary(best);
     }
 
     // An isolated prefix can be wider than the same text with its full shaping context.

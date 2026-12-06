@@ -648,6 +648,59 @@ internal static class TextLayoutTests
             throw new Exception($"Contextual fitting with scoped features: enabled '{enabled.Text}', disabled '{disabled.Text}'.");
     }
 
+    public static void ContextualEllipsis()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var source = FontFixture.Open("ContextualFitFixture.ttf");
+        using var bytes = new MemoryStream();
+        source.CopyTo(bytes);
+        var face = data.LoadFace(bytes.ToArray());
+        using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "Contextual Fit" }, data, _ => face);
+        using var surface = (MemoryImage)driver.CreateImage(48, 96);
+        var graphics = surface.GetGraphics(app.Render);
+        try
+        {
+            int[] Draw(TextLayout layout)
+            {
+                graphics.Clear(Color.Transparent);
+                graphics.SetColor(Color.White);
+                graphics.DrawText(layout, 3, 0);
+                return surface.Bits.ToArray();
+            }
+
+            const float limit = 6;
+            if (font.MeasureTextWidth("…") <= limit) throw new Exception("The standalone ellipsis fixture must exceed the line width.");
+            foreach (var (prefix, advance) in new[] { ("J", 5f), ("KVW", 4f) })
+            {
+                string display = prefix + "…";
+                var reference = font.LayoutText(display);
+                var trimmed = font.LayoutText(prefix + "Z", limit, wrap: false, trimming: TextTrimming.Ellipsis);
+                var line = trimmed.Lines.Single();
+                if (font.MeasureTextWidth(display) != advance || line.Text != display || line.Length != prefix.Length || trimmed.Width != advance)
+                    throw new Exception($"Expected {display} at width {advance}, got '{line.Text}' at width {trimmed.Width}.");
+                int[] expectedPixels = Draw(reference);
+                if (!expectedPixels.Any(static pixel => pixel != 0) || !Draw(trimmed).SequenceEqual(expectedPixels))
+                    throw new Exception($"The truncated layout must draw the same ligature as '{display}'.");
+                for (int offset = 0; offset <= prefix.Length; offset++)
+                {
+                    var caret = reference.GetCaretPosition(new(offset));
+                    if (trimmed.GetCaretPosition(new(offset)) != caret || trimmed.HitTestCaret(caret.X, 0).Offset != offset)
+                        throw new Exception($"Unexpected caret at source offset {offset} for '{display}'.");
+                }
+                if (!trimmed.Selection(0, prefix.Length).SequenceEqual(reference.Selection(0, prefix.Length)) ||
+                    trimmed.HitTestCaret(limit, 0).Offset != prefix.Length)
+                    throw new Exception($"Selection and hit testing must map only the visible source text in '{display}'.");
+            }
+
+            var empty = font.LayoutText("LZ", limit, wrap: false, trimming: TextTrimming.Ellipsis);
+            if (empty.Width != 0 || empty.Lines.Single().Length != 0 || Draw(empty).Any(static pixel => pixel != 0))
+                throw new Exception("The line must stay empty if no contextual ellipsis fits.");
+        }
+        finally { graphics.PrepareForReuse(); }
+    }
+
     public static void BoundedEllipsis()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

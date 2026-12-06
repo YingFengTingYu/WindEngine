@@ -17,6 +17,7 @@ def make_font(path):
     advances.update({
         ".notdef": 600, "space": 100, "ellipsis": 100, "Z": 700,
         "a.narrow": 50, "f.narrow": 50, "i.narrow": 50, "y.narrow": 50, "r": 0, "s": 200,
+        "J.ellipsis": 50, "KVW.ellipsis": 40,
     })
     glyphs = [".notdef", *[glyph for glyph in advances if glyph != ".notdef"]]
     cmap = {ord(glyph): glyph for glyph in glyphs if len(glyph) == 1}
@@ -58,6 +59,11 @@ def make_font(path):
             lookup SpaceSub;
         } calt;
 
+        feature liga {
+            sub J ellipsis by J.ellipsis;
+            sub K V W ellipsis by KVW.ellipsis;
+        } liga;
+
         lookup NarrowU { pos u -550; } NarrowU;
         lookup ContextPos { pos u' lookup NarrowU v' w' x'; } ContextPos;
         lookup ChainPos useExtension { pos m' -550 n o p; } ChainPos;
@@ -95,4 +101,12 @@ for word, widths in {
             buffer.guess_segment_properties()
             hb.shape(font, buffer)
             assert sum(pos.x_advance for pos in buffer.glyph_positions) == expected + extra, text
+
+for text, expected, glyph in (("…", 100, "ellipsis"), ("J…", 50, "J.ellipsis"), ("KVW…", 40, "KVW.ellipsis")):
+    buffer = hb.Buffer()
+    buffer.add_str(text)
+    buffer.guess_segment_properties()
+    hb.shape(font, buffer)
+    assert [font.glyph_to_string(info.codepoint) for info in buffer.glyph_infos] == [glyph], text
+    assert sum(pos.x_advance for pos in buffer.glyph_positions) == expected, text
 print(f"{path.name}: verified with HarfBuzz {hb.version_string()}")

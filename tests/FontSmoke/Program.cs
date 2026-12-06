@@ -92,6 +92,7 @@ try
     TextLayoutTests.BundledDictionaries();
     TextLayoutTests.RetainedDrawing();
     TextLayoutTests.ContextualFitting();
+    TextLayoutTests.ContextualEllipsis();
     TextLayoutTests.LigatureFitting();
     TextLayoutTests.BoundedEllipsis();
     TextLayoutTests.NaturalDrawing();

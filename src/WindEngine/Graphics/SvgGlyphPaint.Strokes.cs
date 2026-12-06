@@ -5,20 +5,21 @@ namespace WindEngine;
 
 internal sealed partial class SvgGlyphPaint
 {
-    private readonly record struct StrokeStyle(string Paint, string Width, string Opacity, string Cap, string Join, string MiterLimit, string Dashes)
+    private readonly record struct StrokeStyle(string Paint, string Width, string Opacity, string Cap, string Join, string MiterLimit,
+        string Dashes, string DashOffset)
     {
         internal static StrokeStyle Read(XElement element, StrokeStyle parent) => new(
             Property(element, "stroke") ?? parent.Paint, Property(element, "stroke-width") ?? parent.Width,
             Property(element, "stroke-opacity") ?? parent.Opacity, Property(element, "stroke-linecap") ?? parent.Cap,
             Property(element, "stroke-linejoin") ?? parent.Join, Property(element, "stroke-miterlimit") ?? parent.MiterLimit,
-            Property(element, "stroke-dasharray") ?? parent.Dashes);
+            Property(element, "stroke-dasharray") ?? parent.Dashes, Property(element, "stroke-dashoffset") ?? parent.DashOffset);
     }
 
-    private Node WithStroke(Node fill, PathOutline outline, float width, Style style, Bounds geometry, Dictionary<string, XElement> ids)
+    private Node WithStroke(Node fill, PathOutline outline, float width, Style style, Bounds geometry, Dictionary<string, XElement> ids,
+        V2 viewportSize, string pathLength)
     {
         var pen = style.Stroke;
-        if (pen.Dashes is not (null or "none")) throw new Unsupported();
-        var stroke = outline.Stroke(width / 2, pen.Cap ?? "butt", pen.Join ?? "miter", Length(pen.MiterLimit ?? "4"));
+        var stroke = outline.Stroke(width / 2, pen, viewportSize, pathLength);
         if (!stroke.Box.HasArea) return fill;
         var brush = Brush(style with { Fill = pen.Paint }, geometry, ids);
         float opacity = Opacity(pen.Opacity ?? "1");
@@ -66,17 +67,22 @@ internal sealed partial class SvgGlyphPaint
             Close(true);
         }
 
-        internal PathOutline Stroke(float radius, string cap, string join, float miterLimit)
+        internal PathOutline Stroke(float radius, StrokeStyle pen, V2 viewportSize, string pathLength)
         {
+            string cap = pen.Cap ?? "butt", join = pen.Join ?? "miter";
+            float miterLimit = Length(pen.MiterLimit ?? "4");
             if (cap is not ("butt" or "round" or "square") || join is not ("miter" or "round" or "bevel")) throw new Unsupported();
+            var pattern = DashPattern(pen, viewportSize, pathLength);
             var result = new PathOutline(tolerance);
+            int dashBudget = 65536;
             foreach (var (vertices, closed) in subpaths)
             {
                 var path = new List<V2>(vertices.Length);
                 foreach (var vertex in vertices)
                     if (path.Count == 0 || vertex != path[^1]) path.Add(vertex);
                 if (closed && path.Count > 1 && path[0] == path[^1]) path.RemoveAt(path.Count - 1);
-                result.StrokeContour(path, closed, radius, cap, join, miterLimit);
+                if (pattern.Lengths == null) result.StrokeContour(path, closed, radius, cap, join, miterLimit);
+                else result.StrokeDashes(path, closed, radius, cap, join, miterLimit, pattern, ref dashBudget);
             }
             result.IndexEdges();
             return result;
@@ -85,13 +91,18 @@ internal sealed partial class SvgGlyphPaint
         private static V2 Normal(V2 direction) => new(-direction.Y, direction.X);
         private static float Cross(V2 a, V2 b) => a.X * b.Y - a.Y * b.X;
 
-        private void StrokeContour(List<V2> path, bool closed, float radius, string cap, string join, float miterLimit)
+        private void StrokeContour(List<V2> path, bool closed, float radius, string cap, string join, float miterLimit, V2 tangent = default)
         {
             if (path.Count == 1)
             {
                 var center = path[0];
                 if (cap == "round") Ellipse(center, new(radius));
-                if (cap == "square") Rectangle(new(center - new V2(radius), center + new V2(radius)), V2.Zero);
+                if (cap == "square")
+                {
+                    var along = (tangent == default ? V2.UnitX : tangent) * radius;
+                    var across = Normal(along);
+                    AddConvex([center - along - across, center + along - across, center + along + across, center - along + across]);
+                }
                 return;
             }
 

@@ -203,7 +203,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
                     node = new(bounds, (p, foreground) => inside(p) ? fill(p, foreground) * style.FillOpacity : default);
                 }
                 if (widthOfStroke > 0 && style.Visibility is not ("hidden" or "collapse"))
-                    node = WithStroke(node, outline, widthOfStroke, style, bounds, ids);
+                    node = WithStroke(node, outline, widthOfStroke, style, bounds, ids, space.Viewport, (string)element.Attribute("pathLength"));
             }
             if (node == null) return null;
             node = Clipped(node, element, ids, ancestors, ref work, space);

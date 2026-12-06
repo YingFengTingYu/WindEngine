@@ -37,6 +37,7 @@ try
     OpenTypeFixtureTests.SvgGradients();
     OpenTypeFixtureTests.SvgClips();
     OpenTypeFixtureTests.SvgStrokes();
+    OpenTypeFixtureTests.SvgDashes();
     OpenTypeFixtureTests.SvgImages();
     OpenTypeFixtureTests.NotoHandwriting();
     OpenTypeFixtureTests.MixedPresentation();

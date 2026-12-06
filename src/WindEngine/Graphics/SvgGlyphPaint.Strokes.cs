@@ -29,7 +29,7 @@ internal sealed partial class SvgGlyphPaint
             if (!stroke.Contains(point, false)) return under;
             var over = brush(point, foreground) * opacity;
             return over + under * (1 - over.W);
-        }, geometry);
+        }, geometry, geometry.Union(stroke.Box));
     }
 
     private sealed partial class PathOutline

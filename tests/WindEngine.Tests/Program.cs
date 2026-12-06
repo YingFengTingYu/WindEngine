@@ -66,6 +66,7 @@ Run("SVG paths reproduce the independent COLR version of fifteen emoji glyphs", 
 Run("Nine SVG gradients match independent browser raster references", OpenTypeFixtureTests.SvgGradients);
 Run("SVG clipping geometry, references and bounding boxes match browser pixels", OpenTypeFixtureTests.SvgClips);
 Run("SVG alpha, luminance and CSS mask layers match browser pixels", OpenTypeFixtureTests.SvgMasks);
+Run("SVG embedded CSS mask images and their placement match browser pixels", OpenTypeFixtureTests.SvgImageMasks);
 Run("SVG stroked glyphs match browser pixels for caps, joins, gradients and transformed shapes", OpenTypeFixtureTests.SvgStrokes);
 Run("SVG dashed glyphs match browser pixels across curved paths and closed seams", OpenTypeFixtureTests.SvgDashes);
 Run("Numerical SVG colors and inherited currentColor match browser pixels", OpenTypeFixtureTests.SvgRgb);

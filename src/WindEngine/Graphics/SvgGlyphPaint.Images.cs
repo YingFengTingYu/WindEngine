@@ -33,24 +33,7 @@ internal sealed partial class SvgGlyphPaint
     {
         string href = (string)element.Attribute("href") ?? (string)element.Attribute(XName.Get("href", "http://www.w3.org/1999/xlink"));
         if (string.IsNullOrWhiteSpace(href)) return null;
-        href = href.Trim();
-        images ??= new(StringComparer.Ordinal);
-        if (!images.TryGetValue(href, out var raster))
-        {
-            int comma = href.IndexOf(',');
-            if (comma < 0) throw new Unsupported();
-            var header = href.AsSpan(0, comma);
-            bool png = header.Equals("data:image/png;base64", StringComparison.OrdinalIgnoreCase);
-            if (!png && !header.Equals("data:image/jpeg;base64", StringComparison.OrdinalIgnoreCase)) throw new Unsupported();
-            byte[] encoded;
-            try { encoded = Convert.FromBase64String(href[(comma + 1)..]); }
-            catch (FormatException) { throw new Unsupported(); }
-            if (png ? encoded.Length < 8 || !encoded.AsSpan(0, 8).SequenceEqual((ReadOnlySpan<byte>)[137, 80, 78, 71, 13, 10, 26, 10]) :
-                encoded.Length < 3 || encoded[0] != 255 || encoded[1] != 216 || encoded[2] != 255) throw new Unsupported();
-            var bitmap = FontBitmap.FromImage(encoded);
-            if (!bitmap.Exists) throw new Unsupported();
-            images.Add(href, raster = new(bitmap, new Lazy<byte[]>(bitmap.Decode)));
-        }
+        var raster = EmbeddedRaster(href.Trim());
         var natural = new V2(raster.Bitmap.Width, raster.Bitmap.Height);
         var origin = new V2(Length((string)element.Attribute("x"), viewportSize.X), Length((string)element.Attribute("y"), viewportSize.Y));
         float? Dimension(string name, float total) => (string)element.Attribute(name) is { } value && value != "auto" ? Length(value, total) : null;
@@ -64,5 +47,25 @@ internal sealed partial class SvgGlyphPaint
         var ink = box.Intersect(new Bounds(V2.Zero, natural).Transform(transform));
         bool nearest = style.ImageRendering is "pixelated" or "crisp-edges" or "optimizeSpeed";
         return new(ink, (p, _) => ink.Contains(p) ? raster.Sample(V2.Transform(p, inverse), nearest) : default, box);
+    }
+
+    private Raster EmbeddedRaster(string href)
+    {
+        images ??= new(StringComparer.Ordinal);
+        if (images.TryGetValue(href, out var raster)) return raster;
+        int comma = href.IndexOf(',');
+        if (comma < 0) throw new Unsupported();
+        var header = href.AsSpan(0, comma);
+        bool png = header.Equals("data:image/png;base64", StringComparison.OrdinalIgnoreCase);
+        if (!png && !header.Equals("data:image/jpeg;base64", StringComparison.OrdinalIgnoreCase)) throw new Unsupported();
+        byte[] encoded;
+        try { encoded = Convert.FromBase64String(href[(comma + 1)..]); }
+        catch (FormatException) { throw new Unsupported(); }
+        if (png ? encoded.Length < 8 || !encoded.AsSpan(0, 8).SequenceEqual((ReadOnlySpan<byte>)[137, 80, 78, 71, 13, 10, 26, 10]) :
+            encoded.Length < 3 || encoded[0] != 255 || encoded[1] != 216 || encoded[2] != 255) throw new Unsupported();
+        var bitmap = FontBitmap.FromImage(encoded);
+        if (!bitmap.Exists) throw new Unsupported();
+        images.Add(href, raster = new(bitmap, new Lazy<byte[]>(bitmap.Decode)));
+        return raster;
     }
 }

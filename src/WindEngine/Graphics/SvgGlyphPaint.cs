@@ -33,9 +33,10 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             return new(V2.Min(V2.Min(a, b), V2.Min(c, d)), V2.Max(V2.Max(a, b), V2.Max(c, d)));
         }
     }
-    private sealed record Node(Bounds Box, Func<V2, V4, V4> Sample, Bounds? Unclipped = null)
+    private sealed record Node(Bounds Box, Func<V2, V4, V4> Sample, Bounds? Unclipped = null, Bounds? Stroke = null)
     {
         internal Bounds Geometry => Unclipped ?? Box;
+        internal Bounds StrokeGeometry => Stroke ?? Geometry;
     }
     private readonly record struct Space(Matrix ToFont, V2 Viewport, bool Clip = false);
     private sealed class Unsupported : Exception;
@@ -79,12 +80,36 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
     {
         string value = (string)element.Attribute(name);
         if ((string)element.Attribute("style") is { } style)
-            foreach (var declaration in style.Split(';'))
+            foreach (var declaration in StyleDeclarations(style))
             {
                 int split = declaration.IndexOf(':');
                 if (split > 0 && declaration[..split].Trim() == name) value = declaration[(split + 1)..].Trim();
             }
         return value;
+    }
+
+    private static IEnumerable<string> StyleDeclarations(string style)
+    {
+        int start = 0, depth = 0;
+        char quote = '\0';
+        for (int i = 0; i < style.Length; i++)
+        {
+            char c = style[i];
+            if (c == '\\') { i++; continue; }
+            if (quote != '\0')
+            {
+                if (c == quote) quote = '\0';
+            }
+            else if (c is '\'' or '"') quote = c;
+            else if (c == '(') depth++;
+            else if (c == ')' && depth > 0) depth--;
+            else if (c == ';' && depth == 0)
+            {
+                yield return style[start..i];
+                start = i + 1;
+            }
+        }
+        if (start < style.Length) yield return style[start..];
     }
     private Style ReadStyle(XElement element, Style inherited, bool clip = false) => new(PaintProperty(element, "fill", inherited.Fill),
         PaintProperty(element, "color", inherited.Color), Property(element, "fill-opacity") is { } a ? Opacity(a) : inherited.FillOpacity,
@@ -161,7 +186,8 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
                             color = over + color * (1 - over.W);
                         }
                     return color;
-                }, children.Select(c => c.Geometry).Aggregate((a, b) => a.Union(b)));
+                }, children.Select(c => c.Geometry).Aggregate((a, b) => a.Union(b)),
+                    children.Select(c => c.StrokeGeometry).Aggregate((a, b) => a.Union(b)));
             }
             else if (name == "image" && !space.Clip)
             {
@@ -294,7 +320,8 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
     {
         if (transform.IsIdentity) return node;
         if (!Matrix.Invert(transform, out var inverse)) return null;
-        return new(node.Box.Transform(transform), (p, color) => node.Sample(V2.Transform(p, inverse), color), node.Unclipped?.Transform(transform));
+        return new(node.Box.Transform(transform), (p, color) => node.Sample(V2.Transform(p, inverse), color),
+            node.Unclipped?.Transform(transform), node.Stroke?.Transform(transform));
     }
 
     private static Matrix Viewport(XElement root, int em, out V2 viewport)

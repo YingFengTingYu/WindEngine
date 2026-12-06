@@ -7,22 +7,31 @@ internal sealed partial class SvgGlyphPaint
     private enum MaskMode { MatchSource, Alpha, Luminance }
     private enum MaskComposite { Add, Subtract, Intersect, Exclude }
     private readonly record struct MaskDeclaration(string Value, int Rank);
-    private readonly record struct MaskStyle(string[] Sources, MaskMode[] Modes, MaskComposite[] Composites, bool LegacyReference);
+    private readonly record struct MaskStyle(MaskLayerStyle[] Layers, bool LegacyReference);
+    private readonly record struct MaskLayerStyle(string Source, MaskMode Mode, MaskComposite Composite,
+        MaskPosition Position, MaskSize Size, MaskRepeat Repeat, MaskGeometry Origin, MaskGeometry Clip);
+
+    private static readonly string[] MaskLonghands =
+        ["mask-image", "mask-mode", "mask-composite", "mask-position", "mask-size", "mask-repeat", "mask-origin", "mask-clip"];
 
     private static MaskStyle? ReadMaskStyle(XElement element)
     {
         var shorthand = new MaskDeclaration((string)element.Attribute("mask"), 0);
-        var images = new MaskDeclaration((string)element.Attribute("mask-image"), 1);
-        var modes = new MaskDeclaration((string)element.Attribute("mask-mode"), 1);
-        var composites = new MaskDeclaration((string)element.Attribute("mask-composite"), 1);
+        string inline = (string)element.Attribute("style");
+        if (shorthand.Value == null && (string)element.Attribute("mask-image") == null &&
+            (inline == null || !inline.Contains("mask", StringComparison.OrdinalIgnoreCase))) return null;
 
-        if ((string)element.Attribute("style") is { } style)
-            foreach (var declaration in style.Split(';'))
+        var declarations = new Dictionary<string, MaskDeclaration>();
+        foreach (var property in MaskLonghands)
+            if ((string)element.Attribute(property) is { } value) declarations[property] = new(value, 1);
+
+        if (inline != null)
+            foreach (var declaration in StyleDeclarations(inline))
             {
                 int colon = declaration.IndexOf(':');
                 if (colon <= 0) continue;
                 var name = declaration[..colon].Trim().ToLowerInvariant();
-                if (name is not ("mask" or "mask-image" or "mask-mode" or "mask-composite")) continue;
+                if (name != "mask" && !MaskLonghands.Contains(name)) continue;
                 var value = declaration[(colon + 1)..].Trim();
                 int rank = 2;
                 int bang = value.LastIndexOf('!');
@@ -31,80 +40,147 @@ internal sealed partial class SvgGlyphPaint
                     value = value[..bang].TrimEnd();
                     rank = 3;
                 }
-                switch (name)
+
+                if (name == "mask" && rank >= shorthand.Rank)
                 {
-                    case "mask" when rank >= shorthand.Rank:
-                        shorthand = new(value, rank);
-                        if (rank >= images.Rank) images = new(null, rank);
-                        if (rank >= modes.Rank) modes = new(null, rank);
-                        if (rank >= composites.Rank) composites = new(null, rank);
-                        break;
-                    case "mask-image" when rank >= images.Rank: images = new(value, rank); break;
-                    case "mask-mode" when rank >= modes.Rank: modes = new(value, rank); break;
-                    case "mask-composite" when rank >= composites.Rank: composites = new(value, rank); break;
+                    shorthand = new(value, rank);
+                    foreach (var property in MaskLonghands)
+                        if (rank >= declarations.GetValueOrDefault(property).Rank) declarations[property] = new(null, rank);
+                }
+                else if (name != "mask" && rank >= declarations.GetValueOrDefault(name).Rank)
+                {
+                    declarations[name] = new(value, rank);
                 }
             }
 
-        if (shorthand.Value == null && images.Value == null) return null;
-        var defaults = ParseMaskList(shorthand.Value, shorthand: true);
-        var sources = images.Value == null ? defaults.Sources : ParseMaskList(images.Value, shorthand: false).Sources;
+        var images = declarations.GetValueOrDefault("mask-image").Value;
+        if (shorthand.Value == null && images == null) return null;
+        var defaults = shorthand.Value == null || InitialMaskValue(shorthand.Value)
+            ? [default(MaskLayerStyle)]
+            : ParseMaskLayers(shorthand.Value, ParseMaskLayer);
+        var sources = images == null ? defaults.Select(layer => layer.Source).ToArray() :
+            InitialMaskValue(images) ? [null] : ParseMaskLayers(images, tokens => ParseMaskSource(SingleMaskToken(tokens)));
         if (sources is [null]) return null;
+
+        T[] Values<T>(string property, Func<MaskLayerStyle, T> fallback, Func<string[], T> parse, bool applies = true)
+        {
+            if (!applies) return [default];
+            var value = declarations.GetValueOrDefault(property).Value;
+            return value == null ? defaults.Select(fallback).ToArray() :
+                InitialMaskValue(value) ? [default] : ParseMaskLayers(value, parse);
+        }
+
+        var modes = Values("mask-mode", layer => layer.Mode, tokens => ParseMaskMode(SingleMaskToken(tokens)));
+        var composites = Values("mask-composite", layer => layer.Composite, tokens => ParseMaskComposite(SingleMaskToken(tokens)));
+        // Fragment references use the SVG mask element's region and coordinate systems.
+        bool hasImage = sources.Any(source => source?.StartsWith("data:", StringComparison.OrdinalIgnoreCase) == true);
+        var positions = Values("mask-position", layer => layer.Position, tokens => ParseMaskPosition(tokens), hasImage);
+        var sizes = Values("mask-size", layer => layer.Size, tokens => ParseMaskSize(tokens), hasImage);
+        var repeats = Values("mask-repeat", layer => layer.Repeat, tokens => ParseMaskRepeat(tokens), hasImage);
+        var origins = Values("mask-origin", layer => layer.Origin, tokens => ParseMaskGeometry(SingleMaskToken(tokens), allowNoClip: false), hasImage);
+        var clips = Values("mask-clip", layer => layer.Clip, tokens => ParseMaskGeometry(SingleMaskToken(tokens), allowNoClip: true), hasImage);
+
+        var layers = new MaskLayerStyle[sources.Length];
+        for (int i = 0; i < layers.Length; i++)
+            layers[i] = new(sources[i], modes[i % modes.Length], composites[i % composites.Length],
+                positions[i % positions.Length], sizes[i % sizes.Length], repeats[i % repeats.Length],
+                origins[i % origins.Length], clips[i % clips.Length]);
+
         // A bare SVG 1.1 presentation reference keeps the existing error handling for bad targets.
-        bool legacy = images.Value == null && shorthand.Rank == 0 && defaults.LegacyReference;
-        return new(sources,
-            modes.Value == null ? defaults.Modes :
-                InitialMaskValue(modes.Value) ? [MaskMode.MatchSource] : modes.Value.Split(',').Select(ParseMaskMode).ToArray(),
-            composites.Value == null ? defaults.Composites :
-                InitialMaskValue(composites.Value) ? [MaskComposite.Add] : composites.Value.Split(',').Select(ParseMaskComposite).ToArray(),
-            legacy);
+        bool legacy = images == null && shorthand.Rank == 0 && defaults.Length == 1 && MaskTokens(shorthand.Value).Take(2).Count() == 1;
+        return new(layers, legacy);
     }
 
-    private static MaskStyle ParseMaskList(string value, bool shorthand)
+    private static T[] ParseMaskLayers<T>(string value, Func<string[], T> parse)
     {
-        if (value == null || InitialMaskValue(value)) return new([null], [MaskMode.MatchSource], [MaskComposite.Add], false);
-        var sources = new List<string>();
-        var modes = new List<MaskMode>();
-        var composites = new List<MaskComposite>();
+        var layers = new List<T>();
+        var tokens = new List<string>();
+        foreach (string token in MaskTokens(value).Append(","))
+        {
+            if (token != ",")
+            {
+                if (tokens.Count >= WorkLimit) throw new Unsupported();
+                tokens.Add(token);
+                continue;
+            }
+            if (tokens.Count == 0 || layers.Count >= WorkLimit) throw new Unsupported();
+            layers.Add(parse(tokens.ToArray()));
+            tokens.Clear();
+        }
+        return layers.ToArray();
+    }
+
+    private static string SingleMaskToken(string[] tokens) => tokens.Length == 1 ? tokens[0] : throw new Unsupported();
+
+    private static MaskLayerStyle ParseMaskLayer(string[] tokens)
+    {
         string source = null;
         bool hasSource = false;
         MaskMode? mode = null;
         MaskComposite? composite = null;
-        bool legacy = false;
-        foreach (string token in MaskTokens(value).Append(","))
+        MaskPosition? position = null;
+        MaskSize size = default;
+        MaskRepeat? repeat = null;
+        MaskGeometry? origin = null, clip = null;
+        bool noClip = false;
+        for (int i = 0; i < tokens.Length;)
         {
-            if (token == ",")
+            string token = tokens[i++];
+            if (token == "none" || token.StartsWith("url(", StringComparison.OrdinalIgnoreCase))
             {
-                if ((!hasSource && mode == null && composite == null) || sources.Count >= WorkLimit) throw new Unsupported();
-                legacy = sources.Count == 0 && source != null && mode == null && composite == null;
-                sources.Add(source);
-                modes.Add(mode ?? MaskMode.MatchSource);
-                composites.Add(composite ?? MaskComposite.Add);
-                source = null;
-                hasSource = false;
-                mode = null;
-                composite = null;
-            }
-            else if (!hasSource && token.Equals("none", StringComparison.OrdinalIgnoreCase))
-            {
+                if (hasSource) throw new Unsupported();
+                source = ParseMaskSource(token);
                 hasSource = true;
             }
-            else if (!hasSource && token.StartsWith("url(", StringComparison.OrdinalIgnoreCase))
+            else if (token is "alpha" or "luminance" or "match-source")
             {
-                var url = token[4..^1].Trim();
-                source = url.Length > 0 && url[0] is '\'' or '"' ? url[1..^1] : url;
-                hasSource = true;
-            }
-            else if (shorthand && mode == null && token.ToLowerInvariant() is "alpha" or "luminance" or "match-source")
-            {
+                if (mode.HasValue) throw new Unsupported();
                 mode = ParseMaskMode(token);
             }
-            else if (shorthand && composite == null)
+            else if (token is "add" or "subtract" or "intersect" or "exclude")
             {
+                if (composite.HasValue) throw new Unsupported();
                 composite = ParseMaskComposite(token);
             }
+            else if (IsMaskPositionToken(token))
+            {
+                if (position.HasValue) throw new Unsupported();
+                int start = i - 1;
+                while (i < tokens.Length && IsMaskPositionToken(tokens[i])) i++;
+                position = ParseMaskPosition(tokens.AsSpan(start, i - start));
+                if (i < tokens.Length && tokens[i] == "/")
+                {
+                    start = ++i;
+                    while (i < tokens.Length && IsMaskSizeToken(tokens[i])) i++;
+                    size = ParseMaskSize(tokens.AsSpan(start, i - start));
+                }
+            }
+            else if (IsMaskRepeatToken(token))
+            {
+                if (repeat.HasValue) throw new Unsupported();
+                int start = i - 1;
+                while (i < tokens.Length && IsMaskRepeatToken(tokens[i])) i++;
+                repeat = ParseMaskRepeat(tokens.AsSpan(start, i - start));
+            }
+            else if (token == "no-clip")
+            {
+                if (clip.HasValue || noClip) throw new Unsupported();
+                noClip = true;
+            }
+            else if (origin == null) origin = ParseMaskGeometry(token, allowNoClip: false);
+            else if (clip == null && !noClip) clip = ParseMaskGeometry(token, allowNoClip: false);
             else throw new Unsupported();
         }
-        return new(sources.ToArray(), modes.ToArray(), composites.ToArray(), legacy);
+        return new(source, mode ?? default, composite ?? default, position ?? default, size, repeat ?? default,
+            origin ?? default, noClip ? MaskGeometry.NoClip : clip ?? origin ?? default);
+    }
+
+    private static string ParseMaskSource(string token)
+    {
+        if (token == "none") return null;
+        if (!token.StartsWith("url(", StringComparison.OrdinalIgnoreCase)) throw new Unsupported();
+        var url = token[4..^1].Trim();
+        return url.Length > 0 && url[0] is '\'' or '"' ? url[1..^1] : url;
     }
 
     private static IEnumerable<string> MaskTokens(string value)
@@ -126,19 +202,21 @@ internal sealed partial class SvgGlyphPaint
                 }
                 else at = value.IndexOf(')', at);
                 if (at < 0 || at == value.Length || value[at++] != ')') throw new Unsupported();
-                if (at < value.Length && !char.IsWhiteSpace(value[at]) && value[at] != ',') throw new Unsupported();
+                if (at < value.Length && !char.IsWhiteSpace(value[at]) && value[at] is not (',' or '/')) throw new Unsupported();
+                yield return value[start..at];
             }
-            else if (value[start] != ',')
+            else
             {
-                while (at < value.Length && !char.IsWhiteSpace(value[at]) && value[at] != ',') at++;
+                if (value[start] is not (',' or '/'))
+                    while (at < value.Length && !char.IsWhiteSpace(value[at]) && value[at] is not (',' or '/')) at++;
+                yield return value[start..at].ToLowerInvariant();
             }
-            yield return value[start..at];
         }
     }
 
     private static bool InitialMaskValue(string value) => value.Trim().ToLowerInvariant() is "initial" or "unset";
 
-    private static MaskMode ParseMaskMode(string value) => value.Trim().ToLowerInvariant() switch
+    private static MaskMode ParseMaskMode(string value) => value switch
     {
         "match-source" => MaskMode.MatchSource,
         "alpha" => MaskMode.Alpha,
@@ -146,7 +224,7 @@ internal sealed partial class SvgGlyphPaint
         _ => throw new Unsupported()
     };
 
-    private static MaskComposite ParseMaskComposite(string value) => value.Trim().ToLowerInvariant() switch
+    private static MaskComposite ParseMaskComposite(string value) => value switch
     {
         "add" => MaskComposite.Add,
         "subtract" => MaskComposite.Subtract,

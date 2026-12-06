@@ -1314,6 +1314,25 @@ internal static class OpenTypeFixtureTests
                 throw new Exception($"Legacy or external mask reference in glyph {id} must use the outline fallback.");
     }
 
+    public static void SvgImageMasks()
+    {
+        CheckSvgRaster("SvgImageMasks", "SvgImageMasks.ttf", 1, 16);
+
+        using var file = FontFixture.Open("SvgImageMasks.zip");
+        using var archive = new ZipArchive(file);
+        using var source = archive.GetEntry("SvgImageMasks.ttf").Open();
+        using var copy = new MemoryStream();
+        source.CopyTo(copy);
+        using var face = new StbFontFace(copy.ToArray());
+        var zero = face.GetMetrics(17, 64);
+        if (zero is not { Paint: not null, Width: 0, Height: 0 } ||
+            zero.Advance != face.GetMetrics(17, 64, GlyphPresentation.Outline).Advance)
+            throw new Exception("A zero-sized image mask must preserve the empty SVG glyph and its advance.");
+        for (int id = 18; id <= 21; id++)
+            if (face.GetMetrics(id, 64) != face.GetMetrics(id, 64, GlyphPresentation.Outline))
+                throw new Exception($"Unusable image mask in glyph {id} must use the outline fallback.");
+    }
+
     public static void SvgStrokes() => CheckSvgRaster("SvgStrokes", "SvgStrokes.ttf", 1, 4);
 
     public static void SvgDashes() => CheckSvgRaster("SvgDashes", "SvgDashes.ttf", 1, 4);

@@ -14,17 +14,17 @@ internal sealed partial class SvgGlyphPaint
         ref int work, Space space)
     {
         if (ReadMaskStyle(element) is not { } style) return content;
-        var layers = new MaskLayer[style.Sources.Length];
+        var layers = new MaskLayer[style.Layers.Length];
         var box = Bounds.Empty;
         // The first CSS layer is on top. Each layer sees the already-composited layers below it.
         for (int i = layers.Length - 1; i >= 0; i--)
         {
             if (++work > WorkLimit) throw new Unsupported();
-            var mode = style.Modes[i % style.Modes.Length];
-            var composite = i == layers.Length - 1 ? MaskComposite.Add : style.Composites[i % style.Composites.Length];
-            var layer = BuildMaskLayer(style.Sources[i], mode, composite, style.LegacyReference, content, ids, ancestors, ref work, space);
+            var settings = style.Layers[i];
+            if (i == layers.Length - 1) settings = settings with { Composite = MaskComposite.Add };
+            var layer = BuildMaskLayer(settings, style.LegacyReference, content, ids, ancestors, ref work, space);
             layers[i] = layer;
-            box = composite switch
+            box = layer.Composite switch
             {
                 MaskComposite.Subtract => layer.Box,
                 MaskComposite.Intersect => layer.Box.Intersect(box),
@@ -48,15 +48,18 @@ internal sealed partial class SvgGlyphPaint
                 };
             }
             return coverage > 0 ? content.Sample(p, foreground) * coverage : default;
-        }, content.Geometry);
+        }, content.Geometry, content.Stroke);
     }
 
-    private MaskLayer BuildMaskLayer(string reference, MaskMode mode, MaskComposite composite, bool legacyReference, Node content,
+    private MaskLayer BuildMaskLayer(MaskLayerStyle settings, bool legacyReference, Node content,
         Dictionary<string, XElement> ids, HashSet<XElement> ancestors, ref int work, Space space)
     {
+        string reference = settings.Source;
+        var composite = settings.Composite;
         var empty = new MaskLayer(Bounds.Empty, null, composite);
         if (reference == null) return empty;
         if (reference.Length == 0 && !legacyReference) return empty;
+        if (reference.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return BuildImageMaskLayer(settings, content, space);
         if (!reference.StartsWith('#')) throw new Unsupported();
         if (!ids.TryGetValue(Uri.UnescapeDataString(reference[1..]), out var target) || target.Name.LocalName != "mask")
         {
@@ -91,7 +94,7 @@ internal sealed partial class SvgGlyphPaint
         if (mask == null) return empty;
 
         box = box.Intersect(mask.Box);
-        bool alpha = mode == MaskMode.Alpha || mode == MaskMode.MatchSource &&
+        bool alpha = settings.Mode == MaskMode.Alpha || settings.Mode == MaskMode.MatchSource &&
             string.Equals(Property(target, "mask-type")?.Trim(), "alpha", StringComparison.OrdinalIgnoreCase);
         bool linear = !alpha && target.AncestorsAndSelf().Select(n => Property(n, "color-interpolation"))
             .FirstOrDefault(x => x is "sRGB" or "linearRGB" or "auto") == "linearRGB";

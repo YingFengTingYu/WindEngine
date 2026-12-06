@@ -324,6 +324,6 @@ internal sealed class FontBitmapStrikes
         return decoded != null ? bitmap with { Decoded = decoded } : default;
     }
 
-    private static bool InvalidImage(Exception error) => error is InvalidDataException or InvalidOperationException or
+    internal static bool InvalidImage(Exception error) => error is InvalidDataException or InvalidOperationException or
         ArgumentException or OverflowException or IndexOutOfRangeException or EndOfStreamException;
 }

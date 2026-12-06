@@ -34,8 +34,8 @@ internal sealed partial class SvgGlyphPaint
             clip = Build(target, style, ids, ancestors, ref work, clipSpace, rootElement: true);
             if (clip != null) clip = Transformed(clip, transform);
         }
-        if (clip == null) return new(Bounds.Empty, (_, _) => default, geometry);
+        if (clip == null) return new(Bounds.Empty, (_, _) => default, geometry, content.Stroke);
         return new(content.Box.Intersect(clip.Box), (p, color) => clip.Box.Contains(p) && clip.Sample(p, color).W > 0
-            ? content.Sample(p, color) : default, geometry);
+            ? content.Sample(p, color) : default, geometry, content.Stroke);
     }
 }

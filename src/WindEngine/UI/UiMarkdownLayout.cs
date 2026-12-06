@@ -19,7 +19,6 @@ internal sealed class UiMarkdownLayout
         internal TextHitMap ShapedMap { get; init; }
         internal TextHitMap HitMap => ShapedMap ?? Prepared?.HitMap ?? TextHitMap.Simple(null, Text);
         internal int FirstInShape { get; init; } = -1;
-        internal int LastInShape { get; init; } = -1;
         internal bool? RightToLeft { get; init; }
         internal bool ParagraphRightToLeft { get; init; }
         internal int FirstOnLine { get; init; } = -1;
@@ -34,10 +33,46 @@ internal sealed class UiMarkdownLayout
     private readonly record struct Format(Font Font, float Scale, Image Image, float ImageHeight, int TextOffset);
 
     internal readonly List<Run> Runs = [];
+    private readonly Dictionary<int, TextHitMap> lineHitMaps = [];
     internal readonly List<Decoration> Decorations = [];
     internal readonly Dictionary<string, float> Headings = new(StringComparer.Ordinal);
     internal UiSize Size { get; private set; }
     private readonly DictionaryLineBreaks dictionaryBreaks;
+
+    internal TextHitMap GetLineHitMap(int index)
+    {
+        var run = Runs[index];
+        int first = run.FirstOnLine < 0 ? index : run.FirstOnLine;
+        if (lineHitMaps.TryGetValue(first, out var cached)) return cached;
+        int last = run.LastOnLine < 0 ? index : run.LastOnLine;
+        var cells = new List<TextCell>();
+        List<TextCell> invisible = null;
+        for (int i = first; i <= last; i++)
+        {
+            var part = Runs[i];
+            if (part.Image != null)
+            {
+                cells.Add(new(part.Start, part.Start + part.Length, part.Bounds.Left, part.Bounds.Right, part.RightToLeft == true));
+                continue;
+            }
+            // Style spans can draw clipped portions of the same shape. Its full cells belong to the line once.
+            if (part.FirstInShape >= 0 && part.FirstInShape != i) continue;
+            var map = part.Prepared?.HitMap ?? part.HitMap;
+            float x = part.Bounds.X - part.ShapedOffset;
+            TextCell Place(TextCell cell) => cell with
+            {
+                Start = part.TextStart + cell.Start, End = part.TextStart + cell.End,
+                Left = x + cell.Left * part.Scale, Right = x + cell.Right * part.Scale
+            };
+            foreach (var cell in map.Cells) cells.Add(Place(cell));
+            var hidden = map.InvisibleCells;
+            if (hidden == null && part.Font is not TrueTypeFont)
+                hidden = TextHitMap.FindInvisibleCells((part.ShapedText ?? part.Text).AsSpan(), map.Cells, part.RightToLeft == true);
+            if (hidden != null)
+                foreach (var cell in hidden) (invisible ??= []).Add(Place(cell));
+        }
+        return lineHitMaps[first] = new(cells, controls: invisible);
+    }
 
     internal UiMarkdownLayout(UiMarkdownDocument document, UiMarkdownStyle style, float width, Func<string, Image> resolve,
         DictionaryLineBreaks dictionaryBreaks = null)
@@ -251,7 +286,7 @@ internal sealed class UiMarkdownLayout
                         f.Image == null ? stop - at : Normalize(span.Text).Length)
                     {
                         RightToLeft = run.RightToLeft, Prepared = prepared, ShapedStart = shapedStart, ShapedOffset = partLeft, ShapedMap = partMap,
-                        FirstInShape = firstInShape, LastInShape = firstInShape + parts.Count - 1,
+                        FirstInShape = firstInShape,
                         ClipLeft = visual > 0, ClipRight = visual + 1 < parts.Count
                     });
                 }

@@ -112,6 +112,65 @@ internal static class UiMarkdownTests
         finally { g.PrepareForReuse(); }
     }
 
+    internal static void VisualSelection()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        string copied = null;
+        var view = new UiMarkdownNode { RootServices = app.UI.Services, Font = font, CopyRequested = value => copied = value };
+        var root = new UiRoot(view);
+        root.UpdateViewport(220, 64);
+
+        void Click(float x, float y)
+        {
+            var point = new UiPoint(x, y);
+            foreach (var phase in new[] { UiPointerPhase.Down, UiPointerPhase.Up })
+                root.InputRouter.HandlePointer(new(UiPointerKind.Mouse, 0, point, point, UiPointerButton.Primary, phase, 0, true));
+        }
+
+        foreach (string source in new[] { "AאבB", "Aא**ב**B", "A 🇨[🇳](#flag) Z" })
+        {
+            view.Markdown = source;
+            view.Arrange(new(0, 0, 220, 64));
+            var map = font.LayoutText(view.PlainText).Lines.Single().HitMap;
+            foreach (var cell in map.Cells)
+            foreach (float portion in new[] { .25f, .75f })
+            {
+                float x = cell.Left + (cell.Right - cell.Left) * portion;
+                var anchor = map.HitTestCaret(x);
+                foreach (var (key, direction) in new[] { (KeyCode.Left, -1), (KeyCode.Right, 1) })
+                {
+                    Click(x, 5);
+                    Check(view.SelectionStart == anchor.Offset && view.SelectionLength == 0,
+                        $"The pointer maps to the displayed grapheme in {source}.");
+                    var end = map.MoveCaret(anchor, direction);
+                    app.UI.Services.KeyDown[(int)KeyCode.Shift] = true;
+                    root.KeyDown(key);
+                    app.UI.Services.KeyDown[(int)KeyCode.Shift] = false;
+                    int start = Math.Min(anchor.Offset, end.Offset), length = Math.Abs(end.Offset - anchor.Offset);
+                    Check(view.SelectionStart == start && view.SelectionLength == length,
+                        $"Shift+{key} follows the full visual line through {source} at {anchor}: expected {end}, selected {view.SelectionStart}..{view.SelectionStart + view.SelectionLength}.");
+                    copied = null;
+                    Check(view.CopySelection() == (length > 0) && copied == (length > 0 ? view.PlainText.Substring(start, length) : null),
+                        "The copied text matches the selected source graphemes.");
+                }
+            }
+        }
+
+        view.ResolveImage = _ => app.Render.WhiteImage;
+        view.Markdown = "א![alt](icon)ב";
+        view.Arrange(new(0, 0, 220, 64));
+        var layout = new UiMarkdownLayout(new(view.Markdown), view.Style, 220, view.ResolveImage);
+        var image = layout.Runs.Single(r => r.Image != null);
+        Check(image.RightToLeft == true, "The inline object resolves to the RTL run direction.");
+        Click(image.Bounds.Left + .25f * image.Bounds.Width, image.Bounds.Top + .5f * image.Bounds.Height);
+        Check(view.SelectionStart == image.Start + image.Length, "The visual left of an RTL object is after its alternative text.");
+        Click(image.Bounds.Left + .75f * image.Bounds.Width, image.Bounds.Top + .5f * image.Bounds.Height);
+        Check(view.SelectionStart == image.Start, "The visual right of an RTL object is before its alternative text.");
+    }
+
     private static void Check(bool ok, string message)
     {
         if (!ok) throw new InvalidOperationException(message);

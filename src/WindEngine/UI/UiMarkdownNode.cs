@@ -117,6 +117,7 @@ public sealed partial class UiMarkdownNode : UiNode
         var metrics = CurrentMetrics;
         if (flow != null && flowWidth == width && flowMetrics == metrics) return;
         flow = new UiMarkdownLayout(document, style, width, FindImage, Services?.Render.DictionaryBreaks);
+        visualRun = -1;
         flowWidth = width;
         flowMetrics = metrics;
         foreach (var link in links) link.ClearFragments();

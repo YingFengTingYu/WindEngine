@@ -530,6 +530,48 @@ internal static class OpenTypeFixtureTests
         }
     }
 
+    public static void ExpandedMarkAttachment()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        var resource = FontFixture.Mount(app.Resources, "expanded-marks", "ExpandedMarkAttachmentFixture.ttf");
+        using var font = app.Fonts.Create(resource, 100);
+        using var surface = (MemoryImage)driver.CreateImage(140, 130);
+        var canvas = surface.GetGraphics(app.Render);
+        canvas.SetColor(Color.White);
+        try
+        {
+            // HarfBuzz 15.0.0 glyph positions at 1000 units per em, scaled to 100 px.
+            Check("A\u0338", 63, (0, 0, 0), (1, 45, 0), (5, 26, -60));
+            Check("B\u0338", 60, (0, 0, 0), (2, 45, 0), (5, 55, -65));
+            Check("C\u0338", 92, (3, 0, 0), (1, 74, 0), (5, 56, -65));
+            Check("D\u0338", 63, (0, 0, 0), (4, 45, 0), (1, 45, 0), (5, 63, 0));
+            Check("E\u0338", 81, (0, 0, 0), (1, 45, 0), (1, 63, 0), (5, 26, -60));
+        }
+        finally { canvas.PrepareForReuse(); }
+
+        void Check(string text, int width, params (int Alias, int X, int Y)[] expected)
+        {
+            var layout = font.LayoutText(text);
+            float measured = font.MeasureTextWidth(text);
+            if (Math.Abs(layout.Width - width) > .001f || Math.Abs(measured - width) > .001f)
+                throw new Exception($"Expanded mark layout for {text} must have advance {width}. Got layout {layout.Width} and measurement {measured}.");
+            var caret = layout.GetCaretPosition(new(text.Length));
+            if (Math.Abs(caret.X - width) > .001f || layout.HitTestCaret(caret.X, caret.Y).Offset != text.Length)
+                throw new Exception($"Expanded mark layout for {text} must end with a caret at {width}. Got {caret}.");
+
+            const int originX = 12, originY = 16;
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(layout, originX, originY);
+            int[] pixels = surface.Bits.ToArray();
+            canvas.Clear(Color.Transparent);
+            foreach (var (alias, x, y) in expected)
+                canvas.DrawText(font.LayoutText(((char)(0xE000 + alias)).ToString()), originX + x, originY + y);
+            if (!pixels.Any(pixel => pixel != 0) || !surface.Bits.SequenceEqual(pixels))
+                throw new Exception($"Expanded mark attachment for {text} must paint at the independent HarfBuzz positions.");
+        }
+    }
+
     public static void SharedPositioning()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

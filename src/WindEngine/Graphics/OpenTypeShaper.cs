@@ -24,8 +24,10 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal bool UnicodeMirrored;
     internal bool HasVariationSelector;
     internal bool FollowsHiddenJoiner, TransparentCgj;
-    internal bool RephCandidate, Substituted, Multiplied;
+    internal bool RephCandidate, Substituted;
+    internal object ExpansionSource;
     internal int ExpansionIndex;
+    internal bool Multiplied => ExpansionSource != null;
     internal float Advance, X, Y;
     // ValueRecord advance is positive down; Y placement is positive up.
     internal float VerticalAdjustment;
@@ -441,18 +443,22 @@ internal sealed partial class OpenTypeShaper
                 }
                 if (count > maxGlyphs - glyphs.Count + 1) throw new InvalidDataException("Overlong glyph sequence.");
                 current.Id = sequence.U16(2);
-                current.ExpansionIndex = 0;
-                if (count > 1) current.Multiplied = true;
+                if (count > 1)
+                {
+                    current.ExpansionSource = new object();
+                    current.ExpansionIndex = 0;
+                }
                 consumed = count;
                 for (int j = 1; j < count; j++)
                     glyphs.Insert(i + j, new(sequence.U16(2 + 2 * j), current.Scalar, current.Start, current.End)
                     {
                         ShapingForm = current.ShapingForm, UnicodeMirrored = current.UnicodeMirrored, LigatureOwner = current.LigatureOwner,
                         LigatureComponent = current.LigatureComponent, Syllable = current.Syllable, KhmerForm = current.KhmerForm,
-                        SinhalaForm = current.SinhalaForm, RephCandidate = current.RephCandidate, ExpansionIndex = j,
+                        SinhalaForm = current.SinhalaForm, RephCandidate = current.RephCandidate,
+                        ExpansionSource = current.ExpansionSource, ExpansionIndex = j,
                         IndicPosition = current.IndicPosition, IndicForm = current.IndicForm,
                         KannadaPosition = current.KannadaPosition, KannadaForm = current.KannadaForm,
-                        TeluguPosition = current.TeluguPosition, TeluguForm = current.TeluguForm, Multiplied = true,
+                        TeluguPosition = current.TeluguPosition, TeluguForm = current.TeluguForm,
                         IndicSyllableMask = current.IndicSyllableMask,
                         IndicSyllablePosition = current.IndicSyllablePosition, IndicSyllableInputId = current.IndicSyllableInputId
                     });
@@ -510,8 +516,8 @@ internal sealed partial class OpenTypeShaper
                     }
                     current.Id = lig.U16(0);
                     current.ComponentCount = componentCount;
+                    current.ExpansionSource = null;
                     current.ExpansionIndex = 0;
-                    current.Multiplied = false;
                     return true;
                 }
                 return false;

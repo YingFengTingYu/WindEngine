@@ -19,6 +19,7 @@ try
     OpenTypeFixtureTests.FeatureRanges();
     OpenTypeFixtureTests.SharedPositioning();
     OpenTypeFixtureTests.MarkLookupOrder();
+    OpenTypeFixtureTests.ExpandedMarkAttachment();
     OpenTypeFixtureTests.LegacyKerning();
     FontCoverageTests.DefaultFaces();
     OpenTypeFixtureTests.VariableMetrics();

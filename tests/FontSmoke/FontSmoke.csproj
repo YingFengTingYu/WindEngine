@@ -77,6 +77,7 @@
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/HorizontalCursiveFixture.ttf" LogicalName="fixture.HorizontalCursiveFixture.ttf" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/ContextualVerticalFixture.ttf" LogicalName="fixture.ContextualVerticalFixture.ttf" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/MarkLookupOrder.zip" LogicalName="fixture.MarkLookupOrder.zip" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/ExpandedMarkAttachmentFixture.ttf" LogicalName="fixture.ExpandedMarkAttachmentFixture.ttf" />
         <EmbeddedResource Include="../../assets/compiled/*.catalog;../../assets/compiled/*.bundle" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/Noto*.ttf;../WindEngine.Tests/Fixtures/text/*.gz;../WindEngine.Tests/Fixtures/text/*.catalog;../WindEngine.Tests/Fixtures/text/*.bundle" LogicalName="fixture.%(Filename)%(Extension)" />
     </ItemGroup>

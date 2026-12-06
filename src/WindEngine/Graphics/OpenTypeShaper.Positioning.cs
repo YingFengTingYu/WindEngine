@@ -77,16 +77,21 @@ internal sealed partial class OpenTypeShaper
         }
         if (type == 3) return PositionCursive(lookup, sub, i, coverage);
         if (type is not (4 or 5 or 6)) return false;
-        int parent = i - 1;
+        var baseCoverage = sub.Offset(4);
+        int parent = i - 1, baseIndex = -1;
         while (parent >= 0)
         {
             // The mark and mkmk features treat ZWJ as a boundary during parent lookup.
             if (manualMarkJoiners && glyphs[parent + 1].FollowsHiddenJoiner) return false;
-            if ((type == 6 || classes.Class(glyphs[parent].Id) != 3) && !Ignored(lookup, parent)) break;
+            if ((type == 6 || classes.Class(glyphs[parent].Id) != 3) && !Ignored(lookup, parent))
+            {
+                // A continuation can have its own attachment entry in the font.
+                baseIndex = baseCoverage.Coverage(glyphs[parent].Id);
+                if (baseIndex >= 0 || !IsExpansionContinuation(parent, type)) break;
+                if (--remaining < 0) throw new InvalidDataException("OpenType lookup expansion or recursion limit exceeded.");
+            }
             parent--;
         }
-        if (parent < 0) return false;
-        int baseIndex = sub.Offset(4).Coverage(glyphs[parent].Id);
         if (baseIndex < 0) return false;
         var marks = sub.Offset(8);
         int markClass = marks.U16(2 + coverage * 4);
@@ -113,6 +118,18 @@ internal sealed partial class OpenTypeShaper
         if (vertical) glyph.X += glyph.AttachedTo.X + inheritedOffset;
         else glyph.Y += glyph.AttachedTo.Y + inheritedOffset;
         return true;
+    }
+
+    private bool IsExpansionContinuation(int index, int type)
+    {
+        var glyph = glyphs[index];
+        if (type == 6 || !glyph.Multiplied || glyph.ExpansionIndex == 0) return false;
+        // A ligature can consume the first output of a multiple substitution.
+        if (type == 5) return true;
+        if (index == 0) return false;
+        var previous = glyphs[index - 1];
+        return previous.ExpansionSource == glyph.ExpansionSource &&
+            previous.ExpansionIndex + 1 == glyph.ExpansionIndex && classes.Class(previous.Id) != 3;
     }
 
     private bool PositionCursive(FontTable lookup, FontTable sub, int i, int coverage)

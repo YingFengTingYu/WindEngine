@@ -162,7 +162,8 @@ internal static class TextLineBreaker
     internal static bool IsHardBreak(char c) => c is '\r' or '\n' or '\u0085' or '\u2028' or '\u2029' or '\v' or '\f';
 
     internal static TextLayout Layout(Font font, string text, float width, bool wrap, int maxLines,
-        TextAlignment alignment, TextTrimming trimming, float lineSpacing, bool editable = false, DictionaryLineBreaks dictionaryBreaks = null)
+        TextAlignment alignment, TextTrimming trimming, float lineSpacing, bool editable = false, DictionaryLineBreaks dictionaryBreaks = null,
+        int firstIndent = 0, int visibleLimit = int.MaxValue)
     {
         text ??= string.Empty;
         width = Math.Max(0, width);
@@ -171,9 +172,11 @@ internal static class TextLineBreaker
         float Measure(int start, int end, int hyphenAt) => paragraph.Measure(font, start, end, hyphenAt);
         var lines = new List<TextLayoutLine>();
         float widest = 0;
-        foreach (var next in Lines(text, width, Measure, dictionaryBreaks, wrap).Take(maxLines))
+        foreach (var next in Lines(text, width, Measure, dictionaryBreaks, wrap, firstIndent: firstIndent).Take(maxLines))
         {
-            var range = next;
+            if (next.Start >= visibleLimit && next.Start < text.Length) break;
+            var range = next with { End = Math.Min(next.End, visibleLimit) };
+            float indent = lines.Count == 0 ? firstIndent : 0;
             bool more = HasMore(text, range);
             if (editable)
             {
@@ -225,8 +228,8 @@ internal static class TextLineBreaker
             }
             var (fragments, advance) = context.PrepareLine(font, lineStart, lineStart + value.Length, gaps, truncated ? -1 : range.HyphenAt);
             used = advance;
-            float room = float.IsFinite(width) ? Math.Max(0, width - used) : 0;
-            float shift = alignment switch { TextAlignment.Center => room / 2, TextAlignment.Right => room, _ => 0 };
+            float room = float.IsFinite(width) ? Math.Max(0, width - indent - used) : 0;
+            float shift = indent + (alignment switch { TextAlignment.Center => room / 2, TextAlignment.Right => room, _ => 0 });
             int[] gapOwners = gaps.Count > 0 && room > 0 ? VisualGapOwners(fragments, gaps) : null;
             int gapCount = gapOwners?.Count(i => i >= 0) ?? 0;
             float extra = gapCount > 0 ? room / gapCount : 0;
@@ -247,6 +250,7 @@ internal static class TextLineBreaker
                 }
             }
             if (gapCount > 0) used += room;
+            used += indent;
             if (fragments.Length == 0) fragments = [new(string.Empty, shift)];
             float top = lines.Count * lineSpacing;
             lines.Add(new(range.Start, length, value, used, top, top + font.LayoutAscent, fragments)

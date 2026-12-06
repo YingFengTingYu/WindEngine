@@ -92,7 +92,31 @@ namespace WindEngine
         public TextLayout LayoutText(string text, float width = float.PositiveInfinity, bool wrap = true, int maxLines = int.MaxValue,
             TextAlignment alignment = TextAlignment.Left, TextTrimming trimming = TextTrimming.None, float? lineSpacing = null)
         {
-            return TextLineBreaker.Layout(this, text, width, wrap, maxLines, alignment, trimming, lineSpacing ?? LayoutLineSpacing);
+            return LayoutBlock(text, width, wrap, maxLines, alignment, trimming, lineSpacing ?? LayoutLineSpacing);
+        }
+
+        private readonly record struct BlockKey(string Text, float Width, bool Wrap, int MaxLines,
+            TextAlignment Alignment, TextTrimming Trimming, float Spacing, int Indent, int Limit,
+            float Ascent, float Height, int Revision, DictionaryLineBreaks Dictionaries);
+        private sealed record CachedBlock(BlockKey Key, TextLayout Layout);
+        private volatile CachedBlock lastBlock;
+        internal void ClearBlockCache() => lastBlock = null;
+
+        internal TextLayout LayoutBlock(string text, float width, bool wrap, int maxLines, TextAlignment alignment,
+            TextTrimming trimming, float spacing, int firstIndent = 0, int visibleLimit = int.MaxValue,
+            DictionaryLineBreaks dictionaryBreaks = null)
+        {
+            text ??= string.Empty;
+            if (visibleLimit >= text.Length) visibleLimit = int.MaxValue;
+            dictionaryBreaks = DictionaryBreaks ?? dictionaryBreaks ?? DictionaryLineBreaks.Standalone;
+            bool cache = this is TrueTypeFont { StringWidthCachingEnabled: true } && text.Length <= 4096;
+            var key = new BlockKey(text, width, wrap, maxLines, alignment, trimming, spacing, firstIndent, visibleLimit,
+                LayoutAscent, LayoutHeight, MetricsVersion, dictionaryBreaks);
+            if (cache && lastBlock is { } previous && previous.Key == key) return previous.Layout;
+            var layout = TextLineBreaker.Layout(this, text, width, wrap, maxLines, alignment, trimming, spacing,
+                dictionaryBreaks: dictionaryBreaks, firstIndent: firstIndent, visibleLimit: visibleLimit);
+            if (cache) lastBlock = new(key, layout);
+            return layout;
         }
 
         internal virtual float MeasureRange(string text, int start, int end) => StringWidth(text[start..end]);

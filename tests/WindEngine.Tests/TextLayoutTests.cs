@@ -122,6 +122,23 @@ internal static class TextLayoutTests
         Check(Math.Abs(twoLines.Height - scaled.StringHeight("甲\n乙")) < 1f
             && twoLines.Lines[1].Baseline - twoLines.Lines[0].Baseline >= scaled.GetHeight() * 1.9f,
             "Scaled line boxes and baselines must follow the measured text.");
+        g.SetFont(scaled);
+        foreach (float scale in new[] { 1f, 1.375f, 2f })
+        {
+            scaled.ScaleY = scale;
+            g.Clear(Color.Transparent);
+            g.DrawString("甲", 10, 60);
+            var direct = ((MemoryImage)surface).Bits.ToArray();
+            g.Clear(Color.Transparent);
+            var saved = scaled.LayoutText("甲", 190);
+            int measuredWidth = 0;
+            int measuredHeight = g.GetWordWrappedHeight(190, "甲", -1, ref measuredWidth);
+            g.DrawStringWordWrapped("甲", 10, 60, 190);
+            Check(direct.Any(p => p != 0) && direct.SequenceEqual(((MemoryImage)surface).Bits)
+                && measuredHeight == (int)Math.Ceiling(saved.Height) && measuredWidth == (int)Math.Ceiling(saved.Width)
+                && ReferenceEquals(saved, scaled.LayoutText("甲", 190)), "Wrapped graphics must use the retained baseline and row metrics.");
+        }
+        g.SetFont(font);
         foreach (int scalar in new[] { 0x034f, 0x200b, 0x2060, 0xfeff, 0x2028, 0x2029, 0x85 })
         {
             var rune = new System.Text.Rune(scalar);

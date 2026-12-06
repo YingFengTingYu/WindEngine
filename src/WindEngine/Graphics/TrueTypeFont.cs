@@ -157,7 +157,7 @@ namespace WindEngine
 
             this.disposed = true;
             this.data.SourcesInvalidated -= OnSourcesInvalidated;
-            this.wrapped.Clear();
+            ClearLayoutCache();
             DisposalBatch cleanup = new();
             if (this.ownsData)
             {
@@ -178,6 +178,7 @@ namespace WindEngine
         public override int MetricsVersion => HashCode.Combine(base.MetricsVersion, LayoutVersion, ScaleX, ScaleY, CharacterOffsetMagic);
         internal void ClearLayoutCache()
         {
+            ClearBlockCache();
             wrapped.Clear();
             LayoutVersion++;
         }

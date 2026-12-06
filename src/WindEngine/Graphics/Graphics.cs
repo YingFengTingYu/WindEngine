@@ -1159,42 +1159,31 @@ namespace WindEngine
             return WriteWordWrapped(rect, line, lineSpacing, justification, true, ref maxWidth, maxChars, true, ref lastWidth, true, ref lineCount, drawString);
         }
 
-        private int WriteWordWrapped(Rect rect, string line, int lineSpacing, int justification, bool hasMaxWidth, ref int maxWidth, int maxChars, bool hasLastWidth, ref int lastWidth, bool hasLineCount, ref int lineCount, bool drawString)
+        private int WriteWordWrapped(Rect rect, string line, int lineSpacing, int justification, bool hasMaxWidth, ref int maxWidth, int maxChars, bool hasLastWidth, ref int lastWidth, bool hasLineCount, ref int lineCount, bool drawString, bool baselineOrigin = false)
         {
             Font font = GetFont();
             Color original = GetColor();
             var tagged = ReadColoredText(line, maxChars, original);
-            string text = tagged.Text;
-            int visibleLimit = tagged.VisibleLimit;
             int indent = hasLastWidth ? lastWidth : 0;
             float spacing = lineSpacing == -1 ? font.LayoutLineSpacing : lineSpacing;
-            int rows = 0, widest = 0, tail = 0;
-            var paragraph = new BidiText(text);
-            float Measure(int from, int to, int hyphenAt) => paragraph.Measure(font, from, to, hyphenAt);
-            try
+            var alignment = justification switch { 0 => TextAlignment.Center, 1 => TextAlignment.Right, _ => TextAlignment.Left };
+            var layout = font.LayoutBlock(tagged.Text, rect.Width, true, int.MaxValue, alignment, TextTrimming.None,
+                spacing, indent, tagged.VisibleLimit, Context?.DictionaryBreaks);
+            int rows = tagged.Text.Length == 0 ? 0 : layout.Lines.Count;
+            if (drawString && rows > 0)
             {
-                foreach (var row in TextLineBreaker.Lines(text, rect.Width, Measure, font.DictionaryBreaks ?? Context?.DictionaryBreaks, firstIndent: indent))
+                float top = rect.Y - (baselineOrigin ? layout.Lines[0].Baseline : font.GetAscentPadding());
+                try
                 {
-                    if (text.Length == 0 || (row.Start >= visibleLimit && row.Start < text.Length)) break;
-                    int end = Math.Min(row.End, visibleLimit);
-                    var prepared = paragraph.PrepareLine(font, row.Start, end, hyphenAt: row.HyphenAt);
-                    int used = (int)Math.Ceiling(prepared.Width);
-                    int room = rect.Width - indent - used;
-                    float x = rect.X + indent + (justification == 1 ? room : justification == 0 ? room / 2 : 0);
-                    float y = rect.Y + font.LayoutAscent - font.GetAscentPadding() + rows * spacing;
-                    if (drawString) DrawColoredLine(tagged, prepared.Fragments, x, y);
-                    tail = indent + used;
-                    widest = Math.Max(widest, tail);
-                    rows++;
-                    indent = 0;
-                    if (end < row.End) break;
+                    foreach (var row in layout.Lines)
+                        DrawColoredLine(tagged, row.Fragments, rect.X, top + row.Baseline);
                 }
+                finally { SetColor(original); }
             }
-            finally { if (drawString) SetColor(original); }
-            if (hasMaxWidth) maxWidth = widest;
-            if (hasLastWidth) lastWidth = tail;
+            if (hasMaxWidth) maxWidth = (int)Math.Ceiling(layout.Width);
+            if (hasLastWidth) lastWidth = rows == 0 ? 0 : (int)Math.Ceiling(layout.Lines[^1].Width);
             if (hasLineCount) lineCount = Math.Max(0, rows - 1);
-            return rows == 0 ? 0 : (int)Math.Ceiling(font.LayoutHeight - font.GetAscentPadding() + (rows - 1) * spacing);
+            return rows == 0 ? 0 : (int)Math.Ceiling(layout.Height - font.GetAscentPadding());
         }
 
         public int DrawStringColor(string line, int x, int y, int oldColor = -1)
@@ -1210,9 +1199,9 @@ namespace WindEngine
 
         public int DrawStringWordWrapped(string line, int x, int y, int wrapWidth, int lineSpacing, int justification, ref int maxWidth)
         {
-            int aYOffset = this.Font.GetAscent() - this.Font.GetAscentPadding();
-            Rect aRect = new(x, y - aYOffset, wrapWidth, 0);
-            return WriteWordWrapped(aRect, line, lineSpacing, justification, ref maxWidth);
+            int tail = 0, breaks = 0;
+            return WriteWordWrapped(new(x, y, wrapWidth, 0), line, lineSpacing, justification, true, ref maxWidth,
+                -1, false, ref tail, false, ref breaks, true, baselineOrigin: true);
         }
 
         public int GetWordWrappedHeight(int width, string line, int lineSpacing = -1)
@@ -1228,13 +1217,10 @@ namespace WindEngine
 
         public int GetWordWrappedHeight(int width, string line, int lineSpacing, ref int maxWidth, int maxChars)
         {
-            Graphics aTestG = GetNew(Context);
-            aTestG.SetFont(this.Font);
             int aLastWidth = 0;
             int aLineCount = 0;
-            int aHeight = aTestG.WriteWordWrapped(new Rect(0, 0, width, 0), line, lineSpacing, -1, true, ref maxWidth, maxChars, false, ref aLastWidth, false, ref aLineCount, false);
-            aTestG.PrepareForReuse();
-            return aHeight;
+            return WriteWordWrapped(new Rect(0, 0, width, 0), line, lineSpacing, -1, true, ref maxWidth, maxChars,
+                false, ref aLastWidth, false, ref aLineCount, false);
         }
 
         public bool Is3D()

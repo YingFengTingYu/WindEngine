@@ -180,6 +180,17 @@ internal static class UiEditingTests
         var root = new UiRoot(field);
         root.InputRouter.SetFocus(field);
         field.Arrange(new(0, 0, 160, 48));
+        foreach (var (text, width, index) in new[] { ("A            B", 40, 9), ("甲", 5, 1) })
+        {
+            field.Text = text;
+            field.Arrange(new(0, 0, width, 180));
+            field.SetCursorIndex(index);
+            var rect = field.GetTextInputState().CaretRectangle;
+            UiPoint atCaret = new(rect.X, rect.Y + 1);
+            field.OnPointerEvent(root.InputRouter, new(UiPointerKind.Mouse, 0, atCaret, atCaret, UiPointerButton.Primary, UiPointerPhase.Down, 0, true));
+            Check(field.CursorIndex == index && rect.X < width, "Hitting the displayed caret in a narrow row preserves its source offset.");
+        }
+        field.Arrange(new(0, 0, 160, 48));
         foreach (var (paragraphs, forward, back) in new[] {
             ("A\nא", KeyCode.Right, KeyCode.Left), ("א\nA", KeyCode.Left, KeyCode.Right) })
         {

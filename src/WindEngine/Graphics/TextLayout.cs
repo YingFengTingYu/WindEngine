@@ -26,6 +26,13 @@ public sealed record TextLayout(IReadOnlyList<TextLayoutLine> Lines, float Width
     public TextCaret HitTestCaret(float x, float y)
     {
         if (Lines.Count == 0) return default;
+        var line = Lines[GetLineAtY(y)];
+        var caret = line.HitMap.HitTestCaret(x);
+        return caret with { Offset = line.Start + caret.Offset };
+    }
+
+    internal int GetLineAtY(float y)
+    {
         int low = 0, high = Lines.Count - 1;
         while (low < high)
         {
@@ -33,9 +40,7 @@ public sealed record TextLayout(IReadOnlyList<TextLayoutLine> Lines, float Width
             if (y >= Lines[mid].Top) low = mid;
             else high = mid - 1;
         }
-        var line = Lines[low];
-        var caret = line.HitMap.HitTestCaret(x);
-        return caret with { Offset = line.Start + caret.Offset };
+        return low;
     }
 
     /// <summary>Return the top of the caret, retaining its affinity at a soft wrap.</summary>
@@ -251,20 +256,13 @@ internal static class TextLineBreaker
         float Measure(int start, int end, int hyphenAt) => paragraph.Measure(font, start, end, hyphenAt);
         var lines = new List<TextLayoutLine>();
         float widest = 0;
-        foreach (var next in Lines(text, width, Measure, dictionaryBreaks, wrap, firstIndent: firstIndent).Take(maxLines))
+        foreach (var next in Lines(text, width, Measure, dictionaryBreaks, wrap, preserveSpaces: editable, firstIndent: firstIndent).Take(maxLines))
         {
             if (next.Start >= visibleLimit && visibleLimit < text.Length) break;
             var range = next;
             float indent = lines.Count == 0 ? firstIndent : 0;
             float available = Math.Max(0, width - indent);
             bool more = HasMore(text, range);
-            if (editable)
-            {
-                // Editors retain the hit targets for whitespace consumed by a soft wrap.
-                int end = range.Next;
-                while (end > range.End && IsHardBreak(text[end - 1])) end--;
-                range = range with { End = end };
-            }
             if (range.End > visibleLimit) range = range with { End = visibleLimit };
             string value;
             int length = range.End - range.Start;

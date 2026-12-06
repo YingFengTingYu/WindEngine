@@ -157,10 +157,15 @@ public partial class UiTextInputNode
     private float ViewHeight => Math.Max(1, Bounds.Height - Padding.Vertical);
     private float MaxScrollY(TextLayout layout) => Math.Max(0, layout.Lines[^1].Top + LineHeight - ViewHeight);
     private (TextCaret Caret, float Y, float Height)? lastVisibleCaret;
+    private int scrolledRow;
+    private float rowOffset;
+    private float RowOffset(int row) => row == scrolledRow ? rowOffset : 0;
     private UiPoint GetMultilineCaret(TextLayout layout)
     {
         var caret = new TextCaret(DisplayOffset(DisplayCaret), DisplayAffinity);
         var position = layout.GetCaretPosition(caret);
+        scrolledRow = layout.GetLineIndex(caret);
+        rowOffset = Math.Max(0, position.X - Math.Max(0, InnerRect.Width - 1));
         float height = ViewHeight;
         var location = (caret, position.Y, height);
         if (lastVisibleCaret != location)
@@ -170,7 +175,7 @@ public partial class UiTextInputNode
             lastVisibleCaret = location;
         }
         scrollY = Math.Clamp(scrollY, 0, MaxScrollY(layout));
-        return new(Padding.Left + position.X, Padding.Top + position.Y - scrollY);
+        return new(Padding.Left + position.X - rowOffset, Padding.Top + position.Y - scrollY);
     }
 
     private TextCaret GetPointerCaret(UiPoint point)
@@ -178,13 +183,14 @@ public partial class UiTextInputNode
         if (!Multiline) return GetCaretAt(point.X);
         var layout = GetMultilineLayout();
         GetMultilineCaret(layout);
-        return SourceCaret(layout.HitTestCaret(point.X - Padding.Left, point.Y - Padding.Top + scrollY));
+        float y = point.Y - Padding.Top + scrollY;
+        return SourceCaret(layout.HitTestCaret(point.X - Padding.Left + RowOffset(layout.GetLineAtY(y)), y));
     }
 
-    private UiRect GetMultilineCaretRect(TextLayout layout, UiRect inner)
+    private UiRect GetMultilineCaretRect(TextLayout layout)
     {
         var point = GetMultilineCaret(layout);
-        return new(Math.Clamp(point.X, inner.X, Math.Max(inner.X, inner.Right - 1)), point.Y, 1, LineHeight);
+        return new(point.X, point.Y, 1, LineHeight);
     }
 
     private bool HandleMultilineKey(KeyCode key)
@@ -201,13 +207,14 @@ public partial class UiTextInputNode
         var layout = GetMultilineLayout();
         var displayCaret = caret with { Offset = DisplayOffset(caret.Offset) };
         int row = layout.GetLineIndex(displayCaret);
-        float column = preferredX ?? layout.GetCaretPosition(displayCaret).X;
+        GetMultilineCaret(layout);
+        float column = preferredX ?? layout.GetCaretPosition(displayCaret).X - RowOffset(row);
         TextCaret next;
         bool vertical = key is KeyCode.Up or KeyCode.Down;
         if (vertical)
         {
             row = Math.Clamp(row + (key == KeyCode.Up ? -1 : 1), 0, layout.Lines.Count - 1);
-            next = layout.HitTestCaret(column, layout.Lines[row].Top);
+            next = layout.HitTestCaret(column + RowOffset(row), layout.Lines[row].Top);
         }
         else
         {
@@ -231,7 +238,7 @@ public partial class UiTextInputNode
     {
         var layout = GetMultilineLayout();
         var inner = InnerRect;
-        var caret = GetMultilineCaretRect(layout, inner);
+        var caret = GetMultilineCaretRect(layout);
         var g = Graphics.GetNew(graphics);
         try
         {
@@ -241,13 +248,14 @@ public partial class UiTextInputNode
             for (int i = first; i < layout.Lines.Count; i++)
             {
                 var line = layout.Lines[i];
+                float left = inner.X - RowOffset(i);
                 float y = inner.Y + line.Top - scrollY;
                 if (y >= inner.Bottom) break;
                 if (IsFocused && HasSelection && !IsComposing)
                     Mark(Math.Min(selectionStart, CursorIndex), Math.Max(selectionStart, CursorIndex), y, LineHeight,
                         new(FocusColor.Red, FocusColor.Green, FocusColor.Blue, 96));
                 foreach (var fragment in line.Fragments)
-                    DrawText(g, fragment.Prepared, TextColor, new(inner.X + fragment.X, inner.Y + line.Baseline - scrollY));
+                    DrawText(g, fragment.Prepared, TextColor, new(left + fragment.X, inner.Y + line.Baseline - scrollY));
                 if (IsComposing)
                     Mark(CompositionStart, CompositionStart + compositionText.Length, y + LineHeight - 1, 1, CursorColor);
 
@@ -257,7 +265,7 @@ public partial class UiTextInputNode
                     to = DisplayOffset(to);
                     if (from >= line.Start + line.Length || to <= line.Start) return;
                     foreach (var span in line.HitMap.Selection(from - line.Start, to - line.Start))
-                        UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(inner.X + span.Left, top, span.Right - span.Left, height)), color);
+                        UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(new UiRect(left + span.Left, top, span.Right - span.Left, height)), color);
                 }
             }
             if (IsFocused) UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(caret), CursorColor);

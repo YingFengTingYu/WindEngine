@@ -1313,6 +1313,67 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void PointerSelectionPreservesAnchorAndSource()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(18);
+        var services = app.UI.Services;
+        var keyboard = new TestKeyboard();
+        services.TextInput = keyboard;
+        var field = new UiTextInputNode { RootServices = services, Font = font, Padding = UiThickness.Zero };
+        var root = new UiRoot(field);
+        root.UpdateViewport(180, 90);
+        foreach (bool multiline in new[] { false, true })
+        {
+            field.Multiline = multiline;
+            field.Text = multiline ? "Aאב👩‍💻Z\ne\u0301dit" : "Aאב👩‍💻Z";
+            root.InputRouter.SetFocus(field);
+            var anchor = new TextCaret(1, TextAffinity.Upstream);
+            var end = new UiPoint(170, (multiline ? font.LayoutHeight : 0) + 6);
+            var start = new UiPoint(.1f, 6);
+            var expected = new TextCaret(field.Text.Length, TextAffinity.Upstream);
+            field.SetSelection(anchor, anchor);
+            services.KeyDown[(int)KeyCode.Shift] = true;
+            Click(end, UiPointerButton.Primary);
+            services.KeyDown[(int)KeyCode.Shift] = false;
+            var selection = keyboard.State;
+            Check(field.SelectionAnchor == anchor && field.Caret == expected && selection.SelectionAnchor == anchor.Offset &&
+                selection.SelectionCaret == expected.Offset && selection.CaretRectangle == field.GetTextInputState().CaretRectangle,
+                "Shift-click extends from the exact bidi anchor to the clicked visual row.");
+
+            Click(start, UiPointerButton.Secondary);
+            Click(start, UiPointerButton.Middle);
+            Check(field.SelectionAnchor == anchor && field.Caret == expected && keyboard.State == selection,
+                "Secondary and middle buttons leave the editor selection intact.");
+
+            Pointer(UiPointerKind.Touch, start, UiPointerPhase.Down, UiPointerButton.Primary);
+            var touchAnchor = field.SelectionAnchor;
+            Pointer(UiPointerKind.Mouse, end, UiPointerPhase.Move, UiPointerButton.None);
+            Check(field.SelectionAnchor == touchAnchor && field.Caret == touchAnchor,
+                "A mouse cannot move a captured touch selection with the same numeric pointer ID.");
+            Pointer(UiPointerKind.Touch, end, UiPointerPhase.Move, UiPointerButton.None);
+            Check(field.SelectionAnchor == touchAnchor && field.Caret == expected,
+                "The original touch extends its selection to the shaped visual edge.");
+
+            root.InputRouter.SetFocus(null);
+            Pointer(UiPointerKind.Touch, start, UiPointerPhase.Move, UiPointerButton.None);
+            Pointer(UiPointerKind.Touch, start, UiPointerPhase.Up, UiPointerButton.Primary);
+            Check(field.SelectionAnchor == touchAnchor && field.Caret == expected,
+                "An old captured pointer cannot edit the retained selection after focus is lost.");
+        }
+
+        void Click(UiPoint point, UiPointerButton button)
+        {
+            Pointer(UiPointerKind.Mouse, point, UiPointerPhase.Down, button);
+            Pointer(UiPointerKind.Mouse, point, UiPointerPhase.Up, button);
+        }
+
+        void Pointer(UiPointerKind kind, UiPoint point, UiPointerPhase phase, UiPointerButton button) =>
+            root.InputRouter.HandlePointer(new(kind, 0, point, point, button, phase, 0, true));
+    }
+
     internal static void WrapMultilinePlaceholder()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

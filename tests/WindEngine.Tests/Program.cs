@@ -139,6 +139,7 @@ Run("Native editor geometry follows scrolling ancestors", UiEditingTests.NativeC
 Run("Cut waits for clipboard acceptance and preserves a newer selection", UiEditingTests.CutWaitsForClipboard);
 Run("Multiline editor hits the clamped hard-break marker it paints", UiEditingTests.HitClampedBreakMarker);
 Run("Editor uses fractional text geometry for highlights, composition and clipping", UiEditingTests.PaintFractionalTextGeometry);
+Run("Editor pointer selection preserves bidi anchors, pointer identity and focus", UiEditingTests.PointerSelectionPreservesAnchorAndSource);
 Run("Multiline placeholders paint wrapped rows while preserving the empty caret", UiEditingTests.WrapMultilinePlaceholder);
 Run("Vertical navigation takes its preferred column from the reflowed layout", UiEditingTests.NavigateAfterReflow);
 Run("Vertical limits preserve the exact caret among coincident invisible stops", UiEditingTests.NavigateAtVerticalLimits);

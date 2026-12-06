@@ -132,6 +132,7 @@ try
     UiEditingTests.HitTestCompositionPreview();
     UiEditingTests.HitClampedBreakMarker();
     UiEditingTests.PaintFractionalTextGeometry();
+    UiEditingTests.PointerSelectionPreservesAnchorAndSource();
     UiMarkdownTests.Reader();
     UiMarkdownTests.StretchInScrollView();
     UiMarkdownTests.ScrollToLastLinkInNarrowViewport();

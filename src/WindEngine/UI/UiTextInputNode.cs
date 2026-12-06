@@ -29,7 +29,7 @@ namespace WindEngine.UI
         private int lastBackspaceCharUpdate = -1;
         private int lastBackspaceKeyUpdate = -1;
         private Utf16TextInput characterInput;
-        private int draggingPointerId = int.MinValue;
+        private (UiPointerKind Kind, int Id)? draggingPointer;
         private ITextInputHandler activeTextInput;
         private TextInputState lastInputState;
         private (Task<bool> Write, EditState Selection, IAsyncClipboardHandler Clipboard)? pendingCut;
@@ -427,6 +427,7 @@ namespace WindEngine.UI
 
         protected internal override bool OnPointerEvent(UiInputRouter inputRouter, UiPointerEvent e)
         {
+            var pointer = (e.Kind, e.PointerId);
             switch (e.Phase)
             {
                 case UiPointerPhase.Wheel when Multiline:
@@ -437,8 +438,11 @@ namespace WindEngine.UI
                     InvalidateVisual();
                     if (scrollY != before) SyncNativeTextInputState();
                     return scrollY != before;
+                case UiPointerPhase.Down when e.Button != UiPointerButton.Primary:
+                    if (draggingPointer == pointer) draggingPointer = null;
+                    return base.OnPointerEvent(inputRouter, e);
                 case UiPointerPhase.Down:
-                    this.draggingPointerId = e.PointerId;
+                    draggingPointer = pointer;
                     UiPoint downPoint = AbsoluteToLocal(e.Position);
                     var pointerCaret = GetPointerCaret(downPoint);
                     bool clearedComposition = ClearComposition(true);
@@ -452,7 +456,7 @@ namespace WindEngine.UI
                     }
                     else
                     {
-                        SetSelection(pointerCaret, pointerCaret);
+                        SetSelection(IsShiftDown() ? anchor : pointerCaret, pointerCaret);
                     }
 
                     ITextInputHandler inputHandler = Services?.TextInput;
@@ -463,24 +467,15 @@ namespace WindEngine.UI
                     else if (clearedComposition) SyncNativeTextInputState();
 
                     return true;
-                case UiPointerPhase.Move:
-                    if (this.draggingPointerId == e.PointerId)
-                    {
-                        UiPoint movePoint = AbsoluteToLocal(e.Position);
-                        var dragCaret = GetPointerCaret(movePoint);
-                        bool cancelledPreedit = ClearComposition(true);
-                        SetSelection(anchor, dragCaret);
-                        if (cancelledPreedit) SyncNativeTextInputState();
-                    }
-
+                case UiPointerPhase.Move when draggingPointer == pointer:
+                    UiPoint movePoint = AbsoluteToLocal(e.Position);
+                    var dragCaret = GetPointerCaret(movePoint);
+                    bool cancelledPreedit = ClearComposition(true);
+                    SetSelection(anchor, dragCaret);
+                    if (cancelledPreedit) SyncNativeTextInputState();
                     return true;
-                case UiPointerPhase.Up:
-                case UiPointerPhase.Cancel:
-                    if (this.draggingPointerId == e.PointerId)
-                    {
-                        this.draggingPointerId = int.MinValue;
-                    }
-
+                case UiPointerPhase.Up or UiPointerPhase.Cancel when draggingPointer == pointer:
+                    draggingPointer = null;
                     return true;
                 default:
                     return base.OnPointerEvent(inputRouter, e);
@@ -500,6 +495,7 @@ namespace WindEngine.UI
             }
             else
             {
+                draggingPointer = null;
                 ClearComposition(false);
                 pendingCut = null;
                 // A popup may already have been detached from its services when focus is restored.

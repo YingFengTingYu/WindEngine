@@ -42,14 +42,18 @@ internal sealed partial class StbFontRun
         _ => IndicSyllableCommonCategory(scalar)
     };
 
-    private static string IndicPlaceholderScript(int scalar, ReadOnlySpan<int> grapheme)
+    private static string IndicPlaceholderScript(int scalar, ReadOnlySpan<int> grapheme, string inherited)
     {
+        // Grantha also uses the Tamil digits and historical numbers.
+        bool tamilNumber = scalar is >= 0x0be6 and <= 0x0bf2;
+        if (tamilNumber && inherited == "gran") return inherited;
         bool placeholder = IndicSyllableCommonCategory(scalar) is IndicSyllablePart.Circle or IndicSyllablePart.Placeholder;
-        if (!placeholder && scalar is not (0x0020 or 0x002d or 0x2010)) return null;
+        if (!tamilNumber && !placeholder && scalar is not (0x0020 or 0x002d or 0x2010)) return null;
         foreach (int part in grapheme[1..])
         {
             string script = UnicodeTextData.OpenTypeScript(part);
-            if (script is "sund" or "tibt" || placeholder && script is "gjr2" or "mlm2" or "bali" or "java") return script;
+            if (script == "gran" || !tamilNumber && (script is "sund" or "tibt" ||
+                placeholder && script is "gjr2" or "mlm2" or "bali" or "java")) return script;
         }
         return null;
     }

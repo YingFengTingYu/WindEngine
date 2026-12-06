@@ -8,7 +8,7 @@ internal sealed partial class StbFontRun
     private enum UseSyllablePart : byte
     {
         Symbol, Space, Base, Placeholder, Ignorable, NonJoiner, Nukta, NuktaBelow, Subjoined, Halant, InvisibleStacker,
-        MedialBelow, MedialRight, VowelLeft, VowelAbove, VowelBelow, VowelRight, SignAbove, SignRight, FinalAbove, FinalModifierBelow, SymbolModifier
+        MedialBelow, MedialRight, VowelLeft, VowelAbove, VowelBelow, VowelRight, SignAbove, SignBelow, SignRight, FinalAbove, FinalModifierBelow, SymbolModifier
     }
 
     private static UseSyllablePart UseCommonCategory(int scalar) => scalar switch
@@ -71,6 +71,40 @@ internal sealed partial class StbFontRun
         0x1b82 => UseSyllablePart.SignRight,
         0x1b81 => UseSyllablePart.FinalAbove,
         _ => UseCommonCategory(scalar)
+    };
+
+    private static UseSyllablePart GranthaCategory(int scalar) => scalar switch
+    {
+        0x0020 => UseSyllablePart.Symbol,
+        0x002d or 0x00a0 or 0x2010 or 0x2011 => UseSyllablePart.Placeholder,
+        >= 0x0be6 and <= 0x0bef or >= 0x11305 and <= 0x1130c or 0x1130f or 0x11310 or
+            >= 0x11313 and <= 0x11328 or >= 0x1132a and <= 0x11330 or 0x11332 or 0x11333 or
+            >= 0x11335 and <= 0x11339 or 0x1133d or >= 0x1135e and <= 0x11361 => UseSyllablePart.Base,
+        0x1133b or 0x1133c => UseSyllablePart.NuktaBelow,
+        0x1134d => UseSyllablePart.Halant,
+        0x11347 or 0x11348 or 0x1134b or 0x1134c => UseSyllablePart.VowelLeft,
+        0x11340 => UseSyllablePart.VowelAbove,
+        0x1133e or 0x1133f or >= 0x11341 and <= 0x11344 or 0x11357 or 0x11362 or 0x11363 => UseSyllablePart.VowelRight,
+        >= 0x11300 and <= 0x11303 or >= 0x11366 and <= 0x1136c or >= 0x11370 and <= 0x11374 => UseSyllablePart.SignAbove,
+        _ => VedicUseCategory(scalar)
+    };
+
+    private static UseSyllablePart VedicUseCategory(int scalar) => scalar switch
+    {
+        0x0951 or >= 0x1cd0 and <= 0x1cd2 or 0x1cda or 0x1cdb or 0x1ce0 or
+            0x1cf4 or 0x1cf8 or 0x1cf9 or 0x20f0 => UseSyllablePart.SignAbove,
+        0x0952 or >= 0x1cd4 and <= 0x1cd9 or >= 0x1cdc and <= 0x1cdf or >= 0x1ce2 and <= 0x1ce8 or
+            0x1ced => UseSyllablePart.SignBelow,
+        0x1ce1 or 0x1cf7 => UseSyllablePart.SignRight,
+        0x1cfa => UseSyllablePart.Placeholder,
+        _ => UseCommonCategory(scalar)
+    };
+
+    private static (int First, int Second) GranthaVowelParts(int scalar) => scalar switch
+    {
+        0x1134b => (0x11347, 0x1133e),
+        0x1134c => (0x11347, 0x11357),
+        _ => default
     };
 
     // Tibetan USE categories from the Unicode 18 Indic syllabic and positional data with USE overrides.
@@ -200,6 +234,7 @@ internal sealed partial class StbFontRun
                         for (var vowel = UseSyllablePart.VowelLeft; vowel <= UseSyllablePart.VowelRight; vowel++)
                             while (At(end) == vowel) end++;
                     while (At(end) == UseSyllablePart.SignAbove) end++;
+                    while (At(end) == UseSyllablePart.SignBelow) end++;
                     while (At(end) == UseSyllablePart.SignRight) end++;
                     while (At(end) == UseSyllablePart.FinalAbove) end++;
                     while (At(end) == UseSyllablePart.FinalModifierBelow) end++;

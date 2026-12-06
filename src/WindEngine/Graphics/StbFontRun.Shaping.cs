@@ -168,6 +168,11 @@ internal sealed partial class StbFontRun
             ExpandSplitVowels(glyphs, face, BalineseVowelParts);
             reordered = ShapeUse(glyphs, face, script, Language, horizontalRtl, ranges, BalineseCategory);
         }
+        else if (script == "gran")
+        {
+            ExpandSplitVowels(glyphs, face, GranthaVowelParts);
+            reordered = ShapeUse(glyphs, face, script, Language, horizontalRtl, ranges, GranthaCategory);
+        }
         else if (script == "tibt")
             reordered = ShapeUse(glyphs, face, script, Language, horizontalRtl, ranges, TibetanCategory, TibetanCombiningOrder);
         else if (script == "sund") reordered = ShapeUse(glyphs, face, script, Language, horizontalRtl, ranges, SundaneseCategory);
@@ -215,9 +220,10 @@ internal sealed partial class StbFontRun
             if (scalarIndex == firstScalar + 1 && UnicodeTextData.Direction(scalar) == BidiClass.BN && !ShapesBoundaryNeutral(scalar, inherited)) continue;
             int start = offset + element.Start, end = start + original.Length;
             bool constrainedVowel = !ReferenceEquals(rendering, original);
-            string script = UnicodeTextData.OpenTypeScript(scalar) ??
-                IndicPlaceholderScript(scalar, scalars.AsSpan(firstScalar, scalarIndex - firstScalar)) ?? inherited ??
-                scalars.Select(UnicodeTextData.OpenTypeScript).FirstOrDefault(s => s != null) ?? "DFLT";
+            string script = UnicodeTextData.OpenTypeScript(scalar);
+            if (script == null || script == "tml2" && scalar is >= 0x0be6 and <= 0x0bf2)
+                script = IndicPlaceholderScript(scalar, scalars.AsSpan(firstScalar, scalarIndex - firstScalar), inherited) ?? script;
+            script ??= inherited ?? scalars.Select(UnicodeTextData.OpenTypeScript).FirstOrDefault(s => s != null) ?? "DFLT";
             int clusterLevel = bidi?.Levels[firstScalar] ?? baseLevel;
             if (clusterLevel < 0) clusterLevel = segments.Count > 0 ? segments[^1].Level : baseLevel;
             bool? clusterRtl = vertical ? null : (clusterLevel & 1) != 0;
@@ -581,8 +587,8 @@ internal sealed partial class StbFontRun
 
     private static void MergeLigatureCells(List<TextCell> cells, int start)
     {
-        // A mark can retain its original source range after its base joins a ligature.
-        // Keep the advancing cell for that grapheme, including its GDEF caret position.
+        // A grapheme can share a ligature and still have its own advancing glyphs.
+        // Keep the visual span from both cells and let the advancing cell absorb a zero-width mark.
         var indices = new Dictionary<int, int>();
         int write = start;
         for (int i = start; i < cells.Count; i++)
@@ -593,7 +599,12 @@ internal sealed partial class StbFontRun
             {
                 int index = indices[cell.Start];
                 var existing = cells[index];
-                if (cell.Right - cell.Left > existing.Right - existing.Left) cells[index] = cell;
+                if (cell.Right <= cell.Left) continue;
+                cells[index] = existing.Right <= existing.Left ? cell : existing with
+                {
+                    Left = Math.Min(existing.Left, cell.Left),
+                    Right = Math.Max(existing.Right, cell.Right)
+                };
             }
         }
         cells.RemoveRange(write, cells.Count - write);
@@ -644,7 +655,7 @@ internal sealed partial class StbFontRun
                 "knd2" or "knd3" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "tel2" or "tel3" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag) ||
                     script == "tel3" && UseJoining.Contains(tag),
-                "bali" or "java" or "sund" or "tibt" => tag is "rphf" or "pref" || UseInitial.Contains(tag) || UseBasic.Contains(tag) || UseJoining.Contains(tag) || IndicForms.Contains(tag),
+                "bali" or "java" or "sund" or "tibt" or "gran" => tag is "rphf" or "pref" || UseInitial.Contains(tag) || UseBasic.Contains(tag) || UseJoining.Contains(tag) || IndicForms.Contains(tag),
                 "mym2" => MyanmarFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "khmr" => KhmerBasic.Contains(tag) || KhmerPresentation.Contains(tag),
                 "sinh" => tag is "rphf" or "pref" || SinhalaInitial.Contains(tag) || SinhalaBasic.Contains(tag) || SinhalaJoining.Contains(tag) || IndicForms.Contains(tag),

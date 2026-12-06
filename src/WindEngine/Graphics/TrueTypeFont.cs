@@ -285,7 +285,7 @@ namespace WindEngine
                 return 0f;
             }
 
-            var layout = GetLayout(this.layers[this.layoutLayer].Run, text, rightToLeft);
+            var layout = GetLayout(this.layers[this.layoutLayer].Run.ForMeasurement(), text, rightToLeft);
             return Math.Max(0, layout.Width * ScaleX);
         }
 

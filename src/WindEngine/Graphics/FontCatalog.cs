@@ -234,6 +234,12 @@ namespace WindEngine
                         if (!leases.TryGetValue(resource, out lease)) leases.Add(resource, lease = resource.Load());
                     }
                     return data.LoadResidentFace(lease.Value.Bytes, slot == 0 ? faceIndex : lease.Value.FaceIndex);
+                }, slot =>
+                {
+                    if (!resources[slot].Entry.Descriptor.Properties.TryGetValue("layout_metrics", out string metrics))
+                        return null;
+                    using var decoder = new ZstdSharp.Decompressor();
+                    return data.LoadFace(decoder.Unwrap(Convert.FromBase64String(metrics), 64 * 1024 * 1024));
                 });
                 fallbackChains.Add(faceIndex, chain);
             }

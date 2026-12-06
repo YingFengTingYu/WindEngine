@@ -13,19 +13,22 @@
             "id": "NotoColorEmoji",
             "group": "engine_fonts",
             "type": "wind.font",
-            "source": "fonts/NotoColorEmoji.ttf"
+            "source": "fonts/NotoColorEmoji.ttf",
+            "properties": { "layout_metrics": "true" }
         },
         {
             "id": "Unifont",
             "group": "engine_fonts",
             "type": "wind.font",
-            "source": "fonts/Unifont.otf"
+            "source": "fonts/Unifont.otf",
+            "properties": { "layout_metrics": "true" }
         },
         {
             "id": "UnifontUpper",
             "group": "engine_fonts",
             "type": "wind.font",
-            "source": "fonts/UnifontUpper.otf"
+            "source": "fonts/UnifontUpper.otf",
+            "properties": { "layout_metrics": "true" }
         },
         {
             "id": "Unicode18",

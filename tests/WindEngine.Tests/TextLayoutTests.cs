@@ -412,6 +412,32 @@ internal static class TextLayoutTests
         if (clipped.Lines.Single().Text != "甲…" || app.Fonts.LoadedDefaultFontCount != 1)
             throw new Exception("An ellipsis must leave distant supplementary fallback glyphs unrequested.");
 
+        float prefixWidth = font.LayoutText("甲…").Width + .01f;
+        foreach (string hidden in new[] { "\U00018E00", "👩‍💻", "א" })
+        foreach (bool wrap in new[] { false, true })
+        foreach (int prefixCount in new[] { 1, 2, 3, 4 })
+        {
+            string text = new string('甲', prefixCount) + hidden + "甲甲甲甲";
+            var line = font.LayoutText(text, prefixWidth, wrap, maxLines: 1, trimming: TextTrimming.Ellipsis).Lines.Single();
+            if (line.Text != "甲…" || app.Fonts.LoadedDefaultFontCount != 1)
+                throw new Exception($"Probing the hidden {hidden} after {prefixCount} characters loaded a fallback (wrap={wrap}).");
+        }
+        using (var referenceDriver = new SoftwareGraphicsDriver(new TestHost()))
+        using (var reference = new TestApp(referenceDriver))
+        using (var referenceFont = reference.Fonts.Create(20))
+        {
+            foreach (string visible in new[] { "甲\U00018E00", "甲👩‍💻", "甲א" })
+            {
+                float exactWidth = referenceFont.LayoutText(visible).Width;
+                var line = font.LayoutText(visible, exactWidth, false, 1, trimming: TextTrimming.Ellipsis).Lines.Single();
+                if (line.Text != visible || line.Width != exactWidth || app.Fonts.LoadedDefaultFontCount <= 1)
+                    throw new Exception($"The complete fallback glyphs of {visible} must be retained at their exact width.");
+                var trimmed = font.LayoutText(visible, exactWidth - .1f, false, 1, trimming: TextTrimming.Ellipsis).Lines.Single();
+                if (!trimmed.Text.EndsWith('…') || trimmed.Width > exactWidth - .1f)
+                    throw new Exception($"The fallback probe width of {visible} must match its painted width.");
+            }
+        }
+
         const int indent = 17;
         float indentedWidth = font.LayoutText("\u7532\u2026").Width + indent + .01f;
         var indented = font.LayoutBlock("\u7532\u4e59\u4e19", indentedWidth, false, 1, TextAlignment.Left,

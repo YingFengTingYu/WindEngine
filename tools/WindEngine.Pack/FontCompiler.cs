@@ -14,7 +14,36 @@ namespace WindEngine.Build
             byte[] bytes = File.ReadAllBytes(input.SourceFile);
             int faceIndex = int.Parse(input.Properties.GetValueOrDefault("face_index") ?? "0", CultureInfo.InvariantCulture);
             _ = new FontAsset(bytes, faceIndex);
-            return new(input.Id, input.Group, Type, FormatVersion, bytes, input.Properties);
+            if (input.Properties.GetValueOrDefault("layout_metrics") != "true")
+                return new(input.Id, input.Group, Type, FormatVersion, bytes, input.Properties);
+
+            var tables = new OpenTypeTables(bytes, StbFontFace.ValidateFont(bytes, faceIndex));
+            var layout = new Dictionary<uint, FontTable>();
+            foreach (string tag in new[] { "head", "hhea", "hmtx", "cmap", "maxp", "GDEF", "GPOS", "GSUB", "kern" })
+                if (!tables[tag].Empty) layout.Add(OpenTypeTables.Tag(tag), tables[tag]);
+            if (!tables["CBDT"].Empty && !tables["CBLC"].Empty)
+            {
+                // Keep bitmap cmap selection, with zero strikes and no image pixels.
+                layout[OpenTypeTables.Tag("CBDT")] = new(tables["CBDT"].Bytes[..4]);
+                byte[] locations = new byte[8];
+                tables["CBLC"].Bytes.Span[..4].CopyTo(locations);
+                layout[OpenTypeTables.Tag("CBLC")] = new(locations);
+            }
+            else
+            {
+                // Keep the original glyph IDs and advances with empty outlines for every glyph.
+                byte[] head = tables["head"].Bytes.ToArray();
+                head[50] = head[51] = 0;
+                layout[OpenTypeTables.Tag("head")] = new(head);
+                layout[OpenTypeTables.Tag("loca")] = new(new byte[2 * (tables["maxp"].U16(4) + 1)]);
+                layout[OpenTypeTables.Tag("glyf")] = new(new byte[4]);
+            }
+            using var compressor = new ZstdSharp.Compressor();
+            var properties = new Dictionary<string, string>(input.Properties)
+            {
+                ["layout_metrics"] = Convert.ToBase64String(compressor.Wrap(FontVariations.PackTables(layout, 0x00010000)))
+            };
+            return new(input.Id, input.Group, Type, FormatVersion, bytes, properties);
         }
     }
 

@@ -159,9 +159,14 @@ internal sealed partial class FontVariations
         var excluded = InstanceOnly.Select(OpenTypeTables.Tag).ToHashSet();
         excluded.Add(OpenTypeTables.Tag("CFF2"));
         var records = tables.Records.Where(p => !excluded.Contains(p.Key)).ToDictionary();
-        foreach (uint tag in replacement.Keys) records.TryAdd(tag, default);
+        foreach (var (tag, bytes) in replacement) records[tag] = new FontTable(bytes);
+        return PackTables(records, signature);
+    }
+
+    internal static byte[] PackTables(Dictionary<uint, FontTable> records, uint signature)
+    {
         var sorted = records.OrderBy(p => p.Key).ToArray();
-        int length = checked(12 + sorted.Length * 16 + sorted.Sum(p => (replacement.GetValueOrDefault(p.Key)?.Length ?? p.Value.Length) + 3 & ~3));
+        int length = checked(12 + sorted.Length * 16 + sorted.Sum(p => (p.Value.Length + 3) & ~3));
         var result = new byte[length];
         U32(result, 0, signature); U16(result, 4, sorted.Length);
         int power = BitOperations.Log2((uint)sorted.Length);
@@ -170,13 +175,17 @@ internal sealed partial class FontVariations
         for (int i = 0; i < sorted.Length; i++)
         {
             var (tag, original) = sorted[i];
-            ReadOnlySpan<byte> bytes = replacement.TryGetValue(tag, out var changed) ? changed : original.Bytes.Span;
+            ReadOnlySpan<byte> bytes = original.Bytes.Span;
             bytes.CopyTo(result.AsSpan(cursor));
+            if (tag == OpenTypeTables.Tag("head"))
+            {
+                headOffset = cursor;
+                U32(result, cursor + 8, 0);
+            }
             int padded = (bytes.Length + 3) & ~3;
             int entry = 12 + 16 * i;
             U32(result, entry, tag); U32(result, entry + 4, Checksum(result.AsSpan(cursor, padded)));
             U32(result, entry + 8, (uint)cursor); U32(result, entry + 12, (uint)bytes.Length);
-            if (tag == OpenTypeTables.Tag("head")) headOffset = cursor;
             cursor += padded;
         }
         U32(result, headOffset + 8, unchecked(0xb1b0afbau - Checksum(result)));

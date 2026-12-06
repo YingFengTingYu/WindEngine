@@ -227,6 +227,9 @@ namespace WindEngine
             }
         }
 
+        internal float[] VerticalCaretStops(int glyph, int count, float origin, float scale, float ppem, float top, float bottom) =>
+            Tables.CaretStops(glyph, count, origin, scale, ppem, top, bottom, vertical: true, outlines: trueTypeOutlines);
+
         public int GetAscent(float pixels)
         {
             lock (this.buffer.SyncRoot)

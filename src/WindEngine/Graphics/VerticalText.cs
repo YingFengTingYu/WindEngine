@@ -377,6 +377,7 @@ internal sealed partial class StbFontRun
             int start = boundaries[i], next = i + 1;
             while (boundaries[next] < text.Length && groupStarts[boundaries[next]] == start) next++;
             float advance = 0;
+            float[] stops = null;
             if (groups[start] is { } group)
             {
                 int end = boundaries[next];
@@ -399,8 +400,13 @@ internal sealed partial class StbFontRun
                     int baseGlyph = firstGlyph.BaseGlyphId >= 0 ? firstGlyph.BaseGlyphId : metric.GlyphId;
                     (advance, float center, float origin) = UprightMetrics(metric, baseGlyph, end - start, reduction, width);
                     if (place)
+                    {
+                        int first = output.Count;
                         foreach (var glyph in positions)
                             output.Add(glyph with { X = glyph.X - center, Y = pen + origin + glyph.Y });
+                        if (next - i > 1)
+                            stops = UprightCaretStops(output, first, start, end, next - i - 1, pen, pen + advance);
+                    }
                     positions.Clear();
                     localCells.Clear();
                 }
@@ -409,13 +415,30 @@ internal sealed partial class StbFontRun
             {
                 float step = advance / (next - i);
                 for (int j = i; j < next; j++)
-                    cells.Add(new(boundaries[j], boundaries[j + 1], pen + step * (j - i),
-                        j + 1 == next ? pen + advance : pen + step * (j + 1 - i), false));
+                    cells.Add(new(boundaries[j], boundaries[j + 1], stops?[j - i] ?? pen + step * (j - i),
+                        stops?[j + 1 - i] ?? (j + 1 == next ? pen + advance : pen + step * (j + 1 - i)), false));
             }
             i = next;
             pen += advance;
         }
         return new(pen, false, output?.ToArray() ?? [], 0, 0, cells?.ToArray(), pending);
+    }
+
+    private float[] UprightCaretStops(List<StbGlyphPosition> glyphs, int first, int start, int end, int count, float top, float bottom)
+    {
+        for (int i = first; i < glyphs.Count; i++)
+        {
+            var glyph = glyphs[i];
+            if (glyph.Source != start || glyph.SourceEnd != end) continue;
+            var metric = data.GetMetrics(glyph.GlyphIndex);
+            int id = glyph.BaseGlyphId >= 0 ? glyph.BaseGlyphId : metric.GlyphId;
+            float scale = metric.Scale / StbFontData.Resolution;
+            // Outlines are positioned at their design origin, while vertical strikes are at their vertical origin.
+            float origin = glyph.Y + (metric.Bitmap.VerticalPlacement ? metric.Face.VerticalOrigin(id) * scale : 0);
+            var stops = metric.Face.VerticalCaretStops(id, count, origin, scale, metric.Pixels / StbFontData.Resolution, top, bottom);
+            if (stops != null) return stops;
+        }
+        return null;
     }
 
     private VerticalUnit SidewaysUnit(string text, float reduction, TextFeatureSlice features)

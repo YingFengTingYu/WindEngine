@@ -81,6 +81,7 @@ try
     FontShapingTests.EmojiCoverage();
     FontShapingTests.Vertical();
     FontShapingTests.UprightContext();
+    FontShapingTests.UprightLigatureCarets();
     Console.WriteLine("PASS managed font conformance, shaping, editing, variations, color and vertical rendering.");
 }
 catch (Exception error)

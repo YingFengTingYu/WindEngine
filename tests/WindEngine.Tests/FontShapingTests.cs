@@ -150,6 +150,69 @@ internal static class FontShapingTests
         }
     }
 
+    public static void UprightLigatureCarets()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        var resource = FontFixture.Mount(app.Resources, "upright-carets", "UprightCaretFixture.ttf");
+        using var font = app.Fonts.Create(resource, 40);
+
+        // HarfBuzz supplies the positioned glyph origin and fontTools resolves the GDEF coordinates.
+        var design = font.LayoutVerticalText("一二三", 44);
+        Check(design, 0, 0, 8, 30, 44);
+        if (design.HitTestCaret(design.GetCaretPosition(new(0)).X, 6).Offset != 1)
+            throw new Exception("An upright ligature hit must use the non-uniform first cell.");
+        Check(font.LayoutVerticalText("一二三", [new("dist", 0, 0, 3)]), 0, 0, 10, 32, 44);
+        Check(font.LayoutVerticalText("四五"), 0, 0, 15, 44);
+        Check(font.LayoutVerticalText("六七"), 0, 0, 11, 44);
+        using var larger = app.Fonts.Create(resource, 48);
+        Check(larger.LayoutVerticalText("六七"), 0, 0, 10.8f, 52.8f);
+
+        foreach (var sample in new[] { "丁戊", "己庚" })
+            Check(font.LayoutVerticalText(sample), 0, 0, 22, 44);
+        foreach (var sample in new[] { "八九十", "甲乙丙" })
+            Check(font.LayoutVerticalText(sample), 0, 0, 44f / 3, 88f / 3, 44);
+
+        Check(font.LayoutVerticalText("A一二三"), 1, 24, 32, 54, 68);
+        Check(font.LayoutVerticalText("A一二三", [new("liga", 0, 2, 1)]), 1, 24, 64, 104, 144);
+        Check(font.LayoutVerticalText("ab"), 0, 0, 14, 24);
+        Near(font.LayoutText("ab").GetCaretPosition(new(1)).X, 14);
+
+        font.ScaleY = 1.5f;
+        Check(font.LayoutVerticalText("一二三"), 0, 0, 12, 45, 66);
+        font.ScaleY = 1;
+        font.CharacterOffsetMagic = 6;
+        Check(font.LayoutVerticalText("一二三"), 0, 0, 26f / 3, 52f / 3, 26);
+
+        var variable = FontFixture.Mount(app.Resources, "upright-variable-carets", "UprightCaretVariableFixture.ttf");
+        using var normal = app.Fonts.Create(variable, new FontFaceRequest(400), 40);
+        using var heavy = app.Fonts.Create(variable, new FontFaceRequest(800), 40);
+        Check(normal.LayoutVerticalText("六七"), 0, 0, 9, 44);
+        Check(heavy.LayoutVerticalText("六七"), 0, 0, 1, 44);
+
+        static void Check(VerticalTextLayout layout, int start, params float[] boundary)
+        {
+            Near(layout.Height, boundary[^1]);
+            for (int i = 0; i < boundary.Length; i++)
+            {
+                var caret = layout.GetCaretPosition(new(start + i));
+                Near(caret.Y, boundary[i]);
+                if (layout.HitTestCaret(caret.X, boundary[i]).Offset != start + i)
+                    throw new Exception($"Expected an upright hit at UTF-16 offset {start + i}, Y {boundary[i]}.");
+                if (i == 0) continue;
+                var selection = layout.Selection(start + i - 1, start + i).Single();
+                Near((float)selection.Y, boundary[i - 1]);
+                Near((float)selection.Height, boundary[i] - boundary[i - 1]);
+            }
+        }
+
+        static void Near(float actual, float expected)
+        {
+            if (!(Math.Abs(actual - expected) <= .001f))
+                throw new Exception($"Expected caret geometry {expected}, got {actual}.");
+        }
+    }
+
     private static void VerticalFallbacks(TrueTypeFont reference, string tail)
     {
         string prefix = "甲" + tail;

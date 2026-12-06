@@ -2,34 +2,71 @@ namespace WindEngine;
 
 internal sealed partial class OpenTypeTables
 {
-    internal float[] CaretStops(int glyph, int count, float origin, float scale, float ppem, float left, float right)
+    internal float[] CaretStops(int glyph, int count, float origin, float scale, float ppem, float left, float right,
+        bool vertical = false, TrueTypeCompositeOutlines outlines = null)
+    {
+        try
+        {
+            return ReadCaretStops(glyph, count, origin, vertical ? -scale : scale, ppem, left, right, vertical, outlines);
+        }
+        catch (Exception ex) when (ex is ArgumentOutOfRangeException or IndexOutOfRangeException or InvalidDataException or OverflowException)
+        {
+            return null; // Optional layout data. Use equal stops if the font's records are damaged.
+        }
+    }
+
+    private float[] ReadCaretStops(int glyph, int count, float origin, float scale, float ppem, float left, float right,
+        bool vertical, TrueTypeCompositeOutlines outlines)
     {
         var gdef = this["GDEF"];
         if (gdef.Empty) return null;
         var list = gdef.Offset(8);
         if (list.Empty) return null;
-        int index = list.Offset(0).Coverage(glyph);
+        var coverage = list.Offset(0);
+        if (coverage.Empty || coverage.U16(0) is not (1 or 2)) return null;
+        int index = coverage.Coverage(glyph);
         if ((uint)index >= (uint)list.U16(2)) return null;
         var ligature = list.Offset(4 + index * 2);
-        if (ligature.U16(0) != count) return null;
+        if (ligature.Empty || ligature.U16(0) != count) return null;
         float[] stops = new float[count + 2];
         stops[0] = left;
         stops[^1] = right;
+        Vector2[] points = null;
         for (int i = 0; i < count; i++)
         {
             var caret = ligature.Offset(2 + i * 2);
+            if (caret.Empty) return null;
             float? value = caret.U16(0) switch
             {
-                1 => caret.I16(2) * scale,
-                2 => PointX(glyph, caret.U16(2)) * scale,
-                3 => (caret.I16(2) + LayoutDelta(caret.Offset(4), ppem)) * scale,
+                1 => caret.I16(2),
+                2 when !vertical => PointX(glyph, caret.U16(2)),
+                2 => PointY(caret.U16(2)),
+                3 => AdjustedCoordinate(caret),
                 _ => null
             };
-            if (!value.HasValue || origin + value <= left || origin + value >= right) return null;
-            stops[i + 1] = origin + value.Value;
+            float stop = origin + (value ?? float.NaN) * scale;
+            if (!(stop > left && stop < right)) return null;
+            stops[i + 1] = stop;
         }
         Array.Sort(stops, 1, count);
+        if (vertical)
+            for (int i = 2; i <= count; i++)
+                if (stops[i - 1] == stops[i]) return null;
         return stops;
+
+        float? AdjustedCoordinate(FontTable caret)
+        {
+            var device = caret.Offset(4);
+            if (vertical && !device.Empty && device.U16(4) is not (1 or 2 or 3 or 0x8000)) return null;
+            return caret.I16(2) + LayoutDelta(device, ppem);
+        }
+
+        float? PointY(int point)
+        {
+            if (outlines == null) return null;
+            points ??= outlines.Resolve(glyph, []).Points;
+            return point < points.Length ? points[point].Y : null;
+        }
     }
 
     private float? PointX(int glyph, int point)

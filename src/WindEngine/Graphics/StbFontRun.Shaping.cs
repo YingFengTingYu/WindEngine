@@ -172,7 +172,8 @@ internal sealed partial class StbFontRun
             if (scalarIndex == firstScalar + 1 && UnicodeTextData.Direction(scalar) == BidiClass.BN && !ShapesBoundaryNeutral(scalar, inherited)) continue;
             int start = offset + element.Start, end = start + original.Length;
             int face = FaceFor(rendering, out string cluster, out bool partial, ranges.Window(start, original.Length));
-            int scriptScalar = ReferenceEquals(rendering, original) ? Font.DecodeRune(cluster, out _).Value : scalar;
+            bool constrainedVowel = !ReferenceEquals(rendering, original);
+            int scriptScalar = !constrainedVowel ? Font.DecodeRune(cluster, out _).Value : scalar;
             string script = UnicodeTextData.OpenTypeScript(scriptScalar) ??
                 GujaratiPlaceholderScript(scriptScalar, scalars.AsSpan(firstScalar, scalarIndex - firstScalar)) ?? inherited ??
                 scalars.Select(UnicodeTextData.OpenTypeScript).FirstOrDefault(s => s != null) ?? "DFLT";
@@ -209,7 +210,10 @@ internal sealed partial class StbFontRun
                 int id = faces[face].FindGlyph(mapped);
                 bool unicodeMirrored = mapped != rune.Value && id != 0;
                 if (mapped != rune.Value && id == 0) id = faces[face].FindGlyph(rune.Value);
-                if (id == 0 && !UnicodeTextData.DefaultIgnorable(rune.Value))
+                // An inserted circle belongs to the constraint, so keep the face's
+                // missing glyph if that face cannot draw the circle.
+                bool syntheticCircle = constrainedVowel && rune.Value == 0x25cc && (ordinal > 1 || scalar != 0x25cc);
+                if (id == 0 && !syntheticCircle && !UnicodeTextData.DefaultIgnorable(rune.Value))
                 {
                     // Prefer whole-cluster shaping. If only the base is covered, attach a
                     // nonspacing mark from another face to the base's final visual cell.

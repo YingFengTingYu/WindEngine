@@ -356,6 +356,18 @@ internal static class OpenTypeFixtureTests
             if (state.Expand(input, input.EnumerateRunes().Select(r => r.Value).ToArray()) != input)
                 throw new Exception($"Unexpected dotted circle in {input}");
         }
+        using var missingCircleStream = archive.GetEntry("MissingCircle.ttf").Open();
+        using var missingCircleBytes = new MemoryStream();
+        missingCircleStream.CopyTo(missingCircleBytes);
+        var missingCircleFace = data.LoadFace(missingCircleBytes.ToArray());
+        var missingCircleRun = data.GetRun([missingCircleFace], 64, 0, false);
+        int[] Glyphs(string text) => missingCircleRun.Shape(text, 0, false).Glyphs.Select(g => data.GetMetrics(g.GlyphIndex).GlyphId).ToArray();
+        int baseGlyph = missingCircleFace.FindGlyph(0x0c12), markGlyph = missingCircleFace.FindGlyph(0x0c55);
+        int question = missingCircleFace.FindGlyph('?');
+        if (question == 0 || baseGlyph == 0 || markGlyph == 0 || missingCircleFace.FindGlyph(0x25cc) != 0 ||
+            !Glyphs("\u0c12\u0c55").SequenceEqual([baseGlyph, 0, markGlyph]) ||
+            !Glyphs("\u25cc").SequenceEqual([question]))
+            throw new Exception("Missing synthetic circle did not retain its face's missing glyph.");
     }
 
     private static void CheckShaping(string fixture, int expectedCount, bool checkLtrCells = false)

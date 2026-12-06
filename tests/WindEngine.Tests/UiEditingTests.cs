@@ -481,6 +481,66 @@ internal static class UiEditingTests
         field.Services.KeyDown[(int)KeyCode.Control] = false;
     }
 
+    internal static void CompositionGraphemes()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var image = (MemoryImage)driver.CreateImage(128, 64);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var g = image.GetGraphics(app.Render);
+        try
+        {
+            foreach (bool multiline in new[] { false, true })
+            {
+                var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Multiline = multiline,
+                    Padding = UiThickness.Zero, CursorColor = new(255, 0, 255) };
+                field.Arrange(new(0, 0, image.Width, image.Height));
+                var root = new UiRoot(field);
+                root.InputRouter.SetFocus(field);
+                const string composed = "Ae\u0301Z";
+                var expected = font.LayoutText(composed).GetCaretPosition(new(3));
+                foreach (var (text, caret, preedit, preeditCaret) in new[] { ("AZ", 1, "e\u0301", 1), ("AeZ", 2, "\u0301", 0) })
+                {
+                    field.Text = text;
+                    field.SetCursorIndex(caret);
+                    field.ApplyTextComposition(new(preedit, preeditCaret, 0));
+                    var rect = keyboard.State.CaretRectangle;
+                    Check(rect.X == (int)MathF.Floor(expected.X) && keyboard.State.Text == text && field.CursorIndex == caret,
+                        $"The preedit caret follows the composed grapheme (multiline={multiline}): expected x={expected.X}, got {rect.X}.");
+                    field.CommitTextInput(preedit);
+                    Check(field.Text == composed && field.CursorIndex == 3 && keyboard.State.CaretRectangle == rect,
+                        "Committing the preedit keeps the caret on the same rendered grapheme edge.");
+                }
+
+                field.Text = "AeZ";
+                field.SetCursorIndex(2);
+                field.PasswordChar = '*';
+                int[] Draw(int selection)
+                {
+                    field.ApplyTextComposition(new("\u0301", 0, selection));
+                    g.Clear(Color.Black);
+                    field.DrawTree(g);
+                    return image.Bits.ToArray();
+                }
+                var plain = Draw(0);
+                var selected = Draw(1);
+                float maskAdvance = font.MeasureTextWidth("*");
+                int y = multiline ? (int)font.LayoutHeight - 3 : image.Height - 3;
+                for (int i = 0; i < 3; i++)
+                {
+                    int pixel = y * image.Width + (int)((i + .5f) * maskAdvance);
+                    Check((selected[pixel] != plain[pixel]) == (i == 1),
+                        $"A combined preedit highlights only its owning mask grapheme (multiline={multiline}, cell={i}).");
+                }
+                root.InputRouter.SetFocus(null);
+            }
+        }
+        finally { g.PrepareForReuse(); }
+    }
+
     private static void CheckMarkedRangePainting(SoftwareGraphicsDriver driver, TestApp app, UiTextInputNode field, Font font)
     {
         using var image = (MemoryImage)driver.CreateImage(80, 150);

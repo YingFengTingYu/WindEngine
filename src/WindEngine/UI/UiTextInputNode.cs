@@ -33,6 +33,8 @@ namespace WindEngine.UI
         private ITextInputHandler activeTextInput;
         private TextInputState lastInputState;
         private string compositionText = string.Empty;
+        private string compositionDisplayText;
+        private int compositionDisplayCaret;
         private int compositionSelectionStart;
         private int compositionSelectionLength;
         public UiTextInputNode()
@@ -347,6 +349,18 @@ namespace WindEngine.UI
             this.compositionSelectionStart = MapInputOffset(composition.Text, composition.SelectionStart, this.compositionText.Length);
             int selectionEnd = MapInputOffset(composition.Text, composition.SelectionStart + composition.SelectionLength, this.compositionText.Length);
             this.compositionSelectionLength = selectionEnd - this.compositionSelectionStart;
+            compositionDisplayText = null;
+            compositionDisplayCaret = 0;
+            if (IsComposing)
+            {
+                int start = CompositionStart, end = Math.Max(selectionStart, CursorIndex);
+                compositionDisplayText = string.Concat(Text.AsSpan(0, start), compositionText.AsSpan(), Text.AsSpan(end));
+                int requested = start + compositionSelectionStart;
+                // The preedit can form a grapheme with text outside its replacement range.
+                int edge = 0;
+                while (edge < requested) edge += UnicodeBreaks.GraphemeLength(compositionDisplayText.AsSpan(edge));
+                compositionDisplayCaret = edge;
+            }
             InvalidateVisual();
             SyncNativeTextInputState();
         }
@@ -849,7 +863,7 @@ namespace WindEngine.UI
 
         private string GetDisplayText()
         {
-            string source = TextWithComposition();
+            string source = compositionDisplayText ?? Text;
             if (PasswordChar == '\0')
             {
                 maskSource = maskedText = null;
@@ -870,11 +884,11 @@ namespace WindEngine.UI
             });
         }
 
-        private int DisplayOffset(int source)
+        private int DisplayOffset(int source, bool forward = true)
         {
             if (maskBoundaries == null) return source;
             int index = Array.BinarySearch(maskBoundaries, Math.Clamp(source, 0, maskSource.Length));
-            return index >= 0 ? index : ~index;
+            return index >= 0 ? index : forward ? ~index : ~index - 1;
         }
 
         private TextCaret SourceCaret(TextCaret display) => maskBoundaries == null ? display :
@@ -897,7 +911,8 @@ namespace WindEngine.UI
             DrawIntervals(selectedStart, Math.Min(compositionEnd, selectedStart + compositionSelectionLength), 4, 3);
             void DrawIntervals(int from, int to, float bottom, float height)
             {
-                foreach (var span in map.Selection(DisplayOffset(from), DisplayOffset(to)))
+                if (to <= from) return;
+                foreach (var span in map.Selection(DisplayOffset(from, forward: false), DisplayOffset(to)))
                     g.FillRect(LocalToAbsolute(new UiRect(innerRect.X + span.Left - textOffsetX, innerRect.Bottom - bottom,
                         span.Right - span.Left, height)).ToRect());
             }
@@ -935,6 +950,8 @@ namespace WindEngine.UI
             }
 
             this.compositionText = string.Empty;
+            compositionDisplayText = null;
+            compositionDisplayCaret = 0;
             this.compositionSelectionStart = 0;
             this.compositionSelectionLength = 0;
             if (invalidate)

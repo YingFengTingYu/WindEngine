@@ -115,6 +115,7 @@ Run("Searchable virtual combo preserves original indices and IME selection", UiE
 Run("Numeric draft validation, localized steps and bounds", UiEditingTests.NumericInput);
 Run("Exclusive radio options and directional navigation", UiEditingTests.RadioGroup);
 Run("Multiline editing, soft wraps, native composition and undo", UiEditingTests.Multiline);
+Run("IME caret and masked preedit share the shaped grapheme edges", UiEditingTests.CompositionGraphemes);
 Run("Concave polygon scan conversion", PolygonAllocation);
 Run("Four physical gamepad seats and frame allocations", HostFeatureTests.Gamepads);
 Run("Focused UI narration, privacy and suspend", HostFeatureTests.Narration);

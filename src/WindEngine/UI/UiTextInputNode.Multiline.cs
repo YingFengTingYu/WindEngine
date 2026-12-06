@@ -60,7 +60,7 @@ public partial class UiTextInputNode
     private DictionaryLineBreaks DictionaryBreaks => Font?.DictionaryBreaks ?? Services?.Render.DictionaryBreaks ?? DictionaryLineBreaks.Standalone;
     private int CompositionStart => Math.Min(CursorIndex, selectionStart);
     private TextAffinity DisplayAffinity => IsComposing ? TextAffinity.Downstream : caret.Affinity;
-    private int DisplayCaret => IsComposing ? CompositionStart + compositionSelectionStart : CursorIndex;
+    private int DisplayCaret => IsComposing ? compositionDisplayCaret : CursorIndex;
 
     private void RememberEdit()
     {
@@ -91,10 +91,6 @@ public partial class UiTextInputNode
         TextChanged?.Invoke(this, Text);
         return true;
     }
-
-    private string TextWithComposition() => IsComposing
-        ? Text.Remove(CompositionStart, Math.Abs(selectionStart - CursorIndex)).Insert(CompositionStart, compositionText)
-        : Text;
 
     private TextLayout GetMultilineLayout()
     {
@@ -264,7 +260,8 @@ public partial class UiTextInputNode
 
                 void Mark(int from, int to, float top, float height, Color color)
                 {
-                    from = DisplayOffset(from);
+                    if (to <= from) return;
+                    from = DisplayOffset(from, forward: false);
                     to = DisplayOffset(to);
                     if (from >= line.Start + (line.HitMap.LineBreak?.End ?? line.Length) || to <= line.Start) return;
                     foreach (var span in line.HitMap.Selection(from - line.Start, to - line.Start))

@@ -310,7 +310,8 @@ internal static class TextLineBreaker
             int length = range.End - range.Start;
             var context = paragraph;
             int lineStart = range.Start;
-            bool truncated = trimming == TextTrimming.Ellipsis && ((more && lines.Count + 1 == maxLines) ||
+            bool lastLine = lines.Count + 1 == maxLines;
+            bool truncated = trimming == TextTrimming.Ellipsis && ((more && lastLine) ||
                 float.IsFinite(available) && (wrap ? Measure(range.Start, range.End, range.HyphenAt) > available :
                     FitPrefix(text, range.Start, range.End, end => Measure(range.Start, end, -1) <= available, findBest: false,
                         pendingContextStart) != range.End));
@@ -335,6 +336,12 @@ internal static class TextLineBreaker
                     return true;
                 }
                 int prefixEnd = range.HyphenAt >= 0 ? Math.Min(range.HyphenAt, range.End) : range.End;
+                if (lastLine && range.SoftWrap)
+                {
+                    // The suffix can change the fitting prefix that produced this ordinary wrap.
+                    int limit = Math.Min(visibleLimit, text.Length);
+                    while (prefixEnd < limit && !IsHardBreak(text[prefixEnd])) prefixEnd++;
+                }
                 int fit = FitPrefix(text, range.Start, prefixEnd, FitsEllipsis, findBest: true, pendingContextStart);
                 length = Math.Max(0, fit - range.Start);
                 value = fitting;

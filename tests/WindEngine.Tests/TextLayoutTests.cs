@@ -704,22 +704,25 @@ internal static class TextLayoutTests
             {
                 string display = prefix + "…";
                 var reference = font.LayoutText(display);
-                var trimmed = font.LayoutText(prefix + "Z", limit, wrap: false, trimming: TextTrimming.Ellipsis);
-                var line = trimmed.Lines.Single();
-                if (font.MeasureTextWidth(display) != advance || line.Text != display || line.Length != prefix.Length || trimmed.Width != advance)
-                    throw new Exception($"Expected {display} at width {advance}, got '{line.Text}' at width {trimmed.Width}.");
                 int[] expectedPixels = Draw(reference);
-                if (!expectedPixels.Any(static pixel => pixel != 0) || !Draw(trimmed).SequenceEqual(expectedPixels))
-                    throw new Exception($"The truncated layout must draw the same ligature as '{display}'.");
-                for (int offset = 0; offset <= prefix.Length; offset++)
+                foreach (bool wrap in new[] { false, true })
                 {
-                    var caret = reference.GetCaretPosition(new(offset));
-                    if (trimmed.GetCaretPosition(new(offset)) != caret || trimmed.HitTestCaret(caret.X, 0).Offset != offset)
-                        throw new Exception($"Unexpected caret at source offset {offset} for '{display}'.");
+                    var trimmed = font.LayoutText(prefix + "Z", limit, wrap, maxLines: 1, trimming: TextTrimming.Ellipsis);
+                    var line = trimmed.Lines.Single();
+                    if (font.MeasureTextWidth(display) != advance || line.Text != display || line.Length != prefix.Length || trimmed.Width != advance)
+                        throw new Exception($"Expected {display} at width {advance}, got '{line.Text}' at width {trimmed.Width} (wrap={wrap}).");
+                    if (!expectedPixels.Any(static pixel => pixel != 0) || !Draw(trimmed).SequenceEqual(expectedPixels))
+                        throw new Exception($"The truncated layout must draw the same ligature as '{display}'.");
+                    for (int offset = 0; offset <= prefix.Length; offset++)
+                    {
+                        var caret = reference.GetCaretPosition(new(offset));
+                        if (trimmed.GetCaretPosition(new(offset)) != caret || trimmed.HitTestCaret(caret.X, 0).Offset != offset)
+                            throw new Exception($"Unexpected caret at source offset {offset} for '{display}'.");
+                    }
+                    if (!trimmed.Selection(0, prefix.Length).SequenceEqual(reference.Selection(0, prefix.Length)) ||
+                        trimmed.HitTestCaret(limit, 0).Offset != prefix.Length)
+                        throw new Exception($"Selection and hit testing must map only the visible source text in '{display}'.");
                 }
-                if (!trimmed.Selection(0, prefix.Length).SequenceEqual(reference.Selection(0, prefix.Length)) ||
-                    trimmed.HitTestCaret(limit, 0).Offset != prefix.Length)
-                    throw new Exception($"Selection and hit testing must map only the visible source text in '{display}'.");
 
                 var column = font.LayoutVerticalText(display);
                 var trimmedColumn = font.LayoutVerticalText(prefix + "Z", limit, maxColumns: 1, trimming: TextTrimming.Ellipsis);
@@ -743,6 +746,16 @@ internal static class TextLayoutTests
             var empty = font.LayoutText("LZ", limit, wrap: false, trimming: TextTrimming.Ellipsis);
             if (empty.Width != 0 || empty.Lines.Single().Length != 0 || Draw(empty).Any(static pixel => pixel != 0))
                 throw new Exception("The line must stay empty if no contextual ellipsis fits.");
+            var wrapped = font.LayoutText("A\nKVWZ", 15, maxLines: 2, trimming: TextTrimming.Ellipsis);
+            if (wrapped.Lines[1] is not { Start: 2, Length: 3, Text: "KVW…", Width: 4 })
+                throw new Exception("The last wrapped row must retain the complete contextual ligature at its original offset.");
+            var hardBreak = font.LayoutText("A\nKV\nWZ", 15, maxLines: 2, trimming: TextTrimming.Ellipsis);
+            if (hardBreak.Lines[1] is not { Start: 2, Length: 0, Text: "…" })
+                throw new Exception("An ellipsis must not shape with text after a hard break.");
+            var limited = font.LayoutBlock("KVWZ", limit, true, 1, TextAlignment.Left, TextTrimming.Ellipsis,
+                font.LayoutLineSpacing, visibleLimit: 2);
+            if (limited.Lines.Single().Length != 0)
+                throw new Exception("Ellipsis fitting must not reveal text outside the visible range.");
             var emptyColumn = font.LayoutVerticalText("LZ", limit, maxColumns: 1, trimming: TextTrimming.Ellipsis);
             if (emptyColumn.Height != 0 || emptyColumn.Layers[0].Lines.Single().End != 0 || DrawColumn(emptyColumn).Any(static pixel => pixel != 0))
                 throw new Exception("The column must stay empty if no contextual ellipsis fits.");

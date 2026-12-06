@@ -36,6 +36,7 @@ try
     OpenTypeFixtureTests.KhmerSyllables();
     OpenTypeFixtureTests.GurmukhiSyllables();
     OpenTypeFixtureTests.OdiaSyllables();
+    OpenTypeFixtureTests.KannadaSyllables();
     OpenTypeFixtureTests.BitmapStrikes();
     OpenTypeFixtureTests.TiffStrikes();
     OpenTypeFixtureTests.SvgGlyphs();

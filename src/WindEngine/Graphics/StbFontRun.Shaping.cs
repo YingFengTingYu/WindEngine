@@ -255,6 +255,7 @@ internal sealed partial class StbFontRun
             if (script == "sinh") reordered = ShapeSinhala(glyphs, face, Language, horizontalRtl, ranges);
             else if (script is "gur2" or "gur3" or "ory2" or "ory3") reordered = ShapeIndicSyllables(glyphs, face, script, Language, horizontalRtl, ranges);
             else if (script is "gjr2" or "gjr3") reordered = ShapeGujarati(glyphs, face, script, Language, horizontalRtl, ranges);
+            else if (script is "knd2" or "knd3") reordered = ShapeKannada(glyphs, face, script, Language, horizontalRtl, ranges);
             else if (script is "bng2" or "mym2" or "thai" or "tml2" or "khmr") reordered = ShapeSouthAsian(glyphs, face, script, Language, horizontalRtl, ranges);
             else ApplySubstitution(glyphs, tables, script, Language, horizontalRtl, ranges);
             if (vertical)
@@ -468,6 +469,7 @@ internal sealed partial class StbFontRun
                 "hang" => tag is "ljmo" or "vjmo" or "tjmo",
                 "dev2" or "bng2" or "tml2" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "gur2" or "gur3" or "ory2" or "ory3" => IndicFeatures.Contains(tag) || IndicPresentation.Contains(tag),
+                "knd2" or "knd3" => IndicFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "mym2" => MyanmarFeatures.Contains(tag) || IndicForms.Contains(tag),
                 "khmr" => KhmerBasic.Contains(tag) || KhmerPresentation.Contains(tag),
                 "sinh" => tag is "rphf" or "pref" || SinhalaInitial.Contains(tag) || SinhalaBasic.Contains(tag) || SinhalaJoining.Contains(tag) || IndicForms.Contains(tag),

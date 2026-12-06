@@ -16,6 +16,8 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal GujaratiForm GujaratiForm;
     internal StbFontRun.GujaratiPosition GujaratiPosition;
     internal int GujaratiOriginalId;
+    internal KannadaPosition KannadaPosition;
+    internal KannadaForm KannadaForm;
     internal string ShapingForm;
     internal bool UnicodeMirrored;
     internal bool RephCandidate, Substituted;
@@ -398,7 +400,8 @@ internal sealed partial class OpenTypeShaper
                         SinhalaForm = current.SinhalaForm, RephCandidate = current.RephCandidate, ExpansionIndex = j,
                         IndicPosition = current.IndicPosition, IndicForm = current.IndicForm,
                         GujaratiForm = current.GujaratiForm,
-                        GujaratiPosition = current.GujaratiPosition, GujaratiOriginalId = current.GujaratiOriginalId
+                        GujaratiPosition = current.GujaratiPosition, GujaratiOriginalId = current.GujaratiOriginalId,
+                        KannadaPosition = current.KannadaPosition, KannadaForm = current.KannadaForm
                     });
                 return true;
             }

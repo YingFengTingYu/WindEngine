@@ -306,6 +306,12 @@ internal static class OpenTypeFixtureTests
     public static void IndicScriptVersions() => CheckShaping("IndicScriptVersions.zip", 45, checkLtrCells: true);
     public static void SinhalaSyllables() => CheckShaping("HarfBuzz-Sinhala.zip", 97, checkLtrCells: true);
 
+    public static void KannadaSyllables()
+    {
+        CheckShaping("HarfBuzz-Kannada.zip", 18, checkLtrCells: true);
+        CheckShaping("NotoKannada.zip", 177, checkLtrCells: true);
+    }
+
     public static void InvalidIndicVowels()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

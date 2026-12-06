@@ -38,6 +38,7 @@ Run("Tamil syllables reorder split vowels and their attached Grantha marks", Ope
 Run("Khmer syllables, subscripts and split vowels match upstream glyphs and positions", OpenTypeFixtureTests.KhmerSyllables);
 Run("Gurmukhi syllables, below-base forms and positioned marks match upstream glyphs and positions", OpenTypeFixtureTests.GurmukhiSyllables);
 Run("Odia split vowels, reph and joiner behavior match independent glyphs and positions", OpenTypeFixtureTests.OdiaSyllables);
+Run("Kannada syllables, split vowels and reph match upstream glyphs and positions", OpenTypeFixtureTests.KannadaSyllables);
 Run("USE vowel constraints preserve glyph placement and source editing stops", OpenTypeFixtureTests.InvalidIndicVowels);
 Run("Indic font script versions choose substitutions, positioning and mark advances independently", OpenTypeFixtureTests.IndicScriptVersions);
 Run("Sinhala conjuncts, split vowels and editing geometry match upstream glyphs and positions", OpenTypeFixtureTests.SinhalaSyllables);

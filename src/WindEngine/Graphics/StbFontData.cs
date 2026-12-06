@@ -205,20 +205,7 @@ namespace WindEngine
 
         internal int VerticalOrigin(int glyph)
         {
-            var vorg = Tables["VORG"];
-            if (!vorg.Empty)
-            {
-                int low = 0, high = vorg.U16(6);
-                while (low < high)
-                {
-                    int mid = (low + high) / 2;
-                    int at = 8 + 4 * mid, id = vorg.U16(at);
-                    if (id < glyph) low = mid + 1;
-                    else if (id > glyph) high = mid;
-                    else return vorg.I16(at + 2);
-                }
-                return vorg.I16(4);
-            }
+            if (Tables.VerticalOrigin(glyph) is int origin) return origin;
             var vertical = Tables["vmtx"];
             if (vertical.Empty || info == null) return ascent;
             int bearing = Tables.Bearing(glyph, true);

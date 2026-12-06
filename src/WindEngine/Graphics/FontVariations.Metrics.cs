@@ -4,6 +4,36 @@ namespace WindEngine;
 
 internal sealed partial class FontVariations
 {
+    private void ApplyCff2VerticalOrigins(Dictionary<uint, byte[]> replacement, int glyphCount)
+    {
+        var origins = tables["VORG"];
+        var variation = tables["VVAR"];
+        const int verticalOriginMapping = 20;
+        if (origins.Length < 8 || variation.Length < verticalOriginMapping + 4 ||
+            variation.Tag(verticalOriginMapping) == 0) return;
+
+        int defaultOrigin = origins.I16(4);
+        var records = new List<(int Glyph, int Origin)>();
+        for (int glyph = 0; glyph < glyphCount; glyph++)
+        {
+            int baseOrigin = tables.VerticalOrigin(glyph) ?? defaultOrigin;
+            int delta = Round(MetricDelta(variation, verticalOriginMapping, glyph) ?? 0);
+            int origin = (int)Math.Clamp((long)baseOrigin + delta, short.MinValue, short.MaxValue);
+            if (origin != defaultOrigin) records.Add((glyph, origin));
+        }
+
+        var instance = new byte[8 + records.Count * 4];
+        U32(instance, 0, origins.Tag(0));
+        I16(instance, 4, defaultOrigin);
+        U16(instance, 6, records.Count);
+        for (int i = 0; i < records.Count; i++)
+        {
+            U16(instance, 8 + 4 * i, records[i].Glyph);
+            I16(instance, 10 + 4 * i, records[i].Origin);
+        }
+        replacement[OpenTypeTables.Tag("VORG")] = instance;
+    }
+
     private void ApplyGlobalMetrics(Dictionary<uint, byte[]> replacement)
     {
         var mvar = tables["MVAR"];

@@ -186,4 +186,20 @@ internal sealed partial class OpenTypeTables
         int count = this[vertical ? "vhea" : "hhea"].U16(34);
         return metrics.I16(glyph < count ? glyph * 4 + 2 : count * 4 + (glyph - count) * 2);
     }
+
+    internal int? VerticalOrigin(int glyph)
+    {
+        var vorg = this["VORG"];
+        if (vorg.Empty) return null;
+        int low = 0, high = vorg.U16(6);
+        while (low < high)
+        {
+            int mid = (low + high) / 2;
+            int at = 8 + 4 * mid, id = vorg.U16(at);
+            if (id < glyph) low = mid + 1;
+            else if (id > glyph) high = mid;
+            else return vorg.I16(at + 2);
+        }
+        return vorg.I16(4);
+    }
 }

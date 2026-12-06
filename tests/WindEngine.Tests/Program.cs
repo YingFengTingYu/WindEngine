@@ -8,6 +8,7 @@ Run("Engine text data shares the default font bundle and loads dictionaries on d
 Run("CJK vertical metrics, punctuation and sideways Latin", FontShapingTests.Vertical);
 Run("Imported CJK upright context preserves outlines and editing geometry", FontShapingTests.UprightContext);
 Run("Imported TrueType, CFF and CFF2 ligature carets preserve editing geometry on both axes", FontShapingTests.LigatureCarets);
+Run("CFF2 VVAR adjusts each glyph's vertical origin and column geometry", FontShapingTests.Cff2VariableVerticalOrigins);
 Run("Upright OpenType positioning preserves vertical advances, attachments and column geometry", FontShapingTests.UprightPositioning);
 Run("Upright OpenType cursive joins preserve column advances and editing geometry", FontShapingTests.UprightCursive);
 Run("Vertical cursive joins align embedded bitmap pixels and editing geometry", FontShapingTests.UprightBitmapCursive);

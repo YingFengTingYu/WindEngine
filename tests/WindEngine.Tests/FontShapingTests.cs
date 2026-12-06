@@ -561,6 +561,81 @@ internal static class FontShapingTests
         }
     }
 
+    public static void Cff2VariableVerticalOrigins()
+    {
+        using var input = FontFixture.Open("Cff2CaretFixture.otf");
+        using var buffer = new MemoryStream();
+        input.CopyTo(buffer);
+        var tables = new OpenTypeTables(buffer.ToArray(), 0).Records.ToDictionary();
+        // FontTools generated a VORG with default 700 and a specific origin of
+        // 540 for 二. VVAR maps 3 separate origin deltas and one advance delta.
+        tables[OpenTypeTables.Tag("VORG")] = new(Convert.FromBase64String("AAEAAAK8AAEAAgIc"));
+        byte[] referenceBytes = FontVariations.PackTables(tables, OpenTypeTables.Tag("OTTO"));
+        tables[OpenTypeTables.Tag("VVAR")] = new(Convert.FromBase64String(
+            "AAEAAAAAABgAAAA7AAAAAAAAAAAAAABEAAEAAAAMAAEAAAAWAAEAAQAAQABAAAAFAAAAAQAAAFB4sBQAAAAFAAAAAQAAAgAFAAIDBAA="));
+        byte[] variableBytes = FontVariations.PackTables(tables, OpenTypeTables.Tag("OTTO"));
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var surface = (MemoryImage)driver.CreateImage(160, 485);
+        var canvas = surface.GetGraphics(app.Render);
+        canvas.SetColor(Color.White);
+        const string text = "三二一四";
+        // HarfBuzz vertical origins and advances at the default, middle and end.
+        (int Weight, int[] Origins, int FirstAdvance)[] expected =
+        [
+            (400, [700, 540, 700, 700], 110),
+            (600, [710, 500, 760, 700], 114),
+            (800, [720, 460, 820, 700], 118),
+        ];
+        try
+        {
+            foreach (var (weight, origins, firstAdvance) in expected)
+            {
+                using var font = Open(variableBytes, weight);
+                using var reference = Open(referenceBytes, weight);
+                var layout = font.LayoutVerticalText(text, maxHeight: firstAdvance + 330);
+                int[] stops = [0, firstAdvance, firstAdvance + 110, firstAdvance + 220, firstAdvance + 330];
+                if (layout.Layers[0].Columns != 1 || Math.Abs(layout.Height - stops[^1]) > .001f ||
+                    Math.Abs(font.MeasureVerticalText(text, stops[^1]).Y - stops[^1]) > .001f)
+                    throw new Exception($"Variable CFF2 column size differs at weight {weight}.");
+
+                for (int i = 0; i < text.Length; i++)
+                {
+                    var positioned = layout.Layers[0].Glyphs[i];
+                    var caret = layout.GetCaretPosition(new(i));
+                    var selection = layout.Selection(i, i + 1).Single();
+                    if (Math.Abs(positioned.Y - stops[i] - origins[i] / 10f) > .001f ||
+                        Math.Abs(caret.Y - stops[i]) > .001f || layout.HitTestCaret(caret.X, caret.Y).Offset != i ||
+                        Math.Abs(selection.Height - (stops[i + 1] - stops[i])) > .001f)
+                        throw new Exception($"Incorrect CFF2 vertical origin at weight {weight}, glyph {text[i]}, Y {positioned.Y}.");
+                }
+
+                canvas.Clear(Color.Transparent);
+                canvas.DrawText(layout, 8, 8);
+                var retained = surface.Bits.ToArray();
+                canvas.Clear(Color.Transparent);
+                for (int i = 0; i < text.Length; i++)
+                {
+                    int referenceOrigin = text[i] == '二' ? 540 : 700;
+                    var glyph = reference.LayoutVerticalText(text.Substring(i, 1));
+                    canvas.DrawText(glyph, 8, 8 + stops[i] + (origins[i] - referenceOrigin) / 10);
+                }
+                if (!retained.Any(pixel => pixel != 0) || !surface.Bits.SequenceEqual(retained))
+                    throw new Exception($"CFF2 variable vertical glyphs differ from the independently placed outlines at weight {weight}.");
+            }
+        }
+        finally { canvas.PrepareForReuse(); }
+
+        TrueTypeFont Open(byte[] bytes, int weight)
+        {
+            var instance = FontVariations.Instantiate(new FontAsset(bytes), new Dictionary<string, float> { ["wght"] = weight },
+                out var location, out _, out bool cff2);
+            var face = data.LoadFace(instance ?? bytes, location: location, cff2Outlines: instance != null && cff2);
+            return new(100, 0, new FontStyleDefinition { Font = "Cff2Vorg" }, data, _ => face);
+        }
+    }
+
     public static void ContextualVerticalPunctuation()
     {
         const string text = "\u3008\u4e00\u4e8c";

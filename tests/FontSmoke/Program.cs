@@ -89,6 +89,7 @@ try
     FontShapingTests.Vertical();
     FontShapingTests.UprightContext();
     FontShapingTests.LigatureCarets();
+    FontShapingTests.Cff2VariableVerticalOrigins();
     FontShapingTests.UprightPositioning();
     FontShapingTests.UprightCursive();
     FontShapingTests.UprightBitmapCursive();

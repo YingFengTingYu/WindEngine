@@ -173,6 +173,7 @@ internal sealed partial class FontVariations
             replacement[OpenTypeTables.Tag(header)] = h;
             replacement[OpenTypeTables.Tag(metrics)] = m;
         }
+        ApplyCff2VerticalOrigins(replacement, count);
         return Pack(replacement, OpenTypeTables.Tag("OTTO"));
     }
 

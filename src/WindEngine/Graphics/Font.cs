@@ -102,16 +102,29 @@ namespace WindEngine
         private volatile CachedBlock lastBlock;
         internal void ClearBlockCache() => lastBlock = null;
 
+        private BlockKey MakeBlockKey(string text, float width, bool wrap, int maxLines, TextAlignment alignment,
+            TextTrimming trimming, float spacing, int firstIndent, int visibleLimit, DictionaryLineBreaks dictionaries) =>
+            new(text, width, wrap, maxLines, alignment, trimming, spacing, firstIndent, visibleLimit,
+                LayoutAscent, LayoutHeight, MetricsVersion, dictionaries);
+
+        internal TextLayout FindCachedNaturalLayout(string text)
+        {
+            if (lastBlock is not { } previous || this is not TrueTypeFont { StringWidthCachingEnabled: true }) return null;
+            var key = MakeBlockKey(text, float.PositiveInfinity, false, int.MaxValue, TextAlignment.Left, TextTrimming.None,
+                LayoutLineSpacing, 0, int.MaxValue, DictionaryBreaks ?? DictionaryLineBreaks.Standalone);
+            return previous.Key == key ? previous.Layout : null;
+        }
+
         internal TextLayout LayoutBlock(string text, float width, bool wrap, int maxLines, TextAlignment alignment,
             TextTrimming trimming, float spacing, int firstIndent = 0, int visibleLimit = int.MaxValue,
             DictionaryLineBreaks dictionaryBreaks = null)
         {
             text ??= string.Empty;
+            wrap &= float.IsFinite(width);
             if (visibleLimit >= text.Length) visibleLimit = int.MaxValue;
             dictionaryBreaks = DictionaryBreaks ?? dictionaryBreaks ?? DictionaryLineBreaks.Standalone;
             bool cache = this is TrueTypeFont { StringWidthCachingEnabled: true } && text.Length <= 4096;
-            var key = new BlockKey(text, width, wrap, maxLines, alignment, trimming, spacing, firstIndent, visibleLimit,
-                LayoutAscent, LayoutHeight, MetricsVersion, dictionaryBreaks);
+            var key = MakeBlockKey(text, width, wrap, maxLines, alignment, trimming, spacing, firstIndent, visibleLimit, dictionaryBreaks);
             if (cache && lastBlock is { } previous && previous.Key == key) return previous.Layout;
             var layout = TextLineBreaker.Layout(this, text, width, wrap, maxLines, alignment, trimming, spacing,
                 dictionaryBreaks: dictionaryBreaks, firstIndent: firstIndent, visibleLimit: visibleLimit);

@@ -232,10 +232,16 @@ namespace WindEngine
             var replacement = (bool[])this.enabledLayers.Clone();
             replacement[layer] = enabled;
             this.enabledLayers = replacement;
-            this.LayoutVersion++;
+            ClearLayoutCache();
         }
 
-        public float MeasureTextWidth(string text) => MeasureRun(text, null);
+        public float MeasureTextWidth(string text) => NaturalLayout(text).Width;
+
+        private TextLayout NaturalLayout(string text)
+        {
+            EnsureActive();
+            return LayoutText(text);
+        }
 
         internal override float LayoutAscent => Ascent * ScaleY;
         internal override float LayoutHeight => Height * ScaleY;
@@ -249,14 +255,13 @@ namespace WindEngine
             internal FontLayer[] Layers { get; } = layers;
             internal bool[] EnabledLayers { get; } = font.enabledLayers;
             internal int Ascent { get; } = font.Ascent;
+            internal Vector2 Scale { get; } = new(sx, sy);
 
             internal override void Draw(Graphics g, float x, float baseline, Color color, float scaleX = 1, float scaleY = 1) =>
-                font.DrawText(g, x + g.TransX, baseline + g.TransY, Text, color, g.ClippingRectangle, null, false,
-                    prepared: this, scale: new(sx * scaleX, sy * scaleY));
+                font.DrawPreparedText(g, x + g.TransX, baseline + g.TransY, this, color, new(Scale.X * scaleX, Scale.Y * scaleY));
 
             internal override void DrawColored(Graphics g, float x, float baseline, ReadOnlySpan<TextColorChange> colors) =>
-                font.DrawText(g, x + g.TransX, baseline + g.TransY, Text, colors[0].Color, g.ClippingRectangle, null, false,
-                    rightToLeft: RightToLeft, prepared: this, scale: new(sx, sy), colors: colors);
+                font.DrawPreparedText(g, x + g.TransX, baseline + g.TransY, this, colors[0].Color, Scale, colors);
         }
 
         internal override PreparedTextRun PrepareRun(string text, bool? rightToLeft, float pen)
@@ -285,13 +290,21 @@ namespace WindEngine
         }
 
         public float MeasureTextWidth(ReadOnlySpan<char> text) => MeasureTextWidth(text.ToString());
-        internal override float MeasureRange(string text, int start, int end) => MeasureTextWidth(text[start..end]);
+        internal override float MeasureRange(string text, int start, int end) => MeasureRun(text[start..end], null);
 
         public override int StringWidth(string text) => (int)Math.Ceiling(MeasureTextWidth(text));
 
         public int StringWidth(StringBuilder text) => StringWidth(text?.ToString());
 
-        public override TextHitMap GetTextHitMap(string line) => GetTextHitMap(line, null);
+        public override TextHitMap GetTextHitMap(string line)
+        {
+            var rows = NaturalLayout(line).Lines;
+            if (rows.Count == 0) return TextLayoutLine.EmptyMap;
+            if (rows.Count == 1) return rows[0].HitMap;
+            // The legacy one-dimensional map uses original offsets even for callers passing multiple lines.
+            return new(rows.SelectMany(row => row.HitMap.Cells.Select(cell => cell with
+                { Start = cell.Start + row.Start, End = cell.End + row.Start })));
+        }
 
         internal override TextHitMap GetTextHitMap(string line, bool? rightToLeft)
         {
@@ -302,21 +315,17 @@ namespace WindEngine
 
         public Vector2 MeasureString(string text)
         {
-            return new Vector2(StringWidth(text), StringHeight(text));
+            var layout = NaturalLayout(text);
+            return new(MathF.Ceiling(layout.Width), MathF.Ceiling(layout.Height));
         }
 
         public int StringHeight(string text)
         {
             EnsureActive();
             if (string.IsNullOrEmpty(text)) return 0;
-            int breaks = 0;
-            for (int i = 0; i < text.Length; i++)
-            {
-                if (!TextLineBreaker.IsHardBreak(text[i])) continue;
-                breaks++;
-                if (text[i] == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++;
-            }
-            return (int)Math.Ceiling(LayoutHeight + breaks * LayoutLineSpacing);
+            float height = FindCachedNaturalLayout(text)?.Height ??
+                ((TextLineBreaker.HardLines(text).Count() - 1) * LayoutLineSpacing + LayoutHeight);
+            return (int)Math.Ceiling(height);
         }
 
         public override int CharWidth(char character)
@@ -345,9 +354,9 @@ namespace WindEngine
             if (HasNoAdvance(current)) return 0;
             if (current.Value == '\t') return TabInterval;
             string value = current.ToString();
-            if (previous is not { } prior || prior.Value == '\t' || HasNoAdvance(prior)) return MeasureTextWidth(value);
+            if (previous is not { } prior || prior.Value == '\t' || HasNoAdvance(prior)) return MeasureRun(value, null);
             string before = prior.ToString();
-            return MeasureTextWidth(before + value) - MeasureTextWidth(before);
+            return MeasureRun(before + value, null) - MeasureRun(before, null);
         }
 
         private static bool HasNoAdvance(Rune rune) => UnicodeTextData.DefaultIgnorable(rune.Value) ||
@@ -399,25 +408,36 @@ namespace WindEngine
         public void PrecacheText(string text)
         {
             ArgumentNullException.ThrowIfNull(text);
-            EnsureActive();
-            for (int i = 0; i < this.layers.Length; i++)
+            var lines = NaturalLayout(text).Lines;
+            for (int row = 0; row < lines.Count; row++)
             {
-                FontLayer layer = this.layers[i];
-                if (!this.enabledLayers[i] || layer.Style.Alpha == 0) continue;
-                var layout = GetLayout(layer.Run, text);
+                var fragments = lines[row].Fragments;
+                for (int index = 0; index < fragments.Count; index++)
+                    if (fragments[index].Prepared is GlyphRun run) PrecacheRun(run);
+            }
+        }
+
+        private void PrecacheRun(GlyphRun run)
+        {
+            for (int i = 0; i < run.Layers.Length; i++)
+            {
+                FontLayer layer = run.Layers[i];
+                if (!run.EnabledLayers[i] || layer.Style.Alpha == 0) continue;
+                var layout = run.Shapes[i];
                 int radius = GetRadius(layer);
                 float inset = layer.Style.Inset;
+                Color tint = GetLayerColor(layer.Style, Color.White);
                 foreach (var position in layout.Glyphs.AsSpan(0, layout.Count))
                 {
-                    var metrics = this.data.GetMetrics(position.GlyphIndex);
+                    var metrics = data.GetMetrics(position.GlyphIndex);
                     if (metrics.Width == 0 || metrics.Height == 0) continue;
                     if (inset > 0)
                     {
-                        var rim = RasterMetrics(position.GlyphIndex, metrics, radius, inset);
+                        var rim = RasterMetrics(position.GlyphIndex, metrics, radius, inset, scale: run.Scale);
                         data.GetGlyph(rim.Index, rim.Radius, layer.Style.Smoothing, false, rim.Inset, false);
                     }
-                    var raster = RasterMetrics(position.GlyphIndex, metrics, radius, 0);
-                    data.GetGlyph(raster.Index, raster.Radius, layer.Style.Smoothing, legacy && radius > 0, intrinsicColor: i == layoutLayer, foreground: Color.White);
+                    var raster = RasterMetrics(position.GlyphIndex, metrics, radius, 0, scale: run.Scale);
+                    data.GetGlyph(raster.Index, raster.Radius, layer.Style.Smoothing, legacy && radius > 0, intrinsicColor: i == layoutLayer, foreground: tint);
                 }
             }
         }
@@ -521,30 +541,55 @@ namespace WindEngine
         }
 
         private void DrawText(Graphics g, float x, float y, string text, Color color, FRect clip, Transform2D? matrix, bool withoutEffects,
-            int onlyLayer = -1, bool? rightToLeft = null, GlyphRun prepared = null, Vector2? scale = null,
-            ReadOnlySpan<TextColorChange> colors = default)
+            int onlyLayer = -1, bool? rightToLeft = null)
         {
             EnsureActive();
-            if (string.IsNullOrEmpty(text) || clip.IsEmpty())
+            if (string.IsNullOrEmpty(text) || clip.IsEmpty() || color.Alpha == 0) return;
+
+            g.Context.EndDrawImageTransformed(g, false);
+            if (rightToLeft.HasValue)
             {
+                if (PrepareRun(text, rightToLeft, 0) is GlyphRun run)
+                    DrawLayers(g, x, y, run, color, clip, run.Scale, matrix, withoutEffects, onlyLayer);
                 return;
             }
 
-            g.Context.EndDrawImageTransformed(g, false);
-            StbFontRun previousRun = null;
-            StbTextLayout layout = default;
-            TextHitMap colorMap = null;
-            var layers = prepared?.Layers ?? this.layers;
-            var enabledLayers = prepared?.EnabledLayers ?? this.enabledLayers;
-            for (int i = 0; i < layers.Length; i++)
+            var lines = LayoutText(text).Lines;
+            for (int i = 0; i < lines.Count; i++)
             {
-                FontLayer layer = layers[i];
-                if (!enabledLayers[i] || (onlyLayer >= 0 && i != onlyLayer) || (withoutEffects && i != this.layoutLayer && (layer.Style.Bold > 0f || layer.Style.Inset > 0f)))
+                var line = lines[i];
+                for (int j = 0; j < line.Fragments.Count; j++)
+                {
+                    var fragment = line.Fragments[j];
+                    if (fragment.Prepared is GlyphRun run)
+                        DrawLayers(g, x + fragment.X, y + line.Top, run, color, clip, run.Scale, matrix, withoutEffects, onlyLayer);
+                }
+            }
+        }
+
+        private void DrawPreparedText(Graphics g, float x, float y, GlyphRun run, Color color, Vector2 scale,
+            ReadOnlySpan<TextColorChange> colors = default)
+        {
+            EnsureActive();
+            FRect clip = g.ClippingRectangle;
+            if (clip.IsEmpty() || (colors.IsEmpty && color.Alpha == 0)) return;
+            g.Context.EndDrawImageTransformed(g, false);
+            DrawLayers(g, x, y, run, color, clip, scale, colors: colors);
+        }
+
+        private void DrawLayers(Graphics g, float x, float y, GlyphRun run, Color color, FRect clip, Vector2 scale,
+            Transform2D? matrix = null, bool withoutEffects = false, int onlyLayer = -1, ReadOnlySpan<TextColorChange> colors = default)
+        {
+            TextCell[] previousCells = null;
+            TextHitMap colorMap = null;
+            for (int i = 0; i < run.Layers.Length; i++)
+            {
+                FontLayer layer = run.Layers[i];
+                if (!run.EnabledLayers[i] || (onlyLayer >= 0 && i != onlyLayer) || (withoutEffects && i != this.layoutLayer && (layer.Style.Bold > 0f || layer.Style.Inset > 0f)))
                 {
                     continue;
                 }
 
-                StbFontRun run = layer.Run;
                 Color tint = GetLayerColor(layer.Style, color);
                 if (layer.Style.Alpha == 0 || (colors.IsEmpty && tint.Alpha == 0))
                 {
@@ -553,31 +598,31 @@ namespace WindEngine
 
                 int radius = withoutEffects ? 0 : GetRadius(layer);
                 float inset = withoutEffects ? 0f : layer.Style.Inset;
-                float originX = x + layer.Style.OffsetX * (scale?.X ?? ScaleX);
-                float originY = y + layer.Style.OffsetY * (scale?.Y ?? ScaleY);
-                if (this.legacy)
+                Vector2 origin = GetLayerOrigin(run, layer, x, y, scale);
+                var layout = run.Shapes[i];
+                if (!colors.IsEmpty && layout.Cells != previousCells)
                 {
-                    originY += (run.Ascent - (prepared?.Ascent ?? this.Ascent)) * (scale?.Y ?? ScaleY);
+                    colorMap = new(layout.Cells);
+                    previousCells = layout.Cells;
                 }
-
-                if (previousRun != run)
-                {
-                    layout = prepared == null ? GetLayout(run, text, rightToLeft) : prepared.Shapes[i];
-                    if (!colors.IsEmpty) colorMap = new(layout.Cells);
-                    previousRun = run;
-                }
-
                 ReadOnlySpan<StbGlyphPosition> positions = layout.Glyphs.AsSpan(0, layout.Count);
                 bool smoothing = layer.Style.Smoothing;
                 if (inset > 0f)
                 {
-                    DrawGlyphRun(g, positions, originX, originY, new Color(255, 255, 255, tint.Alpha), clip, matrix, radius, smoothing, false, inset,
-                        scale: scale, colors: colors, colorMap: colorMap, style: layer.Style, rtl: rightToLeft == true);
+                    DrawGlyphRun(g, positions, origin.X, origin.Y, new Color(255, 255, 255, tint.Alpha), clip, matrix, radius, smoothing, false, inset,
+                        scale: scale, colors: colors, colorMap: colorMap, style: layer.Style, rtl: run.RightToLeft == true);
                 }
 
-                DrawGlyphRun(g, positions, originX, originY, tint, clip, matrix, radius, smoothing, this.legacy && radius > 0, 0f, i == layoutLayer,
-                    scale: scale, colors: colors, colorMap: colorMap, style: layer.Style, rtl: rightToLeft == true);
+                DrawGlyphRun(g, positions, origin.X, origin.Y, tint, clip, matrix, radius, smoothing, this.legacy && radius > 0, 0f, i == layoutLayer,
+                    scale: scale, colors: colors, colorMap: colorMap, style: layer.Style, rtl: run.RightToLeft == true);
             }
+        }
+
+        private Vector2 GetLayerOrigin(GlyphRun run, FontLayer layer, float x, float y, Vector2 scale)
+        {
+            float originY = y + layer.Style.OffsetY * scale.Y;
+            if (legacy) originY += (layer.Run.Ascent - run.Ascent) * scale.Y;
+            return new(x + layer.Style.OffsetX * scale.X, originY);
         }
 
         private void DrawGlyphRun(Graphics g, ReadOnlySpan<StbGlyphPosition> positions, float originX, float originY, Color tint, FRect clip,
@@ -686,48 +731,50 @@ namespace WindEngine
 
         public Rect GetRenderBounds(string text)
         {
-            EnsureActive();
+            var lines = NaturalLayout(text).Lines;
             float left = float.PositiveInfinity;
             float top = float.PositiveInfinity;
             float right = float.NegativeInfinity;
             float bottom = float.NegativeInfinity;
-            StbFontRun previousRun = null;
-            StbTextLayout layout = default;
-            for (int i = 0; i < this.layers.Length; i++)
+
+            void Include(StbGlyphPosition position, StbGlyphMetrics glyph, Vector2 origin, Vector2 scale, int radius, float inset)
             {
-                if (!this.enabledLayers[i] || this.layers[i].Style.Alpha == 0)
-                {
-                    continue;
-                }
+                var raster = RasterMetrics(position.GlyphIndex, glyph, radius, inset, scale: scale);
+                if (raster.Index != position.GlyphIndex) glyph = data.GetMetrics(raster.Index);
+                int padding = raster.Radius + StbFontData.GetInsetPadding(raster.Inset);
+                float x = origin.X + (position.X + (glyph.X - padding) / raster.Resolution) * scale.X;
+                float y = origin.Y + (position.Y + (glyph.Y - padding) / raster.Resolution) * scale.Y;
+                float x2 = x + (glyph.Width + padding * 2) / raster.Resolution * scale.X;
+                float y2 = y + (glyph.Height + padding * 2) / raster.Resolution * scale.Y;
+                left = Math.Min(left, Math.Min(x, x2));
+                top = Math.Min(top, Math.Min(y, y2));
+                right = Math.Max(right, Math.Max(x, x2));
+                bottom = Math.Max(bottom, Math.Max(y, y2));
+            }
 
-                FontLayer layer = this.layers[i];
-                int radius = GetRadius(layer);
-                float baseline = this.legacy ? (layer.Run.Ascent - this.Ascent) * this.ScaleY : 0f;
-                if (previousRun != layer.Run)
+            for (int row = 0; row < lines.Count; row++)
+            {
+                var line = lines[row];
+                for (int index = 0; index < line.Fragments.Count; index++)
                 {
-                    layout = GetLayout(layer.Run, text);
-                    previousRun = layer.Run;
-                }
-
-                foreach (StbGlyphPosition position in layout.Glyphs.AsSpan(0, layout.Count))
-                {
-                    StbGlyphMetrics glyph = this.data.GetMetrics(position.GlyphIndex);
-                    if (glyph.Width == 0 || glyph.Height == 0)
+                    var fragment = line.Fragments[index];
+                    if (fragment.Prepared is not GlyphRun run) continue;
+                    for (int i = 0; i < run.Layers.Length; i++)
                     {
-                        continue;
+                        FontLayer layer = run.Layers[i];
+                        if (!run.EnabledLayers[i] || layer.Style.Alpha == 0) continue;
+                        int radius = GetRadius(layer);
+                        Vector2 origin = GetLayerOrigin(run, layer, fragment.X, line.Top, run.Scale);
+                        var layout = run.Shapes[i];
+                        foreach (var position in layout.Glyphs.AsSpan(0, layout.Count))
+                        {
+                            var glyph = data.GetMetrics(position.GlyphIndex);
+                            if (glyph.Width == 0 || glyph.Height == 0) continue;
+                            if (layer.Style.Inset > 0)
+                                Include(position, glyph, origin, run.Scale, radius, layer.Style.Inset);
+                            Include(position, glyph, origin, run.Scale, radius, 0);
+                        }
                     }
-
-                    var raster = RasterMetrics(position.GlyphIndex, glyph, radius, layer.Style.Inset);
-                    if (raster.Index != position.GlyphIndex) glyph = data.GetMetrics(raster.Index);
-                    int padding = raster.Radius + StbFontData.GetInsetPadding(raster.Inset);
-                    float x = (layer.Style.OffsetX + position.X + (glyph.X - padding) / raster.Resolution) * this.ScaleX;
-                    float y = baseline + (layer.Style.OffsetY + position.Y + (glyph.Y - padding) / raster.Resolution) * this.ScaleY;
-                    float x2 = x + (glyph.Width + padding * 2) / raster.Resolution * this.ScaleX;
-                    float y2 = y + (glyph.Height + padding * 2) / raster.Resolution * this.ScaleY;
-                    left = Math.Min(left, Math.Min(x, x2));
-                    top = Math.Min(top, Math.Min(y, y2));
-                    right = Math.Max(right, Math.Max(x, x2));
-                    bottom = Math.Max(bottom, Math.Max(y, y2));
                 }
             }
 
@@ -744,6 +791,8 @@ namespace WindEngine
         public CachedStringInfo GetWordWrappedSubStrings(string text, Rect rectangle)
         {
             EnsureActive();
+            if (!StringWidthCachingEnabled) return new(LayoutText(text, rectangle.Width));
+            text ??= string.Empty;
             var key = (text, rectangle.Width, ScaleX, ScaleY, LineSpacingOffset, CharacterOffsetMagic, Ascent, Height);
             if (this.wrapped.TryGetValue(key, out CachedStringInfo cached))
             {

@@ -391,9 +391,13 @@ namespace WindEngine
         public void DrawText(TextLayout layout, float x, float y)
         {
             ArgumentNullException.ThrowIfNull(layout);
-            foreach (var line in layout.Lines)
-                foreach (var fragment in line.Fragments)
-                    DrawTextFragment(fragment, x, y + line.Baseline);
+            if (ClippingRectangle.IsEmpty()) return;
+            for (int i = 0; i < layout.Lines.Count; i++)
+            {
+                var line = layout.Lines[i];
+                for (int j = 0; j < line.Fragments.Count; j++)
+                    DrawTextFragment(line.Fragments[j], x, y + line.Baseline);
+            }
         }
 
         public void DrawText(VerticalTextLayout layout, float x, float y)
@@ -1172,7 +1176,7 @@ namespace WindEngine
             var alignment = justification switch { 0 => TextAlignment.Center, 1 => TextAlignment.Right, _ => TextAlignment.Left };
             var layout = font.LayoutBlock(tagged.Text, rect.Width, true, int.MaxValue, alignment, TextTrimming.None,
                 spacing, indent, tagged.VisibleLimit, Context?.DictionaryBreaks);
-            int rows = tagged.Text.Length == 0 ? 0 : layout.Lines.Count;
+            int rows = layout.Lines.Count;
             if (drawString && rows > 0)
             {
                 float top = rect.Y - (baselineOrigin ? layout.Lines[0].Baseline : font.GetAscentPadding());

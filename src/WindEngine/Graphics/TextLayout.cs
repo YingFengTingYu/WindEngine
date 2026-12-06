@@ -13,12 +13,13 @@ public sealed record TextLayoutLine(int Start, int Length, string Text, float Wi
 {
     /// <summary>Positions are relative to the layout origin. Offsets are relative to this line's Start.</summary>
     public TextHitMap HitMap { get; internal init; } = EmptyMap;
-    private static readonly TextHitMap EmptyMap = new([]);
+    internal static readonly TextHitMap EmptyMap = new([]);
     internal bool RightToLeft { get; init; }
 }
 
 public sealed record TextLayout(IReadOnlyList<TextLayoutLine> Lines, float Width, float Height)
 {
+    internal static readonly TextLayout Empty = new([], 0, 0);
     internal float LineHeight => Lines.Count == 0 ? 0 : Height - Lines[^1].Top;
 
     /// <summary>Hit-test a point relative to the top-left layout origin and return an original UTF-16 offset.</summary>
@@ -80,16 +81,7 @@ internal static class TextLineBreaker
         bool wrapping = wrap && float.IsFinite(width);
         if (!wrapping && graphemeBoundaries == null)
         {
-            int start = 0;
-            for (int end = 0; end < text.Length; end++)
-            {
-                if (!IsHardBreak(text[end])) continue;
-                int next = text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? end + 2 : end + 1;
-                yield return new(start, end, next, false, -1);
-                start = next;
-                end = next - 1;
-            }
-            yield return new(start, text.Length, text.Length, false, -1);
+            foreach (var line in HardLines(text)) yield return line;
             yield break;
         }
 
@@ -217,11 +209,26 @@ internal static class TextLineBreaker
         return boundaries[fit];
     }
 
+    internal static IEnumerable<TextLineRange> HardLines(string text)
+    {
+        int start = 0;
+        for (int end = 0; end < text.Length; end++)
+        {
+            if (!IsHardBreak(text[end])) continue;
+            int next = text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? end + 2 : end + 1;
+            yield return new(start, end, next, false, -1);
+            start = next;
+            end = next - 1;
+        }
+        yield return new(start, text.Length, text.Length, false, -1);
+    }
+
     internal static TextLayout Layout(Font font, string text, float width, bool wrap, int maxLines,
         TextAlignment alignment, TextTrimming trimming, float lineSpacing, bool editable = false, DictionaryLineBreaks dictionaryBreaks = null,
         int firstIndent = 0, int visibleLimit = int.MaxValue)
     {
         text ??= string.Empty;
+        if (maxLines <= 0 || (text.Length == 0 && !editable)) return TextLayout.Empty;
         width = Math.Max(0, width);
         dictionaryBreaks = font.DictionaryBreaks ?? dictionaryBreaks ?? DictionaryLineBreaks.Standalone;
         var paragraph = new BidiText(text);

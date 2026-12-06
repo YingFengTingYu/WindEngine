@@ -112,6 +112,20 @@ internal static class TextLayoutTests
             && clippedRtl.Fragments[0].Text.Contains('…') && clippedRtl.Fragments[^1].Text == "123"
             && clippedRtl.Width <= continuationWidth, "The ellipsis on a wrapped RTL continuation belongs on the visual left.");
         using var scaled = app.Fonts.Create(24);
+        foreach (string empty in new[] { string.Empty, null })
+        {
+            var zero = scaled.LayoutText(empty);
+            Check(zero.Lines.Count == 0 && zero.Height == 0 && zero.Width == 0 && scaled.MeasureString(empty).Y == 0
+                && scaled.StringHeight(empty) == 0 && scaled.GetWordWrappedSubStrings(empty, new(0, 0, 100, 80)).Layout.Height == 0
+                && zero.GetCaretPosition(default).Y == 0 && !zero.Selection(0, 1).Any(),
+                "Empty text has zero extents in every non-editable block API.");
+        }
+        var emptyEditor = TextLineBreaker.Layout(scaled, "", 60, true, int.MaxValue, TextAlignment.Left,
+            TextTrimming.None, scaled.LayoutHeight, editable: true);
+        Check(emptyEditor.Lines.Count == 1 && emptyEditor.Height == scaled.LayoutHeight
+            && scaled.LayoutText("\r\n").Lines.Count == 2, "Editors and explicit empty lines retain their line boxes.");
+        var naturalMap = scaled.LayoutText("אב A\t甲").Lines[0].HitMap;
+        Check(ReferenceEquals(naturalMap, scaled.GetTextHitMap("אב A\t甲")), "Natural-width hit testing must reuse the retained line.");
         var rtlTabs = scaled.GetWordWrappedSubStrings("אב 12\tA ב 234\tAB", new Rect(0, 0, 49, 100));
         int tabRow = Array.IndexOf(rtlTabs.Strings, "12\tA");
         Check(tabRow >= 0 && rtlTabs.StringDimensions[tabRow].X == rtlTabs.Layout.Lines[tabRow].Width
@@ -347,9 +361,20 @@ internal static class TextLayoutTests
             if (!originalPixels.Any(pixel => pixel != 0) || !Draw(retained).SequenceEqual(originalPixels) ||
                 retained.Selection(0, 2).Single() != selection)
                 throw new Exception("The original ink and selection must survive a change to the font ascent.");
+            var wrapBounds = new Rect(0, 0, 90, 100);
+            var retainedWrapped = trueType.GetWordWrappedSubStrings("AB", wrapBounds).Layout;
             trueType.EnableLayer(0, false);
             if (!Draw(retained).SequenceEqual(originalPixels) || Draw(trueType.LayoutText("AB")).Any(pixel => pixel != 0))
                 throw new Exception("Changing a layer must affect new layouts while preserving the original ink.");
+            var updatedWrapped = trueType.GetWordWrappedSubStrings("AB", wrapBounds).Layout;
+            if (!Draw(retainedWrapped).SequenceEqual(originalPixels) || ReferenceEquals(updatedWrapped, retainedWrapped) ||
+                Draw(updatedWrapped).Any(pixel => pixel != 0))
+                throw new Exception("Layer changes must invalidate cached wrapped layouts while preserving existing snapshots.");
+            trueType.StringWidthCachingEnabled = false;
+            if (ReferenceEquals(trueType.GetWordWrappedSubStrings("AB", wrapBounds).Layout, updatedWrapped) ||
+                ReferenceEquals(trueType.GetWordWrappedSubStrings("AB", wrapBounds).Layout,
+                    trueType.GetWordWrappedSubStrings("AB", wrapBounds).Layout))
+                throw new Exception("Disabling font caching must also bypass the wrapped layout cache.");
 
             using var fields = new FieldFont();
             using var shared = new SharedFont();
@@ -427,6 +452,103 @@ internal static class TextLayoutTests
                 if (!block.Lines.Select(line => line.Text).SequenceEqual(expected))
                     throw new Exception($"Visible prefix {limit} must preserve the expected lines with wrapping {wrap}.");
             }
+        }
+    }
+
+    public static void NaturalDrawing()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var surface = (MemoryImage)driver.CreateImage(260, 250);
+        using var font = app.Fonts.Create(18);
+        var g = surface.GetGraphics(app.Render);
+        try
+        {
+            g.SetFont(font);
+            g.SetColor(Color.Transparent);
+            g.DrawString("\U00018E00", 10, 36);
+            _ = font.StringHeight("\U00018E00");
+            if (surface.Bits.Any(pixel => pixel != 0) || app.Fonts.LoadedDefaultFontCount != 1)
+                throw new Exception("Transparent text must skip painting and fallback glyph lookup.");
+
+            const string mixed = "אב A\t甲\r\nA \u2067اب\u2069";
+            var natural = font.LayoutText(mixed);
+            var dimensions = font.MeasureString(mixed);
+            if (!ReferenceEquals(natural, font.LayoutText(mixed, wrap: false)) || font.MeasureTextWidth(mixed) != natural.Width ||
+                dimensions.X != MathF.Ceiling(natural.Width) || dimensions.Y != MathF.Ceiling(natural.Height) ||
+                font.GetTextHitMap(mixed).Cells.Max(cell => cell.End) > mixed.Length)
+                throw new Exception("Natural width and multiline offsets must come from the displayed lines.");
+            _ = font.RuneAdvance(new('V'), new System.Text.Rune('A'));
+            if (!ReferenceEquals(natural, font.LayoutText(mixed)))
+                throw new Exception("Scalar metrics must preserve the cached natural block.");
+
+            g.SetColor(Color.White);
+            g.DrawString(mixed, 10, 36);
+            var rawPixels = surface.Bits.ToArray();
+            g.Clear(Color.Transparent);
+            g.DrawText(natural, 10, 36 - natural.Lines[0].Baseline);
+            if (!rawPixels.Any(pixel => pixel != 0) || !surface.Bits.SequenceEqual(rawPixels))
+                throw new Exception("Direct and retained rendering must place mixed-direction runs and tabs identically.");
+
+            void PaintRepeatedly()
+            {
+                for (int i = 0; i < 64; i++)
+                {
+                    g.DrawString(mixed, 10, 36);
+                    g.DrawText(natural, 10, 36 - natural.Lines[0].Baseline);
+                }
+            }
+            for (int i = 0; i < 10; i++) PaintRepeatedly();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            PaintRepeatedly();
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            if (allocated != 0) throw new Exception($"Warm horizontal drawing allocated {allocated} bytes.");
+
+            using var data = new StbFontData(app.Render);
+            using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
+            var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+            var style = new FontStyleDefinition
+            {
+                Layers = [new() { Size = 28, Spacing = 3, Offset = [2, 3], Inset = 1 }, new() { Size = 18 }]
+            };
+            using var layered = new TrueTypeFont(18, 0, style, data, _ => face) { ScaleY = 4, LineSpacingOffset = 2 };
+            const string hardBreaks = "A\r\n\r\n甲\u2028";
+            int coldHeight = layered.StringHeight(hardBreaks);
+            var hardLayout = layered.LayoutText(hardBreaks);
+            if (hardLayout.Lines.Count != 4 || hardLayout.Lines[1].Length != 0 || hardLayout.Lines[3].Length != 0 ||
+                coldHeight != (int)MathF.Ceiling(hardLayout.Height) || layered.StringHeight(hardBreaks) != coldHeight ||
+                !ReferenceEquals(hardLayout, layered.LayoutText(hardBreaks)))
+                throw new Exception("Cold and retained heights must agree for scaled line spacing and explicit empty lines.");
+            const string lines = "A\t甲\n甲\tAV";
+            var layout = layered.LayoutText(lines);
+            layered.PrecacheText(lines);
+            if (data.AtlasBytes <= 0 || !ReferenceEquals(layout, layered.LayoutText(lines)))
+                throw new Exception("PrecacheText must warm the atlas from the retained layout.");
+            Rect bounds = layered.GetRenderBounds(lines);
+            Rect first = layered.GetRenderBounds(layout.Lines[0].Text);
+            Rect second = layered.GetRenderBounds(layout.Lines[1].Text);
+            second.Offset(0, (int)layout.Lines[1].Top);
+            if (bounds != first.Union(second) || !layered.GetRenderBounds("").IsEmpty())
+                throw new Exception("The bounds of every layer must use the line spacing of the layout layer.");
+
+            g.Clear(Color.Transparent);
+            g.SetFont(layered);
+            const int x = 12, baseline = 98;
+            bounds.Offset(x, baseline);
+            g.DrawString(lines, x, baseline);
+            bool ink = false;
+            for (int i = 0; i < surface.Bits.Length; i++)
+            {
+                if (surface.Bits[i] == 0) continue;
+                ink = true;
+                if (!bounds.Contains(i % surface.Width, i / surface.Width))
+                    throw new Exception("The reported bounds must contain the rasterized glyphs.");
+            }
+            if (!ink) throw new Exception("Expected the layered multiline sample to render.");
+        }
+        finally
+        {
+            g.PrepareForReuse();
         }
     }
 

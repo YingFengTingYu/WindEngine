@@ -150,6 +150,9 @@ public sealed class TextHitMap
 
     public TextCaret HitTestCaret(float x)
     {
+        // The break marker belongs to the logical end of this line, even after a reversed run.
+        if (LineBreak is { } separator && x >= separator.Left && x < separator.Right)
+            return new(separator.Start, TextAffinity.Upstream);
         // Beyond the visible cells, use the same directional stops as keyboard navigation.
         if (controlStops is { Length: > 0 } && x < controlStops[0].X) return controlStops[0].Caret;
         foreach (var cell in Cells)

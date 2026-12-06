@@ -184,6 +184,26 @@ internal static class TextLayoutTests
         var rtlBreak = font.LayoutText(TextParagraphDirection.RightToLeft, "12\n");
         var rtlMark = rtlBreak.Selection(2, 3).Single();
         Check(rtlMark.X + rtlMark.Width == 0, "The break marker follows the paragraph's visual end.");
+        const string mixedBeforeBreak = "Aאב";
+        var beforeBreak = new TextCaret(mixedBeforeBreak.Length, TextAffinity.Upstream);
+        foreach (string delimiter in new[] { "\n", "\r\n", "\u2028" })
+        {
+            string source = mixedBeforeBreak + delimiter + "乙";
+            int afterBreak = mixedBeforeBreak.Length + delimiter.Length;
+            var mixedRows = font.LayoutText(source);
+            var horizontalMarker = mixedRows.Selection(beforeBreak.Offset, afterBreak).Single();
+            Check(mixedRows.HitTestCaret((float)(horizontalMarker.X + horizontalMarker.Width / 2), (float)horizontalMarker.Y) == beforeBreak,
+                "The selected horizontal break must hit its source boundary after an RTL run.");
+
+            foreach (var order in new[] { VerticalColumnOrder.LeftToRight, VerticalColumnOrder.RightToLeft })
+            {
+                var mixedColumns = font.LayoutVerticalText(source, order: order);
+                var verticalMarker = mixedColumns.Selection(beforeBreak.Offset, afterBreak).Single();
+                Check(mixedColumns.HitTestCaret((float)(verticalMarker.X + verticalMarker.Width / 2),
+                    (float)(verticalMarker.Y + verticalMarker.Height / 2)) == beforeBreak,
+                    "The selected vertical break must hit its source boundary after a sideways RTL run.");
+            }
+        }
         foreach (var (first, second) in new[] { ("ภาษา", "ไทย"), ("မြန်မာနိုင်ငံ", "ဘာသာစကား") })
         {
             string sentence = first + second;

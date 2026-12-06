@@ -43,6 +43,7 @@ internal sealed class FontBitmapStrikes
 {
     private readonly FontTable locations, images, sbix;
     private readonly int glyphCount;
+    internal bool DrawOutlines => !sbix.Empty && (sbix.U16(2) & 2) != 0;
     internal FontBitmapStrikes(OpenTypeTables tables)
     {
         locations = tables["CBLC"];

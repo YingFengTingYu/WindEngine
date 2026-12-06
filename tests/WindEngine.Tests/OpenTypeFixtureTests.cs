@@ -164,6 +164,28 @@ internal static class OpenTypeFixtureTests
             ((p >> ((shift + 8) % 24)) & 255) < 50 && ((p >> ((shift + 16) % 24)) & 255) < 50);
         if (layout.Width != 80 || !Channel(16) || !Channel(0) || !Channel(8))
             throw new Exception("sbix layout and pixel readback must include the red and blue PNGs and the green JPEG.");
+        var records = face.Tables.Records.ToDictionary();
+        uint sbix = OpenTypeTables.Tag("sbix");
+        byte[] both = records[sbix].Bytes.ToArray();
+        both[3] |= 2;
+        records[sbix] = new(both);
+        var layeredFace = data.LoadFace(FontVariations.PackTables(records, 0x00010000));
+        using var layered = new TrueTypeFont(16, 0, new FontStyleDefinition { Font = "Sbix" }, data, _ => layeredFace);
+        int[] Draw(TrueTypeFont selected)
+        {
+            canvas.SetFont(selected);
+            canvas.SetColor(new Color(0, 255, 0));
+            canvas.Clear(Color.Transparent);
+            var retained = selected.LayoutText("a");
+            if (retained.Width != 16) throw new Exception("The sbix foreground outline must share the bitmap advance.");
+            canvas.DrawText(retained, 4, 16);
+            return screen.Bits.ToArray();
+        }
+        var basePixels = Draw(font);
+        var overlaid = Draw(layered);
+        if (!overlaid.Where((p, i) => p == unchecked((int)0xff00ff00) && (uint)basePixels[i] >> 24 > 240).Any() ||
+            !overlaid.Where((p, i) => p == basePixels[i] && (uint)p >> 24 > 240 && p != unchecked((int)0xff00ff00)).Any())
+            throw new Exception("The foreground outline must cover part of the bitmap when the sbix draw-outlines flag is set.");
         canvas.PrepareForReuse();
     }
 

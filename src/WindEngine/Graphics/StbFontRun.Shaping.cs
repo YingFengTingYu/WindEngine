@@ -319,7 +319,13 @@ internal sealed partial class StbFontRun
                 if (color && !tables["COLR"].Empty && ColorGlyphPaint.Root(tables["COLR"], glyph.Id).Empty)
                     foreach (var layer in tables.ColorLayers(glyph.Id))
                         output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels, color: false), gx, gy, layer.Color, Source: glyph.Start, SourceEnd: glyph.End));
-                if (before == output.Count) output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels, color), gx, gy, Source: glyph.Start, SourceEnd: glyph.End));
+                if (before == output.Count)
+                {
+                    int metricIndex = data.GetMetricIndex(face, glyph.Id, pixels, color);
+                    output.Add(new(metricIndex, gx, gy, Source: glyph.Start, SourceEnd: glyph.End));
+                    if (color && face.Bitmaps?.DrawOutlines == true && data.GetMetrics(metricIndex).Bitmap.RelativeToOutline && face.HasOutline(glyph.Id))
+                        output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels, color: false), gx, gy, Source: glyph.Start, SourceEnd: glyph.End));
+                }
             }
         }
         if (fallbackMarks != null)

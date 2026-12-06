@@ -1,6 +1,7 @@
 using WindEngine;
 using WindEngine.Assets;
 
+Action<RenderContext> checks = args.Contains("--fonts") ? FontReadback.Run : RunChecks;
 #if !MACOS && !IOS
 string requestedApi = args.FirstOrDefault() ?? (OperatingSystem.IsLinux() ? "OpenGL" : "Direct3D9");
 if (OperatingSystem.IsLinux() || requestedApi is "OpenGLES" or "SdlCapture")
@@ -10,7 +11,7 @@ if (OperatingSystem.IsLinux() || requestedApi is "OpenGLES" or "SdlCapture")
     var api = capture ? GraphicsBackend.OpenGLES : Enum.Parse<GraphicsBackend>(requestedApi);
     var options = new WindEngine.Platforms.SDL.SdlWindowOptions("SDL2 render test", Path.GetTempPath(), 64, 32, Backend: api, EnableAudio: false);
     using var sdl = new WindEngine.Platforms.SDL.SdlHost(options);
-    sdl.Run(services => capture ? new CaptureProbe(services) : new ProbeApp(services, RunChecks));
+    sdl.Run(services => capture ? new CaptureProbe(services) : new ProbeApp(services, checks));
     return;
 }
 #endif
@@ -20,14 +21,14 @@ if (requestedApi is "OpenGL" or "Vulkan")
     var requested = Enum.Parse<GraphicsBackend>(args[0]);
     var options = new WindEngine.Platforms.Windows.WindowOptions("Render effect test", Path.GetTempPath(), 64, 32, Backend: requested, EnableAudio: false);
     using var windows = new WindEngine.Platforms.Windows.WindowsHost(options);
-    windows.Run(services => new ProbeApp(services, RunChecks));
+    windows.Run(services => new ProbeApp(services, checks));
     return;
 }
 #endif
 #if WINDOWS || MACOS || IOS
 using var host = new GraphicsHost();
 using var standalone = new RenderContext(host.CreateDriver());
-RunChecks(standalone);
+checks(standalone);
 #endif
 
 static void RunChecks(RenderContext context)

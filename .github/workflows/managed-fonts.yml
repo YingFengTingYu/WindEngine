@@ -5,6 +5,7 @@ on:
     paths: &font-paths
       - 'src/WindEngine/**'
       - 'tests/FontSmoke/**'
+      - 'tests/RenderEffectBlend/**'
       - 'tests/WindEngine.Tests/**'
       - 'assets/**'
       - 'tools/VerifyFontDependencies.cs'
@@ -36,6 +37,8 @@ jobs:
           dotnet run --project tests/WindEngine.Tests -c Release
       - name: Check font sources and restored packages for native code
         run: dotnet run --file tools/VerifyFontDependencies.cs
+      - name: Build GPU font readback probe
+        run: dotnet build tests/RenderEffectBlend -c Release
       - name: Publish and run invariant NativeAOT font tests
         run: |
           dotnet publish tests/FontSmoke -c Release -r win-x64 -p:PublishAot=true -o "$env:RUNNER_TEMP/font-aot"

@@ -671,6 +671,51 @@ internal static class TextLayoutTests
         }
     }
 
+    public static void TrackingGapHitsNearestEdge()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
+        using var data = new StbFontData(app.Render);
+        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Tracking test", Spacing = 12 }, data, _ => face);
+        foreach (string text in new[] { "AB", "A\u202e甲乙\u202cB" })
+        {
+            var layout = font.LayoutText(text);
+            CheckGaps(layout.Lines.Single().HitMap, x => layout.HitTestCaret(x, 0), caret => layout.GetCaretPosition(caret).X);
+        }
+        var vertical = font.LayoutVerticalText("AB");
+        var column = vertical.Layers[0].Lines.Single();
+        CheckGaps(column.Map, y => vertical.HitTestCaret(column.Left, y), caret => vertical.GetCaretPosition(caret).Y);
+
+        static void CheckGaps(TextHitMap map, Func<float, TextCaret> hit, Func<TextCaret, float> position)
+        {
+            int gaps = 0;
+            for (int i = 1; i < map.Cells.Count; i++)
+            {
+                var left = map.Cells[i - 1];
+                var right = map.Cells[i];
+                float gap = right.Left - left.Right;
+                if (gap <= 1) continue;
+                gaps++;
+                var leftEdge = left.RightToLeft ? new TextCaret(left.Start) : new TextCaret(left.End, TextAffinity.Upstream);
+                var rightEdge = right.RightToLeft ? new TextCaret(right.End, TextAffinity.Upstream) : new TextCaret(right.Start);
+                foreach (var (sample, expected, coordinate) in new[]
+                {
+                    (left.Right, leftEdge, left.Right), (left.Right + gap / 4, leftEdge, left.Right),
+                    (right.Left - gap / 4, rightEdge, right.Left), (right.Left, rightEdge, right.Left)
+                })
+                {
+                    var actual = hit(sample);
+                    if (actual != expected || Math.Abs(position(actual) - coordinate) > .001f)
+                        throw new Exception($"A hit at {sample} between {left.Right} and {right.Left} reached {actual}, expected {expected} at {coordinate}.");
+                }
+            }
+            if (gaps == 0) throw new Exception("Expected positive spacing between shaped cells.");
+        }
+    }
+
     public static void RetainedDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

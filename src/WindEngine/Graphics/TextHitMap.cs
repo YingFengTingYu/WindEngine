@@ -165,10 +165,15 @@ public sealed class TextHitMap
         // Beyond the visible cells, use the same directional stops as keyboard navigation.
         if (controlStops is { Length: > 0 } && x < controlStops[0].X && (Cells.Count == 0 || x < Cells[0].Left))
             return controlStops[0].Caret;
+        TextCell? preceding = null;
         foreach (var cell in Cells)
         {
+            // Tracking can separate two visual edges at the same source offset.
+            if (x < cell.Left && preceding is { } prior && x - prior.Right < cell.Left - x)
+                return Edge(prior, true);
             if (x < (cell.Left + cell.Right) / 2) return Edge(cell, false);
             if (x < cell.Right) return Edge(cell, true);
+            if (preceding == null || cell.Right >= preceding.Value.Right) preceding = cell;
         }
         if (controlStops is { Length: > 0 } && (x > controlStops[^1].X || Cells.Count == 0)) return controlStops[^1].Caret;
         return Cells.Count == 0 ? default : Edge(Cells[^1], true);

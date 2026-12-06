@@ -19,6 +19,7 @@ namespace WindEngine
         private readonly NativeResidentBuffer buffer;
         private readonly bool ownsBuffer;
         private readonly NativeResidentBuffer cffInstance;
+        private readonly TrueTypeCompositeOutlines trueTypeOutlines;
         private readonly int generation;
         private readonly int ascent;
         private readonly int height;
@@ -63,6 +64,8 @@ namespace WindEngine
                     Tables = new OpenTypeTables(buffer.Memory.Slice(offset, length), faceOffset, location, paletteIndex);
                     characterMap = new(Tables["cmap"]);
                     glyphCount = Tables["maxp"].U16(4);
+                    if (Tables["glyf"] is { Empty: false } glyf && Tables["loca"] is { Empty: false } loca)
+                        trueTypeOutlines = new(glyf, loca, Tables["head"].I16(50) == 1, glyphCount);
                     unitsPerEm = Tables["head"].U16(18);
                     if (unitsPerEm == 0) throw new InvalidDataException("Font units per em must be positive.");
                     if (!Tables["SVG "].Empty) Svg = new SvgGlyphTable(Tables, unitsPerEm);
@@ -378,7 +381,15 @@ namespace WindEngine
 
                 fixed (byte* target = pixels)
                 {
-                    stbtt_MakeGlyphBitmap(this.info, target + padding * width + padding, glyph.Width, glyph.Height, width, glyph.Scale, glyph.Scale, glyph.GlyphId);
+                    byte* start = target + padding * width + padding;
+                    if (trueTypeOutlines?.AttachedShape(glyph.GlyphId) is { } shape)
+                    {
+                        var bitmap = new stbtt__bitmap { pixels = start, w = glyph.Width, h = glyph.Height, stride = width };
+                        fixed (stbtt_vertex* vertices = shape)
+                            stbtt_Rasterize(&bitmap, .35f, vertices, shape.Length, glyph.Scale, glyph.Scale, 0, 0,
+                                glyph.X, glyph.Y, 1, this.info.userdata, useOldRasterizer: false);
+                    }
+                    else stbtt_MakeGlyphBitmap(this.info, start, glyph.Width, glyph.Height, width, glyph.Scale, glyph.Scale, glyph.GlyphId);
                 }
 
                 GC.KeepAlive(this);

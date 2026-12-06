@@ -15,7 +15,7 @@ Visit("StbTrueTypeSharp");
 Visit("StbImageSharp");
 Visit("ZstdSharp.Port");
 
-var fontFile = new Regex(@"^(?:.*Font|StbGlyph|Cff2|ColorGlyph|TiffGlyph|SvgGlyph|OpenType|EmbeddedBitmapStrikes|" +
+var fontFile = new Regex(@"^(?:.*Font|StbGlyph|TrueType|Cff2|ColorGlyph|TiffGlyph|SvgGlyph|OpenType|EmbeddedBitmapStrikes|" +
     @"Bidi|Unicode|IndicVowelConstraints|DictionaryLineBreaks|CachedStringInfo|EngineTextResources|" +
     @"TextLayout|TextHitMap|TextFeatureRange|PreparedTextRun|VerticalText)", RegexOptions.CultureInvariant);
 var interop = new Regex(@"\b(?:DllImport|LibraryImport|NativeLibrary|UnmanagedCallersOnly)(?:Attribute)?\b|delegate\s*\*\s*unmanaged|\b(?:ZLibStream|GZipStream|DeflateStream)\b");

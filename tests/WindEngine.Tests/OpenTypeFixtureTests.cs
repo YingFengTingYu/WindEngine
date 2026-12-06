@@ -44,6 +44,75 @@ internal static class OpenTypeFixtureTests
         canvas.PrepareForReuse();
     }
 
+    public static void PointAttachedOutlines()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var archive = new ZipArchive(FontFixture.Open("PointAttachments.zip"));
+        const string package = "point-attachments";
+        app.Resources.MountAssetCatalog(package, "point-attachments.catalog", new WindEngine.Assets.LooseAssetStorage(OpenAsset));
+        using var surface = (MemoryImage)driver.CreateImage(240, 135);
+        var canvas = surface.GetGraphics(app.Render);
+        canvas.SetColor(Color.White);
+        foreach (var (actualName, weight, expectedName) in new[]
+        {
+            ("Static", 0, "FlatDefault"), ("Variable", 400, "FlatDefault"), ("Variable", 900, "FlatHeavy")
+        })
+        {
+            using var actual = Open(actualName, weight);
+            using var expected = Open(expectedName);
+            foreach (string text in new[] { "A", "B", "C", "ABC" })
+            {
+                var expectedInk = Draw(expected, text);
+                if (!expectedInk.Any(pixel => pixel != 0) || !Draw(actual, text).SequenceEqual(expectedInk))
+                    throw new Exception($"{actualName} {weight} {text} did not match the independently flattened outline.");
+            }
+        }
+        foreach (var (name, weight, text, error) in new[]
+        {
+            ("InvalidPoint", 400, "A", "Invalid TrueType composite point attachment"),
+            ("InvalidPoint", 900, "A", "Invalid TrueType composite point attachment"),
+            ("InvalidComponent", 0, "A", "Invalid TrueType component glyph ID"),
+            ("CyclicComponent", 0, "C", "Composite glyph nesting too deep")
+        })
+        {
+            try
+            {
+                using var malformed = Open(name, weight);
+                Draw(malformed, text);
+            }
+            catch (InvalidDataException ex) when (ex.Message.Contains(error, StringComparison.Ordinal)) { continue; }
+            throw new Exception($"Invalid TrueType composite {name} at {weight} was accepted.");
+        }
+        canvas.PrepareForReuse();
+
+        Stream OpenAsset(string name)
+        {
+            using var packed = archive.GetEntry(name).Open();
+            var bytes = new MemoryStream();
+            packed.CopyTo(bytes);
+            bytes.Position = 0;
+            return bytes;
+        }
+
+        TrueTypeFont Open(string name, int weight = 0)
+        {
+            var resource = app.Resources.Get<FontAsset>(new ResourceId(package, name));
+            return weight == 0 ? app.Fonts.Create(resource, 100) : app.Fonts.Create(resource, new FontFaceRequest(weight), 100);
+        }
+
+        int[] Draw(TrueTypeFont font, string text)
+        {
+            var layout = font.LayoutText(text);
+            if (Math.Abs(layout.Width - 60 * text.Length) > .01f || Math.Abs(font.MeasureTextWidth(text) - layout.Width) > .01f)
+                throw new Exception($"Incorrect imported composite advance for {text}.");
+            canvas.Clear(Color.Transparent);
+            canvas.SetFont(font);
+            canvas.DrawText(layout, 8, 8);
+            return surface.Bits.ToArray();
+        }
+    }
+
     public static void MixedPresentation()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

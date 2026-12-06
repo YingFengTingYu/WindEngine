@@ -2,8 +2,7 @@ namespace WindEngine;
 
 internal sealed partial class FontVariations
 {
-    private sealed record Component(int Flags, int Glyph, int X, int Y, ReadOnlyMemory<byte> Transform);
-    private readonly Dictionary<int, List<Component>> compounds = [];
+    private readonly Dictionary<int, List<TrueTypeComponent>> compounds = [];
     private readonly Dictionary<int, Vector2[]> outlines = [];
 
     private void WriteGlyph(int id, FontTable source, Stream output, ref (int Advance, int Bearing) h, ref (int Advance, int Bearing) v)
@@ -12,23 +11,15 @@ internal sealed partial class FontVariations
         int[] contours = n > 0 ? new int[n] : [];
         for (int i = 0; i < n; i++, cursor += 2) contours[i] = source.U16(cursor);
         int count = n > 0 ? contours[^1] + 1 : 0;
-        var parts = new List<Component>();
+        var parts = new List<TrueTypeComponent>();
         if (n < 0)
         {
-            int flags;
+            TrueTypeComponent part;
             do
             {
-                flags = source.U16(cursor);
-                int child = source.U16(cursor + 2);
-                cursor += 4;
-                bool words = (flags & 1) != 0, xy = (flags & 2) != 0;
-                int Arg(int at) => words ? (xy ? source.I16(at) : source.U16(at)) : (xy ? (sbyte)source.U8(at) : source.U8(at));
-                int x = Arg(cursor), y = Arg(cursor + (words ? 2 : 1));
-                cursor += words ? 4 : 2;
-                int transformSize = (flags & 128) != 0 ? 8 : (flags & 64) != 0 ? 4 : (flags & 8) != 0 ? 2 : 0;
-                parts.Add(new(flags, child, x, y, source.Bytes.Slice(cursor, transformSize)));
-                cursor += transformSize;
-            } while ((flags & 32) != 0);
+                part = TrueTypeComponent.Read(source, ref cursor);
+                parts.Add(part);
+            } while (part.HasMore);
             count = parts.Count;
         }
         var points = new Vector2[count + 4];
@@ -75,7 +66,7 @@ internal sealed partial class FontVariations
             {
                 var part = parts[i];
                 int flags = (part.Flags | 1) & ~256; // canonical word arguments, strip bytecode
-                if ((flags & 2) != 0)
+                if (part.UsesOffsets)
                     parts[i] = part = part with { X = part.X + Round(delta[i].X), Y = part.Y + Round(delta[i].Y) };
                 Word(output, flags); Word(output, part.Glyph); Word(output, part.X); Word(output, part.Y);
                 output.Write(part.Transform.Span);
@@ -92,12 +83,22 @@ internal sealed partial class FontVariations
 
     internal static void ReadSimplePoints(FontTable source, int cursor, byte[] pointFlags, Vector2[] points)
     {
+        try { ReadPoints(source, cursor, pointFlags, points); }
+        catch (Exception ex) when (ex is ArgumentOutOfRangeException or IndexOutOfRangeException)
+        {
+            throw new InvalidDataException("Truncated TrueType contour points.", ex);
+        }
+    }
+
+    private static void ReadPoints(FontTable source, int cursor, byte[] pointFlags, Vector2[] points)
+    {
         int count = pointFlags.Length;
         cursor += 2 + source.U16(cursor);
         for (int i = 0; i < count;)
         {
             int flag = source.U8(cursor++);
             int run = (flag & 8) != 0 ? 1 + source.U8(cursor++) : 1;
+            if (run > count - i) throw new InvalidDataException("Invalid TrueType point flag repeat.");
             Array.Fill(pointFlags, (byte)flag, i, run);
             i += run;
         }
@@ -123,19 +124,13 @@ internal sealed partial class FontVariations
         var points = new List<Vector2>();
         foreach (var part in parts)
         {
+            if ((uint)part.Glyph >= (uint)tables["maxp"].U16(4))
+                throw new InvalidDataException("Invalid TrueType component glyph ID.");
             var child = CompoundPoints(part.Glyph, depth + 1);
-            if (child.Length == 0) continue;
-            var t = new FontTable(part.Transform);
-            float xx = 1, yy = 1, xy = 0, yx = 0;
-            if (t.Length > 0) xx = yy = F2(t, 0);
-            if (t.Length == 4) yy = F2(t, 2);
-            if (t.Length == 8) { xy = F2(t, 2); yx = F2(t, 4); yy = F2(t, 6); }
-            Vector2 Transform(Vector2 p) => new(p.X * xx + p.Y * yx, p.X * xy + p.Y * yy);
-            Vector2 offset = new(part.X, part.Y);
-            if ((part.Flags & 2) == 0) offset = points[part.X] - Transform(child[part.Y]);
-            else if ((part.Flags & 0x800) != 0) offset = Transform(offset);
-            if (points.Count + child.Length > 65535) throw new InvalidDataException("Composite glyph point limit exceeded.");
-            foreach (var point in child) points.Add(Transform(point) + offset);
+            var transform = part.Matrix();
+            var offset = part.Translation(points, child, transform);
+            if (points.Count + child.Length > ushort.MaxValue) throw new InvalidDataException("Composite glyph point limit exceeded.");
+            foreach (var point in child) points.Add(TrueTypeComponent.Apply(transform, point) + offset);
         }
         return outlines[id] = points.ToArray();
     }

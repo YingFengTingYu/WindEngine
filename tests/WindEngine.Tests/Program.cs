@@ -66,6 +66,7 @@ Run("SVG embedded PNG and JPEG glyph images match independent browser pixels", O
 Run("Original Noto writing-hand SVGs match browser references for every skin tone", OpenTypeFixtureTests.NotoHandwriting);
 Run("Presentation selectors choose individual glyphs in mixed color fonts", OpenTypeFixtureTests.MixedPresentation);
 Run("Imported collections preserve nonzero variable TrueType and color CFF2 faces", OpenTypeFixtureTests.CollectionFaces);
+Run("Imported TrueType point attachments match independent flattened outlines", OpenTypeFixtureTests.PointAttachedOutlines);
 Run("Shared line ranges, truncation, justification and block measurement", TextLayoutTests.SharedLayout);
 Run("Retained font drawing preserves ink and caret geometry", TextLayoutTests.RetainedDrawing);
 Run("Line fitting crosses several overflowing prefixes of an imported ligature", TextLayoutTests.LigatureFitting);

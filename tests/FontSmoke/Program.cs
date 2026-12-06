@@ -62,6 +62,7 @@ try
     OpenTypeFixtureTests.SubstitutedPresentation();
     OpenTypeFixtureTests.ContextualPresentation();
     OpenTypeFixtureTests.CollectionFaces();
+    OpenTypeFixtureTests.PointAttachedOutlines();
     TextLayoutTests.BundledDictionaries();
     TextLayoutTests.RetainedDrawing();
     TextLayoutTests.LigatureFitting();

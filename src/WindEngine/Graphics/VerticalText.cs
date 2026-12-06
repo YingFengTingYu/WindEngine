@@ -2,7 +2,7 @@ namespace WindEngine;
 
 public enum VerticalColumnOrder { RightToLeft, LeftToRight }
 internal sealed record VerticalColumn(int Start, int End, float Left, TextHitMap Map,
-    int HyphenAt = -1, TextInterval? Ellipsis = null);
+    int HyphenAt = -1, bool Ellipsized = false);
 internal sealed record VerticalGlyphLayout(StbGlyphPosition[] Glyphs, float Width, float Height, VerticalColumn[] Lines, float ColumnWidth)
 {
     internal int Columns => Lines.Length;
@@ -288,53 +288,71 @@ internal sealed partial class StbFontRun
                 int hyphenAt = range.HyphenAt;
                 bool trim = trimming == TextTrimming.Ellipsis && (col + 1 == maxColumns && TextLineBreaker.HasMore(text, range) ||
                     probes.LayoutRange(first, stop, hyphenAt) > maxHeight);
-                var suffix = trim ? measureRun.SidewaysUnit("…", reduction, default) : null;
+                string display = text;
+                int displayStart = range.Start, displayFirst = first, displayStop = stop;
+                var displayedUnits = units;
                 if (trim)
                 {
-                    if (suffix.Advance > maxHeight)
+                    // The last visible column can retain more of its paragraph when the suffix changes a glyph's advance.
+                    int last = stop;
+                    if (col + 1 == maxColumns)
+                        while (last + 1 < elements.Length && !TextLineBreaker.IsHardBreak(text[elements[last]])) last++;
+                    bool emptyFits = Fits(first);
+                    stop = TextLineBreaker.FitBoundaries(text, first, last, i => elements[i], Fits,
+                        pendingContextStart: probes.PendingContextStart);
+                    if (stop == first && !emptyFits)
                     {
                         lines[col] = new(range.Start, range.Start, center - ColumnWidth / 2, new([]));
                         continue;
                     }
                     hyphenAt = -1;
-                    stop = TextLineBreaker.FitBoundaries(text, first, stop, i => elements[i],
-                        i => probes.LayoutRange(first, i, -1) + suffix.Advance <= maxHeight,
-                        pendingContextStart: probes.PendingContextStart);
+                    displayStart = displayFirst = 0;
+                    displayedUnits = WithEllipsis(this, elements[stop], out display, out displayStop);
+
+                    bool Fits(int i)
+                    {
+                        var candidate = WithEllipsis(measureRun, elements[i], out _, out int end);
+                        return candidate.LayoutRange(0, end, -1) <= maxHeight;
+                    }
                 }
                 var cells = new List<TextCell>();
                 List<TextCell> invisible = null;
-                float used = units.LayoutRange(first, stop, hyphenAt, Emit);
-                TextInterval? ellipsis = null;
-                if (trim)
-                {
-                    if (measureRun != this) suffix = SidewaysUnit("…", reduction, default);
-                    Emit(suffix, used, elements[stop], elements[stop], suffix.Advance);
-                    ellipsis = new(used, used + suffix.Advance);
-                    used += suffix.Advance;
-                }
+                int visibleLength = elements[stop] - range.Start;
+                float used = displayedUnits.LayoutRange(displayFirst, displayStop, hyphenAt, Emit);
                 var marker = trim ? null : range.BreakMarker(text, used, ColumnWidth);
                 lines[col] = new(range.Start, elements[stop], center - ColumnWidth / 2,
-                    new(cells, controls: invisible, lineBreak: marker), hyphenAt, ellipsis);
+                    new(cells, controls: invisible, lineBreak: marker), hyphenAt, trim);
                 height = Math.Max(height, used);
+
+                VerticalUnits WithEllipsis(StbFontRun run, int end, out string value, out int unitEnd)
+                {
+                    int length = end - range.Start;
+                    value = string.Concat(text.AsSpan(range.Start, length), "…");
+                    int[] boundaries = [.. UnicodeBreaks.Starts(value), value.Length];
+                    unitEnd = boundaries.Length - 1;
+                    return new(run, value, boundaries, reduction, features.Window(range.Start, length));
+                }
 
                 void Emit(VerticalUnit unit, float pen, int start, int end, float advance)
                 {
-                    int offset = start - range.Start;
+                    int offset = start - displayStart;
                     if (unit.Cells != null && start < end)
                     {
                         foreach (var cell in unit.Cells) cells.Add(PlaceCell(cell));
-                        var source = text.AsSpan(start, end - start);
+                        var source = display.AsSpan(start, end - start);
                         bool rtl = unit.Sideways && unit.Cells.Length != 0 && unit.Cells[0].RightToLeft;
                         var hidden = TextHitMap.FindInvisibleCells(source, unit.Cells, rtl);
                         if (hidden != null && unit.Sideways) hidden = SidewaysInvisibleCells(source, unit.Cells, hidden);
                         if (hidden != null)
-                            foreach (var cell in hidden) (invisible ??= []).Add(PlaceCell(cell));
+                            foreach (var cell in hidden)
+                                if (offset + cell.Start < visibleLength) (invisible ??= []).Add(PlaceCell(cell));
                     }
-                    else cells.Add(new(offset, end - range.Start, pen, pen + advance, false));
+                    else cells.Add(new(Math.Min(offset, visibleLength), Math.Min(end - displayStart, visibleLength), pen, pen + advance, false));
                     foreach (var glyph in unit.Glyphs)
                         output.Add(PlaceVerticalGlyph(unit, glyph, center, pen));
 
-                    TextCell PlaceCell(TextCell cell) => cell with { Start = offset + cell.Start, End = offset + cell.End,
+                    TextCell PlaceCell(TextCell cell) => cell with { Start = Math.Min(offset + cell.Start, visibleLength),
+                        End = Math.Min(offset + cell.End, visibleLength),
                         Left = pen + cell.Left, Right = pen + cell.Right };
                 }
             }
@@ -376,14 +394,16 @@ internal sealed partial class StbFontRun
             foreach (var column in body.Lines)
             {
                 float center = column.Left + body.ColumnWidth / 2;
-                if (column.Start < column.End)
+                if (column.Start < column.End || column.Ellipsized)
                 {
-                    string display = TextLineBreaker.DisplaySlice(text, column.Start, column.End, column.HyphenAt);
+                    int length = column.End - column.Start;
+                    string display = column.Ellipsized ? string.Concat(text.AsSpan(column.Start, length), "…")
+                        : TextLineBreaker.DisplaySlice(text, column.Start, column.End, column.HyphenAt);
                     int[] elements = [.. UnicodeBreaks.Starts(display), display.Length];
-                    var units = new VerticalUnits(this, display, elements, reduction, features.Window(column.Start, display.Length));
+                    var units = new VerticalUnits(this, display, elements, reduction, features.Window(column.Start, length));
                     var bodyCenters = new Dictionary<int, float>(column.Map.Cells.Count);
                     foreach (var cell in column.Map.Cells)
-                        if (cell.Start < cell.End) bodyCenters.TryAdd(cell.Start, (cell.Left + cell.Right) / 2);
+                        if (cell.Start < cell.End || column.Ellipsized) bodyCenters.TryAdd(cell.Start, (cell.Left + cell.Right) / 2);
 
                     units.LayoutRange(0, elements.Length - 1, -1, (unit, _, start, _, advance) =>
                     {
@@ -411,13 +431,6 @@ internal sealed partial class StbFontRun
                     float BodyCenter(int start) => bodyCenters.TryGetValue(start, out float value) ? value : column.Map.CaretX(start);
                 }
 
-                if (column.Ellipsis is { } interval)
-                {
-                    var suffix = SidewaysUnit("…", reduction, default);
-                    float top = (interval.Left + interval.Right - suffix.Advance) / 2;
-                    foreach (var glyph in suffix.Glyphs)
-                        glyphs.Add(PlaceVerticalGlyph(suffix, glyph, center, top));
-                }
             }
             return body with { Glyphs = glyphs.ToArray() };
         }

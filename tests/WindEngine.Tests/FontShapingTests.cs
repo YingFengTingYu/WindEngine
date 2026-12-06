@@ -35,12 +35,10 @@ internal static class FontShapingTests
                 throw new Exception($"Vertical wrapping and drawing disagree for {word}.");
         }
         var order = VerticalColumnOrder.LeftToRight;
-        var av = run.Vertical("AV", float.PositiveInfinity, 0, 1, order, TextTrimming.None, true);
-        var ellipsis = run.Vertical("…", float.PositiveInfinity, 0, 1, order, TextTrimming.None, true);
-        var trimmed = run.Vertical("AV甲乙丙丁", av.Height + ellipsis.Height + .001f, 0, 1, order, TextTrimming.Ellipsis, true);
-        if (trimmed.Glyphs.Length != av.Glyphs.Length + ellipsis.Glyphs.Length || !av.Glyphs.SequenceEqual(trimmed.Glyphs.Take(av.Glyphs.Length)) ||
-            Math.Abs(trimmed.Height - av.Height - ellipsis.Height) > .001f)
-            throw new Exception("Vertical ellipsis dropped a fitting kerned pair.");
+        var avEllipsis = run.Vertical("AV…", float.PositiveInfinity, 0, 1, order, TextTrimming.None, true);
+        var trimmed = run.Vertical("AV甲乙丙丁", avEllipsis.Height + .001f, 0, 1, order, TextTrimming.Ellipsis, true);
+        if (trimmed.Lines[0].End != 2 || !trimmed.Glyphs.SequenceEqual(avEllipsis.Glyphs) || trimmed.Height != avEllipsis.Height)
+            throw new Exception("Vertical ellipsis must match the painted form of the retained kerned pair and suffix.");
         var clipped = new string('甲', 80) + "\U00018e00";
         font.MeasureVerticalText(clipped, 64, 1, trimming: TextTrimming.Ellipsis);
         if (app.Fonts.LoadedDefaultFontCount != 1) throw new Exception("Truncated vertical text loaded a font for its hidden tail.");
@@ -986,7 +984,7 @@ internal static class FontShapingTests
         float shortHeight = font.LayoutVerticalText("甲…").Height;
         var clipped = font.LayoutVerticalText(text, shortHeight, 1, trimming: TextTrimming.Ellipsis);
         var column = clipped.Layers[0].Lines.Single();
-        if (column.End != 1 || column.Ellipsis == null || clipped.Height != shortHeight || app.Fonts.LoadedDefaultFontCount != 1)
+        if (column.End != 1 || !column.Ellipsized || clipped.Height != shortHeight || app.Fonts.LoadedDefaultFontCount != 1)
             throw new Exception($"Probing the clipped grapheme {tail} must not load a full fallback.");
 
         var visible = font.LayoutVerticalText(text, expected.Height + .001f, 1, trimming: TextTrimming.Ellipsis);

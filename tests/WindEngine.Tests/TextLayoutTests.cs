@@ -658,11 +658,19 @@ internal static class TextLayoutTests
         source.CopyTo(bytes);
         var face = data.LoadFace(bytes.ToArray());
         using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "Contextual Fit" }, data, _ => face);
-        using var surface = (MemoryImage)driver.CreateImage(48, 96);
+        using var surface = (MemoryImage)driver.CreateImage(160, 112);
         var graphics = surface.GetGraphics(app.Render);
         try
         {
             int[] Draw(TextLayout layout)
+            {
+                graphics.Clear(Color.Transparent);
+                graphics.SetColor(Color.White);
+                graphics.DrawText(layout, 3, 0);
+                return surface.Bits.ToArray();
+            }
+
+            int[] DrawColumn(VerticalTextLayout layout)
             {
                 graphics.Clear(Color.Transparent);
                 graphics.SetColor(Color.White);
@@ -692,11 +700,52 @@ internal static class TextLayoutTests
                 if (!trimmed.Selection(0, prefix.Length).SequenceEqual(reference.Selection(0, prefix.Length)) ||
                     trimmed.HitTestCaret(limit, 0).Offset != prefix.Length)
                     throw new Exception($"Selection and hit testing must map only the visible source text in '{display}'.");
+
+                var column = font.LayoutVerticalText(display);
+                var trimmedColumn = font.LayoutVerticalText(prefix + "Z", limit, maxColumns: 1, trimming: TextTrimming.Ellipsis);
+                if (column.Height != advance || trimmedColumn.Height != advance || trimmedColumn.Layers[0].Lines.Single().End != prefix.Length)
+                    throw new Exception($"The vertical layout of '{display}' should retain {prefix.Length} source units at height {advance}. " +
+                        $"Reference height {column.Height}, ellipsized height {trimmedColumn.Height}.");
+                int[] expectedColumnPixels = DrawColumn(column);
+                if (!expectedColumnPixels.Any(static pixel => pixel != 0) || !DrawColumn(trimmedColumn).SequenceEqual(expectedColumnPixels))
+                    throw new Exception($"The vertical ellipsis must draw the same combined glyph as '{display}'.");
+                for (int offset = 0; offset <= prefix.Length; offset++)
+                {
+                    var caret = column.GetCaretPosition(new(offset));
+                    if (trimmedColumn.GetCaretPosition(new(offset)) != caret || trimmedColumn.HitTestCaret(caret.X, caret.Y).Offset != offset)
+                        throw new Exception($"Unexpected vertical caret at source offset {offset} for '{display}'.");
+                }
+                if (!trimmedColumn.Selection(0, prefix.Length).SequenceEqual(column.Selection(0, prefix.Length)) ||
+                    trimmedColumn.HitTestCaret(0, limit).Offset != prefix.Length)
+                    throw new Exception($"Vertical selection and hits must stay within the visible source text of '{display}'.");
             }
 
             var empty = font.LayoutText("LZ", limit, wrap: false, trimming: TextTrimming.Ellipsis);
             if (empty.Width != 0 || empty.Lines.Single().Length != 0 || Draw(empty).Any(static pixel => pixel != 0))
                 throw new Exception("The line must stay empty if no contextual ellipsis fits.");
+            var emptyColumn = font.LayoutVerticalText("LZ", limit, maxColumns: 1, trimming: TextTrimming.Ellipsis);
+            if (emptyColumn.Height != 0 || emptyColumn.Layers[0].Lines.Single().End != 0 || DrawColumn(emptyColumn).Any(static pixel => pixel != 0))
+                throw new Exception("The column must stay empty if no contextual ellipsis fits.");
+
+            var style = FontStyleDefinition.Parse("""
+                {"font":"Contextual Fit","layers":[{"name":"body","size":100},{"name":"outer","size":130}],"layout_layer":"body"}
+                """);
+            using var layered = new TrueTypeFont(100, 0, style, data, _ => face);
+            foreach (var order in new[] { VerticalColumnOrder.LeftToRight, VerticalColumnOrder.RightToLeft })
+            {
+                var explicitSuffix = layered.LayoutVerticalText("A\nKVW…", order: order);
+                var truncated = layered.LayoutVerticalText("A\nKVWZ", 15, maxColumns: 2, order: order, trimming: TextTrimming.Ellipsis);
+                if (truncated.Layers[0].Lines[^1].End != 5 || truncated.Height != explicitSuffix.Height ||
+                    !truncated.Layers.Zip(explicitSuffix.Layers).All(pair => pair.First.Glyphs.SequenceEqual(pair.Second.Glyphs)))
+                    throw new Exception($"Both layers of the last column must shape the retained 'KVW…' together in {order} order.");
+                if (!truncated.Selection(2, 5).SequenceEqual(explicitSuffix.Selection(2, 5)) || truncated.Selection(5, 6).Any())
+                    throw new Exception("Selection in the final column must use the original document offsets.");
+
+                var disabled = layered.LayoutVerticalText("A\nKVWZ", [new("liga", 0, 2, 1)], 15, maxColumns: 2,
+                    order: order, trimming: TextTrimming.Ellipsis);
+                if (disabled.Layers[0].Lines[^1].End != 2)
+                    throw new Exception("The suffix must respect a ligature disabled at its original source offset.");
+            }
         }
         finally { graphics.PrepareForReuse(); }
     }

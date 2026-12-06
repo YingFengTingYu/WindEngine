@@ -32,6 +32,7 @@ try
     OpenTypeFixtureTests.SyriacForms();
     OpenTypeFixtureTests.TamilSyllables();
     OpenTypeFixtureTests.KhmerSyllables();
+    OpenTypeFixtureTests.GurmukhiSyllables();
     OpenTypeFixtureTests.BitmapStrikes();
     OpenTypeFixtureTests.TiffStrikes();
     OpenTypeFixtureTests.SvgGlyphs();

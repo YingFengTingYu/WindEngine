@@ -34,6 +34,7 @@ Run("Mongolian variation selectors and joining match upstream glyphs and positio
 Run("Syriac Alaph selects its medial and final forms across marks and joiners", OpenTypeFixtureTests.SyriacForms);
 Run("Tamil syllables reorder split vowels and their attached Grantha marks", OpenTypeFixtureTests.TamilSyllables);
 Run("Khmer syllables, subscripts and split vowels match upstream glyphs and positions", OpenTypeFixtureTests.KhmerSyllables);
+Run("Gurmukhi syllables, below-base forms and positioned marks match upstream glyphs and positions", OpenTypeFixtureTests.GurmukhiSyllables);
 Run("USE vowel constraints preserve glyph placement and source editing stops", OpenTypeFixtureTests.InvalidIndicVowels);
 Run("Indic font script versions choose substitutions, positioning and mark advances independently", OpenTypeFixtureTests.IndicScriptVersions);
 Run("Sinhala conjuncts, split vowels and editing geometry match upstream glyphs and positions", OpenTypeFixtureTests.SinhalaSyllables);

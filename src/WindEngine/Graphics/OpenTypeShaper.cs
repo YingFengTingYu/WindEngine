@@ -11,6 +11,8 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal int Syllable;
     internal KhmerForm KhmerForm;
     internal SinhalaPart SinhalaForm;
+    internal GurmukhiPosition GurmukhiPosition;
+    internal GurmukhiForm GurmukhiForm;
     internal string ShapingForm;
     internal bool UnicodeMirrored;
     internal bool RephCandidate, Substituted;
@@ -35,10 +37,12 @@ internal sealed partial class OpenTypeShaper
     private readonly TextFeatureSlice ranges;
     private Feature currentFeature;
     private List<Feature> sharedFeatures;
+    private Predicate<ShapedGlyph> inputFilter;
     private readonly List<ShapedGlyph> glyphs;
     private readonly int maxGlyphs;
     private int remaining;
     internal string RequiredFeature { get; }
+    internal string SelectedScript { get; }
     internal bool WithinSyllable { get; set; }
     internal bool RecordSubstitutions { get; set; }
     private bool requiredApplied;
@@ -67,11 +71,13 @@ internal sealed partial class OpenTypeShaper
         if (table.Empty) return;
         var scripts = table.Offset(4);
         script = OpenTypeTables.IndicTableScript(scripts, script);
-        var selected = scripts.Record(OpenTypeTables.Tag(script));
-        if (selected.Empty && script == "mym2") selected = scripts.Record(OpenTypeTables.Tag("mymr"));
-        if (selected.Empty) selected = scripts.Record(OpenTypeTables.Tag("DFLT"));
-        if (selected.Empty && (settings != null || !ranges.Empty) && script == "DFLT") selected = scripts.Record(OpenTypeTables.Tag("latn"));
+        string selectedScript;
+        var selected = SelectScript(script);
+        if (selected.Empty && script == "mym2") selected = SelectScript("mymr");
+        if (selected.Empty) selected = SelectScript("DFLT");
+        if (selected.Empty && (settings != null || !ranges.Empty) && script == "DFLT") selected = SelectScript("latn");
         if (selected.Empty) return;
+        SelectedScript = selectedScript;
         if (language != null)
         {
             int count = selected.U16(2);
@@ -87,6 +93,12 @@ internal sealed partial class OpenTypeShaper
         lookups = table.Offset(8);
         if (!lang.Empty && lang.U16(2) < features.U16(0))
             RequiredFeature = System.Text.Encoding.ASCII.GetString(features.Bytes.Span.Slice(2 + 6 * lang.U16(2), 4));
+
+        FontTable SelectScript(string tag)
+        {
+            selectedScript = tag;
+            return scripts.Record(OpenTypeTables.Tag(tag));
+        }
     }
 
     private readonly record struct Feature(string Tag, int Value, bool Required)
@@ -101,7 +113,7 @@ internal sealed partial class OpenTypeShaper
         };
     }
 
-    private sealed class Stage(bool trackFeatures)
+    private sealed class Stage(bool trackFeatures, string[] syllableFeatures = null)
     {
         private readonly SortedSet<int> indices = [];
         private readonly Dictionary<int, List<Feature>> sources = trackFeatures ? new() : null;
@@ -116,8 +128,14 @@ internal sealed partial class OpenTypeShaper
 
         internal void Run(OpenTypeShaper shaper)
         {
+            bool withinSyllable = shaper.WithinSyllable;
             foreach (int index in indices)
-                shaper.ApplyLookup(shaper.Lookup(index), new(null, 1, false), null, sources?[index]);
+            {
+                var features = sources?[index];
+                if (syllableFeatures != null) shaper.WithinSyllable = features.Any(f => syllableFeatures.Contains(f.Tag));
+                shaper.ApplyLookup(shaper.Lookup(index), new(null, 1, false), null, features);
+            }
+            shaper.WithinSyllable = withinSyllable;
             indices.Clear();
             sources?.Clear();
         }
@@ -168,10 +186,10 @@ internal sealed partial class OpenTypeShaper
         stage.Run(this);
     }
 
-    internal void ApplyPresentation(string[] forms, string[] common)
+    internal void ApplyPresentation(string[] forms, string[] common, bool constrainForms = false)
     {
         if (lang.Empty) return;
-        var stage = new Stage(settings != null || !ranges.Empty);
+        var stage = new Stage(settings != null || !ranges.Empty || constrainForms, constrainForms ? forms : null);
         foreach (string feature in forms) Schedule(feature, stage);
         foreach (string feature in common) Schedule(feature, stage);
         ScheduleRequested(stage);
@@ -194,7 +212,12 @@ internal sealed partial class OpenTypeShaper
             if (range.Value > 0 && ranges.Includes(range.Tag)) Request(range.Tag);
     }
 
-    internal bool Apply(string name, Predicate<ShapedGlyph> include = null) => Schedule(name, null, include);
+    internal bool Apply(string name, Predicate<ShapedGlyph> include = null, bool constrainInput = false)
+    {
+        inputFilter = constrainInput ? include : null;
+        try { return Schedule(name, null, include); }
+        finally { inputFilter = null; }
+    }
 
     private bool Schedule(string name, Stage stage, Predicate<ShapedGlyph> include = null, bool defaultEnabled = true)
     {
@@ -248,8 +271,8 @@ internal sealed partial class OpenTypeShaper
         return result;
     }
 
-    private bool InputEnabled(int index) => ranges.Empty && (!sinhala || currentFeature.Tag != "rphf") ||
-        FeatureValue(glyphs[index], false) > 0;
+    private bool InputEnabled(int index) => (inputFilter == null || inputFilter(glyphs[index])) &&
+        (ranges.Empty && (!sinhala || currentFeature.Tag != "rphf") || FeatureValue(glyphs[index], false) > 0);
 
     private void ApplyLookup(FontTable lookup, Feature feature, Predicate<ShapedGlyph> include, List<Feature> sources = null)
     {
@@ -361,7 +384,8 @@ internal sealed partial class OpenTypeShaper
                     {
                         ShapingForm = current.ShapingForm, UnicodeMirrored = current.UnicodeMirrored, LigatureOwner = current.LigatureOwner,
                         LigatureComponent = current.LigatureComponent, Syllable = current.Syllable, KhmerForm = current.KhmerForm,
-                        SinhalaForm = current.SinhalaForm, RephCandidate = current.RephCandidate, ExpansionIndex = j
+                        SinhalaForm = current.SinhalaForm, RephCandidate = current.RephCandidate, ExpansionIndex = j,
+                        GurmukhiPosition = current.GurmukhiPosition, GurmukhiForm = current.GurmukhiForm
                     });
                 return true;
             }

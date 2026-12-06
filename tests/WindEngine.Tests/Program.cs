@@ -137,6 +137,7 @@ Run("Numeric draft validation, localized steps and bounds", UiEditingTests.Numer
 Run("Exclusive radio options and directional navigation", UiEditingTests.RadioGroup);
 Run("Multiline editing, soft wraps, native composition and undo", UiEditingTests.Multiline);
 Run("Double-click uses Unicode words and whole graphemes", UiEditingTests.UnicodeWordSelection);
+Run("Double-click uses the visible word at overlapping glyph cells", UiEditingTests.DoubleClickOverlappingWords);
 Run("Word shortcuts use shared boundaries and undo one complete edit", UiEditingTests.WordEditingShortcuts);
 Run("Rejected native replacements preserve selected text, visual caret and undo", UiEditingTests.RejectedReplacementPreservesSelection);
 Run("Character messages commit a supplementary scalar as one edit", UiEditingTests.CharacterMessagesCommitWholeScalars);

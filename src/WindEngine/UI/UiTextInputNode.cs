@@ -444,7 +444,7 @@ namespace WindEngine.UI
                     EndPointerSelection();
                     draggingPointer = pointer;
                     UiPoint downPoint = AbsoluteToLocal(e.Position);
-                    var pointerCaret = GetPointerCaret(downPoint);
+                    var pointerCaret = GetPointerCaret(downPoint, preferContainingCell: e.ClickCount == 2);
                     bool clearedComposition = ClearComposition(true);
                     if (e.ClickCount >= 3)
                     {
@@ -872,12 +872,12 @@ namespace WindEngine.UI
                     span.Right - span.Left, innerRect.Height - 4)), color);
         }
 
-        private TextCaret GetCaretAt(float localX)
+        private TextCaret GetCaretAt(float localX, bool preferContainingCell)
         {
             if (Font == null) return default;
             var inner = InnerRect;
             GetSingleLineCaretX(inner);
-            return SourceCaret(singleLine.Get(Font, GetDisplayText()).HitMap.HitTestCaret(localX - inner.X + textOffsetX));
+            return SourceCaret(singleLine.Get(Font, GetDisplayText()).HitMap.HitTestCaret(localX - inner.X + textOffsetX, preferContainingCell));
         }
 
         private float GetSingleLineCaretX(UiRect inner)

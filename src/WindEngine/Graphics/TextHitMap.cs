@@ -220,7 +220,9 @@ public sealed class TextHitMap
         return CaretX(caret.Offset);
     }
 
-    public TextCaret HitTestCaret(float x)
+    public TextCaret HitTestCaret(float x) => HitTestCaret(x, preferContainingCell: false);
+
+    internal TextCaret HitTestCaret(float x, bool preferContainingCell)
     {
         // The break marker reaches the logical line end while the shared edge still belongs to the visible glyph.
         if (LineBreak is { } separator && x >= separator.Left && x < separator.Right && (!sharedBreakEdge || x > separator.Left))
@@ -233,13 +235,20 @@ public sealed class TextHitMap
 
         TextCaret nearest = default;
         float nearestX = float.NegativeInfinity, distance = float.PositiveInfinity;
-        bool beyondCells = true;
+        bool beyondCells = true, foundContainingCell = false;
         foreach (var cell in Cells)
         {
             float fromLeft = x - cell.Left, toRight = cell.Right - x;
             if (toRight > 0) beyondCells = false;
             // Cells can overlap. Stop only once all later edges must be farther away.
             if (-fromLeft > distance) break;
+            // Word selection needs the character under the pointer, even if a nearby edge belongs to another character.
+            if (preferContainingCell && fromLeft >= 0 && toRight > 0)
+            {
+                if (!foundContainingCell) distance = float.PositiveInfinity;
+                foundContainingCell = true;
+            }
+            else if (foundContainingCell) continue;
             bool right = fromLeft >= toRight;
             float candidate = right ? cell.Right : cell.Left;
             float delta = MathF.Abs(right ? toRight : fromLeft);

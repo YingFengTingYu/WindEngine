@@ -197,9 +197,9 @@ public partial class UiTextInputNode
         return new(Padding.Left + position.X - rowOffset, Padding.Top + position.Y - scrollY);
     }
 
-    private TextCaret GetPointerCaret(UiPoint point)
+    private TextCaret GetPointerCaret(UiPoint point, bool preferContainingCell = false)
     {
-        var hit = Multiline ? GetMultilinePointerCaret(point) : GetCaretAt(point.X);
+        var hit = Multiline ? GetMultilinePointerCaret(point, preferContainingCell) : GetCaretAt(point.X, preferContainingCell);
         int preeditStart = CompositionStart;
         if (!IsComposing || hit.Offset <= preeditStart) return hit;
 
@@ -209,7 +209,7 @@ public partial class UiTextInputNode
         return hit with { Offset = Math.Max(CursorIndex, selectionStart) + afterPreedit };
     }
 
-    private TextCaret GetMultilinePointerCaret(UiPoint point)
+    private TextCaret GetMultilinePointerCaret(UiPoint point, bool preferContainingCell)
     {
         var layout = GetMultilineLayout();
         GetMultilineCaret(layout);
@@ -228,7 +228,7 @@ public partial class UiTextInputNode
             }
         }
 
-        var hit = line.HitMap.HitTestCaret(point.X - left);
+        var hit = line.HitMap.HitTestCaret(point.X - left, preferContainingCell);
         return SourceCaret(hit with { Offset = line.Start + hit.Offset });
     }
 

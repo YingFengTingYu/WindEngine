@@ -120,6 +120,7 @@ try
     FontRenderingContractTests.ColoredTextLiterals();
     UiEditingTests.Multiline();
     UiEditingTests.UnicodeWordSelection();
+    UiEditingTests.DoubleClickOverlappingWords();
     UiEditingTests.WordEditingShortcuts();
     UiEditingTests.RejectedReplacementPreservesSelection();
     UiEditingTests.CharacterMessagesCommitWholeScalars();

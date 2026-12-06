@@ -205,6 +205,51 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void DoubleClickOverlappingWords()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
+        using var data = new StbFontData(app.Render);
+        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Overlapping words", Spacing = -8 }, data, _ => face);
+        const string row = "甲i";
+        var map = font.LayoutText(row).Lines.Single().HitMap;
+        var outer = map.Cells[0];
+        var inner = map.Cells[1];
+        Check(outer.Left < inner.Left && inner.Right < outer.Right, "Expected a narrow cell within a wider cell.");
+        float beforeOuterEdge = inner.Right + (outer.Right - inner.Right) / 4;
+        float insideInner = inner.Right - (inner.Right - inner.Left) / 4;
+        var field = new UiTextInputNode { Font = font, Padding = UiThickness.Zero };
+        var root = new UiRoot(field);
+        root.InputRouter.SetFocus(field);
+        foreach (bool multiline in new[] { false, true })
+        {
+            field.Multiline = multiline;
+            field.Arrange(new(0, 0, 200, 96));
+            field.Text = multiline ? row + "\r\n乙" : row;
+            Click(beforeOuterEdge, 1);
+            Check(field.Caret == new TextCaret(2, TextAffinity.Upstream), "A click still places the nearest insertion caret.");
+            Click(beforeOuterEdge, 2);
+            Check(field.SelectionStart == 0 && field.CursorIndex == 1,
+                $"A double-click outside the narrow cell should select the visible wide grapheme (multiline={multiline}).");
+            Click(insideInner, 2);
+            Check(field.SelectionStart == 1 && field.CursorIndex == 2,
+                $"A double-click on the inner cell should select its nearest visible word (multiline={multiline}).");
+        }
+        root.InputRouter.SetFocus(null);
+
+        void Click(float x, int count)
+        {
+            UiPoint p = new(x, 6);
+            root.InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Mouse, 0, p, p,
+                UiPointerButton.Primary, UiPointerPhase.Down, 0, true) { ClickCount = count });
+            root.InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Mouse, 0, p, p,
+                UiPointerButton.Primary, UiPointerPhase.Up, 0, false));
+        }
+    }
+
     internal static void WordEditingShortcuts()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

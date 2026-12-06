@@ -114,6 +114,7 @@ Run("Contextual ellipsis shares glyphs, measurement and source editing geometry"
 Run("Natural font metrics, painting, bounds and atlas preparation share positioned runs", TextLayoutTests.NaturalDrawing);
 Run("Widget text helpers paint the same pixels as the retained paragraph", FontRenderingContractTests.WidgetDrawing);
 Run("Label measurement and drawing share width and height constraints", FontRenderingContractTests.LabelLayoutConstraints);
+Run("Padded stacks measure the rows and columns that they draw", FontRenderingContractTests.StackPanelTextConstraints);
 Run("Status bar rows and actions share the arranged text width", FontRenderingContractTests.InfoBarWrappedContent);
 Run("Direct multiline drawing shares centered and right-aligned retained rows", FontRenderingContractTests.AlignedUnwrappedDrawing);
 Run("Matrix text drawing honors the current multiplied color and opacity", FontRenderingContractTests.MatrixTextColor);

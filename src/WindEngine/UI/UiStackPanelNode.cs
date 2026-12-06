@@ -85,6 +85,14 @@ namespace WindEngine.UI
             }
         }
 
+        protected override UiSize MeasureSelf(UiSize availableSize) => Layout.ResolveMeasureSize(availableSize);
+
+        protected override void MeasureChildren(UiSize availableSize)
+        {
+            UiRect inner = GetInnerBounds(availableSize.Width, availableSize.Height);
+            base.MeasureChildren(new UiSize(inner.Width, inner.Height));
+        }
+
         protected override UiSize MeasureSelfAfterChildren(UiSize availableSize, UiSize measuredSize)
         {
             UiSize contentSize = Orientation == UiOrientation.Horizontal ? MeasureHorizontalContent() : MeasureVerticalContent();
@@ -95,7 +103,7 @@ namespace WindEngine.UI
 
         protected override void ArrangeChildren()
         {
-            UiRect innerBounds = new UiRect(0f, 0f, Bounds.Width, Bounds.Height).Deflate(Padding);
+            UiRect innerBounds = GetInnerBounds(Bounds.Width, Bounds.Height);
             if (Orientation == UiOrientation.Vertical)
             {
                 ArrangeVertical(innerBounds);
@@ -104,6 +112,8 @@ namespace WindEngine.UI
 
             ArrangeHorizontal(innerBounds);
         }
+
+        private UiRect GetInnerBounds(float width, float height) => new UiRect(0f, 0f, width, height).Deflate(Padding);
 
         private void ArrangeHorizontal(UiRect innerBounds)
         {

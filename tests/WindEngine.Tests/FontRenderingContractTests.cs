@@ -274,6 +274,84 @@ internal static class FontRenderingContractTests
         finally { graphics.PrepareForReuse(); }
     }
 
+    public static void StackPanelTextConstraints()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var surface = (MemoryImage)driver.CreateImage(208, 208);
+        var graphics = surface.GetGraphics(app.Render);
+        const string text = "甲乙丙丁戊己";
+        const float contentExtent = 54;
+
+        try
+        {
+            var vertical = CreatePanel(UiOrientation.Vertical);
+            var rowText = vertical.Add(new UiLabelNode { Layout = new(), Font = font, Text = text, Wrapping = UiTextWrapping.Wrap });
+            var below = vertical.Add(new UiNode { Layout = UiLayoutSpec.Size(10, 10) });
+            var root = Arrange(vertical);
+            var horizontalLayout = font.LayoutText(text, contentExtent, lineSpacing: font.LayoutHeight + rowText.LineSpacing);
+            if (rowText.Bounds.Width != contentExtent || horizontalLayout.Lines.Count != 3 ||
+                rowText.DesiredSize.Height != horizontalLayout.Height || below.Bounds.Top != rowText.Bounds.Bottom + vertical.Spacing)
+                throw new Exception("The stack measures wrapped rows within its padded width and leaves space for each one.");
+            var rows = rowText.GetAbsoluteBounds();
+            ComparePixels(root, () => graphics.DrawText(horizontalLayout, rows.X, rows.Y));
+
+            var horizontal = CreatePanel(UiOrientation.Horizontal);
+            var columnText = horizontal.Add(new UiLabelNode { Layout = new(), Font = font, Text = text, VerticalColumns = VerticalColumnOrder.RightToLeft });
+            var right = horizontal.Add(new UiNode { Layout = UiLayoutSpec.Size(10, 10) });
+            root = Arrange(horizontal);
+            var verticalLayout = font.LayoutVerticalText(text, contentExtent);
+            if (columnText.Bounds.Height != contentExtent || columnText.DesiredSize.Width != verticalLayout.Width ||
+                right.Bounds.Left != columnText.Bounds.Right + horizontal.Spacing)
+                throw new Exception("The stack measures columns within its padded height and leaves space for each one.");
+            var columns = columnText.GetAbsoluteBounds();
+            ComparePixels(root, () => font.DrawVertical(graphics, verticalLayout, columns.X,
+                columns.Y + (columns.Height - verticalLayout.Height) / 2, Color.White));
+        }
+        finally { graphics.PrepareForReuse(); }
+
+        UiStackPanelNode CreatePanel(UiOrientation orientation)
+        {
+            bool vertical = orientation == UiOrientation.Vertical;
+            return new()
+            {
+                Orientation = orientation, Spacing = 5,
+                Padding = vertical ? new(19, 5, 23, 7) : new(5, 19, 7, 23),
+                HorizontalContentAlignment = vertical ? UiHorizontalAlignment.Stretch : UiHorizontalAlignment.Left,
+                VerticalContentAlignment = vertical ? UiVerticalAlignment.Top : UiVerticalAlignment.Stretch,
+                Layout = new()
+                {
+                    AnchorMin = vertical ? new(.25f, 0) : new(0, .25f),
+                    AnchorMax = vertical ? new(.75f, 0) : new(0, .75f),
+                    Margin = vertical ? new(4, 3, 4, 0) : new(3, 4, 0, 4)
+                }
+            };
+        }
+
+        UiRoot Arrange(UiStackPanelNode stack)
+        {
+            var panel = new UiNode { Layout = UiLayoutSpec.Fill(), RootServices = app.UI.Services };
+            panel.Add(stack);
+            var root = new UiRoot(panel);
+            root.UpdateViewport(surface.Width, surface.Height);
+            return root;
+        }
+
+        void ComparePixels(UiRoot root, Action drawReference)
+        {
+            graphics.Clear(Color.Transparent);
+            graphics.SetColor(Color.White);
+            drawReference();
+            var expected = surface.Bits.ToArray();
+            graphics.Clear(Color.Transparent);
+            root.Draw(graphics);
+            if (!expected.Any(pixel => pixel != 0) || !expected.SequenceEqual(surface.Bits))
+                throw new Exception("A stack paints the rows or columns reserved by measurement.");
+        }
+    }
+
     public static void WidgetDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

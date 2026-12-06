@@ -177,10 +177,14 @@ internal static class TextLayoutTests
         scaled.ScaleX = 2;
         scaled.ScaleY = 2;
         scaled.CharacterOffsetMagic = 4;
+        scaled.Ascent += 9;
+        scaled.EnableLayer(0, false);
         g.Clear(Color.Transparent);
         g.DrawText(retained, 2, 2);
         Check(referencePixels.Any(c => c != 0) && pixels.Bits.SequenceEqual(referencePixels)
             && retained.Selection(9, 11).SequenceEqual(mark), "Drawing or selecting a retained layout must not reshape it.");
+        scaled.EnableLayer(0, true);
+        scaled.Ascent -= 9;
         var controls = font.LayoutText("A\u2066\u2069B");
         Check(controls.GetCaretPosition(new(1)).X == controls.GetCaretPosition(new(2)).X &&
             controls.GetCaretPosition(new(2)).X == controls.GetCaretPosition(new(3)).X, "Hidden controls must retain their logical caret position.");
@@ -280,5 +284,91 @@ internal static class TextLayoutTests
             "Extreme tracking cannot reverse caret cells.");
         font.CharacterOffsetMagic = 0;
         g.PrepareForReuse();
+    }
+
+    public static void RetainedDrawing()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var surface = (MemoryImage)driver.CreateImage(100, 100);
+        var g = surface.GetGraphics(app.Render);
+        try
+        {
+            using var trueType = app.Fonts.Create(20);
+            var retained = trueType.LayoutText("AB");
+            int[] Draw(TextLayout layout)
+            {
+                g.Clear(Color.Transparent);
+                g.SetColor(Color.White);
+                g.DrawText(layout, 4, 4);
+                return surface.Bits.ToArray();
+            }
+            var originalPixels = Draw(retained);
+            var selection = retained.Selection(0, 2).Single();
+            trueType.Ascent += 9;
+            if (!originalPixels.Any(pixel => pixel != 0) || !Draw(retained).SequenceEqual(originalPixels) ||
+                retained.Selection(0, 2).Single() != selection)
+                throw new Exception("The original ink and selection must survive a change to the font ascent.");
+            trueType.EnableLayer(0, false);
+            if (!Draw(retained).SequenceEqual(originalPixels) || Draw(trueType.LayoutText("AB")).Any(pixel => pixel != 0))
+                throw new Exception("Changing a layer must affect new layouts while preserving the original ink.");
+
+            using var fields = new FieldFont();
+            using var shared = new SharedFont();
+            foreach (BarFont font in new BarFont[] { fields, shared })
+            {
+                g.SetFont(font);
+                var old = font.LayoutText("AB");
+                var before = Draw(old);
+                font.Advance = 15;
+                if (old.Width != 20 || old.GetCaretPosition(new(2)).X != 20 || before.Count(pixel => pixel != 0) != 20 ||
+                    !Draw(old).SequenceEqual(before) || Draw(font.LayoutText("AB")).Count(pixel => pixel != 0) != 30 ||
+                    g.Font != font)
+                    throw new Exception("Custom font drawing must keep the advances captured in the retained layout.");
+            }
+
+            g.Clear(Color.Transparent);
+            g.Translate(5, 6);
+            g.DrawPreparedRun(shared.PrepareRun("AB", null, 0), 7, 8, 2, 3);
+            if (surface.Bits.Count(pixel => pixel != 0) != 180 || surface.Bits[14 * surface.Width + 12] == 0)
+                throw new Exception("Scaled custom runs must receive the scale and translated drawing origin.");
+        }
+        finally
+        {
+            g.PrepareForReuse();
+        }
+    }
+
+    private abstract class BarFont : Font
+    {
+        public abstract int Advance { get; set; }
+        public override int MetricsVersion => HashCode.Combine(base.MetricsVersion, Advance);
+        public override int StringWidth(string text) => text.Length * Advance;
+        public override void DrawString(Graphics g, int x, int y, string text, Color color, FRect clip) =>
+            g.FillRect(x, y, g.Font.StringWidth(text), 1);
+    }
+
+    private sealed class FieldFont : BarFont
+    {
+        public override int Advance { get; set; } = 10;
+    }
+
+    private sealed class SharedFont : BarFont
+    {
+        private int[] state = [10];
+        public override int Advance { get => state[0]; set => state[0] = value; }
+
+        protected override Font CreateLayoutSnapshot()
+        {
+            var snapshot = (SharedFont)base.CreateLayoutSnapshot();
+            snapshot.state = (int[])state.Clone();
+            return snapshot;
+        }
+
+        public override void DrawStringMatrix(Graphics g, Transform2D matrix, string text, Color color)
+        {
+            g.FillRect((int)(matrix.M02 - g.TransX), (int)(matrix.M12 - g.TransY),
+                (int)(StringWidth(text) * matrix.M00), (int)matrix.M11);
+        }
     }
 }

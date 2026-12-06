@@ -11,11 +11,11 @@ namespace WindEngine
         private readonly StbFontData data;
         private readonly FontFeatureSettings fontFeatures;
         private readonly bool ownsData;
-        private readonly FontLayer[] layers;
+        private FontLayer[] layers;
         private readonly StbFontSource[][] primarySources;
         internal Action OnDisposed { get; set; }
 
-        private readonly bool[] enabledLayers;
+        private bool[] enabledLayers;
         private readonly int layoutLayer;
         private readonly bool legacy;
         private readonly int legacyStroke;
@@ -175,7 +175,7 @@ namespace WindEngine
         }
 
         internal int LayoutVersion { get; private set; }
-        public override int MetricsVersion => HashCode.Combine(LayoutVersion, ScaleX, ScaleY, CharacterOffsetMagic, LineSpacingOffset);
+        public override int MetricsVersion => HashCode.Combine(base.MetricsVersion, LayoutVersion, ScaleX, ScaleY, CharacterOffsetMagic);
         internal void ClearLayoutCache()
         {
             wrapped.Clear();
@@ -188,16 +188,18 @@ namespace WindEngine
                 return;
             }
 
-            for (int index = 0; index < this.layers.Length; index++)
+            var replacement = new FontLayer[this.layers.Length];
+            for (int index = 0; index < replacement.Length; index++)
             {
                 ResolvedFontLayer style = this.layers[index].Style;
                 List<StbFontSource> sources = new(this.primarySources[index]);
                 if (sources.Count == 0) sources.Add(new(fallbacks.Get(0), 1f));
                 StbFontRun run = data.GetRun(sources.Select(s => s.Face).ToArray(), style.Size * StbFontData.Resolution,
                     style.Spacing, legacy, sources.Select(s => s.Scale).ToArray(), language, fallbacks, fontFeatures);
-                this.layers[index] = new FontLayer(style, run);
+                replacement[index] = new FontLayer(style, run);
             }
 
+            this.layers = replacement;
             Ascent = this.layers[this.layoutLayer].Run.LogicalAscent;
             Height = this.layers[this.layoutLayer].Run.LogicalHeight;
             ClearLayoutCache();
@@ -225,7 +227,11 @@ namespace WindEngine
 
         public void EnableLayer(int layer, bool enabled)
         {
-            this.enabledLayers[layer] = enabled;
+            if (this.enabledLayers[layer] == enabled) return;
+            var replacement = (bool[])this.enabledLayers.Clone();
+            replacement[layer] = enabled;
+            this.enabledLayers = replacement;
+            this.LayoutVersion++;
         }
 
         public float MeasureTextWidth(string text) => MeasureRun(text, null);
@@ -234,27 +240,33 @@ namespace WindEngine
         internal override float LayoutHeight => Height * ScaleY;
         internal override float LayoutLineSpacing => (layers[layoutLayer].Run.LineHeight + LineSpacingOffset) * ScaleY;
 
-        private sealed class GlyphRun(TrueTypeFont font, string text, bool? rtl, StbTextLayout[] shapes, float sx, float sy)
+        private sealed class GlyphRun(TrueTypeFont font, string text, bool? rtl, StbTextLayout[] shapes, FontLayer[] layers, float sx, float sy)
             : PreparedTextRun(font, text, rtl, Math.Max(0, shapes[font.layoutLayer].Width * sx),
                 new TextHitMap(shapes[font.layoutLayer].Cells.Select(c => c with { Left = c.Left * sx, Right = c.Right * sx })))
         {
+            internal StbTextLayout[] Shapes { get; } = shapes;
+            internal FontLayer[] Layers { get; } = layers;
+            internal bool[] EnabledLayers { get; } = font.enabledLayers;
+            internal int Ascent { get; } = font.Ascent;
+
             internal override void Draw(Graphics g, float x, float baseline, Color color, float scaleX = 1, float scaleY = 1) =>
                 font.DrawText(g, x + g.TransX, baseline + g.TransY, Text, color, g.ClippingRectangle, null, false,
-                    prepared: shapes, scale: new(sx * scaleX, sy * scaleY));
+                    prepared: this, scale: new(sx * scaleX, sy * scaleY));
 
             internal void DrawRange(Graphics g, float x, float baseline, Color color, int from, int to) =>
                 font.DrawText(g, x + g.TransX, baseline + g.TransY, Text, color, g.ClippingRectangle, null, false,
-                    from: from, to: to, prepared: shapes, scale: new(sx, sy));
+                    from: from, to: to, prepared: this, scale: new(sx, sy));
         }
 
         internal override PreparedTextRun PrepareRun(string text, bool? rightToLeft, float pen)
         {
             EnsureActive();
             if (text == "\t") return base.PrepareRun(text, rightToLeft, pen);
+            var layers = this.layers;
             var shapes = new StbTextLayout[layers.Length];
             for (int i = 0; i < layers.Length; i++)
                 shapes[i] = i > 0 && layers[i].Run == layers[i - 1].Run ? shapes[i - 1] : GetLayout(layers[i].Run, text, rightToLeft);
-            return new GlyphRun(this, text, rightToLeft, shapes, ScaleX, ScaleY);
+            return new GlyphRun(this, text, rightToLeft, shapes, layers, ScaleX, ScaleY);
         }
 
         internal override float RunSpacing => layers[layoutLayer].Run.Spacing * ScaleX;
@@ -448,7 +460,7 @@ namespace WindEngine
                 shapes[i] = i > 0 && layers[i].Run == layers[i - 1].Run ? shapes[i - 1] :
                     layers[i].Run.Vertical(text, Math.Max(0, maxHeight / Math.Max(ScaleY, float.Epsilon)), LineSpacingOffset,
                         maxColumns, order, trimming, cache, ScaleY > 0 ? CharacterOffsetMagic / ScaleY : 0, DictionaryBreaks);
-            var result = new VerticalTextLayout(this, shapes, layoutLayer, new(ScaleX, ScaleY));
+            var result = new VerticalTextLayout(this, shapes, layoutLayer, enabledLayers, new(ScaleX, ScaleY));
             if (cache) { verticalKey = key; lastVertical = result; }
             return result;
         }
@@ -477,7 +489,7 @@ namespace WindEngine
             for (int i = 0; i < layers.Length; i++)
             {
                 var layer = layers[i];
-                if (!enabledLayers[i] || layer.Style.Alpha == 0) continue;
+                if (!prepared.EnabledLayers[i] || layer.Style.Alpha == 0) continue;
                 var layout = prepared.Layers[i];
                 float left = x + g.TransX + layer.Style.OffsetX * scale.X, top = y + g.TransY + layer.Style.OffsetY * scale.Y;
                 Color tint = GetLayerColor(layer.Style, color);
@@ -506,7 +518,7 @@ namespace WindEngine
             DrawText(g, x, y, text, color, g.ClippingRectangle, matrix, false, layer);
         }
 
-        private void DrawText(Graphics g, float x, float y, string text, Color color, FRect clip, Transform2D? matrix, bool withoutEffects, int onlyLayer = -1, bool? rightToLeft = null, int from = 0, int to = int.MaxValue, StbTextLayout[] prepared = null, Vector2? scale = null)
+        private void DrawText(Graphics g, float x, float y, string text, Color color, FRect clip, Transform2D? matrix, bool withoutEffects, int onlyLayer = -1, bool? rightToLeft = null, int from = 0, int to = int.MaxValue, GlyphRun prepared = null, Vector2? scale = null)
         {
             EnsureActive();
             if (string.IsNullOrEmpty(text) || clip.IsEmpty())
@@ -517,10 +529,12 @@ namespace WindEngine
             g.Context.EndDrawImageTransformed(g, false);
             StbFontRun previousRun = null;
             StbTextLayout layout = default;
-            for (int i = 0; i < this.layers.Length; i++)
+            var layers = prepared?.Layers ?? this.layers;
+            var enabledLayers = prepared?.EnabledLayers ?? this.enabledLayers;
+            for (int i = 0; i < layers.Length; i++)
             {
-                FontLayer layer = this.layers[i];
-                if (!this.enabledLayers[i] || (onlyLayer >= 0 && i != onlyLayer) || (withoutEffects && i != this.layoutLayer && (layer.Style.Bold > 0f || layer.Style.Inset > 0f)))
+                FontLayer layer = layers[i];
+                if (!enabledLayers[i] || (onlyLayer >= 0 && i != onlyLayer) || (withoutEffects && i != this.layoutLayer && (layer.Style.Bold > 0f || layer.Style.Inset > 0f)))
                 {
                     continue;
                 }
@@ -538,12 +552,12 @@ namespace WindEngine
                 float originY = y + layer.Style.OffsetY * (scale?.Y ?? ScaleY);
                 if (this.legacy)
                 {
-                    originY += (run.Ascent - this.Ascent) * (scale?.Y ?? ScaleY);
+                    originY += (run.Ascent - (prepared?.Ascent ?? this.Ascent)) * (scale?.Y ?? ScaleY);
                 }
 
                 if (previousRun != run)
                 {
-                    layout = prepared == null ? GetLayout(run, text, rightToLeft) : prepared[i];
+                    layout = prepared == null ? GetLayout(run, text, rightToLeft) : prepared.Shapes[i];
                     previousRun = run;
                 }
 

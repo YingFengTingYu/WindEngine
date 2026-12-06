@@ -13,6 +13,7 @@ Run("Static font family matching", FontShapingTests.Family);
 Run("Contextual shaping, script fallback and visual editing", FontShapingTests.Shape);
 Run("Unicode 18 bidirectional conformance", UnicodeTextTests.Bidi);
 Run("Shared line ranges, truncation, justification and block measurement", TextLayoutTests.SharedLayout);
+Run("Retained font drawing preserves ink and caret geometry", TextLayoutTests.RetainedDrawing);
 Run("Searchable virtual combo preserves original indices and IME selection", UiEditingTests.SearchCombo);
 Run("Numeric draft validation, localized steps and bounds", UiEditingTests.NumericInput);
 Run("Exclusive radio options and directional navigation", UiEditingTests.RadioGroup);

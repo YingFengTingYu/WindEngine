@@ -53,8 +53,17 @@ namespace WindEngine
             return this.Height + this.LineSpacingOffset;
         }
 
-        // Mutable custom fonts should change this value whenever their advances or shaping data change.
-        public virtual int MetricsVersion => 0;
+        /// <summary>Changes when layout or its captured drawing state needs to be rebuilt.</summary>
+        /// <remarks>Mutable custom fonts should include their own layout and drawing revision.</remarks>
+        public virtual int MetricsVersion => HashCode.Combine(Ascent, AscentPadding, Height, LineSpacingOffset);
+
+        /// <summary>Captures the custom font used to draw a retained text run.</summary>
+        /// <remarks>
+        /// The default shallow copy captures field values. Override to capture mutable state held in
+        /// shared objects or external resources. The returned font is used for drawing and is never
+        /// disposed by the layout.
+        /// </remarks>
+        protected virtual Font CreateLayoutSnapshot() => (Font)MemberwiseClone();
 
         public virtual TextHitMap GetTextHitMap(string line) => TextHitMap.Simple(this, line ?? string.Empty);
 
@@ -67,7 +76,7 @@ namespace WindEngine
         {
             float width = MeasureVisualRun(text, rightToLeft, pen);
             var map = text == "\t" ? new TextHitMap([new(0, 1, 0, width, rightToLeft == true)]) : GetTextHitMap(text, rightToLeft);
-            return new(this, text, rightToLeft, width, map);
+            return new(this, text, rightToLeft, width, map, text == "\t" ? null : CreateLayoutSnapshot());
         }
 
         internal virtual float RunSpacing => 0;

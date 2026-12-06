@@ -159,17 +159,20 @@ internal sealed partial class StbFontRun
         var segments = new List<Segment>();
         int scalarIndex = 0;
         string inherited = null;
+        var vowelConstraints = new IndicVowelConstraints();
         foreach (var element in UnicodeBreaks.Elements(line))
         {
             int firstScalar = scalarIndex;
             string original = line.Substring(element.Start, element.Length);
             scalarIndex += original.EnumerateRunes().Count();
             int scalar = scalars[firstScalar];
+            string rendering = vowelConstraints.Expand(original, scalars.AsSpan(firstScalar, scalarIndex - firstScalar));
             if (scalar == 0x00ad || Font.IsBidiControl(scalar)) continue;
             if (scalarIndex == firstScalar + 1 && UnicodeTextData.Direction(scalar) == BidiClass.BN && !ShapesBoundaryNeutral(scalar)) continue;
             int start = offset + element.Start, end = start + original.Length;
-            int face = FaceFor(original, out string cluster, out bool partial, ranges.Window(start, original.Length));
-            string script = UnicodeTextData.OpenTypeScript(Font.DecodeRune(cluster, out _).Value) ?? inherited ??
+            int face = FaceFor(rendering, out string cluster, out bool partial, ranges.Window(start, original.Length));
+            int scriptScalar = ReferenceEquals(rendering, original) ? Font.DecodeRune(cluster, out _).Value : scalar;
+            string script = UnicodeTextData.OpenTypeScript(scriptScalar) ?? inherited ??
                 scalars.Select(UnicodeTextData.OpenTypeScript).FirstOrDefault(s => s != null) ?? "DFLT";
             inherited = script;
             if (script == "hang" && cluster.Length > 1 && UnicodeTextData.Grapheme(cluster[0]) == GraphemeClass.LV &&

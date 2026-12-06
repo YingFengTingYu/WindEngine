@@ -287,6 +287,64 @@ internal static class OpenTypeFixtureTests
     public static void TamilSyllables() => CheckShaping("HarfBuzz-Tamil.zip", 27, checkLtrCells: true);
     public static void KhmerSyllables() => CheckShaping("HarfBuzz-Khmer.zip", 135, checkLtrCells: true);
 
+    public static void InvalidIndicVowels()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var archive = new ZipArchive(FontFixture.Open("IndicVowelConstraints.zip"));
+        using var stream = archive.GetEntry("ConstraintFixture.ttf").Open();
+        using var bytes = new MemoryStream();
+        stream.CopyTo(bytes);
+        var face = data.LoadFace(bytes.ToArray());
+        var run = data.GetRun([face], 64, 0, false);
+        using var font = new TrueTypeFont(32, 0, new FontStyleDefinition { Font = "constraint" }, data, _ => face);
+        using var records = new StreamReader(archive.GetEntry("IndicShapingInvalidCluster.txt").Open());
+        int count = 0;
+        while (records.ReadLine() is { } line)
+        {
+            if (line.TrimStart().StartsWith('#') || string.IsNullOrWhiteSpace(line)) continue;
+            var values = line.Split(';')[0].Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(n => int.Parse(n, NumberStyles.HexNumber, CultureInfo.InvariantCulture)).ToArray();
+            int split = values.Length == 3 && values[0] == 0x0930 ? 2 : 1;
+            string before = string.Concat(values[..split].Select(char.ConvertFromUtf32));
+            string after = string.Concat(values[split..].Select(char.ConvertFromUtf32));
+            foreach (string transparent in new[] { "", "\u200d\u034f" })
+            {
+                string input = before + transparent + after, explicitCircle = before + transparent + "\u25cc" + after;
+                var state = new IndicVowelConstraints();
+                string expanded = string.Concat(input.EnumerateRunes().Select(r => state.Expand(r.ToString(), [r.Value])));
+                if (expanded != explicitCircle) throw new Exception($"Wrong constraint break in {line}");
+                var layout = run.Shape(input, 0, false);
+                if (!layout.Glyphs.Any(g => data.GetMetrics(g.GlyphIndex).GlyphId == face.FindGlyph(0x25cc)))
+                    throw new Exception($"Missing dotted circle for {line}");
+                // Explicitly inserting a circle in this triple exposes a second listed
+                // pair to preprocessing. The original input consumes its first pair once.
+                if (!(values.Length == 3 && values[0] == 0x11200))
+                {
+                    var expected = run.Shape(explicitCircle, 0, false);
+                    static (int, float, float) Ink(StbGlyphPosition g) => (g.GlyphIndex, g.X, g.Y);
+                    if (!layout.Glyphs.Select(Ink).SequenceEqual(expected.Glyphs.Select(Ink)))
+                        throw new Exception($"Implicit and explicit circle glyphs differ for {line}");
+                }
+                var paragraph = font.LayoutText(input);
+                var stops = UnicodeBreaks.Starts(input).Append(input.Length).ToHashSet();
+                if (Math.Abs(font.MeasureTextWidth(input) - layout.Width) > .01f ||
+                    Math.Abs(paragraph.Selection(0, input.Length).Sum(r => r.Width) - layout.Width) > .01f ||
+                    Enumerable.Range(0, (int)Math.Ceiling(layout.Width) + 1).Any(x => !stops.Contains(paragraph.HitTestCaret(x, 0).Offset)))
+                    throw new Exception($"Inserted circle changed the source editing stops for {line}");
+            }
+            count++;
+        }
+        if (count != 103) throw new Exception($"Read {count} invalid-cluster rules.");
+        foreach (string input in new[] { "कि", "अअ", "अ अ", "अ\u25ccा", "अ\tा", "अ\nा" })
+        {
+            var state = new IndicVowelConstraints();
+            if (state.Expand(input, input.EnumerateRunes().Select(r => r.Value).ToArray()) != input)
+                throw new Exception($"Unexpected dotted circle in {input}");
+        }
+    }
+
     private static void CheckShaping(string fixture, int expectedCount, bool checkLtrCells = false)
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

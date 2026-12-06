@@ -5,8 +5,6 @@
         <Description>Independent cross-platform 2D application framework.</Description>
     </PropertyGroup>
     <ItemGroup>
-        <EmbeddedResource Include="Graphics/Unicode18.bin" LogicalName="WindEngine.Unicode18.bin" />
-        <EmbeddedResource Include="Graphics/thaidict.txt.gz;Graphics/burmesedict.txt.gz" LogicalName="WindEngine.%(Filename)%(Extension)" />
         <PackageReference Include="Markdig" Version="1.6.0" />
         <PackageReference Include="TextureCompressor" Version="0.1.1" />
         <PackageReference Include="StbTrueTypeSharp" Version="1.26.13" />

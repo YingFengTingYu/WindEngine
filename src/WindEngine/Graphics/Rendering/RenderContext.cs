@@ -3,6 +3,7 @@ namespace WindEngine
     public sealed class RenderContext : IDisposable
     {
         internal GraphicsPool GraphicsPool { get; } = new();
+        internal DictionaryLineBreaks DictionaryBreaks { get; set; }
         public IGraphicsDriver GraphicsDriver { get; }
         public RenderDevice RenderDevice => GraphicsDriver.RenderDevice;
         public ScreenScales ScreenScales { get; } = new();

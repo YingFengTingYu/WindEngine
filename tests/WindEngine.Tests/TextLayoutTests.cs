@@ -3,6 +3,37 @@ using WindEngine.UI;
 
 internal static class TextLayoutTests
 {
+    public static void BundledDictionaries()
+    {
+        int bundleReads = 0;
+        using var resources = new ResourceManager(path =>
+        {
+            if (path.EndsWith(".bundle", StringComparison.Ordinal)) bundleReads++;
+            return File.OpenRead(Path.Combine(AppContext.BaseDirectory, path));
+        });
+        resources.Register(new BinaryResourceLoader());
+        resources.Register(new FontAssetLoader());
+        var engine = resources.MountAssetCatalog("engine", "engine.catalog");
+        string fontBundle = engine.GetBlobBundleFile(nameof(EngineResources.NotoSansCjk));
+        foreach (string name in new[] { nameof(EngineResources.Unicode18), nameof(EngineResources.ThaiDictionary), nameof(EngineResources.BurmeseDictionary) })
+        {
+            var asset = engine.Catalog.Resources.Single(asset => asset.Id == name);
+            if (engine.GetBlobBundleFile(name) != fontBundle || asset.Location is not { Zstd: true })
+                throw new Exception($"Expected {name} to be compressed in the default font bundle.");
+        }
+
+        var breaks = new DictionaryLineBreaks(new EngineResources(resources));
+        _ = breaks.Opportunities("Latin text");
+        if (bundleReads != 0) throw new Exception("Text without dictionary breaks opened the dictionary bundle.");
+        const string thai = "ภาษาไทย", burmese = "မြန်မာနိုင်ငံဘာသာစကား";
+        if (!breaks.Opportunities(thai)["ภาษา".Length] || bundleReads != 1)
+            throw new Exception("First Thai segmentation should read only the Thai dictionary.");
+        if (!breaks.Opportunities(thai)["ภาษา".Length] || bundleReads != 1)
+            throw new Exception("Thai segmentation should reuse the parsed dictionary.");
+        if (!breaks.Opportunities(burmese)["မြန်မာနိုင်ငံ".Length] || bundleReads != 2)
+            throw new Exception("First Burmese segmentation should read only the Burmese dictionary.");
+    }
+
     public static void SharedLayout()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
@@ -53,7 +84,7 @@ internal static class TextLayoutTests
             var rows = font.LayoutText(sentence, available);
             Check(rows.Lines.First().Text == first && string.Concat(rows.Lines.Select(x => x.Text)) == sentence,
                 $"Dictionary word wrapping failed for {sentence}.");
-            var boundaries = DictionaryLineBreaks.Opportunities(sentence);
+            var boundaries = font.DictionaryBreaks.Opportunities(sentence);
             Check(boundaries[first.Length] && UnicodeBreaks.Elements(sentence).All(e =>
                 !Enumerable.Range(e.Start + 1, e.Length - 1).Any(i => boundaries[i])), "Word boundary split a grapheme.");
         }

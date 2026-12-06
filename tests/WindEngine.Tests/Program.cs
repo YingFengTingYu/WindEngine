@@ -4,6 +4,7 @@ using WindEngine.Build;
 
 int passed = 0;
 Run("Unicode 18 grapheme and line breaking conformance", UnicodeTextTests.Boundaries);
+Run("Engine text data shares the default font bundle and loads dictionaries on demand", TextLayoutTests.BundledDictionaries);
 Run("CJK vertical metrics, punctuation and sideways Latin", FontShapingTests.Vertical);
 Run("Color emoji sequences and text presentation", FontShapingTests.Emoji);
 Run("Noto Color Emoji renders every Emoji 18.0 sequence", FontShapingTests.EmojiCoverage);

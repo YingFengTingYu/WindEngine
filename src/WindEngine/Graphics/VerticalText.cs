@@ -68,7 +68,7 @@ internal sealed partial class StbFontRun
     private readonly Dictionary<(string, float, int, int, VerticalColumnOrder, TextTrimming, float), VerticalGlyphLayout> verticalLayouts = [];
 
     internal VerticalGlyphLayout Vertical(string text, float maxHeight, int columnSpacing, int maxColumns,
-        VerticalColumnOrder order, TextTrimming trimming, bool cache, float reduction = 0)
+        VerticalColumnOrder order, TextTrimming trimming, bool cache, float reduction = 0, DictionaryLineBreaks dictionaryBreaks = null)
     {
         lock (data.SyncRoot)
         {
@@ -106,7 +106,7 @@ internal sealed partial class StbFontRun
             }
             float Measure(int start, int end, int hyphenAt) =>
                 LayoutRange(Array.BinarySearch(elements, start), Array.BinarySearch(elements, end), hyphenAt);
-            var columns = TextLineBreaker.Lines(text, maxHeight, Measure).Take(maxColumns).ToList();
+            var columns = TextLineBreaker.Lines(text, maxHeight, Measure, dictionaryBreaks).Take(maxColumns).ToList();
             int count = columns.Count;
             var lines = new VerticalColumn[count];
             var output = new List<StbGlyphPosition>();

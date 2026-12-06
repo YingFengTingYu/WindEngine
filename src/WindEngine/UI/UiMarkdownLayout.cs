@@ -33,10 +33,13 @@ internal sealed class UiMarkdownLayout
     internal readonly List<Decoration> Decorations = [];
     internal readonly Dictionary<string, float> Headings = new(StringComparer.Ordinal);
     internal UiSize Size { get; private set; }
+    private readonly DictionaryLineBreaks dictionaryBreaks;
 
-    internal UiMarkdownLayout(UiMarkdownDocument document, UiMarkdownStyle style, float width, Func<string, Image> resolve)
+    internal UiMarkdownLayout(UiMarkdownDocument document, UiMarkdownStyle style, float width, Func<string, Image> resolve,
+        DictionaryLineBreaks dictionaryBreaks = null)
     {
         if (style.Font == null) return;
+        this.dictionaryBreaks = style.Font.DictionaryBreaks ?? dictionaryBreaks;
         float y = 0, widest = 0;
         foreach (var paragraph in document.Paragraphs)
         {
@@ -161,7 +164,7 @@ internal sealed class UiMarkdownLayout
         }
 
         int pos = 0;
-        foreach (var line in TextLineBreaker.Lines(content, width, Measure, preserveSpaces: p.Code))
+        foreach (var line in TextLineBreaker.Lines(content, width, Measure, dictionaryBreaks, preserveSpaces: p.Code))
         {
             while (pos < glyphs.Count && glyphs[pos].Start < line.Start) pos++;
             int start = pos;

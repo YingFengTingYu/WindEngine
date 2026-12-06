@@ -6,6 +6,7 @@ namespace WindEngine
 {
     public abstract class Font : IDisposable
     {
+        internal DictionaryLineBreaks DictionaryBreaks { get; set; }
         public int Ascent;
         public int AscentPadding;
         public int Height;

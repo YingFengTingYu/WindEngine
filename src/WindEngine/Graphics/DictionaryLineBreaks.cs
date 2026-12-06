@@ -1,21 +1,19 @@
-using System.IO.Compression;
-
 namespace WindEngine;
 
-// The original ICU release-77-1 dictionaries (including notices) are embedded as gzip text.
+// The original ICU release-77-1 dictionaries, including notices, are in the engine bundle.
 // https://github.com/unicode-org/icu/tree/release-77-1/icu4c/source/data/brkitr/dictionaries
-internal static class DictionaryLineBreaks
+internal sealed class DictionaryLineBreaks(EngineResources resources = null)
 {
+    internal static DictionaryLineBreaks Standalone { get; } = new();
+
     private sealed class Lexicon
     {
         internal readonly HashSet<string> Words = new(StringComparer.Ordinal);
         internal int Longest { get; }
 
-        internal Lexicon(string name)
+        internal Lexicon(ReadOnlyMemory<byte> bytes)
         {
-            using var resource = typeof(DictionaryLineBreaks).Assembly.GetManifestResourceStream("WindEngine." + name + ".txt.gz");
-            using var gzip = new GZipStream(resource, CompressionMode.Decompress);
-            using var reader = new StreamReader(gzip);
+            using var reader = new StreamReader(new ReadOnlyMemoryStream(bytes));
             while (reader.ReadLine() is { } line)
             {
                 string word = line.Trim();
@@ -26,26 +24,30 @@ internal static class DictionaryLineBreaks
         }
     }
 
-    private static readonly Lazy<Lexicon> thai = new(() => new Lexicon("thaidict"));
-    private static readonly Lazy<Lexicon> burmese = new(() => new Lexicon("burmesedict"));
+    private readonly Lazy<Lexicon> thai = CreateLexicon(resources?.ThaiDictionary, nameof(EngineResources.ThaiDictionary));
+    private readonly Lazy<Lexicon> burmese = CreateLexicon(resources?.BurmeseDictionary, nameof(EngineResources.BurmeseDictionary));
 
-    internal static bool[] Opportunities(string text)
+    private static Lazy<Lexicon> CreateLexicon(ResourceRef<BinaryResource> resource, string name) => new(() => resource != null
+        ? EngineTextResources.Read(resource, static bytes => new Lexicon(bytes))
+        : EngineTextResources.ReadStandalone(name, static bytes => new Lexicon(bytes)));
+
+    internal bool[] Opportunities(string text)
     {
         var allowed = UnicodeBreaks.Opportunities(text);
         MarkWords(text, allowed, includeRunEdges: false);
         return allowed;
     }
 
-    internal static bool[] WordBoundaries(string text)
+    internal bool[] WordBoundaries(string text)
     {
         var boundaries = new bool[text.Length + 1];
         MarkWords(text, boundaries, includeRunEdges: true);
         return boundaries;
     }
 
-    internal static bool UsesDictionary(char c) => Script(c) != null;
+    internal bool UsesDictionary(char c) => Script(c) != null;
 
-    private static void MarkWords(string text, bool[] allowed, bool includeRunEdges)
+    private void MarkWords(string text, bool[] allowed, bool includeRunEdges)
     {
         for (int at = 0; at < text.Length;)
         {
@@ -63,7 +65,7 @@ internal static class DictionaryLineBreaks
         }
     }
 
-    private static Lazy<Lexicon> Script(char c)
+    private Lazy<Lexicon> Script(char c)
     {
         var dictionary = c switch
         {

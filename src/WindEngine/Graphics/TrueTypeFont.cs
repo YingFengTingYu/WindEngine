@@ -447,7 +447,7 @@ namespace WindEngine
             for (int i = 0; i < layers.Length; i++)
                 shapes[i] = i > 0 && layers[i].Run == layers[i - 1].Run ? shapes[i - 1] :
                     layers[i].Run.Vertical(text, Math.Max(0, maxHeight / Math.Max(ScaleY, float.Epsilon)), LineSpacingOffset,
-                        maxColumns, order, trimming, cache, ScaleY > 0 ? CharacterOffsetMagic / ScaleY : 0);
+                        maxColumns, order, trimming, cache, ScaleY > 0 ? CharacterOffsetMagic / ScaleY : 0, DictionaryBreaks);
             var result = new VerticalTextLayout(this, shapes, layoutLayer, new(ScaleX, ScaleY));
             if (cache) { verticalKey = key; lastVertical = result; }
             return result;

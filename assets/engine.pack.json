@@ -26,6 +26,24 @@
             "group": "engine_fonts",
             "type": "wind.font",
             "source": "fonts/UnifontUpper.otf"
+        },
+        {
+            "id": "Unicode18",
+            "group": "engine_fonts",
+            "type": "wind.binary",
+            "source": "text/Unicode18.bin"
+        },
+        {
+            "id": "ThaiDictionary",
+            "group": "engine_fonts",
+            "type": "wind.binary",
+            "source": "text/thaidict.txt"
+        },
+        {
+            "id": "BurmeseDictionary",
+            "group": "engine_fonts",
+            "type": "wind.binary",
+            "source": "text/burmesedict.txt"
         }
     ]
 }

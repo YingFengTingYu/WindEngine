@@ -906,9 +906,10 @@ namespace WindEngine.UI
             if (element < 0) element = ~element - 1;
             else if (hit.Affinity == TextAffinity.Upstream && element > 0) element--;
             int at = starts[element];
-            bool dictionary = DictionaryLineBreaks.UsesDictionary(Text[at]);
+            var dictionaryBreaks = DictionaryBreaks;
+            bool dictionary = dictionaryBreaks.UsesDictionary(Text[at]);
             bool word = IsWordCharacter(Text, at);
-            var boundaries = DictionaryLineBreaks.WordBoundaries(Text);
+            var boundaries = dictionaryBreaks.WordBoundaries(Text);
             bool SameKind(int offset) => dictionary || IsWordCharacter(Text, offset) == word;
             int first = element, next = element + 1;
             while (first > 0 && !boundaries[starts[first]] && SameKind(starts[first - 1])) first--;

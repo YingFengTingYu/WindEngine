@@ -89,6 +89,7 @@ namespace WindEngine
                 Resources.MountAssetCatalog("engine", "engine.catalog");
                 Localization = new Localization(Resources);
                 Fonts = new FontCatalog(Render, Resources, Localization);
+                Render.DictionaryBreaks = Fonts.DictionaryBreaks;
                 Cursor = new CursorService(Resources, cursor);
                 UI = new UiManager(new UiServices(Render, Registry, Localization, Cursor) { TextInput = textInput });
                 Input = new InputDispatcher(input, UI, Loop);

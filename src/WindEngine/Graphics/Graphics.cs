@@ -1173,7 +1173,7 @@ namespace WindEngine
             float Measure(int from, int to, int hyphenAt) => paragraph.Measure(font, from, to, hyphenAt);
             try
             {
-                foreach (var row in TextLineBreaker.Lines(text, rect.Width, Measure, firstIndent: indent))
+                foreach (var row in TextLineBreaker.Lines(text, rect.Width, Measure, font.DictionaryBreaks ?? Context?.DictionaryBreaks, firstIndent: indent))
                 {
                     if (text.Length == 0 || (row.Start >= visibleLimit && row.Start < text.Length)) break;
                     int end = Math.Min(row.End, visibleLimit);

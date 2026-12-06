@@ -6,6 +6,7 @@ namespace WindEngine
         private readonly RenderContext render;
         private readonly ResourceManager resources;
         private readonly EngineResources engineResources;
+        internal DictionaryLineBreaks DictionaryBreaks { get; }
         private readonly Localization localization;
         private readonly Dictionary<ResourceRef<FontAsset>, ResourceLease<FontAsset>> leases = new();
         private readonly HashSet<StbFontData> customCaches = new();
@@ -18,8 +19,10 @@ namespace WindEngine
         {
             this.render = render;
             this.resources = resources;
-            data = new StbFontData(render);
             engineResources = new EngineResources(resources);
+            UnicodeTextData.Initialize(engineResources.Unicode18);
+            DictionaryBreaks = new(engineResources);
+            data = new StbFontData(render);
             this.localization = localization;
             if (localization != null)
             {
@@ -144,6 +147,7 @@ namespace WindEngine
 
         private void Track(TrueTypeFont font, string culture, StbFontData customData = null, IDisposable lease = null)
         {
+            font.DictionaryBreaks = DictionaryBreaks;
             font.ReplaceFallbackFaces(GetFallbacks(culture ?? Culture), LanguageTag(culture ?? Culture));
             if (customData != null) customCaches.Add(customData);
             fonts.Add((font, culture));

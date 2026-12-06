@@ -318,8 +318,8 @@ namespace WindEngine.UI
                 UiHorizontalAlignment.Justify => TextAlignment.Justify,
                 _ => TextAlignment.Left
             };
-            var layout = Font.LayoutText(Text, width, Wrapping == UiTextWrapping.Wrap, MaxLines,
-                alignment, Trimming, Font.LayoutHeight + LineSpacing);
+            var layout = TextLineBreaker.Layout(Font, Text, width, Wrapping == UiTextWrapping.Wrap, MaxLines,
+                alignment, Trimming, Font.LayoutHeight + LineSpacing, dictionaryBreaks: Services?.Render.DictionaryBreaks);
             previous = recent;
             recent = (key, layout);
             return layout;

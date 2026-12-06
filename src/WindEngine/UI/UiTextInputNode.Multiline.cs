@@ -49,6 +49,7 @@ public partial class UiTextInputNode
         ? (value ?? "").Replace("\r\n", "\n").Replace('\r', '\n')
         : GetSingleLineClipboardText(value);
     private float LineHeight => Math.Max(1, Font?.LayoutHeight ?? 18);
+    private DictionaryLineBreaks DictionaryBreaks => Font?.DictionaryBreaks ?? Services?.Render.DictionaryBreaks ?? DictionaryLineBreaks.Standalone;
     private int CompositionStart => Math.Min(CursorIndex, selectionStart);
     private TextAffinity DisplayAffinity => IsComposing ? TextAffinity.Downstream : caret.Affinity;
     private int DisplayCaret => IsComposing ? CompositionStart + compositionSelectionStart : CursorIndex;
@@ -106,7 +107,7 @@ public partial class UiTextInputNode
         cachedText = display;
         lines.Clear();
         var layout = TextLineBreaker.Layout(Font ?? emptyFont, display, width, true, int.MaxValue,
-            TextAlignment.Left, TextTrimming.None, LineHeight, editable: true);
+            TextAlignment.Left, TextTrimming.None, LineHeight, editable: true, dictionaryBreaks: DictionaryBreaks);
         foreach (var line in layout.Lines)
             lines.Add(new(line.Start, line.Start + line.Length, line.HitMap, line.Fragments, line.RightToLeft));
     }

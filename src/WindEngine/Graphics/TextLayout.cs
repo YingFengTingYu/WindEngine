@@ -59,9 +59,9 @@ internal static class TextLineBreaker
 {
     // Input and output offsets always refer to the original UTF-16 text, including CRLF.
     internal static IEnumerable<TextLineRange> Lines(string text, float width, Func<int, int, int, float> measure,
-        bool wrap = true, bool preserveSpaces = false, float firstIndent = 0)
+        DictionaryLineBreaks dictionaryBreaks, bool wrap = true, bool preserveSpaces = false, float firstIndent = 0)
     {
-        bool[] opportunities = DictionaryLineBreaks.Opportunities(text);
+        bool[] opportunities = (dictionaryBreaks ?? DictionaryLineBreaks.Standalone).Opportunities(text);
         int[] boundaries = [.. UnicodeBreaks.Starts(text), text.Length];
         int paragraph = 0;
         while (true)
@@ -146,15 +146,16 @@ internal static class TextLineBreaker
     internal static bool IsHardBreak(char c) => c is '\r' or '\n' or '\u0085' or '\u2028' or '\u2029' or '\v' or '\f';
 
     internal static TextLayout Layout(Font font, string text, float width, bool wrap, int maxLines,
-        TextAlignment alignment, TextTrimming trimming, float lineSpacing, bool editable = false)
+        TextAlignment alignment, TextTrimming trimming, float lineSpacing, bool editable = false, DictionaryLineBreaks dictionaryBreaks = null)
     {
         text ??= string.Empty;
         width = Math.Max(0, width);
+        dictionaryBreaks = font.DictionaryBreaks ?? dictionaryBreaks ?? DictionaryLineBreaks.Standalone;
         var paragraph = new BidiText(text);
         float Measure(int start, int end, int hyphenAt) => paragraph.Measure(font, start, end, hyphenAt);
         var lines = new List<TextLayoutLine>();
         float widest = 0;
-        foreach (var next in Lines(text, width, Measure, wrap).Take(maxLines))
+        foreach (var next in Lines(text, width, Measure, dictionaryBreaks, wrap).Take(maxLines))
         {
             var range = next;
             bool more = HasMore(text, range);
@@ -202,7 +203,7 @@ internal static class TextLineBreaker
             var gaps = new HashSet<int>();
             if (alignment == TextAlignment.Justify && range.SoftWrap && !truncated && float.IsFinite(width))
             {
-                var allowed = DictionaryLineBreaks.Opportunities(value);
+                var allowed = dictionaryBreaks.Opportunities(value);
                 foreach (int offset in UnicodeBreaks.Starts(value))
                     if (offset > 0 && !IsBreakableSpace(value, offset) && allowed[offset]) gaps.Add(range.Start + offset);
             }

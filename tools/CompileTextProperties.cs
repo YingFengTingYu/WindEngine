@@ -1,5 +1,5 @@
 // Input: https://www.unicode.org/Public/18.0.0/ucd/UCD.zip
-// dotnet run --file tools/CompileTextProperties.cs -- UCD.zip src/WindEngine/Graphics/Unicode18.bin tests/WindEngine.Tests/Fixtures/text
+// dotnet run --file tools/CompileTextProperties.cs -- UCD.zip assets/text/Unicode18.bin tests/WindEngine.Tests/Fixtures/text
 using System.IO.Compression;
 using System.Globalization;
 using System.Text;

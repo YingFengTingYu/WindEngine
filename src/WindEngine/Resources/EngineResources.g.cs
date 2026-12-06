@@ -7,6 +7,9 @@ namespace @WindEngine
         public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @NotoColorEmoji { get; }
         public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @Unifont { get; }
         public global::WindEngine.ResourceRef<global::WindEngine.FontAsset> @UnifontUpper { get; }
+        public global::WindEngine.ResourceRef<global::WindEngine.BinaryResource> @Unicode18 { get; }
+        public global::WindEngine.ResourceRef<global::WindEngine.BinaryResource> @ThaiDictionary { get; }
+        public global::WindEngine.ResourceRef<global::WindEngine.BinaryResource> @BurmeseDictionary { get; }
 
         public @EngineResources(global::WindEngine.ResourceManager resources)
         {
@@ -14,6 +17,9 @@ namespace @WindEngine
             this.@NotoColorEmoji = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "NotoColorEmoji"));
             this.@Unifont = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "Unifont"));
             this.@UnifontUpper = resources.Get<global::WindEngine.FontAsset>(new global::WindEngine.ResourceId("engine", "UnifontUpper"));
+            this.@Unicode18 = resources.Get<global::WindEngine.BinaryResource>(new global::WindEngine.ResourceId("engine", "Unicode18"));
+            this.@ThaiDictionary = resources.Get<global::WindEngine.BinaryResource>(new global::WindEngine.ResourceId("engine", "ThaiDictionary"));
+            this.@BurmeseDictionary = resources.Get<global::WindEngine.BinaryResource>(new global::WindEngine.ResourceId("engine", "BurmeseDictionary"));
         }
     }
 }

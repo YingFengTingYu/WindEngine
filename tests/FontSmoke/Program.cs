@@ -22,6 +22,7 @@ try
     OpenTypeFixtureTests.ScriptSelection();
     OpenTypeFixtureTests.HangulSyllables();
     OpenTypeFixtureTests.BitmapStrikes();
+    OpenTypeFixtureTests.MixedPresentation();
     TextLayoutTests.BundledDictionaries();
     TextLayoutTests.RetainedDrawing();
     TextLayoutTests.BoundedEllipsis();

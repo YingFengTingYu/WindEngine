@@ -236,6 +236,19 @@ namespace WindEngine
             }
         }
 
+        internal bool HasOutline(int glyph)
+        {
+            lock (buffer.SyncRoot)
+            {
+                EnsureActive();
+                int left, bottom, right, top;
+                return info != null && stbtt_GetGlyphBox(info, glyph, &left, &bottom, &right, &top) != 0 && right > left && top > bottom;
+            }
+        }
+
+        internal bool HasColor(int glyph, float pixels) => !ColorGlyphPaint.Root(Tables["COLR"], glyph).Empty ||
+            Tables.ColorLayers(glyph).Any() || Bitmaps?.Find(glyph, pixels).Exists == true;
+
         public StbGlyphMetrics GetMetrics(int glyph, float pixels, bool color = true)
         {
             lock (this.buffer.SyncRoot)
@@ -356,6 +369,7 @@ namespace WindEngine
     internal readonly record struct StbGlyphMetrics(StbFontFace Face, int GlyphId, float Pixels, float Scale, float Advance, int X, int Y, int Width, int Height, FontBitmap Bitmap = default, ColorGlyphPaint Paint = null)
     {
         internal bool HasColor => Bitmap.Exists || Paint != null;
+        internal bool OutlineOnly { get; init; }
     }
     internal sealed class StbFontData : IDisposable
     {
@@ -398,7 +412,7 @@ namespace WindEngine
         private bool disposed;
         private readonly Dictionary<FontSourceKey, StbFontFace> faces = new(16);
         private readonly Dictionary<string, StbFontFace> sourcePaths = new(StringComparer.Ordinal);
-        private readonly Dictionary<(StbFontFace, int, float), int> metricIndices = new(512);
+        private readonly Dictionary<(StbFontFace Face, int Glyph, float Pixels, bool Color), int> metricIndices = new(512);
         private readonly Dictionary<int, StbGlyphMetrics> metrics = new(512);
         private int nextMetricIndex;
         private readonly HashSet<NativeResidentBuffer> residentSources = new();
@@ -544,9 +558,9 @@ namespace WindEngine
                 }
 
                 HashSet<int> retiredMetrics = new();
-                foreach (KeyValuePair<(StbFontFace, int, float), int> entry in this.metricIndices.ToArray())
+                foreach (var entry in this.metricIndices.ToArray())
                 {
-                    if (retiredFaces.Contains(entry.Key.Item1))
+                    if (retiredFaces.Contains(entry.Key.Face))
                     {
                         retiredMetrics.Add(entry.Value);
                         this.metrics.Remove(entry.Value);
@@ -580,16 +594,17 @@ namespace WindEngine
             }
         }
 
-        public int GetMetricIndex(StbFontFace face, int glyph, float pixels)
+        public int GetMetricIndex(StbFontFace face, int glyph, float pixels, bool color = true)
         {
             lock (SyncRoot)
             {
                 ObjectDisposedException.ThrowIf(this.disposed, this);
-                if (!this.metricIndices.TryGetValue((face, glyph, pixels), out int result))
+                var key = (face, glyph, pixels, color);
+                if (!this.metricIndices.TryGetValue(key, out int result))
                 {
                     result = checked(this.nextMetricIndex++);
-                    this.metrics.Add(result, face.GetMetrics(glyph, pixels));
-                    this.metricIndices.Add((face, glyph, pixels), result);
+                    this.metrics.Add(result, face.GetMetrics(glyph, pixels, color) with { OutlineOnly = !color });
+                    this.metricIndices.Add(key, result);
                 }
 
                 return result;

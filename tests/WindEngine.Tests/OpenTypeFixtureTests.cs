@@ -6,6 +6,31 @@ internal static class OpenTypeFixtureTests
 {
     private static readonly FontFeatureSettings Features = FontFeatureSettings.Create(null, new Dictionary<string, bool> { ["test"] = true });
 
+    public static void MixedPresentation()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Presentation"));
+        using var font = app.Fonts.Create(reference, 50);
+        using var screen = (MemoryImage)driver.CreateImage(180, 120);
+        var g = screen.GetGraphics(app.Render);
+        g.SetFont(font);
+        g.SetColor(Color.White);
+        foreach (var (text, width, expectedColor) in new[] { ("☺️", 20, true), ("☺︎", 20, false), ("😀︎", 35, false), ("😀️", 0, true), ("☺️", 20, true) })
+        {
+            var layout = font.LayoutText(text);
+            if (font.MeasureTextWidth(text) != layout.Width || width != 0 && Math.Abs(layout.Width - width) > .01f)
+                throw new Exception($"Presentation of {text} measured {layout.Width}, expected {width}.");
+            g.Clear(Color.Transparent);
+            g.DrawText(layout, 6, 6);
+            var pixels = screen.Bits.Where(p => ((uint)p >> 24) > 128).ToArray();
+            bool colored = pixels.Any(p => (p & 255) != (p >> 8 & 255) || (p & 255) != (p >> 16 & 255));
+            if (pixels.Length == 0 || colored != expectedColor) throw new Exception($"Wrong presentation for {text}.");
+        }
+        g.PrepareForReuse();
+    }
+
     public static void RequiredFeatures()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

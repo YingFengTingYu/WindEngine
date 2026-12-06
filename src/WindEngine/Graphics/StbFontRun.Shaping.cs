@@ -76,8 +76,9 @@ internal sealed partial class StbFontRun
             {
                 var face = faces[f];
                 bool color = face.Bitmaps != null || !face.Tables["COLR"].Empty;
-                if ((pass == 0 && !color) || (textOnly && color)) continue;
-                if (Match(face, out rendering)) return f;
+                if (pass == 0 && !color) continue;
+                if (Match(face, out rendering) && (!color || pass == 1 && !textOnly ||
+                    HasPresentation(face, rendering, Pixels * GetSourceScale(f), textOnly))) return f;
             }
             if (Fallbacks == null) continue;
             for (int slot = 0; slot < FontFallbackChain.Count; slot++)
@@ -99,6 +100,29 @@ internal sealed partial class StbFontRun
         foreach (var rune in cluster.EnumerateRunes())
             if (!UnicodeTextData.DefaultIgnorable(rune.Value) && face.FindGlyph(rune.Value) == 0) return false;
         return true;
+    }
+
+    private bool HasPresentation(StbFontFace face, string cluster, float pixels, bool textOnly)
+    {
+        var glyphs = new List<ShapedGlyph>();
+        foreach (var rune in cluster.EnumerateRunes())
+        {
+            if (rune.Value is 0xfe0e or 0xfe0f && glyphs.Count > 0)
+            {
+                var last = glyphs[^1];
+                int variant = face.Tables.VariationGlyph(last.Scalar, rune.Value);
+                if (variant != 0) last.Id = variant;
+                continue;
+            }
+            glyphs.Add(new(face.FindGlyph(rune.Value), rune.Value, 0, cluster.Length));
+        }
+        if (glyphs.Count > 1)
+        {
+            string script = UnicodeTextData.OpenTypeScript(glyphs[0].Scalar) ?? "DFLT";
+            ApplySubstitution(glyphs, face.Tables, script, Language);
+        }
+        return glyphs.Where(g => !UnicodeTextData.DefaultIgnorable(g.Scalar) || g.Id != face.FindGlyph(g.Scalar) && g.Id != 0)
+            .All(g => textOnly ? face.HasOutline(g.Id) : face.HasColor(g.Id, pixels));
     }
 
     private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells, bool vertical = false, bool? rightToLeft = null, float advanceReduction = 0)
@@ -130,6 +154,7 @@ internal sealed partial class StbFontRun
         var bidi = rightToLeft.HasValue ? null : BidiParagraph.Resolve(scalars);
         int baseLevel = bidi?.BaseLevel ?? (rightToLeft == true ? 1 : 0);
         int lineCellStart = cells.Count;
+        bool hasTextSelector = line.Contains('\ufe0e');
         List<(int Start, int Metric)> fallbackMarks = null;
         var segments = new List<Segment>();
         int scalarIndex = 0;
@@ -290,10 +315,11 @@ internal sealed partial class StbFontRun
                 // Attached marks follow their base; an RTL ligature starts at its visual left edge.
                 if (shifts != null) gx += shifts[rtl ? root.End - 1 : root.Start];
                 int before = output.Count;
-                if (!tables["COLR"].Empty && ColorGlyphPaint.Root(tables["COLR"], glyph.Id).Empty)
+                bool color = !hasTextSelector || !line.AsSpan(glyph.Start - offset, glyph.End - glyph.Start).Contains('\ufe0e');
+                if (color && !tables["COLR"].Empty && ColorGlyphPaint.Root(tables["COLR"], glyph.Id).Empty)
                     foreach (var layer in tables.ColorLayers(glyph.Id))
-                        output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels), gx, gy, layer.Color, Source: glyph.Start, SourceEnd: glyph.End));
-                if (before == output.Count) output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels), gx, gy, Source: glyph.Start, SourceEnd: glyph.End));
+                        output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels, color: false), gx, gy, layer.Color, Source: glyph.Start, SourceEnd: glyph.End));
+                if (before == output.Count) output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels, color), gx, gy, Source: glyph.Start, SourceEnd: glyph.End));
             }
         }
         if (fallbackMarks != null)

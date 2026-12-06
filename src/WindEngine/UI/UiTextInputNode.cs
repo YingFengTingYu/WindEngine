@@ -313,10 +313,15 @@ namespace WindEngine.UI
             // marks). A plain deletion, like Backspace, removes whole committed graphemes.
             if (edit.Text.Length == 0 && replacementStart < replacementEnd)
                 (replacementStart, replacementEnd) = ClampSelection(replacementStart, replacementEnd);
-            string requestedText = NormalizeInput(edit.Text);
-            int allowedLength = Math.Max(0, MaxLength - (Text.Length - (replacementEnd - replacementStart)));
-            string replacementText = TruncateInput(requestedText, allowedLength);
-            string newText = Text.Remove(replacementStart, replacementEnd - replacementStart).Insert(replacementStart, replacementText);
+            string replacementText = GetAcceptedReplacement(edit.Text, replacementStart, replacementEnd);
+            if (edit.Text.Length > 0 && replacementText.Length == 0)
+            {
+                ClearComposition(true);
+                SyncNativeTextInputState();
+                return GetTextInputState();
+            }
+
+            string newText = ReplaceTextRange(replacementStart, replacementEnd, replacementText);
             bool changed = newText != Text;
             if (changed) RememberEdit();
             this.text = newText;
@@ -717,40 +722,32 @@ namespace WindEngine.UI
 
         internal void InsertText(string value)
         {
-            value = NormalizeInput(value);
-            if (value.Length == 0)
-            {
-                return;
-            }
-
-            int selectionLength = Math.Abs(CursorIndex - this.selectionStart);
-            int allowedCount = Math.Min(value.Length, MaxLength - (Text.Length - selectionLength));
-            if (allowedCount <= 0)
-            {
-                return;
-            }
-
-            string insertText = TruncateInput(value, allowedCount);
+            int start = Math.Min(CursorIndex, selectionStart);
+            int end = Math.Max(CursorIndex, selectionStart);
+            string insertText = GetAcceptedReplacement(value, start, end);
             if (insertText.Length == 0)
             {
                 return;
             }
 
             RememberEdit();
-            int insertIndex = Math.Min(CursorIndex, this.selectionStart);
-            if (selectionLength > 0)
-            {
-                this.text = Text.Remove(insertIndex, selectionLength);
-            }
-
-            this.text = Text.Insert(insertIndex, insertText);
-            anchor = caret = new(ClampCursor(insertIndex + insertText.Length), TextAffinity.Upstream);
+            this.text = ReplaceTextRange(start, end, insertText);
+            anchor = caret = new(ClampCursor(start + insertText.Length), TextAffinity.Upstream);
             ClearComposition(false);
             InvalidateVisual();
             if (PasswordChar == '\0') NotifyAccessibilityChanged();
             TextChanged?.Invoke(this, Text);
             SyncNativeTextInputState();
         }
+
+        private string GetAcceptedReplacement(string value, int start, int end)
+        {
+            int available = Math.Max(0, MaxLength - (Text.Length - (end - start)));
+            return TruncateInput(NormalizeInput(value), available);
+        }
+
+        private string ReplaceTextRange(int start, int end, string value) =>
+            string.Concat(Text.AsSpan(0, start), value.AsSpan(), Text.AsSpan(end));
 
         private void DeleteInDirection(int direction, bool byWord = false)
         {

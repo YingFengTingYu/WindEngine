@@ -111,6 +111,7 @@ try
     UiEditingTests.Multiline();
     UiEditingTests.UnicodeWordSelection();
     UiEditingTests.WordEditingShortcuts();
+    UiEditingTests.RejectedReplacementPreservesSelection();
     UiEditingTests.ReflowWhenSharedFontChanges();
     UiEditingTests.ReflowWhenDictionaryContextChanges();
     UiEditingTests.NativeCaretFollowsRootOrigin();

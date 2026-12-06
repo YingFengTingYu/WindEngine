@@ -161,6 +161,53 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void RejectedReplacementPreservesSelection()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(18);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, MaxLength = 3 };
+        var root = new UiRoot(field);
+        root.UpdateViewport(160, 60);
+        root.InputRouter.SetFocus(field);
+        var anchor = new TextCaret(2, TextAffinity.Upstream);
+        var caret = new TextCaret(1);
+        int changes = 0;
+        field.TextChanged += (_, _) => changes++;
+        foreach (bool multiline in new[] { false, true })
+        {
+            field.Multiline = multiline;
+            field.Text = "A甲B";
+            field.SetSelection(anchor, caret);
+            int before = changes;
+            var original = keyboard.State;
+            foreach (string value in multiline ? new[] { "👩‍💻" } : new[] { "👩‍💻", "\u2028next" })
+            {
+                field.CommitTextInput(value);
+                Check(field.Text == original.Text && field.SelectionAnchor == anchor && field.Caret == caret,
+                    "A rejected committed insertion keeps the reversed selection.");
+                field.ApplyTextComposition(new(value, value.Length, 0));
+                var result = field.ApplyTextInputEdit(TextInputEdit.ReplaceRange(1, 2, value, value.Length + 1, value.Length + 1));
+                Check(result.Text == original.Text && result.SelectionAnchor == anchor.Offset && result.SelectionCaret == caret.Offset &&
+                    result.CaretRectangle == original.CaretRectangle && keyboard.State.CaretRectangle == original.CaretRectangle &&
+                    field.SelectionAnchor == anchor && field.Caret == caret && changes == before && !field.Undo() && !field.IsComposing,
+                    "A rejected native replacement keeps the selected text, its visual caret and the undo history.");
+            }
+
+            var accepted = field.ApplyTextInputEdit(TextInputEdit.ReplaceRange(1, 2, "Z👩‍💻", 7, 7));
+            Check(accepted.Text == "AZB" && accepted.SelectionCaret == 2 && field.Undo() &&
+                field.Text == original.Text && field.SelectionAnchor == anchor && field.Caret == caret,
+                "A fitting prefix replaces the selection and records one undo.");
+            var deleted = field.ApplyTextInputEdit(TextInputEdit.ReplaceRange(1, 2, "", 1, 1));
+            Check(deleted.Text == "AB" && deleted.SelectionCaret == 1 && field.Undo() && field.Text == original.Text,
+                "An explicit empty replacement still deletes the requested selection.");
+        }
+        root.InputRouter.SetFocus(null);
+    }
+
     private class TestKeyboard : ITextInputHandler, IClipboardHandler
     {
         public TextInputState State { get; private set; }

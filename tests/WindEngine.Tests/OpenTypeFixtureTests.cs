@@ -124,6 +124,71 @@ internal static class OpenTypeFixtureTests
         canvas.PrepareForReuse();
     }
 
+    public static void ContextualPresentation()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var archive = new ZipArchive(FontFixture.Open("ContextualPresentation.zip"));
+        StbFontFace Read(string name)
+        {
+            using var stream = archive.GetEntry(name + ".ttf").Open();
+            using var bytes = new MemoryStream();
+            stream.CopyTo(bytes);
+            return data.LoadFace(bytes.ToArray());
+        }
+        var primary = Read("Primary");
+        var fallback = Read("Fallback");
+        using var surface = (MemoryImage)driver.CreateImage(120, 80);
+        var canvas = surface.GetGraphics(app.Render);
+        canvas.SetColor(Color.White);
+        foreach (bool enabled in new[] { true, false })
+        {
+            var style = new FontStyleDefinition { Font = "Primary", Fallback = ["Fallback"], Features = new() { ["ss01"] = enabled, ["ss02"] = enabled } };
+            using var font = new TrueTypeFont(50, 0, style, data, id => id == "Primary" ? primary : fallback);
+            canvas.SetFont(font);
+            Check(font.LayoutText("a\ufe0fb"), font.MeasureTextWidth("a\ufe0fb"), 0, 2, enabled ? 30 : 20, enabled ? 0x0000ff : 0xff0000);
+            Check(font.LayoutText("\u05d0\ufe0f\u05d1"), font.MeasureTextWidth("\u05d0\ufe0f\u05d1"), 0, 2, enabled ? 30 : 20, enabled ? 0x0000ff : 0xff0000, rtl: true);
+            Check(font.LayoutText("ba\ufe0e"), font.MeasureTextWidth("ba\ufe0e"), 1, 3, enabled ? 20 : 25, 0xffffff);
+            Check(font.LayoutText("a\ufe0f"), font.MeasureTextWidth("a\ufe0f"), 0, 2, 20, 0xff0000, surroundings: 0);
+            // The primary can paint a in context, but b's own selector moves it to the fallback.
+            // Re-shaping the resulting segments must then move a to the fallback too.
+            Check(font.LayoutText("a\ufe0fb\ufe0f"), font.MeasureTextWidth("a\ufe0fb\ufe0f"), 0, 2, 20, 0xff0000, surroundings: 22.5f);
+            Check(font.LayoutText("a\ufe0fb\ufe0f"), font.MeasureTextWidth("a\ufe0fb\ufe0f"), 2, 4, 22.5f, 0xff0000, surroundings: 20);
+        }
+        var rangedStyle = new FontStyleDefinition { Font = "Primary", Fallback = ["Fallback"] };
+        using var ranged = new TrueTypeFont(50, 0, rangedStyle, data, id => id == "Primary" ? primary : fallback);
+        canvas.SetFont(ranged);
+        TextFeatureRange[] enabledOnA = [new("ss01", 1, 2, 1)];
+        TextFeatureRange[] enabledOnB = [new("ss01", 1, 4, 1)];
+        const string offsetInput = "bba\ufe0fb";
+        Check(ranged.LayoutText(offsetInput, enabledOnA), ranged.MeasureTextWidth(offsetInput, enabledOnA), 2, 4, 30, 0x0000ff, surroundings: 75);
+        Check(ranged.LayoutText(offsetInput, enabledOnB), ranged.MeasureTextWidth(offsetInput, enabledOnB), 2, 4, 20, 0xff0000, surroundings: 75);
+        canvas.PrepareForReuse();
+
+        void Check(TextLayout layout, float measured, int start, int end, float selectedWidth, int expectedColor, bool rtl = false, float surroundings = 25)
+        {
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(layout, 5, 5);
+            var selection = layout.Selection(start, end).Single();
+            float expectedWidth = surroundings + selectedWidth;
+            float left = layout.GetCaretPosition(new(start)).X, right = layout.GetCaretPosition(new(end)).X;
+            if (rtl) (left, right) = (right, left);
+            bool correctInk = false;
+            for (int y = 0; y < surface.Height; y++)
+                for (int x = (int)selection.X + 5; x < (int)(selection.X + selection.Width) + 5; x++)
+                {
+                    int pixel = surface.Bits[y * surface.Width + x];
+                    correctInk |= (uint)pixel >> 24 > 128 && (pixel & 0xffffff) == expectedColor;
+                }
+            if (!correctInk || Math.Abs(measured - expectedWidth) > .01f || Math.Abs(layout.Width - expectedWidth) > .01f ||
+                Math.Abs(selection.Width - selectedWidth) > .01f || Math.Abs(selection.X - left) > .01f || Math.Abs(right - left - selectedWidth) > .01f ||
+                layout.HitTestCaret(left + selectedWidth * .25f, 0).Offset != ((rtl) ? end : start) ||
+                layout.HitTestCaret(right - selectedWidth * .25f, 0).Offset != ((rtl) ? start : end))
+                throw new Exception($"Adjacent grapheme presentation for {layout.Lines[0].Text}: measured {measured}, layout {layout.Width}, selection {selection}, expected {expectedWidth} with {expectedColor:x6} ink.");
+        }
+    }
+
     public static void RequiredFeatures()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

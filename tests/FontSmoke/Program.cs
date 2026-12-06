@@ -59,6 +59,7 @@ try
     OpenTypeFixtureTests.NotoHandwriting();
     OpenTypeFixtureTests.MixedPresentation();
     OpenTypeFixtureTests.SubstitutedPresentation();
+    OpenTypeFixtureTests.ContextualPresentation();
     OpenTypeFixtureTests.CollectionFaces();
     TextLayoutTests.BundledDictionaries();
     TextLayoutTests.RetainedDrawing();

@@ -4,7 +4,17 @@ namespace WindEngine;
 
 internal sealed partial class StbFontRun
 {
-    private sealed record Segment(int Level, int Face, string Script, List<ShapedGlyph> Glyphs);
+    private sealed record Segment(int Level, int Face, string Script, List<ShapedGlyph> Glyphs)
+    {
+        internal Dictionary<int, (int Start, int End)> Reordered { get; set; }
+        internal List<PresentationRequest> Requests { get; set; }
+    }
+
+    private readonly record struct PresentationRequest(int Start, bool TextOnly) : IComparable<PresentationRequest>
+    {
+        public int CompareTo(PresentationRequest other) => Start.CompareTo(other.Start);
+    }
+
     internal StbTextLayout Shape(string text, int lineSpacing, bool cache, bool? rightToLeft = null, float advanceReduction = 0, TextFeatureSlice ranges = default)
     {
         lock (data.SyncRoot)
@@ -35,17 +45,19 @@ internal sealed partial class StbFontRun
         }
     }
 
-    private int FaceFor(string original, string script, bool? horizontalRtl, out string cluster, out bool partial, TextFeatureSlice ranges)
+    private int FaceFor(string original, string script, bool? horizontalRtl, out string cluster, out bool partial,
+        out bool verifyPresentation, TextFeatureSlice ranges, int start, HashSet<(int Start, int Face)> rejected)
     {
         string canonical = UnicodeTextData.Canonical(original);
         bool textOnly = canonical.Contains('\ufe0e');
         bool color = !textOnly && PrefersColor(canonical);
-        int selected = FindFace(canonical, color, textOnly, script, horizontalRtl, out cluster, original, ranges);
+        int selected = FindFace(canonical, color, textOnly, script, horizontalRtl, out cluster, out verifyPresentation,
+            original, ranges, start, rejected);
         partial = selected < 0;
         if (!partial) return selected;
         cluster = UnicodeTextData.Canonical(canonical, compose: false);
         Font.DecodeRune(cluster, out int units);
-        return Math.Max(0, FindFace(cluster[..units], color, textOnly, script, horizontalRtl, out _, ranges: ranges));
+        return Math.Max(0, FindFace(cluster[..units], color, textOnly, script, horizontalRtl, out _, out _, ranges: ranges));
     }
 
     private static bool PrefersColor(ReadOnlySpan<char> cluster)
@@ -55,7 +67,9 @@ internal sealed partial class StbFontRun
         return false;
     }
 
-    private int FindFace(string cluster, bool preferColor, bool textOnly, string script, bool? horizontalRtl, out string rendering, string original = null, TextFeatureSlice ranges = default)
+    private int FindFace(string cluster, bool preferColor, bool textOnly, string script, bool? horizontalRtl,
+        out string rendering, out bool verifyPresentation, string original = null, TextFeatureSlice ranges = default,
+        int start = -1, HashSet<(int Start, int Face)> rejected = null)
     {
         string decomposed = null;
         bool Match(StbFontFace face, out string value)
@@ -70,6 +84,7 @@ internal sealed partial class StbFontRun
             return original != cluster && original != decomposed && Covers(face, original);
         }
         rendering = cluster;
+        verifyPresentation = false;
         for (int pass = preferColor ? 0 : 1; pass < 2; pass++)
         {
             for (int f = 0; f < primaryCount; f++)
@@ -77,8 +92,17 @@ internal sealed partial class StbFontRun
                 var face = faces[f];
                 bool color = face.Bitmaps?.HasColor == true || face.Svg != null || !face.Tables["COLR"].Empty;
                 if (pass == 0 && !color) continue;
-                if (Match(face, out rendering) && (!color || pass == 1 && !textOnly ||
-                    HasPresentation(face, rendering, Pixels * GetSourceScale(f), textOnly, script, horizontalRtl, ranges))) return f;
+                if (!Match(face, out rendering)) continue;
+                if (!color || pass == 1 && !textOnly) return f;
+                if (start < 0)
+                {
+                    if (HasPresentation(face, rendering, Pixels * GetSourceScale(f), textOnly, script, horizontalRtl, ranges)) return f;
+                }
+                else if (rejected?.Contains((start, f)) != true)
+                {
+                    verifyPresentation = true;
+                    return f;
+                }
             }
             if (Fallbacks == null) continue;
             for (int slot = 0; slot < FontFallbackChain.Count; slot++)
@@ -153,37 +177,13 @@ internal sealed partial class StbFontRun
         return reordered;
     }
 
-    private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells, bool vertical = false, bool? rightToLeft = null, float advanceReduction = 0, TextFeatureSlice ranges = default)
+    private List<Segment> BuildSegments(string line, int offset, bool vertical, bool? rightToLeft, TextFeatureSlice ranges,
+        HashSet<(int Start, int Face)> rejected, out List<(int Start, int Metric)> fallbackMarks)
     {
-        if (line.Contains('\t'))
-        {
-            float x = 0;
-            var runs = new BidiText(line, rightToLeft).Line(0, line.Length);
-            for (int i = 0; i < runs.Length; i++)
-            {
-                var run = runs[i];
-                if (i > 0) x += Spacing;
-                if (line[run.Start] == '\t')
-                {
-                    float end = x + Font.TabAdvance(x, TabInterval - 4 * advanceReduction);
-                    cells.Add(new(offset + run.Start, offset + run.End, x, end, run.RightToLeft == true));
-                    x = end;
-                    continue;
-                }
-                int firstGlyph = output.Count, firstCell = cells.Count;
-                float width = ShapeLine(line[run.Start..run.End], offset + run.Start, y, output, cells, vertical, run.RightToLeft, advanceReduction, ranges);
-                for (int g = firstGlyph; g < output.Count; g++) output[g] = output[g] with { X = output[g].X + x };
-                for (int c = firstCell; c < cells.Count; c++) cells[c] = cells[c] with { Left = cells[c].Left + x, Right = cells[c].Right + x };
-                x += width;
-            }
-            return x;
-        }
         int[] scalars = line.EnumerateRunes().Select(r => r.Value).ToArray();
         var bidi = rightToLeft.HasValue ? null : BidiParagraph.Resolve(scalars);
         int baseLevel = bidi?.BaseLevel ?? (rightToLeft == true ? 1 : 0);
-        int lineCellStart = cells.Count;
-        bool hasTextSelector = line.Contains('\ufe0e');
-        List<(int Start, int Metric)> fallbackMarks = null;
+        fallbackMarks = null;
         var segments = new List<Segment>();
         int scalarIndex = 0;
         string inherited = null;
@@ -205,7 +205,9 @@ internal sealed partial class StbFontRun
             int clusterLevel = bidi?.Levels[firstScalar] ?? baseLevel;
             if (clusterLevel < 0) clusterLevel = segments.Count > 0 ? segments[^1].Level : baseLevel;
             bool? clusterRtl = vertical ? null : (clusterLevel & 1) != 0;
-            int face = FaceFor(rendering, script, clusterRtl, out string cluster, out bool partial, ranges.Window(start, original.Length));
+            int face = FaceFor(rendering, script, clusterRtl, out string cluster, out bool partial,
+                out bool verifyPresentation, ranges.Window(start, original.Length), start, rejected);
+            bool textOnly = verifyPresentation && original.Contains('\ufe0e');
             inherited = script;
             if (script == "hang" && cluster.Length > 1 && UnicodeTextData.Grapheme(cluster[0]) == GraphemeClass.LV &&
                 UnicodeTextData.Grapheme(cluster[1]) == GraphemeClass.T)
@@ -248,7 +250,7 @@ internal sealed partial class StbFontRun
                     // nonspacing mark from another face to the base's final visual cell.
                     if (partial && ordinal > 1 && UnicodeTextData.Category(rune.Value) == 2)
                     {
-                        int markFace = FindFace(rune.ToString(), false, true, script, clusterRtl, out _);
+                        int markFace = FindFace(rune.ToString(), false, true, script, clusterRtl, out _, out _);
                         if (markFace >= 0)
                         {
                             var source = faces[markFace];
@@ -262,10 +264,80 @@ internal sealed partial class StbFontRun
                 }
                 if (segments.Count == 0 || segments[^1].Level != level || segments[^1].Face != face || segments[^1].Script != script)
                     segments.Add(new(level, face, script, []));
-                segments[^1].Glyphs.Add(new(id, rune.Value, start, end) { UnicodeMirrored = unicodeMirrored });
+                var segment = segments[^1];
+                segment.Glyphs.Add(new(id, rune.Value, start, end) { UnicodeMirrored = unicodeMirrored });
+                if (verifyPresentation)
+                {
+                    var requests = segment.Requests ??= [];
+                    if (requests.Count == 0 || requests[^1].Start != start) requests.Add(new(start, textOnly));
+                }
             }
         }
 
+        return segments;
+    }
+
+    private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells, bool vertical = false, bool? rightToLeft = null, float advanceReduction = 0, TextFeatureSlice ranges = default)
+    {
+        if (line.Contains('\t'))
+        {
+            float x = 0;
+            var runs = new BidiText(line, rightToLeft).Line(0, line.Length);
+            for (int i = 0; i < runs.Length; i++)
+            {
+                var run = runs[i];
+                if (i > 0) x += Spacing;
+                if (line[run.Start] == '\t')
+                {
+                    float end = x + Font.TabAdvance(x, TabInterval - 4 * advanceReduction);
+                    cells.Add(new(offset + run.Start, offset + run.End, x, end, run.RightToLeft == true));
+                    x = end;
+                    continue;
+                }
+                int firstGlyph = output.Count, firstCell = cells.Count;
+                float width = ShapeLine(line[run.Start..run.End], offset + run.Start, y, output, cells, vertical, run.RightToLeft, advanceReduction, ranges);
+                for (int g = firstGlyph; g < output.Count; g++) output[g] = output[g] with { X = output[g].X + x };
+                for (int c = firstCell; c < cells.Count; c++) cells[c] = cells[c] with { Left = cells[c].Left + x, Right = cells[c].Right + x };
+                x += width;
+            }
+            return x;
+        }
+        int lineCellStart = cells.Count;
+        bool hasTextSelector = line.Contains('\ufe0e');
+        List<(int Start, int Metric)> fallbackMarks;
+        List<Segment> segments;
+        HashSet<(int Start, int Face)> rejected = null;
+        while (true)
+        {
+            segments = BuildSegments(line, offset, vertical, rightToLeft, ranges, rejected, out fallbackMarks);
+            bool retry = false;
+            foreach (var segment in segments)
+            {
+                var face = faces[segment.Face];
+                bool? horizontalRtl = vertical ? null : (segment.Level & 1) != 0;
+                string script = ResolveScript(face, segment.Script, horizontalRtl);
+                segment.Reordered = ShapeGlyphs(segment.Glyphs, face, script, horizontalRtl, ranges);
+                segment.Glyphs.RemoveAll(g => UnicodeTextData.DefaultIgnorable(g.Scalar) && (g.Id == 0 || g.Id == face.FindGlyph(g.Scalar)));
+                if (segment.Requests is not { } requests) continue;
+                float pixels = Pixels * GetSourceScale(segment.Face);
+                foreach (var glyph in segment.Glyphs)
+                {
+                    int index = requests.BinarySearch(new(glyph.Start, false));
+                    if (index < 0) index = ~index;
+                    for (; index < requests.Count && requests[index].Start < glyph.End; index++)
+                    {
+                        var request = requests[index];
+                        bool matches = request.TextOnly ? face.HasTextGlyph(glyph.Id, pixels / StbFontData.Resolution) :
+                            !(hasTextSelector && line.AsSpan(glyph.Start - offset, glyph.End - glyph.Start).Contains('\ufe0e')) &&
+                            face.HasColor(glyph.Id, pixels);
+                        if (!matches) retry |= (rejected ??= []).Add((request.Start, segment.Face));
+                    }
+                }
+            }
+            // Retry the failed preferences together. Their new faces can split or join
+            // segments, so the remaining tentative preferences need revalidation.
+            if (!retry) break;
+        }
         int[] order = Enumerable.Range(0, segments.Count).ToArray();
         BidiParagraph.Reorder(order, segments.Select(s => s.Level).ToArray());
         float pen = 0;
@@ -279,8 +351,7 @@ internal sealed partial class StbFontRun
             bool rtl = (segment.Level & 1) != 0;
             bool? horizontalRtl = vertical ? null : rtl;
             string script = ResolveScript(face, segment.Script, horizontalRtl);
-            var reordered = ShapeGlyphs(glyphs, face, script, horizontalRtl, ranges);
-            glyphs.RemoveAll(g => UnicodeTextData.DefaultIgnorable(g.Scalar) && (g.Id == 0 || g.Id == face.FindGlyph(g.Scalar)));
+            var reordered = segment.Reordered;
             if (glyphs.Count == 0) continue;
             var gdef = tables["GDEF"];
             var classes = gdef.Empty ? default : gdef.Offset(4);

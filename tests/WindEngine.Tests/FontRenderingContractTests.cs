@@ -169,6 +169,8 @@ internal static class FontRenderingContractTests
             CheckHorizontal(new() { Width = 160, MaxWidth = twoCharacters }, 240, twoCharacters, "Clamped explicit width");
             CheckHorizontal(new() { MinWidth = twoCharacters }, 32, twoCharacters, "Minimum width");
             CheckHorizontal(new() { AnchorMax = new(.5f, 0), Margin = new(60, 0, 8, 0) }, 240, 52, "Anchored width and margins");
+            CheckHorizontal(new() { HorizontalAlignment = UiHorizontalAlignment.Stretch, Margin = new(60, 0, 128, 0) },
+                240, 52, "Implicit stretch width and margins");
 
             var column = MakeLabel();
             column.VerticalColumns = VerticalColumnOrder.RightToLeft;
@@ -183,6 +185,12 @@ internal static class FontRenderingContractTests
 
             ComparePixels(root, () => font.DrawVertical(graphics, vertical, column.Bounds.X + padding.Left, column.Bounds.Y + padding.Top, Color.White),
                 "Anchored height and margins");
+            column.Layout = new() { VerticalAlignment = UiVerticalAlignment.Stretch, Margin = new(0, 50, 0, 126) };
+            root.UpdateViewport(surface.Width, surface.Height);
+            if (column.Bounds.Height != columnHeight || column.Bounds.Width != vertical.Width + padding.Horizontal)
+                throw new Exception("Implicit vertical stretch retains the measured column geometry.");
+            ComparePixels(root, () => font.DrawVertical(graphics, vertical, column.Bounds.X + padding.Left, column.Bounds.Y + padding.Top, Color.White),
+                "Implicit stretch height and margins");
         }
         finally { graphics.PrepareForReuse(); }
 

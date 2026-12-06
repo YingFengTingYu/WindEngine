@@ -163,10 +163,12 @@ namespace WindEngine.UI
 
         private UiRect GetAnchorRect(UiRect parentBounds)
         {
-            float left = parentBounds.X + (parentBounds.Width * AnchorMin.X) + Margin.Left;
-            float top = parentBounds.Y + (parentBounds.Height * AnchorMin.Y) + Margin.Top;
-            float right = parentBounds.X + (parentBounds.Width * AnchorMax.X) - Margin.Right;
-            float bottom = parentBounds.Y + (parentBounds.Height * AnchorMax.Y) - Margin.Bottom;
+            bool fillWidth = !Width.HasValue && HorizontalAlignment == UiHorizontalAlignment.Stretch && AnchorMin.X == AnchorMax.X;
+            bool fillHeight = !Height.HasValue && VerticalAlignment == UiVerticalAlignment.Stretch && AnchorMin.Y == AnchorMax.Y;
+            float left = (fillWidth ? parentBounds.Left : parentBounds.X + parentBounds.Width * AnchorMin.X) + Margin.Left;
+            float top = (fillHeight ? parentBounds.Top : parentBounds.Y + parentBounds.Height * AnchorMin.Y) + Margin.Top;
+            float right = (fillWidth ? parentBounds.Right : parentBounds.X + parentBounds.Width * AnchorMax.X) - Margin.Right;
+            float bottom = (fillHeight ? parentBounds.Bottom : parentBounds.Y + parentBounds.Height * AnchorMax.Y) - Margin.Bottom;
             return new UiRect(left, top, Math.Max(0f, right - left), Math.Max(0f, bottom - top));
         }
 

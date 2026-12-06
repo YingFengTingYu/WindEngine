@@ -112,6 +112,47 @@ internal static class UiMarkdownTests
         finally { g.PrepareForReuse(); }
     }
 
+    internal static void StretchInScrollView()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        using var surface = (MemoryImage)driver.CreateImage(176, 128);
+        var scroll = new UiScrollViewNode { RootServices = app.UI.Services, Layout = UiLayoutSpec.Fill() };
+        var margin = new UiThickness(11, 5);
+        var view = scroll.Add(new UiMarkdownNode
+        {
+            Font = font, Markdown = "部分常用文字需要换行。\n\n[链接](help:text)",
+            Layout = new() { HorizontalAlignment = UiHorizontalAlignment.Stretch, Margin = margin }
+        });
+        var root = new UiRoot(scroll);
+        var graphics = surface.GetGraphics(app.Render);
+        try
+        {
+            var implicitAnchors = Draw();
+            view.Layout = new() { AnchorMax = new(1, 0), HorizontalAlignment = UiHorizontalAlignment.Stretch, Margin = margin };
+            var explicitAnchors = Draw();
+            Check(implicitAnchors.SequenceEqual(explicitAnchors),
+                "Implicit stretch and explicit full-width anchors paint the same Markdown rows.");
+        }
+        finally { graphics.PrepareForReuse(); }
+
+        int[] Draw()
+        {
+            root.UpdateViewport(surface.Width, surface.Height);
+            graphics.Clear(Color.Transparent);
+            root.Draw(graphics);
+            float width = surface.Width - margin.Horizontal;
+            var link = view.Children.Single();
+            Check(view.DesiredSize.Width == width && view.Bounds.Width == width && view.Bounds.X == margin.Left &&
+                view.Bounds.Height == view.DesiredSize.Height && view.HitTest(link.GetAbsoluteBounds().Center) == link &&
+                surface.Bits.Any(pixel => pixel != 0),
+                "Stretch fills the viewport minus margins and keeps the painted link hittable.");
+            return surface.Bits.ToArray();
+        }
+    }
+
     internal static void VisualSelection()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

@@ -455,11 +455,17 @@ namespace WindEngine
             var key = (text, maxHeight, maxColumns, order, trimming, MetricsVersion);
             bool cache = StringWidthCachingEnabled && text.Length <= 4096;
             if (cache && lastVertical != null && verticalKey == key) return lastVertical;
+            float limit = Math.Max(0, maxHeight / Math.Max(ScaleY, float.Epsilon));
+            float reduction = ScaleY > 0 ? CharacterOffsetMagic / ScaleY : 0;
+            var bodyRun = layers[layoutLayer].Run;
+            var body = bodyRun.Vertical(text, limit, LineSpacingOffset, maxColumns, order, trimming, cache, reduction, DictionaryBreaks);
             var shapes = new VerticalGlyphLayout[layers.Length];
             for (int i = 0; i < layers.Length; i++)
-                shapes[i] = i > 0 && layers[i].Run == layers[i - 1].Run ? shapes[i - 1] :
-                    layers[i].Run.Vertical(text, Math.Max(0, maxHeight / Math.Max(ScaleY, float.Epsilon)), LineSpacingOffset,
-                        maxColumns, order, trimming, cache, ScaleY > 0 ? CharacterOffsetMagic / ScaleY : 0, DictionaryBreaks);
+            {
+                var run = layers[i].Run;
+                shapes[i] = run == bodyRun ? body :
+                    i > 0 && run == layers[i - 1].Run ? shapes[i - 1] : run.AlignVerticalLayer(text, body, reduction);
+            }
             var result = new VerticalTextLayout(this, shapes, layoutLayer, enabledLayers, new(ScaleX, ScaleY));
             if (cache) { verticalKey = key; lastVertical = result; }
             return result;

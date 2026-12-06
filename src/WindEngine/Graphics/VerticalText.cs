@@ -1,7 +1,8 @@
 namespace WindEngine;
 
 public enum VerticalColumnOrder { RightToLeft, LeftToRight }
-internal sealed record VerticalColumn(int Start, int End, float Left, TextHitMap Map);
+internal sealed record VerticalColumn(int Start, int End, float Left, TextHitMap Map,
+    int HyphenAt = -1, TextInterval? Ellipsis = null);
 internal sealed record VerticalGlyphLayout(StbGlyphPosition[] Glyphs, float Width, float Height, VerticalColumn[] Lines, float ColumnWidth)
 {
     internal int Columns => Lines.Length;
@@ -73,6 +74,37 @@ public sealed class VerticalTextLayout
 internal sealed partial class StbFontRun
 {
     private sealed record VerticalUnit(float Advance, bool Sideways, StbGlyphPosition[] Glyphs, float CenterX, float OriginY, TextCell[] Cells = null);
+
+    private sealed class VerticalUnits(StbFontRun run, string text, int[] elements, float reduction)
+    {
+        private readonly VerticalUnit[] units = new VerticalUnit[elements.Length - 1];
+        private VerticalUnit hyphen;
+        private VerticalUnit UnitAt(int i, int hyphenAt) => elements[i] == hyphenAt
+            ? hyphen ??= run.MakeUnit("-", reduction)
+            : units[i] ??= run.MakeUnit(text[elements[i]..elements[i + 1]], reduction);
+        internal float LayoutRange(int first, int stop, int hyphenAt, Action<VerticalUnit, float, int, int, float> emit = null)
+        {
+            float pen = 0;
+            for (int i = first; i < stop;)
+            {
+                int start = elements[i];
+                var unit = UnitAt(i++, hyphenAt);
+                float advance = unit.Advance;
+                if (text[start] == '\t') advance = Font.TabAdvance(pen, run.TabInterval - 4 * reduction);
+                else if (unit.Sideways)
+                {
+                    int next = i;
+                    while (i < stop && UnitAt(i, hyphenAt).Sideways) i++;
+                    if (next < i) unit = run.SidewaysUnit(TextLineBreaker.DisplaySlice(text, start, elements[i], hyphenAt), reduction);
+                    advance = unit.Advance;
+                }
+                emit?.Invoke(unit, pen, start, elements[i], advance);
+                pen += advance;
+            }
+            return pen;
+        }
+    }
+
     private readonly Dictionary<(string, float, int, int, VerticalColumnOrder, TextTrimming, float), VerticalGlyphLayout> verticalLayouts = [];
 
     internal VerticalGlyphLayout Vertical(string text, float maxHeight, int columnSpacing, int maxColumns,
@@ -86,34 +118,9 @@ internal sealed partial class StbFontRun
             cache &= text.Length <= 4096;
             if (cache && verticalLayouts.TryGetValue(key, out var cached)) return cached;
             int[] elements = [.. UnicodeBreaks.Starts(text), text.Length];
-            var units = new VerticalUnit[elements.Length - 1];
-            VerticalUnit hyphen = null;
-            VerticalUnit UnitAt(int i, int hyphenAt) => elements[i] == hyphenAt
-                ? hyphen ??= MakeUnit("-", reduction)
-                : units[i] ??= MakeUnit(text[elements[i]..elements[i + 1]], reduction);
-            float LayoutRange(int first, int stop, int hyphenAt, Action<VerticalUnit, float, int, int, float> emit = null)
-            {
-                float pen = 0;
-                for (int i = first; i < stop;)
-                {
-                    int start = elements[i];
-                    var unit = UnitAt(i++, hyphenAt);
-                    float advance = unit.Advance;
-                    if (text[start] == '\t') advance = Font.TabAdvance(pen, TabInterval - 4 * reduction);
-                    else if (unit.Sideways)
-                    {
-                        int next = i;
-                        while (i < stop && UnitAt(i, hyphenAt).Sideways) i++;
-                        if (next < i) unit = SidewaysUnit(TextLineBreaker.DisplaySlice(text, start, elements[i], hyphenAt), reduction);
-                        advance = unit.Advance;
-                    }
-                    emit?.Invoke(unit, pen, start, elements[i], advance);
-                    pen += advance;
-                }
-                return pen;
-            }
+            var units = new VerticalUnits(this, text, elements, reduction);
             float Measure(int start, int end, int hyphenAt) =>
-                LayoutRange(Array.BinarySearch(elements, start), Array.BinarySearch(elements, end), hyphenAt);
+                units.LayoutRange(Array.BinarySearch(elements, start), Array.BinarySearch(elements, end), hyphenAt);
             var columns = TextLineBreaker.Lines(text, maxHeight, Measure, dictionaryBreaks).Take(maxColumns).ToList();
             int count = columns.Count;
             var lines = new VerticalColumn[count];
@@ -126,7 +133,7 @@ internal sealed partial class StbFontRun
                 int first = Array.BinarySearch(elements, range.Start), stop = Array.BinarySearch(elements, range.End);
                 int hyphenAt = range.HyphenAt;
                 bool trim = trimming == TextTrimming.Ellipsis && (col + 1 == maxColumns && TextLineBreaker.HasMore(text, range) ||
-                    LayoutRange(first, stop, hyphenAt) > maxHeight);
+                    units.LayoutRange(first, stop, hyphenAt) > maxHeight);
                 var suffix = trim ? MakeUnit("…", reduction) : null;
                 if (trim)
                 {
@@ -140,19 +147,21 @@ internal sealed partial class StbFontRun
                     while (low + 1 < high)
                     {
                         int mid = low + (high - low) / 2;
-                        if (LayoutRange(first, mid, hyphenAt) + suffix.Advance <= maxHeight) low = mid;
+                        if (units.LayoutRange(first, mid, hyphenAt) + suffix.Advance <= maxHeight) low = mid;
                         else high = mid;
                     }
                     stop = low;
                 }
                 var cells = new List<TextCell>();
-                float used = LayoutRange(first, stop, hyphenAt, Emit);
+                float used = units.LayoutRange(first, stop, hyphenAt, Emit);
+                TextInterval? ellipsis = null;
                 if (trim)
                 {
                     Emit(suffix, used, elements[stop], elements[stop], suffix.Advance);
+                    ellipsis = new(used, used + suffix.Advance);
                     used += suffix.Advance;
                 }
-                lines[col] = new(range.Start, elements[stop], center - LineHeight / 2, new(cells));
+                lines[col] = new(range.Start, elements[stop], center - LineHeight / 2, new(cells), hyphenAt, ellipsis);
                 height = Math.Max(height, used);
 
                 void Emit(VerticalUnit unit, float pen, int start, int end, float advance)
@@ -165,10 +174,8 @@ internal sealed partial class StbFontRun
                                 Left = pen + cell.Left, Right = pen + cell.Right });
                     }
                     else cells.Add(new(offset, end - range.Start, pen, pen + advance, false));
-                    foreach (var g in unit.Glyphs)
-                        output.Add(unit.Sideways
-                            ? g with { X = center - unit.OriginY - g.Y, Y = pen + g.X, Clockwise = true }
-                            : g with { X = center - unit.CenterX + g.X, Y = pen + unit.OriginY + g.Y });
+                    foreach (var glyph in unit.Glyphs)
+                        output.Add(PlaceVerticalGlyph(unit, glyph, center, pen));
                 }
             }
             var layout = new VerticalGlyphLayout(output.ToArray(), count == 0 ? 0 : LineHeight + (count - 1) * (LineHeight + columnSpacing), height, lines, LineHeight);
@@ -180,6 +187,66 @@ internal sealed partial class StbFontRun
             return layout;
         }
     }
+
+    internal VerticalGlyphLayout AlignVerticalLayer(string text, VerticalGlyphLayout body, float reduction)
+    {
+        lock (data.SyncRoot)
+        {
+            ObjectDisposedException.ThrowIf(!IsValid, this);
+            var glyphs = new List<StbGlyphPosition>();
+            foreach (var column in body.Lines)
+            {
+                float center = column.Left + body.ColumnWidth / 2;
+                if (column.Start < column.End)
+                {
+                    string display = TextLineBreaker.DisplaySlice(text, column.Start, column.End, column.HyphenAt);
+                    int[] elements = [.. UnicodeBreaks.Starts(display), display.Length];
+                    var units = new VerticalUnits(this, display, elements, reduction);
+                    var bodyCenters = new Dictionary<int, float>(column.Map.Cells.Count);
+                    foreach (var cell in column.Map.Cells)
+                        if (cell.Start < cell.End) bodyCenters.TryAdd(cell.Start, (cell.Left + cell.Right) / 2);
+
+                    units.LayoutRange(0, elements.Length - 1, -1, (unit, _, start, _, advance) =>
+                    {
+                        if (unit.Glyphs.Length == 0) return;
+                        // Keep the layer's glyph metrics and attach each grapheme to its body cell.
+                        if (unit.Cells == null)
+                        {
+                            float top = BodyCenter(start) - advance / 2;
+                            foreach (var glyph in unit.Glyphs)
+                                glyphs.Add(PlaceVerticalGlyph(unit, glyph, center, top));
+                            return;
+                        }
+
+                        var localCenters = new Dictionary<int, float>(unit.Cells.Length);
+                        foreach (var cell in unit.Cells)
+                            localCenters.TryAdd(cell.Start, (cell.Left + cell.Right) / 2);
+                        foreach (var glyph in unit.Glyphs)
+                        {
+                            float top = BodyCenter(start + glyph.Source) - localCenters.GetValueOrDefault(glyph.Source, advance / 2);
+                            glyphs.Add(PlaceVerticalGlyph(unit, glyph, center, top));
+                        }
+                    });
+
+                    float BodyCenter(int start) => bodyCenters.TryGetValue(start, out float value) ? value : column.Map.CaretX(start);
+                }
+
+                if (column.Ellipsis is { } interval)
+                {
+                    var suffix = MakeUnit("…", reduction);
+                    float top = (interval.Left + interval.Right - suffix.Advance) / 2;
+                    foreach (var glyph in suffix.Glyphs)
+                        glyphs.Add(PlaceVerticalGlyph(suffix, glyph, center, top));
+                }
+            }
+            return body with { Glyphs = glyphs.ToArray() };
+        }
+    }
+
+    private static StbGlyphPosition PlaceVerticalGlyph(VerticalUnit unit, StbGlyphPosition glyph, float center, float top) =>
+        unit.Sideways
+            ? glyph with { X = center - unit.OriginY - glyph.Y, Y = top + glyph.X, Clockwise = true }
+            : glyph with { X = center - unit.CenterX + glyph.X, Y = top + unit.OriginY + glyph.Y };
 
     private VerticalUnit MakeUnit(string cluster, float reduction)
     {

@@ -76,6 +76,66 @@ internal static class FontShapingTests
         }
         g.PrepareForReuse();
         VerticalCarets(app);
+        VerticalLayers(data, face);
+    }
+
+    private static void VerticalLayers(StbFontData data, StbFontFace face)
+    {
+        var style = FontStyleDefinition.Parse("""
+            {"font":"Cjk","layers":[{"name":"body","size":16},{"name":"decoration","size":36}],"layout_layer":"body","line_spacing_offset":7}
+            """);
+        using var font = new TrueTypeFont(16, 0, style, data, _ => face);
+        const string text = "\u7532\u4e59\u4e19\u4e01";
+
+        foreach (var order in new[] { VerticalColumnOrder.LeftToRight, VerticalColumnOrder.RightToLeft })
+        {
+            var oneColumn = font.LayoutVerticalText(text, 64, order: order);
+            CheckLayers(oneColumn, 1, 4);
+            var body = oneColumn.Layers[0].Glyphs;
+            var decoration = oneColumn.Layers[1].Glyphs;
+            for (int i = 1; i < decoration.Length; i++)
+                if (Math.Abs(decoration[i].X - decoration[0].X) > .001f ||
+                    Math.Abs((decoration[i].Y - decoration[0].Y) - (body[i].Y - body[0].Y)) > .001f)
+                    throw new Exception("Decorative glyphs must follow the body column and advances.");
+
+            var wrapped = font.LayoutVerticalText(text + text, 64, order: order);
+            CheckLayers(wrapped, 2, 8);
+            var columns = wrapped.Layers[1].Glyphs;
+            if ((columns[4].X > columns[0].X) != (order == VerticalColumnOrder.LeftToRight) ||
+                Math.Abs((columns[4].X - columns[0].X) - (wrapped.Layers[0].Lines[1].Left - wrapped.Layers[0].Lines[0].Left)) > .001f ||
+                Math.Abs(columns[4].Y - columns[0].Y) > .001f)
+                throw new Exception("Decoration must follow the body's column order and spacing.");
+
+            var ellipsis = font.LayoutVerticalText(text + text, 64, 1, order, TextTrimming.Ellipsis);
+            CheckLayers(ellipsis, 1, 4);
+            if (ellipsis.Layers[0].Lines[0].End != 3 || ellipsis.Selection(3, text.Length * 2).Any())
+                throw new Exception("Vertical ellipsis must preserve only the visible source text.");
+            CheckLayers(font.LayoutVerticalText(text, 0, 1, order, TextTrimming.Ellipsis), 1, 0);
+        }
+
+        var hyphen = font.LayoutVerticalText("se-");
+        var wrappedHyphen = font.LayoutVerticalText("se\u00adcret", hyphen.Height + .001f, 1);
+        CheckLayers(wrappedHyphen, 1, 3);
+        if (wrappedHyphen.Layers[0].Lines[0].End != 3 ||
+            !wrappedHyphen.Layers[0].Glyphs.SequenceEqual(hyphen.Layers[0].Glyphs) ||
+            !wrappedHyphen.Layers[1].Glyphs.SequenceEqual(hyphen.Layers[1].Glyphs))
+            throw new Exception("All vertical layers must draw the same discretionary hyphen as the body.");
+
+        void CheckLayers(VerticalTextLayout layout, int columns, int glyphs)
+        {
+            var body = layout.Layers[0];
+            var decoration = layout.Layers[1];
+            if (body.Columns != columns || !decoration.Lines.SequenceEqual(body.Lines) ||
+                body.Glyphs.Length != glyphs || decoration.Glyphs.Length != glyphs)
+                throw new Exception("All vertical layers must use the body columns and display text.");
+            for (int i = 0; i < glyphs; i++)
+            {
+                var primary = data.GetMetrics(body.Glyphs[i].GlyphIndex);
+                var secondary = data.GetMetrics(decoration.Glyphs[i].GlyphIndex);
+                if (primary.GlyphId != secondary.GlyphId || primary.Pixels >= secondary.Pixels)
+                    throw new Exception("Vertical decoration must keep its own size for the body's displayed glyphs.");
+            }
+        }
     }
 
     private static void VerticalCarets(TestApp app)

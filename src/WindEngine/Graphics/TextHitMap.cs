@@ -30,14 +30,17 @@ public sealed class TextHitMap
         InvisibleCells = controls;
         if (controls == null) return;
         // Source graphemes without an advance still have two insertion edges.
-        var stops = new List<(TextCaret Caret, float X)>();
-        controlIndices = [];
+        var edges = new List<(TextCaret Caret, float X)>();
         foreach (var cell in controls.Concat(Cells).OrderBy(c => c.Left).ThenBy(c => c.Right))
         {
             if (cell.Start == cell.End) continue;
-            Add(Edge(cell, false), cell.Left);
-            Add(Edge(cell, true), cell.Right);
+            edges.Add((Edge(cell, false), cell.Left));
+            edges.Add((Edge(cell, true), cell.Right));
         }
+        // Tracking can make adjacent cells overlap, so order the insertion edges individually.
+        var stops = new List<(TextCaret Caret, float X)>(edges.Count);
+        controlIndices = [];
+        foreach (var (caret, x) in edges.OrderBy(edge => edge.X)) Add(caret, x);
         controlStops = stops.ToArray();
 
         void Add(TextCaret caret, float x)

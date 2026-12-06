@@ -716,6 +716,46 @@ internal static class TextLayoutTests
         }
     }
 
+    public static void OverlappingCaretsFollowVisualEdges()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
+        using var data = new StbFontData(app.Render);
+        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Overlap test", Spacing = -8 }, data, _ => face);
+        foreach (string text in new[] { "甲\u200e乙丙", "\u202e甲乙丙\u202c" })
+            CheckOrder(font.LayoutText(text).Lines.Single().HitMap);
+        CheckOrder(font.LayoutVerticalText("\u202eABC\u202c").Layers[0].Lines.Single().Map);
+
+        static void CheckOrder(TextHitMap map)
+        {
+            if (!map.HasControlStops || !map.Cells.Zip(map.Cells.Skip(1)).Any(pair => pair.First.Right > pair.Second.Left))
+                throw new Exception("Expected an invisible control and overlapping glyph cells.");
+
+            var visited = new List<TextCaret> { map.HitTestCaret(float.NegativeInfinity) };
+            for (int i = 0; i < 16; i++)
+            {
+                var current = visited[^1];
+                var next = map.MoveCaret(current, 1);
+                if (next == current) break;
+                if (map.CaretX(next) < map.CaretX(current))
+                    throw new Exception($"Visual movement reversed from {current} at {map.CaretX(current)} to {next} at {map.CaretX(next)}.");
+                visited.Add(next);
+            }
+
+            if (visited.Count < 4 || !map.InvisibleCells.Any(control => visited.Any(c => c.Offset == control.Start || c.Offset == control.End)))
+                throw new Exception("The overlapping text must keep the original control boundaries reachable.");
+            var caret = visited[^1];
+            for (int i = visited.Count - 2; i >= 0; i--)
+            {
+                caret = map.MoveCaret(caret, -1);
+                if (caret != visited[i]) throw new Exception("Reverse movement must revisit the same visual caret edges.");
+            }
+        }
+    }
+
     public static void RetainedDrawing()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

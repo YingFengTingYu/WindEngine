@@ -97,6 +97,7 @@ try
     TextLayoutTests.EllipsisUsesVisibleSourceCaret();
     TextLayoutTests.JustificationKeepsInvisibleCaretEdges();
     TextLayoutTests.TrackingGapHitsNearestEdge();
+    TextLayoutTests.OverlappingCaretsFollowVisualEdges();
     TextLayoutTests.ContextualFitting();
     TextLayoutTests.ContextualEllipsis();
     TextLayoutTests.LigatureFitting();

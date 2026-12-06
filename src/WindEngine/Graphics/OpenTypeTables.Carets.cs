@@ -3,7 +3,7 @@ namespace WindEngine;
 internal sealed partial class OpenTypeTables
 {
     internal float[] CaretStops(int glyph, int count, float origin, float scale, float ppem, float left, float right,
-        bool vertical = false, TrueTypeCompositeOutlines outlines = null)
+        bool vertical, TrueTypeCompositeOutlines outlines)
     {
         try
         {
@@ -39,8 +39,7 @@ internal sealed partial class OpenTypeTables
             float? value = caret.U16(0) switch
             {
                 1 => caret.I16(2),
-                2 when !vertical => PointX(glyph, caret.U16(2)),
-                2 => PointY(caret.U16(2)),
+                2 => PointCoordinate(caret.U16(2)),
                 3 => AdjustedCoordinate(caret),
                 _ => null
             };
@@ -61,30 +60,13 @@ internal sealed partial class OpenTypeTables
             return caret.I16(2) + LayoutDelta(device, ppem);
         }
 
-        float? PointY(int point)
+        float? PointCoordinate(int point)
         {
             if (outlines == null) return null;
             points ??= outlines.Resolve(glyph, []).Points;
-            return point < points.Length ? points[point].Y : null;
+            if (point >= points.Length) return null;
+            return vertical ? points[point].Y : points[point].X;
         }
-    }
-
-    private float? PointX(int glyph, int point)
-    {
-        var loca = this["loca"];
-        if (loca.Empty) return null;
-        bool wide = this["head"].I16(50) == 1;
-        int Offset(int id) => wide ? loca.U32(id * 4) : loca.U16(id * 2) * 2;
-        int at = Offset(glyph);
-        if (at == Offset(glyph + 1)) return null;
-        var outline = this["glyf"].Slice(at);
-        int contours = outline.I16(0);
-        if (contours <= 0) return null;
-        int count = outline.U16(8 + 2 * contours) + 1;
-        if (point >= count) return null;
-        var points = new Vector2[count];
-        FontVariations.ReadSimplePoints(outline, 10 + 2 * contours, new byte[count], points);
-        return points[point].X;
     }
 
     internal float LayoutDelta(FontTable device, float pixelsPerEm)

@@ -7,7 +7,7 @@ Run("Unicode 18 grapheme and line breaking conformance", UnicodeTextTests.Bounda
 Run("Engine text data shares the default font bundle and loads dictionaries on demand", TextLayoutTests.BundledDictionaries);
 Run("CJK vertical metrics, punctuation and sideways Latin", FontShapingTests.Vertical);
 Run("Imported CJK upright context preserves outlines and editing geometry", FontShapingTests.UprightContext);
-Run("Imported GDEF ligature carets preserve upright hit and selection geometry", FontShapingTests.UprightLigatureCarets);
+Run("Imported TrueType, CFF and CFF2 ligature carets preserve editing geometry on both axes", FontShapingTests.LigatureCarets);
 Run("Upright OpenType positioning preserves vertical advances, attachments and column geometry", FontShapingTests.UprightPositioning);
 Run("Contextual vertical punctuation uses the selected font alternate", FontShapingTests.ContextualVerticalPunctuation);
 Run("Color emoji sequences and text presentation", FontShapingTests.Emoji);

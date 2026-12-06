@@ -571,7 +571,7 @@ internal sealed partial class StbFontRun
             float scale = metric.Scale / StbFontData.Resolution;
             // Outlines are positioned at their design origin, while vertical strikes are at their vertical origin.
             float origin = glyph.Y + (metric.Bitmap.VerticalPlacement ? metric.Face.VerticalOrigin(id) * scale : 0);
-            var stops = metric.Face.VerticalCaretStops(id, count, origin, scale, metric.Pixels / StbFontData.Resolution, top, bottom);
+            var stops = metric.Face.CaretStops(id, count, origin, scale, metric.Pixels / StbFontData.Resolution, top, bottom, vertical: true);
             if (stops != null) return stops;
         }
         return null;

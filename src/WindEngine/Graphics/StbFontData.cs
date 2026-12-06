@@ -228,8 +228,9 @@ namespace WindEngine
             }
         }
 
-        internal float[] VerticalCaretStops(int glyph, int count, float origin, float scale, float ppem, float top, float bottom) =>
-            Tables.CaretStops(glyph, count, origin, scale, ppem, top, bottom, vertical: true, outlines: trueTypeOutlines);
+        internal float[] CaretStops(int glyph, int count, float origin, float scale, float ppem, float start, float end,
+            bool vertical = false) =>
+            Tables.CaretStops(glyph, count, origin, scale, ppem, start, end, vertical, trueTypeOutlines);
 
         public int GetAscent(float pixels)
         {

@@ -61,6 +61,7 @@
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/LigatureFitFixture.ttf" LogicalName="fixture.LigatureFitFixture.ttf" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/UprightContextFixture.ttf" LogicalName="fixture.UprightContextFixture.ttf" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/UprightCaretFixture.ttf;../WindEngine.Tests/Fixtures/text/UprightCaretVariableFixture.ttf" LogicalName="fixture.%(Filename)%(Extension)" />
+        <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/CffCaretFixture.otf;../WindEngine.Tests/Fixtures/text/Cff2CaretFixture.otf" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/UprightPositioningFixture.ttf" LogicalName="fixture.UprightPositioningFixture.ttf" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/ContextualVerticalFixture.ttf" LogicalName="fixture.ContextualVerticalFixture.ttf" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/MarkLookupOrder.zip" LogicalName="fixture.MarkLookupOrder.zip" />

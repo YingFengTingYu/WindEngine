@@ -83,7 +83,7 @@ try
     FontShapingTests.EmojiCoverage();
     FontShapingTests.Vertical();
     FontShapingTests.UprightContext();
-    FontShapingTests.UprightLigatureCarets();
+    FontShapingTests.LigatureCarets();
     FontShapingTests.UprightPositioning();
     FontShapingTests.ContextualVerticalPunctuation();
     Console.WriteLine("PASS managed font conformance, shaping, editing, variations, color and vertical rendering.");

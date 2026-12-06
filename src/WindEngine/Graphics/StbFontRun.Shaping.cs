@@ -435,7 +435,7 @@ internal sealed partial class StbFontRun
                 if (hasSoftHyphen) starts = starts.Where(i => source[i] != '\u00ad').ToArray();
                 hasLigatureCells |= starts.Length > 1;
                 var ligature = ligatures[range];
-                float[] stops = starts.Length > 1 ? tables.CaretStops(ligature.Id, starts.Length - 1, origins[ligature] + ligature.X * scale,
+                float[] stops = starts.Length > 1 ? face.CaretStops(ligature.Id, starts.Length - 1, origins[ligature] + ligature.X * scale,
                     scale, pixels / StbFontData.Resolution, extent.Left, extent.Right) : null;
                 for (int j = 0; j < starts.Length; j++)
                 {

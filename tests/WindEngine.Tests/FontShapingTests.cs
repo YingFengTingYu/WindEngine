@@ -247,7 +247,7 @@ internal static class FontShapingTests
         }
     }
 
-    public static void UprightLigatureCarets()
+    public static void LigatureCarets()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
@@ -261,12 +261,14 @@ internal static class FontShapingTests
             throw new Exception("An upright ligature hit must use the non-uniform first cell.");
         Check(font.LayoutVerticalText("一二三", [new("dist", 0, 0, 3)]), 0, 0, 10, 32, 44);
         Check(font.LayoutVerticalText("四五"), 0, 0, 15, 44);
+        CheckHorizontal(font.LayoutText("四五"), 10);
         Check(font.LayoutVerticalText("六七"), 0, 0, 11, 44);
         using var larger = app.Fonts.Create(resource, 48);
         Check(larger.LayoutVerticalText("六七"), 0, 0, 10.8f, 52.8f);
 
-        foreach (var sample in new[] { "丁戊", "己庚" })
+        foreach (var sample in new[] { "丁戊", "己庚", "辛壬" })
             Check(font.LayoutVerticalText(sample), 0, 0, 22, 44);
+        CheckHorizontal(font.LayoutText("辛壬"), 12);
         foreach (var sample in new[] { "八九十", "甲乙丙" })
             Check(font.LayoutVerticalText(sample), 0, 0, 44f / 3, 88f / 3, 44);
 
@@ -286,6 +288,38 @@ internal static class FontShapingTests
         using var heavy = app.Fonts.Create(variable, new FontFaceRequest(800), 40);
         Check(normal.LayoutVerticalText("六七"), 0, 0, 9, 44);
         Check(heavy.LayoutVerticalText("六七"), 0, 0, 1, 44);
+
+        var cffResource = FontFixture.Mount(app.Resources, "cff-carets", "CffCaretFixture.otf");
+        var cff2Resource = FontFixture.Mount(app.Resources, "cff2-carets", "Cff2CaretFixture.otf");
+        using var cff = app.Fonts.Create(cffResource, 40);
+        using var cff2 = app.Fonts.Create(cff2Resource, new FontFaceRequest(400), 40);
+        using var cff2Heavy = app.Fonts.Create(cff2Resource, new FontFaceRequest(800), 40);
+        foreach (var cubic in new[] { cff, cff2, cff2Heavy })
+        {
+            CheckHorizontal(cubic.LayoutText("一二"), 11);
+            Check(cubic.LayoutVerticalText("一二"), 0, 0, 17, 44);
+        }
+        CheckHorizontal(cff.LayoutText("三四"), 19);
+        Check(cff.LayoutVerticalText("三四"), 0, 0, 9, 44);
+        CheckHorizontal(cff2.LayoutText("三四"), 17);
+        Check(cff2.LayoutVerticalText("三四"), 0, 0, 11, 44);
+        CheckHorizontal(cff2Heavy.LayoutText("三四"), 21);
+        Check(cff2Heavy.LayoutVerticalText("三四"), 0, 0, 7, 44);
+
+        static void CheckHorizontal(TextLayout layout, float split)
+        {
+            Near(layout.Width, 24);
+            var caret = layout.GetCaretPosition(new(1));
+            Near(caret.X, split);
+            if (layout.HitTestCaret(split, caret.Y).Offset != 1)
+                throw new Exception($"Expected a horizontal hit at UTF-16 offset 1, X {split}.");
+            var first = layout.Selection(0, 1).Single();
+            var second = layout.Selection(1, 2).Single();
+            Near((float)first.X, 0);
+            Near((float)first.Width, split);
+            Near((float)second.X, split);
+            Near((float)second.Width, 24 - split);
+        }
 
         static void Check(VerticalTextLayout layout, int start, params float[] boundary)
         {

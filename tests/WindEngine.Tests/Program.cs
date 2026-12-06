@@ -77,6 +77,7 @@ Run("Imported TrueType point attachments match independent flattened outlines", 
 Run("Transformed TrueType components match independent flattened outlines", OpenTypeFixtureTests.CompositeTransforms);
 Run("TrueType phantom-point attachments match independent flattened outlines", OpenTypeFixtureTests.PhantomPointAttachments);
 Run("Shared line ranges, truncation, justification and block measurement", TextLayoutTests.SharedLayout);
+Run("Retained layout preserves editing stops for invisible graphemes", TextLayoutTests.InvisibleGraphemeStops);
 Run("Retained font drawing preserves ink and caret geometry", TextLayoutTests.RetainedDrawing);
 Run("Font contexts recover fitting prefixes across wrapping and trimming", TextLayoutTests.ContextualFitting);
 Run("Line fitting crosses several overflowing prefixes of an imported ligature", TextLayoutTests.LigatureFitting);

@@ -34,6 +34,47 @@ internal static class TextLayoutTests
             throw new Exception("First Burmese segmentation should read only the Burmese dictionary.");
     }
 
+    public static void InvisibleGraphemeStops()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var font = app.Fonts.Create(20);
+        Check("\u200b\u2060", "", rtl: false);
+        Check("A\u200b\u2060B", "AB", rtl: false);
+        Check("A\u00ad\u00adB", "AB", rtl: false);
+        Check("א\u200b\u2060ב", "אב", rtl: true);
+
+        var markdown = new UiMarkdownLayout(new("A\u200b\u2060B"), new UiMarkdownStyle { Font = font }, 160, _ => null);
+        var run = markdown.Runs.Single();
+        if (run.Prepared.HitMap.Move(1, 1) != 2 || run.Prepared.HitMap.Move(2, 1) != 3)
+            throw new Exception("Markdown must preserve invisible source offsets in its retained run.");
+
+        void Check(string text, string visible, bool rtl)
+        {
+            var layout = font.LayoutText(rtl ? TextParagraphDirection.RightToLeft : TextParagraphDirection.LeftToRight, text);
+            if (layout.Width != font.MeasureTextWidth(visible))
+                throw new Exception("Invisible graphemes must leave the same display width.");
+            var map = layout.Lines.Single().HitMap;
+            foreach (int direction in new[] { -1, 1 })
+            {
+                int advance = rtl ? -direction : direction;
+                int start = advance < 0 ? text.Length : 0;
+                TextCaret caret = new(start);
+                for (int step = 1; step <= text.Length; step++)
+                {
+                    caret = map.MoveCaret(caret, direction);
+                    if (caret.Offset != start + step * advance)
+                        throw new Exception($"Caret moved to {caret.Offset} instead of {start + step * advance} in {text}.");
+                }
+            }
+            int hidden = visible.Length == 0 ? 0 : 1;
+            float x = layout.GetCaretPosition(new(hidden)).X;
+            if (layout.GetCaretPosition(new(hidden + 1)).X != x || layout.GetCaretPosition(new(hidden + 2)).X != x ||
+                layout.Selection(hidden, hidden + 2).Any(rect => rect.Width != 0))
+                throw new Exception("Invisible source offsets must share a position and have no selection ink.");
+        }
+    }
+
     public static void SharedLayout()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

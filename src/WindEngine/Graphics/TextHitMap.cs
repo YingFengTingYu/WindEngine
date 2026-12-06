@@ -15,18 +15,21 @@ public sealed class TextHitMap
     internal TextCell? LineBreak { get; }
     private readonly (TextCaret Caret, float X)[] controlStops;
     private readonly Dictionary<TextCaret, int> controlIndices;
+    internal IReadOnlyList<TextCell> InvisibleCells { get; }
     internal bool HasControlStops => controlStops != null;
     /// <summary>Builds a run map from source grapheme ranges and their visual edges.</summary>
     public TextHitMap(IEnumerable<TextCell> cells) : this(cells, 0) { }
 
-    internal TextHitMap(IEnumerable<TextCell> cells, float emptyX = 0, List<TextCell> controls = null, TextCell? lineBreak = null)
+    internal TextHitMap(IEnumerable<TextCell> cells, float emptyX = 0, List<TextCell> controls = null, TextCell? lineBreak = null,
+        string source = null, bool rightToLeft = false)
     {
         Cells = cells.OrderBy(c => c.Left).ToArray();
         this.emptyX = emptyX;
         LineBreak = lineBreak;
+        controls ??= FindInvisibleCells(source.AsSpan(), Cells, rightToLeft);
+        InvisibleCells = controls;
         if (controls == null) return;
-        // Controls take no ink. Their resolved runs still have two insertion edges,
-        // which may meet a differently directed run at either visual position.
+        // Source graphemes without an advance still have two insertion edges.
         var stops = new List<(TextCaret Caret, float X)>();
         controlIndices = [];
         foreach (var cell in controls.Concat(Cells).OrderBy(c => c.Left).ThenBy(c => c.Right))
@@ -43,6 +46,42 @@ public sealed class TextHitMap
                 stops.Add((caret, x));
             controlIndices.Add(caret, stops.Count - 1);
         }
+    }
+
+    internal static List<TextCell> FindInvisibleCells(ReadOnlySpan<char> text, IReadOnlyList<TextCell> cells, bool rtl)
+    {
+        if (text.IsEmpty) return null;
+        int covered = rtl ? text.Length : 0;
+        foreach (var cell in cells)
+        {
+            if (cell.Right <= cell.Left || (rtl ? cell.End : cell.Start) != covered) break;
+            covered = rtl ? cell.Start : cell.End;
+        }
+        if (covered == (rtl ? 0 : text.Length)) return null;
+
+        var logical = cells.OrderBy(cell => cell.Start).ThenByDescending(cell => cell.End)
+            .ThenByDescending(cell => cell.Right - cell.Left).ToArray();
+        List<TextCell> invisible = null;
+        int next = 0;
+        for (int start = 0; start < text.Length;)
+        {
+            int end = start + UnicodeBreaks.GraphemeLength(text[start..]);
+            while (next < logical.Length && logical[next].End <= start) next++;
+            if (next < logical.Length && logical[next].Start <= start)
+            {
+                var cell = logical[next];
+                if (cell.Left == cell.Right) (invisible ??= []).Add(new(start, end, cell.Left, cell.Right, rtl));
+            }
+            else
+            {
+                float edge = next > 0 ? (rtl ? logical[next - 1].Left : logical[next - 1].Right)
+                    : logical.Length == 0 ? 0 : rtl ? logical[0].Right : logical[0].Left;
+                (invisible ??= []).Add(new(start, end, edge, edge, rtl));
+            }
+            start = end;
+        }
+        if (rtl) invisible?.Reverse();
+        return invisible;
     }
 
     private Dictionary<int, (float X, int Position)> caretStops;

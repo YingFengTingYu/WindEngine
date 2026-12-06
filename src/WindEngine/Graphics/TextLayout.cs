@@ -361,7 +361,14 @@ internal static class TextLineBreaker
                 var fragment = fragments[i];
                 int offset = fragment.SourceOffset - lineStart;
                 var fragmentCells = fragment.Prepared.HitMap.Cells;
-                AddControlCells(fragment, offset, length, ref controls);
+                var invisible = fragment.Prepared.HitMap.InvisibleCells;
+                if (invisible == null && font is not TrueTypeFont)
+                    invisible = TextHitMap.FindInvisibleCells(fragment.Text, fragmentCells, fragment.RightToLeft == true);
+                if (invisible != null)
+                    foreach (var cell in invisible)
+                        if (offset + cell.Start < length)
+                            (controls ??= []).Add(cell with { Start = offset + cell.Start, End = Math.Min(length, offset + cell.End),
+                                Left = fragment.X + cell.Left, Right = fragment.X + cell.Right });
                 for (int j = 0; j < fragmentCells.Count; j++)
                 {
                     var cell = fragmentCells[j];
@@ -384,29 +391,6 @@ internal static class TextLineBreaker
             widest = Math.Max(widest, used);
         }
         return new(lines, widest, lines.Count == 0 ? 0 : lines[^1].Top + font.LayoutHeight);
-    }
-
-    private static readonly System.Buffers.SearchValues<char> BidiControls = System.Buffers.SearchValues.Create(
-        "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069");
-
-    private static void AddControlCells(TextFragment fragment, int offset, int length, ref List<TextCell> controls)
-    {
-        int first = fragment.Text.AsSpan().IndexOfAny(BidiControls);
-        if (first < 0) return;
-        var logical = fragment.Prepared.HitMap.Cells.OrderBy(c => c.Start).ToArray();
-        bool rtl = fragment.RightToLeft == true;
-        int next = 0, addedAt = controls?.Count ?? 0;
-        for (int j = first; j < fragment.Text.Length && offset + j < length; j++)
-        {
-            if (!Font.IsBidiControl(fragment.Text[j])) continue;
-            while (next < logical.Length && logical[next].End <= j) next++;
-            if (next < logical.Length && logical[next].Start <= j) continue;
-            float x = fragment.X;
-            if (next > 0) x += rtl ? logical[next - 1].Left : logical[next - 1].Right;
-            else if (logical.Length > 0) x += rtl ? logical[0].Right : logical[0].Left;
-            (controls ??= []).Add(new(offset + j, offset + j + 1, x, x, rtl));
-        }
-        if (rtl && controls != null) controls.Reverse(addedAt, controls.Count - addedAt);
     }
 
     private static int[] VisualGapOwners(TextFragment[] fragments, HashSet<int> gaps)

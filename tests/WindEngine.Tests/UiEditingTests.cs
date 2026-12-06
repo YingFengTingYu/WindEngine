@@ -242,6 +242,18 @@ internal static class UiEditingTests
         foreach (bool multiline in new[] { false, true })
         {
             field.Multiline = multiline;
+            field.Text = "A\u200b\u2060B";
+            field.SetCursorIndex(1);
+            int invisibleX = field.GetTextInputState().CaretRectangle.X;
+            root.KeyDown(KeyCode.Right);
+            Check(field.CursorIndex == 2 && field.GetTextInputState().CaretRectangle.X == invisibleX,
+                "Western text keeps the insertion stop after a zero-width space.");
+            root.KeyDown(KeyCode.Right);
+            Check(field.CursorIndex == 3 && field.GetTextInputState().CaretRectangle.X == invisibleX,
+                "Moving across a word joiner stays at the same visual position.");
+            root.KeyDown(KeyCode.Back);
+            Check(field.Text == "A\u200bB" && field.CursorIndex == 2,
+                "Backspace at an invisible caret removes just the preceding source grapheme.");
             foreach (var (text, advance, retreat) in new[] {
                 ("A\u2067אב\u2069", KeyCode.Right, KeyCode.Left), ("A\u2067אב\u2069C", KeyCode.Right, KeyCode.Left),
                 ("א\u2066ab\u2069", KeyCode.Left, KeyCode.Right) })

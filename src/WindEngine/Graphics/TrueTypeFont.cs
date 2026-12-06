@@ -262,7 +262,8 @@ namespace WindEngine
 
         private sealed class GlyphRun(TrueTypeFont font, string text, bool? rtl, StbTextLayout[] shapes, FontLayer[] layers, float sx, float sy)
             : PreparedTextRun(font, text, rtl, Math.Max(0, shapes[font.layoutLayer].Width * sx),
-                new TextHitMap(shapes[font.layoutLayer].Cells.Select(c => c with { Left = c.Left * sx, Right = c.Right * sx })))
+                new TextHitMap(shapes[font.layoutLayer].Cells.Select(c => c with { Left = c.Left * sx, Right = c.Right * sx }),
+                    source: text, rightToLeft: rtl == true))
         {
             internal StbTextLayout[] Shapes { get; } = shapes;
             internal FontLayer[] Layers { get; } = layers;
@@ -338,7 +339,8 @@ namespace WindEngine
         {
             EnsureActive();
             var layout = GetLayout(layers[layoutLayer].Run, line ?? string.Empty, rightToLeft);
-            return new(layout.Cells.Select(c => c with { Left = c.Left * ScaleX, Right = c.Right * ScaleX }));
+            return new(layout.Cells.Select(c => c with { Left = c.Left * ScaleX, Right = c.Right * ScaleX }),
+                source: line, rightToLeft: rightToLeft == true);
         }
 
         public Vector2 MeasureString(string text)

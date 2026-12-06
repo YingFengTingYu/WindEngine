@@ -29,22 +29,7 @@ internal sealed partial class ColorGlyphPaint
         }
         else if (format <= 7)
         {
-            var axis = Point(t, 10) - start;
-            float r = t.U16(8), dr = t.U16(14) - r, a = axis.LengthSquared() - dr * dr;
-            position = p =>
-            {
-                V2 v = p - start;
-                float b = V2.Dot(v, axis) + r * dr, c = v.LengthSquared() - r * r;
-                if (a == 0)
-                {
-                    float u = c / (2 * b);
-                    return r + u * dr > 0 ? u : float.NaN;
-                }
-                float root = MathF.Sqrt(b * b - a * c);
-                float lo = (b - root) / a, hi = (b + root) / a;
-                if (lo > hi) (lo, hi) = (hi, lo);
-                return r + hi * dr >= 0 ? hi : r + lo * dr >= 0 ? lo : float.NaN;
-            };
+            position = RadialParameter(start, t.U16(8), Point(t, 10), t.U16(14));
         }
         else
         {
@@ -76,6 +61,26 @@ internal sealed partial class ColorGlyphPaint
             if (i == stops.Length) return left.Color(canvas);
             return V4.Lerp(left.Color(canvas), stops[i].Color(canvas), (u - left.At) / (stops[i].At - left.At));
         });
+    }
+
+    internal static Func<V2, float> RadialParameter(V2 start, float r, V2 end, float endRadius)
+    {
+        var axis = end - start;
+        float dr = endRadius - r, a = axis.LengthSquared() - dr * dr;
+        return p =>
+        {
+            V2 v = p - start;
+            float b = V2.Dot(v, axis) + r * dr, c = v.LengthSquared() - r * r;
+            if (a == 0)
+            {
+                float u = c / (2 * b);
+                return r + u * dr > 0 ? u : float.NaN;
+            }
+            float root = MathF.Sqrt(b * b - a * c);
+            float lo = (b - root) / a, hi = (b + root) / a;
+            if (lo > hi) (lo, hi) = (hi, lo);
+            return r + hi * dr >= 0 ? hi : r + lo * dr >= 0 ? lo : float.NaN;
+        };
     }
 
     private static readonly float[] Linear = Enumerable.Range(0, 256).Select(i =>

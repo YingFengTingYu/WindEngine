@@ -29,6 +29,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
     private sealed class Unsupported : Exception;
     private readonly Node root;
     private readonly V2 viewport;
+    private readonly float pathTolerance;
     public bool UsesForeground { get; private set; }
 
     internal static SvgGlyphPaint Create(XElement document, XElement selected, Dictionary<string, XElement> ids, int em)
@@ -43,8 +44,9 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         var ancestors = new HashSet<XElement>();
         int work = 0;
         var transform = Viewport(document, em, out viewport) * Transform((string)document.Attribute("transform"));
+        pathTolerance = em / 8192f;
         var initial = new Style("black", "currentColor", 1, "nonzero");
-        var node = Build(selected, selected == document ? initial : ReadStyle(document, initial), ids, ancestors, ref work,
+        var node = Build(selected, selected == document ? initial : ReadStyle(document, initial), ids, ancestors, ref work, transform,
             rootElement: selected == document);
         if (node != null && selected != document && Property(document, "opacity") is { } opacity)
             node = WithOpacity(node, Opacity(opacity));
@@ -78,7 +80,8 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         return relative ? v * percent / 100 : v;
     }
 
-    private Node Build(XElement element, Style inherited, Dictionary<string, XElement> ids, HashSet<XElement> ancestors, ref int work, bool rootElement = false)
+    private Node Build(XElement element, Style inherited, Dictionary<string, XElement> ids, HashSet<XElement> ancestors, ref int work,
+        Matrix parentTransform, bool rootElement = false)
     {
         if (++work > 8192 || ancestors.Count >= 64 || !ancestors.Add(element)) throw new Unsupported();
         try
@@ -89,6 +92,8 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             foreach (string property in UnsupportedPaint)
                 if (Property(element, property) is { } v && v != "none") throw new Unsupported();
             Style style = ReadStyle(element, inherited);
+            var local = rootElement ? Matrix.Identity : Transform((string)element.Attribute("transform"));
+            var world = local * parentTransform;
             float N(string attribute) => Length((string)element.Attribute(attribute), attribute switch
             {
                 "y" or "cy" or "height" or "ry" => viewport.Y, "r" => viewport.Length() / MathF.Sqrt(2), _ => viewport.X
@@ -98,7 +103,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             {
                 var children = new List<Node>();
                 foreach (var child in element.Elements())
-                    if (Build(child, style, ids, ancestors, ref work) is { } paint) children.Add(paint);
+                    if (Build(child, style, ids, ancestors, ref work, world) is { } paint) children.Add(paint);
                 if (children.Count == 0) return null;
                 node = new(children.Select(c => c.Box).Aggregate((a, b) => a.Union(b)), (p, foreground) =>
                 {
@@ -116,17 +121,13 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             {
                 string reference = (string)element.Attribute("href") ?? (string)element.Attribute(XName.Get("href", "http://www.w3.org/1999/xlink"));
                 if (reference == null || !reference.StartsWith('#') || !ids.TryGetValue(reference[1..], out var target)) throw new Unsupported();
-                node = Build(target, style, ids, ancestors, ref work);
+                node = Build(target, style, ids, ancestors, ref work, world);
                 if (node == null) return null;
                 node = Transformed(node, Matrix.CreateTranslation(N("x"), N("y")));
             }
             else
             {
                 if (style.Fill == "none") return null;
-                string fill = style.Fill == "currentColor" ? style.Color : style.Fill;
-                bool current = fill == "currentColor";
-                UsesForeground |= current;
-                V4 solid = current ? default : ParseColor(fill);
                 Func<V2, bool> inside;
                 Bounds bounds;
                 if (name == "rect")
@@ -155,18 +156,22 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
                 }
                 else if (name is "path" or "polygon" or "polyline")
                 {
-                    var outline = new PathOutline(Math.Max(.0001f, Math.Min(viewport.X, viewport.Y) / 8192));
+                    // Flatten in font space so a magnified small path retains its curvature.
+                    float stretch = MathF.Sqrt(world.M11 * world.M11 + world.M12 * world.M12 +
+                        world.M21 * world.M21 + world.M22 * world.M22);
+                    var outline = new PathOutline(pathTolerance / Math.Max(stretch, float.Epsilon));
                     outline.Read((string)element.Attribute(name == "path" ? "d" : "points") ?? "", name != "path");
                     bounds = outline.Box;
                     bool evenOdd = style.FillRule == "evenodd";
                     inside = p => outline.Contains(p, evenOdd);
                 }
                 else throw new Unsupported();
-                node = new(bounds, (p, foreground) => inside(p) ? (current ? foreground : solid) * style.FillOpacity : default);
+                var fill = Brush(style, bounds, ids);
+                node = new(bounds, (p, foreground) => inside(p) ? fill(p, foreground) * style.FillOpacity : default);
             }
             if (node == null) return null;
             if (Property(element, "opacity") is { } opacity) node = WithOpacity(node, Opacity(opacity));
-            return rootElement ? node : Transformed(node, Transform((string)element.Attribute("transform")));
+            return Transformed(node, local);
         }
         finally { ancestors.Remove(element); }
     }
@@ -181,12 +186,12 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             if (hex.Length is 3 or 4) hex = string.Concat(hex.Select(c => new string(c, 2)));
             if (hex.Length == 6) hex += "ff";
             if (hex.Length != 8 || !uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint color)) throw new Unsupported();
-            float alpha = (color & 255) / 255f;
-            return new V4(color >> 24, color >> 16 & 255, color >> 8 & 255, 255) * (alpha / 255);
+            return new V4(color >> 24, color >> 16 & 255, color >> 8 & 255, color & 255) / 255;
         }
+        if (value.Equals("transparent", StringComparison.OrdinalIgnoreCase)) return default;
         var named = System.Drawing.Color.FromName(value.Replace("grey", "gray", StringComparison.OrdinalIgnoreCase));
         if (!named.IsKnownColor || named.IsSystemColor) throw new Unsupported();
-        return new V4(named.R, named.G, named.B, 255) * (named.A / 65025f);
+        return new V4(named.R, named.G, named.B, named.A) / 255;
     }
 
     private static Node Transformed(Node node, Matrix transform)

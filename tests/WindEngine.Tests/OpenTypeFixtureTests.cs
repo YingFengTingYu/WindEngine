@@ -462,6 +462,39 @@ internal static class OpenTypeFixtureTests
         g.PrepareForReuse();
     }
 
+    public static void SvgGradients()
+    {
+        using var file = FontFixture.Open("SvgGradients.zip");
+        using var archive = new ZipArchive(file);
+        using var source = archive.GetEntry("samples-picosvgz.ttf").Open();
+        using var copy = new MemoryStream();
+        source.CopyTo(copy);
+        using var face = new StbFontFace(copy.ToArray());
+        for (int id = 19; id <= 27; id++)
+        {
+            var glyph = face.GetMetrics(id, 64);
+            if (glyph.Paint == null) throw new Exception($"Missing SVG gradient in glyph {id}.");
+            byte[] pixels = new byte[4 * glyph.Width * glyph.Height];
+            glyph.Paint.Render(glyph, pixels, 0, Color.Black);
+            byte[] reference = new byte[4 * 96 * 96];
+            using var expected = archive.GetEntry(id + ".rgba").Open();
+            expected.ReadExactly(reference);
+            int ink = 0;
+            long error = 0;
+            for (int y = 0; y < 96; y++)
+            for (int x = 0; x < 96; x++)
+            {
+                int at = 4 * (y * 96 + x), gx = x - glyph.X, gy = y - 64 - glyph.Y;
+                int sample = (uint)gx < glyph.Width && (uint)gy < glyph.Height ? 4 * (gy * glyph.Width + gx) : -1;
+                if (reference[at + 3] == 0 && (sample < 0 || pixels[sample + 3] == 0)) continue;
+                ink++;
+                for (int c = 0; c < 4; c++) error += Math.Abs(reference[at + c] - (sample >= 0 ? pixels[sample + c] : 0));
+            }
+            double mean = (double)error / (4 * Math.Max(1, ink));
+            if (ink < 200 || mean > 5) throw new Exception($"SVG gradient {id}: {ink} ink pixels, mean channel error {mean:F2} of 255.");
+        }
+    }
+
     public static void ScriptSelection()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

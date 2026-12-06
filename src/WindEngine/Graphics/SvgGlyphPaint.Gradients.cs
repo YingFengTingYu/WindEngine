@@ -1,0 +1,116 @@
+using System.Xml.Linq;
+using Matrix = System.Numerics.Matrix3x2;
+using V2 = System.Numerics.Vector2;
+using V4 = System.Numerics.Vector4;
+
+namespace WindEngine;
+
+internal sealed partial class SvgGlyphPaint
+{
+    private readonly record struct Stop(float Offset, Func<V4, V4> Color);
+    private static V4 Premultiply(V4 color) => new(color.X * color.W, color.Y * color.W, color.Z * color.W, color.W);
+
+    private Func<V4, V4> Solid(string value, string inherited)
+    {
+        if (value == "currentColor") value = inherited;
+        if (value == "currentColor") { UsesForeground = true; return foreground => foreground; }
+        var color = ParseColor(value);
+        return _ => color;
+    }
+
+    private Func<V2, V4, V4> Brush(Style style, Bounds box, Dictionary<string, XElement> ids)
+    {
+        string fill = style.Fill.Trim();
+        if (!fill.StartsWith("url(", StringComparison.Ordinal))
+        {
+            var color = Solid(fill, style.Color);
+            return (_, fg) => Premultiply(color(fg));
+        }
+        int close = fill.IndexOf(')');
+        if (close < 4) throw new Unsupported();
+        string id = fill[4..close].Trim(' ', '\'', '"');
+        if (!id.StartsWith('#') || !ids.TryGetValue(id[1..], out var gradient)) throw new Unsupported();
+        var chain = new List<XElement>();
+        for (var element = gradient; element != null;)
+        {
+            if (element.Name.LocalName is not ("linearGradient" or "radialGradient") || chain.Count >= 64 || chain.Contains(element)) throw new Unsupported();
+            chain.Add(element);
+            var href = (string)element.Attribute("href") ?? (string)element.Attribute(XName.Get("href", "http://www.w3.org/1999/xlink"));
+            if (href == null) break;
+            if (!href.StartsWith('#') || !ids.TryGetValue(href[1..], out element)) throw new Unsupported();
+        }
+        string Attribute(string name) => chain.Select(g => (string)g.Attribute(name)).FirstOrDefault(s => s != null);
+        var owner = chain.FirstOrDefault(g => g.Elements().Any(e => e.Name.LocalName == "stop"));
+        if (owner == null) return (_, _) => default;
+        var stops = new List<Stop>();
+        foreach (var stop in owner.Elements().Where(e => e.Name.LocalName == "stop"))
+        {
+            float offset = Math.Clamp(Length((string)stop.Attribute("offset"), 1), stops.Count == 0 ? 0 : stops[^1].Offset, 1);
+            var color = Solid(Property(stop, "stop-color") ?? "black", Property(stop, "color") ?? Property(owner, "color") ?? style.Color);
+            float opacity = Property(stop, "stop-opacity") is { } alpha ? Opacity(alpha) : 1;
+            stops.Add(new(offset, fg => { var c = color(fg); c.W *= opacity; return c; }));
+        }
+
+        bool userSpace = Attribute("gradientUnits") == "userSpaceOnUse";
+        var extent = userSpace ? viewport : V2.One;
+        float Coord(string name, string fallback, float total) => Length(Attribute(name) ?? fallback, total);
+        Matrix transform = Transform(Attribute("gradientTransform"));
+        if (!userSpace) transform *= Matrix.CreateScale(box.Max - box.Min) * Matrix.CreateTranslation(box.Min);
+        if (!Matrix.Invert(transform, out var inverse)) return (_, _) => default;
+        Func<V2, float> position;
+        if (gradient.Name.LocalName == "linearGradient")
+        {
+            var start = new V2(Coord("x1", "0", extent.X), Coord("y1", "0", extent.Y));
+            var axis = new V2(Coord("x2", "100%", extent.X), Coord("y2", "0", extent.Y)) - start;
+            float length = axis.LengthSquared();
+            if (length == 0) return (_, fg) => Premultiply(stops[^1].Color(fg));
+            position = p => V2.Dot(p - start, axis) / length;
+        }
+        else
+        {
+            string cx = Attribute("cx") ?? "50%", cy = Attribute("cy") ?? "50%";
+            var end = new V2(Length(cx, extent.X), Length(cy, extent.Y));
+            var start = new V2(Coord("fx", cx, extent.X), Coord("fy", cy, extent.Y));
+            float size = extent.Length() / MathF.Sqrt(2), r = Coord("r", "50%", size), fr = Coord("fr", "0", size);
+            if (r <= 0 || start == end && fr == r) return (_, fg) => Premultiply(stops[^1].Color(fg));
+            position = ColorGlyphPaint.RadialParameter(start, Math.Clamp(fr, 0, r), end, r);
+        }
+        string spread = Attribute("spreadMethod") ?? "pad";
+        bool linear = (Property(gradient, "color-interpolation") ?? Attribute("color-interpolation")) == "linearRGB";
+        return (point, fg) =>
+        {
+            float t = position(V2.Transform(point, inverse));
+            if (!float.IsFinite(t)) return default;
+            if (spread is "repeat" or "reflect" && (t < 0 || t > 1))
+            {
+                float cycle = MathF.Floor(t);
+                t -= cycle;
+                if (spread == "reflect" && cycle % 2 != 0) t = 1 - t;
+            }
+            int low = 0, high = stops.Count;
+            while (low < high)
+            {
+                int mid = (low + high) / 2;
+                if (stops[mid].Offset <= t) low = mid + 1;
+                else high = mid;
+            }
+            if (low == 0) return Premultiply(stops[0].Color(fg));
+            var left = stops[low - 1];
+            if (low == stops.Count) return Premultiply(left.Color(fg));
+            var right = stops[low];
+            float u = (t - left.Offset) / (right.Offset - left.Offset);
+            var a = left.Color(fg); var b = right.Color(fg);
+            float alpha = float.Lerp(a.W, b.W, u);
+            V4 result = new(0, 0, 0, alpha);
+            for (int c = 0; c < 3; c++)
+            {
+                float c0 = a[c], c1 = b[c];
+                result[c] = alpha * (linear ? Srgb(float.Lerp(LinearChannel(c0), LinearChannel(c1), u)) : float.Lerp(c0, c1, u));
+            }
+            return result;
+        };
+    }
+
+    private static float LinearChannel(float x) => x <= .04045f ? x / 12.92f : MathF.Pow((x + .055f) / 1.055f, 2.4f);
+    private static float Srgb(float x) => x <= .0031308f ? x * 12.92f : 1.055f * MathF.Pow(x, 1 / 2.4f) - .055f;
+}

@@ -29,6 +29,7 @@ try
     OpenTypeFixtureTests.TiffStrikes();
     OpenTypeFixtureTests.SvgGlyphs();
     OpenTypeFixtureTests.SvgPaths();
+    OpenTypeFixtureTests.SvgGradients();
     OpenTypeFixtureTests.MixedPresentation();
     OpenTypeFixtureTests.CollectionFaces();
     TextLayoutTests.BundledDictionaries();

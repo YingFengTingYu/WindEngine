@@ -499,6 +499,9 @@ internal static class OpenTypeFixtureTests
     public static void SinhalaSyllables() => CheckShaping("HarfBuzz-Sinhala.zip", 97, checkLtrCells: true,
         pixelSample: ("NotoSansSinhala-Regular.ttf", "U+0D9A,U+0DDC"));
 
+    public static void JavaneseSyllables() => CheckShaping("NotoJavanese.zip", 40, checkLtrCells: true,
+        pixelSample: ("NotoSansJavanese-Regular.ttf", "U+A98F,U+A9C0,U+A9B2,U+A9B6"));
+
     public static void KannadaSyllables()
     {
         CheckShaping("HarfBuzz-Kannada.zip", 18, checkLtrCells: true);
@@ -602,7 +605,7 @@ internal static class OpenTypeFixtureTests
             var text = string.Concat(Scalars(fields[2]).Select(char.ConvertFromUtf32));
             float units = face.Tables["head"].U16(18) / size;
             var style = new FontStyleDefinition { Font = fields[1] };
-            if (fields.Length > 7) style.Features = new() { [fields[7]] = true };
+            if (fields.Length > 7 && fields[7].Length != 0) style.Features = new() { [fields[7]] = true };
             var settings = FontFeatureSettings.Create(style.Features, null);
             var layout = data.GetRun([face], size * StbFontData.Resolution, 0, false, features: settings).Shape(text, 0, false);
             var glyphs = layout.Glyphs;
@@ -625,6 +628,13 @@ internal static class OpenTypeFixtureTests
             if (Math.Abs(paragraph.Width - expected) > .02f || Math.Abs(font.MeasureTextWidth(text) - expected) > .02f ||
                 Math.Abs(selection - expected) > .02f || Math.Abs(caretSpan - expected) > .02f)
                 errors.Add($"{fields[0]} {fields[2]}: expected {expected}, layout {paragraph.Width}, selection {selection}, carets {caretSpan}.");
+            if (fields.Length > 8)
+            {
+                string carets = string.Join(',', UnicodeBreaks.Starts(text).Append(text.Length)
+                    .Select(index => (int)MathF.Round(paragraph.GetCaretPosition(new(index)).X * units)));
+                if (carets != fields[8])
+                    errors.Add($"{fields[0]} {fields[2]}: expected caret positions {fields[8]}, got {carets}.");
+            }
             if (checkLtrCells)
                 foreach (var (start, length) in UnicodeBreaks.Elements(text))
                 {

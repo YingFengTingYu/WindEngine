@@ -47,6 +47,7 @@ Run("Color fallback verifies the same substituted glyphs that retained layout dr
 Run("Contextual presentation matches retained pixels and editing geometry across graphemes", OpenTypeFixtureTests.ContextualPresentation);
 Run("Indic font script versions choose substitutions, positioning and mark advances independently", OpenTypeFixtureTests.IndicScriptVersions);
 Run("Sinhala conjuncts, split vowels and editing geometry match upstream glyphs and positions", OpenTypeFixtureTests.SinhalaSyllables);
+Run("Javanese pasangan, vowel reordering and editing geometry match independent glyphs and positions", OpenTypeFixtureTests.JavaneseSyllables);
 Run("Imported EBDT and EBLC strikes preserve tint, pixels and editing geometry", EmbeddedBitmapTests.Strikes);
 Run("EBSC scales substituted bitmap pixels and line geometry", EmbeddedBitmapTests.Scaling);
 Run("Imported sbix PNG and JPEG strikes retain color, geometry and outline fallback", OpenTypeFixtureTests.BitmapStrikes);

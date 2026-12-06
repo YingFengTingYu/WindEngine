@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace WindEngine;
 
-internal enum TeluguPosition : byte { None, Reph, Left, BeforeBase, Base, BeforeSubscript, Below, AfterSubscript, Post, Sign, End }
+internal enum TeluguPosition : byte { None, Reph, BeforeBase, Base, BeforeSubscript, Below, AfterSubscript, Post, Sign, End }
 
 [Flags]
 internal enum TeluguForm : byte { None = 0, Half = 1, Post = 2, Reph = 4, Pref = 8 }
@@ -124,6 +124,27 @@ internal sealed partial class StbFontRun
         return syllables;
     }
 
+    private static UseSyllablePart TeluguUseCategory(int scalar) => scalar switch
+    {
+        0x0020 or 0x25cc => UseCommonCategory(scalar),
+        0x0c5d => UseSyllablePart.Symbol,
+        0x0c3d or >= 0x0c66 and <= 0x0c6f => UseSyllablePart.Base,
+        0x0c41 or 0x0c42 or 0x0c43 or 0x0c44 => UseSyllablePart.VowelRight,
+        0x0c56 or 0x0c62 or 0x0c63 => UseSyllablePart.VowelBelow,
+        0x0c00 or 0x0c04 => UseSyllablePart.SignAbove,
+        _ => TeluguCategory(scalar) switch
+        {
+            TeluguPart.Consonant or TeluguPart.IndependentVowel => UseSyllablePart.Base,
+            TeluguPart.Placeholder => UseSyllablePart.Placeholder,
+            TeluguPart.Nukta => UseSyllablePart.Nukta,
+            TeluguPart.Halant => UseSyllablePart.Halant,
+            TeluguPart.Vowel => UseSyllablePart.VowelAbove,
+            TeluguPart.Sign => UseSyllablePart.SignRight,
+            TeluguPart.Accent => UseSyllablePart.SignAbove,
+            _ => UseCommonCategory(scalar)
+        }
+    };
+
     private static void SplitTeluguAi(List<ShapedGlyph> glyphs, StbFontFace face)
     {
         int first = face.FindGlyph(0x0c46), last = face.FindGlyph(0x0c56);
@@ -150,7 +171,7 @@ internal sealed partial class StbFontRun
         bool? horizontalRtl, TextFeatureSlice ranges)
     {
         SplitTeluguAi(glyphs, face);
-        if (script == "tel3") return ShapeTeluguUse(glyphs, face, language, horizontalRtl, ranges);
+        if (script == "tel3") return ShapeUse(glyphs, face, script, language, horizontalRtl, ranges, TeluguUseCategory);
 
         var syllables = FindTeluguSyllables(glyphs);
         var shaper = new OpenTypeShaper(face.Tables, script, language, false, glyphs, Features, ranges: ranges) { WithinSyllable = true };

@@ -3,8 +3,6 @@ namespace WindEngine;
 internal sealed partial class StbFontRun
 {
     private static readonly string[] IndicSyllableBasic = ["nukt", "akhn", "rphf", "rkrf", "pref", "blwf", "abvf", "half", "pstf", "vatu", "cjct"];
-    private static readonly string[] IndicUniversalSetup = ["locl", "ccmp", "nukt", "akhn"];
-    private static readonly string[] IndicUniversalBasic = ["rkrf", "abvf", "blwf", "half", "pstf", "vatu", "cjct"];
     private static readonly string[] IndicSyllableCommon = ["rlig", "rclt", "calt", "clig"];
 
     private enum IndicSyllablePart { Other, Consonant, Vowel, Placeholder, Circle, Symbol, Nukta, Virama, Joiner, NonJoiner, Left, Above, Below, Right, Modifier, Accent, Repha }
@@ -50,7 +48,7 @@ internal sealed partial class StbFontRun
             foreach (int part in grapheme[1..])
             {
                 string script = UnicodeTextData.OpenTypeScript(part);
-                if (script is "gjr2" or "mlm2") return script;
+                if (script is "gjr2" or "mlm2" or "java") return script;
             }
         return null;
     }
@@ -184,7 +182,7 @@ internal sealed partial class StbFontRun
         StartSubstitution(shaper, script, horizontalRtl, deferLocalization: universal);
         shaper.WithinSyllable = true;
         if (universal)
-            shaper.ApplyMaskedStage(IndicUniversalSetup);
+            shaper.ApplyMaskedStage(UseInitial);
         else
             InsertIndicCircles(glyphs, brokenSyllables, dottedCircle, rules.Repha);
 
@@ -202,7 +200,7 @@ internal sealed partial class StbFontRun
         if (universal)
         {
             ApplyIndicUniversalReorderingFeatures(glyphs, shaper, rules);
-            shaper.ApplyMaskedStage(IndicUniversalBasic);
+            shaper.ApplyMaskedStage(UseBasic);
             InsertIndicCircles(glyphs, brokenSyllables, dottedCircle, rules.Repha);
         }
         else

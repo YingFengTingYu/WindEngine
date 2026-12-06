@@ -43,6 +43,7 @@ try
     OpenTypeFixtureTests.OdiaSyllables();
     OpenTypeFixtureTests.KannadaSyllables();
     OpenTypeFixtureTests.SinhalaSyllables();
+    OpenTypeFixtureTests.JavaneseSyllables();
     OpenTypeFixtureTests.BitmapStrikes();
     OpenTypeFixtureTests.TiffStrikes();
     OpenTypeFixtureTests.TiffFaxStrikes();

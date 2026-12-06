@@ -294,7 +294,7 @@ internal sealed partial class OpenTypeShaper
             int consumed = 1;
             if ((include == null || include(glyphs[j])) && FeatureValue(glyphs[j], true) > 0)
                 ApplyAt(lookup, j, 0, out consumed);
-            j += reverse ? -1 : Math.Max(1, consumed);
+            j += reverse ? -1 : consumed;
         }
     }
 
@@ -368,7 +368,7 @@ internal sealed partial class OpenTypeShaper
             }
             else if (Substitute(lookup, sub, type, i, out consumed))
             {
-                if (RecordSubstitutions) glyphs[i].Substituted = true;
+                if (RecordSubstitutions && consumed != 0) glyphs[i].Substituted = true;
                 return true;
             }
         }
@@ -397,8 +397,15 @@ internal sealed partial class OpenTypeShaper
             case 2:
             {
                 var sequence = sub.Offset(6 + 2 * coverage);
+                if (sequence.Length < 2) return false;
                 int count = sequence.U16(0);
-                if (count == 0) return false;
+                // Fonts such as Noto Sans Javanese use an empty replacement to erase a glyph.
+                if (count == 0)
+                {
+                    glyphs.RemoveAt(i);
+                    consumed = 0;
+                    return true;
+                }
                 if (count > maxGlyphs - glyphs.Count + 1) throw new InvalidDataException("Overlong glyph sequence.");
                 current.Id = sequence.U16(2);
                 current.ExpansionIndex = 0;
@@ -585,7 +592,7 @@ internal sealed partial class OpenTypeShaper
                 for (int step = 0; step < seq && index < end; step++) index = Step(lookup, index, 1);
                 if (index < end) ApplyAt(Lookup(rule.U16(at + 2)), index, depth + 1, out _);
             }
-            consumed = Math.Max(1, cursor - start + 1 + glyphs.Count - oldSize);
+            consumed = Math.Max(0, cursor - start + 1 + glyphs.Count - oldSize);
             return true;
         }
         return false;

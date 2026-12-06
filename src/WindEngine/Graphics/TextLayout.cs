@@ -111,6 +111,13 @@ internal static class TextLineBreaker
             int limit = paragraph;
             while (limit + 1 < boundaries.Length && !IsHardBreak(text[boundaries[limit]])) limit++;
             int start = paragraph;
+            int DisplayEnd(int end)
+            {
+                if (!preserveSpaces)
+                    while (end > start && IsBreakableSpace(text, boundaries[end - 1])) end--;
+                return end;
+            }
+
             do
             {
                 int end = limit;
@@ -118,8 +125,8 @@ internal static class TextLineBreaker
                 if (wrapping && start < limit)
                 {
                     float available = Math.Max(0, width - firstIndent);
-                    int fit = FitBoundaries(text, start, limit, i => boundaries[i],
-                        i => measure(boundaries[start], boundaries[i], -1) <= available, pendingContextStart: pendingContextStart);
+                    bool Fits(int i) => measure(boundaries[start], boundaries[i], -1) <= available;
+                    int fit = FitBoundaries(text, start, limit, i => boundaries[i], Fits, pendingContextStart: pendingContextStart);
                     end = Math.Max(start + 1, fit);
                     if (end < limit)
                     {
@@ -129,25 +136,39 @@ internal static class TextLineBreaker
                             int to = boundaries[candidate];
                             if (opportunities[to])
                             {
-                                if (text[to - 1] != '\u00ad') { end = candidate; break; }
-                                if (to - 1 > boundaries[start] && measure(boundaries[start], to, to - 1) <= available)
+                                if (text[to - 1] != '\u00ad')
                                 {
-                                    hyphenAt = to - 1;
-                                    end = candidate;
-                                    break;
+                                    int display = DisplayEnd(candidate);
+                                    if (display == fit || Fits(display)) { end = candidate; break; }
                                 }
-                                // Leave the last letter with its hyphen on the next line if possible.
-                                if (candidate == end && end > start + 2) end -= 2;
+                                else
+                                {
+                                    if (to - 1 > boundaries[start] && measure(boundaries[start], to, to - 1) <= available)
+                                    {
+                                        hyphenAt = to - 1;
+                                        end = candidate;
+                                        break;
+                                    }
+                                    // Leave the last letter with its hyphen on the next line if possible.
+                                    if (candidate == end && end > start + 2) end -= 2;
+                                }
                             }
                             candidate--;
                         }
+
+                        // A shorter line or a removed trailing space can change an earlier glyph.
+                        // If no legal break fits, keep the last fitting emergency break.
+                        int displayEnd = DisplayEnd(end);
+                        if (candidate == start && end > start + 1 && displayEnd != fit && !Fits(displayEnd))
+                            end = Math.Max(start + 1, FitBoundaries(text, start, end - 1, i => boundaries[i],
+                                i => Fits(DisplayEnd(i)), pendingContextStart: pendingContextStart));
                     }
                 }
                 bool soft = end < limit;
                 int next = end;
                 if (soft && !preserveSpaces)
                 {
-                    while (end > start && IsBreakableSpace(text, boundaries[end - 1])) end--;
+                    end = DisplayEnd(end);
                     while (next < limit && IsBreakableSpace(text, boundaries[next])) next++;
                     soft = next < limit;
                 }

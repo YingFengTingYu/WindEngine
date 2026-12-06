@@ -13,10 +13,10 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 def make_font(path):
     advances = {glyph: 100 for glyph in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"}
-    advances.update({glyph: 600 for glyph in "afimqu"})
+    advances.update({glyph: 600 for glyph in "afimquy"})
     advances.update({
         ".notdef": 600, "space": 100, "ellipsis": 100, "Z": 700,
-        "a.narrow": 50, "f.narrow": 50, "i.narrow": 50, "r": 0, "s": 200,
+        "a.narrow": 50, "f.narrow": 50, "i.narrow": 50, "y.narrow": 50, "r": 0, "s": 200,
     })
     glyphs = [".notdef", *[glyph for glyph in advances if glyph != ".notdef"]]
     cmap = {ord(glyph): glyph for glyph in glyphs if len(glyph) == 1}
@@ -50,10 +50,12 @@ def make_font(path):
         lookup ContextSub { sub a' lookup NarrowA b' c' d'; } ContextSub;
         lookup ChainSub { sub e f' g h by f.narrow; } ChainSub;
         lookup ReverseSub { rsub i' j k l by i.narrow; } ReverseSub;
+        lookup SpaceSub { sub y' space by y.narrow; } SpaceSub;
         feature calt {
             lookup ContextSub;
             lookup ChainSub;
             lookup ReverseSub;
+            lookup SpaceSub;
         } calt;
 
         lookup NarrowU { pos u -550; } NarrowU;
@@ -82,6 +84,8 @@ for word, widths in {
     "mnop": (600, 700, 800, 350),
     "qrrs": (600, 600, 600, 300),
     "uvwx": (600, 700, 800, 350),
+    "Ay ": (100, 700, 250),
+    "ab\u200bcd": (600, 700, 700, 800, 350),
 }.items():
     for length, expected in enumerate(widths, start=1):
         for suffix, extra in (("", 0), ("…", 100), ("Z", 700)):

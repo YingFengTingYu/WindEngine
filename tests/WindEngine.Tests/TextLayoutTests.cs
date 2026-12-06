@@ -555,6 +555,34 @@ internal static class TextLayoutTests
                     $"vertical and trimmed {verticalTrimmed.Height}, Markdown '{markdown.Runs[0].Text}'/{markdown.Runs[0].Bounds.Width}.");
         }
 
+        const string breakable = "ab\u200bcd";
+        const string earlierBreak = "ab\u200b";
+        if (font.MeasureTextWidth(breakable) != 35 || font.MeasureTextWidth(earlierBreak) != 70 ||
+            !DictionaryLineBreaks.Standalone.Opportunities(breakable + "Z")[earlierBreak.Length])
+            throw new Exception("A legal break must split the contextual rule and invalidate the shorter prefix.");
+        CheckWrap(breakable + "Z", 35, breakable, 35);
+        CheckWrap("A " + breakable + "Z", 55, "A", 10);
+
+        if (font.MeasureTextWidth("Ay ") != 25 || font.MeasureTextWidth("Ay") != 70)
+            throw new Exception("Removing a trailing space must invalidate the contextual rule.");
+        CheckWrap("Ay Z", 45, "A", 10);
+        CheckWrap("y Z", 45, "y", 60);
+        var editable = TextLineBreaker.Layout(font, "Ay Z", 45, true, 1, TextAlignment.Left, TextTrimming.None,
+            font.LayoutLineSpacing, editable: true).Lines[0];
+        if (editable.Text != "Ay " || editable.Width != 25)
+            throw new Exception($"Editable wrapping should keep the space and its context, got '{editable.Text}'/{editable.Width}.");
+
+        void CheckWrap(string text, float limit, string expected, float advance)
+        {
+            var horizontal = font.LayoutText(text, limit).Lines[0];
+            var vertical = font.LayoutVerticalText(text, limit, maxColumns: 1);
+            var markdown = new UiMarkdownLayout(new(text), new UiMarkdownStyle { Font = font }, limit, _ => null);
+            if (horizontal.Text != expected || horizontal.Width != advance || vertical.Height != advance ||
+                markdown.Runs[0].Text != expected || markdown.Runs[0].Bounds.Width != advance)
+                throw new Exception($"Wrapping '{text}': horizontal '{horizontal.Text}'/{horizontal.Width}, " +
+                    $"vertical {vertical.Height}, Markdown '{markdown.Runs[0].Text}'/{markdown.Runs[0].Bounds.Width}.");
+        }
+
         var disabled = font.LayoutText("ZabcdZ", [new("calt", 0, 2, 1)], 105).Lines[0];
         var enabled = font.LayoutText("ZabcdZ", 105).Lines[0];
         if (disabled.Text != "Z" || enabled.Text != "Zabcd" || enabled.Width != 105)

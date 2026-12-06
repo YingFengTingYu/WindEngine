@@ -2167,31 +2167,36 @@ export function createBrowserSurface(getWasmHeapU8) {
         }
 
         const text = textInputElement.value;
+        const previous = textInputState.text;
         const selection = getTextInputElementSelection(text);
         const anchor = selection.anchor;
         const caret = selection.caret;
-        if (text === textInputState.text) {
+        if (text === previous) {
             dispatchTextSelection(anchor, caret);
             return;
         }
 
         let prefix = 0;
-        const prefixLimit = Math.min(textInputState.text.length, text.length);
-        while (prefix < prefixLimit && textInputState.text[prefix] === text[prefix]) {
+        const prefixLimit = Math.min(previous.length, text.length);
+        while (prefix < prefixLimit && previous[prefix] === text[prefix]) {
             prefix++;
         }
+        prefix = Math.min(normalizeUtf16Index(previous, prefix), normalizeUtf16Index(text, prefix));
         let suffix = 0;
         while (
-            suffix < textInputState.text.length - prefix &&
+            suffix < previous.length - prefix &&
             suffix < text.length - prefix &&
-            textInputState.text[textInputState.text.length - suffix - 1] === text[text.length - suffix - 1]
+            previous[previous.length - suffix - 1] === text[text.length - suffix - 1]
         ) {
             suffix++;
         }
+        const oldEnd = previous.length - suffix;
+        const newEnd = text.length - suffix;
+        if (normalizeUtf16Index(previous, oldEnd) !== oldEnd || normalizeUtf16Index(text, newEnd) !== newEnd) suffix--;
 
         dispatchTextEdit(
             prefix,
-            textInputState.text.length - suffix,
+            previous.length - suffix,
             text.substring(prefix, text.length - suffix),
             anchor,
             caret,

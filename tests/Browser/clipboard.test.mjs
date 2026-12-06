@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBrowserInteraction } from '../../src/platforms/WindEngine.Platforms.Web/web/wind-interaction.mjs';
 import { createBrowserSurface } from '../../src/platforms/WindEngine.Platforms.Web/web/wind-surface.mjs';
+import { createInputSurface } from './input-surface.mjs';
 
 test('clipboard interactions return the completed browser write result', async t => {
     const navigator = {};
@@ -35,45 +36,13 @@ test('clipboard interactions return the completed browser write result', async t
 });
 
 test('paste keeps the original editor and selection while the browser reads the clipboard', async t => {
-    const rect = { left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 };
-    const element = () => Object.assign(new EventTarget(), {
-        style: {},
-        getBoundingClientRect: () => rect,
-        appendChild() {},
-        insertAdjacentElement() {},
-        setAttribute() {},
-        setSelectionRange(start, end, direction) {
-            Object.assign(this, { selectionStart: start, selectionEnd: end, selectionDirection: direction });
-        },
-        focus() {},
-        remove() {},
-    });
-    let ime;
-    const document = Object.assign(new EventTarget(), { createElement: element, documentElement: element() });
-    const window = Object.assign(new EventTarget(), {
-        setTimeout, setInterval: () => 0, clearInterval,
-        requestAnimationFrame: () => 0,
-        getComputedStyle: () => ({ paddingLeft: '0', paddingRight: '0', paddingTop: '0', paddingBottom: '0' }),
-    });
-    for (const [key, value] of Object.entries({ window, document })) {
-        Object.defineProperty(globalThis, key, { configurable: true, value });
-    }
     const reads = [];
     t.mock.method(globalThis, 'navigator', () => ({
         clipboard: { readText: () => new Promise(resolve => reads.push(resolve)) },
     }), { getter: true });
     const calls = [];
     const host = { invokeMethodAsync: async (name, ...args) => calls.push([name, ...args]) };
-    const surface = createBrowserSurface(() => {});
-    const canvas = element();
-    const stage = element();
-    stage.appendChild = value => { ime ??= value; };
-    t.after(() => {
-        surface.dispose();
-        delete globalThis.window;
-        delete globalThis.document;
-    });
-    surface.initialize(canvas, stage, host, true);
+    const { surface, ime, window } = createInputSurface(t, host);
     const state = { text: '甲乙', selectionAnchor: 1, selectionCaret: 2, multiline: true };
     const setInput = next => surface.setTextInputEnabled(true, next);
 

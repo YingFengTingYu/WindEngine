@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using WindEngine;
 
 internal static class FontShapingTests
@@ -345,6 +346,122 @@ internal static class FontShapingTests
             if (!actual.Any(pixel => pixel != 0) || !actual.SequenceEqual(surface.Bits))
                 throw new Exception("Cursive pixels must match the glyphs placed individually at the reference positions.");
         }
+    }
+
+    public static void UprightBitmapCursive()
+    {
+        using var source = FontFixture.Open("UprightCursiveFixture.ttf");
+        using var buffer = new MemoryStream();
+        source.CopyTo(buffer);
+        var tables = new OpenTypeTables(buffer.ToArray(), 0).Records.ToDictionary();
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var data = new StbFontData(app.Render);
+        using var surface = (MemoryImage)driver.CreateImage(180, 210);
+        var canvas = surface.GetGraphics(app.Render);
+        const string chain = "一二三", marked = "一二々三";
+        try
+        {
+            canvas.SetColor(Color.White);
+            foreach (bool color in new[] { false, true })
+            {
+                var (locations, images) = CursiveStrike(color);
+                tables[OpenTypeTables.Tag(color ? "CBLC" : "EBLC")] = new(locations);
+                tables[OpenTypeTables.Tag(color ? "CBDT" : "EBDT")] = new(images);
+                var face = data.LoadFace(FontVariations.PackTables(tables, 0x00010000));
+                using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "CursiveBitmap", Smoothing = false }, data, _ => face);
+                var forward = font.LayoutVerticalText(chain, 141);
+                CheckGeometry(forward, [0, 18, 55, 141]);
+                if (font.MeasureVerticalText(chain, 141).Y != forward.Height)
+                    throw new Exception("Cursive bitmap column fitting and retained layout must use the same advances.");
+                CheckPixels(forward, color, (-11, 6), (5, 30), (5, 75));
+                var withMark = font.LayoutVerticalText(marked);
+                CheckGeometry(withMark, [0, 18, 55, 55, 141]);
+                // The mark lookup precedes vkrn's one-pixel X shift to the chain.
+                CheckPixels(withMark, color, (-11, 6), (5, 30), (15, 7), (5, 75));
+                var reversed = font.LayoutVerticalText(chain, [new("curs", 0, 0, 3), new("ss01", 1, 0, 3)]);
+                CheckGeometry(reversed, [0, 18, 55, 141]);
+                CheckPixels(reversed, color, (-13, 6), (2, 30), (2, 75));
+                tables.Remove(OpenTypeTables.Tag(color ? "CBLC" : "EBLC"));
+                tables.Remove(OpenTypeTables.Tag(color ? "CBDT" : "EBDT"));
+            }
+        }
+        finally { canvas.PrepareForReuse(); }
+
+        static void CheckGeometry(VerticalTextLayout layout, int[] stops)
+        {
+            if (layout.Layers[0].Columns != 1 || Math.Abs(layout.Height - stops[^1]) > .001f)
+                throw new Exception($"Expected a single bitmap column of height {stops[^1]}, got {layout.Layers[0].Columns} columns at {layout.Height}.");
+            for (int i = 0; i < stops.Length; i++)
+            {
+                var caret = layout.GetCaretPosition(new(i));
+                if (Math.Abs(caret.Y - stops[i]) > .001f ||
+                    (i == 0 || stops[i] != stops[i - 1]) && (i == stops.Length - 1 || stops[i] != stops[i + 1]) &&
+                    layout.HitTestCaret(caret.X, caret.Y).Offset != i)
+                    throw new Exception($"Bitmap caret {i} must be at {stops[i]}, got {caret}.");
+                if (i + 1 < stops.Length && Math.Abs(layout.Selection(i, i + 1).Sum(rect => rect.Height) - (stops[i + 1] - stops[i])) > .001f)
+                    throw new Exception($"Bitmap selection {i} must use the joined caret positions.");
+            }
+        }
+
+        void CheckPixels(VerticalTextLayout layout, bool color, params (int X, int Y)[] positions)
+        {
+            canvas.Clear(Color.Transparent);
+            canvas.DrawText(layout, 20, 12);
+            var expected = new int[surface.Bits.Length];
+            int center = 20 + (int)(layout.Width / 2);
+            foreach (var (x, y) in positions)
+                expected[checked((12 + y) * surface.Width + center + x)] = color ? unchecked((int)0xff4080c0) : -1;
+            if (!surface.Bits.SequenceEqual(expected))
+            {
+                var actual = surface.Bits.ToArray().Select((pixel, i) => (pixel, i)).Where(p => p.pixel != 0)
+                    .Select(p => $"{p.i % surface.Width - center},{p.i / surface.Width - 12}:{(uint)p.pixel:x8}");
+                throw new Exception($"Bitmap pixels must meet at the design anchors. Got {string.Join(" ", actual)}. " +
+                    $"Width {layout.Width}, glyphs {string.Join(" ", layout.Layers[0].Glyphs.Select(g => $"({g.X:R},{g.Y:R})"))}.");
+            }
+        }
+    }
+
+    private static (byte[] Locations, byte[] Images) CursiveStrike(bool color)
+    {
+        // Format 6 uses distinct horizontal and vertical bearings. In the 100 ppem
+        // strike the vertical origins, relative to the design origin, are (18,17),
+        // (20,29), (2,12) and (4,16). The outlines deliberately have other origins.
+        byte[][] metrics =
+        [
+            [1, 1, 3, 7, 60, unchecked((byte)-15), 10, 100],
+            [1, 1, 7, 15, 70, unchecked((byte)-13), 14, 80],
+            [1, 1, 4, 3, 50, 2, 9, 75],
+            [1, 1, 2, 4, 20, unchecked((byte)-2), 12, 30],
+        ];
+        int version = color ? 0x00030000 : 0x00020000, recordSize = color ? 12 : 9;
+        byte[] locations = new byte[92], images = new byte[4 + recordSize * metrics.Length];
+        BinaryPrimitives.WriteInt32BigEndian(locations, version);
+        BinaryPrimitives.WriteInt32BigEndian(images, version);
+        BinaryPrimitives.WriteInt32BigEndian(locations.AsSpan(4), 1);
+        BinaryPrimitives.WriteInt32BigEndian(locations.AsSpan(8), 56);
+        BinaryPrimitives.WriteInt32BigEndian(locations.AsSpan(12), locations.Length - 56);
+        BinaryPrimitives.WriteInt32BigEndian(locations.AsSpan(16), 1);
+        locations[48 + 1] = locations[56 + 1] = 1;
+        locations[50 + 1] = locations[58 + 1] = (byte)metrics.Length;
+        locations[52] = locations[53] = 100;
+        locations[54] = color ? (byte)32 : (byte)1;
+        locations[55] = 3;
+        locations[63] = 8;
+        locations[65] = 1;
+        locations[67] = 6;
+        locations[71] = 4;
+        ReadOnlySpan<byte> bgra = [0xc0, 0x80, 0x40, 0xff];
+        for (int i = 0; i <= metrics.Length; i++)
+        {
+            BinaryPrimitives.WriteInt32BigEndian(locations.AsSpan(72 + 4 * i), i * recordSize);
+            if (i == metrics.Length) break;
+            int position = 4 + recordSize * i;
+            metrics[i].CopyTo(images.AsSpan(position));
+            if (color) bgra.CopyTo(images.AsSpan(position + 8));
+            else images[position + 8] = 0x80;
+        }
+        return (locations, images);
     }
 
     public static void LigatureCarets()

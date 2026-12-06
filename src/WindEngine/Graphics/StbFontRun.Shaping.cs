@@ -532,8 +532,15 @@ internal sealed partial class StbFontRun
                 {
                     int metricIndex = data.GetMetricIndex(face, glyph.Id, pixels, presentation, verticalBitmap: vertical);
                     var metrics = data.GetMetrics(metricIndex);
-                    if (metrics.Bitmap is { StrikeAdvance: not null, VerticalPlacement: false })
+                    if (metrics.Bitmap.VerticalPlacement)
+                    {
+                        glyph.BitmapVerticalAdvance = metrics.Advance / StbFontData.Resolution;
+                        glyph.BitmapVerticalOrigin = metrics.BitmapVerticalOrigin;
+                    }
+                    else if (metrics.Bitmap.StrikeAdvance.HasValue)
+                    {
                         glyph.Advance = metrics.Advance / metrics.Scale;
+                    }
                 }
             }
             if (keepMarkAdvance || classes.Class(glyph.Id) != 3 || glyph.Scalar is 0x302e or 0x302f) continue;

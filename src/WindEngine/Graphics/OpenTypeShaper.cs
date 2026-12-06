@@ -28,6 +28,10 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal float Advance, X, Y;
     // ValueRecord advance is positive down; Y placement is positive up.
     internal float VerticalAdjustment;
+    internal float? BitmapVerticalAdvance;
+    internal bool UsesVerticalBitmap => BitmapVerticalAdvance.HasValue;
+    internal (float X, float Y)? BitmapVerticalOrigin;
+    internal float VerticalOriginX => BitmapVerticalOrigin?.X ?? Advance / 2;
     internal bool HasVerticalCursive;
     // Cursive exit anchors can replace the nominal vertical advance.
     internal float? VerticalCursiveAdvance;

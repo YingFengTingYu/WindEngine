@@ -7,7 +7,7 @@ internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int 
     int PpemX, int PpemY, bool RelativeToOutline = false, TiffGlyphImage Tiff = null,
     ReadOnlyMemory<byte> Coverage = default, int? StrikeAdvance = null, bool VerticalPlacement = false,
     (int Width, int Height)? ScaledSize = null, WeakReference<byte[]> Decoded = null,
-    ReadOnlyMemory<byte>? PremultipliedBgra = null)
+    ReadOnlyMemory<byte>? PremultipliedBgra = null, (int Left, int Top)? HorizontalBearing = null)
 {
     internal bool HasColor => !ImageBytes.IsEmpty || PremultipliedBgra.HasValue;
     internal bool Exists => HasColor || StrikeAdvance.HasValue;
@@ -245,7 +245,8 @@ internal sealed class FontBitmapStrikes
             pixels = glyph.Data.Bytes.Slice(glyph.MetricSize, length);
         }
         return new(default, metrics.Width, metrics.Height, placement.Left, placement.Top, x, y,
-            StrikeAdvance: placement.Advance, VerticalPlacement: vertical && metrics.Vertical.HasValue, PremultipliedBgra: pixels);
+            StrikeAdvance: placement.Advance, VerticalPlacement: vertical && metrics.Vertical.HasValue,
+            PremultipliedBgra: pixels, HorizontalBearing: metrics.HorizontalBearingForVertical(vertical));
     }
 
     private bool PaintBgra(ColorIndex strike, int id, BitmapGlyphLocation glyph, Span<byte> pixels, int stride,

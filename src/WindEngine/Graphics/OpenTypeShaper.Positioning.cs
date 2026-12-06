@@ -163,9 +163,9 @@ internal sealed partial class OpenTypeShaper
 
         before.HasVerticalCursive = glyph.HasVerticalCursive = true;
         // Anchors use the design origin. Y advances are down from the vertical pen.
-        before.VerticalCursiveAdvance = verticalOrigin(before.Id) - before.Y - Anchor(exit, 4);
+        before.VerticalCursiveAdvance = (before.BitmapVerticalOrigin?.Y ?? verticalOrigin(before.Id)) - before.Y - Anchor(exit, 4);
         before.VerticalAdjustment = 0;
-        float entryOffset = glyph.Y - verticalOrigin(glyph.Id) + Anchor(entry, 4);
+        float entryOffset = glyph.Y - (glyph.BitmapVerticalOrigin?.Y ?? verticalOrigin(glyph.Id)) + Anchor(entry, 4);
         glyph.VerticalAdjustment += entryOffset;
         glyph.Y -= entryOffset;
 
@@ -188,21 +188,21 @@ internal sealed partial class OpenTypeShaper
             do
             {
                 SpendCursiveOperation();
-                reversed.Push((prior, current, current.Advance / 2 - current.X));
+                reversed.Push((prior, current, current.VerticalOriginX - current.X));
                 current = prior;
             } while (verticalCursiveParents.Remove(current, out prior) && prior != parent && prior != child);
             while (reversed.TryPop(out var edge))
             {
                 verticalCursiveParents[edge.Child] = edge.Parent;
-                edge.Child.X = edge.Child.Advance / 2 + edge.Offset;
+                edge.Child.X = edge.Child.VerticalOriginX + edge.Offset;
             }
         }
         verticalCursiveParents[child] = parent;
-        child.X = child.Advance / 2 + offset;
+        child.X = child.VerticalOriginX + offset;
         if (verticalCursiveParents.GetValueOrDefault(parent) == child)
         {
             verticalCursiveParents.Remove(parent);
-            parent.X = parent.Advance / 2;
+            parent.X = parent.VerticalOriginX;
         }
     }
 
@@ -213,7 +213,7 @@ internal sealed partial class OpenTypeShaper
         for (int links = 1; links < glyphs.Count && verticalCursiveParents.TryGetValue(glyph, out var parent); links++)
         {
             SpendCursiveOperation();
-            offset += parent.X - parent.Advance / 2;
+            offset += parent.X - parent.VerticalOriginX;
             glyph = parent;
         }
         return offset;
@@ -232,11 +232,11 @@ internal sealed partial class OpenTypeShaper
                 chain.Push(root);
                 root = parent;
             }
-            float offset = root.X - root.Advance / 2 + root.VerticalCursiveOffset;
+            float offset = root.X - root.VerticalOriginX + root.VerticalCursiveOffset;
             while (chain.TryPop(out var child))
             {
                 child.VerticalCursiveOffset = offset;
-                offset += child.X - child.Advance / 2;
+                offset += child.X - child.VerticalOriginX;
             }
         }
     }

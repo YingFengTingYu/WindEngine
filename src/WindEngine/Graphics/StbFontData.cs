@@ -459,6 +459,12 @@ namespace WindEngine
         internal float BitmapPixels { get; init; }
         internal GlyphPresentation Presentation { get; init; }
         internal bool VerticalBitmap { get; init; }
+
+        // The two bearings locate the same pixel from different origins.
+        internal (float X, float Y)? BitmapVerticalOrigin => Bitmap.HorizontalBearing is { } bearing
+            ? ((MathF.Round(bearing.Left * (Pixels / Bitmap.PpemX)) - X) / Scale,
+                (Y - MathF.Round(bearing.Top * (Pixels / Bitmap.PpemY))) / Scale)
+            : null;
     }
     internal sealed class StbFontData : IDisposable
     {

@@ -144,6 +144,8 @@ internal readonly record struct BitmapPlacement(int Left, int Top, int Advance);
 internal readonly record struct BitmapGlyphMetrics(int Width, int Height, BitmapPlacement? Horizontal, BitmapPlacement? Vertical)
 {
     internal BitmapPlacement? ForDirection(bool vertical) => vertical ? Vertical ?? Horizontal : Horizontal;
+    internal (int Left, int Top)? HorizontalBearingForVertical(bool vertical) =>
+        vertical && Vertical.HasValue && Horizontal is { } bearing ? (bearing.Left, bearing.Top) : null;
 }
 internal readonly record struct BitmapLineMetrics(int Ppem, int Ascent, int Height, int ColumnWidth);
 
@@ -274,7 +276,8 @@ internal readonly struct EmbeddedBitmapStrikes(FontTable locations, FontTable im
         if (!Paint(strike, glyphId, glyph, coverage, glyph.Width, new(0, 0, glyph.Width, glyph.Height), 0, 0,
             parents, 0, ref pixelBudget, ref componentBudget)) return default;
         return new(default, glyph.Width, glyph.Height, metrics.Left, metrics.Top, x, y,
-            Coverage: coverage, StrikeAdvance: metrics.Advance, VerticalPlacement: vertical && glyph.Metrics.Vertical.HasValue);
+            Coverage: coverage, StrikeAdvance: metrics.Advance, VerticalPlacement: vertical && glyph.Metrics.Vertical.HasValue,
+            HorizontalBearing: glyph.Metrics.HorizontalBearingForVertical(vertical));
     }
 
     private static FontBitmap Scale(FontBitmap bitmap, int x, int y)
@@ -286,6 +289,7 @@ internal readonly struct EmbeddedBitmapStrikes(FontTable locations, FontTable im
             ScaledSize = (X(bitmap.Width), Y(bitmap.Height)),
             Left = X(bitmap.Left),
             Top = Y(bitmap.Top),
+            HorizontalBearing = bitmap.HorizontalBearing is { } bearing ? (X(bearing.Left), Y(bearing.Top)) : null,
             StrikeAdvance = bitmap.VerticalPlacement ? Y(bitmap.StrikeAdvance.Value) : X(bitmap.StrikeAdvance.Value),
             PpemX = x,
             PpemY = y

@@ -60,16 +60,9 @@ internal sealed partial class OpenTypeShaper
         }
         if (table.Empty) return;
         var scripts = table.Offset(4);
+        script = OpenTypeTables.IndicTableScript(scripts, script);
         var selected = scripts.Record(OpenTypeTables.Tag(script));
-        if (selected.Empty && script[3] == '2')
-        {
-            string legacy = script switch
-            {
-                "dev2" => "deva", "bng2" => "beng", "mym2" => "mymr", "gjr2" => "gujr", "gur2" => "guru",
-                "knd2" => "knda", "mlm2" => "mlym", "ory2" => "orya", "tml2" => "taml", "tel2" => "telu", _ => null
-            };
-            if (legacy != null) selected = scripts.Record(OpenTypeTables.Tag(legacy));
-        }
+        if (selected.Empty && script == "mym2") selected = scripts.Record(OpenTypeTables.Tag("mymr"));
         if (selected.Empty) selected = scripts.Record(OpenTypeTables.Tag("DFLT"));
         if (selected.Empty && (settings != null || !ranges.Empty) && script == "DFLT") selected = scripts.Record(OpenTypeTables.Tag("latn"));
         if (selected.Empty) return;

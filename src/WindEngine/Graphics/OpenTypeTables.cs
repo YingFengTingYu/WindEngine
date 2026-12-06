@@ -78,6 +78,37 @@ internal sealed partial class OpenTypeTables
     public FontTable this[string tag] => tables.GetValueOrDefault(Tag(tag));
     internal static uint Tag(string tag) => Tag(tag.AsSpan());
     internal static uint Tag(ReadOnlySpan<char> tag) => ((uint)tag[0] << 24) | ((uint)tag[1] << 16) | ((uint)tag[2] << 8) | tag[3];
+
+    private static (string Use, string Indic, string Legacy) IndicTags(string script) => script switch
+    {
+        "dev2" or "dev3" => ("dev3", "dev2", "deva"), "bng2" or "bng3" => ("bng3", "bng2", "beng"),
+        "gur2" or "gur3" => ("gur3", "gur2", "guru"), "gjr2" or "gjr3" => ("gjr3", "gjr2", "gujr"),
+        "ory2" or "ory3" => ("ory3", "ory2", "orya"), "tml2" or "tml3" => ("tml3", "tml2", "taml"),
+        "tel2" or "tel3" => ("tel3", "tel2", "telu"), "knd2" or "knd3" => ("knd3", "knd2", "knda"),
+        "mlm2" or "mlm3" => ("mlm3", "mlm2", "mlym"),
+        _ => default
+    };
+
+    internal static string IndicTableScript(FontTable scripts, string requested)
+    {
+        var tags = IndicTags(requested);
+        if (tags.Use == null || scripts.Empty) return requested;
+        if (!scripts.Record(Tag(tags.Use)).Empty) return tags.Use;
+        if (!scripts.Record(Tag(tags.Indic)).Empty) return tags.Indic;
+        if (!scripts.Record(Tag(tags.Legacy)).Empty) return tags.Legacy;
+        if (!scripts.Record(Tag("DFLT")).Empty) return "DFLT";
+        return scripts.Record(Tag("latn")).Empty ? requested : "latn";
+    }
+
+    internal string ShapingScript(string requested)
+    {
+        var tags = IndicTags(requested);
+        if (tags.Use == null) return requested;
+        var gsub = this["GSUB"];
+        if (gsub.Empty) return requested;
+        string selected = IndicTableScript(gsub.Offset(4), requested);
+        return selected == tags.Legacy ? tags.Indic : selected;
+    }
     internal int VariationGlyph(int scalar, int selector)
     {
         var cmap = this["cmap"];

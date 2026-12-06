@@ -35,6 +35,7 @@ Run("Syriac Alaph selects its medial and final forms across marks and joiners", 
 Run("Tamil syllables reorder split vowels and their attached Grantha marks", OpenTypeFixtureTests.TamilSyllables);
 Run("Khmer syllables, subscripts and split vowels match upstream glyphs and positions", OpenTypeFixtureTests.KhmerSyllables);
 Run("USE vowel constraints preserve glyph placement and source editing stops", OpenTypeFixtureTests.InvalidIndicVowels);
+Run("Indic font script versions choose substitutions, positioning and mark advances independently", OpenTypeFixtureTests.IndicScriptVersions);
 Run("Imported sbix PNG and JPEG strikes retain color, geometry and outline fallback", OpenTypeFixtureTests.BitmapStrikes);
 Run("TIFF sbix strikes match independent PNG pixels across compressions, samples and orientations", OpenTypeFixtureTests.TiffStrikes);
 Run("Imported SVG glyphs honor baselines, document ranges and foreground colors", OpenTypeFixtureTests.SvgGlyphs);

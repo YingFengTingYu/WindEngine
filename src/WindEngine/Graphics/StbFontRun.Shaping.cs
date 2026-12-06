@@ -241,7 +241,7 @@ internal sealed partial class StbFontRun
             var face = faces[segment.Face];
             var glyphs = segment.Glyphs;
             var tables = face.Tables;
-            string script = vertical && segment.Script == "DFLT" ? "hani" : segment.Script;
+            string script = vertical && segment.Script == "DFLT" ? "hani" : tables.ShapingScript(segment.Script);
             if (script == "hang") PrepareHangul(glyphs, face);
             bool rtl = (segment.Level & 1) != 0;
             bool? horizontalRtl = vertical ? null : rtl;
@@ -257,8 +257,15 @@ internal sealed partial class StbFontRun
             if (glyphs.Count == 0) continue;
             var gdef = tables["GDEF"];
             var classes = gdef.Empty ? default : gdef.Offset(4);
+            bool keepMarkAdvance = script is "dev2" or "bng2" or "gur2" or "gjr2" or "ory2" or "tml2" or "tel2" or "knd2" or "mlm2" or "khmr";
+            bool offsetUseMark = script[3] == '3' && horizontalRtl == false && tables["GPOS"].Empty;
             foreach (var glyph in glyphs)
-                glyph.Advance = script is not ("tml2" or "khmr") && classes.Class(glyph.Id) == 3 && glyph.Scalar is not (0x302e or 0x302f) ? 0 : tables.Advance(glyph.Id);
+            {
+                glyph.Advance = tables.Advance(glyph.Id);
+                if (keepMarkAdvance || classes.Class(glyph.Id) != 3 || glyph.Scalar is 0x302e or 0x302f) continue;
+                if (offsetUseMark) glyph.X -= glyph.Advance;
+                glyph.Advance = 0;
+            }
             float pixels = Pixels * GetSourceScale(segment.Face);
             var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, glyphs, Features, pixels / StbFontData.Resolution, ranges, vertical);
             bool kerned = positioning.ApplyPositioning();

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 
 namespace WindEngine
 {
@@ -14,7 +13,6 @@ namespace WindEngine
         private readonly float[] sourceScales;
         private readonly bool legacy;
         private bool invalidated;
-        private readonly Dictionary<int, int> codepoints = new(128);
         private readonly Dictionary<(string, int, bool?, float), StbTextLayout> layouts = new(32);
         internal string Language { get; }
         internal FontFeatureSettings Features { get; }
@@ -46,7 +44,6 @@ namespace WindEngine
         internal void Invalidate()
         {
             this.invalidated = true;
-            this.codepoints.Clear();
             this.layouts.Clear();
             this.verticalLayouts.Clear();
         }
@@ -93,51 +90,5 @@ namespace WindEngine
 
             return true;
         }
-
-        public int GetGlyph(Rune rune)
-        {
-            lock (this.data.SyncRoot)
-            {
-                ObjectDisposedException.ThrowIf(!IsValid, this);
-                if (this.codepoints.TryGetValue(rune.Value, out int index))
-                {
-                    return index;
-                }
-
-                Span<char> text = stackalloc char[2];
-                int count = rune.EncodeToUtf16(text);
-                int selected = FindFace(text[..count], UnicodeTextData.EmojiPresentation(rune.Value), false);
-                var face = faces[Math.Max(0, selected)];
-                float sourceScale = GetSourceScale(Math.Max(0, selected));
-                int glyph = face.FindGlyph(rune.Value);
-                if (glyph == 0) glyph = face.FindGlyph(Rune.ReplacementChar.Value);
-                if (glyph == 0) glyph = face.FindGlyph('?');
-                index = this.data.GetMetricIndex(face, glyph, Pixels * sourceScale);
-                if (this.codepoints.Count >= 16384)
-                {
-                    this.codepoints.Clear();
-                }
-
-                this.codepoints.Add(rune.Value, index);
-                return index;
-            }
-        }
-
-        public float GetSpacing(int previous, int current)
-        {
-            lock (this.data.SyncRoot)
-            {
-                ObjectDisposedException.ThrowIf(!IsValid, this);
-                if (previous < 0)
-                {
-                    return 0f;
-                }
-
-                StbGlyphMetrics left = this.data.GetMetrics(previous);
-                StbGlyphMetrics right = this.data.GetMetrics(current);
-                return Spacing + (left.Face == right.Face && left.Scale == right.Scale ? right.Face.GetKerning(left.GlyphId, right.GlyphId, right.Scale) / StbFontData.Resolution : 0f);
-            }
-        }
-
     }
 }

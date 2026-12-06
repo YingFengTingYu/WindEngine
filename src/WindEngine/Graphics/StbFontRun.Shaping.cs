@@ -35,9 +35,6 @@ internal sealed partial class StbFontRun
         }
     }
 
-    private static bool DefaultIgnorable(int rune) => Font.IsIgnoredModifier(new Rune(rune))
-        || rune is 0x2060 or 0xfeff;
-
     private int FaceFor(ReadOnlySpan<char> cluster)
     {
         bool textOnly = cluster.Contains('\ufe0e');
@@ -83,7 +80,7 @@ internal sealed partial class StbFontRun
     private static bool Covers(StbFontFace face, ReadOnlySpan<char> cluster)
     {
         foreach (var rune in cluster.EnumerateRunes())
-            if (!DefaultIgnorable(rune.Value) && face.FindGlyph(rune.Value) == 0) return false;
+            if (!UnicodeTextData.DefaultIgnorable(rune.Value) && face.FindGlyph(rune.Value) == 0) return false;
         return true;
     }
 
@@ -163,7 +160,7 @@ internal sealed partial class StbFontRun
                 }
                 int mapped = (level & 1) == 0 ? rune.Value : UnicodeTextData.Mirror(rune.Value);
                 int id = faces[face].FindGlyph(mapped);
-                if (id == 0 && !DefaultIgnorable(rune.Value))
+                if (id == 0 && !UnicodeTextData.DefaultIgnorable(rune.Value))
                 {
                     id = faces[face].FindGlyph(Rune.ReplacementChar.Value);
                     if (id == 0) id = faces[face].FindGlyph('?');
@@ -192,7 +189,7 @@ internal sealed partial class StbFontRun
                 var substitutions = new OpenTypeShaper(tables, script, Language, false, glyphs, Features);
                 if (!substitutions.Apply("vrt2")) substitutions.Apply("vert");
             }
-            glyphs.RemoveAll(g => DefaultIgnorable(g.Scalar) && (g.Id == 0 || g.Id == face.FindGlyph(g.Scalar)));
+            glyphs.RemoveAll(g => UnicodeTextData.DefaultIgnorable(g.Scalar) && (g.Id == 0 || g.Id == face.FindGlyph(g.Scalar)));
             if (glyphs.Count == 0) continue;
             var gdef = tables["GDEF"];
             var classes = gdef.Empty ? default : gdef.Offset(4);

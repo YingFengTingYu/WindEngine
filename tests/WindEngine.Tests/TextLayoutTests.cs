@@ -86,6 +86,13 @@ internal static class TextLayoutTests
         Check(Math.Abs(twoLines.Height - scaled.StringHeight("甲\n乙")) < 1f
             && twoLines.Lines[1].Baseline - twoLines.Lines[0].Baseline >= scaled.GetHeight() * 1.9f,
             "Scaled line boxes and baselines must follow the measured text.");
+        foreach (int scalar in new[] { 0x034f, 0x200b, 0x2060, 0xfeff, 0x2028, 0x2029, 0x85 })
+        {
+            var rune = new System.Text.Rune(scalar);
+            Check(font.RuneWidth(rune) == 0 && font.RuneAdvance(rune, new System.Text.Rune('A')) == 0 &&
+                font.LayoutText(rune.ToString()).Width == 0, $"U+{scalar:X} has an independent advance.");
+        }
+        Check(font.LayoutText("A\u034fB").Width == font.LayoutText("AB").Width, "CGJ introduced an extra glyph advance.");
         var splitRtl = new BidiText("אבגד").Line(0, 4, [2]);
         Check(splitRtl[0].Start == 2 && splitRtl[1].Start == 0, "Inline spans must follow visual order.");
         var markdown = new UiMarkdownDocument("אב**גד**");

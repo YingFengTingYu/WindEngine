@@ -26,7 +26,7 @@ internal static class UnicodeTextData
         }
     }
 
-    private static readonly RangeTable bidi, joining, vertical, emoji, grapheme, indic, pictographic, breaks, eastAsian, categories;
+    private static readonly RangeTable bidi, joining, vertical, emoji, grapheme, indic, pictographic, breaks, eastAsian, categories, ignorable;
     private static readonly Dictionary<int, int> mirrors, brackets;
     static UnicodeTextData()
     {
@@ -44,6 +44,7 @@ internal static class UnicodeTextData
         breaks = new(reader);
         eastAsian = new(reader);
         categories = new(reader);
+        ignorable = new(reader);
     }
 
     private static Dictionary<int, int> ReadPairs(BinaryReader reader)
@@ -63,6 +64,7 @@ internal static class UnicodeTextData
     public static JoiningType Joining(int scalar) => (JoiningType)joining.Get(scalar);
     public static int Mirror(int scalar) => mirrors.GetValueOrDefault(scalar, scalar);
     public static int Bracket(int scalar) => brackets.GetValueOrDefault(scalar);
+    internal static bool DefaultIgnorable(int scalar) => ignorable.Get(scalar) != 0;
     internal static bool EmojiPresentation(int scalar) => emoji.Get(scalar) != 0;
     public static int VerticalOrientation(int scalar) => vertical.Get(scalar);
 }

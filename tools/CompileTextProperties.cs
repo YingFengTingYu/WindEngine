@@ -21,6 +21,7 @@ WriteRanges("emoji/emoji-data", "No Extended_Pictographic", "Extended_Pictograph
 WriteRanges("LineBreak", "XX AI AK AL AP AS B2 BA BB BK CB CJ CL CM CP CR EB EM EX GL H2 H3 HH HL HY ID IN IS JL JT JV LF NL NS NU OP PO PR QU RI SA SG SP SY VF VI WJ ZW ZWJ");
 WriteRanges("EastAsianWidth", "N A F H Na W");
 WriteRanges("extracted/DerivedGeneralCategory", "Cn Mc Mn Pi Pf Other");
+WriteRanges("DerivedCoreProperties", "No Default_Ignorable_Code_Point", "Default_Ignorable_Code_Point");
 
 foreach (string path in new[] { "auxiliary/GraphemeBreakTest", "auxiliary/LineBreakTest", "BidiCharacterTest" })
 {

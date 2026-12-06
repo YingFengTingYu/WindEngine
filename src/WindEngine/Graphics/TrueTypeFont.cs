@@ -296,7 +296,6 @@ namespace WindEngine
         {
             EnsureActive();
             if (string.IsNullOrEmpty(text)) return 0;
-            var run = this.layers[this.layoutLayer].Run;
             int breaks = 0;
             for (int i = 0; i < text.Length; i++)
             {
@@ -304,7 +303,7 @@ namespace WindEngine
                 breaks++;
                 if (text[i] == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++;
             }
-            return (int)Math.Ceiling((run.LogicalHeight + breaks * (run.LineHeight + LineSpacingOffset)) * ScaleY);
+            return (int)Math.Ceiling(LayoutHeight + breaks * LayoutLineSpacing);
         }
 
         public override int CharWidth(char character)
@@ -314,7 +313,7 @@ namespace WindEngine
 
         public override int RuneWidth(Rune rune)
         {
-            return (int)Math.Ceiling(RuneAdvanceUnkerned(rune));
+            return (int)Math.Ceiling(RuneAdvance(rune, null));
         }
 
         public override int CharWidthKern(char current, char previous)
@@ -330,25 +329,16 @@ namespace WindEngine
         public override float RuneAdvance(Rune current, Rune? previous)
         {
             EnsureActive();
-            if (current.Value is '\r' or '\n' || IsIgnoredModifier(current))
-            {
-                return 0f;
-            }
-
-            StbFontRun run = this.layers[this.layoutLayer].Run;
+            if (HasNoAdvance(current)) return 0;
             if (current.Value == '\t') return TabInterval;
-            if (previous?.Value == '\t') previous = null;
-            if (fontFeatures != null || CharacterOffsetMagic != 0)
-            {
-                string value = current.ToString();
-                if (previous is not { } prior || prior.Value is '\r' or '\n' || IsIgnoredModifier(prior)) return MeasureTextWidth(value);
-                string before = prior.ToString();
-                return MeasureTextWidth(before + value) - MeasureTextWidth(before);
-            }
-            int currentIndex = run.GetGlyph(current);
-            int previousIndex = previous.HasValue && previous.Value.Value is not ('\r' or '\n') && !IsIgnoredModifier(previous.Value) ? run.GetGlyph(previous.Value) : -1;
-            return (this.data.GetMetrics(currentIndex).Advance / StbFontData.Resolution + run.GetSpacing(previousIndex, currentIndex)) * this.ScaleX;
+            string value = current.ToString();
+            if (previous is not { } prior || prior.Value == '\t' || HasNoAdvance(prior)) return MeasureTextWidth(value);
+            string before = prior.ToString();
+            return MeasureTextWidth(before + value) - MeasureTextWidth(before);
         }
+
+        private static bool HasNoAdvance(Rune rune) => UnicodeTextData.DefaultIgnorable(rune.Value) ||
+            (rune.IsBmp && TextLineBreaker.IsHardBreak((char)rune.Value));
 
         internal bool IsValid
         {
@@ -382,20 +372,6 @@ namespace WindEngine
         private void EnsureActive()
         {
             ObjectDisposedException.ThrowIf(!IsValid, this);
-        }
-
-        private float RuneAdvanceUnkerned(Rune rune)
-        {
-            EnsureActive();
-            if (rune.Value is '\r' or '\n' || IsIgnoredModifier(rune))
-            {
-                return 0f;
-            }
-
-            if (rune.Value == '\t') return TabInterval;
-            if (fontFeatures != null || CharacterOffsetMagic != 0) return MeasureTextWidth(rune.ToString());
-            int index = this.layers[this.layoutLayer].Run.GetGlyph(rune);
-            return Math.Max(0f, this.data.GetMetrics(index).Advance / StbFontData.Resolution * this.ScaleX);
         }
 
         private StbTextLayout GetLayout(StbFontRun run, string text, bool? rightToLeft = null) =>

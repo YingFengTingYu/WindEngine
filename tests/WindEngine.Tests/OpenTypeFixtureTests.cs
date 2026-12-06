@@ -1356,6 +1356,28 @@ internal static class OpenTypeFixtureTests
             throw new Exception("A URL containing a gradient expression must preserve the unsupported URL fallback.");
     }
 
+    public static void SvgRadialConicMaskGradients()
+    {
+        CheckSvgRaster("SvgRadialConicMaskGradients", "SvgRadialConicMaskGradients.ttf", 1, 14);
+
+        using var file = FontFixture.Open("SvgRadialConicMaskGradients.zip");
+        using var archive = new ZipArchive(file);
+        using var source = archive.GetEntry("SvgRadialConicMaskGradients.ttf").Open();
+        using var copy = new MemoryStream();
+        source.CopyTo(copy);
+        using var face = new StbFontFace(copy.ToArray());
+        var glyph = face.GetMetrics(15, 64);
+        byte[] pixels = new byte[4 * glyph.Width * glyph.Height];
+        glyph.Paint.Render(glyph, pixels, 0, Color.Black);
+        int row = 4 * glyph.Width * (glyph.Height / 2);
+        if (pixels[row + 3] != 0 || pixels[row + 4 * (glyph.Width / 2) + 3] < 240 ||
+            pixels[row + 4 * glyph.Width - 1] != 0)
+            throw new Exception("A zero-width CSS radial ellipse must mirror its absolute stops across its center.");
+        for (int id = 16; id <= 17; id++)
+            if (face.GetMetrics(id, 64) != face.GetMetrics(id, 64, GlyphPresentation.Outline))
+                throw new Exception($"Unsupported CSS mask image in glyph {id} must use the outline fallback.");
+    }
+
     public static void SvgStrokes() => CheckSvgRaster("SvgStrokes", "SvgStrokes.ttf", 1, 4);
 
     public static void SvgDashes() => CheckSvgRaster("SvgDashes", "SvgDashes.ttf", 1, 4);

@@ -75,7 +75,7 @@ internal sealed partial class StbFontRun
             for (int f = 0; f < primaryCount; f++)
             {
                 var face = faces[f];
-                bool color = face.Bitmaps != null || !face.Tables["COLR"].Empty;
+                bool color = face.Bitmaps != null || face.Svg != null || !face.Tables["COLR"].Empty;
                 if (pass == 0 && !color) continue;
                 if (Match(face, out rendering) && (!color || pass == 1 && !textOnly ||
                     HasPresentation(face, rendering, Pixels * GetSourceScale(f), textOnly))) return f;
@@ -315,7 +315,7 @@ internal sealed partial class StbFontRun
                 if (shifts != null) gx += shifts[rtl ? root.End - 1 : root.Start];
                 int before = output.Count;
                 bool color = !hasTextSelector || !line.AsSpan(glyph.Start - offset, glyph.End - glyph.Start).Contains('\ufe0e');
-                if (color && !tables["COLR"].Empty && ColorGlyphPaint.Root(tables["COLR"], glyph.Id).Empty)
+                if (color && !tables["COLR"].Empty && !face.HasSvgGlyph(glyph.Id) && ColorGlyphPaint.Root(tables["COLR"], glyph.Id).Empty)
                     foreach (var layer in tables.ColorLayers(glyph.Id))
                         output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels, color: false), gx, gy, layer.Color,
                             Source: glyph.Start, SourceEnd: glyph.End, BaseGlyphId: glyph.Id));

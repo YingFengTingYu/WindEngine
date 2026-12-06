@@ -26,6 +26,7 @@ namespace WindEngine
         private readonly OpenTypeCmap characterMap;
         private readonly int glyphCount;
         internal FontBitmapStrikes Bitmaps { get; }
+        internal SvgGlyphTable Svg { get; }
 
         private bool disposed;
         private readonly Dictionary<(int, int), int> kernings = new();
@@ -59,6 +60,7 @@ namespace WindEngine
                     glyphCount = Tables["maxp"].U16(4);
                     unitsPerEm = Tables["head"].U16(18);
                     if (unitsPerEm == 0) throw new InvalidDataException("Font units per em must be positive.");
+                    if (!Tables["SVG "].Empty) Svg = new SvgGlyphTable(Tables["SVG "], unitsPerEm);
                     var hhea = Tables["hhea"];
                     ascent = hhea.I16(4);
                     int descent = hhea.I16(6);
@@ -246,8 +248,25 @@ namespace WindEngine
             }
         }
 
-        internal bool HasColor(int glyph, float pixels) => !ColorGlyphPaint.Root(Tables["COLR"], glyph).Empty ||
-            Tables.ColorLayers(glyph).Any() || Bitmaps?.Find(glyph, pixels).Exists == true;
+        internal bool HasColor(int glyph, float pixels)
+        {
+            lock (buffer.SyncRoot)
+            {
+                EnsureActive();
+                return !ColorGlyphPaint.Root(Tables["COLR"], glyph).Empty || Tables.ColorLayers(glyph).Any() ||
+                    Bitmaps?.Find(glyph, pixels).Exists == true || Svg?.Find(glyph) != null;
+            }
+        }
+
+        internal bool HasSvgGlyph(int glyph)
+        {
+            if (Svg == null) return false;
+            lock (buffer.SyncRoot)
+            {
+                EnsureActive();
+                return Svg.Find(glyph) != null;
+            }
+        }
 
         public StbGlyphMetrics GetMetrics(int glyph, float pixels, bool color = true)
         {
@@ -256,6 +275,7 @@ namespace WindEngine
                 EnsureActive();
                 // 字号表示 em 的像素大小；不能把它当作 ascent-descent 的目标高度。
                 float scale = pixels / unitsPerEm;
+                if (color && Svg?.Find(glyph) is { } svg) return svg.Metrics(this, glyph, pixels, scale);
                 if (color && !Tables["CPAL"].Empty && ColorGlyphPaint.Root(Tables["COLR"], glyph) is { Empty: false } paint)
                     return ColorGlyphPaint.Metrics(this, pixels, glyph, scale, paint);
                 if (Bitmaps != null)
@@ -364,7 +384,7 @@ namespace WindEngine
         }
     }
 
-    internal readonly record struct StbGlyphMetrics(StbFontFace Face, int GlyphId, float Pixels, float Scale, float Advance, int X, int Y, int Width, int Height, FontBitmap Bitmap = default, ColorGlyphPaint Paint = null)
+    internal readonly record struct StbGlyphMetrics(StbFontFace Face, int GlyphId, float Pixels, float Scale, float Advance, int X, int Y, int Width, int Height, FontBitmap Bitmap = default, IFontGlyphPaint Paint = null)
     {
         internal bool HasColor => Bitmap.Exists || Paint != null;
         internal bool OutlineOnly { get; init; }

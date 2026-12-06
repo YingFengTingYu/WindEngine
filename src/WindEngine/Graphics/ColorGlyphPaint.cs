@@ -4,7 +4,7 @@ using Matrix = System.Numerics.Matrix3x2;
 
 namespace WindEngine;
 
-internal sealed partial class ColorGlyphPaint
+internal sealed partial class ColorGlyphPaint : IFontGlyphPaint
 {
     private readonly record struct Box(V2 Min, V2 Max)
     {
@@ -49,7 +49,7 @@ internal sealed partial class ColorGlyphPaint
     private Dictionary<int, (Node Node, int Work, int Height)> parsed = [];
     private int[] heights = new int[65];
     private int work;
-    internal bool UsesForeground { get; private set; }
+    public bool UsesForeground { get; private set; }
     private ColorGlyphPaint(StbFontFace face, float pixels, int glyph, FontTable paint)
     {
         this.face = face;
@@ -82,7 +82,7 @@ internal sealed partial class ColorGlyphPaint
         int w = checked((int)MathF.Ceiling(bounds.Max.X * scale) - x), h = checked((int)MathF.Ceiling(-bounds.Min.Y * scale) - y);
         return new(face, glyph, pixels, scale, face.Tables.Advance(glyph) * scale, x, y, Math.Max(0, w), Math.Max(0, h), Paint: paint);
     }
-    internal void Render(in StbGlyphMetrics glyph, Span<byte> output, int padding, Color foreground)
+    public void Render(in StbGlyphMetrics glyph, Span<byte> output, int padding, Color foreground)
     {
         var canvas = new Canvas(foreground);
         output.Clear();

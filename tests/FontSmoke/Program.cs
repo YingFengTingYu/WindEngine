@@ -27,6 +27,7 @@ try
     OpenTypeFixtureTests.JoiningScripts();
     OpenTypeFixtureTests.BitmapStrikes();
     OpenTypeFixtureTests.TiffStrikes();
+    OpenTypeFixtureTests.SvgGlyphs();
     OpenTypeFixtureTests.MixedPresentation();
     OpenTypeFixtureTests.CollectionFaces();
     TextLayoutTests.BundledDictionaries();

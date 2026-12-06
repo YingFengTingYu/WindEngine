@@ -358,6 +358,41 @@ internal static class OpenTypeFixtureTests
         canvas.PrepareForReuse();
     }
 
+    public static void SvgGlyphs()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Svg"));
+        using var lease = reference.Load();
+        using var face = new StbFontFace(lease.Value.Bytes.Span);
+        var a = face.GetMetrics(face.FindGlyph('A'), 100);
+        var b = face.GetMetrics(face.FindGlyph('B'), 100);
+        if (a is not { X: 5, Y: -70, Width: 40, Height: 40, Paint.UsesForeground: true } ||
+            b is not { X: 20, Y: -75, Width: 40, Height: 70, Paint.UsesForeground: false } ||
+            face.GetMetrics(face.FindGlyph('D'), 100) is not { Paint: null, Width: > 0 })
+            throw new Exception($"OpenType SVG ink bounds or outline fallback: A={a.X},{a.Y} {a.Width}x{a.Height}, B={b.X},{b.Y} {b.Width}x{b.Height}.");
+        using var font = app.Fonts.Create(reference, 50);
+        using var screen = (MemoryImage)driver.CreateImage(100, 100);
+        var canvas = screen.GetGraphics(app.Render);
+        canvas.SetFont(font);
+        int[] Draw(string text, Color color)
+        {
+            canvas.Clear(Color.Transparent); canvas.SetColor(color); canvas.DrawText(font.LayoutText(text), 4, 4);
+            return screen.Bits.ToArray();
+        }
+        var green = new Color(0, 255, 0);
+        var first = Draw("A", green);
+        var blue = Draw("B", green);
+        if (font.LayoutText("ABC").Width != 80 || !first.SequenceEqual(Draw("C", green)) ||
+            !first.SequenceEqual(Draw("☺️", green)) || !first.Contains(unchecked((int)0xff00ff00)) ||
+            !first.Contains(unchecked((int)0xffff0000)) || first.SequenceEqual(Draw("A", Color.White)) ||
+            !blue.Any(p => (uint)p >> 24 is >= 126 and <= 129 && (p & 255) > 100) || blue.Any(p => (uint)p >> 24 > 129) ||
+            Draw("☺︎", Color.White).Any(p => (p & 255) != (p >> 16 & 255)))
+            throw new Exception("SVG group/use, gzip viewBox, currentColor, or monochrome presentation.");
+        canvas.PrepareForReuse();
+    }
+
     public static void ScriptSelection()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

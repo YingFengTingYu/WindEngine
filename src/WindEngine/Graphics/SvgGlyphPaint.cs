@@ -1,0 +1,265 @@
+using System.Globalization;
+using System.Xml.Linq;
+using Matrix = System.Numerics.Matrix3x2;
+using V2 = System.Numerics.Vector2;
+using V4 = System.Numerics.Vector4;
+
+namespace WindEngine;
+
+internal interface IFontGlyphPaint
+{
+    bool UsesForeground { get; }
+    void Render(in StbGlyphMetrics glyph, Span<byte> output, int padding, Color foreground);
+}
+
+internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
+{
+    private readonly record struct Bounds(V2 Min, V2 Max)
+    {
+        internal bool Contains(V2 p) => p.X >= Min.X && p.X <= Max.X && p.Y >= Min.Y && p.Y <= Max.Y;
+        internal Bounds Union(Bounds b) => new(V2.Min(Min, b.Min), V2.Max(Max, b.Max));
+        internal Bounds Transform(Matrix m)
+        {
+            var a = V2.Transform(Min, m); var b = V2.Transform(Max, m);
+            var c = V2.Transform(new V2(Min.X, Max.Y), m); var d = V2.Transform(new V2(Max.X, Min.Y), m);
+            return new(V2.Min(V2.Min(a, b), V2.Min(c, d)), V2.Max(V2.Max(a, b), V2.Max(c, d)));
+        }
+    }
+    private sealed record Node(Bounds Box, Func<V2, V4, V4> Sample);
+    private sealed class Unsupported : Exception;
+    private readonly Node root;
+    private readonly V2 viewport;
+    public bool UsesForeground { get; private set; }
+
+    internal static SvgGlyphPaint Create(XElement document, XElement selected, Dictionary<string, XElement> ids, int em)
+    {
+        try { return new SvgGlyphPaint(document, selected, ids, em); }
+        catch (Unsupported) { return null; }
+    }
+
+    private SvgGlyphPaint(XElement document, XElement selected, Dictionary<string, XElement> ids, int em)
+    {
+        if (document.Name.LocalName != "svg" || document.Descendants().Any(n => n.Name.LocalName == "style")) throw new Unsupported();
+        var ancestors = new HashSet<XElement>();
+        int work = 0;
+        var transform = Viewport(document, em, out viewport) * Transform((string)document.Attribute("transform"));
+        var initial = new Style("black", "currentColor", 1);
+        var node = Build(selected, selected == document ? initial : ReadStyle(document, initial), ids, ancestors, ref work,
+            rootElement: selected == document);
+        if (node != null && selected != document && Property(document, "opacity") is { } opacity)
+            node = WithOpacity(node, Opacity(opacity));
+        if (node != null) root = Transformed(node, transform);
+    }
+
+    private readonly record struct Style(string Fill, string Color, float FillOpacity);
+    private static string Property(XElement element, string name)
+    {
+        string value = (string)element.Attribute(name);
+        if ((string)element.Attribute("style") is { } style)
+            foreach (var declaration in style.Split(';'))
+            {
+                int split = declaration.IndexOf(':');
+                if (split > 0 && declaration[..split].Trim() == name) value = declaration[(split + 1)..].Trim();
+            }
+        return value;
+    }
+    private static Style ReadStyle(XElement element, Style inherited) => new(Property(element, "fill") ?? inherited.Fill,
+        Property(element, "color") ?? inherited.Color, Property(element, "fill-opacity") is { } a ? Opacity(a) : inherited.FillOpacity);
+    private static float Opacity(string value) => Math.Clamp(Length(value, 1), 0, 1);
+    private static float Length(string value, float percent = 0)
+    {
+        if (value == null) return 0;
+        var s = value.AsSpan().Trim();
+        bool relative = s.EndsWith("%");
+        if (relative) s = s[..^1];
+        else if (s.EndsWith("px")) s = s[..^2];
+        if (!float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) || !float.IsFinite(v)) throw new Unsupported();
+        return relative ? v * percent / 100 : v;
+    }
+
+    private Node Build(XElement element, Style inherited, Dictionary<string, XElement> ids, HashSet<XElement> ancestors, ref int work, bool rootElement = false)
+    {
+        if (++work > 8192 || ancestors.Count >= 64 || !ancestors.Add(element)) throw new Unsupported();
+        try
+        {
+            string name = element.Name.LocalName;
+            if (name is "defs" or "title" or "desc" or "metadata" || name.StartsWith("animate", StringComparison.Ordinal) ||
+                Property(element, "display") == "none") return null;
+            foreach (string property in UnsupportedPaint)
+                if (Property(element, property) is { } v && v != "none") throw new Unsupported();
+            Style style = ReadStyle(element, inherited);
+            float N(string attribute) => Length((string)element.Attribute(attribute), attribute switch
+            {
+                "y" or "cy" or "height" or "ry" => viewport.Y, "r" => viewport.Length() / MathF.Sqrt(2), _ => viewport.X
+            });
+            Node node;
+            if (name is "g" or "svg")
+            {
+                var children = new List<Node>();
+                foreach (var child in element.Elements())
+                    if (Build(child, style, ids, ancestors, ref work) is { } paint) children.Add(paint);
+                if (children.Count == 0) return null;
+                node = new(children.Select(c => c.Box).Aggregate((a, b) => a.Union(b)), (p, foreground) =>
+                {
+                    V4 color = default;
+                    foreach (var child in children)
+                        if (child.Box.Contains(p))
+                        {
+                            var over = child.Sample(p, foreground);
+                            color = over + color * (1 - over.W);
+                        }
+                    return color;
+                });
+            }
+            else if (name == "use")
+            {
+                string reference = (string)element.Attribute("href") ?? (string)element.Attribute(XName.Get("href", "http://www.w3.org/1999/xlink"));
+                if (reference == null || !reference.StartsWith('#') || !ids.TryGetValue(reference[1..], out var target)) throw new Unsupported();
+                node = Build(target, style, ids, ancestors, ref work);
+                if (node == null) return null;
+                node = Transformed(node, Matrix.CreateTranslation(N("x"), N("y")));
+            }
+            else
+            {
+                if (style.Fill == "none") return null;
+                string fill = style.Fill == "currentColor" ? style.Color : style.Fill;
+                bool current = fill == "currentColor";
+                UsesForeground |= current;
+                V4 solid = current ? default : ParseColor(fill);
+                Func<V2, bool> inside;
+                Bounds bounds;
+                if (name == "rect")
+                {
+                    var min = new V2(N("x"), N("y"));
+                    float width = N("width"), height = N("height");
+                    if (width <= 0 || height <= 0) return null;
+                    bounds = new(min, min + new V2(width, height));
+                    float rx = Math.Clamp(element.Attribute("rx") == null ? N("ry") : N("rx"), 0, width / 2);
+                    float ry = Math.Clamp(element.Attribute("ry") == null ? N("rx") : N("ry"), 0, height / 2);
+                    inside = p =>
+                    {
+                        if (!bounds.Contains(p)) return false;
+                        if (rx == 0 || ry == 0) return true;
+                        var radius = new V2(rx, ry);
+                        return ((p - V2.Clamp(p, bounds.Min + radius, bounds.Max - radius)) / radius).LengthSquared() <= 1;
+                    };
+                }
+                else if (name is "circle" or "ellipse")
+                {
+                    var center = new V2(N("cx"), N("cy"));
+                    var radius = name == "circle" ? new V2(N("r")) : new V2(N("rx"), N("ry"));
+                    if (radius.X <= 0 || radius.Y <= 0) return null;
+                    bounds = new(center - radius, center + radius);
+                    inside = p => ((p - center) / radius).LengthSquared() <= 1;
+                }
+                else throw new Unsupported();
+                node = new(bounds, (p, foreground) => inside(p) ? (current ? foreground : solid) * style.FillOpacity : default);
+            }
+            if (node == null) return null;
+            if (Property(element, "opacity") is { } opacity) node = WithOpacity(node, Opacity(opacity));
+            return rootElement ? node : Transformed(node, Transform((string)element.Attribute("transform")));
+        }
+        finally { ancestors.Remove(element); }
+    }
+
+    private static Node WithOpacity(Node content, float opacity) => new(content.Box, (p, color) => content.Sample(p, color) * opacity);
+    private static readonly string[] UnsupportedPaint = ["stroke", "clip-path", "mask", "filter"];
+    private static V4 ParseColor(string value)
+    {
+        if (value.StartsWith('#'))
+        {
+            string hex = value[1..];
+            if (hex.Length is 3 or 4) hex = string.Concat(hex.Select(c => new string(c, 2)));
+            if (hex.Length == 6) hex += "ff";
+            if (hex.Length != 8 || !uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint color)) throw new Unsupported();
+            float alpha = (color & 255) / 255f;
+            return new V4(color >> 24, color >> 16 & 255, color >> 8 & 255, 255) * (alpha / 255);
+        }
+        var named = System.Drawing.Color.FromName(value.Replace("grey", "gray", StringComparison.OrdinalIgnoreCase));
+        if (!named.IsKnownColor || named.IsSystemColor) throw new Unsupported();
+        return new V4(named.R, named.G, named.B, 255) * (named.A / 65025f);
+    }
+
+    private static Node Transformed(Node node, Matrix transform)
+    {
+        if (transform.IsIdentity) return node;
+        if (!Matrix.Invert(transform, out var inverse)) return null;
+        return new(node.Box.Transform(transform), (p, color) => node.Sample(V2.Transform(p, inverse), color));
+    }
+
+    private static Matrix Viewport(XElement root, int em, out V2 viewport)
+    {
+        float w = root.Attribute("width") is { } width ? Length(width.Value, em) : em;
+        float h = root.Attribute("height") is { } height ? Length(height.Value, em) : em;
+        viewport = new(w, h);
+        if ((string)root.Attribute("viewBox") is not { } box) return Matrix.Identity;
+        var values = Numbers(box);
+        if (values.Length != 4 || values[2] <= 0 || values[3] <= 0) throw new Unsupported();
+        viewport = new(values[2], values[3]);
+        float sx = w / values[2], sy = h / values[3], dx = 0, dy = 0;
+        string aspect = (string)root.Attribute("preserveAspectRatio") ?? "xMidYMid meet";
+        if (aspect != "none")
+        {
+            sx = sy = aspect.Contains("slice", StringComparison.Ordinal) ? Math.Max(sx, sy) : Math.Min(sx, sy);
+            dx = (w - sx * values[2]) * (aspect.Contains("xMax") ? 1 : aspect.Contains("xMid") ? .5f : 0);
+            dy = (h - sy * values[3]) * (aspect.Contains("YMax") ? 1 : aspect.Contains("YMid") ? .5f : 0);
+        }
+        return Matrix.CreateTranslation(-values[0], -values[1]) * Matrix.CreateScale(sx, sy) * Matrix.CreateTranslation(dx, dy);
+    }
+
+    private static float[] Numbers(string values) => values.Split([' ', ',', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries)
+        .Select(v => Length(v)).ToArray();
+
+    private static Matrix Transform(string value)
+    {
+        Matrix result = Matrix.Identity;
+        while (!string.IsNullOrWhiteSpace(value))
+        {
+            int open = value.IndexOf('('), close = value.IndexOf(')');
+            if (open <= 0 || close < open) throw new Unsupported();
+            var v = Numbers(value[(open + 1)..close]);
+            float radians = v.Length == 0 ? 0 : v[0] * (MathF.PI / 180);
+            var m = (value[..open].Trim(' ', '\t', '\r', '\n', ','), v.Length) switch {
+                ("matrix", 6) => new Matrix(v[0], v[1], v[2], v[3], v[4], v[5]),
+                ("translate", 1 or 2) => Matrix.CreateTranslation(v[0], v.Length == 1 ? 0 : v[1]),
+                ("scale", 1 or 2) => Matrix.CreateScale(v[0], v[^1]),
+                ("rotate", 1) => Matrix.CreateRotation(radians),
+                ("rotate", 3) => Matrix.CreateRotation(radians, new V2(v[1], v[2])),
+                ("skewX", 1) => Matrix.CreateSkew(radians, 0),
+                ("skewY", 1) => Matrix.CreateSkew(0, radians),
+                _ => throw new Unsupported()
+            };
+            result = m * result;
+            value = value[(close + 1)..];
+        }
+        return result;
+    }
+
+    internal StbGlyphMetrics Metrics(StbFontFace face, int glyph, float pixels, float scale)
+    {
+        var bounds = root?.Box ?? default;
+        int x = checked((int)MathF.Floor(bounds.Min.X * scale)), y = checked((int)MathF.Floor(bounds.Min.Y * scale));
+        int w = checked((int)MathF.Ceiling(bounds.Max.X * scale) - x), h = checked((int)MathF.Ceiling(bounds.Max.Y * scale) - y);
+        return new(face, glyph, pixels, scale, face.Tables.Advance(glyph) * scale, x, y, w, h, Paint: this);
+    }
+
+    public void Render(in StbGlyphMetrics glyph, Span<byte> output, int padding, Color foreground)
+    {
+        output.Clear();
+        if (root == null) return;
+        var color = new V4(foreground.Red, foreground.Green, foreground.Blue, 255) / 255f;
+        for (int y = 0; y < glyph.Height; y++)
+        for (int x = 0; x < glyph.Width; x++)
+        {
+            V4 sum = default;
+            for (int j = 0; j < 4; j++)
+            for (int i = 0; i < 4; i++)
+            {
+                var p = new V2(glyph.X + x + (i + .5f) / 4, glyph.Y + y + (j + .5f) / 4) / glyph.Scale;
+                sum += root.Sample(p, color);
+            }
+            int at = 4 * ((y + padding) * (glyph.Width + 2 * padding) + x + padding);
+            for (int c = 0; c < 4; c++) output[at + c] = (byte)Math.Clamp((int)MathF.Round(sum[c] * (255f / 16)), 0, 255);
+        }
+    }
+}

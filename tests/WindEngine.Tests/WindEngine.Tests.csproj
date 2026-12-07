@@ -10,6 +10,7 @@
         <None Update="Fixtures/text/*" CopyToOutputDirectory="PreserveNewest" />
         <None Include="../../docs/unicode-18-missing-glyphs.txt" Link="Fixtures/text/unicode-18-missing-glyphs.txt" CopyToOutputDirectory="PreserveNewest" />
         <None Update="Fixtures/video/*.mp4" CopyToOutputDirectory="PreserveNewest" />
+        <None Update="Fixtures/audio/*.wav" CopyToOutputDirectory="PreserveNewest" />
         <Compile Include="../../src/platforms/WindEngine.Platforms.Android/Input/AndroidImeBatch.cs" Link="AndroidImeBatch.cs" />
         <ProjectReference Include="../../src/WindEngine/WindEngine.csproj" />
         <ProjectReference Include="../../src/graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />

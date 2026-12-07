@@ -35,6 +35,7 @@ namespace WindEngine
             int blockAlign = 0;
             int bitsPerSample = 0;
             int samplesPerBlock = 0;
+            uint factFrameCount = 0;
             int dataOffset = -1;
             int dataSize = 0;
             short[] coefficients1 = null;
@@ -73,6 +74,10 @@ namespace WindEngine
                         }
                     }
                 }
+                else if (chunkId.SequenceEqual("fact"u8) && chunkSize >= sizeof(uint))
+                {
+                    factFrameCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(chunkData, sizeof(uint)));
+                }
                 else if (chunkId.SequenceEqual("data"u8))
                 {
                     dataOffset = chunkData;
@@ -90,7 +95,7 @@ namespace WindEngine
             AudioFormat outputFormat = targetFormat ?? new AudioFormat(sampleRate, Math.Min(channels, 2));
             if (format == 2)
             {
-                return DecodeMsAdpcm(data, dataOffset, dataSize, channels, sampleRate, blockAlign, samplesPerBlock, coefficients1, coefficients2, outputFormat);
+                return DecodeMsAdpcm(data, dataOffset, dataSize, channels, sampleRate, blockAlign, samplesPerBlock, factFrameCount, coefficients1, coefficients2, outputFormat);
             }
 
             int bytesPerSample = bitsPerSample / 8;
@@ -140,7 +145,7 @@ namespace WindEngine
             return output;
         }
 
-        private static Pcm16SoundBuffer DecodeMsAdpcm(ReadOnlySpan<byte> data, int dataOffset, int dataSize, int channels, int sampleRate, int blockAlign, int samplesPerBlock, short[] coefficients1, short[] coefficients2, AudioFormat targetFormat)
+        private static Pcm16SoundBuffer DecodeMsAdpcm(ReadOnlySpan<byte> data, int dataOffset, int dataSize, int channels, int sampleRate, int blockAlign, int samplesPerBlock, uint factFrameCount, short[] coefficients1, short[] coefficients2, AudioFormat targetFormat)
         {
             if (channels is not (1 or 2) || sampleRate <= 0 || blockAlign <= 0 || samplesPerBlock < 2 || coefficients1 == null || coefficients2 == null || coefficients1.Length == 0 || coefficients1.Length != coefficients2.Length)
             {
@@ -223,6 +228,11 @@ namespace WindEngine
             if (framesWritten <= 0)
             {
                 return null;
+            }
+
+            if (factFrameCount > 0 && factFrameCount < framesWritten)
+            {
+                framesWritten = (int)factFrameCount;
             }
 
             if (sampleRate == targetFormat.SampleRate && channels == targetFormat.ChannelCount)

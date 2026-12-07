@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 using WindEngine;
 using WindEngine.Build;
@@ -233,6 +234,8 @@ Run("Software multiply and screen use premultiplied alpha", SoftwareBlendModes);
 Run("Generated API stores references", GeneratedApi);
 Run("Embedded fonts and application lifetime", ApplicationLifetime);
 Run("Audio resource leases release active voices", AudioLifetime);
+Run("MS ADPCM trims block padding before resampling", MsAdpcmFactFrames);
+Run("MS ADPCM without a usable fact length keeps the decoded frames", MsAdpcmLegacyFrames);
 Run("Spatial mono mixing and voice pause", SpatialMediaTests.Audio);
 Run("Microphone permission and capture lifetime", () => SpatialMediaTests.Capture().GetAwaiter().GetResult());
 Run("Vertex streams, topologies and dynamic replacement", VertexGeometryTests.Run);
@@ -534,7 +537,7 @@ static void AudioLifetime()
     using (BinaryWriter writer = new(wav, Encoding.UTF8, true))
     {
         writer.Write("RIFF"u8);
-        writer.Write(44);
+        writer.Write(56);
         writer.Write("WAVEfmt "u8);
         writer.Write(16);
         writer.Write((short)1);
@@ -543,6 +546,9 @@ static void AudioLifetime()
         writer.Write(176400);
         writer.Write((short)4);
         writer.Write((short)16);
+        writer.Write("fact"u8);
+        writer.Write(4);
+        writer.Write(1);
         writer.Write("data"u8);
         writer.Write(8);
         writer.Write((short)8000);
@@ -551,6 +557,8 @@ static void AudioLifetime()
         writer.Write((short)8000);
     }
 
+    using Pcm16SoundBuffer pcm = WavPcmDecoder.DecodeNative(wav.ToArray());
+    Assert(pcm.FrameCount == 2, "PCM frame count comes from the data chunk.");
     Mount(manager, "sounds", new CompiledResource("SOUND", "sound", "wind.sound", 1, wav.ToArray()));
     SoundInstance voice;
     using (ResourceLease<SoundClip> lease = manager.Get<SoundClip>(new ResourceId("sounds", "SOUND")).Load())
@@ -568,6 +576,37 @@ static void AudioLifetime()
     using TestApp app = new(new SoftwareGraphicsDriver(new TestHost()), device);
     Mount(app.Resources, "sounds", new CompiledResource("SOUND", "sound", "wind.sound", 1, wav.ToArray()));
     ReusableSoundTests.Run(app.Resources.Get<SoundClip>(new ResourceId("sounds", "SOUND")), device, app);
+}
+
+// Generated with FFmpeg: -f lavfi -i sine=frequency=440:sample_rate=48000:duration=0.137 -ac 2 -c:a adpcm_ms
+static byte[] ReadMsAdpcmSine() => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "audio", "ms-adpcm-sine.wav"));
+
+static void MsAdpcmFactFrames()
+{
+    byte[] wav = ReadMsAdpcmSine();
+    using Pcm16SoundBuffer native = WavPcmDecoder.DecodeNative(wav);
+    using Pcm16SoundBuffer stereo = WavPcmDecoder.Decode(wav, new AudioFormat(48000, 2));
+    Assert(native.FrameCount == 6576 && stereo.Samples.SequenceEqual(native.Samples), "Both decoders must return the 6576 declared stereo frames.");
+
+    using Pcm16SoundBuffer upsampled = WavPcmDecoder.Decode(wav, new AudioFormat(96000, 2));
+    Assert(upsampled.FrameCount == 13152, "Upsampling must use the declared source length.");
+    Assert(upsampled.Samples[^2..].SequenceEqual(native.Samples[^2..]), "The final interpolated frame must hold the last valid sample on each channel.");
+}
+
+static void MsAdpcmLegacyFrames()
+{
+    byte[] wav = ReadMsAdpcmSine();
+    int factOffset = wav.AsSpan().IndexOf("fact"u8);
+    foreach (uint frameCount in new[] { 0u, uint.MaxValue })
+    {
+        BinaryPrimitives.WriteUInt32LittleEndian(wav.AsSpan(factOffset + 8), frameCount);
+        using Pcm16SoundBuffer decoded = WavPcmDecoder.DecodeNative(wav);
+        Assert(decoded.FrameCount == 7084, "An unusable fact length must preserve all seven decoded blocks.");
+    }
+
+    "JUNK"u8.CopyTo(wav.AsSpan(factOffset));
+    using Pcm16SoundBuffer legacy = WavPcmDecoder.DecodeNative(wav);
+    Assert(legacy.FrameCount == 7084, "Without fact, the seven blocks yield 1012 frames each.");
 }
 
 static void MusicLifetime()

@@ -37,6 +37,8 @@ namespace WindEngine
         internal static extern int ReadTexture(nint texture, void* data, int size);
         [DllImport(Library, EntryPoint = "wind_dk_target")]
         internal static extern void SetTarget(nint texture);
+        [DllImport(Library, EntryPoint = "wind_dk_resolve_target")]
+        internal static extern void ResolveTarget();
         [DllImport(Library, EntryPoint = "wind_dk_targets")]
         internal static extern void SetTargets(nint* textures, int count);
         [DllImport(Library, EntryPoint = "wind_dk_draw_textures")]

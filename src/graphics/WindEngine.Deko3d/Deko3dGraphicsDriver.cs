@@ -18,7 +18,7 @@ namespace WindEngine
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class Deko3dGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver
+    public unsafe sealed partial class Deko3dGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public int MaxColorTargets => 8;
         public RenderContext Context => RenderDevice.Context;
@@ -137,6 +137,21 @@ namespace WindEngine
         {
             Deko3dTexture texture = CreateNativeTexture(width, height, true);
             return new Deko3dDeviceImage(this, texture, true, 0, 0, width, height);
+        }
+
+        DeviceImage IMultisampleRenderTargetDriver.TryCreateMultisampleRenderTarget(int width, int height) =>
+            this.host.IsRenderThread ? TryCreateMultisampleRenderTarget(width, height)
+                : InvokeOnRenderThread(() => TryCreateMultisampleRenderTarget(width, height));
+
+        private DeviceImage TryCreateMultisampleRenderTarget(int width, int height)
+        {
+            ObjectDisposedException.ThrowIf(this.disposed, this);
+            nint handle = Deko3dNative.CreateTexture(width, height, 0, 2, 1);
+            if (handle == 0) return null;
+            var texture = new Deko3dTexture(this, handle, width, height, true) { HasMultisample = true };
+            this.textures.Add(texture);
+            try { return new Deko3dDeviceImage(this, texture, true, 0, 0, width, height); }
+            catch { texture.Dispose(); throw; }
         }
 
         public Image CreateImage(Image parent, int s, int t, int width, int height)
@@ -265,6 +280,11 @@ namespace WindEngine
         public void EndFrame()
         {
             FlushBatch();
+            if (!this.currentContext.IsScreen && GetTexture(this.currentContext.Image).HasMultisample)
+            {
+                SubmitPendingDraws();
+                Deko3dNative.ResolveTarget();
+            }
             Context.SpriteBatchBegan = false;
             SetScissorState(false, default);
         }
@@ -395,6 +415,8 @@ namespace WindEngine
         internal bool UploadTextureData(Deko3dTexture texture, int x, int y, int width, int height, ReadOnlySpan<byte> data) => UploadRawTextureData(texture, x, y, width, height, data, 0);
         internal bool UploadRawTextureData(Deko3dTexture texture, int x, int y, int width, int height, ReadOnlySpan<byte> data, uint format, uint rowPitch = 0, int level = 0)
         {
+            if (texture.HasMultisample)
+                throw new NotSupportedException("Draw into a multisampled scene target to change its pixels.");
             if (!this.host.IsRenderThread)
             {
                 byte[] copy = data.ToArray();
@@ -1219,6 +1241,7 @@ namespace WindEngine
             public int Width { get; }
             public int Height { get; }
             public bool IsRenderTarget { get; }
+            public bool HasMultisample { get; init; }
             public bool IsDisposed => TextureId == 0;
 
             public void Dispose()
@@ -1243,6 +1266,8 @@ namespace WindEngine
                 Texture = texture ?? throw new ArgumentNullException(nameof(texture));
                 this.ownsTexture = ownsTexture;
                 this.GraphicsDriver = driver;
+                if (texture.HasMultisample)
+                    this.ActualSampleCount = this.RequestedSampleCount = IMultisampleRenderTargetDriver.SampleCount;
                 SetNativeData(texture, !ownsTexture);
                 this.S = s;
                 this.T = t;

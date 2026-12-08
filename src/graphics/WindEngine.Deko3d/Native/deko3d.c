@@ -1,4 +1,5 @@
-#include <switch.h>
+#include <switch/display/native_window.h>
+#include <switch/kernel/svc.h>
 #include <deko3d.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +40,9 @@ typedef struct Texture
 {
     DkMemBlock memory;
     DkImage image;
+    DkMemBlock multisample_memory;
+    DkImage multisample_image;
+    bool multisample_dirty, multisample_depth_initialized;
     DkMemBlock depth_memory;
     DkImage depth_image;
     int width, height, descriptor, levels;
@@ -95,6 +99,7 @@ static void trace(const char *text)
 void wind_dk_shutdown(void);
 void wind_dk_program_destroy(Program *program);
 int wind_dk_texture_read(Texture *texture, void *data, int size);
+static int allocate_target_attachment(Texture *texture, DkImageFormat format, DkMsMode samples, DkMemBlock *memory, DkImage *image);
 
 static void report(void *user, const char *context, DkResult result, const char *message)
 {
@@ -327,6 +332,16 @@ Texture *wind_dk_texture_create(int width, int height, uint32_t format, int rend
         free(texture);
         return NULL;
     }
+    if (render_target == 2 &&
+        (!allocate_target_attachment(texture, DkImageFormat_RGBA8_Unorm, DkMsMode_4x, &texture->multisample_memory, &texture->multisample_image) ||
+         !allocate_target_attachment(texture, DkImageFormat_ZF32, DkMsMode_4x, &texture->depth_memory, &texture->depth_image)))
+    {
+        if (texture->depth_memory) dkMemBlockDestroy(texture->depth_memory);
+        if (texture->multisample_memory) dkMemBlockDestroy(texture->multisample_memory);
+        dkMemBlockDestroy(texture->memory);
+        free(texture);
+        return NULL;
+    }
     texture->descriptor = id;
     descriptor_used[id] = true;
     update_texture_descriptor(texture);
@@ -346,6 +361,7 @@ void wind_dk_texture_destroy(Texture *texture)
     }
     descriptor_used[texture->descriptor] = false;
     if (texture->depth_memory) dkMemBlockDestroy(texture->depth_memory);
+    if (texture->multisample_memory) dkMemBlockDestroy(texture->multisample_memory);
     dkMemBlockDestroy(texture->memory);
     free(texture);
 }
@@ -596,6 +612,23 @@ void wind_dk_shutdown(void)
     slot = -1;
 }
 
+static void resolve_color(Texture *texture)
+{
+    if (!texture || !texture->multisample_dirty) return;
+    DkImageView source, destination;
+    dkImageViewDefaults(&source, &texture->multisample_image);
+    dkImageViewDefaults(&destination, &texture->image);
+    dkCmdBufBarrier(commands, DkBarrier_Full, 0);
+    dkCmdBufResolveImage(commands, &source, &destination);
+    textures_dirty = true;
+    texture->multisample_dirty = false;
+}
+
+void wind_dk_resolve_target(void)
+{
+    resolve_color(target);
+}
+
 void wind_dk_target(Texture *texture)
 {
     if (!texture && slot < 0)
@@ -609,22 +642,44 @@ void wind_dk_target(Texture *texture)
     }
     if (target != texture)
     {
+        if (target && target->multisample_memory) resolve_color(target);
         dkCmdBufBarrier(commands, DkBarrier_Fragments, DkInvalidateFlags_Image);
     }
+    bool change_samples = (target && target->multisample_memory) || (texture && texture->multisample_memory);
     target = texture;
     active_color_count = 1;
     Texture *image = texture ? texture : &frames[slot];
     DkImageView view, depth;
-    dkImageViewDefaults(&view, &image->image);
+    dkImageViewDefaults(&view, image->multisample_memory ? &image->multisample_image : &image->image);
     if (image->depth_memory) dkImageViewDefaults(&depth, &image->depth_image);
     dkCmdBufBindRenderTarget(commands, &view, image->depth_memory ? &depth : NULL);
+    if (change_samples)
+    {
+        DkMultisampleState state;
+        dkMultisampleStateDefaults(&state);
+        if (image->multisample_memory)
+        {
+            state.mode = state.rasterizerMode = DkMsMode_4x;
+            dkMultisampleStateSetLocations(&state, NULL, 0);
+        }
+        dkCmdBufBindMultisampleState(commands, &state);
+    }
     DkViewport viewport = {0, 0, image->width, image->height, 0, 1};
     dkCmdBufSetViewports(commands, 0, &viewport, 1);
+    if (image->multisample_memory && !image->multisample_depth_initialized)
+    {
+        DkScissor scissor = {0, 0, image->width, image->height};
+        dkCmdBufSetScissors(commands, 0, &scissor, 1);
+        dkCmdBufClearDepthStencil(commands, true, 1.0f, 0, 0);
+        image->multisample_depth_initialized = true;
+    }
 }
 
 void wind_dk_targets(Texture *const *attachments, int count)
 {
     if (count < 1 || count > 8) return;
+    for (int i = 0; i < count; ++i)
+        if (attachments[i]->multisample_memory) return;
     wind_dk_target(attachments[0]);
     DkImageView views[8], depth;
     const DkImageView *colors[8];
@@ -648,6 +703,30 @@ void wind_dk_scissor(int x, int y, int width, int height)
 void wind_dk_clear(float r, float g, float b, float a)
 {
     dkCmdBufClearColorFloat(commands, 0, DkColorMask_RGBA, r, g, b, a);
+    if (target && target->multisample_memory) target->multisample_dirty = true;
+}
+
+static int allocate_target_attachment(Texture *texture, DkImageFormat format, DkMsMode samples, DkMemBlock *memory, DkImage *image)
+{
+    DkImageLayoutMaker maker;
+    dkImageLayoutMakerDefaults(&maker, device);
+    maker.format = format;
+    if (samples != DkMsMode_1x)
+    {
+        maker.type = DkImageType_2DMS;
+        maker.msMode = samples;
+    }
+    maker.dimensions[0] = texture->width;
+    maker.dimensions[1] = texture->height;
+    maker.flags = DkImageFlags_UsageRender;
+    DkImageLayout layout;
+    dkImageLayoutInitialize(&layout, &maker);
+    uint64_t size = dkImageLayoutGetSize(&layout);
+    if (size > UINT32_MAX) return 0;
+    *memory = allocate((uint32_t)size, DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image);
+    if (!*memory) return 0;
+    dkImageInitialize(image, &layout, *memory, 0);
+    return !error_state;
 }
 
 static int prepare_depth(void)
@@ -655,19 +734,7 @@ static int prepare_depth(void)
     if (!target && slot < 0) return 0;
     Texture *image = target ? target : &frames[slot];
     if (image->depth_memory) return 1;
-    DkImageLayoutMaker maker;
-    dkImageLayoutMakerDefaults(&maker, device);
-    maker.format = DkImageFormat_ZF32;
-    maker.dimensions[0] = image->width;
-    maker.dimensions[1] = image->height;
-    maker.flags = DkImageFlags_UsageRender;
-    DkImageLayout layout;
-    dkImageLayoutInitialize(&layout, &maker);
-    uint64_t size = dkImageLayoutGetSize(&layout);
-    if (size > UINT32_MAX) return 0;
-    image->depth_memory = allocate((uint32_t)size, DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image);
-    if (!image->depth_memory) return 0;
-    dkImageInitialize(&image->depth_image, &layout, image->depth_memory, 0);
+    if (!allocate_target_attachment(image, DkImageFormat_ZF32, DkMsMode_1x, &image->depth_memory, &image->depth_image)) return 0;
     wind_dk_target(target);
     return !error_state;
 }
@@ -885,6 +952,7 @@ static void record_draw(Texture *texture, Program *program, int primitive, int f
         dkCmdBufDraw(commands, primitive == 2 ? DkPrimitive_Lines : DkPrimitive_Triangles, count, 1, first, 0);
     }
     command_count++;
+    if (target && target->multisample_memory) target->multisample_dirty = true;
 }
 
 void wind_dk_draw(Texture *texture, Program *program, int primitive, int first, int count, int blend_mode,
@@ -933,6 +1001,7 @@ int wind_dk_present(void)
     {
         return 0;
     }
+    resolve_color(target);
     dkQueueSubmitCommands(queue, dkCmdBufFinishList(commands));
     dkQueuePresentImage(queue, swapchain, slot);
     dkQueueWaitIdle(queue);
@@ -1082,6 +1151,7 @@ int wind_dk_texture_read(Texture *texture, void *data, int size)
     {
         return 0;
     }
+    if (texture->multisample_memory) resolve_color(texture);
     if (texture->storage.image_format != DkImageFormat_RGBA8_Unorm || texture->storage.reverse_components)
     {
         // Convert packed, swizzled and compressed images only for a requested

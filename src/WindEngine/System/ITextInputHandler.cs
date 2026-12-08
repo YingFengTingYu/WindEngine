@@ -172,6 +172,8 @@ namespace WindEngine
 
     public sealed class TextCompositionEventArgs : EventArgs
     {
+        internal (int Start, int End)? ReplacementRange { get; init; }
+
         public TextCompositionEventArgs(string text, int selectionStart, int selectionLength)
         {
             Text = text ?? string.Empty;

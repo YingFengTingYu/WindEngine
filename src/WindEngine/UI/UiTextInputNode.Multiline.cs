@@ -59,7 +59,8 @@ public partial class UiTextInputNode
 
     private float LineHeight => Math.Max(1, Font?.LayoutHeight ?? 18);
     private DictionaryLineBreaks DictionaryBreaks => Font?.DictionaryBreaks ?? Services?.Render.DictionaryBreaks ?? DictionaryLineBreaks.Standalone;
-    private int CompositionStart => Math.Min(CursorIndex, selectionStart);
+    private int CompositionStart => compositionReplacementRange?.Start ?? Math.Min(CursorIndex, selectionStart);
+    private int CompositionEnd => compositionReplacementRange?.End ?? Math.Max(CursorIndex, selectionStart);
     private TextAffinity DisplayAffinity => IsComposing ? TextAffinity.Downstream : caret.Affinity;
     private int DisplayCaret => IsComposing ? compositionDisplayCaret : CursorIndex;
 
@@ -206,7 +207,7 @@ public partial class UiTextInputNode
         // The hit is on the preview. Map it back to the committed text before cancelling it.
         int afterPreedit = hit.Offset - (preeditStart + compositionText.Length);
         if (afterPreedit < 0) return new(preeditStart);
-        return hit with { Offset = Math.Max(CursorIndex, selectionStart) + afterPreedit };
+        return hit with { Offset = CompositionEnd + afterPreedit };
     }
 
     private TextCaret GetMultilinePointerCaret(UiPoint point, bool preferContainingCell)

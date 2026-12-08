@@ -35,6 +35,7 @@ namespace WindEngine.UI
         private string compositionText = string.Empty;
         private string compositionDisplayText;
         private int compositionDisplayCaret;
+        private (int Start, int End)? compositionReplacementRange;
         private int compositionSelectionStart;
         private int compositionSelectionLength;
         public UiTextInputNode()
@@ -378,10 +379,13 @@ namespace WindEngine.UI
             this.compositionSelectionLength = selectionEnd - this.compositionSelectionStart;
             compositionDisplayText = null;
             compositionDisplayCaret = 0;
+            compositionReplacementRange = composition.ReplacementRange is { } range
+                ? (TextInputState.NormalizeUtf16Index(Text, range.Start), TextInputState.NormalizeUtf16Index(Text, range.End))
+                : null;
             if (IsComposing)
             {
                 pendingCut = null;
-                int start = CompositionStart, end = Math.Max(selectionStart, CursorIndex);
+                int start = CompositionStart, end = CompositionEnd;
                 compositionDisplayText = string.Concat(Text.AsSpan(0, start), compositionText.AsSpan(), Text.AsSpan(end));
                 int requested = start + compositionSelectionStart;
                 // The preedit can form a grapheme with text outside its replacement range.
@@ -969,6 +973,7 @@ namespace WindEngine.UI
             this.compositionText = string.Empty;
             compositionDisplayText = null;
             compositionDisplayCaret = 0;
+            compositionReplacementRange = null;
             this.compositionSelectionStart = 0;
             this.compositionSelectionLength = 0;
             if (invalidate)

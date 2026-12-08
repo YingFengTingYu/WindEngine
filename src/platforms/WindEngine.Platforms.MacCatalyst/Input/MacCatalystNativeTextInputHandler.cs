@@ -16,6 +16,7 @@ namespace WindEngine.Platforms.MacCatalyst
         private NSObject? keyboardWillShowObserver;
         private NSObject? keyboardWillHideObserver;
         private TextInputState state = TextInputState.CreateEmpty();
+        private readonly AppleTextInputChanges nativeChanges = new();
         private bool applyingContext;
         private int virtualKeyboardHeight;
         public bool Enabled { get; private set; }
@@ -88,6 +89,7 @@ namespace WindEngine.Platforms.MacCatalyst
                     return;
                 }
 
+                nativeChanges.Reset();
                 ApplyStateToNativeView(state);
                 textView.BecomeFirstResponder();
             });
@@ -141,18 +143,28 @@ namespace WindEngine.Platforms.MacCatalyst
 
             string text = sender.Text ?? string.Empty;
             NSRange selection = sender.SelectedRange;
-            int selectionAnchor = Math.Clamp(checked((int)selection.Location), 0, text.Length);
-            int selectionCaret = Math.Clamp(checked((int)(selection.Location + selection.Length)), selectionAnchor, text.Length);
+            int selectionAnchor = (int)Math.Clamp((long)selection.Location, 0, text.Length);
+            int selectionCaret = selectionAnchor + (int)Math.Clamp((long)selection.Length, 0, text.Length - selectionAnchor);
             if (sender.MarkedTextRange is { IsEmpty: false } markedRange)
             {
                 string markedText = sender.TextInRange(markedRange) ?? string.Empty;
-                int markedStart = checked((int)sender.GetOffsetFromPosition(sender.BeginningOfDocument, markedRange.Start));
-                TextComposition(this, new TextCompositionEventArgs(markedText, Math.Clamp(selectionAnchor - markedStart, 0, markedText.Length), Math.Clamp(selectionCaret - selectionAnchor, 0, markedText.Length)));
+                int markedStart = (int)Math.Clamp((long)sender.GetOffsetFromPosition(sender.BeginningOfDocument, markedRange.Start), 0, text.Length);
+                TextComposition(this, nativeChanges.ObserveMarkedText(state.Text, text, markedStart, markedText, selectionAnchor, selectionCaret));
                 return;
             }
 
-            TextComposition(this, new TextCompositionEventArgs(string.Empty, 0, 0));
-            TextInputEdit edit = CreateEdit(state, text, selectionAnchor, selectionCaret);
+            bool endedComposition = nativeChanges.IsComposing;
+            TextInputEdit edit = nativeChanges.CreateEdit(state.Text, text, selectionAnchor, selectionCaret);
+            if (endedComposition)
+            {
+                TextComposition(this, new TextCompositionEventArgs(string.Empty, 0, 0));
+            }
+            else if (edit.Kind == TextInputEditKind.SetSelection &&
+                state.SelectionStart == selectionAnchor && state.SelectionEnd == selectionCaret)
+            {
+                return;
+            }
+
             TextInputEditEventArgs args = new(edit);
             TextEdit(this, args);
             state = args.AcceptedState;
@@ -162,10 +174,16 @@ namespace WindEngine.Platforms.MacCatalyst
             }
         }
 
-        internal bool ShouldChangeText(string replacementText)
+        internal bool ShouldChangeText(UITextView sender, NSRange range, string replacementText)
         {
-            if (replacementText != "\n")
+            if (!Enabled || applyingContext)
             {
+                return true;
+            }
+
+            if (replacementText != "\n" || (state.Multiline && sender.MarkedTextRange is not { IsEmpty: false }))
+            {
+                nativeChanges.ProposeReplacement(sender.Text ?? string.Empty, (long)range.Location, (long)range.Length, replacementText);
                 return true;
             }
 
@@ -176,7 +194,6 @@ namespace WindEngine.Platforms.MacCatalyst
                 return false;
             }
 
-            if (state.Multiline) return true;
             TextInput(this, new TextInputReceivedEventArgs('\r'));
             StopTextInput();
             return false;
@@ -193,36 +210,22 @@ namespace WindEngine.Platforms.MacCatalyst
             try
             {
                 textView.ReturnKeyType = inputState.Multiline ? UIReturnKeyType.Default : UIReturnKeyType.Done;
-                textView.Text = inputState.Text;
-                textView.SelectedRange = new NSRange(inputState.SelectionStart, inputState.SelectionEnd - inputState.SelectionStart);
+                if (textView.Text != inputState.Text || textView.MarkedTextRange is { IsEmpty: false })
+                {
+                    nativeChanges.Reset();
+                    textView.Text = inputState.Text;
+                }
+
+                var selection = new NSRange(inputState.SelectionStart, inputState.SelectionEnd - inputState.SelectionStart);
+                if (!textView.SelectedRange.Equals(selection))
+                {
+                    textView.SelectedRange = selection;
+                }
             }
             finally
             {
                 applyingContext = false;
             }
-        }
-
-        private static TextInputEdit CreateEdit(TextInputState previousState, string text, int selectionAnchor, int selectionCaret)
-        {
-            if (previousState.Text == text)
-            {
-                return TextInputEdit.SetSelection(selectionAnchor, selectionCaret);
-            }
-
-            int prefixLength = 0;
-            int prefixLimit = Math.Min(previousState.Text.Length, text.Length);
-            while (prefixLength < prefixLimit && previousState.Text[prefixLength] == text[prefixLength])
-            {
-                prefixLength++;
-            }
-
-            int suffixLength = 0;
-            while (suffixLength < previousState.Text.Length - prefixLength && suffixLength < text.Length - prefixLength && previousState.Text[^(suffixLength + 1)] == text[^(suffixLength + 1)])
-            {
-                suffixLength++;
-            }
-
-            return TextInputEdit.ReplaceRange(prefixLength, previousState.Text.Length - suffixLength, text.Substring(prefixLength, text.Length - prefixLength - suffixLength), selectionAnchor, selectionCaret);
         }
 
         private static int GetKeyboardOverlapInDrawablePixels(UIView view, CGRect keyboardFrame)
@@ -264,7 +267,7 @@ namespace WindEngine.Platforms.MacCatalyst
 
         public override bool ShouldChangeText(UITextView textView, NSRange range, string text)
         {
-            return handler.ShouldChangeText(text);
+            return handler.ShouldChangeText(textView, range, text);
         }
     }
 }

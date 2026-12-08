@@ -23,7 +23,7 @@ namespace WindEngine
         MirrorHorizontally = 2
     }
 
-    public unsafe partial class OpenGLGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver
+    public unsafe partial class OpenGLGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public RenderContext Context => RenderDevice.Context;
 
@@ -412,6 +412,12 @@ namespace WindEngine
         public void EndFrame()
         {
             FlushBatch();
+            if (this.multisampleTarget != null)
+            {
+                SubmitPendingDraws();
+                ResolveMultisampleTarget();
+                BindCurrentFramebuffer();
+            }
             Context.SpriteBatchBegan = false;
             SetScissorState(false, default);
         }
@@ -523,6 +529,8 @@ namespace WindEngine
 
         private bool UploadTextureData(OpenGLTexture texture, int x, int y, int width, int height, ReadOnlySpan<byte> data, TextureUploadFormat uploadFormat, string paramName)
         {
+            if (texture is { MultisampleFramebuffer: not 0 })
+                throw new NotSupportedException("Draw into a multisampled scene target to change its pixels.");
             if (texture == null || texture.IsDisposed || width <= 0 || height <= 0)
             {
                 return false;
@@ -681,6 +689,7 @@ namespace WindEngine
 
             SubmitPendingDraws();
             byte[] rgba = new byte[checked(texture.Width * texture.Height * 4)];
+            if (ReferenceEquals(this.multisampleTarget, texture)) ResolveMultisampleTarget();
             uint framebuffer = texture.FramebufferId;
             bool temporaryFramebuffer = framebuffer == 0;
             if (temporaryFramebuffer)
@@ -727,7 +736,10 @@ namespace WindEngine
             }
 
             SubmitPendingDraws();
+            ResolveMultisampleTarget();
             this.currentContext = context;
+            OpenGLTexture target = context.IsScreen ? null : GetTexture(context.Image);
+            this.multisampleTarget = target is { MultisampleFramebuffer: not 0 } ? target : null;
             this.currentTransform = GetCurrentTransform();
             this.currentTransformStackVersion = Context.TransformStackVersion;
             this.cachedBatchClipValid = false;
@@ -737,6 +749,7 @@ namespace WindEngine
         internal void Clear(Color color)
         {
             SubmitPendingDraws();
+            this.multisampleDirty |= this.multisampleTarget != null;
             ApplyScissor(this.currentScissorEnabled, this.currentScissorRect);
             this.gl.ClearColor(ToFloat(color.Red), ToFloat(color.Green), ToFloat(color.Blue), ToFloat(color.Alpha));
             this.gl.Clear(ClearBufferMask.ColorBufferBit);
@@ -750,6 +763,7 @@ namespace WindEngine
             }
 
             SubmitPendingDraws();
+            this.multisampleDirty |= this.multisampleTarget != null;
             bool oldScissor = this.currentScissorEnabled;
             Rect oldRect = this.currentScissorRect;
             ApplyScissor(true, rect);
@@ -1015,6 +1029,11 @@ namespace WindEngine
 
             SubmitPendingDraws();
             if (currentContext.ContainsNativeTarget(texture)) RenderDevice.SetCurrentContext(HRenderContext.Screen);
+            if (texture.MultisampleFramebuffer != 0)
+            {
+                this.gl.DeleteFramebuffer(texture.MultisampleFramebuffer);
+                this.gl.DeleteRenderbuffer(texture.MultisampleColor);
+            }
             if (texture.DepthBufferId != 0)
             {
                 this.gl.DeleteRenderbuffer(texture.DepthBufferId);
@@ -1487,6 +1506,7 @@ namespace WindEngine
             }
 
             EndMeshDrawing();
+            this.multisampleDirty |= this.multisampleTarget != null;
             int gpuFirstVertex = UploadVertices(this.vertexCount);
             if (this.isOpenGLES)
             {
@@ -1671,7 +1691,7 @@ namespace WindEngine
                 throw new ArgumentException("Current OpenGL render context is not a render target.");
             }
 
-            BindFramebuffer(texture.FramebufferId);
+            BindFramebuffer(texture.DrawFramebuffer);
             if (texture.AttachmentCount > 1 || currentContext.TargetCount > 1)
             {
                 int count = currentContext.TargetCount;
@@ -2101,6 +2121,9 @@ namespace WindEngine
 
             public uint TextureId { get; private set; }
             public uint FramebufferId { get; private set; }
+            public uint MultisampleFramebuffer { get; set; }
+            public uint MultisampleColor { get; set; }
+            public uint DrawFramebuffer => MultisampleFramebuffer != 0 ? MultisampleFramebuffer : FramebufferId;
             internal int AttachmentCount { get; set; } = 1;
             public uint DepthBufferId { get; set; }
             public OpenGLGraphicsDriver Owner => this.driver;
@@ -2133,6 +2156,8 @@ namespace WindEngine
                 Texture = texture ?? throw new ArgumentNullException(nameof(texture));
                 this.ownsTexture = ownsTexture;
                 this.GraphicsDriver = driver;
+                if (texture.MultisampleFramebuffer != 0)
+                    this.ActualSampleCount = this.RequestedSampleCount = IMultisampleRenderTargetDriver.SampleCount;
                 SetNativeData(texture, !ownsTexture);
                 this.S = s;
                 this.T = t;

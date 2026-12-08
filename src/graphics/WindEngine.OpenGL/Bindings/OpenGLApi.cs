@@ -83,6 +83,9 @@ namespace WindEngine.OpenGLBindings
         private readonly delegate* unmanaged<GLEnum, uint, void> pBindRenderbuffer;
         private readonly delegate* unmanaged<GLEnum, GLEnum, int, int, void> pRenderbufferStorage;
         private readonly delegate* unmanaged<GLEnum, GLEnum, GLEnum, uint, void> pFramebufferRenderbuffer;
+        private delegate* unmanaged<GLEnum, int, GLEnum, int, int, void> renderbufferStorageMultisample;
+        private delegate* unmanaged<GLEnum, GLEnum, int*, void> getRenderbufferParameter;
+        private delegate* unmanaged<int, int, int, int, int, int, int, int, ClearBufferMask, GLEnum, void> blitFramebuffer;
         private OpenGLApi(Func<string, nint> getProcAddress)
         {
             this.getProcAddress = getProcAddress ?? throw new ArgumentNullException(nameof(getProcAddress));
@@ -180,6 +183,34 @@ namespace WindEngine.OpenGLBindings
         }
 
         private delegate* unmanaged<PrimitiveType, uint, DrawElementsType, void*, uint, void> drawIndexedInstances;
+
+        internal bool LoadMultisampleFunctions(string suffix)
+        {
+            if (blitFramebuffer != null) return true;
+            try
+            {
+                renderbufferStorageMultisample = (delegate* unmanaged<GLEnum, int, GLEnum, int, int, void>)Resolve("glRenderbufferStorageMultisample" + suffix);
+                getRenderbufferParameter = (delegate* unmanaged<GLEnum, GLEnum, int*, void>)Resolve("glGetRenderbufferParameteriv");
+                blitFramebuffer = (delegate* unmanaged<int, int, int, int, int, int, int, int, ClearBufferMask, GLEnum, void>)Resolve("glBlitFramebuffer" + suffix);
+                return true;
+            }
+            catch (EntryPointNotFoundException) { return false; }
+            catch (MissingMethodException) { return false; }
+        }
+
+        internal int AllocateMultisampleBuffer(GLEnum format, int samples, int width, int height)
+        {
+            renderbufferStorageMultisample(GLEnum.Renderbuffer, samples, format, width, height);
+            int actualSamples = 0;
+            getRenderbufferParameter(GLEnum.Renderbuffer, GLEnum.RenderbufferSamples, &actualSamples);
+            return actualSamples;
+        }
+
+        internal void AttachColorBuffer(uint buffer) =>
+            pFramebufferRenderbuffer(GLEnum.Framebuffer, GLEnum.ColorAttachment0, GLEnum.Renderbuffer, buffer);
+
+        internal void ResolveColor(int width, int height) =>
+            blitFramebuffer(0, 0, width, height, 0, 0, width, height, ClearBufferMask.ColorBufferBit, (GLEnum)0x2600); // GL_NEAREST
         internal void DrawElementsInstanced(PrimitiveType primitive, uint count, DrawElementsType type, uint instances)
         {
             if (drawIndexedInstances == null) drawIndexedInstances = (delegate* unmanaged<PrimitiveType, uint, DrawElementsType, void*, uint, void>)Resolve("glDrawElementsInstanced");

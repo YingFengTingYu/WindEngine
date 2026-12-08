@@ -297,7 +297,8 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         }
 
         OpenGLTexture target = GetTexture(currentContext.Image);
-        BindFramebuffer(target.FramebufferId);
+        BindFramebuffer(target.DrawFramebuffer);
+        this.multisampleDirty |= this.multisampleTarget != null;
         if (target.DepthBufferId != 0) return;
 
         uint buffer = gl.GenRenderbuffer();

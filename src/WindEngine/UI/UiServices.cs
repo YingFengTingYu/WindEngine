@@ -9,6 +9,7 @@ namespace WindEngine.UI
             (UiViewport.TryGetCurrentScreenBounds(this, out UiRect bounds) ? bounds : UiRect.Empty);
         public IRegistry Registry { get; }
         public Localization Localization { get; }
+        internal Func<string> GetMenuSystemLanguage { get; set; }
         public CursorService Cursor { get; }
         public ITextInputHandler TextInput { get; set; }
         private IClipboardHandler localClipboard;

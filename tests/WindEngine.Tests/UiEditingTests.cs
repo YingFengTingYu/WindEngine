@@ -1484,6 +1484,40 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void LocalizedEditMenuFitsViewport()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(22);
+        app.UI.Services.GetMenuSystemLanguage = () => "zh-TW";
+        var panel = new UiPanelNode { RootServices = app.UI.Services };
+        var root = new UiRoot(panel) { AutoUpdateViewportFromScreen = false };
+        var field = panel.Add(new UiTextInputNode { Font = font, Text = "hello world", Layout = UiLayoutSpec.Top(8, 104, 8, 40) });
+        root.UpdateViewport(255, 300);
+        root.Update();
+        var router = root.InputRouter;
+        var p = new UiPoint(22, 120);
+        router.HandlePointer(new(UiPointerKind.Touch, 0, p, p, UiPointerButton.Primary, UiPointerPhase.Down, 0, true));
+        router.UpdatePopups(double.PositiveInfinity);
+        router.HandlePointer(new(UiPointerKind.Touch, 0, p, p, UiPointerButton.Primary, UiPointerPhase.Up, 0, true));
+        var toolbar = panel.Children[^1].Children[^1];
+        var buttons = toolbar.Children.OfType<UiButtonNode>().ToArray();
+        Check(buttons.Select(b => b.Text).SequenceEqual(["全選", "剪下", "複製", "貼上"]), "A fresh menu follows the host language.");
+
+        app.Localization.SetCulture("hu");
+        root.Update();
+        Check(buttons[0].Text == "Az összes kijelölése", "An open editor menu refreshes when the game language changes.");
+        Check(buttons.Select(b => b.Bounds.Y).Distinct().Count() > 1, "Longer labels wrap into touch rows.");
+        foreach (var b in buttons)
+        {
+            var bounds = b.GetAbsoluteBounds();
+            Check(bounds.Left >= 0 && bounds.Right <= 255.01f && bounds.Top >= 0 && bounds.Bottom <= 300.01f,
+                "Every button remains inside the viewport.");
+        }
+        Check(field.HasEditSelection && router.FocusedNode == field, "Language and toolbar changes preserve the editing target.");
+    }
+
     internal static void EditMenuFollowsInputOnTheSameDevice()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

@@ -64,6 +64,9 @@ namespace WindEngine
         private readonly ResourceManager resources;
         private ResourceLease<LocalizationTable>[] tables = [];
         private NumberFormatInfo numberFormat;
+        private string[] tableCultures;
+        private string[] preferredCandidates;
+        internal int Revision { get; private set; }
         public string Culture { get; private set; } = "";
         public NumberFormatInfo NumberFormat => numberFormat ?? NumberFormatInfo.CurrentInfo;
 
@@ -93,21 +96,36 @@ namespace WindEngine
             string selectedCulture = null;
             var visited = new HashSet<ResourceId>();
             var tables = new List<ResourceId>();
+            var tableTags = new List<string>();
+            var candidates = new List<string>();
             foreach (string candidate in (fallback ?? LocalizationFallback.Default).GetCandidates(preferredCultures))
             {
-                if (!available.TryGetValue(candidate, out var current) || current.Tables.Length == 0) continue;
-                selectedCulture ??= current.Culture;
-                foreach (ResourceId id in current.Tables)
-                    if (visited.Add(id)) tables.Add(id);
+                if (available.TryGetValue(candidate, out var current) && current.Tables.Length != 0)
+                {
+                    selectedCulture ??= current.Culture;
+                    foreach (ResourceId id in current.Tables)
+                    {
+                        if (!visited.Add(id)) continue;
+                        tables.Add(id);
+                        tableTags.Add(candidate);
+                    }
+                }
+                // Engine UI follows the language actually selected for the game,
+                // not more preferred OS languages that the game doesn't support.
+                if (selectedCulture != null) candidates.Add(candidate);
             }
 
             if (selectedCulture == null) return false;
-            SetCulture(selectedCulture, [.. tables], numberFormat);
+            SetCultureCore(selectedCulture, [.. tables], numberFormat, [.. tableTags], [.. candidates]);
             return true;
         }
 
         /// <summary>Sets the game language, its string tables, and optional number formatting rules that also work in globalization-invariant mode.</summary>
-        public void SetCulture(string culture, ResourceId[] tableIds, NumberFormatInfo numberFormat)
+        public void SetCulture(string culture, ResourceId[] tableIds, NumberFormatInfo numberFormat) =>
+            SetCultureCore(culture, tableIds, numberFormat, null, null);
+
+        private void SetCultureCore(string culture, ResourceId[] tableIds, NumberFormatInfo numberFormat,
+            string[] tableTags, string[] candidates)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(culture);
             NumberFormatInfo nextNumberFormat = numberFormat == null ? GetNumberFormat(culture) : NumberFormatInfo.ReadOnly(numberFormat);
@@ -133,6 +151,9 @@ namespace WindEngine
             this.tables = next.ToArray();
             Culture = culture;
             this.numberFormat = nextNumberFormat;
+            tableCultures = tableTags;
+            preferredCandidates = candidates;
+            Revision = unchecked(Revision + 1);
             foreach (ResourceLease<LocalizationTable> lease in old)
             {
                 lease.Dispose();
@@ -172,6 +193,28 @@ namespace WindEngine
             return key;
         }
 
+        internal IReadOnlyList<string> GetEngineTextCandidates(Func<string> systemLanguage) =>
+            preferredCandidates ?? LocalizationFallback.Default.GetCandidates([string.IsNullOrEmpty(Culture) ? systemLanguage?.Invoke() : Culture]);
+
+        internal string ResolveEngineText(string key, IReadOnlyList<string> candidates, Func<string, string> builtIn)
+        {
+            // SetCulture's explicit, untagged table ordering has always been
+            // authoritative; only the newer automatic API tags individual tables.
+            if (tableCultures == null)
+                foreach (var table in tables)
+                    if (table.Value.Strings.TryGetValue(key, out string text) && !string.IsNullOrWhiteSpace(text))
+                        return text;
+            foreach (string language in candidates)
+            {
+                if (tableCultures != null)
+                    for (int i = 0; i < tableCultures.Length; i++)
+                        if (tableCultures[i] == language && tables[i].Value.Strings.TryGetValue(key, out string text) &&
+                            !string.IsNullOrWhiteSpace(text)) return text;
+                if (builtIn(language) is { } translated) return translated;
+            }
+            return builtIn("en");
+        }
+
         public void Dispose()
         {
             foreach (ResourceLease<LocalizationTable> lease in this.tables)
@@ -180,6 +223,9 @@ namespace WindEngine
             }
 
             this.tables = [];
+            tableCultures = null;
+            preferredCandidates = null;
+            Revision = unchecked(Revision + 1);
         }
     }
 }

@@ -165,6 +165,7 @@ Run("Native selection updates preserve soft-wrap affinity and refresh the prefer
 Run("Home and End visit the displayed line edges and preserve the shift anchor", UiEditingTests.NavigateLineEdges);
 Run("Masked text navigation follows visual wraps and RTL caret stops", UiEditingTests.NavigateMaskedText);
 Run("IME caret and masked preedit share the shaped grapheme edges", UiEditingTests.CompositionGraphemes);
+Run("Localized edit menu refreshes and wraps for touch on a narrow screen", UiEditingTests.LocalizedEditMenuFitsViewport);
 Run("Text edit menu follows input source on hybrid devices and supports controllers", UiEditingTests.EditMenuFollowsInputOnTheSameDevice);
 Run("Text edit paste is tied to the original selection", UiEditingTests.MenuPasteWaitsForClipboard);
 Run("Direct touch text selection opens the menu on release", UiEditingTests.TextEditMenuAfterTouchDrag);
@@ -239,6 +240,7 @@ Run("Bundle writer is deterministic", Determinism);
 Run("Localization switches tables transactionally", LocalizationSwitch);
 Run("Locale fallback follows ordered preferences and project rules", LocaleLookup);
 Run("Locale fallback loads registered tables in order and falls back per key", LocalizationLookupTables);
+Run("Editor menu translations support project overrides, per-locale fallback and varied scripts", EditorMenuLocalization);
 Run("Dependency leases and cycles", Dependencies);
 Run("Graphics ownership and matrix translation", Rendering);
 Run("Software multiply and screen use premultiplied alpha", SoftwareBlendModes);
@@ -489,6 +491,50 @@ static void LocalizationLookupTables()
         ["pt-BR"] = available["pt-BR"],
         ["PT_br"] = available["pt-BR"],
     }));
+}
+
+static void EditorMenuLocalization()
+{
+    using ResourceManager manager = Manager();
+    Mount(manager, "game",
+        Data("ZH_HK", "[GAME_TITLE]\n遊戲", "wind.localization"),
+        Data("ZH_TRAD", "[ui.edit.paste]\n貼到這裡", "wind.localization"),
+        Data("EN", "[ui.edit.copy]\nCopy player text", "wind.localization"),
+        Data("EO", "[GAME_TITLE]\nLudo\n[ui.edit.cut]\n ", "wind.localization"),
+        Data("ES", "[GAME_TITLE]\nJuego", "wind.localization"));
+    using var loc = new Localization(manager);
+    var catalog = new Dictionary<string, ResourceId[]>
+    {
+        ["zh-HK"] = [new("game", "ZH_HK")],
+        ["zh-Hant"] = [new("game", "ZH_TRAD")],
+        ["en"] = [new("game", "EN")],
+        ["eo"] = [new("game", "EO")],
+        ["es"] = [new("game", "ES")],
+    };
+    Assert(EditorMenuTranslations.Cultures.Count >= 50);
+    foreach (string culture in EditorMenuTranslations.Cultures)
+        for (int i = 0; i < 4; i++)
+            Assert(!string.IsNullOrWhiteSpace(EditorMenuTranslations.Lookup(culture, i)));
+
+    Assert(Label(0, () => "zh-HK") == "全選", "Unset game language uses host language and script fallback.");
+    Assert(Label(2, () => "ar-EG") == "نسخ");
+    Assert(Label(3, () => "unknown") == "Paste");
+    Assert(loc.SetPreferredCulture(["zh-HK"], catalog, new LocalizationFallback(["en"])));
+    Assert(Label(2) == "複製", "Built-in current-language text precedes a later project fallback.");
+    Assert(Label(3) == "貼到這裡", "An app can override an individual term in the same locale.");
+    Assert(loc.SetPreferredCulture(["eo"], catalog, new LocalizationFallback(["es", "en"])));
+    Assert(Label(1) == "Cortar" && Label(3) == "Pegar", "Missing and blank terms follow configured fallback.");
+    Assert(loc.SetPreferredCulture(["eo"], catalog, new LocalizationFallback(["en"])));
+    Assert(Label(2) == "Copy player text");
+    Assert(loc.SetPreferredCulture(["ja-JP", "es"], catalog));
+    Assert(Label(2) == "Copiar", "Do not display an earlier OS preference unsupported by the game.");
+    loc.SetCulture("ja");
+    Assert(Label(0) == "すべて選択", "A manually selected culture takes precedence over the host.");
+    loc.SetCulture("ja", new ResourceId("game", "EN"));
+    Assert(Label(2) == "Copy player text", "An explicitly supplied untagged table keeps its manual priority.");
+
+    string Label(int i, Func<string> system = null) => loc.ResolveEngineText(EditorMenuTranslations.Keys[i],
+        loc.GetEngineTextCandidates(system ?? (() => "en-US")), culture => EditorMenuTranslations.Lookup(culture, i));
 }
 
 static void Dependencies()

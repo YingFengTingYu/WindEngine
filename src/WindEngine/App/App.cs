@@ -91,7 +91,7 @@ namespace WindEngine
                 Fonts = new FontCatalog(Render, Resources, Localization);
                 Render.DictionaryBreaks = Fonts.DictionaryBreaks;
                 Cursor = new CursorService(Resources, cursor);
-                UI = new UiManager(new UiServices(Render, Registry, Localization, Cursor) { TextInput = textInput });
+                UI = new UiManager(new UiServices(Render, Registry, Localization, Cursor) { TextInput = textInput, GetMenuSystemLanguage = GetSystemLanguage });
                 Input = new InputDispatcher(input, UI, Loop);
                 if (audio != null)
                 {

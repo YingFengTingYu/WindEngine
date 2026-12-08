@@ -45,15 +45,19 @@ public sealed partial class UiInputRouter
 
     private sealed class TextEditPopup : UiPanelNode
     {
-        private static readonly (UiTextInputNode.EditCommand Command, string Label)[] Commands =
+        private static readonly UiTextInputNode.EditCommand[] Commands =
         [
-            (UiTextInputNode.EditCommand.SelectAll, "Select all"),
-            (UiTextInputNode.EditCommand.Cut, "Cut"),
-            (UiTextInputNode.EditCommand.Copy, "Copy"),
-            (UiTextInputNode.EditCommand.Paste, "Paste"),
+            UiTextInputNode.EditCommand.SelectAll, UiTextInputNode.EditCommand.Cut,
+            UiTextInputNode.EditCommand.Copy, UiTextInputNode.EditCommand.Paste,
         ];
         private readonly UiPanelNode bar;
-        private readonly UiMenuButtonNode[] buttons = new UiMenuButtonNode[Commands.Length];
+        private readonly EditButton[] buttons = new EditButton[Commands.Length];
+        private readonly float[] buttonWidths = new float[Commands.Length];
+        private readonly int[] buttonRows = new int[Commands.Length];
+        private readonly float[] rowWidths = new float[Commands.Length];
+        private readonly int[] rowCounts = new int[Commands.Length];
+        private Localization localization;
+        private int localizedRevision = int.MinValue;
         private readonly Handle first, last;
         private readonly UiPoint? at;
         private readonly bool touch;
@@ -74,10 +78,10 @@ public sealed partial class UiInputRouter
             bar = Add(new UiPanelNode { FillColor = new(32, 38, 48), HitTestMode = UiHitTestMode.Opaque });
             for (int i = 0; i < buttons.Length; i++)
             {
-                var (command, label) = Commands[i];
-                var row = buttons[i] = bar.Add(new UiMenuButtonNode
+                var command = Commands[i];
+                var row = buttons[i] = bar.Add(new EditButton
                 {
-                    Text = label, Font = editor.Font, Focusable = false,
+                    Font = editor.Font, Focusable = false,
                     NormalColor = new(32, 38, 48), HoverColor = new(57, 70, 92),
                     PressedColor = new(72, 88, 114),
                 });
@@ -128,8 +132,63 @@ public sealed partial class UiInputRouter
                 buttons[i].NormalColor = i == commandIndex ? new(57, 70, 92) : new(32, 38, 48);
         }
 
+        private sealed class EditButton : UiMenuButtonNode
+        {
+            protected override void DrawSelf(Graphics g)
+            {
+                Graphics clipped = Graphics.GetNew(g);
+                clipped.ClipRect(GetAbsoluteBounds().ToFRect());
+                base.DrawSelf(clipped);
+                clipped.PrepareForReuse();
+            }
+        }
+
+        private void UpdateLabels()
+        {
+            Localization current = Editor.Services?.Localization;
+            int revision = current?.Revision ?? 0;
+            if (current == localization && revision == localizedRevision) return;
+            localization = current;
+            localizedRevision = revision;
+            var candidates = current?.GetEngineTextCandidates(Editor.Services?.GetMenuSystemLanguage) ?? [];
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                int index = i;
+                buttons[i].Text = current?.ResolveEngineText(EditorMenuTranslations.Keys[i], candidates,
+                    locale => EditorMenuTranslations.Lookup(locale, index)) ?? EditorMenuTranslations.English(i);
+            }
+        }
+
+        private (float Width, int Rows) MeasureButtons(float available)
+        {
+            float total = 0, widest = 0;
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                buttons[i].Font = Editor.Font;
+                buttonWidths[i] = Math.Min(available, MathF.Max(touch ? 48 : 100, buttons[i].MeasureTextWidth() + 20));
+                total += buttonWidths[i];
+                widest = Math.Max(widest, buttonWidths[i]);
+            }
+            float width = Math.Min(available, touch ? MathF.Max(308, total) : MathF.Max(132, widest));
+            if (!touch) return (width, buttons.Length);
+
+            Array.Clear(rowWidths);
+            Array.Clear(rowCounts);
+            int row = 0;
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                float item = buttonWidths[i];
+                if (rowCounts[row] != 0 && rowWidths[row] + item > width + .001f) row++;
+                buttonRows[i] = row;
+                rowWidths[row] += item;
+                rowCounts[row]++;
+            }
+            return (width, row + 1);
+        }
+
         internal void UpdatePlacement(UiInputRouter router)
         {
+            UpdateLabels();
             var root = router.RootNode;
             var viewport = root.Services?.ConstrainToSafeArea(root.GetAbsoluteBounds()) ?? root.GetAbsoluteBounds();
             var keyboard = root.Services?.TextInput;
@@ -153,8 +212,8 @@ public sealed partial class UiInputRouter
             if (bar.Visible)
             {
                 var focus = tail.Height > 0 ? tail : Editor.GetAbsoluteBounds();
-                float width = Math.Min(viewport.Width, touch ? Math.Max(308, Editor.Font.Height * 14) : Math.Max(132, Editor.Font.Height * 7));
-                float height = Math.Min(viewport.Height, touch ? 44 : 136);
+                var (width, rows) = MeasureButtons(viewport.Width);
+                float height = Math.Min(viewport.Height, rows * MathF.Max(touch ? 44 : 34, Editor.Font.LayoutHeight + 14));
                 float x = touch ? (head.Height > 0 && Math.Abs(focus.Top - head.Top) < 1
                     ? (head.X + focus.X) / 2 : focus.X) - width / 2 : at?.X ?? focus.X;
                 float up = (touch ? focus.Top - 8 : at?.Y ?? focus.Top) - height;
@@ -164,13 +223,18 @@ public sealed partial class UiInputRouter
                 var newBounds = new UiRect(Math.Clamp(x, viewport.Left, viewport.Right - width),
                     Math.Clamp(y, viewport.Top, viewport.Bottom - height), width, height);
                 SetScreenBounds(bar, newBounds);
+                float h = height / rows;
+                float left = 0;
+                int previousRow = -1;
                 for (int i = 0; i < buttons.Length; i++)
                 {
-                    var row = buttons[i];
-                    row.Enabled = Editor.CanEdit(Commands[i].Command);
-                    float w = touch ? width / buttons.Length : width;
-                    float h = touch ? height : height / buttons.Length;
-                    SetBounds(row, new(touch ? i * w : 0, touch ? 0 : i * h, w, h));
+                    var button = buttons[i];
+                    button.Enabled = Editor.CanEdit(Commands[i]);
+                    int row = touch ? buttonRows[i] : i;
+                    if (row != previousRow) { left = 0; previousRow = row; }
+                    float w = touch ? buttonWidths[i] + (width - rowWidths[row]) / rowCounts[row] : width;
+                    SetBounds(button, new(left, row * h, w, h));
+                    left += w;
                 }
                 UpdateCommandHighlight();
             }

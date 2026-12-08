@@ -30,6 +30,7 @@ namespace WindEngine.UI
             UpdatePopups(now);
             UpdateDragDrop();
             UpdateNodes(RootNode, now);
+            UpdateTextEditMenu();
         }
 
         private static void UpdateNodes(UiNode node, double now)
@@ -53,9 +54,11 @@ namespace WindEngine.UI
             }
         }
 
+        private UiNode HitTestPointer(UiPoint point) => textEditPopup?.HitTest(point) ?? RootNode.HitTest(point);
+
         public bool HitTestVisibleAt(UiPoint point)
         {
-            return RootNode.HitTest(point) != null;
+            return HitTestPointer(point) != null;
         }
 
         public bool HandlePointer(UiPointerEvent e)
@@ -78,18 +81,23 @@ namespace WindEngine.UI
             if (TrackPopupPointer(e)) return true;
             if (e.Phase == UiPointerPhase.Wheel)
             {
-                UiNode wheelTarget = RootNode.HitTest(e.Position);
+                UiNode wheelTarget = HitTestPointer(e.Position);
                 return RoutePointerEventToAncestors(wheelTarget, e);
             }
 
             if (e.Kind == UiPointerKind.Mouse && e.Phase == UiPointerPhase.Move && !this.pointerCaptures.ContainsKey(pointer))
             {
-                UpdateHover(RootNode.HitTest(e.Position));
+                UpdateHover(HitTestPointer(e.Position));
             }
 
             if (e.Phase == UiPointerPhase.Down)
             {
-                UiNode downTarget = RootNode.HitTest(e.Position);
+                UiNode downTarget = HitTestPointer(e.Position);
+                if (textEditPopup is { } popup && (e.Button != UiPointerButton.Primary || downTarget == null || !popup.ContainsNode(downTarget)))
+                {
+                    CloseTextEditMenu();
+                    downTarget = HitTestPointer(e.Position);
+                }
                 if (downTarget == null)
                 {
                     return false;
@@ -151,7 +159,7 @@ namespace WindEngine.UI
                 return handled;
             }
 
-            UiNode target = RootNode.HitTest(e.Position);
+            UiNode target = HitTestPointer(e.Position);
             if (target == null)
             {
                 return false;
@@ -221,6 +229,7 @@ namespace WindEngine.UI
         {
             SetFocusVisible(true);
             if (HandleDragCommand(command)) return true;
+            if (command is UiCommand.Back or UiCommand.Cancel && CloseTextEditMenu()) return true;
             if (command == UiCommand.ContextMenu && ShowContext(GetValidFocus(), null)) return true;
             if (GetValidFocus()?.RouteCommand(this, command) == true)
             {
@@ -251,6 +260,7 @@ namespace WindEngine.UI
         public bool HandleKeyDown(KeyCode key)
         {
             SetFocusVisible(true);
+            if (key == KeyCode.Escape && CloseTextEditMenu()) return true;
             if ((key == KeyCode.Apps || key == KeyCode.F10 && ServicesShiftDown()) && ShowContext(GetValidFocus(), null)) return true;
             return (GetValidFocus() ?? RootNode).RouteKeyDown(this, key);
         }

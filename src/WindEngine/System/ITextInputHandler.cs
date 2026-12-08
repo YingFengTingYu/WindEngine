@@ -42,6 +42,18 @@ namespace WindEngine
         Task<bool> TrySetClipboardTextAsync(string text);
     }
 
+    /// <summary>Reads the system clipboard on platforms that require asynchronous permission.</summary>
+    public interface IAsyncClipboardReader : IClipboardHandler
+    {
+        Task<string> TryGetClipboardTextAsync();
+    }
+
+    /// <summary>Reports viewport occlusion for text-editing overlays, without changing the editor's layout.</summary>
+    internal interface ITextInputOcclusion
+    {
+        int TextInputOcclusionHeight { get; }
+    }
+
     public readonly record struct TextInputRectangle(int X, int Y, int Width, int Height);
     public sealed class TextInputState
     {

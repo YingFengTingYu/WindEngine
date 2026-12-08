@@ -56,7 +56,7 @@ namespace WindEngine.Platforms.Web
             BackBufferWidth = Options.Width;
             BackBufferHeight = Options.Height;
             this.input = new(bridge.SetGamepadVibration) { SetMotors = bridge.SetGamepadMotors, ReadCapabilities = bridge.GetGamepadControls };
-            this.textInput = new((enabled, state) => bridge.SetTextInputEnabled(enabled, state.Text, state.SelectionAnchor, state.SelectionCaret, state.MaxLength, state.CaretRectangle.X, state.CaretRectangle.Y, state.CaretRectangle.Width, state.CaretRectangle.Height, state.Multiline), bridge.SetClipboardText, interaction.WriteClipboardAsync);
+            this.textInput = new((enabled, state) => bridge.SetTextInputEnabled(enabled, state.Text, state.SelectionAnchor, state.SelectionCaret, state.MaxLength, state.CaretRectangle.X, state.CaretRectangle.Y, state.CaretRectangle.Width, state.CaretRectangle.Height, state.Multiline), bridge.SetClipboardText, interaction.WriteClipboardAsync, interaction.ReadClipboardAsync);
             try
             {
                 this.backend = (drivers ?? BrowserGraphicsDrivers.CreateDefault()).Create(this, bridge, Options.GraphicsBackend);
@@ -120,6 +120,8 @@ namespace WindEngine.Platforms.Web
                 Application.Registry.Flush();
             }
         }
+
+        public void UpdateTextInputOcclusion(int height) => this.textInput.TextInputOcclusionHeight = this.textInput.Enabled ? Math.Max(0, height) : 0;
 
         public void UpdateSurfaceSize(int width, int height) => UpdateSurfaceMetrics(width, height, 0, 0, 0, 0);
 

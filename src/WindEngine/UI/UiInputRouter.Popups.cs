@@ -19,13 +19,14 @@ public sealed partial class UiInputRouter
     private static UiNode WithPopup(UiNode node, bool menuOnly)
     {
         for (; node != null; node = node.Parent)
-            if (node.ContextMenu != null || !menuOnly && node.ToolTip != null) return node;
+            if (node.ContextMenu != null || node is UiTextInputNode || !menuOnly && node.ToolTip != null) return node;
         return null;
     }
-    private bool ShowContext(UiNode target, UiPoint? point)
+    private bool ShowContext(UiNode target, UiPoint? point, bool touch = false)
     {
         var owner = WithPopup(target, true);
-        return owner != null && owner.ContextMenu.Open(this, owner, point);
+        if (owner?.ContextMenu is { } custom) return custom.Open(this, owner, point);
+        return owner is UiTextInputNode editor && ShowTextEditMenu(editor, point, touch);
     }
     private bool BeginPopupPointer(UiNode target, UiPointerEvent e)
     {
@@ -78,10 +79,11 @@ public sealed partial class UiInputRouter
                 capture.Node == target && RootNode.HitTest(holdEvent.Position) == target)
             {
                 var owner = WithPopup(target, false);
-                bool shown = owner?.ContextMenu != null ? ShowContext(owner, holdEvent.Position) : ShowTip(owner);
+                bool isMenu = owner?.ContextMenu != null || owner is UiTextInputNode;
+                bool shown = isMenu ? ShowContext(owner, holdEvent.Position, true) : ShowTip(owner);
                 if (shown)
                 {
-                    heldTip = owner.ContextMenu == null;
+                    heldTip = !isMenu;
                     pointerCaptures.Remove(key);
                     pendingDragScrolls.Remove(key);
                     var cancel = holdEvent with { Phase = UiPointerPhase.Cancel };

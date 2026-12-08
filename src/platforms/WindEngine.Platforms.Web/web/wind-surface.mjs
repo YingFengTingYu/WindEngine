@@ -1631,6 +1631,21 @@ export function createBrowserSurface(getWasmHeapU8) {
         return size;
     }
 
+    let reportedTextInputOcclusion = 0;
+    function reportTextInputOcclusion() {
+        const viewport = window.visualViewport;
+        let occlusion = 0;
+        if (textInputEnabled && 'ontouchstart' in window && viewport && Math.abs(viewport.scale - 1) < 0.01) {
+            const rect = canvas.getBoundingClientRect();
+            const keyboardTop = navigator.virtualKeyboard?.boundingRect?.height > 0
+                ? navigator.virtualKeyboard.boundingRect.top : viewport.offsetTop + viewport.height;
+            if (rect.height > 0) occlusion = Math.round(clamp(rect.bottom - keyboardTop, 0, rect.height) * surfaceHeight / rect.height);
+        }
+        if (reportedTextInputOcclusion === occlusion || !inputHost) return;
+        reportedTextInputOcclusion = occlusion;
+        inputHost.invokeMethodAsync('UpdateTextInputOcclusion', occlusion).catch(() => {});
+    }
+
     function refreshSurfaceSize() {
         resizeAnimationFrame = 0;
         const forceNotify = forceNextResizeNotification;
@@ -1639,6 +1654,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         const sizeChanged = !isSurfaceSizeCurrent(size);
         if (sizeChanged) applySurfaceSize(size);
         if (inputHost) {
+            reportTextInputOcclusion();
             const safeArea = getSurfaceSafeArea(size);
             if (sizeChanged || forceNotify || safeArea.some((value, index) => value !== reportedSafeArea[index])) {
                 reportedSafeArea = safeArea;
@@ -1714,10 +1730,17 @@ export function createBrowserSurface(getWasmHeapU8) {
         }
 
         addWindowInputListener('resize', requestSurfaceSizeRefresh);
+        const keyboard = navigator.virtualKeyboard;
+        if (keyboard?.addEventListener) {
+            keyboard.addEventListener('geometrychange', requestSurfaceSizeRefresh);
+            inputListenerRemovers.push(() => keyboard.removeEventListener('geometrychange', requestSurfaceSizeRefresh));
+        }
         const visualViewport = window.visualViewport;
         if (visualViewport) {
-            visualViewport.addEventListener('resize', requestSurfaceSizeRefresh);
-            inputListenerRemovers.push(() => visualViewport.removeEventListener('resize', requestSurfaceSizeRefresh));
+            for (const event of ['resize', 'scroll']) {
+                visualViewport.addEventListener(event, requestSurfaceSizeRefresh);
+                inputListenerRemovers.push(() => visualViewport.removeEventListener(event, requestSurfaceSizeRefresh));
+            }
         }
         attachPixelRatioHandler();
         requestSurfaceSizeRefresh(true);
@@ -2317,6 +2340,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             imeElement.style.display = 'none';
             textInputElement.style.display = 'none';
             textInputElement.value = '';
+            reportedTextInputOcclusion = 0;
             if (imeFocusTimer) {
                 window.clearInterval(imeFocusTimer);
                 imeFocusTimer = 0;

@@ -385,6 +385,7 @@ namespace WindEngine.UI
             if (IsComposing)
             {
                 pendingCut = null;
+                pendingPaste = null;
                 int start = CompositionStart, end = CompositionEnd;
                 compositionDisplayText = string.Concat(Text.AsSpan(0, start), compositionText.AsSpan(), Text.AsSpan(end));
                 int requested = start + compositionSelectionStart;
@@ -503,6 +504,7 @@ namespace WindEngine.UI
                 EndPointerSelection();
                 ClearComposition(false);
                 pendingCut = null;
+                pendingPaste = null;
                 // A popup may already have been detached from its services when focus is restored.
                 var handler = activeTextInput;
                 activeTextInput = null;
@@ -534,32 +536,10 @@ namespace WindEngine.UI
             {
                 if (key == (KeyCode)'Z') { if (IsShiftDown()) Redo(); else Undo(); return true; }
                 if (key == (KeyCode)'Y') { Redo(); return true; }
-                if (key == (KeyCode)'A')
-                {
-                    SetSelection(0, Text.Length);
-                    return true;
-                }
-
-                if (Services?.TextInput is IClipboardHandler clipboard)
-                {
-                    if (key == (KeyCode)'C' && HasSelection)
-                    {
-                        clipboard.SetClipboardText(GetSelectedText());
-                        return true;
-                    }
-
-                    if (key == (KeyCode)'X' && HasSelection)
-                    {
-                        CutSelection(clipboard);
-                        return true;
-                    }
-
-                    if (key == (KeyCode)'V')
-                    {
-                        InsertText(clipboard.GetClipboardText());
-                        return true;
-                    }
-                }
+                if (key == (KeyCode)'A') return ExecuteEditCommand(EditCommand.SelectAll);
+                if (key == (KeyCode)'C') return ExecuteEditCommand(EditCommand.Copy);
+                if (key == (KeyCode)'X') return ExecuteEditCommand(EditCommand.Cut);
+                if (key == (KeyCode)'V') return ExecuteEditCommand(EditCommand.Paste);
             }
 
             switch (key)
@@ -990,6 +970,9 @@ namespace WindEngine.UI
             if (lastInputState is { } prior && prior.CaretRectangle == state.CaretRectangle && prior.ControlRectangle == state.ControlRectangle &&
                 prior.SelectionAnchor == state.SelectionAnchor && prior.SelectionCaret == state.SelectionCaret && prior.Multiline == state.Multiline &&
                 prior.MaxLength == state.MaxLength && prior.Text == state.Text) return;
+            if (lastInputState is { } before && (before.Text != state.Text ||
+                before.SelectionAnchor != state.SelectionAnchor || before.SelectionCaret != state.SelectionCaret))
+                pendingPaste = null;
             lastInputState = state;
             handler.UpdateTextInputState(state);
         }

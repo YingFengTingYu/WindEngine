@@ -1484,6 +1484,116 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void MenuPasteWaitsForClipboard()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        var keyboard = new DeferredPaste();
+        app.UI.Services.TextInput = keyboard;
+        var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Text = "abc" };
+        var root = new UiRoot(field) { AutoUpdateViewportFromScreen = false };
+        root.UpdateViewport(240, 48);
+        root.InputRouter.SetFocus(field);
+        field.SetSelection(1, 2);
+        field.ExecuteEditCommand(UiTextInputNode.EditCommand.Paste);
+        keyboard.Read.SetResult(null);
+        root.Update();
+        Check(field.Text == "abc" && field.SelectionStart == 1 && field.CursorIndex == 2, "Denied paste preserves the selection.");
+
+        field.ExecuteEditCommand(UiTextInputNode.EditCommand.Paste);
+        field.SetSelection(0, 0);
+        field.SetSelection(1, 2);
+        keyboard.Read.SetResult("stale");
+        root.Update();
+        Check(field.Text == "abc", "Returning to the old selection does not revive an old paste.");
+
+        field.ExecuteEditCommand(UiTextInputNode.EditCommand.Paste);
+        keyboard.Read.SetResult("X");
+        root.Update();
+        Check(field.Text == "aXc" && field.Undo() && field.Text == "abc", "A successful paste replaces the range in one undo.");
+    }
+
+    private sealed class DeferredPaste : TestKeyboard, IAsyncClipboardReader
+    {
+        internal TaskCompletionSource<string> Read;
+        public Task<string> TryGetClipboardTextAsync() => (Read = new()).Task;
+    }
+
+    internal static void TextEditMenu()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var panel = new UiPanelNode { RootServices = app.UI.Services };
+        var root = new UiRoot(panel) { AutoUpdateViewportFromScreen = false };
+        var field = panel.Add(new UiTextInputNode { Font = font, Text = "hello world", Layout = UiLayoutSpec.Top(12, 74, 12, 40) });
+        root.UpdateViewport(360, 220);
+        root.Update();
+        var router = root.InputRouter;
+        router.SetFocus(field);
+        field.SetSelection(0, 5);
+        var word = new UiPoint(24, 92);
+        Click(UiPointerKind.Mouse, UiPointerButton.Secondary, word);
+        Check(field.SelectionStart == 0 && field.CursorIndex == 5 && router.FocusedNode == field && keyboard.Enabled,
+            "A right click in the selection preserves it and keeps the native editor active.");
+        Click(UiPointerKind.Mouse, UiPointerButton.Primary, Center(Button("Copy")));
+        Check(keyboard.GetClipboardText() == "hello" && panel.Children.Count == 1, "Copy uses the clipboard and closes the menu.");
+
+        Click(UiPointerKind.Mouse, UiPointerButton.Secondary, word);
+        Click(UiPointerKind.Mouse, UiPointerButton.Primary, Center(Button("Cut")));
+        Check(field.Text == " world" && keyboard.GetClipboardText() == "hello", "Cut edits the selected range.");
+        Click(UiPointerKind.Mouse, UiPointerButton.Secondary, new UiPoint(14, 92));
+        Click(UiPointerKind.Mouse, UiPointerButton.Primary, Center(Button("Paste")));
+        Check(field.Text == "hello world", "Paste inserts system clipboard text at the caret.");
+
+        Send(UiPointerKind.Touch, UiPointerButton.Primary, UiPointerPhase.Down, word);
+        router.UpdatePopups(double.PositiveInfinity);
+        Send(UiPointerKind.Touch, UiPointerButton.Primary, UiPointerPhase.Up, word);
+        Check(field.SelectionStart == 0 && field.CursorIndex == 5, "Long press selects the word, not the entire field.");
+        var popup = panel.Children.Last();
+        Check(popup.Children.Count(child => child.Visible) == 3, "Long press exposes both selection handles and the toolbar.");
+        var rightHandle = popup.Children[1];
+        var handlePoint = Center(rightHandle);
+        Send(UiPointerKind.Touch, UiPointerButton.Primary, UiPointerPhase.Down, handlePoint);
+        Send(UiPointerKind.Touch, UiPointerButton.Primary, UiPointerPhase.Move, new(270, handlePoint.Y));
+        Send(UiPointerKind.Touch, UiPointerButton.Primary, UiPointerPhase.Up, new(270, handlePoint.Y));
+        router.Update();
+        Check(field.SelectionStart == 0 && field.CursorIndex == field.Text.Length, "The end handle expands the selection.");
+        Click(UiPointerKind.Touch, UiPointerButton.Primary, Center(Button("Copy")));
+        Check(keyboard.GetClipboardText() == "hello world" && router.FocusedNode == field, "Touch copy retains focus.");
+
+        field.Text = "";
+        Send(UiPointerKind.Touch, UiPointerButton.Primary, UiPointerPhase.Down, word);
+        router.UpdatePopups(double.PositiveInfinity);
+        Send(UiPointerKind.Touch, UiPointerButton.Primary, UiPointerPhase.Up, word);
+        Check(!Button("Copy").Enabled && !Button("Cut").Enabled && Button("Paste").Enabled,
+            "An empty field still offers Paste without enabling Cut or Copy.");
+        Click(UiPointerKind.Touch, UiPointerButton.Primary, Center(Button("Paste")));
+        Check(field.Text == "hello world", "Touch Paste works into an empty field.");
+
+        Click(UiPointerKind.Mouse, UiPointerButton.Secondary, new UiPoint(344, 109));
+        var menu = Button("Paste").Parent.GetAbsoluteBounds();
+        Check(menu.Left >= 0 && menu.Right <= 360 && menu.Top >= 0 && menu.Bottom <= 220,
+            "The mouse menu fits inside the viewport near the lower right corner.");
+        router.HandleKeyDown(KeyCode.Escape);
+        Check(panel.Children.Count == 1 && router.FocusedNode == field, "Escape dismisses without changing focus.");
+
+        UiButtonNode Button(string label) => panel.Children.Last().Children.Last().Children.OfType<UiButtonNode>().Single(x => x.Text == label);
+        static UiPoint Center(UiNode node) { var b = node.GetAbsoluteBounds(); return new(b.X + b.Width / 2, b.Y + b.Height / 2); }
+        void Send(UiPointerKind kind, UiPointerButton button, UiPointerPhase phase, UiPoint p) =>
+            router.HandlePointer(new(kind, 0, p, p, button, phase, 0, true));
+        void Click(UiPointerKind kind, UiPointerButton button, UiPoint p)
+        {
+            Send(kind, button, UiPointerPhase.Down, p);
+            Send(kind, button, UiPointerPhase.Up, p);
+        }
+    }
+
     internal static void CutWaitsForClipboard()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

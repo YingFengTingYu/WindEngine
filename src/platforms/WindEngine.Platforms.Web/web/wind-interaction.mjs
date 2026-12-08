@@ -7,6 +7,13 @@ export function createBrowserInteraction(complete, writeClipboard) {
             writeClipboard(text).then(accepted => complete(id, accepted ? 1 : 0, '', noData));
             return;
         }
+        if (kind === 'clipboard-read') {
+            Promise.resolve().then(() => {
+                if (!navigator.clipboard?.readText) throw new Error('System clipboard unavailable');
+                return navigator.clipboard.readText();
+            }).then(value => complete(id, 1, value, noData), () => complete(id, 0, '', noData));
+            return;
+        }
         const dialog = document.createElement('dialog');
         const heading = document.createElement('h2');
         const close = document.createElement('button');

@@ -98,3 +98,21 @@ test('paste keeps the original editor and selection while the browser reads the 
         ['DispatchClipboardPaste', '游戏粘贴', '', 0, 0, false],
     ]);
 });
+
+test('edit menu reads the real system clipboard and treats permission denial as no edit', async t => {
+    const navigator = {};
+    t.mock.method(globalThis, 'navigator', () => navigator, { getter: true });
+    let finish;
+    const interaction = createBrowserInteraction((id, status, value) => finish({ id, status, value }));
+    const paste = id => new Promise(resolve => {
+        finish = resolve;
+        interaction.begin(id, 'clipboard-read', '', '', new Uint8Array());
+    });
+
+    assert.deepEqual(await paste(1), { id: 1, status: 0, value: '' });
+    navigator.clipboard = { readText: async () => 'system text' };
+    assert.deepEqual(await paste(2), { id: 2, status: 1, value: 'system text' });
+    navigator.clipboard.readText = async () => { throw new DOMException('Denied', 'NotAllowedError'); };
+    assert.deepEqual(await paste(3), { id: 3, status: 0, value: '' });
+    interaction.dispose();
+});

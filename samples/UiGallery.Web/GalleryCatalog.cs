@@ -34,7 +34,7 @@ namespace WindEngine.Samples.UiGallery
                 radio.SelectionChanged += (_, index) => SetQuality(index);
                 """),
             new("editing", "基础输入", "文本与数值输入",
-                "单行、多行编辑和可联动的数值控件。", "键入玩家名称并按 Enter，或拖动滑块调整音量。",
+                "单行、多行编辑和可联动的数值控件。", "长按或右键打开编辑菜单，也可直接输入后按 Enter。",
                 ["UiTextInputNode", "UiNumericInputNode", "UiSliderNode"],
                 """
                 var input = page.Add(new UiTextInputNode

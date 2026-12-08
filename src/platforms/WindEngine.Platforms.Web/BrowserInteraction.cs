@@ -39,6 +39,12 @@ internal sealed class BrowserInteraction(IBrowserBridge bridge, AppLoop loop)
     internal async Task<bool> WriteClipboardAsync(string text) =>
         (await RequestAsync("clipboard", text, "", [])).Accepted;
 
+    internal async Task<string> ReadClipboardAsync()
+    {
+        var result = await RequestAsync("clipboard-read", "", "", []);
+        return result.Accepted ? result.Text : null;
+    }
+
     private async Task ShowExceptionAsync(string title, Exception error) =>
         await RequestAsync("error", title, error.ToString(), []);
 

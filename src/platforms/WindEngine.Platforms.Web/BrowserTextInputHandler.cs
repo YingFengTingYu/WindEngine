@@ -2,26 +2,29 @@ using WindEngine;
 
 namespace WindEngine.Platforms.Web
 {
-    internal sealed class BrowserTextInputHandler : ITextInputEditHandler, IAsyncClipboardHandler
+    internal sealed class BrowserTextInputHandler : ITextInputEditHandler, IAsyncClipboardHandler, IAsyncClipboardReader, ITextInputOcclusion
     {
         private readonly Action<bool, TextInputState> setTextInputEnabled;
         private readonly Action<string> setClipboardText;
         private readonly Func<string, Task<bool>> writeClipboardAsync;
+        private readonly Func<Task<string>> readClipboardAsync;
         private long nextClipboardVersion;
         private long appliedClipboardVersion;
         private int sessionVersion;
         private string clipboardText = string.Empty;
         private TextInputState state = TextInputState.CreateEmpty();
         public BrowserTextInputHandler(Action<bool, TextInputState> setTextInputEnabled, Action<string> setClipboardText,
-            Func<string, Task<bool>> writeClipboardAsync)
+            Func<string, Task<bool>> writeClipboardAsync, Func<Task<string>> readClipboardAsync = null)
         {
             this.setTextInputEnabled = setTextInputEnabled ?? throw new ArgumentNullException(nameof(setTextInputEnabled));
             this.setClipboardText = setClipboardText ?? throw new ArgumentNullException(nameof(setClipboardText));
+            this.readClipboardAsync = readClipboardAsync;
             this.writeClipboardAsync = writeClipboardAsync ?? throw new ArgumentNullException(nameof(writeClipboardAsync));
         }
 
         public bool Enabled { get; private set; }
         public int VirtualKeyboardHeight => 0;
+        public int TextInputOcclusionHeight { get; set; }
         internal int EditingRevision { get; private set; }
         internal TextInputState State => state;
 
@@ -61,6 +64,7 @@ namespace WindEngine.Platforms.Web
             }
 
             Enabled = false;
+            TextInputOcclusionHeight = 0;
             sessionVersion++;
             EditingRevision++;
             setTextInputEnabled(false, state);
@@ -114,6 +118,8 @@ namespace WindEngine.Platforms.Web
         {
             return clipboardText;
         }
+
+        public Task<string> TryGetClipboardTextAsync() => readClipboardAsync?.Invoke() ?? Task.FromResult(clipboardText);
 
         public void SetClipboardText(string text)
         {

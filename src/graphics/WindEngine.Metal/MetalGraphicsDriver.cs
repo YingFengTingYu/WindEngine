@@ -25,7 +25,7 @@ namespace WindEngine
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class MetalGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver, IDynamicMeshDevice
+    public unsafe sealed partial class MetalGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver, IDynamicMeshDevice, IMultisampleRenderTargetDriver
     {
         public RenderContext Context => RenderDevice.Context;
 
@@ -55,7 +55,7 @@ namespace WindEngine
         private readonly MetalVertex[] vertices = new MetalVertex[MaxVertices];
         private PendingDrawCommand[] pendingDrawCommands = new PendingDrawCommand[1024];
         private RenderEffectParameterSnapshot[] renderEffectParameterSnapshots = new RenderEffectParameterSnapshot[16];
-        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode, int Targets), IMTLRenderPipelineState> renderEffectPipelines = [];
+        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode, int Targets, nuint Samples), IMTLRenderPipelineState> renderEffectPipelines = [];
         private readonly List<IMTLBuffer>[] vertexUploadBuffers = new List<IMTLBuffer>[VertexUploadFrameCount];
         private readonly ManualResetEventSlim[] vertexUploadFrameReady = new ManualResetEventSlim[VertexUploadFrameCount];
         private readonly Action<IMTLCommandBuffer>[] vertexUploadCompletionHandlers = new Action<IMTLCommandBuffer>[VertexUploadFrameCount];
@@ -537,6 +537,11 @@ namespace WindEngine
         public void EndFrame()
         {
             Flush(MetalFlushReason.EndFrame);
+            if (this.multisampleTarget != null)
+            {
+                SubmitPendingDraws();
+                EndEncoder();
+            }
             Context.SpriteBatchBegan = false;
             SetScissorState(false, default);
         }
@@ -602,6 +607,8 @@ namespace WindEngine
 
         internal void UploadRgbaTextureData(MetalTexture texture, int x, int y, int width, int height, ReadOnlySpan<byte> rgba)
         {
+            if (texture?.MultisampleColor != null)
+                throw new NotSupportedException("Draw into a multisampled scene target to change its pixels.");
             if (texture == null || texture.IsDisposed || width <= 0 || height <= 0)
             {
                 return;
@@ -756,6 +763,8 @@ namespace WindEngine
             SubmitPendingDraws();
             EndEncoder();
             this.currentContext = context;
+            this.multisampleTarget = context.IsScreen ? null : GetTexture(context.Image);
+            if (this.multisampleTarget?.MultisampleColor == null) this.multisampleTarget = null;
             this.currentTexture = null;
             this.currentTransform = GetCurrentTransform();
             this.currentTransformStackVersion = Context.TransformStackVersion;
@@ -1050,7 +1059,7 @@ namespace WindEngine
             return new TextureRegion(sourceX / (float)texture.Width, sourceY / (float)texture.Height, image.GetWidth() * invScale / texture.Width, image.GetHeight() * invScale / texture.Height, 1.0f / texture.Width, 1.0f / texture.Height, texture.IsRenderTarget ? 1f : 0f);
         }
 
-        private IMTLRenderPipelineState CreatePipelineState(bool blend, DrawMode drawMode = DrawMode.Normal)
+        private IMTLRenderPipelineState CreatePipelineState(bool blend, DrawMode drawMode = DrawMode.Normal, nuint samples = 1)
         {
             NSError? error;
             using MTLCompileOptions options = new();
@@ -1070,7 +1079,8 @@ namespace WindEngine
             using MTLRenderPipelineDescriptor descriptor = new()
             {
                 VertexFunction = vertexFunction,
-                FragmentFunction = fragmentFunction
+                FragmentFunction = fragmentFunction,
+                RasterSampleCount = samples
             };
             ConfigureColorAttachment(descriptor.ColorAttachments[0], blend, drawMode);
             IMTLRenderPipelineState? pipeline = this.device.CreateRenderPipelineState(descriptor, out error);
@@ -1106,7 +1116,8 @@ namespace WindEngine
 
         private IMTLRenderPipelineState? GetRenderEffectPipeline(RenderEffectPass pass, DrawMode drawMode)
         {
-            if (this.renderEffectPipelines.TryGetValue((pass, drawMode, currentContext.TargetCount), out IMTLRenderPipelineState? cached))
+            var key = (pass, drawMode, currentContext.TargetCount, CurrentSampleCount);
+            if (this.renderEffectPipelines.TryGetValue(key, out IMTLRenderPipelineState? cached))
             {
                 return cached;
             }
@@ -1157,7 +1168,8 @@ namespace WindEngine
                 {
                     VertexFunction = vertexFunction,
                     FragmentFunction = fragmentFunction,
-                    VertexDescriptor = vertexDescriptor
+                    VertexDescriptor = vertexDescriptor,
+                    RasterSampleCount = CurrentSampleCount
                 };
                 for (int i = 0; i < currentContext.TargetCount; i++) ConfigureColorAttachment(descriptor.ColorAttachments[i], true, drawMode);
                 IMTLRenderPipelineState? pipeline = this.device.CreateRenderPipelineState(descriptor, out error);
@@ -1166,7 +1178,7 @@ namespace WindEngine
                     throw new InvalidOperationException("Metal render-effect pipeline creation failed: " + error?.LocalizedDescription);
                 }
 
-                this.renderEffectPipelines.Add((pass, drawMode, currentContext.TargetCount), pipeline);
+                this.renderEffectPipelines.Add(key, pipeline);
                 return pipeline;
             }
             catch (Exception exception)
@@ -1426,7 +1438,8 @@ namespace WindEngine
                 return;
             }
 
-            ApplyPipelineState(command.Replace ? this.replacePipeline : GetBlendPipeline(command.DrawMode));
+            ApplyPipelineState(this.multisampleTarget != null ? GetMultisampleBatchPipeline(command.Replace, command.DrawMode)
+                : command.Replace ? this.replacePipeline : GetBlendPipeline(command.DrawMode));
             ApplyFragmentTexture(command.Texture.Texture);
             ApplyFragmentSampler(this.samplerState);
             DrawPendingGeometry(command);
@@ -2033,6 +2046,12 @@ namespace WindEngine
             attachment.Texture = IsScreenTarget ? this.drawableTexture : GetTexture(this.currentContext.Image).Texture;
             attachment.LoadAction = IsScreenTarget && this.screenPassHasLoaded ? MTLLoadAction.Load : requestedLoadAction;
             attachment.StoreAction = MTLStoreAction.Store;
+            if (this.multisampleTarget?.MultisampleColor is { } multisample)
+            {
+                attachment.ResolveTexture = attachment.Texture;
+                attachment.Texture = multisample;
+                attachment.StoreAction = MTLStoreAction.StoreAndMultisampleResolve;
+            }
             for (int i = 1; i < colorCount; i++)
             {
                 var target = GetTexture(currentContext.GetTarget(i));
@@ -2299,6 +2318,8 @@ namespace WindEngine
             this.quadIndexBuffer.Dispose();
             DisposeMeshResources();
             this.samplerState.Dispose();
+            foreach (var pipeline in this.multisampleBatchPipelines.Values) pipeline.Dispose();
+            this.multisampleBatchPipelines.Clear();
             foreach (IMTLRenderPipelineState pipeline in this.renderEffectPipelines.Values)
             {
                 pipeline.Dispose();
@@ -2465,12 +2486,15 @@ namespace WindEngine
             public MTLPixelFormat PixelFormat { get; }
             public bool IsRenderTarget { get; }
             public IMTLTexture? MeshDepth;
+            public IMTLTexture? MultisampleColor;
             public bool IsDisposed => Texture == null;
 
             public void Dispose()
             {
                 MeshDepth?.Dispose();
                 MeshDepth = null;
+                MultisampleColor?.Dispose();
+                MultisampleColor = null;
                 Texture?.Dispose();
                 Texture = null!;
             }
@@ -2486,6 +2510,8 @@ namespace WindEngine
                 Texture = texture ?? throw new ArgumentNullException(nameof(texture));
                 this.ownsTexture = ownsTexture;
                 this.GraphicsDriver = driver;
+                if (texture.MultisampleColor != null)
+                    this.ActualSampleCount = this.RequestedSampleCount = IMultisampleRenderTargetDriver.SampleCount;
                 SetNativeData(texture, !ownsTexture);
                 this.S = s;
                 this.T = t;

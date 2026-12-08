@@ -13,6 +13,7 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
     private IMTLRenderPipelineState? skinnedPipeline, instancePipeline;
     private IMTLDepthStencilState? meshDepthState, readOnlyDepth;
     private readonly IMTLRenderPipelineState?[] blendedPipelines = new IMTLRenderPipelineState?[3];
+    private readonly IMTLRenderPipelineState?[] multisampleMeshes = new IMTLRenderPipelineState?[6];
     private IMTLSamplerState? meshSampler;
     private bool meshPass;
 
@@ -139,6 +140,11 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
         bool blended = alphaCutoff == MeshMaterial3D.Blended;
         if (blended)
             pipeline = blendedPipelines[!instances.IsEmpty ? 2 : palette.IsEmpty ? 0 : 1] ??= CreateMeshPipeline(!palette.IsEmpty, !instances.IsEmpty, true);
+        if (this.multisampleTarget != null)
+        {
+            int index = (!instances.IsEmpty ? 2 : palette.IsEmpty ? 0 : 1) + (blended ? 3 : 0);
+            pipeline = multisampleMeshes[index] ??= CreateMeshPipeline(!palette.IsEmpty, !instances.IsEmpty, blended, CurrentSampleCount);
+        }
         if (!ReferenceEquals(appliedPipelineState, pipeline))
         {
             ApplyPipelineState(pipeline!);
@@ -202,6 +208,11 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
             using var descriptor = MTLTextureDescriptor.CreateTexture2DDescriptor(MTLPixelFormat.Depth32Float, color.Width, color.Height, false);
             descriptor.StorageMode = MTLStorageMode.Private;
             descriptor.Usage = MTLTextureUsage.RenderTarget;
+            if (CurrentSampleCount > 1)
+            {
+                descriptor.TextureType = MTLTextureType.k2DMultisample;
+                descriptor.SampleCount = CurrentSampleCount;
+            }
             var replacement = device.CreateTexture(descriptor) ?? throw new InvalidOperationException("Metal failed to allocate a mesh depth target.");
             depth?.Dispose();
             depth = replacement;
@@ -230,7 +241,7 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
         meshSampler ??= CreateSamplerState(MTLSamplerAddressMode.Repeat);
     }
 
-    private IMTLRenderPipelineState CreateMeshPipeline(bool skinned, bool instanced = false, bool blended = false)
+    private IMTLRenderPipelineState CreateMeshPipeline(bool skinned, bool instanced = false, bool blended = false, nuint samples = 1)
     {
         using var vertex = instanced ? CreateMeshFunction("Mesh.instance.metal", "VSInstanced") : skinned ? CreateMeshFunction("Mesh.skin.metal", "VSSkinned") : CreateMeshFunction("Mesh.vert.metal", "VSMain");
         using var fragment = CreateMeshFunction("Mesh.frag.metal", "PSMain");
@@ -254,7 +265,8 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
             VertexFunction = vertex,
             FragmentFunction = fragment,
             VertexDescriptor = layout,
-            DepthAttachmentPixelFormat = MTLPixelFormat.Depth32Float
+            DepthAttachmentPixelFormat = MTLPixelFormat.Depth32Float,
+            RasterSampleCount = samples
         };
         var color = descriptor.ColorAttachments[0];
         ConfigureColorAttachment(color, blended, DrawMode.Normal);
@@ -299,6 +311,7 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
         skinnedPipeline?.Dispose();
         instancePipeline?.Dispose();
         foreach (var pipeline in blendedPipelines) pipeline?.Dispose();
+        foreach (var pipeline in multisampleMeshes) pipeline?.Dispose();
         readOnlyDepth?.Dispose();
         meshDepthState?.Dispose();
         meshSampler?.Dispose();

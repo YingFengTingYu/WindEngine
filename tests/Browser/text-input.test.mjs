@@ -209,3 +209,34 @@ test('reopening a committed word sends its original replacement range throughout
         ['DispatchTextCompositionRange', 's', 1, 0, 4, 7],
     ]);
 });
+
+for (const [name, before, after, expected] of [
+    ['backspace reopens the word while removing its trailing space', 'she ', 'she', [0, 4]],
+    ['backspace removed the space before the word reopens', 'she', 'she', [0, 3]],
+    ['typing a repeated word really inserts at the caret', 'she', 'sheshe', [3, 3]],
+]) {
+    test(`touch IME without an exposed selection: ${name}`, t => {
+        const calls = [];
+        const timers = [];
+        const { surface, input, window } = createInputSurface(t, {
+            invokeMethod() {},
+            async invokeMethodAsync(method, ...args) { if (method.startsWith('DispatchText')) calls.push([method, ...args]); },
+        });
+        window.ontouchstart = null;
+        window.setTimeout = callback => timers.push(callback);
+        surface.setTextInputEnabled(true, { text: before, selectionAnchor: before.length, selectionCaret: before.length });
+        const emit = (type, properties) => input.dispatchEvent(Object.assign(new Event(type), properties));
+        emit('compositionstart');
+        emit('compositionupdate', { data: 'she' });
+        assert.deepEqual(calls.splice(0), [['DispatchTextComposition', '', 0, 0]]);
+        input.value = after;
+        input.setSelectionRange(after.length, after.length, 'forward');
+        emit('input', { inputType: 'insertCompositionText', isComposing: true });
+        emit('compositionupdate', { data: 'sh' });
+        timers.forEach(callback => callback());
+        assert.deepEqual(calls, [
+            ['DispatchTextCompositionRange', 'she', 3, 0, ...expected],
+            ['DispatchTextCompositionRange', 'sh', 2, 0, ...expected],
+        ]);
+    });
+}

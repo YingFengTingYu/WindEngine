@@ -2387,12 +2387,37 @@ export function createBrowserSurface(getWasmHeapU8) {
             pendingTextCompositionEnd = null;
             inputHost?.invokeMethodAsync('DispatchTextComposition', '', 0, 0).catch(() => {});
         }
-        let textareaCompositionRange = null;
+        let textareaComposition = null;
+        function sendTextareaComposition(composition, text) {
+            if (composition.range) {
+                inputHost?.invokeMethodAsync('DispatchTextCompositionRange', text, text.length, 0,
+                    ...composition.range).catch(() => {});
+            } else {
+                compositionUpdate({ data: text });
+            }
+        }
+
+        function inferTextareaCompositionRange(baseline, value, text, caret) {
+            // Some IMEs reopen a committed word without exposing a selection.
+            // The first composing input shows the actual replacement in the DOM.
+            // Check the entire prefix and suffix; matching just a word before the
+            // caret would mistake genuine repeated input for a replacement.
+            const start = caret - text.length;
+            const end = baseline.length - (value.length - caret);
+            if (start < 0 || start > end || value.slice(start, caret) !== text ||
+                normalizeUtf16Index(baseline, start) !== start ||
+                normalizeUtf16Index(baseline, end) !== end ||
+                baseline.slice(0, start) !== value.slice(0, start) ||
+                baseline.slice(end) !== value.slice(caret)) return null;
+            return [start, end];
+        }
+
         addTextInputListener('compositionstart', () => {
             const session = textInputSession;
             finishTextComposition(pendingTextCompositionEnd);
-            textareaCompositionRange = null;
+            textareaComposition = null;
             if (!textInputEnabled || session !== textInputSession) return;
+            const composition = textareaComposition = { session, baseline: textInputState?.text ?? '', range: null, pending: null };
             // A soft keyboard can reopen a committed word. The textarea selects
             // that word for composition without moving the game editor's caret.
             if (textInputState) {
@@ -2403,23 +2428,32 @@ export function createBrowserSurface(getWasmHeapU8) {
                 // A native edit after the word (e.g. deleting its trailing space)
                 // does not change the offsets of the selected word.
                 if (start !== end && value.slice(0, end) === textInputState.text.slice(0, end)) {
-                    textareaCompositionRange = [start, end];
+                    composition.range = [start, end];
                 }
             }
             compositionStart();
         });
         addTextInputListener('compositionupdate', (event) => {
-            if (!textInputEnabled || !textCompositionActive) return;
+            const composition = textareaComposition;
+            if (!textInputEnabled || !textCompositionActive || composition?.session !== textInputSession) return;
             const text = event.data || '';
-            if (textareaCompositionRange) {
-                inputHost?.invokeMethodAsync('DispatchTextCompositionRange', text, text.length, 0,
-                    ...textareaCompositionRange).catch(() => {});
-            } else {
-                compositionUpdate(event);
+            if (composition.range || !composition.baseline) {
+                sendTextareaComposition(composition, text);
+                return;
             }
+            // On Chromium, compositionupdate precedes the textarea mutation.
+            // Hold preedit until input, so the engine never paints it next to
+            // the word it replaces. Fall back for browsers that emit no input.
+            const pending = composition.pending = { text };
+            window.setTimeout(() => {
+                if (textareaComposition !== composition || composition.session !== textInputSession ||
+                    composition.pending !== pending || !textCompositionActive) return;
+                composition.pending = null;
+                sendTextareaComposition(composition, text);
+            }, 0);
         });
         addTextInputListener('compositionend', () => {
-            textareaCompositionRange = null;
+            textareaComposition = null;
             textCompositionActive = false;
             if (!textInputEnabled) return;
             const pending = pendingTextCompositionEnd = {};
@@ -2434,7 +2468,21 @@ export function createBrowserSurface(getWasmHeapU8) {
                 inputHost?.invokeMethodAsync('DispatchTextInput', '\r').catch(() => {});
             }
         });
-        addTextInputListener('input', synchronizeTextInput);
+        addTextInputListener('input', (event) => {
+            const composition = textareaComposition;
+            if (textInputEnabled && textCompositionActive && composition?.session === textInputSession &&
+                (event.isComposing || event.inputType === 'insertCompositionText') && composition.pending) {
+                const { text } = composition.pending;
+                composition.pending = null;
+                const value = textInputElement.value;
+                const { anchor, caret } = getTextInputElementSelection(value);
+                if (!composition.range && text && anchor === caret) {
+                    composition.range = inferTextareaCompositionRange(composition.baseline, value, text, caret);
+                }
+                sendTextareaComposition(composition, text);
+            }
+            synchronizeTextInput(event);
+        });
         addTextInputListener('select', synchronizeTextInput);
 
         addImeListener('compositionstart', compositionStart);

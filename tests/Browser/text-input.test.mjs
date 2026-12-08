@@ -87,3 +87,90 @@ test('an accepted edit never overwrites the replacement editor', t => {
     assert.equal(input.value, 'second');
     assert.equal(input.selectionEnd, 6);
 });
+
+function createCompositionSurface(t) {
+    let state = { text: '', selectionAnchor: 0, selectionCaret: 0 };
+    const events = [];
+    const timers = [];
+    const { surface, input, window } = createInputSurface(t, {
+        async invokeMethodAsync(method, text) {
+            if (method !== 'DispatchTextComposition') return;
+            events.push(['composition', text]);
+            // Preedit geometry updates can synchronously send committed text back to JS.
+            surface.setTextInputEnabled(true, state);
+        },
+        invokeMethod(method, start, end, text, selectionAnchor, selectionCaret) {
+            if (method === 'DispatchTextEdit') {
+                state = {
+                    text: state.text.slice(0, start) + text + state.text.slice(end),
+                    selectionAnchor,
+                    selectionCaret,
+                };
+                events.push(['edit', state.text, state.selectionCaret]);
+            }
+            return state;
+        },
+    });
+    window.ontouchstart = null;
+    window.setTimeout = callback => timers.push(callback);
+    surface.setTextInputEnabled(true, state);
+    function emit(type, properties = {}) {
+        input.dispatchEvent(Object.assign(new Event(type), properties));
+    }
+    function write(text, options) {
+        input.value = text;
+        input.setSelectionRange(text.length, text.length, 'forward');
+        if (options) emit('input', options);
+    }
+    return {
+        emit, write, input, events, flush: () => timers.splice(0).forEach(callback => callback()),
+        refresh: () => surface.setTextInputEnabled(true, state),
+        switchEditor() {
+            surface.setTextInputEnabled(false, state);
+            state = { text: 'next editor', selectionAnchor: 11, selectionCaret: 11 };
+            surface.setTextInputEnabled(true, state);
+        },
+    };
+}
+
+for (const timing of ['before', 'after']) {
+    test(`touch IME commits text and caret when final input is ${timing} compositionend`, t => {
+        const { emit, write, input, refresh, events, flush } = createCompositionSurface(t);
+        emit('compositionstart');
+        write('ca', { isComposing: true });
+        emit('compositionupdate', { data: 'ca' });
+        if (timing === 'before') write('cat', { isComposing: true });
+        emit('compositionend', { data: 'cat' });
+        // A managed layout update before the final reconciliation must not reset the DOM.
+        refresh();
+        if (timing === 'after') write('cat', { isComposing: false });
+        flush();
+        assert.deepEqual(events, [['composition', ''], ['composition', 'ca'], ['edit', 'cat', 3], ['composition', '']]);
+        assert.deepEqual([input.value, input.selectionStart, input.selectionEnd], ['cat', 3, 3]);
+    });
+}
+
+test('a pending touch IME end cannot write into a replacement editor', t => {
+    const { emit, write, input, events, flush, switchEditor } = createCompositionSurface(t);
+    emit('compositionstart');
+    write('cat', { isComposing: true });
+    emit('compositionend', { data: 'cat' });
+    switchEditor();
+    events.length = 0;
+    flush();
+    assert.deepEqual(events, []);
+    assert.deepEqual([input.value, input.selectionStart, input.selectionEnd], ['next editor', 11, 11]);
+});
+
+test('a new touch composition drains the previous commit and invalidates its timer', t => {
+    const { emit, write, input, events, flush } = createCompositionSurface(t);
+    emit('compositionstart');
+    write('cat', { isComposing: true });
+    emit('compositionend', { data: 'cat' });
+    emit('compositionstart');
+    write('cats', { isComposing: true });
+    emit('compositionupdate', { data: 's' });
+    flush();
+    assert.deepEqual(events, [['composition', ''], ['edit', 'cat', 3], ['composition', ''], ['composition', ''], ['composition', 's']]);
+    assert.deepEqual([input.value, input.selectionEnd], ['cats', 4]);
+});

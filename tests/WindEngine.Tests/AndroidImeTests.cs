@@ -47,17 +47,49 @@ internal sealed class AndroidImeTests : IAndroidImeSink
         batch.SetCommitted("替换", 2, 2);
         batch.UpdateSelection(2, 2, -1, -1);
         batch.End();
-        batch.SetComposition("ni", 2, 0);
+        batch.SetComposition("替换ni", 2, 4, 2, 0);
         batch.UpdateSelection(4, 4, 2, 4);
         test.Expect();
         batch.End();
-        test.Expect("commit 替换 2 2", "compose ni 2 0", "selection 4 4 2 4");
+        test.Expect("commit 替换 2 2", "compose ni 2 0 2:2", "selection 4 4 2 4");
 
         // Closing a preedit must reconcile the authoritative game field even
         // when the committed text and selection return to their previous values.
         batch.SetCommitted("替换", 2, 2);
         batch.UpdateSelection(2, 2, -1, -1);
-        test.Expect("compose  0 0", "commit 替换 2 2", "selection 2 2 -1 -1");
+        test.Expect("compose  0 0 -", "commit 替换 2 2", "selection 2 2 -1 -1");
+    }
+
+    public static void ReopenCommittedWord()
+    {
+        var test = new AndroidImeTests();
+        AndroidImeBatch batch = test.batch;
+        batch.SetCommitted("hello bye", 6, 6);
+        batch.UpdateSelection(6, 6, -1, -1);
+        test.events.Clear();
+
+        batch.SetComposition("hello bye", 0, 5, 5, 0);
+        batch.UpdateSelection(6, 6, 0, 5);
+        test.Expect("compose hello 5 0 0:5", "selection 6 6 0 5");
+
+        batch.SetComposition("hi bye", 0, 2, 2, 0);
+        batch.UpdateSelection(2, 2, 0, 2);
+        test.Expect("compose hi 2 0 0:5", "selection 2 2 0 2");
+
+        batch.SetComposition("hello bye", 6, 9, 3, 0);
+        batch.UpdateSelection(9, 9, 6, 9);
+        test.Expect("compose bye 3 0 6:9", "selection 9 9 6 9");
+
+        batch.Begin();
+        batch.SetCommitted("hello goodbye", 13, 13);
+        batch.SetComposition("hello goodbye!", 13, 14, 1, 0);
+        batch.UpdateSelection(14, 14, 13, 14);
+        batch.End();
+        test.Expect("compose  0 0 -", "commit hello goodbye 13 13", "compose ! 1 0 13:13", "selection 14 14 13 14");
+
+        batch.SetCommitted("hello goodbye", 13, 13);
+        batch.UpdateSelection(13, 13, -1, -1);
+        test.Expect("compose  0 0 -", "commit hello goodbye 13 13", "selection 13 13 -1 -1");
     }
 
     private void Expect(params string[] expected)
@@ -70,7 +102,11 @@ internal sealed class AndroidImeTests : IAndroidImeSink
     }
 
     public void Commit(string text, int anchor, int caret) => events.Add($"commit {text} {anchor} {caret}");
-    public void Compose(string text, int start, int length) => events.Add($"compose {text} {start} {length}");
+    public void Compose(string text, int start, int length, (int Start, int End)? range)
+    {
+        string replacement = range is { } r ? $"{r.Start}:{r.End}" : "-";
+        events.Add($"compose {text} {start} {length} {replacement}");
+    }
 
     public void ReportSelection(int anchor, int caret, int start, int end)
     {

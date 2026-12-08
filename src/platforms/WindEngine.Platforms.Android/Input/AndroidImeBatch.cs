@@ -3,7 +3,7 @@ namespace WindEngine.Platforms.Android;
 internal interface IAndroidImeSink
 {
     void Commit(string text, int anchor, int caret);
-    void Compose(string text, int selectionStart, int selectionLength);
+    void Compose(string text, int selectionStart, int selectionLength, (int Start, int End)? replacementRange);
     void ReportSelection(int anchor, int caret, int composingStart, int composingEnd);
 }
 
@@ -12,8 +12,8 @@ internal sealed class AndroidImeBatch(IAndroidImeSink sink, string text, int anc
 {
     private (string Text, int Anchor, int Caret) committed = (text, anchor, caret);
     private (string Text, int Anchor, int Caret) sentCommit = (text, anchor, caret);
-    private (string Text, int Start, int Length) composition = (string.Empty, 0, 0);
-    private (string Text, int Start, int Length) sentComposition = (string.Empty, 0, 0);
+    private (string Text, int Start, int Length, (int Start, int End)? Range) composition = (string.Empty, 0, 0, null);
+    private (string Text, int Start, int Length, (int Start, int End)? Range) sentComposition = (string.Empty, 0, 0, null);
     private (int Anchor, int Caret, int Start, int End) selection = (anchor, caret, -1, -1);
     private (int Anchor, int Caret, int Start, int End) sentSelection = (anchor, caret, -1, -1);
     private int nesting;
@@ -36,10 +36,23 @@ internal sealed class AndroidImeBatch(IAndroidImeSink sink, string text, int anc
     {
         committed = (value, selectionAnchor, selectionCaret);
         finishComposition |= sentComposition.Text.Length != 0;
-        composition = (string.Empty, 0, 0);
+        composition = (string.Empty, 0, 0, null);
     }
 
-    public void SetComposition(string value, int start, int length) => composition = (value, start, length);
+    public void SetComposition(string editable, int composingStart, int composingEnd, int start, int length)
+    {
+        // The Editable already contains the preedit. Map its span back to the
+        // committed text by keeping the prefix and suffix outside it unchanged.
+        // In particular, a shorter or longer suggestion must not move the end
+        // of the committed replacement range.
+        string value = editable[composingStart..composingEnd];
+        int oldEnd = committed.Text.Length - (editable.Length - composingEnd);
+        (int Start, int End)? range = oldEnd >= composingStart &&
+            editable.AsSpan(0, composingStart).SequenceEqual(committed.Text.AsSpan(0, composingStart)) &&
+            editable.AsSpan(composingEnd).SequenceEqual(committed.Text.AsSpan(oldEnd))
+                ? (composingStart, oldEnd) : null;
+        composition = value.Length == 0 ? (string.Empty, 0, 0, null) : (value, start, length, range);
+    }
 
     public void UpdateSelection(int selectionAnchor, int selectionCaret, int composingStart, int composingEnd)
     {
@@ -60,8 +73,8 @@ internal sealed class AndroidImeBatch(IAndroidImeSink sink, string text, int anc
             sentCommit = committed;
             if (sentComposition.Text.Length != 0)
             {
-                sentComposition = (string.Empty, 0, 0);
-                sink.Compose(string.Empty, 0, 0);
+                sentComposition = (string.Empty, 0, 0, null);
+                sink.Compose(string.Empty, 0, 0, null);
             }
             sink.Commit(committed.Text, committed.Anchor, committed.Caret);
         }
@@ -69,7 +82,7 @@ internal sealed class AndroidImeBatch(IAndroidImeSink sink, string text, int anc
         if (sentComposition != composition)
         {
             sentComposition = composition;
-            sink.Compose(composition.Text, composition.Start, composition.Length);
+            sink.Compose(composition.Text, composition.Start, composition.Length, composition.Range);
         }
 
         if (sentSelection != selection)

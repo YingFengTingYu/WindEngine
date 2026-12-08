@@ -387,10 +387,10 @@ namespace WindEngine.Platforms.Android
 
             int anchor = GetSelectionStart();
             int caret = GetSelectionEnd();
-            string composition = editable.SubSequence(start, end)?.ToString() ?? string.Empty;
-            int selectionStart = Math.Clamp(Math.Min(anchor, caret) - start, 0, composition.Length);
-            int selectionEnd = Math.Clamp(Math.Max(anchor, caret) - start, selectionStart, composition.Length);
-            batch.SetComposition(composition, selectionStart, selectionEnd - selectionStart);
+            int compositionLength = end - start;
+            int selectionStart = Math.Clamp(Math.Min(anchor, caret) - start, 0, compositionLength);
+            int selectionEnd = Math.Clamp(Math.Max(anchor, caret) - start, selectionStart, compositionLength);
+            batch.SetComposition(editable.ToString(), start, end, selectionStart, selectionEnd - selectionStart);
             batch.UpdateSelection(anchor, caret, start, end);
         }
 
@@ -399,9 +399,9 @@ namespace WindEngine.Platforms.Android
             owner.DispatchImeSessionReplacement(sessionId, connectionId, text, anchor, caret);
         }
 
-        void IAndroidImeSink.Compose(string text, int start, int length)
+        void IAndroidImeSink.Compose(string text, int start, int length, (int Start, int End)? replacementRange)
         {
-            owner.DispatchImeSessionComposition(sessionId, connectionId, text, start, length);
+            owner.DispatchImeSessionComposition(sessionId, connectionId, text, start, length, replacementRange);
         }
 
         void IAndroidImeSink.ReportSelection(int anchor, int caret, int composingStart, int composingEnd)

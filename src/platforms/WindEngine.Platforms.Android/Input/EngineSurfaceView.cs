@@ -449,9 +449,9 @@ namespace WindEngine.Platforms.Android
             GetApplication()?.DispatchImeSessionReplacement(sessionId, connectionId, text, selectionStart, selectionEnd);
         }
 
-        internal void DispatchImeSessionComposition(long sessionId, long connectionId, string text, int selectionStart, int selectionLength)
+        internal void DispatchImeSessionComposition(long sessionId, long connectionId, string text, int selectionStart, int selectionLength, (int Start, int End)? replacementRange)
         {
-            GetApplication()?.DispatchImeSessionComposition(sessionId, connectionId, text, selectionStart, selectionLength);
+            GetApplication()?.DispatchImeSessionComposition(sessionId, connectionId, text, selectionStart, selectionLength, replacementRange);
         }
 
         private void DispatchSurfaceSizeChanged(int width, int height)

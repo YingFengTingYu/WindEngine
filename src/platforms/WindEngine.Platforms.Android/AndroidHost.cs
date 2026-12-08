@@ -348,7 +348,7 @@ namespace WindEngine.Platforms.Android
             }
         }
 
-        internal void DispatchImeSessionComposition(long sessionId, long connectionId, string text, int selectionStart, int selectionLength)
+        internal void DispatchImeSessionComposition(long sessionId, long connectionId, string text, int selectionStart, int selectionLength, (int Start, int End)? replacementRange)
         {
             if (!disposed)
             {
@@ -356,7 +356,7 @@ namespace WindEngine.Platforms.Android
                 {
                     if (textInputHandler.IsCurrentInputConnection(sessionId, connectionId))
                     {
-                        textInputHandler.OnTextComposition(text, selectionStart, selectionLength);
+                        textInputHandler.OnTextComposition(text, selectionStart, selectionLength, replacementRange);
                     }
                 });
             }

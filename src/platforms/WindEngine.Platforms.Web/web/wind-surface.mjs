@@ -19,6 +19,7 @@ export function createBrowserSurface(getWasmHeapU8) {
     let imeElement = null;
     let textInputEnabled = false;
     let textCompositionActive = false;
+    let pendingTextCompositionEnd = null;
     let textInputState = null;
     let imeFocusTimer = 0;
     let textInputPressedKeys = new Set();
@@ -1252,6 +1253,7 @@ export function createBrowserSurface(getWasmHeapU8) {
 
         textInputEnabled = false;
         textCompositionActive = false;
+        pendingTextCompositionEnd = null;
         textInputState = null;
         textInputSession++;
         textInputPressedKeys.clear();
@@ -2276,6 +2278,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         textInputEnabled = enabled === true;
         if (wasEnabled !== textInputEnabled) {
             textInputSession++;
+            pendingTextCompositionEnd = null;
             textInputPressedKeys.clear();
             clipboardPasteRequest = null;
         }
@@ -2287,7 +2290,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         if (textInputEnabled) {
             positionImeElement(state);
             textInputElement.style.display = 'ontouchstart' in window ? 'block' : 'none';
-            if (!textCompositionActive) {
+            if (!textCompositionActive && !pendingTextCompositionEnd) {
                 applyStateToTextInputElement();
             }
             imeElement.style.display = 'block';
@@ -2372,12 +2375,28 @@ export function createBrowserSurface(getWasmHeapU8) {
             const text = event.data || '';
             inputHost?.invokeMethodAsync('DispatchTextComposition', text, text.length, 0).catch(() => {});
         };
-        addTextInputListener('compositionstart', compositionStart);
-        addTextInputListener('compositionupdate', compositionUpdate);
-        addTextInputListener('compositionend', (event) => {
-            textCompositionActive = false;
+        function finishTextComposition(pending) {
+            if (!pending || pendingTextCompositionEnd !== pending) return;
+            // Commit the textarea before clearing preedit. Clearing it can push the
+            // engine's old text and selection back to the DOM on the same call.
+            synchronizeTextInput();
+            if (pendingTextCompositionEnd !== pending) return;
+            pendingTextCompositionEnd = null;
             inputHost?.invokeMethodAsync('DispatchTextComposition', '', 0, 0).catch(() => {});
-            window.setTimeout(() => synchronizeTextInput(event), 0);
+        }
+        addTextInputListener('compositionstart', () => {
+            const session = textInputSession;
+            finishTextComposition(pendingTextCompositionEnd);
+            if (textInputEnabled && session === textInputSession) compositionStart();
+        });
+        addTextInputListener('compositionupdate', compositionUpdate);
+        addTextInputListener('compositionend', () => {
+            textCompositionActive = false;
+            if (!textInputEnabled) return;
+            const pending = pendingTextCompositionEnd = {};
+            // Some browsers publish the final textarea value after compositionend.
+            // Until then, the textarea still owns the text and caret.
+            window.setTimeout(() => finishTextComposition(pending), 0);
         });
         addTextInputListener('beforeinput', (event) => {
             if (!textInputEnabled || textInputState?.multiline || event.isComposing || textCompositionActive) return;

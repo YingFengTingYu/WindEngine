@@ -163,7 +163,7 @@ namespace WindEngine.Platforms.Android
             return args.AcceptedState;
         }
 
-        internal void OnTextComposition(string text, int selectionStart, int selectionLength)
+        internal void OnTextComposition(string text, int selectionStart, int selectionLength, (int Start, int End)? replacementRange = null)
         {
             lock (contextLock)
             {
@@ -172,7 +172,7 @@ namespace WindEngine.Platforms.Android
 
             try
             {
-                TextComposition?.Invoke(this, new TextCompositionEventArgs(text, selectionStart, selectionLength));
+                TextComposition?.Invoke(this, new TextCompositionEventArgs(text, selectionStart, selectionLength) { ReplacementRange = replacementRange });
             }
             finally
             {

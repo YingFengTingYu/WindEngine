@@ -98,12 +98,15 @@ namespace WindEngine.Platforms.Web
             state = next;
         }
 
-        public void DispatchTextComposition(string text, int selectionStart, int selectionLength)
+        public void DispatchTextComposition(string text, int selectionStart, int selectionLength, (int Start, int End)? replacementRange = null)
         {
             if (Enabled)
             {
                 EditingRevision++;
-                TextComposition?.Invoke(this, new TextCompositionEventArgs(text, selectionStart, selectionLength));
+                TextComposition?.Invoke(this, new TextCompositionEventArgs(text, selectionStart, selectionLength)
+                {
+                    ReplacementRange = replacementRange,
+                });
             }
         }
 

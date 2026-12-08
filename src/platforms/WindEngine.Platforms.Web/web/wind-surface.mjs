@@ -2387,13 +2387,39 @@ export function createBrowserSurface(getWasmHeapU8) {
             pendingTextCompositionEnd = null;
             inputHost?.invokeMethodAsync('DispatchTextComposition', '', 0, 0).catch(() => {});
         }
+        let textareaCompositionRange = null;
         addTextInputListener('compositionstart', () => {
             const session = textInputSession;
             finishTextComposition(pendingTextCompositionEnd);
-            if (textInputEnabled && session === textInputSession) compositionStart();
+            textareaCompositionRange = null;
+            if (!textInputEnabled || session !== textInputSession) return;
+            // A soft keyboard can reopen a committed word. The textarea selects
+            // that word for composition without moving the game editor's caret.
+            if (textInputState) {
+                const value = textInputElement.value;
+                const { anchor, caret } = getTextInputElementSelection(value);
+                const start = Math.min(anchor, caret);
+                const end = Math.max(anchor, caret);
+                // A native edit after the word (e.g. deleting its trailing space)
+                // does not change the offsets of the selected word.
+                if (start !== end && value.slice(0, end) === textInputState.text.slice(0, end)) {
+                    textareaCompositionRange = [start, end];
+                }
+            }
+            compositionStart();
         });
-        addTextInputListener('compositionupdate', compositionUpdate);
+        addTextInputListener('compositionupdate', (event) => {
+            if (!textInputEnabled || !textCompositionActive) return;
+            const text = event.data || '';
+            if (textareaCompositionRange) {
+                inputHost?.invokeMethodAsync('DispatchTextCompositionRange', text, text.length, 0,
+                    ...textareaCompositionRange).catch(() => {});
+            } else {
+                compositionUpdate(event);
+            }
+        });
         addTextInputListener('compositionend', () => {
+            textareaCompositionRange = null;
             textCompositionActive = false;
             if (!textInputEnabled) return;
             const pending = pendingTextCompositionEnd = {};

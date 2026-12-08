@@ -186,3 +186,26 @@ test('the touch textarea stays invisible but retains a layout box for native sel
     assert.equal(input.style.opacity, '0');
     assert.equal(input.style.pointerEvents, 'none');
 });
+
+test('reopening a committed word sends its original replacement range throughout composition', t => {
+    const calls = [];
+    const { surface, input, window } = createInputSurface(t, {
+        invokeMethod() {},
+        async invokeMethodAsync(method, ...args) { calls.push([method, ...args]); },
+    });
+    window.ontouchstart = null;
+    surface.setTextInputEnabled(true, { text: 'say she now', selectionAnchor: 7, selectionCaret: 7 });
+    // The IME selects the old text without a separately processed select event.
+    // It already removed the following delimiter in its native textarea.
+    input.value = 'say she';
+    input.setSelectionRange(4, 7, 'forward');
+    input.dispatchEvent(new Event('compositionstart'));
+    input.dispatchEvent(Object.assign(new Event('compositionupdate'), { data: 'she' }));
+    input.value = 'say s now';
+    input.setSelectionRange(5, 5, 'forward');
+    input.dispatchEvent(Object.assign(new Event('compositionupdate'), { data: 's' }));
+    assert.deepEqual(calls.filter(call => call[0] === 'DispatchTextCompositionRange'), [
+        ['DispatchTextCompositionRange', 'she', 3, 0, 4, 7],
+        ['DispatchTextCompositionRange', 's', 1, 0, 4, 7],
+    ]);
+});

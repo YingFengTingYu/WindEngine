@@ -29,6 +29,7 @@ namespace WindEngine.Platforms.Web
         BrowserTextState DispatchTextEdit(int start, int end, string text, int anchor, int caret);
         BrowserTextState DispatchTextSelection(int anchor, int caret);
         void DispatchTextComposition(string text, int start, int length);
+        void DispatchTextCompositionRange(string text, int start, int length, int replacementStart, int replacementEnd);
         void UpdateClipboardText(string text);
         void CompleteCacheFolder(int id, string error);
         void CompleteInteraction(int id, int status, string text, byte[] data);

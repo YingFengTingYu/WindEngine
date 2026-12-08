@@ -282,6 +282,8 @@ namespace WindEngine.Platforms.Web
             return ToBrowserState(revision == this.textInput.EditingRevision ? this.textInput.DispatchTextEdit(edit) : this.textInput.State);
         }
         public void DispatchTextComposition(string text, int start, int length) => this.textInput.DispatchTextComposition(text, start, length);
+        public void DispatchTextCompositionRange(string text, int start, int length, int replacementStart, int replacementEnd) =>
+            this.textInput.DispatchTextComposition(text, start, length, (replacementStart, replacementEnd));
         public void UpdateClipboardText(string text) => this.textInput.UpdateClipboardText(text);
         private static BrowserTextState ToBrowserState(TextInputState state) => new(state.Text, state.SelectionAnchor, state.SelectionCaret, state.MaxLength, state.Multiline);
         private static int Clamp(double value, int length) => double.IsFinite(value) ? (int)Math.Clamp(Math.Round(value), 0, Math.Max(0, length - 1)) : 0;

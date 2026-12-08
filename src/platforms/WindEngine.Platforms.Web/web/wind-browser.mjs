@@ -52,6 +52,9 @@ export async function createBrowserHost({
             const pads = gamepads.readFour();
             for (let slot = 0; slot < pads.length; slot++) session.updateGamepadSlot(slot, ...pads[slot]);
         }
+        if (name === 'DispatchTextCompositionRange' && typeof session.dispatchTextCompositionRange !== 'function') {
+            return session.dispatchTextComposition(...args.slice(0, 3));
+        }
         return session[name[0].toLowerCase() + name.slice(1)](...args);
     }
     const callbacks = { invokeMethod, async invokeMethodAsync(...args) { return invokeMethod(...args); } };

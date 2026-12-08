@@ -37,7 +37,7 @@ namespace WindEngine
         /// <summary>Describes the last failed load; a failed replacement preserves the previous song.</summary>
         public string LastLoadError { get; private set; }
 
-        /// <summary>Loads MO3 or the game's existing Ogg stream format from resident memory.</summary>
+        /// <summary>Loads music from resident encoded bytes using its registered extension.</summary>
         public bool LoadMusicData(int songId, ReadOnlyMemory<byte> data, string extension)
         {
             LastLoadError = null;

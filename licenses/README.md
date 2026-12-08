@@ -8,7 +8,7 @@
 
 | 包 | 本包新增声明 |
 | --- | --- |
-| WindEngine | Noto 三字体、Vorbis、Stb 图像/字体库、ZstdSharp/Zstandard |
+| WindEngine | Noto 三字体、Vorbis、NLayer、Stb 图像/字体库、ZstdSharp/Zstandard |
 | WindEngine.Platforms.Windows | 移植的 SDL 手柄代码和数据库 |
 | WindEngine.Platforms.SDL | SDL 原生载荷、Silk.NET SDL 绑定 |
 | WindEngine.Platforms.Web | 浏览器宿主使用的 Bootsharp |
@@ -17,7 +17,7 @@
 | WindEngine.Spine | Spine Runtime |
 | WindEngine.CocosParticle | Cocos2d-x 3.6 粒子算法的 MIT 许可和原文件版权声明 |
 | WindEngine.CocosParticle.Build | Cocos plist 参数映射的 MIT 许可和原文件版权声明 |
-| WindEngine.Mo3 | OpenMPT、Opal、NLayer |
+| WindEngine.Mo3 | OpenMPT、Opal |
 | WindEngine.Mod.Build | Mono.Cecil |
 | WindEngine.Mod.Lua | 内嵌的 LuaCSharp 运行时，以及其中的 Cysharp 和 .NET Foundation 源码声明 |
 | WindEngine.Mod.JavaScript | Jint、Acornima |

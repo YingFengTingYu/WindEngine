@@ -4,6 +4,5 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
-        <PackageReference Include="NLayer" Version="3.0.0" />
     </ItemGroup>
 </Project>

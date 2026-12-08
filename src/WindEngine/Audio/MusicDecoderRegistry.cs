@@ -23,6 +23,7 @@ namespace WindEngine
             MusicDecoderRegistry registry = new();
             registry.Register(new VorbisMusicDecoder());
             registry.Register(new WaveMusicDecoder());
+            registry.Register(new Mp3MusicDecoder());
             return registry;
         }
 

@@ -35,7 +35,7 @@ Managed sample decoders are used as pinned NuGet package dependencies:
 - `NLayer` 3.0.0, Mark Heath and Andrew Ward, MIT license.
   Source: https://github.com/naudio/NLayer/tree/046c7ce422970f8f0f0bc205d6c6341bcb7debf1
   Commit recorded by the package's `.nuspec` metadata.
-  The unmodified upstream license is retained in `LICENSE.NLayer.txt`.
+  The unmodified upstream license is retained in `../NLayer/LICENSE.NLayer.txt`.
   Package SHA-256:
   `625b215f76453180d499c203f711aceedcce6e855c86a65716c0b1275afcb9c6`.
 

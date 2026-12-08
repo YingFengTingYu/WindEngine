@@ -115,11 +115,6 @@
         ],
         "Mo3": [
             {
-                "file": "licenses/components/Mo3/LICENSE.NLayer.txt",
-                "sha256": "5c0358c3876d9655bc5b2d6555030516266c996c0efffb678807d53ade152850",
-                "source": "https://raw.githubusercontent.com/naudio/NLayer/046c7ce422970f8f0f0bc205d6c6341bcb7debf1/LICENSE"
-            },
-            {
                 "file": "licenses/components/Mo3/LICENSE.Opal.txt",
                 "sha256": "771b77e58de2182092fdaefaa6a0740646d9bc92cc17dfb9612f25b0e8cb6e2e",
                 "source": "https://raw.githubusercontent.com/OpenMPT/openmpt/11363ff11ba021b1cf1533da17d9fdf20c8d883c/soundlib/opal.h"
@@ -131,8 +126,15 @@
             },
             {
                 "file": "licenses/components/Mo3/NOTICE.md",
-                "sha256": "fe414d6b3421576711302835b0375f366d059cb38b64c848e6039799417585c5",
+                "sha256": "ac333f204009cfbc874994cdf6cd7c8c5a8f4dde7a09eddc88f98a3ce775a30b",
                 "source": "PvZ_Ultimate source attribution; provenance/source-files.json"
+            }
+        ],
+        "NLayer": [
+            {
+                "file": "licenses/components/NLayer/LICENSE.NLayer.txt",
+                "sha256": "5c0358c3876d9655bc5b2d6555030516266c996c0efffb678807d53ade152850",
+                "source": "https://raw.githubusercontent.com/naudio/NLayer/046c7ce422970f8f0f0bc205d6c6341bcb7debf1/LICENSE"
             }
         ],
         "NVorbis": [
@@ -525,6 +527,7 @@
                 "BasisUniversal",
                 "Markdig",
                 "Noto",
+                "NLayer",
                 "NVorbis",
                 "StbImageSharp",
                 "StbImageWriteSharp",

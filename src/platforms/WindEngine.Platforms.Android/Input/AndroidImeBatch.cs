@@ -92,3 +92,22 @@ internal sealed class AndroidImeBatch(IAndroidImeSink sink, string text, int anc
         }
     }
 }
+
+// The original down decides who owns the whole key pair, including repeats.
+internal struct AndroidImeEnter
+{
+    private bool consumed;
+
+    public bool Down(bool repeat, bool hasComposition)
+    {
+        if (!repeat) consumed = hasComposition;
+        return consumed;
+    }
+
+    public bool Up()
+    {
+        bool result = consumed;
+        consumed = false;
+        return result;
+    }
+}

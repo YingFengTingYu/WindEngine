@@ -92,6 +92,44 @@ internal sealed class AndroidImeTests : IAndroidImeSink
         test.Expect("compose  0 0 -", "commit hello goodbye 13 13", "selection 13 13 -1 -1");
     }
 
+    public static void ComposingEnterLetsImeFinishItsOwnWord()
+    {
+        var test = new AndroidImeTests();
+        AndroidImeBatch batch = test.batch;
+        AndroidImeEnter key = default;
+
+        batch.SetComposition("she", 0, 3, 3, 0);
+        batch.UpdateSelection(3, 3, 0, 3);
+        test.Expect("compose she 3 0 0:0", "selection 3 3 0 3");
+
+        // The Xiaomi/Sogou trace has an Enter key pair without an IME finish.
+        // Composing Enter must not submit the field or queue a commit.
+        if (!key.Down(false, true) || !key.Down(true, true) || !key.Up())
+            throw new Exception("Composing Enter must consume the complete key pair.");
+        test.Expect();
+
+        // Its next character extends the original Editable span, not an insertion
+        // after a word already committed by the host.
+        batch.SetComposition("shex", 0, 4, 4, 0);
+        batch.UpdateSelection(4, 4, 0, 4);
+        test.Expect("compose shex 4 0 0:0", "selection 4 4 0 4");
+
+        // The IME finally commits and reopens its own word for suggestions.
+        batch.Begin();
+        batch.SetCommitted("shex", 4, 4);
+        batch.SetComposition("shex", 0, 4, 4, 0);
+        batch.UpdateSelection(4, 4, 0, 4);
+        batch.End();
+        test.Expect("compose  0 0 -", "commit shex 4 4", "compose shex 4 0 0:4");
+
+        // Consumption survives an IME finish between Down and Up, but
+        // a fresh non-composing Enter is forwarded (including its Up).
+        if (!key.Down(false, true) || !key.Down(true, false) || !key.Up())
+            throw new Exception("The IME owns repeats and Up even if preedit finishes.");
+        if (key.Down(false, false) || key.Down(true, true) || key.Up())
+            throw new Exception("A non-composing Enter pair must remain a normal key event.");
+    }
+
     private void Expect(params string[] expected)
     {
         if (!events.SequenceEqual(expected))

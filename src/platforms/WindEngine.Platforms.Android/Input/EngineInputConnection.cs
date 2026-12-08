@@ -24,7 +24,8 @@ namespace WindEngine.Platforms.Android
         private readonly long connectionId;
         private readonly long sessionId;
         private readonly AndroidImeBatch batch;
-        private bool imeConsumedEnter;
+        private AndroidImeEnter enterKey;
+        private AndroidImeEnter numpadEnterKey;
         private readonly bool multiline;
         public EngineInputConnection(EngineSurfaceView targetView, TextInputState context, long sessionId, long connectionId) : base(targetView, true)
         {
@@ -186,30 +187,19 @@ namespace WindEngine.Platforms.Android
                 return e.Action == KeyEventActions.Up ? owner.OnKeyUp(e.KeyCode, e) : owner.OnKeyDown(e.KeyCode, e);
             if (e.KeyCode is Keycode.Enter or Keycode.NumpadEnter)
             {
-                if (e.Action == KeyEventActions.Up && imeConsumedEnter)
+                ref AndroidImeEnter key = ref (e.KeyCode == Keycode.Enter ? ref enterKey : ref numpadEnterKey);
+                bool consumed = e.Action switch
                 {
-                    imeConsumedEnter = false;
+                    KeyEventActions.Down => key.Down(e.RepeatCount != 0, HasComposition()),
+                    KeyEventActions.Up => key.Up(),
+                    _ => false,
+                };
+                if (consumed)
+                {
+                    // The IME still owns this span. Finishing it here makes an
+                    // IME's next setComposingText insert a second copy instead
+                    // of replacing the preedit. Wait for its own finish/commit.
                     return true;
-                }
-
-                if (e.Action == KeyEventActions.Down)
-                {
-                    if (e.RepeatCount == 0)
-                    {
-                        imeConsumedEnter = false;
-                    }
-
-                    if (HasComposition())
-                    {
-                        // 旧式 IME 可能通过按键确认组合文本，不能同时提交游戏输入框。
-                        imeConsumedEnter = true;
-                        FinishComposingText();
-                    }
-
-                    if (imeConsumedEnter)
-                    {
-                        return true;
-                    }
                 }
             }
 

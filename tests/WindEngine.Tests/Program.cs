@@ -214,6 +214,7 @@ Run("Popups and vertical labels reuse measured text geometry", NewUiTests.Retain
 Run("Native Markdown tables, grapheme selection and heading navigation", NewUiTests.MarkdownReading);
 Run("Input skips detached, hidden and disabled focus targets", UiFocusTests.InvalidFocus);
 Run("Safe-area updates move layout and hit targets and restore the whole window", HostFeatureTests.SafeArea);
+Run("Rounded corners move only colliding safe-area children and their hit targets", HostFeatureTests.RoundedSafeArea);
 Run("Cocos plist imports and binary definitions", CocosParticleTests.Import);
 Run("Cocos emission, gravity, radius and lifecycle", CocosParticleTests.Simulation);
 Run("Cocos FREE, RELATIVE and GROUPED transforms", CocosParticleTests.Transforms);

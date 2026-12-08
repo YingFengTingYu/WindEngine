@@ -5,6 +5,7 @@ namespace WindEngine.UI
         public RenderContext Render { get; }
         public ScreenScales ScreenScales => Render.ScreenScales;
         internal UiRect? SafeAreaConstraint { get; set; }
+        internal UiRoundedCorners RoundedCorners { get; set; }
         public UiRect SafeAreaBounds => SafeAreaConstraint ??
             (UiViewport.TryGetCurrentScreenBounds(this, out UiRect bounds) ? bounds : UiRect.Empty);
         public IRegistry Registry { get; }
@@ -33,6 +34,15 @@ namespace WindEngine.UI
         /// <summary>Constrains logical bounds to the window's safe area, leaving the selected edges at their original positions.</summary>
         public UiRect ConstrainToSafeArea(UiRect bounds, UiSafeAreaEdges ignoredEdges)
             => SafeAreaConstraint is UiRect safeArea ? ConstrainToSafeArea(bounds, safeArea, ignoredEdges) : bounds;
+
+        /// <summary>Moves an individual logical HUD rectangle away from reported physical corners when it fits.
+        /// Pass the safe layout rectangle as availableBounds. The widget's size is unchanged.</summary>
+        public UiRect AvoidRoundedCorners(UiRect bounds, UiRect availableBounds, UiSafeAreaEdges ignoredEdges = UiSafeAreaEdges.None)
+        {
+            if (RoundedCorners == default || bounds.Width <= 0 || bounds.Height <= 0) return bounds;
+            UiPoint offset = RoundedCorners.GetOffset(bounds, availableBounds, ignoredEdges);
+            return bounds.Offset(offset.X, offset.Y);
+        }
 
         internal static UiRect ConstrainToSafeArea(UiRect bounds, UiRect safeArea, UiSafeAreaEdges ignoredEdges)
         {

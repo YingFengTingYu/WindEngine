@@ -153,9 +153,7 @@ public sealed partial class UiInputRouter
             var candidates = current?.GetEngineTextCandidates(Editor.Services?.GetMenuSystemLanguage) ?? [];
             for (int i = 0; i < buttons.Length; i++)
             {
-                int index = i;
-                buttons[i].Text = current?.ResolveEngineText(EditorMenuTranslations.Keys[i], candidates,
-                    locale => EditorMenuTranslations.Lookup(locale, index)) ?? EditorMenuTranslations.English(i);
+                buttons[i].Text = current?.ResolveEditorMenuText(i, candidates) ?? EditorMenuTranslations.LegacyFallback(i);
             }
         }
 

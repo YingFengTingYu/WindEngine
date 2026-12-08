@@ -66,6 +66,8 @@ namespace WindEngine
         private NumberFormatInfo numberFormat;
         private string[] tableCultures;
         private string[] preferredCandidates;
+        private ResourceLease<LocalizationTable> engineEditorMenu;
+        private bool checkedEngineEditorMenu;
         internal int Revision { get; private set; }
         public string Culture { get; private set; } = "";
         public NumberFormatInfo NumberFormat => numberFormat ?? NumberFormatInfo.CurrentInfo;
@@ -196,8 +198,9 @@ namespace WindEngine
         internal IReadOnlyList<string> GetEngineTextCandidates(Func<string> systemLanguage) =>
             preferredCandidates ?? LocalizationFallback.Default.GetCandidates([string.IsNullOrEmpty(Culture) ? systemLanguage?.Invoke() : Culture]);
 
-        internal string ResolveEngineText(string key, IReadOnlyList<string> candidates, Func<string, string> builtIn)
+        internal string ResolveEditorMenuText(int index, IReadOnlyList<string> candidates)
         {
+            string key = EditorMenuTranslations.Keys[index];
             // SetCulture's explicit, untagged table ordering has always been
             // authoritative; only the newer automatic API tags individual tables.
             if (tableCultures == null)
@@ -210,9 +213,21 @@ namespace WindEngine
                     for (int i = 0; i < tableCultures.Length; i++)
                         if (tableCultures[i] == language && tables[i].Value.Strings.TryGetValue(key, out string text) &&
                             !string.IsNullOrWhiteSpace(text)) return text;
-                if (builtIn(language) is { } translated) return translated;
+                if (BuiltIn(language) is { } translated) return translated;
             }
-            return builtIn("en");
+            return BuiltIn("en") ?? EditorMenuTranslations.LegacyFallback(index);
+
+            string BuiltIn(string language)
+            {
+                if (!checkedEngineEditorMenu)
+                {
+                    if (resources.TryGet<LocalizationTable>(EditorMenuTranslations.Resource, out var reference))
+                        engineEditorMenu = reference.Load();
+                    checkedEngineEditorMenu = true;
+                }
+                return engineEditorMenu?.Value.Strings.TryGetValue(language + "." + key, out string builtIn) == true &&
+                    !string.IsNullOrWhiteSpace(builtIn) ? builtIn : null;
+            }
         }
 
         public void Dispose()
@@ -223,6 +238,9 @@ namespace WindEngine
             }
 
             this.tables = [];
+            engineEditorMenu?.Dispose();
+            engineEditorMenu = null;
+            checkedEngineEditorMenu = false;
             tableCultures = null;
             preferredCandidates = null;
             Revision = unchecked(Revision + 1);

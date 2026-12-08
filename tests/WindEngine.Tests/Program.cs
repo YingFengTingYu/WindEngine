@@ -495,7 +495,13 @@ static void LocalizationLookupTables()
 
 static void EditorMenuLocalization()
 {
-    using ResourceManager manager = Manager();
+    using var manager = new ResourceManager(path =>
+        TestApp.OpenAssets?.Invoke(path) ?? File.OpenRead(Path.Combine(AppContext.BaseDirectory, path)));
+    manager.Register(new LocalizationLoader());
+    var engine = manager.MountAssetCatalog("engine", "engine.catalog");
+    Assert(engine.Catalog.Startup.Contains("editor_ui"), "The small menu bundle is available for synchronous Web UI reads.");
+    Assert(engine.GetBlobBundleFile("EditorMenuTranslations") != engine.GetBlobBundleFile("NotoSansCjk"),
+        "Editing translations cannot invalidate the font bundle.");
     Mount(manager, "game",
         Data("ZH_HK", "[GAME_TITLE]\n遊戲", "wind.localization"),
         Data("ZH_TRAD", "[ui.edit.paste]\n貼到這裡", "wind.localization"),
@@ -511,10 +517,15 @@ static void EditorMenuLocalization()
         ["eo"] = [new("game", "EO")],
         ["es"] = [new("game", "ES")],
     };
-    Assert(EditorMenuTranslations.Cultures.Count >= 50);
-    foreach (string culture in EditorMenuTranslations.Cultures)
-        for (int i = 0; i < 4; i++)
-            Assert(!string.IsNullOrWhiteSpace(EditorMenuTranslations.Lookup(culture, i)));
+    using (var bundled = manager.Get<LocalizationTable>(EditorMenuTranslations.Resource).Load())
+    {
+        var entries = bundled.Value.Strings;
+        var cultures = entries.Keys.Select(key => key[..key.IndexOf(".ui.edit.", StringComparison.Ordinal)]).Distinct().ToArray();
+        Assert(cultures.Length >= 50 && entries.Count == cultures.Length * EditorMenuTranslations.Keys.Length);
+        foreach (string culture in cultures)
+            foreach (string key in EditorMenuTranslations.Keys)
+                Assert(entries.TryGetValue(culture + "." + key, out string text) && !string.IsNullOrWhiteSpace(text));
+    }
 
     Assert(Label(0, () => "zh-HK") == "全選", "Unset game language uses host language and script fallback.");
     Assert(Label(2, () => "ar-EG") == "نسخ");
@@ -533,8 +544,11 @@ static void EditorMenuLocalization()
     loc.SetCulture("ja", new ResourceId("game", "EN"));
     Assert(Label(2) == "Copy player text", "An explicitly supplied untagged table keeps its manual priority.");
 
-    string Label(int i, Func<string> system = null) => loc.ResolveEngineText(EditorMenuTranslations.Keys[i],
-        loc.GetEngineTextCandidates(system ?? (() => "en-US")), culture => EditorMenuTranslations.Lookup(culture, i));
+    using var legacyManager = Manager();
+    using var legacyLocalization = new Localization(legacyManager);
+    Assert(legacyLocalization.ResolveEditorMenuText(2, ["ja"]) == "Copy", "Old catalogs without the resource retain safe labels.");
+
+    string Label(int i, Func<string> system = null) => loc.ResolveEditorMenuText(i, loc.GetEngineTextCandidates(system ?? (() => "en-US")));
 }
 
 static void Dependencies()

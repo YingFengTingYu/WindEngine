@@ -276,11 +276,12 @@ namespace WindEngine.Build
                         }
                     }
 
+                    bool generateCode = !item.TryGetProperty("generateCode", out var generate) || generate.GetBoolean();
                     var input = new ResourceBuildInput(id, group, sourceFile, properties);
                     if (type == "wind.tiled-image" && version == 1)
                     {
                         foreach (var part in TiledImageCompiler.Compile(input, textureFormat, maxTextureSize)) bundle.Add(part);
-                        generated.Add((id, "global::WindEngine.Assets.TiledImage"));
+                        if (generateCode) generated.Add((id, "global::WindEngine.Assets.TiledImage"));
                         continue;
                     }
                     IResourceCompiler compiler = registry.Get(type, version);
@@ -292,7 +293,7 @@ namespace WindEngine.Build
                     }
 
                     bundle.Add(result);
-                    generated.Add((id, compiler.CSharpType));
+                    if (generateCode) generated.Add((id, compiler.CSharpType));
                 }
 
                 if (root.TryGetProperty("atlases", out JsonElement atlases))
@@ -317,7 +318,7 @@ namespace WindEngine.Build
                     WriteAtomically(codePath, new UTF8Encoding(false).GetBytes(code.Replace("\n", "\r\n")));
                 }
 
-                Console.WriteLine($"Packed {generated.Count} resources into {output}");
+                Console.WriteLine($"Packed {bundle.ResourceCount} resources into {output}");
                 return 0;
             }
             catch (Exception exception)

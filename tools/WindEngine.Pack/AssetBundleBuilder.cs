@@ -40,6 +40,8 @@ internal sealed class AssetBundleBuilder : IDisposable
         }
     }
 
+    public int ResourceCount => resources.Count;
+
     public void Add(CompiledResource item)
     {
         _ = new ResourceId(package, item.Id);

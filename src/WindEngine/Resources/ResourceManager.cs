@@ -123,6 +123,20 @@ namespace WindEngine
             return new ResourceRef<T>(this, entry);
         }
 
+        internal bool TryGet<T>(ResourceId id, out ResourceRef<T> reference) where T : class
+        {
+            CheckThread();
+            if (!this.entries.TryGetValue(id, out ResourceEntry entry))
+            {
+                reference = null;
+                return false;
+            }
+
+            ValidateType<T>(entry);
+            reference = new ResourceRef<T>(this, entry);
+            return true;
+        }
+
         public ResourceRef<T> Get<T>(string id, ResourceScope scope)
             where T : class
         {

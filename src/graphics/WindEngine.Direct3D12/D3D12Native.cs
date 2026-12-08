@@ -591,6 +591,28 @@ namespace WindEngine.DirectX12
             ((delegate* unmanaged[Stdcall]<ID3D12GraphicsCommandList*, CpuDescriptorHandle, float*, uint, Box2D<int>*, void>)GetVTable(commandList)[48])(commandList.Handle, renderTarget, color, rectCount, rects);
         }
 
+        public static bool SupportsMultisample(this ComPtr<ID3D12Device> device, Format color, Format depth, uint samples)
+        {
+            var check = (delegate* unmanaged[Stdcall]<ID3D12Device*, int, uint*, uint, int>)GetVTable(device)[13];
+            uint* support = stackalloc uint[3] { (uint)color, 0, 0 };
+            const uint multisampleResolve = 0x40000;
+            if (check(device.Handle, 3, support, 12) < 0 || (support[1] & multisampleResolve) == 0)
+                return false;
+
+            uint* quality = stackalloc uint[4] { (uint)color, samples, 0, 0 };
+            if (check(device.Handle, 4, quality, 16) < 0 || quality[3] == 0) return false;
+            quality[0] = (uint)depth;
+            quality[3] = 0;
+            return check(device.Handle, 4, quality, 16) >= 0 && quality[3] != 0;
+        }
+
+        public static void ResolveColor(this ComPtr<ID3D12GraphicsCommandList> list, ComPtr<ID3D12Resource> destination,
+            ComPtr<ID3D12Resource> source, Format format)
+        {
+            ((delegate* unmanaged[Stdcall]<ID3D12GraphicsCommandList*, ID3D12Resource*, uint, ID3D12Resource*, uint, Format, void>)GetVTable(list)[19])
+                (list.Handle, destination.Handle, 0, source.Handle, 0, format);
+        }
+
         private static void** GetVTable<T>(ComPtr<T> value)
             where T : unmanaged
         {

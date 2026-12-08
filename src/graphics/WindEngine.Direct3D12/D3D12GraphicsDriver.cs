@@ -24,7 +24,7 @@ namespace WindEngine
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D12GraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver
+    public unsafe sealed partial class D3D12GraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public int MaxColorTargets => 8;
         public RenderContext Context => RenderDevice.Context;
@@ -55,7 +55,7 @@ namespace WindEngine
         private readonly D3D12Vertex[] vertices = new D3D12Vertex[MaxVertices];
         private readonly ushort[] indices = new ushort[MaxIndices];
         private readonly List<D3D12Texture> ownedTextures = new();
-        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode, int Targets), D3D12RenderEffectPipeline> renderEffectPipelines = new();
+        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode, int Targets, uint Samples), D3D12RenderEffectPipeline> renderEffectPipelines = new();
         private ComPtr<IDXGIFactory4> factory;
         private ComPtr<ID3D12Device> device;
         private ComPtr<ID3D12CommandQueue> commandQueue;
@@ -189,6 +189,7 @@ namespace WindEngine
             }
 
             Flush();
+            ResolveMultisampleTarget();
             TransitionBackBuffer(this.frameIndex, ResourceStates.Present);
             int submittedFrameIndex = this.frameIndex;
             _ = SubmitCommandList();
@@ -447,6 +448,7 @@ namespace WindEngine
             Flush();
             Context.SpriteBatchBegan = false;
             SetScissorState(false, default);
+            ResolveMultisampleTarget();
         }
 
         public void SetupPrimitiveMatrices()
@@ -540,7 +542,11 @@ namespace WindEngine
             if (this.currentContext != context)
             {
                 Flush();
+                ResolveMultisampleTarget();
                 this.currentContext = context;
+                this.multisampleTarget = context.IsScreen ? null : GetTexture(context.Image);
+                if (this.multisampleTarget != null && !HasHandle(this.multisampleTarget.MultisampleColor))
+                    this.multisampleTarget = null;
                 this.renderTargetBound = false;
             }
 
@@ -809,6 +815,8 @@ namespace WindEngine
                 if (ReferenceEquals(currentTexture, texture)) currentTexture = null;
                 if (currentContext.ContainsNativeTarget(texture))
                 {
+                    ResolveMultisampleTarget();
+                    this.multisampleTarget = null;
                     currentContext = HRenderContext.Screen;
                     renderTargetBound = false;
                 }
@@ -824,9 +832,11 @@ namespace WindEngine
             {
                 DisposeIfSet(resource);
                 DisposeIfSet(texture.Depth);
+                DisposeIfSet(texture.MultisampleColor);
                 return;
             }
 
+            DeferResourceRelease(texture.MultisampleColor);
             DeferResourceRelease(texture.Depth);
             texture.Depth = default;
             DeferResourceRelease(resource, texture.SrvIndex, texture.RtvIndex);
@@ -1190,7 +1200,7 @@ namespace WindEngine
             }
         }
 
-        private GraphicsPipelineStateDesc CreatePipelineStateDescription(InputElementDesc* inputElements, byte* vertexShader, int vertexShaderLength, byte* pixelShader, int pixelShaderLength, PrimitiveTopologyType primitiveTopologyType)
+        private GraphicsPipelineStateDesc CreatePipelineStateDescription(InputElementDesc* inputElements, byte* vertexShader, int vertexShaderLength, byte* pixelShader, int pixelShaderLength, PrimitiveTopologyType primitiveTopologyType, uint samples = 1)
         {
             BlendDesc blend = new(false, false);
             blend.RenderTarget[0] = new RenderTargetBlendDesc(true, false, Blend.One, Blend.InvSrcAlpha, BlendOp.Add, Blend.One, Blend.InvSrcAlpha, BlendOp.Add, LogicOp.Noop, (byte)ColorWriteEnable.All);
@@ -1201,13 +1211,13 @@ namespace WindEngine
                 PS = new ShaderBytecode(pixelShader, (nuint)pixelShaderLength),
                 BlendState = blend,
                 SampleMask = uint.MaxValue,
-                RasterizerState = new RasterizerDesc(FillMode.Solid, CullMode.None, false, 0, 0f, 0f, true, false, false, 0, ConservativeRasterizationMode.Off),
+                RasterizerState = new RasterizerDesc(FillMode.Solid, CullMode.None, false, 0, 0f, 0f, true, samples > 1, false, 0, ConservativeRasterizationMode.Off),
                 DepthStencilState = new DepthStencilDesc(false, DepthWriteMask.Zero, ComparisonFunc.Always, false, 0, 0),
                 InputLayout = new InputLayoutDesc(inputElements, 3),
                 IBStripCutValue = IndexBufferStripCutValue.ValueDisabled,
                 PrimitiveTopologyType = primitiveTopologyType,
                 NumRenderTargets = 1,
-                SampleDesc = new SampleDesc(1, 0),
+                SampleDesc = new SampleDesc(samples, 0),
                 Flags = PipelineStateFlags.None
             };
             description.RTVFormats[0] = DxgiFormat.FormatB8G8R8A8Unorm;
@@ -1305,13 +1315,14 @@ namespace WindEngine
             this.mappedRenderEffectConstantBuffer = (byte*)mapped;
         }
 
-        private D3D12Texture CreateTextureResource(int width, int height, DxgiFormat format, bool renderTarget, bool compressed, ResourceStates initialState, int mipCount = 1)
+        private D3D12Texture CreateTextureResource(int width, int height, DxgiFormat format, bool renderTarget, bool compressed, ResourceStates initialState, int mipCount = 1, ComPtr<ID3D12Resource> multisample = default)
         {
-            ResourceFlags flags = renderTarget ? ResourceFlags.AllowRenderTarget : ResourceFlags.None;
+            bool renderToTexture = renderTarget && !HasHandle(multisample);
+            ResourceFlags flags = renderToTexture ? ResourceFlags.AllowRenderTarget : ResourceFlags.None;
             ResourceDesc description = CreateTexture2DDescription(format, width, height, flags);
             description.MipLevels = checked((ushort)mipCount);
             ClearValue clearValue = CreateClearValue(format, 0f, 0f, 0f, 0f);
-            ComPtr<ID3D12Resource> resource = CreateCommittedResource(HeapType.Default, description, initialState, renderTarget ? &clearValue : null);
+            ComPtr<ID3D12Resource> resource = CreateCommittedResource(HeapType.Default, description, initialState, renderToTexture ? &clearValue : null);
             D3D12Texture texture = new(this, resource, width, height, renderTarget, format, compressed, initialState);
             try
             {
@@ -1320,7 +1331,7 @@ namespace WindEngine
                 {
                     texture.RtvIndex = AllocateSlot(freeRtv, ref nextRtvIndex, RtvCapacity);
                     texture.Rtv = Offset(rtvHeap.GetCPUDescriptorHandleForHeapStart(), texture.RtvIndex, rtvDescriptorSize);
-                    device.CreateRenderTargetView(resource, (RenderTargetViewDesc*)null, texture.Rtv);
+                    device.CreateRenderTargetView(renderToTexture ? resource : multisample, (RenderTargetViewDesc*)null, texture.Rtv);
                 }
                 return texture;
             }
@@ -1410,6 +1421,8 @@ namespace WindEngine
 
         private void RecordTextureUpload(D3D12Texture texture, int x, int y, int width, int height, DxgiFormat sourceFormat, ComPtr<ID3D12Resource> upload, int uploadOffset, int rowPitch,int mipLevel)
         {
+            if (HasHandle(texture.MultisampleColor))
+                throw new NotSupportedException("Draw into a multisampled scene target to change its pixels.");
             EnsureCommandList();
             Transition(texture, ResourceStates.CopyDest);
             PlacedSubresourceFootprint footprint = new()
@@ -1443,6 +1456,7 @@ namespace WindEngine
             }
 
             Flush();
+            if (ReferenceEquals(this.multisampleTarget, texture)) ResolveMultisampleTarget();
             if (texture.Format != DxgiFormat.FormatR8G8B8A8Unorm && texture.Format != DxgiFormat.FormatB8G8R8A8Unorm)
             {
                 throw new NotSupportedException($"Unsupported D3D12 readback format: {texture.Format}.");
@@ -1652,6 +1666,7 @@ namespace WindEngine
         private void EnsureRenderTargetBound(bool forMeshes = false, int colorCount = 1)
         {
             EnsureCommandList();
+            this.multisampleDirty |= this.multisampleTarget != null;
             if (this.renderTargetBound && meshTargetBound == forMeshes && boundColorCount == colorCount)
             {
                 return;
@@ -1669,7 +1684,7 @@ namespace WindEngine
                     throw new ArgumentException("Current D3D12 render context is not a render target.");
                 }
 
-                Transition(texture, ResourceStates.RenderTarget);
+                if (!HasHandle(texture.MultisampleColor)) Transition(texture, ResourceStates.RenderTarget);
             }
 
             CpuDescriptorHandle* views = stackalloc CpuDescriptorHandle[colorCount];
@@ -1903,6 +1918,7 @@ namespace WindEngine
 
         private ComPtr<ID3D12PipelineState> GetBatchPipelineState(bool lines)
         {
+            if (this.multisampleTarget != null) return GetMultisampleBatchPipeline(lines);
             return this.currentDrawMode switch
             {
                 (int)DrawMode.Multiply => lines ? this.multiplyLinePipelineState : this.multiplyTrianglePipelineState,
@@ -1926,7 +1942,7 @@ namespace WindEngine
         private D3D12RenderEffectPipeline GetRenderEffectPipeline(RenderEffectPass pass, DrawMode drawMode)
         {
             DrawMode blendMode = drawMode == DrawMode.Additive ? DrawMode.Normal : drawMode;
-            var key = (pass, blendMode, currentContext.TargetCount);
+            var key = (pass, blendMode, currentContext.TargetCount, CurrentSampleCount);
             if (!this.renderEffectPipelines.TryGetValue(key, out D3D12RenderEffectPipeline pipeline))
             {
                 pipeline = CreateRenderEffectPipeline(pass, blendMode);
@@ -1993,7 +2009,7 @@ namespace WindEngine
                 fixed (byte* vertexPointer = vertexBytes)
                 fixed (byte* pixelPointer = pixelBytes)
                 {
-                    GraphicsPipelineStateDesc description = CreatePipelineStateDescription(inputElements, vertexPointer, vertexBytes.Length, pixelPointer, pixelBytes.Length, PrimitiveTopologyType.Triangle);
+                    GraphicsPipelineStateDesc description = CreatePipelineStateDescription(inputElements, vertexPointer, vertexBytes.Length, pixelPointer, pixelBytes.Length, PrimitiveTopologyType.Triangle, CurrentSampleCount);
                     description.NumRenderTargets = (uint)currentContext.TargetCount;
                     for (int i = 1; i < currentContext.TargetCount; i++) description.RTVFormats[i] = description.RTVFormats[0];
                     SetBlendMode(ref description, blendMode);
@@ -2369,6 +2385,7 @@ namespace WindEngine
             foreach (D3D12Texture texture in this.ownedTextures.ToArray())
             {
                 DisposeIfSet(texture.Depth);
+                DisposeIfSet(texture.MultisampleColor);
                 DisposeIfSet(texture.ReleaseResource());
             }
 
@@ -2427,6 +2444,8 @@ namespace WindEngine
             }
 
             this.renderEffectPipelines.Clear();
+            foreach (var pipeline in this.multisampleBatchPipelines.Values) DisposeIfSet(pipeline);
+            this.multisampleBatchPipelines.Clear();
             DisposeIfSet(this.sourceAlphaDestinationAlphaLinePipelineState);
             DisposeIfSet(this.sourceAlphaDestinationAlphaTrianglePipelineState);
             DisposeIfSet(this.screenLinePipelineState);
@@ -2502,6 +2521,7 @@ namespace WindEngine
             }
 
             public ComPtr<ID3D12Resource> Resource { get; private set; }
+            public ComPtr<ID3D12Resource> MultisampleColor;
             public int Width { get; }
             public int Height { get; }
             public bool IsRenderTarget { get; }
@@ -2544,6 +2564,8 @@ namespace WindEngine
                 Texture = texture ?? throw new ArgumentNullException(nameof(texture));
                 this.ownsTexture = ownsTexture;
                 this.GraphicsDriver = driver;
+                if (HasHandle(texture.MultisampleColor))
+                    this.ActualSampleCount = this.RequestedSampleCount = IMultisampleRenderTargetDriver.SampleCount;
                 SetNativeData(texture, !ownsTexture);
                 this.S = s;
                 this.T = t;

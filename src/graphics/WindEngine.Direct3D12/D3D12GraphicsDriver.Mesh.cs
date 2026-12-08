@@ -12,8 +12,8 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
     private readonly HashSet<NativeMesh> ownedMeshes = new();
     private ComPtr<ID3D12RootSignature> meshSignature;
     private enum MeshProgram { Static, Skinned, Instanced }
-    private readonly ComPtr<ID3D12PipelineState>[] opaquePipelines = new ComPtr<ID3D12PipelineState>[3];
-    private readonly ComPtr<ID3D12PipelineState>[] blendedPipelines = new ComPtr<ID3D12PipelineState>[3];
+    private readonly ComPtr<ID3D12PipelineState>[] opaquePipelines = new ComPtr<ID3D12PipelineState>[6];
+    private readonly ComPtr<ID3D12PipelineState>[] blendedPipelines = new ComPtr<ID3D12PipelineState>[6];
     private ComPtr<ID3D12DescriptorHeap> depthHeap;
     private ComPtr<ID3D12Resource> screenDepth;
     private int depthDescriptorSize;
@@ -189,8 +189,9 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
         EnsureRenderTargetBound(forMeshes: true);
         bool blended = alphaCutoff == MeshMaterial3D.Blended;
         MeshProgram program = !instances.IsEmpty ? MeshProgram.Instanced : palette.IsEmpty ? MeshProgram.Static : MeshProgram.Skinned;
-        ref var pipeline = ref (blended ? blendedPipelines : opaquePipelines)[(int)program];
-        if (!HasHandle(pipeline)) pipeline = CreateMeshPipeline(!palette.IsEmpty, !instances.IsEmpty, blended);
+        int pipelineIndex = (int)program + (CurrentSampleCount > 1 ? 3 : 0);
+        ref var pipeline = ref (blended ? blendedPipelines : opaquePipelines)[pipelineIndex];
+        if (!HasHandle(pipeline)) pipeline = CreateMeshPipeline(!palette.IsEmpty, !instances.IsEmpty, blended, CurrentSampleCount);
         ApplyPipelineState(pipeline, D3DPrimitiveTopology.D3DPrimitiveTopologyTrianglelist);
         ApplySrv(source.Srv);
         commandList.IASetVertexBuffers(0, 1, ref geometry.VertexView);
@@ -223,6 +224,7 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
         if (!HasHandle(depth))
         {
             var desc = CreateTexture2DDescription(DxgiFormat.FormatD32Float, GetCurrentTargetWidth(), GetCurrentTargetHeight(), ResourceFlags.AllowDepthStencil);
+            desc.SampleDesc = new SampleDesc(CurrentSampleCount, 0);
             ClearValue clear = new() { Format = DxgiFormat.FormatD32Float };
             clear.Anonymous.DepthStencil.Depth = 1;
             depth = CreateCommittedResource(HeapType.Default, desc, ResourceStates.DepthWrite, &clear);
@@ -249,7 +251,7 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
         }
     }
 
-    private ComPtr<ID3D12PipelineState> CreateMeshPipeline(bool skinned, bool instanced = false, bool blended = false)
+    private ComPtr<ID3D12PipelineState> CreateMeshPipeline(bool skinned, bool instanced = false, bool blended = false, uint samples = 1)
     {
         byte[] vs = instanced ? D3D12MeshShaderBytecode.InstancedVertexShader : skinned ? D3D12MeshShaderBytecode.SkinnedVertexShader : D3D12MeshShaderBytecode.MeshVertexShader;
         byte[] ps = D3D12MeshShaderBytecode.MeshPixelShader;
@@ -265,7 +267,7 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
                 new(joints, 0, DxgiFormat.FormatR16G16B16A16Uint, 1, 0, InputClassification.PerVertexData, 0),
                 new(weights, 0, DxgiFormat.FormatR32G32B32A32Float, 1, 8, InputClassification.PerVertexData, 0)
             };
-            var desc = CreatePipelineStateDescription(elements, vertex, vs.Length, pixel, ps.Length, PrimitiveTopologyType.Triangle);
+            var desc = CreatePipelineStateDescription(elements, vertex, vs.Length, pixel, ps.Length, PrimitiveTopologyType.Triangle, samples);
             desc.InputLayout.NumElements = skinned ? 6u : 4u;
             desc.PRootSignature = meshSignature.Handle;
             desc.BlendState.RenderTarget[0].BlendEnable = blended;

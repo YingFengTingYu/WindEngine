@@ -288,6 +288,8 @@ namespace WindEngine.DirectX12
         IndirectArgument = 0x200,
         CopyDest = 0x400,
         CopySource = 0x800,
+        ResolveDest = 0x1000,
+        ResolveSource = 0x2000,
         GenericRead = VertexAndConstantBuffer | IndexBuffer | NonPixelShaderResource | PixelShaderResource | IndirectArgument | CopySource
     }
 

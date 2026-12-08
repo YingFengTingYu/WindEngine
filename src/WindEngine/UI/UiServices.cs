@@ -11,6 +11,17 @@ namespace WindEngine.UI
         public Localization Localization { get; }
         public CursorService Cursor { get; }
         public ITextInputHandler TextInput { get; set; }
+        private IClipboardHandler localClipboard;
+        internal IClipboardHandler TextClipboard => TextInput as IClipboardHandler ?? (localClipboard ??= new LocalTextClipboard());
+
+        // Some hosts have no text clipboard service (for example a TV remote
+        // and native keyboard dialog). Keep edits usable inside this app.
+        private sealed class LocalTextClipboard : IClipboardHandler
+        {
+            private string text = string.Empty;
+            public string GetClipboardText() => text;
+            public void SetClipboardText(string value) => text = value ?? string.Empty;
+        }
         public bool[] KeyDown { get; } = new bool[512];
         public int UpdateCount { get; internal set; }
         public Font HintFont { get; set; }

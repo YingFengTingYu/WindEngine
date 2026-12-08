@@ -6,6 +6,7 @@ public sealed partial class UiInputRouter
 {
     private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
     private readonly HashSet<(UiPointerKind Kind, int Id, UiPointerButton Button)> popupReleases = [];
+    private enum ContextTrigger { ButtonOrKey, TouchHold }
     private UiNode holdTarget, tipCandidate;
     private UiPointerEvent holdEvent;
     private int holdRevision;
@@ -22,15 +23,16 @@ public sealed partial class UiInputRouter
             if (node.ContextMenu != null || node is UiTextInputNode || !menuOnly && node.ToolTip != null) return node;
         return null;
     }
-    private bool ShowContext(UiNode target, UiPoint? point, bool touch = false)
+    private bool ShowContext(UiNode target, UiPoint? point, ContextTrigger trigger = ContextTrigger.ButtonOrKey)
     {
         var owner = WithPopup(target, true);
         if (owner?.ContextMenu is { } custom) return custom.Open(this, owner, point);
-        return owner is UiTextInputNode editor && ShowTextEditMenu(editor, point, touch);
+        return owner is UiTextInputNode editor && ShowTextEditMenu(editor, point, trigger == ContextTrigger.TouchHold);
     }
     private bool BeginPopupPointer(UiNode target, UiPointerEvent e)
     {
-        if (e.Button == UiPointerButton.Secondary && ShowContext(target, e.Position))
+        if (e.Kind != UiPointerKind.Touch) holdTarget = null;
+        if (e.Kind != UiPointerKind.Touch && e.Button == UiPointerButton.Secondary && ShowContext(target, e.Position))
         {
             popupReleases.Add((e.Kind, e.PointerId, e.Button));
             return true;
@@ -80,7 +82,7 @@ public sealed partial class UiInputRouter
             {
                 var owner = WithPopup(target, false);
                 bool isMenu = owner?.ContextMenu != null || owner is UiTextInputNode;
-                bool shown = isMenu ? ShowContext(owner, holdEvent.Position, true) : ShowTip(owner);
+                bool shown = isMenu ? ShowContext(owner, holdEvent.Position, ContextTrigger.TouchHold) : ShowTip(owner);
                 if (shown)
                 {
                     heldTip = !isMenu;

@@ -230,6 +230,7 @@ namespace WindEngine.UI
             SetFocusVisible(true);
             if (HandleDragCommand(command)) return true;
             if (command is UiCommand.Back or UiCommand.Cancel && CloseTextEditMenu()) return true;
+            if (textEditPopup?.HandleCommand(this, command) == true) return true;
             if (command == UiCommand.ContextMenu && ShowContext(GetValidFocus(), null)) return true;
             if (GetValidFocus()?.RouteCommand(this, command) == true)
             {
@@ -261,6 +262,14 @@ namespace WindEngine.UI
         {
             SetFocusVisible(true);
             if (key == KeyCode.Escape && CloseTextEditMenu()) return true;
+            UiCommand? menuCommand = key switch
+            {
+                KeyCode.Up => UiCommand.MoveUp,
+                KeyCode.Down => UiCommand.MoveDown,
+                KeyCode.Return => UiCommand.Activate,
+                _ => null,
+            };
+            if (menuCommand is { } action && textEditPopup?.HandleCommand(this, action) == true) return true;
             if ((key == KeyCode.Apps || key == KeyCode.F10 && ServicesShiftDown()) && ShowContext(GetValidFocus(), null)) return true;
             return (GetValidFocus() ?? RootNode).RouteKeyDown(this, key);
         }

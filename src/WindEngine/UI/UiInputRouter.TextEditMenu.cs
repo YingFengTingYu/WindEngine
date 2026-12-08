@@ -50,6 +50,7 @@ public sealed partial class UiInputRouter
         private readonly Handle first, last;
         private readonly UiPoint? at;
         private readonly bool touch;
+        private int commandIndex = -1;
 
         internal UiTextInputNode Editor { get; }
 
@@ -79,6 +80,45 @@ public sealed partial class UiInputRouter
                     if (command != UiTextInputNode.EditCommand.SelectAll) close();
                 };
             }
+        }
+
+        internal bool HandleCommand(UiInputRouter router, UiCommand command)
+        {
+            // Keyboard and controller context commands do not move focus away
+            // from the native editor; navigate the menu independently.
+            if (at.HasValue || touch) return false;
+            if (command == UiCommand.Activate)
+            {
+                if (commandIndex >= 0 && buttons[commandIndex].Enabled)
+                    buttons[commandIndex].PressAndActivate(router);
+                return true;
+            }
+            int direction = command switch
+            {
+                UiCommand.MoveUp or UiCommand.MovePrevious => -1,
+                UiCommand.MoveDown or UiCommand.MoveNext => 1,
+                _ => 0,
+            };
+            if (direction == 0) return false;
+            for (int i = 1; i <= buttons.Length; i++)
+            {
+                int start = commandIndex < 0 ? (direction > 0 ? -1 : 0) : commandIndex;
+                int next = (start + i * direction + buttons.Length) % buttons.Length;
+                if (!buttons[next].Enabled) continue;
+                commandIndex = next;
+                break;
+            }
+            UpdateCommandHighlight();
+            return true;
+        }
+
+        private void UpdateCommandHighlight()
+        {
+            if (at.HasValue || touch) return;
+            if (commandIndex < 0 || !buttons[commandIndex].Enabled)
+                commandIndex = Array.FindIndex(buttons, row => row.Enabled);
+            for (int i = 0; i < buttons.Length; i++)
+                buttons[i].NormalColor = i == commandIndex ? new(57, 70, 92) : new(32, 38, 48);
         }
 
         internal void UpdatePlacement(UiInputRouter router)
@@ -125,6 +165,7 @@ public sealed partial class UiInputRouter
                     float h = touch ? height : height / buttons.Length;
                     SetBounds(row, new(touch ? i * w : 0, touch ? 0 : i * h, w, h));
                 }
+                UpdateCommandHighlight();
             }
 
             var bounds = new UiRect(0, 0, root.Bounds.Width, root.Bounds.Height);

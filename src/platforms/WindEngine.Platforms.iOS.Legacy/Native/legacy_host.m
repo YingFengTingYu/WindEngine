@@ -7,6 +7,8 @@
 #import <CoreMotion/CoreMotion.h>
 #include <math.h>
 #include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 
 typedef struct
 {
@@ -476,6 +478,19 @@ void WindLegacy_AddNotification(double unixTime,const char *title,const char *bo
     note.soundName = UILocalNotificationDefaultSoundName;
     note.userInfo = [NSDictionary dictionaryWithObject:[NSString stringWithUTF8String:payload] forKey:@"windPayload"];
     [[UIApplication sharedApplication] scheduleLocalNotification:note];
+}
+char *WindLegacy_CopyClipboardText(void)
+{
+    const char *text = [[[UIPasteboard generalPasteboard] string] UTF8String];
+    return text == NULL ? NULL : strdup(text);
+}
+void WindLegacy_FreeClipboardText(char *text)
+{
+    free(text);
+}
+void WindLegacy_SetClipboardText(const char *text)
+{
+    [UIPasteboard generalPasteboard].string = [NSString stringWithUTF8String:text ? text : ""];
 }
 int WindLegacy_KeyboardHeight(void)
 {

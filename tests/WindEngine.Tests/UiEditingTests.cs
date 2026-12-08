@@ -1484,6 +1484,57 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void EditMenuFollowsInputOnTheSameDevice()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        // No system clipboard provider: e.g. a controller-only host.
+        app.UI.Services.TextInput = null;
+        var panel = new UiPanelNode { RootServices = app.UI.Services };
+        var root = new UiRoot(panel) { AutoUpdateViewportFromScreen = false };
+        var from = panel.Add(new UiTextInputNode { Font = font, Text = "hello world", Layout = UiLayoutSpec.Top(12, 74, 12, 40) });
+        var to = panel.Add(new UiTextInputNode { Font = font, Layout = UiLayoutSpec.Top(12, 170, 12, 40) });
+        root.UpdateViewport(360, 260);
+        root.Update();
+        var router = root.InputRouter;
+        var p = new UiPoint(24, 92);
+
+        Send(UiPointerKind.Touch, UiPointerPhase.Down, UiPointerButton.Primary);
+        router.UpdatePopups(double.PositiveInfinity);
+        Send(UiPointerKind.Touch, UiPointerPhase.Up, UiPointerButton.Primary);
+        Check(panel.Children[^1].Children.Count(n => n.Visible) == 3, "Touch shows both handles.");
+        Send(UiPointerKind.Mouse, UiPointerPhase.Down, UiPointerButton.Secondary);
+        Send(UiPointerKind.Mouse, UiPointerPhase.Up, UiPointerButton.Secondary);
+        Check(panel.Children[^1].Children.Count(n => n.Visible) == 1, "The very same root switches to the mouse layout.");
+
+        router.HandleKeyDown(KeyCode.Escape);
+        Send(UiPointerKind.Touch, UiPointerPhase.Down, UiPointerButton.Primary);
+        Send(UiPointerKind.Mouse, UiPointerPhase.Down, UiPointerButton.Secondary);
+        router.UpdatePopups(double.PositiveInfinity);
+        Send(UiPointerKind.Mouse, UiPointerPhase.Up, UiPointerButton.Secondary);
+        Send(UiPointerKind.Touch, UiPointerPhase.Up, UiPointerButton.Primary);
+        Check(panel.Children[^1].Children.Count(n => n.Visible) == 1, "A mouse click invalidates a pending touch hold.");
+
+        router.HandleKeyDown(KeyCode.Escape);
+        router.SetFocus(from);
+        from.SetSelection(0, 5);
+        Check(router.HandleCommand(UiCommand.ContextMenu), "Controller can open the edit menu.");
+        router.HandleCommand(UiCommand.MoveDown); // Cut
+        router.HandleCommand(UiCommand.MoveDown); // Copy
+        router.HandleCommand(UiCommand.Activate);
+        Check(router.FocusedNode == from && from.Text == "hello world", "Copy preserves the editor reference and committed text.");
+
+        router.SetFocus(to);
+        router.HandleCommand(UiCommand.ContextMenu);
+        router.HandleCommand(UiCommand.Activate); // Paste is the only available command.
+        Check(to.Text == "hello", "App-local clipboard works across fields when there is no system clipboard.");
+
+        void Send(UiPointerKind kind, UiPointerPhase phase, UiPointerButton button) =>
+            router.HandlePointer(new(kind, 0, p, p, button, phase, 0, true));
+    }
+
     internal static void MenuPasteWaitsForClipboard()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

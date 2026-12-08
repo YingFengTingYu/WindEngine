@@ -1,8 +1,9 @@
 using WindEngine;
+using System.Runtime.InteropServices;
 
 namespace WindEngine.Platforms.iOS.Legacy
 {
-    internal sealed class LegacyTextInput : ITextInputEditHandler
+    internal sealed class LegacyTextInput : ITextInputEditHandler, IClipboardHandler
     {
         private readonly IGraphicsDriverHost host;
         public LegacyTextInput(IGraphicsDriverHost host)
@@ -40,6 +41,17 @@ namespace WindEngine.Platforms.iOS.Legacy
             Enabled = false;
             this.host.InvokeOnRenderThread(() => NativeMethods.WindLegacy_SetText(state.Text, state.SelectionStart, state.SelectionEnd - state.SelectionStart, 0, state.Multiline ? 1 : 0));
         }
+
+        public string GetClipboardText() => this.host.InvokeOnRenderThread(() =>
+        {
+            nint text = NativeMethods.WindLegacy_CopyClipboardText();
+            if (text == 0) return string.Empty;
+            try { return Marshal.PtrToStringUTF8(text) ?? string.Empty; }
+            finally { NativeMethods.WindLegacy_FreeClipboardText(text); }
+        });
+
+        public void SetClipboardText(string text) =>
+            this.host.InvokeOnRenderThread(() => NativeMethods.WindLegacy_SetClipboardText(text ?? string.Empty));
 
         internal void Changed(string text, int start, int length, int markedStart, int markedLength)
         {

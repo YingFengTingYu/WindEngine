@@ -2,6 +2,7 @@ using WindEngine;
 using System.Runtime.CompilerServices;
 using System.Text;
 using Windows.Devices.Input;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Gaming.Input;
 using Windows.UI.Core;
 using Windows.UI.Input;
@@ -9,7 +10,7 @@ using Windows.Graphics.Display;
 
 namespace WindEngine.Platforms.Uwp
 {
-    internal sealed class UwpInput : IInputSource, ITextInputHandler, IDisposable
+    internal sealed class UwpInput : IInputSource, ITextInputHandler, IAsyncClipboardReader, IAsyncClipboardHandler, IDisposable
     {
         private readonly Func<double> scale;
         private readonly CoreWindow window;
@@ -22,6 +23,7 @@ namespace WindEngine.Platforms.Uwp
         private bool mouseCaptured;
         private int nextGamepadId;
         private bool textInputEnabled;
+        private string clipboardText = string.Empty;
         private readonly UwpGravityInput? gravity;
         public UwpInput(CoreWindow window, Func<double> scale, DisplayInformation? gravityDisplay)
         {
@@ -110,6 +112,39 @@ namespace WindEngine.Platforms.Uwp
         }
 
         public void StopTextInput() => textInputEnabled = false;
+        public string GetClipboardText() => clipboardText;
+        public void SetClipboardText(string text) => _ = TrySetClipboardTextAsync(text);
+        public Task<string> TryGetClipboardTextAsync() => OnClipboardThread(async () =>
+        {
+            DataPackageView contents = Clipboard.GetContent();
+            return contents.Contains(StandardDataFormats.Text) ? await contents.GetTextAsync() : string.Empty;
+        }, (string)null);
+
+        public Task<bool> TrySetClipboardTextAsync(string text) => OnClipboardThread(() =>
+        {
+            var package = new DataPackage();
+            package.SetText(text ?? string.Empty);
+            Clipboard.SetContent(package);
+            clipboardText = text ?? string.Empty;
+            return Task.FromResult(true);
+        }, false);
+
+        private async Task<T> OnClipboardThread<T>(Func<Task<T>> operation, T failure)
+        {
+            try
+            {
+                if (window.Dispatcher.HasThreadAccess) return await operation();
+                var result = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+                await window.Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
+                {
+                    try { result.TrySetResult(await operation()); }
+                    catch (Exception) { result.TrySetResult(failure); }
+                });
+                return await result.Task;
+            }
+            catch (Exception) { return failure; }
+        }
+
         public InputKeyboardState GetKeyboardState() => new(keys);
         public InputMouseState GetMouseState() => mouse;
         public bool TryDequeueInputEvent(out InputEvent inputEvent) => events.TryDequeue(out inputEvent);

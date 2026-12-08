@@ -165,6 +165,7 @@ Run("Native selection updates preserve soft-wrap affinity and refresh the prefer
 Run("Home and End visit the displayed line edges and preserve the shift anchor", UiEditingTests.NavigateLineEdges);
 Run("Masked text navigation follows visual wraps and RTL caret stops", UiEditingTests.NavigateMaskedText);
 Run("IME caret and masked preedit share the shaped grapheme edges", UiEditingTests.CompositionGraphemes);
+Run("Text edit menu follows input source on hybrid devices and supports controllers", UiEditingTests.EditMenuFollowsInputOnTheSameDevice);
 Run("Text edit paste is tied to the original selection", UiEditingTests.MenuPasteWaitsForClipboard);
 Run("Text edit menu works with right click, long press and drag handles", UiEditingTests.TextEditMenu);
 Run("Caret navigation preserves the active native preedit and replacement range", UiEditingTests.NavigateDuringComposition);

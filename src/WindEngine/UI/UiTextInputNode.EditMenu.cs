@@ -11,8 +11,8 @@ public partial class UiTextInputNode
         return command switch
         {
             EditCommand.SelectAll => Text.Length != 0,
-            EditCommand.Copy or EditCommand.Cut => PasswordChar == '\0' && HasSelection && Services?.TextInput is IClipboardHandler,
-            EditCommand.Paste => Services?.TextInput is IClipboardHandler,
+            EditCommand.Copy or EditCommand.Cut => PasswordChar == '\0' && HasSelection && Services?.TextClipboard != null,
+            EditCommand.Paste => Services?.TextClipboard != null,
             _ => false
         };
     }
@@ -20,23 +20,24 @@ public partial class UiTextInputNode
     internal bool ExecuteEditCommand(EditCommand command)
     {
         if (!CanEdit(command)) return command == EditCommand.SelectAll;
+        var clipboard = Services?.TextClipboard;
         switch (command)
         {
             case EditCommand.SelectAll:
                 SetSelection(0, Text.Length);
                 break;
             case EditCommand.Copy:
-                ((IClipboardHandler)Services.TextInput).SetClipboardText(GetSelectedText());
+                clipboard.SetClipboardText(GetSelectedText());
                 break;
             case EditCommand.Cut:
-                CutSelection((IClipboardHandler)Services.TextInput);
+                CutSelection(clipboard);
                 break;
-            case EditCommand.Paste when Services.TextInput is IAsyncClipboardReader reader:
+            case EditCommand.Paste when clipboard is IAsyncClipboardReader reader:
                 pendingPaste = (ReadClipboard(reader), new EditState(Text, anchor, caret), reader);
                 CompletePendingPaste();
                 break;
             case EditCommand.Paste:
-                string value = ((IClipboardHandler)Services.TextInput).GetClipboardText();
+                string value = clipboard.GetClipboardText();
                 if (!string.IsNullOrEmpty(value)) InsertText(value);
                 break;
         }

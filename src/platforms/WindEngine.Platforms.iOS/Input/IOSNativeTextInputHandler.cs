@@ -8,7 +8,7 @@ namespace WindEngine.Platforms.iOS
     using System.Collections.Generic;
     using UIKit;
 
-    public sealed class IOSNativeTextInputHandler : ITextInputEditHandler, IDisposable
+    public sealed class IOSNativeTextInputHandler : ITextInputEditHandler, IAsyncClipboardHandler, IAsyncClipboardReader, IDisposable
     {
         private UIView? gameView;
         private IOSHiddenTextView? textView;
@@ -31,6 +31,11 @@ namespace WindEngine.Platforms.iOS
         public event EventHandler<TextInputEditEventArgs> TextEdit = delegate
         {
         };
+        public string GetClipboardText() => AppleClipboard.Read();
+        public Task<string> TryGetClipboardTextAsync() => AppleClipboard.ReadAsync();
+        public void SetClipboardText(string text) => _ = AppleClipboard.WriteAsync(text);
+        public Task<bool> TrySetClipboardTextAsync(string text) => AppleClipboard.WriteAsync(text);
+
         public void AttachView(UIView view)
         {
             if (textView != null)

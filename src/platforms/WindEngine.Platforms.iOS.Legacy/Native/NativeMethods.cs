@@ -55,6 +55,12 @@ namespace WindEngine.Platforms.iOS.Legacy
         [DllImport("__Internal")]
         internal static extern int WindLegacy_KeyboardHeight();
         [DllImport("__Internal")]
+        internal static extern nint WindLegacy_CopyClipboardText();
+        [DllImport("__Internal")]
+        internal static extern void WindLegacy_FreeClipboardText(nint text);
+        [DllImport("__Internal")]
+        internal static extern void WindLegacy_SetClipboardText([MarshalAs(UnmanagedType.LPUTF8Str)] string text);
+        [DllImport("__Internal")]
         internal static extern void WindLegacy_Vibrate();
         [DllImport("__Internal")]
         internal static extern int WindLegacy_StartAudio();

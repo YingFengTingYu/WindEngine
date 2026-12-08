@@ -480,7 +480,12 @@ namespace WindEngine.UI
                     ExtendPointerSelection(dragCaret);
                     if (cancelledPreedit) SyncNativeTextInputState();
                     return true;
-                case UiPointerPhase.Up or UiPointerPhase.Cancel when draggingPointer == pointer:
+                case UiPointerPhase.Up when draggingPointer == pointer:
+                    bool showTouchMenu = e.Kind == UiPointerKind.Touch && dragPosition.HasValue && HasSelection;
+                    EndPointerSelection();
+                    if (showTouchMenu) inputRouter.ShowTouchSelectionMenu(this);
+                    return true;
+                case UiPointerPhase.Cancel when draggingPointer == pointer:
                     EndPointerSelection();
                     return true;
                 default:

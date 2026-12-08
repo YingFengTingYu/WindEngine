@@ -4,6 +4,13 @@ public sealed partial class UiInputRouter
 {
     private TextEditPopup textEditPopup;
 
+    internal void ShowTouchSelectionMenu(UiTextInputNode editor)
+    {
+        if (FocusedNode != editor || editor.ContextMenu != null || !editor.HasEditSelection) return;
+        // No point hit-test: a completed drag already owns the exact range.
+        ShowTextEditMenu(editor, null, touch: true);
+    }
+
     private bool ShowTextEditMenu(UiTextInputNode editor, UiPoint? point, bool touch)
     {
         CloseTextEditMenu();

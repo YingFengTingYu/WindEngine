@@ -1645,6 +1645,63 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void TextEditMenuAfterTouchDrag()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        var panel = new UiPanelNode { RootServices = app.UI.Services };
+        var root = new UiRoot(panel) { AutoUpdateViewportFromScreen = false };
+        var field = panel.Add(new UiTextInputNode { Font = font, Text = "hello world", Layout = UiLayoutSpec.Top(12, 74, 12, 40) });
+        root.UpdateViewport(360, 220);
+        root.Update();
+        var router = root.InputRouter;
+        var a = new UiPoint(22, 92);
+        var b = new UiPoint(103, 92);
+
+        Send(UiPointerKind.Touch, UiPointerPhase.Down, a);
+        Send(UiPointerKind.Touch, UiPointerPhase.Move, b);
+        router.UpdatePopups(double.PositiveInfinity);
+        var (anchor, caret) = (field.SelectionAnchor, field.Caret);
+        Check(anchor.Offset != caret.Offset && panel.Children.Count == 1, "Touch drag selects without opening a menu before release.");
+        Send(UiPointerKind.Touch, UiPointerPhase.Up, b);
+        Check(field.SelectionAnchor == anchor && field.Caret == caret, "Release preserves both endpoints of the dragged selection.");
+        Check(panel.Children[^1].Children.Count(child => child.Visible) == 3,
+            "Direct touch drag opens the toolbar and both handles without a long press.");
+        router.HandleKeyDown(KeyCode.Escape);
+
+        Send(UiPointerKind.Touch, UiPointerPhase.Down, b);
+        Send(UiPointerKind.Touch, UiPointerPhase.Move, a);
+        var (reverseAnchor, reverseCaret) = (field.SelectionAnchor, field.Caret);
+        Check(reverseAnchor.Offset > reverseCaret.Offset, "The reversed drag keeps a backward selection.");
+        Send(UiPointerKind.Touch, UiPointerPhase.Up, a);
+        Check(field.SelectionAnchor == reverseAnchor && field.Caret == reverseCaret && panel.Children.Count == 2,
+            "The toolbar also preserves the range in a backwards drag.");
+        router.HandleKeyDown(KeyCode.Escape);
+
+        Send(UiPointerKind.Touch, UiPointerPhase.Down, a);
+        Send(UiPointerKind.Touch, UiPointerPhase.Move, b);
+        Send(UiPointerKind.Touch, UiPointerPhase.Cancel, b);
+        Check(panel.Children.Count == 1, "Cancelling a touch drag does not open the edit menu.");
+
+        Send(UiPointerKind.Touch, UiPointerPhase.Down, a);
+        Send(UiPointerKind.Touch, UiPointerPhase.Move, b);
+        Send(UiPointerKind.Touch, UiPointerPhase.Move, a);
+        Send(UiPointerKind.Touch, UiPointerPhase.Up, a);
+        Check(field.SelectionStart == field.CursorIndex && panel.Children.Count == 1,
+            "A drag that returns to its starting caret does not open the toolbar.");
+
+        Send(UiPointerKind.Mouse, UiPointerPhase.Down, a);
+        Send(UiPointerKind.Mouse, UiPointerPhase.Move, b);
+        Send(UiPointerKind.Mouse, UiPointerPhase.Up, b);
+        Check(field.SelectionStart != field.CursorIndex && panel.Children.Count == 1,
+            "Mouse drag selects without opening the touch toolbar.");
+
+        void Send(UiPointerKind kind, UiPointerPhase phase, UiPoint p) =>
+            router.HandlePointer(new(kind, 0, p, p, UiPointerButton.Primary, phase, 0, true));
+    }
+
     internal static void CutWaitsForClipboard()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

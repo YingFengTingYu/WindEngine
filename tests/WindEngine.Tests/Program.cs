@@ -167,6 +167,7 @@ Run("Masked text navigation follows visual wraps and RTL caret stops", UiEditing
 Run("IME caret and masked preedit share the shaped grapheme edges", UiEditingTests.CompositionGraphemes);
 Run("Text edit menu follows input source on hybrid devices and supports controllers", UiEditingTests.EditMenuFollowsInputOnTheSameDevice);
 Run("Text edit paste is tied to the original selection", UiEditingTests.MenuPasteWaitsForClipboard);
+Run("Direct touch text selection opens the menu on release", UiEditingTests.TextEditMenuAfterTouchDrag);
 Run("Text edit menu works with right click, long press and drag handles", UiEditingTests.TextEditMenu);
 Run("Caret navigation preserves the active native preedit and replacement range", UiEditingTests.NavigateDuringComposition);
 Run("Clicking the committed caret cancels preedit and restores native geometry", UiEditingTests.CancelCompositionAtCaret);

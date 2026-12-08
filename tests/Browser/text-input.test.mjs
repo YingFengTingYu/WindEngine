@@ -293,3 +293,53 @@ for (const [before, after] of [['she ', 'she'], ['she', 'sh']]) {
         assert.equal(state.text, replacement);
     });
 }
+
+for (const [multiline, next, expected] of [
+    [false, 'she', ['DispatchTextCompositionRange', 'she', 3, 0, 0, 3]],
+    [false, 'new', ['DispatchTextComposition', 'new', 3, 0]],
+    [true, 'she', ['DispatchTextComposition', 'she', 3, 0]],
+]) {
+    test(`Android composing Enter: multiline=${multiline}, no-input preedit "${next}"`, t => {
+        let state = { text: '', selectionAnchor: 0, selectionCaret: 0, multiline };
+        const calls = [];
+        const edits = [];
+        const timers = [];
+        const { surface, input, window } = createInputSurface(t, {
+            invokeMethod(method, start, end, text, selectionAnchor, selectionCaret) {
+                if (method === 'DispatchTextEdit') {
+                    edits.push([start, end, text, selectionAnchor, selectionCaret]);
+                    const accepted = multiline ? text : text.replaceAll('\n', '');
+                    const caret = Math.min(selectionCaret, accepted.length);
+                    state = { ...state, text: accepted, selectionAnchor: caret, selectionCaret: caret };
+                }
+                return state;
+            },
+            async invokeMethodAsync(method, ...args) { calls.push([method, ...args]); },
+        });
+        window.ontouchstart = null;
+        window.setTimeout = callback => timers.push(callback);
+        surface.setTextInputEnabled(true, state);
+        const emit = (type, properties) => input.dispatchEvent(Object.assign(new Event(type), properties));
+        const write = (value, type) => {
+            input.value = value;
+            input.setSelectionRange(value.length, value.length, 'forward');
+            emit('input', { inputType: type, isComposing: true });
+        };
+        emit('compositionstart');
+        emit('compositionupdate', { data: 'she' });
+        write('she', 'insertCompositionText');
+        emit('keydown', { key: 'Enter', isComposing: true });
+        emit('beforeinput', { inputType: 'insertLineBreak', isComposing: false });
+        write('she\n', 'insertCompositionText');
+        emit('keyup', { key: 'Enter', isComposing: true });
+        emit('compositionend', { data: 'she' });
+        timers.splice(0).forEach(callback => callback());
+
+        emit('compositionstart');
+        emit('compositionupdate', { data: next });
+        timers.splice(0).forEach(callback => callback());
+        assert.deepEqual(calls.at(-1), expected);
+        assert.deepEqual(edits, [[0, 0, 'she\n', 4, 4]]);
+        assert.equal(state.text, multiline ? 'she\n' : 'she');
+    });
+}

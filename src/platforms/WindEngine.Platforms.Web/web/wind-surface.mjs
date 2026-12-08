@@ -2382,13 +2382,32 @@ export function createBrowserSurface(getWasmHeapU8) {
             if (!pending || pendingTextCompositionEnd !== pending) return;
             // Commit the textarea before clearing preedit. Clearing it can push the
             // engine's old text and selection back to the DOM on the same call.
+            const nativeText = textInputElement.value;
+            const { anchor, caret } = getTextInputElementSelection(nativeText);
+            const session = textInputSession;
             synchronizeTextInput();
             if (pendingTextCompositionEnd !== pending) return;
             pendingTextCompositionEnd = null;
+            // Some Android keyboards send a line break with the final
+            // composing input and immediately re-mark the committed word after
+            // the single-line editor strips that line break.
+            if (pending.lineBreak && pending.text && session === textInputSession &&
+                textInputState && !textInputState.multiline && anchor === caret &&
+                nativeText[caret - 1] === '\n' && textInputState.caret === caret - 1 &&
+                textInputState.anchor === textInputState.caret &&
+                textInputState.text === nativeText.slice(0, caret - 1) + nativeText.slice(caret)) {
+                rememberPossibleRemark(pending.text);
+            }
             inputHost?.invokeMethodAsync('DispatchTextComposition', '', 0, 0).catch(() => {});
         }
         let textareaComposition = null;
-        let lastBackwardDeletion = null;
+        let possibleRemark = null;
+        function rememberPossibleRemark(expectedText = null) {
+            possibleRemark = {
+                session: textInputSession, text: textInputState.text, caret: textInputState.caret,
+                time: performance.now(), expectedText,
+            };
+        }
         function sendTextareaComposition(composition, text, range = composition.range) {
             if (range) {
                 inputHost?.invokeMethodAsync('DispatchTextCompositionRange', text, text.length, 0,
@@ -2418,13 +2437,15 @@ export function createBrowserSurface(getWasmHeapU8) {
             finishTextComposition(pendingTextCompositionEnd);
             textareaComposition = null;
             if (!textInputEnabled || session !== textInputSession) return;
-            const deletion = lastBackwardDeletion;
-            lastBackwardDeletion = null;
+            const remark = possibleRemark;
+            possibleRemark = null;
             const baseline = textInputState?.text ?? '';
             const { anchor, caret } = getTextInputElementSelection(textInputElement.value);
-            const reopensAfterDelete = deletion?.session === session && performance.now() - deletion.time < 100 &&
-                deletion.text === baseline && textInputElement.value === baseline && anchor === caret && caret === deletion.caret;
-            const composition = textareaComposition = { session, baseline, reopensAfterDelete, range: null, pending: null };
+            const canRemark = remark?.session === session && performance.now() - remark.time < 100 &&
+                remark.text === baseline && textInputElement.value === baseline && anchor === caret && caret === remark.caret;
+            const composition = textareaComposition = {
+                session, baseline, remark: canRemark ? remark : null, lineBreak: false, range: null, pending: null,
+            };
             // A soft keyboard can reopen a committed word. The textarea selects
             // that word for composition without moving the game editor's caret.
             if (textInputState) {
@@ -2458,33 +2479,38 @@ export function createBrowserSurface(getWasmHeapU8) {
                 composition.pending = null;
                 const value = textInputElement.value;
                 const { anchor, caret } = getTextInputElementSelection(value);
-                // Android IMEs can mark existing text after Backspace without
-                // mutating the textarea or firing input. Underline that text
-                // in place, but let a later real input establish the range.
-                const range = composition.reopensAfterDelete && text && anchor === caret && value === composition.baseline
+                // Android IMEs can mark existing text after a native edit
+                // without firing input. Let later real input establish its own range.
+                const remark = composition.remark;
+                const range = remark && text && (remark.expectedText === null || remark.expectedText === text) &&
+                    anchor === caret && value === composition.baseline
                     ? inferTextareaCompositionRange(composition.baseline, value, text, caret)
                     : null;
                 sendTextareaComposition(composition, text, range);
             }, 0);
         });
-        addTextInputListener('compositionend', () => {
+        addTextInputListener('compositionend', (event) => {
+            const lineBreak = textareaComposition?.session === textInputSession && textareaComposition.lineBreak;
             textareaComposition = null;
             textCompositionActive = false;
             if (!textInputEnabled) return;
-            const pending = pendingTextCompositionEnd = {};
+            const pending = pendingTextCompositionEnd = { lineBreak, text: event.data };
             // Some browsers publish the final textarea value after compositionend.
             // Until then, the textarea still owns the text and caret.
             window.setTimeout(() => finishTextComposition(pending), 0);
         });
         addTextInputListener('beforeinput', (event) => {
-            if (!textInputEnabled || textInputState?.multiline || event.isComposing || textCompositionActive) return;
-            if (event.inputType === 'insertLineBreak' || event.inputType === 'insertParagraph') {
-                event.preventDefault();
-                inputHost?.invokeMethodAsync('DispatchTextInput', '\r').catch(() => {});
+            if (!textInputEnabled || textInputState?.multiline ||
+                (event.inputType !== 'insertLineBreak' && event.inputType !== 'insertParagraph')) return;
+            if (textCompositionActive || event.isComposing) {
+                if (textareaComposition?.session === textInputSession) textareaComposition.lineBreak = true;
+                return;
             }
+            event.preventDefault();
+            inputHost?.invokeMethodAsync('DispatchTextInput', '\r').catch(() => {});
         });
         addTextInputListener('input', (event) => {
-            lastBackwardDeletion = null;
+            possibleRemark = null;
             const isBackwardDeletion = !textCompositionActive && !event.isComposing && event.inputType === 'deleteContentBackward';
             const prior = isBackwardDeletion ? textInputState : null;
             const session = textInputSession;
@@ -2503,7 +2529,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             synchronizeTextInput(event);
             if (prior && textInputState && session === textInputSession && textInputState.text.length < prior.text.length &&
                 textInputState.anchor === textInputState.caret) {
-                lastBackwardDeletion = { session, text: textInputState.text, caret: textInputState.caret, time: performance.now() };
+                rememberPossibleRemark();
             }
         });
         addTextInputListener('select', synchronizeTextInput);
@@ -2538,7 +2564,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             }
         };
         addTextInputListener('keydown', (event) => {
-            lastBackwardDeletion = null;
+            possibleRemark = null;
             if (handleTextCommandShortcut(event)) {
                 return;
             }

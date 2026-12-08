@@ -44,6 +44,23 @@ namespace WindEngine
             return Graphics.GetNew(this, target);
         }
 
+        /// <summary>Creates a single-color scene target. When enabled, requests 4× MSAA with depth and falls back to 1×.</summary>
+        /// <remarks>Draw to the target with <see cref="CreateGraphics(Image)"/> and then draw the result as an image.
+        /// Multisampled targets accept GPU drawing and expose their resolved color via normal sampling and readback.</remarks>
+        public DeviceImage CreateSceneRenderTarget(int width, int height, bool enableMsaa = false)
+        {
+            ObjectDisposedException.ThrowIf(this.disposed, this);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+            int requestedSamples = enableMsaa ? IMultisampleRenderTargetDriver.SampleCount : 1;
+            DeviceImage multisampled = enableMsaa && GraphicsDriver is IMultisampleRenderTargetDriver driver
+                ? driver.TryCreateMultisampleRenderTarget(width, height) : null;
+            DeviceImage target = multisampled ?? GraphicsDriver.CreateRenderTarget(width, height);
+            target.RequestedSampleCount = requestedSamples;
+            target.ActualSampleCount = multisampled != null ? requestedSamples : 1;
+            return target;
+        }
+
         /// <summary>Creates a drawing surface with simultaneous color outputs in shader target order.</summary>
         public Graphics CreateGraphics(Image first, Image second, params Image[] additional)
         {
@@ -56,6 +73,8 @@ namespace WindEngine
             {
                 Image target = targets[i] ?? throw new ArgumentNullException(nameof(additional));
                 ObjectDisposedException.ThrowIf(target.IsDisposed, target);
+                if (target is DeviceImage { ActualSampleCount: > 1 })
+                    throw new NotSupportedException("Multisampled scene targets require a single color attachment.");
                 if (target is not DeviceImage device || !ReferenceEquals(device.GraphicsDriver, GraphicsDriver) || target.S != 0 || target.T != 0 ||
                     target.GetWidth() * target.InvScale != target.TextureWidth || target.GetHeight() * target.InvScale != target.TextureHeight ||
                     !ReferenceEquals(target.GetRenderSource(), target) || target.GetWidth() != first.GetWidth() || target.GetHeight() != first.GetHeight())
@@ -88,5 +107,13 @@ namespace WindEngine
             GraphicsDriver.RenderDevice.Context = null;
             cleanup.ThrowIfFailed("Render context cleanup failed.");
         }
+    }
+
+    internal interface IMultisampleRenderTargetDriver
+    {
+        const int SampleCount = 4;
+
+        // Returns null when 4× color, resolve, or depth is unsupported.
+        DeviceImage TryCreateMultisampleRenderTarget(int width, int height);
     }
 }

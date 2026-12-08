@@ -23,7 +23,7 @@ namespace WindEngine
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D11GraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver
+    public unsafe sealed partial class D3D11GraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public RenderContext Context => RenderDevice.Context;
 
@@ -88,6 +88,7 @@ namespace WindEngine
         private nuint appliedBlendState;
         private bool appliedScissorStateValid;
         private bool appliedScissorEnabled;
+        private bool appliedMultisampleRasterizer;
         private Rect appliedScissorRect;
         private bool appliedShaderResourceValid;
         private nuint appliedShaderResource;
@@ -410,6 +411,7 @@ namespace WindEngine
             Flush();
             Context.SpriteBatchBegan = false;
             SetScissorState(false, default);
+            ResolveMultisampleTarget();
         }
 
         public void SetupPrimitiveMatrices()
@@ -492,6 +494,7 @@ namespace WindEngine
             if (this.currentContext != context)
             {
                 Flush();
+                ResolveMultisampleTarget();
                 this.currentContext = context;
                 this.appliedRenderTargetValid = false;
             }
@@ -1077,8 +1080,9 @@ namespace WindEngine
             Check(this.device.CreateBuffer(ref description, (SubresourceData*)null, ref buffer));
         }
 
-        private D3D11Texture CreateTextureResource(int width, int height, DxgiFormat format, bool renderTarget, bool compressed, int mipCount = 1, SubresourceData* initial = null)
+        private D3D11Texture CreateTextureResource(int width, int height, DxgiFormat format, bool renderTarget, bool compressed, int mipCount = 1, SubresourceData* initial = null, bool resolveDestination = false)
         {
+            bool createRenderView = renderTarget && !resolveDestination;
             Texture2DDesc description = new()
             {
                 Width = (uint)width,
@@ -1088,7 +1092,7 @@ namespace WindEngine
                 Format = format,
                 SampleDesc = new SampleDesc(1, 0),
                 Usage = Usage.Default,
-                BindFlags = (uint)(BindFlag.ShaderResource | (renderTarget ? BindFlag.RenderTarget : BindFlag.None))
+                BindFlags = (uint)(BindFlag.ShaderResource | (createRenderView ? BindFlag.RenderTarget : BindFlag.None))
             };
             ComPtr<ID3D11Texture2D> nativeTexture = default;
             ComPtr<ID3D11ShaderResourceView> shaderView = default;
@@ -1097,7 +1101,7 @@ namespace WindEngine
             {
                 Check(this.device.CreateTexture2D(ref description, initial, ref nativeTexture));
                 Check(this.device.CreateShaderResourceView(nativeTexture, (ShaderResourceViewDesc*)null, ref shaderView));
-                if (renderTarget)
+                if (createRenderView)
                 {
                     Check(this.device.CreateRenderTargetView(nativeTexture, (RenderTargetViewDesc*)null, ref renderTargetView));
                 }
@@ -1115,6 +1119,8 @@ namespace WindEngine
 
         private void UploadTextureBytes(D3D11Texture texture, int x, int y, int width, int height, ReadOnlySpan<byte> data, int sourceRowByteCount, DxgiFormat sourceFormat, int rowCountOverride = 0)
         {
+            if (HasHandle(texture.MultisampleTexture))
+                throw new NotSupportedException("Draw into a multisampled scene target to change its pixels.");
             Flush();
             if (texture.Format != sourceFormat)
             {
@@ -1157,6 +1163,7 @@ namespace WindEngine
             }
 
             Flush();
+            if (ReferenceEquals(this.pendingResolve, texture)) ResolveMultisampleTarget();
             if (texture.Format != DxgiFormat.FormatR8G8B8A8Unorm && texture.Format != DxgiFormat.FormatB8G8R8A8Unorm)
             {
                 throw new NotSupportedException($"Unsupported D3D11 readback format: {texture.Format}.");
@@ -1396,6 +1403,7 @@ namespace WindEngine
                 }
 
                 target = texture.RenderTargetView;
+                if (HasHandle(texture.MultisampleTexture)) this.pendingResolve = texture;
             }
 
             nuint targetAddress = (nuint)target.Handle;
@@ -1540,12 +1548,16 @@ namespace WindEngine
 
         private void ApplyScissor(bool enabled, Rect rect)
         {
-            if (this.appliedScissorStateValid && this.appliedScissorEnabled == enabled && (!enabled || this.appliedScissorRect == rect))
+            bool multisample = this.pendingResolve != null;
+            if (this.appliedScissorStateValid && this.appliedMultisampleRasterizer == multisample &&
+                this.appliedScissorEnabled == enabled && (!enabled || this.appliedScissorRect == rect))
             {
                 return;
             }
 
-            this.deviceContext.RSSetState(enabled ? this.scissorRasterizerState : this.rasterizerState);
+            this.deviceContext.RSSetState(multisample
+                ? enabled ? this.multisampleScissorRasterizer : this.multisampleRasterizer
+                : enabled ? this.scissorRasterizerState : this.rasterizerState);
             if (enabled)
             {
                 Box2D<int> scissor = ToBox2D(rect);
@@ -1553,6 +1565,7 @@ namespace WindEngine
             }
 
             this.appliedScissorStateValid = true;
+            this.appliedMultisampleRasterizer = multisample;
             this.appliedScissorEnabled = enabled;
             this.appliedScissorRect = rect;
         }
@@ -1992,6 +2005,8 @@ namespace WindEngine
             DisposeIfSet(this.samplerState);
             DisposeIfSet(this.scissorRasterizerState);
             DisposeIfSet(this.rasterizerState);
+            DisposeIfSet(this.multisampleScissorRasterizer);
+            DisposeIfSet(this.multisampleRasterizer);
             DisposeIfSet(this.replaceBlendState);
             DisposeIfSet(this.sourceAlphaDestinationAlphaBlendState);
             DisposeIfSet(this.screenBlendState);
@@ -2062,6 +2077,7 @@ namespace WindEngine
             }
 
             public ComPtr<ID3D11Texture2D> Texture;
+            public ComPtr<ID3D11Texture2D> MultisampleTexture;
             public ComPtr<ID3D11ShaderResourceView> ShaderView;
             public ComPtr<ID3D11RenderTargetView> RenderTargetView;
             public ComPtr<ID3D11DepthStencilView> DepthView;
@@ -2089,9 +2105,11 @@ namespace WindEngine
                 DisposeIfSet(this.DepthView);
                 this.DepthView = default;
                 DisposeIfSet(this.RenderTargetView);
+                DisposeIfSet(this.MultisampleTexture);
                 DisposeIfSet(this.ShaderView);
                 DisposeIfSet(this.Texture);
                 this.RenderTargetView = default;
+                this.MultisampleTexture = default;
                 this.ShaderView = default;
                 this.Texture = default;
             }
@@ -2107,6 +2125,8 @@ namespace WindEngine
                 Texture = texture ?? throw new ArgumentNullException(nameof(texture));
                 this.ownsTexture = ownsTexture;
                 this.GraphicsDriver = driver;
+                if (HasHandle(texture.MultisampleTexture))
+                    this.ActualSampleCount = this.RequestedSampleCount = IMultisampleRenderTargetDriver.SampleCount;
                 SetNativeData(texture, !ownsTexture);
                 this.S = s;
                 this.T = t;

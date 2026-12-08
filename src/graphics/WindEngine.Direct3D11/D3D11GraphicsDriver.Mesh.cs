@@ -246,7 +246,7 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
         var target = GetTexture(currentContext.Image);
         if (target.Owner != this || !target.IsRenderTarget || target.IsDisposed)
             throw new InvalidOperationException("Static meshes require a live render target from this graphics device.");
-        return EnsureDepthView(ref target.DepthView, target.Texture);
+        return EnsureDepthView(ref target.DepthView, HasHandle(target.MultisampleTexture) ? target.MultisampleTexture : target.Texture);
     }
 
     private ComPtr<ID3D11DepthStencilView> EnsureDepthView(ref ComPtr<ID3D11DepthStencilView> view, ComPtr<ID3D11Texture2D> target)

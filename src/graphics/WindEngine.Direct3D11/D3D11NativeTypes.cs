@@ -61,7 +61,8 @@ namespace WindEngine.DirectX11
     internal enum FormatSupport : uint
     {
         Texture2D = 0x20,
-        ShaderSample = 0x200
+        ShaderSample = 0x200,
+        MultisampleResolve = 0x40000
     }
 
     internal enum D3DPrimitiveTopology

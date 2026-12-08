@@ -38,6 +38,10 @@ namespace WindEngine
         private int LockHeight => this.ActualHeight > 0 ? this.ActualHeight : this.Height;
         public bool HasNativeData => this.NativeImageData != null && !this.NativeDataMissing;
         public bool HasLock => this.LockCount > 0;
+        /// <summary>The sample count requested when this target was created.</summary>
+        public int RequestedSampleCount { get; internal set; } = 1;
+        /// <summary>The number of samples used for rendering. Sampling and readback use the resolved image.</summary>
+        public int ActualSampleCount { get; internal set; } = 1;
 
         private Rect LogicalToNativeLockRect(Rect lockRect)
         {
@@ -81,6 +85,8 @@ namespace WindEngine
 
         public virtual DeviceImageLockInfo Lock(Rect lockRect)
         {
+            if (ActualSampleCount > 1)
+                throw new NotSupportedException("Use GetImageData to read a multisampled scene target.");
             if (!EnsureBitsForLock())
             {
                 return null;

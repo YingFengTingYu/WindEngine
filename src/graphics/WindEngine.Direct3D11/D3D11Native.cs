@@ -234,6 +234,15 @@ namespace WindEngine.DirectX11
             }
         }
 
+        public static int CheckMultisampleQualityLevels(this ComPtr<ID3D11Device> device, Format format, uint samples, out uint qualityLevels)
+        {
+            fixed (uint* levels = &qualityLevels)
+            {
+                return ((delegate* unmanaged[Stdcall]<ID3D11Device*, Format, uint, uint*, int>)GetVTable(device)[30])
+                    (device.Handle, format, samples, levels);
+            }
+        }
+
         public static void VSSetConstantBuffers(this ComPtr<ID3D11DeviceContext> context, uint startSlot, uint count, ref ComPtr<ID3D11Buffer> buffers)
         {
             fixed (ComPtr<ID3D11Buffer>* buffersPointer = &buffers)
@@ -378,6 +387,13 @@ namespace WindEngine.DirectX11
             where TResource : unmanaged
         {
             ((delegate* unmanaged[Stdcall]<ID3D11DeviceContext*, void*, void*, void>)GetVTable(context)[47])(context.Handle, destination.Handle, source.Handle);
+        }
+
+        public static void ResolveColor(this ComPtr<ID3D11DeviceContext> context, ComPtr<ID3D11Texture2D> destination,
+            ComPtr<ID3D11Texture2D> source, Format format)
+        {
+            ((delegate* unmanaged[Stdcall]<ID3D11DeviceContext*, ID3D11Texture2D*, uint, ID3D11Texture2D*, uint, Format, void>)GetVTable(context)[57])
+                (context.Handle, destination.Handle, 0, source.Handle, 0, format);
         }
 
         public static void UpdateSubresource<TResource>(this ComPtr<ID3D11DeviceContext> context, ComPtr<TResource> destination, uint destinationSubresource, Box* destinationBox, void* sourceData, uint sourceRowPitch, uint sourceDepthPitch)

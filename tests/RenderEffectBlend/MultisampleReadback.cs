@@ -1,0 +1,97 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using WindEngine;
+
+internal static class MultisampleReadback
+{
+    private const uint Black = 0xff000000;
+    private const uint White = 0xffffffff;
+
+    public static void Run(RenderContext context, bool expectFallback)
+    {
+        CheckSize(context, 41, 27, expectFallback);
+        CheckSize(context, 23, 19, expectFallback);
+    }
+
+    private static void CheckSize(RenderContext context, int width, int height, bool expectFallback)
+    {
+        var driver = context.GraphicsDriver;
+        using var single = context.CreateSceneRenderTarget(width, height);
+        using var scene = context.CreateSceneRenderTarget(width, height, enableMsaa: true);
+        using var output = driver.CreateRenderTarget(width, height);
+        if (single.RequestedSampleCount != 1 || single.ActualSampleCount != 1 ||
+            scene.RequestedSampleCount != 4 || scene.ActualSampleCount != (expectFallback ? 1 : 4) ||
+            output.ActualSampleCount != 1)
+            throw new InvalidOperationException($"Unexpected scene sample counts: {single.ActualSampleCount}/{scene.RequestedSampleCount}/{scene.ActualSampleCount}/{output.ActualSampleCount}.");
+
+        Graphics baseline = context.CreateGraphics(single);
+        Graphics drawing = context.CreateGraphics(scene);
+        Graphics composite = context.CreateGraphics(output);
+        try
+        {
+            Point[] triangle = [new(1, 1), new(width - 2, 3), new(3, height - 2)];
+            int[] baselinePixels = new int[width * height];
+            int[] resolved = new int[width * height];
+            int[] sampled = new int[width * height];
+            driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+            DrawTriangle(baseline, triangle);
+            DrawTriangle(drawing, triangle);
+            driver.GetImageData(scene, resolved);
+            driver.GetImageData(single, baselinePixels);
+
+            int partialBaseline = CountPartial(baselinePixels);
+            int partialResolved = CountPartial(resolved);
+            if ((uint)resolved[6 * width + 6] != White || (uint)resolved[^1] != Black ||
+                partialBaseline != 0 || (expectFallback ? partialResolved != 0 : partialResolved < height))
+                throw new InvalidOperationException($"Unexpected triangle coverage: 1× {partialBaseline}, resolved {partialResolved}, center 0x{resolved[6 * width + 6]:X8}, corner 0x{resolved[^1]:X8}.");
+
+            // Render again after an in-frame read. Sample before EndFrame so target switching must resolve.
+            DrawTriangle(drawing, triangle);
+            composite.Clear(Color.Black);
+            composite.DrawImage(scene, 0, 0);
+            driver.EndFrame();
+            driver.GetImageData(output, sampled);
+            for (int i = 0; i < sampled.Length; i++)
+            {
+                if (sampled[i] != resolved[i])
+                    throw new InvalidOperationException($"Resolved texture sampling differed at pixel {i}: {resolved[i]:X8}/{sampled[i]:X8}.");
+            }
+
+            if (driver is IStaticMeshDevice meshDevice)
+                CheckDepth(drawing, scene, meshDevice, driver, resolved);
+            Console.WriteLine($"{driver.RenderDevice.RenderEffectBackend}, {width}×{height}, requested {scene.RequestedSampleCount}×, actual {scene.ActualSampleCount}×: PASS (partial pixels {partialBaseline}/{partialResolved}, sample/readback identical)");
+        }
+        finally
+        {
+            composite.PrepareForReuse();
+            drawing.PrepareForReuse();
+            baseline.PrepareForReuse();
+        }
+    }
+
+    private static void DrawTriangle(Graphics graphics, Point[] points)
+    {
+        graphics.Clear(Color.Black);
+        graphics.SetColor(Color.White);
+        graphics.PolyFill(points, points.Length, true);
+    }
+
+    private static int CountPartial(int[] pixels) => pixels.Count(p => (uint)p != Black && (uint)p != White);
+
+    private static void CheckDepth(Graphics drawing, DeviceImage scene, IStaticMeshDevice meshes, IGraphicsDriver driver, int[] pixels)
+    {
+        float[] positions = [-.85f, -.65f, .5f, .85f, -.65f, .5f, -.1f, .85f, .5f];
+        using var mesh = VertexGeometry.Upload(meshes, 3, [new(MemoryMarshal.AsBytes(positions.AsSpan()).ToArray(), 12)],
+            [new(MeshAttribute.Position, VertexFormat3D.Float3, 0, 0)], [0, 1, 2]);
+        driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+        drawing.Clear(Color.Black);
+        meshes.ClearDepth();
+        meshes.DrawMesh(mesh, Matrix4x4.CreateTranslation(0, 0, -.2f), new(null, new(1, 0, 0, 1)));
+        meshes.DrawMesh(mesh, Matrix4x4.CreateTranslation(0, 0, .2f), new(null, new(0, 1, 0, 1)));
+        driver.EndFrame();
+        driver.GetImageData(scene, pixels);
+        uint center = (uint)pixels[scene.Height / 2 * scene.Width + scene.Width / 2];
+        if (center != 0xff0000ff)
+            throw new InvalidOperationException($"Depth did not occlude the far triangle: {center:X8}.");
+    }
+}

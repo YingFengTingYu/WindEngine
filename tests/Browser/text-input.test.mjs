@@ -174,3 +174,15 @@ test('a new touch composition drains the previous commit and invalidates its tim
     assert.deepEqual(events, [['composition', ''], ['edit', 'cat', 3], ['composition', ''], ['composition', ''], ['composition', 's']]);
     assert.deepEqual([input.value, input.selectionEnd], ['cats', 4]);
 });
+
+test('the touch textarea stays invisible but retains a layout box for native selection', t => {
+    const { surface, input, window } = createInputSurface(t, {
+        invokeMethod() {}, async invokeMethodAsync() {},
+    });
+    window.ontouchstart = null;
+    surface.setTextInputEnabled(true, { text: '', selectionAnchor: 0, selectionCaret: 0 });
+    assert.equal(input.style.display, 'block');
+    assert.ok(parseFloat(input.style.width) > 0 && parseFloat(input.style.height) > 0);
+    assert.equal(input.style.opacity, '0');
+    assert.equal(input.style.pointerEvents, 'none');
+});

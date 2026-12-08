@@ -2337,8 +2337,11 @@ export function createBrowserSurface(getWasmHeapU8) {
             display: 'none',
             position: 'absolute',
             zIndex: '-1',
-            width: '0',
-            height: '0',
+            // Chromium needs a layout box to advance the native textarea caret.
+            width: '1px',
+            height: '1px',
+            opacity: '0',
+            pointerEvents: 'none',
             padding: '0',
             margin: '0',
             border: '0',

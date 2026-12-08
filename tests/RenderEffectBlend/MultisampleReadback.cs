@@ -45,12 +45,16 @@ internal static class MultisampleReadback
                 partialBaseline != 0 || (expectFallback ? partialResolved != 0 : partialResolved < height))
                 throw new InvalidOperationException($"Unexpected triangle coverage: 1× {partialBaseline}, resolved {partialResolved}, center 0x{resolved[6 * width + 6]:X8}, corner 0x{resolved[^1]:X8}.");
 
-            // Render again after an in-frame read. Sample before EndFrame so target switching must resolve.
-            DrawTriangle(drawing, triangle);
+            // Change coverage after the in-frame read. Sampling must pick up the new resolve.
+            Point[] mirrored = triangle.Select(point => new Point(width - 1 - point.X, point.Y)).ToArray();
+            DrawTriangle(drawing, mirrored);
             composite.Clear(Color.Black);
             composite.DrawImage(scene, 0, 0);
             driver.EndFrame();
             driver.GetImageData(output, sampled);
+            if (sampled.AsSpan().SequenceEqual(resolved))
+                throw new InvalidOperationException("Sampling after the target switch returned the earlier resolve.");
+            driver.GetImageData(scene, resolved);
             for (int i = 0; i < sampled.Length; i++)
             {
                 if (sampled[i] != resolved[i])

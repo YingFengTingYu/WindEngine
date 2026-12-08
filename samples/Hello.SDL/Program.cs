@@ -1,13 +1,15 @@
 using WindEngine;
 using WindEngine.Platforms.SDL;
 
-GraphicsBackend backend = args.Length > 0 ? Enum.Parse<GraphicsBackend>(args[0], true) : GraphicsBackend.Auto;
-int frames = args.Length > 1 ? int.Parse(args[1]) : 0;
+bool showMsaa = args.Contains("--msaa");
+string[] positional = args.Where(arg => arg != "--msaa").ToArray();
+GraphicsBackend backend = positional.Length > 0 ? Enum.Parse<GraphicsBackend>(positional[0], true) : GraphicsBackend.Auto;
+int frames = positional.Length > 1 ? int.Parse(positional[1]) : 0;
 var options = SdlWindowOptions.ForGame("WindEngine · 独立 NuGet 示例", "wind-hello");
 string previous = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WindEngine", "Hello", "settings.json");
 DirectoryUserData.ImportFile(previous, Path.Combine(options.StorageDirectory, "userdata", "settings.json"));
 using SdlHost host = new(options with { Backend = backend });
-host.Run(services => new HelloApp(services, host.GraphicsBackendName, frames));
+host.Run(services => new HelloApp(services, host.GraphicsBackendName, frames, showMsaa));
 Console.WriteLine($"PASS {host.GraphicsBackendName}: application exited and returned ownership to host.");
 sealed class HelloApp : App
 {
@@ -20,10 +22,15 @@ sealed class HelloApp : App
     private ResourceLease<RenderEffectDefinition> spineShader;
     private RenderEffect twoColor;
     private DeviceImage blackTexture;
-    public HelloApp(AppHostServices host, string backend, int frameLimit) : base(host)
+    private readonly bool showMsaa;
+    private DeviceImage singleSampleScene, multisampleScene;
+    private Graphics singleSampleCanvas, multisampleCanvas;
+    private static readonly Point[] sceneTriangle = [new(8, 96), new(162, 84), new(47, 8)];
+    public HelloApp(AppHostServices host, string backend, int frameLimit, bool showMsaa) : base(host)
     {
         this.backend = backend;
         this.frameLimit = frameLimit;
+        this.showMsaa = showMsaa;
         SpineModule.Register(this);
         RunWhenInactive = frameLimit > 0;
     }
@@ -37,12 +44,30 @@ sealed class HelloApp : App
         twoColor = Render.GraphicsDriver.RenderDevice.GetEffect(spineShader.Value);
         blackTexture = Render.GraphicsDriver.CreateImage(1, 1);
         Render.GraphicsDriver.SetImageData(blackTexture, [unchecked((int)0xFF000000)]);
+        if (showMsaa)
+        {
+            singleSampleScene = Render.CreateSceneRenderTarget(172, 108);
+            multisampleScene = Render.CreateSceneRenderTarget(172, 108, enableMsaa: true);
+            singleSampleCanvas = Render.CreateGraphics(singleSampleScene);
+            multisampleCanvas = Render.CreateGraphics(multisampleScene);
+        }
     }
 
     protected override void OnUpdate(TimeSpan elapsed) => this.seconds += elapsed.TotalSeconds;
     protected override void OnDraw(Graphics graphics, double interpolation)
     {
         graphics.Clear(new Color(19, 26, 42));
+        if (showMsaa)
+        {
+            DrawScene(singleSampleCanvas);
+            DrawScene(multisampleCanvas);
+            graphics.DrawImage(singleSampleScene, 340, 328);
+            graphics.DrawImage(multisampleScene, 535, 328);
+            graphics.SetFont(this.body);
+            graphics.SetColor(Color.White);
+            graphics.DrawString("1×", 347, 324);
+            graphics.DrawString($"{multisampleScene.RequestedSampleCount}× → {multisampleScene.ActualSampleCount}×", 542, 324);
+        }
         graphics.SetFont(this.title);
         graphics.SetColor(new Color(240, 246, 255));
         graphics.DrawString("WindEngine", 56, 95);
@@ -94,7 +119,18 @@ sealed class HelloApp : App
 
     protected override void OnDispose()
     {
+        singleSampleCanvas?.PrepareForReuse();
+        multisampleCanvas?.PrepareForReuse();
+        singleSampleScene?.Dispose();
+        multisampleScene?.Dispose();
         blackTexture?.Dispose();
         spineShader?.Dispose();
+    }
+
+    private static void DrawScene(Graphics canvas)
+    {
+        canvas.Clear(new Color(29, 39, 59));
+        canvas.SetColor(new Color(77, 208, 176));
+        canvas.PolyFill(sceneTriangle, sceneTriangle.Length, true);
     }
 }

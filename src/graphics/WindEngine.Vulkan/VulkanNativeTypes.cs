@@ -238,7 +238,18 @@ namespace WindEngine
 
     internal enum VkSampleCountFlags : uint
     {
-        Count1 = 1
+        Count1 = 1,
+        Count4 = 4
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct VkImageFormatProperties
+    {
+        public VkExtent3D MaxExtent;
+        public uint MaxMipLevels;
+        public uint MaxArrayLayers;
+        public VkSampleCountFlags SampleCounts;
+        public ulong MaxResourceSize;
     }
 
     internal enum VkAttachmentLoadOp : uint

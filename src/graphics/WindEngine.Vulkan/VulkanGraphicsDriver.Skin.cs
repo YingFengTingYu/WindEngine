@@ -82,7 +82,8 @@ public unsafe sealed partial class VulkanGraphicsDriver
         {
             vertex = CreateShaderModule(ReadShaderResource(instanced ? "InstancedMesh.vert.spv" : skinned ? "SkinnedMesh.vert.spv" : "Mesh.vert.spv"));
             fragment = CreateShaderModule(ReadShaderResource("Mesh.frag.spv"));
-            ulong pipeline = CreateGraphicsPipeline(pass.Pass, vertex, fragment, VkPrimitiveTopology.TriangleList, mesh: true, skinned: skinned, effectLayout: skinned || instanced ? skinPipelineLayout : meshPipelineLayout, blendedMesh: blended);
+            ulong pipeline = CreateGraphicsPipeline(pass.Pass, vertex, fragment, VkPrimitiveTopology.TriangleList, mesh: true, skinned: skinned, effectLayout: skinned || instanced ? skinPipelineLayout : meshPipelineLayout, blendedMesh: blended,
+                samples: IsMultisampleTarget ? VkSampleCountFlags.Count4 : VkSampleCountFlags.Count1);
             if (blended) pass.Blended[variant] = pipeline;
             else pass = instanced ? pass with { InstancePipeline = pipeline } : pass with { SkinPipeline = pipeline };
             return pipeline;

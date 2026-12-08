@@ -177,7 +177,7 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
                 region.OffsetX != 0 || region.OffsetY != 0 || region.ScaleX != 1 || region.ScaleY != 1 ? 1f : 0f),
             SurfaceRotation = new(cosine, sine, 0, 0)
         };
-        ref MeshPass pass = ref (IsScreenTarget ? ref screenMeshPass : ref targetMeshPass);
+        ref MeshPass pass = ref GetMeshPass(GetCurrentRenderTargetTexture());
         ulong layout = matrices.IsEmpty ? meshPipelineLayout : skinPipelineLayout;
         vk.VkCmdBindPipeline(commandBuffer, VkPipelineBindPoint.Graphics, GetMeshVariant(ref pass, !palette.IsEmpty, !instances.IsEmpty, alphaCutoff == MeshMaterial3D.Blended));
         ulong* buffers = stackalloc ulong[2] { buffer, geometry.Weights.Buffer };
@@ -207,23 +207,38 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
         {
             EndRenderPass();
             EnsureMeshPipelineResources();
-            ref MeshPass pass = ref (target == null ? ref screenMeshPass : ref targetMeshPass);
-            if (pass.Pass == 0) pass = CreateMeshPass(target?.Format ?? swapchainFormat);
-            if (target == null)
+            ref MeshPass pass = ref GetMeshPass(target);
+            if (target?.HasMultisample == true)
             {
-                TransitionSwapchainImage(VkImageLayout.ColorAttachmentOptimal);
-                if (screenDepth.Length == 0) screenDepth = new DeferredTextureResources[swapchainImages.Length];
+                if (pass.Pass == 0)
+                    pass = CreateMeshPass(target.Format, multisampleDepthFormat, VkSampleCountFlags.Count4);
+                TransitionTexture(target, VkImageLayout.ColorAttachmentOptimal);
+                BeginMultisamplePass(target, pass.Pass);
+                if (!target.MultisampleDepthInitialized)
+                {
+                    target.MultisampleDepthInitialized = true;
+                    clearDepth ??= 1f;
+                }
             }
-            else TransitionTexture(target, VkImageLayout.ColorAttachmentOptimal);
-            ref DeferredTextureResources resources = ref (target == null ? ref screenDepth[acquiredImageIndex] : ref target.MeshResources);
-            if (resources.Framebuffer == 0)
+            else
             {
-                var depth = CreateMeshDepth(pass.Pass, target?.ImageView ?? swapchainImageViews[acquiredImageIndex], width, height);
-                resources = depth with { DescriptorSet = resources.DescriptorSet };
-                RecordImageBarrier(depth.Image, VkImageLayout.Undefined, VkImageLayout.DepthStencilAttachmentOptimal, aspect: VkImageAspectFlags.Depth);
-                clearDepth ??= 1f;
+                if (pass.Pass == 0) pass = CreateMeshPass(target?.Format ?? swapchainFormat, meshDepthFormat);
+                if (target == null)
+                {
+                    TransitionSwapchainImage(VkImageLayout.ColorAttachmentOptimal);
+                    if (screenDepth.Length == 0) screenDepth = new DeferredTextureResources[swapchainImages.Length];
+                }
+                else TransitionTexture(target, VkImageLayout.ColorAttachmentOptimal);
+                ref DeferredTextureResources resources = ref (target == null ? ref screenDepth[acquiredImageIndex] : ref target.MeshResources);
+                if (resources.Framebuffer == 0)
+                {
+                    var depth = CreateMeshDepth(pass.Pass, target?.ImageView ?? swapchainImageViews[acquiredImageIndex], width, height);
+                    resources = depth with { DescriptorSet = resources.DescriptorSet };
+                    RecordImageBarrier(depth.Image, VkImageLayout.Undefined, VkImageLayout.DepthStencilAttachmentOptimal, aspect: VkImageAspectFlags.Depth);
+                    clearDepth ??= 1f;
+                }
+                BeginRenderPass(pass.Pass, resources.Framebuffer, width, height, target, target == null ? acquiredImageIndex : 0);
             }
-            BeginRenderPass(pass.Pass, resources.Framebuffer, width, height, target, target == null ? acquiredImageIndex : 0);
             meshPassOpen = true;
         }
         if (clearDepth is float depthValue)
@@ -275,15 +290,22 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
         }
     }
 
-    private MeshPass CreateMeshPass(VkFormat colorFormat)
+    private ref MeshPass GetMeshPass(VulkanTexture target)
     {
-        ulong pass = CreateRenderPass(colorFormat, VkAttachmentLoadOp.Load, VkImageLayout.ColorAttachmentOptimal, VkImageLayout.ColorAttachmentOptimal, meshDepthFormat);
+        if (target == null) return ref screenMeshPass;
+        if (target.HasMultisample) return ref multisampleMeshPass;
+        return ref targetMeshPass;
+    }
+
+    private MeshPass CreateMeshPass(VkFormat colorFormat, VkFormat depthFormat, VkSampleCountFlags samples = VkSampleCountFlags.Count1)
+    {
+        ulong pass = CreateRenderPass(colorFormat, VkAttachmentLoadOp.Load, VkImageLayout.ColorAttachmentOptimal, VkImageLayout.ColorAttachmentOptimal, depthFormat, samples: samples);
         ulong vs = 0, ps = 0;
         try
         {
             vs = CreateShaderModule(ReadShaderResource("Mesh.vert.spv"));
             ps = CreateShaderModule(ReadShaderResource("Mesh.frag.spv"));
-            return new(pass, CreateGraphicsPipeline(pass, vs, ps, VkPrimitiveTopology.TriangleList, mesh: true));
+            return new(pass, CreateGraphicsPipeline(pass, vs, ps, VkPrimitiveTopology.TriangleList, mesh: true, samples: samples));
         }
         catch
         {
@@ -299,11 +321,19 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
 
     private DeferredTextureResources CreateMeshDepth(ulong pass, ulong colorView, int width, int height)
     {
+        var depth = CreateAttachment(meshDepthFormat, width, height, VkSampleCountFlags.Count1, VkImageAspectFlags.Depth);
+        try { return depth with { Framebuffer = CreateFramebuffer(pass, colorView, width, height, depth.ImageView) }; }
+        catch { DestroyDeferredTexture(depth); throw; }
+    }
+
+    private DeferredTextureResources CreateAttachment(VkFormat format, int width, int height, VkSampleCountFlags samples, VkImageAspectFlags aspect)
+    {
         VkImageCreateInfo imageInfo = new()
         {
-            SType = VkStructureType.ImageCreateInfo, ImageType = VkImageType.Image2D, Format = meshDepthFormat,
+            SType = VkStructureType.ImageCreateInfo, ImageType = VkImageType.Image2D, Format = format,
             Extent = new((uint)width, (uint)height, 1), MipLevels = 1, ArrayLayers = 1,
-            Samples = VkSampleCountFlags.Count1, Tiling = VkImageTiling.Optimal, Usage = VkImageUsageFlags.DepthStencilAttachment,
+            Samples = samples, Tiling = VkImageTiling.Optimal,
+            Usage = aspect == VkImageAspectFlags.Depth ? VkImageUsageFlags.DepthStencilAttachment : VkImageUsageFlags.ColorAttachment,
             SharingMode = VkSharingMode.Exclusive, InitialLayout = VkImageLayout.Undefined
         };
         ulong image = 0, memory = 0, view = 0;
@@ -319,8 +349,8 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
             };
             VulkanNative.Check(vk.VkAllocateMemory(device, &alloc, null, &memory), "vkAllocateMemory(mesh depth)");
             VulkanNative.Check(vk.VkBindImageMemory(device, image, memory, 0), "vkBindImageMemory(mesh depth)");
-            view = CreateImageView(image, meshDepthFormat, aspect: VkImageAspectFlags.Depth);
-            return new(0, CreateFramebuffer(pass, colorView, width, height, view), view, image, memory);
+            view = CreateImageView(image, format, aspect: aspect);
+            return new(0, 0, view, image, memory);
         }
         catch
         {
@@ -350,6 +380,7 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
     private void DestroyMeshPipelineResources()
     {
         DestroyMeshPass(ref targetMeshPass);
+        DestroyMeshPass(ref multisampleMeshPass);
         if (skinPipelineLayout != 0) vk.VkDestroyPipelineLayout(device, skinPipelineLayout, null);
         if (skinDescriptorLayout != 0) vk.VkDestroyDescriptorSetLayout(device, skinDescriptorLayout, null);
         if (meshPipelineLayout != 0) vk.VkDestroyPipelineLayout(device, meshPipelineLayout, null);

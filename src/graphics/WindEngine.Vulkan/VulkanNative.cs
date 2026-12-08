@@ -19,6 +19,7 @@ namespace WindEngine
         public delegate* unmanaged<nint, uint*, VkQueueFamilyProperties*, void> VkGetPhysicalDeviceQueueFamilyProperties;
         public delegate* unmanaged<nint, VkPhysicalDeviceMemoryProperties*, void> VkGetPhysicalDeviceMemoryProperties;
         public delegate* unmanaged<nint, VkFormat, VkFormatProperties*, void> VkGetPhysicalDeviceFormatProperties;
+        public delegate* unmanaged<nint, VkFormat, VkImageType, VkImageTiling, VkImageUsageFlags, uint, VkImageFormatProperties*, VkResult> VkGetPhysicalDeviceImageFormatProperties;
         public delegate* unmanaged<nint, void*, void> VkGetPhysicalDeviceFeatures;
         public delegate* unmanaged<nint, void*, void> VkGetPhysicalDeviceProperties;
         public delegate* unmanaged<nint, byte*, uint*, VkExtensionProperties*, VkResult> VkEnumerateDeviceExtensionProperties;
@@ -120,6 +121,7 @@ namespace WindEngine
             this.VkGetPhysicalDeviceQueueFamilyProperties = (delegate* unmanaged<nint, uint*, VkQueueFamilyProperties*, void>)RequireInstanceProcAddress(instance, "vkGetPhysicalDeviceQueueFamilyProperties");
             this.VkGetPhysicalDeviceMemoryProperties = (delegate* unmanaged<nint, VkPhysicalDeviceMemoryProperties*, void>)RequireInstanceProcAddress(instance, "vkGetPhysicalDeviceMemoryProperties");
             this.VkGetPhysicalDeviceFormatProperties = (delegate* unmanaged<nint, VkFormat, VkFormatProperties*, void>)RequireInstanceProcAddress(instance, "vkGetPhysicalDeviceFormatProperties");
+            this.VkGetPhysicalDeviceImageFormatProperties = (delegate* unmanaged<nint, VkFormat, VkImageType, VkImageTiling, VkImageUsageFlags, uint, VkImageFormatProperties*, VkResult>)RequireInstanceProcAddress(instance, "vkGetPhysicalDeviceImageFormatProperties");
             this.VkGetPhysicalDeviceFeatures = (delegate* unmanaged<nint, void*, void>)RequireInstanceProcAddress(instance, "vkGetPhysicalDeviceFeatures");
             this.VkGetPhysicalDeviceProperties = (delegate* unmanaged<nint, void*, void>)RequireInstanceProcAddress(instance, "vkGetPhysicalDeviceProperties");
             this.VkEnumerateDeviceExtensionProperties = (delegate* unmanaged<nint, byte*, uint*, VkExtensionProperties*, VkResult>)RequireInstanceProcAddress(instance, "vkEnumerateDeviceExtensionProperties");

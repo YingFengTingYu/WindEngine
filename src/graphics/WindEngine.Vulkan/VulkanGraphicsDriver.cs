@@ -23,7 +23,7 @@ namespace WindEngine
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class VulkanGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver
+    public unsafe sealed partial class VulkanGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public RenderContext Context => RenderDevice.Context;
 
@@ -411,6 +411,7 @@ namespace WindEngine
         public void EndFrame()
         {
             SubmitPendingDraws();
+            if (this.renderPassTexture?.HasMultisample == true) EndRenderPass();
             Context.SpriteBatchBegan = false;
             SetScissorState(false, default);
         }
@@ -551,6 +552,8 @@ namespace WindEngine
 
         internal void UploadTextureData(VulkanTexture texture, int x, int y, int width, int height, ReadOnlySpan<byte> rgba)
         {
+            if (texture?.HasMultisample == true)
+                throw new NotSupportedException("Draw into a multisampled scene target to change its pixels.");
             if (texture == null || texture.IsDisposed || width <= 0 || height <= 0)
             {
                 return;
@@ -1071,7 +1074,8 @@ namespace WindEngine
             ulong nativeVertexBuffer = vertexBuffer.Buffer;
             this.vk.VkCmdBindVertexBuffers(this.commandBuffer, 0, 1, &nativeVertexBuffer, &vertexOffset);
             this.vk.VkCmdBindIndexBuffer(this.commandBuffer, this.quadIndexBuffer.Buffer, 0, VkIndexType.UInt16);
-            PipelineSet pipelines = IsScreenTarget ? this.screenPipelines : this.targetPipelines;
+            PipelineSet pipelines = IsScreenTarget ? this.screenPipelines
+                : IsMultisampleTarget ? this.multisamplePipelines : this.targetPipelines;
             this.pushConstantCache.Invalidate();
             ulong appliedPipeline = 0;
             ulong appliedDescriptorSet = 0;
@@ -1752,13 +1756,14 @@ namespace WindEngine
             return multiTargetPasses[colors];
         }
 
-        private ulong CreateRenderPass(VkFormat format, VkAttachmentLoadOp loadOp, VkImageLayout initialLayout, VkImageLayout finalLayout, VkFormat depthFormat = VkFormat.Undefined, int colors = 1)
+        private ulong CreateRenderPass(VkFormat format, VkAttachmentLoadOp loadOp, VkImageLayout initialLayout, VkImageLayout finalLayout, VkFormat depthFormat = VkFormat.Undefined, int colors = 1, VkSampleCountFlags samples = VkSampleCountFlags.Count1)
         {
-            VkAttachmentDescription* attachments = stackalloc VkAttachmentDescription[colors + 1];
+            bool resolve = samples != VkSampleCountFlags.Count1;
+            VkAttachmentDescription* attachments = stackalloc VkAttachmentDescription[colors + (resolve ? 2 : 1)];
             attachments[0] = new()
             {
                 Format = format,
-                Samples = VkSampleCountFlags.Count1,
+                Samples = samples,
                 LoadOp = loadOp,
                 StoreOp = VkAttachmentStoreOp.Store,
                 StencilLoadOp = VkAttachmentLoadOp.DontCare,
@@ -1802,10 +1807,18 @@ namespace WindEngine
                 dependency.SrcAccessMask |= VkAccessFlags.DepthStencilAttachmentWrite;
                 dependency.DstAccessMask |= VkAccessFlags.DepthStencilAttachmentRead | VkAccessFlags.DepthStencilAttachmentWrite;
             }
+            VkAttachmentReference resolveAttachment = new() { Attachment = 2, Layout = VkImageLayout.ColorAttachmentOptimal };
+            if (resolve)
+            {
+                attachments[2] = attachments[0];
+                attachments[2].Samples = VkSampleCountFlags.Count1;
+                attachments[2].LoadOp = VkAttachmentLoadOp.DontCare;
+                subpass.PResolveAttachments = &resolveAttachment;
+            }
             VkRenderPassCreateInfo createInfo = new()
             {
                 SType = VkStructureType.RenderPassCreateInfo,
-                AttachmentCount = depth ? 2u : (uint)colors,
+                AttachmentCount = resolve ? 3u : depth ? 2u : (uint)colors,
                 PAttachments = attachments,
                 SubpassCount = 1,
                 PSubpasses = &subpass,
@@ -1817,7 +1830,7 @@ namespace WindEngine
             return renderPass;
         }
 
-        private PipelineSet CreatePipelines(ulong renderPass)
+        private PipelineSet CreatePipelines(ulong renderPass, VkSampleCountFlags samples = VkSampleCountFlags.Count1)
         {
             byte[] batchVertexCode = ReadShaderResource("Batch.vert.spv");
             byte[] batchFragmentCode = ReadShaderResource("Batch.frag.spv");
@@ -1827,14 +1840,14 @@ namespace WindEngine
             try
             {
                 batchFragmentShader = CreateShaderModule(batchFragmentCode);
-                pipelines.Triangles = CreateGraphicsPipeline(renderPass, batchVertexShader, batchFragmentShader, VkPrimitiveTopology.TriangleList, DrawMode.Normal);
-                pipelines.Lines = CreateGraphicsPipeline(renderPass, batchVertexShader, batchFragmentShader, VkPrimitiveTopology.LineList, DrawMode.Normal);
-                pipelines.MultiplyTriangles = CreateGraphicsPipeline(renderPass, batchVertexShader, batchFragmentShader, VkPrimitiveTopology.TriangleList, DrawMode.Multiply);
-                pipelines.MultiplyLines = CreateGraphicsPipeline(renderPass, batchVertexShader, batchFragmentShader, VkPrimitiveTopology.LineList, DrawMode.Multiply);
-                pipelines.ScreenTriangles = CreateGraphicsPipeline(renderPass, batchVertexShader, batchFragmentShader, VkPrimitiveTopology.TriangleList, DrawMode.Screen);
-                pipelines.ScreenLines = CreateGraphicsPipeline(renderPass, batchVertexShader, batchFragmentShader, VkPrimitiveTopology.LineList, DrawMode.Screen);
-                pipelines.SourceAlphaDestinationAlphaTriangles = CreateGraphicsPipeline(renderPass, batchVertexShader, batchFragmentShader, VkPrimitiveTopology.TriangleList, DrawMode.SourceAlphaDestinationAlpha);
-                pipelines.SourceAlphaDestinationAlphaLines = CreateGraphicsPipeline(renderPass, batchVertexShader, batchFragmentShader, VkPrimitiveTopology.LineList, DrawMode.SourceAlphaDestinationAlpha);
+                pipelines.Triangles = CreateGraphicsPipeline(renderPass, batchVertexShader, batchFragmentShader, VkPrimitiveTopology.TriangleList, DrawMode.Normal, samples: samples);
+                pipelines.Lines = CreateGraphicsPipeline(renderPass, batchVertexShader, batchFragmentShader, VkPrimitiveTopology.LineList, DrawMode.Normal, samples: samples);
+                pipelines.MultiplyTriangles = CreateGraphicsPipeline(renderPass, batchVertexShader, batchFragmentShader, VkPrimitiveTopology.TriangleList, DrawMode.Multiply, samples: samples);
+                pipelines.MultiplyLines = CreateGraphicsPipeline(renderPass, batchVertexShader, batchFragmentShader, VkPrimitiveTopology.LineList, DrawMode.Multiply, samples: samples);
+                pipelines.ScreenTriangles = CreateGraphicsPipeline(renderPass, batchVertexShader, batchFragmentShader, VkPrimitiveTopology.TriangleList, DrawMode.Screen, samples: samples);
+                pipelines.ScreenLines = CreateGraphicsPipeline(renderPass, batchVertexShader, batchFragmentShader, VkPrimitiveTopology.LineList, DrawMode.Screen, samples: samples);
+                pipelines.SourceAlphaDestinationAlphaTriangles = CreateGraphicsPipeline(renderPass, batchVertexShader, batchFragmentShader, VkPrimitiveTopology.TriangleList, DrawMode.SourceAlphaDestinationAlpha, samples: samples);
+                pipelines.SourceAlphaDestinationAlphaLines = CreateGraphicsPipeline(renderPass, batchVertexShader, batchFragmentShader, VkPrimitiveTopology.LineList, DrawMode.SourceAlphaDestinationAlpha, samples: samples);
                 return pipelines;
             }
             catch
@@ -1851,20 +1864,24 @@ namespace WindEngine
 
         private ulong GetRenderEffectPipeline(RenderEffectPass pass, DrawMode drawMode, bool screen, bool lines)
         {
-            var pipelines = screen ? this.screenRenderEffectPipelines : this.targetRenderEffectPipelines;
+            bool multisample = !screen && IsMultisampleTarget;
+            var pipelines = screen ? this.screenRenderEffectPipelines
+                : multisample ? this.multisampleEffectPipelines : this.targetRenderEffectPipelines;
             DrawMode blendMode = drawMode == DrawMode.Additive ? DrawMode.Normal : drawMode;
             int colors = screen ? 1 : currentContext.TargetCount;
             var key = (pass, blendMode, colors);
             if (!pipelines.TryGetValue(key, out RenderEffectPipelineSet pipelineSet))
             {
-                pipelineSet = CreateRenderEffectPipelines(pass, screen ? this.screenRenderPass : GetTargetPass(colors), blendMode, colors);
+                ulong renderPass = screen ? this.screenRenderPass : multisample ? this.multisampleRenderPass : GetTargetPass(colors);
+                pipelineSet = CreateRenderEffectPipelines(pass, renderPass, blendMode, colors,
+                    multisample ? VkSampleCountFlags.Count4 : VkSampleCountFlags.Count1);
                 pipelines.Add(key, pipelineSet);
             }
 
             return lines ? pipelineSet.Lines : pipelineSet.Triangles;
         }
 
-        private RenderEffectPipelineSet CreateRenderEffectPipelines(RenderEffectPass pass, ulong renderPass, DrawMode blendMode, int colors)
+        private RenderEffectPipelineSet CreateRenderEffectPipelines(RenderEffectPass pass, ulong renderPass, DrawMode blendMode, int colors, VkSampleCountFlags samples)
         {
             WindFxShader vertexDefinition = pass.VertexShader;
             WindFxShader pixelDefinition = pass.PixelShader;
@@ -1881,8 +1898,8 @@ namespace WindEngine
             {
                 vertexShader = CreateShaderModule(vertexDefinition.Data.ToArray());
                 pixelShader = CreateShaderModule(pixelDefinition.Data.ToArray());
-                triangles = CreateGraphicsPipeline(renderPass, vertexShader, pixelShader, VkPrimitiveTopology.TriangleList, blendMode, colors: colors, effectLayout: EffectLayout(pass)?.Pipeline ?? 0);
-                lines = CreateGraphicsPipeline(renderPass, vertexShader, pixelShader, VkPrimitiveTopology.LineList, blendMode, colors: colors, effectLayout: EffectLayout(pass)?.Pipeline ?? 0);
+                triangles = CreateGraphicsPipeline(renderPass, vertexShader, pixelShader, VkPrimitiveTopology.TriangleList, blendMode, colors: colors, effectLayout: EffectLayout(pass)?.Pipeline ?? 0, samples: samples);
+                lines = CreateGraphicsPipeline(renderPass, vertexShader, pixelShader, VkPrimitiveTopology.LineList, blendMode, colors: colors, effectLayout: EffectLayout(pass)?.Pipeline ?? 0, samples: samples);
                 return new RenderEffectPipelineSet(triangles, lines);
             }
             catch (Exception exception)
@@ -1919,7 +1936,7 @@ namespace WindEngine
             return shader != null && shader.Stage == stage && shader.CodeKind == WindFxShaderCodeKind.Binary && string.Equals(shader.Backend, "vulkan", StringComparison.OrdinalIgnoreCase) && string.Equals(shader.Format, "spirv", StringComparison.OrdinalIgnoreCase);
         }
 
-        private ulong CreateGraphicsPipeline(ulong renderPass, ulong vertexShader, ulong fragmentShader, VkPrimitiveTopology topology, DrawMode drawMode = DrawMode.Normal, bool mesh = false, bool skinned = false, int colors = 1, ulong effectLayout = 0, bool blendedMesh = false)
+        private ulong CreateGraphicsPipeline(ulong renderPass, ulong vertexShader, ulong fragmentShader, VkPrimitiveTopology topology, DrawMode drawMode = DrawMode.Normal, bool mesh = false, bool skinned = false, int colors = 1, ulong effectLayout = 0, bool blendedMesh = false, VkSampleCountFlags samples = VkSampleCountFlags.Count1)
         {
             byte[] entryPoint = "main\0"u8.ToArray();
             fixed (byte* entryPointPointer = entryPoint)
@@ -2005,7 +2022,7 @@ namespace WindEngine
                 VkPipelineMultisampleStateCreateInfo multisample = new()
                 {
                     SType = VkStructureType.PipelineMultisampleStateCreateInfo,
-                    RasterizationSamples = VkSampleCountFlags.Count1
+                    RasterizationSamples = samples
                 };
                 VkPipelineColorBlendAttachmentState blendAttachment = new()
                 {
@@ -2043,8 +2060,8 @@ namespace WindEngine
                 VkPipelineDepthStencilStateCreateInfo depthState = new()
                 {
                     SType = VkStructureType.PipelineDepthStencilStateCreateInfo,
-                    DepthTestEnable = 1,
-                    DepthWriteEnable = blendedMesh ? 0u : 1u,
+                    DepthTestEnable = mesh ? 1u : 0u,
+                    DepthWriteEnable = mesh && !blendedMesh ? 1u : 0u,
                     DepthCompareOp = VkCompareOp.Less
                 };
                 VkGraphicsPipelineCreateInfo createInfo = new()
@@ -2057,7 +2074,7 @@ namespace WindEngine
                     PViewportState = &viewportState,
                     PRasterizationState = &rasterization,
                     PMultisampleState = &multisample,
-                    PDepthStencilState = mesh ? &depthState : null,
+                    PDepthStencilState = mesh || samples != VkSampleCountFlags.Count1 ? &depthState : null,
                     PColorBlendState = &colorBlend,
                     PDynamicState = &dynamicState,
                     Layout = effectLayout != 0 ? effectLayout : skinned ? skinPipelineLayout : mesh ? meshPipelineLayout : pipelineLayout,
@@ -2868,6 +2885,11 @@ namespace WindEngine
 
             EndRenderPass();
             TransitionTexture(targetTexture, VkImageLayout.ColorAttachmentOptimal);
+            if (targetTexture.HasMultisample)
+            {
+                BeginMultisamplePass(targetTexture);
+                return;
+            }
             if (colorCount == 1)
             {
                 BeginRenderPass(targetRenderPass, targetTexture.Framebuffer, targetTexture.Width, targetTexture.Height, targetTexture, 0);
@@ -2930,7 +2952,7 @@ namespace WindEngine
         private bool TryBeginRenderPassWithClear(Rect rect, Color color)
         {
             Rect bounds = new(0, 0, GetCurrentTargetWidth(), GetCurrentTargetHeight());
-            if (this.renderPassOpen || rect != bounds)
+            if (this.renderPassOpen || rect != bounds || IsMultisampleTarget)
             {
                 return false;
             }
@@ -3426,6 +3448,11 @@ namespace WindEngine
             this.ownedTextures.Remove(texture);
             if (currentContext.ContainsNativeTarget(texture))
                 RenderDevice.SetCurrentContext(HRenderContext.Screen);
+            if (texture.HasMultisample)
+            {
+                this.commandTexturesToRelease.Add(texture.MultisampleColor);
+                this.commandTexturesToRelease.Add(texture.MultisampleDepth);
+            }
             if (texture.MeshResources != default) this.commandTexturesToRelease.Add(texture.MeshResources);
             this.commandTexturesToRelease.Add(new DeferredTextureResources(texture.DescriptorSet, texture.Framebuffer, texture.ImageView, texture.Image, texture.Memory));
             texture.MarkDestroyed();
@@ -3676,6 +3703,8 @@ namespace WindEngine
                     }
 
                     DestroyDeferredTexture(texture.MeshResources);
+                    DestroyDeferredTexture(texture.MultisampleColor);
+                    DestroyDeferredTexture(texture.MultisampleDepth);
                     if (texture.Framebuffer != 0)
                     {
                         this.vk.VkDestroyFramebuffer(this.device, texture.Framebuffer, null);
@@ -3692,6 +3721,9 @@ namespace WindEngine
                 DestroyMeshPipelineResources();
                 DestroyRenderEffectPipelines(this.targetRenderEffectPipelines);
                 DestroyPipelines(ref this.targetPipelines);
+                DestroyRenderEffectPipelines(this.multisampleEffectPipelines);
+                DestroyPipelines(ref this.multisamplePipelines);
+                if (this.multisampleRenderPass != 0) vk.VkDestroyRenderPass(device, this.multisampleRenderPass, null);
                 foreach (var extra in multiTargetPasses) if (extra != 0) vk.VkDestroyRenderPass(device, extra, null);
                 foreach (var effect in descriptorLayouts.Values)
                 {
@@ -3921,6 +3953,11 @@ namespace WindEngine
             public int Width { get; }
             public int Height { get; }
             public bool IsRenderTarget { get; }
+            public DeferredTextureResources MultisampleColor;
+            public DeferredTextureResources MultisampleDepth;
+            public bool HasMultisample => MultisampleColor.Image != 0;
+            public bool MultisampleAttachmentsInitialized;
+            public bool MultisampleDepthInitialized;
             public VkFormat Format { get; }
             public int MipCount { get; init; } = 1;
             public VulkanUploadFormat UploadFormat { get; }
@@ -3938,6 +3975,8 @@ namespace WindEngine
             public void MarkDestroyed()
             {
                 MeshResources = default;
+                MultisampleColor = default;
+                MultisampleDepth = default;
                 Image = 0;
                 Memory = 0;
                 ImageView = 0;
@@ -3956,6 +3995,8 @@ namespace WindEngine
                 Texture = texture ?? throw new ArgumentNullException(nameof(texture));
                 this.ownsTexture = ownsTexture;
                 this.GraphicsDriver = driver;
+                if (texture.HasMultisample)
+                    this.ActualSampleCount = this.RequestedSampleCount = IMultisampleRenderTargetDriver.SampleCount;
                 SetNativeData(texture, !ownsTexture);
                 this.S = s;
                 this.T = t;

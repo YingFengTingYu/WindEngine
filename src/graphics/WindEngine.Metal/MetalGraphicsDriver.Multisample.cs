@@ -59,4 +59,16 @@ public unsafe sealed partial class MetalGraphicsDriver
         }
         return pipeline;
     }
+
+    private void DisposeMultisampleTarget(MetalTexture target)
+    {
+        if (ReferenceEquals(this.multisampleTarget, target))
+            RenderDevice.SetCurrentContext(HRenderContext.Screen);
+        else
+        {
+            Flush(MetalFlushReason.DrawBoundary);
+            SubmitPendingDraws();
+        }
+        target.Dispose();
+    }
 }

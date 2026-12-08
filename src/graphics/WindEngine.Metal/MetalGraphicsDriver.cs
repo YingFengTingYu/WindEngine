@@ -2641,7 +2641,10 @@ namespace WindEngine
             {
                 if (this.ownsTexture)
                 {
-                    Texture?.Dispose();
+                    if (Texture is { MultisampleColor: not null } multisampled && !this.driver.disposed)
+                        this.driver.InvokeOnMainThread(() => this.driver.DisposeMultisampleTarget(multisampled));
+                    else
+                        Texture?.Dispose();
                 }
 
                 Texture = null!;

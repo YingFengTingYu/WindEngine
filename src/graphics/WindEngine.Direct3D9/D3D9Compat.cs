@@ -527,10 +527,26 @@ namespace WindEngine.DirectX9
             return new Surface(surface);
         }
 
-        public Surface CreateDepthSurface(int width, int height)
+        public Surface CreateDepthSurface(int width, int height, MultisampleType samples = MultisampleType.MultisampleNone)
         {
-            ComPtr<IDirect3DSurface9> surface = D3D9Compat.CreateDepthSurface(handle, (uint)width, (uint)height);
+            ComPtr<IDirect3DSurface9> surface = D3D9Compat.CreateDepthSurface(handle, (uint)width, (uint)height, samples);
             return new Surface(surface);
+        }
+
+        public Surface CreateMultisampleColor(int width, int height, D3D9Format format)
+        {
+            IDirect3DSurface9* surface = null;
+            var create = (delegate* unmanaged[Stdcall]<IDirect3DDevice9*, uint, uint, D3D9Format, MultisampleType, uint, int, IDirect3DSurface9**, void*, int>)D3D9Compat.GetVTable(this.handle)[28];
+            D3D9Compat.Check(create(this.handle.Handle, (uint)width, (uint)height, format, MultisampleType.Multisample4, 0, 0, &surface, null),
+                "IDirect3DDevice9.CreateRenderTarget");
+            return new Surface(new() { Handle = surface });
+        }
+
+        public void ResolveColor(Surface source, Surface destination)
+        {
+            var stretch = (delegate* unmanaged[Stdcall]<IDirect3DDevice9*, IDirect3DSurface9*, void*, IDirect3DSurface9*, void*, uint, int>)D3D9Compat.GetVTable(this.handle)[34];
+            D3D9Compat.Check(stretch(this.handle.Handle, source.Handle.Handle, null, destination.Handle.Handle, null, 0),
+                "IDirect3DDevice9.StretchRect");
         }
 
         public void SetDepthSurface(Surface surface) =>
@@ -1198,14 +1214,14 @@ namespace WindEngine.DirectX9
             return hresult;
         }
 
-        public static ComPtr<IDirect3DSurface9> CreateDepthSurface(ComPtr<IDirect3DDevice9> device, uint width, uint height)
+        public static ComPtr<IDirect3DSurface9> CreateDepthSurface(ComPtr<IDirect3DDevice9> device, uint width, uint height, MultisampleType samples)
         {
             IDirect3DSurface9* surface = null;
             var create = (delegate* unmanaged[Stdcall]<IDirect3DDevice9*, uint, uint, D3D9Format, MultisampleType, uint, int, IDirect3DSurface9**, void*, int>)GetVTable(device)[29];
-            int result = create(device.Handle, width, height, D3D9Format.D24S8, MultisampleType.MultisampleNone, 0, 0, &surface, null);
+            int result = create(device.Handle, width, height, D3D9Format.D24S8, samples, 0, 0, &surface, null);
             // Some older adapters expose only D16. Preserve allocation/device-loss errors.
             if (result == unchecked((int)0x8876086A) || result == unchecked((int)0x8876086C))
-                result = create(device.Handle, width, height, D3D9Format.D16, MultisampleType.MultisampleNone, 0, 0, &surface, null);
+                result = create(device.Handle, width, height, D3D9Format.D16, samples, 0, 0, &surface, null);
             Check(result, "IDirect3DDevice9.CreateDepthStencilSurface");
             return new() { Handle = surface };
         }
@@ -1432,7 +1448,7 @@ namespace WindEngine.DirectX9
             }
         }
 
-        private static void** GetVTable<T>(ComPtr<T> value)
+        internal static void** GetVTable<T>(ComPtr<T> value)
             where T : unmanaged
         {
             return *(void***)value.Handle;

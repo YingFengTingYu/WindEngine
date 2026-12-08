@@ -21,7 +21,7 @@ namespace WindEngine
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D9GraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver
+    public unsafe sealed partial class D3D9GraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public bool SupportsRenderEffects => this.device != null && this.device.Capabilities.PixelShaderVersion.Major >= 2 && this.device.Capabilities.VertexShaderVersion.Major >= 2;
         public RenderContext Context => RenderDevice.Context;
@@ -161,6 +161,7 @@ namespace WindEngine
             }
 
             Flush();
+            ResolveMultisampleTarget();
             EndSceneIfNeeded();
             this.presentationSwapChain.Present();
         }
@@ -357,6 +358,7 @@ namespace WindEngine
         public void EndFrame()
         {
             Flush();
+            ResolveMultisampleTarget();
             Context.SpriteBatchBegan = false;
             SetScissorState(false, default);
         }
@@ -505,6 +507,8 @@ namespace WindEngine
 
         internal void UploadTextureBgra(D3D9Texture texture, int x, int y, int width, int height, ReadOnlySpan<byte> bgra)
         {
+            if (texture?.MultisampleColor != null)
+                throw new NotSupportedException("Draw into a multisampled scene target to change its pixels.");
             if (texture == null || texture.IsDisposed || width <= 0 || height <= 0)
             {
                 return;
@@ -606,7 +610,10 @@ namespace WindEngine
             }
 
             Flush();
+            ResolveMultisampleTarget();
             this.currentContext = context;
+            D3D9Texture target = context.IsScreen ? null : GetTexture(context.Image);
+            this.multisampleTarget = target?.MultisampleColor != null ? target : null;
             this.currentTransform = GetCurrentTransform();
             this.currentTransformStackVersion = Context.TransformStackVersion;
             this.cachedBatchClipValid = false;
@@ -1005,6 +1012,8 @@ namespace WindEngine
             {
                 this.resettableTextures.Remove(texture);
                 ReleaseTargetDepth(texture);
+                texture.MultisampleColor?.Dispose();
+                texture.MultisampleColor = null;
             }
 
             texture.ReleaseDeviceTexture()?.Dispose();
@@ -1296,6 +1305,7 @@ namespace WindEngine
 
         private void EnsureScene()
         {
+            this.multisampleDirty |= this.multisampleTarget != null;
             if (this.sceneBegun)
             {
                 return;
@@ -1337,8 +1347,8 @@ namespace WindEngine
                 throw new ArgumentException("Current D3D9 render context is not a render target.");
             }
 
-            using Surface surface = texture.Texture.GetSurfaceLevel(0);
-            this.device.SetRenderTarget(0, surface);
+            using Surface singleSample = texture.MultisampleColor == null ? texture.Texture.GetSurfaceLevel(0) : null;
+            this.device.SetRenderTarget(0, texture.MultisampleColor ?? singleSample);
             for (int slot = 1; slot < currentContext.TargetCount; slot++)
             {
                 var attachment = GetTexture(currentContext.GetTarget(slot));
@@ -1824,6 +1834,7 @@ namespace WindEngine
             }
 
             Flush();
+            if (ReferenceEquals(this.multisampleTarget, texture)) ResolveMultisampleTarget();
             if (!texture.IsRenderTarget)
             {
                 return ReadLockableTextureBgra(texture);
@@ -2177,7 +2188,11 @@ namespace WindEngine
                 this.device.SetRenderTarget(0, implicitBackBuffer);
             }
 
-            foreach (var target in this.resettableTextures) target.ReleaseDeviceTexture()?.Dispose();
+            foreach (var target in this.resettableTextures)
+            {
+                target.MultisampleColor?.Dispose();
+                target.ReleaseDeviceTexture()?.Dispose();
+            }
             this.resettableTextures.Clear();
             DisposeDynamicVertexBuffers();
             this.presentationSwapChain?.Dispose();
@@ -2247,6 +2262,7 @@ namespace WindEngine
             }
 
             public Texture Texture { get; private set; }
+            public Surface MultisampleColor;
             public Surface DepthSurface;
             public D3D9GraphicsDriver Owner => this.driver;
             public int Width { get; }
@@ -2298,6 +2314,8 @@ namespace WindEngine
                 Texture = texture ?? throw new ArgumentNullException(nameof(texture));
                 this.ownsTexture = ownsTexture;
                 this.GraphicsDriver = driver;
+                if (texture.MultisampleColor != null)
+                    this.ActualSampleCount = this.RequestedSampleCount = IMultisampleRenderTargetDriver.SampleCount;
                 SetNativeData(texture, !ownsTexture);
                 this.S = s;
                 this.T = t;

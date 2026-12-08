@@ -23,7 +23,8 @@ namespace WindEngine.DirectX9
 
     internal enum MultisampleType
     {
-        MultisampleNone = 0
+        MultisampleNone = 0,
+        Multisample4 = 4
     }
 
     internal enum Swapeffect

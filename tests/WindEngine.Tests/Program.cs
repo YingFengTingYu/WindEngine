@@ -243,6 +243,7 @@ Run("Vertex streams, topologies and dynamic replacement", VertexGeometryTests.Ru
 Run("Bounded spatial intersections", SpatialMediaTests.Bounds);
 Run("Music resources own decoder and playback lifetime", MusicLifetime);
 Run("Bundled MP3 decodes, seeks and loops through the default music registry", Mp3MusicTests.BundlePlayback);
+Run("Bundled tracker files share one playback", TrackerMusicTests.BundlePlayback);
 Run("Noto collection switches regional faces", FontCultures);
 Run("Business font resources own styles, fallback and leases", EngineCompletionTests.Fonts);
 Run("Application failures complete cleanup", EngineCompletionTests.Cleanup);

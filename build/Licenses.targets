@@ -63,7 +63,7 @@
         <None Include="$(WindEngineRoot)licenses/components/ManagedCodecs/LICENSE" Pack="true" PackagePath="licenses/ManagedCodecs/" Link="licenses/ManagedCodecs/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/ManagedCodecs/THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="licenses/ManagedCodecs/" Link="licenses/ManagedCodecs/THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
-    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Mo3'">
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Tracker'">
         <None Include="$(WindEngineRoot)licenses/components/Mo3/LICENSE.Opal.txt" Pack="true" PackagePath="licenses/Mo3/" Link="licenses/Mo3/LICENSE.Opal.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Mo3/LICENSE.OpenMPT.txt" Pack="true" PackagePath="licenses/Mo3/" Link="licenses/Mo3/LICENSE.OpenMPT.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Mo3/NOTICE.md" Pack="true" PackagePath="licenses/Mo3/" Link="licenses/Mo3/NOTICE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />

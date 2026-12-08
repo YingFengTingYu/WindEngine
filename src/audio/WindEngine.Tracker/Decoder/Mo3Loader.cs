@@ -23,7 +23,7 @@ namespace WindEngine.Audio.Mo3
             Mo3BinaryReader file = new(data);
             if (!file.Read(3).Span.SequenceEqual("MO3"u8))
             {
-                throw new Mo3FormatException("signature", "Only MO3 containers are supported; no XM file importer is provided.");
+                throw new Mo3FormatException("signature", "Expected a MO3 container.");
             }
 
             byte version = file.Byte();

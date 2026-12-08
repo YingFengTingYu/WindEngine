@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
+        <Description>Managed playback of MO3 and tracker music modules for WindEngine.</Description>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />

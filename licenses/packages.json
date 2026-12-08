@@ -126,7 +126,7 @@
             },
             {
                 "file": "licenses/components/Mo3/NOTICE.md",
-                "sha256": "ac333f204009cfbc874994cdf6cd7c8c5a8f4dde7a09eddc88f98a3ce775a30b",
+                "sha256": "ab0ad0193e5ee380d9fb9f9850c40b4c40e5c821c4ff64df091f3e5ae2a6ba77",
                 "source": "PvZ_Ultimate source attribution; provenance/source-files.json"
             }
         ],
@@ -565,7 +565,7 @@
                 "ManagedCodecs"
             ]
         },
-        "WindEngine.Mo3": {
+        "WindEngine.Tracker": {
             "components": [
                 "Mo3"
             ]

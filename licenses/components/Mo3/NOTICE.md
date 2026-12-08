@@ -39,6 +39,12 @@ Managed sample decoders are used as pinned NuGet package dependencies:
   Package SHA-256:
   `625b215f76453180d499c203f711aceedcce6e855c86a65716c0b1275afcb9c6`.
 
+The Tracker package also uses the OpenMPT soundlib loader code as a format reference
+for XM, IT, MOD, S3M, and MTM (Load_xm.cpp, Load_it.cpp, ITCompression.cpp,
+ITTools.cpp, Load_mod.cpp, MODTools.cpp, Load_s3m.cpp, S3MTools.h, and Load_mtm.cpp).
+The OpenMPT BSD 3-Clause license is in LICENSE.OpenMPT.txt.
+
+
 All ported algorithms are attributed to the pinned upstream sources above.
 
 The OPL register adapter follows `soundlib/OPL.cpp` under the OpenMPT BSD

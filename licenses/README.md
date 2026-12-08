@@ -17,7 +17,7 @@
 | WindEngine.Spine | Spine Runtime |
 | WindEngine.CocosParticle | Cocos2d-x 3.6 粒子算法的 MIT 许可和原文件版权声明 |
 | WindEngine.CocosParticle.Build | Cocos plist 参数映射的 MIT 许可和原文件版权声明 |
-| WindEngine.Mo3 | OpenMPT、Opal |
+| WindEngine.Tracker | OpenMPT、Opal |
 | WindEngine.Mod.Build | Mono.Cecil |
 | WindEngine.Mod.Lua | 内嵌的 LuaCSharp 运行时，以及其中的 Cysharp 和 .NET Foundation 源码声明 |
 | WindEngine.Mod.JavaScript | Jint、Acornima |

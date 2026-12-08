@@ -37,7 +37,7 @@
         <Project Path="src/video/WindEngine.ManagedVideo/WindEngine.ManagedVideo.csproj" />
     </Folder>
     <Folder Name="/Audio/">
-        <Project Path="src/audio/WindEngine.Mo3/WindEngine.Mo3.csproj" />
+        <Project Path="src/audio/WindEngine.Tracker/WindEngine.Tracker.csproj" />
     </Folder>
     <Folder Name="/Particles/">
         <Project Path="src/particles/WindEngine.CocosParticle/WindEngine.CocosParticle.csproj" />

@@ -71,6 +71,41 @@ namespace WindEngine
         public Localization(ResourceManager resources) => this.resources = resources;
         public void SetCulture(string culture, params ResourceId[] tableIds) => SetCulture(culture, tableIds, null);
 
+        /// <summary>
+        /// Selects the first available culture and loads all matching tables in
+        /// priority order, so fallback also works for an individual missing key.
+        /// Returns false without changing state when none of the cultures matches.
+        /// </summary>
+        public bool SetPreferredCulture(IEnumerable<string> preferredCultures,
+            IReadOnlyDictionary<string, ResourceId[]> tablesByCulture,
+            LocalizationFallback fallback = null, NumberFormatInfo numberFormat = null)
+        {
+            ArgumentNullException.ThrowIfNull(tablesByCulture);
+            var available = new Dictionary<string, (string Culture, ResourceId[] Tables)>(StringComparer.Ordinal);
+            foreach (var (culture, tableIds) in tablesByCulture)
+            {
+                ArgumentNullException.ThrowIfNull(tableIds);
+                string tag = LocalizationFallback.NormalizeRequired(culture, nameof(tablesByCulture));
+                if (!available.TryAdd(tag, (culture, tableIds)))
+                    throw new ArgumentException($"Duplicate localization culture '{culture}'.", nameof(tablesByCulture));
+            }
+
+            string selectedCulture = null;
+            var visited = new HashSet<ResourceId>();
+            var tables = new List<ResourceId>();
+            foreach (string candidate in (fallback ?? LocalizationFallback.Default).GetCandidates(preferredCultures))
+            {
+                if (!available.TryGetValue(candidate, out var current) || current.Tables.Length == 0) continue;
+                selectedCulture ??= current.Culture;
+                foreach (ResourceId id in current.Tables)
+                    if (visited.Add(id)) tables.Add(id);
+            }
+
+            if (selectedCulture == null) return false;
+            SetCulture(selectedCulture, [.. tables], numberFormat);
+            return true;
+        }
+
         /// <summary>Sets the game language, its string tables, and optional number formatting rules that also work in globalization-invariant mode.</summary>
         public void SetCulture(string culture, ResourceId[] tableIds, NumberFormatInfo numberFormat)
         {

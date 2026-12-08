@@ -237,6 +237,8 @@ Run("Bundled H.264 and AAC playback on the engine thread", VideoTests.BundlePlay
 Run("Resident text decoding preserves stream and Unicode semantics", ResidentText);
 Run("Bundle writer is deterministic", Determinism);
 Run("Localization switches tables transactionally", LocalizationSwitch);
+Run("Locale fallback follows ordered preferences and project rules", LocaleLookup);
+Run("Locale fallback loads registered tables in order and falls back per key", LocalizationLookupTables);
 Run("Dependency leases and cycles", Dependencies);
 Run("Graphics ownership and matrix translation", Rendering);
 Run("Software multiply and screen use premultiplied alpha", SoftwareBlendModes);
@@ -422,6 +424,71 @@ static void LocalizationSwitch()
     Assert(localization.Culture == "zh-CN" && changed == 1);
     localization.SetCulture("en", new ResourceId("game", "LOC_EN"));
     Assert(localization.Translate("START") == "Start" && changed == 2);
+}
+
+static void LocaleLookup()
+{
+    var lookup = LocalizationFallback.Default;
+    Assert(lookup.GetCandidates([" PT_BR_u_nu_latn ", "pt", "fr-CA"]).SequenceEqual(
+        ["pt-br", "pt", "fr-ca", "fr"]));
+    Assert(lookup.GetCandidates(["zh-HK", "zh-CN"]).SequenceEqual(
+        ["zh-hk", "zh-hant-hk", "zh-hant", "zh-cn", "zh-hans-cn", "zh-hans", "zh"]));
+    Assert(lookup.FindBestMatch(["zh-HK"], ["zh", "zh-Hans"]) == null);
+    Assert(lookup.FindBestMatch(["zh-HK"], ["zh-Hant-HK", "zh-Hant"]) == "zh-Hant-HK");
+    Assert(lookup.FindBestMatch(["pt-BR"], ["pt-PT", "en"]) == null, "Never guess a sibling region by default.");
+    Assert(lookup.FindBestMatch(["de-CH", "fr_CA"], ["EN", "fr", "fr-CA"]) == "fr-CA");
+    Assert(lookup.GetCandidates(["*", "en--US", "de-u", null, "x-fantasy"]).SequenceEqual(["x-fantasy"]));
+
+    var project = new LocalizationFallback(["en-GB", "ja"],
+        parentOverrides: new Dictionary<string, string> { ["es-MX"] = "es-419", ["es-419"] = null },
+        remaps: new Dictionary<string, string> { ["iw"] = "he" });
+    Assert(project.GetCandidates(["es-MX", "iw", "es-419"]).SequenceEqual(
+        ["es-mx", "es-419", "he", "en-gb", "en", "ja"]));
+    Assert(project.FindBestMatch(["es-MX"], ["es-MX", "es-419"]) == "es-MX");
+    Assert(project.FindBestMatch(["iw"], ["iw", "he"]) == "he", "Explicit remap runs before exact lookup.");
+    Assert(project.FindBestMatch(["no-NO"], ["en", "ja"]) == "en");
+
+    var exactOnly = new LocalizationFallback(useChineseScriptParents: false, useTagParents: false);
+    Assert(exactOnly.GetCandidates(["zh-HK", "sr-Latn-RS"]).SequenceEqual(["zh-hk", "sr-latn-rs"]));
+    Throws<ArgumentException>(() => new LocalizationFallback(
+        parentOverrides: new Dictionary<string, string> { ["en"] = "en-GB" }));
+    Throws<ArgumentException>(() => new LocalizationFallback(
+        remaps: new Dictionary<string, string> { ["zh-Hant"] = "zh-HK" }));
+    Throws<ArgumentException>(() => new LocalizationFallback(["malformed--tag"]));
+}
+
+static void LocalizationLookupTables()
+{
+    using ResourceManager manager = Manager();
+    Mount(manager, "game",
+        Data("PT_BR", "[PLAY]\nJogar no Brasil", "wind.localization"),
+        Data("PT_PATCH", "[PLAY]\nJogar (novo)", "wind.localization"),
+        Data("PT", "[PLAY]\nJogar\n[QUIT]\nSair", "wind.localization"),
+        Data("EN", "[PLAY]\nPlay\n[HELP]\nHelp", "wind.localization"),
+        Data("BAD", "[DUP]\na\n[DUP]\nb", "wind.localization"));
+    using Localization loc = new(manager);
+    var available = new Dictionary<string, ResourceId[]>
+    {
+        ["pt-BR"] = [new("game", "PT_PATCH"), new("game", "PT_BR")],
+        ["pt"] = [new("game", "PT")],
+        ["en"] = [new("game", "EN")],
+        ["fr"] = [],
+        ["de"] = [new("game", "BAD")],
+    };
+    int changed = 0;
+    loc.Changed += () => changed++;
+    Assert(loc.SetPreferredCulture(["fr-FR", "PT_br"], available, new LocalizationFallback(["en"])));
+    Assert(loc.Culture == "pt-BR" && changed == 1);
+    Assert(loc.Translate("PLAY") == "Jogar (novo)" && loc.Translate("QUIT") == "Sair" && loc.Translate("HELP") == "Help");
+    Assert(loc.Translate("UNKNOWN") == "UNKNOWN");
+    Assert(!loc.SetPreferredCulture(["ko"], available) && changed == 1 && loc.Culture == "pt-BR");
+    Throws<InvalidDataException>(() => loc.SetPreferredCulture(["pt-BR", "de"], available));
+    Assert(loc.Culture == "pt-BR" && changed == 1 && loc.Translate("QUIT") == "Sair");
+    Throws<ArgumentException>(() => loc.SetPreferredCulture(["pt-BR"], new Dictionary<string, ResourceId[]>
+    {
+        ["pt-BR"] = available["pt-BR"],
+        ["PT_br"] = available["pt-BR"],
+    }));
 }
 
 static void Dependencies()

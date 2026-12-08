@@ -8,7 +8,6 @@ namespace WindEngine
         private readonly Action<TimeSpan> fixedStep;
         private readonly Func<string> systemLanguageProvider;
         private UiThickness safeAreaInsets;
-        private UiRoundedCorners safeAreaCorners;
         private bool initialized;
         private bool disposed;
         public static App Current => (SynchronizationContext.Current as AppSynchronizationContext)?.Loop.Application;
@@ -231,35 +230,22 @@ namespace WindEngine
 
         /// <summary>Updates the drawable size and the window's edge insets, measured in drawable pixels.</summary>
         public void Resize(int drawableWidth, int drawableHeight, int logicalWidth, int logicalHeight, UiThickness insets)
-            => Resize(drawableWidth, drawableHeight, logicalWidth, logicalHeight, insets, safeAreaCorners);
-
-        internal void Resize(int drawableWidth, int drawableHeight, int logicalWidth, int logicalHeight,
-            UiThickness insets, UiRoundedCorners corners)
         {
             using AppLoop.Scope scope = Loop.Enter();
             safeAreaInsets = insets;
-            safeAreaCorners = corners;
             Render.ScreenScales.Init(drawableWidth, drawableHeight, logicalWidth, logicalHeight);
-            UpdateSafeArea();
+            UI.UpdateSafeArea(UiViewport.CalculateSafeArea(Render.ScreenScales, safeAreaInsets));
             OnResize();
         }
 
         /// <summary>Updates the window's edge insets, measured in drawable pixels.</summary>
-        public void SetSafeAreaInsets(UiThickness insets) => SetSafeAreaInsets(insets, safeAreaCorners);
-
-        internal void SetSafeAreaInsets(UiThickness insets, UiRoundedCorners corners)
+        public void SetSafeAreaInsets(UiThickness insets)
         {
             using AppLoop.Scope scope = Loop.Enter();
-            if (safeAreaInsets == insets && safeAreaCorners == corners) return;
+            if (safeAreaInsets == insets) return;
             safeAreaInsets = insets;
-            safeAreaCorners = corners;
-            if (UpdateSafeArea()) OnSafeAreaChanged();
-        }
-
-        private bool UpdateSafeArea()
-        {
-            ScreenScales scales = Render.ScreenScales;
-            return UI.UpdateSafeArea(UiViewport.CalculateSafeArea(scales, safeAreaInsets), safeAreaCorners.ToLogical(scales));
+            if (UI.UpdateSafeArea(UiViewport.CalculateSafeArea(Render.ScreenScales, safeAreaInsets)))
+                OnSafeAreaChanged();
         }
 
         public void RequestExit()

@@ -30,8 +30,7 @@ namespace WindEngine.Platforms.Android
         private bool surfaceAvailable;
         private bool rendering;
         private UiThickness renderThreadSafeAreaInsets;
-        private UiRoundedCorners renderThreadSafeAreaCorners;
-        private UiThickness viewSafeAreaInsets;
+        private UiThickness windowSafeAreaInsets;
         public EngineSurfaceView(EngineActivity context) : base(context)
         {
             owner = context;
@@ -75,7 +74,7 @@ namespace WindEngine.Platforms.Android
                         }
                     }));
                     currentApplication.AttachTextInputView(this);
-                    currentApplication.SetSafeAreaInsets(renderThreadSafeAreaInsets, renderThreadSafeAreaCorners);
+                    currentApplication.SetSafeAreaInsets(renderThreadSafeAreaInsets);
                     currentApplication.OnSurfaceCreated();
                     surfaceAvailable = true;
                     UpdateApplicationActivityOnRenderThread();
@@ -123,50 +122,48 @@ namespace WindEngine.Platforms.Android
                 safeArea = new(left, top, right, bottom);
             }
 
-            viewSafeAreaInsets = safeArea;
-            PublishSafeArea(RootWindowInsets ?? insets);
+            windowSafeAreaInsets = safeArea;
+            PublishSafeArea();
             return base.OnApplyWindowInsets(insets);
         }
 
         protected override void OnLayout(bool changed, int left, int top, int right, int bottom)
         {
             base.OnLayout(changed, left, top, right, bottom);
-            // The first inset dispatch can precede layout; refresh the view's window offset afterwards.
-            if (changed && OperatingSystem.IsAndroidVersionAtLeast(31) && RootWindowInsets is { } insets)
-                PublishSafeArea(insets);
+            // The first inset dispatch can precede layout; refresh the window coordinates afterwards.
+            if (changed && OperatingSystem.IsAndroidVersionAtLeast(31))
+                PublishSafeArea();
         }
 
-        private void PublishSafeArea(WindowInsets windowInsets)
+        private void PublishSafeArea()
         {
-            UiThickness insets = viewSafeAreaInsets;
-            UiRoundedCorners corners = default;
-            if (OperatingSystem.IsAndroidVersionAtLeast(31))
+            UiThickness safeArea = windowSafeAreaInsets;
+            if (OperatingSystem.IsAndroidVersionAtLeast(31) && Width > 0 && Height > 0 &&
+                RootWindowInsets is { } rootInsets)
             {
                 int[] location = new int[2];
                 GetLocationInWindow(location);
-                corners = new(
-                    ReadCorner(windowInsets, RoundedCornerPosition.TopLeft, location),
-                    ReadCorner(windowInsets, RoundedCornerPosition.TopRight, location),
-                    ReadCorner(windowInsets, RoundedCornerPosition.BottomRight, location),
-                    ReadCorner(windowInsets, RoundedCornerPosition.BottomLeft, location));
+                safeArea = AndroidSafeArea.IncludeRoundedCorners(safeArea, Width, Height,
+                    ReadCorner(rootInsets, RoundedCornerPosition.TopLeft, location),
+                    ReadCorner(rootInsets, RoundedCornerPosition.TopRight, location),
+                    ReadCorner(rootInsets, RoundedCornerPosition.BottomRight, location),
+                    ReadCorner(rootInsets, RoundedCornerPosition.BottomLeft, location));
             }
 
             PostToRenderThread(() =>
             {
-                renderThreadSafeAreaInsets = insets;
-                renderThreadSafeAreaCorners = corners;
-                GetApplication()?.SetSafeAreaInsets(insets, corners);
+                renderThreadSafeAreaInsets = safeArea;
+                GetApplication()?.SetSafeAreaInsets(safeArea);
             });
         }
 
         [System.Runtime.Versioning.SupportedOSPlatform("android31.0")]
-        private static UiRect ReadCorner(WindowInsets insets, RoundedCornerPosition position, int[] location)
+        private static AndroidSafeArea.Corner ReadCorner(WindowInsets insets, RoundedCornerPosition position, int[] location)
         {
             using RoundedCorner corner = insets.GetRoundedCorner((int)position);
             if (corner == null || corner.Radius <= 0) return default;
             using var center = corner.Center;
-            int radius = corner.Radius;
-            return new UiRect(center.X - location[0] - radius, center.Y - location[1] - radius, radius * 2, radius * 2);
+            return new AndroidSafeArea.Corner(center.X - location[0], center.Y - location[1], corner.Radius);
         }
 
         public void SurfaceChanged(ISurfaceHolder holder, AndroidFormat format, int width, int height)

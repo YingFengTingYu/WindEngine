@@ -43,7 +43,6 @@ namespace WindEngine.Platforms.Android
         private App runtime;
         private bool clientBoundsChanged = true;
         private UiThickness safeAreaInsets;
-        private UiRoundedCorners safeAreaCorners;
         private bool disposed;
         private bool graphicsRecoveryRequested;
         private bool initialized;
@@ -125,7 +124,7 @@ namespace WindEngine.Platforms.Android
 
                     var assetManager = activity.Assets;
                     runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, textInputHandler, audio, musicDecoders, loop) { OpenMicrophoneAsync = activity.OpenMicrophoneAsync, SystemLanguageProvider = GetSystemLanguage, Speech = new(static () => AndroidAccessibilitySpeech.IsSupported, static _ => AndroidAccessibilitySpeech.GetVoicesAsync(), AndroidAccessibilitySpeech.CreateOutput), Storage = activity.Storage, Notifications = activity.LocalNotifications.Service, Interaction = activity.Interaction.Create(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => new AndroidAssetStream(assetManager, System.IO.Path.GetFileName(path)) });
-                    runtime.Resize(DrawableWidth, DrawableHeight, options.Width, options.Height, safeAreaInsets, safeAreaCorners);
+                    runtime.Resize(DrawableWidth, DrawableHeight, options.Width, options.Height, safeAreaInsets);
                     runtime.Initialize();
                 }
 
@@ -198,12 +197,11 @@ namespace WindEngine.Platforms.Android
             }
         }
 
-        internal void SetSafeAreaInsets(UiThickness insets, UiRoundedCorners corners)
+        internal void SetSafeAreaInsets(UiThickness insets)
         {
             safeAreaInsets = insets;
-            safeAreaCorners = corners;
             if (!clientBoundsChanged)
-                runtime?.SetSafeAreaInsets(insets, corners);
+                runtime?.SetSafeAreaInsets(insets);
         }
 
         public void OnSurfaceChanged(int width, int height)
@@ -590,7 +588,7 @@ namespace WindEngine.Platforms.Android
             double elapsed = GetFrameElapsedSeconds(frameTimeNanos, totalSeconds);
             if (clientBoundsChanged)
             {
-                runtime.Resize(DrawableWidth, DrawableHeight, options.Width, options.Height, safeAreaInsets, safeAreaCorners);
+                runtime.Resize(DrawableWidth, DrawableHeight, options.Width, options.Height, safeAreaInsets);
                 clientBoundsChanged = false;
             }
 

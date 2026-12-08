@@ -63,25 +63,8 @@ namespace WindEngine.UI
                 if (ContentBounds.Width != available.Width || ContentBounds.Height != available.Height ||
                     ContentBounds.Width != previous.Width || ContentBounds.Height != previous.Height)
                     child.Measure(new UiSize(ContentBounds.Width, ContentBounds.Height));
-                UiRect childBounds = child.Layout.Arrange(ContentBounds, child.DesiredSize);
-                child.Arrange(AvoidRoundedCorners(child, childBounds));
+                child.Arrange(child.Layout.Arrange(ContentBounds, child.DesiredSize));
             }
-        }
-
-        private UiRect AvoidRoundedCorners(UiNode child, UiRect bounds)
-        {
-            if (Services?.RoundedCorners is not { } corners || corners == default || bounds.Width <= 0 || bounds.Height <= 0)
-                return bounds;
-
-            UiPoint origin = WidgetOrigin;
-            UiTransform parent = GetAbsoluteTransform();
-            parent = parent with { OffsetX = parent.OffsetX + origin.X, OffsetY = parent.OffsetY + origin.Y };
-            if (parent.ScaleX == 0 || parent.ScaleY == 0) return bounds;
-            UiTransform childTransform = parent.Append(bounds, child.ScaleX, child.ScaleY, child.ScalePivot);
-            UiRect screenBounds = childTransform.TransformRect(new UiRect(0, 0, bounds.Width, bounds.Height));
-            UiRect available = parent.TransformRect(ContentBounds);
-            UiRect adjusted = Services.AvoidRoundedCorners(screenBounds, available, IgnoredEdges);
-            return bounds.Offset((adjusted.X - screenBounds.X) / parent.ScaleX, (adjusted.Y - screenBounds.Y) / parent.ScaleY);
         }
 
         protected override bool ContainsPoint(UiPoint point)

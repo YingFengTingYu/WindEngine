@@ -143,11 +143,10 @@ namespace WindEngine.UI
             return new UiScreenNodeHandle(this, rootNode);
         }
 
-        internal bool UpdateSafeArea(UiRect? safeArea, UiRoundedCorners corners)
+        internal bool UpdateSafeArea(UiRect? safeArea)
         {
-            if (Services.SafeAreaConstraint == safeArea && Services.RoundedCorners == corners) return false;
+            if (Services.SafeAreaConstraint == safeArea) return false;
             Services.SafeAreaConstraint = safeArea;
-            Services.RoundedCorners = corners;
             foreach (UiRoot root in this.roots)
                 root.RootNode.InvalidateMeasure();
             return true;

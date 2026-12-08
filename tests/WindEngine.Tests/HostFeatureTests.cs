@@ -110,74 +110,39 @@ internal static class HostFeatureTests
         }
     }
 
-    public static void RoundedSafeArea()
+    public static void AndroidRoundedSafeArea()
     {
+        var insets = new UiThickness(4, 0, 0, 10);
+        var tl = new WindEngine.Platforms.Android.AndroidSafeArea.Corner(40, 40, 40);
+        var tr = new WindEngine.Platforms.Android.AndroidSafeArea.Corner(360, 40, 40);
+        var br = new WindEngine.Platforms.Android.AndroidSafeArea.Corner(360, 160, 40);
+        var bl = new WindEngine.Platforms.Android.AndroidSafeArea.Corner(40, 160, 40);
+        Check(WindEngine.Platforms.Android.AndroidSafeArea.IncludeRoundedCorners(insets, 400, 200,
+            default, default, default, default) == insets);
+        var merged = WindEngine.Platforms.Android.AndroidSafeArea.IncludeRoundedCorners(insets, 400, 200, tl, tr, br, bl);
+        Check(merged == new UiThickness(12, 12, 12, 12));
+        var covered = new UiThickness(50, 0, 40, 35);
+        Check(WindEngine.Platforms.Android.AndroidSafeArea.IncludeRoundedCorners(covered, 400, 200, tl, tr, br, bl) == covered);
+        var bottomOnly = WindEngine.Platforms.Android.AndroidSafeArea.IncludeRoundedCorners(
+            new UiThickness(0, 0, 0, 40), 400, 200, tl, tr, br, bl);
+        Check(bottomOnly == new UiThickness(12, 12, 12, 40));
+        var single = WindEngine.Platforms.Android.AndroidSafeArea.IncludeRoundedCorners(
+            UiThickness.Zero, 400, 200, default, default, new(358, 162, 40), default);
+        Check(single == new UiThickness(0, 0, 14, 10));
+
         using var app = Create(new Source(), SpeechPlatform.Unavailable);
-        app.Resize(800, 400, 200, 200);
-        var container = new UiNode { Layout = UiLayoutSpec.Fill() };
-        var background = container.Add(new UiNode { Layout = UiLayoutSpec.Fill() });
-        var node = container.Add(new UiSafeAreaNode());
-        int activations = 0;
-        var bottomLeft = node.Add(new UiButtonNode
-        {
-            Layout = UiLayoutSpec.Absolute(0, 180, 20, 20),
-            Activated = _ => activations++
-        });
-        var bottomRight = node.Add(new UiNode { Layout = UiLayoutSpec.Absolute(380, 180, 20, 20) });
-        var bottomCenter = node.Add(new UiNode { Layout = UiLayoutSpec.Absolute(190, 180, 20, 20) });
-        var alreadySafe = node.Add(new UiNode { Layout = UiLayoutSpec.Absolute(10, 170, 20, 20) });
-        var topLeft = node.Add(new UiNode { Layout = UiLayoutSpec.Absolute(0, 0, 20, 20) });
-        var topRight = node.Add(new UiNode { Layout = UiLayoutSpec.Absolute(380, 0, 20, 20) });
-        using var rootHandle = app.UI.AddRoot(new UiRoot(container) { AutoUpdateViewportFromScreen = false });
-        var root = rootHandle.Root;
-        root.UpdateViewport(-100, 0, 400, 200);
-
-        Click(-99, 199);
-        Check(activations == 1);
-        var corners = new UiRoundedCorners(new UiRect(0, 0, 80, 80), new UiRect(720, 0, 80, 80),
-            new UiRect(720, 320, 80, 80), new UiRect(0, 320, 80, 80));
-        app.SetSafeAreaInsets(UiThickness.Zero, corners);
-        app.SetSafeAreaInsets(UiThickness.Zero, corners);
-        Click(-99, 199);
-        Check(activations == 1 && app.SafeAreaChanges == 1);
-        Check(app.SafeAreaBounds == new UiRect(-100, 0, 400, 200));
-        Check(node.ContentBounds == new UiRect(0, 0, 400, 200) && background.Bounds == node.ContentBounds);
-        Check(bottomLeft.Bounds.X is > 5 and < 6 && bottomLeft.Bounds.Bottom is > 194 and < 195);
-        Check(bottomRight.Bounds.Right is > 394 and < 395 && bottomRight.Bounds.Bottom is > 194 and < 195);
-        Check(topLeft.Bounds.X is > 5 and < 6 && topLeft.Bounds.Y is > 5 and < 6);
-        Check(topRight.Bounds.Right is > 394 and < 395 && topRight.Bounds.Y is > 5 and < 6);
-        var manuallyPlaced = app.UI.Services.AvoidRoundedCorners(new UiRect(-100, 180, 20, 20), app.SafeAreaBounds);
-        Check(Math.Abs(manuallyPlaced.X + 100 - bottomLeft.Bounds.X) < 0.001f && manuallyPlaced.Y == bottomLeft.Bounds.Y);
-        Check(bottomCenter.Bounds == new UiRect(190, 180, 20, 20));
-        Check(alreadySafe.Bounds == new UiRect(10, 170, 20, 20));
-        Click(-93, 193);
-        Check(activations == 2);
-
+        app.Resize(400, 200, 200, 100);
+        var node = new UiSafeAreaNode();
+        var hud = node.Add(new UiNode { Layout = UiLayoutSpec.Fill() });
+        using var handle = app.UI.AddRoot(new UiRoot(node) { AutoUpdateViewportFromScreen = false });
+        handle.Root.UpdateViewport(200, 100);
+        app.SetSafeAreaInsets(merged);
+        handle.Root.MouseMove(100, 50);
+        Check(app.SafeAreaBounds == new UiRect(6, 6, 188, 88));
+        Check(hud.Bounds == app.SafeAreaBounds);
         node.IgnoredEdges = UiSafeAreaEdges.Bottom;
-        Click(-99, 199);
-        Check(activations == 3 && bottomLeft.Bounds == new UiRect(0, 180, 20, 20));
-        Check(topLeft.Bounds.X > 5 && topLeft.Bounds.Y > 5);
-
-        // A system bar that already covers the arc does not get extra corner padding.
-        node.IgnoredEdges = UiSafeAreaEdges.None;
-        app.SetSafeAreaInsets(new UiThickness(0, 0, 0, 40), corners);
-        Click(-99, 199);
-        Check(activations == 3 && node.ContentBounds.Bottom == 180);
-        // Absolute layout uses the top edge, so anchor this assertion to the new bottom.
-        bottomLeft.Layout = UiLayoutSpec.Absolute(0, 160, 20, 20);
-        Click(-99, 179);
-        Check(activations == 4 && bottomLeft.Bounds == new UiRect(0, 160, 20, 20));
-
-        // A subsequent size/geometry update can remove the platform's rounded corners.
-        app.Resize(800, 400, 200, 200, UiThickness.Zero, default);
-        Click(-99, 179);
-        Check(activations == 5 && topLeft.Bounds == new UiRect(0, 0, 20, 20));
-
-        void Click(int x, int y)
-        {
-            root.MouseDown(x, y, 0, 1);
-            root.MouseUp(x, y, 0, 1);
-        }
+        handle.Root.MouseMove(100, 50);
+        Check(hud.Bounds == new UiRect(6, 6, 188, 94));
     }
 
     public static void MouseDraggingAndWheel()

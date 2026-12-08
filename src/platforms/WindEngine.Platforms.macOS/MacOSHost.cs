@@ -250,7 +250,7 @@ namespace WindEngine.Platforms.macOS
             }
             else if (isFullScreen)
             {
-                NSScreen? screen = window.Screen ?? NSScreen.MainScreen;
+                NSScreen? screen = GetWindowScreen();
                 if (screen == null) return;
                 windowedFrame = window.Frame;
                 windowedStyle = window.StyleMask;
@@ -275,9 +275,32 @@ namespace WindEngine.Platforms.macOS
         private void RefreshFullScreenFrame()
         {
             if (disposed || !customFullScreen) return;
-            if ((window.Screen ?? NSScreen.MainScreen) is { } screen && !window.Frame.Equals(screen.Frame))
+            if (GetWindowScreen() is { } screen && !window.Frame.Equals(screen.Frame))
                 window.SetFrame(screen.Frame, true);
             clientBoundsChanged = true;
+        }
+
+        private NSScreen? GetWindowScreen()
+        {
+            if (window.Screen is { } current) return current;
+
+            // AppKit can report no screen when the window is entirely off the desktop.
+            CGRect frame = window.Frame;
+            NSScreen? nearest = null;
+            double bestDistance = double.PositiveInfinity;
+            foreach (var screen in NSScreen.Screens)
+            {
+                CGRect bounds = screen.Frame;
+                double dx = Math.Max(0, Math.Max(frame.X - (bounds.X + bounds.Width), bounds.X - (frame.X + frame.Width)));
+                double dy = Math.Max(0, Math.Max(frame.Y - (bounds.Y + bounds.Height), bounds.Y - (frame.Y + frame.Height)));
+                double distance = dx * dx + dy * dy;
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    nearest = screen;
+                }
+            }
+            return nearest;
         }
 
         private void UpdateFullScreenPresentation(bool active)

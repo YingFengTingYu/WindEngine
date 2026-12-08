@@ -817,7 +817,7 @@ namespace WindEngine
                 }
                 else
                 {
-                    scissorRect = MetalRenderDevice.GetDeviceClipRect(Context, sourceClip, target, GetCurrentTargetWidth(), GetCurrentTargetHeight(), transform);
+                    scissorRect = MetalRenderDevice.GetDeviceClipRect(Context, sourceClip, this.currentContext, GetCurrentTargetWidth(), GetCurrentTargetHeight(), transform);
                     this.cachedBatchClipValid = true;
                     this.cachedBatchClipSource = sourceClip;
                     this.cachedBatchDeviceClip = scissorRect;
@@ -2116,40 +2116,19 @@ namespace WindEngine
 
         private void RefreshCurrentTargetMetrics()
         {
-            if (this.currentContext.IsScreen)
-            {
-                this.currentTargetWidth = Math.Max(1, BackBufferWidth);
-                this.currentTargetHeight = Math.Max(1, BackBufferHeight);
-                ScreenScales? scales = Context.ScreenScales;
-                this.currentScreenScaleEnabled = scales != null;
-                if (scales != null)
-                {
-                    this.currentScreenScaleRatioX = scales.ScaleRatioX;
-                    this.currentScreenScaleRatioY = scales.ScaleRatioY;
-                    this.currentScreenTranslationX = scales.TranslationX;
-                    this.currentScreenTranslationY = scales.TranslationY;
-                }
-                else
-                {
-                    this.currentScreenScaleRatioX = this.currentScreenScaleRatioY = 1f;
-                    this.currentScreenTranslationX = 0f;
-                    this.currentScreenTranslationY = 0f;
-                }
-
-                return;
-            }
-
             this.currentTargetWidth = Math.Max(1, this.currentContext.Image?.Width ?? BackBufferWidth);
             this.currentTargetHeight = Math.Max(1, this.currentContext.Image?.Height ?? BackBufferHeight);
-            this.currentScreenScaleEnabled = false;
-            this.currentScreenScaleRatioX = this.currentScreenScaleRatioY = 1f;
-            this.currentScreenTranslationX = 0f;
-            this.currentScreenTranslationY = 0f;
+            ScreenScales? scales = Context.GetTargetScales(this.currentContext);
+            this.currentScreenScaleEnabled = scales != null;
+            this.currentScreenScaleRatioX = scales?.ScaleRatioX ?? 1f;
+            this.currentScreenScaleRatioY = scales?.ScaleRatioY ?? 1f;
+            this.currentScreenTranslationX = scales?.TranslationX ?? 0f;
+            this.currentScreenTranslationY = scales?.TranslationY ?? 0f;
         }
 
         private Transform2D? GetCurrentTransform()
         {
-            if (!this.currentContext.IsScreen)
+            if (Context.GetTargetScales(this.currentContext) == null)
             {
                 return null;
             }

@@ -592,6 +592,7 @@ namespace WindEngine
             }
 
             this.device.SetCurrentContext(renderContext);
+            renderContext = this.device.GetCurrentContext();
             int generation = unchecked(++this.nextRunGeneration);
             if (generation == 0)
             {

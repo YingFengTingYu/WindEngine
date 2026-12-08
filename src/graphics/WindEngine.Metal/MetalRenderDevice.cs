@@ -42,7 +42,7 @@ namespace WindEngine
         {
             base.SetCurrentContext(context);
             EnsureHardwareTarget();
-            this.driver.SetCurrentContext(context);
+            this.driver.SetCurrentContext(GetCurrentContext());
         }
 
         public override void Clear(Color color)
@@ -148,16 +148,17 @@ namespace WindEngine
             DrawPrimitive(image, new Rect(x, y, srcRect.Width, srcRect.Height), srcRect, color, drawMode, MetalBatchEffects.MirrorHorizontally);
         }
 
-        internal static Rect GetDeviceClipRect(RenderContext Context, Rect clipRect, Image? target, int targetWidth, int targetHeight, Transform2D? transform = null)
+        internal static Rect GetDeviceClipRect(RenderContext Context, Rect clipRect, HRenderContext target, int targetWidth, int targetHeight, Transform2D? transform = null)
         {
-            if (target == null || ReferenceEquals(target, Context.WhiteImage))
+            if (Context.GetTargetScales(target) is { } scales)
             {
                 Rect rect = TransformRect(clipRect, transform);
-                Context.ScreenScales.Scale(ref rect);
+                scales.Scale(ref rect);
                 return rect.Intersection(new Rect(0, 0, targetWidth, targetHeight));
             }
 
-            return clipRect.Intersection(new Rect(0, 0, target.Width, target.Height));
+            return clipRect.Intersection(new Rect(0, 0, target.Image?.Width ?? Context.ScreenWidth,
+                target.Image?.Height ?? Context.ScreenHeight));
         }
 
         private void EnsureHardwareTarget()

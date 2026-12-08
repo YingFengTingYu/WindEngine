@@ -727,12 +727,12 @@ namespace WindEngine
             this.currentContext = context;
             if (context.IsScreen)
             {
-                return new WebGLTarget(0, BackBufferWidth, BackBufferHeight, 0, 0, null, 0, true);
+                return new WebGLTarget(0, BackBufferWidth, BackBufferHeight, 0, 0, null, 0, true, Context.GetTargetScales(context));
             }
 
             if (!TryResolveDeviceImage(context.Image, out DeviceImage? image, out int offsetX, out int offsetY))
             {
-                return new WebGLTarget(0, BackBufferWidth, BackBufferHeight, 0, 0, null, 0, false);
+                return new WebGLTarget(0, BackBufferWidth, BackBufferHeight, 0, 0, null, 0, false, null);
             }
 
             DeviceImage targetImage = image!;
@@ -742,13 +742,13 @@ namespace WindEngine
                 texture.IsRenderTarget = true;
             }
 
-            return new WebGLTarget(texture.Id, texture.Width, texture.Height, offsetX, offsetY, texture, targetImage.BitsChangedCount, false);
+            return new WebGLTarget(texture.Id, texture.Width, texture.Height, offsetX, offsetY, texture, targetImage.BitsChangedCount, false, Context.GetTargetScales(context));
         }
 
         private Rect GetDeviceClipRect(RenderContext Context, WebGLTarget target, Rect rect)
         {
             Rect offsetRect = new(rect.X + target.OffsetX, rect.Y + target.OffsetY, rect.Width, rect.Height);
-            if (!target.IsScreen)
+            if (target.Scales == null)
             {
                 return offsetRect.Intersection(new Rect(0, 0, target.Width, target.Height));
             }
@@ -1015,7 +1015,7 @@ namespace WindEngine
 
         private Transform2D? GetCurrentTransform(WebGLTarget target)
         {
-            if (!target.IsScreen)
+            if (target.Scales == null)
             {
                 return null;
             }
@@ -1025,7 +1025,7 @@ namespace WindEngine
 
         private bool HasTargetTransform(WebGLTarget target)
         {
-            return GetCurrentTransform(target).HasValue || GetScreenScales(target) != null;
+            return GetCurrentTransform(target).HasValue || target.Scales != null;
         }
 
         private void ApplyTargetTransform(WebGLTarget target, Transform2D? transform, ref double x, ref double y)
@@ -1039,7 +1039,7 @@ namespace WindEngine
                 y = (matrix.M10 * oldX) + (matrix.M11 * oldY) + matrix.M12;
             }
 
-            ScreenScales? scales = GetScreenScales(target);
+            ScreenScales? scales = target.Scales;
             if (scales == null)
             {
                 return;
@@ -1047,11 +1047,6 @@ namespace WindEngine
 
             x = (x * scales.ScaleRatioX) + scales.TranslationX;
             y = (y * scales.ScaleRatioY) + scales.TranslationY;
-        }
-
-        private ScreenScales? GetScreenScales(WebGLTarget target)
-        {
-            return target.IsScreen ? Context.ScreenScales : null;
         }
 
         private void ClearTarget(WebGLTarget target, Rect clip, Color color)

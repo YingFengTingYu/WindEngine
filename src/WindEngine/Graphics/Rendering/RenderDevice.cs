@@ -13,10 +13,17 @@ namespace WindEngine
     public readonly struct HRenderContext : IEquatable<HRenderContext>
     {
         public static HRenderContext Screen { get; } = new((Image)null);
+        internal static HRenderContext Output { get; } = new(null, bypassScreenMapping: true);
+        private readonly bool bypassScreenMapping;
 
-        public HRenderContext(Image image)
+        public HRenderContext(Image image) : this(image, bypassScreenMapping: false)
+        {
+        }
+
+        private HRenderContext(Image image, bool bypassScreenMapping)
         {
             Image = image;
+            this.bypassScreenMapping = bypassScreenMapping;
         }
 
         private readonly Image[] attachments;
@@ -52,10 +59,12 @@ namespace WindEngine
 
         public Image Image { get; }
         public bool IsScreen => Image == null;
+        internal bool IsLogicalScreen => IsScreen && !bypassScreenMapping;
 
         public bool Equals(HRenderContext other)
         {
-            return ReferenceEquals(Image, other.Image) && ReferenceEquals(attachments, other.attachments);
+            return ReferenceEquals(Image, other.Image) && ReferenceEquals(attachments, other.attachments) &&
+                bypassScreenMapping == other.bypassScreenMapping;
         }
 
         public override bool Equals(object obj)
@@ -65,7 +74,7 @@ namespace WindEngine
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(Image, attachments);
+            return HashCode.Combine(Image, attachments, bypassScreenMapping);
         }
 
         public static bool operator ==(HRenderContext left, HRenderContext right)
@@ -115,7 +124,7 @@ namespace WindEngine
 
         public virtual void SetCurrentContext(HRenderContext context)
         {
-            this.currentContext = context;
+            this.currentContext = Context?.ResolveFrameTarget(context) ?? context;
         }
 
         public virtual HRenderContext GetCurrentContext()

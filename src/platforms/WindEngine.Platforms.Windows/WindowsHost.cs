@@ -63,6 +63,7 @@ namespace WindEngine.Platforms.Windows
         private bool windowClassRegistered;
         private int windowedStyle;
         private Win32Native.RECT windowedRect;
+        private Win32Native.WINDOWPLACEMENT? maximizedPlacement;
         private IntPtr largeIcon;
         private IntPtr smallIcon;
         private readonly Dictionary<(ReadOnlyMemory<byte> PngBytes, int Width, int Height, int HotSpotX, int HotSpotY), IntPtr> cursorCache = [];
@@ -259,7 +260,11 @@ namespace WindEngine.Platforms.Windows
             };
         }
 
-        public void SetFullScreen(bool isFullScreen) => SetFullScreen(isFullScreen, this.fullscreenDisplayName);
+        public void SetFullScreen(bool isFullScreen)
+        {
+            if (isFullScreen != this.fullScreen)
+                SetFullScreen(isFullScreen, null);
+        }
 
         public void SetFullScreen(bool isFullScreen, string displayName)
         {
@@ -279,10 +284,12 @@ namespace WindEngine.Platforms.Windows
                     {
                         this.windowedStyle = Win32Native.GetWindowLong(WindowHandle, Win32Native.GWL_STYLE) & ~Win32Native.WS_VISIBLE;
                         Win32Native.GetWindowRect(WindowHandle, out this.windowedRect);
+                        Win32Native.WINDOWPLACEMENT placement = new() { length = (uint)Marshal.SizeOf<Win32Native.WINDOWPLACEMENT>() };
+                        if (Win32Native.IsZoomed(WindowHandle) && Win32Native.GetWindowPlacement(WindowHandle, ref placement))
+                            this.maximizedPlacement = placement;
                         Win32Native.SetWindowLong(WindowHandle, Win32Native.GWL_STYLE, GetWindowStyleForCurrentVisibility(Win32Native.WS_POPUP));
                     }
                     ApplyFullscreenLayout(layout);
-                    this.fullscreenDisplayName = displayName;
                 }
                 else
                 {
@@ -294,15 +301,26 @@ namespace WindEngine.Platforms.Windows
                     }
 
                     int restoredStyle = this.windowedStyle == 0 ? Win32Native.WS_OVERLAPPEDWINDOW : this.windowedStyle;
-                    if (Win32Native.MonitorFromRect(in this.windowedRect, 0) == IntPtr.Zero)
-                    {
-                        IntPtr nearest = Win32Native.MonitorFromRect(in this.windowedRect, Win32Native.MONITOR_DEFAULTTONEAREST);
-                        Win32Native.MONITORINFOEX info = new() { cbSize = Marshal.SizeOf<Win32Native.MONITORINFOEX>() };
-                        if (Win32Native.GetMonitorInfo(nearest, ref info))
-                            this.windowedRect = FitWindowToWorkArea(this.windowedRect, this.windowedRect.Width, this.windowedRect.Height, info.rcWork);
-                    }
                     Win32Native.SetWindowLong(WindowHandle, Win32Native.GWL_STYLE, GetWindowStyleForCurrentVisibility(restoredStyle));
-                    Win32Native.SetWindowPos(WindowHandle, Win32Native.HWND_TOP, this.windowedRect.left, this.windowedRect.top, Math.Max(1, this.windowedRect.Width), Math.Max(1, this.windowedRect.Height), Win32Native.SWP_FRAMECHANGED | Win32Native.SWP_NOCOPYBITS);
+                    int restoreFlags = Win32Native.SWP_FRAMECHANGED | Win32Native.SWP_NOCOPYBITS;
+                    if (this.maximizedPlacement is { } placement && Win32Native.SetWindowPlacement(WindowHandle, in placement))
+                    {
+                        Win32Native.SetWindowPos(WindowHandle, IntPtr.Zero, 0, 0, 0, 0, restoreFlags |
+                            Win32Native.SWP_NOMOVE | Win32Native.SWP_NOSIZE | Win32Native.SWP_NOZORDER | Win32Native.SWP_NOACTIVATE);
+                    }
+                    else
+                    {
+                        if (Win32Native.MonitorFromRect(in this.windowedRect, 0) == IntPtr.Zero)
+                        {
+                            IntPtr nearest = Win32Native.MonitorFromRect(in this.windowedRect, Win32Native.MONITOR_DEFAULTTONEAREST);
+                            Win32Native.MONITORINFOEX info = new() { cbSize = Marshal.SizeOf<Win32Native.MONITORINFOEX>() };
+                            if (Win32Native.GetMonitorInfo(nearest, ref info))
+                                this.windowedRect = FitWindowToWorkArea(this.windowedRect, this.windowedRect.Width, this.windowedRect.Height, info.rcWork);
+                        }
+                        Win32Native.SetWindowPos(WindowHandle, Win32Native.HWND_TOP, this.windowedRect.left, this.windowedRect.top,
+                            Math.Max(1, this.windowedRect.Width), Math.Max(1, this.windowedRect.Height), restoreFlags);
+                    }
+                    this.maximizedPlacement = null;
                     ApplyWindowIcons();
                     UpdateWindowAppearance();
                     this.fullscreenDisplayName = null;
@@ -321,6 +339,7 @@ namespace WindEngine.Platforms.Windows
         private void ApplyFullscreenLayout(Win32FullscreenLayout layout)
         {
             Win32Native.SetWindowPos(WindowHandle, Win32Native.HWND_TOP, layout.Bounds.left, layout.Bounds.top, layout.Bounds.Width + layout.ExtraWidth, layout.Bounds.Height + layout.ExtraHeight, Win32Native.SWP_FRAMECHANGED | Win32Native.SWP_NOCOPYBITS | Win32Native.SWP_NOACTIVATE);
+            this.fullscreenDisplayName = layout.DisplayName;
             if (!this.graphicsBackend.RequiresCompositedFullscreen)
                 return;
             layout.ApplyRegion(WindowHandle);

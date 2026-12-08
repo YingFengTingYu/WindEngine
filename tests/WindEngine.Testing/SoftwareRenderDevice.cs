@@ -187,7 +187,8 @@ namespace WindEngine
 
         private System.Numerics.Vector2 Project(float x, float y)
         {
-            if (GetCurrentContext().IsScreen)
+            var target = GetCurrentContext();
+            if (Context.GetTargetScales(target) is { } scales)
             {
                 if (this.driver.TransformVersion != Context.TransformStackVersion)
                 {
@@ -202,19 +203,14 @@ namespace WindEngine
                     y = point.Y;
                 }
 
-                ScreenScales scales = Context.ScreenScales;
-                if (scales != null)
-                {
-                    x = x * scales.ScaleRatioX + scales.TranslationX;
-                    y = y * scales.ScaleRatioY + scales.TranslationY;
-                }
+                x = x * scales.ScaleRatioX + scales.TranslationX;
+                y = y * scales.ScaleRatioY + scales.TranslationY;
             }
-            else
+            else if (target.Image is { } image)
             {
-                Image target = GetCurrentContext().Image;
-                float scale = target.InvScale > 0 ? target.InvScale : 1;
-                x = x * scale + target.S;
-                y = y * scale + target.T;
+                float scale = image.InvScale > 0 ? image.InvScale : 1;
+                x = x * scale + image.S;
+                y = y * scale + image.T;
             }
 
             return new System.Numerics.Vector2(x, y);

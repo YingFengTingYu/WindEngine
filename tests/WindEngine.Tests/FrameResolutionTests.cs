@@ -1,0 +1,162 @@
+using WindEngine;
+using WindEngine.UI;
+
+internal static class FrameResolutionTests
+{
+    public static void Run()
+    {
+        var limit = FrameRenderResolution.FitWithin(1920, 1080);
+        Check(limit.GetSize(3840, 2160) == (1920, 1080));
+        Check(limit.GetSize(3440, 1440) == (1920, 804));
+        Check(limit.GetSize(1600, 1200) == (1440, 1080));
+        Check(limit.GetSize(800, 600) == (800, 600));
+        Check(FrameRenderResolution.AtScale(0.75).GetSize(3840, 2160) == (2880, 1620));
+        Check(FrameRenderResolution.AtScale(0.75).GetSize(1001, 667) == (751, 500));
+        Check(FrameRenderResolution.AtScale(0.01).GetSize(1, 99) == (1, 1));
+
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        var input = new TouchSource();
+        var ime = new TextInputProbe();
+        using var app = new ResolutionApp(new(driver, input, new TestRegistry(), _ => { }, ime));
+        app.Resize(32, 32, 16, 12, new UiThickness(4, 6, 2, 4));
+        app.Initialize();
+        var safeArea = app.SafeAreaBounds;
+        Check(safeArea == new UiRect(2, 1, 13, 11));
+        var step = TimeSpan.FromMilliseconds(20);
+
+        app.Tick(step);
+        Check(app.DrawSize == (32, 32) && app.FrameTarget == null);
+        CheckPixels();
+
+        app.Render.FrameResolution = FrameRenderResolution.AtScale(0.5);
+        input.PressAndRelease(24, 22);
+        app.Tick(step);
+        Check(app.DrawSize == (16, 16) && app.FrameTarget != null);
+        Check(app.Render.ScreenWidth == 32 && app.Render.ScreenHeight == 32);
+        Check(app.SafeAreaBounds == safeArea);
+        Check(app.Field.IsFocused && ime.Enabled);
+        var imeState = ime.State;
+        Check(imeState.ControlRectangle == new TextInputRectangle(18, 18, 12, 8));
+        Check(imeState.CaretRectangle.Width > 0 && imeState.CaretRectangle.Height > 0);
+        CheckPixels();
+
+        var cached = app.FrameTarget;
+        app.Tick(step);
+        Check(ReferenceEquals(app.FrameTarget, cached));
+        app.Render.FrameResolution = FrameRenderResolution.AtScale(0.75);
+        app.Tick(step);
+        Check(app.DrawSize == (24, 24) && cached.IsDisposed);
+        Check(ime.State.CaretRectangle == imeState.CaretRectangle);
+        CheckPixels();
+
+        var resized = app.FrameTarget;
+        app.Render.FrameResolution = FrameRenderResolution.Native;
+        app.Tick(step);
+        Check(app.DrawSize == (32, 32) && app.FrameTarget == null && resized.IsDisposed);
+        Check(ime.State.ControlRectangle == imeState.ControlRectangle);
+        CheckPixels();
+
+        void CheckPixels()
+        {
+            Check(Pixel(4, 8) == 0xFFEE4411); // clipped scene, camera applied
+            Check(Pixel(10, 8) == 0xFF111166); // outside the clipped scene
+            Check(Pixel(23, 9) == 0xFFFFBB00); // explicitly rendered offscreen and composited into the scene
+            Check(Pixel(8, 22) == 0xFF008844); // separate UI pass, in the same frame
+        }
+
+        uint Pixel(int x, int y) => unchecked((uint)driver.Framebuffer[y * driver.FramebufferWidth + x]);
+    }
+
+    private sealed class ResolutionApp(AppHostServices services) : App(services)
+    {
+        public UiTextInputNode Field { get; private set; }
+        public (int, int) DrawSize { get; private set; }
+        public DeviceImage FrameTarget { get; private set; }
+        private DeviceImage sceneTarget;
+        private Font font;
+
+        protected override void OnInitialize()
+        {
+            this.font = Fonts.Create(5);
+            this.sceneTarget = Render.CreateSceneRenderTarget(4, 4, enableMsaa: true);
+            var root = new UiPanelNode { Layout = UiLayoutSpec.Fill() };
+            root.Add(new UiPanelNode { Layout = UiLayoutSpec.Absolute(2, 7, 4, 4), FillColor = new(0, 136, 68) });
+            Field = root.Add(new UiTextInputNode { Layout = UiLayoutSpec.Absolute(9, 7, 6, 4), Font = font, Padding = UiThickness.Zero });
+            var ui = new UiRoot(root) { DrawWithManager = true, UpdateWithManager = true, AutoUpdateViewportFromScreen = false };
+            UI.AddRoot(ui);
+            ui.UpdateViewport(16, 12);
+        }
+
+        protected override void OnDraw(Graphics graphics, double interpolation)
+        {
+            DrawSize = Render.FrameRenderSize;
+            graphics.Clear(new Color(17, 17, 102));
+            FrameTarget = Render.RenderDevice.GetCurrentContext().Image as DeviceImage;
+            Transform2D camera = Transform2D.Identity;
+            camera.M02 = 1;
+            graphics.PushTransform(camera);
+            var offscreen = Render.CreateGraphics(sceneTarget);
+            try
+            {
+                offscreen.Clear(new Color(255, 187, 0));
+                Check(ReferenceEquals(Render.RenderDevice.GetCurrentContext().Image, sceneTarget));
+            }
+            finally
+            {
+                offscreen.PrepareForReuse();
+            }
+
+            graphics.SetClipRect(0, 0, 3, 5);
+            graphics.SetColor(new Color(238, 68, 17));
+            graphics.SetColorizeImages(true);
+            graphics.DrawImage(Render.WhiteImage, new Rect(0, 0, 10, 5), new Rect(0, 0, 1, 1));
+            graphics.SetColorizeImages(false);
+            graphics.ClearClipRect();
+            graphics.PopTransform();
+            graphics.DrawImage(sceneTarget, 10, 1);
+        }
+
+        protected override void OnDispose()
+        {
+            sceneTarget?.Dispose();
+            font?.Dispose();
+        }
+    }
+
+    private sealed class TouchSource : IInputSource
+    {
+        private readonly Queue<InputEvent> events = new();
+        public bool SupportsOrderedInput => true;
+        public int? MaximumTouchCount => 1;
+        public bool TryDequeueInputEvent(out InputEvent input) => events.TryDequeue(out input);
+        public InputGamePadState GetGamePadState() => default;
+        public InputKeyboardState GetKeyboardState() => InputKeyboardState.Empty;
+        public InputMouseState GetMouseState() => default;
+        public IReadOnlyList<InputTouch> GetTouchState() => [];
+        public void SetTouchDisplaySize(int width, int height) { }
+
+        public void PressAndRelease(int x, int y)
+        {
+            var point = new InputPoint(x, y);
+            events.Enqueue(InputEvent.Touch(new(1, point, default, false, InputTouchState.Pressed)));
+            events.Enqueue(InputEvent.Touch(new(1, point, point, true, InputTouchState.Released)));
+        }
+    }
+
+    private sealed class TextInputProbe : ITextInputHandler
+    {
+        public TextInputState State { get; private set; }
+        public bool Enabled => State != null;
+        public int VirtualKeyboardHeight => 0;
+        public event EventHandler<TextInputReceivedEventArgs> TextInput { add { } remove { } }
+        public event EventHandler<TextCompositionEventArgs> TextComposition { add { } remove { } }
+        public void StartTextInput(TextInputState state) => State = state;
+        public void UpdateTextInputState(TextInputState state) => State = state;
+        public void StopTextInput() => State = null;
+    }
+
+    private static void Check(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string expression = "")
+    {
+        if (!condition) throw new InvalidOperationException(expression);
+    }
+}

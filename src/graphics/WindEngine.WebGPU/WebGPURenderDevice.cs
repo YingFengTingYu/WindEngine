@@ -82,7 +82,7 @@ namespace WindEngine
             graphicsDriver.StretchBlt(GetCurrentContext(), image, new Rect(x, y, srcRect.Width, srcRect.Height), srcRect, new Rect(0, 0, BackingWidth, BackingHeight), color, drawMode, true);
         }
 
-        private int BackingWidth => GetCurrentContext().IsScreen ? graphicsDriver.BackBufferWidth : GetCurrentContext().Image?.GetWidth() ?? graphicsDriver.BackBufferWidth;
-        private int BackingHeight => GetCurrentContext().IsScreen ? graphicsDriver.BackBufferHeight : GetCurrentContext().Image?.GetHeight() ?? graphicsDriver.BackBufferHeight;
+        private int BackingWidth => Context.GetTargetScales(GetCurrentContext()) != null ? graphicsDriver.BackBufferWidth : GetCurrentContext().Image?.GetWidth() ?? graphicsDriver.BackBufferWidth;
+        private int BackingHeight => Context.GetTargetScales(GetCurrentContext()) != null ? graphicsDriver.BackBufferHeight : GetCurrentContext().Image?.GetHeight() ?? graphicsDriver.BackBufferHeight;
     }
 }

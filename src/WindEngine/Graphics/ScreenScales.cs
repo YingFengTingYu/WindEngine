@@ -17,13 +17,27 @@ namespace WindEngine
         ///     original screen width.
         /// </summary>
         public int Width;
-        public float TranslationX => this.TransX;
-        public float TranslationY => this.TransY;
+        private float renderOffsetX;
+        private float renderOffsetY;
+        public float TranslationX => this.TransX + renderOffsetX;
+        public float TranslationY => this.TransY + renderOffsetY;
         public float ScaleRatioX { get; private set; } = 1f;
         public float ScaleRatioY { get; private set; } = 1f;
         public float ScaleRatioMin => this.ScaleFactor;
         public int StretchPercent { get; private set; }
         internal Rect LogicalClipBounds { get; private set; }
+
+        internal void MapToRenderTarget(ScreenScales output, int width, int height, int outputWidth, int outputHeight)
+        {
+            // Keep fractional offsets so letterbox boundaries and input coordinates still meet after upscaling.
+            float x = (float)width / outputWidth, y = (float)height / outputHeight;
+            Width = width;
+            Height = height;
+            ScaleRatioX = output.ScaleRatioX * x;
+            ScaleRatioY = output.ScaleRatioY * y;
+            renderOffsetX = output.TranslationX * x;
+            renderOffsetY = output.TranslationY * y;
+        }
 
         public void Init(int screenWidth, int screenHeight, int virtualWidth, int virtualHeight, int stretchPercent = 0)
         {

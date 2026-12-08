@@ -7,6 +7,8 @@ namespace WindEngine.Platforms.Windows
 
     internal readonly record struct Win32FullscreenLayout(Win32Native.RECT Bounds, int ExtraWidth, int ExtraHeight)
     {
+        public string DisplayName { get; init; }
+
         internal readonly record struct Monitor(IntPtr Handle, Win32Native.MONITORINFOEX Info, int RefreshRate)
         {
             public Win32Native.RECT Bounds => Info.rcMonitor;
@@ -50,30 +52,38 @@ namespace WindEngine.Platforms.Windows
         public static Monitor FindByName(List<Monitor> monitors, string name) =>
             monitors.Find(monitor => string.Equals(monitor.Info.szDevice, name, StringComparison.OrdinalIgnoreCase));
 
-        public static Win32Native.RECT CurrentBounds(IntPtr window)
+        public static Win32Native.RECT CurrentBounds(IntPtr window) => GetCurrentMonitor(window).rcMonitor;
+
+        private static Win32Native.MONITORINFOEX GetCurrentMonitor(IntPtr window)
         {
             IntPtr handle = Win32Native.MonitorFromWindow(window, Win32Native.MONITOR_DEFAULTTONEAREST);
             Win32Native.MONITORINFOEX info = new() { cbSize = Marshal.SizeOf<Win32Native.MONITORINFOEX>() };
             if (handle != IntPtr.Zero && Win32Native.GetMonitorInfo(handle, ref info))
-                return info.rcMonitor;
+                return info;
 
-            return new() { right = Math.Max(1, Win32Native.GetSystemMetrics(0)), bottom = Math.Max(1, Win32Native.GetSystemMetrics(1)) };
+            return new() { rcMonitor = new() { right = Math.Max(1, Win32Native.GetSystemMetrics(0)), bottom = Math.Max(1, Win32Native.GetSystemMetrics(1)) } };
         }
 
         public static Win32FullscreenLayout Capture(IntPtr window, string displayName, bool composited)
         {
-            if (!composited && displayName == null)
-                return new(CurrentBounds(window), 0, 0);
+            var current = GetCurrentMonitor(window);
+            if (!composited && string.IsNullOrEmpty(displayName))
+                return new(current.rcMonitor, 0, 0) { DisplayName = current.szDevice };
 
-            List<Monitor> monitors = Enumerate();
-            IntPtr target = FindByName(monitors, displayName).Handle;
-            if (target == IntPtr.Zero)
-                target = Win32Native.MonitorFromWindow(window, Win32Native.MONITOR_DEFAULTTONEAREST);
-            int index = monitors.FindIndex(monitor => monitor.Handle == target);
+            return Select(Enumerate(), current, displayName, composited);
+        }
+
+        internal static Win32FullscreenLayout Select(List<Monitor> monitors, Win32Native.MONITORINFOEX current,
+            string displayName, bool composited)
+        {
+            int index = monitors.FindIndex(monitor => string.Equals(monitor.Info.szDevice, displayName, StringComparison.OrdinalIgnoreCase));
             if (index < 0)
-                return new(CurrentBounds(window), 0, 0);
+                index = monitors.FindIndex(monitor => string.Equals(monitor.Info.szDevice, current.szDevice, StringComparison.OrdinalIgnoreCase));
+            if (composited && index >= 0)
+                return Calculate(monitors, index) with { DisplayName = monitors[index].Info.szDevice };
 
-            return composited ? Calculate(monitors, index) : new(monitors[index].Bounds, 0, 0);
+            var info = index >= 0 ? monitors[index].Info : current;
+            return new(info.rcMonitor, 0, 0) { DisplayName = info.szDevice };
         }
 
         internal static Win32FullscreenLayout Calculate(IReadOnlyList<Monitor> monitors, int targetIndex)

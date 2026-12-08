@@ -4,6 +4,12 @@ using WindEngine;
 using WindEngine.Build;
 
 int passed = 0;
+if (args is ["--frame-resolution"])
+{
+    Run("Whole-frame resolution preserves draw, touch, safe-area and IME coordinates", FrameResolutionTests.Run);
+    return;
+}
+
 Run("Unicode 18 grapheme, word and line breaking conformance", UnicodeTextTests.Boundaries);
 Run("Engine text data shares the default font bundle and loads dictionaries on demand", TextLayoutTests.BundledDictionaries);
 Run("CJK vertical metrics, punctuation and sideways Latin", FontShapingTests.Vertical);
@@ -244,6 +250,7 @@ Run("Locale fallback loads registered tables in order and falls back per key", L
 Run("Editor menu translations support project overrides, per-locale fallback and varied scripts", EditorMenuLocalization);
 Run("Dependency leases and cycles", Dependencies);
 Run("Graphics ownership and matrix translation", Rendering);
+Run("Whole-frame resolution preserves draw, touch, safe-area and IME coordinates", FrameResolutionTests.Run);
 Run("Software multiply and screen use premultiplied alpha", SoftwareBlendModes);
 Run("Generated API stores references", GeneratedApi);
 Run("Embedded fonts and application lifetime", ApplicationLifetime);

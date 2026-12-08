@@ -38,7 +38,7 @@ namespace WindEngine
             base.SetCurrentContext(context);
             if (HasHardwareTarget)
             {
-                this.driver.SetCurrentContext(context);
+                this.driver.SetCurrentContext(GetCurrentContext());
             }
         }
 
@@ -184,16 +184,16 @@ namespace WindEngine
             DrawPrimitive(image, new Rect(x, y, srcRect.Width, srcRect.Height), srcRect, color, drawMode, D3D12BatchEffects.MirrorHorizontally);
         }
 
-        internal static Rect GetDeviceClipRect(RenderContext Context, Rect clipRect, Image target, Transform2D? transform)
+        internal static Rect GetDeviceClipRect(RenderContext Context, Rect clipRect, HRenderContext target, Transform2D? transform)
         {
-            if (target == null || ReferenceEquals(target, Context.WhiteImage))
+            if (Context.GetTargetScales(target) is { } scales)
             {
-                Rect rect = TransformRect(clipRect, transform);
-                Context.ScreenScales.Scale(ref rect);
-                return rect.Intersection(new Rect(0, 0, Context.ScreenWidth, Context.ScreenHeight));
+                clipRect = TransformRect(clipRect, transform);
+                scales.Scale(ref clipRect);
             }
 
-            return clipRect.Intersection(new Rect(0, 0, target.Width, target.Height));
+            return clipRect.Intersection(new Rect(0, 0, target.Image?.Width ?? Context.ScreenWidth,
+                target.Image?.Height ?? Context.ScreenHeight));
         }
 
         private static Rect TransformRect(Rect rect, Transform2D? transform)

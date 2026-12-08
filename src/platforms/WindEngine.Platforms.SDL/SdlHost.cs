@@ -252,6 +252,7 @@ namespace WindEngine.Platforms.SDL
                 return;
             }
 
+            // SDL uses the window's display and lets the window manager or compositor place it.
             uint flags = fullScreen ? (uint)WindowFlags.FullscreenDesktop : 0u;
             if (sdl.SetWindowFullscreen(window, flags) != 0)
             {

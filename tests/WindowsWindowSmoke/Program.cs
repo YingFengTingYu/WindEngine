@@ -2,7 +2,9 @@ using System.Runtime.InteropServices;
 using WindEngine;
 using WindEngine.Platforms.Windows;
 
-var backend = args.Length == 0 ? GraphicsBackend.Direct3D11 : Enum.Parse<GraphicsBackend>(args[0]);
+var backend = args.Length == 0 ? GraphicsBackend.Direct3D11 : Enum.Parse<GraphicsBackend>(args[0], ignoreCase: true);
+bool checkPresentedPixels = args.Contains("--pixels", StringComparer.OrdinalIgnoreCase);
+FullscreenLayoutSmoke.Check();
 var displays = WindowsHost.GetDisplays();
 var startup = displays.FirstOrDefault(display => !display.IsPrimary) ?? displays.Single(display => display.IsPrimary);
 var options = new WindowOptions("Window smoke", Path.Combine(Path.GetTempPath(), "WindEngineWindowSmoke"),
@@ -32,9 +34,23 @@ CheckFullscreen(displays[^1]);
 host.ToggleFullScreen();
 if (host.IsFullScreen || WindowRect() != original)
     throw new InvalidOperationException($"Restored {WindowRect()}, expected {original}");
+foreach (var display in displays)
+{
+    if (!SetWindowPos(host.WindowHandle, 0, display.X + display.Width / 4, display.Y + display.Height / 4, 0, 0, 0x0015))
+        throw new InvalidOperationException("Could not move the window to the next display.");
+    var moved = WindowRect();
+    host.SetFullScreen(true);
+    CheckFullscreen(display);
+    host.SetFullScreen(false);
+    if (WindowRect() != moved)
+        throw new InvalidOperationException($"Restored {WindowRect()}, expected {moved}");
+}
 Console.WriteLine($"{backend}: fullscreen, display selection and restore passed on {displays.Count} display(s).");
 AppearanceSmoke.Check(host);
-host.Run(services => new MouseSmoke(services, host));
+host.Run(services => new MouseSmoke(services, host, checkPresentedPixels));
+if (!WindowsHost.GetDisplays().SequenceEqual(displays))
+    throw new InvalidOperationException("An output resolution or refresh rate changed.");
+Console.WriteLine("Display modes unchanged.");
 
 void CheckDisplaySize(WindowsDisplay display)
 {
@@ -55,6 +71,8 @@ NativeRect WindowRect() => GetWindowRect(host.WindowHandle, out var rect) ? rect
 
 [DllImport("user32.dll")]
 static extern bool GetWindowRect(nint window, out NativeRect rect);
+[DllImport("user32.dll")]
+static extern bool SetWindowPos(nint window, nint insertAfter, int x, int y, int width, int height, uint flags);
 
 [StructLayout(LayoutKind.Sequential)]
 readonly record struct NativeRect(int Left, int Top, int Right, int Bottom);

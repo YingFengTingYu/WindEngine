@@ -4,6 +4,7 @@
         <EnableWindowsTargeting>true</EnableWindowsTargeting>
     </PropertyGroup>
     <ItemGroup>
+        <InternalsVisibleTo Include="WindowsWindowSmoke" />
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Direct3D9/WindEngine.Direct3D9.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Direct3D11/WindEngine.Direct3D11.csproj" />

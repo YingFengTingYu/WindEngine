@@ -15,6 +15,19 @@ namespace WindEngine
         public int ScreenHeight => GraphicsDriver.BackBufferHeight;
         public bool SupportsRenderEffects => GraphicsDriver.SupportsRenderEffects;
 
+        /// <summary>The entire application's render resolution. Changes take effect when drawing the next frame.</summary>
+        public FrameRenderResolution FrameResolution { get; set; }
+        /// <summary>Requests 4× MSAA with depth for reduced-resolution frames when supported.</summary>
+        public bool FrameMultisampling { get; set; }
+        /// <summary>The frame's pixel size, independent of the logical viewport and the output window.</summary>
+        public (int Width, int Height) FrameRenderSize => drawingFrameSize ??
+            FrameResolution.GetSize(Math.Max(1, ScreenWidth), Math.Max(1, ScreenHeight));
+
+        private readonly ScreenScales frameScales = new();
+        private DeviceImage frameTarget;
+        private (int Width, int Height)? drawingFrameSize;
+        private Rect frameOutputBounds;
+        private bool HasActiveFrameTarget => drawingFrameSize.HasValue && frameTarget != null;
         private bool disposed;
         public RenderContext(IGraphicsDriver driver)
         {
@@ -42,6 +55,80 @@ namespace WindEngine
         {
             ObjectDisposedException.ThrowIf(this.disposed, this);
             return Graphics.GetNew(this, target);
+        }
+
+        internal HRenderContext ResolveFrameTarget(HRenderContext target)
+            => HasActiveFrameTarget && target.IsLogicalScreen ? new(frameTarget) : target;
+
+        internal ScreenScales GetTargetScales(HRenderContext target)
+            => target.IsLogicalScreen ? ScreenScales :
+                HasActiveFrameTarget && ReferenceEquals(target.Image, frameTarget) ? frameScales : null;
+
+        // Some native clear commands already take output pixels. Retain that convention on the reduced target.
+        internal Rect MapOutputClearRect(HRenderContext target, Rect rect)
+        {
+            if (!HasActiveFrameTarget || !ReferenceEquals(target.Image, frameTarget)) return rect;
+
+            double xScale = (double)frameTarget.Width / frameOutputBounds.Width;
+            double yScale = (double)frameTarget.Height / frameOutputBounds.Height;
+            int left = (int)Math.Floor(rect.X * xScale), top = (int)Math.Floor(rect.Y * yScale);
+            int right = (int)Math.Ceiling((rect.X + (double)rect.Width) * xScale);
+            int bottom = (int)Math.Ceiling((rect.Y + (double)rect.Height) * yScale);
+            return new(left, top, right - left, bottom - top);
+        }
+
+        internal void BeginAppFrame()
+        {
+            int outputWidth = Math.Max(1, ScreenWidth), outputHeight = Math.Max(1, ScreenHeight);
+            var (width, height) = FrameResolution.GetSize(outputWidth, outputHeight);
+            if (width == outputWidth && height == outputHeight)
+            {
+                var unused = frameTarget;
+                frameTarget = null;
+                unused?.Dispose();
+                drawingFrameSize = (width, height);
+                return;
+            }
+
+            int samples = FrameMultisampling ? IMultisampleRenderTargetDriver.SampleCount : 1;
+            bool needsTarget = frameTarget == null || frameTarget.Width != width || frameTarget.Height != height ||
+                frameTarget.RequestedSampleCount != samples;
+            if (needsTarget)
+            {
+                var previous = frameTarget;
+                frameTarget = CreateSceneRenderTarget(width, height, FrameMultisampling);
+                previous?.Dispose();
+            }
+
+            frameScales.MapToRenderTarget(ScreenScales, width, height, outputWidth, outputHeight);
+            frameOutputBounds = new(0, 0, outputWidth, outputHeight);
+            drawingFrameSize = (width, height);
+            RenderDevice.SetCurrentContext(HRenderContext.Screen);
+            if (needsTarget)
+                RenderDevice.Clear(Color.Transparent);
+        }
+
+        internal void CompositeAppFrame()
+        {
+            if (!HasActiveFrameTarget) return;
+            RenderDevice.SetCurrentContext(HRenderContext.Output);
+            GraphicsDriver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+            try
+            {
+                // The frame is premultiplied. Blend onto transparent pixels to copy its color and alpha.
+                RenderDevice.Clear(Color.Transparent);
+                FRect output = frameOutputBounds;
+                RenderDevice.BltStretched(frameTarget, output, new Rect(0, 0, frameTarget.Width, frameTarget.Height),
+                    output, Color.White, (int)DrawMode.Normal, fastStretch: false, mirror: false);
+            }
+            finally { GraphicsDriver.EndFrame(); }
+        }
+
+        internal void EndAppFrame()
+        {
+            bool resetTarget = HasActiveFrameTarget;
+            drawingFrameSize = null;
+            if (resetTarget) RenderDevice.SetCurrentContext(HRenderContext.Screen);
         }
 
         /// <summary>Creates a single-color scene target. When enabled, requests 4× MSAA with depth and falls back to 1×.</summary>
@@ -102,6 +189,7 @@ namespace WindEngine
             this.disposed = true;
             DisposalBatch cleanup = new();
             cleanup.Run(GraphicsPool.Clear);
+            cleanup.Dispose(frameTarget);
             cleanup.Run(() => WhiteImage?.Dispose());
             cleanup.Dispose(GraphicsDriver);
             GraphicsDriver.RenderDevice.Context = null;

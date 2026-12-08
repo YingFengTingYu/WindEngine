@@ -17,16 +17,27 @@
             try {
                 const runtime = await bootsharp.boot('/samples/Hello.Web/bin/Release/site/runtime/wasm');
                 const backend = new URL(location.href).searchParams.get('backend') || 'webgl';
+                const canvas = document.querySelector('canvas');
                 const raf = window.requestAnimationFrame;
                 window.requestAnimationFrame = () => 0;
                 host = await createBrowserHost({
-                    canvas: document.querySelector('canvas'),
+                    canvas,
                     settingsKey: 'wind.loop.test',
                     fileSystem: runtime.Module.FS,
                     backend,
                     memory: () => runtime.localHeapViewU8?.() || runtime.Module.HEAPU8,
+                    updateSurfaceMetrics: BrowserApplication.updateSurfaceMetrics,
                 });
                 BrowserApplication.getBridge = () => host.bridge;
+                BrowserApplication.getSystemLanguage = host.getSystemLanguage;
+                BrowserApplication.allocateMultisampleTexture = host.allocateMultisampleTexture;
+                const clears = [];
+                const clearKey = backend === 'webgpu' ? 'clearWebGPU' : 'clearWebGL';
+                const originalClear = host.bridge[clearKey];
+                host.bridge[clearKey] = (...args) => {
+                    clears.push(args.slice(0, 3));
+                    originalClear(...args);
+                };
                 const session = BrowserApplication.create(backend, host.size.width, host.size.height);
                 const proxy = new Proxy(session, {
                     get(target, name) {
@@ -50,8 +61,37 @@
                 await sleep(50);
                 if (state.pumps !== before + 1) throw Error('Browser wake requests were not coalesced.');
                 window.requestAnimationFrame = raf;
-                for (let frame = 0; frame < 3; frame++) {
+                session.setActive(true);
+                const pixelCanvas = document.createElement('canvas');
+                pixelCanvas.width = pixelCanvas.height = 1;
+                const pixelContext = pixelCanvas.getContext('2d', { willReadFrequently: true });
+                for (const mode of ['native', 'reduced', 'native']) {
+                    if (mode === 'reduced' || state.frameResolutionChecked) {
+                        session.updateKeyboardInput(115, true); // F4
+                        session.updateKeyboardInput(115, false);
+                    }
+                    clears.length = 0;
                     session.frame(1 / 60);
+                    const { width, height } = canvas;
+                    const reduced = clears.find(([id]) => id > 0);
+                    const screen = clears.find(([id]) => id === 0);
+                    if (screen?.[1] !== width || screen[2] !== height)
+                        throw Error(`The ${mode} frame did not reach the ${width}×${height} canvas. Clears: ${JSON.stringify(clears)}.`);
+                    if (mode === 'reduced') {
+                        if (!reduced || Math.abs(reduced[1] - width * 0.75) > 0.5 ||
+                            Math.abs(reduced[2] - height * 0.75) > 0.5)
+                            throw Error('The scene did not render at 75% of the drawable size.');
+                        state.frameResolutionChecked = true;
+                    } else if (reduced) {
+                        throw Error('Native mode allocated a frame target.');
+                    }
+                    const scale = Math.min(width / 960, height / 540);
+                    const x = Math.floor((width - 960 * scale) / 2 + 380 * scale);
+                    const y = Math.floor((height - 540 * scale) / 2 + 280 * scale);
+                    pixelContext.drawImage(canvas, x, y, 1, 1, 0, 0, 1, 1);
+                    const [red, green, blue] = pixelContext.getImageData(0, 0, 1, 1).data;
+                    if (red < Math.max(green, blue) + 80)
+                        throw Error(`The ${mode} frame did not present the red shader sample. RGB: ${red}, ${green}, ${blue}.`);
                     await sleep(25);
                 }
                 const beforeDispose = state.pumps;

@@ -179,7 +179,6 @@ namespace WindEngine
         public int ViewportWidth => GetCurrentTargetWidth();
         public int ViewportHeight => GetCurrentTargetHeight();
         public bool SupportsRenderEffects => true;
-        private bool IsScreenTarget => this.currentContext.IsScreen;
 
         public void Present()
         {
@@ -595,6 +594,8 @@ namespace WindEngine
                 return;
             }
 
+            rect = Context.MapOutputClearRect(this.currentContext, rect);
+
             Flush();
             EnsureRenderTargetBound();
             Box2D<int> rawRect = ToBox2D(rect);
@@ -629,7 +630,7 @@ namespace WindEngine
                 }
                 else
                 {
-                    scissorRect = D3D12RenderDevice.GetDeviceClipRect(Context, sourceClip, target, this.currentTransform);
+                    scissorRect = D3D12RenderDevice.GetDeviceClipRect(Context, sourceClip, this.currentContext, this.currentTransform);
                     this.cachedBatchClipValid = true;
                     this.cachedBatchClipSource = sourceClip;
                     this.cachedBatchDeviceClip = scissorRect;
@@ -1555,9 +1556,8 @@ namespace WindEngine
                 y = transformed.Y;
             }
 
-            if (IsScreenTarget && Context?.ScreenScales != null)
+            if (Context?.GetTargetScales(this.currentContext) is { } scales)
             {
-                ScreenScales scales = Context.ScreenScales;
                 x = x * scales.ScaleRatioX + scales.TranslationX;
                 y = y * scales.ScaleRatioY + scales.TranslationY;
             }
@@ -1770,7 +1770,7 @@ namespace WindEngine
 
         private Transform2D? GetCurrentTransform()
         {
-            if (!this.currentContext.IsScreen)
+            if (Context.GetTargetScales(this.currentContext) == null)
             {
                 return null;
             }

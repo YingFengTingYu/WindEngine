@@ -11,6 +11,7 @@ sealed class HelloApp : App
     private ResourceLease<RenderEffectDefinition> spineShader;
     private RenderEffect twoColor;
     private DeviceImage blackTexture;
+    private bool scaleKeyDown;
     public HelloApp(AppHostServices host, string backend, int frameLimit) : base(host)
     {
         this.backend = backend;
@@ -21,6 +22,7 @@ sealed class HelloApp : App
 
     protected override void OnInitialize()
     {
+        Input.EventReceived += OnInput;
         this.loopProbe = Loop.InvokeAsync(() => WindEngine.Samples.LoopProbe.RunAsync(this));
         this.title = Fonts.Create(42);
         this.body = Fonts.Create(23);
@@ -28,6 +30,16 @@ sealed class HelloApp : App
         twoColor = Render.GraphicsDriver.RenderDevice.GetEffect(spineShader.Value);
         blackTexture = Render.GraphicsDriver.CreateImage(1, 1);
         Render.GraphicsDriver.SetImageData(blackTexture, [unchecked((int)0xFF000000)]);
+    }
+
+    private void OnInput(InputEvent input)
+    {
+        if (input.Kind != InputEventKind.Keyboard) return;
+        bool pressed = !input.KeyboardState.IsKeyUp(KeyCode.F4);
+        if (pressed && !scaleKeyDown)
+            Render.FrameResolution = Render.FrameResolution == FrameRenderResolution.Native
+                ? FrameRenderResolution.AtScale(0.75) : FrameRenderResolution.Native;
+        scaleKeyDown = pressed;
     }
 
     protected override void OnUpdate(TimeSpan elapsed) => this.seconds += elapsed.TotalSeconds;
@@ -41,6 +53,7 @@ sealed class HelloApp : App
         graphics.SetColor(new Color(166, 190, 214));
         graphics.DrawString("独立引擎 · 包内字体 · 浏览器画布", 58, 146);
         graphics.DrawString($".NET 10 / {this.backend} / WebAssembly", 58, 189);
+        graphics.DrawString($"F4 · 渲染分辨率 {Render.FrameRenderSize.Width}×{Render.FrameRenderSize.Height}", 58, 225);
         Transform2D textMatrix = Transform2D.Identity;
         textMatrix.M02 = 58;
         textMatrix.M12 = 452;

@@ -668,6 +668,8 @@ namespace WindEngine
                 return;
             }
 
+            rect = Context.MapOutputClearRect(this.currentContext, rect);
+
             SubmitPendingDraws();
             Color clearColor = new(0, 0, 0, 0);
             if (TryBeginRenderPassWithClear(rect, clearColor))
@@ -707,7 +709,7 @@ namespace WindEngine
                 }
                 else
                 {
-                    scissorRect = VulkanRenderDevice.GetDeviceClipRect(Context, sourceClip, target, this.currentTransform);
+                    scissorRect = VulkanRenderDevice.GetDeviceClipRect(Context, sourceClip, this.currentContext, this.currentTransform);
                     this.cachedBatchClipValid = true;
                     this.cachedBatchClipSource = sourceClip;
                     this.cachedBatchDeviceClip = scissorRect;
@@ -3212,9 +3214,8 @@ namespace WindEngine
             float coordinateScaleY = 1f;
             float translationX = 0f;
             float translationY = 0f;
-            if (IsScreenTarget && Context?.ScreenScales != null)
+            if (Context?.GetTargetScales(this.currentContext) is { } scales)
             {
-                ScreenScales scales = Context.ScreenScales;
                 coordinateScaleX = scales.ScaleRatioX;
                 coordinateScaleY = scales.ScaleRatioY;
                 translationX = scales.TranslationX;
@@ -3239,7 +3240,7 @@ namespace WindEngine
 
         private Transform2D? GetCurrentTransform()
         {
-            if (!this.currentContext.IsScreen)
+            if (Context.GetTargetScales(this.currentContext) == null)
             {
                 return null;
             }

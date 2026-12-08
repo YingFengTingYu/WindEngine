@@ -165,15 +165,21 @@ namespace WindEngine
             Videos.Advance(elapsed);
             Audio?.Update();
             this.graphics.Reset();
-            Render.GraphicsDriver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
             try
             {
-                OnDraw(this.graphics, Frames.Interpolation);
-                UI.Draw(this.graphics);
+                Render.GraphicsDriver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+                try
+                {
+                    Render.BeginAppFrame();
+                    OnDraw(this.graphics, Frames.Interpolation);
+                    UI.Draw(this.graphics);
+                }
+                finally { Render.GraphicsDriver.EndFrame(); }
+                Render.CompositeAppFrame();
             }
             finally
             {
-                Render.GraphicsDriver.EndFrame();
+                Render.EndAppFrame();
                 Fonts.TrimAtlasCache();
             }
         }

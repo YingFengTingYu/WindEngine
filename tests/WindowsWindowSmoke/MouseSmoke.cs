@@ -1,13 +1,17 @@
 using System.Runtime.InteropServices;
 using WindEngine;
 using WindEngine.Platforms.Windows;
+using WindEngine.UI;
 
-internal sealed class MouseSmoke(AppHostServices services, WindowsHost host) : App(services)
+internal sealed partial class MouseSmoke(AppHostServices services, WindowsHost host, bool checkPresentedPixels) : App(services)
 {
     private readonly IInputSource source = services.Input;
+    private readonly ITextInputHandler textInput = services.TextInput;
+    private bool captureChecked;
 
     protected override void OnUpdate(TimeSpan elapsed)
     {
+        if (captureChecked) return;
         nint window = host.WindowHandle;
         SendMessageW(window, 0x0207, 0x10, 0); // WM_MBUTTONDOWN
         Check(GetCapture() == window && source.GetMouseState().MiddleButton == InputButtonState.Pressed);
@@ -37,11 +41,9 @@ internal sealed class MouseSmoke(AppHostServices services, WindowsHost host) : A
         bool cancelled = false;
         while (source.TryDequeueInputEvent(out var e)) cancelled |= e.Kind == InputEventKind.CancelMouse;
         Check(cancelled);
+        captureChecked = true;
         Console.WriteLine("Mouse capture, outside release, capture loss and horizontal wheel passed.");
-        host.RequestExit();
     }
-
-    protected override void OnDraw(Graphics graphics, double interpolation) { }
 
     private static void Check(bool value, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(value))] string expression = "")
     {

@@ -484,6 +484,8 @@ namespace WindEngine
                 return;
             }
 
+            rect = Context.MapOutputClearRect(this.currentContext, rect);
+
             SubmitPendingDraws();
             bool oldScissor = this.currentScissorEnabled;
             Rect oldRect = this.currentScissorRect;
@@ -520,7 +522,7 @@ namespace WindEngine
                 }
                 else
                 {
-                    scissorRect = Deko3dRenderDevice.GetDeviceClipRect(Context, sourceClip, target, this.currentTransform);
+                    scissorRect = Deko3dRenderDevice.GetDeviceClipRect(Context, sourceClip, this.currentContext, this.currentTransform);
                     this.cachedBatchClipValid = true;
                     this.cachedBatchClipSource = sourceClip;
                     this.cachedBatchDeviceClip = scissorRect;
@@ -1018,9 +1020,8 @@ namespace WindEngine
             float coordinateScaleY = 1.0f;
             float translationX = 0.0f;
             float translationY = 0.0f;
-            if (IsScreenTarget && Context?.ScreenScales != null)
+            if (Context?.GetTargetScales(this.currentContext) is { } scales)
             {
-                ScreenScales scales = Context.ScreenScales;
                 coordinateScaleX = scales.ScaleRatioX;
                 coordinateScaleY = scales.ScaleRatioY;
                 translationX = scales.TranslationX;
@@ -1056,7 +1057,7 @@ namespace WindEngine
         private Transform2D? GetCurrentTransform()
         {
             // 离屏图集使用自身坐标，屏幕相机变换只在贴回屏幕时应用。
-            if (!this.currentContext.IsScreen)
+            if (Context.GetTargetScales(this.currentContext) == null)
             {
                 return null;
             }

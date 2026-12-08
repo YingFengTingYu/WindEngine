@@ -2,7 +2,8 @@ namespace WindEngine;
 
 internal static class EditorMenuTranslations
 {
-    internal static readonly ResourceId Resource = new("engine", "EditorMenuTranslations");
+    internal const string ResourcePrefix = "EngineStrings.";
+    internal static ResourceId ResourceIdFor(string language) => new("engine", ResourcePrefix + language);
     internal static readonly string[] Keys = ["ui.edit.select_all", "ui.edit.cut", "ui.edit.copy", "ui.edit.paste"];
 
     // Only used if an older engine catalog was deployed without the UI bundle.

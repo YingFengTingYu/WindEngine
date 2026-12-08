@@ -178,6 +178,7 @@ Run("Four physical gamepad seats and frame allocations", HostFeatureTests.Gamepa
 Run("Focused UI narration, privacy and suspend", HostFeatureTests.Narration);
 Run("Focused slider narration follows game number formatting", HostFeatureTests.LocalizedSliderNarration);
 Run("System language follows the host independently of game localization", HostFeatureTests.SystemLanguage);
+Run("Device locale selection belongs to project localization, not the editor", HostFeatureTests.ProjectLocaleSelection);
 Run("Storage partitions, interrupted fixed saves and migration", GameStorageTests.Run);
 Run("System notifications replace pending deadlines and retain activation payloads", () => NotificationTests.Run().GetAwaiter().GetResult());
 Run("System dialogs serialize file requests and preserve exports on failure", () => SystemInteractionTests.RunAsync().GetAwaiter().GetResult());
@@ -500,7 +501,7 @@ static void EditorMenuLocalization()
     manager.Register(new LocalizationLoader());
     var engine = manager.MountAssetCatalog("engine", "engine.catalog");
     Assert(engine.Catalog.Startup.Contains("editor_ui"), "The small menu bundle is available for synchronous Web UI reads.");
-    Assert(engine.GetBlobBundleFile("EditorMenuTranslations") != engine.GetBlobBundleFile("NotoSansCjk"),
+    Assert(engine.GetBlobBundleFile("EngineStrings.en") != engine.GetBlobBundleFile("NotoSansCjk"),
         "Editing translations cannot invalidate the font bundle.");
     Mount(manager, "game",
         Data("ZH_HK", "[GAME_TITLE]\n遊戲", "wind.localization"),
@@ -517,19 +518,24 @@ static void EditorMenuLocalization()
         ["eo"] = [new("game", "EO")],
         ["es"] = [new("game", "ES")],
     };
-    using (var bundled = manager.Get<LocalizationTable>(EditorMenuTranslations.Resource).Load())
+    var languageAssets = engine.Catalog.Resources
+        .Where(asset => asset.Id.StartsWith(EditorMenuTranslations.ResourcePrefix, StringComparison.Ordinal)).ToArray();
+    Assert(languageAssets.Length >= 50, "Each lookup locale is a separate wind.localization resource.");
+    foreach (var asset in languageAssets)
     {
-        var entries = bundled.Value.Strings;
-        var cultures = entries.Keys.Select(key => key[..key.IndexOf(".ui.edit.", StringComparison.Ordinal)]).Distinct().ToArray();
-        Assert(cultures.Length >= 50 && entries.Count == cultures.Length * EditorMenuTranslations.Keys.Length);
-        foreach (string culture in cultures)
-            foreach (string key in EditorMenuTranslations.Keys)
-                Assert(entries.TryGetValue(culture + "." + key, out string text) && !string.IsNullOrWhiteSpace(text));
+        Assert(asset.Type == "wind.localization", "Editor strings use the regular localization loader.");
+        using var table = manager.Get<LocalizationTable>(new("engine", asset.Id)).Load();
+        Assert(table.Value.Strings.Count == EditorMenuTranslations.Keys.Length);
+        foreach (string key in EditorMenuTranslations.Keys)
+            Assert(table.Value.Strings.TryGetValue(key, out string text) && !string.IsNullOrWhiteSpace(text));
     }
 
-    Assert(Label(0, () => "zh-HK") == "全選", "Unset game language uses host language and script fallback.");
-    Assert(Label(2, () => "ar-EG") == "نسخ");
-    Assert(Label(3, () => "unknown") == "Paste");
+    loc.SetCulture("zh-HK");
+    Assert(Label(0) == "全選", "The selected language uses its script-aware parent.");
+    loc.SetCulture("ar-EG");
+    Assert(Label(2) == "نسخ");
+    loc.SetCulture("unknown");
+    Assert(Label(3) == "Paste");
     Assert(loc.SetPreferredCulture(["zh-HK"], catalog, new LocalizationFallback(["en"])));
     Assert(Label(2) == "複製", "Built-in current-language text precedes a later project fallback.");
     Assert(Label(3) == "貼到這裡", "An app can override an individual term in the same locale.");
@@ -548,7 +554,7 @@ static void EditorMenuLocalization()
     using var legacyLocalization = new Localization(legacyManager);
     Assert(legacyLocalization.ResolveEditorMenuText(2, ["ja"]) == "Copy", "Old catalogs without the resource retain safe labels.");
 
-    string Label(int i, Func<string> system = null) => loc.ResolveEditorMenuText(i, loc.GetEngineTextCandidates(system ?? (() => "en-US")));
+    string Label(int i) => loc.ResolveEditorMenuText(i, loc.EngineTextCandidates);
 }
 
 static void Dependencies()

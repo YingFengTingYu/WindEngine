@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Selecciona-ho tot
+[ui.edit.cut]
+Retalla
+[ui.edit.copy]
+Copia
+[ui.edit.paste]
+Enganxa

@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Vælg alt
+[ui.edit.cut]
+Klip
+[ui.edit.copy]
+Kopiér
+[ui.edit.paste]
+Sæt ind

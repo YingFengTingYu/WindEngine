@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Valitse kaikki
+[ui.edit.cut]
+Leikkaa
+[ui.edit.copy]
+Kopioi
+[ui.edit.paste]
+Liitä

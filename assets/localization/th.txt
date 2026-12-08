@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+เลือกทั้งหมด
+[ui.edit.cut]
+ตัด
+[ui.edit.copy]
+คัดลอก
+[ui.edit.paste]
+วาง

@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+모두 선택
+[ui.edit.cut]
+잘라내기
+[ui.edit.copy]
+복사
+[ui.edit.paste]
+붙여넣기

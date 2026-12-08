@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Pilih semua
+[ui.edit.cut]
+Potong
+[ui.edit.copy]
+Salin
+[ui.edit.paste]
+Tempel

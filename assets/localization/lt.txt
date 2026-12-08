@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Pažymėti viską
+[ui.edit.cut]
+Iškirpti
+[ui.edit.copy]
+Kopijuoti
+[ui.edit.paste]
+Įklijuoti

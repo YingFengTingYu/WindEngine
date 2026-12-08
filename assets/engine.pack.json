@@ -6,6 +6,9 @@
         "startup": ["main", "editor_ui"],
         "rules": [{ "match": "^engine_editor_ui$", "name": "editor_ui" }]
     },
+    "localizationSources": [
+        { "directory": "localization", "group": "engine_editor_ui", "idPrefix": "EngineStrings." }
+    ],
     "resources": [
         {
             "id": "NotoSansCjk",
@@ -51,13 +54,6 @@
             "group": "engine_fonts",
             "type": "wind.binary",
             "source": "text/burmesedict.txt"
-        },
-        {
-            "id": "EditorMenuTranslations",
-            "group": "engine_editor_ui",
-            "type": "wind.localization",
-            "source": "text/editor-menu.txt",
-            "generateCode": false
         }
     ]
 }

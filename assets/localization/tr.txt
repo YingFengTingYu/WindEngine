@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Tümünü seç
+[ui.edit.cut]
+Kes
+[ui.edit.copy]
+Kopyala
+[ui.edit.paste]
+Yapıştır

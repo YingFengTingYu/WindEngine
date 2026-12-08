@@ -217,6 +217,32 @@ internal static class HostFeatureTests
         Check(app.GetSystemLanguage() == "und");
     }
 
+    public static void ProjectLocaleSelection()
+    {
+        string deviceLanguage = "zh_HK";
+        using var app = Create(new Source(), SpeechPlatform.Unavailable, () => deviceLanguage);
+        app.Initialize();
+        Check(app.Localization.Culture == "zh-HK");
+        var available = new Dictionary<string, ResourceId[]>
+        {
+            ["zh-Hant"] = [new("engine", "EngineStrings.zh-hant")],
+            ["en"] = [new("engine", "EngineStrings.en")],
+        };
+        Check(app.SetLocalizationFromSystem(available, new LocalizationFallback(["en"])));
+        Check(app.Localization.Culture == "zh-Hant" && app.Localization.Translate("ui.edit.copy") == "複製");
+        deviceLanguage = "en-US";
+        Check(app.Localization.Culture == "zh-Hant", "Changing the host preference doesn't implicitly switch an active game.");
+        app.Localization.SetCulture("ja");
+        Check(app.Localization.ResolveEditorMenuText(2, app.Localization.EngineTextCandidates) == "コピー");
+        deviceLanguage = "ko-KR";
+        Check(!app.SetLocalizationFromSystem(available) && app.Localization.Culture == "ja");
+
+        using var configured = Create(new Source(), SpeechPlatform.Unavailable, () => "zh-CN");
+        configured.Localization.SetCulture("fr");
+        configured.Initialize();
+        Check(configured.Localization.Culture == "fr", "Initialization preserves the project's explicit locale.");
+    }
+
     public static void Gamepads()
     {
         var source = new Source();

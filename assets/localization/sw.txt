@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Chagua zote
+[ui.edit.cut]
+Kata
+[ui.edit.copy]
+Nakili
+[ui.edit.paste]
+Bandika

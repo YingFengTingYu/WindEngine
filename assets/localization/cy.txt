@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Dewis popeth
+[ui.edit.cut]
+Torri
+[ui.edit.copy]
+Copïo
+[ui.edit.paste]
+Gludo

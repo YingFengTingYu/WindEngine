@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Vybrať všetko
+[ui.edit.cut]
+Vystrihnúť
+[ui.edit.copy]
+Kopírovať
+[ui.edit.paste]
+Prilepiť

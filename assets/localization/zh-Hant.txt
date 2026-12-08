@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+全選
+[ui.edit.cut]
+剪下
+[ui.edit.copy]
+複製
+[ui.edit.paste]
+貼上

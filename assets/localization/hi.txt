@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+सभी चुनें
+[ui.edit.cut]
+काटें
+[ui.edit.copy]
+कॉपी करें
+[ui.edit.paste]
+चिपकाएँ

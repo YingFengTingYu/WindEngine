@@ -1490,7 +1490,7 @@ internal static class UiEditingTests
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(22);
-        app.UI.Services.GetMenuSystemLanguage = () => "zh-TW";
+        app.Localization.SetCulture("zh-TW");
         var panel = new UiPanelNode { RootServices = app.UI.Services };
         var root = new UiRoot(panel) { AutoUpdateViewportFromScreen = false };
         var field = panel.Add(new UiTextInputNode { Font = font, Text = "hello world", Layout = UiLayoutSpec.Top(8, 104, 8, 40) });
@@ -1503,7 +1503,7 @@ internal static class UiEditingTests
         router.HandlePointer(new(UiPointerKind.Touch, 0, p, p, UiPointerButton.Primary, UiPointerPhase.Up, 0, true));
         var toolbar = panel.Children[^1].Children[^1];
         var buttons = toolbar.Children.OfType<UiButtonNode>().ToArray();
-        Check(buttons.Select(b => b.Text).SequenceEqual(["全選", "剪下", "複製", "貼上"]), "A fresh menu follows the host language.");
+        Check(buttons.Select(b => b.Text).SequenceEqual(["全選", "剪下", "複製", "貼上"]), "A fresh menu follows the language selected in Localization.");
 
         app.Localization.SetCulture("hu");
         root.Update();

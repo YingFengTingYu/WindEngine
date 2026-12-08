@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Seleziona tutto
+[ui.edit.cut]
+Taglia
+[ui.edit.copy]
+Copia
+[ui.edit.paste]
+Incolla

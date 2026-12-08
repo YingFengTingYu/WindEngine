@@ -150,7 +150,7 @@ public sealed partial class UiInputRouter
             if (current == localization && revision == localizedRevision) return;
             localization = current;
             localizedRevision = revision;
-            var candidates = current?.GetEngineTextCandidates(Editor.Services?.GetMenuSystemLanguage) ?? [];
+            var candidates = current?.EngineTextCandidates ?? [];
             for (int i = 0; i < buttons.Length; i++)
             {
                 buttons[i].Text = current?.ResolveEditorMenuText(i, candidates) ?? EditorMenuTranslations.LegacyFallback(i);

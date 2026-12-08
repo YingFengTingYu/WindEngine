@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Chọn tất cả
+[ui.edit.cut]
+Cắt
+[ui.edit.copy]
+Sao chép
+[ui.edit.paste]
+Dán

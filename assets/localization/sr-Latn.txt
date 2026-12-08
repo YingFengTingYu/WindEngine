@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Izaberi sve
+[ui.edit.cut]
+Iseci
+[ui.edit.copy]
+Kopiraj
+[ui.edit.paste]
+Nalepi

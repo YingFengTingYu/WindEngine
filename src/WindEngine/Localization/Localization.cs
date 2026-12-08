@@ -65,9 +65,8 @@ namespace WindEngine
         private ResourceLease<LocalizationTable>[] tables = [];
         private NumberFormatInfo numberFormat;
         private string[] tableCultures;
-        private string[] preferredCandidates;
-        private ResourceLease<LocalizationTable> engineEditorMenu;
-        private bool checkedEngineEditorMenu;
+        internal IReadOnlyList<string> EngineTextCandidates { get; private set; } = [];
+        private readonly Dictionary<string, ResourceLease<LocalizationTable>> engineEditorMenus = new(StringComparer.Ordinal);
         internal int Revision { get; private set; }
         public string Culture { get; private set; } = "";
         public NumberFormatInfo NumberFormat => numberFormat ?? NumberFormatInfo.CurrentInfo;
@@ -154,7 +153,8 @@ namespace WindEngine
             Culture = culture;
             this.numberFormat = nextNumberFormat;
             tableCultures = tableTags;
-            preferredCandidates = candidates;
+            EngineTextCandidates = candidates ?? LocalizationFallback.Default.GetCandidates([culture]);
+            ClearEngineEditorMenus();
             Revision = unchecked(Revision + 1);
             foreach (ResourceLease<LocalizationTable> lease in old)
             {
@@ -195,9 +195,6 @@ namespace WindEngine
             return key;
         }
 
-        internal IReadOnlyList<string> GetEngineTextCandidates(Func<string> systemLanguage) =>
-            preferredCandidates ?? LocalizationFallback.Default.GetCandidates([string.IsNullOrEmpty(Culture) ? systemLanguage?.Invoke() : Culture]);
-
         internal string ResolveEditorMenuText(int index, IReadOnlyList<string> candidates)
         {
             string key = EditorMenuTranslations.Keys[index];
@@ -219,15 +216,21 @@ namespace WindEngine
 
             string BuiltIn(string language)
             {
-                if (!checkedEngineEditorMenu)
+                if (!engineEditorMenus.TryGetValue(language, out var lease))
                 {
-                    if (resources.TryGet<LocalizationTable>(EditorMenuTranslations.Resource, out var reference))
-                        engineEditorMenu = reference.Load();
-                    checkedEngineEditorMenu = true;
+                    if (resources.TryGet<LocalizationTable>(EditorMenuTranslations.ResourceIdFor(language), out var reference))
+                        lease = reference.Load();
+                    engineEditorMenus.Add(language, lease);
                 }
-                return engineEditorMenu?.Value.Strings.TryGetValue(language + "." + key, out string builtIn) == true &&
+                return lease?.Value.Strings.TryGetValue(key, out string builtIn) == true &&
                     !string.IsNullOrWhiteSpace(builtIn) ? builtIn : null;
             }
+        }
+
+        private void ClearEngineEditorMenus()
+        {
+            foreach (var lease in engineEditorMenus.Values) lease?.Dispose();
+            engineEditorMenus.Clear();
         }
 
         public void Dispose()
@@ -238,11 +241,9 @@ namespace WindEngine
             }
 
             this.tables = [];
-            engineEditorMenu?.Dispose();
-            engineEditorMenu = null;
-            checkedEngineEditorMenu = false;
+            ClearEngineEditorMenus();
             tableCultures = null;
-            preferredCandidates = null;
+            EngineTextCandidates = [];
             Revision = unchecked(Revision + 1);
         }
     }

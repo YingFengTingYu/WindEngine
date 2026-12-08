@@ -45,6 +45,11 @@ namespace WindEngine
             return string.IsNullOrEmpty(language) ? "und" : language.Replace('_', '-');
         }
 
+        /// <summary>Selects a project language from the host UI preference using the project's registered tables and fallback policy.</summary>
+        public bool SetLocalizationFromSystem(IReadOnlyDictionary<string, ResourceId[]> tablesByCulture,
+            LocalizationFallback fallback = null, System.Globalization.NumberFormatInfo numberFormat = null) =>
+            Localization.SetPreferredCulture([GetSystemLanguage()], tablesByCulture, fallback, numberFormat);
+
         protected App(AppHostServices host, int updatesPerSecond = 60, FrameScheduleOptions frameSchedule = null) : this(host.Graphics, host.Input, host.Registry, host.SetCursor, host.TextInput, updatesPerSecond, host.Audio, host.MusicDecoders, frameSchedule, host.Loop, host.OpenResourceFile, host.Storage, host.ResourceFilesWorkerSafe, host.Speech, host.InstalledAssets)
         {
             Microphone.Open = host.OpenMicrophoneAsync;
@@ -91,7 +96,7 @@ namespace WindEngine
                 Fonts = new FontCatalog(Render, Resources, Localization);
                 Render.DictionaryBreaks = Fonts.DictionaryBreaks;
                 Cursor = new CursorService(Resources, cursor);
-                UI = new UiManager(new UiServices(Render, Registry, Localization, Cursor) { TextInput = textInput, GetMenuSystemLanguage = GetSystemLanguage });
+                UI = new UiManager(new UiServices(Render, Registry, Localization, Cursor) { TextInput = textInput });
                 Input = new InputDispatcher(input, UI, Loop);
                 if (audio != null)
                 {
@@ -119,6 +124,14 @@ namespace WindEngine
 
             try
             {
+                // A project can override this default with its own catalog or
+                // a saved preference. Widgets never choose a host locale on their own.
+                if (string.IsNullOrEmpty(Localization.Culture))
+                {
+                    string deviceLanguage = GetSystemLanguage();
+                    if (LocalizationFallback.Normalize(deviceLanguage) is string tag && tag != "und")
+                        Localization.SetCulture(deviceLanguage);
+                }
                 OnInitialize();
                 this.initialized = true;
             }

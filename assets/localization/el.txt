@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Επιλογή όλων
+[ui.edit.cut]
+Αποκοπή
+[ui.edit.copy]
+Αντιγραφή
+[ui.edit.paste]
+Επικόλληση

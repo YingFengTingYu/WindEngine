@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Az összes kijelölése
+[ui.edit.cut]
+Kivágás
+[ui.edit.copy]
+Másolás
+[ui.edit.paste]
+Beillesztés

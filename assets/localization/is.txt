@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Velja allt
+[ui.edit.cut]
+Klippa
+[ui.edit.copy]
+Afrita
+[ui.edit.paste]
+Líma

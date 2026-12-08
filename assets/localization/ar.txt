@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+تحديد الكل
+[ui.edit.cut]
+قص
+[ui.edit.copy]
+نسخ
+[ui.edit.paste]
+لصق

@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+سب منتخب کریں
+[ui.edit.cut]
+کاٹیں
+[ui.edit.copy]
+کاپی کریں
+[ui.edit.paste]
+پیسٹ کریں

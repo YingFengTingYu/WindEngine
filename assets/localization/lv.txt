@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Atlasīt visu
+[ui.edit.cut]
+Izgriezt
+[ui.edit.copy]
+Kopēt
+[ui.edit.paste]
+Ielīmēt

@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Roghnaigh uile
+[ui.edit.cut]
+Gearr
+[ui.edit.copy]
+Cóipeáil
+[ui.edit.paste]
+Greamaigh

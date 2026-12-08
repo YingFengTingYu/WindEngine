@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+בחירת הכול
+[ui.edit.cut]
+גזירה
+[ui.edit.copy]
+העתקה
+[ui.edit.paste]
+הדבקה

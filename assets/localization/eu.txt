@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Hautatu dena
+[ui.edit.cut]
+Ebaki
+[ui.edit.copy]
+Kopiatu
+[ui.edit.paste]
+Itsatsi

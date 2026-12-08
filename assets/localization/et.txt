@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Vali kõik
+[ui.edit.cut]
+Lõika
+[ui.edit.copy]
+Kopeeri
+[ui.edit.paste]
+Kleebi

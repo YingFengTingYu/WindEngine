@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Избери сè
+[ui.edit.cut]
+Исечи
+[ui.edit.copy]
+Копирај
+[ui.edit.paste]
+Залепи

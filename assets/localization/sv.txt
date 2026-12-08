@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Markera allt
+[ui.edit.cut]
+Klipp ut
+[ui.edit.copy]
+Kopiera
+[ui.edit.paste]
+Klistra in

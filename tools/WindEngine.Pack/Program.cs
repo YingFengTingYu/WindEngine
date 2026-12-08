@@ -296,6 +296,26 @@ namespace WindEngine.Build
                     if (generateCode) generated.Add((id, compiler.CSharpType));
                 }
 
+                if (root.TryGetProperty("localizationSources", out var localizationSources))
+                {
+                    var compiler = registry.Get("wind.localization", 1);
+                    foreach (var sourceConfig in localizationSources.EnumerateArray())
+                    {
+                        string directory = Path.GetFullPath(sourceConfig.GetProperty("directory").GetString(), Path.GetDirectoryName(manifestPath));
+                        string group = sourceConfig.GetProperty("group").GetString();
+                        string prefix = sourceConfig.GetProperty("idPrefix").GetString();
+                        foreach (string file in Directory.EnumerateFiles(directory).Order(StringComparer.Ordinal))
+                        {
+                            if (!string.Equals(Path.GetExtension(file), ".txt", StringComparison.Ordinal)) continue;
+                            string locale = Path.GetFileNameWithoutExtension(file).ToLowerInvariant().Replace('_', '-');
+                            if (locale.Split('-').Any(part => part.Length is < 1 or > 8 || part.Any(c => !char.IsAsciiLetterOrDigit(c))))
+                                throw new InvalidDataException($"Expected a language tag as the filename: {file}");
+                            bundle.Add(compiler.Compile(new ResourceBuildInput(prefix + locale, group, file,
+                                new Dictionary<string, string>(StringComparer.Ordinal))));
+                        }
+                    }
+                }
+
                 if (root.TryGetProperty("atlases", out JsonElement atlases))
                 {
                     foreach (JsonElement atlas in atlases.EnumerateArray())

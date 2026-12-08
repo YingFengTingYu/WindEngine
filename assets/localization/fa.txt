@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+انتخاب همه
+[ui.edit.cut]
+برش
+[ui.edit.copy]
+کپی
+[ui.edit.paste]
+چسباندن

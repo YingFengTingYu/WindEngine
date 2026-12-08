@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Selectează tot
+[ui.edit.cut]
+Decupează
+[ui.edit.copy]
+Copiază
+[ui.edit.paste]
+Lipește

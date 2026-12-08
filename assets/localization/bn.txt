@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+সব নির্বাচন করুন
+[ui.edit.cut]
+কাটুন
+[ui.edit.copy]
+কপি করুন
+[ui.edit.paste]
+পেস্ট করুন

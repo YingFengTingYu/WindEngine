@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Piliin lahat
+[ui.edit.cut]
+Gupitin
+[ui.edit.copy]
+Kopyahin
+[ui.edit.paste]
+I-paste

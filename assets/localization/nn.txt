@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Merk alt
+[ui.edit.cut]
+Klipp ut
+[ui.edit.copy]
+Kopier
+[ui.edit.paste]
+Lim inn

@@ -1,0 +1,8 @@
+[ui.edit.select_all]
+Барлығын таңдау
+[ui.edit.cut]
+Қиып алу
+[ui.edit.copy]
+Көшіру
+[ui.edit.paste]
+Қою

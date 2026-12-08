@@ -2388,10 +2388,11 @@ export function createBrowserSurface(getWasmHeapU8) {
             inputHost?.invokeMethodAsync('DispatchTextComposition', '', 0, 0).catch(() => {});
         }
         let textareaComposition = null;
-        function sendTextareaComposition(composition, text) {
-            if (composition.range) {
+        let lastBackwardDeletion = null;
+        function sendTextareaComposition(composition, text, range = composition.range) {
+            if (range) {
                 inputHost?.invokeMethodAsync('DispatchTextCompositionRange', text, text.length, 0,
-                    ...composition.range).catch(() => {});
+                    ...range).catch(() => {});
             } else {
                 compositionUpdate({ data: text });
             }
@@ -2417,7 +2418,13 @@ export function createBrowserSurface(getWasmHeapU8) {
             finishTextComposition(pendingTextCompositionEnd);
             textareaComposition = null;
             if (!textInputEnabled || session !== textInputSession) return;
-            const composition = textareaComposition = { session, baseline: textInputState?.text ?? '', range: null, pending: null };
+            const deletion = lastBackwardDeletion;
+            lastBackwardDeletion = null;
+            const baseline = textInputState?.text ?? '';
+            const { anchor, caret } = getTextInputElementSelection(textInputElement.value);
+            const reopensAfterDelete = deletion?.session === session && performance.now() - deletion.time < 100 &&
+                deletion.text === baseline && textInputElement.value === baseline && anchor === caret && caret === deletion.caret;
+            const composition = textareaComposition = { session, baseline, reopensAfterDelete, range: null, pending: null };
             // A soft keyboard can reopen a committed word. The textarea selects
             // that word for composition without moving the game editor's caret.
             if (textInputState) {
@@ -2449,7 +2456,15 @@ export function createBrowserSurface(getWasmHeapU8) {
                 if (textareaComposition !== composition || composition.session !== textInputSession ||
                     composition.pending !== pending || !textCompositionActive) return;
                 composition.pending = null;
-                sendTextareaComposition(composition, text);
+                const value = textInputElement.value;
+                const { anchor, caret } = getTextInputElementSelection(value);
+                // Android IMEs can mark existing text after Backspace without
+                // mutating the textarea or firing input. Underline that text
+                // in place, but let a later real input establish the range.
+                const range = composition.reopensAfterDelete && text && anchor === caret && value === composition.baseline
+                    ? inferTextareaCompositionRange(composition.baseline, value, text, caret)
+                    : null;
+                sendTextareaComposition(composition, text, range);
             }, 0);
         });
         addTextInputListener('compositionend', () => {
@@ -2469,6 +2484,10 @@ export function createBrowserSurface(getWasmHeapU8) {
             }
         });
         addTextInputListener('input', (event) => {
+            lastBackwardDeletion = null;
+            const isBackwardDeletion = !textCompositionActive && !event.isComposing && event.inputType === 'deleteContentBackward';
+            const prior = isBackwardDeletion ? textInputState : null;
+            const session = textInputSession;
             const composition = textareaComposition;
             if (textInputEnabled && textCompositionActive && composition?.session === textInputSession &&
                 (event.isComposing || event.inputType === 'insertCompositionText') && composition.pending) {
@@ -2482,6 +2501,10 @@ export function createBrowserSurface(getWasmHeapU8) {
                 sendTextareaComposition(composition, text);
             }
             synchronizeTextInput(event);
+            if (prior && textInputState && session === textInputSession && textInputState.text.length < prior.text.length &&
+                textInputState.anchor === textInputState.caret) {
+                lastBackwardDeletion = { session, text: textInputState.text, caret: textInputState.caret, time: performance.now() };
+            }
         });
         addTextInputListener('select', synchronizeTextInput);
 
@@ -2515,6 +2538,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             }
         };
         addTextInputListener('keydown', (event) => {
+            lastBackwardDeletion = null;
             if (handleTextCommandShortcut(event)) {
                 return;
             }

@@ -240,3 +240,56 @@ for (const [name, before, after, expected] of [
         ]);
     });
 }
+
+for (const [before, after] of [['she ', 'she'], ['she', 'sh']]) {
+    test(`Android Backspace can reopen "${after}" without a composing input event`, t => {
+        let state = { text: before, selectionAnchor: before.length, selectionCaret: before.length };
+        const calls = [];
+        const timers = [];
+        const { surface, input, window } = createInputSurface(t, {
+            invokeMethod(method, start, end, text, selectionAnchor, selectionCaret) {
+                if (method === 'DispatchTextEdit') {
+                    state = { text: state.text.slice(0, start) + text + state.text.slice(end), selectionAnchor, selectionCaret };
+                }
+                return state;
+            },
+            async invokeMethodAsync(method, ...args) {
+                if (method.startsWith('DispatchTextComposition')) calls.push([method, ...args]);
+            },
+        });
+        window.ontouchstart = null;
+        window.setTimeout = callback => timers.push(callback);
+        surface.setTextInputEnabled(true, state);
+        const emit = (type, properties) => input.dispatchEvent(Object.assign(new Event(type), properties));
+
+        // From Xiaomi Edge: native Backspace updates committed text, then the
+        // keyboard reopens the remaining word with a collapsed caret and no input.
+        emit('keydown', { key: 'Unidentified', keyCode: 229 });
+        input.value = after;
+        input.setSelectionRange(after.length, after.length, 'forward');
+        emit('input', { inputType: 'deleteContentBackward', isComposing: false });
+        emit('keyup', { key: 'Unidentified', keyCode: 229 });
+        emit('compositionstart');
+        emit('compositionupdate', { data: after });
+        timers.splice(0).forEach(callback => callback());
+        assert.deepEqual(calls.splice(0), [
+            ['DispatchTextComposition', '', 0, 0],
+            ['DispatchTextCompositionRange', after, after.length, 0, 0, after.length],
+        ]);
+        assert.equal(state.text, after);
+        // Subsequent real composing input, e.g. replace with a different word,
+        // must still compute its own range.
+        const replacement = 's';
+        emit('compositionupdate', { data: replacement });
+        input.value = replacement;
+        input.setSelectionRange(1, 1, 'forward');
+        emit('input', { inputType: 'insertCompositionText', isComposing: true });
+        emit('compositionend');
+        timers.splice(0).forEach(callback => callback());
+        assert.deepEqual(calls, [
+            ['DispatchTextCompositionRange', 's', 1, 0, 0, after.length],
+            ['DispatchTextComposition', '', 0, 0],
+        ]);
+        assert.equal(state.text, replacement);
+    });
+}

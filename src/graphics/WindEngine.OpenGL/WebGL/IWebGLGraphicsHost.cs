@@ -15,6 +15,7 @@ namespace WindEngine
         void ClearMeshDepth(int target, int width, int height, float depth) => throw new NotSupportedException();
         void DrawMesh(int id, int target, int width, int height, int texture, nint constants) => throw new NotSupportedException();
         bool AllocateTexture(int id, int width, int height);
+        bool AllocateMultisampleTexture(int id, int width, int height) => false;
         int GetMaxTextureSize() => 4096;
         int GetApiVersion() => 200;
         int GetMaxColorTargets() => 1;

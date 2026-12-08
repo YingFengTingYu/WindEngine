@@ -18,6 +18,7 @@ namespace WindEngine
         bool UploadAssetMip(int id,string encoding,int level,int levels,int width,int height,nint data,int length) => false;
         bool IsTextureFormatSupported(uint format);
         bool AllocateTexture(int id, int width, int height);
+        bool AllocateMultisampleTexture(int id, int width, int height) => false;
         bool UploadTexture(int id, int width, int height, uint format, nint data, int byteLength, int x, int y, int uploadWidth, int uploadHeight);
         bool ReadTexture(int id, int width, int height, nint destination, int byteLength);
         Task<bool> ReadTextureAsync(int id, int width, int height, nint destination, int length)

@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 
 namespace WindEngine
 {
-    public sealed partial class WebGLGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver
+    public sealed partial class WebGLGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         internal uint ApiVersion { get; }
         public int MaxColorTargets { get; }
@@ -139,6 +139,28 @@ namespace WindEngine
             return new Image(parent, s, t, width, height);
         }
 
+        DeviceImage IMultisampleRenderTargetDriver.TryCreateMultisampleRenderTarget(int width, int height)
+        {
+            DeviceImage image = CreateRenderTarget(width, height);
+            var texture = GetTexture(image);
+            try
+            {
+                SubmitPendingDraws();
+                if (this.host.AllocateMultisampleTexture(texture.Id, width, height))
+                {
+                    texture.AllocatedOnGpu = true;
+                    return image;
+                }
+                image.Dispose();
+                return null!;
+            }
+            catch
+            {
+                image.Dispose();
+                throw;
+            }
+        }
+
         public DeviceImage CreateImageFromNativeTexture(object nativeTexture, int s, int t, int width, int height)
         {
             if (nativeTexture is not WebGLDeviceImage owner)
@@ -223,6 +245,8 @@ namespace WindEngine
 
         public void SetImageData(Image image, Rect? destination, Array data)
         {
+            if (image?.GetRenderSource() is DeviceImage { ActualSampleCount: > 1 })
+                throw new NotSupportedException("Draw into a multisampled scene target to change its pixels.");
             if (Assets.AssetImage.Write(this, image, destination, data)) return;
             if (image is not MemoryImage memoryImage)
             {
@@ -1448,6 +1472,8 @@ namespace WindEngine
                 }
 
                 this.textureOwner = parent.textureOwner ?? parent;
+                this.RequestedSampleCount = parent.RequestedSampleCount;
+                this.ActualSampleCount = parent.ActualSampleCount;
                 this.S = parent.S + s;
                 this.T = parent.T + t;
                 this.MaxS = this.S + width;

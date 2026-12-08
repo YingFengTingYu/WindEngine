@@ -5,7 +5,12 @@ namespace WindEngine.Platforms.Web
     internal sealed class BrowserWebGPUHost : IWebGPUGraphicsHost
     {
         private readonly IBrowserBridge bridge;
-        public BrowserWebGPUHost(IBrowserBridge bridge) => this.bridge = bridge;
+        private readonly Func<bool, int, int, int, bool> allocateMultisampleTexture;
+        public BrowserWebGPUHost(IBrowserBridge bridge, Func<bool, int, int, int, bool> allocateMultisampleTexture)
+        {
+            this.bridge = bridge;
+            this.allocateMultisampleTexture = allocateMultisampleTexture;
+        }
         public int CreateMesh(nint vertices, int vertexCount, nint indices, int indexCount)
             => bridge.CreateStaticMesh(true, (int)vertices, vertexCount, (int)indices, indexCount);
         public void DeleteMesh(int id) => bridge.DeleteStaticMesh(true, id);
@@ -35,6 +40,9 @@ namespace WindEngine.Platforms.Web
         {
             return bridge.AllocateWebGPUTexture(id, width, height);
         }
+
+        public bool AllocateMultisampleTexture(int id, int width, int height) =>
+            this.allocateMultisampleTexture?.Invoke(true, id, width, height) ?? false;
 
         public bool SupportsAssetTexture(string encoding) => bridge.SupportsWebGPUAssetTexture(encoding);
         public bool UploadAssetMip(int id,string encoding,int level,int levels,int width,int height,nint data,int length) =>

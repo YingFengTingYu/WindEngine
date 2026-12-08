@@ -5,7 +5,12 @@ namespace WindEngine.Platforms.Web
     internal sealed class BrowserWebGLHost : IWebGLGraphicsHost
     {
         private readonly IBrowserBridge bridge;
-        public BrowserWebGLHost(IBrowserBridge bridge) => this.bridge = bridge;
+        private readonly Func<bool, int, int, int, bool> allocateMultisampleTexture;
+        public BrowserWebGLHost(IBrowserBridge bridge, Func<bool, int, int, int, bool> allocateMultisampleTexture)
+        {
+            this.bridge = bridge;
+            this.allocateMultisampleTexture = allocateMultisampleTexture;
+        }
         public int CreateMesh(nint vertices, int vertexCount, nint indices, int indexCount)
             => bridge.CreateStaticMesh(false, (int)vertices, vertexCount, (int)indices, indexCount);
         public void DeleteMesh(int id) => bridge.DeleteStaticMesh(false, id);
@@ -29,6 +34,9 @@ namespace WindEngine.Platforms.Web
         {
             return bridge.AllocateTexture(id, width, height);
         }
+
+        public bool AllocateMultisampleTexture(int id, int width, int height) =>
+            this.allocateMultisampleTexture?.Invoke(false, id, width, height) ?? false;
 
         public int GetMaxTextureSize() => bridge.GetWebGLMaxTextureSize();
         public int GetApiVersion() => bridge.GetWebGLApiVersion();

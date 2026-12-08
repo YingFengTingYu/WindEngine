@@ -63,6 +63,7 @@ export function createBrowserSurface(getWasmHeapU8) {
     const KEY_CODE_UNKNOWN = 0;
 
     const textures = new Map();
+    let pendingResolve = null;
     let meshes = null;
     function meshRenderer() {
         return meshes ??= webGLMeshes(gl, getWasmHeapU8, compileShader, linkProgram, bindWasmTarget, textures, whiteTexture);
@@ -557,12 +558,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         let entry = textures.get(id);
         if (!entry || entry.width !== width || entry.height !== height || entry.storageKey !== storageKey) {
             if (entry) {
-                meshes?.dropDepth(id);
-                if (entry.framebuffer) {
-                    gl.deleteFramebuffer(entry.framebuffer);
-                }
-
-                gl.deleteTexture(entry.texture);
+                deleteTexture(id);
             }
 
             const texture = createTexture(width, height, rgba, format, data, x, y, uploadWidth, uploadHeight);
@@ -770,6 +766,57 @@ export function createBrowserSurface(getWasmHeapU8) {
         return ensureTexture(id, width, height, null) !== null;
     }
 
+    function allocateMultisampleTexture(id, width, height) {
+        if (!gl?.renderbufferStorageMultisample || id <= 0 || width <= 0 || height <= 0 ||
+            width > gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || height > gl.getParameter(gl.MAX_RENDERBUFFER_SIZE))
+            return false;
+        const samples = 4;
+        if (!gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA8, gl.SAMPLES).includes(samples) ||
+            !gl.getInternalformatParameter(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, gl.SAMPLES).includes(samples))
+            return false;
+
+        const entry = ensureTexture(id, width, height, null);
+        if (!entry) return false;
+        if (entry.multisample) return true;
+        const framebuffer = gl.createFramebuffer();
+        const color = gl.createRenderbuffer();
+        const depth = gl.createRenderbuffer();
+        try {
+            if (!framebuffer || !color || !depth) return false;
+            gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+            gl.bindRenderbuffer(gl.RENDERBUFFER, color);
+            gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, width, height);
+            gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, color);
+            gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+            gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT16, width, height);
+            gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+            if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return false;
+            gl.bindFramebuffer(gl.FRAMEBUFFER, ensureFramebuffer(entry));
+            if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return false;
+            entry.multisample = { framebuffer, color, depth, depthInitialized: false };
+            return true;
+        } finally {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+            if (!entry.multisample) {
+                gl.deleteFramebuffer(framebuffer);
+                gl.deleteRenderbuffer(color);
+                gl.deleteRenderbuffer(depth);
+                deleteTexture(id);
+            }
+        }
+    }
+
+    function resolveMultisampleTarget() {
+        const entry = pendingResolve;
+        if (!entry) return;
+        gl.disable(gl.SCISSOR_TEST);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, entry.multisample.framebuffer);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, entry.framebuffer);
+        gl.blitFramebuffer(0, 0, entry.width, entry.height, 0, 0, entry.width, entry.height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        pendingResolve = null;
+    }
+
     function deleteTexture(id) {
         meshes?.dropDepth(id);
         if (!gl) {
@@ -785,11 +832,19 @@ export function createBrowserSurface(getWasmHeapU8) {
             gl.deleteFramebuffer(entry.framebuffer);
         }
 
+        if (entry.multisample) {
+            if (pendingResolve === entry) pendingResolve = null;
+            gl.deleteFramebuffer(entry.multisample.framebuffer);
+            gl.deleteRenderbuffer(entry.multisample.color);
+            gl.deleteRenderbuffer(entry.multisample.depth);
+        }
+
         gl.deleteTexture(entry.texture);
         textures.delete(id);
     }
 
     function bindWasmTarget(id, width, height, attachments) {
+        if (pendingResolve && pendingResolve !== textures.get(id)) resolveMultisampleTarget();
         if (id === 0) {
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         } else {
@@ -798,7 +853,10 @@ export function createBrowserSurface(getWasmHeapU8) {
                 throw new Error(`[WindEngine/WebGL] Failed to allocate render target ${id} (${width}x${height}).`);
             }
 
-            gl.bindFramebuffer(gl.FRAMEBUFFER, ensureFramebuffer(entry));
+            if (entry.multisample && attachments?.length)
+                throw new Error('Multisampled scene targets require a single color attachment.');
+            gl.bindFramebuffer(gl.FRAMEBUFFER, entry.multisample?.framebuffer || ensureFramebuffer(entry));
+            if (entry.multisample) pendingResolve = entry;
             const count = 1 + (attachments?.length || 0);
             if (count > 1 || entry.colorCount > 1) {
                 const buffers = [gl.COLOR_ATTACHMENT0];
@@ -1142,6 +1200,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             return false;
         }
 
+        if (pendingResolve === entry) resolveMultisampleTarget();
         gl.bindFramebuffer(gl.FRAMEBUFFER, ensureFramebuffer(entry));
         discardWebGLErrors();
         gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, heap.subarray(start, start + width * height * 4));
@@ -1150,6 +1209,7 @@ export function createBrowserSurface(getWasmHeapU8) {
 
     function flushWebGL() {
         if (gl) {
+            resolveMultisampleTarget();
             gl.flush();
         }
     }
@@ -2732,6 +2792,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             }
         },
         allocateTexture,
+        allocateMultisampleTexture,
         uploadTextureFromWasm,
         getMaxTextureSize: () => gl.getParameter(gl.MAX_TEXTURE_SIZE),
         getApiVersion: () => gl.drawBuffers ? 200 : 100,
@@ -2787,15 +2848,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             if (gl) {
                 meshes?.dispose();
                 meshes = null;
-                for (const entry of textures.values()) {
-                    if (entry.framebuffer) {
-                        gl.deleteFramebuffer(entry.framebuffer);
-                    }
-
-                    gl.deleteTexture(entry.texture);
-                }
-
-                textures.clear();
+                for (const id of textures.keys()) deleteTexture(id);
                 if (whiteTexture) {
                     gl.deleteTexture(whiteTexture);
                 }

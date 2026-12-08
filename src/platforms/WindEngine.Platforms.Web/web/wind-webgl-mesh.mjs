@@ -204,7 +204,14 @@ export function webGLMeshes(gl, heapBytes, compile, link, bindTarget, textures, 
         bindTarget(id, w, h);
         gl.disable(gl.SCISSOR_TEST);
         gl.depthMask(true);
-        if (id && !depths.has(id)) {
+        const multisample = textures.get(id)?.multisample;
+        if (multisample) {
+            if (!multisample.depthInitialized) {
+                gl.clearDepth(1);
+                gl.clear(gl.DEPTH_BUFFER_BIT);
+                multisample.depthInitialized = true;
+            }
+        } else if (id && !depths.has(id)) {
             const depth = gl.createRenderbuffer();
             gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
             gl.renderbufferStorage(gl.RENDERBUFFER, webGL2 ? gl.DEPTH_COMPONENT24 : gl.DEPTH_COMPONENT16, w, h);

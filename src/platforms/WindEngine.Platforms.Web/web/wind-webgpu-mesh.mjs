@@ -71,6 +71,7 @@ export function webGPUMeshes(device, heapBytes, getTarget, textures, whiteView) 
     const groups = new WeakMap(), pipelines = new Map(), skinPipelines = new Map(), depths = new Map(), meshes = new Map();
     let nextId = 1;
     let encoder, pass, targetId, targetWidth, targetHeight, targetFormat, activePipeline, wasmWords;
+    let targetSamples = 1;
     let drawCount = 0, batch = 1;
 
     function flush() {
@@ -99,9 +100,9 @@ export function webGPUMeshes(device, heapBytes, getTarget, textures, whiteView) 
         skinLayout = device.createPipelineLayout({bindGroupLayouts:[layout,groupLayout]});
     }
 
-    function pipeline(format, skinned, blended, instanced) {
+    function pipeline(format, skinned, blended, instanced, sampleCount) {
         const cache = skinned ? skinPipelines : pipelines;
-        const key = format + (blended ? '/blend' : '') + (instanced ? '/instance' : '');
+        const key = format + '/' + sampleCount + (blended ? '/blend' : '') + (instanced ? '/instance' : '');
         let result = cache.get(key);
         if (!result) {
             const buffers = [{arrayStride:48,attributes:[
@@ -117,6 +118,7 @@ export function webGPUMeshes(device, heapBytes, getTarget, textures, whiteView) 
                 vertex:{module,entryPoint:instanced ? 'vsInstanced' : skinned ? 'vsSkinned' : 'vs',buffers},
                 fragment:{module,entryPoint:'fs',targets:[{format,blend:blended ? {color:component,alpha:component} : undefined}]},
                 primitive:{topology:'triangle-list',cullMode:'none'},
+                multisample:{count:sampleCount},
                 depthStencil:{format:'depth24plus',depthWriteEnabled:!blended,depthCompare:'less-equal'},
             });
             cache.set(key, result);
@@ -203,13 +205,14 @@ export function webGPUMeshes(device, heapBytes, getTarget, textures, whiteView) 
         let depth = depths.get(id);
         if (!depth || depth.w !== w || depth.h !== h) {
             depth?.texture.destroy();
-            const texture = device.createTexture({size:[w,h],format:'depth24plus',usage:GPUTextureUsage.RENDER_ATTACHMENT});
+            const texture = device.createTexture({size:[w,h],format:'depth24plus',usage:GPUTextureUsage.RENDER_ATTACHMENT,
+                sampleCount:target.sampleCount});
             depth = {w,h,texture,view:texture.createView()};
             depths.set(id,depth);
             clearValue ??= 1;
         }
         return encoder.beginRenderPass({
-            colorAttachments:[{view:target.view,loadOp:'load',storeOp:'store'}],
+            colorAttachments:[{view:target.view,resolveTarget:target.resolveTarget,loadOp:'load',storeOp:'store'}],
             depthStencilAttachment:{view:depth.view,depthStoreOp:'store',
                 depthLoadOp:clearValue === undefined ? 'load' : 'clear',depthClearValue:clearValue ?? 1},
         });
@@ -220,6 +223,7 @@ export function webGPUMeshes(device, heapBytes, getTarget, textures, whiteView) 
         encoder = device.createCommandEncoder();
         pass = begin(encoder,target,id,clearValue);
         targetFormat = target.format;
+        targetSamples = target.sampleCount;
         targetId = id;
         targetWidth = w;
         targetHeight = h;
@@ -266,7 +270,7 @@ export function webGPUMeshes(device, heapBytes, getTarget, textures, whiteView) 
         const offset = drawCount * uniformStride;
         const source = (heap.byteOffset + start) / 4;
         for (let i=0; i<28; i++) staged[offset/4+i] = wasmWords[source+i];
-        const desired = pipeline(targetFormat, jointCount > 0 && !instanced, wasmWords[source + 24] === 0xbf800000, instanced);
+        const desired = pipeline(targetFormat, jointCount > 0 && !instanced, wasmWords[source + 24] === 0xbf800000, instanced, targetSamples);
         if (desired !== activePipeline) {
             pass.setPipeline(desired);
             activePipeline = desired;

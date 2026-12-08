@@ -6,11 +6,13 @@
 <script type="module">
     import { probeEffects } from './effect-targets.mjs';
     import { probeStaticMesh } from './static-mesh.mjs';
+    import { probeMultisample } from './multisample.mjs';
     import { probeWebGLSkin } from './webgl-skin.mjs';
     import { probeWebGPUSkinning } from './webgpu-skin.mjs';
     const log = document.getElementById('results');
     for (const backend of ['webgl', 'webgl1', 'webgpu']) {
         try {
+            log.textContent += backend + ' MSAA ' + JSON.stringify(await probeMultisample(backend)) + '\n';
             log.textContent += backend + ' ' + JSON.stringify(await probeStaticMesh(backend)) + '\n';
             log.textContent += backend + ' MRT ' + JSON.stringify(await probeEffects(backend)) + '\n';
             const skin = backend === 'webgpu' ? await probeWebGPUSkinning() : await probeWebGLSkin(backend === 'webgl1');
@@ -19,5 +21,6 @@
             log.textContent += backend + ' FAILED ' + error.message + '\n';
         }
     }
+    log.dataset.complete = 'true';
 </script>
 </html>

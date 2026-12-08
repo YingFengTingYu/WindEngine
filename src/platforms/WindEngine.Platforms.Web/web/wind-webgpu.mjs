@@ -162,6 +162,7 @@ export function createWebGPU(getWasmHeapU8) {
             meshes?.flush();
             meshes?.dropDepth(id);
             previous.texture.destroy();
+            previous.multisample?.texture.destroy();
             removeTextureBindGroups(id);
         }
         const resource = createTextureResource(width, height);
@@ -179,6 +180,27 @@ export function createWebGPU(getWasmHeapU8) {
         return true;
     }
 
+    function allocateMultisampleTexture(id, width, height) {
+        requireReady();
+        const limit = device.limits.maxTextureDimension2D;
+        if (width > limit || height > limit || !allocateTexture(id, width, height)) return false;
+        const entry = textures.get(id);
+        const sampleCount = 4;
+        try {
+            const texture = device.createTexture({
+                size: [width, height],
+                format: entry.format,
+                usage: GPUTextureUsage.RENDER_ATTACHMENT,
+                sampleCount,
+            });
+            entry.multisample = { texture, view: texture.createView(), sampleCount };
+            return true;
+        } catch (error) {
+            deleteTexture(id);
+            throw error;
+        }
+    }
+
     function deleteTexture(id) {
         meshes?.flush();
         meshes?.dropDepth(id);
@@ -187,6 +209,7 @@ export function createWebGPU(getWasmHeapU8) {
             return;
         }
         entry.texture.destroy();
+        entry.multisample?.texture.destroy();
         textures.delete(id);
         removeTextureBindGroups(id);
     }
@@ -365,7 +388,7 @@ export function createWebGPU(getWasmHeapU8) {
         const heap = getWasmHeapU8();
         const start = normalizePointer(pointer);
         const end = start + Number(byteLength);
-        if (!entry || !heap || entry.width !== width || entry.height !== height || start < 0 || end > heap.byteLength) {
+        if (!entry || entry.multisample || !heap || entry.width !== width || entry.height !== height || start < 0 || end > heap.byteLength) {
             return false;
         }
         const source = heap.subarray(start, end);
@@ -522,8 +545,8 @@ export function createWebGPU(getWasmHeapU8) {
         }
     }
 
-    function getPipeline(shaderType, primitiveType, drawMode, targetFormat, targetCount = 1) {
-        const key = `${shaderType}:${primitiveType}:${drawMode}:${targetFormat}:${targetCount}`;
+    function getPipeline(shaderType, primitiveType, drawMode, targetFormat, targetCount = 1, sampleCount = 1) {
+        const key = `${shaderType}:${primitiveType}:${drawMode}:${targetFormat}:${targetCount}:${sampleCount}`;
         let pipeline = pipelines.get(key);
         if (pipeline) {
             return pipeline;
@@ -558,6 +581,7 @@ export function createWebGPU(getWasmHeapU8) {
                 targets: Array.from({ length: targetCount }, () => ({ format: targetFormat, blend: blendState(drawMode), writeMask: GPUColorWrite.ALL })),
             },
             primitive: { topology: primitiveType === PRIMITIVE_LINES ? 'line-list' : 'triangle-list' },
+            multisample: { count: sampleCount },
         });
         pipelines.set(key, pipeline);
         return pipeline;
@@ -612,13 +636,15 @@ export function createWebGPU(getWasmHeapU8) {
 
     function getTarget(targetId, width, height, screenView) {
         if (targetId === 0) {
-            return { view: screenView, format: surfaceFormat, width, height, entry: null };
+            return { view: screenView, format: surfaceFormat, width, height, entry: null, sampleCount: 1 };
         }
         const entry = textures.get(targetId);
         if (!entry || entry.width !== width || entry.height !== height || entry.format !== 'rgba8unorm') {
             throw new Error(`[WindEngine/WebGPU] Invalid render target ${targetId}.`);
         }
-        return { view: entry.view, format: entry.format, width, height, entry };
+        const multisample = entry.multisample;
+        return { view: multisample?.view || entry.view, resolveTarget: multisample ? entry.view : undefined,
+            sampleCount: multisample?.sampleCount || 1, format: entry.format, width, height, entry };
     }
 
     function clampScissor(x, y, width, height, targetWidth, targetHeight) {
@@ -681,6 +707,7 @@ export function createWebGPU(getWasmHeapU8) {
                 colorAttachments: [
                     {
                         view: target.view,
+                        resolveTarget: target.resolveTarget,
                         clearValue: { r: red, g: green, b: blue, a: alpha },
                         loadOp: 'clear',
                         storeOp: 'store',
@@ -724,9 +751,9 @@ export function createWebGPU(getWasmHeapU8) {
             uniforms.setFloat32(4, targetHeight, true);
             device.queue.writeBuffer(uniformBuffer, 0, uniformData);
             const pass = encoder.beginRenderPass({
-                colorAttachments: [{ view: target.view, loadOp: 'load', storeOp: 'store' }],
+                colorAttachments: [{ view: target.view, resolveTarget: target.resolveTarget, loadOp: 'load', storeOp: 'store' }],
             });
-            pass.setPipeline(getPipeline(SHADER_STANDARD, PRIMITIVE_TRIANGLES, 'replace', target.format));
+            pass.setPipeline(getPipeline(SHADER_STANDARD, PRIMITIVE_TRIANGLES, 'replace', target.format, 1, target.sampleCount));
             pass.setBindGroup(0, getBindGroup(SHADER_STANDARD, 0), [0]);
             pass.setVertexBuffer(0, clearVertexBuffer);
             pass.setScissorRect(rect.x, rect.y, rect.width, rect.height);
@@ -848,7 +875,7 @@ export function createWebGPU(getWasmHeapU8) {
                 pass = encoder.beginRenderPass({
                     colorAttachments: [currentTarget, ...extraIds.map(id => getTarget(id, targetWidth, targetHeight, screenView))].map(t => {
                         if (t.entry) t.entry.cpuData = null;
-                        return { view: t.view, loadOp: 'load', storeOp: 'store' };
+                        return { view: t.view, resolveTarget: t.resolveTarget, loadOp: 'load', storeOp: 'store' };
                     }),
                 });
                 pass.setVertexBuffer(0, vertexBuffer);
@@ -875,7 +902,7 @@ export function createWebGPU(getWasmHeapU8) {
                 continue;
             }
             pass.setScissorRect(scissor.x, scissor.y, scissor.width, scissor.height);
-            pass.setPipeline(getPipeline(shaderType, primitiveType, drawMode, currentTarget.format, 1 + extraIds.length));
+            pass.setPipeline(getPipeline(shaderType, primitiveType, drawMode, currentTarget.format, 1 + extraIds.length, currentTarget.sampleCount));
             const bindGroup = getBindGroup(shaderType, textureId, commands, offset, [targetId, ...extraIds]);
             const uniformOffset = uniformOffsets[index];
             if (appliedBindGroup !== bindGroup || appliedUniformOffset !== uniformOffset) {
@@ -977,6 +1004,7 @@ export function createWebGPU(getWasmHeapU8) {
         meshes = null;
         for (const entry of textures.values()) {
             entry.texture.destroy();
+            entry.multisample?.texture.destroy();
         }
         textures.clear();
         pipelines.clear();
@@ -1013,6 +1041,7 @@ export function createWebGPU(getWasmHeapU8) {
         initialize,
         isTextureFormatSupported,
         allocateTexture,
+        allocateMultisampleTexture,
         uploadTextureFromWasm,
         supportsAssetTexture,
         uploadAssetMip,

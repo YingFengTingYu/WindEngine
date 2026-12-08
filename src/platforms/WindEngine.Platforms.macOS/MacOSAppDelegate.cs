@@ -19,15 +19,15 @@ namespace WindEngine.Platforms.macOS
         public override void DidFinishLaunching(NSNotification notification)
         {
             ConfigureApplicationMenu();
-            CGRect frame = new(0, 0, HostOptions.Width, HostOptions.Height);
+            MacOSHostOptions options = HostOptions;
+            CGRect frame = new(0, 0, options.Width, options.Height);
             MacOSInputSource inputSource = new();
-            window = new NSWindow(frame, NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Miniaturizable | NSWindowStyle.Resizable, NSBackingStore.Buffered, false)
-            {
-                Title = HostOptions.Title
-            };
-            app = new MacOSHost(window, inputSource, CreateApp, HostOptions, CreateGraphicsDrivers(), CreateRegistry(), CreateMusicDecoders());
+            window = new MacOSGameWindow(frame) { Title = options.Title };
+            app = new MacOSHost(window, inputSource, CreateApp, options, CreateGraphicsDrivers(), CreateRegistry(), CreateMusicDecoders());
             window.AcceptsMouseMovedEvents = true;
             window.Center();
+            if (options.StartFullScreen && !options.UseNativeFullScreen)
+                app.SetFullScreen(true);
             window.MakeKeyAndOrderFront(null);
             window.MakeFirstResponder(window.ContentView);
             app.Start();
@@ -68,6 +68,14 @@ namespace WindEngine.Platforms.macOS
             appMenu.AddItem(quitItem);
             appMenuItem.Submenu = appMenu;
             mainMenu.AddItem(appMenuItem);
+            NSMenuItem viewMenuItem = new() { Title = "View" };
+            NSMenu viewMenu = new("View");
+            viewMenu.AddItem(new NSMenuItem("Toggle Full Screen", new Selector("toggleFullScreen:"), "f")
+            {
+                KeyEquivalentModifierMask = NSEventModifierMask.ControlKeyMask | NSEventModifierMask.CommandKeyMask
+            });
+            viewMenuItem.Submenu = viewMenu;
+            mainMenu.AddItem(viewMenuItem);
             NSApplication.SharedApplication.MainMenu = mainMenu;
         }
     }

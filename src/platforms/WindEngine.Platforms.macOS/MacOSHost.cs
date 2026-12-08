@@ -5,6 +5,7 @@ namespace WindEngine.Platforms.macOS
     using CoreGraphics;
     using Foundation;
     using WindEngine;
+    using WindEngine.UI;
     using System.Diagnostics;
 
     public sealed class MacOSHost : IMetalGraphicsHost, IGraphicsDriverHost, IDisposable
@@ -25,6 +26,12 @@ namespace WindEngine.Platforms.macOS
         private readonly App runtime;
         private readonly AppLoop loop = new();
         private NSObject? audioEngineConfigurationObserver;
+        private NSObject? screenParametersObserver;
+        private NSObject? windowScreenObserver;
+        private bool customFullScreen;
+        private CGRect windowedFrame;
+        private NSWindowStyle windowedStyle;
+        private NSApplicationPresentationOptions? previousPresentationOptions;
         private bool audioRouteChangePending;
         private bool disposed;
         private bool initialized;
@@ -63,6 +70,8 @@ namespace WindEngine.Platforms.macOS
                 var resourceDirectory = NSBundle.MainBundle.ResourcePath;
                 runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop) { OpenMicrophoneAsync = AppleMicrophone.OpenAsync, SystemLanguageProvider = static () => NSLocale.PreferredLanguages.FirstOrDefault(), Speech = new(static () => AppleAccessibilitySpeech.IsSupported, static _ => AppleAccessibilitySpeech.GetVoicesAsync(), AppleAccessibilitySpeech.CreateOutput), Storage = storage, Notifications = string.IsNullOrEmpty(NSBundle.MainBundle.BundleIdentifier) ? DesktopNotifications.Create(this.options.Title, storage.CacheDirectory) : AppleNotifications.GetService(), Interaction = MacOSInteraction.Create(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
                 runtime.Resize(DrawableWidth, DrawableHeight, this.options.Width, this.options.Height);
+                if (!this.options.UseNativeFullScreen && window is MacOSGameWindow gameWindow)
+                    gameWindow.ToggleCustomFullScreen = ToggleFullScreen;
             }
             catch (Exception error)
             {
@@ -107,7 +116,8 @@ namespace WindEngine.Platforms.macOS
         }
 
         public bool CanToggleFullScreen => true;
-        public bool IsFullScreen => (window.StyleMask & NSWindowStyle.FullScreenWindow) != 0;
+        private bool IsNativeFullScreen => (window.StyleMask & NSWindowStyle.FullScreenWindow) != 0;
+        public bool IsFullScreen => customFullScreen || IsNativeFullScreen;
 
         public void Start()
         {
@@ -119,6 +129,12 @@ namespace WindEngine.Platforms.macOS
             try
             {
                 audioEngineConfigurationObserver ??= NSNotificationCenter.DefaultCenter.AddObserver(AVAudioEngine.ConfigurationChangeNotification, _ => OnAudioEngineConfigurationChanged());
+                screenParametersObserver ??= NSNotificationCenter.DefaultCenter.AddObserver(
+                    NSApplication.DidChangeScreenParametersNotification, _ => RefreshFullScreenFrame());
+                windowScreenObserver ??= NSNotificationCenter.DefaultCenter.AddObserver(
+                    NSWindow.DidChangeScreenNotification, _ => RefreshFullScreenFrame(), window);
+                if (options.StartFullScreen && !IsFullScreen) SetFullScreen(true);
+                if (clientBoundsChanged) ResizeRuntime();
                 audio?.Start();
                 runtime.Initialize();
                 stopwatch.Start();
@@ -176,10 +192,9 @@ namespace WindEngine.Platforms.macOS
 
         public void SetActive(bool active)
         {
-            if (disposed || IsActive == active)
-            {
-                return;
-            }
+            if (disposed) return;
+            UpdateFullScreenPresentation(active);
+            if (IsActive == active) return;
 
             IsActive = active;
             runtime.SetActive(active);
@@ -205,7 +220,7 @@ namespace WindEngine.Platforms.macOS
 
         public void SetPreferredWindowSize(int width, int height)
         {
-            if (width <= 0 || height <= 0)
+            if (width <= 0 || height <= 0 || IsFullScreen)
             {
                 return;
             }
@@ -216,13 +231,91 @@ namespace WindEngine.Platforms.macOS
 
         public void SetFullScreen(bool isFullScreen)
         {
-            if (IsFullScreen == isFullScreen)
+            if (disposed) return;
+            if (!NSThread.IsMain)
             {
+                InvokeOnMainThread(() => SetFullScreen(isFullScreen));
                 return;
             }
+            if (IsFullScreen == isFullScreen) return;
 
-            window.ToggleFullScreen(null);
+            // An external caller can still supply its own NSWindow. Preserve the
+            // AppKit path there unless the window supports borderless keyboard focus.
+            if (options.UseNativeFullScreen || window is not MacOSGameWindow || IsNativeFullScreen)
+            {
+                if (window is MacOSGameWindow nativeWindow)
+                    nativeWindow.ToggleNativeFullScreen();
+                else
+                    window.ToggleFullScreen(null);
+            }
+            else if (isFullScreen)
+            {
+                NSScreen? screen = window.Screen ?? NSScreen.MainScreen;
+                if (screen == null) return;
+                windowedFrame = window.Frame;
+                windowedStyle = window.StyleMask;
+                customFullScreen = true;
+                UpdateFullScreenPresentation(NSApplication.SharedApplication.Active);
+                window.StyleMask = NSWindowStyle.Borderless;
+                window.SetFrame(screen.Frame, true);
+                window.MakeFirstResponder(graphicsBackend.View);
+            }
+            else
+            {
+                customFullScreen = false;
+                UpdateFullScreenPresentation(false);
+                window.StyleMask = windowedStyle;
+                window.SetFrame(windowedFrame, true);
+                window.MakeFirstResponder(graphicsBackend.View);
+            }
+            UpdateDrawableSize(graphicsBackend.DrawableSize);
             clientBoundsChanged = true;
+        }
+
+        private void RefreshFullScreenFrame()
+        {
+            if (disposed || !customFullScreen) return;
+            if ((window.Screen ?? NSScreen.MainScreen) is { } screen && !window.Frame.Equals(screen.Frame))
+                window.SetFrame(screen.Frame, true);
+            clientBoundsChanged = true;
+        }
+
+        private void UpdateFullScreenPresentation(bool active)
+        {
+            var application = NSApplication.SharedApplication;
+            if (active && customFullScreen)
+            {
+                if (previousPresentationOptions != null) return;
+                previousPresentationOptions = application.PresentationOptions;
+                application.PresentationOptions = NSApplicationPresentationOptions.AutoHideDock |
+                    NSApplicationPresentationOptions.AutoHideMenuBar;
+            }
+            else if (previousPresentationOptions is { } previous)
+            {
+                previousPresentationOptions = null;
+                application.PresentationOptions = previous;
+            }
+        }
+
+        private UiThickness GetFullScreenSafeAreaInsets()
+        {
+            if (!customFullScreen || window.Screen is not { } screen)
+                return UiThickness.Zero;
+
+            var native = screen.SafeAreaInsets;
+            var view = graphicsBackend.View;
+            CGRect content = window.ConvertRectToScreen(view.ConvertRectToView(view.Bounds, null));
+            return MacOSScreenSafeArea.ToDrawable(ToUiRect(screen.Frame),
+                new UiThickness((float)native.Left, (float)native.Top, (float)native.Right, (float)native.Bottom),
+                ToUiRect(content), DrawableWidth, DrawableHeight);
+
+            static UiRect ToUiRect(CGRect rect) => new((float)rect.X, (float)rect.Y, (float)rect.Width, (float)rect.Height);
+        }
+
+        private void ResizeRuntime()
+        {
+            clientBoundsChanged = false;
+            runtime.Resize(DrawableWidth, DrawableHeight, options.Width, options.Height, GetFullScreenSafeAreaInsets());
         }
 
         public void ToggleFullScreen()
@@ -367,8 +460,7 @@ namespace WindEngine.Platforms.macOS
             {
                 if (clientBoundsChanged)
                 {
-                    runtime.Resize(DrawableWidth, DrawableHeight, options.Width, options.Height);
-                    clientBoundsChanged = false;
+                    ResizeRuntime();
                 }
 
                 runtime.Tick(TimeSpan.FromSeconds(elapsed));
@@ -397,6 +489,20 @@ namespace WindEngine.Platforms.macOS
 
             disposed = true;
             DisposalBatch cleanup = new();
+            cleanup.Run(() => UpdateFullScreenPresentation(false));
+            if (window is MacOSGameWindow gameWindow) gameWindow.ToggleCustomFullScreen = null;
+            if (screenParametersObserver != null)
+            {
+                cleanup.Run(() => NSNotificationCenter.DefaultCenter.RemoveObserver(screenParametersObserver));
+                cleanup.Run(() => screenParametersObserver.Dispose());
+                screenParametersObserver = null;
+            }
+            if (windowScreenObserver != null)
+            {
+                cleanup.Run(() => NSNotificationCenter.DefaultCenter.RemoveObserver(windowScreenObserver));
+                cleanup.Run(() => windowScreenObserver.Dispose());
+                windowScreenObserver = null;
+            }
             if (audioEngineConfigurationObserver != null)
             {
                 cleanup.Run(() => NSNotificationCenter.DefaultCenter.RemoveObserver(audioEngineConfigurationObserver));

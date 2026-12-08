@@ -215,6 +215,7 @@ Run("Native Markdown tables, grapheme selection and heading navigation", NewUiTe
 Run("Input skips detached, hidden and disabled focus targets", UiFocusTests.InvalidFocus);
 Run("Safe-area updates move layout and hit targets and restore the whole window", HostFeatureTests.SafeArea);
 Run("Android rounded corners shrink the shared HUD rectangle without double-counting insets", HostFeatureTests.AndroidRoundedSafeArea);
+Run("macOS fullscreen safe area is intersected in AppKit points and converted to drawable pixels", HostFeatureTests.MacOSFullscreenSafeArea);
 Run("Cocos plist imports and binary definitions", CocosParticleTests.Import);
 Run("Cocos emission, gravity, radius and lifecycle", CocosParticleTests.Simulation);
 Run("Cocos FREE, RELATIVE and GROUPED transforms", CocosParticleTests.Transforms);

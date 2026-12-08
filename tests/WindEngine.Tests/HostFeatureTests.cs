@@ -145,6 +145,27 @@ internal static class HostFeatureTests
         Check(hud.Bounds == new UiRect(6, 6, 188, 94));
     }
 
+    public static void MacOSFullscreenSafeArea()
+    {
+        // The built-in display can have a negative origin relative to another monitor.
+        UiRect screen = new(-1512, -100, 1512, 982);
+        UiThickness cutout = new(0, 32, 0, 0);
+        Check(WindEngine.Platforms.macOS.MacOSScreenSafeArea.ToDrawable(screen, cutout, screen, 3024, 1964) ==
+            new UiThickness(0, 64, 0, 0));
+        UiRect belowCutout = screen with { Height = screen.Height - 32 };
+        Check(WindEngine.Platforms.macOS.MacOSScreenSafeArea.ToDrawable(screen, cutout, belowCutout,
+            3024, 1900) == UiThickness.Zero);
+        UiRect partial = screen with { Height = screen.Height - 8 };
+        Check(WindEngine.Platforms.macOS.MacOSScreenSafeArea.ToDrawable(screen, cutout, partial, 1512, 1948) ==
+            new UiThickness(0, 48, 0, 0));
+        Check(WindEngine.Platforms.macOS.MacOSScreenSafeArea.ToDrawable(screen, UiThickness.Zero, screen,
+            3024, 1964) == UiThickness.Zero);
+        Check(WindEngine.Platforms.macOS.MacOSScreenSafeArea.ToDrawable(screen, cutout,
+            new UiRect(0, 0, 800, 600), 800, 600) == UiThickness.Zero);
+        Check(WindEngine.Platforms.macOS.MacOSScreenSafeArea.ToDrawable(screen, new UiThickness(8, 32, 12, 10),
+            screen, 1512, 1964) == new UiThickness(8, 64, 12, 20));
+    }
+
     public static void MouseDraggingAndWheel()
     {
         using var app = Create(new Source(), SpeechPlatform.Unavailable);

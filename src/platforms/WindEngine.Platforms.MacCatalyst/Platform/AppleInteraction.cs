@@ -1,22 +1,11 @@
 using Foundation;
 using UIKit;
-#if !TVOS
 using UniformTypeIdentifiers;
-#endif
-#if TVOS
-using WindEngine.UI;
-#endif
 
 namespace WindEngine;
 
 internal sealed class AppleInteraction(UIViewController controller, AppLoop loop)
 {
-#if TVOS
-    internal SystemInteraction Create(string cacheDirectory, Func<App> app) => new(
-        () => FolderFileDialogs.PickAsync(app(), Path.Combine(cacheDirectory, "imports")),
-        (name, source) => FolderFileDialogs.SaveAsync(Path.Combine(cacheDirectory, "exports"), name, source),
-        OpenUrlAsync, ShowExceptionAsync);
-#else
     internal SystemInteraction Create() => new(PickAsync, SaveAsync, OpenUrlAsync, ShowExceptionAsync);
 
     private Task<PickedFile> PickAsync()
@@ -50,7 +39,6 @@ internal sealed class AppleInteraction(UIViewController controller, AppLoop loop
             Directory.Delete(directory);
         }
     }
-#endif
 
     private Task<bool> OpenUrlAsync(Uri url)
     {
@@ -66,22 +54,8 @@ internal sealed class AppleInteraction(UIViewController controller, AppLoop loop
         using var alert = UIAlertController.Create(title, error.ToString(), UIAlertControllerStyle.Alert);
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         alert.AddAction(UIAlertAction.Create("OK", UIAlertActionStyle.Default, _ => done.TrySetResult()));
-#if TVOS
-        var gameController = (GameController.GCEventViewController)controller;
-        bool restoreControllerInput = gameController.ControllerUserInteractionEnabled;
-        gameController.ControllerUserInteractionEnabled = true;
-        try
-        {
-#endif
-            Presenter.PresentViewController(alert, true, null);
-            await done.Task.WaitAsync(loop.Lifetime);
-#if TVOS
-        }
-        finally
-        {
-            gameController.ControllerUserInteractionEnabled = restoreControllerInput;
-        }
-#endif
+        Presenter.PresentViewController(alert, true, null);
+        await done.Task.WaitAsync(loop.Lifetime);
     }
 
     private UIViewController Presenter
@@ -97,7 +71,6 @@ internal sealed class AppleInteraction(UIViewController controller, AppLoop loop
         }
     }
 
-#if !TVOS
     private async Task<T> ShowPickerAsync<T>(UIDocumentPickerViewController picker, Func<NSUrl, T> onResult)
     {
         using (picker)
@@ -125,5 +98,4 @@ internal sealed class AppleInteraction(UIViewController controller, AppLoop loop
 
         public override void WasCancelled(UIDocumentPickerViewController controller) => complete(null);
     }
-#endif
 }

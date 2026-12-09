@@ -5,7 +5,6 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
-        <Compile Include="../AppleInputQueue.cs" Link="Audio/AppleInputQueue.cs" />
         <DirectPInvoke Include="__Internal" />
         <None Update="Native/*.m;Native/*.c;Native/*.h;Native/*.py" Pack="true" PackagePath="native/%(Filename)%(Extension)" />
         <None Update="Native/Certificates/*" Pack="true" PackagePath="native/Certificates/%(Filename)%(Extension)" />

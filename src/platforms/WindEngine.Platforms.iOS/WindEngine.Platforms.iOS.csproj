@@ -5,19 +5,8 @@
         <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
     </PropertyGroup>
     <ItemGroup>
-        <Compile Include="../AppleClipboard.cs" Link="Input/AppleClipboard.cs" />
-        <Compile Include="../AppleGamepadHaptics.cs" Link="Input/AppleGamepadHaptics.cs" />
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Metal/WindEngine.Metal.csproj" AdditionalProperties="WindEngineAppleTarget=net10.0-ios" />
-    </ItemGroup>
-    <ItemGroup>
-        <Compile Include="../AppleNotifications.cs" Link="Platform/AppleNotifications.cs" />
-        <Compile Include="../AppleMicrophone.cs" Link="Audio/AppleMicrophone.cs" />
-        <Compile Include="../AppleInputQueue.cs" Link="Audio/AppleInputQueue.cs" />
-        <Compile Include="../AppleGameStorage.cs" Link="Platform/AppleGameStorage.cs" />
-        <Compile Include="../AppleGravityInput.cs" Link="Input/AppleGravityInput.cs" />
-        <Compile Include="../AppleInteraction.cs" Link="Platform/AppleInteraction.cs" />
-        <Compile Include="../AppleWindowSafeArea.cs" Link="Platform/AppleWindowSafeArea.cs" />
     </ItemGroup>
 </Project>

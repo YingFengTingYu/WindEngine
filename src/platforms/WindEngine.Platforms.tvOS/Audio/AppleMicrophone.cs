@@ -7,16 +7,11 @@ namespace WindEngine
     {
         internal static async Task<IMicrophoneCapture> OpenAsync()
         {
-#if TVOS
             if (!OperatingSystem.IsTvOSVersionAtLeast(17)) throw new PlatformNotSupportedException("Microphone capture requires tvOS 17 and a connected input.");
-#endif
             if (string.IsNullOrWhiteSpace(NSBundle.MainBundle.ObjectForInfoDictionary("NSMicrophoneUsageDescription")?.ToString()))
                 throw new InvalidOperationException("Set NSMicrophoneUsageDescription in the game's Info.plist.");
             if (!await AVCaptureDevice.RequestAccessForMediaTypeAsync(AVAuthorizationMediaType.Audio).ConfigureAwait(false))
                 throw new UnauthorizedAccessException("Microphone access denied.");
-#if MACOS
-            return new AppleInputQueue(static () => { });
-#else
             var session = AVAudioSession.SharedInstance();
             string previous = session.Category;
             var options = session.CategoryOptions;
@@ -29,7 +24,6 @@ namespace WindEngine
                 throw new IOException(error?.LocalizedDescription ?? "Cannot activate recording.");
             }
             return new AppleInputQueue(Restore);
-#endif
         }
     }
 }

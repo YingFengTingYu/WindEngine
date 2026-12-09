@@ -295,7 +295,10 @@ namespace WindEngine.UI
             UiPoint origin = WidgetDrawingOrigin;
             Rect scaledControl = ScaleRectangle(bounds.Offset(origin.X, origin.Y));
             Rect scaledCaret = ScaleRectangle(transform.TransformRect(localCaret).Offset(origin.X, origin.Y));
-            return new TextInputState(Text, this.selectionStart, CursorIndex, MaxLength, ToTextInputRectangle(scaledControl), ToTextInputRectangle(scaledCaret), Multiline);
+            return new TextInputState(Text, this.selectionStart, CursorIndex, MaxLength, ToTextInputRectangle(scaledControl), ToTextInputRectangle(scaledCaret), Multiline)
+            {
+                IsComposing = this.IsComposing
+            };
         }
 
         internal TextInputState ApplyTextInputEdit(TextInputEdit edit)
@@ -974,7 +977,7 @@ namespace WindEngine.UI
             var state = GetTextInputState();
             if (lastInputState is { } prior && prior.CaretRectangle == state.CaretRectangle && prior.ControlRectangle == state.ControlRectangle &&
                 prior.SelectionAnchor == state.SelectionAnchor && prior.SelectionCaret == state.SelectionCaret && prior.Multiline == state.Multiline &&
-                prior.MaxLength == state.MaxLength && prior.Text == state.Text) return;
+                prior.MaxLength == state.MaxLength && prior.IsComposing == state.IsComposing && prior.Text == state.Text) return;
             if (lastInputState is { } before && (before.Text != state.Text ||
                 before.SelectionAnchor != state.SelectionAnchor || before.SelectionCaret != state.SelectionCaret))
                 pendingPaste = null;

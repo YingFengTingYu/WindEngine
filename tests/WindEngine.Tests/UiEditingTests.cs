@@ -2452,6 +2452,7 @@ internal static class UiEditingTests
         try
         {
             foreach (bool multiline in new[] { false, true })
+            foreach (int markedCaret in new[] { 0, 2 })
             {
                 var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Multiline = multiline,
                     Text = "A", Padding = UiThickness.Zero };
@@ -2466,15 +2467,17 @@ internal static class UiEditingTests
                     return image.Bits.ToArray();
                 }
                 var committedPixels = Draw();
-                field.ApplyTextComposition(new("甲乙", 2, 0));
-                Check(keyboard.State.CaretRectangle.X > committedCaret.X && !Draw().SequenceEqual(committedPixels),
-                    "Preedit moves the native caret and changes the displayed text.");
+                field.ApplyTextComposition(new("甲乙", markedCaret, 0));
+                Check(keyboard.State.IsComposing && !Draw().SequenceEqual(committedPixels),
+                    "The native state reports preedit even when it keeps the committed caret position.");
+                Check(markedCaret == 0 ? keyboard.State.CaretRectangle == committedCaret : keyboard.State.CaretRectangle.X > committedCaret.X,
+                    "The native caret follows the position within the preedit.");
 
                 UiPoint point = new(.25f, 6);
                 field.OnPointerEvent(root.InputRouter, new(UiPointerKind.Mouse, 0, point, point, UiPointerButton.Primary, UiPointerPhase.Down, 0, true));
                 Check(field.Caret == new TextCaret(0) && field.Text == "A" && !field.IsComposing,
                     "Clicking the existing insertion point cancels preedit and preserves the source text.");
-                Check(keyboard.State.CaretRectangle == committedCaret,
+                Check(!keyboard.State.IsComposing && keyboard.State.CaretRectangle == committedCaret,
                     $"Cancelling preedit must restore the native caret even when the selection stays put (multiline={multiline}).");
                 Check(Draw().SequenceEqual(committedPixels), "The editor draws the committed text again after cancellation.");
                 root.InputRouter.SetFocus(null);

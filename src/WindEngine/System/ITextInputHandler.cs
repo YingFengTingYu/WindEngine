@@ -78,6 +78,7 @@ namespace WindEngine
         public int SelectionEnd => Math.Max(SelectionAnchor, SelectionCaret);
         public int MaxLength { get; }
         public bool Multiline { get; }
+        internal bool IsComposing { get; init; }
         public TextInputRectangle ControlRectangle { get; }
         public TextInputRectangle CaretRectangle { get; }
 

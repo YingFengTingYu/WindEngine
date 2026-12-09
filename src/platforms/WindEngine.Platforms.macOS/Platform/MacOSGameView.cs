@@ -16,10 +16,13 @@ namespace WindEngine.Platforms.macOS
         private NSObject? localKeyboardMonitor;
         private readonly Dictionary<(byte[] Rgba, int Width, int Height, int HotSpotX, int HotSpotY, nfloat Scale), NSCursor> cursorCache = [];
         private NSCursor? customCursor;
-        private string markedText = string.Empty;
+        private (int Start, int End, string Text)? preedit;
+        private NSRange markedRange;
+        private NSRange markedSelection;
         private readonly HashSet<ushort> imeConsumedKeys = [];
         private bool interpretingKeyEvent;
         private bool compositionHandledKeyEvent;
+        private bool discardingMarkedText;
         public MacOSGameView(CGRect frame, MacOSInputSource inputSource, MacOSTextInputHandler textInput) : base(frame)
         {
             this.textInput = textInput;
@@ -57,13 +60,15 @@ namespace WindEngine.Platforms.macOS
         }
 
         [Export("hasMarkedText")]
-        public bool HasMarkedText => markedText.Length > 0;
+        public bool HasMarkedText => preedit.HasValue;
 
         [Export("markedRange")]
-        public NSRange MarkedRange => new(0, markedText.Length);
+        public NSRange MarkedRange => HasMarkedText ? markedRange : new(NSRange.NotFound, 0);
 
         [Export("selectedRange")]
-        public NSRange SelectedRange => new(NSRange.NotFound, 0);
+        public NSRange SelectedRange => HasMarkedText ? markedSelection : textInput is { Enabled: true } handler
+            ? new(handler.State.SelectionStart, handler.State.SelectionEnd - handler.State.SelectionStart)
+            : new(NSRange.NotFound, 0);
 
         [Export("validAttributesForMarkedText")]
         public NSString[] ValidAttributesForMarkedText => Array.Empty<NSString>();
@@ -293,20 +298,35 @@ namespace WindEngine.Platforms.macOS
         [Export("setMarkedText:selectedRange:replacementRange:")]
         public void SetMarkedText(NSObject value, NSRange selectedRange, NSRange replacementRange)
         {
+            if (discardingMarkedText) return;
+
             if (interpretingKeyEvent)
             {
                 compositionHandledKeyEvent = true;
             }
 
-            markedText = GetTextInputString(value);
-            int selectionStart = selectedRange.Location == NSRange.NotFound ? markedText.Length : selectedRange.Location >= (nint)markedText.Length ? markedText.Length : (int)selectedRange.Location;
-            int availableLength = markedText.Length - selectionStart;
-            int selectionLength = selectedRange.Length >= (nint)availableLength ? availableLength : (int)selectedRange.Length;
-            textInput?.OnTextComposition(markedText, selectionStart, selectionLength);
-            if (markedText.Length == 0)
+            string text = GetTextInputString(value);
+            if (text.Length == 0)
             {
                 UnmarkText();
+                return;
             }
+
+            NSRange range = ResolveReplacementRange(replacementRange);
+            if (ReplaceNativeRange(range, text) is not { } replacement) return;
+
+            int start = (int)range.Location;
+            int selectionStart = selectedRange.Location == NSRange.NotFound ? text.Length : (int)Math.Clamp(selectedRange.Location, 0, text.Length);
+            int selectionLength = (int)Math.Clamp(selectedRange.Length, 0, text.Length - selectionStart);
+            TextCompositionEventArgs composition = new(replacement.Text, start - replacement.Start + selectionStart, selectionLength)
+            {
+                ReplacementRange = (replacement.Start, replacement.End)
+            };
+
+            preedit = replacement;
+            markedRange = new(start, text.Length);
+            markedSelection = new(replacement.Start + composition.SelectionStart, composition.SelectionLength);
+            textInput?.OnTextComposition(composition);
         }
 
         [Export("unmarkText")]
@@ -317,19 +337,37 @@ namespace WindEngine.Platforms.macOS
                 compositionHandledKeyEvent = true;
             }
 
-            markedText = string.Empty;
+            preedit = null;
             textInput?.OnTextComposition(string.Empty, 0, 0);
         }
 
         [Export("insertText:replacementRange:")]
         public void InsertText(NSObject value, NSRange replacementRange)
         {
-            string text = FilterCommittedText(GetTextInputString(value));
-            UnmarkText();
-            if (!string.IsNullOrEmpty(text))
+            if (discardingMarkedText) return;
+
+            string input = GetTextInputString(value);
+            string text = FilterCommittedText(input);
+            bool explicitRange = replacementRange.Location != NSRange.NotFound;
+            if ((!explicitRange && !HasMarkedText) || (text.Length == 0 && (!explicitRange || input.Length != 0)))
             {
-                textInput?.OnTextInput(text);
+                UnmarkText();
+                if (text.Length != 0) textInput?.OnTextInput(text);
+                return;
             }
+
+            NSRange range = ResolveReplacementRange(replacementRange);
+            if (ReplaceNativeRange(range, text) is not { } replacement) return;
+
+            var (anchor, caret) = SelectionAfterReplacement(range, text.Length);
+            bool replacesSelection = !explicitRange && textInput is { State: var state } &&
+                replacement.Start == state.SelectionStart && replacement.End == state.SelectionEnd && replacement.Text == text;
+            if (interpretingKeyEvent) compositionHandledKeyEvent = true;
+            UnmarkText();
+            if (replacesSelection)
+                textInput?.OnTextInput(text);
+            else
+                textInput?.OnTextEdit(TextInputEdit.ReplaceRange(replacement.Start, replacement.End, replacement.Text, anchor, caret));
         }
 
         [Export("insertText:")]
@@ -355,7 +393,7 @@ namespace WindEngine.Platforms.macOS
         public CGRect GetFirstRect(NSRange range, out NSRange actualRange)
         {
             actualRange = range;
-            TextInputRectangle caret = textInput?.CaretRectangle ?? default;
+            TextInputRectangle caret = textInput?.State.CaretRectangle ?? default;
             double widthScale = Bounds.Width <= 0 ? 1.0 : DrawableSize.Width / Bounds.Width;
             double heightScale = Bounds.Height <= 0 ? 1.0 : DrawableSize.Height / Bounds.Height;
             CGRect viewRectangle = new(caret.X / widthScale, Bounds.Height - ((caret.Y + Math.Max(1, caret.Height)) / heightScale), Math.Max(1, caret.Width) / widthScale, Math.Max(1, caret.Height) / heightScale);
@@ -365,8 +403,63 @@ namespace WindEngine.Platforms.macOS
 
         internal void CancelTextComposition()
         {
-            UnmarkText();
-            NSTextInputContext.CurrentInputContext?.DiscardMarkedText();
+            if (!HasMarkedText) return;
+
+            discardingMarkedText = true;
+            try
+            {
+                UnmarkText();
+                InputContext?.DiscardMarkedText();
+            }
+            finally
+            {
+                discardingMarkedText = false;
+            }
+        }
+
+        private NSRange ResolveReplacementRange(NSRange range)
+            => range.Location != NSRange.NotFound ? range : HasMarkedText ? MarkedRange : SelectedRange;
+
+        private (int Start, int End, string Text)? ReplaceNativeRange(NSRange range, string value)
+        {
+            if (preedit is { } previous && range.Location == previous.Start && range.Length == previous.Text.Length)
+                return (previous.Start, previous.End, value);
+
+            string committed = textInput?.State.Text ?? string.Empty;
+            string document = preedit is { } marked
+                ? string.Concat(committed.AsSpan(0, marked.Start), marked.Text.AsSpan(), committed.AsSpan(marked.End))
+                : committed;
+            if (range.Location < 0 || range.Location > document.Length || range.Length < 0 || range.Length > document.Length - range.Location)
+                return null;
+
+            int start = (int)range.Location, end = start + (int)range.Length;
+            if (TextInputState.NormalizeUtf16Index(document, start) != start || TextInputState.NormalizeUtf16Index(document, end) != end)
+                return null;
+            if (preedit is not { } composition) return (start, end, value);
+
+            // AppKit ranges refer to the document with its preedit. Combine the two
+            // transient replacements so the engine can preview or commit one edit.
+            int combinedStart = Math.Min(start, composition.Start);
+            int combinedEnd = Math.Max(end, composition.Start + composition.Text.Length);
+            string replacement = string.Concat(document.AsSpan(combinedStart, start - combinedStart), value.AsSpan(),
+                document.AsSpan(end, combinedEnd - end));
+            return (combinedStart, combinedEnd - composition.Text.Length + (composition.End - composition.Start), replacement);
+        }
+
+        private (int Anchor, int Caret) SelectionAfterReplacement(NSRange range, int length)
+        {
+            int anchor = HasMarkedText ? (int)markedSelection.Location : textInput?.State.SelectionAnchor ?? 0;
+            int caret = HasMarkedText ? anchor + (int)markedSelection.Length : textInput?.State.SelectionCaret ?? 0;
+            int start = (int)range.Location, end = start + (int)range.Length;
+            int selectionStart = Math.Min(anchor, caret), selectionEnd = Math.Max(anchor, caret);
+            if (selectionEnd <= start && selectionStart < start) return (anchor, caret);
+            if (selectionStart >= end && selectionEnd > end)
+            {
+                int delta = length - (int)range.Length;
+                return (anchor + delta, caret + delta);
+            }
+
+            return (start + length, start + length);
         }
 
         protected override void Dispose(bool disposing)

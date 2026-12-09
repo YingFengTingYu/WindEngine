@@ -70,6 +70,8 @@ namespace WindEngine.Platforms.macOS
                 var resourceDirectory = NSBundle.MainBundle.ResourcePath;
                 runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop) { OpenMicrophoneAsync = AppleMicrophone.OpenAsync, SystemLanguageProvider = static () => NSLocale.PreferredLanguages.FirstOrDefault(), Speech = new(static () => AppleAccessibilitySpeech.IsSupported, static _ => AppleAccessibilitySpeech.GetVoicesAsync(), AppleAccessibilitySpeech.CreateOutput), Storage = storage, Notifications = string.IsNullOrEmpty(NSBundle.MainBundle.BundleIdentifier) ? DesktopNotifications.Create(this.options.Title, storage.CacheDirectory) : AppleNotifications.GetService(), Interaction = MacOSInteraction.Create(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
                 runtime.Resize(DrawableWidth, DrawableHeight, this.options.Width, this.options.Height);
+                if (!this.options.UseNativeFullScreen && window is MacOSGameWindow gameWindow)
+                    gameWindow.BorderlessFullScreenHost = this;
             }
             catch (Exception error)
             {
@@ -114,7 +116,7 @@ namespace WindEngine.Platforms.macOS
         }
 
         public bool CanToggleFullScreen => true;
-        internal bool IsNativeFullScreen => (window.StyleMask & NSWindowStyle.FullScreenWindow) != 0;
+        private bool IsNativeFullScreen => (window.StyleMask & NSWindowStyle.FullScreenWindow) != 0;
         public bool IsFullScreen => customFullScreen || IsNativeFullScreen;
 
         public void Start()
@@ -253,7 +255,6 @@ namespace WindEngine.Platforms.macOS
                 windowedFrame = window.Frame;
                 windowedStyle = window.StyleMask;
                 customFullScreen = true;
-                gameWindow.ExitCustomFullScreen = () => SetFullScreen(false);
                 UpdateFullScreenPresentation(NSApplication.SharedApplication.Active);
                 window.StyleMask = NSWindowStyle.Borderless;
                 window.SetFrame(screen.Frame, true);
@@ -262,7 +263,6 @@ namespace WindEngine.Platforms.macOS
             else
             {
                 customFullScreen = false;
-                gameWindow.ExitCustomFullScreen = null;
                 UpdateFullScreenPresentation(false);
                 window.StyleMask = windowedStyle;
                 window.SetFrame(windowedFrame, true);
@@ -513,7 +513,7 @@ namespace WindEngine.Platforms.macOS
             disposed = true;
             DisposalBatch cleanup = new();
             cleanup.Run(() => UpdateFullScreenPresentation(false));
-            if (window is MacOSGameWindow gameWindow) gameWindow.ExitCustomFullScreen = null;
+            if (window is MacOSGameWindow gameWindow) gameWindow.BorderlessFullScreenHost = null;
             if (screenParametersObserver != null)
             {
                 cleanup.Run(() => NSNotificationCenter.DefaultCenter.RemoveObserver(screenParametersObserver));

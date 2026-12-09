@@ -70,25 +70,10 @@ namespace WindEngine.Platforms.macOS
             mainMenu.AddItem(appMenuItem);
             NSMenuItem viewMenuItem = new() { Title = "View" };
             NSMenu viewMenu = new("View");
-            viewMenu.AddItem(new NSMenuItem("Toggle Full Screen", new Selector("toggleFullScreen:"), "f")
+            viewMenu.AddItem(new NSMenuItem("Enter Full Screen", new Selector("toggleFullScreen:"), "f")
             {
                 KeyEquivalentModifierMask = NSEventModifierMask.ControlKeyMask | NSEventModifierMask.CommandKeyMask
             });
-            if (!options.UseNativeFullScreen)
-            {
-                const string enterBorderless = "Enter Borderless Full Screen";
-                viewMenu.AddItem(new NSMenuItem(enterBorderless, string.Empty,
-                    (_, _) =>
-                    {
-                        if (app is { IsNativeFullScreen: false } host) host.ToggleFullScreen();
-                    },
-                    item =>
-                    {
-                        item.Title = app is { IsNativeFullScreen: false, IsFullScreen: true }
-                            ? "Exit Borderless Full Screen" : enterBorderless;
-                        return app is { IsNativeFullScreen: false };
-                    }));
-            }
             viewMenuItem.Submenu = viewMenu;
             mainMenu.AddItem(viewMenuItem);
             NSApplication.SharedApplication.MainMenu = mainMenu;

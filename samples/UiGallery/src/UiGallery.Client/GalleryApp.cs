@@ -20,13 +20,14 @@ namespace WindEngine.Samples.UiGallery
             Videos.Backend = new ManagedVideoBackend();
             demos = new GalleryDemos(this);
             safeArea = UI.ScreenRoot.RootNode.Add(new UiSafeAreaNode());
-            view = safeArea.Add(new GalleryView(this, id => requestedDemo = (id, true, false),
+            view = safeArea.Add(new GalleryView(this, SelectDemo,
                 () => requestedDemo = (activeDemo.Id, false, true)));
-            LayoutGallery();
             ShowDemo(GalleryCatalog.Find(initialDemo));
         }
 
         public void RequestDemo(string id) => requestedDemo = (id, false, false);
+
+        internal void SelectDemo(string id) => requestedDemo = (id, true, false);
 
         internal void Report(string control, string value) => view.Report(control, value);
 
@@ -40,7 +41,7 @@ namespace WindEngine.Samples.UiGallery
                     ShowDemo(next);
 
                 if (request.Selected)
-                    demoSelected?.Invoke(next.Id);
+                    demoSelected?.Invoke(next?.Id ?? GalleryCatalog.HomeId);
             }
 
             demos.Update(elapsed.TotalSeconds);
@@ -71,8 +72,15 @@ namespace WindEngine.Samples.UiGallery
 
         private void ShowDemo(GalleryDemo demo)
         {
+            bool pageChanged = activeDemo != demo;
             activeDemo = demo;
             view.Show(demo);
+            if (pageChanged || demo == null)
+                LayoutGallery();
+            demos.Reset();
+            if (demo == null)
+                return;
+
             var content = view.Preview.Add(new UiPanelNode { Layout = UiLayoutSpec.Fill() });
             try
             {

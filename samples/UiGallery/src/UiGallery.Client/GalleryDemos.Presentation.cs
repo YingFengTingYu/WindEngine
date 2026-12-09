@@ -69,29 +69,175 @@ namespace WindEngine.Samples.UiGallery
 
         private void Text(UiPanelNode area)
         {
-            var panel = Card(area, 24, 24, 720, 392);
-            Heading(panel, "原生文本与链接", 18, 10, 680);
-            panel.Add(new UiTextNode { Text = "UiTextNode 直接绘制单行文本", Font = bodyFont, TextColor = muted, Layout = Place(18, 49, 670, 30) });
-            var link = panel.Add(new UiHyperlinkNode { Text = "点击此链接记录一次操作", Font = bodyFont, Layout = Place(18, 84, 403, 32) });
-            link.Activated = _ => Report("Hyperlink", "链接已激活");
-            var scroll = panel.Add(new UiScrollViewNode { Layout = Place(18, 128, 684, 246), FillColor = new Color(22, 30, 40), BounceEnabled = false });
-            scroll.Add(new UiMarkdownNode
+            var content = ReadingPane(area).Add(new UiStackPanelNode
             {
-                Font = bodyFont,
-                Layout = new UiLayoutSpec { HorizontalAlignment = UiHorizontalAlignment.Stretch, Margin = new UiThickness(14, 8) },
-                Markdown = """
-                    ## Markdown 阅读区
-
-                    支持 **加粗**、*强调*、选区复制和 [页内操作](demo:open)。
-
-                    | 操作 | 输入方式 |
-                    | --- | --- |
-                    | 滚动内容 | 滚轮或触控 |
-                    | 复制文本 | 选中文字后按 Ctrl+C |
-                    | 打开链接 | 点击或按确认键 |
-                    """,
-                LinkActivated = _ => Report("Markdown", "页内操作已激活")
+                Layout = new UiLayoutSpec { AnchorMax = new(1, 0) },
+                Orientation = UiOrientation.Vertical,
+                HorizontalContentAlignment = UiHorizontalAlignment.Stretch,
+                Padding = new UiThickness(18, 12),
+                Spacing = 10
             });
+
+            AddCaption("彩色 Emoji · ZWJ、肤色、旗帜、键帽");
+            content.Add(new UiTextNode
+            {
+                Layout = new UiLayoutSpec { Height = 42 },
+                Font = titleFont,
+                Text = "👩‍💻   👨‍👩‍👧‍👦   👍🏽   🇨🇳   1️⃣"
+            });
+            AddSample("组合字素 · 预组 é 与 e + U+0301",
+                "Café  /  Cafe\u0301    A\u030A\u0301    n\u0303    \U00020000\u0301");
+            AddSample("双向混排 · 英文、希伯来文、阿拉伯文和数字",
+                "Quest 42 | \u2067עברית (123)\u2069 | \u2067العَرَبِيَّة (٧)\u2069 | 中文");
+            AddSample("变体选择符 · VS15 文本外观，VS16 彩色外观",
+                "🌡\uFE0E  /  🌡\uFE0F     ❤\uFE0E  /  ❤\uFE0F");
+            AddSample("补充平面 · CJK 扩展 B、女真文、哥特文",
+                "\U00020000   \U00018E00   \U00010348");
+            AddSample("混合文字与字体回退",
+                "中文 · 日本語 · 한글 · Tiếng Việt · Ελληνικά · हिन्दी · বাংলা · བོད་ཡིག");
+            AddSample("数学字母、乐符、棋子和盲文", "𝔘𝕟𝕚𝕔𝕠𝕕𝕖   ∑ ∫ √   𝄞   ♞   ⠿");
+            AddSample("连续书写时的词典断行 · 泰文、缅文",
+                "ภาษาไทยเป็นภาษาที่เขียนต่อเนื่องกันโดยไม่เว้นวรรคทุกคำภาษาไทย\n" +
+                "မြန်မာနိုင်ငံဘာသာစကားမြန်မာနိုင်ငံဘာသာစကားမြန်မာနိုင်ငံဘာသာစကား");
+            AddSample("零宽空格、不换行空格和软连字符",
+                "可断行：零宽\u200B空格    粘在一起：10\u00A0km    可断词：co\u00ADoperate");
+
+            AddCaption("竖排列序（左图从右到左，右图从左到右）");
+            var vertical = content.Add(new UiPanelNode
+            {
+                Layout = new UiLayoutSpec { Height = 160 },
+                FillColor = new Color(22, 30, 40)
+            });
+            const string verticalText = "天地玄黃、\n宇宙洪荒。";
+            vertical.Add(new UiLabelNode
+            {
+                Layout = new UiLayoutSpec { AnchorMax = new(.5f, 1) },
+                Font = titleFont, Text = verticalText,
+                HorizontalAlignment = UiHorizontalAlignment.Center,
+                VerticalColumns = VerticalColumnOrder.RightToLeft
+            });
+            vertical.Add(new UiLabelNode
+            {
+                Layout = new UiLayoutSpec { AnchorMin = new(.5f, 0), AnchorMax = new(1, 1) },
+                Font = titleFont, Text = verticalText,
+                HorizontalAlignment = UiHorizontalAlignment.Center,
+                VerticalColumns = VerticalColumnOrder.LeftToRight
+            });
+
+            AddCaption("编辑样例 · 可试方向键、退格、双击选词和复制");
+            var editor = content.Add(new UiTextInputNode
+            {
+                Layout = new UiLayoutSpec { Height = 114 },
+                AccessibleName = "编辑 Unicode 样例",
+                Font = bodyFont, Multiline = true,
+                Text = "A👩‍💻B  e\u0301  🇨🇳\nעברית (42) ABC\nภาษาไทยเป็นภาษาไทย"
+            });
+            editor.TextChanged += (_, text) => Report("TextInput", $"UTF-16 长度 {text.Length}");
+            content.Add(new UiHyperlinkNode
+            {
+                Layout = new UiLayoutSpec { Height = 34 },
+                Font = bodyFont,
+                Text = "打开 Markdown 阅读器",
+                Activated = _ => app.SelectDemo("markdown")
+            });
+
+            void AddCaption(string text) => content.Add(new UiLabelNode
+            {
+                Layout = new UiLayoutSpec { HorizontalAlignment = UiHorizontalAlignment.Stretch },
+                Font = smallFont, Text = text, TextColor = muted, Wrapping = UiTextWrapping.Wrap
+            });
+
+            void AddSample(string caption, string sample)
+            {
+                AddCaption(caption);
+                content.Add(new UiLabelNode
+                {
+                    Layout = new UiLayoutSpec { HorizontalAlignment = UiHorizontalAlignment.Stretch },
+                    Font = titleFont, Text = sample, Wrapping = UiTextWrapping.Wrap,
+                    Padding = new UiThickness(0, 0, 0, 9)
+                });
+            }
+        }
+
+        private void Markdown(UiPanelNode area)
+        {
+            EnsureImages();
+            var notes = ReadingPane(area).Add(new UiMarkdownNode
+            {
+                Layout = new UiLayoutSpec { AnchorMax = new(1, 0), Margin = new UiThickness(18, 12) },
+                Style = new UiMarkdownStyle { Font = bodyFont, HeadingFont = titleFont, CodeFont = smallFont },
+                ResolveImage = source => source == "map-icon" ? sampleImage : null,
+                Markdown = """
+                    # 遗迹调查记录
+
+                    ![关卡图标](map-icon) **A-17 区域** · 第三次勘察 · 调查状态 *进行中*
+
+                    [行动路线](#行动路线) · [补给清单](#补给清单) · [脚本片段](#脚本片段)
+
+                    > **值班记录**：北门可以通行。保持与第二小队的联络。
+                    >
+                    > > 电台收到混合文本：中文 ABC · עברית (42) · العربية · 👩‍💻
+
+                    ---
+
+                    ## 行动路线
+
+                    1. 从北门进入，查看 `gate_north` 的状态。
+                       - 检查照明是否开启。
+                       - 标记两条撤离路线。
+                         - 主路线：北门。
+                         - 备用路线：旧站台。
+                    2. 复核地图，清点并登记补给。
+
+                    ## 补给清单
+
+                    | 物资 | 槽位 | 数量 |
+                    | :--- | :---: | ---: |
+                    | 治疗药剂 | A1 | 2 |
+                    | 能量晶体 | A2 | 12 |
+                    | 侦察标记 📍 | B1 | 1 |
+
+                    ## 脚本片段
+
+                    ```csharp
+                    var supply = new[] { "药剂", "晶体", "标记" };
+                    foreach (string item in supply)
+                    {
+                        Console.WriteLine($"已登记：{item}");
+                    }
+                    ```
+
+                    ### 跨样式选区
+
+                    试着从 **Café** 选到 *עברית (42)*，再跨过 `ID-A17` 和 👩‍💻。
+
+                    [回到顶部](#遗迹调查记录) · [查看 Unicode 排版][unicode]
+
+                    [unicode]: text
+                    """,
+            });
+            notes.LinkActivated = target =>
+            {
+                if (notes.ScrollToHeading(target))
+                    Report("Markdown", $"跳到 {target}");
+                else if (target == "text")
+                    app.SelectDemo(target);
+            };
+        }
+
+        private UiScrollViewNode ReadingPane(UiPanelNode area)
+        {
+            var panel = Card(area, 24, 24, 720, 392);
+            var scroll = panel.Add(new UiScrollViewNode
+            {
+                Layout = UiLayoutSpec.Stretch(1, 1, 15, 1), BounceEnabled = false
+            });
+            panel.Add(new UiScrollbarNode
+            {
+                Layout = UiLayoutSpec.TopRight(1, 1, 12, 390),
+                BoundScrollView = scroll, TrackColor = panelColor, ThumbColor = edgeColor
+            });
+            return scroll;
         }
 
         private void Media(UiPanelNode area)

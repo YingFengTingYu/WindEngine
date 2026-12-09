@@ -103,7 +103,7 @@ namespace WindEngine.Samples.UiGallery
             var safeButton = stack.Add(new UiButtonNode { Text = "读取窗口安全区", Font = smallFont, Layout = new UiLayoutSpec { Height = 38 } });
             safeButton.Activated = _ =>
             {
-                UiRect box = ((UiSafeAreaNode)area.Parent).ContentBounds;
+                UiRect box = app.SafeAreaBounds;
                 Report("SafeArea", $"{box.Width:0} × {box.Height:0} 逻辑单位");
             };
         }

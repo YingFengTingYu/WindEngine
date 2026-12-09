@@ -25,10 +25,14 @@ namespace WindEngine.Samples.UiGallery
             smallFont = app.Fonts.Create(16);
         }
 
-        internal void Build(UiPanelNode area, string id)
+        internal void Reset()
         {
             runningProgress = null;
             progressNotice = null;
+        }
+
+        internal void Build(UiPanelNode area, string id)
+        {
             switch (id)
             {
                 case "buttons": Buttons(area); break;
@@ -40,6 +44,7 @@ namespace WindEngine.Samples.UiGallery
                 case "overlays": Overlays(area); break;
                 case "tabs": Tabs(area); break;
                 case "text": Text(area); break;
+                case "markdown": Markdown(area); break;
                 case "media": Media(area); break;
                 case "drag": Drag(area); break;
                 default: Feedback(area); break;

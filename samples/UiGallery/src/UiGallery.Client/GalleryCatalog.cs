@@ -1,160 +1,691 @@
+using System.Text;
+using WindEngine.UI;
+
 namespace WindEngine.Samples.UiGallery
 {
-    internal sealed record GalleryDemo(string Id, string Group, string Title, string Description, string Hint, string[] Types, string Code);
+    internal sealed record GallerySnippet(string TypeName, string Code)
+    {
+        internal string Name => TypeName[2..];
+    }
+
+    internal sealed record GalleryDemo(string Id, string Group, string Title, string Description, string Hint, GallerySnippet[] Snippets);
 
     internal static class GalleryCatalog
     {
-        internal static readonly string[] Groups = ["基础输入", "布局与数据", "显示与交互"];
+        internal const string HomeId = "home";
+
+        internal static readonly string[] Groups =
+        [
+            "基本输入", "集合", "对话框和菜单", "布局", "媒体", "导航", "状态和信息", "系统", "文本"
+        ];
 
         internal static readonly GalleryDemo[] Demos =
         [
-            new("feedback", "显示与交互", "状态反馈",
+            new("feedback", "状态和信息", "状态反馈",
                 "加载指示、页面内提示和局内通知。", "点「开始加载」观察进度变化，或触发 Toast 和警告提示。",
-                ["UiProgressBarNode", "UiProgressRingNode", "UiInfoBarNode", "UiToastLayerNode", "UiSeparatorNode"],
-                """
-                var progress = page.Add(new UiProgressBarNode());
-                progress.Value = 0.35f;
-                var waiting = page.Add(new UiProgressBarNode
+            [
+                new(nameof(UiProgressBarNode), """
+                var progress = page.Add(new UiProgressBarNode
                 {
+                    Layout = UiLayoutSpec.Top(0, 0, 0, 12),
+                    Value = 0.35f
+                });
+                var loading = page.Add(new UiProgressBarNode
+                {
+                    Layout = UiLayoutSpec.Top(0, 24, 0, 12),
                     IsIndeterminate = true
                 });
-                var toast = page.Add(new UiToastLayerNode { Font = font });
+                """),
+                new(nameof(UiProgressRingNode), """
+                page.Add(new UiProgressRingNode
+                {
+                    Layout = UiLayoutSpec.Size(40, 40),
+                    AccessibleName = "正在连接"
+                });
+                """),
+                new(nameof(UiInfoBarNode), """
+                var notice = page.Add(new UiInfoBarNode
+                {
+                    Layout = UiLayoutSpec.Top(0, 0, 0, 56),
+                    Font = font,
+                    Text = "设置已保存",
+                    Kind = UiNoticeKind.Success
+                });
+                notice.DismissButton.Visible = true;
+                """),
+                new(nameof(UiToastLayerNode), """
+                var toast = page.Add(new UiToastLayerNode
+                {
+                    Font = font
+                });
                 toast.Show("设置已保存", UiNoticeKind.Success);
                 """),
-            new("buttons", "基础输入", "按钮与选择",
-                "普通按钮、布尔选项与互斥单选。", "点击按钮和选项，或用 Tab、方向键与确认键操作。",
-                ["UiButtonNode", "UiToggleNode", "UiCheckboxNode", "UiRadioGroupNode"],
-                """
-                var button = page.Add(new UiButtonNode { Text = "应用", Font = font });
-                button.Activated = _ => ApplySettings();
-
-                var radio = page.Add(new UiRadioGroupNode { Font = font });
-                radio.AddOption("性能优先");
-                radio.AddOption("画质优先");
-                radio.SelectionChanged += (_, index) => SetQuality(index);
-                """),
-            new("editing", "基础输入", "文本与数值输入",
-                "单行、多行编辑和可联动的数值控件。", "长按或右键打开编辑菜单，也可直接输入后按 Enter。",
-                ["UiTextInputNode", "UiNumericInputNode", "UiSliderNode"],
-                """
-                var input = page.Add(new UiTextInputNode
+                new(nameof(UiSeparatorNode), """
+                page.Add(new UiSeparatorNode
                 {
-                    Font = font, Multiline = true
+                    Layout = UiLayoutSpec.Size(1, 96),
+                    Orientation = UiOrientation.Vertical,
+                    LineColor = new Color(48, 64, 85)
                 });
-                var number = page.Add(new UiNumericInputNode { Font = font });
-                number.SetRange(0, 100);
-                number.Step = 5;
-                number.ValueChanged += (_, value) => SetVolume(value);
+                """)
+            ]),
+            new("buttons", "基本输入", "按钮与选择",
+                "普通按钮、布尔选项与互斥单选。", "点击按钮和选项，或用 Tab、方向键与确认键操作。",
+            [
+                new(nameof(UiButtonNode), """
+                var button = page.Add(new UiButtonNode
+                {
+                    Text = "应用",
+                    Font = font,
+                    Layout = UiLayoutSpec.Size(120, 40)
+                });
+                button.Activated = _ => Console.WriteLine("已应用");
                 """),
-            new("choices", "基础输入", "下拉选择",
-                "固定选项和支持输入过滤的候选项。", "打开右边的下拉框，输入 gold 过滤资源。",
-                ["UiComboBoxNode", "UiSearchComboBoxNode", "UiPopupLayerNode"],
-                """
-                var box = page.Add(new UiSearchComboBoxNode
+                new(nameof(UiToggleNode), """
+                var toggle = page.Add(new UiToggleNode
+                {
+                    Text = "背景音乐",
+                    Font = font
+                });
+                toggle.CheckedChanged = (_, on) =>
+                    Console.WriteLine(on ? "已开启" : "已关闭");
+                """),
+                new(nameof(UiCheckboxNode), """
+                var check = page.Add(new UiCheckboxNode
+                {
+                    Text = "显示帧率",
+                    Font = font
+                });
+                check.SetChecked(true);
+                check.CheckedChanged = (_, enabled) =>
+                    Console.WriteLine(enabled);
+                """),
+                new(nameof(UiRadioGroupNode), """
+                var radio = page.Add(new UiRadioGroupNode
                 {
                     Font = font,
-                    SearchPlaceholder = "搜索资源"
+                    Orientation = UiOrientation.Vertical,
+                    Spacing = 8
+                });
+                radio.AddOption("性能优先");
+                radio.AddOption("画质优先");
+                radio.SelectedIndex = 0;
+                radio.SelectionChanged += (_, index) =>
+                    Console.WriteLine(index);
+                """)
+            ]),
+            new("editing", "文本", "文本与数值输入",
+                "单行、多行编辑和可联动的数值控件。", "长按或右键打开编辑菜单，也可直接输入后按 Enter。",
+            [
+                new(nameof(UiTextInputNode), """
+                var name = page.Add(new UiTextInputNode
+                {
+                    Layout = UiLayoutSpec.Top(0, 0, 0, 40),
+                    Font = font,
+                    Placeholder = "玩家名称"
+                });
+                name.Submitted += (_, value) => Console.WriteLine(value);
+
+                var notes = page.Add(new UiTextInputNode
+                {
+                    Layout = UiLayoutSpec.Top(0, 48, 0, 96),
+                    Font = font,
+                    Multiline = true,
+                    Placeholder = "备注"
+                });
+                notes.TextChanged += (_, value) =>
+                    Console.WriteLine(value.Length);
+                """),
+                new(nameof(UiNumericInputNode), """
+                var number = page.Add(new UiNumericInputNode
+                {
+                    Font = font,
+                    Step = 5
+                });
+                number.SetRange(0, 100);
+                number.Value = 60;
+                number.ValueChanged += (_, value) =>
+                    Console.WriteLine($"音量：{value}%");
+                """),
+                new(nameof(UiSliderNode), """
+                var slider = page.Add(new UiSliderNode
+                {
+                    Layout = UiLayoutSpec.Size(260, 40),
+                    Maximum = 100,
+                    Step = 5,
+                    Value = 60
+                });
+                slider.ValueChanged = (_, value) =>
+                    Console.WriteLine($"音量：{value}%");
+                """)
+            ]),
+            new("choices", "基本输入", "下拉选择",
+                "固定选项和支持输入过滤的候选项。", "打开右边的下拉框，输入 gold 过滤资源。",
+            [
+                new(nameof(UiComboBoxNode), """
+                var box = page.Add(new UiComboBoxNode
+                {
+                    Layout = UiLayoutSpec.Size(220, 40),
+                    Font = font,
+                    PopupLayer = page.Add(new UiPopupLayerNode())
+                });
+                box.SetItems(["窗口", "无边框窗口", "全屏"], 0);
+                box.SelectionChanged += (_, index) =>
+                    Console.WriteLine(box.SelectedText);
+                """),
+                new(nameof(UiSearchComboBoxNode), """
+                var box = page.Add(new UiSearchComboBoxNode
+                {
+                    Layout = UiLayoutSpec.Size(240, 40),
+                    Font = font,
+                    Placeholder = "选择资源",
+                    SearchPlaceholder = "搜索资源",
+                    PopupLayer = page.Add(new UiPopupLayerNode())
                 });
                 box.SetItems(["icon_gold", "icon_silver"]);
-                box.SelectionChanged += (_, index) => SelectAsset(index);
-                page.Add(new UiPopupLayerNode());
+                box.SelectionChanged += (_, index) =>
+                    Console.WriteLine(box.SelectedText);
                 """),
-            new("lists", "布局与数据", "列表与滚动",
+                new(nameof(UiPopupLayerNode), """
+                // 两个下拉框共用页面上的一个弹层。
+                var popup = page.Add(new UiPopupLayerNode());
+                var mode = page.Add(new UiComboBoxNode
+                {
+                    Layout = UiLayoutSpec.Top(0, 0, 0, 40),
+                    Font = font,
+                    PopupLayer = popup
+                });
+                mode.SetItems(["窗口", "全屏"], 0);
+                var asset = page.Add(new UiSearchComboBoxNode
+                {
+                    Layout = UiLayoutSpec.Top(0, 48, 0, 40),
+                    Font = font,
+                    PopupLayer = popup
+                });
+                asset.SetItems(["icon_gold", "icon_silver"], 0);
+                """)
+            ]),
+            new("lists", "集合", "列表与滚动",
                 "普通列表、两千条记录的虚拟列表和可拖动滚动条。", "滚动中间列表，或拖动右侧滚动条查看后面的记录。",
-                ["UiListNode", "UiVirtualListNode", "UiScrollViewNode", "UiScrollbarNode"],
-                """
-                var list = page.Add(new UiVirtualListNode());
+            [
+                new(nameof(UiListNode), """
+                var list = page.Add(new UiListNode
+                {
+                    Layout = UiLayoutSpec.Size(220, 180)
+                });
+                list.AddTextItem("训练场", font, null);
+                list.AddTextItem("装备室", font, null);
+                list.SelectionChanged += (_, index) =>
+                    Console.WriteLine(index);
+                """),
+                new(nameof(UiVirtualListNode), """
+                var list = page.Add(new UiVirtualListNode
+                {
+                    Layout = UiLayoutSpec.Size(220, 240),
+                    ItemHeight = 36
+                });
                 list.SetItems(2000, (row, index) =>
                 {
                     row.Font = font;
                     row.Text = $"资源 {index + 1:0000}";
                 });
-                var bar = page.Add(new UiScrollbarNode { BoundScrollView = list });
                 """),
-            new("data", "布局与数据", "树形与表格",
-                "分层目录和带固定表头的虚拟数据表。", "点击目录分支展开，或点击「大小 KB」表头切换排序。",
-                ["UiTreeViewNode", "UiDataGridNode"],
-                """
-                tree.SetItems([
-                    new UiTreeItem("root", "资源", [new("maps", "关卡")])
-                ]);
-                grid.SetItems([
-                    new UiDataGridColumn("资源名称",
-                        i => names[i], (a, b) => string.CompareOrdinal(names[a], names[b]))
-                ], names.Length);
-                """),
-            new("layout", "布局与数据", "分栏与布局",
-                "拖动分隔条，让网格与流式容器重新排布。", "拖动画布中的竖线调整两栏，再试试展开面板或读取安全区。",
-                ["UiPanelNode", "UiSplitViewNode", "UiGridPanelNode", "UiWrapPanelNode", "UiStackPanelNode", "UiExpanderNode", "UiSafeAreaNode"],
-                """
-                var safe = page.Add(new UiSafeAreaNode());
-                var split = safe.Add(new UiSplitViewNode { Ratio = 0.52f });
-                split.FirstPane.Add(new UiGridPanelNode
+                new(nameof(UiScrollViewNode), """
+                var scroll = page.Add(new UiScrollViewNode
                 {
-                    Columns = 0, MinimumColumnWidth = 86
+                    Layout = UiLayoutSpec.Size(220, 180)
                 });
-                split.SecondPane.Add(new UiExpanderNode { Title = "更多信息", Font = font });
+                var content = scroll.Add(new UiStackPanelNode
+                {
+                    Orientation = UiOrientation.Vertical
+                });
+                for (int i = 1; i <= 24; i++)
+                    content.Add(new UiLabelNode
+                    {
+                        Text = $"记录 {i:00}",
+                        Font = font,
+                        Layout = new UiLayoutSpec { Height = 32 }
+                    });
                 """),
-            new("overlays", "显示与交互", "弹层与菜单",
-                "锚点工具提示、上下文菜单和模态对话框。", "悬停、右键或触摸长按试试。对话框标题栏可以拖动。",
-                ["UiToolTipNode", "UiContextMenu", "UiPopupLayerNode", "UiModalLayerNode", "UiDialogNode"],
-                """
-                page.Add(new UiPopupLayerNode());
-                button.ToolTip = new UiToolTipNode { Text = "打开详情", Font = font };
-                var menu = new UiContextMenu { Font = font };
-                menu.AddItem("查看详情", _ => OpenDetails());
-                button.ContextMenu = menu;
-                modal.PushModal(router, dialog);
+                new(nameof(UiScrollbarNode), """
+                // scroll 是页面上已有的滚动容器。
+                page.Add(new UiScrollbarNode
+                {
+                    Layout = UiLayoutSpec.TopRight(0, 0, 12, 180),
+                    Orientation = UiOrientation.Vertical,
+                    BoundScrollView = scroll
+                });
+                """)
+            ]),
+            new("data", "集合", "树形与表格",
+                "分层目录和带固定表头的虚拟数据表。", "点击目录分支展开，或点击「大小 KB」表头切换排序。",
+            [
+                new(nameof(UiTreeViewNode), """
+                var tree = page.Add(new UiTreeViewNode
+                {
+                    Layout = UiLayoutSpec.Fill(),
+                    Font = font
+                });
+                tree.SetItems([
+                    new UiTreeItem("root", "资源", [
+                        new UiTreeItem("maps", "关卡")
+                    ])
+                ]);
+                tree.SetExpanded("root", true);
                 """),
-            new("tabs", "显示与交互", "标签页与焦点",
-                "切换页面，体验焦点范围和页内状态保留。", "修改「主显示器」，切换页签后再回来检查输入状态。",
-                ["UiTabViewNode", "UiFocusScopeNode"],
-                """
-                var tabs = page.Add(new UiTabViewNode { Font = font });
-                var settings = new UiFocusScopeNode { Layout = UiLayoutSpec.Fill() };
-                settings.DefaultFocus = settings.Add(new UiTextInputNode { Font = font });
-                tabs.AddTab("显示", settings);
-                tabs.AddTab("输入", inputPage);
+                new(nameof(UiDataGridNode), """
+                var grid = page.Add(new UiDataGridNode
+                {
+                    Layout = UiLayoutSpec.Fill(),
+                    Font = font
+                });
+                string[] names = ["森林", "装备室"];
+                grid.SetItems([
+                    new UiDataGridColumn("资源名称", i => names[i],
+                        (a, b) => string.CompareOrdinal(names[a], names[b]))
+                ], names.Length);
+                """)
+            ]),
+            new("layout", "布局", "分栏与布局",
+                "拖动分隔条，让网格与流式容器重新排布。", "拖动画布中的竖线调整两栏，再试试展开面板或读取安全区。",
+            [
+                new(nameof(UiSplitViewNode), """
+                var split = page.Add(new UiSplitViewNode
+                {
+                    Layout = UiLayoutSpec.Fill(),
+                    FirstMinimumSize = 160,
+                    SecondMinimumSize = 160,
+                    Ratio = 0.52f
+                });
+                split.FirstPane.FillColor = new Color(32, 38, 48);
+                split.SecondPane.FillColor = new Color(42, 54, 70);
+                split.RatioChanged += (_, ratio) =>
+                    Console.WriteLine($"左栏：{ratio:P0}");
                 """),
-            new("text", "显示与交互", "文本与 Markdown",
-                "原生文本、可激活链接和可选取的 Markdown 内容。", "点击链接，或选择 Markdown 文本后按 Ctrl+C。",
-                ["UiLabelNode", "UiTextNode", "UiHyperlinkNode", "UiMarkdownNode"],
-                """
-                var help = scroll.Add(new UiMarkdownNode
+                new(nameof(UiGridPanelNode), """
+                var grid = page.Add(new UiGridPanelNode
+                {
+                    Layout = UiLayoutSpec.Top(0, 0, 0, 120),
+                    Columns = 0,
+                    MinimumColumnWidth = 90,
+                    ColumnSpacing = 8,
+                    RowSpacing = 8
+                });
+                foreach (string name in new[] { "图像", "音频", "字体" })
+                    grid.Add(new UiButtonNode
+                    {
+                        Font = font,
+                        Text = name,
+                        Layout = new UiLayoutSpec { Height = 36 }
+                    });
+                """),
+                new(nameof(UiWrapPanelNode), """
+                var wrap = page.Add(new UiWrapPanelNode
+                {
+                    Layout = UiLayoutSpec.Top(0, 0, 0, 120),
+                    ColumnSpacing = 8,
+                    RowSpacing = 8
+                });
+                foreach (string name in new[] { "键盘", "触摸屏", "手柄" })
+                    wrap.Add(new UiButtonNode { Font = font, Text = name });
+                """),
+                new(nameof(UiStackPanelNode), """
+                var stack = page.Add(new UiStackPanelNode
+                {
+                    Layout = UiLayoutSpec.Top(0, 0, 0, 120),
+                    Orientation = UiOrientation.Vertical,
+                    HorizontalContentAlignment = UiHorizontalAlignment.Stretch,
+                    Spacing = 8
+                });
+                stack.Add(new UiLabelNode { Font = font, Text = "第一行" });
+                stack.Add(new UiLabelNode { Font = font, Text = "第二行" });
+                """),
+                new(nameof(UiExpanderNode), """
+                var details = page.Add(new UiExpanderNode
+                {
+                    Title = "更多布局信息",
+                    Font = font,
+                    IsExpanded = false
+                });
+                details.Content.Add(new UiLabelNode
                 {
                     Font = font,
-                    Markdown = "## 帮助\n\n查看[键位](settings:input)。",
-                    LinkActivated = target => OpenPage(target)
+                    Text = "拖动分隔条改变两栏宽度。"
                 });
                 """),
-            new("media", "显示与交互", "图像与视频",
+                new(nameof(UiSafeAreaNode), """
+                var safe = page.Add(new UiSafeAreaNode());
+                safe.Add(new UiLabelNode
+                {
+                    Layout = UiLayoutSpec.Top(12, 12, 12, 32),
+                    Font = font,
+                    Text = "此标题会避开窗口安全区外缘"
+                });
+                // 布局完成后，可以用 safe.ContentBounds 读取可用区域。
+                """),
+                new(nameof(UiPanelNode), """
+                var panel = page.Add(new UiPanelNode
+                {
+                    Layout = UiLayoutSpec.Size(260, 96),
+                    FillColor = new Color(32, 38, 48),
+                    BorderColor = new Color(50, 66, 84),
+                    DrawBorder = true
+                });
+                panel.Add(new UiLabelNode { Font = font, Text = "面板内容" });
+                """)
+            ]),
+            new("overlays", "对话框和菜单", "弹层与菜单",
+                "锚点工具提示、上下文菜单和模态对话框。", "悬停、右键或触摸长按试试。对话框标题栏可以拖动。",
+            [
+                new(nameof(UiToolTipNode), """
+                // button 是页面上已有的锚点按钮。
+                page.Add(new UiPopupLayerNode());
+                button.ToolTip = new UiToolTipNode
+                {
+                    Text = "打开详情",
+                    Font = font
+                };
+                """),
+                new(nameof(UiContextMenu), """
+                // button 是页面上已有的锚点按钮。
+                var menu = new UiContextMenu
+                {
+                    Font = font,
+                    PopupLayer = page.Add(new UiPopupLayerNode())
+                };
+                menu.AddItem("查看详情", _ => Console.WriteLine("已打开"));
+                button.ContextMenu = menu;
+                button.Activated = action =>
+                    menu.Open(action.InputRouter, button);
+                """),
+                new(nameof(UiDialogNode), """
+                // button 是页面上已有的「打开对话框」按钮。
+                var modal = page.Add(new UiModalLayerNode { ZIndex = 1 });
+                button.Activated = action =>
+                {
+                    var dialog = new UiDialogNode
+                    {
+                        Layout = UiLayoutSpec.Center(300, 160),
+                        Title = "应用设置？",
+                        DragRegionHeight = 44,
+                        FillColor = new Color(32, 38, 48)
+                    };
+                    dialog.Add(new UiLabelNode
+                    {
+                        Layout = UiLayoutSpec.Top(12, 0, 12, 44),
+                        Font = font,
+                        Text = dialog.Title
+                    });
+                    dialog.DefaultFocus = dialog.Add(new UiButtonNode
+                    {
+                        Layout = UiLayoutSpec.BottomRight(12, 12, 96, 36),
+                        Text = "关闭",
+                        Font = font,
+                        Activated = _ => modal.PopTopModal(action.InputRouter)
+                    });
+                    modal.PushModal(action.InputRouter, dialog);
+                };
+                """),
+                new(nameof(UiPopupLayerNode), """
+                // button 是页面上已有的锚点按钮。
+                var popup = page.Add(new UiPopupLayerNode());
+                button.Activated = action =>
+                {
+                    var close = new UiButtonNode
+                    {
+                        Text = "关闭浮层",
+                        Font = font,
+                        Activated = _ => popup.Close()
+                    };
+                    popup.Show(action.InputRouter, button,
+                        close, new UiSize(160, 40));
+                };
+                """),
+                new(nameof(UiModalLayerNode), """
+                // button 是页面上已有的「打开弹窗」按钮。
+                var modal = page.Add(new UiModalLayerNode { ZIndex = 1 });
+                button.Activated = action =>
+                {
+                    var close = new UiButtonNode
+                    {
+                        Layout = UiLayoutSpec.Center(180, 48),
+                        Text = "关闭弹窗",
+                        Font = font,
+                        Activated = _ => modal.PopTopModal(action.InputRouter)
+                    };
+                    modal.PushModal(action.InputRouter, close);
+                };
+                """)
+            ]),
+            new("tabs", "导航", "标签页与焦点",
+                "切换页面，体验焦点范围和页内状态保留。", "修改「主显示器」，切换页签后再回来检查输入状态。",
+            [
+                new(nameof(UiTabViewNode), """
+                var tabs = page.Add(new UiTabViewNode { Font = font });
+                tabs.AddTab("显示", new UiLabelNode
+                {
+                    Layout = UiLayoutSpec.Top(12, 0, 12, 36),
+                    Text = "显示设置",
+                    Font = font
+                });
+                tabs.AddTab("输入", new UiLabelNode
+                {
+                    Layout = UiLayoutSpec.Top(12, 0, 12, 36),
+                    Text = "输入设置",
+                    Font = font
+                });
+                """),
+                new(nameof(UiFocusScopeNode), """
+                var tabs = page.Add(new UiTabViewNode { Font = font });
+                var settings = new UiFocusScopeNode
+                {
+                    Layout = UiLayoutSpec.Fill()
+                };
+                settings.DefaultFocus = settings.Add(new UiTextInputNode
+                {
+                    Layout = UiLayoutSpec.Top(12, 12, 12, 40),
+                    Font = font,
+                    Text = "主显示器"
+                });
+                tabs.AddTab("显示", settings);
+                """)
+            ]),
+            new("text", "文本", "Unicode 文本与排版",
+                "用默认字体查看不同文字、组合字素、变体选择符、双向文本和竖排。", "滚动查看样例。在编辑框里用方向键、退格或鼠标试试字素边界。",
+            [
+                new(nameof(UiTextNode), """
+                page.Add(new UiTextNode
+                {
+                    Text = "👩‍💻  👍🏽  🇨🇳  1️⃣",
+                    Font = font,
+                    TextColor = Color.White
+                });
+                """),
+                new(nameof(UiLabelNode), """
+                page.Add(new UiLabelNode
+                {
+                    Layout = UiLayoutSpec.Size(220, 160),
+                    Text = "中文、かな。\n縦書き・ABC",
+                    Font = font,
+                    Wrapping = UiTextWrapping.Wrap,
+                    VerticalColumns = VerticalColumnOrder.RightToLeft
+                });
+                """),
+                new(nameof(UiHyperlinkNode), """
+                var link = page.Add(new UiHyperlinkNode
+                {
+                    Text = "打开 Markdown 演示",
+                    Font = font
+                });
+                link.Activated = _ => Console.WriteLine("链接已激活");
+                """),
+                new(nameof(UiTextInputNode), """
+                var editor = page.Add(new UiTextInputNode
+                {
+                    Layout = UiLayoutSpec.Size(320, 104),
+                    Font = font,
+                    Multiline = true,
+                    Text = "A👩‍💻B  e\u0301  🇨🇳\nעברית (42) ABC"
+                });
+                editor.TextChanged += (_, text) =>
+                    Console.WriteLine($"UTF-16 长度：{text.Length}");
+                """)
+            ]),
+            new("markdown", "文本", "Markdown 阅读器",
+                "在一份关卡笔记里查看嵌套结构、图文、导航和复杂文本。", "点击目录链接跳转，或拖选文本后按 Ctrl+C。",
+            [
+                new(nameof(UiMarkdownNode), """"
+                // icon 是已加载的地图图标。
+                var scroll = page.Add(new UiScrollViewNode
+                {
+                    Layout = UiLayoutSpec.Fill()
+                });
+                var notes = scroll.Add(new UiMarkdownNode
+                {
+                    Font = font,
+                    ResolveImage = source => source == "map-icon" ? icon : null,
+                    Markdown = """
+                        # 关卡笔记
+
+                        ![关卡图标](map-icon)
+
+                        [查看补给](#补给清单)
+
+                        > **行动提示**：先查看地图。
+
+                        1. 进入遗迹
+                           - 检查入口
+                           - 标记撤离路线
+
+                        ## 补给清单
+
+                        | 物资 | 数量 |
+                        | :--- | ---: |
+                        | 药剂 | 2 |
+                        """
+                });
+                notes.LinkActivated = target => notes.ScrollToHeading(target);
+                """"),
+                new(nameof(UiScrollViewNode), """
+                var scroll = page.Add(new UiScrollViewNode
+                {
+                    Layout = UiLayoutSpec.Fill(),
+                    BounceEnabled = false
+                });
+                scroll.Add(new UiMarkdownNode
+                {
+                    Font = font,
+                    Markdown = "# 关卡笔记\n\n长文会随容器宽度换行。"
+                });
+                """)
+            ]),
+            new("media", "媒体", "图像与视频",
                 "可点击纹理、九宫格边框和解码后绘入画布的视频。", "点击纹理触发事件，或用下方按钮播放、暂停和重置视频。",
-                ["UiImageNode", "UiNineSlicePanelNode", "UiVideoNode"],
-                """
-                var image = page.Add(new UiImageNode { Image = texture });
+            [
+                new(nameof(UiImageNode), """
+                // texture 是已加载的图像资源。
+                var image = page.Add(new UiImageNode
+                {
+                    Layout = UiLayoutSpec.Size(128, 128),
+                    Image = texture,
+                    Clickable = true,
+                    AccessibleName = "示例纹理"
+                });
+                image.Activated = _ => Console.WriteLine("已点击图像");
+                """),
+                new(nameof(UiNineSlicePanelNode), """
+                // frameTexture 是已加载的边框纹理。
                 var panel = page.Add(new UiNineSlicePanelNode
                 {
+                    Layout = UiLayoutSpec.Size(280, 96),
                     Image = frameTexture,
-                    ImageSlice = new UiThickness(5)
+                    ImageSlice = new UiThickness(5),
+                    ContentPadding = new UiThickness(12)
                 });
-                page.Add(new UiVideoNode { Player = Videos.Open(clip) });
+                panel.Add(new UiLabelNode
+                {
+                    Layout = UiLayoutSpec.Fill(),
+                    Text = "固定边框，拉伸填充中心",
+                    Font = font
+                });
                 """),
-            new("drag", "显示与交互", "物品拖放",
+                new(nameof(UiVideoNode), """
+                // clip 是 ResourceRef<VideoClip>，videos 是视频服务。
+                var player = videos.Open(clip);
+                player.IsLooping = true;
+                page.Add(new UiVideoNode
+                {
+                    Layout = UiLayoutSpec.Size(320, 180),
+                    Player = player,
+                    AutoPlay = false
+                });
+                player.Play();
+                """)
+            ]),
+            new("drag", "系统", "物品拖放",
                 "同一 UI 根内的拾取、放下和目标高亮。", "把治疗药剂拖到另一个槽位。键盘和手柄也可用确认键拾取与放下。",
-                ["UiDragDropBehavior", "UiButtonNode"],
-                """
+            [
+                new(nameof(UiDragDropBehavior), """
+                // source 和 target 是同一 UI 根下的两个按钮。
+                source.Text = "治疗药剂";
+                target.Text = "空槽位";
                 source.DragDrop = new UiDragDropBehavior
                 {
-                    CreatePayload = () => item
+                    CreatePayload = () =>
+                        source.Text == "空槽位" ? null : source.Text
                 };
                 target.DragDrop = new UiDragDropBehavior
                 {
-                    CanDrop = drop => CanEquip(drop.Payload),
-                    Dropped = drop => Equip(drop.Payload)
+                    CanDrop = drop => drop.Payload is string && target.Text == "空槽位",
+                    Dropped = drop =>
+                    {
+                        target.Text = (string)drop.Payload;
+                        source.Text = "空槽位";
+                    }
                 };
                 """),
+                new(nameof(UiButtonNode), """
+                var slot = page.Add(new UiButtonNode
+                {
+                    Layout = UiLayoutSpec.Size(160, 104),
+                    Text = "治疗药剂",
+                    Font = font,
+                    AccessibleName = "物品槽位一：治疗药剂"
+                });
+                slot.DragDrop = new UiDragDropBehavior
+                {
+                    CreatePayload = () => slot.Text
+                };
+                """)
+            ]),
         ];
 
-        internal static GalleryDemo Find(string id) => Demos.FirstOrDefault(demo => demo.Id == id) ?? Demos[0];
+        internal static readonly string HomeMarkdown = BuildHomeMarkdown();
+
+        private static string BuildHomeMarkdown()
+        {
+            var markdown = new StringBuilder();
+            markdown.AppendLine("# WindEngine UI Gallery").AppendLine();
+            markdown.AppendLine($"按用途浏览 {Demos.Length} 个交互演示。打开条目即可操作控件、查看 **C# 用法**和交互事件。");
+            markdown.AppendLine().AppendLine("**分类索引**").AppendLine();
+            markdown.AppendLine(string.Join(" · ", Groups.Select(group => $"[{group}](#{group})")));
+
+            foreach (string group in Groups)
+            {
+                markdown.AppendLine().AppendLine("---").AppendLine();
+                markdown.Append("## ").AppendLine(group).AppendLine();
+                foreach (GalleryDemo demo in Demos.Where(demo => demo.Group == group))
+                {
+                    markdown.AppendLine($"- **[{demo.Title}]({demo.Id})** · {demo.Description}  ");
+                    markdown.Append("  ").AppendLine(string.Join(" · ", demo.Snippets.Select(snippet => $"`{snippet.Name}`")));
+                }
+            }
+
+            return markdown.AppendLine().AppendLine("[返回分类索引](#windengine-ui-gallery)").ToString();
+        }
+
+        internal static GalleryDemo Find(string id) => string.IsNullOrEmpty(id) || id == HomeId
+            ? null
+            : Demos.FirstOrDefault(demo => demo.Id == id) ?? Demos[0];
     }
 }

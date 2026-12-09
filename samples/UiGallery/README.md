@@ -1,6 +1,6 @@
 # WindEngine 控件实验室
 
-控件实验室使用 WindEngine UI 呈现目录、搜索、12 个交互演示、C# 用法和事件日志。所有平台共用 `src/UiGallery.Client/` 中的界面和演示，以及 `assets/` 中的资源清单。平台入口位于 `platforms/`，发布工具链见 [平台包与发布](../../docs/平台包与发布.md)。
+控件实验室使用 WindEngine UI 呈现 Markdown 主页、分类目录、搜索、13 个交互演示、C# 用法和事件日志。所有平台共用 `src/UiGallery.Client/` 中的界面和演示，以及 `assets/` 中的资源清单。平台入口位于 `platforms/`，发布工具链见 [平台包与发布](../../docs/平台包与发布.md)。
 
 [在线控件实验室](https://yingfengtingyu.github.io/WindEngine/) · [UI 文档](../../docs/wiki/输入界面与本地化.md)
 
@@ -30,7 +30,7 @@ dotnet publish $galleryProject -c Release --no-restore
 node tools/serve-web-sample.mjs samples/UiGallery/platforms/UiGallery.Web/bin/Release/site
 ```
 
-打开 [本地预览](http://127.0.0.1:8765/)。默认图形后端为 WebGL，浏览器支持 WebGPU 时可用 `?backend=webgpu`。在浏览器地址末尾加 `#data` 或 `#media` 可以直接打开对应演示。
+打开 [本地预览](http://127.0.0.1:8765/)。默认图形后端为 WebGL，浏览器支持 WebGPU 时可用 `?backend=webgpu`。无片段或使用 `#home` 时打开主页，也可用 `#text` 或 `#markdown` 直达对应演示。
 
 ## Web 发布
 

@@ -16,7 +16,7 @@ namespace WindEngine.UI
         private UiSize contentSize = UiSize.Zero;
         private float dragPendingDeltaX;
         private float dragPendingDeltaY;
-        private int dragPointerId = int.MinValue;
+        private (UiPointerKind Kind, int Id)? dragPointer;
         private UiPoint dragStartPosition;
         private UiPoint dragStartScrollOffset;
         private double dragVelocityTimestamp = double.NaN;
@@ -164,13 +164,18 @@ namespace WindEngine.UI
                 return vertical || horizontal || base.OnPointerEvent(inputRouter, e);
             }
 
+            var pointer = (e.Kind, e.PointerId);
             if (e.Phase == UiPointerPhase.Down && e.Button == UiPointerButton.Primary && CanStartPointerDragScroll())
             {
-                BeginPointerDragScroll(e.PointerId, e.Position, e.TimestampSeconds);
+                if (!inputRouter.IsPointerDragScrollPending(pointer))
+                {
+                    BeginPointerDragScroll(pointer, e.Position, e.TimestampSeconds);
+                }
+
                 return true;
             }
 
-            if (this.dragPointerId != e.PointerId)
+            if (this.dragPointer != pointer)
             {
                 return base.OnPointerEvent(inputRouter, e);
             }
@@ -181,10 +186,10 @@ namespace WindEngine.UI
                     UpdatePointerDragScroll(e.Position, e.TimestampSeconds);
                     return true;
                 case UiPointerPhase.Up:
-                    EndPointerDragScroll(e.PointerId, false);
+                    EndPointerDragScroll(false);
                     return true;
                 case UiPointerPhase.Cancel:
-                    EndPointerDragScroll(e.PointerId, true);
+                    EndPointerDragScroll(true);
                     return true;
                 default:
                     return base.OnPointerEvent(inputRouter, e);
@@ -247,14 +252,14 @@ namespace WindEngine.UI
 
         public override void OnUnreachable()
         {
-            this.dragPointerId = int.MinValue;
+            this.dragPointer = null;
             StopScrollMomentum();
             base.OnUnreachable();
         }
 
         internal bool CanStartPointerDragScroll()
         {
-            return AllowPointerDragScroll && (CanDragScrollX() || CanDragScrollY());
+            return this.dragPointer == null && AllowPointerDragScroll && (CanDragScrollX() || CanDragScrollY());
         }
 
         internal bool CanDragScrollX()
@@ -267,9 +272,17 @@ namespace WindEngine.UI
             return GetMaxScrollY() > 0f;
         }
 
-        internal void BeginPointerDragScroll(int pointerId, UiPoint position, double timestampSeconds)
+        internal bool CanMoveDragScroll(UiOrientation orientation, float delta)
         {
-            this.dragPointerId = pointerId;
+            bool horizontal = orientation == UiOrientation.Horizontal;
+            float offset = horizontal ? ScrollX : ScrollY;
+            float maximum = horizontal ? GetMaxScrollX() : GetMaxScrollY();
+            return delta < 0f ? offset > 0f : offset < maximum;
+        }
+
+        internal void BeginPointerDragScroll((UiPointerKind Kind, int Id) pointer, UiPoint position, double timestampSeconds)
+        {
+            this.dragPointer = pointer;
             this.dragStartPosition = position;
             this.dragStartScrollOffset = new UiPoint(ScrollX, ScrollY);
             this.dragVelocityTimestamp = timestampSeconds;
@@ -287,7 +300,7 @@ namespace WindEngine.UI
 
         internal void UpdateScrollPhysics()
         {
-            if (!Visible || !Enabled || this.dragPointerId != int.MinValue)
+            if (!Visible || !Enabled || this.dragPointer != null)
             {
                 return;
             }
@@ -307,14 +320,9 @@ namespace WindEngine.UI
             SetScrollOffsetInternal(nextX, nextY, true, false);
         }
 
-        private void EndPointerDragScroll(int pointerId, bool canceled)
+        private void EndPointerDragScroll(bool canceled)
         {
-            if (this.dragPointerId != pointerId)
-            {
-                return;
-            }
-
-            this.dragPointerId = int.MinValue;
+            this.dragPointer = null;
             this.dragVelocityTimestamp = double.NaN;
             this.dragPendingDeltaX = 0f;
             this.dragPendingDeltaY = 0f;

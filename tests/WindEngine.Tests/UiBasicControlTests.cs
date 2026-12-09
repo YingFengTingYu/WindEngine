@@ -27,6 +27,77 @@ internal static class UiBasicControlTests
             "The border remains one pixel thick.");
     }
 
+    internal static void NestedScrollDragging()
+    {
+        foreach (UiPointerKind kind in new[] { UiPointerKind.Mouse, UiPointerKind.Touch })
+        {
+            var outer = new UiScrollViewNode { BounceEnabled = false, InertiaEnabled = false };
+            outer.Add(new UiPanelNode { Layout = UiLayoutSpec.Size(190, 360) });
+            var inner = outer.Add(new UiScrollViewNode
+            {
+                Layout = UiLayoutSpec.Absolute(20, 35, 100, 90),
+                BounceEnabled = false,
+                InertiaEnabled = false
+            });
+            var content = inner.Add(new UiPanelNode { Layout = UiLayoutSpec.Size(100, 290) });
+            var button = inner.Add(new UiButtonNode { Layout = UiLayoutSpec.Absolute(10, 8, 50, 30) });
+            outer.Add(new UiScrollbarNode { Layout = UiLayoutSpec.Absolute(130, 35, 16, 90), BoundScrollView = inner });
+            var root = new UiRoot(outer);
+            root.UpdateViewport(190, 160);
+            var router = root.InputRouter;
+            int activations = 0;
+            button.Activated = _ => activations++;
+
+            UiPoint previous = default;
+            void Pointer(UiPointerPhase phase, UiPoint position)
+            {
+                router.HandlePointer(new(kind, 0, position, previous, UiPointerButton.Primary, phase, 0, true));
+                previous = position;
+            }
+
+            void Drag(UiPoint start, UiPoint end)
+            {
+                Pointer(UiPointerPhase.Down, start);
+                Pointer(UiPointerPhase.Move, end);
+                Pointer(UiPointerPhase.Up, end);
+            }
+
+            Drag(new(95, 90), new(95, 60));
+            Check(inner.ScrollY == 30 && outer.ScrollY == 0, $"{kind}: dragging the inner background scrolls the inner view.");
+
+            inner.ScrollToTop();
+            Drag(new(45, 70), new(45, 67));
+            Drag(new(45, 70), new(45, 52));
+            Check(activations == 1 && inner.ScrollY == 18 && outer.ScrollY == 0,
+                $"{kind}: a short move still clicks the button and a scroll cancels the click.");
+
+            inner.SetScrollOffset(0, 196);
+            Pointer(UiPointerPhase.Down, new(95, 110));
+            Pointer(UiPointerPhase.Move, new(95, 80));
+            Pointer(UiPointerPhase.Move, new(95, 60));
+            Pointer(UiPointerPhase.Up, new(95, 60));
+            Check(inner.ScrollY == 200 && outer.ScrollY == 0, $"{kind}: an active drag stays with its view at the edge.");
+            Drag(new(95, 90), new(95, 60));
+            Check(inner.ScrollY == 200 && outer.ScrollY == 30, $"{kind}: a new drag beyond the inner boundary scrolls the outer view.");
+            Drag(new(95, 70), new(95, 90));
+            Check(inner.ScrollY == 180 && outer.ScrollY == 30, $"{kind}: reversing from the inner boundary scrolls the inner view.");
+
+            outer.ScrollToTop();
+            inner.ScrollToTop();
+            Drag(new(138, 42), new(138, 77));
+            Check(inner.ScrollY > 0 && outer.ScrollY == 0, $"{kind}: the inner scrollbar keeps its thumb drag.");
+
+            content.Layout = UiLayoutSpec.Size(240, 90);
+            outer.Measure(new(190, 160));
+            outer.Arrange(new(0, 0, 190, 160));
+            Drag(new(95, 90), new(65, 86));
+            Drag(new(95, 90), new(87, 60));
+            Check(inner.ScrollX == 30 && outer.ScrollY == 30,
+                $"{kind}: horizontal drags scroll the inner view and vertical drags scroll the outer view.");
+            Check(router.CapturedPointerCount == 0, $"{kind}: releasing the pointer clears its capture.");
+        }
+    }
+
     internal static void ControlBordersInsideBounds()
     {
         var border = new Color(226, 192, 100);

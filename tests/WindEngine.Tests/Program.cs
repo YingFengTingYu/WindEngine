@@ -206,6 +206,7 @@ Run("Markdown blends selection once across overlapping text and inline images", 
 Run("Markdown clicks and drags prefer the displayed row before its horizontal edge", UiMarkdownTests.HitWrappedRows);
 Run("Markdown visual selection reverses across paragraphs of different directions", UiMarkdownTests.ReverseAcrossParagraphs);
 Run("Panel borders remain inside a clipped scroll viewport", UiBasicControlTests.PanelBorderInScrollView);
+Run("Nested scroll views choose the drag target and preserve scrollbar capture", UiBasicControlTests.NestedScrollDragging);
 Run("Control borders and highlights stay within their pixel bounds", UiBasicControlTests.ControlBordersInsideBounds);
 Run("Read-only progress range, orientation and native fill", UiBasicControlTests.ProgressBar);
 Run("Compact loading ring rotates in the progress palette", UiBasicControlTests.ProgressRing);

@@ -105,15 +105,7 @@ namespace WindEngine.UI
 
                 if (BeginPopupPointer(downTarget, e)) return true;
                 this.pointerCaptures[pointer] = (downTarget, e.Button, downTarget.PointerCaptureRevision);
-                UiScrollViewNode dragScrollView = FindDragScrollAncestor(downTarget);
-                if (e.Button == UiPointerButton.Primary && dragScrollView != null)
-                {
-                    dragScrollView.StopScrollMomentum();
-                    if (AllowsAncestorDragScroll(downTarget, e.Kind))
-                    {
-                        this.pendingDragScrolls[pointer] = new PendingDragScroll(dragScrollView, e.Position, e.TimestampSeconds);
-                    }
-                }
+                PreparePointerDragScroll(downTarget, e);
 
                 UiNode focusTarget = FindFocusableAncestor(downTarget);
                 if (focusTarget?.FocusOnPointerDown == true)
@@ -139,9 +131,9 @@ namespace WindEngine.UI
                     return true;
                 }
                 if (TryStartPointerDrag(capturedNode, e)) return true;
-                if (e.Phase == UiPointerPhase.Move && TryPromoteAncestorDragScroll(e, capturedNode, out UiNode promotedNode))
+                if (e.Phase == UiPointerPhase.Move && TryStartPointerDragScroll(e, capturedNode, out UiNode scrollView))
                 {
-                    capturedNode = promotedNode;
+                    capturedNode = scrollView;
                 }
 
                 capturedNode.NotifyPointerEvent(e);
@@ -524,17 +516,38 @@ namespace WindEngine.UI
             return null;
         }
 
-        private static UiScrollViewNode FindDragScrollAncestor(UiNode node)
+        private void PreparePointerDragScroll(UiNode target, UiPointerEvent e)
         {
-            UiNode current = node?.Parent;
-            while (current != null)
+            var pointer = (e.Kind, e.PointerId);
+            this.pendingDragScrolls.Remove(pointer);
+            if (e.Button != UiPointerButton.Primary) return;
+
+            UiScrollViewNode nearest = FindDragScrollView(target);
+            if (nearest == null) return;
+
+            nearest.StopScrollMomentum();
+            UiScrollViewNode outer = FindDragScrollView(nearest.Parent);
+            bool nested = outer != null;
+            if ((!nested && nearest == target) || !AllowsAncestorDragScroll(target, e.Kind)) return;
+
+            for (; outer != null; outer = FindDragScrollView(outer.Parent))
+            {
+                outer.StopScrollMomentum();
+            }
+
+            this.pendingDragScrolls[pointer] = new PendingDragScroll(nearest, e.Position, e.TimestampSeconds, nested);
+        }
+
+        internal bool IsPointerDragScrollPending((UiPointerKind Kind, int Id) pointer) => this.pendingDragScrolls.ContainsKey(pointer);
+
+        private static UiScrollViewNode FindDragScrollView(UiNode node)
+        {
+            for (UiNode current = node; current != null; current = current.Parent)
             {
                 if (current is UiScrollViewNode scrollView && scrollView.CanStartPointerDragScroll())
                 {
                     return scrollView;
                 }
-
-                current = current.Parent;
             }
 
             return null;
@@ -548,26 +561,51 @@ namespace WindEngine.UI
             return true;
         }
 
-        private bool TryPromoteAncestorDragScroll(UiPointerEvent e, UiNode capturedNode, out UiNode promotedNode)
+        private bool TryStartPointerDragScroll(UiPointerEvent e, UiNode capturedNode, out UiNode scrollTarget)
         {
-            promotedNode = capturedNode;
+            scrollTarget = null;
             var pointer = (e.Kind, e.PointerId);
-            if (!this.pendingDragScrolls.TryGetValue(pointer, out PendingDragScroll pending) || pending.Active || !pending.ScrollView.CanStartPointerDragScroll() || !ShouldStartDragScroll(pending.ScrollView, pending.StartPosition, e.Position, e.Kind))
+            if (!this.pendingDragScrolls.TryGetValue(pointer, out PendingDragScroll pending)) return false;
+
+            UiScrollViewNode scrollView = pending.Nested
+                ? ChooseNestedDragScrollView(pending.ScrollView, pending.StartPosition, e.Position)
+                : pending.ScrollView;
+            if (scrollView == null || !scrollView.CanStartPointerDragScroll() || !ShouldStartDragScroll(scrollView, pending.StartPosition, e.Position, e.Kind))
             {
                 return false;
             }
 
-            UiPointerEvent cancelEvent = new UiPointerEvent(e.Kind, e.PointerId, e.Position, e.PreviousPosition, UiPointerButton.Primary, UiPointerPhase.Cancel, 0, e.IsPrimary)
+            this.pendingDragScrolls.Remove(pointer);
+            if (capturedNode != scrollView)
             {
-                TimestampSeconds = e.TimestampSeconds
-            };
-            capturedNode.NotifyPointerEvent(cancelEvent);
-            capturedNode.OnPointerEvent(this, cancelEvent);
-            pending.Active = true;
-            pending.ScrollView.BeginPointerDragScroll(e.PointerId, pending.StartPosition, pending.StartTimestampSeconds);
-            this.pointerCaptures[pointer] = (pending.ScrollView, UiPointerButton.Primary, pending.ScrollView.PointerCaptureRevision);
-            promotedNode = pending.ScrollView;
+                UiPointerEvent cancelEvent = e with { Phase = UiPointerPhase.Cancel, Button = UiPointerButton.Primary };
+                capturedNode.NotifyPointerEvent(cancelEvent);
+                capturedNode.OnPointerEvent(this, cancelEvent);
+            }
+
+            scrollView.BeginPointerDragScroll(pointer, pending.StartPosition, pending.StartTimestampSeconds);
+            this.pointerCaptures[pointer] = (scrollView, UiPointerButton.Primary, scrollView.PointerCaptureRevision);
+            scrollTarget = scrollView;
             return true;
+        }
+
+        private static UiScrollViewNode ChooseNestedDragScrollView(UiScrollViewNode nearest, UiPoint start, UiPoint position)
+        {
+            float deltaX = start.X - position.X;
+            float deltaY = start.Y - position.Y;
+            bool horizontal = Math.Abs(deltaX) > Math.Abs(deltaY);
+            UiOrientation axis = horizontal ? UiOrientation.Horizontal : UiOrientation.Vertical;
+            float delta = horizontal ? deltaX : deltaY;
+            UiScrollViewNode fallback = null;
+            for (UiScrollViewNode view = FindDragScrollView(nearest); view != null; view = FindDragScrollView(view.Parent))
+            {
+                if (!(horizontal ? view.CanDragScrollX() : view.CanDragScrollY())) continue;
+                if (view.CanMoveDragScroll(axis, delta)) return view;
+                fallback ??= view;
+            }
+
+            // 保留到边界时的回弹，并取消拖拽起点上的点击。
+            return fallback;
         }
 
         private static bool ShouldStartDragScroll(UiScrollViewNode scrollView, UiPoint startPosition, UiPoint position, UiPointerKind pointerKind)
@@ -676,19 +714,6 @@ namespace WindEngine.UI
             return direction is UiDirection.Left or UiDirection.Right ? Math.Abs(to.Y - from.Y) : Math.Abs(to.X - from.X);
         }
 
-        private sealed class PendingDragScroll
-        {
-            public PendingDragScroll(UiScrollViewNode scrollView, UiPoint startPosition, double startTimestampSeconds)
-            {
-                ScrollView = scrollView;
-                StartPosition = startPosition;
-                StartTimestampSeconds = startTimestampSeconds;
-            }
-
-            public UiScrollViewNode ScrollView { get; }
-            public UiPoint StartPosition { get; }
-            public double StartTimestampSeconds { get; }
-            public bool Active { get; set; }
-        }
+        private readonly record struct PendingDragScroll(UiScrollViewNode ScrollView, UiPoint StartPosition, double StartTimestampSeconds, bool Nested);
     }
 }

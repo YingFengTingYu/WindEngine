@@ -28,6 +28,8 @@ namespace WindEngine.UI
             HitTestMode = UiHitTestMode.Self;
         }
 
+        internal override bool SuppressesAncestorDragScroll => true;
+
         public UiOrientation Orientation
         {
             get => this.orientation;

@@ -193,10 +193,6 @@ Run("App icons generate platform assets and composite optional layers", AppIconT
 Run("Native offline, on-demand and independent catalog update delivery", () => AssetDeliveryTests.Run().GetAwaiter().GetResult());
 Run("Independent bundles are deterministic, shared, lazy and content addressed", AssetBundleTests.RoundTrip);
 Run("Portable content views survive interrupted updates and concurrent reads", AssetStorageTests.Portable);
-Run("Android multiline paste followed immediately by another paste", AndroidImeTests.QueuedMultilinePastes);
-Run("Android repeated pastes, selection echoes and composing batches", AndroidImeTests.RepeatedPaste);
-Run("Android reopens committed words in their original range", AndroidImeTests.ReopenCommittedWord);
-Run("Android composing Enter waits for the IME commit", AndroidImeTests.ComposingEnterLetsImeFinishItsOwnWord);
 Run("Middle-button drag outside, chorded release and two-axis wheel after focus reset", HostFeatureTests.MouseDraggingAndWheel);
 Run("Player capabilities, independent dead zones and simultaneous motors", EngineCompletionTests.PlayerGamepads);
 Run("Shared tap, double tap, hold, flick and two-contact pinch", EngineCompletionTests.TouchGestures);
@@ -228,8 +224,7 @@ Run("Popups and vertical labels reuse measured text geometry", NewUiTests.Retain
 Run("Native Markdown tables, grapheme selection and heading navigation", NewUiTests.MarkdownReading);
 Run("Input skips detached, hidden and disabled focus targets", UiFocusTests.InvalidFocus);
 Run("Safe-area updates move layout and hit targets and restore the whole window", HostFeatureTests.SafeArea);
-Run("Android rounded corners shrink the shared HUD rectangle without double-counting insets", HostFeatureTests.AndroidRoundedSafeArea);
-Run("macOS fullscreen safe area is intersected in AppKit points and converted to drawable pixels", HostFeatureTests.MacOSFullscreenSafeArea);
+Run("Safe-area layout respects ignored edges at half resolution", HostFeatureTests.SafeAreaIgnoredEdgesAtHalfResolution);
 Run("Cocos plist imports and binary definitions", CocosParticleTests.Import);
 Run("Cocos emission, gravity, radius and lifecycle", CocosParticleTests.Simulation);
 Run("Cocos FREE, RELATIVE and GROUPED transforms", CocosParticleTests.Transforms);

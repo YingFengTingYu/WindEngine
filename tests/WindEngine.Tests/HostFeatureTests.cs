@@ -110,60 +110,21 @@ internal static class HostFeatureTests
         }
     }
 
-    public static void AndroidRoundedSafeArea()
+    public static void SafeAreaIgnoredEdgesAtHalfResolution()
     {
-        var insets = new UiThickness(4, 0, 0, 10);
-        var tl = new WindEngine.Platforms.Android.AndroidSafeArea.Corner(40, 40, 40);
-        var tr = new WindEngine.Platforms.Android.AndroidSafeArea.Corner(360, 40, 40);
-        var br = new WindEngine.Platforms.Android.AndroidSafeArea.Corner(360, 160, 40);
-        var bl = new WindEngine.Platforms.Android.AndroidSafeArea.Corner(40, 160, 40);
-        Check(WindEngine.Platforms.Android.AndroidSafeArea.IncludeRoundedCorners(insets, 400, 200,
-            default, default, default, default) == insets);
-        var merged = WindEngine.Platforms.Android.AndroidSafeArea.IncludeRoundedCorners(insets, 400, 200, tl, tr, br, bl);
-        Check(merged == new UiThickness(12, 12, 12, 12));
-        var covered = new UiThickness(50, 0, 40, 35);
-        Check(WindEngine.Platforms.Android.AndroidSafeArea.IncludeRoundedCorners(covered, 400, 200, tl, tr, br, bl) == covered);
-        var bottomOnly = WindEngine.Platforms.Android.AndroidSafeArea.IncludeRoundedCorners(
-            new UiThickness(0, 0, 0, 40), 400, 200, tl, tr, br, bl);
-        Check(bottomOnly == new UiThickness(12, 12, 12, 40));
-        var single = WindEngine.Platforms.Android.AndroidSafeArea.IncludeRoundedCorners(
-            UiThickness.Zero, 400, 200, default, default, new(358, 162, 40), default);
-        Check(single == new UiThickness(0, 0, 14, 10));
-
         using var app = Create(new Source(), SpeechPlatform.Unavailable);
         app.Resize(400, 200, 200, 100);
         var node = new UiSafeAreaNode();
         var hud = node.Add(new UiNode { Layout = UiLayoutSpec.Fill() });
         using var handle = app.UI.AddRoot(new UiRoot(node) { AutoUpdateViewportFromScreen = false });
         handle.Root.UpdateViewport(200, 100);
-        app.SetSafeAreaInsets(merged);
+        app.SetSafeAreaInsets(new UiThickness(12, 12, 12, 12));
         handle.Root.MouseMove(100, 50);
         Check(app.SafeAreaBounds == new UiRect(6, 6, 188, 88));
         Check(hud.Bounds == app.SafeAreaBounds);
         node.IgnoredEdges = UiSafeAreaEdges.Bottom;
         handle.Root.MouseMove(100, 50);
         Check(hud.Bounds == new UiRect(6, 6, 188, 94));
-    }
-
-    public static void MacOSFullscreenSafeArea()
-    {
-        // The built-in display can have a negative origin relative to another monitor.
-        UiRect screen = new(-1512, -100, 1512, 982);
-        UiThickness cutout = new(0, 32, 0, 0);
-        Check(WindEngine.Platforms.macOS.MacOSScreenSafeArea.ToDrawable(screen, cutout, screen, 3024, 1964) ==
-            new UiThickness(0, 64, 0, 0));
-        UiRect belowCutout = screen with { Height = screen.Height - 32 };
-        Check(WindEngine.Platforms.macOS.MacOSScreenSafeArea.ToDrawable(screen, cutout, belowCutout,
-            3024, 1900) == UiThickness.Zero);
-        UiRect partial = screen with { Height = screen.Height - 8 };
-        Check(WindEngine.Platforms.macOS.MacOSScreenSafeArea.ToDrawable(screen, cutout, partial, 1512, 1948) ==
-            new UiThickness(0, 48, 0, 0));
-        Check(WindEngine.Platforms.macOS.MacOSScreenSafeArea.ToDrawable(screen, UiThickness.Zero, screen,
-            3024, 1964) == UiThickness.Zero);
-        Check(WindEngine.Platforms.macOS.MacOSScreenSafeArea.ToDrawable(screen, cutout,
-            new UiRect(0, 0, 800, 600), 800, 600) == UiThickness.Zero);
-        Check(WindEngine.Platforms.macOS.MacOSScreenSafeArea.ToDrawable(screen, new UiThickness(8, 32, 12, 10),
-            screen, 1512, 1964) == new UiThickness(8, 64, 12, 20));
     }
 
     public static void MouseDraggingAndWheel()

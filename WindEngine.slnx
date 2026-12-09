@@ -60,5 +60,6 @@
     <Folder Name="/Tests/">
         <Project Path="tests/WindEngine.Testing/WindEngine.Testing.csproj" />
         <Project Path="tests/WindEngine.Tests/WindEngine.Tests.csproj" />
+        <Project Path="tests/WindEngine.Tests.Android/WindEngine.Tests.Android.csproj" />
     </Folder>
 </Solution>

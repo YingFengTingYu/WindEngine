@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0-android</TargetFramework>
+        <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <ApplicationId>org.windengine.tests.android</ApplicationId>
+        <AndroidPackageFormats>apk</AndroidPackageFormats>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/platforms/WindEngine.Platforms.Android/WindEngine.Platforms.Android.csproj" />
+    </ItemGroup>
+</Project>

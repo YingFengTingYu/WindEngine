@@ -62,7 +62,9 @@ namespace WindEngine.Platforms.OpenHarmony
         private InputMethod_TextEditorProxy* textEditorProxy;
         private InputMethod_InputMethodProxy* inputMethodProxy;
         private InputMethod_AttachOptions* attachOptions;
-        private bool disposed;
+        private TextInputRectangle? notifiedCursor;
+        private (InputMethod_EnterKeyType EnterKey, InputMethod_TextInputType InputType)? notifiedConfig;
+        private volatile bool disposed;
         public OpenHarmonyInputMethod(OpenHarmonyHost app)
         {
             getTextConfigCallback = GetTextConfig;
@@ -106,17 +108,6 @@ namespace WindEngine.Platforms.OpenHarmony
                 return false;
             }
 
-            if (inputMethodProxy != null)
-            {
-                InputMethod_ErrorCode showResult = OHInputMethod.OH_InputMethodProxy_ShowKeyboard(inputMethodProxy);
-                if (showResult == InputMethod_ErrorCode.IME_ERR_OK)
-                {
-                    return true;
-                }
-
-                Detach();
-            }
-
             attachOptions = OHInputMethod.OH_AttachOptions_Create(1);
             if (attachOptions == null)
             {
@@ -134,29 +125,80 @@ namespace WindEngine.Platforms.OpenHarmony
             }
 
             inputMethodProxy = newProxy;
-            RefreshTextState();
             return true;
         }
 
-        public void RefreshTextState()
+        public InputMethod_ErrorCode RefreshTextState()
         {
             if (disposed || inputMethodProxy == null)
             {
-                return;
+                return InputMethod_ErrorCode.IME_ERR_DETACHED;
             }
 
-            WindEngine.TextInputState state = app.TextInputHandler.GetState();
-            fixed (char* text = state.Text)
+            TextInputState state = app.TextInputHandler.GetState();
+            var config = GetInputConfiguration(state);
+            if (config != notifiedConfig)
             {
-                InputMethod_ErrorCode result = OHInputMethod.OH_InputMethodProxy_NotifySelectionChange(inputMethodProxy, text, (nuint)state.Text.Length, state.SelectionAnchor, state.SelectionCaret);
+                InputMethod_ErrorCode result = OHInputMethod.OH_InputMethodProxy_NotifyConfigurationChange(inputMethodProxy, config.EnterKey, config.InputType);
+                if (result != InputMethod_ErrorCode.IME_ERR_OK)
+                {
+                    Hilog.Warn("WindEngine", $"Failed to update OpenHarmony IME configuration: {(int)result}");
+                    return result;
+                }
+
+                notifiedConfig = config;
+            }
+
+            // Keep the selection offsets in UTF-16 without exposing the password.
+            string context = state.IsSecure ? new string('\u2022', state.Text.Length) : state.Text;
+            fixed (char* text = context)
+            {
+                InputMethod_ErrorCode result = OHInputMethod.OH_InputMethodProxy_NotifySelectionChange(inputMethodProxy, text, (nuint)context.Length, state.SelectionAnchor, state.SelectionCaret);
                 if (result != InputMethod_ErrorCode.IME_ERR_OK)
                 {
                     Hilog.Warn("WindEngine", $"Failed to update OpenHarmony IME selection: {(int)result}");
+                    return result;
                 }
+            }
+
+            return RefreshCursor();
+        }
+
+        public InputMethod_ErrorCode RefreshCursor()
+        {
+            TextInputRectangle caret = app.TextInputHandler.GetScreenCaret(app.TextInputHandler.GetState());
+            if (disposed || inputMethodProxy == null || caret == notifiedCursor)
+            {
+                return InputMethod_ErrorCode.IME_ERR_OK;
+            }
+
+            InputMethod_CursorInfo* info = OHInputMethod.OH_CursorInfo_Create(caret.X, caret.Y, caret.Width, caret.Height);
+            if (info == null)
+            {
+                return InputMethod_ErrorCode.IME_ERR_NULL_POINTER;
+            }
+
+            try
+            {
+                InputMethod_ErrorCode result = OHInputMethod.OH_InputMethodProxy_NotifyCursorUpdate(inputMethodProxy, info);
+                if (result == InputMethod_ErrorCode.IME_ERR_OK)
+                {
+                    notifiedCursor = caret;
+                }
+                else
+                {
+                    Hilog.Warn("WindEngine", $"Failed to update OpenHarmony IME cursor: {(int)result}");
+                }
+
+                return result;
+            }
+            finally
+            {
+                OHInputMethod.OH_CursorInfo_Destroy(info);
             }
         }
 
-        public void Detach()
+        private void Detach()
         {
             if (inputMethodProxy != null)
             {
@@ -227,25 +269,22 @@ namespace WindEngine.Platforms.OpenHarmony
         }
 
         private OpenHarmonyInputMethod GetActiveInputMethod(InputMethod_TextEditorProxy* proxy) => !disposed && proxy == textEditorProxy ? this : null;
-        private void DispatchKey(int keyCode, int repeatCount = 1)
+        private void DispatchKey(int keyCode)
         {
-            if (repeatCount <= 0)
+            app.PostToRenderThread(() =>
             {
-                return;
-            }
-
-            int count = Math.Min(repeatCount, 64);
-            for (int i = 0; i < count; i++)
-            {
-                app.DispatchKeyboardInput(keyCode, true);
-                app.DispatchKeyboardInput(keyCode, false);
-            }
+                if (app.TextInputHandler.IsCurrent(this))
+                {
+                    app.DispatchKeyboardInput(keyCode, true);
+                    app.DispatchKeyboardInput(keyCode, false);
+                }
+            });
         }
 
-        private WindEngine.TextInputState ApplyEdit(WindEngine.TextInputEdit edit)
+        private WindEngine.TextInputState ApplyEdit(WindEngine.TextInputEdit edit, TextInputState expectedState = null)
         {
-            WindEngine.TextInputState acceptedState = app.TextInputHandler.ApplyNativeEdit(edit);
-            RefreshTextState();
+            WindEngine.TextInputState acceptedState = app.TextInputHandler.ApplyNativeEdit(this, edit, expectedState);
+            app.PostToRenderThread(() => RefreshTextState());
             return acceptedState;
         }
 
@@ -304,22 +343,26 @@ namespace WindEngine.Platforms.OpenHarmony
                     SetSelectionRange(0, state.Text.Length);
                     break;
                 case InputMethod_ExtendAction.IME_EXTEND_ACTION_COPY:
-                    if (state.SelectionStart != state.SelectionEnd)
-                    {
-                        app.TextInputHandler.SetClipboardText(state.Text.Substring(state.SelectionStart, state.SelectionEnd - state.SelectionStart));
-                    }
-
-                    break;
                 case InputMethod_ExtendAction.IME_EXTEND_ACTION_CUT:
-                    if (state.SelectionStart != state.SelectionEnd)
+                    if (!state.IsSecure && !state.IsComposing && state.SelectionStart != state.SelectionEnd)
                     {
-                        app.TextInputHandler.SetClipboardText(state.Text.Substring(state.SelectionStart, state.SelectionEnd - state.SelectionStart));
-                        ReplaceRange(state.SelectionStart, state.SelectionEnd, string.Empty);
+                        int start = state.SelectionStart;
+                        string selected = state.Text.Substring(start, state.SelectionEnd - start);
+                        if (OpenHarmonyClipboard.TrySetText(selected) && action == InputMethod_ExtendAction.IME_EXTEND_ACTION_CUT)
+                        {
+                            ApplyEdit(TextInputEdit.ReplaceRange(start, state.SelectionEnd, string.Empty, start, start), state);
+                        }
                     }
 
                     break;
                 case InputMethod_ExtendAction.IME_EXTEND_ACTION_PASTE:
-                    ReplaceSelection(app.TextInputHandler.GetClipboardText());
+                    string text = app.TextInputHandler.GetClipboardText();
+                    if (!string.IsNullOrEmpty(text))
+                    {
+                        int caret = state.SelectionStart + text.Length;
+                        ApplyEdit(TextInputEdit.ReplaceRange(state.SelectionStart, state.SelectionEnd, text, caret, caret), state);
+                    }
+
                     break;
             }
         }
@@ -340,6 +383,12 @@ namespace WindEngine.Platforms.OpenHarmony
             *length = (nuint)copiedLength;
         }
 
+        private static (InputMethod_EnterKeyType EnterKey, InputMethod_TextInputType InputType) GetInputConfiguration(TextInputState state)
+        {
+            return (state.Multiline ? InputMethod_EnterKeyType.IME_ENTER_KEY_NEWLINE : InputMethod_EnterKeyType.IME_ENTER_KEY_UNSPECIFIED,
+                state.IsSecure ? InputMethod_TextInputType.IME_TEXT_INPUT_TYPE_VISIBLE_PASSWORD : InputMethod_TextInputType.IME_TEXT_INPUT_TYPE_TEXT);
+        }
+
         private void GetTextConfig(InputMethod_TextEditorProxy* proxy, InputMethod_TextConfig* config)
         {
             try
@@ -350,12 +399,20 @@ namespace WindEngine.Platforms.OpenHarmony
                     return;
                 }
 
-                _ = OHInputMethod.OH_TextConfig_SetInputType(config, InputMethod_TextInputType.IME_TEXT_INPUT_TYPE_TEXT);
-                _ = OHInputMethod.OH_TextConfig_SetPreviewTextSupport(config, 1);
-                WindEngine.TextInputState state = inputMethod.app.TextInputHandler.GetState();
-                _ = OHInputMethod.OH_TextConfig_SetEnterKeyType(config, state.Multiline ? InputMethod_EnterKeyType.IME_ENTER_KEY_NEWLINE : InputMethod_EnterKeyType.IME_ENTER_KEY_UNSPECIFIED);
+                TextInputState state = inputMethod.app.TextInputHandler.GetState();
+                var attributes = GetInputConfiguration(state);
+                _ = OHInputMethod.OH_TextConfig_SetInputType(config, attributes.InputType);
+                _ = OHInputMethod.OH_TextConfig_SetPreviewTextSupport(config, state.IsSecure ? (byte)0 : (byte)1);
+                _ = OHInputMethod.OH_TextConfig_SetEnterKeyType(config, attributes.EnterKey);
+                notifiedConfig = attributes;
                 _ = OHInputMethod.OH_TextConfig_SetSelection(config, state.SelectionAnchor, state.SelectionCaret);
                 _ = OHInputMethod.OH_TextConfig_SetWindowId(config, inputMethod.app.NativeWindowId);
+                InputMethod_CursorInfo* info = null;
+                if (OHInputMethod.OH_TextConfig_GetCursorInfo(config, &info) == InputMethod_ErrorCode.IME_ERR_OK)
+                {
+                    TextInputRectangle caret = inputMethod.app.TextInputHandler.GetScreenCaret(state);
+                    _ = OHInputMethod.OH_CursorInfo_SetRect(info, caret.X, caret.Y, caret.Width, caret.Height);
+                }
             }
             catch (Exception ex)
             {
@@ -492,13 +549,9 @@ namespace WindEngine.Platforms.OpenHarmony
             {
                 OpenHarmonyInputMethod inputMethod = GetActiveInputMethod(proxy);
                 WindEngine.TextInputState state = inputMethod?.app.TextInputHandler.GetState();
-                if (state == null)
+                if (state == null || state.IsSecure)
                 {
-                    if (length != null)
-                    {
-                        *length = 0;
-                    }
-
+                    CopyTextToBuffer(string.Empty, text, length);
                     return;
                 }
 
@@ -522,13 +575,9 @@ namespace WindEngine.Platforms.OpenHarmony
             {
                 OpenHarmonyInputMethod inputMethod = GetActiveInputMethod(proxy);
                 WindEngine.TextInputState state = inputMethod?.app.TextInputHandler.GetState();
-                if (state == null)
+                if (state == null || state.IsSecure)
                 {
-                    if (length != null)
-                    {
-                        *length = 0;
-                    }
-
+                    CopyTextToBuffer(string.Empty, text, length);
                     return;
                 }
 
@@ -575,7 +624,12 @@ namespace WindEngine.Platforms.OpenHarmony
                 }
 
                 string preview = length == 0 ? string.Empty : new string(text, 0, (int)length);
-                inputMethod.app.TextInputHandler.ApplyNativePreview(preview, start, end);
+                if (!inputMethod.app.TextInputHandler.ApplyNativePreview(inputMethod, preview, start, end))
+                {
+                    return -1;
+                }
+
+                inputMethod.app.PostToRenderThread(() => inputMethod.RefreshCursor());
                 return 0;
             }
             catch (Exception ex)
@@ -590,8 +644,11 @@ namespace WindEngine.Platforms.OpenHarmony
             try
             {
                 OpenHarmonyInputMethod inputMethod = GetActiveInputMethod(proxy);
-                inputMethod?.app.TextInputHandler.ApplyNativeComposition(string.Empty, 0, 0);
-                inputMethod?.RefreshTextState();
+                if (inputMethod != null)
+                {
+                    inputMethod.app.TextInputHandler.ApplyNativeComposition(inputMethod, string.Empty, 0, 0);
+                    inputMethod.app.PostToRenderThread(() => inputMethod.RefreshTextState());
+                }
             }
             catch (Exception ex)
             {

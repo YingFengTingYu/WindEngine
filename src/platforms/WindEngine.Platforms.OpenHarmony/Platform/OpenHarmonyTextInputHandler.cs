@@ -1,9 +1,12 @@
 namespace WindEngine.Platforms.OpenHarmony
 {
-    internal sealed class OpenHarmonyTextInputHandler : ITextInputEditHandler, IClipboardHandler, IDisposable
+    internal sealed class OpenHarmonyTextInputHandler : ITextInputEditHandler, IAsyncClipboardHandler, IDisposable
     {
         private readonly OpenHarmonyHost app;
-        private readonly OpenHarmonyInputMethod inputMethod;
+        private OpenHarmonyInputMethod inputMethod;
+        private int inputSession;
+        private (int Left, int Top) drawableOrigin;
+        private int keyboardHeight;
         private readonly Lock stateLock = new();
         private TextInputState state = TextInputState.CreateEmpty();
         private bool applyingNativeCallback;
@@ -11,11 +14,10 @@ namespace WindEngine.Platforms.OpenHarmony
         public OpenHarmonyTextInputHandler(OpenHarmonyHost app)
         {
             this.app = app ?? throw new ArgumentNullException(nameof(app));
-            inputMethod = new OpenHarmonyInputMethod(app);
         }
 
         public bool Enabled { get; private set; }
-        public int VirtualKeyboardHeight => 0;
+        public int VirtualKeyboardHeight => Math.Clamp(keyboardHeight, 0, app.BackBufferHeight);
         internal bool IsComposing => nativePreviewActive;
 
         public event EventHandler<TextInputReceivedEventArgs> TextInput;
@@ -27,26 +29,55 @@ namespace WindEngine.Platforms.OpenHarmony
             nativePreviewActive = false;
             if (Enabled)
             {
-                inputMethod.RefreshTextState();
-                return;
-            }
-
-            _ = app.SetTextInputEnabled(true);
-            if (!inputMethod.Attach())
-            {
-                _ = app.SetTextInputEnabled(false);
+                inputMethod?.RefreshTextState();
                 return;
             }
 
             Enabled = true;
+            int session = ++inputSession;
+            _ = app.SetTextInputEnabled(true);
+            // Detaching can queue native callbacks on the UI thread. Let them run
+            // before opening a new input connection for the next focused editor.
+            app.PostToRenderThread(() => Attach(session, retryDetached: true));
+        }
+
+        private void Attach(int session, bool retryDetached)
+        {
+            if (!Enabled || inputSession != session)
+            {
+                return;
+            }
+
+            inputMethod = new OpenHarmonyInputMethod(app);
+            if (inputMethod.Attach())
+            {
+                if (inputMethod.RefreshTextState() != InputMethod_ErrorCode.IME_ERR_DETACHED)
+                {
+                    return;
+                }
+
+                if (retryDetached)
+                {
+                    ReleaseInputMethod();
+                    app.PostToRenderThread(() => Attach(session, retryDetached: false));
+                    return;
+                }
+            }
+
+            StopTextInput();
         }
 
         public void UpdateTextInputState(TextInputState state)
         {
+            if (state?.IsSecure == true)
+            {
+                nativePreviewActive = false;
+            }
+
             SetState(state);
             if (!applyingNativeCallback)
             {
-                inputMethod.RefreshTextState();
+                inputMethod?.RefreshTextState();
             }
         }
 
@@ -57,10 +88,38 @@ namespace WindEngine.Platforms.OpenHarmony
                 return;
             }
 
-            inputMethod.Detach();
-            _ = app.SetTextInputEnabled(false);
             Enabled = false;
+            inputSession++;
             nativePreviewActive = false;
+            ReleaseInputMethod();
+            _ = app.SetTextInputEnabled(false);
+        }
+
+        private void ReleaseInputMethod()
+        {
+            var previous = inputMethod;
+            inputMethod = null;
+            previous?.Dispose();
+        }
+
+        internal bool IsCurrent(OpenHarmonyInputMethod source) => Enabled && inputMethod == source;
+
+        internal void SetWindowMetrics(int left, int top, int height)
+        {
+            keyboardHeight = height;
+            if (drawableOrigin == (left, top))
+            {
+                return;
+            }
+
+            drawableOrigin = (left, top);
+            inputMethod?.RefreshCursor();
+        }
+
+        internal TextInputRectangle GetScreenCaret(TextInputState state)
+        {
+            var caret = state.CaretRectangle;
+            return caret with { X = caret.X + drawableOrigin.Left, Y = caret.Y + drawableOrigin.Top };
         }
 
         public void OnTextInput(string text)
@@ -76,10 +135,9 @@ namespace WindEngine.Platforms.OpenHarmony
             return OpenHarmonyClipboard.GetText();
         }
 
-        public void SetClipboardText(string text)
-        {
-            OpenHarmonyClipboard.SetText(text ?? string.Empty);
-        }
+        public void SetClipboardText(string text) => OpenHarmonyClipboard.TrySetText(text);
+
+        public Task<bool> TrySetClipboardTextAsync(string text) => Task.FromResult(OpenHarmonyClipboard.TrySetText(text));
 
         internal TextInputState GetState()
         {
@@ -89,13 +147,18 @@ namespace WindEngine.Platforms.OpenHarmony
             }
         }
 
-        internal TextInputState ApplyNativeEdit(TextInputEdit edit)
+        internal TextInputState ApplyNativeEdit(OpenHarmonyInputMethod source, TextInputEdit edit, TextInputState expectedState)
         {
             return app.InvokeOnRenderThread(() =>
             {
-                if (!Enabled)
+                TextInputState current = GetState();
+                if (!IsCurrent(source) || (expectedState != null &&
+                    (!ReferenceEquals(current.Text, expectedState.Text) ||
+                    current.SelectionAnchor != expectedState.SelectionAnchor ||
+                    current.SelectionCaret != expectedState.SelectionCaret ||
+                    current.IsSecure != expectedState.IsSecure || current.IsComposing)))
                 {
-                    return GetState();
+                    return current;
                 }
 
                 applyingNativeCallback = true;
@@ -103,7 +166,7 @@ namespace WindEngine.Platforms.OpenHarmony
                 {
                     TextInputEditEventArgs args = new(edit);
                     TextEdit?.Invoke(this, args);
-                    SetState(args.AcceptedState);
+                    if (IsCurrent(source)) SetState(args.AcceptedState);
                     return args.AcceptedState;
                 }
                 finally
@@ -113,11 +176,11 @@ namespace WindEngine.Platforms.OpenHarmony
             });
         }
 
-        internal void ApplyNativeComposition(string text, int selectionStart, int selectionLength)
+        internal void ApplyNativeComposition(OpenHarmonyInputMethod source, string text, int selectionStart, int selectionLength)
         {
             app.InvokeOnRenderThread(() =>
             {
-                if (!Enabled)
+                if (!IsCurrent(source))
                 {
                     return;
                 }
@@ -135,19 +198,19 @@ namespace WindEngine.Platforms.OpenHarmony
             });
         }
 
-        internal void ApplyNativePreview(string text, int start, int end)
+        internal bool ApplyNativePreview(OpenHarmonyInputMethod source, string text, int start, int end)
         {
-            app.InvokeOnRenderThread(() =>
+            return app.InvokeOnRenderThread(() =>
             {
-                if (!Enabled)
+                TextInputState currentState = GetState();
+                if (!IsCurrent(source) || currentState.IsSecure)
                 {
-                    return;
+                    return false;
                 }
 
                 applyingNativeCallback = true;
                 try
                 {
-                    TextInputState currentState = GetState();
                     bool beginningPreview = !nativePreviewActive && !string.IsNullOrEmpty(text);
                     if (beginningPreview && start >= 0 && end >= start && end <= currentState.Text.Length)
                     {
@@ -158,6 +221,7 @@ namespace WindEngine.Platforms.OpenHarmony
 
                     nativePreviewActive = !string.IsNullOrEmpty(text);
                     TextComposition?.Invoke(this, new TextCompositionEventArgs(text, text?.Length ?? 0, 0));
+                    return true;
                 }
                 finally
                 {
@@ -168,8 +232,8 @@ namespace WindEngine.Platforms.OpenHarmony
 
         public void Dispose()
         {
-            inputMethod.Dispose();
             Enabled = false;
+            ReleaseInputMethod();
         }
 
         private void SetState(TextInputState inputState)

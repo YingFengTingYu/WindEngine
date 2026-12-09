@@ -83,30 +83,40 @@ namespace WindEngine.Platforms.OpenHarmony
             }
         }
 
-        public static void SetText(string text)
+        public static bool TrySetText(string text)
         {
-            OH_Pasteboard* pasteboard = OHPasteboard.OH_Pasteboard_Create();
-            OH_UdmfData* data = OHUdmf.OH_UdmfData_Create();
-            OH_UdmfRecord* record = OHUdmf.OH_UdmfRecord_Create();
-            OH_UdsPlainText* plainText = OHUdmf.OH_UdsPlainText_Create();
-            if (pasteboard == null || data == null || record == null || plainText == null)
-            {
-                Destroy(pasteboard, data, record, plainText);
-                return;
-            }
-
+            OH_Pasteboard* pasteboard = null;
+            OH_UdmfData* data = null;
+            OH_UdmfRecord* record = null;
+            OH_UdsPlainText* plainText = null;
             IntPtr content = IntPtr.Zero;
             try
             {
+                pasteboard = OHPasteboard.OH_Pasteboard_Create();
+                data = OHUdmf.OH_UdmfData_Create();
+                record = OHUdmf.OH_UdmfRecord_Create();
+                plainText = OHUdmf.OH_UdsPlainText_Create();
+                if (pasteboard == null || data == null || record == null || plainText == null)
+                {
+                    return false;
+                }
+
                 content = Marshal.StringToCoTaskMemUTF8(text ?? string.Empty);
-                if (OHUdmf.OH_UdsPlainText_SetContent(plainText, (sbyte*)content) != Success || OHUdmf.OH_UdmfRecord_AddPlainText(record, plainText) != Success || OHUdmf.OH_UdmfData_AddRecord(data, record) != Success || OHPasteboard.OH_Pasteboard_SetData(pasteboard, data) != Success)
+                bool written = OHUdmf.OH_UdsPlainText_SetContent(plainText, (sbyte*)content) == Success &&
+                    OHUdmf.OH_UdmfRecord_AddPlainText(record, plainText) == Success &&
+                    OHUdmf.OH_UdmfData_AddRecord(data, record) == Success &&
+                    OHPasteboard.OH_Pasteboard_SetData(pasteboard, data) == Success;
+                if (!written)
                 {
                     Hilog.Error("WindEngine", "Failed to write text to the OpenHarmony pasteboard.");
                 }
+
+                return written;
             }
             catch (Exception ex)
             {
                 Hilog.Error("WindEngine", $"Failed to write OpenHarmony pasteboard: {ex}");
+                return false;
             }
             finally
             {

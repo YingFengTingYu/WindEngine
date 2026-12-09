@@ -188,6 +188,10 @@ namespace WindEngine.Platforms.OpenHarmony
     {
     }
 
+    internal struct InputMethod_CursorInfo
+    {
+    }
+
     internal struct InputMethod_PrivateCommand
     {
     }
@@ -248,7 +252,8 @@ namespace WindEngine.Platforms.OpenHarmony
     internal enum InputMethod_TextInputType
     {
         IME_TEXT_INPUT_TYPE_NONE = -1,
-        IME_TEXT_INPUT_TYPE_TEXT = 0
+        IME_TEXT_INPUT_TYPE_TEXT = 0,
+        IME_TEXT_INPUT_TYPE_VISIBLE_PASSWORD = 7
     }
 
     internal enum InputMethod_ErrorCode
@@ -573,9 +578,19 @@ namespace WindEngine.Platforms.OpenHarmony
         [LibraryImport(LibraryName)]
         public static partial InputMethod_ErrorCode OH_InputMethodController_Detach(InputMethod_InputMethodProxy* inputMethodProxy);
         [LibraryImport(LibraryName)]
-        public static partial InputMethod_ErrorCode OH_InputMethodProxy_ShowKeyboard(InputMethod_InputMethodProxy* inputMethodProxy);
-        [LibraryImport(LibraryName)]
         public static partial InputMethod_ErrorCode OH_InputMethodProxy_NotifySelectionChange(InputMethod_InputMethodProxy* inputMethodProxy, char* text, nuint length, int start, int end);
+        [LibraryImport(LibraryName)]
+        public static partial InputMethod_ErrorCode OH_InputMethodProxy_NotifyConfigurationChange(InputMethod_InputMethodProxy* inputMethodProxy, InputMethod_EnterKeyType enterKey, InputMethod_TextInputType textType);
+        [LibraryImport(LibraryName)]
+        public static partial InputMethod_ErrorCode OH_InputMethodProxy_NotifyCursorUpdate(InputMethod_InputMethodProxy* inputMethodProxy, InputMethod_CursorInfo* cursorInfo);
+        [LibraryImport(LibraryName)]
+        public static partial InputMethod_CursorInfo* OH_CursorInfo_Create(double left, double top, double width, double height);
+        [LibraryImport(LibraryName)]
+        public static partial void OH_CursorInfo_Destroy(InputMethod_CursorInfo* cursorInfo);
+        [LibraryImport(LibraryName)]
+        public static partial InputMethod_ErrorCode OH_CursorInfo_SetRect(InputMethod_CursorInfo* cursorInfo, double left, double top, double width, double height);
+        [LibraryImport(LibraryName)]
+        public static partial InputMethod_ErrorCode OH_TextConfig_GetCursorInfo(InputMethod_TextConfig* config, InputMethod_CursorInfo** cursorInfo);
         [LibraryImport(LibraryName)]
         public static partial InputMethod_ErrorCode OH_TextConfig_SetInputType(InputMethod_TextConfig* config, InputMethod_TextInputType inputType);
         [LibraryImport(LibraryName)]

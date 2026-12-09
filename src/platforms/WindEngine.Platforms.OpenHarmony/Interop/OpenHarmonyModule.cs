@@ -36,6 +36,7 @@ namespace WindEngine.Platforms.OpenHarmony
         private OH_NativeXComponent_Callback* surfaceCallbacks;
         private OH_NativeXComponent_MouseEvent_Callback* mouseCallbacks;
         private (int Width, int Height, UI.UiThickness Insets) safeArea;
+        private (int Left, int Top, int KeyboardHeight) textInputWindow;
         private OpenHarmonyJsDispatcher commands;
         private napi_ref systemLanguage;
         private GCHandle lifetime;
@@ -86,6 +87,7 @@ namespace WindEngine.Platforms.OpenHarmony
                 module.Export(value, "setActive", module.SetActive);
                 module.Export(value, "updateGravity", module.UpdateGravity);
                 module.Export(value, "setSafeAreaInsets", module.SetSafeAreaInsets);
+                module.Export(value, "setTextInputWindow", module.SetTextInputWindow);
                 module.Export(value, "speechVoices", module.SpeechVoices);
                 module.Export(value, "speechCompleted", module.SpeechCompleted);
                 module.Export(value, "notificationActivated", module.NotificationActivated);
@@ -188,6 +190,7 @@ namespace WindEngine.Platforms.OpenHarmony
                 (int width, int height) = Size();
                 this.host = new(this.window, width, height, this.createApp, this.options, Cursor, fullScreen => Send("fullScreen", new() { ["enabled"] = fullScreen }), enabled => Send("textInput", new() { ["enabled"] = enabled }), this.drivers, musicDecoders: this.musicDecoders, loop: this.loop);
                 this.host.SetSafeAreaInsets(this.safeArea.Width, this.safeArea.Height, this.safeArea.Insets);
+                this.host.TextInputHandler.SetWindowMetrics(textInputWindow.Left, textInputWindow.Top, textInputWindow.KeyboardHeight);
                 this.host.SetActive(this.active);
             }
 
@@ -364,6 +367,14 @@ namespace WindEngine.Platforms.OpenHarmony
                 Insets: new UI.UiThickness(ReadInt(env, args[2]), ReadInt(env, args[3]), ReadInt(env, args[4]), ReadInt(env, args[5])));
             this.safeArea = metrics;
             this.host?.InvokeOnRenderThread(() => this.host.SetSafeAreaInsets(metrics.Width, metrics.Height, metrics.Insets));
+        });
+
+        private napi_value SetTextInputWindow(napi_env env, napi_callback_info info) => Js(env, () =>
+        {
+            var args = Arguments(env, info, 3);
+            var metrics = (Left: ReadInt(env, args[0]), Top: ReadInt(env, args[1]), KeyboardHeight: ReadInt(env, args[2]));
+            this.textInputWindow = metrics;
+            this.host?.TextInputHandler.SetWindowMetrics(metrics.Left, metrics.Top, metrics.KeyboardHeight);
         });
 
         private napi_value UpdateGravity(napi_env env, napi_callback_info info) => Js(env, () =>

@@ -26,6 +26,7 @@ export interface WindNativeSession {
     setActive(active: number): void;
     updateGravity?(x: number, y: number, z: number, timestamp: number, turns: number, fused: number): void;
     setSafeAreaInsets(width: number, height: number, left: number, top: number, right: number, bottom: number): void;
+    setTextInputWindow?(left: number, top: number, keyboardHeight: number): void;
     key(code: number, pressed: number): void;
     wheel(delta: number, horizontal: number): void;
     dispose(): void;
@@ -129,15 +130,32 @@ export class WindSession {
         for (const type of this.safeAreaTypes) {
             this.safeAreas.set(type, mainWindow.getWindowAvoidArea(type));
         }
+        if (native.setTextInputWindow) {
+            this.keyboardArea = mainWindow.getWindowAvoidArea(window.AvoidAreaType.TYPE_KEYBOARD).bottomRect;
+            try {
+                mainWindow.on('windowRectChange', this.windowRectChanged);
+                this.observingWindowRect = true;
+            } catch {
+                // Some devices only support size changes on this window.
+            }
+        }
         mainWindow.on('avoidAreaChange', this.avoidAreaChanged);
         mainWindow.on('windowSizeChange', this.windowSizeChanged);
         this.publishSafeArea();
+        this.publishTextInputWindow();
     }
     private readonly safeAreaTypes: window.AvoidAreaType[] = [
         window.AvoidAreaType.TYPE_SYSTEM, window.AvoidAreaType.TYPE_CUTOUT, window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR,
     ];
     private readonly safeAreas: Map<window.AvoidAreaType, window.AvoidArea> = new Map();
+    private keyboardArea?: window.Rect;
+    private observingWindowRect: boolean = false;
     private readonly avoidAreaChanged = (data: window.AvoidAreaOptions): void => {
+        if (data.type === window.AvoidAreaType.TYPE_KEYBOARD) {
+            this.keyboardArea = data.area.bottomRect;
+            this.publishTextInputWindow();
+            return;
+        }
         if (!this.safeAreaTypes.includes(data.type)) return;
         this.safeAreas.set(data.type, data.area);
         this.publishSafeArea();
@@ -145,7 +163,21 @@ export class WindSession {
     private readonly windowSizeChanged = (_size: window.Size): void => {
         this.publishSafeArea();
         this.publishFullScreen();
+        this.publishTextInputWindow();
     };
+    private readonly windowRectChanged = (_change: window.RectChangeOptions): void => {
+        this.publishTextInputWindow();
+    };
+
+    private publishTextInputWindow(): void {
+        if (this.disposed || !this.native.setTextInputWindow) return;
+        const properties = this.mainWindow.getWindowProperties();
+        const drawable = properties.drawableRect;
+        const keyboard = this.keyboardArea;
+        const height = keyboard && keyboard.height > 0
+            ? Math.max(0, drawable.top + drawable.height - Math.max(drawable.top, keyboard.top)) : 0;
+        this.native.setTextInputWindow(properties.windowRect.left + drawable.left, properties.windowRect.top + drawable.top, height);
+    }
 
     private publishFullScreen(): void {
         if (!this.disposed) this.native.layoutFullScreenChanged?.(this.mainWindow.getWindowProperties().isLayoutFullScreen ? 1 : 0);
@@ -169,6 +201,7 @@ export class WindSession {
         this.speech?.setForeground(active);
         this.gravity?.setActive(active);
         this.native.setActive(active ? 1 : 0);
+        if (active) this.publishTextInputWindow();
     }
     key(code: number, pressed: boolean): void {
         if (!this.disposed) this.native.key(code, pressed ? 1 : 0);
@@ -185,6 +218,7 @@ export class WindSession {
         if (notificationSession === this.native) notificationSession = undefined;
         this.mainWindow.off('avoidAreaChange', this.avoidAreaChanged);
         this.mainWindow.off('windowSizeChange', this.windowSizeChanged);
+        if (this.observingWindowRect) this.mainWindow.off('windowRectChange', this.windowRectChanged);
         this.speech?.detach();
         this.gravity?.setActive(false);
         this.interaction.dispose();

@@ -14,7 +14,7 @@ configuration=${WIND_CONFIGURATION:-Release}
 build_directory="${output}.wind-build"
 source=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 case "$rid" in
-    linux-x64 | linux-arm64 | linux-musl-x64 | linux-musl-arm64)
+    linux-x64 | linux-arm64 | linux-arm | linux-musl-x64 | linux-musl-arm64)
         dotnet publish "$project" -c "$configuration" -r "$rid" -o "$output" -p:PublishAot=true "$@"
         ;;
     linux-loongarch64 | linux-musl-loongarch64 | linux-riscv64 | linux-musl-riscv64)

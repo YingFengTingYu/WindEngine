@@ -13,6 +13,10 @@ set(SDL2_DISABLE_UNINSTALL ON CACHE BOOL "" FORCE)
 set(SDL_TEST OFF CACHE BOOL "" FORCE)
 set(SDL_TESTS OFF CACHE BOOL "" FORCE)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+if(MSVC AND CMAKE_C_COMPILER_ARCHITECTURE_ID MATCHES "^ARM64")
+    # SDL's fallback CRT does not supply the Arm64 runtime support needed by current MSVC.
+    set(SDL_LIBC ON CACHE BOOL "" FORCE)
+endif()
 
 FetchContent_Declare(sdl2
     URL https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz
@@ -25,13 +29,17 @@ set_target_properties(SDL2-static PROPERTIES
     OUTPUT_NAME "WindEngineSDL2"
 )
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     # SDL enables drivers according to the headers and libraries available at configure time.
     get_target_property(sdl_libraries SDL2-static LINK_LIBRARIES)
     set(sdl_link_args)
     foreach(library IN LISTS sdl_libraries)
         if(library STREQUAL "$<BUILD_INTERFACE:sdl-build-options>")
             continue()
+        elseif(library MATCHES "^\\$<LINK_LIBRARY:FRAMEWORK,([^>]+)>$")
+            list(APPEND sdl_link_args "-Wl,-framework,${CMAKE_MATCH_1}")
+        elseif(library MATCHES "^\\$<LINK_LIBRARY:WEAK_FRAMEWORK,([^>]+)>$")
+            list(APPEND sdl_link_args "-Wl,-weak_framework,${CMAKE_MATCH_1}")
         elseif(TARGET "${library}")
             list(APPEND sdl_link_args "\"$<TARGET_LINKER_FILE:${library}>\"")
         elseif(IS_ABSOLUTE "${library}")
@@ -42,7 +50,6 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             list(APPEND sdl_link_args "-l${library}")
         endif()
     endforeach()
-    file(GENERATE OUTPUT "$<TARGET_FILE:SDL2-static>.link"
-        CONTENT "$<JOIN:${sdl_link_args},\n>\n"
-    )
+    string(REPLACE ";" "\n" sdl_link_content "${sdl_link_args}")
+    file(GENERATE OUTPUT "$<TARGET_FILE:SDL2-static>.link" CONTENT "${sdl_link_content}\n")
 endif()

@@ -51,11 +51,11 @@ docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 --output typ
 
 ## SDL 2 静态链接（NativeAOT）
 
-用 CMake 构建对应架构的 SDL 2 静态库，然后将库的绝对路径传给 `WindEngineSdlStaticLibrary`。发布产物会包含 SDL 2 的代码。普通发布仍使用随包提供的 SDL 2 动态库。
+用目标架构的工具链构建 SDL 2 静态库，然后将库的绝对路径传给 `WindEngineSdlStaticLibrary`。Linux 构建静态库和应用时使用同一套目标 libc ABI。macOS 和 Linux 的 CMake 构建会为 `.a` 同时生成 `.link`，记录所需的系统库和链接器参数。发布时将这两个文件放在一起。
 
 通过 NuGet 引用 SDL 平台包时，发布设置会自动导入。通过 `ProjectReference` 引用源码时，参考 [Hello.SDL](../../samples/Hello.SDL/Hello.SDL.csproj) 导入 `WindEngine.Platforms.SDL.targets`。
 
-Windows x64 需要安装 Visual Studio 的 C++ 工具链和 Windows SDK。发布 Windows x86 时，将 `-A x64` 改为 `-A Win32`，使用独立的 CMake 构建目录，并将发布 RID 改为 `win-x86`。
+Windows 需要安装 Visual Studio 的 C++ 工具链和 Windows SDK。各架构使用独立的 CMake 构建目录。`win-x64` 用 `-A x64`，`win-x86` 用 `-A Win32`，`win-arm64` 用 `-A ARM64`。
 
 ```powershell
 cmake -S build/native/sdl2 -B artifacts/native/sdl2-win-x64 -A x64
@@ -64,7 +64,16 @@ $sdl = (Resolve-Path artifacts/native/sdl2-win-x64/Release/WindEngineSDL2.lib).P
 dotnet publish samples/Hello.SDL -c Release -r win-x64 -p:PublishAot=true "-p:WindEngineSdlStaticLibrary=$sdl"
 ```
 
-Linux x64 在 Linux 上构建。安装 .NET NativeAOT 工具链、CMake、C/C++ 编译器，以及所需 SDL 驱动的开发包。例如 X11/OpenGL 需要 X11、Xext 和 OpenGL 头文件。CMake 会为静态库同时生成 `.link` 文件，记录当前构建选中的系统库，请将它与 `.a` 放在同一目录。
+macOS 使用 Xcode 工具链和 CMake 3.24 或更新版本。`osx-arm64` 选择 `CMAKE_OSX_ARCHITECTURES=arm64`，`osx-x64` 选择 `CMAKE_OSX_ARCHITECTURES=x86_64`。
+
+```bash
+cmake -S build/native/sdl2 -B artifacts/native/sdl2-osx-arm64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
+cmake --build artifacts/native/sdl2-osx-arm64 --config Release --target SDL2-static
+dotnet publish samples/Hello.SDL -c Release -r osx-arm64 -p:PublishAot=true \
+    "-p:WindEngineSdlStaticLibrary=$PWD/artifacts/native/sdl2-osx-arm64/Release/libWindEngineSDL2.a"
+```
+
+Linux 的常规发布入口支持 `linux-x64`、`linux-arm64`、`linux-arm`、`linux-musl-x64` 和 `linux-musl-arm64`。安装目标 RID 的 .NET NativeAOT 工具链、CMake、C/C++ 编译器，以及所需 SDL 驱动的开发包。例如 X11/OpenGL 需要 X11、Xext 和 OpenGL 头文件。
 
 ```bash
 cmake -S build/native/sdl2 -B artifacts/native/sdl2-linux-x64 -DCMAKE_BUILD_TYPE=Release
@@ -72,6 +81,8 @@ cmake --build artifacts/native/sdl2-linux-x64 --target SDL2-static --parallel
 dotnet publish samples/Hello.SDL -c Release -r linux-x64 -p:PublishAot=true \
     "-p:WindEngineSdlStaticLibrary=$PWD/artifacts/native/sdl2-linux-x64/Release/libWindEngineSDL2.a"
 ```
+
+RISC-V 64 和 LoongArch64 的 glibc、musl RID 使用 [WindEngine 的 Linux NativeAOT 工具链](../../tools/WindEngine.Publish/README.md)。在 Linux 上可将同一个 `-p:WindEngineSdlStaticLibrary=...` 参数传给 [publish-linux.sh](../../src/platforms/WindEngine.Platforms.SDL/native/publish-linux.sh)。使用 Windows 到 Linux 的发布 SDK 时，SDL 库的链接参数会传给 ELF 链接器。静态库若直接依赖桌面驱动库，构建和发布环境都需要能找到相应的目标架构库。
 
 ## SDL 2（Linux musl x64 和 Arm64）
 

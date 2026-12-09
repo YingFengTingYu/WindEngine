@@ -2,8 +2,9 @@
     <PropertyGroup>
         <_WindEngineSdlStaticEnabled Condition="'$(WindEngineSdlStaticLibrary)' != '' And '$(PublishAot)' == 'true'">true</_WindEngineSdlStaticEnabled>
         <_WindEngineSdlStaticArchive Condition="'$(_WindEngineSdlStaticEnabled)' == 'true'">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(WindEngineSdlStaticLibrary)'))</_WindEngineSdlStaticArchive>
-        <_WindEngineSdlStaticWindows Condition="'$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == 'win-x86'">true</_WindEngineSdlStaticWindows>
-        <_WindEngineSdlStaticLinux Condition="'$(RuntimeIdentifier)' == 'linux-x64'">true</_WindEngineSdlStaticLinux>
+        <_WindEngineSdlStaticWindows Condition="$(RuntimeIdentifier.StartsWith('win-'))">true</_WindEngineSdlStaticWindows>
+        <_WindEngineSdlStaticUnix Condition="$(RuntimeIdentifier.StartsWith('linux-')) Or $(RuntimeIdentifier.StartsWith('osx-'))">true</_WindEngineSdlStaticUnix>
+        <_WindEngineSdlUsesElfLld Condition="'$(WindPublishRoot)' != '' And $(WindPublishTarget.StartsWith('linux-'))">true</_WindEngineSdlUsesElfLld>
     </PropertyGroup>
     <ItemGroup Condition="'$(RuntimeIdentifier)' != ''">
         <ProjectReference Update="@(ProjectReference->WithMetadataValue('Filename', 'WindEngine.Platforms.SDL'))"
@@ -29,17 +30,25 @@
     </ItemGroup>
     <Target Name="WindEngineValidateSdlStaticLibrary" BeforeTargets="PrepareForPublish;ComputeIlcCompileInputs" Condition="'$(WindEngineSdlStaticLibrary)' != ''">
         <Error Condition="'$(PublishAot)' != 'true'" Text="WindEngineSdlStaticLibrary requires PublishAot=true." />
-        <Error Condition="'$(_WindEngineSdlStaticWindows)' != 'true' And '$(_WindEngineSdlStaticLinux)' != 'true'" Text="SDL2 static linking supports win-x86, win-x64, and linux-x64. The requested RuntimeIdentifier was '$(RuntimeIdentifier)'." />
+        <Error Condition="'$(_WindEngineSdlStaticWindows)' != 'true' And '$(_WindEngineSdlStaticUnix)' != 'true'" Text="SDL2 static linking requires a Windows, Linux, or macOS runtime identifier. The requested RuntimeIdentifier was '$(RuntimeIdentifier)'." />
         <Error Condition="!Exists('$(_WindEngineSdlStaticArchive)')" Text="SDL2 static archive not found: $(_WindEngineSdlStaticArchive)" />
-        <Error Condition="'$(_WindEngineSdlStaticLinux)' == 'true' And !Exists('$(_WindEngineSdlStaticArchive).link')" Text="SDL2 linker arguments not found: $(_WindEngineSdlStaticArchive).link" />
+        <Error Condition="'$(_WindEngineSdlStaticUnix)' == 'true' And !Exists('$(_WindEngineSdlStaticArchive).link')" Text="SDL2 linker arguments not found: $(_WindEngineSdlStaticArchive).link" />
     </Target>
-    <Target Name="WindEngineAddSdlStaticLinuxDependencies" AfterTargets="SetupOSSpecificProps" Condition="'$(_WindEngineSdlStaticEnabled)' == 'true' And '$(_WindEngineSdlStaticLinux)' == 'true'">
+    <Target Name="WindEngineAddSdlStaticUnixDependencies" AfterTargets="SetupOSSpecificProps" Condition="'$(_WindEngineSdlStaticEnabled)' == 'true' And '$(_WindEngineSdlStaticUnix)' == 'true'">
         <ReadLinesFromFile File="$(_WindEngineSdlStaticArchive).link">
             <Output TaskParameter="Lines" ItemName="_WindEngineSdlStaticLinkArgs" />
         </ReadLinesFromFile>
-        <ItemGroup>
+        <ItemGroup Condition="'$(_WindEngineSdlUsesElfLld)' != 'true'">
             <LinkerArg Remove="$(_WindEngineSdlStaticArchive)" />
             <LinkerArg Include="&quot;$(_WindEngineSdlStaticArchive)&quot;;@(_WindEngineSdlStaticLinkArgs)" />
+        </ItemGroup>
+        <ItemGroup Condition="'$(_WindEngineSdlUsesElfLld)' == 'true'">
+            <!-- The Windows-to-Linux SDK supplies these libraries and invokes ld.lld directly. -->
+            <_WindEngineSdlStaticLinkArgs Remove="-pthread;-lpthread;-lm;-ldl;-lrt" />
+            <WindLldArg Include="%(_WindEngineSdlStaticLinkArgs.Identity)"
+                        Condition="!$([System.String]::Copy('%(_WindEngineSdlStaticLinkArgs.Identity)').StartsWith('-Wl,'))" />
+            <WindLldArg Include="$([System.String]::Copy('%(_WindEngineSdlStaticLinkArgs.Identity)').Substring(4).Replace(',', ';'))"
+                        Condition="$([System.String]::Copy('%(_WindEngineSdlStaticLinkArgs.Identity)').StartsWith('-Wl,'))" />
         </ItemGroup>
     </Target>
     <PropertyGroup Condition="'$(OS)' == 'Windows_NT' And '$(WindPublishRoot)' == '' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe') And $([System.Text.RegularExpressions.Regex]::IsMatch('$(RuntimeIdentifier)', '^linux-(musl-)?(x64|arm64|riscv64|loongarch64)$'))">

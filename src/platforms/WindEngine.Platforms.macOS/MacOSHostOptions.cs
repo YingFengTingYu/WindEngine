@@ -5,7 +5,7 @@ namespace WindEngine.Platforms.macOS
         /// <summary>Start in fullscreen instead of the default windowed mode.</summary>
         public bool StartFullScreen { get; init; }
 
-        /// <summary>Use the AppKit fullscreen Space instead of the default borderless fullscreen window.</summary>
+        /// <summary>Use an AppKit fullscreen Space when the app requests fullscreen.</summary>
         public bool UseNativeFullScreen { get; init; }
     }
 }

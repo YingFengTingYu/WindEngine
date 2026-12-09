@@ -8,7 +8,7 @@ namespace WindEngine.Platforms.macOS
         NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Miniaturizable | NSWindowStyle.Resizable,
         NSBackingStore.Buffered, false)
     {
-        internal Action? ToggleCustomFullScreen { get; set; }
+        internal Action? ExitCustomFullScreen { get; set; }
 
         // The custom full-screen window has no title bar but still needs keyboard focus.
         public override bool CanBecomeKeyWindow => true;
@@ -18,8 +18,10 @@ namespace WindEngine.Platforms.macOS
 
         public override void ToggleFullScreen(NSObject? sender)
         {
-            if (ToggleCustomFullScreen is { } toggle)
-                toggle();
+            // The green button and View menu use AppKit fullscreen. If the
+            // game already entered borderless fullscreen, the same action exits it.
+            if (ExitCustomFullScreen is { } exit)
+                exit();
             else
                 base.ToggleFullScreen(sender);
         }

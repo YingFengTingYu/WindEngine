@@ -1,6 +1,7 @@
 using global::Android.Content;
 using global::Android.Views;
 using global::Android.Views.InputMethods;
+using WindEngine.UI;
 
 namespace WindEngine.Platforms.Android
 {
@@ -211,7 +212,7 @@ namespace WindEngine.Platforms.Android
             });
         }
 
-        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard() => ShowKeyboard(restartInput: false);
+        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard(UiPointerKind pointerKind) => ShowKeyboard(restartInput: false);
 
         private void ShowKeyboard(bool restartInput = true)
         {

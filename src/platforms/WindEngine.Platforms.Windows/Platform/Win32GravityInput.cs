@@ -63,7 +63,7 @@ internal sealed unsafe class Win32GravityInput(nint window)
 
     private nint Open()
     {
-        if (Api.Instance is not { } api) return 0;
+        if (Win32WinRtActivation.Instance is not { } api) return 0;
         int result = api.Initialize(0);
         if (result == ChangedApartment) result = api.Initialize(1);
         if (result < 0) return 0;
@@ -74,7 +74,7 @@ internal sealed unsafe class Win32GravityInput(nint window)
             const string className = "Windows.Devices.Sensors.Accelerometer";
             fixed (char* text = className)
             {
-                if (api.CreateString(text, className.Length, &name) < 0) return 0;
+                if (api.CreateString(text, (uint)className.Length, &name) < 0) return 0;
             }
             Guid iid = AccelerometerStatics;
             if (api.GetFactory(name, &iid, &factory) < 0 || factory == 0 || ReadObject(factory, &sensor) < 0)
@@ -100,7 +100,7 @@ internal sealed unsafe class Win32GravityInput(nint window)
     {
         Release(accelerometer);
         accelerometer = 0;
-        if (initialized) Api.Instance!.Uninitialize();
+        if (initialized) Win32WinRtActivation.Instance!.Uninitialize();
         initialized = attempted = false;
         nextOrientationCheck = 0;
         filter = default;
@@ -134,30 +134,4 @@ internal sealed unsafe class Win32GravityInput(nint window)
     [DllImport("user32.dll", EntryPoint = "EnumDisplaySettingsW", CharSet = CharSet.Unicode, ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool EnumDisplaySettings(string device, int mode, ref DisplayMode value);
-
-    // Keep combase out of the executable's import table, as with OneCore speech.
-    private sealed class Api(nint initialize, nint uninitialize, nint create, nint delete, nint factory)
-    {
-        internal static Api? Instance { get; } = Load();
-        static Api() { }
-        internal readonly delegate* unmanaged[Stdcall]<uint, int> Initialize = (delegate* unmanaged[Stdcall]<uint, int>)initialize;
-        internal readonly delegate* unmanaged[Stdcall]<void> Uninitialize = (delegate* unmanaged[Stdcall]<void>)uninitialize;
-        internal readonly delegate* unmanaged[Stdcall]<char*, int, nint*, int> CreateString = (delegate* unmanaged[Stdcall]<char*, int, nint*, int>)create;
-        internal readonly delegate* unmanaged[Stdcall]<nint, int> DeleteString = (delegate* unmanaged[Stdcall]<nint, int>)delete;
-        internal readonly delegate* unmanaged[Stdcall]<nint, Guid*, nint*, int> GetFactory = (delegate* unmanaged[Stdcall]<nint, Guid*, nint*, int>)factory;
-
-        private static Api? Load()
-        {
-            if (!NativeLibrary.TryLoad("combase.dll", typeof(Api).Assembly, DllImportSearchPath.System32, out nint module))
-                return null;
-            if (NativeLibrary.TryGetExport(module, "RoInitialize", out nint initialize) &&
-                NativeLibrary.TryGetExport(module, "RoUninitialize", out nint uninitialize) &&
-                NativeLibrary.TryGetExport(module, "WindowsCreateString", out nint create) &&
-                NativeLibrary.TryGetExport(module, "WindowsDeleteString", out nint delete) &&
-                NativeLibrary.TryGetExport(module, "RoGetActivationFactory", out nint factory))
-                return new(initialize, uninitialize, create, delete, factory);
-            NativeLibrary.Free(module);
-            return null;
-        }
-    }
 }

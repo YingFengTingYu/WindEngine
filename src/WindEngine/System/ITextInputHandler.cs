@@ -1,4 +1,5 @@
 using System;
+using WindEngine.UI;
 
 namespace WindEngine
 {
@@ -33,7 +34,8 @@ namespace WindEngine
     /// <summary>Requests the software keyboard for an already active text input session.</summary>
     internal interface ISoftwareKeyboardHandler
     {
-        void RequestSoftwareKeyboard();
+        bool RequestOnTouchRelease => false;
+        void RequestSoftwareKeyboard(UiPointerKind pointerKind);
     }
 
     public interface IClipboardHandler

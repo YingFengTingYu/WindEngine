@@ -97,7 +97,7 @@ namespace WindEngine.Platforms.Windows
             this.inputSource = new Win32InputSource(Path.Combine(userDirectory, "gamepad-bindings.json"));
             this.windowProcedure = WndProc;
             this.loop.SetWakeCallback(WakeLoop);
-            TextInputHandler = new Win32TextInputHandler(() => WindowHandle);
+            TextInputHandler = new Win32TextInputHandler(() => WindowHandle, this.loop);
             Win32Native.EnableDpiAwareness();
             try
             {

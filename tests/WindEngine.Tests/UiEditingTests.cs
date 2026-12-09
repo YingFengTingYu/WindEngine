@@ -633,28 +633,64 @@ internal static class UiEditingTests
         var root = new UiRoot(field);
         root.UpdateViewport(160, 40);
         root.InputRouter.SetFocus(field);
-        field.SetCursorIndex(3);
+        Check(keyboard.RequestAt == null, "Programmatic focus does not issue a pointer keyboard request.");
+        root.InputRouter.SetFocus(null);
 
         var point = new UiPoint(1, 5);
         var down = new UiPointerEvent(UiPointerKind.Touch, 0, point, point, UiPointerButton.Primary, UiPointerPhase.Down, 0, true);
         root.InputRouter.HandlePointer(down);
         root.InputRouter.HandlePointer(down with { Phase = UiPointerPhase.Up });
-        Check(field.IsFocused && keyboard.Enabled && keyboard.CaretAtRequest == 0 && field.Text == "draft",
-            "A touch in the focused editor requests its keyboard after updating the existing session's caret.");
+        Check(field.IsFocused && keyboard.Enabled && keyboard.RequestAt == (UiPointerKind.Touch, 0),
+            "The first touch focuses the editor and passes the touch source to the keyboard handler.");
 
-        keyboard.StopTextInput();
-        keyboard.CaretAtRequest = null;
+        keyboard.RequestAt = null;
+        field.SetCursorIndex(3);
         root.InputRouter.HandlePointer(down);
         root.InputRouter.HandlePointer(down with { Phase = UiPointerPhase.Up });
-        Check(keyboard.Enabled && keyboard.CaretAtRequest == null,
+        Check(keyboard.RequestAt == (UiPointerKind.Touch, 0) && field.Text == "draft",
+            "Another touch requests the keyboard after updating the existing session's caret.");
+
+        var mouseDown = down with { Kind = UiPointerKind.Mouse };
+        root.InputRouter.HandlePointer(mouseDown);
+        root.InputRouter.HandlePointer(mouseDown with { Phase = UiPointerPhase.Up });
+        Check(keyboard.RequestAt == (UiPointerKind.Mouse, 0), "A mouse click retains its own pointer source.");
+
+        keyboard.StopTextInput();
+        keyboard.RequestAt = null;
+        root.InputRouter.HandlePointer(down);
+        root.InputRouter.HandlePointer(down with { Phase = UiPointerPhase.Up });
+        Check(keyboard.Enabled && keyboard.RequestAt == null,
             "A touch in the focused editor starts a new session if the platform ended the previous one.");
+
+        keyboard.RequestOnTouchRelease = true;
+        root.InputRouter.SetFocus(null);
+        var up = down with { Phase = UiPointerPhase.Up };
+        root.InputRouter.HandlePointer(down);
+        Check(field.IsFocused && keyboard.RequestAt == null, "A release-triggered platform waits for the initial tap to finish.");
+        root.InputRouter.HandlePointer(up);
+        Check(keyboard.RequestAt == (UiPointerKind.Touch, 0), "The first completed tap requests the keyboard.");
+
+        keyboard.RequestAt = null;
+        root.InputRouter.HandlePointer(down);
+        root.InputRouter.HandlePointer(down with { Phase = UiPointerPhase.Cancel });
+        root.InputRouter.HandlePointer(down);
+        root.InputRouter.HandlePointer(up with { Position = new UiPoint(1, 60) });
+        root.InputRouter.HandlePointer(mouseDown);
+        root.InputRouter.HandlePointer(mouseDown with { Phase = UiPointerPhase.Up });
+        Check(keyboard.RequestAt == null, "Cancelled presses, releases outside the editor, and mouse clicks do not request the keyboard.");
+
+        root.InputRouter.HandlePointer(down);
+        Check(keyboard.RequestAt == null, "The platform also waits for release on subsequent taps.");
+        root.InputRouter.HandlePointer(up);
+        Check(keyboard.RequestAt == (UiPointerKind.Touch, 0), "Another completed tap can reopen the keyboard.");
     }
 
     private sealed class ReopenKeyboard : TestKeyboard, ISoftwareKeyboardHandler
     {
-        internal int? CaretAtRequest { get; set; }
+        internal (UiPointerKind Kind, int Caret)? RequestAt { get; set; }
+        public bool RequestOnTouchRelease { get; set; }
 
-        public void RequestSoftwareKeyboard() => CaretAtRequest = State.SelectionCaret;
+        public void RequestSoftwareKeyboard(UiPointerKind pointerKind) => RequestAt = (pointerKind, State.SelectionCaret);
     }
 
     private sealed class AppleEditKeyboard : TestKeyboard, ITextInputEditHandler

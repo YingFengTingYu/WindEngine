@@ -1,20 +1,25 @@
 namespace WindEngine.Platforms.Windows
 {
     using WindEngine;
+    using WindEngine.UI;
     using System;
     using System.Runtime.InteropServices;
 
-    internal sealed class Win32TextInputHandler : ITextInputHandler, IAsyncClipboardHandler, IDisposable
+    internal sealed class Win32TextInputHandler : ITextInputHandler, ISoftwareKeyboardHandler, IAsyncClipboardHandler, IDisposable
     {
         private readonly Func<IntPtr> getWindowHandle;
+        private readonly AppLoop loop;
+        private readonly Win32TouchKeyboard touchKeyboard = new();
         private IntPtr textInputContext;
         private bool contextDisabled;
+        private bool touchKeyboardRequested;
         private Utf16TextInput characterInput;
         private int candidateX;
         private int candidateY;
-        public Win32TextInputHandler(Func<IntPtr> getWindowHandle)
+        public Win32TextInputHandler(Func<IntPtr> getWindowHandle, AppLoop loop)
         {
             this.getWindowHandle = getWindowHandle ?? throw new ArgumentNullException(nameof(getWindowHandle));
+            this.loop = loop;
         }
 
         public bool Enabled { get; private set; }
@@ -49,6 +54,18 @@ namespace WindEngine.Platforms.Windows
             }
         }
 
+        // Ask Windows after the completed tap so its touch release cannot dismiss the pane.
+        bool ISoftwareKeyboardHandler.RequestOnTouchRelease => true;
+
+        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard(UiPointerKind pointerKind)
+        {
+            if (Enabled && pointerKind == UiPointerKind.Touch)
+            {
+                this.touchKeyboardRequested = true;
+                this.touchKeyboard.SetVisible(this.getWindowHandle(), visible: true);
+            }
+        }
+
         public void StopTextInput()
         {
             characterInput.Reset();
@@ -56,6 +73,14 @@ namespace WindEngine.Platforms.Windows
             IsComposing = false;
             TextComposition?.Invoke(this, new TextCompositionEventArgs(string.Empty, 0, 0));
             DisableImeContext();
+            if (this.touchKeyboardRequested)
+            {
+                // A focus change between editors stops and starts input in the same event.
+                this.loop.TryPost(() =>
+                {
+                    if (!Enabled) HideTouchKeyboard();
+                });
+            }
         }
 
         public void OnWindowFocusGained()
@@ -256,7 +281,16 @@ namespace WindEngine.Platforms.Windows
 
         public void Dispose()
         {
+            HideTouchKeyboard();
             EnableImeContext();
+        }
+
+        private void HideTouchKeyboard()
+        {
+            if (!this.touchKeyboardRequested) return;
+
+            this.touchKeyboardRequested = false;
+            this.touchKeyboard.SetVisible(this.getWindowHandle(), visible: false);
         }
 
         private void EnableImeContext()

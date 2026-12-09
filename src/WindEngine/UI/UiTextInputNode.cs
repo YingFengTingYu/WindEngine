@@ -480,9 +480,9 @@ namespace WindEngine.UI
                     else
                     {
                         if (clearedComposition) SyncNativeTextInputState();
-                        if (IsFocused && inputHandler is ISoftwareKeyboardHandler keyboard)
+                        if (IsFocused && inputHandler is ISoftwareKeyboardHandler { RequestOnTouchRelease: false } keyboard)
                         {
-                            keyboard.RequestSoftwareKeyboard();
+                            keyboard.RequestSoftwareKeyboard(e.Kind);
                         }
                     }
 
@@ -499,6 +499,11 @@ namespace WindEngine.UI
                     bool showTouchMenu = e.Kind == UiPointerKind.Touch && dragPosition.HasValue && HasSelection;
                     EndPointerSelection();
                     if (showTouchMenu) inputRouter.ShowTouchSelectionMenu(this);
+                    else if (e.Kind == UiPointerKind.Touch && IsFocused && ContainsPoint(e.Position) &&
+                        activeTextInput is ISoftwareKeyboardHandler { RequestOnTouchRelease: true } releaseKeyboard)
+                    {
+                        releaseKeyboard.RequestSoftwareKeyboard(e.Kind);
+                    }
                     return true;
                 case UiPointerPhase.Cancel when draggingPointer == pointer:
                     EndPointerSelection();

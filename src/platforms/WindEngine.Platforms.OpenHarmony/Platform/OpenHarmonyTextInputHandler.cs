@@ -1,5 +1,7 @@
 namespace WindEngine.Platforms.OpenHarmony
 {
+    using WindEngine.UI;
+
     internal sealed class OpenHarmonyTextInputHandler : ITextInputEditHandler, ISoftwareKeyboardHandler, IAsyncClipboardHandler, IDisposable
     {
         private readonly OpenHarmonyHost app;
@@ -67,7 +69,7 @@ namespace WindEngine.Platforms.OpenHarmony
             StopTextInput();
         }
 
-        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard()
+        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard(UiPointerKind pointerKind)
         {
             if (inputMethod?.ReopenKeyboard() == InputMethod_ErrorCode.IME_ERR_DETACHED)
             {

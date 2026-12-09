@@ -5,6 +5,7 @@ namespace WindEngine.Platforms.iOS
     using CoreGraphics;
     using Foundation;
     using WindEngine;
+    using WindEngine.UI;
     using System.Collections.Generic;
     using UIKit;
 
@@ -104,7 +105,7 @@ namespace WindEngine.Platforms.iOS
             });
         }
 
-        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard()
+        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard(UiPointerKind pointerKind)
         {
             int session = inputSession;
             UIApplication.SharedApplication.BeginInvokeOnMainThread(() =>

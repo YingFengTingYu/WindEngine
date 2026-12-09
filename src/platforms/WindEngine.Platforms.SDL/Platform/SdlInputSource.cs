@@ -1,10 +1,9 @@
 namespace WindEngine.Platforms.SDL
 {
     using WindEngine;
-    using Silk.NET.SDL;
     using System;
     using System.Collections.Generic;
-    using SdlKey = Silk.NET.SDL.KeyCode;
+    using System.Runtime.InteropServices;
     using EngineKeyCode = WindEngine.KeyCode;
 
     internal unsafe sealed class SdlInputSource : IInputSource
@@ -15,7 +14,6 @@ namespace WindEngine.Platforms.SDL
         private readonly List<InputTouch> stationaryTouches = [];
         private readonly Dictionary<int, nint> gameControllers = [];
         private readonly Queue<InputMouseState> pendingMouseStates = [];
-        private Sdl controllerApi;
         private int? activeControllerId;
         private int logicalWidth = 800;
         private int logicalHeight = 600;
@@ -64,67 +62,62 @@ namespace WindEngine.Platforms.SDL
         public void SetGamepadVibration(int deviceId, TimeSpan duration) => SetGamepadVibration(deviceId, 0.5f, 0.5f, duration);
         public bool SetGamepadVibration(int deviceId, float low, float high, TimeSpan duration)
         {
-            if (controllerApi == null || !gameControllers.TryGetValue(deviceId, out nint handle)) return false;
+            if (!gameControllers.TryGetValue(deviceId, out nint handle)) return false;
             uint ms = (uint)Math.Clamp(Math.Ceiling(duration.TotalMilliseconds), 0, 5000);
-            return controllerApi.GameControllerRumble((GameController*)handle,
+            return SdlNative.GameControllerRumble((SdlGameController*)handle,
                 ms == 0 ? (ushort)0 : (ushort)(low * 65535), ms == 0 ? (ushort)0 : (ushort)(high * 65535), ms) == 0;
         }
 
         public GamepadCapabilities GetGamepadCapabilities(InputGamePadState state)
         {
-            if (controllerApi == null || !gameControllers.TryGetValue(state.DeviceId, out nint handle)) return default;
-            var controller = (GameController*)handle;
+            if (!gameControllers.TryGetValue(state.DeviceId, out nint handle)) return default;
+            var controller = (SdlGameController*)handle;
             InputGamePadButtons buttons = 0;
             foreach (var (native, flag) in ButtonMap)
-                if (controllerApi.GameControllerHasButton(controller, native) == SdlBool.True) buttons |= flag;
+                if (SdlNative.GameControllerHasButton(controller, native) == SdlBool.True) buttons |= flag;
             GamepadAxes axes = 0;
-            if (Has(GameControllerAxis.Leftx) || Has(GameControllerAxis.Lefty)) axes |= GamepadAxes.LeftStick;
-            if (Has(GameControllerAxis.Rightx) || Has(GameControllerAxis.Righty)) axes |= GamepadAxes.RightStick;
-            if (Has(GameControllerAxis.Triggerleft)) axes |= GamepadAxes.LeftTrigger;
-            if (Has(GameControllerAxis.Triggerright)) axes |= GamepadAxes.RightTrigger;
-            return new(true, controllerApi.GameControllerNameS(controller),
-                controllerApi.GameControllerHasRumble(controller) == SdlBool.True ? GamepadRumble.DualMotor : GamepadRumble.None,
+            if (Has(SdlGameControllerAxis.LeftX) || Has(SdlGameControllerAxis.LeftY)) axes |= GamepadAxes.LeftStick;
+            if (Has(SdlGameControllerAxis.RightX) || Has(SdlGameControllerAxis.RightY)) axes |= GamepadAxes.RightStick;
+            if (Has(SdlGameControllerAxis.TriggerLeft)) axes |= GamepadAxes.LeftTrigger;
+            if (Has(SdlGameControllerAxis.TriggerRight)) axes |= GamepadAxes.RightTrigger;
+            return new(true, GetControllerName(controller),
+                SdlNative.GameControllerHasRumble(controller) == SdlBool.True ? GamepadRumble.DualMotor : GamepadRumble.None,
                 GamepadButtonMapping.FromPositions(buttons, state.Type is InputGamePadType.Switch or InputGamePadType.JoyConLeft or InputGamePadType.JoyConRight), axes);
-            bool Has(GameControllerAxis axis) => controllerApi.GameControllerHasAxis(controller, axis) == SdlBool.True;
+            bool Has(SdlGameControllerAxis axis) => SdlNative.GameControllerHasAxis(controller, axis) == SdlBool.True;
         }
 
-        private static readonly (GameControllerButton, InputGamePadButtons)[] ButtonMap =
+        private static readonly (SdlGameControllerButton, InputGamePadButtons)[] ButtonMap =
         [
-            (GameControllerButton.A, InputGamePadButtons.A),
-            (GameControllerButton.B, InputGamePadButtons.B),
-            (GameControllerButton.X, InputGamePadButtons.X),
-            (GameControllerButton.Y, InputGamePadButtons.Y),
-            (GameControllerButton.Start, InputGamePadButtons.Start),
-            (GameControllerButton.Back, InputGamePadButtons.Back),
-            (GameControllerButton.DpadUp, InputGamePadButtons.DPadUp),
-            (GameControllerButton.DpadDown, InputGamePadButtons.DPadDown),
-            (GameControllerButton.DpadLeft, InputGamePadButtons.DPadLeft),
-            (GameControllerButton.DpadRight, InputGamePadButtons.DPadRight),
-            (GameControllerButton.Leftstick, InputGamePadButtons.LeftStick),
-            (GameControllerButton.Rightstick, InputGamePadButtons.RightStick),
-            (GameControllerButton.Leftshoulder, InputGamePadButtons.LeftShoulder),
-            (GameControllerButton.Rightshoulder, InputGamePadButtons.RightShoulder),
+            (SdlGameControllerButton.A, InputGamePadButtons.A),
+            (SdlGameControllerButton.B, InputGamePadButtons.B),
+            (SdlGameControllerButton.X, InputGamePadButtons.X),
+            (SdlGameControllerButton.Y, InputGamePadButtons.Y),
+            (SdlGameControllerButton.Start, InputGamePadButtons.Start),
+            (SdlGameControllerButton.Back, InputGamePadButtons.Back),
+            (SdlGameControllerButton.DPadUp, InputGamePadButtons.DPadUp),
+            (SdlGameControllerButton.DPadDown, InputGamePadButtons.DPadDown),
+            (SdlGameControllerButton.DPadLeft, InputGamePadButtons.DPadLeft),
+            (SdlGameControllerButton.DPadRight, InputGamePadButtons.DPadRight),
+            (SdlGameControllerButton.LeftStick, InputGamePadButtons.LeftStick),
+            (SdlGameControllerButton.RightStick, InputGamePadButtons.RightStick),
+            (SdlGameControllerButton.LeftShoulder, InputGamePadButtons.LeftShoulder),
+            (SdlGameControllerButton.RightShoulder, InputGamePadButtons.RightShoulder),
         ];
 
         public InputGamePadState GetGamePadState()
         {
-            if (controllerApi == null)
+            if (activeControllerId.HasValue && gameControllers.TryGetValue(activeControllerId.Value, out nint activeHandle) && SdlNative.GameControllerGetAttached((SdlGameController*)activeHandle) == SdlBool.True)
             {
-                return default;
-            }
-
-            if (activeControllerId.HasValue && gameControllers.TryGetValue(activeControllerId.Value, out nint activeHandle) && controllerApi.GameControllerGetAttached((GameController*)activeHandle) == SdlBool.True)
-            {
-                return ReadController(activeControllerId.Value, (GameController*)activeHandle);
+                return ReadController(activeControllerId.Value, (SdlGameController*)activeHandle);
             }
 
             activeControllerId = null;
             foreach (KeyValuePair<int, nint> entry in gameControllers)
             {
-                if (controllerApi.GameControllerGetAttached((GameController*)entry.Value) == SdlBool.True)
+                if (SdlNative.GameControllerGetAttached((SdlGameController*)entry.Value) == SdlBool.True)
                 {
                     activeControllerId = entry.Key;
-                    return ReadController(entry.Key, (GameController*)entry.Value);
+                    return ReadController(entry.Key, (SdlGameController*)entry.Value);
                 }
             }
 
@@ -136,12 +129,12 @@ namespace WindEngine.Platforms.SDL
         {
             InputGamePadFrame frame = default;
             frame[0] = GetGamePadState();
-            if (controllerApi == null || !frame[0].IsConnected) return frame;
+            if (!frame[0].IsConnected) return frame;
             int count = 1;
             foreach (var entry in gameControllers)
             {
-                if (entry.Key == frame[0].DeviceId || controllerApi.GameControllerGetAttached((GameController*)entry.Value) != SdlBool.True) continue;
-                frame[count++] = ReadController(entry.Key, (GameController*)entry.Value);
+                if (entry.Key == frame[0].DeviceId || SdlNative.GameControllerGetAttached((SdlGameController*)entry.Value) != SdlBool.True) continue;
+                frame[count++] = ReadController(entry.Key, (SdlGameController*)entry.Value);
                 if (count == InputGamePadFrame.Capacity) break;
             }
             return frame;
@@ -225,37 +218,37 @@ namespace WindEngine.Platforms.SDL
             pendingEvents.Enqueue(new InputEvent { Kind = InputEventKind.Reset, MouseState = GetMouseState() });
         }
 
-        public void OnKeyDown(KeyboardEvent keyEvent)
+        public void OnKeyDown(SdlKeyboardEvent keyEvent)
         {
             SetKeyState(ToKeyCode(keyEvent.Keysym.Sym), true);
         }
 
-        public void OnKeyUp(KeyboardEvent keyEvent)
+        public void OnKeyUp(SdlKeyboardEvent keyEvent)
         {
             SetKeyState(ToKeyCode(keyEvent.Keysym.Sym), false);
         }
 
-        public void OnMouseMotion(MouseMotionEvent motionEvent)
+        public void OnMouseMotion(SdlMouseMotionEvent motionEvent)
         {
             SetMousePosition(motionEvent.X, motionEvent.Y);
         }
 
-        public void OnMouseButton(MouseButtonEvent buttonEvent)
+        public void OnMouseButton(SdlMouseButtonEvent buttonEvent)
         {
             SetMousePosition(buttonEvent.X, buttonEvent.Y);
             InputMouseState previous = GetMouseState();
-            bool pressed = buttonEvent.State == Sdl.Pressed;
-            if (buttonEvent.Button == Sdl.ButtonLeft)
+            bool pressed = buttonEvent.State == SdlNative.Pressed;
+            if (buttonEvent.Button == SdlNative.ButtonLeft)
             {
                 leftButtonPressed = pressed;
             }
-            else if (buttonEvent.Button == Sdl.ButtonRight)
+            else if (buttonEvent.Button == SdlNative.ButtonRight)
             {
                 rightButtonPressed = pressed;
             }
-            else if (buttonEvent.Button == Sdl.ButtonX1) xButton1Pressed = pressed;
-            else if (buttonEvent.Button == Sdl.ButtonX2) xButton2Pressed = pressed;
-            else if (buttonEvent.Button == Sdl.ButtonMiddle)
+            else if (buttonEvent.Button == SdlNative.ButtonX1) xButton1Pressed = pressed;
+            else if (buttonEvent.Button == SdlNative.ButtonX2) xButton2Pressed = pressed;
+            else if (buttonEvent.Button == SdlNative.ButtonMiddle)
             {
                 middleButtonPressed = pressed;
             }
@@ -268,7 +261,7 @@ namespace WindEngine.Platforms.SDL
             }
         }
 
-        public void OnMouseWheel(MouseWheelEvent wheelEvent)
+        public void OnMouseWheel(SdlMouseWheelEvent wheelEvent)
         {
             CancelTouches();
             int direction = wheelEvent.Direction == 1 ? -1 : 1;
@@ -281,11 +274,11 @@ namespace WindEngine.Platforms.SDL
             }
         }
 
-        public void OnTouchFinger(TouchFingerEvent fingerEvent, EventType eventType)
+        public void OnTouchFinger(SdlTouchFingerEvent fingerEvent, SdlEventType eventType)
         {
-            if (eventType != EventType.Fingerdown && ignoredTouches.Contains(fingerEvent.FingerId))
+            if (eventType != SdlEventType.FingerDown && ignoredTouches.Contains(fingerEvent.FingerId))
             {
-                if (eventType == EventType.Fingerup)
+                if (eventType == SdlEventType.FingerUp)
                 {
                     ignoredTouches.Remove(fingerEvent.FingerId);
                 }
@@ -298,35 +291,34 @@ namespace WindEngine.Platforms.SDL
             InputPoint position = new(Math.Clamp(fingerEvent.X, 0f, 1f) * drawableWidth, Math.Clamp(fingerEvent.Y, 0f, 1f) * drawableHeight);
             switch (eventType)
             {
-                case EventType.Fingerdown:
+                case SdlEventType.FingerDown:
                     BeginTouch(fingerEvent.FingerId, position);
                     break;
-                case EventType.Fingermotion:
+                case SdlEventType.FingerMotion:
                     MoveTouch(fingerEvent.FingerId, position);
                     break;
-                case EventType.Fingerup:
+                case SdlEventType.FingerUp:
                     EndTouch(fingerEvent.FingerId, position, InputTouchState.Released);
                     break;
             }
         }
 
-        public void InitializeGameControllers(Sdl sdl)
+        public void InitializeGameControllers()
         {
-            controllerApi = sdl;
             // 明确要求位置输出，避免 SDL2 默认字母布局与其他后端相反。
-            sdl.SetHintWithPriority("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "0", HintPriority.Override);
-            int joystickCount = Math.Max(0, sdl.NumJoysticks());
+            SdlNative.SetHintWithPriority("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "0", SdlHintPriority.Override);
+            int joystickCount = Math.Max(0, SdlNative.NumJoysticks());
             for (int i = 0; i < joystickCount; i++)
             {
-                OpenGameController(sdl, i);
+                OpenGameController(i);
             }
         }
 
-        public void OnControllerDevice(Sdl sdl, ControllerDeviceEvent deviceEvent, EventType eventType)
+        public void OnControllerDevice(SdlControllerDeviceEvent deviceEvent, SdlEventType eventType)
         {
-            if (eventType == EventType.Controllerdeviceadded)
+            if (eventType == SdlEventType.ControllerDeviceAdded)
             {
-                OpenGameController(sdl, deviceEvent.Which);
+                OpenGameController(deviceEvent.Which);
                 return;
             }
 
@@ -340,72 +332,77 @@ namespace WindEngine.Platforms.SDL
                 activeControllerId = null;
             }
 
-            sdl.GameControllerClose((GameController*)controllerHandle);
+            SdlNative.GameControllerClose((SdlGameController*)controllerHandle);
         }
 
-        private InputGamePadState ReadController(int id, GameController* controller)
+        private static string GetControllerName(SdlGameController* controller) =>
+            Marshal.PtrToStringUTF8((nint)SdlNative.GameControllerName(controller));
+
+        private InputGamePadState ReadController(int id, SdlGameController* controller)
         {
             InputGamePadButtons buttons = InputGamePadButtons.None;
             foreach (var (native, flag) in ButtonMap) AddButton(native, flag);
-            GameControllerType type = controllerApi.GameControllerGetType(controller);
-            bool nintendo = GamepadButtonMapping.IsNintendoLayout(controllerApi.GameControllerNameS(controller), controllerApi.GameControllerGetVendor(controller), controllerApi.GameControllerGetProduct(controller), type is GameControllerType.NintendoSwitchPro or GameControllerType.NintendoSwitchJoyconLeft or GameControllerType.NintendoSwitchJoyconRight or GameControllerType.NintendoSwitchJoyconPair);
+            SdlGameControllerType type = SdlNative.GameControllerGetType(controller);
+            string name = GetControllerName(controller);
+            int vendor = SdlNative.GameControllerGetVendor(controller);
+            int product = SdlNative.GameControllerGetProduct(controller);
+            bool nintendo = GamepadButtonMapping.IsNintendoLayout(name, vendor, product, type is SdlGameControllerType.NintendoSwitchPro or SdlGameControllerType.NintendoSwitchJoyconLeft or SdlGameControllerType.NintendoSwitchJoyconRight or SdlGameControllerType.NintendoSwitchJoyconPair);
             buttons = GamepadButtonMapping.FromPositions(buttons, nintendo);
-            return new InputGamePadState(id, buttons, new InputPoint(ReadAxis(GameControllerAxis.Leftx), -ReadAxis(GameControllerAxis.Lefty)), Math.Max(0f, ReadAxis(GameControllerAxis.Triggerleft)), Math.Max(0f, ReadAxis(GameControllerAxis.Triggerright)), new InputPoint(ReadAxis(GameControllerAxis.Rightx), -ReadAxis(GameControllerAxis.Righty)))
+            return new InputGamePadState(id, buttons, new InputPoint(ReadAxis(SdlGameControllerAxis.LeftX), -ReadAxis(SdlGameControllerAxis.LeftY)), Math.Max(0f, ReadAxis(SdlGameControllerAxis.TriggerLeft)), Math.Max(0f, ReadAxis(SdlGameControllerAxis.TriggerRight)), new InputPoint(ReadAxis(SdlGameControllerAxis.RightX), -ReadAxis(SdlGameControllerAxis.RightY)))
             {
                 Type = type switch
                 {
-                    GameControllerType.NintendoSwitchJoyconLeft => InputGamePadType.JoyConLeft,
-                    GameControllerType.NintendoSwitchJoyconRight => InputGamePadType.JoyConRight,
-                    GameControllerType.NintendoSwitchPro or GameControllerType.NintendoSwitchJoyconPair => InputGamePadType.Switch,
-                    GameControllerType.PS3 or GameControllerType.PS4 or GameControllerType.PS5 => InputGamePadType.PlayStation,
-                    _ => GamepadButtonMapping.Classify(controllerApi.GameControllerNameS(controller), controllerApi.GameControllerGetVendor(controller), controllerApi.GameControllerGetProduct(controller))
+                    SdlGameControllerType.NintendoSwitchJoyconLeft => InputGamePadType.JoyConLeft,
+                    SdlGameControllerType.NintendoSwitchJoyconRight => InputGamePadType.JoyConRight,
+                    SdlGameControllerType.NintendoSwitchPro or SdlGameControllerType.NintendoSwitchJoyconPair => InputGamePadType.Switch,
+                    SdlGameControllerType.PS3 or SdlGameControllerType.PS4 or SdlGameControllerType.PS5 => InputGamePadType.PlayStation,
+                    _ => GamepadButtonMapping.Classify(name, vendor, product)
                 }
             };
-            void AddButton(GameControllerButton nativeButton, InputGamePadButtons button)
+            void AddButton(SdlGameControllerButton nativeButton, InputGamePadButtons button)
             {
-                if (controllerApi.GameControllerGetButton(controller, nativeButton) != 0)
+                if (SdlNative.GameControllerGetButton(controller, nativeButton) != 0)
                 {
                     buttons |= button;
                 }
             }
 
-            float ReadAxis(GameControllerAxis axis)
+            float ReadAxis(SdlGameControllerAxis axis)
             {
-                short value = controllerApi.GameControllerGetAxis(controller, axis);
+                short value = SdlNative.GameControllerGetAxis(controller, axis);
                 return value < 0 ? value / 32768f : value / 32767f;
             }
         }
 
-        public void DisposeGameControllers(Sdl sdl)
+        public void DisposeGameControllers()
         {
             foreach (nint controllerHandle in gameControllers.Values)
             {
-                sdl.GameControllerClose((GameController*)controllerHandle);
+                SdlNative.GameControllerClose((SdlGameController*)controllerHandle);
             }
 
             gameControllers.Clear();
             activeControllerId = null;
-            controllerApi = null;
         }
 
-        private void OpenGameController(Sdl sdl, int deviceIndex)
+        private void OpenGameController(int deviceIndex)
         {
-            if (deviceIndex < 0 || sdl.IsGameController(deviceIndex) == SdlBool.False)
+            if (deviceIndex < 0 || SdlNative.IsGameController(deviceIndex) == SdlBool.False)
             {
                 return;
             }
 
-            GameController* controller = sdl.GameControllerOpen(deviceIndex);
+            SdlGameController* controller = SdlNative.GameControllerOpen(deviceIndex);
             if (controller == null)
             {
                 return;
             }
 
-            Joystick* joystick = sdl.GameControllerGetJoystick(controller);
-            int instanceId = joystick == null ? -1 : sdl.JoystickInstanceID(joystick);
+            SdlJoystick* joystick = SdlNative.GameControllerGetJoystick(controller);
+            int instanceId = joystick == null ? -1 : SdlNative.JoystickInstanceId(joystick);
             if (instanceId < 0 || gameControllers.ContainsKey(instanceId))
             {
-                sdl.GameControllerClose(controller);
+                SdlNative.GameControllerClose(controller);
                 return;
             }
 
@@ -527,74 +524,74 @@ namespace WindEngine.Platforms.SDL
 
         private static EngineKeyCode ToKeyCode(int key)
         {
-            SdlKey sdlKey = (SdlKey)key;
-            if (sdlKey >= SdlKey.KA && sdlKey <= SdlKey.KZ)
+            SdlKeyCode sdlKey = (SdlKeyCode)key;
+            if (sdlKey >= SdlKeyCode.A && sdlKey <= SdlKeyCode.Z)
             {
-                return (EngineKeyCode)('A' + (key - (int)SdlKey.KA));
+                return (EngineKeyCode)('A' + (key - (int)SdlKeyCode.A));
             }
 
-            if (sdlKey >= SdlKey.K0 && sdlKey <= SdlKey.K9)
+            if (sdlKey >= SdlKeyCode.Digit0 && sdlKey <= SdlKeyCode.Digit9)
             {
                 return (EngineKeyCode)key;
             }
 
             return sdlKey switch
             {
-                SdlKey.KBackspace => EngineKeyCode.Back,
-                SdlKey.KTab => EngineKeyCode.Tab,
-                SdlKey.KReturn => EngineKeyCode.Return,
-                SdlKey.KEscape => EngineKeyCode.Escape,
-                SdlKey.KSpace => EngineKeyCode.Space,
-                SdlKey.KDelete => EngineKeyCode.Delete,
-                SdlKey.KLeft => EngineKeyCode.Left,
-                SdlKey.KUp => EngineKeyCode.Up,
-                SdlKey.KRight => EngineKeyCode.Right,
-                SdlKey.KDown => EngineKeyCode.Down,
-                SdlKey.KInsert => EngineKeyCode.Insert,
-                SdlKey.KHome => EngineKeyCode.Home,
-                SdlKey.KEnd => EngineKeyCode.End,
-                SdlKey.KPageup => EngineKeyCode.Prior,
-                SdlKey.KPagedown => EngineKeyCode.Next,
-                SdlKey.KLshift => EngineKeyCode.LShift,
-                SdlKey.KRshift => EngineKeyCode.RShift,
-                SdlKey.KLctrl => EngineKeyCode.Control,
-                SdlKey.KRctrl => EngineKeyCode.Control,
-                SdlKey.KLalt => EngineKeyCode.Menu,
-                SdlKey.KRalt => EngineKeyCode.Menu,
-                SdlKey.KLgui => EngineKeyCode.Lwin,
-                SdlKey.KRgui => EngineKeyCode.Rwin,
-                SdlKey.KPause => EngineKeyCode.Pause,
-                SdlKey.KCapslock => EngineKeyCode.Capital,
-                SdlKey.KNumlockclear => EngineKeyCode.Numlock,
-                SdlKey.KScrolllock => EngineKeyCode.Scroll,
-                SdlKey.KKP0 => EngineKeyCode.Numpad0,
-                SdlKey.KKP1 => EngineKeyCode.Numpad1,
-                SdlKey.KKP2 => EngineKeyCode.Numpad2,
-                SdlKey.KKP3 => EngineKeyCode.Numpad3,
-                SdlKey.KKP4 => EngineKeyCode.Numpad4,
-                SdlKey.KKP5 => EngineKeyCode.Numpad5,
-                SdlKey.KKP6 => EngineKeyCode.Numpad6,
-                SdlKey.KKP7 => EngineKeyCode.Numpad7,
-                SdlKey.KKP8 => EngineKeyCode.Numpad8,
-                SdlKey.KKP9 => EngineKeyCode.Numpad9,
-                SdlKey.KKPMultiply => EngineKeyCode.Multiply,
-                SdlKey.KKPPlus => EngineKeyCode.Add,
-                SdlKey.KKPMinus => EngineKeyCode.Subtract,
-                SdlKey.KKPPeriod => EngineKeyCode.Decimal,
-                SdlKey.KKPDivide => EngineKeyCode.Divide,
-                SdlKey.KKPEnter => EngineKeyCode.Return,
-                SdlKey.KF1 => EngineKeyCode.F1,
-                SdlKey.KF2 => EngineKeyCode.F2,
-                SdlKey.KF3 => EngineKeyCode.F3,
-                SdlKey.KF4 => EngineKeyCode.F4,
-                SdlKey.KF5 => EngineKeyCode.F5,
-                SdlKey.KF6 => EngineKeyCode.F6,
-                SdlKey.KF7 => EngineKeyCode.F7,
-                SdlKey.KF8 => EngineKeyCode.F8,
-                SdlKey.KF9 => EngineKeyCode.F9,
-                SdlKey.KF10 => EngineKeyCode.F10,
-                SdlKey.KF11 => EngineKeyCode.F11,
-                SdlKey.KF12 => EngineKeyCode.F12,
+                SdlKeyCode.Backspace => EngineKeyCode.Back,
+                SdlKeyCode.Tab => EngineKeyCode.Tab,
+                SdlKeyCode.Return => EngineKeyCode.Return,
+                SdlKeyCode.Escape => EngineKeyCode.Escape,
+                SdlKeyCode.Space => EngineKeyCode.Space,
+                SdlKeyCode.Delete => EngineKeyCode.Delete,
+                SdlKeyCode.Left => EngineKeyCode.Left,
+                SdlKeyCode.Up => EngineKeyCode.Up,
+                SdlKeyCode.Right => EngineKeyCode.Right,
+                SdlKeyCode.Down => EngineKeyCode.Down,
+                SdlKeyCode.Insert => EngineKeyCode.Insert,
+                SdlKeyCode.Home => EngineKeyCode.Home,
+                SdlKeyCode.End => EngineKeyCode.End,
+                SdlKeyCode.PageUp => EngineKeyCode.Prior,
+                SdlKeyCode.PageDown => EngineKeyCode.Next,
+                SdlKeyCode.LeftShift => EngineKeyCode.LShift,
+                SdlKeyCode.RightShift => EngineKeyCode.RShift,
+                SdlKeyCode.LeftControl => EngineKeyCode.Control,
+                SdlKeyCode.RightControl => EngineKeyCode.Control,
+                SdlKeyCode.LeftAlt => EngineKeyCode.Menu,
+                SdlKeyCode.RightAlt => EngineKeyCode.Menu,
+                SdlKeyCode.LeftGui => EngineKeyCode.Lwin,
+                SdlKeyCode.RightGui => EngineKeyCode.Rwin,
+                SdlKeyCode.Pause => EngineKeyCode.Pause,
+                SdlKeyCode.CapsLock => EngineKeyCode.Capital,
+                SdlKeyCode.NumLockClear => EngineKeyCode.Numlock,
+                SdlKeyCode.ScrollLock => EngineKeyCode.Scroll,
+                SdlKeyCode.Keypad0 => EngineKeyCode.Numpad0,
+                SdlKeyCode.Keypad1 => EngineKeyCode.Numpad1,
+                SdlKeyCode.Keypad2 => EngineKeyCode.Numpad2,
+                SdlKeyCode.Keypad3 => EngineKeyCode.Numpad3,
+                SdlKeyCode.Keypad4 => EngineKeyCode.Numpad4,
+                SdlKeyCode.Keypad5 => EngineKeyCode.Numpad5,
+                SdlKeyCode.Keypad6 => EngineKeyCode.Numpad6,
+                SdlKeyCode.Keypad7 => EngineKeyCode.Numpad7,
+                SdlKeyCode.Keypad8 => EngineKeyCode.Numpad8,
+                SdlKeyCode.Keypad9 => EngineKeyCode.Numpad9,
+                SdlKeyCode.KeypadMultiply => EngineKeyCode.Multiply,
+                SdlKeyCode.KeypadPlus => EngineKeyCode.Add,
+                SdlKeyCode.KeypadMinus => EngineKeyCode.Subtract,
+                SdlKeyCode.KeypadPeriod => EngineKeyCode.Decimal,
+                SdlKeyCode.KeypadDivide => EngineKeyCode.Divide,
+                SdlKeyCode.KeypadEnter => EngineKeyCode.Return,
+                SdlKeyCode.F1 => EngineKeyCode.F1,
+                SdlKeyCode.F2 => EngineKeyCode.F2,
+                SdlKeyCode.F3 => EngineKeyCode.F3,
+                SdlKeyCode.F4 => EngineKeyCode.F4,
+                SdlKeyCode.F5 => EngineKeyCode.F5,
+                SdlKeyCode.F6 => EngineKeyCode.F6,
+                SdlKeyCode.F7 => EngineKeyCode.F7,
+                SdlKeyCode.F8 => EngineKeyCode.F8,
+                SdlKeyCode.F9 => EngineKeyCode.F9,
+                SdlKeyCode.F10 => EngineKeyCode.F10,
+                SdlKeyCode.F11 => EngineKeyCode.F11,
+                SdlKeyCode.F12 => EngineKeyCode.F12,
                 _ when key is >= 32 and <= 126 => (EngineKeyCode)char.ToUpperInvariant((char)key),
                 _ => EngineKeyCode.Unknown
             };

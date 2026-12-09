@@ -1,8 +1,6 @@
 namespace WindEngine.Platforms.SDL
 {
     using WindEngine;
-    using Silk.NET.Core.Native;
-    using Silk.NET.SDL;
     using System;
     using System.Collections.Generic;
     using System.Diagnostics;
@@ -17,21 +15,21 @@ namespace WindEngine.Platforms.SDL
         private int InitialWidth => Options.Width;
         private int InitialHeight => Options.Height;
 
-        private readonly Sdl sdl;
         private readonly SdlInputSource inputSource = new();
         private readonly Stopwatch stopwatch = new();
         private readonly AppLoop loop = new();
         private readonly AutoResetEvent wakeSignal = new(false);
         private readonly Dictionary<(ReadOnlyMemory<byte> PngBytes, int Width, int Height, int HotSpotX, int HotSpotY), nint> cursorCache = [];
         private bool mouseCaptured;
-        private Window* window;
+        private SdlWindow* window;
         private readonly Dictionary<MouseCursorType, nint> systemCursorCache = [];
-        private Cursor* customCursor;
+        private SdlCursor* customCursor;
         private ISdlGraphicsBackend graphicsBackend;
         private App runtime;
         private SdlAudioEngine audio;
         private readonly MusicDecoderRegistry musicDecoders;
         private bool disposed;
+        private bool sdlInitCalled;
         private bool exitRequested;
         private bool pendingDrawableSizeReset;
         private bool windowMinimized;
@@ -66,19 +64,18 @@ namespace WindEngine.Platforms.SDL
             DrawableWidth = options.Width;
             DrawableHeight = options.Height;
             loop.SetWakeCallback(() => wakeSignal.Set());
-            sdl = Sdl.GetApi();
-            TextInputHandler = new SdlTextInputHandler(sdl);
+            TextInputHandler = new SdlTextInputHandler();
             try
             {
                 InitializeSdl();
                 if (Options.EnableGravity)
                 {
-                    inputSource.GravityInput = new SdlGravityInput(sdl);
+                    inputSource.GravityInput = new SdlGravityInput();
                     inputSource.GravityInput.Start();
                 }
                 graphicsBackend = (drivers ?? SdlGraphicsDrivers.CreateDefault()).Create(this);
                 SetWindowTitle();
-                inputSource.InitializeGameControllers(sdl);
+                inputSource.InitializeGameControllers();
             }
             catch (Exception error)
             {
@@ -86,11 +83,9 @@ namespace WindEngine.Platforms.SDL
             }
         }
 
-        internal Sdl Sdl => sdl;
-
         private string GetSystemLanguage()
         {
-            Locale* locales = sdl.GetPreferredLocales();
+            SdlLocale* locales = SdlNative.GetPreferredLocales();
             if (locales == null) return null;
 
             try
@@ -101,10 +96,10 @@ namespace WindEngine.Platforms.SDL
             }
             finally
             {
-                sdl.Free(locales);
+                SdlNative.Free(locales);
             }
         }
-        internal Window* Window => window;
+        internal SdlWindow* Window => window;
         internal SdlTextInputHandler TextInputHandler { get; }
         public nint WindowHandle => (nint)window;
 
@@ -117,17 +112,17 @@ namespace WindEngine.Platforms.SDL
                     return 0;
                 }
 
-                SysWMInfo info = default;
-                sdl.GetVersion(&info.Version);
-                if (!sdl.GetWindowWMInfo(window, &info))
+                SdlSysWmInfo info = default;
+                SdlNative.GetVersion(out info.Version);
+                if (SdlNative.GetWindowWmInfo(window, ref info) == SdlBool.False)
                 {
                     return 0;
                 }
 
                 return info.Subsystem switch
                 {
-                    SysWMType.X11 => (nint)info.Info.X11.Window,
-                    SysWMType.Wayland => (nint)info.Info.Wayland.Surface,
+                    SdlSysWmType.X11 => (nint)info.Info.X11.Window,
+                    SdlSysWmType.Wayland => (nint)info.Info.Wayland.Surface,
                     _ => 0
                 };
             }
@@ -139,7 +134,7 @@ namespace WindEngine.Platforms.SDL
             height = 0;
             if (window != null)
             {
-                sdl.GetWindowSize(window, ref width, ref height);
+                SdlNative.GetWindowSize(window, out width, out height);
             }
         }
 
@@ -150,7 +145,7 @@ namespace WindEngine.Platforms.SDL
         public int DrawableWidth { get; private set; }
         public int DrawableHeight { get; private set; }
         public bool CanToggleFullScreen => true;
-        public bool IsFullScreen => window != null && (sdl.GetWindowFlags(window) & (uint)WindowFlags.Fullscreen) != 0;
+        public bool IsFullScreen => window != null && (SdlNative.GetWindowFlags(window) & SdlWindowFlags.Fullscreen) != 0;
         public string GraphicsBackendName => graphicsBackend?.Name ?? "Unknown";
         public int DisplayWidth => GetDisplaySize().Width;
         public int DisplayHeight => GetDisplaySize().Height;
@@ -166,11 +161,11 @@ namespace WindEngine.Platforms.SDL
             {
                 if (Options.EnableAudio)
                 {
-                    if (sdl.InitSubSystem(Sdl.InitAudio) == 0)
+                    if (SdlNative.InitSubSystem(SdlNative.InitAudio) == 0)
                     {
                         try
                         {
-                            audio = new SdlAudioEngine(sdl);
+                            audio = new SdlAudioEngine();
                         }
                         catch (InvalidOperationException error)
                         {
@@ -184,11 +179,11 @@ namespace WindEngine.Platforms.SDL
                 }
 
                 var files = new SdlFileDialogs(() => runtime, () => NativeVideoWindowHandle, Options.StorageDirectory);
-                runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop) { OpenMicrophoneAsync = () => Task.FromResult<IMicrophoneCapture>(new SdlMicrophone(sdl)), SystemLanguageProvider = GetSystemLanguage, Speech = new(static () => SpeechDispatcherAccessibility.IsSupported, static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput), Storage = storage, Notifications = DesktopNotifications.Create(Options.Title, Options.StorageDirectory, Options.NotificationLaunchArguments), Interaction = new(files.PickAsync, files.SaveAsync,
-                    url => Task.FromResult(sdl.OpenURL(url.AbsoluteUri) == 0),
+                runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop) { OpenMicrophoneAsync = () => Task.FromResult<IMicrophoneCapture>(new SdlMicrophone()), SystemLanguageProvider = GetSystemLanguage, Speech = new(static () => SpeechDispatcherAccessibility.IsSupported, static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput), Storage = storage, Notifications = DesktopNotifications.Create(Options.Title, Options.StorageDirectory, Options.NotificationLaunchArguments), Interaction = new(files.PickAsync, files.SaveAsync,
+                    url => Task.FromResult(SdlNative.OpenUrl(url.AbsoluteUri) == 0),
                     (title, error) =>
                     {
-                        ShowMessageBox(title, error.ToString(), MessageBoxFlags.Error);
+                        ShowMessageBox(title, error.ToString(), SdlMessageBoxFlags.Error);
                         return Task.CompletedTask;
                     }) });
                 runtime.Resize(DrawableWidth, DrawableHeight, Options.Width, Options.Height);
@@ -234,7 +229,7 @@ namespace WindEngine.Platforms.SDL
             GetWindowScale(out double scaleX, out double scaleY);
             int logicalWidth = Math.Max(1, (int)Math.Round(width / scaleX));
             int logicalHeight = Math.Max(1, (int)Math.Round(height / scaleY));
-            sdl.SetWindowSize(window, logicalWidth, logicalHeight);
+            SdlNative.SetWindowSize(window, logicalWidth, logicalHeight);
             RefreshDrawableSize();
         }
 
@@ -253,8 +248,8 @@ namespace WindEngine.Platforms.SDL
             }
 
             // SDL uses the window's display and lets the window manager or compositor place it.
-            uint flags = fullScreen ? (uint)WindowFlags.FullscreenDesktop : 0u;
-            if (sdl.SetWindowFullscreen(window, flags) != 0)
+            SdlWindowFlags flags = fullScreen ? SdlWindowFlags.FullscreenDesktop : 0;
+            if (SdlNative.SetWindowFullscreen(window, flags) != 0)
             {
                 throw new InvalidOperationException("SDL fullscreen change failed: " + GetSdlError());
             }
@@ -280,13 +275,13 @@ namespace WindEngine.Platforms.SDL
             {
                 if (!systemCursorCache.TryGetValue(cursorType, out nint systemCursor))
                 {
-                    SystemCursor type = cursorType switch
+                    SdlSystemCursor type = cursorType switch
                     {
-                        MouseCursorType.Link => SystemCursor.SystemCursorHand,
-                        MouseCursorType.Text => SystemCursor.SystemCursorIbeam,
-                        _ => SystemCursor.SystemCursorArrow
+                        MouseCursorType.Link => SdlSystemCursor.Hand,
+                        MouseCursorType.Text => SdlSystemCursor.IBeam,
+                        _ => SdlSystemCursor.Arrow
                     };
-                    systemCursor = (nint)sdl.CreateSystemCursor(type);
+                    systemCursor = (nint)SdlNative.CreateSystemCursor(type);
                     if (systemCursor == 0)
                     {
                         return;
@@ -295,8 +290,8 @@ namespace WindEngine.Platforms.SDL
                     systemCursorCache.Add(cursorType, systemCursor);
                 }
 
-                customCursor = (Cursor*)systemCursor;
-                sdl.SetCursor(customCursor);
+                customCursor = (SdlCursor*)systemCursor;
+                SdlNative.SetCursor(customCursor);
                 return;
             }
 
@@ -316,20 +311,20 @@ namespace WindEngine.Platforms.SDL
 
                 fixed (byte* data = rgba)
                 {
-                    Surface* surface = sdl.CreateRGBSurfaceWithFormatFrom(data, width, height, 32, checked(width * 4), (uint)PixelFormatEnum.Rgba32);
+                    SdlSurface* surface = SdlNative.CreateRgbSurfaceWithFormatFrom(data, width, height, 32, checked(width * 4), SdlNative.PixelFormatRgba32);
                     if (surface == null)
                     {
                         return;
                     }
 
-                    Cursor* cursor;
+                    SdlCursor* cursor;
                     try
                     {
-                        cursor = sdl.CreateColorCursor(surface, hotSpotX, hotSpotY);
+                        cursor = SdlNative.CreateColorCursor(surface, hotSpotX, hotSpotY);
                     }
                     finally
                     {
-                        sdl.FreeSurface(surface);
+                        SdlNative.FreeSurface(surface);
                     }
 
                     if (cursor == null)
@@ -342,8 +337,8 @@ namespace WindEngine.Platforms.SDL
                 }
             }
 
-            customCursor = (Cursor*)cursorHandle;
-            sdl.SetCursor(customCursor);
+            customCursor = (SdlCursor*)cursorHandle;
+            SdlNative.SetCursor(customCursor);
         }
 
         public void SetIcon(ReadOnlyMemory<byte> encodedImage, int width, int height)
@@ -355,7 +350,7 @@ namespace WindEngine.Platforms.SDL
 
             fixed (byte* data = rgba)
             {
-                Surface* surface = sdl.CreateRGBSurfaceWithFormatFrom(data, width, height, 32, width * 4, (uint)PixelFormatEnum.Rgba32);
+                SdlSurface* surface = SdlNative.CreateRgbSurfaceWithFormatFrom(data, width, height, 32, width * 4, SdlNative.PixelFormatRgba32);
                 if (surface == null)
                 {
                     return;
@@ -363,29 +358,29 @@ namespace WindEngine.Platforms.SDL
 
                 try
                 {
-                    sdl.SetWindowIcon(window, surface);
+                    SdlNative.SetWindowIcon(window, surface);
                 }
                 finally
                 {
-                    sdl.FreeSurface(surface);
+                    SdlNative.FreeSurface(surface);
                 }
             }
         }
 
-        public void ShowMessageBox(string title, string message, MessageBoxFlags flags)
+        public void ShowMessageBox(string title, string message, SdlMessageBoxFlags flags)
         {
-            sdl.ShowSimpleMessageBox((uint)flags, title, message, window);
+            SdlNative.ShowSimpleMessageBox(flags, title, message, window);
         }
 
-        internal void CreateGraphicsWindow(WindowFlags graphicsFlags)
+        internal void CreateGraphicsWindow(SdlWindowFlags graphicsFlags)
         {
             if (window != null)
             {
                 throw new InvalidOperationException("The SDL graphics window already exists.");
             }
 
-            WindowFlags flags = WindowFlags.Hidden | WindowFlags.Resizable | WindowFlags.AllowHighdpi | graphicsFlags;
-            window = sdl.CreateWindow(Options.Title, Sdl.WindowposCentered, Sdl.WindowposCentered, InitialWidth, InitialHeight, (uint)flags);
+            SdlWindowFlags flags = SdlWindowFlags.Hidden | SdlWindowFlags.Resizable | SdlWindowFlags.AllowHighDpi | graphicsFlags;
+            window = SdlNative.CreateWindow(Options.Title, SdlNative.WindowPositionCentered, SdlNative.WindowPositionCentered, InitialWidth, InitialHeight, flags);
             if (window == null)
             {
                 throw new InvalidOperationException("SDL window creation failed: " + GetSdlError());
@@ -400,7 +395,7 @@ namespace WindEngine.Platforms.SDL
         {
             if (window != null)
             {
-                sdl.DestroyWindow(window);
+                SdlNative.DestroyWindow(window);
                 window = null;
             }
 
@@ -422,27 +417,20 @@ namespace WindEngine.Platforms.SDL
 
         internal nint GetOpenGLProcAddress(string name)
         {
-            return (nint)sdl.GLGetProcAddress(name);
+            return SdlNative.GlGetProcAddress(name);
         }
 
-        internal string GetSdlError()
-        {
-            return GetSdlError(sdl);
-        }
-
-        internal static string GetSdlError(Sdl api)
-        {
-            byte* error = api.GetError();
-            return error == null ? string.Empty : SilkMarshal.PtrToString((nint)error) ?? string.Empty;
-        }
+        internal string GetSdlError() => SdlNative.GetErrorMessage();
 
         private void InitializeSdl()
         {
-            _ = sdl.SetHint("SDL_WINDOWS_DPI_SCALING", "1");
-            _ = sdl.SetHint("SDL_TOUCH_MOUSE_EVENTS", "0");
-            _ = sdl.SetHint("SDL_MOUSE_TOUCH_EVENTS", "0");
-            uint requiredFlags = Sdl.InitVideo | Sdl.InitEvents | Sdl.InitGamecontroller;
-            if (sdl.Init(requiredFlags) != 0)
+            _ = SdlNative.SetHint("SDL_WINDOWS_DPI_SCALING", "1");
+            _ = SdlNative.SetHint("SDL_TOUCH_MOUSE_EVENTS", "0");
+            _ = SdlNative.SetHint("SDL_MOUSE_TOUCH_EVENTS", "0");
+            uint requiredFlags = SdlNative.InitVideo | SdlNative.InitEvents | SdlNative.InitGameController;
+            int result = SdlNative.Init(requiredFlags);
+            sdlInitCalled = true;
+            if (result != 0)
             {
                 throw new InvalidOperationException("SDL initialization failed: " + GetSdlError());
             }
@@ -456,8 +444,8 @@ namespace WindEngine.Platforms.SDL
             }
 
             RefreshDrawableSize();
-            sdl.ShowWindow(window);
-            sdl.RaiseWindow(window);
+            SdlNative.ShowWindow(window);
+            SdlNative.RaiseWindow(window);
             windowShown = true;
         }
 
@@ -465,154 +453,134 @@ namespace WindEngine.Platforms.SDL
         {
             if (window != null)
             {
-                sdl.SetWindowTitle(window, $"{Options.Title} - {GraphicsBackendName}");
+                SdlNative.SetWindowTitle(window, $"{Options.Title} - {GraphicsBackendName}");
             }
         }
 
         private void PumpEvents()
         {
-            Event sdlEvent = default;
-            while (sdl.PollEvent(ref sdlEvent) != 0)
+            SdlEvent sdlEvent = default;
+            while (SdlNative.PollEvent(ref sdlEvent) != 0)
             {
-                EventType type = (EventType)sdlEvent.Type;
+                SdlEventType type = sdlEvent.Type;
                 switch (type)
                 {
-                    case EventType.Quit:
+                    case SdlEventType.Quit:
                         RequestExit();
                         break;
-                    case EventType.Windowevent:
+                    case SdlEventType.Window:
                         HandleWindowEvent(sdlEvent.Window);
                         break;
-                    case EventType.Keydown:
+                    case SdlEventType.KeyDown:
                         if (sdlEvent.Key.Repeat == 0 && !TextInputHandler.IsComposing)
                         {
                             inputSource.OnKeyDown(sdlEvent.Key);
                         }
 
                         break;
-                    case EventType.Keyup:
+                    case SdlEventType.KeyUp:
                         inputSource.OnKeyUp(sdlEvent.Key);
                         break;
-                    case EventType.Mousemotion:
+                    case SdlEventType.MouseMotion:
                         inputSource.OnMouseMotion(sdlEvent.Motion);
                         break;
-                    case EventType.Mousebuttondown:
-                    case EventType.Mousebuttonup:
+                    case SdlEventType.MouseButtonDown:
+                    case SdlEventType.MouseButtonUp:
                         bool wasPressed = inputSource.GetMouseState().AnyButtonPressed;
                         inputSource.OnMouseButton(sdlEvent.Button);
                         bool pressed = inputSource.GetMouseState().AnyButtonPressed;
-                        if (pressed && !wasPressed) mouseCaptured = sdl.CaptureMouse(SdlBool.True) == 0;
+                        if (pressed && !wasPressed) mouseCaptured = SdlNative.CaptureMouse(SdlBool.True) == 0;
                         else if (!pressed) ReleaseMouseCapture();
                         break;
-                    case EventType.Mousewheel:
+                    case SdlEventType.MouseWheel:
                         inputSource.OnMouseWheel(sdlEvent.Wheel);
                         break;
-                    case EventType.Fingerdown:
-                    case EventType.Fingermotion:
-                    case EventType.Fingerup:
-                        inputSource.OnTouchFinger(sdlEvent.Tfinger, type);
+                    case SdlEventType.FingerDown:
+                    case SdlEventType.FingerMotion:
+                    case SdlEventType.FingerUp:
+                        inputSource.OnTouchFinger(sdlEvent.TouchFinger, type);
                         if (!inputSource.GetMouseState().AnyButtonPressed) ReleaseMouseCapture();
                         break;
-                    case EventType.Controllerdeviceadded:
-                    case EventType.Controllerdeviceremoved:
-                        inputSource.OnControllerDevice(sdl, sdlEvent.Cdevice, type);
+                    case SdlEventType.ControllerDeviceAdded:
+                    case SdlEventType.ControllerDeviceRemoved:
+                        inputSource.OnControllerDevice(sdlEvent.ControllerDevice, type);
                         break;
-                    case EventType.Sensorupdate:
-                        inputSource.GravityInput?.Handle(sdlEvent.Sensor);
+                    case SdlEventType.SensorUpdate:
+                        inputSource.GravityInput?.Handle(sdlEvent.Sensor, sdlEvent.SensorTimestampUs);
                         break;
-                    case EventType.Textinput:
+                    case SdlEventType.TextInput:
                         DispatchTextInput(sdlEvent.Text);
                         break;
-                    case EventType.Textediting:
+                    case SdlEventType.TextEditing:
                         DispatchTextEditing(sdlEvent.Edit);
                         break;
                 }
             }
         }
 
-        private void HandleWindowEvent(WindowEvent windowEvent)
+        private void HandleWindowEvent(SdlWindowEvent windowEvent)
         {
-            WindowEventID id = (WindowEventID)windowEvent.Event;
+            SdlWindowEventId id = windowEvent.Event;
             switch (id)
             {
-                case WindowEventID.Resized:
-                case WindowEventID.SizeChanged:
-                case WindowEventID.DisplayChanged:
-                case WindowEventID.Maximized:
-                case WindowEventID.Restored:
+                case SdlWindowEventId.Resized:
+                case SdlWindowEventId.SizeChanged:
+                case SdlWindowEventId.DisplayChanged:
+                case SdlWindowEventId.Maximized:
+                case SdlWindowEventId.Restored:
                     windowMinimized = false;
                     RefreshDrawableSize();
                     break;
-                case WindowEventID.Minimized:
-                case WindowEventID.Hidden:
+                case SdlWindowEventId.Minimized:
+                case SdlWindowEventId.Hidden:
                     windowMinimized = true;
                     break;
-                case WindowEventID.Shown:
-                case WindowEventID.Exposed:
+                case SdlWindowEventId.Shown:
+                case SdlWindowEventId.Exposed:
                     windowMinimized = false;
                     RefreshDrawableSize();
                     break;
-                case WindowEventID.FocusGained:
+                case SdlWindowEventId.FocusGained:
                     inputSource.GravityInput?.Start();
                     IsActive = true;
                     TextInputHandler.OnWindowFocusGained();
                     ResetFrameTiming();
                     break;
-                case WindowEventID.FocusLost:
+                case SdlWindowEventId.FocusLost:
                     inputSource.GravityInput?.Stop();
                     IsActive = false;
                     ReleaseMouseCapture();
                     inputSource.OnWindowFocusLost();
                     TextInputHandler.OnWindowFocusLost();
                     break;
-                case WindowEventID.Leave:
+                case SdlWindowEventId.Leave:
                     if (!mouseCaptured) inputSource.OnWindowLeave();
                     break;
-                case WindowEventID.Close:
+                case SdlWindowEventId.Close:
                     RequestExit();
                     break;
             }
         }
 
-        private void DispatchTextInput(TextInputEvent textInput)
+        private void DispatchTextInput(SdlTextInputEvent textInput)
         {
-            Span<byte> buffer = stackalloc byte[32];
-            byte* text = textInput.Text;
-            if (text == null)
+            string text = DecodeEventText(new ReadOnlySpan<byte>(textInput.Text, 32));
+            if (text.Length != 0)
             {
-                return;
-            }
-
-            int length = 0;
-            while (length < buffer.Length && text[length] != 0)
-            {
-                buffer[length] = text[length];
-                length++;
-            }
-
-            if (length > 0)
-            {
-                TextInputHandler.OnTextInput(Encoding.UTF8.GetString(buffer[..length]));
+                TextInputHandler.OnTextInput(text);
             }
         }
 
-        private void DispatchTextEditing(TextEditingEvent textEditing)
+        private void DispatchTextEditing(SdlTextEditingEvent textEditing)
         {
-            Span<byte> buffer = stackalloc byte[32];
-            byte* text = textEditing.Text;
-            if (text == null)
-            {
-                return;
-            }
+            string text = DecodeEventText(new ReadOnlySpan<byte>(textEditing.Text, 32));
+            TextInputHandler.OnTextComposition(text, textEditing.Start, textEditing.Length);
+        }
 
-            int length = 0;
-            while (length < buffer.Length && text[length] != 0)
-            {
-                buffer[length] = text[length];
-                length++;
-            }
-
-            TextInputHandler.OnTextComposition(length == 0 ? string.Empty : Encoding.UTF8.GetString(buffer[..length]), textEditing.Start, textEditing.Length);
+        private static string DecodeEventText(ReadOnlySpan<byte> buffer)
+        {
+            int terminator = buffer.IndexOf((byte)0);
+            return Encoding.UTF8.GetString(terminator >= 0 ? buffer[..terminator] : buffer);
         }
 
         private void UpdateAndDraw()
@@ -672,7 +640,7 @@ namespace WindEngine.Platforms.SDL
 
             int logicalWidth = 0;
             int logicalHeight = 0;
-            sdl.GetWindowSize(window, ref logicalWidth, ref logicalHeight);
+            SdlNative.GetWindowSize(window, out logicalWidth, out logicalHeight);
             inputSource.SetWindowSize(logicalWidth, logicalHeight, DrawableWidth, DrawableHeight);
         }
 
@@ -682,7 +650,7 @@ namespace WindEngine.Platforms.SDL
             int logicalHeight = 0;
             if (window != null)
             {
-                sdl.GetWindowSize(window, ref logicalWidth, ref logicalHeight);
+                SdlNative.GetWindowSize(window, out logicalWidth, out logicalHeight);
             }
 
             scaleX = logicalWidth > 0 ? (double)DrawableWidth / logicalWidth : 1.0;
@@ -700,12 +668,11 @@ namespace WindEngine.Platforms.SDL
 
         private (int Width, int Height) GetDisplaySize()
         {
-            int displayIndex = window == null ? 0 : Math.Max(0, sdl.GetWindowDisplayIndex(window));
-            DisplayMode displayMode = default;
-            if (sdl.GetCurrentDisplayMode(displayIndex, ref displayMode) == 0 && displayMode.W > 0 && displayMode.H > 0)
+            int displayIndex = window == null ? 0 : Math.Max(0, SdlNative.GetWindowDisplayIndex(window));
+            if (SdlNative.GetCurrentDisplayMode(displayIndex, out SdlDisplayMode displayMode) == 0 && displayMode.Width > 0 && displayMode.Height > 0)
             {
                 GetWindowScale(out double scaleX, out double scaleY);
-                return (Math.Max(1, (int)Math.Round(displayMode.W * scaleX)), Math.Max(1, (int)Math.Round(displayMode.H * scaleY)));
+                return (Math.Max(1, (int)Math.Round(displayMode.Width * scaleX)), Math.Max(1, (int)Math.Round(displayMode.Height * scaleY)));
             }
 
             return (DrawableWidth, DrawableHeight);
@@ -754,7 +721,7 @@ namespace WindEngine.Platforms.SDL
         {
             if (!mouseCaptured) return;
             mouseCaptured = false;
-            sdl.CaptureMouse(SdlBool.False);
+            SdlNative.CaptureMouse(SdlBool.False);
         }
 
         public void Dispose()
@@ -771,18 +738,18 @@ namespace WindEngine.Platforms.SDL
             cleanup.Dispose(wakeSignal);
             cleanup.Run(() => graphicsBackend?.Dispose());
             graphicsBackend = null;
-            cleanup.Run(() => inputSource.DisposeGameControllers(sdl));
+            cleanup.Run(() => inputSource.DisposeGameControllers());
             cleanup.Run(() => inputSource.GravityInput?.Stop());
             cleanup.Run(() => TextInputHandler.Dispose());
             foreach (nint cursorHandle in cursorCache.Values)
             {
-                cleanup.Run(() => sdl.FreeCursor((Cursor*)cursorHandle));
+                cleanup.Run(() => SdlNative.FreeCursor((SdlCursor*)cursorHandle));
             }
 
             cleanup.Run(() => cursorCache.Clear());
             foreach (nint cursorHandle in systemCursorCache.Values)
             {
-                cleanup.Run(() => sdl.FreeCursor((Cursor*)cursorHandle));
+                cleanup.Run(() => SdlNative.FreeCursor((SdlCursor*)cursorHandle));
             }
 
             cleanup.Run(() => systemCursorCache.Clear());
@@ -790,8 +757,11 @@ namespace WindEngine.Platforms.SDL
             cleanup.Run(ReleaseMouseCapture);
             cleanup.Run(() => DestroyGraphicsWindow());
             cleanup.Run(() => audio?.Dispose());
-            cleanup.Run(() => sdl.Quit());
-            cleanup.Run(() => sdl.Dispose());
+            if (sdlInitCalled)
+            {
+                cleanup.Run(SdlNative.Quit);
+            }
+
             cleanup.ThrowIfFailed("Platform host cleanup failed.");
         }
 

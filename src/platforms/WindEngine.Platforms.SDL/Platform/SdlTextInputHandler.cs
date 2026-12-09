@@ -1,11 +1,10 @@
 namespace WindEngine.Platforms.SDL
 {
     using WindEngine;
-    using Silk.NET.Maths;
-    using Silk.NET.SDL;
     using System;
+    using System.Runtime.InteropServices;
 
-    internal sealed class SdlTextInputHandler(Sdl sdl) : ITextInputHandler, IClipboardHandler, IDisposable
+    internal sealed class SdlTextInputHandler : ITextInputHandler, IClipboardHandler, IDisposable
     {
         private bool disposed;
         public bool Enabled { get; private set; }
@@ -22,15 +21,15 @@ namespace WindEngine.Platforms.SDL
             }
 
             Enabled = true;
-            sdl.StartTextInput();
+            SdlNative.StartTextInput();
             UpdateTextInputState(state);
         }
 
         public void UpdateTextInputState(TextInputState state)
         {
             TextInputRectangle caret = state?.CaretRectangle ?? default;
-            Rectangle<int> inputRect = new(caret.X, caret.Y, Math.Max(1, caret.Width), Math.Max(1, caret.Height));
-            sdl.SetTextInputRect(ref inputRect);
+            SdlRect inputRect = new(caret.X, caret.Y, Math.Max(1, caret.Width), Math.Max(1, caret.Height));
+            SdlNative.SetTextInputRect(in inputRect);
         }
 
         public void StopTextInput()
@@ -42,7 +41,7 @@ namespace WindEngine.Platforms.SDL
 
             Enabled = false;
             ClearComposition();
-            sdl.StopTextInput();
+            SdlNative.StopTextInput();
         }
 
         public void OnTextInput(string text)
@@ -63,23 +62,36 @@ namespace WindEngine.Platforms.SDL
             }
         }
 
-        public string GetClipboardText()
+        public unsafe string GetClipboardText()
         {
-            return disposed ? string.Empty : sdl.GetClipboardTextS();
+            if (disposed)
+            {
+                return string.Empty;
+            }
+
+            byte* text = SdlNative.GetClipboardText();
+            try
+            {
+                return Marshal.PtrToStringUTF8((nint)text) ?? string.Empty;
+            }
+            finally
+            {
+                SdlNative.Free(text);
+            }
         }
 
         public void SetClipboardText(string text)
         {
             if (!disposed)
             {
-                sdl.SetClipboardText(text ?? string.Empty);
+                SdlNative.SetClipboardText(text ?? string.Empty);
             }
         }
 
         public void SetCandidateWindowPosition(int x, int y)
         {
-            Rectangle<int> inputRect = new(x, y, 1, 24);
-            sdl.SetTextInputRect(ref inputRect);
+            SdlRect inputRect = new(x, y, 1, 24);
+            SdlNative.SetTextInputRect(in inputRect);
         }
 
         public void OnWindowFocusLost()
@@ -87,7 +99,7 @@ namespace WindEngine.Platforms.SDL
             ClearComposition();
             if (Enabled)
             {
-                sdl.StopTextInput();
+                SdlNative.StopTextInput();
             }
         }
 
@@ -95,7 +107,7 @@ namespace WindEngine.Platforms.SDL
         {
             if (Enabled)
             {
-                sdl.StartTextInput();
+                SdlNative.StartTextInput();
             }
         }
 

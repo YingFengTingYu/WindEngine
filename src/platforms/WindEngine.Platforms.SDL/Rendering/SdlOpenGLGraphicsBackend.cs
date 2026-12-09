@@ -3,13 +3,11 @@ namespace WindEngine.Platforms.SDL
     using WindEngine;
     using WindEngine.OpenGLBindings;
     using GL = WindEngine.OpenGLBindings.OpenGLApi;
-    using Silk.NET.SDL;
     using System;
 
     internal unsafe sealed class SdlOpenGLGraphicsBackend : ISdlGraphicsBackend
     {
         private readonly SdlHost app;
-        private readonly Sdl sdl;
         private void* context;
         private GL gl;
         private OpenGLGraphicsDriver graphicsDriver;
@@ -19,7 +17,6 @@ namespace WindEngine.Platforms.SDL
         {
             this.app = app ?? throw new ArgumentNullException(nameof(app));
             this.embedded = embedded;
-            sdl = app.Sdl;
             ConfigureContextAttributes();
             try
             {
@@ -27,16 +24,16 @@ namespace WindEngine.Platforms.SDL
                 catch (InvalidOperationException) when (embedded)
                 {
                     app.DestroyGraphicsWindow();
-                    SetAttribute(GLattr.ContextMajorVersion, 2);
+                    SetAttribute(SdlGlAttribute.ContextMajorVersion, 2);
                     CreateWindowContext();
                 }
 
-                if (sdl.GLMakeCurrent(app.Window, context) != 0)
+                if (SdlNative.GlMakeCurrent(app.Window, context) != 0)
                 {
                     throw new InvalidOperationException("OpenGL make-current failed: " + app.GetSdlError());
                 }
 
-                _ = sdl.GLSetSwapInterval(app.VerticalSync ? 1 : 0);
+                _ = SdlNative.GlSetSwapInterval(app.VerticalSync ? 1 : 0);
                 GetDrawableSize(out int width, out int height);
                 app.SetDrawableSize(width, height);
                 gl = GL.GetApi(app.GetOpenGLProcAddress);
@@ -59,7 +56,7 @@ namespace WindEngine.Platforms.SDL
             height = 0;
             if (app.Window != null)
             {
-                sdl.GLGetDrawableSize(app.Window, ref width, ref height);
+                SdlNative.GlGetDrawableSize(app.Window, out width, out height);
             }
         }
 
@@ -73,7 +70,7 @@ namespace WindEngine.Platforms.SDL
         {
             MakeCurrent();
             graphicsDriver.Present();
-            sdl.GLSwapWindow(app.Window);
+            SdlNative.GlSwapWindow(app.Window);
         }
 
         public void Dispose()
@@ -86,7 +83,7 @@ namespace WindEngine.Platforms.SDL
             disposed = true;
             if (context != null && app.Window != null)
             {
-                _ = sdl.GLMakeCurrent(app.Window, context);
+                _ = SdlNative.GlMakeCurrent(app.Window, context);
             }
 
             graphicsDriver?.Dispose();
@@ -96,29 +93,29 @@ namespace WindEngine.Platforms.SDL
 
         private void CreateWindowContext()
         {
-            app.CreateGraphicsWindow(WindowFlags.Opengl);
-            context = sdl.GLCreateContext(app.Window);
+            app.CreateGraphicsWindow(SdlWindowFlags.OpenGL);
+            context = SdlNative.GlCreateContext(app.Window);
             if (context == null) throw new InvalidOperationException("OpenGL context creation failed: " + app.GetSdlError());
         }
 
         private void ConfigureContextAttributes()
         {
-            SetAttribute(GLattr.ContextProfileMask, (int)(embedded ? GLprofile.ES : GLprofile.Core));
-            SetAttribute(GLattr.ContextMajorVersion, 3);
-            SetAttribute(GLattr.ContextMinorVersion, embedded ? 0 : 2);
-            SetAttribute(GLattr.Doublebuffer, 1);
-            SetAttribute(GLattr.RedSize, 8);
-            SetAttribute(GLattr.GreenSize, 8);
-            SetAttribute(GLattr.BlueSize, 8);
-            SetAttribute(GLattr.AlphaSize, 8);
-            SetAttribute(GLattr.DepthSize, 24);
-            SetAttribute(GLattr.StencilSize, 0);
-            SetAttribute(GLattr.AcceleratedVisual, 1);
+            SetAttribute(SdlGlAttribute.ContextProfileMask, (int)(embedded ? SdlGlProfile.ES : SdlGlProfile.Core));
+            SetAttribute(SdlGlAttribute.ContextMajorVersion, 3);
+            SetAttribute(SdlGlAttribute.ContextMinorVersion, embedded ? 0 : 2);
+            SetAttribute(SdlGlAttribute.DoubleBuffer, 1);
+            SetAttribute(SdlGlAttribute.RedSize, 8);
+            SetAttribute(SdlGlAttribute.GreenSize, 8);
+            SetAttribute(SdlGlAttribute.BlueSize, 8);
+            SetAttribute(SdlGlAttribute.AlphaSize, 8);
+            SetAttribute(SdlGlAttribute.DepthSize, 24);
+            SetAttribute(SdlGlAttribute.StencilSize, 0);
+            SetAttribute(SdlGlAttribute.AcceleratedVisual, 1);
         }
 
-        private void SetAttribute(GLattr attribute, int value)
+        private void SetAttribute(SdlGlAttribute attribute, int value)
         {
-            if (sdl.GLSetAttribute(attribute, value) != 0)
+            if (SdlNative.GlSetAttribute(attribute, value) != 0)
             {
                 throw new InvalidOperationException($"SDL could not configure OpenGL attribute {attribute}: {app.GetSdlError()}");
             }
@@ -131,7 +128,7 @@ namespace WindEngine.Platforms.SDL
                 throw new ObjectDisposedException(nameof(SdlOpenGLGraphicsBackend));
             }
 
-            if (sdl.GLMakeCurrent(app.Window, context) != 0)
+            if (SdlNative.GlMakeCurrent(app.Window, context) != 0)
             {
                 throw new InvalidOperationException("OpenGL make-current failed: " + app.GetSdlError());
             }
@@ -143,7 +140,7 @@ namespace WindEngine.Platforms.SDL
             gl = null;
             if (context != null)
             {
-                sdl.GLDeleteContext(context);
+                SdlNative.GlDeleteContext(context);
                 context = null;
             }
         }

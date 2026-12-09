@@ -6,8 +6,8 @@
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Vulkan/WindEngine.Vulkan.csproj" />
-        <PackageReference Include="Silk.NET.SDL" Version="2.23.0" />
         <PackageReference Include="Ultz.Native.SDL" Version="2.32.10" />
+        <InternalsVisibleTo Include="WindEngine.Tests.SDL" />
     </ItemGroup>
     <ItemGroup>
         <None Update="runtimes/**/*" Pack="true" PackagePath="%(Identity)" />

@@ -187,13 +187,6 @@
                 "source": "https://github.com/SharpGenTools/SharpGenTools/tree/6990bcafe124a4c22515ad19cee5a081da8db67b"
             }
         ],
-        "Silk.NET": [
-            {
-                "file": "licenses/components/Silk.NET/LICENSE.md",
-                "sha256": "725919ae6dd430f6302bd4e84958ae5b99f4f231b164382f6197df1413d4a9c1",
-                "source": "https://raw.githubusercontent.com/dotnet/Silk.NET/94605142f7b7bd6e69c9201e8e721d245c69eb7e/LICENSE.md"
-            }
-        ],
         "Slang": [
             {
                 "file": "licenses/components/Slang/Apache-2.0.txt",
@@ -546,8 +539,7 @@
         },
         "WindEngine.Platforms.SDL": {
             "components": [
-                "SDL",
-                "Silk.NET"
+                "SDL"
             ]
         },
         "WindEngine.Platforms.Switch": {

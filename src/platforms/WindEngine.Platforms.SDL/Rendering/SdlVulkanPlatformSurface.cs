@@ -1,19 +1,16 @@
 namespace WindEngine.Platforms.SDL
 {
     using WindEngine;
-    using Silk.NET.Core.Native;
-    using Silk.NET.SDL;
     using System;
     using System.Collections.Generic;
+    using System.Runtime.InteropServices;
 
     internal unsafe sealed class SdlVulkanPlatformSurface : IVulkanPlatformSurface
     {
-        private readonly Sdl sdl;
-        private readonly Window* window;
+        private readonly SdlWindow* window;
         private readonly string[] requiredExtensions;
-        public SdlVulkanPlatformSurface(Sdl sdl, Window* window)
+        public SdlVulkanPlatformSurface(SdlWindow* window)
         {
-            this.sdl = sdl ?? throw new ArgumentNullException(nameof(sdl));
             this.window = window != null ? window : throw new ArgumentException("A valid SDL window is required.", nameof(window));
             requiredExtensions = GetRequiredExtensions();
         }
@@ -24,34 +21,33 @@ namespace WindEngine.Platforms.SDL
 
         public ulong CreateSurface(nint instance, Func<string, nint> getInstanceProcAddress)
         {
-            VkNonDispatchableHandle surface = default;
-            SdlBool result = sdl.VulkanCreateSurface(window, new VkHandle(instance), ref surface);
-            if (result == SdlBool.False || surface.Handle == 0)
+            SdlBool result = SdlNative.VulkanCreateSurface(window, instance, out ulong surface);
+            if (result == SdlBool.False || surface == 0)
             {
-                throw new InvalidOperationException("SDL Vulkan surface creation failed: " + SdlHost.GetSdlError(sdl));
+                throw new InvalidOperationException("SDL Vulkan surface creation failed: " + SdlNative.GetErrorMessage());
             }
 
-            return surface.Handle;
+            return surface;
         }
 
         private string[] GetRequiredExtensions()
         {
             uint count = 0;
-            if (sdl.VulkanGetInstanceExtensions(window, ref count, (byte**)null) == SdlBool.False || count == 0)
+            if (SdlNative.VulkanGetInstanceExtensions(window, ref count, (byte**)null) == SdlBool.False || count == 0)
             {
-                throw new InvalidOperationException("SDL could not query Vulkan instance extensions: " + SdlHost.GetSdlError(sdl));
+                throw new InvalidOperationException("SDL could not query Vulkan instance extensions: " + SdlNative.GetErrorMessage());
             }
 
             byte** names = stackalloc byte*[checked((int)count)];
-            if (sdl.VulkanGetInstanceExtensions(window, ref count, names) == SdlBool.False)
+            if (SdlNative.VulkanGetInstanceExtensions(window, ref count, names) == SdlBool.False)
             {
-                throw new InvalidOperationException("SDL could not enumerate Vulkan instance extensions: " + SdlHost.GetSdlError(sdl));
+                throw new InvalidOperationException("SDL could not enumerate Vulkan instance extensions: " + SdlNative.GetErrorMessage());
             }
 
             string[] extensions = new string[count];
             for (int i = 0; i < extensions.Length; i++)
             {
-                extensions[i] = SilkMarshal.PtrToString((nint)names[i]) ?? throw new InvalidOperationException("SDL returned an invalid Vulkan instance extension name.");
+                extensions[i] = Marshal.PtrToStringUTF8((nint)names[i]) ?? throw new InvalidOperationException("SDL returned an invalid Vulkan instance extension name.");
             }
 
             return extensions;

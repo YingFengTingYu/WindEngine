@@ -1,20 +1,16 @@
 namespace WindEngine.Platforms.SDL
 {
-    using Silk.NET.Core.Native;
-    using Silk.NET.SDL;
     using WindEngine;
     using System;
+    using System.Runtime.CompilerServices;
+    using System.Runtime.InteropServices;
 
     internal unsafe sealed class SdlAudioEngine : IAudioDevice, IDisposable
     {
         public const int SampleRate = 44100;
         public const int Channels = 2;
-        private const ushort AudioS16Lsb = 0x8010;
-        private const int AudioAllowFrequencyChange = 0x00000001;
         private const int FramesPerBuffer = 512;
-        private readonly Sdl sdl;
-        private readonly AudioCallback callback;
-        private readonly PfnAudioCallback callbackPtr;
+        private GCHandle callbackContext;
         private readonly PcmSourceSet sounds = new();
         private readonly BufferedPcmBus musicBus;
         private readonly AudioOutputLimiter limiter;
@@ -22,36 +18,38 @@ namespace WindEngine.Platforms.SDL
         private readonly float[] mixBuffer;
         private readonly int outputSampleRate;
         private bool disposed;
-        public SdlAudioEngine(Sdl sdl)
+        public SdlAudioEngine()
         {
-            this.sdl = sdl;
-            callback = FillAudio;
-            callbackPtr = PfnAudioCallback.From(callback);
-            AudioSpec desired = new()
+            callbackContext = GCHandle.Alloc(this);
+            try
             {
-                Freq = SampleRate,
-                Format = AudioS16Lsb,
-                Channels = Channels,
-                Samples = FramesPerBuffer,
-                Callback = callbackPtr,
-                Userdata = null
-            };
-            AudioSpec obtained = default;
-            deviceId = sdl.OpenAudioDevice((byte*)null, 0, ref desired, ref obtained, AudioAllowFrequencyChange);
-            if (deviceId == 0)
-            {
-                callbackPtr.Dispose();
-                throw new InvalidOperationException("SDL audio device open failed: " + GetSdlError());
-            }
+                SdlAudioSpec desired = new()
+                {
+                    Frequency = SampleRate,
+                    Format = SdlNative.AudioS16System,
+                    Channels = Channels,
+                    Samples = FramesPerBuffer,
+                    Callback = &FillAudio,
+                    UserData = (void*)GCHandle.ToIntPtr(callbackContext)
+                };
+                deviceId = SdlNative.OpenAudioDevice(null, 0, in desired, out SdlAudioSpec obtained, SdlNative.AudioAllowFrequencyChange);
+                if (deviceId == 0)
+                {
+                    throw new InvalidOperationException("SDL audio device open failed: " + SdlNative.GetErrorMessage());
+                }
 
-            outputSampleRate = obtained.Freq > 0 ? obtained.Freq : SampleRate;
-            AudioFormat mixFormat = new(outputSampleRate, Channels);
-            bool supportsThreads = true;
-            int musicTargetFrames = Math.Max(FramesPerBuffer * 4, outputSampleRate / 8);
-            musicBus = new BufferedPcmBus(mixFormat, FramesPerBuffer, musicTargetFrames, musicTargetFrames * 2 + FramesPerBuffer, supportsThreads);
-            limiter = new AudioOutputLimiter(outputSampleRate);
-            mixBuffer = new float[FramesPerBuffer * Channels];
-            sdl.PauseAudioDevice(deviceId, 0);
+                outputSampleRate = obtained.Frequency > 0 ? obtained.Frequency : SampleRate;
+                AudioFormat mixFormat = new(outputSampleRate, Channels);
+                int musicTargetFrames = Math.Max(FramesPerBuffer * 4, outputSampleRate / 8);
+                musicBus = new BufferedPcmBus(mixFormat, FramesPerBuffer, musicTargetFrames, musicTargetFrames * 2 + FramesPerBuffer, useBackgroundThread: true);
+                limiter = new AudioOutputLimiter(outputSampleRate);
+                mixBuffer = new float[FramesPerBuffer * Channels];
+                SdlNative.PauseAudioDevice(deviceId, 0);
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, Dispose);
+            }
         }
 
         public AudioFormat MixFormat => new(outputSampleRate, Channels);
@@ -124,16 +122,29 @@ namespace WindEngine.Platforms.SDL
             disposed = true;
             if (deviceId != 0)
             {
-                sdl.PauseAudioDevice(deviceId, 1);
-                sdl.CloseAudioDevice(deviceId);
+                SdlNative.PauseAudioDevice(deviceId, 1);
+                SdlNative.CloseAudioDevice(deviceId);
                 deviceId = 0;
             }
 
-            musicBus.Dispose();
-            callbackPtr.Dispose();
+            try
+            {
+                musicBus?.Dispose();
+            }
+            finally
+            {
+                callbackContext.Free();
+            }
         }
 
-        private void FillAudio(void* userdata, byte* stream, int length)
+        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        private static void FillAudio(void* userData, byte* stream, int length)
+        {
+            var audio = (SdlAudioEngine)GCHandle.FromIntPtr((nint)userData).Target;
+            audio.MixAudio(stream, length);
+        }
+
+        private void MixAudio(byte* stream, int length)
         {
             int sampleCount = length / sizeof(short);
             if (sampleCount <= 0)
@@ -165,12 +176,6 @@ namespace WindEngine.Platforms.SDL
                 limiter.ConvertToPcm16(mixBuffer.AsSpan(0, blockSampleCount), output.Slice(outputSampleOffset, blockSampleCount), frameCount);
                 outputSampleOffset += blockSampleCount;
             }
-        }
-
-        private string GetSdlError()
-        {
-            byte* error = sdl.GetError();
-            return error == null ? string.Empty : SilkMarshal.PtrToString((nint)error) ?? string.Empty;
         }
     }
 }

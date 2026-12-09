@@ -45,7 +45,6 @@
     </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Platforms.SDL'">
         <None Include="$(WindEngineRoot)licenses/components/SDL/LICENSE.txt" Pack="true" PackagePath="licenses/SDL/" Link="licenses/SDL/LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)licenses/components/Silk.NET/LICENSE.md" Pack="true" PackagePath="licenses/Silk.NET/" Link="licenses/Silk.NET/LICENSE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Platforms.Switch'">
         <None Include="$(WindEngineRoot)licenses/components/Switch/MbedTLS-LICENSE.txt" Pack="true" PackagePath="licenses/Switch/" Link="licenses/Switch/MbedTLS-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />

@@ -1,14 +1,12 @@
 namespace WindEngine.Platforms.SDL
 {
     using WindEngine;
-    using Silk.NET.SDL;
     using System;
     using System.Runtime.InteropServices;
 
     internal unsafe sealed class SdlVulkanGraphicsBackend : ISdlGraphicsBackend
     {
         private readonly SdlHost app;
-        private readonly Sdl sdl;
         private VulkanGraphicsDriver graphicsDriver;
         private nint loaderHandle;
         private bool sdlLoaderLoaded;
@@ -16,20 +14,19 @@ namespace WindEngine.Platforms.SDL
         public SdlVulkanGraphicsBackend(SdlHost app)
         {
             this.app = app ?? throw new ArgumentNullException(nameof(app));
-            sdl = app.Sdl;
             try
             {
                 loaderHandle = SdlVulkanSupport.Load(out string libraryName);
-                if (sdl.VulkanLoadLibrary(libraryName) != 0)
+                if (SdlNative.VulkanLoadLibrary(libraryName) != 0)
                 {
                     throw new InvalidOperationException($"SDL could not load the Vulkan library '{libraryName}': {app.GetSdlError()}");
                 }
 
                 sdlLoaderLoaded = true;
-                app.CreateGraphicsWindow(WindowFlags.Vulkan);
+                app.CreateGraphicsWindow(SdlWindowFlags.Vulkan);
                 GetDrawableSize(out int width, out int height);
                 app.SetDrawableSize(width, height);
-                graphicsDriver = new VulkanGraphicsDriver(app, loaderHandle, new SdlVulkanPlatformSurface(sdl, app.Window));
+                graphicsDriver = new VulkanGraphicsDriver(app, loaderHandle, new SdlVulkanPlatformSurface(app.Window));
             }
             catch
             {
@@ -48,7 +45,7 @@ namespace WindEngine.Platforms.SDL
             height = 0;
             if (app.Window != null)
             {
-                sdl.VulkanGetDrawableSize(app.Window, ref width, ref height);
+                SdlNative.VulkanGetDrawableSize(app.Window, out width, out height);
             }
         }
 
@@ -81,7 +78,7 @@ namespace WindEngine.Platforms.SDL
             app.DestroyGraphicsWindow();
             if (sdlLoaderLoaded)
             {
-                sdl.VulkanUnloadLibrary();
+                SdlNative.VulkanUnloadLibrary();
                 sdlLoaderLoaded = false;
             }
 

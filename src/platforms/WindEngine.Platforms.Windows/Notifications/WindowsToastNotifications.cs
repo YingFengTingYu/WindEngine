@@ -1,11 +1,9 @@
 using Microsoft.Win32;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using System.Security.Cryptography;
-using System.Text;
 using System.Xml.Linq;
 
-namespace WindEngine;
+namespace WindEngine.Platforms.Windows;
 
 [SupportedOSPlatform("windows")]
 internal sealed unsafe partial class WindowsToastNotifications
@@ -15,9 +13,8 @@ internal sealed unsafe partial class WindowsToastNotifications
     private const string Manager = "Windows.UI.Notifications.ToastNotificationManager";
     private readonly string id, scheme, name;
     private readonly IReadOnlyList<string> arguments;
-    internal WindowsToastNotifications(string title, string directory, IReadOnlyList<string> launchArguments)
+    internal WindowsToastNotifications(string title, string scope, IReadOnlyList<string> launchArguments)
     {
-        string scope = DesktopNotifications.Scope(directory);
         id = "WindEngine." + scope;
         scheme = "wind-notify-" + scope.ToLowerInvariant();
         name = title;

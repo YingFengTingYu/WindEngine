@@ -152,7 +152,7 @@ namespace WindEngine.Platforms.Windows
                     this.audio = new Win32AudioEngine(lowLatency: Registry.GetBool("audio.lowLatency") ?? false);
                 }
 
-                this.runtime = createApp(new AppHostServices(this.graphicsBackend.GraphicsDriver, this.inputSource, Registry, SetCursor, TextInputHandler, this.audio, this.musicDecoders, this.loop) { OpenMicrophoneAsync = static () => Task.FromResult<IMicrophoneCapture>(new Win32Microphone()), SystemLanguageProvider = Win32Native.GetSystemLanguage, Speech = new(static () => WindowsAccessibilityOutput.IsSupported, static preferred => Task.Run(() => WindowsAccessibilityOutput.GetInstalledVoices(preferred)), static () => new WindowsAccessibilityOutput()), Storage = Storage, Notifications = DesktopNotifications.Create(Options.Title, Options.StorageDirectory, Options.NotificationLaunchArguments, () => WindowHandle), Interaction = new(
+                this.runtime = createApp(new AppHostServices(this.graphicsBackend.GraphicsDriver, this.inputSource, Registry, SetCursor, TextInputHandler, this.audio, this.musicDecoders, this.loop) { OpenMicrophoneAsync = static () => Task.FromResult<IMicrophoneCapture>(new Win32Microphone()), SystemLanguageProvider = Win32Native.GetSystemLanguage, Speech = new(static () => WindowsAccessibilityOutput.IsSupported, static preferred => Task.Run(() => WindowsAccessibilityOutput.GetInstalledVoices(preferred)), static () => new WindowsAccessibilityOutput()), Storage = Storage, Notifications = Win32Notifications.Create(Options.Title, Options.StorageDirectory, Options.NotificationLaunchArguments, () => WindowHandle), Interaction = new(
                     () => Win32FileDialogs.PickAsync(WindowHandle),
                     (name, source) => Win32FileDialogs.SaveAsync(WindowHandle, name, source),
                     Win32FileDialogs.OpenUrlAsync,
@@ -954,7 +954,7 @@ namespace WindEngine.Platforms.Windows
 
         private IntPtr WndProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam)
         {
-            if (DesktopNotifications.HandleBalloonClick(hwnd, message, wParam, lParam)) return IntPtr.Zero;
+            if (Win32Notifications.HandleBalloonClick(hwnd, message, wParam, lParam)) return IntPtr.Zero;
             WindowsHost app = this;
             if (app != null && app.WindowHandle == hwnd && app.HandleWindowMessage(message, wParam, lParam))
             {

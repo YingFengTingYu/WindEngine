@@ -18,5 +18,10 @@ namespace WindEngine
 
         /// <summary>Each call may run concurrently and returns an independently positioned read-only stream.</summary>
         public bool ResourceFilesWorkerSafe { get; init; }
+
+        /// <summary>Whether the host can run texture preparation on worker threads.</summary>
+        public bool SupportsBackgroundTexturePreparation { get; init; } = true;
+
+        internal Assets.TextureConversionCache TextureCache { get; init; }
     }
 }

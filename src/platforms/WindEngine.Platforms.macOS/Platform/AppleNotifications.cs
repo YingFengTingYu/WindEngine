@@ -1,7 +1,7 @@
 using Foundation;
 using UserNotifications;
 
-namespace WindEngine;
+namespace WindEngine.Platforms.macOS;
 
 internal sealed class AppleNotifications : UNUserNotificationCenterDelegate
 {
@@ -21,7 +21,8 @@ internal sealed class AppleNotifications : UNUserNotificationCenterDelegate
     internal static SystemNotifications GetService()
     {
         // Command-line macOS executables do not have an application bundle for UserNotifications.
-        if (string.IsNullOrEmpty(NSBundle.MainBundle.BundleIdentifier)) return new();
+        if (string.IsNullOrEmpty(NSBundle.MainBundle.BundleIdentifier))
+            return MacOSScriptNotifications.Create();
         if (owner == null)
         {
             owner = new AppleNotifications();

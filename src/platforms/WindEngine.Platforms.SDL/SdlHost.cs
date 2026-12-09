@@ -179,7 +179,7 @@ namespace WindEngine.Platforms.SDL
                 }
 
                 var files = new SdlFileDialogs(() => runtime, () => NativeVideoWindowHandle, Options.StorageDirectory);
-                runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop) { OpenMicrophoneAsync = () => Task.FromResult<IMicrophoneCapture>(new SdlMicrophone()), SystemLanguageProvider = GetSystemLanguage, Speech = new(static () => SpeechDispatcherAccessibility.IsSupported, static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput), Storage = storage, Notifications = DesktopNotifications.Create(Options.Title, Options.StorageDirectory, Options.NotificationLaunchArguments), Interaction = new(files.PickAsync, files.SaveAsync,
+                runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop) { OpenMicrophoneAsync = () => Task.FromResult<IMicrophoneCapture>(new SdlMicrophone()), SystemLanguageProvider = GetSystemLanguage, Speech = new(static () => SpeechDispatcherAccessibility.IsSupported, static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput), Storage = storage, Notifications = SdlNotifications.Create(Options), Interaction = new(files.PickAsync, files.SaveAsync,
                     url => Task.FromResult(SdlNative.OpenUrl(url.AbsoluteUri) == 0),
                     (title, error) =>
                     {

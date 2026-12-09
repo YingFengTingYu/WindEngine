@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.Platforms.iOS;
 
 internal sealed class AppleTextInputChanges
 {

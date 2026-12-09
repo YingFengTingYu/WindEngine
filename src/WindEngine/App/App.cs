@@ -50,7 +50,7 @@ namespace WindEngine
             LocalizationFallback fallback = null, System.Globalization.NumberFormatInfo numberFormat = null) =>
             Localization.SetPreferredCulture([GetSystemLanguage()], tablesByCulture, fallback, numberFormat);
 
-        protected App(AppHostServices host, int updatesPerSecond = 60, FrameScheduleOptions frameSchedule = null) : this(host.Graphics, host.Input, host.Registry, host.SetCursor, host.TextInput, updatesPerSecond, host.Audio, host.MusicDecoders, frameSchedule, host.Loop, host.OpenResourceFile, host.Storage, host.ResourceFilesWorkerSafe, host.Speech, host.InstalledAssets)
+        protected App(AppHostServices host, int updatesPerSecond = 60, FrameScheduleOptions frameSchedule = null) : this(host.Graphics, host.Input, host.Registry, host.SetCursor, host.TextInput, updatesPerSecond, host.Audio, host.MusicDecoders, frameSchedule, host.Loop, host.OpenResourceFile, host.Storage, host.ResourceFilesWorkerSafe, host.Speech, host.InstalledAssets, host.SupportsBackgroundTexturePreparation, host.TextureCache)
         {
             Microphone.Open = host.OpenMicrophoneAsync;
             Videos.Backend = host.VideoBackend;
@@ -63,13 +63,13 @@ namespace WindEngine
         {
         }
 
-        private App(IGraphicsDriver graphicsDriver, IInputSource input, IRegistry registry, Action<CursorRequest> cursor, ITextInputHandler textInput, int updatesPerSecond, IAudioDevice audio, MusicDecoderRegistry musicDecoders, FrameScheduleOptions frameSchedule, AppLoop loop, Func<string, Stream> openResourceFile, GameStorage storage, bool workerSafe, SpeechPlatform speech, Assets.IAssetStorage installedAssets = null)
+        private App(IGraphicsDriver graphicsDriver, IInputSource input, IRegistry registry, Action<CursorRequest> cursor, ITextInputHandler textInput, int updatesPerSecond, IAudioDevice audio, MusicDecoderRegistry musicDecoders, FrameScheduleOptions frameSchedule, AppLoop loop, Func<string, Stream> openResourceFile, GameStorage storage, bool workerSafe, SpeechPlatform speech, Assets.IAssetStorage installedAssets = null, bool supportsBackgroundTexturePreparation = true, Assets.TextureConversionCache textureCache = null)
         {
             fixedStep = UpdateStep;
             Storage = storage;
             Speech = speech ?? SpeechPlatform.Unavailable;
             Narration = new(Speech.Open);
-            Resources = new ResourceManager(openResourceFile, workerSafe, installedAssets);
+            Resources = new ResourceManager(openResourceFile, workerSafe, installedAssets, supportsBackgroundTexturePreparation);
             Registry = registry ?? throw new ArgumentNullException(nameof(registry));
             Loop = loop ?? new AppLoop();
             Loop.VerifyAccess();
@@ -88,7 +88,7 @@ namespace WindEngine
                 Resources.Register(new LocalizationLoader());
                 Resources.Register(new FontAssetLoader());
                 Resources.Register(new FontStyleLoader());
-                Resources.Register(new ImageResourceLoader(Render, storage?.CacheDirectory));
+                Resources.Register(new ImageResourceLoader(Render, storage?.CacheDirectory, textureCache));
                 Resources.Register(new Assets.TiledImageLoader());
                 Resources.Register(new RenderEffectResourceLoader());
                 Resources.MountAssetCatalog("engine", "engine.catalog");

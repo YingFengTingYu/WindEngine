@@ -2,10 +2,20 @@ using StbImageSharp;
 
 namespace WindEngine
 {
-    public sealed class ImageResourceLoader(RenderContext render, string cacheDirectory = null) : IResourceLoader<Image>
+    public sealed class ImageResourceLoader : IResourceLoader<Image>
     {
+        private readonly RenderContext render;
         internal bool CanBorrowUpload => render.GraphicsDriver is Assets.IAssetTextureDriver { ConsumesUploadBeforeReturn: true };
-        internal Assets.TextureConversionCache ConversionCache { get; } = new(cacheDirectory == null ? null : Path.Combine(cacheDirectory, "textures", "v1"));
+        internal Assets.TextureConversionCache ConversionCache { get; }
+
+        public ImageResourceLoader(RenderContext render, string cacheDirectory = null) : this(render, cacheDirectory, null) { }
+
+        internal ImageResourceLoader(RenderContext render, string cacheDirectory, Assets.TextureConversionCache cache)
+        {
+            this.render = render;
+            ConversionCache = cache ?? new(Assets.TextureConversionCache.DirectoryFor(cacheDirectory));
+        }
+
         internal Assets.TexturePlan Plan(Assets.AssetTextureInfo info, int length) => Assets.AssetTextureUpload.Plan(render.GraphicsDriver, info, length);
         public string Type => "wind.image";
         public int FormatVersion => 1;

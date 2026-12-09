@@ -72,53 +72,6 @@ public sealed class SystemNotifications : IDisposable
         lock (activations) return activations.TryDequeue(out payload);
     }
 
-    internal static string Serialize(IReadOnlyList<LocalNotification> items)
-    {
-        var array = new System.Text.Json.Nodes.JsonArray();
-        foreach (var item in items)
-            array.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
-            {
-                ["id"] = item.Id, ["due"] = item.Due.ToUnixTimeMilliseconds(),
-                ["title"] = item.Title, ["body"] = item.Body, ["payload"] = item.Payload
-            });
-        return array.ToJsonString();
-    }
-
-    internal static SystemNotifications WhileRunning(Func<LocalNotification, bool> show, Action close = null)
-    {
-        var gate = new object();
-        Timer timer = null;
-        Queue<LocalNotification> pending = new();
-        void Arm()
-        {
-            if (!pending.TryPeek(out var next)) return;
-            timer.Change((long)Math.Clamp((next.Due - DateTimeOffset.UtcNow).TotalMilliseconds, 1, int.MaxValue), Timeout.Infinite);
-        }
-        timer = new Timer(_ =>
-        {
-            lock (gate)
-            {
-                while (pending.TryPeek(out var next) && next.Due <= DateTimeOffset.UtcNow)
-                {
-                    pending.Dequeue();
-                    try { show(next); } catch (Exception e) when (e is not OutOfMemoryException) { System.Diagnostics.Debug.WriteLine(e); }
-                }
-                Arm();
-            }
-        });
-        return new(NotificationDelivery.WhileRunning, () => Task.FromResult(true), items =>
-        {
-            lock (gate)
-            {
-                timer.Change(Timeout.Infinite, Timeout.Infinite);
-                close?.Invoke();
-                pending = new(items);
-                Arm();
-            }
-            return Task.FromResult(true);
-        }, () => { lock (gate) { pending.Clear(); timer.Dispose(); close?.Invoke(); } });
-    }
-
     public void Dispose()
     {
         lock (activations)

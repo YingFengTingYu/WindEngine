@@ -31,10 +31,6 @@ internal static class NotificationTests
         if (!service.TryTakeActivation(out var crop) || crop != "crop/1/2" ||
             !service.TryTakeActivation(out var empty) || empty != "" || service.TryTakeActivation(out _))
             throw new Exception("Activations did not survive in order.");
-        var profile = Path.Combine(Path.GetTempPath(), "wind-profile");
-        string uri = "wind-notify-" + DesktopNotifications.Scope(profile) + "://open/" + Uri.EscapeDataString("菜地/1 2");
-        if (!DesktopNotifications.TryDecodeActivation(profile, uri, out var value) || value != "菜地/1 2" ||
-            DesktopNotifications.TryDecodeActivation(profile + "2", uri, out _)) throw new Exception("Wrong profile activation.");
         using var unavailable = new SystemNotifications();
         if (await unavailable.ReplaceAsync([early]) || await unavailable.RequestPermissionAsync())
             throw new Exception("Unavailable notifications were accepted.");

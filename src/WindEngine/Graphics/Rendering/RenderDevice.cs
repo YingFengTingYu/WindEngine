@@ -102,6 +102,7 @@ namespace WindEngine
         public virtual bool SupportsRenderEffects => false;
         public virtual string RenderEffectBackend => string.Empty;
         public virtual uint RenderEffectApiVersion => 0;
+        protected virtual int RenderEffectTextureSlotCount => RenderEffectPass.DefaultTextureSlotCount;
 
         public virtual bool Get3D()
         {
@@ -194,7 +195,7 @@ namespace WindEngine
 
             if (vertexShader != null && pixelShader != null)
             {
-                return new DeviceRenderEffectPass(definition, vertexShader, pixelShader);
+                return new DeviceRenderEffectPass(definition, vertexShader, pixelShader, RenderEffectTextureSlotCount);
             }
 
             return new UnsupportedRenderEffectPass(definition, vertexShader, pixelShader);
@@ -665,7 +666,8 @@ namespace WindEngine
         // The host may own the compiled GPU program (e.g. a Unity Shader).
         internal override bool UsesVertexShader => true;
         internal override bool UsesPixelShader => true;
-        public DeviceRenderEffectPass(WindFxPass definition, WindFxShader vertexShader, WindFxShader pixelShader) : base(definition, vertexShader, pixelShader)
+        public DeviceRenderEffectPass(WindFxPass definition, WindFxShader vertexShader, WindFxShader pixelShader, int textureSlotCount)
+            : base(definition, vertexShader, pixelShader, textureSlotCount)
         {
         }
 

@@ -162,10 +162,7 @@ internal static class AssetTextureUpload
     private static ResourcePayload ReadConverted(TexturePlan plan, TextureConversionCache cache, AssetDecodeBuffers buffers,
         Stream stream, AssetBlob blob, AssetTextureInfo info, string hash, bool borrow, ResourcePayload source, AssetPackage package = null)
     {
-        string key = cache.Enabled ? TextureConversionCache.Key(hash, info, plan.CacheEncoding, plan.StorageLevels.Length) : null;
-        // The browser exposes synchronous cache files for the lifetime of their physical bundle.
-        if (OperatingSystem.IsBrowser() && key != null && blob?.BundleHash is {} bundleHash)
-            key = bundleHash + "-" + key;
+        string key = cache.GetKey(hash, blob?.BundleHash, info, plan.CacheEncoding, plan.StorageLevels.Length);
         var output = buffers?.Allocate(info, hash, plan.StorageLength, plan.Capacity, borrow)
             ?? new ResourcePayload(GC.AllocateUninitializedArray<byte>(plan.Capacity), null, plan.StorageLength) { Texture = info };
         try

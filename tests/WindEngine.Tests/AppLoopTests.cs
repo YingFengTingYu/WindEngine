@@ -126,6 +126,11 @@ internal static class AppLoopTests
         Task<int> sync = Task.Run(() => loop.Invoke(() => 9));
         PumpUntil(loop, () => sync.IsCompleted);
         Assert(sync.Result == 9, "Native synchronous bridge did not return its result.");
+        using AppLoop asyncOnly = new() { SupportsSynchronousCrossThreadDispatch = false };
+        Assert(asyncOnly.Invoke(() => 11) == 11, "Host capability blocked dispatch on the owner thread.");
+        Task rejected = Task.Run(() => Throws<NotSupportedException>(() => asyncOnly.Invoke(() => 11)));
+        PumpUntil(asyncOnly, () => rejected.IsCompleted);
+        rejected.GetAwaiter().GetResult();
         Task.Run(() => Throws<NotSupportedException>(() => loop.SynchronizationContext.Send(_ => { }, null))).GetAwaiter().GetResult();
         Task.Run(() => Throws<InvalidOperationException>(() => loop.Pump())).GetAwaiter().GetResult();
         Task fault = loop.InvokeAsync((Action)(() => throw new InvalidOperationException("invocation failure")));

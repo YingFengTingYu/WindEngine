@@ -22,6 +22,8 @@ namespace WindEngine
         public FrameScheduler Frames { get; private set; }
         public CancellationToken Lifetime => lifetimeToken;
         public int MaxCallbacksPerPump { get; }
+        /// <summary>Whether a worker may block waiting for a synchronous callback on the owning thread.</summary>
+        public bool SupportsSynchronousCrossThreadDispatch { get; init; } = true;
         public bool IsDisposed => Volatile.Read(ref disposed);
         public bool HasPendingWork
         {
@@ -160,9 +162,9 @@ namespace WindEngine
                 return callback();
             }
 
-            if (OperatingSystem.IsBrowser())
+            if (!SupportsSynchronousCrossThreadDispatch)
             {
-                throw new NotSupportedException("Synchronous cross-thread dispatch is not supported in the browser.");
+                throw new NotSupportedException("This host does not support synchronous cross-thread dispatch.");
             }
 
             return InvokeAsync(callback).GetAwaiter().GetResult();

@@ -8,7 +8,7 @@ namespace WindEngine.Platforms.Web
         private readonly BrowserInputSource input;
         private readonly BrowserTextInputHandler textInput;
         private readonly BrowserAudioEngine audio;
-        private readonly AppLoop loop = new();
+        private readonly AppLoop loop = new() { SupportsSynchronousCrossThreadDispatch = false };
         private bool disposed;
         private readonly Dictionary<int, TaskCompletionSource> cacheRequests = [];
         private int cacheRequest;
@@ -68,7 +68,21 @@ namespace WindEngine.Platforms.Web
                 var previous = new BrowserRegistry(bridge);
                 string cache = bridge.GetCacheDirectory();
                 var storage = new GameStorage(new KeyValueUserData(previous), string.IsNullOrEmpty(cache) ? null : cache, null) { RestoreCacheFolderAsync = RestoreCacheFolderAsync };
-                Application = createApp(new(this.backend.Driver, this.input, registry ?? previous, SetCursor, this.textInput, this.audio, musicDecoders, this.loop) { Notifications = bridge.SupportsNotifications() ? new SystemNotifications(NotificationDelivery.WhileRunning, async () => await bridge.RequestNotifications() != 0, items => Task.FromResult(bridge.ReplaceNotifications(SystemNotifications.Serialize(items)))) : new(), OpenMicrophoneAsync = () => BrowserMicrophone.OpenAsync(bridge), SystemLanguageProvider = Options.SystemLanguageProvider, Speech = BrowserAccessibilityOutput.Platform(bridge), Storage = storage, Interaction = interaction.Create(), OpenResourceFile = path => new BrowserAssetStream(bridge, path) });
+                Application = createApp(new(this.backend.Driver, this.input, registry ?? previous, SetCursor, this.textInput, this.audio, musicDecoders, this.loop)
+                {
+                    Notifications = bridge.SupportsNotifications()
+                        ? new SystemNotifications(NotificationDelivery.WhileRunning, async () => await bridge.RequestNotifications() != 0,
+                            items => Task.FromResult(bridge.ReplaceNotifications(NotificationJson.Serialize(items))))
+                        : new(),
+                    OpenMicrophoneAsync = () => BrowserMicrophone.OpenAsync(bridge),
+                    SystemLanguageProvider = Options.SystemLanguageProvider,
+                    Speech = BrowserAccessibilityOutput.Platform(bridge),
+                    Storage = storage,
+                    Interaction = interaction.Create(),
+                    OpenResourceFile = path => new BrowserAssetStream(bridge, path),
+                    SupportsBackgroundTexturePreparation = false,
+                    TextureCache = new BrowserTextureConversionCache(storage.CacheDirectory)
+                });
                 Application.Resize(BackBufferWidth, BackBufferHeight, Options.LogicalWidth, Options.LogicalHeight);
                 Application.Initialize();
             }

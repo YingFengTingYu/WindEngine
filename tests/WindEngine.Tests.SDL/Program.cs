@@ -28,6 +28,19 @@ unsafe
 
 Console.WriteLine($"PASS SDL2 ABI layouts ({RuntimeInformation.ProcessArchitecture})");
 
+// A persisted toast URI identifies the Windows save directory regardless of path casing.
+var profile = Path.Combine(Path.GetTempPath(), "wind-profile");
+string scope = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+    System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(profile).ToUpperInvariant())).AsSpan(0, 16));
+const string payload = "菜地/1 2";
+string uri = "wind-notify-" + scope + "://open/" + Uri.EscapeDataString(payload);
+if (!Win32Notifications.TryDecodeActivation(profile.ToUpperInvariant() + Path.DirectorySeparatorChar, uri, out var value) || value != payload ||
+    Win32Notifications.TryDecodeActivation(profile + "2", uri, out _))
+    throw new InvalidOperationException("Wrong Win32 toast profile activation.");
+if (OperatingSystem.IsWindows() && (!SdlNotifications.TryDecodeActivation(profile, uri, out value) || value != payload))
+    throw new InvalidOperationException("SDL did not decode a Windows toast launch URI.");
+Console.WriteLine("PASS Win32 toast activation profile");
+
 static void Equal<T>(T expected, T actual, string name) where T : IEquatable<T>
 {
     if (!actual.Equals(expected))

@@ -149,7 +149,7 @@ Run("Dragging a double-click selection preserves whole words across directions a
 Run("Word shortcuts use shared boundaries and undo one complete edit", UiEditingTests.WordEditingShortcuts);
 Run("Rejected native replacements preserve selected text, visual caret and undo", UiEditingTests.RejectedReplacementPreservesSelection);
 Run("Native editor drafts preserve concurrent application edits and selection", UiEditingTests.MergeNativeEditorDraft);
-Run("Apple IME replacements preserve emoji, composition and native selection", UiEditingTests.AppleEmojiReplacement);
+Run("Native IME replacements preserve emoji, composition and selection", UiEditingTests.NativeEmojiReplacement);
 Run("Character messages commit a supplementary scalar as one edit", UiEditingTests.CharacterMessagesCommitWholeScalars);
 Run("Root drawing and updates reflow controls when a shared font changes", UiEditingTests.ReflowWhenSharedFontChanges);
 Run("Root dictionary changes reflow labels, links and the native text caret", UiEditingTests.ReflowWhenDictionaryContextChanges);

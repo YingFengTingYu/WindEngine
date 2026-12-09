@@ -469,13 +469,13 @@ internal static class UiEditingTests
         Check(limited == ("1234\nC🙂", 8, 8), "Apply the length limit to the draft insertion, keeping the app update and a complete scalar.");
     }
 
-    internal static void AppleEmojiReplacement()
+    internal static void NativeEmojiReplacement()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(18);
-        var keyboard = new AppleEditKeyboard();
+        var keyboard = new NativeEditKeyboard();
         app.UI.Services.TextInput = keyboard;
         using var input = new InputDispatcher(new EmptyInput(), app.UI);
         var field = new UiTextInputNode { Font = font };
@@ -486,41 +486,41 @@ internal static class UiEditingTests
         int changes = 0;
         field.TextChanged += (_, _) => changes++;
 
-        foreach (var (before, after, anchor, caret) in new[]
+        foreach (var (original, replacement, anchor, caret) in new[]
         {
-            ("A😀Z", "A😁Z", 3, 3),         // Shared high surrogate
-            ("A🔔Z", "A🤔Z", 1, 3),         // Shared low surrogate
-            ("A👍🏻Z", "A👍🏽Z", 5, 5),   // Shared base and modifier high surrogate
-            ("A👩‍💻Z", "A👩Z", 3, 3),     // Removing the tail of a ZWJ sequence
-            ("A✈️Z", "A✈Z", 2, 2),          // Removing a variation selector
-            ("AsmileZ", "A🙂Z", 3, 3),       // Replacing a word without marked text
+            ("😀", "😁", 3, 3),
+            ("🔔", "🤔", 1, 3),
+            ("👍🏻", "👍🏽", 5, 5),
+            ("👩‍💻", "👩", 3, 3),
+            ("✈️", "✈", 2, 2),
+            ("smile", "🙂", 3, 3),
         })
         {
-            field.Text = before;
+            field.Text = "A" + original + "Z";
             field.SetSelection(0, 0);
             int count = changes;
-            var accepted = keyboard.PublishSnapshot(after, anchor, caret);
-            Check(accepted.Text == after && field.Text == after && accepted.SelectionAnchor == anchor &&
-                accepted.SelectionCaret == caret && changes == count + 1, $"Commit {before} → {after} with UIKit's resulting selection.");
-            keyboard.PublishSnapshot(after, anchor, caret);
-            Check(changes == count + 1 && field.Undo() && field.Text == before && field.CursorIndex == 0 && !field.Undo(),
-                "A repeated UIKit notification leaves one undo step.");
+            var accepted = keyboard.PublishEdit(TextInputEdit.ReplaceRange(1, 1 + original.Length, replacement, anchor, caret));
+            string expected = "A" + replacement + "Z";
+            Check(accepted.Text == expected && field.Text == expected && accepted.SelectionAnchor == anchor &&
+                accepted.SelectionCaret == caret && changes == count + 1, $"Commit {original} → {replacement} with the native selection.");
+            keyboard.PublishEdit(TextInputEdit.SetSelection(anchor, caret));
+            Check(changes == count + 1 && field.Undo() && field.Text == "A" + original + "Z" && field.CursorIndex == 0 && !field.Undo(),
+                "A follow-up selection notification leaves one undo step.");
         }
 
         field.Text = "A👍🏻Z";
-        keyboard.Changes.ProposeReplacement(field.Text, 3, 2, "🏽");
-        Check(keyboard.PublishSnapshot("A👍🏽Z", 5, 5).Text == "A👍🏽Z", "Honor an explicit modifier replacement.");
-        keyboard.Changes.ProposeReplacement(field.Text, 3, 2, "");
-        Check(keyboard.PublishSnapshot("A👍Z", 3, 3).Text == "A👍Z", "A native modifier deletion preserves its base.");
+        Check(keyboard.PublishEdit(TextInputEdit.ReplaceRange(3, 5, "🏽", 5, 5)).Text == "A👍🏽Z",
+            "Honor an explicit modifier replacement.");
+        Check(keyboard.PublishEdit(TextInputEdit.ReplaceRange(1, 5, "👍", 3, 3)).Text == "A👍Z",
+            "A whole-grapheme replacement can remove a modifier while preserving its base.");
 
         field.Text = "A😀Z";
         field.SetSelection(1, 3);
         field.MaxLength = 4;
-        keyboard.Changes.ProposeReplacement(field.Text, 1, 2, "😀😁");
-        keyboard.PublishSnapshot(field.Text, 1, 3);
-        var limited = keyboard.PublishSnapshot("A😀😁Z", 5, 5);
+        keyboard.PublishEdit(TextInputEdit.SetSelection(1, 3));
+        var limited = keyboard.PublishEdit(TextInputEdit.ReplaceRange(1, 3, "😀😁", 5, 5));
         Check(limited.Text == "A😀Z" && limited.SelectionCaret == 3 && limited.SelectionAnchor == 3,
-            "Preserve the verified original range across selection notifications and remap a truncated replacement's caret.");
+            "Remap the native caret after truncating a replacement.");
 
         field.MaxLength = int.MaxValue;
         field.Text = "A🙂Z";
@@ -529,34 +529,23 @@ internal static class UiEditingTests
         field.Text = "AsmileZ";
         field.SetCursorIndex(field.Text.Length);
         int beforeComposition = changes;
-        keyboard.PublishMarkedText("A🙂Z", 1, "🙂", 1, 3);
+        keyboard.PublishMarkedText("🙂", 0, 2, (1, 6));
         var preview = field.GetTextInputState();
         Check(field.IsComposing && preview.Text == "AsmileZ" && preview.SelectionCaret == 7 &&
             preview.CaretRectangle.X == beforeWord && changes == beforeComposition,
             $"Marked emoji over an earlier word keeps committed text and selection intact. " +
             $"Composing={field.IsComposing}, text={preview.Text}, caret={preview.SelectionCaret}, " +
             $"preview X={preview.CaretRectangle.X} (expected {beforeWord}), changes={changes - beforeComposition}.");
-        var finished = keyboard.PublishSnapshot("A🙂Z", 3, 3);
+        keyboard.CancelMarkedText();
+        var finished = keyboard.PublishEdit(TextInputEdit.ReplaceRange(1, 6, "🙂", 3, 3));
         Check(!field.IsComposing && finished.Text == "A🙂Z" && finished.SelectionCaret == 3 &&
             changes == beforeComposition + 1 && field.Undo() && field.Text == "AsmileZ" && field.CursorIndex == 7,
             "Unmarking commits once at the marked range and retains the post-edit caret.");
 
-        keyboard.PublishMarkedText("A🙂Z", 1, "🙂", 3, 3);
-        Check(keyboard.PublishSnapshot("AsmileZ", 7, 7).Text == "AsmileZ" && !field.IsComposing && !field.Undo(),
+        keyboard.PublishMarkedText("🙂", 2, 0, (1, 6));
+        keyboard.CancelMarkedText();
+        Check(field.Text == "AsmileZ" && !field.IsComposing && !field.Undo(),
             "Cancelling marked text preserves the document without an undo step.");
-
-        keyboard.PublishMarkedText("ApinZ", 1, "pin", 4, 4);
-        Check(keyboard.Changes.RemovedMarkedReplacement("AsmileZ", "AZ") &&
-            !keyboard.Changes.RemovedMarkedReplacement("AsmileZ", "A拼Z") &&
-            !keyboard.Changes.RemovedMarkedReplacement("AsmileZ", "Z"),
-            "Only removal of the marked replacement itself cancels the original edit.");
-        keyboard.PublishSnapshot("AsmileZ", 7, 7);
-        Check(!keyboard.Changes.RemovedMarkedReplacement("AsmileZ", "AZ"),
-            "Deleting the same range without a composition remains a regular edit.");
-
-        keyboard.Changes.ProposeReplacement(field.Text, 1, 5, "🙂");
-        Check(keyboard.PublishSnapshot("A👩‍💻Z", 6, 6).Text == "A👩‍💻Z",
-            "A proposal that differs from the actual text change falls back to the native snapshot.");
         root.InputRouter.SetFocus(null);
     }
 
@@ -693,19 +682,17 @@ internal static class UiEditingTests
         public void RequestSoftwareKeyboard(UiPointerKind pointerKind) => RequestAt = (pointerKind, State.SelectionCaret);
     }
 
-    private sealed class AppleEditKeyboard : TestKeyboard, ITextInputEditHandler
+    private sealed class NativeEditKeyboard : TestKeyboard, ITextInputEditHandler
     {
-        public AppleTextInputChanges Changes { get; } = new();
         public event EventHandler<TextInputEditEventArgs> TextEdit;
 
-        public void PublishMarkedText(string snapshot, int start, string text, int anchor, int caret) =>
-            PublishComposition(Changes.ObserveMarkedText(State.Text, snapshot, start, text, anchor, caret));
+        public void PublishMarkedText(string text, int start, int length, (int, int) replacementRange) =>
+            PublishComposition(new(text, start, length) { ReplacementRange = replacementRange });
 
-        public TextInputState PublishSnapshot(string text, int anchor, int caret)
+        public void CancelMarkedText() => PublishComposition(new(string.Empty, 0, 0));
+
+        public TextInputState PublishEdit(TextInputEdit edit)
         {
-            bool endedComposition = Changes.IsComposing;
-            var edit = Changes.CreateEdit(State.Text, text, anchor, caret);
-            if (endedComposition) PublishComposition(new(string.Empty, 0, 0));
             var args = new TextInputEditEventArgs(edit);
             TextEdit?.Invoke(this, args);
             return args.AcceptedState;

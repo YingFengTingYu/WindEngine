@@ -18,7 +18,7 @@ internal sealed class HarmonyInteraction(AppLoop loop, string cacheRoot, Action<
         async () => await RequestAsync("notificationPermission", "", "") == "ok",
         async items =>
         {
-            string json = SystemNotifications.Serialize(items);
+            string json = NotificationJson.Serialize(items);
             return await (loop.CheckAccess() ? RequestAsync("notifications", json, "") :
                 loop.InvokeAsync(() => RequestAsync("notifications", json, ""))) == "ok";
         });

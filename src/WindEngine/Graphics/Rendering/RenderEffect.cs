@@ -397,11 +397,18 @@ namespace WindEngine
 
     public abstract class RenderEffectPass : IDisposable
     {
+        internal const int DefaultTextureSlotCount = 16;
+        private readonly int textureSlotCount;
+
         protected RenderEffectPass(WindFxPass definition, WindFxShader vertexShader, WindFxShader pixelShader)
+            : this(definition, vertexShader, pixelShader, DefaultTextureSlotCount) { }
+
+        protected RenderEffectPass(WindFxPass definition, WindFxShader vertexShader, WindFxShader pixelShader, int textureSlotCount)
         {
             Definition = definition;
             VertexShader = vertexShader;
             PixelShader = pixelShader;
+            this.textureSlotCount = textureSlotCount;
         }
 
         public WindFxPass Definition { get; }
@@ -423,7 +430,7 @@ namespace WindEngine
                 foreach (WindFxShaderParameter binding in PixelShader.Parameters)
                 {
                     if (binding.Type != WindFxParameterType.Texture) continue;
-                    if (binding.Binding < 0 || binding.Binding >= (PixelShader.Backend == "webgpu" ? 32 : 16) || binding.Space != 0)
+                    if (binding.Binding < 0 || binding.Binding >= textureSlotCount || binding.Space != 0)
                     {
                         // Older effects describe their implicit draw texture without a register.
                         if (parameters.Textures?.ContainsKey(binding.Name) == true)

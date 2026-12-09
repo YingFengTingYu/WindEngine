@@ -4,16 +4,19 @@ using System.Text;
 
 namespace WindEngine.Assets;
 
-internal sealed class TextureConversionCache
+internal class TextureConversionCache(string directory, bool verifyReads = true, bool trimFiles = true)
 {
     private const long DiskLimit = 256L << 20;
-    private readonly string directory;
     private readonly Lock maintenance = new();
     private long bytesSinceTrim = DiskLimit;
     private const int TrimBatch = 8 << 20;
-    internal bool Enabled => directory != null;
+    internal static string DirectoryFor(string cacheRoot) =>
+        cacheRoot == null ? null : Path.Combine(cacheRoot, "textures", "v1");
 
-    internal TextureConversionCache(string directory) => this.directory = directory;
+    internal string GetKey(string blobHash, string bundleHash, AssetTextureInfo info, string output, int levels) =>
+        directory == null ? null : FormatKey(Key(blobHash, info, output, levels), bundleHash);
+
+    protected virtual string FormatKey(string key, string bundleHash) => key;
 
     internal static string Key(string blob, AssetTextureInfo info, string output, int levels)
     {
@@ -49,8 +52,7 @@ internal sealed class TextureConversionCache
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, bufferSize: 1);
             if (stream.Length != bytes.Length + 32L) return false;
             stream.ReadExactly(bytes);
-            // The Web host verifies IndexedDB bytes before pinning them. Other MEMFS entries are our own atomic writes.
-            if (OperatingSystem.IsBrowser()) return true;
+            if (!verifyReads) return true;
             Span<byte> stored = stackalloc byte[32], actual = stackalloc byte[32];
             stream.ReadExactly(stored);
             SHA256.HashData(bytes, actual);
@@ -74,7 +76,7 @@ internal sealed class TextureConversionCache
                 stream.Write(checksum);
             }
             File.Move(temp, Path.Combine(directory, key + ".tex"), true);
-            if (OperatingSystem.IsBrowser()) return; // IndexedDB owns the browser quota.
+            if (!trimFiles) return;
             lock (maintenance)
             {
                 bytesSinceTrim += bytes.Length + 32;

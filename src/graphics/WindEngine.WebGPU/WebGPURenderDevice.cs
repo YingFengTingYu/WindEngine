@@ -8,6 +8,7 @@ namespace WindEngine
         public override bool SupportsRenderEffects => graphicsDriver.SupportsRenderEffects;
         public override string RenderEffectBackend => "webgpu";
         public override uint RenderEffectApiVersion => 100;
+        protected override int RenderEffectTextureSlotCount => 32;
 
         protected override int ScoreRenderEffectShader(WindFxShader shader, WindFxShaderStage stage)
         {

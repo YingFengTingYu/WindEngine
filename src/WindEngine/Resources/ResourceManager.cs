@@ -5,7 +5,8 @@ namespace WindEngine
     {
         private Assets.TexturePreparationLane[] lanes;
         // Each reservation captures this setting when it is created.
-        public bool BackgroundTexturePreparation { get; set; } = !OperatingSystem.IsBrowser();
+        public bool BackgroundTexturePreparation { get; set; }
+        internal bool SupportsBackgroundTexturePreparation { get; }
         internal Assets.TexturePreparationLane[] PreparationLanes =>
             lanes ??= [new(), new()];
 
@@ -35,15 +36,17 @@ namespace WindEngine
 
         public ResourceManager(Func<string, Stream> openResourceFile, bool workerSafe) : this(openResourceFile, workerSafe, null) { }
 
-        internal ResourceManager(Func<string, Stream> openResourceFile, bool workerSafe, Assets.IAssetStorage installedAssets)
+        internal ResourceManager(Func<string, Stream> openResourceFile, bool workerSafe, Assets.IAssetStorage installedAssets,
+            bool supportsBackgroundTexturePreparation = true)
         {
+            SupportsBackgroundTexturePreparation = BackgroundTexturePreparation = supportsBackgroundTexturePreparation;
             this.openResourceFile = openResourceFile ?? OpenApplicationFile;
             if (installedAssets != null)
             {
                 assetStorage = installedAssets;
                 return;
             }
-            if (openResourceFile == null && (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()))
+            if (openResourceFile == null)
             {
                 var path = FindApplicationFile("Game.content");
                 if (File.Exists(path)) portable = new Assets.ContentArchive(path);
@@ -543,7 +546,7 @@ namespace WindEngine
             if (Package is Assets.AssetPackage)
             {
                 order = manager.GetPreloadOrder(root, wholeGroup);
-                if (!OperatingSystem.IsBrowser() && manager.BackgroundTexturePreparation) lanes = manager.PreparationLanes;
+                if (manager.SupportsBackgroundTexturePreparation && manager.BackgroundTexturePreparation) lanes = manager.PreparationLanes;
             }
         }
 

@@ -1,0 +1,9 @@
+<Project>
+    <Target Name="WindEngineConfigureTVOSNativeLinking" BeforeTargets="_ParseBundlerArguments"
+            Condition="'$(OutputType)' == 'Exe' and '$(PublishAot)' != 'true' and '$(TargetPlatformIdentifier)' == 'tvos'">
+        <PropertyGroup>
+            <!-- These assemblies also import Windows and EGL functions unavailable on tvOS. -->
+            <AppBundleExtraOptions>$(AppBundleExtraOptions) --dlsym=WindEngine.dll,WindEngine.OpenGL.dll</AppBundleExtraOptions>
+        </PropertyGroup>
+    </Target>
+</Project>

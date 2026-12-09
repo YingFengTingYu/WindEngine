@@ -8,5 +8,6 @@
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Metal/WindEngine.Metal.csproj" AdditionalProperties="WindEngineAppleTarget=net10.0-tvos" />
+        <None Update="buildTransitive/WindEngine.Platforms.tvOS.targets" Pack="true" PackagePath="buildTransitive/WindEngine.Platforms.tvOS.targets" />
     </ItemGroup>
 </Project>

@@ -1,4 +1,6 @@
 <Project>
     <Import Project="build/Licenses.targets" />
     <Import Project="build/AssetFiles.targets" Condition="'$(WindEngineAssetFilesImported)' != 'true'" />
+    <Import Project="src/platforms/WindEngine.Platforms.tvOS/buildTransitive/WindEngine.Platforms.tvOS.targets"
+            Condition="'$(TargetFramework)' != '' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'tvos'" />
 </Project>

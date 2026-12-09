@@ -530,6 +530,15 @@ internal static class UiEditingTests
         Check(keyboard.PublishSnapshot("AsmileZ", 7, 7).Text == "AsmileZ" && !field.IsComposing && !field.Undo(),
             "Cancelling marked text preserves the document without an undo step.");
 
+        keyboard.PublishMarkedText("ApinZ", 1, "pin", 4, 4);
+        Check(keyboard.Changes.RemovedMarkedReplacement("AsmileZ", "AZ") &&
+            !keyboard.Changes.RemovedMarkedReplacement("AsmileZ", "A拼Z") &&
+            !keyboard.Changes.RemovedMarkedReplacement("AsmileZ", "Z"),
+            "Only removal of the marked replacement itself cancels the original edit.");
+        keyboard.PublishSnapshot("AsmileZ", 7, 7);
+        Check(!keyboard.Changes.RemovedMarkedReplacement("AsmileZ", "AZ"),
+            "Deleting the same range without a composition remains a regular edit.");
+
         keyboard.Changes.ProposeReplacement(field.Text, 1, 5, "🙂");
         Check(keyboard.PublishSnapshot("A👩‍💻Z", 6, 6).Text == "A👩‍💻Z",
             "A proposal that differs from the actual text change falls back to the native snapshot.");

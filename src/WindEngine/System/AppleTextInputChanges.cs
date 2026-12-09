@@ -37,6 +37,10 @@ internal sealed class AppleTextInputChanges
         IsComposing = false;
     }
 
+    internal bool RemovedMarkedReplacement(string committed, string snapshot) =>
+        marked is { } range && range.Source == committed &&
+        TryReadReplacement(committed, snapshot, range.Start, range.End, out var replacement) && replacement.IsEmpty;
+
     internal TextInputEdit CreateEdit(string previous, string current, int anchor, int caret)
     {
         // UIKit can report a selection change before reporting the mutation.

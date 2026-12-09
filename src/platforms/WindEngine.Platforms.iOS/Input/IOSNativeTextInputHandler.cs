@@ -102,10 +102,18 @@ namespace WindEngine.Platforms.iOS
 
         public void UpdateTextInputState(TextInputState inputState)
         {
+            TextInputState previous = state;
             state = inputState ?? TextInputState.CreateEmpty();
+            bool cancelledComposition = previous.IsComposing && !state.IsComposing;
+            if (Enabled && cancelledComposition && NSThread.IsMain && textView?.MarkedTextRange is { IsEmpty: false })
+            {
+                ApplyStateToNativeView(state);
+                return;
+            }
+
             UIApplication.SharedApplication.BeginInvokeOnMainThread(() =>
             {
-                if (Enabled && textView?.MarkedTextRange is not { IsEmpty: false })
+                if (Enabled && (textView?.MarkedTextRange is not { IsEmpty: false } || cancelledComposition && !state.IsComposing))
                 {
                     ApplyStateToNativeView(state);
                 }
@@ -155,6 +163,16 @@ namespace WindEngine.Platforms.iOS
                 string markedText = sender.TextInRange(markedRange) ?? string.Empty;
                 int markedStart = (int)Math.Clamp((long)sender.GetOffsetFromPosition(sender.BeginningOfDocument, markedRange.Start), 0, text.Length);
                 TextComposition(this, nativeChanges.ObserveMarkedText(state.Text, text, markedStart, markedText, selectionAnchor, selectionCaret));
+                return;
+            }
+
+            if (nativeChanges.RemovedMarkedReplacement(state.Text, text))
+            {
+                // Erasing the last marked character can leave just the prefix
+                // and suffix in UIKit. Restore the committed selection.
+                nativeChanges.Reset();
+                TextComposition(this, new TextCompositionEventArgs(string.Empty, 0, 0));
+                ApplyStateToNativeView(state);
                 return;
             }
 
@@ -215,9 +233,11 @@ namespace WindEngine.Platforms.iOS
             try
             {
                 textView.ReturnKeyType = inputState.Multiline ? UIReturnKeyType.Default : UIReturnKeyType.Done;
-                if (textView.Text != inputState.Text || textView.MarkedTextRange is { IsEmpty: false })
+                bool hasMarkedText = textView.MarkedTextRange is { IsEmpty: false };
+                if (hasMarkedText || textView.Text != inputState.Text)
                 {
                     nativeChanges.Reset();
+                    if (hasMarkedText) textView.UnmarkText();
                     textView.Text = inputState.Text;
                 }
 

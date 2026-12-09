@@ -1,6 +1,6 @@
 namespace WindEngine.Platforms.OpenHarmony
 {
-    internal sealed class OpenHarmonyTextInputHandler : ITextInputEditHandler, IAsyncClipboardHandler, IDisposable
+    internal sealed class OpenHarmonyTextInputHandler : ITextInputEditHandler, ISoftwareKeyboardHandler, IAsyncClipboardHandler, IDisposable
     {
         private readonly OpenHarmonyHost app;
         private OpenHarmonyInputMethod inputMethod;
@@ -65,6 +65,16 @@ namespace WindEngine.Platforms.OpenHarmony
             }
 
             StopTextInput();
+        }
+
+        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard()
+        {
+            if (inputMethod?.ReopenKeyboard() == InputMethod_ErrorCode.IME_ERR_DETACHED)
+            {
+                ReleaseInputMethod();
+                int session = inputSession;
+                app.PostToRenderThread(() => Attach(session, retryDetached: true));
+            }
         }
 
         public void UpdateTextInputState(TextInputState state)

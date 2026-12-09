@@ -30,6 +30,12 @@ namespace WindEngine
         event EventHandler<TextInputEditEventArgs> TextEdit;
     }
 
+    /// <summary>Requests the software keyboard for an already active text input session.</summary>
+    internal interface ISoftwareKeyboardHandler
+    {
+        void RequestSoftwareKeyboard();
+    }
+
     public interface IClipboardHandler
     {
         string GetClipboardText();

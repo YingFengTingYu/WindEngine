@@ -477,7 +477,14 @@ namespace WindEngine.UI
                     {
                         inputHandler.StartTextInput(GetTextInputState());
                     }
-                    else if (clearedComposition) SyncNativeTextInputState();
+                    else
+                    {
+                        if (clearedComposition) SyncNativeTextInputState();
+                        if (IsFocused && inputHandler is ISoftwareKeyboardHandler keyboard)
+                        {
+                            keyboard.RequestSoftwareKeyboard();
+                        }
+                    }
 
                     return true;
                 case UiPointerPhase.Move when draggingPointer == pointer:

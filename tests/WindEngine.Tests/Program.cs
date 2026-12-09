@@ -154,6 +154,7 @@ Run("Character messages commit a supplementary scalar as one edit", UiEditingTes
 Run("Root drawing and updates reflow controls when a shared font changes", UiEditingTests.ReflowWhenSharedFontChanges);
 Run("Root dictionary changes reflow labels, links and the native text caret", UiEditingTests.ReflowWhenDictionaryContextChanges);
 Run("Native editor geometry follows the drawn host and viewport origin", UiEditingTests.NativeCaretFollowsRootOrigin);
+Run("A focused editor can request its software keyboard without restarting text input", UiEditingTests.FocusedEditorRequestsSoftwareKeyboard);
 Run("Native editor geometry follows virtual keyboard avoidance", UiEditingTests.NativeCaretFollowsKeyboardAvoidance);
 Run("Native editor geometry follows changes in framebuffer scale and origin", UiEditingTests.NativeCaretFollowsScreenScale);
 Run("Native editor geometry follows scrolling ancestors", UiEditingTests.NativeCaretFollowsAncestorScroll);

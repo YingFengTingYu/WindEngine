@@ -578,6 +578,8 @@ namespace WindEngine.Platforms.OpenHarmony
         [LibraryImport(LibraryName)]
         public static partial InputMethod_ErrorCode OH_InputMethodController_Detach(InputMethod_InputMethodProxy* inputMethodProxy);
         [LibraryImport(LibraryName)]
+        public static partial InputMethod_ErrorCode OH_InputMethodProxy_ShowKeyboard(InputMethod_InputMethodProxy* inputMethodProxy);
+        [LibraryImport(LibraryName)]
         public static partial InputMethod_ErrorCode OH_InputMethodProxy_NotifySelectionChange(InputMethod_InputMethodProxy* inputMethodProxy, char* text, nuint length, int start, int end);
         [LibraryImport(LibraryName)]
         public static partial InputMethod_ErrorCode OH_InputMethodProxy_NotifyConfigurationChange(InputMethod_InputMethodProxy* inputMethodProxy, InputMethod_EnterKeyType enterKey, InputMethod_TextInputType textType);

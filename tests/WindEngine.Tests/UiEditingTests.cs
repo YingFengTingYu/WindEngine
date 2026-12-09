@@ -621,6 +621,42 @@ internal static class UiEditingTests
         public void StopTextInput() => Enabled = false;
     }
 
+    internal static void FocusedEditorRequestsSoftwareKeyboard()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(20);
+        var keyboard = new ReopenKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Text = "draft", Padding = UiThickness.Zero };
+        var root = new UiRoot(field);
+        root.UpdateViewport(160, 40);
+        root.InputRouter.SetFocus(field);
+        field.SetCursorIndex(3);
+
+        var point = new UiPoint(1, 5);
+        var down = new UiPointerEvent(UiPointerKind.Touch, 0, point, point, UiPointerButton.Primary, UiPointerPhase.Down, 0, true);
+        root.InputRouter.HandlePointer(down);
+        root.InputRouter.HandlePointer(down with { Phase = UiPointerPhase.Up });
+        Check(field.IsFocused && keyboard.Enabled && keyboard.CaretAtRequest == 0 && field.Text == "draft",
+            "A touch in the focused editor requests its keyboard after updating the existing session's caret.");
+
+        keyboard.StopTextInput();
+        keyboard.CaretAtRequest = null;
+        root.InputRouter.HandlePointer(down);
+        root.InputRouter.HandlePointer(down with { Phase = UiPointerPhase.Up });
+        Check(keyboard.Enabled && keyboard.CaretAtRequest == null,
+            "A touch in the focused editor starts a new session if the platform ended the previous one.");
+    }
+
+    private sealed class ReopenKeyboard : TestKeyboard, ISoftwareKeyboardHandler
+    {
+        internal int? CaretAtRequest { get; set; }
+
+        public void RequestSoftwareKeyboard() => CaretAtRequest = State.SelectionCaret;
+    }
+
     private sealed class AppleEditKeyboard : TestKeyboard, ITextInputEditHandler
     {
         public AppleTextInputChanges Changes { get; } = new();

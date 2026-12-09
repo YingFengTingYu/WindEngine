@@ -4,7 +4,7 @@ using global::Android.Views.InputMethods;
 
 namespace WindEngine.Platforms.Android
 {
-    internal sealed class AndroidNativeTextInputHandler : ITextInputEditHandler, IClipboardHandler
+    internal sealed class AndroidNativeTextInputHandler : ITextInputEditHandler, ISoftwareKeyboardHandler, IClipboardHandler
     {
         private readonly Lock contextLock = new();
         private View view;
@@ -211,7 +211,9 @@ namespace WindEngine.Platforms.Android
             });
         }
 
-        private void ShowKeyboard()
+        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard() => ShowKeyboard(restartInput: false);
+
+        private void ShowKeyboard(bool restartInput = true)
         {
             long sessionId;
             lock (contextLock)
@@ -228,8 +230,17 @@ namespace WindEngine.Platforms.Android
                         return;
                     }
                 }
-                target.RequestFocus();
-                inputMethodManager?.RestartInput(target);
+                if (restartInput)
+                {
+                    target.RequestFocus();
+                    inputMethodManager?.RestartInput(target);
+                }
+                else if (OperatingSystem.IsAndroidVersionAtLeast(30) &&
+                    target.RootWindowInsets?.IsVisible(WindowInsets.Type.Ime()) == true)
+                {
+                    return;
+                }
+
                 inputMethodManager?.ShowSoftInput(target, ShowFlags.Implicit);
             });
         }

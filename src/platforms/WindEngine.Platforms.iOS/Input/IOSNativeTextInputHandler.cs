@@ -8,7 +8,7 @@ namespace WindEngine.Platforms.iOS
     using System.Collections.Generic;
     using UIKit;
 
-    public sealed class IOSNativeTextInputHandler : ITextInputEditHandler, IAsyncClipboardHandler, IAsyncClipboardReader, IDisposable
+    public sealed class IOSNativeTextInputHandler : ITextInputEditHandler, ISoftwareKeyboardHandler, IAsyncClipboardHandler, IAsyncClipboardReader, IDisposable
     {
         private UIView? gameView;
         private IOSHiddenTextView? textView;
@@ -101,6 +101,19 @@ namespace WindEngine.Platforms.iOS
                 ApplyStateToNativeView(state);
                 nativeSession = session;
                 textView.BecomeFirstResponder();
+            });
+        }
+
+        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard()
+        {
+            int session = inputSession;
+            UIApplication.SharedApplication.BeginInvokeOnMainThread(() =>
+            {
+                // Dismissing the software keyboard can end UIKit focus while the game editor stays focused.
+                if (IsCurrentSession(session) && nativeSession == session && textView is { IsFirstResponder: false } view)
+                {
+                    view.BecomeFirstResponder();
+                }
             });
         }
 

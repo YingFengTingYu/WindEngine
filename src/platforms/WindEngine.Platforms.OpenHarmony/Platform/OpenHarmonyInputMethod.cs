@@ -65,6 +65,8 @@ namespace WindEngine.Platforms.OpenHarmony
         private TextInputRectangle? notifiedCursor;
         private (InputMethod_EnterKeyType EnterKey, InputMethod_TextInputType InputType)? notifiedConfig;
         private volatile bool disposed;
+        private volatile bool keyboardWasShown;
+        private volatile InputMethod_KeyboardStatus keyboardStatus;
         public OpenHarmonyInputMethod(OpenHarmonyHost app)
         {
             getTextConfigCallback = GetTextConfig;
@@ -126,6 +128,23 @@ namespace WindEngine.Platforms.OpenHarmony
 
             inputMethodProxy = newProxy;
             return true;
+        }
+
+        public InputMethod_ErrorCode ReopenKeyboard()
+        {
+            // Physical-keyboard sessions can report HIDE without ever showing a soft keyboard.
+            if (disposed || inputMethodProxy == null || !keyboardWasShown || keyboardStatus != InputMethod_KeyboardStatus.IME_KEYBOARD_STATUS_HIDE)
+            {
+                return InputMethod_ErrorCode.IME_ERR_OK;
+            }
+
+            var result = OHInputMethod.OH_InputMethodProxy_ShowKeyboard(inputMethodProxy);
+            if (result is not (InputMethod_ErrorCode.IME_ERR_OK or InputMethod_ErrorCode.IME_ERR_DETACHED))
+            {
+                Hilog.Warn("WindEngine", $"Failed to reopen OpenHarmony IME keyboard: {(int)result}");
+            }
+
+            return result;
         }
 
         public InputMethod_ErrorCode RefreshTextState()
@@ -469,6 +488,8 @@ namespace WindEngine.Platforms.OpenHarmony
             {
                 if (GetActiveInputMethod(proxy) != null)
                 {
+                    this.keyboardStatus = keyboardStatus;
+                    if (keyboardStatus == InputMethod_KeyboardStatus.IME_KEYBOARD_STATUS_SHOW) keyboardWasShown = true;
                     Hilog.Info("WindEngine", $"OpenHarmony input method keyboard status: {(int)keyboardStatus}");
                 }
             }

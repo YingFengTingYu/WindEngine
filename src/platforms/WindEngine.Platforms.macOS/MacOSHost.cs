@@ -114,7 +114,7 @@ namespace WindEngine.Platforms.macOS
         }
 
         public bool CanToggleFullScreen => true;
-        private bool IsNativeFullScreen => (window.StyleMask & NSWindowStyle.FullScreenWindow) != 0;
+        internal bool IsNativeFullScreen => (window.StyleMask & NSWindowStyle.FullScreenWindow) != 0;
         public bool IsFullScreen => customFullScreen || IsNativeFullScreen;
 
         public void Start()

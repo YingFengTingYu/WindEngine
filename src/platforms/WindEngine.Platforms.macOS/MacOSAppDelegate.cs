@@ -18,8 +18,8 @@ namespace WindEngine.Platforms.macOS
         protected virtual MusicDecoderRegistry CreateMusicDecoders() => MusicDecoderRegistry.CreateDefault();
         public override void DidFinishLaunching(NSNotification notification)
         {
-            ConfigureApplicationMenu();
             MacOSHostOptions options = HostOptions;
+            ConfigureApplicationMenu(options);
             CGRect frame = new(0, 0, options.Width, options.Height);
             MacOSInputSource inputSource = new();
             window = new MacOSGameWindow(frame) { Title = options.Title };
@@ -56,12 +56,12 @@ namespace WindEngine.Platforms.macOS
             app?.SetActive(false);
         }
 
-        private void ConfigureApplicationMenu()
+        private void ConfigureApplicationMenu(MacOSHostOptions options)
         {
             NSMenu mainMenu = new();
             NSMenuItem appMenuItem = new();
             NSMenu appMenu = new();
-            NSMenuItem quitItem = new("Quit " + HostOptions.Title, new Selector("terminate:"), "q")
+            NSMenuItem quitItem = new("Quit " + options.Title, new Selector("terminate:"), "q")
             {
                 Target = NSApplication.SharedApplication
             };
@@ -74,6 +74,21 @@ namespace WindEngine.Platforms.macOS
             {
                 KeyEquivalentModifierMask = NSEventModifierMask.ControlKeyMask | NSEventModifierMask.CommandKeyMask
             });
+            if (!options.UseNativeFullScreen)
+            {
+                const string enterBorderless = "Enter Borderless Full Screen";
+                viewMenu.AddItem(new NSMenuItem(enterBorderless, string.Empty,
+                    (_, _) =>
+                    {
+                        if (app is { IsNativeFullScreen: false } host) host.ToggleFullScreen();
+                    },
+                    item =>
+                    {
+                        item.Title = app is { IsNativeFullScreen: false, IsFullScreen: true }
+                            ? "Exit Borderless Full Screen" : enterBorderless;
+                        return app is { IsNativeFullScreen: false };
+                    }));
+            }
             viewMenuItem.Submenu = viewMenu;
             mainMenu.AddItem(viewMenuItem);
             NSApplication.SharedApplication.MainMenu = mainMenu;

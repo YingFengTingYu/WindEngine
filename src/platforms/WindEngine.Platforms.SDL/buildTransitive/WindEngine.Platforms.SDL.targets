@@ -1,10 +1,16 @@
 <Project>
     <PropertyGroup>
-        <_WindEngineSdlStaticEnabled Condition="'$(WindEngineSdlStaticLibrary)' != '' And '$(PublishAot)' == 'true'">true</_WindEngineSdlStaticEnabled>
-        <_WindEngineSdlStaticArchive Condition="'$(_WindEngineSdlStaticEnabled)' == 'true'">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(WindEngineSdlStaticLibrary)'))</_WindEngineSdlStaticArchive>
+        <_WindEngineSdlStaticRequested Condition="'$(WindEngineSdlStatic)' == 'true' Or '$(WindEngineSdlStaticLibrary)' != ''">true</_WindEngineSdlStaticRequested>
+        <_WindEngineSdlStaticEnabled Condition="'$(_WindEngineSdlStaticRequested)' == 'true' And '$(PublishAot)' == 'true'">true</_WindEngineSdlStaticEnabled>
         <_WindEngineSdlStaticWindows Condition="$(RuntimeIdentifier.StartsWith('win-'))">true</_WindEngineSdlStaticWindows>
         <_WindEngineSdlStaticUnix Condition="$(RuntimeIdentifier.StartsWith('linux-')) Or $(RuntimeIdentifier.StartsWith('osx-'))">true</_WindEngineSdlStaticUnix>
         <_WindEngineSdlUsesElfLld Condition="'$(WindPublishRoot)' != '' And $(WindPublishTarget.StartsWith('linux-'))">true</_WindEngineSdlUsesElfLld>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(_WindEngineSdlStaticEnabled)' == 'true'">
+        <_WindEngineSdlStaticArchiveName Condition="'$(_WindEngineSdlStaticWindows)' == 'true'">WindEngineSDL2.lib</_WindEngineSdlStaticArchiveName>
+        <_WindEngineSdlStaticArchiveName Condition="'$(_WindEngineSdlStaticUnix)' == 'true'">libWindEngineSDL2.a</_WindEngineSdlStaticArchiveName>
+        <_WindEngineSdlStaticArchive Condition="'$(WindEngineSdlStaticLibrary)' == '' And '$(_WindEngineSdlStaticArchiveName)' != ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '../runtimes/$(RuntimeIdentifier)/static/$(_WindEngineSdlStaticArchiveName)'))</_WindEngineSdlStaticArchive>
+        <_WindEngineSdlStaticArchive Condition="'$(WindEngineSdlStaticLibrary)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(WindEngineSdlStaticLibrary)'))</_WindEngineSdlStaticArchive>
     </PropertyGroup>
     <ItemGroup Condition="'$(RuntimeIdentifier)' != ''">
         <ProjectReference Update="@(ProjectReference->WithMetadataValue('Filename', 'WindEngine.Platforms.SDL'))"
@@ -28,13 +34,14 @@
         <NativeLibrary Include="$(_WindEngineSdlStaticArchive)" />
         <SdkNativeLibrary Condition="'$(_WindEngineSdlStaticWindows)' == 'true'" Include="gdi32.lib;winmm.lib;imm32.lib;uuid.lib;setupapi.lib;shell32.lib;dinput8.lib" />
     </ItemGroup>
-    <Target Name="WindEngineValidateSdlStaticLibrary" BeforeTargets="PrepareForPublish;ComputeIlcCompileInputs" Condition="'$(WindEngineSdlStaticLibrary)' != ''">
-        <Error Condition="'$(PublishAot)' != 'true'" Text="WindEngineSdlStaticLibrary requires PublishAot=true." />
+    <Target Name="WindEngineValidateSdlStaticLibrary" BeforeTargets="PrepareForPublish;ComputeIlcCompileInputs" Condition="'$(_WindEngineSdlStaticRequested)' == 'true'">
+        <Error Condition="'$(PublishAot)' != 'true'" Text="SDL2 static linking requires PublishAot=true." />
         <Error Condition="'$(_WindEngineSdlStaticWindows)' != 'true' And '$(_WindEngineSdlStaticUnix)' != 'true'" Text="SDL2 static linking requires a Windows, Linux, or macOS runtime identifier. The requested RuntimeIdentifier was '$(RuntimeIdentifier)'." />
+        <Error Condition="'$(WindEngineSdlStaticLibrary)' == '' And !Exists('$(_WindEngineSdlStaticArchive)')" Text="No bundled SDL2 static archive is available for '$(RuntimeIdentifier)'. Set WindEngineSdlStaticLibrary to a compatible archive to publish with static SDL2." />
         <Error Condition="!Exists('$(_WindEngineSdlStaticArchive)')" Text="SDL2 static archive not found: $(_WindEngineSdlStaticArchive)" />
         <Error Condition="'$(_WindEngineSdlStaticUnix)' == 'true' And !Exists('$(_WindEngineSdlStaticArchive).link')" Text="SDL2 linker arguments not found: $(_WindEngineSdlStaticArchive).link" />
     </Target>
-    <Target Name="WindEngineAddSdlStaticUnixDependencies" AfterTargets="SetupOSSpecificProps" Condition="'$(_WindEngineSdlStaticEnabled)' == 'true' And '$(_WindEngineSdlStaticUnix)' == 'true'">
+    <Target Name="WindEngineAddSdlStaticUnixDependencies" AfterTargets="SetupOSSpecificProps" DependsOnTargets="WindEngineValidateSdlStaticLibrary" Condition="'$(_WindEngineSdlStaticEnabled)' == 'true' And '$(_WindEngineSdlStaticUnix)' == 'true'">
         <ReadLinesFromFile File="$(_WindEngineSdlStaticArchive).link">
             <Output TaskParameter="Lines" ItemName="_WindEngineSdlStaticLinkArgs" />
         </ReadLinesFromFile>

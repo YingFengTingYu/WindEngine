@@ -26,7 +26,7 @@ WORKDIR /build/SDL2-2.32.10
 RUN set -eu; \
     export PATH="/opt/wayland/bin:$PATH" PKG_CONFIG_PATH=/opt/wayland/lib/pkgconfig; \
     export CFLAGS="-O2 -fdebug-prefix-map=/build/SDL2-2.32.10=SDL2-2.32.10" CXXFLAGS="-O2 -fdebug-prefix-map=/build/SDL2-2.32.10=SDL2-2.32.10"; \
-    ./configure --disable-rpath --disable-static --enable-shared --enable-alsa-shared --enable-pulseaudio-shared \
+    ./configure --disable-rpath --enable-static --with-pic --enable-shared --enable-alsa-shared --enable-pulseaudio-shared \
         --enable-wayland-shared --enable-x11-shared > /build/configure.log 2>&1 \
         || { tail -n 80 /build/configure.log; exit 1; }; \
     for feature in SDL_VIDEO_DRIVER_WAYLAND SDL_VIDEO_DRIVER_X11 SDL_VIDEO_OPENGL SDL_VIDEO_VULKAN; do \
@@ -49,6 +49,13 @@ RUN set -eu; \
         *) echo "Unsupported SDL2 architecture: $TARGETARCH" >&2; exit 1 ;; \
     esac; \
     readelf -h /out/libSDL2-2.0.so | grep -F "$machine"
+
+FROM build AS static-build
+COPY sdl2/export-static.sh /tmp/export-static.sh
+RUN sh /tmp/export-static.sh /out-static
+
+FROM scratch AS static
+COPY --from=static-build /out-static/ /
 
 FROM scratch
 COPY --from=build /out/libSDL2-2.0.so /

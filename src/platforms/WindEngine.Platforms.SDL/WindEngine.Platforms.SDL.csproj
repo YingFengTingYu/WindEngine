@@ -17,7 +17,7 @@
         <None Update="native/*.sh" Pack="true" PackagePath="native/%(Filename)%(Extension)" />
         <None Include="../../../tools/WindEngine.Publish/Platform/*" Pack="true" PackagePath="tools/windows-publish/%(Filename)%(Extension)" />
     </ItemGroup>
-    <ItemGroup Condition="'$(WindEngineSdlStaticLibrary)' == '' Or '$(PublishAot)' != 'true'">
+    <ItemGroup Condition="'$(PublishAot)' != 'true' Or ('$(WindEngineSdlStatic)' != 'true' And '$(WindEngineSdlStaticLibrary)' == '')">
         <None Update="runtimes/*/native/*" Condition="'$(_WindEngineSdlAssetRid)' == ''" CopyToOutputDirectory="PreserveNewest" />
         <None Update="runtimes/$(_WindEngineSdlAssetRid)/native/*" Condition="'$(_WindEngineSdlAssetRid)' != ''" CopyToOutputDirectory="PreserveNewest" TargetPath="%(Filename)%(Extension)" />
     </ItemGroup>

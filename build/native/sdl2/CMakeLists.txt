@@ -28,6 +28,7 @@ set_target_properties(SDL2-static PROPERTIES
     ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>"
     OUTPUT_NAME "WindEngineSDL2"
 )
+install(TARGETS SDL2-static ARCHIVE DESTINATION .)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     # SDL enables drivers according to the headers and libraries available at configure time.
@@ -52,4 +53,5 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     endforeach()
     string(REPLACE ";" "\n" sdl_link_content "${sdl_link_args}")
     file(GENERATE OUTPUT "$<TARGET_FILE:SDL2-static>.link" CONTENT "${sdl_link_content}\n")
+    install(FILES "$<TARGET_FILE:SDL2-static>.link" DESTINATION .)
 endif()

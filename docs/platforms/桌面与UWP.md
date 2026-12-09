@@ -69,6 +69,8 @@ host.Run(services => new GameApp(services));
 dotnet publish Game.SDL -c Release -r linux-x64 -p:PublishAot=true -o dist/linux-x64
 ```
 
+为 NativeAOT 发布加上 `-p:WindEngineSdlStatic=true`，即可使用平台包为目标 RID 内置的 SDL 2 静态库。发布时无需编译 SDL。可用 RID 和自备静态库参数见 [SDL 2 静态链接](../../build/native/README.md#sdl-2-静态链接nativeaot)。
+
 在 Windows x64 上用 NuGet 版 SDL 平台包跨平台发布，包源需要提供对应的 Windows 发布 SDK。下面分别生成 glibc x64 与 musl ARM64 版。SDK 由平台包按 RID 选择。
 
 ```powershell
@@ -78,7 +80,7 @@ dotnet publish Game.SDL -c Release -r linux-musl-arm64 -o dist/linux-musl-arm64
 
 适用的 Linux 架构有 `x64`、`arm64`、`riscv64`、`loongarch64`。采用 `linux-*` 的产物需要 glibc，采用 `linux-musl-*` 的产物需要 musl。社区架构首次还原还需要相应 .NET 端口的包。自备 Linux 交叉工具链时可用平台包里的 `native/publish-linux.sh`。查看 [SDL 脚本及其环境变量](../../src/platforms/WindEngine.Platforms.SDL/native/publish-linux.sh)和[发布 SDK 的包源准备](../../tools/WindEngine.Publish/README.md#社区架构的首次还原)。
 
-**部署。** 把完整发布目录复制到同架构、同 libc 的 Linux 系统，保留 SDL 原生库与 `Game.content` 或 `wind-assets/`。在桌面会话中从目录内启动。例如发布 `linux-x64` 的游戏后执行：
+**部署。** 把完整发布目录复制到同架构、同 libc 的 Linux 系统，保留随目录发布的原生依赖及 `Game.content` 或 `wind-assets/`。在桌面会话中从目录内启动。例如发布 `linux-x64` 的游戏后执行：
 
 ```sh
 cd dist/linux-x64

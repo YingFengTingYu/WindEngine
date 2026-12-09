@@ -51,38 +51,53 @@ docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 --output typ
 
 ## SDL 2 静态链接（NativeAOT）
 
-用目标架构的工具链构建 SDL 2 静态库，然后将库的绝对路径传给 `WindEngineSdlStaticLibrary`。Linux 构建静态库和应用时使用同一套目标 libc ABI。macOS 和 Linux 的 CMake 构建会为 `.a` 同时生成 `.link`，记录所需的系统库和链接器参数。发布时将这两个文件放在一起。
+预编译的 SDL 2 静态库保存在 `runtimes/<RID>/static/`，也随 `WindEngine.Platforms.SDL` NuGet 包分发。仓库目前提供 Windows x86、x64、ARM64，Linux glibc x64、ARM64、ARMv7，以及 Linux musl x64、ARM64。Linux RISC-V 64 和 LoongArch64 同时提供 glibc 和 musl 两种版本。使用 `WindEngineSdlStatic=true` 发布 NativeAOT 应用时，MSBuild 根据目标 RID 选择静态库。发布仍需对应的 NativeAOT 工具链。默认使用动态库。
+
+```powershell
+dotnet publish samples/Hello.SDL -c Release -r win-x64 -p:PublishAot=true -p:WindEngineSdlStatic=true
+```
 
 通过 NuGet 引用 SDL 平台包时，发布设置会自动导入。通过 `ProjectReference` 引用源码时，参考 [Hello.SDL](../../samples/Hello.SDL/Hello.SDL.csproj) 导入 `WindEngine.Platforms.SDL.targets`。
+
+macOS 可以通过 `-p:WindEngineSdlStaticLibrary=<路径>` 使用自备静态库。该参数也可覆盖已内置的静态库。Linux 的静态库须匹配目标架构和 libc ABI。Linux 和 macOS 的 `.a` 与记录系统链接参数的 `.a.link` 须放在同一目录。RISC-V 64 和 LoongArch64 使用 [WindEngine 的 Linux NativeAOT 工具链](../../tools/WindEngine.Publish/README.md)，静态链接参数可传给 [publish-linux.sh](../../src/platforms/WindEngine.Platforms.SDL/native/publish-linux.sh)。
+
+### 更新预编译静态库
+
+维护者在升级 SDL 2 源码或工具链时重新生成归档。Windows CMake 项目和 Linux Docker 构建均使用固定版本的官方 SDL 2 源码并校验 SHA-256。
 
 Windows 需要安装 Visual Studio 的 C++ 工具链和 Windows SDK。各架构使用独立的 CMake 构建目录。`win-x64` 用 `-A x64`，`win-x86` 用 `-A Win32`，`win-arm64` 用 `-A ARM64`。
 
 ```powershell
 cmake -S build/native/sdl2 -B artifacts/native/sdl2-win-x64 -A x64
 cmake --build artifacts/native/sdl2-win-x64 --config Release --target SDL2-static
-$sdl = (Resolve-Path artifacts/native/sdl2-win-x64/Release/WindEngineSDL2.lib).Path
-dotnet publish samples/Hello.SDL -c Release -r win-x64 -p:PublishAot=true "-p:WindEngineSdlStaticLibrary=$sdl"
+cmake --install artifacts/native/sdl2-win-x64 --config Release --prefix src/platforms/WindEngine.Platforms.SDL/runtimes/win-x64/static
 ```
 
-macOS 使用 Xcode 工具链和 CMake 3.24 或更新版本。`osx-arm64` 选择 `CMAKE_OSX_ARCHITECTURES=arm64`，`osx-x64` 选择 `CMAKE_OSX_ARCHITECTURES=x86_64`。
+Linux 使用 Docker 导出 `.a` 和 `.a.link`。两种 libc 分别以 Ubuntu 18.04（glibc 2.27）和 Alpine 3.17（musl 1.2.3）为构建基线，并检查 X11、Wayland、OpenGL 和 Vulkan。
+
+```powershell
+docker buildx build --target static --platform linux/amd64,linux/arm64,linux/arm/v7 --output type=local,dest=artifacts/native/sdl2-static-glibc -f build/native/Dockerfile.sdl2-glibc build/native
+docker buildx build --target static --platform linux/amd64,linux/arm64 --output type=local,dest=artifacts/native/sdl2-static-musl -f build/native/Dockerfile.sdl2-musl build/native
+```
+
+将 `linux_amd64`、`linux_arm64`、`linux_arm_v7` 下的两个文件复制到对应 RID 的 `static/`。glibc 对应 `linux-x64`、`linux-arm64`、`linux-arm`，musl 对应 `linux-musl-x64`、`linux-musl-arm64`。
+
+RISC-V 64 和 LoongArch64 使用[发布 SDK 锁定的交叉工具链](../../tools/WindEngine.Publish/syslibs.json)。从匹配目标架构及 libc 的发行版准备桌面开发文件，包括 X11 和 X 扩展、Wayland、xkbcommon、OpenGL/EGL/GLES、Vulkan、ALSA、PulseAudio、udev 和 D-Bus。同时在构建主机安装 `pkg-config`、`wayland-scanner`、`make` 和 `curl`。交叉构建脚本从目标根目录读取桌面开发文件，沿用交叉工具链的 libc，并检查 X11、Wayland、OpenGL、Vulkan 和桌面驱动的动态加载设置。
+
+```bash
+CC=/path/to/riscv64-buildroot-linux-gnu-gcc \
+    bash build/native/sdl2/build-linux-cross.sh /path/to/riscv64-root usr/lib/riscv64-linux-gnu artifacts/native/sdl2-static-riscv64
+```
+
+第二个参数是目标根目录下的库目录。LoongArch64 glibc 通常用 `usr/lib/loongarch64-linux-gnu`，Alpine musl 用 `usr/lib`。将归档和 `.link` 复制到相应 RID 的 `static/`。
+
+自备 macOS 静态库可使用 Xcode 和 CMake 3.24 或更新版本。`osx-arm64` 用 `CMAKE_OSX_ARCHITECTURES=arm64`，`osx-x64` 用 `CMAKE_OSX_ARCHITECTURES=x86_64`。构建自备 Linux 库时同样可使用 CMake，须安装期望启用的驱动开发包，并针对目标 libc 配置工具链。
 
 ```bash
 cmake -S build/native/sdl2 -B artifacts/native/sdl2-osx-arm64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
-cmake --build artifacts/native/sdl2-osx-arm64 --config Release --target SDL2-static
-dotnet publish samples/Hello.SDL -c Release -r osx-arm64 -p:PublishAot=true \
-    "-p:WindEngineSdlStaticLibrary=$PWD/artifacts/native/sdl2-osx-arm64/Release/libWindEngineSDL2.a"
+cmake --build artifacts/native/sdl2-osx-arm64 --target SDL2-static
+cmake --install artifacts/native/sdl2-osx-arm64 --prefix artifacts/native/sdl2-static-osx-arm64
 ```
-
-Linux 的常规发布入口支持 `linux-x64`、`linux-arm64`、`linux-arm`、`linux-musl-x64` 和 `linux-musl-arm64`。安装目标 RID 的 .NET NativeAOT 工具链、CMake、C/C++ 编译器，以及所需 SDL 驱动的开发包。例如 X11/OpenGL 需要 X11、Xext 和 OpenGL 头文件。
-
-```bash
-cmake -S build/native/sdl2 -B artifacts/native/sdl2-linux-x64 -DCMAKE_BUILD_TYPE=Release
-cmake --build artifacts/native/sdl2-linux-x64 --target SDL2-static --parallel
-dotnet publish samples/Hello.SDL -c Release -r linux-x64 -p:PublishAot=true \
-    "-p:WindEngineSdlStaticLibrary=$PWD/artifacts/native/sdl2-linux-x64/Release/libWindEngineSDL2.a"
-```
-
-RISC-V 64 和 LoongArch64 的 glibc、musl RID 使用 [WindEngine 的 Linux NativeAOT 工具链](../../tools/WindEngine.Publish/README.md)。在 Linux 上可将同一个 `-p:WindEngineSdlStaticLibrary=...` 参数传给 [publish-linux.sh](../../src/platforms/WindEngine.Platforms.SDL/native/publish-linux.sh)。使用 Windows 到 Linux 的发布 SDK 时，SDL 库的链接参数会传给 ELF 链接器。静态库若直接依赖桌面驱动库，构建和发布环境都需要能找到相应的目标架构库。
 
 ## SDL 2（Linux musl x64 和 Arm64）
 

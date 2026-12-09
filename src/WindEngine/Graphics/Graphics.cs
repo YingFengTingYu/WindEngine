@@ -350,16 +350,17 @@ namespace WindEngine
         /// <summary>Draws an outline through the inclusive right and bottom edges of <paramref name="rect"/>.</summary>
         /// <remarks>
         /// The right edge is at <c>rect.X + rect.Width</c> and the bottom edge is at <c>rect.Y + rect.Height</c>.
-        /// To keep the outline inside the area filled by <see cref="FillRect(Rect)"/>,
-        /// subtract one from each dimension before drawing.
+        /// Use <see cref="DrawRectInside(Rect)"/> to outline the same area as <see cref="FillRect(Rect)"/>.
         /// </remarks>
         public void DrawRect(Rect rect)
         {
             DrawRect(rect.X, rect.Y, rect.Width, rect.Height);
         }
 
-        // Outline the same pixel area as FillRect(Rect).
-        internal void DrawRectInside(Rect bounds)
+        /// <summary>Draws an outline within the pixel bounds used by <see cref="FillRect(Rect)"/>.</summary>
+        /// <param name="bounds">The area to outline, with width and height given as pixel counts.</param>
+        /// <remarks>Empty bounds are skipped. An area one pixel wide or high is filled once.</remarks>
+        public void DrawRectInside(Rect bounds)
         {
             if (bounds.IsEmpty())
                 return;

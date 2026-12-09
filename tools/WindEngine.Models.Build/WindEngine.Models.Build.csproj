@@ -10,8 +10,6 @@
     <ItemGroup>
         <ProjectReference Include="../../src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj" />
         <ProjectReference Include="../../src/WindEngine/WindEngine.csproj" />
-        <Compile Include="../../src/models/WindEngine.Models/StaticModelFormat.cs" Link="StaticModelFormat.cs" />
-        <Compile Include="../../src/models/WindEngine.Models/SkinnedModelFormat.cs" Link="SkinnedModelFormat.cs" />
         <None Update="buildTransitive/*.targets" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
     </ItemGroup>
     <Target Name="PackModelCompiler">

@@ -333,6 +333,12 @@ namespace WindEngine
             FillRect(rect.X, rect.Y, rect.Width, rect.Height);
         }
 
+        /// <summary>Draws a rectangle outline with inclusive right and bottom edges.</summary>
+        /// <remarks>
+        /// The outermost column is <c>x + width</c> and the outermost row is <c>y + height</c>.
+        /// To outline an area of <c>w</c> by <c>h</c> pixels from the same origin,
+        /// pass <c>w - 1</c> and <c>h - 1</c> as <paramref name="width"/> and <paramref name="height"/>.
+        /// </remarks>
         public void DrawRect(int x, int y, int width, int height)
         {
             FillRect(x, y, width + 1, 1);
@@ -341,6 +347,12 @@ namespace WindEngine
             FillRect(x + width, y + 1, 1, height - 1);
         }
 
+        /// <summary>Draws an outline through the inclusive right and bottom edges of <paramref name="rect"/>.</summary>
+        /// <remarks>
+        /// The right edge is at <c>rect.X + rect.Width</c> and the bottom edge is at <c>rect.Y + rect.Height</c>.
+        /// To keep the outline inside the area filled by <see cref="FillRect(Rect)"/>,
+        /// subtract one from each dimension before drawing.
+        /// </remarks>
         public void DrawRect(Rect rect)
         {
             DrawRect(rect.X, rect.Y, rect.Width, rect.Height);

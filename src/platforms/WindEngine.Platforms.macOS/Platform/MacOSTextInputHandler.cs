@@ -54,6 +54,15 @@ namespace WindEngine.Platforms.macOS
             {
                 CancelTextComposition();
             }
+
+            if (view is { } inputView && (previous.CaretRectangle != State.CaretRectangle ||
+                previous.ControlRectangle != State.ControlRectangle || previous.Text != State.Text ||
+                previous.IsComposing != State.IsComposing))
+            {
+                void InvalidateCoordinates() => inputView.InputContext?.InvalidateCharacterCoordinates();
+                if (NSThread.IsMain) InvalidateCoordinates();
+                else NSApplication.SharedApplication.BeginInvokeOnMainThread(InvalidateCoordinates);
+            }
         }
 
         public void StopTextInput()

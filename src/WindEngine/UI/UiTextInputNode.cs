@@ -2,7 +2,7 @@ using System;
 
 namespace WindEngine.UI
 {
-    public partial class UiTextInputNode : HoverableUiNode
+    public partial class UiTextInputNode : HoverableUiNode, ITextInputGeometry
     {
         protected override MouseCursorType HoverCursorType => MouseCursorType.Text;
 
@@ -31,6 +31,7 @@ namespace WindEngine.UI
         private Utf16TextInput characterInput;
         private ITextInputHandler activeTextInput;
         private TextInputState lastInputState;
+        private WeakReference<ITextInputGeometry> nativeGeometry;
         private (Task<bool> Write, EditState Selection, IAsyncClipboardHandler Clipboard)? pendingCut;
         private string compositionText = string.Empty;
         private string compositionDisplayText;
@@ -216,7 +217,9 @@ namespace WindEngine.UI
                     return;
                 }
 
+                bool secureChanged = (this.passwordChar == '\0') != (value == '\0');
                 this.passwordChar = value;
+                if (secureChanged) ClearComposition(false);
                 undo.Clear();
                 redo.Clear();
                 InvalidateVisual();
@@ -297,7 +300,9 @@ namespace WindEngine.UI
             Rect scaledCaret = ScaleRectangle(transform.TransformRect(localCaret).Offset(origin.X, origin.Y));
             return new TextInputState(Text, this.selectionStart, CursorIndex, MaxLength, ToTextInputRectangle(scaledControl), ToTextInputRectangle(scaledCaret), Multiline)
             {
-                IsComposing = this.IsComposing
+                IsSecure = PasswordChar != '\0',
+                IsComposing = this.IsComposing,
+                GeometryReference = nativeGeometry ??= new(this)
             };
         }
 
@@ -977,7 +982,8 @@ namespace WindEngine.UI
             var state = GetTextInputState();
             if (lastInputState is { } prior && prior.CaretRectangle == state.CaretRectangle && prior.ControlRectangle == state.ControlRectangle &&
                 prior.SelectionAnchor == state.SelectionAnchor && prior.SelectionCaret == state.SelectionCaret && prior.Multiline == state.Multiline &&
-                prior.MaxLength == state.MaxLength && prior.IsComposing == state.IsComposing && prior.Text == state.Text) return;
+                prior.MaxLength == state.MaxLength && prior.IsSecure == state.IsSecure &&
+                prior.IsComposing == state.IsComposing && prior.Text == state.Text) return;
             if (lastInputState is { } before && (before.Text != state.Text ||
                 before.SelectionAnchor != state.SelectionAnchor || before.SelectionCaret != state.SelectionCaret))
                 pendingPaste = null;

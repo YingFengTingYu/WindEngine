@@ -18,6 +18,8 @@ namespace WindEngine.Platforms.iOS
         private TextInputState state = TextInputState.CreateEmpty();
         private readonly AppleTextInputChanges nativeChanges = new();
         private bool applyingContext;
+        private int inputSession;
+        private int nativeSession;
         private int virtualKeyboardHeight;
         public bool Enabled { get; private set; }
         public int VirtualKeyboardHeight => virtualKeyboardHeight;
@@ -85,17 +87,19 @@ namespace WindEngine.Platforms.iOS
 
         public void StartTextInput(TextInputState inputState)
         {
+            int session = ++inputSession;
             state = inputState ?? TextInputState.CreateEmpty();
             Enabled = true;
             UIApplication.SharedApplication.BeginInvokeOnMainThread(() =>
             {
-                if (!Enabled || textView == null)
+                if (!IsCurrentSession(session) || textView == null)
                 {
                     return;
                 }
 
                 nativeChanges.Reset();
                 ApplyStateToNativeView(state);
+                nativeSession = session;
                 textView.BecomeFirstResponder();
             });
         }
@@ -104,8 +108,11 @@ namespace WindEngine.Platforms.iOS
         {
             TextInputState previous = state;
             state = inputState ?? TextInputState.CreateEmpty();
+            int session = inputSession;
             bool cancelledComposition = previous.IsComposing && !state.IsComposing;
-            if (Enabled && cancelledComposition && NSThread.IsMain && textView?.MarkedTextRange is { IsEmpty: false })
+            bool secureChanged = previous.IsSecure != state.IsSecure;
+            if (Enabled && nativeSession == session && NSThread.IsMain &&
+                (secureChanged || cancelledComposition && textView?.MarkedTextRange is { IsEmpty: false }))
             {
                 ApplyStateToNativeView(state);
                 return;
@@ -113,7 +120,8 @@ namespace WindEngine.Platforms.iOS
 
             UIApplication.SharedApplication.BeginInvokeOnMainThread(() =>
             {
-                if (Enabled && (textView?.MarkedTextRange is not { IsEmpty: false } || cancelledComposition && !state.IsComposing))
+                if (IsCurrentSession(session) && nativeSession == session &&
+                    (secureChanged || textView?.MarkedTextRange is not { IsEmpty: false } || cancelledComposition && !state.IsComposing))
                 {
                     ApplyStateToNativeView(state);
                 }
@@ -128,10 +136,10 @@ namespace WindEngine.Platforms.iOS
             }
 
             Enabled = false;
+            int session = ++inputSession;
             UIApplication.SharedApplication.BeginInvokeOnMainThread(() =>
             {
-                // 异步关闭前可能已经重新打开输入框，不能抢走新一轮编辑的焦点。
-                if (!Enabled)
+                if (!Enabled && inputSession == session)
                 {
                     textView?.ResignFirstResponder();
                     RestoreGameFocus();
@@ -147,9 +155,12 @@ namespace WindEngine.Platforms.iOS
             }
         }
 
+        private bool IsCurrentSession(int session) => Enabled && inputSession == session;
+
         internal void OnNativeContextChanged(UITextView sender)
         {
-            if (!Enabled || applyingContext)
+            int session = inputSession;
+            if (!Enabled || applyingContext || nativeSession != session)
             {
                 return;
             }
@@ -172,7 +183,7 @@ namespace WindEngine.Platforms.iOS
                 // and suffix in UIKit. Restore the committed selection.
                 nativeChanges.Reset();
                 TextComposition(this, new TextCompositionEventArgs(string.Empty, 0, 0));
-                ApplyStateToNativeView(state);
+                if (IsCurrentSession(session)) ApplyStateToNativeView(state);
                 return;
             }
 
@@ -181,6 +192,7 @@ namespace WindEngine.Platforms.iOS
             if (endedComposition)
             {
                 TextComposition(this, new TextCompositionEventArgs(string.Empty, 0, 0));
+                if (!IsCurrentSession(session)) return;
             }
             else if (edit.Kind == TextInputEditKind.SetSelection &&
                 state.SelectionStart == selectionAnchor && state.SelectionEnd == selectionCaret)
@@ -190,6 +202,8 @@ namespace WindEngine.Platforms.iOS
 
             TextInputEditEventArgs args = new(edit);
             TextEdit(this, args);
+            // A TextChanged callback can start a different field before the edit returns.
+            if (!IsCurrentSession(session)) return;
             state = args.AcceptedState;
             if (state.Text != text || state.SelectionStart != selectionAnchor || state.SelectionEnd != selectionCaret)
             {
@@ -204,6 +218,9 @@ namespace WindEngine.Platforms.iOS
                 return true;
             }
 
+            int session = inputSession;
+            if (nativeSession != session) return false;
+
             if (replacementText != "\n" || (state.Multiline && sender.MarkedTextRange is not { IsEmpty: false }))
             {
                 nativeChanges.ProposeReplacement(sender.Text ?? string.Empty, (long)range.Location, (long)range.Length, replacementText);
@@ -213,12 +230,12 @@ namespace WindEngine.Platforms.iOS
             if (textView?.MarkedTextRange is { IsEmpty: false })
             {
                 textView.UnmarkText();
-                OnNativeContextChanged(textView);
+                if (IsCurrentSession(session)) OnNativeContextChanged(textView);
                 return false;
             }
 
             TextInput(this, new TextInputReceivedEventArgs('\r'));
-            StopTextInput();
+            if (IsCurrentSession(session)) StopTextInput();
             return false;
         }
 
@@ -232,14 +249,19 @@ namespace WindEngine.Platforms.iOS
             applyingContext = true;
             try
             {
-                textView.ReturnKeyType = inputState.Multiline ? UIReturnKeyType.Default : UIReturnKeyType.Done;
+                var returnKey = inputState.Multiline ? UIReturnKeyType.Default : UIReturnKeyType.Done;
+                bool returnKeyChanged = textView.ReturnKeyType != returnKey;
+                bool secureChanged = textView.SecureTextEntry != inputState.IsSecure;
                 bool hasMarkedText = textView.MarkedTextRange is { IsEmpty: false };
-                if (hasMarkedText || textView.Text != inputState.Text)
+                if (hasMarkedText) textView.UnmarkText();
+                if (returnKeyChanged) textView.ReturnKeyType = returnKey;
+                if (secureChanged) textView.SecureTextEntry = inputState.IsSecure;
+                if (hasMarkedText || secureChanged || textView.Text != inputState.Text)
                 {
                     nativeChanges.Reset();
-                    if (hasMarkedText) textView.UnmarkText();
                     textView.Text = inputState.Text;
                 }
+                if ((returnKeyChanged || secureChanged) && textView.IsFirstResponder) textView.ReloadInputViews();
 
                 var selection = new NSRange(inputState.SelectionStart, inputState.SelectionEnd - inputState.SelectionStart);
                 if (!textView.SelectedRange.Equals(selection))

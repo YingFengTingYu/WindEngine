@@ -12,6 +12,7 @@ namespace WindEngine.Platforms.tvOS
         public void Dispose()
         {
             Enabled = false;
+            inputSession++;
             editor?.DismissViewController(false, null);
             editor?.Dispose();
             editor = null;
@@ -22,6 +23,10 @@ namespace WindEngine.Platforms.tvOS
         private UIAlertController? editor;
         private bool dismissing;
         private bool draftMultiline;
+        private int inputSession;
+        private int editorSession;
+        private string originalText = string.Empty;
+        private (int Anchor, int Caret) originalSelection;
         private string[] draftLines = [];
         private int lineIndex;
         private (int Anchor, int Caret) draftSelection;
@@ -40,20 +45,44 @@ namespace WindEngine.Platforms.tvOS
         };
         public void StartTextInput(TextInputState inputState)
         {
+            int session = ++inputSession;
             state = inputState;
+            originalText = inputState.Text;
+            originalSelection = (inputState.SelectionAnchor, inputState.SelectionCaret);
             draftMultiline = state.Multiline;
             draftLines = draftMultiline ? state.Text.Split('\n') : [state.Text];
             lineIndex = draftMultiline ? state.Text.AsSpan(0, state.SelectionCaret).Count('\n') : 0;
             int lineStart = GetDraftLineStart();
             draftSelection = (state.SelectionAnchor - lineStart, state.SelectionCaret - lineStart);
             Enabled = true;
-            UIApplication.SharedApplication.BeginInvokeOnMainThread(ShowEditor);
+            UIApplication.SharedApplication.BeginInvokeOnMainThread(() =>
+            {
+                if (!Enabled || session != inputSession) return;
+                if (editor == null) ShowEditor();
+                else if (editorSession != session) DismissEditor();
+            });
         }
 
         public void UpdateTextInputState(TextInputState inputState)
         {
-            // 原生键盘确认前保留用户正在编辑的文字，不被游戏每帧更新覆盖。
+            bool secureChanged = state.IsSecure != inputState.IsSecure;
             state = inputState;
+            if (!Enabled || !secureChanged) return;
+            int session = inputSession;
+            if (Foundation.NSThread.IsMain) RefreshSecureEditor(session);
+            else UIApplication.SharedApplication.BeginInvokeOnMainThread(() => RefreshSecureEditor(session));
+        }
+
+        private void RefreshSecureEditor(int session)
+        {
+            if (!Enabled || session != inputSession || session != editorSession || dismissing ||
+                editor?.TextFields?[0] is not { } field) return;
+            string line = field.Text ?? string.Empty;
+            draftSelection = GetLineSelection(field, line);
+            draftLines[lineIndex] = line;
+            field.SecureTextEntry = state.IsSecure;
+            // Re-present the keyboard so the full-screen editor picks up the new trait.
+            DismissEditor();
         }
 
         private void ShowEditor()
@@ -66,8 +95,10 @@ namespace WindEngine.Platforms.tvOS
 
             UIAlertController dialog = UIAlertController.Create(draftMultiline ? $"{lineIndex + 1} / {draftLines.Length}" : null, null, UIAlertControllerStyle.Alert);
             editor = dialog;
+            int session = editorSession = inputSession;
             dialog.AddTextField(field =>
             {
+                field.SecureTextEntry = state.IsSecure;
                 field.Text = draftLines[lineIndex];
                 field.AutocorrectionType = UITextAutocorrectionType.No;
                 field.ReturnKeyType = UIReturnKeyType.Done;
@@ -79,7 +110,7 @@ namespace WindEngine.Platforms.tvOS
                 {
                     dialog.AddAction(UIAlertAction.Create(title, UIAlertActionStyle.Default, _ =>
                     {
-                        if (!Enabled || editor != dialog) return;
+                        if (!Enabled || session != inputSession || editor != dialog) return;
                         UITextField field = dialog.TextFields![0];
                         var lines = draftLines.ToList();
                         string text = field.Text ?? string.Empty;
@@ -111,7 +142,7 @@ namespace WindEngine.Platforms.tvOS
             controller.ControllerUserInteractionEnabled = true;
             controller.PresentViewController(dialog, true, () =>
             {
-                if (!Enabled || editor != dialog) return;
+                if (!Enabled || session != inputSession || editor != dialog) return;
                 UITextField field = dialog.TextFields![0];
                 field.BecomeFirstResponder();
                 var (start, end) = GetVisibleSelection();
@@ -149,31 +180,45 @@ namespace WindEngine.Platforms.tvOS
 
         private void FinishEditor(UIAlertController dialog, bool accept)
         {
-            if (editor != dialog || !Enabled)
+            if (editor != dialog || editorSession != inputSession || !Enabled)
             {
                 return;
             }
 
+            int session = inputSession;
+            bool submit = accept && !draftMultiline;
             Enabled = false;
             TextComposition(this, new TextCompositionEventArgs(string.Empty, 0, 0));
-            if (accept)
+            if (accept && session == inputSession)
             {
                 UITextField field = dialog.TextFields![0];
                 string line = field.Text ?? string.Empty;
                 var (anchor, caret) = GetLineSelection(field, line);
                 int lineStart = GetDraftLineStart();
                 draftLines[lineIndex] = line;
-                string text = TextInputState.TruncateUtf16(string.Join('\n', draftLines), state.MaxLength);
-                anchor = TextInputState.NormalizeUtf16Index(text, lineStart + anchor);
-                caret = TextInputState.NormalizeUtf16Index(text, lineStart + caret);
-                TextInputEditEventArgs args = new(TextInputEdit.ReplaceRange(0, state.Text.Length, text, anchor, caret));
-                TextEdit(this, args);
-                state = args.AcceptedState;
+                string text = string.Join('\n', draftLines);
+                anchor += lineStart;
+                caret += lineStart;
+                if (state.Text != originalText)
+                {
+                    if (text == originalText && (anchor, caret) == originalSelection)
+                        (text, anchor, caret) = (state.Text, state.SelectionAnchor, state.SelectionCaret);
+                    else
+                        (text, anchor, caret) = TextInputDraft.Merge(originalText, text, state.Text, anchor, caret, state.MaxLength);
+                }
+                else text = TextInputState.TruncateUtf16(text, state.MaxLength);
+
+                anchor = TextInputState.NormalizeUtf16Index(text, anchor);
+                caret = TextInputState.NormalizeUtf16Index(text, caret);
+                TextInputEdit edit = text == state.Text
+                    ? TextInputEdit.SetSelection(anchor, caret)
+                    : TextInputEdit.ReplaceRange(0, state.Text.Length, text, anchor, caret);
+                TextEdit(this, new TextInputEditEventArgs(edit));
             }
 
             DismissEditor(() =>
             {
-                if (accept && !state.Multiline)
+                if (submit && session == inputSession)
                 {
                     TextInput(this, new TextInputReceivedEventArgs('\r'));
                 }
@@ -183,9 +228,10 @@ namespace WindEngine.Platforms.tvOS
         public void StopTextInput()
         {
             Enabled = false;
+            int session = ++inputSession;
             UIApplication.SharedApplication.BeginInvokeOnMainThread(() =>
             {
-                if (!Enabled)
+                if (!Enabled && session == inputSession)
                 {
                     DismissEditor();
                 }

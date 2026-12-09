@@ -379,26 +379,85 @@ namespace WindEngine.Platforms.macOS
         [Export("attributedSubstringForProposedRange:actualRange:")]
         public NSAttributedString? GetAttributedSubstring(NSRange range, out NSRange actualRange)
         {
-            actualRange = range;
-            return null;
+            actualRange = new(NSRange.NotFound, 0);
+            if (textInput is not { Enabled: true, State.IsSecure: false }) return null;
+
+            string document = GetNativeDocument();
+            if (GetQueryRange(document, range) is not { } query) return null;
+            actualRange = new(query.Start, query.End - query.Start);
+            return new NSAttributedString(document[query.Start..query.End]);
         }
 
         [Export("characterIndexForPoint:")]
         public nuint GetCharacterIndex(CoreGraphics.CGPoint point)
         {
-            return 0;
+            if (Window is not { } window || textInput is not { Enabled: true, State.Geometry: { } geometry })
+                return (nuint)NSRange.NotFound;
+
+            CGPoint local = ConvertPointFromView(window.ConvertPointFromScreen(point), null);
+            var (scaleX, scaleY) = GetDrawableScale();
+            double y = IsFlipped ? local.Y - Bounds.Y : Bounds.Y + Bounds.Height - local.Y;
+            int index = geometry.CharacterIndexAt((local.X - Bounds.X) * scaleX, y * scaleY);
+            return index < 0 ? (nuint)NSRange.NotFound : (nuint)index;
         }
 
         [Export("firstRectForCharacterRange:actualRange:")]
         public CGRect GetFirstRect(NSRange range, out NSRange actualRange)
         {
-            actualRange = range;
-            TextInputRectangle caret = textInput?.State.CaretRectangle ?? default;
-            double widthScale = Bounds.Width <= 0 ? 1.0 : DrawableSize.Width / Bounds.Width;
-            double heightScale = Bounds.Height <= 0 ? 1.0 : DrawableSize.Height / Bounds.Height;
-            CGRect viewRectangle = new(caret.X / widthScale, Bounds.Height - ((caret.Y + Math.Max(1, caret.Height)) / heightScale), Math.Max(1, caret.Width) / widthScale, Math.Max(1, caret.Height) / heightScale);
-            CGRect windowRectangle = ConvertRectToView(viewRectangle, null);
-            return Window?.ConvertRectToScreen(windowRectangle) ?? CGRect.Empty;
+            actualRange = new(NSRange.NotFound, 0);
+            if (Window is not { } window || textInput is not { Enabled: true, State: var state } ||
+                GetQueryRange(GetNativeDocument(), range) is not { } query) return CGRect.Empty;
+
+            TextInputRectangle rectangle;
+            int start = query.Start, end;
+            if (state.Geometry?.FirstRectangle(query.Start, query.End) is { } geometry)
+                (rectangle, end) = geometry;
+            else
+            {
+                // Standalone text clients may supply only their current caret rectangle.
+                start = HasMarkedText ? (int)(markedSelection.Location + markedSelection.Length) : state.SelectionCaret;
+                (rectangle, end) = (state.CaretRectangle, start);
+            }
+
+            actualRange = new(start, end - start);
+            var (scaleX, scaleY) = GetDrawableScale();
+            double height = rectangle.Height / scaleY;
+            double y = IsFlipped ? Bounds.Y + rectangle.Y / scaleY : Bounds.Y + Bounds.Height - rectangle.Y / scaleY - height;
+            double width = start == end ? 0 : rectangle.Width / scaleX;
+            var viewRectangle = new CGRect(Bounds.X + rectangle.X / scaleX, y, width, height);
+            return window.ConvertRectToScreen(ConvertRectToView(viewRectangle, null));
+        }
+
+        private (double X, double Y) GetDrawableScale()
+        {
+            CGSize drawable = DrawableSize;
+            return (Bounds.Width > 0 && drawable.Width > 0 ? drawable.Width / Bounds.Width : 1,
+                Bounds.Height > 0 && drawable.Height > 0 ? drawable.Height / Bounds.Height : 1);
+        }
+
+        private static (int Start, int End)? GetQueryRange(string document, NSRange range)
+        {
+            if (range.Location < 0 || range.Location > document.Length || range.Length < 0 ||
+                (range.Length > 0 && range.Location == document.Length)) return null;
+
+            int start = (int)range.Location;
+            int end = start + (int)Math.Min(range.Length, document.Length - start);
+            if (start == document.Length) return (start, end);
+            int[] boundaries = UnicodeBreaks.Starts(document);
+            int first = Array.BinarySearch(boundaries, start);
+            start = boundaries[first < 0 ? ~first - 1 : first];
+            if (range.Length == 0) return (start, start);
+            int last = Array.BinarySearch(boundaries, end);
+            if (last < 0) last = ~last;
+            return (start, last < boundaries.Length ? boundaries[last] : document.Length);
+        }
+
+        private string GetNativeDocument()
+        {
+            string committed = textInput?.State.Text ?? string.Empty;
+            return preedit is { } marked
+                ? string.Concat(committed.AsSpan(0, marked.Start), marked.Text.AsSpan(), committed.AsSpan(marked.End))
+                : committed;
         }
 
         internal void CancelTextComposition()
@@ -425,10 +484,7 @@ namespace WindEngine.Platforms.macOS
             if (preedit is { } previous && range.Location == previous.Start && range.Length == previous.Text.Length)
                 return (previous.Start, previous.End, value);
 
-            string committed = textInput?.State.Text ?? string.Empty;
-            string document = preedit is { } marked
-                ? string.Concat(committed.AsSpan(0, marked.Start), marked.Text.AsSpan(), committed.AsSpan(marked.End))
-                : committed;
+            string document = GetNativeDocument();
             if (range.Location < 0 || range.Location > document.Length || range.Length < 0 || range.Length > document.Length - range.Location)
                 return null;
 

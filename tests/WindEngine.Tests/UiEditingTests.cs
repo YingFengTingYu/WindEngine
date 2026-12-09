@@ -454,6 +454,21 @@ internal static class UiEditingTests
         root.InputRouter.SetFocus(null);
     }
 
+    internal static void MergeNativeEditorDraft()
+    {
+        var editsOnBothSides = TextInputDraft.Merge("aaa\nBBB\nccc", "aaa\nUSER\nccc", "111\nBBB\n333", 8, 4, 100);
+        Check(editsOnBothSides == ("111\nUSER\n333", 8, 4), "Keep both app changes and the reversed draft selection.");
+
+        var crossedEdits = TextInputDraft.Merge("base\nx\nold", "user\nx\nend", "base\napp\nold", 4, 10, 100);
+        Check(crossedEdits == ("user\napp\nend", 4, 12), "Keep two separate draft changes around an app update.");
+
+        var conflict = TextInputDraft.Merge("A☃B", "A🙂B", "A🧊B", 3, 3, 100);
+        Check(conflict == ("A🧊B", 3, 3), "Keep the app's replacement when both sides replace a grapheme.");
+
+        var limited = TextInputDraft.Merge("AAAA\nC", "AAAA\nC🙂X", "1234\nC", 9, 9, 8);
+        Check(limited == ("1234\nC🙂", 8, 8), "Apply the length limit to the draft insertion, keeping the app update and a complete scalar.");
+    }
+
     internal static void AppleEmojiReplacement()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

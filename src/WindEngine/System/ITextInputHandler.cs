@@ -54,6 +54,13 @@ namespace WindEngine
         int TextInputOcclusionHeight { get; }
     }
 
+    // Geometry of the displayed document (including any marked text), in drawable pixels.
+    internal interface ITextInputGeometry
+    {
+        int CharacterIndexAt(double x, double y);
+        (TextInputRectangle Rectangle, int End)? FirstRectangle(int start, int end);
+    }
+
     public readonly record struct TextInputRectangle(int X, int Y, int Width, int Height);
     public sealed class TextInputState
     {
@@ -78,7 +85,11 @@ namespace WindEngine
         public int SelectionEnd => Math.Max(SelectionAnchor, SelectionCaret);
         public int MaxLength { get; }
         public bool Multiline { get; }
+        public bool IsSecure { get; init; }
         internal bool IsComposing { get; init; }
+        internal WeakReference<ITextInputGeometry> GeometryReference { get; init; }
+        internal ITextInputGeometry Geometry =>
+            GeometryReference != null && GeometryReference.TryGetTarget(out var geometry) ? geometry : null;
         public TextInputRectangle ControlRectangle { get; }
         public TextInputRectangle CaretRectangle { get; }
 

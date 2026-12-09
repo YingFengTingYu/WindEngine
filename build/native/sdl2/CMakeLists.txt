@@ -24,6 +24,11 @@ FetchContent_Declare(sdl2
 )
 FetchContent_MakeAvailable(sdl2)
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    # Keep the build machine's SDL source path out of the distributed archive.
+    target_compile_options(SDL2-static PRIVATE "-ffile-prefix-map=${sdl2_SOURCE_DIR}=.")
+endif()
+
 set_target_properties(SDL2-static PROPERTIES
     ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>"
     OUTPUT_NAME "WindEngineSDL2"

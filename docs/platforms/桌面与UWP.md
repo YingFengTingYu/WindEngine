@@ -71,6 +71,13 @@ dotnet publish Game.SDL -c Release -r linux-x64 -p:PublishAot=true -o dist/linux
 
 为 NativeAOT 发布加上 `-p:WindEngineSdlStatic=true`，即可使用平台包为目标 RID 内置的 SDL 2 静态库。发布时无需编译 SDL。可用 RID 和自备静态库参数见 [SDL 2 静态链接](../../build/native/README.md#sdl-2-静态链接nativeaot)。
 
+在装有 Xcode 的 Mac 上发布时，Apple Silicon 使用 `osx-arm64`，Intel 使用 `osx-x64`。
+
+```sh
+dotnet publish Game.SDL -c Release -r osx-arm64 -p:PublishAot=true -p:WindEngineSdlStatic=true -o dist/osx-arm64
+./dist/osx-arm64/Game.SDL
+```
+
 在 Windows x64 上用 NuGet 版 SDL 平台包跨平台发布，包源需要提供对应的 Windows 发布 SDK。下面分别生成 glibc x64 与 musl ARM64 版。SDK 由平台包按 RID 选择。
 
 ```powershell

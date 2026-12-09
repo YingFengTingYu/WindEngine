@@ -51,7 +51,7 @@ docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 --output typ
 
 ## SDL 2 静态链接（NativeAOT）
 
-预编译的 SDL 2 静态库保存在 `runtimes/<RID>/static/`，也随 `WindEngine.Platforms.SDL` NuGet 包分发。仓库目前提供 Windows x86、x64、ARM64，Linux glibc x64、ARM64、ARMv7，以及 Linux musl x64、ARM64。Linux RISC-V 64 和 LoongArch64 同时提供 glibc 和 musl 两种版本。使用 `WindEngineSdlStatic=true` 发布 NativeAOT 应用时，MSBuild 根据目标 RID 选择静态库。发布仍需对应的 NativeAOT 工具链。默认使用动态库。
+预编译的 SDL 2 静态库保存在 `runtimes/<RID>/static/`，也随 `WindEngine.Platforms.SDL` NuGet 包分发。仓库目前提供 Windows x86、x64、ARM64，macOS ARM64、x64，Linux glibc x64、ARM64、ARMv7，以及 Linux musl x64、ARM64。Linux RISC-V 64 和 LoongArch64 同时提供 glibc 和 musl 两种版本。使用 `WindEngineSdlStatic=true` 发布 NativeAOT 应用时，MSBuild 根据目标 RID 选择静态库。发布仍需对应的 NativeAOT 工具链。默认使用动态库。
 
 ```powershell
 dotnet publish samples/Hello/platforms/Hello.SDL -c Release -r win-x64 -p:PublishAot=true -p:WindEngineSdlStatic=true
@@ -59,7 +59,7 @@ dotnet publish samples/Hello/platforms/Hello.SDL -c Release -r win-x64 -p:Publis
 
 通过 NuGet 引用 SDL 平台包时，发布设置会自动导入。通过 `ProjectReference` 引用源码时，参考 [Hello.SDL](../../samples/Hello/platforms/Hello.SDL/Hello.SDL.csproj) 导入 `WindEngine.Platforms.SDL.targets`。
 
-macOS 可以通过 `-p:WindEngineSdlStaticLibrary=<路径>` 使用自备静态库。该参数也可覆盖已内置的静态库。Linux 的静态库须匹配目标架构和 libc ABI。Linux 和 macOS 的 `.a` 与记录系统链接参数的 `.a.link` 须放在同一目录。RISC-V 64 和 LoongArch64 使用 [WindEngine 的 Linux NativeAOT 工具链](../../tools/WindEngine.Publish/README.md)，静态链接参数可传给 [publish-linux.sh](../../src/platforms/WindEngine.Platforms.SDL/native/publish-linux.sh)。
+可通过 `-p:WindEngineSdlStaticLibrary=<路径>` 指定自备静态库。Linux 的静态库须匹配目标架构和 libc ABI。Linux 和 macOS 的 `.a` 与记录系统链接参数的 `.a.link` 须放在同一目录。RISC-V 64 和 LoongArch64 使用 [WindEngine 的 Linux NativeAOT 工具链](../../tools/WindEngine.Publish/README.md)，静态链接参数可传给 [publish-linux.sh](../../src/platforms/WindEngine.Platforms.SDL/native/publish-linux.sh)。
 
 ### 更新预编译静态库
 
@@ -91,10 +91,11 @@ CC=/path/to/riscv64-buildroot-linux-gnu-gcc \
 
 第二个参数是目标根目录下的库目录。LoongArch64 glibc 通常用 `usr/lib/loongarch64-linux-gnu`，Alpine musl 用 `usr/lib`。将归档和 `.link` 复制到相应 RID 的 `static/`。
 
-自备 macOS 静态库可使用 Xcode 和 CMake 3.24 或更新版本。`osx-arm64` 用 `CMAKE_OSX_ARCHITECTURES=arm64`，`osx-x64` 用 `CMAKE_OSX_ARCHITECTURES=x86_64`。构建自备 Linux 库时同样可使用 CMake，须安装期望启用的驱动开发包，并针对目标 libc 配置工具链。
+macOS 使用 Xcode 和 CMake 3.24 或更新版本。静态库的部署目标与随包分发的 ARM64 动态库一致，设为 macOS 11.0。`osx-arm64` 用 `CMAKE_OSX_ARCHITECTURES=arm64`，`osx-x64` 用 `CMAKE_OSX_ARCHITECTURES=x86_64`。验证后将 `.a` 和 `.a.link` 一并复制到对应 RID 的 `static/`。构建自备 Linux 库时同样可使用 CMake，须安装期望启用的驱动开发包，并针对目标 libc 配置工具链。
 
 ```bash
-cmake -S build/native/sdl2 -B artifacts/native/sdl2-osx-arm64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
+cmake -S build/native/sdl2 -B artifacts/native/sdl2-osx-arm64 \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
 cmake --build artifacts/native/sdl2-osx-arm64 --target SDL2-static
 cmake --install artifacts/native/sdl2-osx-arm64 --prefix artifacts/native/sdl2-static-osx-arm64
 ```

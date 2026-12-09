@@ -3,6 +3,30 @@ using WindEngine.UI;
 
 internal static class UiBasicControlTests
 {
+    internal static void PanelBorderInScrollView()
+    {
+        var fill = new Color(24, 34, 49);
+        var border = new Color(48, 64, 85);
+        var scroll = new UiScrollViewNode { Layout = UiLayoutSpec.Fill(), BounceEnabled = false };
+        scroll.Add(new UiPanelNode
+        {
+            Layout = UiLayoutSpec.Size(24, 48),
+            FillColor = fill,
+            BorderColor = border,
+            DrawBorder = true
+        });
+        var root = new UiRoot(scroll);
+        root.UpdateViewport(24, 24);
+        scroll.ScrollToBottom();
+
+        using var frame = new ControlFrame();
+        frame.Draw(scroll);
+        Check(frame.Pixel(12, 23) == border.ToInt() && frame.Pixel(23, 12) == border.ToInt(),
+            "The bottom and right borders stay visible at the scroll viewport edges.");
+        Check(frame.Pixel(12, 22) == fill.ToInt() && frame.Pixel(22, 12) == fill.ToInt(),
+            "The border remains one pixel thick.");
+    }
+
     internal static void DataGrid()
     {
         var grid = new UiDataGridNode { RowHeight = 20 };

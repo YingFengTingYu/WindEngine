@@ -61,17 +61,24 @@ namespace WindEngine.UI
 
         protected override void DrawSelf(Graphics g)
         {
-            UiRect bounds = GetAbsoluteBounds();
+            Rect bounds = GetAbsoluteBounds().ToRect();
+            if (bounds.Width <= 0 || bounds.Height <= 0)
+                return;
+
             if (FillColor.Alpha > 0)
             {
                 g.SetColor(FillColor);
-                g.FillRect(bounds.ToRect());
+                g.FillRect(bounds);
             }
 
             if (DrawBorder && BorderColor.Alpha > 0)
             {
                 g.SetColor(BorderColor);
-                g.DrawRect(bounds.ToRect());
+                if (bounds.Width == 1 || bounds.Height == 1)
+                    g.FillRect(bounds);
+                else
+                    // DrawRect includes the right and bottom endpoints.
+                    g.DrawRect(bounds.X, bounds.Y, bounds.Width - 1, bounds.Height - 1);
             }
         }
     }

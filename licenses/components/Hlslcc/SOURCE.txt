@@ -3,5 +3,5 @@ Source: https://github.com/Unity-Technologies/HLSLcc
 Archive: https://github.com/Unity-Technologies/HLSLcc/archive/3ea1fcd6bd0ac445bc078de0bf32f0950188577b.zip
 Archive SHA256: 798C09FA2DBE9D9B81AFF54B55E78359571B0D5D886F107DB1D9C045FD0211C4
 
-PvZHlslcc.exe statically links the upstream HLSLcc and bstring sources with
-the repository-owned command-line adapter in tools/PvZHlslcc/main.cpp.
+Hlslcc.exe statically links the upstream HLSLcc and bstring sources with
+the WindEngine command-line adapter in build/native/hlslcc/main.cpp.

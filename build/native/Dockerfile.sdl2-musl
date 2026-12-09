@@ -1,0 +1,42 @@
+# Alpine 3.17 supplies the musl 1.2.3 baseline for x64 and Arm64 releases.
+ARG SDL2_BUILD_IMAGE=alpine:3.17
+FROM ${SDL2_BUILD_IMAGE} AS build
+ARG TARGETARCH
+RUN apk add alsa-lib-dev bash build-base ca-certificates curl dbus-dev eudev-dev \
+    libx11-dev libxcursor-dev libxext-dev libxfixes-dev libxi-dev libxinerama-dev libxkbcommon-dev \
+    libxrandr-dev libxrender-dev linux-headers mesa-dev pkgconf pulseaudio-dev vulkan-headers \
+    wayland-dev wayland-protocols zlib-dev
+
+WORKDIR /build
+RUN curl -fsSL --retry 3 -o sdl.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz \
+    && echo '5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165  sdl.tar.gz' | sha256sum -c - \
+    && tar -xzf sdl.tar.gz
+
+WORKDIR /build/SDL2-2.32.10
+RUN set -eu; \
+    case "$TARGETARCH" in \
+        amd64) loader=libc.musl-x86_64.so.1 ;; \
+        arm64) loader=libc.musl-aarch64.so.1 ;; \
+        *) echo "Unsupported SDL2 musl architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    export CFLAGS="-O2 -ffile-prefix-map=/build/SDL2-2.32.10=SDL2-2.32.10"; \
+    export CXXFLAGS="$CFLAGS"; \
+    ./configure --disable-rpath --disable-static --enable-alsa-shared --enable-pulseaudio-shared \
+        --enable-shared --enable-wayland-shared --enable-x11-shared > /build/configure.log 2>&1 \
+        || { tail -n 80 /build/configure.log; exit 1; }; \
+    for feature in SDL_VIDEO_DRIVER_WAYLAND SDL_VIDEO_DRIVER_X11 SDL_VIDEO_OPENGL SDL_VIDEO_VULKAN; do \
+        grep -q "^#define $feature 1$" include/SDL_config.h \
+            || { echo "SDL2 build is missing $feature" >&2; exit 1; }; \
+    done; \
+    make -j4 > /build/make.log 2>&1 || { tail -n 80 /build/make.log; exit 1; }; \
+    mkdir /out; \
+    cp -L build/.libs/libSDL2-2.0.so.0 /out/libSDL2-2.0.so; \
+    strip --strip-unneeded /out/libSDL2-2.0.so; \
+    readelf -d /out/libSDL2-2.0.so > /build/imports.txt; \
+    grep -Fq "[$loader]" /build/imports.txt; \
+    nm -D --defined-only /out/libSDL2-2.0.so > /build/exports.txt; \
+    grep -q ' SDL_GL_CreateContext$' /build/exports.txt; \
+    grep -q ' SDL_Vulkan_LoadLibrary$' /build/exports.txt
+
+FROM scratch
+COPY --from=build /out/libSDL2-2.0.so /

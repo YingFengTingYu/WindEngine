@@ -1,0 +1,20 @@
+ARG UAM_BUILD_IMAGE=debian:bookworm-slim
+FROM --platform=$BUILDPLATFORM ${UAM_BUILD_IMAGE} AS build
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    bison ca-certificates curl flex g++-mingw-w64-x86-64-posix meson ninja-build \
+    python3-mako python3-setuptools && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+COPY uam-cross.ini .
+RUN curl -fsSL --retry 3 -o uam.tar.gz https://codeload.github.com/devkitPro/uam/tar.gz/refs/tags/v1.1.0 \
+    && echo '81320b7824c2e7ed864952589a4b98f96541ad7a97605f46c4aa30981eb8dde3  uam.tar.gz' | sha256sum -c - \
+    && tar -xzf uam.tar.gz \
+    && meson setup out uam-1.1.0 --cross-file uam-cross.ini --buildtype release \
+    && ninja -C out -j 4 \
+    && x86_64-w64-mingw32-strip out/uam.exe
+
+FROM scratch
+COPY --from=build /build/out/uam.exe /
+COPY --from=build /build/uam-1.1.0/LICENSE /licenses/LICENSE
+COPY --from=build /usr/share/doc/gcc-mingw-w64-base/copyright /licenses/GCC-Runtime-COPYRIGHT.txt
+COPY --from=build /usr/share/doc/mingw-w64-common/copyright /licenses/MinGW-w64-COPYRIGHT.txt

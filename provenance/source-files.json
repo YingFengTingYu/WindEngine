@@ -1,6 +1,7 @@
 {
     "repository": "PvZ_Ultimate",
     "commit": "6474ad53e2fcd252d73cec4f4e785436e281bf36",
+    "uastcPortCommit": "ad54dc6a009782b52ed57b76bc99b321b885934c",
     "files": [
         {
             "source": "assets/files/fonts/Unifont.otf",

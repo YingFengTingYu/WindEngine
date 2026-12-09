@@ -56,4 +56,4 @@ dotnet run --project samples/Hello.Resources -p:NuGetAudit=false
 - [玩家模组](docs/wiki/玩家模组.md)介绍如何在 NativeAOT 游戏中加载、组合和热换 Lua、JavaScript 与 .NET DLL 模组。[金币小游戏](samples/Hello.Mod.Game/README.md)
 - [代码约定](docs/代码约定.md)：命名、职责划分、静态状态和线程规则。
 
-源码来源记录见 `provenance/`，各包的第三方声明见[许可证清单](licenses/README.md)。
+各包的第三方声明见[许可证清单](licenses/README.md)，原生工具可按[构建说明](build/native/README.md)从上游源码构建。[拆分记录](provenance/source-files.json)保存了最初导入时的文件映射。

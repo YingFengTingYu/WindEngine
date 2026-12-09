@@ -92,13 +92,13 @@
         "Hlslcc": [
             {
                 "file": "licenses/components/Hlslcc/SOURCE.txt",
-                "sha256": "4ff9bc61b485a962052b8c4b651624b7914d2d86c06d628a7a0db781087b33fa",
+                "sha256": "6042ab1bdebf72118dea71d62cdac4b0a290fc75d011c1d025c4307582a918c2",
                 "source": "https://github.com/Unity-Technologies/HLSLcc/tree/3ea1fcd6bd0ac445bc078de0bf32f0950188577b"
             },
             {
                 "file": "licenses/components/Hlslcc/license.txt",
-                "sha256": "45d0b780f336f77a6bcbf7f1639def6cb418e15ddc37cca7e3e4b5ff9d910b60",
-                "source": "https://github.com/Unity-Technologies/HLSLcc/tree/3ea1fcd6bd0ac445bc078de0bf32f0950188577b"
+                "sha256": "60bba4bf0cac222b06852d503506bbfa60aab9f9b333cb363f14a366d7cecfed",
+                "source": "https://github.com/Unity-Technologies/HLSLcc/blob/3ea1fcd6bd0ac445bc078de0bf32f0950188577b/license.txt"
             }
         ],
         "ManagedCodecs": [
@@ -127,7 +127,7 @@
             {
                 "file": "licenses/components/Mo3/NOTICE.md",
                 "sha256": "ab0ad0193e5ee380d9fb9f9850c40b4c40e5c821c4ff64df091f3e5ae2a6ba77",
-                "source": "PvZ_Ultimate source attribution; provenance/source-files.json"
+                "source": "WindEngine notice for the OpenMPT 0.8.7 C# adaptation: https://github.com/OpenMPT/openmpt/blob/11363ff11ba021b1cf1533da17d9fdf20c8d883c/soundlib/Load_mo3.cpp"
             }
         ],
         "NLayer": [
@@ -308,22 +308,22 @@
             {
                 "file": "licenses/components/Uam/GCC-Runtime-COPYRIGHT.txt",
                 "sha256": "a481f772f7a53335f13b32c6c54eb1c8577ce97704edd3757ab7ed4287a8e96a",
-                "source": "PvZ_Ultimate deps/native/uam-1.1.0 (pinned binary provenance)"
+                "source": "https://packages.debian.org/bookworm/gcc-mingw-w64-base"
             },
             {
                 "file": "licenses/components/Uam/LICENSE",
                 "sha256": "055680c0dae55c2e5cc341707811a12e992e44ea44563296f2f73359eb4b4720",
-                "source": "PvZ_Ultimate deps/native/uam-1.1.0 (pinned binary provenance)"
+                "source": "https://github.com/devkitPro/uam/blob/5a5afc2bae8b55409ab36ba45be63fcb73f68993/LICENSE"
             },
             {
                 "file": "licenses/components/Uam/MinGW-w64-COPYRIGHT.txt",
                 "sha256": "f27a58667538b6913ea23cb9e07e270922761ebf7c22d94bda7f819aaf08ea08",
-                "source": "PvZ_Ultimate deps/native/uam-1.1.0 (pinned binary provenance)"
+                "source": "https://packages.debian.org/bookworm/mingw-w64-common"
             },
             {
                 "file": "licenses/components/Uam/NOTICES.Mesa.txt",
                 "sha256": "a917d84d353295539e6ae00ad6295e86a44b79ba8c050ca42c690be48c2775aa",
-                "source": "PvZ_Ultimate deps/native/uam-1.1.0 (pinned binary provenance)"
+                "source": "Notices collected from https://github.com/devkitPro/uam/tree/5a5afc2bae8b55409ab36ba45be63fcb73f68993/mesa-imported"
             }
         ],
         "Vortice": [
@@ -450,8 +450,8 @@
             },
             {
                 "file": "licenses/components/BasisUniversal/NOTICE.md",
-                "sha256": "5a501cb4abfdec4396af045b74514c80e2068a73877d66aeb227b278ff11a31d",
-                "source": "PvZ_Ultimate/ad54dc6a009782b52ed57b76bc99b321b885934c and WindEngine modifications"
+                "sha256": "238b572d5228737eb1e48c4d1414d8508ca242d088b878560f7988d437497d90",
+                "source": "WindEngine notice for the modified C# port of https://github.com/BinomialLLC/basis_universal/tree/9bebe16726b3a61c8c213eeee3b7cffb462ef34e/transcoder"
             }
         ],
         "BasisUniversal.NET": [

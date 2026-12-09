@@ -28,7 +28,7 @@ jobs:
       - name: Publish the WebAssembly gallery
         shell: bash
         run: |
-          project=samples/UiGallery.Web/UiGallery.Web.csproj
+          project=samples/UiGallery/platforms/UiGallery.Web/UiGallery.Web.csproj
           dotnet restore "$project" -p:Configuration=Release --source https://api.nuget.org/v3/index.json
           wasm_bin=$(dotnet msbuild "$project" -p:Configuration=Release -getProperty:EmscriptenUpstreamBinPath)
           export PATH="$wasm_bin:$PATH"

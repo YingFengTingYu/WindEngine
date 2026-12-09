@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Web/buildTransitive/WindEngine.Platforms.Web.props" />
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <PublishTrimmed Condition="'$(Configuration)' == 'Release'">true</PublishTrimmed>
+        <CustomAfterMicrosoftCommonTargets>$(WindEngineRoot)src/platforms/WindEngine.Platforms.Web/buildTransitive/WindEngine.Platforms.Web.targets</CustomAfterMicrosoftCommonTargets>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/UiGallery.Client/UiGallery.Client.csproj" />
+        <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Web/WindEngine.Platforms.Web.csproj" />
+        <None Include="$(WindEngineRoot)licenses/components/Bootsharp/LICENSE.md" Link="licenses/Bootsharp/LICENSE.md" CopyToOutputDirectory="PreserveNewest" />
+        <WindEngineWebFile Include="gallery.mjs" />
+    </ItemGroup>
+    <Target Name="RequireGalleryNativeAot" BeforeTargets="PrepareForPublish;BootsharpJS">
+        <Error Condition="'$(Configuration)' != 'Release' or '$(WindEngineWebHost)' != 'true'"
+               Text="Publish the Web Gallery in Release with the WindEngine NativeAOT-LLVM Web host." />
+    </Target>
+</Project>

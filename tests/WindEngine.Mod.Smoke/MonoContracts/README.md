@@ -28,7 +28,7 @@ The same four number formats support players built with invariant globalization 
 `-IncludeMonoContracts` adds 35 external assertions to the Windows or browser smoke test. The selection includes the 24 original methods that distinguish the fixed LeanCLR release from the desktop CLR, plus 11 methods from the separate GC assembly. All 35 cases use the same adapters, original test DLLs and session setup on both players. The browser runner verifies HTTP requests for every DLL and the adapter manifest.
 
 ```powershell
-./samples/Hello.Mod/verify.ps1 -FreshPackages -IncludeMonoContracts
+./samples/Hello/examples/Hello.Mod/verify.ps1 -FreshPackages -IncludeMonoContracts
 ./tests/WindEngine.Mod.Smoke/Web/verify.ps1 -Version <version-printed-by-the-first-command> -IncludeMonoContracts
 ```
 

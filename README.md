@@ -19,7 +19,7 @@ WindEngine 是面向 .NET 10 的跨平台游戏引擎，支持 2D 绘制、UI、
 
 查找某个 NuGet 包、主包模块或代码入口，见 [WindEngine Wiki](docs/wiki/Home.md)。
 
-在浏览器中试用引擎的 UI 控件，查看用法和交互事件。 [在线控件实验室](https://yingfengtingyu.github.io/WindEngine/) · [WASM 示例源码](samples/UiGallery.Web)
+在各平台试用引擎的 UI 控件，查看用法和交互事件。 [在线控件实验室](https://yingfengtingyu.github.io/WindEngine/) · [UiGallery 源码与运行方式](samples/UiGallery) · [Hello 示例](samples/Hello)
 
 使用 .NET 10 或兼容的更新版本 SDK；仓库不通过 `global.json` 固定 SDK，Windows 可使用已安装的 .NET 11 SDK，项目默认目标仍为 .NET 10。平台工作负载及原生工具链按目标安装，Web 构建也需要配齐 .NET 10 的 WASM 工具链。
 
@@ -30,8 +30,8 @@ dotnet run --project tests/WindEngine.Tests -p:NuGetAudit=false
 ./build/verify-license-packages.ps1
 ./build/verify-packages.ps1
 ./build/verify-resource-pipeline.ps1
-dotnet run --project samples/Hello.Windows -p:NuGetAudit=false -- Direct3D11 60
-dotnet run --project samples/Hello.Resources -p:NuGetAudit=false
+dotnet run --project samples/Hello/platforms/Hello.Windows -p:NuGetAudit=false -- Direct3D11 60
+dotnet run --project samples/Hello/examples/Hello.Resources -p:NuGetAudit=false
 ```
 
 构建 .NET 模组后端时，NuGet 会从 nuget.org 还原解释器 [ManagedILInterpreter 0.1.0](https://www.nuget.org/packages/ManagedILInterpreter/0.1.0)。
@@ -53,7 +53,7 @@ dotnet run --project samples/Hello.Resources -p:NuGetAudit=false
 - [AppLoop 与异步调用](docs/应用循环.md)：Core 队列、同步上下文、平台唤醒、取消和关闭规则。
 - [资源构建](docs/资源构建.md)：清单、图集、Spine 构建插件、着色器、增量构建。
 - [平台包与发布](docs/平台包与发布.md)：各平台的项目创建、发布和部署步骤。
-- [玩家模组](docs/wiki/玩家模组.md)介绍如何在 NativeAOT 游戏中加载、组合和热换 Lua、JavaScript 与 .NET DLL 模组。[金币小游戏](samples/Hello.Mod.Game/README.md)
+- [玩家模组](docs/wiki/玩家模组.md)介绍如何在 NativeAOT 游戏中加载、组合和热换 Lua、JavaScript 与 .NET DLL 模组。[金币小游戏](samples/Hello/examples/Hello.Mod.Game/README.md)
 - [代码约定](docs/代码约定.md)：命名、职责划分、静态状态和线程规则。
 
 各包的第三方声明见[许可证清单](licenses/README.md)，原生工具可按[构建说明](build/native/README.md)从上游源码构建。[拆分记录](provenance/source-files.json)保存了最初导入时的文件映射。

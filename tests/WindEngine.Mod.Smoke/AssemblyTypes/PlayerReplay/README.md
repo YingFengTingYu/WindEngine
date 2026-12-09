@@ -24,7 +24,7 @@ $replay = './tests/WindEngine.Mod.Smoke/AssemblyTypes/PlayerReplay'
 ```powershell
 $baseline = '0.0.0-local.gcdba51e96be54227bbbb30e3af175e08'
 & "$replay/prepare.ps1" -VerifyManaged -BaselinePackageVersion $baseline
-dotnet build ./samples/Hello.Mod.Game -c Release -p:UseSourceModBackend=true `
+dotnet build ./samples/Hello/examples/Hello.Mod.Game -c Release -p:UseSourceModBackend=true `
     "-p:WindEngineVersion=$baseline" -o artifacts/assembly-player-replay/source-game/player
 & "$replay/replay.ps1" -BundleDirectory 'artifacts/assembly-player-replay/net10.0/bundle' `
     -ManagedPlayerDirectory 'artifacts/assembly-player-replay/source-game/player'

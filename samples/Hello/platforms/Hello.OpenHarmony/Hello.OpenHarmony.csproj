@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <AssemblyName>game</AssemblyName>
+        <NativeLib>Shared</NativeLib>
+        <PublishAot>true</PublishAot>
+        <SelfContained>true</SelfContained>
+        <IlcExportUnmanagedEntrypoints>true</IlcExportUnmanagedEntrypoints>
+    </PropertyGroup>
+    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.OpenHarmony/buildTransitive/WindEngine.Platforms.OpenHarmony.props" />
+    <ItemGroup>
+        <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.OpenHarmony/WindEngine.Platforms.OpenHarmony.csproj" />
+    </ItemGroup>
+    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.OpenHarmony/buildTransitive/WindEngine.Platforms.OpenHarmony.targets" />
+</Project>

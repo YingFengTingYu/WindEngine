@@ -7,7 +7,7 @@
         <WindEngineVersion Condition="'$(WindEngineVersion)' == ''">$(Version)</WindEngineVersion>
     </PropertyGroup>
     <ItemGroup>
-        <ProjectReference Include="../../../samples/Hello.Mod/Gameplay/Gameplay.csproj" />
+        <ProjectReference Include="../../../samples/Hello/examples/Hello.Mod/Gameplay/Gameplay.csproj" />
         <PackageReference Include="WindEngine.Mod.DotNet" Version="$(WindEngineVersion)" />
         <Compile Include="../Guests/VmSemantics/DifferentialCase.cs" Link="DifferentialCase.cs" />
         <Compile Include="../ImportProbe.cs" Link="ImportProbe.cs" />

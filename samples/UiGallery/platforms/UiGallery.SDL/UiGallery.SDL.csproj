@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <PublishAot Condition="'$(Configuration)' == 'Release'">true</PublishAot>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="../DesktopLaunch.cs" />
+        <ProjectReference Include="../../src/UiGallery.Client/UiGallery.Client.csproj" />
+        <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.SDL/WindEngine.Platforms.SDL.csproj" />
+    </ItemGroup>
+    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.SDL/buildTransitive/WindEngine.Platforms.SDL.targets" />
+</Project>

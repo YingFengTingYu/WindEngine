@@ -8,9 +8,9 @@ $consumer = Join-Path $repoRoot ('artifacts/resource-consumer-' + [Guid]::NewGui
 New-Item -ItemType Directory -Path $consumer | Out-Null
 Set-Content (Join-Path $consumer 'Directory.Build.props') '<Project><PropertyGroup><ImplicitUsings>enable</ImplicitUsings></PropertyGroup></Project>' -Encoding utf8NoBOM
 Set-Content (Join-Path $consumer 'Directory.Build.targets') '<Project />' -Encoding utf8NoBOM
-Copy-Item -LiteralPath (Join-Path $repoRoot 'samples/Hello.Resources/Program.cs') -Destination $consumer
-Copy-Item -LiteralPath (Join-Path $repoRoot 'samples/Hello.Resources/assets') -Destination $consumer -Recurse
-$projectText = [IO.File]::ReadAllText((Join-Path $repoRoot 'samples/Hello.Resources/Hello.Resources.csproj'))
+Copy-Item -LiteralPath (Join-Path $repoRoot 'samples/Hello/examples/Hello.Resources/Program.cs') -Destination $consumer
+Copy-Item -LiteralPath (Join-Path $repoRoot 'samples/Hello/examples/Hello.Resources/assets') -Destination $consumer -Recurse
+$projectText = [IO.File]::ReadAllText((Join-Path $repoRoot 'samples/Hello/examples/Hello.Resources/Hello.Resources.csproj'))
 $projectText = [regex]::Replace($projectText, '<WindEngineVersion>.*?</WindEngineVersion>', "<WindEngineVersion>$Version</WindEngineVersion>")
 $project = Join-Path $consumer 'Consumer.csproj'
 [IO.File]::WriteAllText($project, $projectText, [Text.UTF8Encoding]::new($false))
@@ -93,7 +93,7 @@ foreach ($name in 'Consumer', 'WindEngine') {
 dotnet (Join-Path $published 'Consumer.dll')
 if ($LASTEXITCODE) { throw 'Published resource execution failed.' }
 $desktopDir = Join-Path (Split-Path $consumer) ((Split-Path $consumer -Leaf) + '-desktop')
-$desktopArgs = @('publish', $project, '-r', 'win-x64', '--self-contained', 'false', '-p:UseAppHost=false',
+$desktopArgs = @('publish', $project, '-r', 'win-x64', '--self-contained', 'false', '-p:UseAppHost=false', '-p:PublishAot=false',
     '-p:NuGetAudit=false', '-o', $desktopDir, '-v:q')
 foreach ($archive in @($true,$false,$true)) {
     $overrides = @(if (!$archive) { '-p:WindEnginePublishContentArchive=false' })

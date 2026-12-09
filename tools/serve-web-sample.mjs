@@ -1,7 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-const root = path.resolve(process.argv[2] || 'samples/Hello.Web/bin/Release/site');
+const root = path.resolve(process.argv[2] || 'samples/Hello/platforms/Hello.Web/bin/Release/site');
 const mime = {
     '.html': 'text/html',
     '.mjs': 'text/javascript',

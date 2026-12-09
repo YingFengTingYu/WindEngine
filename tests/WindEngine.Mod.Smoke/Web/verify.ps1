@@ -69,7 +69,7 @@ if (!$SkipPublish) {
 }
 
 # Build the managed DLLs after publishing the player so they can only enter through HTTP.
-$sample = Join-Path $repo 'samples/Hello.Mod'
+$sample = Join-Path $repo 'samples/Hello/examples/Hello.Mod'
 $mods = New-Item -Type Directory -Force (Join-Path $site 'mods')
 foreach ($guest in 'CSharpAwards', 'VisualBasicAwards') {
     $guestDir = Join-Path $sample "Guests/$guest"
@@ -82,7 +82,7 @@ foreach ($guest in 'CSharpAwards', 'VisualBasicAwards') {
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'mods/bonus.lua'), (Join-Path $sample 'mods/double.js') -Destination $mods.FullName
 $gameMods = New-Item -Type Directory -Force (Join-Path $mods.FullName 'game')
-$gameSample = Join-Path $repo 'samples/Hello.Mod.Game/mods'
+$gameSample = Join-Path $repo 'samples/Hello/examples/Hello.Mod.Game/mods'
 Copy-Item -LiteralPath (Join-Path $sample 'mods/bonus.lua'), (Join-Path $gameSample 'bonus-v2.lua'),
     (Join-Path $gameSample 'round.js'), (Join-Path $gameSample 'ungranted.js') -Destination $gameMods.FullName
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'index.html') -Destination $site

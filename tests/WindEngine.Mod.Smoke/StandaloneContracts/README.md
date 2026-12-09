@@ -42,7 +42,7 @@ The local edge fixture checks overlapping-field write order, independent struct 
 
 ## Optional player replay
 
-Pass `-IncludeStandaloneContracts` to `samples/Hello.Mod/verify.ps1` or `tests/WindEngine.Mod.Smoke/Web/verify.ps1`. A managed `Hello.Mod` built with `IncludeStandaloneContracts=true` also accepts `--standalone-contracts` to run just these eight entries. For a source-built managed replay, run the staging command below.
+Pass `-IncludeStandaloneContracts` to `samples/Hello/examples/Hello.Mod/verify.ps1` or `tests/WindEngine.Mod.Smoke/Web/verify.ps1`. A managed `Hello.Mod` built with `IncludeStandaloneContracts=true` also accepts `--standalone-contracts` to run just these eight entries. For a source-built managed replay, run the staging command below.
 
 ```powershell
 ./tests/WindEngine.Mod.Smoke/StandaloneContracts/stage-player.ps1 -Destination artifacts/player-standalone/mods/standalone -VerifyManaged

@@ -7,7 +7,7 @@
     </PropertyGroup>
     <ItemGroup>
         <Compile Remove="Guest/**" />
-        <Compile Include="../../../../samples/Hello.Mod.Game/HeadlessHost.cs" Link="HeadlessHost.cs" />
+        <Compile Include="../../../../samples/Hello/examples/Hello.Mod.Game/HeadlessHost.cs" Link="HeadlessHost.cs" />
         <Compile Include="../../Conformance/ConformanceProbe.cs" Link="ConformanceProbe.cs" />
         <ProjectReference Include="../../../WindEngine.Testing/WindEngine.Testing.csproj" />
         <ProjectReference Include="../../../../src/mod/WindEngine.Mod.DotNet/WindEngine.Mod.DotNet.csproj" Condition="'$(ModPackageVersion)' == ''" />

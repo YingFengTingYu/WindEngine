@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Web/buildTransitive/WindEngine.Platforms.Web.props" />
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+        <OutputType>Exe</OutputType>
+        <PublishTrimmed Condition="'$(Configuration)' == 'Release'">true</PublishTrimmed>
+        <CustomAfterMicrosoftCommonTargets>$(WindEngineRoot)src/platforms/WindEngine.Platforms.Web/buildTransitive/WindEngine.Platforms.Web.targets</CustomAfterMicrosoftCommonTargets>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="../../src/Hello.Client/LoopProbe.cs" Link="LoopProbe.cs" />
+        <None Include="$(WindEngineRoot)licenses/components/Bootsharp/LICENSE.md" Link="licenses/Bootsharp/LICENSE.md" CopyToOutputDirectory="PreserveNewest" />
+        <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Web/WindEngine.Platforms.Web.csproj" />
+        <ProjectReference Include="$(WindEngineRoot)src/animations/WindEngine.Spine/WindEngine.Spine.csproj" />
+    </ItemGroup>
+</Project>

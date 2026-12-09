@@ -17,9 +17,9 @@
     <ItemGroup>
         <Compile Remove="reference/**/*.cs" />
         <Compile Remove="LinkedGameplay/**/*.cs" />
-        <Compile Include="../../../samples/Hello.Mod.Game/CoinGame.cs" Link="Game/CoinGame.cs" />
-        <Compile Include="../../../samples/Hello.Mod.Game/CoinGameScenario.cs" Link="Game/CoinGameScenario.cs" />
-        <Compile Include="../../../samples/Hello.Mod.Game/HeadlessHost.cs" Link="Game/HeadlessHost.cs" />
+        <Compile Include="../../../samples/Hello/examples/Hello.Mod.Game/CoinGame.cs" Link="Game/CoinGame.cs" />
+        <Compile Include="../../../samples/Hello/examples/Hello.Mod.Game/CoinGameScenario.cs" Link="Game/CoinGameScenario.cs" />
+        <Compile Include="../../../samples/Hello/examples/Hello.Mod.Game/HeadlessHost.cs" Link="Game/HeadlessHost.cs" />
         <Compile Include="../ImportProbe.cs" Link="ImportProbe.cs" />
         <Compile Include="../LibraryProfileProbe.cs" Link="LibraryProfileProbe.cs" />
         <Compile Include="../Conformance/ConformanceProbe.cs" Link="ConformanceProbe.cs" />
@@ -29,7 +29,7 @@
         <EmbeddedResource Condition="'$(IncludeExternalCoreClrContracts)' == 'true'" Include="../NativeCoreClrContracts/pinned-adapters.tsv" LogicalName="WindEngine.Tests.ExternalCoreClr.tsv" />
         <Compile Condition="'$(IncludeMonoContracts)' == 'true'" Include="../Conformance/MonoContractProbe.cs" Link="MonoContractProbe.cs" />
         <ProjectReference Include="../../../src/platforms/WindEngine.Platforms.Web/WindEngine.Platforms.Web.csproj" />
-        <ProjectReference Include="../../../samples/Hello.Mod/Gameplay/Gameplay.csproj" />
+        <ProjectReference Include="../../../samples/Hello/examples/Hello.Mod/Gameplay/Gameplay.csproj" />
         <ProjectReference Include="../../WindEngine.Testing/WindEngine.Testing.csproj" />
     </ItemGroup>
     <ItemGroup Condition="'$(ModPackageVersion)' == ''">

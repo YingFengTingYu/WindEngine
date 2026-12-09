@@ -8,7 +8,7 @@ iOS、tvOS 和 Mac Catalyst 使用 UIKit。保留对应样例的 `UIApplication.
 
 ## iOS
 
-**创建。** 新建 `Game.iOS`，用 `net10.0-ios`、`OutputType=Exe`，引用 `WindEngine.Platforms.iOS`。复制 [iOS 入口](../../samples/Hello.iOS/Program.cs)和 [Info.plist](../../samples/Hello.iOS/Info.plist) 的结构，应用 delegate 派生自 `IOSAppDelegate`。根据设备设置最低系统版本和屏幕方向。
+**创建。** 新建 `Game.iOS`，用 `net10.0-ios`、`OutputType=Exe`，引用 `WindEngine.Platforms.iOS`。复制 [iOS 入口](../../samples/Hello/platforms/Hello.iOS/Program.cs)和 [Info.plist](../../samples/Hello/platforms/Hello.iOS/Info.plist) 的结构，应用 delegate 派生自 `IOSAppDelegate`。根据设备设置最低系统版本和屏幕方向。
 
 iOS 宿主默认支持横屏。竖屏游戏可在 delegate 的 `HostOptions` 中设置 `SupportedOrientations = UIInterfaceOrientationMask.Portrait`，同时在 `Info.plist` 的 `UISupportedInterfaceOrientations` 中声明 `UIInterfaceOrientationPortrait`。
 
@@ -34,7 +34,7 @@ find Game.iOS/bin/Release -name '*.ipa'
 
 ## tvOS
 
-**创建。** 新建 `Game.tvOS`，用 `net10.0-tvos`、`OutputType=Exe`，引用 `WindEngine.Platforms.tvOS`。应用 delegate 派生自 `TVOSAppDelegate`。沿用样例的 tvOS 设备族设置和启动场景，加入游戏自己的 tvOS 图标资源。在初版中给菜单设置默认焦点，确保遥控器能进入并退出页面。参考 [tvOS 入口](../../samples/Hello.tvOS/Program.cs)和 [Info.plist](../../samples/Hello.tvOS/Info.plist)。
+**创建。** 新建 `Game.tvOS`，用 `net10.0-tvos`、`OutputType=Exe`，引用 `WindEngine.Platforms.tvOS`。应用 delegate 派生自 `TVOSAppDelegate`。沿用样例的 tvOS 设备族设置和启动场景，加入游戏自己的 tvOS 图标资源。在初版中给菜单设置默认焦点，确保遥控器能进入并退出页面。参考 [tvOS 入口](../../samples/Hello/platforms/Hello.tvOS/Program.cs)和 [Info.plist](../../samples/Hello/platforms/Hello.tvOS/Info.plist)。
 
 **模拟器和真机。** Apple Silicon 模拟器使用 `tvossimulator-arm64`，Intel 变体为 `tvossimulator-x64`。真机用 `tvos-arm64`。先在 Xcode 与测试 Apple TV 配对，然后用匹配 tvOS 应用标识和设备的签名配置发布。
 
@@ -53,7 +53,7 @@ find Game.tvOS/bin/Release -name '*.ipa'
 
 ## Mac Catalyst
 
-**创建。** 新建 `Game.MacCatalyst`，用 `net10.0-maccatalyst`、`OutputType=Exe`，引用 `WindEngine.Platforms.MacCatalyst`。使用 UIKit 的 `UIApplication.Main` 和 `MacCatalystAppDelegate`，保留样例里为 UIKit 准备的场景清单。默认后端为 Metal。参考 [Mac Catalyst 入口](../../samples/Hello.MacCatalyst/Program.cs)与 [Info.plist](../../samples/Hello.MacCatalyst/Info.plist)。
+**创建。** 新建 `Game.MacCatalyst`，用 `net10.0-maccatalyst`、`OutputType=Exe`，引用 `WindEngine.Platforms.MacCatalyst`。使用 UIKit 的 `UIApplication.Main` 和 `MacCatalystAppDelegate`，保留样例里为 UIKit 准备的场景清单。默认后端为 Metal。参考 [Mac Catalyst 入口](../../samples/Hello/platforms/Hello.MacCatalyst/Program.cs)与 [Info.plist](../../samples/Hello/platforms/Hello.MacCatalyst/Info.plist)。
 
 **运行和发布。** Apple Silicon 用 `maccatalyst-arm64`，Intel Mac 用 `maccatalyst-x64`。发布后从命令输出或以下查询中取实际 APP 路径。
 
@@ -67,7 +67,7 @@ open /path/to/Game.MacCatalyst.app
 
 ## macOS
 
-**创建。** 新建 `Game.macOS`，用 `net10.0-macos`、`OutputType=Exe`，引用 `WindEngine.Platforms.macOS`。采用 AppKit 入口。在 `Program.cs` 先调用 `NSApplication.Init()`，设置 `NSApplication.SharedApplication.Delegate` 为派生自 `MacOSAppDelegate` 的对象，再调用 `NSApplication.Main(args)`。参考 [macOS 入口](../../samples/Hello.macOS/Program.cs)和 [Info.plist](../../samples/Hello.macOS/Info.plist)。
+**创建。** 新建 `Game.macOS`，用 `net10.0-macos`、`OutputType=Exe`，引用 `WindEngine.Platforms.macOS`。采用 AppKit 入口。在 `Program.cs` 先调用 `NSApplication.Init()`，设置 `NSApplication.SharedApplication.Delegate` 为派生自 `MacOSAppDelegate` 的对象，再调用 `NSApplication.Main(args)`。参考 [macOS 入口](../../samples/Hello/platforms/Hello.macOS/Program.cs)和 [Info.plist](../../samples/Hello/platforms/Hello.macOS/Info.plist)。
 
 **运行和发布。** Apple Silicon 用 `osx-arm64`，Intel Mac 用 `osx-x64`。发布后打开 APP，分别在需要支持的架构上测试。
 
@@ -81,7 +81,7 @@ open /path/to/Game.macOS.app
 
 ## 旧 iOS
 
-**创建。** 新建 `Game.iOS.Legacy`，用 `net10.0`、`OutputType=Exe`，引用 `WindEngine.Platforms.iOS.Legacy`。入口创建 `LegacyIOSHost` 并返回 `host.Run()`。项目设置 `WindLegacyInfoPlist` 指向自己的清单，另用 `WindLegacyBundleAssets` 指定图标和启动资源目录。参考 [旧 iOS 项目](../../samples/Hello.iOS.Legacy/Hello.iOS.Legacy.csproj)、[入口](../../samples/Hello.iOS.Legacy/Program.cs)及 [Info.plist](../../samples/Hello.iOS.Legacy/Info.plist)。
+**创建。** 新建 `Game.iOS.Legacy`，用 `net10.0`、`OutputType=Exe`，引用 `WindEngine.Platforms.iOS.Legacy`。入口创建 `LegacyIOSHost` 并返回 `host.Run()`。项目设置 `WindLegacyInfoPlist` 指向自己的清单，另用 `WindLegacyBundleAssets` 指定图标和启动资源目录。参考 [旧 iOS 项目](../../samples/Hello/platforms/Hello.iOS.Legacy/Hello.iOS.Legacy.csproj)、[入口](../../samples/Hello/platforms/Hello.iOS.Legacy/Program.cs)及 [Info.plist](../../samples/Hello/platforms/Hello.iOS.Legacy/Info.plist)。
 
 **HTTPS。** 资源下载默认使用宿主的 HTTPS 客户端。调用 `Storage.OpenContentAsync` 时可省略 `client` 参数。应用自己的 API 请求可以通过 `LegacyIOSHttp.CreateClient()` 创建独立客户端。该客户端走旧 iOS 的 NSURLSession，要求 TLS 1.2 及以上，使用系统信任库和随 IPA 打包的补充根证书。请求体和解码后的响应体分别有 16 MiB 上限，资源分包应留出余量。账号请求可关闭自动跳转。
 

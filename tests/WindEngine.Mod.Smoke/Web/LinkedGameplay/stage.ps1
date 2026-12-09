@@ -39,8 +39,8 @@ if ($WindowsReceipt -and $windows.javascriptReplacementSha256) {
 }
 $scripts = @(foreach ($file in 'bonus.lua', 'bonus-v2.lua', 'round.js', 'ungranted.js') {
     $directory = if ($WindowsReceipt) { $playerScripts } elseif ($file -eq 'bonus.lua') {
-        Join-Path $repo 'samples/Hello.Mod/mods'
-    } else { Join-Path $repo 'samples/Hello.Mod.Game/mods' }
+        Join-Path $repo 'samples/Hello/examples/Hello.Mod/mods'
+    } else { Join-Path $repo 'samples/Hello/examples/Hello.Mod.Game/mods' }
     Add-Asset (Join-Path $directory $file) $file
 })
 $guests = [ordered]@{}

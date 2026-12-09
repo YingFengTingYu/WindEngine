@@ -17,7 +17,7 @@ dotnet build "$web/GuestContracts/GuestContracts.csproj" -c Release --artifacts-
 The guest embeds the assemblies used to test collectible contexts, so the browser can run the same DLL from an HTTP response. The following commands build an x64 reference game. Reuse an existing publish with the two replay options enabled when available.
 
 ```powershell
-dotnet publish samples/Hello.Mod.Game/Hello.Mod.Game.csproj -c Release -r win-x64 -p:PublishAot=true `
+dotnet publish samples/Hello/examples/Hello.Mod.Game/Hello.Mod.Game.csproj -c Release -r win-x64 -p:PublishAot=true `
     "-p:WindEngineVersion=$version" -p:IncludeGuestContractsReplay=true -p:IncludeSharpZipRulesReplay=true `
     --artifacts-path "$work/game-build" -o "$work/player"
 $player = "$work/player/Hello.Mod.Game.exe"

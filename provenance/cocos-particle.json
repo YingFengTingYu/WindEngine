@@ -18,5 +18,5 @@
     "port": "src/particles/WindEngine.CocosParticle",
     "importer": "tools/WindEngine.CocosParticle.Build",
     "rendering": "Uses WindEngine standard premultiplied-alpha Normal/Additive drawing; no Cocos-specific shader.",
-    "assets": "Original APK artwork is extracted locally by samples/Hello.CocosParticle/prepare-original.ps1 into ignored artifacts, with a generated SHA-256 manifest. It is not distributed in the module."
+    "assets": "Original APK artwork is extracted locally by samples/Hello/examples/Hello.CocosParticle/prepare-original.ps1 into ignored artifacts, with a generated SHA-256 manifest. It is not distributed in the module."
 }

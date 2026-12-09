@@ -1,0 +1,34 @@
+{
+    'module': {
+        'name': 'entry',
+        'type': 'entry',
+        'mainElement': 'EntryAbility',
+        'deviceTypes': ['phone', 'tablet', '2in1'],
+        'deliveryWithInstall': true,
+        'installationFree': false,
+        'pages': '$profile:main_pages',
+        'requestPermissions': [{ 'name': 'ohos.permission.PUBLISH_AGENT_REMINDER' }, {
+            'name': 'ohos.permission.MICROPHONE',
+            'reason': '$string:microphone_reason',
+            'usedScene': { 'abilities': ['EntryAbility'], 'when': 'inuse' },
+        }],
+        'abilities': [
+            {
+                'name': 'EntryAbility',
+                'srcEntry': './ets/entryability/EntryAbility.ets',
+                'icon': '$media:icon',
+                'label': 'WindEngine UI Gallery',
+                'startWindowIcon': '$media:icon',
+                'startWindowBackground': '$color:start_window_background',
+                'exported': true,
+                'orientation': 'auto_rotation_landscape',
+                'skills': [
+                    {
+                        'entities': ['entity.system.home'],
+                        'actions': ['action.system.home'],
+                    },
+                ],
+            },
+        ],
+    },
+}

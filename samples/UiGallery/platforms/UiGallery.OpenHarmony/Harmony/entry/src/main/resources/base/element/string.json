@@ -1,0 +1,5 @@
+{
+    "string": [
+        { "name": "microphone_reason", "value": "Record audio when you start microphone capture." }
+    ]
+}

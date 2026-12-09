@@ -24,7 +24,7 @@ if ($ManagedPlayer) {
     $game = (Resolve-Path -LiteralPath $ManagedPlayer).Path
 } else {
     $sdk = Join-Path $output 'player-sdk'
-    dotnet build (Join-Path $repo 'samples/Hello.Mod.Game/Hello.Mod.Game.csproj') -c Release --artifacts-path $sdk --nologo -v:q `
+    dotnet build (Join-Path $repo 'samples/Hello/examples/Hello.Mod.Game/Hello.Mod.Game.csproj') -c Release --artifacts-path $sdk --nologo -v:q `
         -p:IncludeLinkedModuleReplay=true -p:UseSourceModBackend=true -p:PublishAot=false
     if ($LASTEXITCODE) { throw 'Could not build the managed CoinGame player.' }
     $game = Join-Path $sdk 'bin/Hello.Mod.Game/release/Hello.Mod.Game.dll'

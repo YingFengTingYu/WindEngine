@@ -54,10 +54,10 @@ docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 --output typ
 预编译的 SDL 2 静态库保存在 `runtimes/<RID>/static/`，也随 `WindEngine.Platforms.SDL` NuGet 包分发。仓库目前提供 Windows x86、x64、ARM64，Linux glibc x64、ARM64、ARMv7，以及 Linux musl x64、ARM64。Linux RISC-V 64 和 LoongArch64 同时提供 glibc 和 musl 两种版本。使用 `WindEngineSdlStatic=true` 发布 NativeAOT 应用时，MSBuild 根据目标 RID 选择静态库。发布仍需对应的 NativeAOT 工具链。默认使用动态库。
 
 ```powershell
-dotnet publish samples/Hello.SDL -c Release -r win-x64 -p:PublishAot=true -p:WindEngineSdlStatic=true
+dotnet publish samples/Hello/platforms/Hello.SDL -c Release -r win-x64 -p:PublishAot=true -p:WindEngineSdlStatic=true
 ```
 
-通过 NuGet 引用 SDL 平台包时，发布设置会自动导入。通过 `ProjectReference` 引用源码时，参考 [Hello.SDL](../../samples/Hello.SDL/Hello.SDL.csproj) 导入 `WindEngine.Platforms.SDL.targets`。
+通过 NuGet 引用 SDL 平台包时，发布设置会自动导入。通过 `ProjectReference` 引用源码时，参考 [Hello.SDL](../../samples/Hello/platforms/Hello.SDL/Hello.SDL.csproj) 导入 `WindEngine.Platforms.SDL.targets`。
 
 macOS 可以通过 `-p:WindEngineSdlStaticLibrary=<路径>` 使用自备静态库。该参数也可覆盖已内置的静态库。Linux 的静态库须匹配目标架构和 libc ABI。Linux 和 macOS 的 `.a` 与记录系统链接参数的 `.a.link` 须放在同一目录。RISC-V 64 和 LoongArch64 使用 [WindEngine 的 Linux NativeAOT 工具链](../../tools/WindEngine.Publish/README.md)，静态链接参数可传给 [publish-linux.sh](../../src/platforms/WindEngine.Platforms.SDL/native/publish-linux.sh)。
 

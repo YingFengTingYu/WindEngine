@@ -31,15 +31,24 @@ oh_modules/
 __pycache__/
 *.pyc
 local.properties
-/samples/Hello.OpenHarmony/Harmony/**/build/
+/samples/Hello/platforms/Hello.OpenHarmony/Harmony/**/build/
+/samples/UiGallery/platforms/UiGallery.OpenHarmony/Harmony/**/build/
 
 # Copies created by WindEngineCopyWebAssets and stage-hap.mjs.
-/samples/Hello.Web/wwwroot/wind/
-/samples/Hello.OpenHarmony/Harmony/entry/libs/
-/samples/Hello.OpenHarmony/Harmony/entry/src/main/ets/wind/
-/samples/Hello.OpenHarmony/Harmony/entry/src/main/cpp/CMakeLists.txt
-/samples/Hello.OpenHarmony/Harmony/entry/src/main/cpp/napi_init.cpp
-/samples/Hello.OpenHarmony/Harmony/entry/src/main/cpp/software_surface.cpp
+/samples/Hello/platforms/Hello.Web/wwwroot/wind/
+/samples/Hello/platforms/Hello.OpenHarmony/Harmony/entry/libs/
+/samples/Hello/platforms/Hello.OpenHarmony/Harmony/entry/src/main/ets/wind/
+/samples/Hello/platforms/Hello.OpenHarmony/Harmony/entry/src/main/cpp/CMakeLists.txt
+/samples/Hello/platforms/Hello.OpenHarmony/Harmony/entry/src/main/cpp/napi_init.cpp
+/samples/Hello/platforms/Hello.OpenHarmony/Harmony/entry/src/main/cpp/software_surface.cpp
+/samples/Hello/platforms/Hello.OpenHarmony/Harmony/entry/src/main/resources/resfile/wind-assets/
+/samples/UiGallery/platforms/UiGallery.Web/wwwroot/wind/
+/samples/UiGallery/platforms/UiGallery.OpenHarmony/Harmony/entry/libs/
+/samples/UiGallery/platforms/UiGallery.OpenHarmony/Harmony/entry/src/main/ets/wind/
+/samples/UiGallery/platforms/UiGallery.OpenHarmony/Harmony/entry/src/main/cpp/CMakeLists.txt
+/samples/UiGallery/platforms/UiGallery.OpenHarmony/Harmony/entry/src/main/cpp/napi_init.cpp
+/samples/UiGallery/platforms/UiGallery.OpenHarmony/Harmony/entry/src/main/cpp/software_surface.cpp
+/samples/UiGallery/platforms/UiGallery.OpenHarmony/Harmony/entry/src/main/resources/resfile/wind-assets/
 
 # Local credentials and private signing material; keep example configuration.
 .env

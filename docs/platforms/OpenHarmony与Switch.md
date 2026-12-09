@@ -11,7 +11,7 @@
 1. `Game.OpenHarmony/Game.OpenHarmony.csproj` 使用 `net10.0`，引用 `WindEngine.Platforms.OpenHarmony` 与共享游戏项目。按样例设置 `AssemblyName=game`、`NativeLib=Shared`、`PublishAot=true`、`SelfContained=true` 和 `IlcExportUnmanagedEntrypoints=true`。托管入口导出 `wind_oh_initialize`，让它调用 `OpenHarmonyModule.Initialize` 并创建 `GameApp`。
 2. 用 DevEco 新建 Stage 模型工程，比如 `Game.OpenHarmony/Harmony`。以样例的 `AppScope/app.json5`、`entry/src/main/module.json5`、EntryAbility 和页面为模板。设置应用包名、版本、图标与签名。页面创建 SURFACE 类型的 `XComponent`，用 `onLoad` 传入的会话对象创建 `WindSession`，组件卸载时关闭会话。`context.resourceDir` 用于定位安装后的资源文件。
 
-参考 [托管入口](../../samples/Hello.OpenHarmony/Entry.cs)、[项目属性](../../samples/Hello.OpenHarmony/Hello.OpenHarmony.csproj)与 [ArkTS 页面](../../samples/Hello.OpenHarmony/Harmony/entry/src/main/ets/pages/Index.ets)。
+参考 [托管入口](../../samples/Hello/platforms/Hello.OpenHarmony/Entry.cs)、[项目属性](../../samples/Hello/platforms/Hello.OpenHarmony/Hello.OpenHarmony.csproj)与 [ArkTS 页面](../../samples/Hello/platforms/Hello.OpenHarmony/Harmony/entry/src/main/ets/pages/Index.ets)。
 
 **发布共享库并组装 HAP。** 在游戏根目录执行。以下为 ARM64 真机，路径换成已准备的 runtime、交叉发布工具与 DevEco 工程路径。保留命令两步之间的发布目录。
 
@@ -55,7 +55,7 @@ public static class SwitchEntry
 }
 ```
 
-在游戏项目设置 `WindSwitchTitle`、`WindSwitchAuthor`、`WindSwitchPackageVersion` 和可选的 `WindSwitchIcon`。按账号存档发布时，使用 `SwitchSaveMode.Account`，并设置应用 ID、存档容量及 journal 属性。参考 [示例入口](../../samples/Hello.Switch/Program.cs)、[宿主选项](../../src/platforms/WindEngine.Platforms.Switch/SwitchHostOptions.cs)与[打包目标](../../src/platforms/WindEngine.Platforms.Switch/buildTransitive/WindEngine.Platforms.Switch.targets)。
+在游戏项目设置 `WindSwitchTitle`、`WindSwitchAuthor`、`WindSwitchPackageVersion` 和可选的 `WindSwitchIcon`。按账号存档发布时，使用 `SwitchSaveMode.Account`，并设置应用 ID、存档容量及 journal 属性。参考 [示例入口](../../samples/Hello/platforms/Hello.Switch/Program.cs)、[宿主选项](../../src/platforms/WindEngine.Platforms.Switch/SwitchHostOptions.cs)与[打包目标](../../src/platforms/WindEngine.Platforms.Switch/buildTransitive/WindEngine.Platforms.Switch.targets)。
 
 **Windows x64 发布。** NuGet 源提供 `WindEngine.Platforms.Switch` 和配套的 `WindEngine.Publish.switch-arm64` 发布 SDK。由入口项目选择 SDK 并生成 NRO。
 

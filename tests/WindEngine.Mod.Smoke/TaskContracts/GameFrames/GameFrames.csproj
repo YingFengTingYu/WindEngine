@@ -7,7 +7,7 @@
     </PropertyGroup>
     <ItemGroup>
         <Compile Remove="Guest/**;Reference/**" />
-        <Compile Include="../../../../samples/Hello.Mod.Game/HeadlessHost.cs" Link="HeadlessHost.cs" />
+        <Compile Include="../../../../samples/Hello/examples/Hello.Mod.Game/HeadlessHost.cs" Link="HeadlessHost.cs" />
         <Compile Include="../../TargetFrameworks/RuntimeAsync/Contracts/Cases.cs" Link="RuntimeAsyncCases.cs" />
         <Compile Include="../../TargetFrameworks/RuntimeAsync/Contracts/Replay.cs" Link="RuntimeAsyncReplay.cs" />
         <ProjectReference Include="../../../WindEngine.Testing/WindEngine.Testing.csproj" />

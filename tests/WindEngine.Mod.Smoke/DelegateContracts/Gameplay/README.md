@@ -1,6 +1,6 @@
 # Delegate rewards in CoinGame
 
-Run the managed replay from the repository root with PowerShell 7, a .NET 11 SDK, a .NET 10 runtime, and the local Mod packages required by the sample. Use `-WindEngineVersion` if the sample packages were built with a different version. [Sample setup](../../../../samples/Hello.Mod.Game/README.md)
+Run the managed replay from the repository root with PowerShell 7, a .NET 11 SDK, a .NET 10 runtime, and the local Mod packages required by the sample. Use `-WindEngineVersion` if the sample packages were built with a different version. [Sample setup](../../../../samples/Hello/examples/Hello.Mod.Game/README.md)
 
 ```powershell
 ./tests/WindEngine.Mod.Smoke/DelegateContracts/Gameplay/verify.ps1
@@ -26,7 +26,7 @@ Publish with `IncludeDelegateReplay` and the version of the Mod packages in `art
 $rid = 'win-x64'
 $player = "artifacts/coin-game-delegates/player-$rid"
 ./tests/WindEngine.Mod.Smoke/DelegateContracts/FrameworkMap/verify.ps1 -ModPackageVersion $modVersion
-dotnet publish samples/Hello.Mod.Game -c Release -r $rid -p:PublishAot=true `
+dotnet publish samples/Hello/examples/Hello.Mod.Game -c Release -r $rid -p:PublishAot=true `
     -p:IncludeDelegateReplay=true "-p:WindEngineVersion=$modVersion" -o $player
 ./tests/WindEngine.Mod.Smoke/DelegateContracts/Gameplay/verify.ps1 `
     -Player "$player/Hello.Mod.Game.exe" -Architecture x64 -WindEngineVersion $modVersion `

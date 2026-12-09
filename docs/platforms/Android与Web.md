@@ -23,7 +23,7 @@ public sealed class MainActivity : EngineActivity
 }
 ```
 
-参考 [活动入口](../../samples/Hello.Android/MainActivity.cs)、[项目属性](../../samples/Hello.Android/Hello.Android.csproj)与 [.NET Android 工具链安装说明](https://learn.microsoft.com/dotnet/android/getting-started/installation/net-android)。
+参考 [活动入口](../../samples/Hello/platforms/Hello.Android/MainActivity.cs)、[项目属性](../../samples/Hello/platforms/Hello.Android/Hello.Android.csproj)与 [.NET Android 工具链安装说明](https://learn.microsoft.com/dotnet/android/getting-started/installation/net-android)。
 
 **发布 APK。** 下例在游戏根目录执行，面向 ARM64 真机。需要安装到 x64 模拟器时发布 `android-x64`，并检查模拟器配置的 CPU 架构。先用普通 Android 运行时跑通安装。仓库样例的 Release 默认开启 NativeAOT，所以命令显式设置 `PublishAot=false`。单独验证 NativeAOT 时，还需为目标 ABI 配置 Android NDK 和链接器。
 
@@ -101,7 +101,7 @@ dotnet publish Game.Web/Game.Web.csproj -c Release
 引擎仓库自带的示例可以从仓库根目录运行。预览脚本服务于生成的站点，地址为 `http://127.0.0.1:8765/`。
 
 ```powershell
-dotnet publish samples/Hello.Web -c Release
+dotnet publish samples/Hello/platforms/Hello.Web -c Release
 node tools/serve-web-sample.mjs
 ```
 
@@ -114,4 +114,4 @@ import { startBrowserGame } from './wind/wind-start.mjs';
 await startBrowserGame({ canvas: document.querySelector('canvas') });
 ```
 
-[示例入口](../../samples/Hello.Web/Program.cs) · [默认页面](../../src/platforms/WindEngine.Platforms.Web/host/index.html) · [发布规则](../../src/platforms/WindEngine.Platforms.Web/host/WebHost.targets)
+[示例入口](../../samples/Hello/platforms/Hello.Web/Program.cs) · [默认页面](../../src/platforms/WindEngine.Platforms.Web/host/index.html) · [发布规则](../../src/platforms/WindEngine.Platforms.Web/host/WebHost.targets)

@@ -21,7 +21,7 @@ C# 的 `WebGLDrawCommand` 与 JavaScript 的读取偏移必须同步修改。命
 ```powershell
 dotnet build src/graphics/WindEngine.OpenGL -c Release -p:NuGetAudit=false
 # 先按根 README 生成本地包；此示例只通过 NuGet 引用引擎。
-dotnet run --project samples/Hello.Windows -c Release -p:NuGetAudit=false -- OpenGL 60
+dotnet run --project samples/Hello/platforms/Hello.Windows -c Release -p:NuGetAudit=false -- OpenGL 60
 ```
 
 平台依赖及发布方法见[平台包与发布](../../../docs/平台包与发布.md)。

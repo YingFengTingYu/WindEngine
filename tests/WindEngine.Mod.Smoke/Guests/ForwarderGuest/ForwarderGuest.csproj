@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-    <Import Project="../../../../samples/Hello.Mod/Guests/Guest.props" />
+    <Import Project="../../../../samples/Hello/examples/Hello.Mod/Guests/Guest.props" />
     <ItemGroup>
         <ProjectReference Include="../ForwarderContract/ForwarderContract.csproj" />
     </ItemGroup>

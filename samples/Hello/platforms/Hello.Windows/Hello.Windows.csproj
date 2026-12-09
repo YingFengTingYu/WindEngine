@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0-windows</TargetFramework>
+        <IsPackable>false</IsPackable>
+        <PublishAot Condition="'$(Configuration)' == 'Release'">true</PublishAot>
+        <WindEngineVersion Condition="'$(WindEngineVersion)' == ''">$(Version)</WindEngineVersion>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' == 'win-x86'">
+        <SupportedOSPlatformVersion>5.1</SupportedOSPlatformVersion>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' == 'win-x86'">
+        <PackageReference Include="VC-LTL" Version="5.3.1" />
+        <PackageReference Include="YY-Thunks" Version="1.2.3" />
+        <None Update="licenses/*.txt" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+    <ItemGroup>
+        <Compile Include="../../src/Hello.Client/LoopProbe.cs" Link="LoopProbe.cs" />
+        <PackageReference Include="WindEngine.Platforms.Windows" Version="$(WindEngineVersion)" />
+        <PackageReference Include="WindEngine.Spine" Version="$(WindEngineVersion)" />
+        <PackageReference Include="WindEngine.Build" Version="$(WindEngineVersion)" PrivateAssets="all" />
+        <WindResource Include="../../assets/hello.pack.json" LogicalName="Hello.assets.catalog" />
+        <WindResourceInput Include="$(WindEngineRoot)assets/fonts/Unifont.otf" />
+    </ItemGroup>
+    <Target Name="UseLegacyWindowsImports" AfterTargets="SetupOSSpecificProps"
+            Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' == 'win-x86'">
+        <!-- NativeAOT's Vista-only named-pipe lookup is version-guarded. Resolve it on demand. -->
+        <ItemGroup>
+            <_WindowsApiList Include="@(DirectPInvokeList)" Condition="'%(Filename)%(Extension)' == 'WindowsAPIs.txt'" />
+        </ItemGroup>
+        <MakeDir Directories="$(NativeIntermediateOutputPath)" />
+        <ReadLinesFromFile File="@(_WindowsApiList)">
+            <Output TaskParameter="Lines" ItemName="_WindowsApi" />
+        </ReadLinesFromFile>
+        <ItemGroup>
+            <_WindowsApi Remove="kernel32!GetNamedPipeClientComputerNameW" />
+            <DirectPInvokeList Remove="@(_WindowsApiList)" />
+            <DirectPInvokeList Include="$(NativeIntermediateOutputPath)LegacyWindowsAPIs.txt" />
+        </ItemGroup>
+        <WriteLinesToFile File="$(NativeIntermediateOutputPath)LegacyWindowsAPIs.txt" Lines="@(_WindowsApi)"
+                          Overwrite="true" WriteOnlyWhenDifferent="true" />
+    </Target>
+</Project>

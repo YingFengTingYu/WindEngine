@@ -65,7 +65,7 @@ $projects = [ordered]@{ VisualBasicAwards = 'vbproj'; FSharpAwards = 'fsproj' }
 $fixtures = @{}
 foreach ($framework in 'net10.0', 'net11.0') {
     foreach ($name in $projects.Keys) {
-        $project = Join-Path $root "samples/Hello.Mod/Guests/$name/$name.$($projects[$name])"
+        $project = Join-Path $root "samples/Hello/examples/Hello.Mod/Guests/$name/$name.$($projects[$name])"
         $bin = Join-Path $output "fixtures/$framework/$name"
         & dotnet build $project -c Release --nologo --artifacts-path (Join-Path $output "sdk/$framework") `
             -o $bin "-p:TargetFramework=$framework" "-p:TargetFrameworks=$framework" "-p:WindEngineVersion=$ModPackageVersion"

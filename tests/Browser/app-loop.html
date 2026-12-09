@@ -3,8 +3,8 @@
     <body>
         <div id="stage"><canvas id="canvas" tabindex="0"></canvas></div>
         <script type="module">
-            import bootsharp, { BrowserApplication } from '/samples/Hello.Web/bin/Release/site/runtime/index.mjs';
-            import { createBrowserHost } from '/samples/Hello.Web/bin/Release/site/wind/wind-browser.mjs';
+            import bootsharp, { BrowserApplication } from '/samples/Hello/platforms/Hello.Web/bin/Release/site/runtime/index.mjs';
+            import { createBrowserHost } from '/samples/Hello/platforms/Hello.Web/bin/Release/site/wind/wind-browser.mjs';
             window.windTestState = { done: false, error: null, probe: false, pumps: 0 };
             const state = window.windTestState;
             const oldLog = console.log;
@@ -15,7 +15,7 @@
             const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
             let host;
             try {
-                const runtime = await bootsharp.boot('/samples/Hello.Web/bin/Release/site/runtime/wasm');
+                const runtime = await bootsharp.boot('/samples/Hello/platforms/Hello.Web/bin/Release/site/runtime/wasm');
                 const backend = new URL(location.href).searchParams.get('backend') || 'webgl';
                 const canvas = document.querySelector('canvas');
                 const raf = window.requestAnimationFrame;

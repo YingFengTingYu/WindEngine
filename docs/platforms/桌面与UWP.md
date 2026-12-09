@@ -46,7 +46,7 @@ dotnet publish Game.Windows -c Release -r win-x64 -p:PublishAot=true -o dist/win
 
 **部署。** 复制选中的发布目录，在目标电脑从该目录启动 `Game.Windows.exe`。同时交付目录内的依赖和资源。入口项目引用 `WindEngine.Build` 时，Windows 桌面定向发布默认将内容合并为 `Game.content`。使用散包时交付 `wind-assets/`。窗口启动但业务贴图或字体缺失时，先检查内容文件是否随 EXE 分发。需要切换设备架构时同步改 RID 和输出目录。
 
-参考 [Windows 入口](../../samples/Hello.Windows/Program.cs)及 [.NET NativeAOT 工具链要求](https://learn.microsoft.com/dotnet/core/deploying/native-aot/)。
+参考 [Windows 入口](../../samples/Hello/platforms/Hello.Windows/Program.cs)及 [.NET NativeAOT 工具链要求](https://learn.microsoft.com/dotnet/core/deploying/native-aot/)。
 
 ## SDL
 
@@ -88,7 +88,7 @@ chmod +x Game.SDL
 ./Game.SDL
 ```
 
-遇到程序存在却提示无法执行，先用 `file ./Game.SDL` 检查架构，再用 `readelf -l ./Game.SDL` 查看程序请求的动态加载器。可执行程序名称取自 `AssemblyName`，未指定时默认使用项目名。参考 [SDL 示例入口](../../samples/Hello.SDL/Program.cs)。
+遇到程序存在却提示无法执行，先用 `file ./Game.SDL` 检查架构，再用 `readelf -l ./Game.SDL` 查看程序请求的动态加载器。可执行程序名称取自 `AssemblyName`，未指定时默认使用项目名。参考 [SDL 示例入口](../../samples/Hello/platforms/Hello.SDL/Program.cs)。
 
 ### 自备 Linux 交叉工具链
 
@@ -141,4 +141,4 @@ signtool sign /fd SHA256 /f Game-signing.pfx dist/Game.Uwp.msix
 Add-AppxPackage -Path dist/Game.Uwp.msix
 ```
 
-商店发布使用商店分配的标识与分发流程。本地侧载遇到签名错误时，对照 Publisher 和证书信任链。参考 [UWP 项目](../../samples/Hello.Uwp/Hello.Uwp.csproj)、[清单样例](../../samples/Hello.Uwp/Package.appxmanifest)及 [MSIX 签名说明](https://learn.microsoft.com/windows/msix/package/signing-package-overview)。
+商店发布使用商店分配的标识与分发流程。本地侧载遇到签名错误时，对照 Publisher 和证书信任链。参考 [UWP 项目](../../samples/Hello/platforms/Hello.Uwp/Hello.Uwp.csproj)、[清单样例](../../samples/Hello/platforms/Hello.Uwp/Package.appxmanifest)及 [MSIX 签名说明](https://learn.microsoft.com/windows/msix/package/signing-package-overview)。

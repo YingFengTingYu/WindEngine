@@ -7,7 +7,7 @@
     </PropertyGroup>
     <ItemGroup>
         <Compile Remove="Guest/**" />
-        <Compile Include="../../../samples/Hello.Mod.Game/HeadlessHost.cs" Link="HeadlessHost.cs" />
+        <Compile Include="../../../samples/Hello/examples/Hello.Mod.Game/HeadlessHost.cs" Link="HeadlessHost.cs" />
         <Compile Include="../Conformance/ConformanceProbe.cs" Link="ConformanceProbe.cs" />
         <Compile Include="../MemoryViews/Gameplay/ContractReplay.cs" Link="ContractReplay.cs" />
         <EmbeddedResource Include="../CoreClrOracle/upstream-baseline.json" LogicalName="NkgBaseline.json" />

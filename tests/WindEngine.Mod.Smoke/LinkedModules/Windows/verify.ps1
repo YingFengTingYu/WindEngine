@@ -83,7 +83,7 @@ $timer = [Diagnostics.Stopwatch]::StartNew()
 if ($ExistingPlayer) {
     $player = (Resolve-Path -LiteralPath $ExistingPlayer).Path
 } else {
-    $project = Join-Path $repo 'samples/Hello.Mod.Game/Hello.Mod.Game.csproj'
+    $project = Join-Path $repo 'samples/Hello/examples/Hello.Mod.Game/Hello.Mod.Game.csproj'
     $properties = @('-p:IncludeLinkedModuleReplay=true', "-p:WindEngineVersion=$version", "-p:RestoreAdditionalProjectSources=$feed")
     if ($Managed) {
         $buildLog = Join-Path $output 'build.log'

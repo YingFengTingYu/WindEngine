@@ -118,7 +118,7 @@ if (!$Player) {
     $backend = if ($UsePackagedBackend) { '-p:UseSourceModBackend=false' } else { '-p:UseSourceModBackend=true' }
     $publish = @('-r', 'win-x64', '--self-contained', 'false', '-p:PublishAot=false', $backend,
         '-p:IncludeSharpZipRulesReplay=true', '-o', "$out/player")
-    & $dotnet publish "$PSScriptRoot/../../../samples/Hello.Mod.Game/Hello.Mod.Game.csproj" @build @version @publish
+    & $dotnet publish "$PSScriptRoot/../../../samples/Hello/examples/Hello.Mod.Game/Hello.Mod.Game.csproj" @build @version @publish
     if ($LASTEXITCODE) { throw 'Could not publish the managed Windows x64 game.' }
     $Player = "$out/player/Hello.Mod.Game.exe"
 }

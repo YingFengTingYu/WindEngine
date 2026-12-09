@@ -6,7 +6,7 @@ Run the commands from the repository root in PowerShell 7.4 or newer. Staging us
 
 ## Record the local SDK archives
 
-Set `$version` to the version of the five local packages. The [sample's package instructions](../../../../samples/Hello.Mod.Game/README.md) show how to build them.
+Set `$version` to the version of the five local packages. The [sample's package instructions](../../../../samples/Hello/examples/Hello.Mod.Game/README.md) show how to build them.
 
 ~~~powershell
 $ErrorActionPreference = 'Stop'

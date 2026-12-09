@@ -42,7 +42,7 @@ if ($Player) {
 } else {
     $playerFlags = @(if ($UsePackagedBackend) { '-p:IncludeDelegateReplay=true' } else { '-p:UseSourceModBackend=true' })
     if ($WindEngineVersion) { $playerFlags += "-p:WindEngineVersion=$WindEngineVersion" }
-    dotnet build (Join-Path $repo 'samples/Hello.Mod.Game/Hello.Mod.Game.csproj') @flags @playerFlags
+    dotnet build (Join-Path $repo 'samples/Hello/examples/Hello.Mod.Game/Hello.Mod.Game.csproj') @flags @playerFlags
     if ($LASTEXITCODE -ne 0) { throw 'Could not build the managed CoinGame player.' }
     $playerPath = Join-Path $sdk 'bin/Hello.Mod.Game/release/Hello.Mod.Game.dll'
 }

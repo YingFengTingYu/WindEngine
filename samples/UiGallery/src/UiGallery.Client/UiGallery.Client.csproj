@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <IsPackable>false</IsPackable>
+        <GalleryPackerProject>$(WindEngineRoot)tools/WindEngine.Pack/WindEngine.Pack.csproj</GalleryPackerProject>
+        <WindEnginePackDll>$(WindEngineRoot)tools/WindEngine.Pack/bin/$(Configuration)/net10.0/WindEngine.Pack.dll</WindEnginePackDll>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="$(WindEngineRoot)src/video/WindEngine.ManagedVideo/WindEngine.ManagedVideo.csproj" />
+        <ProjectReference Include="$(GalleryPackerProject)" ReferenceOutputAssembly="false" Private="false"
+                          SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishAot;PublishTrimmed" />
+        <WindResource Include="../../assets/gallery.pack.json" LogicalName="UiGallery.catalog" />
+        <WindResourceInput Include="$(WindEngineRoot)tests/WindEngine.Tests/Fixtures/video/silent.mp4" />
+    </ItemGroup>
+    <Import Project="$(WindEngineRoot)tools/WindEngine.Build/buildTransitive/WindEngine.Build.targets" />
+    <Target Name="BuildGalleryAssetPacker" BeforeTargets="WindEnginePrepareResources">
+        <MSBuild Projects="$(GalleryPackerProject)" Targets="Build"
+                 RemoveProperties="RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishAot;PublishTrimmed;CustomAfterMicrosoftCommonTargets;WindEngineWebSiteDirectory" />
+    </Target>
+</Project>

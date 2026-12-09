@@ -45,11 +45,11 @@ To build the managed Windows test host and replay against it, run these commands
 
 ```powershell
 $out = 'artifacts/managed-external-coreclr'
-dotnet build samples/Hello.Mod -c Release -p:PublishAot=false -p:IncludeExternalCoreClrContracts=true "-p:WindEngineVersion=$version" --artifacts-path "$out/sdk" -o "$out/player"
+dotnet build samples/Hello/examples/Hello.Mod -c Release -p:PublishAot=false -p:IncludeExternalCoreClrContracts=true "-p:WindEngineVersion=$version" --artifacts-path "$out/sdk" -o "$out/player"
 & tests/WindEngine.Mod.Smoke/NativeCoreClrContracts/verify.ps1 -ProfileGate -ManagedOnly -RuntimeIdentifier win-x64 -PlayerDirectory "$out/player" -OutputDirectory "$out/results"
 ```
 
-For native Windows, `samples/Hello.Mod/verify.ps1 -Version $version -RuntimeIdentifier win-x64 -IncludeExternalCoreClrContracts` publishes once and runs both profiles. The equivalent x86 invocation uses `win-x86`. To reuse a published profile-enabled player, pass its directory to `NativeCoreClrContracts/verify.ps1 -ProfileGate`. Each receipt captures the method token, both PE hashes, profile, outcome and diagnostic. The gate checks that each expected default refusal or assertion produced its specific diagnostic, and that each configured call returned. The summary also records rejection of altered bytes, arbitrary profile names and grants for unlisted selectors.
+For native Windows, `samples/Hello/examples/Hello.Mod/verify.ps1 -Version $version -RuntimeIdentifier win-x64 -IncludeExternalCoreClrContracts` publishes once and runs both profiles. The equivalent x86 invocation uses `win-x86`. To reuse a published profile-enabled player, pass its directory to `NativeCoreClrContracts/verify.ps1 -ProfileGate`. Each receipt captures the method token, both PE hashes, profile, outcome and diagnostic. The gate checks that each expected default refusal or assertion produced its specific diagnostic, and that each configured call returned. The summary also records rejection of altered bytes, arbitrary profile names and grants for unlisted selectors.
 
 The same gate accepts a Hello.Mod.Game player built with `-p:IncludeExternalCoreClrContracts=true`. Add `-p:IncludeDelegateReplay=true` when the published game will also run the delegate replays. If both executable names are present in the directory, `-PlayerExecutable Hello.Mod.Game.exe` selects the game explicitly.
 

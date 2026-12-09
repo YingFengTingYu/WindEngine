@@ -89,4 +89,4 @@ The default VM explicitly rejected 13 framework access cases and reached its ins
 
 The browser verification also downloads the original CoreTests and Common DLLs over HTTP and executes the fixed methods in `browser-cases.txt` on NativeAOT-LLVM. It checks each method on the desktop CLR and VM before staging it. The 32 fixed methods cover 16 source categories, including generic dispatch, expression trees, reflection, interop and exceptions.
 
-The separate `samples/Hello.Mod/verify.ps1` player test uses the game-specific VmSemantics DLL. It generates the expected values on a CLR matching the Windows target's bit width, loads the same DLL through the package backend and exercises registered game imports. Running both Windows targets on x64 requires the x86 and x64 .NET 10 runtimes.
+The separate `samples/Hello/examples/Hello.Mod/verify.ps1` player test uses the game-specific VmSemantics DLL. It generates the expected values on a CLR matching the Windows target's bit width, loads the same DLL through the package backend and exercises registered game imports. Running both Windows targets on x64 requires the x86 and x64 .NET 10 runtimes.

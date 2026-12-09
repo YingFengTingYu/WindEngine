@@ -9,7 +9,7 @@
 在 Windows 上运行下面的命令。示例在内存中生成纹理和粒子，在 Direct3D 11 离屏目标上绘制，随后读回像素核对混合结果。输出文件默认为 `artifacts/cocos-particle/blends/d3d11-blends.png`，可用 `--output <目录>` 自定义输出目录。
 
 ```powershell
-dotnet run --project samples/Hello.CocosParticle -c Release -- --verify-blends
+dotnet run --project samples/Hello/examples/Hello.CocosParticle -c Release -- --verify-blends
 ```
 
 ## 构建与资源

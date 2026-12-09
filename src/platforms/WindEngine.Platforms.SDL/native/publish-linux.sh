@@ -9,6 +9,7 @@ rid=$2
 mkdir -p "$3"
 output=$(realpath "$3")
 shift 3
+set -- "-p:WindEngineSdlRuntimeIdentifier=$rid" "$@"
 configuration=${WIND_CONFIGURATION:-Release}
 build_directory="${output}.wind-build"
 source=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -55,9 +56,4 @@ case "$rid" in
         exit 2
         ;;
 esac
-# This also serves source-checkout samples, whose project references do not import NuGet native assets.
-bundled="$source/../runtimes/$rid/native/libSDL2-2.0.so"
-if [[ -f "$bundled" ]]; then
-    cp "$bundled" "$output/libSDL2-2.0.so"
-fi
 echo "Published $rid: $output"

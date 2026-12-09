@@ -1,12 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
+        <_WindEngineSdlAssetRid>$(RuntimeIdentifier)</_WindEngineSdlAssetRid>
+        <_WindEngineSdlAssetRid Condition="'$(WindEngineSdlRuntimeIdentifier)' != ''">$(WindEngineSdlRuntimeIdentifier)</_WindEngineSdlAssetRid>
+        <_WindEngineSdlAssetRid Condition="$(_WindEngineSdlAssetRid.StartsWith('osx-'))">osx</_WindEngineSdlAssetRid>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Vulkan/WindEngine.Vulkan.csproj" />
-        <PackageReference Include="Ultz.Native.SDL" Version="2.32.10" />
         <InternalsVisibleTo Include="WindEngine.Tests.SDL" />
     </ItemGroup>
     <ItemGroup>
@@ -14,5 +16,9 @@
         <None Update="buildTransitive/*.targets" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
         <None Update="native/*.sh" Pack="true" PackagePath="native/%(Filename)%(Extension)" />
         <None Include="../../../tools/WindEngine.Publish/Platform/*" Pack="true" PackagePath="tools/windows-publish/%(Filename)%(Extension)" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(WindEngineSdlStaticLibrary)' == '' Or '$(PublishAot)' != 'true'">
+        <None Update="runtimes/*/native/*" Condition="'$(_WindEngineSdlAssetRid)' == ''" CopyToOutputDirectory="PreserveNewest" />
+        <None Update="runtimes/$(_WindEngineSdlAssetRid)/native/*" Condition="'$(_WindEngineSdlAssetRid)' != ''" CopyToOutputDirectory="PreserveNewest" TargetPath="%(Filename)%(Extension)" />
     </ItemGroup>
 </Project>

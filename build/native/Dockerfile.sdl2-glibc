@@ -1,0 +1,54 @@
+# Keep the 2.27 glibc baseline used by WindEngine's Linux x64 and Arm64 releases.
+FROM ubuntu:18.04 AS build
+ARG TARGETARCH
+RUN sed -i 's/security\.ubuntu\.com/archive.ubuntu.com/g' /etc/apt/sources.list \
+    && apt-get -o Acquire::Retries=3 update \
+    && apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+    build-essential ca-certificates curl pkg-config xz-utils libffi-dev libexpat1-dev \
+    libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dev \
+    libx11-dev libxcursor-dev libxext-dev libxfixes-dev libxi-dev libxinerama-dev libxkbcommon-dev \
+    libxrandr-dev libxrender-dev libxss-dev
+
+WORKDIR /build
+# Bionic's Wayland headers predate SDL's minimum. SDL loads the host's Wayland libraries at runtime.
+RUN curl -fsSL --retry 3 -o wayland.tar.xz https://wayland.freedesktop.org/releases/wayland-1.18.0.tar.xz \
+    && echo '4675a79f091020817a98fd0484e7208c8762242266967f55a67776936c2e294d  wayland.tar.xz' | sha256sum -c - \
+    && tar -xf wayland.tar.xz \
+    && cd wayland-1.18.0 \
+    && ./configure --prefix=/opt/wayland --disable-documentation --disable-dtd-validation \
+    && make -j4 && make install
+
+RUN curl -fsSL --retry 3 -o sdl.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz \
+    && echo '5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165  sdl.tar.gz' | sha256sum -c - \
+    && tar -xzf sdl.tar.gz
+
+WORKDIR /build/SDL2-2.32.10
+RUN set -eu; \
+    export PATH="/opt/wayland/bin:$PATH" PKG_CONFIG_PATH=/opt/wayland/lib/pkgconfig; \
+    export CFLAGS="-O2 -fdebug-prefix-map=/build/SDL2-2.32.10=SDL2-2.32.10" CXXFLAGS="-O2 -fdebug-prefix-map=/build/SDL2-2.32.10=SDL2-2.32.10"; \
+    ./configure --disable-rpath --disable-static --enable-shared --enable-alsa-shared --enable-pulseaudio-shared \
+        --enable-wayland-shared --enable-x11-shared > /build/configure.log 2>&1 \
+        || { tail -n 80 /build/configure.log; exit 1; }; \
+    for feature in SDL_VIDEO_DRIVER_WAYLAND SDL_VIDEO_DRIVER_X11 SDL_VIDEO_OPENGL SDL_VIDEO_VULKAN; do \
+        grep -q "^#define $feature 1$" include/SDL_config.h \
+            || { echo "SDL2 build is missing $feature" >&2; exit 1; }; \
+    done; \
+    make -j4 > /build/make.log 2>&1 || { tail -n 80 /build/make.log; exit 1; }; \
+    mkdir /out; \
+    cp -L build/.libs/libSDL2-2.0.so.0 /out/libSDL2-2.0.so; \
+    strip --strip-unneeded /out/libSDL2-2.0.so; \
+    readelf -d /out/libSDL2-2.0.so > /build/imports.txt; \
+    grep -Fq '[libc.so.6]' /build/imports.txt; \
+    if grep -Eq 'NEEDED.*lib(wayland|X11|asound|pulse)' /build/imports.txt; then \
+        echo 'A desktop driver dependency was linked directly' >&2; exit 1; \
+    fi; \
+    case "$TARGETARCH" in \
+        amd64) machine='Advanced Micro Devices X86-64' ;; \
+        arm64) machine='AArch64' ;; \
+        arm) machine='ARM' ;; \
+        *) echo "Unsupported SDL2 architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    readelf -h /out/libSDL2-2.0.so | grep -F "$machine"
+
+FROM scratch
+COPY --from=build /out/libSDL2-2.0.so /

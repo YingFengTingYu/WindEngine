@@ -1,14 +1,45 @@
 <Project>
     <PropertyGroup>
-        <WindEngineUseBundledSdl Condition="'$(RuntimeIdentifier)' == 'linux-musl-x64' Or '$(RuntimeIdentifier)' == 'linux-musl-arm64' Or '$(RuntimeIdentifier)' == 'linux-loongarch64' Or '$(RuntimeIdentifier)' == 'linux-musl-loongarch64' Or '$(RuntimeIdentifier)' == 'linux-riscv64' Or '$(RuntimeIdentifier)' == 'linux-musl-riscv64'">true</WindEngineUseBundledSdl>
+        <_WindEngineSdlStaticEnabled Condition="'$(WindEngineSdlStaticLibrary)' != '' And '$(PublishAot)' == 'true'">true</_WindEngineSdlStaticEnabled>
+        <_WindEngineSdlStaticArchive Condition="'$(_WindEngineSdlStaticEnabled)' == 'true'">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(WindEngineSdlStaticLibrary)'))</_WindEngineSdlStaticArchive>
+        <_WindEngineSdlStaticWindows Condition="'$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == 'win-x86'">true</_WindEngineSdlStaticWindows>
+        <_WindEngineSdlStaticLinux Condition="'$(RuntimeIdentifier)' == 'linux-x64'">true</_WindEngineSdlStaticLinux>
     </PropertyGroup>
+    <ItemGroup Condition="'$(RuntimeIdentifier)' != ''">
+        <ProjectReference Update="@(ProjectReference->WithMetadataValue('Filename', 'WindEngine.Platforms.SDL'))"
+                          AdditionalProperties="%(ProjectReference.AdditionalProperties);WindEngineSdlRuntimeIdentifier=$(RuntimeIdentifier)" />
+    </ItemGroup>
     <ItemGroup Condition="'$(RuntimeIdentifier)' == 'linux-loongarch64' Or '$(RuntimeIdentifier)' == 'linux-musl-loongarch64' Or '$(RuntimeIdentifier)' == 'linux-riscv64' Or '$(RuntimeIdentifier)' == 'linux-musl-riscv64'">
         <ProjectReference Update="@(ProjectReference)" GlobalPropertiesToRemove="%(ProjectReference.GlobalPropertiesToRemove);PublishAot;RuntimeIdentifier;SelfContained" />
     </ItemGroup>
-    <Target Name="WindEngineSelectSdlNativeLibrary" AfterTargets="ResolvePackageAssets" BeforeTargets="_HandlePackageFileConflicts" Condition="'$(WindEngineUseBundledSdl)' == 'true'">
+    <Target Name="WindEngineRemoveSdlPackageNativeLibrary" AfterTargets="ResolvePackageAssets" BeforeTargets="_HandlePackageFileConflicts" Condition="'$(_WindEngineSdlStaticEnabled)' == 'true'">
         <ItemGroup>
-            <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(NativeCopyLocalItems.NuGetPackageId)' == 'Ultz.Native.SDL'" />
-            <RuntimeCopyLocalItems Remove="@(RuntimeCopyLocalItems)" Condition="'%(RuntimeCopyLocalItems.NuGetPackageId)' == 'Ultz.Native.SDL'" />
+            <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(NativeCopyLocalItems.NuGetPackageId)' == 'WindEngine.Platforms.SDL'" />
+        </ItemGroup>
+    </Target>
+    <Target Name="WindEngineRemoveSdlProjectNativeLibrary" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(_WindEngineSdlStaticEnabled)' == 'true'">
+        <ItemGroup>
+            <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'SDL2.dll' Or '%(Filename)%(Extension)' == 'libSDL2-2.0.so' Or '%(Filename)%(Extension)' == 'libSDL2-2.0.dylib'" />
+        </ItemGroup>
+    </Target>
+    <ItemGroup Condition="'$(_WindEngineSdlStaticEnabled)' == 'true'">
+        <DirectPInvoke Include="SDL2" />
+        <NativeLibrary Include="$(_WindEngineSdlStaticArchive)" />
+        <SdkNativeLibrary Condition="'$(_WindEngineSdlStaticWindows)' == 'true'" Include="gdi32.lib;winmm.lib;imm32.lib;uuid.lib;setupapi.lib;shell32.lib;dinput8.lib" />
+    </ItemGroup>
+    <Target Name="WindEngineValidateSdlStaticLibrary" BeforeTargets="PrepareForPublish;ComputeIlcCompileInputs" Condition="'$(WindEngineSdlStaticLibrary)' != ''">
+        <Error Condition="'$(PublishAot)' != 'true'" Text="WindEngineSdlStaticLibrary requires PublishAot=true." />
+        <Error Condition="'$(_WindEngineSdlStaticWindows)' != 'true' And '$(_WindEngineSdlStaticLinux)' != 'true'" Text="SDL2 static linking supports win-x86, win-x64, and linux-x64. The requested RuntimeIdentifier was '$(RuntimeIdentifier)'." />
+        <Error Condition="!Exists('$(_WindEngineSdlStaticArchive)')" Text="SDL2 static archive not found: $(_WindEngineSdlStaticArchive)" />
+        <Error Condition="'$(_WindEngineSdlStaticLinux)' == 'true' And !Exists('$(_WindEngineSdlStaticArchive).link')" Text="SDL2 linker arguments not found: $(_WindEngineSdlStaticArchive).link" />
+    </Target>
+    <Target Name="WindEngineAddSdlStaticLinuxDependencies" AfterTargets="SetupOSSpecificProps" Condition="'$(_WindEngineSdlStaticEnabled)' == 'true' And '$(_WindEngineSdlStaticLinux)' == 'true'">
+        <ReadLinesFromFile File="$(_WindEngineSdlStaticArchive).link">
+            <Output TaskParameter="Lines" ItemName="_WindEngineSdlStaticLinkArgs" />
+        </ReadLinesFromFile>
+        <ItemGroup>
+            <LinkerArg Remove="$(_WindEngineSdlStaticArchive)" />
+            <LinkerArg Include="&quot;$(_WindEngineSdlStaticArchive)&quot;;@(_WindEngineSdlStaticLinkArgs)" />
         </ItemGroup>
     </Target>
     <PropertyGroup Condition="'$(OS)' == 'Windows_NT' And '$(WindPublishRoot)' == '' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe') And $([System.Text.RegularExpressions.Regex]::IsMatch('$(RuntimeIdentifier)', '^linux-(musl-)?(x64|arm64|riscv64|loongarch64)$'))">

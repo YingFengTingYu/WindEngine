@@ -37,21 +37,36 @@ namespace WindEngine.Platforms.SDL
                 return 0;
             }
 
-            if (OperatingSystem.IsMacOS())
+            string runtimeIdentifier = RuntimeInformation.RuntimeIdentifier;
+            string fileName;
+            if (OperatingSystem.IsWindows())
             {
-                return NativeLibrary.TryLoad("libSDL2-2.0.dylib", assembly, searchPath, out nint handle) ? handle : 0;
+                fileName = "SDL2.dll";
+            }
+            else if (OperatingSystem.IsMacOS())
+            {
+                runtimeIdentifier = "osx";
+                fileName = "libSDL2-2.0.dylib";
+            }
+            else if (OperatingSystem.IsLinux())
+            {
+                fileName = "libSDL2-2.0.so";
+            }
+            else
+            {
+                return 0;
             }
 
-            if (OperatingSystem.IsLinux())
+            // Portable source builds keep the native binaries in RID-specific directories.
+            string bundledPath = Path.Combine(AppContext.BaseDirectory, "runtimes", runtimeIdentifier, "native", fileName);
+            if (NativeLibrary.TryLoad(Path.Combine(AppContext.BaseDirectory, fileName), out nint handle)
+                || NativeLibrary.TryLoad(bundledPath, out handle)
+                || NativeLibrary.TryLoad(fileName, assembly, searchPath, out handle))
             {
-                if (NativeLibrary.TryLoad("libSDL2-2.0.so", assembly, searchPath, out nint handle)
-                    || NativeLibrary.TryLoad("libSDL2-2.0.so.0", assembly, searchPath, out handle))
-                {
-                    return handle;
-                }
+                return handle;
             }
 
-            return 0;
+            return OperatingSystem.IsLinux() && NativeLibrary.TryLoad("libSDL2-2.0.so.0", assembly, searchPath, out handle) ? handle : 0;
         }
 
         internal static string GetErrorMessage() => Marshal.PtrToStringUTF8((nint)GetError()) ?? string.Empty;

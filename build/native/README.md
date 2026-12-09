@@ -1,6 +1,6 @@
-# 构建随包分发的原生工具
+# 构建原生依赖
 
-在仓库根目录执行下列命令。构建输出放在 `artifacts/native/`，通过检查后再更新仓库内的预编译文件。各构建入口校验固定版本的上游归档 SHA-256。
+在仓库根目录执行下列命令。构建输出放在 `artifacts/native/`。更新仓库内的预编译文件前，先通过相应检查。各构建入口校验固定版本的上游归档 SHA-256。
 
 ## HLSLcc（Windows x64）
 
@@ -23,6 +23,55 @@ docker buildx build --output type=local,dest=artifacts/native/uam -f build/nativ
 ```
 
 用导出的 `uam.exe` 更新[着色器工具目录](../../tools/WindEngine.Shaders.Build/native/win-x64)，并核对 [UAM 授权声明](../../licenses/components/Uam)。上游版本变化时，重新汇集相应版本的 Mesa 声明。
+
+## SDL 2 动态库
+
+各架构的 SDL 2 动态库随 [WindEngine.Platforms.SDL](../../src/platforms/WindEngine.Platforms.SDL/runtimes) 分发。Windows x86、x64 和 macOS 取自 [SDL 2.32.10 官方发布](https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10)。更新时先核对官方归档的 SHA-256，再将下列文件放入对应的 `runtimes/<RID>/native/`。
+
+| RID | 归档内的文件 | 归档 SHA-256 |
+| --- | --- | --- |
+| `win-x86` | `SDL2-2.32.10-win32-x86.zip` 中的 `SDL2.dll` | `d72b0728a315ab25ad43123b89baa2ab6fd7c335a43f737213685d29fd2aa4fe` |
+| `win-x64` | `SDL2-2.32.10-win32-x64.zip` 中的 `SDL2.dll` | `6cf9706eefd0a4a06dc764007934d428afaf029fabdd408a9e646048c91e18fb` |
+| `osx` | `SDL2-2.32.10.dmg` 中的 `SDL2.framework/Versions/A/SDL2`，保存为 `libSDL2-2.0.dylib` | `4a7ac31640d70214e848f994be8a12849c0f97918a7e6c2e27a40036166d1a7f` |
+
+Windows ARM64 使用同一发布中的源码包 `SDL2-2.32.10.tar.gz`。归档 SHA-256 是 `5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165`。用装有 ARM64 C++ 工具链的 Visual Studio 和 CMake 构建，将生成的 `Release/SDL2.dll` 放入 `runtimes/win-arm64/native/`。
+
+```powershell
+cmake -S artifacts/native/SDL2-2.32.10 -B artifacts/native/sdl2-win-arm64 -A ARM64 `
+    "-DCMAKE_POLICY_VERSION_MINIMUM=3.5" -DSDL_STATIC=OFF -DSDL_SHARED=ON `
+    -DSDL2_DISABLE_SDL2MAIN=ON -DSDL_LIBC=ON -DSDL_FORCE_STATIC_VCRT=ON
+cmake --build artifacts/native/sdl2-win-arm64 --config Release --target SDL2
+```
+
+Linux glibc x64、ARM64 和 ARMv7 从官方源码构建，使用 Ubuntu 18.04 保持 glibc 2.27 基线。构建时检查 X11、Wayland、OpenGL 和 Vulkan。将输出目录 `linux_amd64`、`linux_arm64`、`linux_arm_v7` 中的 `libSDL2-2.0.so` 分别放入 `runtimes/linux-x64/native/`、`runtimes/linux-arm64/native/` 和 `runtimes/linux-arm/native/`。
+
+```powershell
+docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 --output type=local,dest=artifacts/native/sdl2-glibc -f build/native/Dockerfile.sdl2-glibc build/native
+```
+
+## SDL 2 静态链接（NativeAOT）
+
+用 CMake 构建对应架构的 SDL 2 静态库，然后将库的绝对路径传给 `WindEngineSdlStaticLibrary`。发布产物会包含 SDL 2 的代码。普通发布仍使用随包提供的 SDL 2 动态库。
+
+通过 NuGet 引用 SDL 平台包时，发布设置会自动导入。通过 `ProjectReference` 引用源码时，参考 [Hello.SDL](../../samples/Hello.SDL/Hello.SDL.csproj) 导入 `WindEngine.Platforms.SDL.targets`。
+
+Windows x64 需要安装 Visual Studio 的 C++ 工具链和 Windows SDK。发布 Windows x86 时，将 `-A x64` 改为 `-A Win32`，使用独立的 CMake 构建目录，并将发布 RID 改为 `win-x86`。
+
+```powershell
+cmake -S build/native/sdl2 -B artifacts/native/sdl2-win-x64 -A x64
+cmake --build artifacts/native/sdl2-win-x64 --config Release --target SDL2-static
+$sdl = (Resolve-Path artifacts/native/sdl2-win-x64/Release/WindEngineSDL2.lib).Path
+dotnet publish samples/Hello.SDL -c Release -r win-x64 -p:PublishAot=true "-p:WindEngineSdlStaticLibrary=$sdl"
+```
+
+Linux x64 在 Linux 上构建。安装 .NET NativeAOT 工具链、CMake、C/C++ 编译器，以及所需 SDL 驱动的开发包。例如 X11/OpenGL 需要 X11、Xext 和 OpenGL 头文件。CMake 会为静态库同时生成 `.link` 文件，记录当前构建选中的系统库，请将它与 `.a` 放在同一目录。
+
+```bash
+cmake -S build/native/sdl2 -B artifacts/native/sdl2-linux-x64 -DCMAKE_BUILD_TYPE=Release
+cmake --build artifacts/native/sdl2-linux-x64 --target SDL2-static --parallel
+dotnet publish samples/Hello.SDL -c Release -r linux-x64 -p:PublishAot=true \
+    "-p:WindEngineSdlStaticLibrary=$PWD/artifacts/native/sdl2-linux-x64/Release/libWindEngineSDL2.a"
+```
 
 ## SDL 2（Linux musl x64 和 Arm64）
 

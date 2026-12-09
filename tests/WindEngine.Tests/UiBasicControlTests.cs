@@ -27,6 +27,46 @@ internal static class UiBasicControlTests
             "The border remains one pixel thick.");
     }
 
+    internal static void ControlBordersInsideBounds()
+    {
+        var border = new Color(226, 192, 100);
+        var target = new UiPanelNode { DragDrop = new UiDragDropBehavior { HighlightColor = border } };
+        target.SetDropTarget(true);
+        (UiNode Control, bool Focused)[] cases =
+        [
+            (new UiButtonNode { FocusColor = border }, true),
+            (new UiToggleNode { BoxSize = 16, Padding = UiThickness.Zero, BorderColor = border }, false),
+            (new UiTextInputNode { BorderColor = border }, false),
+            (new UiSliderNode { ThumbSize = 16, BorderColor = border }, false),
+            (new UiSliderNode { ThumbSize = 16, FocusColor = border, DrawFocusRect = true }, true),
+            (new UiScrollbarNode { BorderColor = border }, false),
+            (new UiScrollbarNode { FocusColor = border }, true),
+            (new UiNineSlicePanelNode { DrawBorder = true, BorderColor = border }, false),
+            (target, false)
+        ];
+
+        using var frame = new ControlFrame();
+        foreach (var (control, focused) in cases)
+        {
+            var page = new UiPanelNode { Layout = UiLayoutSpec.Fill() };
+            control.Layout = UiLayoutSpec.Absolute(4, 5, 16, 16);
+            page.Add(control);
+            var root = new UiRoot(page);
+            root.UpdateViewport(32, 32);
+            if (focused)
+            {
+                root.InputRouter.SetFocus(control);
+                root.InputRouter.SetFocusVisible(true);
+            }
+
+            frame.Draw(page);
+            Check(frame.Pixel(12, 20) == border.ToInt() && frame.Pixel(19, 13) == border.ToInt(),
+                $"{control.GetType().Name} draws its border on the last row and column.");
+            Check(frame.Pixel(12, 21) == Color.Black.ToInt() && frame.Pixel(20, 13) == Color.Black.ToInt(),
+                $"{control.GetType().Name} stops drawing at its bounds.");
+        }
+    }
+
     internal static void DataGrid()
     {
         var grid = new UiDataGridNode { RowHeight = 20 };

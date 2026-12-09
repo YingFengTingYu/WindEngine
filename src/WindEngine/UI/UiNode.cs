@@ -419,7 +419,7 @@ namespace WindEngine.UI
             if (IsDropTarget && DragDrop is { } behavior)
             {
                 g.SetColor(behavior.HighlightColor);
-                g.DrawRect(GetAbsoluteBounds().ToRect());
+                g.DrawRectInside(GetAbsoluteBounds().ToRect());
             }
             IsVisualDirty = false;
         }

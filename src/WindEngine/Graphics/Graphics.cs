@@ -358,6 +358,18 @@ namespace WindEngine
             DrawRect(rect.X, rect.Y, rect.Width, rect.Height);
         }
 
+        // Outline the same pixel area as FillRect(Rect).
+        internal void DrawRectInside(Rect bounds)
+        {
+            if (bounds.IsEmpty())
+                return;
+
+            if (bounds.Width == 1 || bounds.Height == 1)
+                FillRect(bounds);
+            else
+                DrawRect(bounds.X, bounds.Y, bounds.Width - 1, bounds.Height - 1);
+        }
+
         public void ClearRect(int x, int y, int width, int height)
         {
             if (this.ClippingRectangle.IsEmpty())

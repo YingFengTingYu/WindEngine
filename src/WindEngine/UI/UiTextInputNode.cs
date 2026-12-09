@@ -677,7 +677,7 @@ namespace WindEngine.UI
             g.SetColor(Enabled ? FillColor : DisabledColor);
             g.FillRect(bounds.ToRect());
             g.SetColor(IsFocused ? FocusColor : BorderColor);
-            g.DrawRect(bounds.ToRect());
+            g.DrawRectInside(bounds.ToRect());
             if (Font == null)
             {
                 return;

@@ -395,7 +395,7 @@ namespace WindEngine.UI
             {
                 UiRect bounds = GetAbsoluteBounds();
                 g.SetColor(FocusColor);
-                g.DrawRect(bounds.ToRect());
+                g.DrawRectInside(bounds.ToRect());
             }
         }
 
@@ -452,7 +452,7 @@ namespace WindEngine.UI
             g.SetColor(ThumbColor);
             g.FillRect(thumbRect.ToRect());
             g.SetColor(IsFocusVisible || IsHovered || this.isDragging ? FocusColor : BorderColor);
-            g.DrawRect(thumbRect.ToRect());
+            g.DrawRectInside(thumbRect.ToRect());
         }
 
         protected UiRect GetTrackRect()

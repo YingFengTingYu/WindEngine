@@ -11,7 +11,7 @@ namespace WindEngine.UI
         private static readonly Color shadowColor = new(0, 0, 0, 210);
         public static void Draw(Graphics g, UiNode rootNode, UiViewport viewport, UiInputRouter inputRouter, Font font)
         {
-            DrawRect(g, viewport.ScreenBounds, viewportColor);
+            DrawBounds(g, viewport.ScreenBounds, viewportColor);
             foreach (UiNode node in rootNode.EnumerateDepthFirst())
             {
                 if (!node.Visible)
@@ -20,7 +20,7 @@ namespace WindEngine.UI
                 }
 
                 UiRect bounds = node.GetAbsoluteBounds();
-                DrawRect(g, bounds, GetNodeColor(node, inputRouter));
+                DrawBounds(g, bounds, GetNodeColor(node, inputRouter));
                 DrawLabel(g, font, node, bounds);
             }
 
@@ -42,16 +42,16 @@ namespace WindEngine.UI
             return node.Enabled ? nodeColor : disabledColor;
         }
 
-        private static void DrawRect(Graphics g, UiRect bounds, Color color)
+        private static void DrawBounds(Graphics g, UiRect bounds, Color color)
         {
             Rect rect = bounds.ToRect();
-            if (rect.Width <= 0 || rect.Height <= 0)
+            if (rect.IsEmpty())
             {
                 return;
             }
 
             g.SetColor(color);
-            g.DrawRect(rect);
+            g.DrawRectInside(rect);
         }
 
         private static void DrawLabel(Graphics g, Font font, UiNode node, UiRect bounds)

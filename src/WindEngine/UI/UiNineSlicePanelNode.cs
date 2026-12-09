@@ -151,7 +151,7 @@ namespace WindEngine.UI
             if (DrawBorder && BorderColor.Alpha > 0)
             {
                 g.SetColor(BorderColor);
-                g.DrawRect(bounds.ToRect());
+                g.DrawRectInside(bounds.ToRect());
             }
         }
 

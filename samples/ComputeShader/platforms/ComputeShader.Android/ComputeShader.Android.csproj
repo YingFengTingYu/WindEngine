@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0-android</TargetFramework>
+        <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <ApplicationId>org.windengine.computeshader</ApplicationId>
+        <ApplicationTitle>WindEngine Compute Contours</ApplicationTitle>
+        <ApplicationVersion>1</ApplicationVersion>
+        <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+        <AndroidPackageFormats>apk</AndroidPackageFormats>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+        <PublishAot>true</PublishAot>
+        <PublishTrimmed>true</PublishTrimmed>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/ComputeShader.Client/ComputeShader.Client.csproj" />
+        <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Android/WindEngine.Platforms.Android.csproj" />
+    </ItemGroup>
+    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Android/buildTransitive/WindEngine.Platforms.Android.targets" />
+</Project>

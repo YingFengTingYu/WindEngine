@@ -427,6 +427,8 @@ namespace WindEngine.Platforms.SDL
             _ = SdlNative.SetHint("SDL_WINDOWS_DPI_SCALING", "1");
             _ = SdlNative.SetHint("SDL_TOUCH_MOUSE_EVENTS", "0");
             _ = SdlNative.SetHint("SDL_MOUSE_TOUCH_EVENTS", "0");
+            _ = SdlNative.SetHint("SDL_IME_SUPPORT_EXTENDED_TEXT", "1");
+            _ = SdlNative.SetHint("SDL_IME_SHOW_UI", "1");
             uint requiredFlags = SdlNative.InitVideo | SdlNative.InitEvents | SdlNative.InitGameController;
             int result = SdlNative.Init(requiredFlags);
             sdlInitCalled = true;
@@ -434,6 +436,7 @@ namespace WindEngine.Platforms.SDL
             {
                 throw new InvalidOperationException("SDL initialization failed: " + GetSdlError());
             }
+            SdlNative.StopTextInput();
         }
 
         private void ShowInitializedWindow()
@@ -513,6 +516,9 @@ namespace WindEngine.Platforms.SDL
                         break;
                     case SdlEventType.TextEditing:
                         DispatchTextEditing(sdlEvent.Edit);
+                        break;
+                    case SdlEventType.TextEditingExt:
+                        TextInputHandler.OnExtendedTextComposition(sdlEvent.EditExt);
                         break;
                 }
             }
@@ -642,6 +648,7 @@ namespace WindEngine.Platforms.SDL
             int logicalHeight = 0;
             SdlNative.GetWindowSize(window, out logicalWidth, out logicalHeight);
             inputSource.SetWindowSize(logicalWidth, logicalHeight, DrawableWidth, DrawableHeight);
+            TextInputHandler.SetWindowSize(logicalWidth, logicalHeight, DrawableWidth, DrawableHeight);
         }
 
         private void GetWindowScale(out double scaleX, out double scaleY)

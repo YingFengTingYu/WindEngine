@@ -203,6 +203,10 @@ namespace WindEngine.Platforms.SDL
         [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
         internal static partial int PollEvent(ref SdlEvent sdlEvent);
 
+        [LibraryImport(LibraryName, EntryPoint = "SDL_PeepEvents")]
+        [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+        internal static partial int PeepEvents(ref SdlEvent sdlEvent, int count, SdlEventAction action, SdlEventType minType, SdlEventType maxType);
+
         [LibraryImport(LibraryName, EntryPoint = "SDL_StartTextInput")]
         [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
         internal static partial void StartTextInput();

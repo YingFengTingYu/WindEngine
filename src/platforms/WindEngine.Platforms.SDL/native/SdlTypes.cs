@@ -94,6 +94,7 @@ namespace WindEngine.Platforms.SDL
         KeyUp,
         TextEditing,
         TextInput,
+        TextEditingExt = 0x305,
         MouseMotion = 0x400,
         MouseButtonDown,
         MouseButtonUp,
@@ -105,6 +106,8 @@ namespace WindEngine.Platforms.SDL
         FingerMotion,
         SensorUpdate = 0x1200
     }
+
+    internal enum SdlEventAction { Get = 2 }
 
     internal enum SdlWindowEventId : byte
     {
@@ -275,6 +278,7 @@ namespace WindEngine.Platforms.SDL
         [FieldOffset(0)] internal SdlKeyboardEvent Key;
         [FieldOffset(0)] internal SdlTextInputEvent Text;
         [FieldOffset(0)] internal SdlTextEditingEvent Edit;
+        [FieldOffset(0)] internal SdlTextEditingExtEvent EditExt;
         [FieldOffset(0)] internal SdlMouseMotionEvent Motion;
         [FieldOffset(0)] internal SdlMouseButtonEvent Button;
         [FieldOffset(0)] internal SdlMouseWheelEvent Wheel;
@@ -336,6 +340,16 @@ namespace WindEngine.Platforms.SDL
         internal uint Timestamp;
         internal uint WindowId;
         internal fixed byte Text[32];
+        internal int Start, Length;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct SdlTextEditingExtEvent
+    {
+        internal SdlEventType Type;
+        internal uint Timestamp;
+        internal uint WindowId;
+        internal byte* Text;
         internal int Start, Length;
     }
 

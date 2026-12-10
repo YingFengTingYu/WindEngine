@@ -8,7 +8,7 @@ namespace WindEngine.OpenGLBindings
     /// unmanaged 使用平台默认 ABI：Windows x86 为 stdcall，其他目标采用各自原生 ABI。
     /// 不抑制 GC transition：驱动调用可能等待 GPU 或执行阻塞工作。
     /// </summary>
-    public sealed unsafe class OpenGLApi : IDisposable
+    public sealed unsafe partial class OpenGLApi : IDisposable
     {
         private readonly Func<string, nint> getProcAddress;
         private HashSet<string> extensions;

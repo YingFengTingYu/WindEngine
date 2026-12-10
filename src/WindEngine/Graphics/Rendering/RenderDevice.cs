@@ -208,6 +208,10 @@ namespace WindEngine
 
         internal virtual RenderEffectPass CompileRenderEffectPass(RenderEffectDefinition effect, WindFxTechnique technique, WindFxPass definition)
         {
+            foreach (WindFxShader shader in definition.Shaders)
+                if (shader.Stage == WindFxShaderStage.Compute)
+                    return new UnsupportedRenderEffectPass(definition, null, null);
+
             WindFxShader vertexShader = SelectRenderEffectShader(definition.VertexShaders, WindFxShaderStage.Vertex);
             WindFxShader pixelShader = SelectRenderEffectShader(definition.FragmentShaders, WindFxShaderStage.Fragment);
             if ((definition.VertexShaders.Count > 0 && vertexShader == null) || (definition.FragmentShaders.Count > 0 && pixelShader == null))

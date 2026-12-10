@@ -110,14 +110,17 @@ namespace WindEngine.DirectX12
 
     internal enum DescriptorRangeType
     {
-        Srv = 0
+        Srv = 0,
+        Uav = 1
     }
 
     internal enum RootParameterType
     {
         TypeDescriptorTable = 0,
         Type32BitConstants = 1,
-        TypeCbv = 2
+        TypeCbv = 2,
+        TypeSrv = 3,
+        TypeUav = 4
     }
 
     internal enum ShaderVisibility
@@ -271,7 +274,8 @@ namespace WindEngine.DirectX12
     {
         None = 0,
         AllowRenderTarget = 1,
-        AllowDepthStencil = 2
+        AllowDepthStencil = 2,
+        AllowUnorderedAccess = 4
     }
 
     [Flags]
@@ -282,6 +286,7 @@ namespace WindEngine.DirectX12
         VertexAndConstantBuffer = 1,
         IndexBuffer = 2,
         RenderTarget = 4,
+        UnorderedAccess = 8,
         DepthWrite = 0x10,
         NonPixelShaderResource = 0x40,
         PixelShaderResource = 0x80,
@@ -306,7 +311,8 @@ namespace WindEngine.DirectX12
 
     internal enum ResourceBarrierType
     {
-        Transition = 0
+        Transition = 0,
+        UnorderedAccess = 2
     }
 
     internal enum ResourceBarrierFlags
@@ -696,6 +702,16 @@ namespace WindEngine.DirectX12
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct ComputePipelineStateDesc
+    {
+        public ID3D12RootSignature* RootSignature;
+        public ShaderBytecode Shader;
+        public uint NodeMask;
+        public CachedPipelineState CachedState;
+        public uint Flags;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct GraphicsPipelineStateDesc
     {
         public ID3D12RootSignature* PRootSignature;
@@ -972,10 +988,12 @@ namespace WindEngine.DirectX12
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 24)]
-    internal struct ResourceBarrierUnion
+    internal unsafe struct ResourceBarrierUnion
     {
         [FieldOffset(0)]
         public ResourceTransitionBarrier Transition;
+        [FieldOffset(0)]
+        public ID3D12Resource* UnorderedAccessResource;
     }
 
     [StructLayout(LayoutKind.Sequential)]

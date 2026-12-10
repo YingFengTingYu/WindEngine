@@ -1,0 +1,22 @@
+{
+  "Name": "ComputeSmoke",
+  "Techniques": [
+    {
+      "Name": "Default",
+      "Passes": [
+        { "Name": "Double", "Source": "ComputeDouble.slang", "ComputeEntry": "doubleValues" },
+        { "Name": "Paint", "Source": "ComputePaint.slang", "ComputeEntry": "paint" }
+      ]
+    }
+  ],
+  "Targets": [
+    { "Backend": "d3d11", "Format": "dxbc", "Target": "dxbc", "Profile": "sm_5_0", "CodeKind": "Binary", "MinimumApiVersion": 1100 },
+    { "Backend": "d3d12", "Format": "dxil", "Target": "dxil", "CodeKind": "Binary" },
+    { "Backend": "vulkan", "Format": "spirv", "Target": "spirv", "Profile": "spirv_1_0", "CodeKind": "Binary" },
+    { "Backend": "metal", "Format": "msl", "Target": "metal", "CodeKind": "Source" },
+    { "Backend": "webgpu", "Format": "wgsl", "Target": "wgsl", "CodeKind": "Source" },
+    { "Backend": "opengl", "Format": "glsl", "Target": "glsl", "CodeKind": "Source" },
+    { "Backend": "opengles", "Format": "glsl-es", "Target": "glsl", "CodeKind": "Source" },
+    { "Backend": "deko3d", "Format": "dksh", "Compiler": "slang-uam", "Profile": "maxwell", "CodeKind": "Binary" }
+  ]
+}

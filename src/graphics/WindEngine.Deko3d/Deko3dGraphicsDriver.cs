@@ -66,6 +66,7 @@ namespace WindEngine
             try
             {
                 RenderDevice = new Deko3dRenderDevice(this);
+                this.computeDevice = new DekoComputeDevice(this);
             }
             catch
             {
@@ -1180,6 +1181,7 @@ namespace WindEngine
             this.renderEffectPrograms.Clear();
             this.renderEffectLayouts.Clear();
             this.renderEffectDefinitions.Clear();
+            this.computeDevice?.DisposeResources();
             Deko3dNative.Shutdown();
             this.disposed = true;
         }
@@ -1242,6 +1244,7 @@ namespace WindEngine
             public int Width { get; }
             public int Height { get; }
             public bool IsRenderTarget { get; }
+            public bool IsStorage { get; init; }
             public bool HasMultisample { get; init; }
             public bool IsDisposed => TextureId == 0;
 
@@ -1261,6 +1264,7 @@ namespace WindEngine
         {
             private readonly Deko3dGraphicsDriver driver;
             private readonly bool ownsTexture;
+            internal bool OwnsTexture => ownsTexture;
             public Deko3dDeviceImage(Deko3dGraphicsDriver driver, Deko3dTexture texture, bool ownsTexture, int s, int t, int width, int height) : base(width, height)
             {
                 this.driver = driver ?? throw new ArgumentNullException(nameof(driver));

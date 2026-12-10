@@ -156,6 +156,8 @@ namespace WindEngine
             try
             {
                 CreateDeviceResources(coreWindow);
+                if (SupportsComputeShaderModel())
+                    this.computeDevice = new D3D12ComputeDevice(this, SupportsComputeStorageImages());
                 this.supportsBc7Textures = ProbeBc7TextureSupport();
             }
             catch
@@ -840,7 +842,7 @@ namespace WindEngine
             DeferResourceRelease(texture.MultisampleColor);
             DeferResourceRelease(texture.Depth);
             texture.Depth = default;
-            DeferResourceRelease(resource, texture.SrvIndex, texture.RtvIndex);
+            DeferResourceRelease(resource, texture.SrvIndex, texture.RtvIndex, texture.UavIndex);
         }
 
         private static byte[] ConvertRgb565ToRgba(ReadOnlySpan<ushort> pixels, int width, int height)
@@ -1316,10 +1318,11 @@ namespace WindEngine
             this.mappedRenderEffectConstantBuffer = (byte*)mapped;
         }
 
-        private D3D12Texture CreateTextureResource(int width, int height, DxgiFormat format, bool renderTarget, bool compressed, ResourceStates initialState, int mipCount = 1, ComPtr<ID3D12Resource> multisample = default)
+        private D3D12Texture CreateTextureResource(int width, int height, DxgiFormat format, bool renderTarget, bool compressed, ResourceStates initialState, int mipCount = 1, ComPtr<ID3D12Resource> multisample = default, bool storage = false)
         {
             bool renderToTexture = renderTarget && !HasHandle(multisample);
             ResourceFlags flags = renderToTexture ? ResourceFlags.AllowRenderTarget : ResourceFlags.None;
+            if (storage) flags |= ResourceFlags.AllowUnorderedAccess;
             ResourceDesc description = CreateTexture2DDescription(format, width, height, flags);
             description.MipLevels = checked((ushort)mipCount);
             ClearValue clearValue = CreateClearValue(format, 0f, 0f, 0f, 0f);
@@ -1328,6 +1331,12 @@ namespace WindEngine
             try
             {
                 CreateTextureSrv(texture, mipCount);
+                if (storage)
+                {
+                    texture.UavIndex = AllocateSlot(freeSrv, ref nextSrvIndex, ShaderVisibleSrvCapacity);
+                    texture.Uav = Offset(srvHeap.GetGPUDescriptorHandleForHeapStart(), texture.UavIndex, srvDescriptorSize);
+                    device.CreateTextureUnorderedAccessView(resource, Offset(srvHeap.GetCPUDescriptorHandleForHeapStart(), texture.UavIndex, srvDescriptorSize));
+                }
                 if (renderTarget)
                 {
                     texture.RtvIndex = AllocateSlot(freeRtv, ref nextRtvIndex, RtvCapacity);
@@ -1338,7 +1347,7 @@ namespace WindEngine
             }
             catch
             {
-                ReleaseCompleted(new(resource, 0, texture.SrvIndex, texture.RtvIndex));
+                ReleaseCompleted(new(resource, 0, texture.SrvIndex, texture.RtvIndex, texture.UavIndex));
                 throw;
             }
         }
@@ -2046,7 +2055,7 @@ namespace WindEngine
             this.appliedSrvValid = true;
         }
 
-        private void DeferResourceRelease(ComPtr<ID3D12Resource> resource, int srv = -1, int rtv = -1)
+        private void DeferResourceRelease(ComPtr<ID3D12Resource> resource, int srv = -1, int rtv = -1, int uav = -1)
         {
             if (!HasHandle(resource))
             {
@@ -2055,11 +2064,11 @@ namespace WindEngine
 
             if (this.commandListOpen)
             {
-                this.pendingResourceReleases.Add(new(resource, 0, srv, rtv));
+                this.pendingResourceReleases.Add(new(resource, 0, srv, rtv, uav));
                 return;
             }
 
-            QueueDeferredResourceRelease(new(resource, fenceValue, srv, rtv));
+            QueueDeferredResourceRelease(new(resource, fenceValue, srv, rtv, uav));
         }
 
         private void RetirePendingResourceReleases(ulong value)
@@ -2088,6 +2097,8 @@ namespace WindEngine
             DisposeIfSet(release.Resource);
             if (release.Srv >= 0) freeSrv.Push(release.Srv);
             if (release.Rtv >= 0) freeRtv.Push(release.Rtv);
+            if (release.Uav >= 0) freeSrv.Push(release.Uav);
+            release.Release?.Invoke();
         }
 
         private void CollectDeferredResourceReleases()
@@ -2380,6 +2391,7 @@ namespace WindEngine
         private void ReleaseDeviceResources()
         {
             this.disposed = true;
+            this.computeDevice?.DisposeResources();
             ReleaseMeshResources();
             this.whitePixel?.Dispose();
             foreach (D3D12Texture texture in this.ownedTextures.ToArray())
@@ -2392,13 +2404,13 @@ namespace WindEngine
             this.ownedTextures.Clear();
             foreach (var release in this.pendingResourceReleases)
             {
-                DisposeIfSet(release.Resource);
+                ReleaseCompleted(release);
             }
 
             this.pendingResourceReleases.Clear();
             foreach (DeferredResourceRelease release in this.deferredResourceReleases)
             {
-                DisposeIfSet(release.Resource);
+                ReleaseCompleted(release);
             }
 
             this.deferredResourceReleases.Clear();
@@ -2499,7 +2511,7 @@ namespace WindEngine
 
         private readonly record struct VertexColor(float R, float G, float B, float A);
         private readonly record struct D3D12RenderEffectPipeline(ComPtr<ID3D12PipelineState> TrianglePipelineState, ComPtr<ID3D12PipelineState> LinePipelineState);
-        private readonly record struct DeferredResourceRelease(ComPtr<ID3D12Resource> Resource, ulong FenceValue, int Srv, int Rtv);
+        private readonly record struct DeferredResourceRelease(ComPtr<ID3D12Resource> Resource, ulong FenceValue, int Srv, int Rtv, int Uav = -1, Action Release = null);
         private readonly record struct TextureRegion(float OffsetX, float OffsetY, float ScaleX, float ScaleY, float TexelX, float TexelY);
 
         internal sealed class D3D12Texture : IDisposable
@@ -2530,6 +2542,8 @@ namespace WindEngine
             public ResourceStates State { get; set; }
             public int SrvIndex { get; set; } = -1;
             public int RtvIndex { get; set; } = -1;
+            public int UavIndex { get; set; } = -1;
+            public GpuDescriptorHandle Uav { get; set; }
             public CpuDescriptorHandle Rtv { get; set; }
             public GpuDescriptorHandle Srv { get; set; }
             public bool IsDisposed => this.disposed || !D3D12GraphicsDriver.HasHandle(Resource);
@@ -2558,6 +2572,7 @@ namespace WindEngine
         {
             private readonly D3D12GraphicsDriver driver;
             private readonly bool ownsTexture;
+            internal bool OwnsTexture => ownsTexture;
             public D3D12DeviceImage(D3D12GraphicsDriver driver, D3D12Texture texture, bool ownsTexture, int s, int t, int width, int height) : base(width, height)
             {
                 this.driver = driver ?? throw new ArgumentNullException(nameof(driver));

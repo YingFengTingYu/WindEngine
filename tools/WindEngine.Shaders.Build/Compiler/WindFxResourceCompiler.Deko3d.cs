@@ -110,7 +110,12 @@ namespace WindEngine.Build.Shaders
             {
                 foreach (WindFxShader shader in pass.Shaders.Where(shader => shader.Backend == "deko3d" && shader.Format == "dksh"))
                 {
-                    string name = pass.Name.ToLowerInvariant() + (shader.Stage == WindFxShaderStage.Vertex ? "_vert" : "_frag");
+                    string name = pass.Name.ToLowerInvariant() + (shader.Stage switch
+                    {
+                        WindFxShaderStage.Compute => "_comp",
+                        WindFxShaderStage.Vertex => "_vert",
+                        _ => "_frag"
+                    });
                     if (!names.Add(name) || name.Any(character => !char.IsAsciiLetterOrDigit(character) && character != '_') || char.IsAsciiDigit(name[0]))
                     {
                         throw new InvalidDataException("C header export requires unique pass names containing ASCII letters, digits or underscores.");

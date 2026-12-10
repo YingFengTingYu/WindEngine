@@ -48,6 +48,7 @@ namespace WindEngine
         PipelineColorBlendStateCreateInfo = 26,
         PipelineDynamicStateCreateInfo = 27,
         GraphicsPipelineCreateInfo = 28,
+        ComputePipelineCreateInfo = 29,
         PipelineLayoutCreateInfo = 30,
         SamplerCreateInfo = 31,
         DescriptorSetLayoutCreateInfo = 32,
@@ -60,6 +61,7 @@ namespace WindEngine
         CommandBufferAllocateInfo = 40,
         CommandBufferBeginInfo = 42,
         RenderPassBeginInfo = 43,
+        BufferMemoryBarrier = 44,
         ImageMemoryBarrier = 45,
         SwapchainCreateInfoKhr = 1000001000,
         PresentInfoKhr = 1000001001
@@ -88,6 +90,7 @@ namespace WindEngine
         TransferSrc = 0x00000001,
         TransferDst = 0x00000002,
         UniformBuffer = 0x00000010,
+        StorageBuffer = 0x00000020,
         IndexBuffer = 0x00000040,
         VertexBuffer = 0x00000080
     }
@@ -98,6 +101,7 @@ namespace WindEngine
         TransferSrc = 0x00000001,
         TransferDst = 0x00000002,
         Sampled = 0x00000004,
+        Storage = 0x00000008,
         ColorAttachment = 0x00000010,
         DepthStencilAttachment = 0x00000020
     }
@@ -113,7 +117,9 @@ namespace WindEngine
     internal enum VkAccessFlags : uint
     {
         None = 0,
+        UniformRead = 0x00000008,
         ShaderRead = 0x00000020,
+        ShaderWrite = 0x00000040,
         ColorAttachmentRead = 0x00000080,
         ColorAttachmentWrite = 0x00000100,
         DepthStencilAttachmentRead = 0x00000200,
@@ -133,6 +139,7 @@ namespace WindEngine
         EarlyFragmentTests = 0x00000100,
         LateFragmentTests = 0x00000200,
         ColorAttachmentOutput = 0x00000400,
+        ComputeShader = 0x00000800,
         Transfer = 0x00001000,
         BottomOfPipe = 0x00002000,
         Host = 0x00004000,
@@ -144,6 +151,7 @@ namespace WindEngine
     {
         Vertex = 0x00000001,
         Fragment = 0x00000010,
+        Compute = 0x00000020,
         AllGraphics = 0x0000001F
     }
 
@@ -162,6 +170,7 @@ namespace WindEngine
     {
         SampledImageFilterLinear = 0x1000,
         SampledImage = 0x00000001,
+        StorageImage = 0x00000002,
         ColorAttachment = 0x00000080,
         DepthStencilAttachment = 0x00000200
     }
@@ -267,7 +276,8 @@ namespace WindEngine
 
     internal enum VkPipelineBindPoint : uint
     {
-        Graphics = 0
+        Graphics = 0,
+        Compute = 1
     }
 
     internal enum VkPrimitiveTopology : uint
@@ -330,6 +340,9 @@ namespace WindEngine
         Sampler = 0,
         CombinedImageSampler = 1,
         SampledImage = 2,
+        StorageImage = 3,
+        UniformBuffer = 6,
+        StorageBuffer = 7,
         UniformBufferDynamic = 8
     }
 
@@ -488,6 +501,50 @@ namespace WindEngine
         public uint QueueCount;
         public uint TimestampValidBits;
         public VkExtent3D MinImageTransferGranularity;
+    }
+
+    // Prefix of VkPhysicalDeviceProperties through VkPhysicalDeviceLimits.maxComputeWorkGroupSize.
+    // vkGetPhysicalDeviceProperties still needs storage for the whole native struct.
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct VkPhysicalDeviceComputeProperties
+    {
+        private fixed uint header[5];
+        private fixed byte deviceName[256];
+        private fixed byte pipelineCacheUuid[16];
+        public VkComputeLimits Limits;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct VkComputeLimits
+    {
+        private uint maxImageDimension1D;
+        public uint MaxImageDimension2D;
+        private fixed uint otherImageAndTexelBufferLimits[4];
+        public uint MaxUniformBufferRange;
+        public uint MaxStorageBufferRange;
+        private fixed uint pushConstantAndAllocationLimits[3];
+        private ulong bufferImageGranularity;
+        private ulong sparseAddressSpaceSize;
+        private uint maxBoundDescriptorSets;
+        private uint maxPerStageDescriptorSamplers;
+        public uint MaxPerStageDescriptorUniformBuffers;
+        public uint MaxPerStageDescriptorStorageBuffers;
+        private uint maxPerStageDescriptorSampledImages;
+        public uint MaxPerStageDescriptorStorageImages;
+        private uint maxPerStageDescriptorInputAttachments;
+        public uint MaxPerStageResources;
+        private uint maxDescriptorSetSamplers;
+        public uint MaxDescriptorSetUniformBuffers;
+        private uint maxDescriptorSetUniformBuffersDynamic;
+        public uint MaxDescriptorSetStorageBuffers;
+        private uint maxDescriptorSetStorageBuffersDynamic;
+        private uint maxDescriptorSetSampledImages;
+        public uint MaxDescriptorSetStorageImages;
+        private uint maxDescriptorSetInputAttachments;
+        private fixed uint graphicsAndSharedMemoryLimits[23];
+        public fixed uint MaxComputeWorkGroupCount[3];
+        public uint MaxComputeWorkGroupInvocations;
+        public fixed uint MaxComputeWorkGroupSize[3];
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -932,6 +989,40 @@ namespace WindEngine
         public ulong Module;
         public byte* PName;
         public void* PSpecializationInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct VkComputePipelineCreateInfo
+    {
+        public VkStructureType SType;
+        public void* PNext;
+        public uint Flags;
+        public VkPipelineShaderStageCreateInfo Stage;
+        public ulong Layout;
+        public ulong BasePipelineHandle;
+        public int BasePipelineIndex;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct VkBufferMemoryBarrier
+    {
+        public VkStructureType SType;
+        public void* PNext;
+        public VkAccessFlags SrcAccessMask;
+        public VkAccessFlags DstAccessMask;
+        public uint SrcQueueFamilyIndex;
+        public uint DstQueueFamilyIndex;
+        public ulong Buffer;
+        public ulong Offset;
+        public ulong Size;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct VkBufferCopy
+    {
+        public ulong SrcOffset;
+        public ulong DstOffset;
+        public ulong Size;
     }
 
     [StructLayout(LayoutKind.Sequential)]

@@ -9,6 +9,7 @@
     import { probeMultisample } from './multisample.mjs';
     import { probeWebGLSkin } from './webgl-skin.mjs';
     import { probeWebGPUSkinning } from './webgpu-skin.mjs';
+    import { probeCompute } from './compute.mjs';
     const log = document.getElementById('results');
     for (const backend of ['webgl', 'webgl1', 'webgpu']) {
         try {
@@ -20,6 +21,11 @@
         } catch (error) {
             log.textContent += backend + ' FAILED ' + error.message + '\n';
         }
+    }
+    try {
+        log.textContent += 'webgpu ' + await probeCompute() + '\n';
+    } catch (error) {
+        log.textContent += 'webgpu compute FAILED ' + error.message + '\n';
     }
     log.dataset.complete = 'true';
 </script>

@@ -366,6 +366,26 @@ namespace WindEngine.DirectX12
             }
         }
 
+        public static void CreateTextureUnorderedAccessView(this ComPtr<ID3D12Device> device, ComPtr<ID3D12Resource> resource, CpuDescriptorHandle destination)
+            => ((delegate* unmanaged[Stdcall]<ID3D12Device*, ID3D12Resource*, ID3D12Resource*, void*, CpuDescriptorHandle, void>)GetVTable(device)[19])
+                (device.Handle, resource.Handle, null, null, destination);
+
+        public static int CheckDeviceFeature(this ComPtr<ID3D12Device> device, uint feature, void* data, uint size)
+            => ((delegate* unmanaged[Stdcall]<ID3D12Device*, uint, void*, uint, int>)GetVTable(device)[13])(device.Handle, feature, data, size);
+
+        public static int CreateComputePipelineState(this ComPtr<ID3D12Device> device, ref ComputePipelineStateDesc desc, out ComPtr<ID3D12PipelineState> state)
+        {
+            Guid iid = ID3D12PipelineState.Guid;
+            ID3D12PipelineState* native = null;
+            fixed (ComputePipelineStateDesc* description = &desc)
+            {
+                int result = ((delegate* unmanaged[Stdcall]<ID3D12Device*, ComputePipelineStateDesc*, Guid*, void**, int>)GetVTable(device)[11])
+                    (device.Handle, description, &iid, (void**)&native);
+                state = new() { Handle = native };
+                return result;
+            }
+        }
+
         public static void CreateRenderTargetView(this ComPtr<ID3D12Device> device, ComPtr<ID3D12Resource> resource, RenderTargetViewDesc* description, CpuDescriptorHandle destination)
         {
             ((delegate* unmanaged[Stdcall]<ID3D12Device*, ID3D12Resource*, RenderTargetViewDesc*, CpuDescriptorHandle, void>)GetVTable(device)[20])(device.Handle, resource.Handle, description, destination);
@@ -536,6 +556,27 @@ namespace WindEngine.DirectX12
         {
             ((delegate* unmanaged[Stdcall]<ID3D12GraphicsCommandList*, ID3D12RootSignature*, void>)GetVTable(commandList)[30])(commandList.Handle, rootSignature.Handle);
         }
+
+        public static void SetComputeRootSignature(this ComPtr<ID3D12GraphicsCommandList> list, ComPtr<ID3D12RootSignature> signature)
+            => ((delegate* unmanaged[Stdcall]<ID3D12GraphicsCommandList*, ID3D12RootSignature*, void>)GetVTable(list)[29])(list.Handle, signature.Handle);
+
+        public static void SetComputeRootDescriptorTable(this ComPtr<ID3D12GraphicsCommandList> list, uint index, GpuDescriptorHandle descriptor)
+            => ((delegate* unmanaged[Stdcall]<ID3D12GraphicsCommandList*, uint, GpuDescriptorHandle, void>)GetVTable(list)[31])(list.Handle, index, descriptor);
+
+        public static void SetComputeRootBuffer(this ComPtr<ID3D12GraphicsCommandList> list, RootParameterType type, uint index, ulong address)
+        {
+            int method = type switch
+            {
+                RootParameterType.TypeCbv => 37,
+                RootParameterType.TypeSrv => 39,
+                RootParameterType.TypeUav => 41,
+                _ => throw new ArgumentOutOfRangeException(nameof(type))
+            };
+            ((delegate* unmanaged[Stdcall]<ID3D12GraphicsCommandList*, uint, ulong, void>)GetVTable(list)[method])(list.Handle, index, address);
+        }
+
+        public static void Dispatch(this ComPtr<ID3D12GraphicsCommandList> list, uint x, uint y, uint z)
+            => ((delegate* unmanaged[Stdcall]<ID3D12GraphicsCommandList*, uint, uint, uint, void>)GetVTable(list)[14])(list.Handle, x, y, z);
 
         public static void SetGraphicsRootDescriptorTable(this ComPtr<ID3D12GraphicsCommandList> commandList, uint parameterIndex, GpuDescriptorHandle descriptor)
         {

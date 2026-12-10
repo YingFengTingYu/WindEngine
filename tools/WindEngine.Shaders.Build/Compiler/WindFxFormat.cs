@@ -12,7 +12,8 @@ namespace WindEngine.Build.Shaders
     internal enum WindFxShaderStage
     {
         Vertex,
-        Fragment
+        Fragment,
+        Compute
     }
 
     internal enum WindFxShaderCodeKind
@@ -30,7 +31,11 @@ namespace WindEngine.Build.Shaders
         Vector4,
         Matrix4x4,
         Texture,
-        Sampler
+        Sampler,
+        ConstantBuffer,
+        StorageBuffer,
+        ReadWriteStorageBuffer,
+        StorageImageRgba8
     }
 
     internal sealed class WindFxParameter
@@ -50,11 +55,14 @@ namespace WindEngine.Build.Shaders
         public int Space { get; init; }
         public int Offset { get; init; } = -1;
         public int Size { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool WriteOnly { get; init; }
     }
 
     internal sealed class WindFxShader
     {
         public WindFxShaderStage Stage { get; init; }
+        public uint[]? ThreadGroupSize { get; init; }
         public string Backend { get; init; } = string.Empty;
         public string Format { get; init; } = string.Empty;
         public string EntryPoint { get; init; } = string.Empty;
@@ -239,6 +247,8 @@ namespace WindEngine.Build.Shaders
 
                 foreach (WindFxPass pass in technique.Passes)
                 {
+                    bool compute = false;
+                    bool graphics = false;
                     HashSet<(WindFxShaderStage Stage, string Backend, string Format, string Profile)> variants = [];
                     foreach (WindFxShader shader in pass.Shaders)
                     {
@@ -252,11 +262,32 @@ namespace WindEngine.Build.Shaders
                             throw Invalid($"pass '{pass.Name}' contains a duplicate {shader.Stage} variant for {shader.Backend}/{shader.Format}/{shader.Profile}");
                         }
 
+                        if (shader.Stage == WindFxShaderStage.Compute)
+                        {
+                            compute = true;
+                            if (shader.ThreadGroupSize is not { Length: 3 } groups || groups[0] == 0 || groups[1] == 0 || groups[2] == 0 ||
+                                shader.Data.IsEmpty)
+                                throw Invalid($"pass '{pass.Name}' has invalid compute shader metadata");
+
+                            HashSet<string> names = new(StringComparer.Ordinal);
+                            foreach (WindFxShaderParameter parameter in shader.Parameters)
+                                if (string.IsNullOrWhiteSpace(parameter.Name) || !names.Add(parameter.Name) || parameter.Binding < 0 || parameter.Space < 0 ||
+                                    (parameter.Type == WindFxParameterType.StorageImageRgba8 ? parameter.Size != 0 :
+                                        parameter.Type is not (WindFxParameterType.ConstantBuffer or WindFxParameterType.StorageBuffer or WindFxParameterType.ReadWriteStorageBuffer) || parameter.Size <= 0))
+                                    throw Invalid($"pass '{pass.Name}' has an invalid compute binding '{parameter.Name}'");
+                        }
+                        else
+                        {
+                            graphics = true;
+                        }
+
                         if (shader.Format.Equals("dksh", StringComparison.OrdinalIgnoreCase))
                         {
                             ValidateDksh(shader);
                         }
                     }
+                    if (compute && (graphics || pass.States.Count != 0))
+                        throw Invalid($"pass '{pass.Name}' mixes a compute shader with graphics shaders or render states");
                 }
             }
 
@@ -286,7 +317,13 @@ namespace WindEngine.Build.Shaders
             uint type = ReadUInt32(data, program);
             uint constantOffset = ReadUInt32(data, program + 12);
             uint constantSize = ReadUInt32(data, program + 16);
-            if (type != (shader.Stage == WindFxShaderStage.Vertex ? 0u : 1u) || ReadUInt32(data, program + 4) >= codeSize || constantOffset > codeSize || constantSize > codeSize - constantOffset)
+            uint expectedType = shader.Stage switch { WindFxShaderStage.Compute => 5u, WindFxShaderStage.Vertex => 0u, _ => 1u };
+            if (shader.Stage == WindFxShaderStage.Compute &&
+                (ReadUInt32(data, program + 24) != shader.ThreadGroupSize![0] ||
+                 ReadUInt32(data, program + 28) != shader.ThreadGroupSize[1] ||
+                 ReadUInt32(data, program + 32) != shader.ThreadGroupSize[2]))
+                throw Invalid("DKSH threadgroup dimensions do not match the shader metadata");
+            if (type != expectedType || ReadUInt32(data, program + 4) >= codeSize || constantOffset > codeSize || constantSize > codeSize - constantOffset)
             {
                 throw Invalid("DKSH stage, entry point or constants are invalid");
             }
@@ -449,6 +486,7 @@ namespace WindEngine.Build.Shaders
         public WindFxShaderDto(WindFxShader shader, int dataOffset, int dataLength)
         {
             Stage = shader.Stage;
+            ThreadGroupSize = shader.ThreadGroupSize;
             Backend = shader.Backend;
             Format = shader.Format;
             EntryPoint = shader.EntryPoint;
@@ -462,6 +500,8 @@ namespace WindEngine.Build.Shaders
         }
 
         public WindFxShaderStage Stage { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public uint[]? ThreadGroupSize { get; set; }
         public string Backend { get; set; } = string.Empty;
         public string Format { get; set; } = string.Empty;
         public string EntryPoint { get; set; } = string.Empty;
@@ -478,6 +518,7 @@ namespace WindEngine.Build.Shaders
             return new WindFxShader
             {
                 Stage = Stage,
+                ThreadGroupSize = ThreadGroupSize,
                 Backend = Backend,
                 Format = Format,
                 EntryPoint = EntryPoint,

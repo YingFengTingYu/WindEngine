@@ -3,7 +3,7 @@ using WindEngine.Assets;
 
 bool msaa = args.Contains("--msaa") || args.Contains("--msaa-fallback");
 Action<RenderContext> checks = msaa ? context => MultisampleReadback.Run(context, args.Contains("--msaa-fallback"))
-    : args.Contains("--fonts") ? FontReadback.Run : RunChecks;
+    : args.Contains("--fonts") ? FontReadback.Run : args.Contains("--compute") ? ComputeReadback.Run : RunChecks;
 #if !MACOS && !IOS
 string requestedApi = args.FirstOrDefault() ?? (OperatingSystem.IsLinux() ? "OpenGL" : "Direct3D9");
 if (OperatingSystem.IsLinux() || requestedApi is "OpenGLES" or "SdlCapture")

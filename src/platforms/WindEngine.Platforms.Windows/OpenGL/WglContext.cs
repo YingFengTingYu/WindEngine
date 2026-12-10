@@ -98,10 +98,16 @@ namespace WindEngine.Platforms.Windows
                 }
 
                 WglCreateContextAttribsArb createContext = Marshal.GetDelegateForFunctionPointer<WglCreateContextAttribsArb>(createContextAddress);
-                int[] contextAttributes = [WglNative.ContextMajorVersionArb, 3, WglNative.ContextMinorVersionArb, 2, WglNative.ContextProfileMaskArb, WglNative.ContextCoreProfileBitArb, 0];
+                int[] contextAttributes = [WglNative.ContextMajorVersionArb, 4, WglNative.ContextMinorVersionArb, 3, WglNative.ContextProfileMaskArb, WglNative.ContextCoreProfileBitArb, 0];
                 fixed (int* attributes = contextAttributes)
                 {
                     renderingContext = createContext(deviceContext, IntPtr.Zero, attributes);
+                    if (renderingContext == IntPtr.Zero)
+                    {
+                        attributes[1] = 3;
+                        attributes[3] = 2;
+                        renderingContext = createContext(deviceContext, IntPtr.Zero, attributes);
+                    }
                 }
 
                 if (renderingContext == IntPtr.Zero)
@@ -114,7 +120,7 @@ namespace WindEngine.Platforms.Windows
                 bootstrapContext = IntPtr.Zero;
                 if (!WglNative.MakeCurrent(deviceContext, renderingContext))
                 {
-                    throw CreateWin32Exception("wglMakeCurrent(OpenGL 3.2 Core)");
+                    throw CreateWin32Exception("wglMakeCurrent(OpenGL Core)");
                 }
 
                 openGLLibrary = NativeLibrary.Load("opengl32.dll");

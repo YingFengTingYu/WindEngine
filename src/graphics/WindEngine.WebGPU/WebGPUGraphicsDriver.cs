@@ -46,6 +46,8 @@ namespace WindEngine
             PreferredBackBufferHeight = BackBufferHeight;
             BackBufferImage = CreateImage(BackBufferWidth, BackBufferHeight);
             this.renderDevice = new WebGPURenderDevice(this);
+            if (host is IWebGPUComputeHost computeHost && computeHost.GetComputeLimit(WebGPUComputeLimit.WorkgroupSizeX) > 0)
+                this.computeDevice = new WebGPUComputeDevice(this, computeHost);
         }
 
         public DeviceImage BackBufferImage { get; private set; }
@@ -686,6 +688,7 @@ namespace WindEngine
 
             this.disposed = true;
             SubmitPendingDraws();
+            this.computeDevice?.DisposeResources();
             meshStore.Dispose();
             foreach (int programId in this.renderEffectPrograms.Values)
             {
@@ -1463,6 +1466,7 @@ namespace WindEngine
         {
             private readonly WebGPUGraphicsDriver driver;
             private readonly WebGPUDeviceImage? textureOwner;
+            internal bool OwnsTexture => textureOwner == null;
             public WebGPUDeviceImage(WebGPUGraphicsDriver driver, int width, int height)
             {
                 this.driver = driver ?? throw new ArgumentNullException(nameof(driver));

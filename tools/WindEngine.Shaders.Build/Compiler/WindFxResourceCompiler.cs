@@ -1,4 +1,5 @@
 using Slangc.NET;
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
@@ -19,6 +20,8 @@ namespace WindEngine.Build.Shaders
             SortedDictionary<string, byte[]> dependencies = CollectDependencies(descriptorPath, descriptor);
             using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             AppendHashValue(hash, CompilerSchemaVersion, Encoding.UTF8.GetBytes(CompilerSchemaVersion));
+            if (descriptor.Techniques.Any(technique => technique.Passes.Any(pass => pass.IsCompute)))
+                AppendHashValue(hash, "compute", "2"u8);
             AppendHashValue(hash, "descriptor", NormalizeTextForHash(descriptorBytes));
             foreach ((string path, byte[] data) in dependencies)
             {
@@ -52,9 +55,21 @@ namespace WindEngine.Build.Shaders
                     List<WindFxShader> shaders = [];
                     foreach (WindFxTargetDescriptor target in descriptor.Targets)
                     {
-                        AddShaderVariant(shaders, descriptor, passDescriptor, target, descriptorDirectory, sourcePath, sourceText, WindFxShaderStage.Vertex);
-                        AddShaderVariant(shaders, descriptor, passDescriptor, target, descriptorDirectory, sourcePath, sourceText, WindFxShaderStage.Fragment);
+                        if (passDescriptor.IsCompute)
+                        {
+                            if (CreateComputeTarget(target) is { } computeTarget &&
+                                !shaders.Any(shader => shader.Backend.Equals(computeTarget.Backend, StringComparison.OrdinalIgnoreCase) &&
+                                    shader.MinimumApiVersion == computeTarget.MinimumApiVersion && shader.MaximumApiVersion == computeTarget.MaximumApiVersion))
+                                AddShaderVariant(shaders, descriptor, passDescriptor, computeTarget, descriptorDirectory, sourcePath, sourceText, WindFxShaderStage.Compute);
+                        }
+                        else
+                        {
+                            AddShaderVariant(shaders, descriptor, passDescriptor, target, descriptorDirectory, sourcePath, sourceText, WindFxShaderStage.Vertex);
+                            AddShaderVariant(shaders, descriptor, passDescriptor, target, descriptorDirectory, sourcePath, sourceText, WindFxShaderStage.Fragment);
+                        }
                     }
+                    if (passDescriptor.IsCompute && shaders.Count == 0)
+                        throw new InvalidDataException($"Compute pass '{passDescriptor.Name}' requires a supported compute target.");
 
                     passes.Add(new WindFxPass { Name = passDescriptor.Name, States = passDescriptor.States.Select(state => new WindFxRenderState { Name = state.Name, Value = state.Value }).ToArray(), Shaders = shaders });
                 }
@@ -77,9 +92,52 @@ namespace WindEngine.Build.Shaders
             return WindFxDocument.TryRead(data, out WindFxDocument? document, out _) && string.Equals(document.SourceHash, sourceHash, StringComparison.OrdinalIgnoreCase);
         }
 
+        private static WindFxTargetDescriptor? CreateComputeTarget(WindFxTargetDescriptor target)
+        {
+            string backend = target.Backend.ToLowerInvariant();
+            var (format, compilerTarget, profile, minimum, codeKind) = backend switch
+            {
+                "d3d11" => ("dxbc", "dxbc", "sm_5_0", 1100u, WindFxShaderCodeKind.Binary),
+                "d3d12" => ("dxil", "dxil", "sm_6_0", 1200u, WindFxShaderCodeKind.Binary),
+                "vulkan" => ("spirv", "spirv", "spirv_1_0", 100u, WindFxShaderCodeKind.Binary),
+                "metal" => ("msl", "metal", "-", 200u, WindFxShaderCodeKind.Source),
+                "webgpu" => ("wgsl", "wgsl", "-", 100u, WindFxShaderCodeKind.Source),
+                "opengl" => ("glsl", "glsl", "glsl_450", 430u, WindFxShaderCodeKind.Source),
+                "opengles" => ("glsl-es", "glsl", "glsl_450", 310u, WindFxShaderCodeKind.Source),
+                "deko3d" => ("dksh", "glsl", "maxwell", 1u, WindFxShaderCodeKind.Binary),
+                _ => (string.Empty, string.Empty, string.Empty, 0u, WindFxShaderCodeKind.Binary)
+            };
+            minimum = Math.Max(minimum, target.MinimumApiVersion);
+            if (format.Length == 0 || (target.MaximumApiVersion != 0 && target.MaximumApiVersion < minimum))
+                return null;
+            return new()
+            {
+                Backend = backend,
+                Compiler = backend == "deko3d" ? "slang-uam" : "slang",
+                Target = compilerTarget,
+                Profile = backend switch
+                {
+                    "opengl" => "glsl_430",
+                    "opengles" => "essl_310",
+                    _ => profile == "-" ? string.Empty : profile
+                },
+                CompileProfile = profile,
+                Format = format,
+                CodeKind = codeKind,
+                MinimumApiVersion = minimum,
+                MaximumApiVersion = target.MaximumApiVersion,
+                Arguments = target.Arguments
+            };
+        }
+
         private void AddShaderVariant(List<WindFxShader> shaders, WindFxSourceDescriptor descriptor, WindFxPassDescriptor pass, WindFxTargetDescriptor target, string descriptorDirectory, string sourcePath, string sourceText, WindFxShaderStage stage)
         {
-            string entryPoint = stage == WindFxShaderStage.Vertex ? string.IsNullOrWhiteSpace(target.VertexEntry) ? pass.VertexEntry : target.VertexEntry : string.IsNullOrWhiteSpace(target.FragmentEntry) ? pass.FragmentEntry : target.FragmentEntry;
+            string entryPoint = stage switch
+            {
+                WindFxShaderStage.Compute => pass.ComputeEntry,
+                WindFxShaderStage.Vertex => string.IsNullOrWhiteSpace(target.VertexEntry) ? pass.VertexEntry : target.VertexEntry,
+                _ => string.IsNullOrWhiteSpace(target.FragmentEntry) ? pass.FragmentEntry : target.FragmentEntry
+            };
             string copyPath = stage == WindFxShaderStage.Vertex ? target.VertexSource : target.FragmentSource;
             bool copyTarget = target.Compiler.Equals("copy", StringComparison.OrdinalIgnoreCase);
             bool uamTarget = target.Compiler.Equals("slang-uam", StringComparison.OrdinalIgnoreCase);
@@ -97,6 +155,9 @@ namespace WindEngine.Build.Shaders
 
             byte[] data;
             IReadOnlyList<WindFxShaderParameter> parameters;
+            uint[]? threadGroupSize = null;
+            string variantProfile = target.Profile;
+            uint minimumApiVersion = target.MinimumApiVersion;
             if (copyTarget)
             {
                 string resolvedCopyPath = ResolvePath(descriptorDirectory, copyPath);
@@ -114,7 +175,15 @@ namespace WindEngine.Build.Shaders
                     throw new InvalidDataException($"WindFX target '{target.Backend}' does not specify a Slang target.");
                 }
 
-                List<string> arguments = ["-lang", descriptor.Language, "-entry", entryPoint, "-stage", stage == WindFxShaderStage.Vertex ? "vertex" : "fragment", "-target", d3d9Target || hlslccTarget ? "hlsl" : uamTarget ? "glsl" : target.Target, "-matrix-layout-row-major", "-O3"];
+                string stageName = stage switch
+                {
+                    WindFxShaderStage.Compute => "compute",
+                    WindFxShaderStage.Vertex => "vertex",
+                    _ => "fragment"
+                };
+                List<string> arguments = ["-lang", descriptor.Language, "-entry", entryPoint, "-stage", stageName, "-target", d3d9Target || hlslccTarget ? "hlsl" : uamTarget ? "glsl" : target.Target, "-matrix-layout-row-major", "-O3"];
+                if (stage == WindFxShaderStage.Compute && target.Target.Equals("spirv", StringComparison.OrdinalIgnoreCase))
+                    arguments.Add("-fvk-use-entrypoint-name");
                 // A dotnet-tool shim may live outside the compiler assembly directory.
                 // Slang loads downstream native compilers itself, so give it explicit library paths.
                 string compilerDirectory = Path.GetDirectoryName(typeof(WindFxResourceCompiler).Assembly.Location)!;
@@ -136,7 +205,19 @@ namespace WindEngine.Build.Shaders
                 try
                 {
                     data = SlangCompiler.CompileWithReflection(sourceText, arguments.ToArray(), out SlangReflection reflection);
-                    parameters = uamTarget ? ConvertDeko3dParameters(reflection, descriptor.Parameters) : ConvertParameters(reflection, descriptor.Parameters);
+                    if (stage == WindFxShaderStage.Compute)
+                    {
+                        if (target.Target.Equals("spirv", StringComparison.OrdinalIgnoreCase) &&
+                            (data.Length < 20 || BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4)) != 0x00010000))
+                            throw new InvalidDataException("The Vulkan backend requires SPIR-V 1.0 compute code.");
+                        var entry = reflection.EntryPoints.Single();
+                        threadGroupSize = entry.ThreadGroupSize.Select(dimension => checked((uint)dimension)).ToArray();
+                        parameters = ConvertComputeParameters(reflection);
+                    }
+                    else
+                    {
+                        parameters = uamTarget ? ConvertDeko3dParameters(reflection, descriptor.Parameters) : ConvertParameters(reflection, descriptor.Parameters);
+                    }
                     if (uamTarget)
                     {
                         data = CompileUamShader(data, stage);
@@ -155,7 +236,10 @@ namespace WindEngine.Build.Shaders
                         data = NormalizeGeneratedSource(data);
                         if (target.Format.Equals("glsl", StringComparison.OrdinalIgnoreCase) || target.Format.Equals("glsl-es", StringComparison.OrdinalIgnoreCase))
                         {
-                            data = NormalizeGlslSource(data, target.Format.Equals("glsl-es", StringComparison.OrdinalIgnoreCase));
+                            bool es = target.Format.Equals("glsl-es", StringComparison.OrdinalIgnoreCase);
+                            data = stage == WindFxShaderStage.Compute ? NormalizeComputeGlsl(data, es) : NormalizeGlslSource(data, es);
+                            if (stage == WindFxShaderStage.Compute)
+                                entryPoint = "main";
                         }
                     }
                 }
@@ -165,7 +249,69 @@ namespace WindEngine.Build.Shaders
                 }
             }
 
-            shaders.Add(new WindFxShader { Stage = stage, Backend = target.Backend, Format = target.Format, EntryPoint = entryPoint, Profile = target.Profile, CodeKind = target.CodeKind, MinimumApiVersion = target.MinimumApiVersion, MaximumApiVersion = target.MaximumApiVersion, Parameters = parameters, Data = data });
+            shaders.Add(new WindFxShader { Stage = stage, Backend = target.Backend, Format = target.Format, EntryPoint = entryPoint, Profile = variantProfile, CodeKind = target.CodeKind, MinimumApiVersion = minimumApiVersion, MaximumApiVersion = target.MaximumApiVersion, Parameters = parameters, Data = data, ThreadGroupSize = threadGroupSize });
+        }
+
+        private static byte[] NormalizeComputeGlsl(ReadOnlySpan<byte> data, bool es)
+        {
+            string source = Encoding.UTF8.GetString(data);
+            int headerEnd = source.IndexOf('\n');
+            if (headerEnd < 0 || !source.StartsWith("#version ", StringComparison.Ordinal))
+                throw new InvalidDataException("Slang emitted compute GLSL without a #version line.");
+            string header = es ? "#version 310 es\nprecision highp float;\nprecision highp int;" : "#version 430 core";
+            return Encoding.UTF8.GetBytes(header + source[headerEnd..]);
+        }
+
+        private static IReadOnlyList<WindFxShaderParameter> ConvertComputeParameters(SlangReflection reflection)
+        {
+            List<WindFxShaderParameter> result = [];
+            var entryParameters = (reflection.EntryPoints.Single().Parameters ?? [])
+                .Where(parameter => parameter.Bindings.Any() || string.IsNullOrEmpty(parameter.SemanticName));
+            foreach (SlangParameter parameter in reflection.Parameters.Concat(entryParameters))
+            {
+                var binding = parameter.Bindings.SingleOrDefault(value => value.Kind is SlangParameterCategory.ConstantBuffer or
+                    SlangParameterCategory.DescriptorTableSlot or SlangParameterCategory.ShaderResource or SlangParameterCategory.UnorderedAccess)
+                    ?? throw new InvalidDataException($"Cannot reflect the binding for compute parameter '{parameter.Name}'.");
+                WindFxParameterType kind;
+                int size;
+                if (parameter.Type.ConstantBuffer is { } constant)
+                {
+                    kind = WindFxParameterType.ConstantBuffer;
+                    var layout = constant.ElementVarLayout?.Bindings.Single(value => value.Kind == SlangParameterCategory.Uniform)
+                        ?? throw new InvalidDataException($"Cannot reflect the layout of '{parameter.Name}'.");
+                    size = checked((int)layout.Size);
+                }
+                else if (parameter.Type.Resource is { BaseShape: SlangResourceShape.StructuredBuffer } buffer &&
+                         buffer.Access is SlangResourceAccess.Read or SlangResourceAccess.ReadWrite)
+                {
+                    kind = buffer.Access == SlangResourceAccess.Read ? WindFxParameterType.StorageBuffer : WindFxParameterType.ReadWriteStorageBuffer;
+                    var layout = buffer.ResultType?.Sizes.Single(value => value.Kind == SlangParameterCategory.Uniform)
+                        ?? throw new InvalidDataException($"Cannot reflect the element layout of '{parameter.Name}'.");
+                    size = checked((int)((layout.Value + layout.Alignment - 1) / layout.Alignment * layout.Alignment));
+                }
+                else if (parameter.Type.Resource is { BaseShape: SlangResourceShape.Texture2D, Access: SlangResourceAccess.ReadWrite or SlangResourceAccess.Write, Array: false, Multisample: false } &&
+                         string.Equals(parameter.Format, "rgba8", StringComparison.OrdinalIgnoreCase))
+                {
+                    kind = WindFxParameterType.StorageImageRgba8;
+                    size = 0;
+                }
+                else
+                {
+                    throw new InvalidDataException($"Unsupported compute resource '{parameter.Name}'.");
+                }
+
+                result.Add(new WindFxShaderParameter
+                {
+                    Name = parameter.Name ?? string.Empty,
+                    Type = kind,
+                    Binding = checked((int)binding.Index),
+                    Space = checked((int)binding.Space),
+                    Size = size,
+                    WriteOnly = kind == WindFxParameterType.StorageImageRgba8 && parameter.Type.Resource!.Access == SlangResourceAccess.Write
+                });
+            }
+
+            return result;
         }
 
         private static byte[] CompileUamShader(byte[] source, WindFxShaderStage stage)
@@ -196,7 +342,7 @@ namespace WindEngine.Build.Shaders
                 foreach (string argument in new[]
                 {
                     "-s",
-                    stage == WindFxShaderStage.Vertex ? "vert" : "frag",
+                    stage switch { WindFxShaderStage.Compute => "comp", WindFxShaderStage.Vertex => "vert", _ => "frag" },
                     "-o",
                     "shader.dksh",
                     "shader.glsl"
@@ -601,6 +747,12 @@ namespace WindEngine.Build.Shaders
                 throw new InvalidDataException("WindFX descriptor requires a Default technique: " + descriptorPath);
             }
 
+            foreach (var technique in descriptor.Techniques)
+                foreach (var pass in technique.Passes)
+                    if (pass.IsCompute &&
+                        (!string.IsNullOrWhiteSpace(pass.VertexEntry) || !string.IsNullOrWhiteSpace(pass.FragmentEntry) || pass.States.Count != 0))
+                        throw new InvalidDataException($"Compute pass '{pass.Name}' cannot declare graphics stages or render states.");
+
             foreach (WindFxTargetDescriptor target in descriptor.Targets)
             {
                 if (string.IsNullOrWhiteSpace(target.Backend) || string.IsNullOrWhiteSpace(target.Format))
@@ -738,6 +890,9 @@ namespace WindEngine.Build.Shaders
         public string Source { get; set; } = string.Empty;
         public string VertexEntry { get; set; } = string.Empty;
         public string FragmentEntry { get; set; } = string.Empty;
+        public string ComputeEntry { get; set; } = string.Empty;
+        [JsonIgnore]
+        public bool IsCompute => !string.IsNullOrWhiteSpace(ComputeEntry);
         public List<WindFxStateDescriptor> States { get; set; } = [];
     }
 

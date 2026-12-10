@@ -20,13 +20,10 @@ namespace WindEngine.Platforms.SDL
             ConfigureContextAttributes();
             try
             {
-                try { CreateWindowContext(); }
-                catch (InvalidOperationException) when (embedded)
-                {
-                    app.DestroyGraphicsWindow();
-                    SetAttribute(SdlGlAttribute.ContextMajorVersion, 2);
-                    CreateWindowContext();
-                }
+                if (embedded)
+                    CreatePreferredContext([(3, 1), (3, 0), (2, 0)]);
+                else
+                    CreatePreferredContext([(4, 3), (3, 2)]);
 
                 if (SdlNative.GlMakeCurrent(app.Window, context) != 0)
                 {
@@ -98,11 +95,28 @@ namespace WindEngine.Platforms.SDL
             if (context == null) throw new InvalidOperationException("OpenGL context creation failed: " + app.GetSdlError());
         }
 
+        private void CreatePreferredContext(ReadOnlySpan<(int Major, int Minor)> versions)
+        {
+            for (int i = 0; i < versions.Length; i++)
+            {
+                var (major, minor) = versions[i];
+                try
+                {
+                    SetAttribute(SdlGlAttribute.ContextMajorVersion, major);
+                    SetAttribute(SdlGlAttribute.ContextMinorVersion, minor);
+                    CreateWindowContext();
+                    return;
+                }
+                catch (InvalidOperationException) when (i + 1 < versions.Length)
+                {
+                    app.DestroyGraphicsWindow();
+                }
+            }
+        }
+
         private void ConfigureContextAttributes()
         {
             SetAttribute(SdlGlAttribute.ContextProfileMask, (int)(embedded ? SdlGlProfile.ES : SdlGlProfile.Core));
-            SetAttribute(SdlGlAttribute.ContextMajorVersion, 3);
-            SetAttribute(SdlGlAttribute.ContextMinorVersion, embedded ? 0 : 2);
             SetAttribute(SdlGlAttribute.DoubleBuffer, 1);
             SetAttribute(SdlGlAttribute.RedSize, 8);
             SetAttribute(SdlGlAttribute.GreenSize, 8);

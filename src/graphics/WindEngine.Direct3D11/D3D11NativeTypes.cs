@@ -100,7 +100,8 @@ namespace WindEngine.DirectX11
         ConstantBuffer = 0x4,
         ShaderResource = 0x8,
         RenderTarget = 0x20,
-        DepthStencil = 0x40
+        DepthStencil = 0x40,
+        UnorderedAccess = 0x80
     }
 
     [Flags]
@@ -363,9 +364,29 @@ namespace WindEngine.DirectX11
         public float MaxDepth;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
     internal struct ShaderResourceViewDesc
     {
+        public Format Format;
+        public uint ViewDimension;
+        public uint FirstElement;
+        public uint NumElements;
+        private uint unionPadding0;
+        private uint unionPadding1;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct UnorderedAccessViewDesc
+    {
+        public Format Format;
+        public uint ViewDimension;
+        public uint FirstElement;
+        public uint NumElements;
+        public uint Flags;
+    }
+
+    internal struct ID3D11UnorderedAccessView { }
+    internal struct ID3D11ComputeShader { }
 
     internal struct RenderTargetViewDesc
     {

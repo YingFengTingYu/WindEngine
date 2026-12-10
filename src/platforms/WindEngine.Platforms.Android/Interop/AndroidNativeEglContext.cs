@@ -17,7 +17,9 @@ namespace WindEngine.Platforms.Android
         private const int EglDepthSize = 0x3025;
         private const int EglRenderableType = 0x3040;
         private const int EglOpenGles2Bit = 0x0004;
+        private const int EglOpenGles3Bit = 0x0040;
         private const int EglContextClientVersion = 0x3098;
+        private const int EglContextMinorVersion = 0x30FB;
         private const int EglNativeVisualId = 0x302E;
         private const int EglSuccess = 0x3000;
         internal const int EglBadAlloc = 0x3003;
@@ -52,24 +54,35 @@ namespace WindEngine.Platforms.Android
                 throw CreateException("eglInitialize");
             }
 
-            nint ChooseWindowConfig(int depthBits)
+            nint ChooseWindowConfig(int depthBits, int renderableType)
             {
-                int* attributes = stackalloc int[] { EglSurfaceType, EglWindowBit, EglRedSize, 8, EglGreenSize, 8, EglBlueSize, 8, EglAlphaSize, 8, EglDepthSize, depthBits, EglRenderableType, EglOpenGles2Bit, EglNone };
+                int* attributes = stackalloc int[] { EglSurfaceType, EglWindowBit, EglRedSize, 8, EglGreenSize, 8, EglBlueSize, 8, EglAlphaSize, 8, EglDepthSize, depthBits, EglRenderableType, renderableType, EglNone };
                 nint selected = 0;
                 int count = 0;
                 if (EglNative.ChooseConfig(display, attributes, &selected, 1, &count) == 0)
+                {
+                    if (renderableType == EglOpenGles3Bit) return 0;
                     throw CreateException("eglChooseConfig");
+                }
                 return count > 0 ? selected : 0;
             }
-            nint config = ChooseWindowConfig(24);
-            if (config == 0) config = ChooseWindowConfig(16);
-            if (config == 0) throw new NotSupportedException("No EGL window configuration provides a depth buffer.");
-
-            int[] contextAttributes = [EglContextClientVersion, 2, EglNone];
-            nint context;
-            fixed (int* contextAttributesPtr = contextAttributes)
+            nint CreateContext(nint selectedConfig, ReadOnlySpan<int> attributes)
             {
-                context = EglNative.CreateContext(display, config, 0, contextAttributesPtr);
+                fixed (int* pointer = attributes)
+                    return EglNative.CreateContext(display, selectedConfig, 0, pointer);
+            }
+
+            nint config = ChooseWindowConfig(24, EglOpenGles3Bit);
+            if (config == 0) config = ChooseWindowConfig(16, EglOpenGles3Bit);
+            nint context = config == 0 ? 0 : CreateContext(config, [EglContextClientVersion, 3, EglContextMinorVersion, 1, EglNone]);
+            if (context == 0 && config != 0)
+                context = CreateContext(config, [EglContextClientVersion, 3, EglNone]);
+            if (context == 0)
+            {
+                config = ChooseWindowConfig(24, EglOpenGles2Bit);
+                if (config == 0) config = ChooseWindowConfig(16, EglOpenGles2Bit);
+                if (config == 0) throw new NotSupportedException("No EGL window configuration provides a depth buffer.");
+                context = CreateContext(config, [EglContextClientVersion, 2, EglNone]);
             }
 
             if (context == 0)

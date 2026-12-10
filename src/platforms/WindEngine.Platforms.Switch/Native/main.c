@@ -97,14 +97,20 @@ static bool open_graphics(void)
     {
         return false;
     }
-    const EGLint context_attributes[] = {EGL_CONTEXT_OPENGL_PROFILE_MASK_KHR,
+    EGLint context_attributes[] = {EGL_CONTEXT_OPENGL_PROFILE_MASK_KHR,
                                          EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT_KHR,
                                          EGL_CONTEXT_MAJOR_VERSION_KHR,
-                                         3,
+                                         4,
                                          EGL_CONTEXT_MINOR_VERSION_KHR,
-                                         2,
+                                         3,
                                          EGL_NONE};
     context = eglCreateContext(display, config, EGL_NO_CONTEXT, context_attributes);
+    if (context == EGL_NO_CONTEXT)
+    {
+        context_attributes[3] = 3;
+        context_attributes[5] = 2;
+        context = eglCreateContext(display, config, EGL_NO_CONTEXT, context_attributes);
+    }
     if (context == EGL_NO_CONTEXT || !eglMakeCurrent(display, surface, surface, context))
     {
         return false;

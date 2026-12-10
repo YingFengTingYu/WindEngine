@@ -39,6 +39,9 @@ namespace WindEngine
 
         RenderDevice RenderDevice { get; }
 
+        /// <summary>The optional compute device, or null when this driver has no compute support.</summary>
+        ComputeDevice ComputeDevice => null;
+
         object NativeSpriteBatch { get; }
 
         object NativeGraphicsDevice { get; }

@@ -2,7 +2,7 @@ using WindEngine;
 
 namespace WindEngine.Platforms.Web
 {
-    internal sealed class BrowserWebGPUHost : IWebGPUGraphicsHost
+    internal sealed class BrowserWebGPUHost : IWebGPUGraphicsHost, IWebGPUComputeHost
     {
         private readonly IBrowserBridge bridge;
         private readonly Func<bool, int, int, int, bool> allocateMultisampleTexture;
@@ -89,6 +89,18 @@ namespace WindEngine.Platforms.Web
         {
             bridge.FlushWebGPU();
         }
+
+        public int GetComputeLimit(WebGPUComputeLimit limit) => bridge.GetWebGPUComputeLimit((int)limit);
+        public bool AllocateStorageTexture(int id, int width, int height) => bridge.AllocateWebGPUStorageTexture(id, width, height);
+        public int CreateComputeBuffer(int byteLength, bool uniform) => bridge.CreateWebGPUComputeBuffer(byteLength, uniform);
+        public void WriteComputeBuffer(int id, nint pointer, int byteLength) => bridge.WriteWebGPUComputeBuffer(id, (int)pointer, byteLength);
+        public Task<bool> ReadComputeBufferAsync(int id, nint pointer, int byteLength)
+            => bridge.ReadWebGPUComputeBufferAsync(id, (int)pointer, byteLength);
+        public int CreateComputePipeline(string source, string entryPoint, nint parameters, int count)
+            => bridge.CreateWebGPUComputePipeline(source, entryPoint, (int)parameters, count);
+        public int CreateComputeBindings(int pipeline, nint resources, int count) => bridge.CreateWebGPUComputeBindings(pipeline, (int)resources, count);
+        public void DispatchCompute(int pipeline, int bindings, int x, int y, int z) => bridge.DispatchWebGPUCompute(pipeline, bindings, x, y, z);
+        public void DeleteComputeObject(int kind, int id) => bridge.DeleteWebGPUComputeObject(kind, id);
 
         public void SetPreferredWindowSize(int width, int height)
         {

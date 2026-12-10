@@ -64,6 +64,15 @@ namespace WindEngine.Platforms.Web
         void SubmitWebGPUDraws(int vertexPointer, int vertexCount, int commandPointer, int commandCount);
         int CreateWebGPURenderEffectProgram(string vertexShaderSource, string vertexEntryPoint, string fragmentShaderSource, string fragmentEntryPoint);
         void DeleteWebGPURenderEffectProgram(int programId);
+        int GetWebGPUComputeLimit(int limit);
+        bool AllocateWebGPUStorageTexture(int id, int width, int height);
+        int CreateWebGPUComputeBuffer(int byteLength, bool uniform);
+        void WriteWebGPUComputeBuffer(int id, int pointer, int byteLength);
+        Task<bool> ReadWebGPUComputeBufferAsync(int id, int destination, int byteLength);
+        int CreateWebGPUComputePipeline(string source, string entryPoint, int parameters, int count);
+        int CreateWebGPUComputeBindings(int pipeline, int resources, int count);
+        void DispatchWebGPUCompute(int pipeline, int bindings, int x, int y, int z);
+        void DeleteWebGPUComputeObject(int kind, int id);
         void FlushWebGPU();
         void SetTextInputEnabled(bool enabled, string text, int anchor, int caret, int maxLength, int x, int y, int width, int height, bool multiline);
         string GetCacheDirectory();

@@ -77,6 +77,7 @@ namespace WindEngine
         public int Height { get; set; }
         public bool IsRenderTarget { get; set; }
         public bool HasRenderTargetContent { get; set; }
+        public bool IsStorage { get; set; }
         public int RenderTargetBitsVersion { get; set; } = int.MinValue;
         public bool AllocatedOnGpu { get; set; }
         public int AllocatedWidth { get; set; }

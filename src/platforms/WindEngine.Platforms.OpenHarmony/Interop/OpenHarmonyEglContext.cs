@@ -15,6 +15,7 @@ namespace WindEngine.Platforms.OpenHarmony
         private const int EglDepthSize = 0x3025;
         private const int EglRenderableType = 0x3040;
         private const int EglOpenGles2Bit = 0x0004;
+        private const int EglOpenGles3Bit = 0x0040;
         private const int EglOpenGlBit = 0x0008;
         private const int EglContextMajorVersion = 0x3098;
         private const int EglContextMinorVersion = 0x30FB;
@@ -233,25 +234,56 @@ namespace WindEngine.Platforms.OpenHarmony
                     throw CreateEglException(backend == GraphicsBackend.OpenGLES ? "eglBindAPI(EGL_OPENGL_ES_API)" : "eglBindAPI(EGL_OPENGL_API)");
                 }
 
-                int renderableType = backend == GraphicsBackend.OpenGLES ? EglOpenGles2Bit : EglOpenGlBit;
-                nint ChooseWindowConfig(int depthBits)
+                nint ChooseWindowConfig(int depthBits, int renderableType)
                 {
                     int* attributes = stackalloc int[] { EglSurfaceType, EglWindowBit, EglRedSize, 8, EglGreenSize, 8, EglBlueSize, 8, EglAlphaSize, 8, EglDepthSize, depthBits, EglRenderableType, renderableType, EglNone };
                     nint selected = 0;
                     int count = 0;
                     if (eglChooseConfig(display, attributes, &selected, 1, &count) == 0)
+                    {
+                        if (renderableType == EglOpenGles3Bit) return 0;
                         throw CreateEglException($"eglChooseConfig({backend})");
+                    }
                     return count > 0 ? selected : 0;
                 }
-                nint config = ChooseWindowConfig(24);
-                if (config == 0) config = ChooseWindowConfig(16);
-                if (config == 0) throw new NotSupportedException($"No EGL {backend} window configuration provides a depth buffer.");
-
-                int[] contextAttributes = backend == GraphicsBackend.OpenGLES ? [EglContextMajorVersion, 2, EglNone] : [EglContextMajorVersion, 3, EglContextMinorVersion, 2, EglContextOpenGlProfileMask, EglContextOpenGlCoreProfileBit, EglNone];
-                fixed (int* contextAttributesPointer = contextAttributes)
+                nint FindConfig(int type)
                 {
-                    context = eglCreateContext(display, config, 0, contextAttributesPointer);
+                    nint config = ChooseWindowConfig(24, type);
+                    return config != 0 ? config : ChooseWindowConfig(16, type);
                 }
+
+                nint CreateContext(nint config, ReadOnlySpan<int> attributes)
+                {
+                    fixed (int* pointer = attributes)
+                        return eglCreateContext(display, config, 0, pointer);
+                }
+
+                nint config;
+                if (backend == GraphicsBackend.OpenGLES)
+                {
+                    config = FindConfig(EglOpenGles3Bit);
+                    if (config != 0)
+                    {
+                        context = CreateContext(config, [EglContextMajorVersion, 3, EglContextMinorVersion, 1, EglNone]);
+                        if (context == 0) context = CreateContext(config, [EglContextMajorVersion, 3, EglNone]);
+                    }
+                    if (context == 0)
+                    {
+                        config = FindConfig(EglOpenGles2Bit);
+                        if (config != 0) context = CreateContext(config, [EglContextMajorVersion, 2, EglNone]);
+                    }
+                }
+                else
+                {
+                    config = FindConfig(EglOpenGlBit);
+                    if (config != 0)
+                    {
+                        context = CreateContext(config, [EglContextMajorVersion, 4, EglContextMinorVersion, 3, EglContextOpenGlProfileMask, EglContextOpenGlCoreProfileBit, EglNone]);
+                        if (context == 0)
+                            context = CreateContext(config, [EglContextMajorVersion, 3, EglContextMinorVersion, 2, EglContextOpenGlProfileMask, EglContextOpenGlCoreProfileBit, EglNone]);
+                    }
+                }
+                if (config == 0) throw new NotSupportedException($"No EGL {backend} window configuration provides a depth buffer.");
 
                 if (context == 0)
                 {

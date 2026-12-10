@@ -45,7 +45,7 @@ typedef struct Texture
     bool multisample_dirty, multisample_depth_initialized;
     DkMemBlock depth_memory;
     DkImage depth_image;
-    int width, height, descriptor, levels;
+    int width, height, descriptor, storage_descriptor, levels;
     TextureFormat storage;
     uint32_t format;
 } Texture;
@@ -54,6 +54,23 @@ typedef struct Program
     DkMemBlock memory[2];
     DkShader shaders[2];
 } Program;
+typedef struct ComputeProgram
+{
+    DkMemBlock memory;
+    DkShader shader;
+} ComputeProgram;
+typedef struct ComputeBuffer
+{
+    DkMemBlock memory;
+    uint32_t size;
+    bool uniform;
+} ComputeBuffer;
+typedef struct ComputeBinding
+{
+    uint32_t kind;
+    uint32_t slot;
+    void *resource;
+} ComputeBinding;
 typedef struct Mesh
 {
     DkMemBlock vertices, indices;
@@ -266,6 +283,12 @@ static void update_texture_descriptor(Texture *texture)
     dkImageDescriptorInitialize(&descriptor, &view, false, false);
     memcpy((char *)dkMemBlockGetCpuAddr(descriptors) + texture->descriptor * sizeof(descriptor), &descriptor,
            sizeof(descriptor));
+    if (texture->storage_descriptor >= 0)
+    {
+        dkImageDescriptorInitialize(&descriptor, &view, true, false);
+        memcpy((char *)dkMemBlockGetCpuAddr(descriptors) + texture->storage_descriptor * sizeof(descriptor),
+               &descriptor, sizeof(descriptor));
+    }
     descriptors_dirty = true;
 }
 
@@ -304,7 +327,7 @@ static int create_image(Texture *texture, int width, int height, uint32_t format
     return !error_state;
 }
 
-Texture *wind_dk_texture_create(int width, int height, uint32_t format, int render_target, int levels)
+static Texture *create_texture(int width, int height, uint32_t format, int render_target, int levels, bool storage)
 {
     if (!device || width < 1 || height < 1 || width > 16384 || height > 16384 || levels < 1 || levels > 1 + (31 - __builtin_clz((unsigned)(width > height ? width : height))))
     {
@@ -318,12 +341,21 @@ Texture *wind_dk_texture_create(int width, int height, uint32_t format, int rend
     {
         return NULL;
     }
+    int storage_id = -1;
+    if (storage)
+    {
+        for (storage_id = id + 1; storage_id < DESCRIPTORS && descriptor_used[storage_id]; storage_id++)
+        {
+        }
+        if (storage_id == DESCRIPTORS) return NULL;
+    }
     Texture *texture = calloc(1, sizeof(*texture));
     if (!texture)
     {
         return NULL;
     }
-    if (!create_image(texture, width, height, format, render_target ? DkImageFlags_UsageRender : 0, levels))
+    uint32_t usage = (render_target ? DkImageFlags_UsageRender : 0) | (storage ? DkImageFlags_UsageLoadStore : 0);
+    if (!create_image(texture, width, height, format, usage, levels))
     {
         if (texture->memory)
         {
@@ -343,9 +375,21 @@ Texture *wind_dk_texture_create(int width, int height, uint32_t format, int rend
         return NULL;
     }
     texture->descriptor = id;
+    texture->storage_descriptor = storage_id;
     descriptor_used[id] = true;
+    if (storage_id >= 0) descriptor_used[storage_id] = true;
     update_texture_descriptor(texture);
     return texture;
+}
+
+Texture *wind_dk_texture_create(int width, int height, uint32_t format, int render_target, int levels)
+{
+    return create_texture(width, height, format, render_target, levels, false);
+}
+
+Texture *wind_dk_storage_image_create(int width, int height)
+{
+    return create_texture(width, height, 0, 0, 1, true);
 }
 
 void wind_dk_texture_destroy(Texture *texture)
@@ -360,13 +404,14 @@ void wind_dk_texture_destroy(Texture *texture)
         target = NULL;
     }
     descriptor_used[texture->descriptor] = false;
+    if (texture->storage_descriptor >= 0) descriptor_used[texture->storage_descriptor] = false;
     if (texture->depth_memory) dkMemBlockDestroy(texture->depth_memory);
     if (texture->multisample_memory) dkMemBlockDestroy(texture->multisample_memory);
     dkMemBlockDestroy(texture->memory);
     free(texture);
 }
 
-static int load_shader(Program *program, int index, const void *data, int size)
+static int load_shader(DkMemBlock *memory, DkShader *shader, uint32_t module_type, DkStage stage, const void *data, int size)
 {
     // DKSH v0 header: magic, header size, control size, code size,
     // program-table offset, program count. Validate before the native loader.
@@ -384,23 +429,22 @@ static int load_shader(Program *program, int index, const void *data, int size)
     }
     uint32_t program_header[16];
     memcpy(program_header, (const char *)data + header[4], sizeof(program_header));
-    if (program_header[0] != (uint32_t)index || program_header[1] >= header[3] || program_header[3] > header[3] ||
+    if (program_header[0] != module_type || program_header[1] >= header[3] || program_header[3] > header[3] ||
         program_header[4] > header[3] - program_header[3])
     {
         return 0;
     }
-    program->memory[index] = allocate((uint32_t)size + DK_SHADER_CODE_UNUSABLE_SIZE,
+    *memory = allocate((uint32_t)size + DK_SHADER_CODE_UNUSABLE_SIZE,
                                       DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached | DkMemBlockFlags_Code);
-    if (!program->memory[index])
+    if (!*memory)
     {
         return 0;
     }
-    memcpy(dkMemBlockGetCpuAddr(program->memory[index]), data, size);
+    memcpy(dkMemBlockGetCpuAddr(*memory), data, size);
     DkShaderMaker maker;
-    dkShaderMakerDefaults(&maker, program->memory[index], 0);
-    dkShaderInitialize(&program->shaders[index], &maker);
-    return dkShaderIsValid(&program->shaders[index]) &&
-           dkShaderGetStage(&program->shaders[index]) == (index ? DkStage_Fragment : DkStage_Vertex);
+    dkShaderMakerDefaults(&maker, *memory, 0);
+    dkShaderInitialize(shader, &maker);
+    return dkShaderIsValid(shader) && dkShaderGetStage(shader) == stage;
 }
 
 Program *wind_dk_program_create(const void *vertex, int vertex_size, const void *fragment, int fragment_size)
@@ -410,7 +454,8 @@ Program *wind_dk_program_create(const void *vertex, int vertex_size, const void 
     {
         return NULL;
     }
-    if (!load_shader(program, 0, vertex, vertex_size) || !load_shader(program, 1, fragment, fragment_size))
+    if (!load_shader(&program->memory[0], &program->shaders[0], 0, DkStage_Vertex, vertex, vertex_size) ||
+        !load_shader(&program->memory[1], &program->shaders[1], 1, DkStage_Fragment, fragment, fragment_size))
     {
         wind_dk_program_destroy(program);
         return NULL;
@@ -435,6 +480,119 @@ void wind_dk_program_destroy(Program *program)
     free(program);
 }
 
+ComputeProgram *wind_dk_compute_program_create(const void *code, int size)
+{
+    if (!device || size < 512 || size > 16 * 1024 * 1024) return NULL;
+    ComputeProgram *program = calloc(1, sizeof(*program));
+    if (!program) return NULL;
+    if (!load_shader(&program->memory, &program->shader, 5, DkStage_Compute, code, size))
+    {
+        if (program->memory) dkMemBlockDestroy(program->memory);
+        free(program);
+        return NULL;
+    }
+    return program;
+}
+
+void wind_dk_compute_program_destroy(ComputeProgram *program)
+{
+    if (!program) return;
+    submit_wait();
+    dkMemBlockDestroy(program->memory);
+    free(program);
+}
+
+ComputeBuffer *wind_dk_compute_buffer_create(uint32_t size, int uniform)
+{
+    if (!device || !size || (size & 3) || (uniform && size > DK_UNIFORM_BUF_MAX_SIZE)) return NULL;
+    ComputeBuffer *buffer = calloc(1, sizeof(*buffer));
+    if (!buffer) return NULL;
+    buffer->memory = allocate(size, DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuUncached | DkMemBlockFlags_ZeroFillInit);
+    if (!buffer->memory)
+    {
+        free(buffer);
+        return NULL;
+    }
+    buffer->size = size;
+    buffer->uniform = uniform != 0;
+    return buffer;
+}
+
+void wind_dk_compute_buffer_destroy(ComputeBuffer *buffer)
+{
+    if (!buffer) return;
+    submit_wait();
+    dkMemBlockDestroy(buffer->memory);
+    free(buffer);
+}
+
+int wind_dk_compute_buffer_transfer(ComputeBuffer *buffer, void *data, uint32_t size, int write)
+{
+    if (!buffer || !data || size != buffer->size || error_state) return 0;
+    submit_wait();
+    if (error_state || dkQueueIsInErrorState(queue)) return 0;
+    void *mapped = dkMemBlockGetCpuAddr(buffer->memory);
+    if (write) memcpy(mapped, data, size);
+    else memcpy(data, mapped, size);
+    return 1;
+}
+
+int wind_dk_compute_dispatch(ComputeProgram *program, const ComputeBinding *bindings, uint32_t count,
+                             uint32_t x, uint32_t y, uint32_t z)
+{
+    if (!program || !commands || !queue || error_state || (count && !bindings) || !x || !y || !z) return 0;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        const ComputeBinding *binding = &bindings[i];
+        if (!binding->resource) return 0;
+        if (binding->kind == 2)
+        {
+            const Texture *texture = binding->resource;
+            if (binding->slot >= DK_NUM_IMAGE_BINDINGS || texture->storage_descriptor < 0) return 0;
+        }
+        else
+        {
+            const ComputeBuffer *buffer = binding->resource;
+            if (binding->kind > 1 || buffer->uniform != (binding->kind == 0) ||
+                binding->slot >= (buffer->uniform ? DK_NUM_UNIFORM_BUFS : DK_NUM_STORAGE_BUFS)) return 0;
+        }
+    }
+    if (command_count >= 512)
+    {
+        submit_wait();
+        data_offset = 0;
+    }
+    const uint32_t invalidate = DkInvalidateFlags_Image | DkInvalidateFlags_Shader | DkInvalidateFlags_L2Cache;
+    dkCmdBufBarrier(commands, DkBarrier_Primitives, invalidate | (descriptors_dirty ? DkInvalidateFlags_Descriptors : 0));
+    descriptors_dirty = false;
+    const DkShader *shader = &program->shader;
+    dkCmdBufBindShaders(commands, DkStageFlag_Compute, &shader, 1);
+    for (uint32_t i = 0; i < count; i++)
+    {
+        const ComputeBinding *binding = &bindings[i];
+        if (binding->kind == 2)
+        {
+            const Texture *texture = binding->resource;
+            dkCmdBufBindImage(commands, DkStage_Compute, binding->slot, dkMakeImageHandle((uint32_t)texture->storage_descriptor));
+        }
+        else
+        {
+            const ComputeBuffer *buffer = binding->resource;
+            DkGpuAddr address = dkMemBlockGetGpuAddr(buffer->memory);
+            if (buffer->uniform)
+            {
+                uint32_t aligned = (buffer->size + DK_UNIFORM_BUF_ALIGNMENT - 1) & ~(DK_UNIFORM_BUF_ALIGNMENT - 1);
+                dkCmdBufBindUniformBuffer(commands, DkStage_Compute, binding->slot, address, aligned);
+            }
+            else dkCmdBufBindStorageBuffer(commands, DkStage_Compute, binding->slot, address, buffer->size);
+        }
+    }
+    dkCmdBufDispatchCompute(commands, x, y, z);
+    dkCmdBufBarrier(commands, DkBarrier_Primitives, invalidate);
+    ++command_count;
+    return !error_state;
+}
+
 int wind_dk_init(void)
 {
     if (device)
@@ -455,7 +613,7 @@ int wind_dk_init(void)
     DkQueueMaker queue_maker;
     dkQueueMakerDefaults(&queue_maker, device);
     // Meshes use ordinary depth tests without a queue Z-cull save/restore area.
-    queue_maker.flags = DkQueueFlags_Graphics | DkQueueFlags_DisableZcull;
+    queue_maker.flags = DkQueueFlags_Graphics | DkQueueFlags_Compute | DkQueueFlags_DisableZcull;
     queue = dkQueueCreate(&queue_maker);
     trace("[WIND-NX] deko3d.queue.created\n");
     if (!queue)

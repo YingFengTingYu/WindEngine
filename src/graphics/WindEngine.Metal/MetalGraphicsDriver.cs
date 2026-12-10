@@ -155,6 +155,7 @@ namespace WindEngine
             this.frameStatsInterval = GetFrameStatsInterval();
             this.timingCollector = MetalFrameTimingCollector.CreateFromEnvironment();
             RenderDevice = new MetalRenderDevice(this);
+            this.computeDevice = new MetalComputeDevice(this);
         }
 
         public RenderDevice RenderDevice { get; }
@@ -583,11 +584,11 @@ namespace WindEngine
             return texture;
         }
 
-        private MetalTexture? TryCreateNativeTexture(int width, int height, bool renderTarget, MTLPixelFormat pixelFormat, int mipCount = 1)
+        private MetalTexture? TryCreateNativeTexture(int width, int height, bool renderTarget, MTLPixelFormat pixelFormat, int mipCount = 1, bool storage = false)
         {
             if (!NSThread.IsMain)
             {
-                return InvokeOnMainThread(() => TryCreateNativeTexture(width, height, renderTarget, pixelFormat,mipCount));
+                return InvokeOnMainThread(() => TryCreateNativeTexture(width, height, renderTarget, pixelFormat, mipCount, storage));
             }
 
             width = Math.Max(1, width);
@@ -596,13 +597,18 @@ namespace WindEngine
             descriptor.MipmapLevelCount = (nuint)mipCount;
             descriptor.StorageMode = GetTextureStorageMode(renderTarget);
             descriptor.Usage = renderTarget ? MTLTextureUsage.ShaderRead | MTLTextureUsage.RenderTarget : MTLTextureUsage.ShaderRead;
+            if (storage)
+            {
+                descriptor.StorageMode = MTLStorageMode.Private;
+                descriptor.Usage |= MTLTextureUsage.ShaderWrite;
+            }
             IMTLTexture? texture = this.device.CreateTexture(descriptor);
             if (texture == null)
             {
                 return null;
             }
 
-            return new MetalTexture(texture, width, height, pixelFormat, renderTarget);
+            return new MetalTexture(texture, width, height, pixelFormat, renderTarget) { IsStorage = storage };
         }
 
         internal void UploadRgbaTextureData(MetalTexture texture, int x, int y, int width, int height, ReadOnlySpan<byte> rgba)
@@ -635,6 +641,12 @@ namespace WindEngine
             {
                 this.frameStats.TextureUploadCalls++;
                 this.frameStats.TextureUploadBytes += byteCount;
+            }
+
+            if (texture.IsStorage)
+            {
+                UploadComputeImage(texture, x, y, width, height, rgba[..byteCount]);
+                return;
             }
 
             ReadOnlySpan<byte> uploadData = rgba[..byteCount];
@@ -673,30 +685,8 @@ namespace WindEngine
             int alignedRowByteCount = Align(rowByteCount, 256);
             int readbackByteCount = checked(alignedRowByteCount * texture.Height);
             using IMTLBuffer readbackBuffer = this.device.CreateBuffer((nuint)readbackByteCount, MTLResourceOptions.StorageModeShared) ?? throw new InvalidOperationException("Metal failed to create a texture readback buffer.");
-            bool resumeDrawableFrame = this.commandBuffer != null;
-            IMTLCommandBuffer readbackCommandBuffer = this.commandBuffer ?? this.commandQueue.CommandBuffer() ?? throw new InvalidOperationException("Metal failed to create a texture readback command buffer.");
-            this.commandBuffer = null;
-            IMTLBlitCommandEncoder blitEncoder = readbackCommandBuffer.BlitCommandEncoder ?? throw new InvalidOperationException("Metal failed to create a texture readback encoder.");
-            blitEncoder.CopyFromTexture(texture.Texture, UIntPtr.Zero, UIntPtr.Zero, new MTLOrigin(0, 0, 0), new MTLSize(texture.Width, texture.Height, 1), readbackBuffer, UIntPtr.Zero, (nuint)alignedRowByteCount, (nuint)readbackByteCount);
-            blitEncoder.EndEncoding();
-            blitEncoder.Dispose();
-            try
-            {
-                readbackCommandBuffer.Commit();
-                readbackCommandBuffer.WaitUntilCompleted();
-                if (readbackCommandBuffer.Status == MTLCommandBufferStatus.Error)
-                {
-                    throw new InvalidOperationException($"Metal texture readback failed: {readbackCommandBuffer.Error?.LocalizedDescription}");
-                }
-            }
-            finally
-            {
-                readbackCommandBuffer.Dispose();
-                if (resumeDrawableFrame)
-                {
-                    this.commandBuffer = this.commandQueue.CommandBuffer() ?? throw new InvalidOperationException("Metal failed to resume the drawable frame after texture readback.");
-                }
-            }
+            SubmitReadback(blit => blit.CopyFromTexture(texture.Texture, 0, 0, new MTLOrigin(0, 0, 0),
+                new MTLSize(texture.Width, texture.Height, 1), readbackBuffer, 0, (nuint)alignedRowByteCount, (nuint)readbackByteCount));
 
             byte[] textureData = new byte[checked(rowByteCount * texture.Height)];
             fixed (byte* destination = textureData)
@@ -2271,6 +2261,7 @@ namespace WindEngine
             }
 
             this.disposed = true;
+            this.computeDevice?.DisposeResources();
             this.cursorCache.Clear();
             this.whitePixelImage?.Dispose();
             this.whitePixelImage = null;
@@ -2464,6 +2455,7 @@ namespace WindEngine
             public int Height { get; }
             public MTLPixelFormat PixelFormat { get; }
             public bool IsRenderTarget { get; }
+            public bool IsStorage { get; init; }
             public IMTLTexture? MeshDepth;
             public IMTLTexture? MultisampleColor;
             public bool IsDisposed => Texture == null;
@@ -2483,6 +2475,7 @@ namespace WindEngine
         {
             private readonly MetalGraphicsDriver driver;
             private readonly bool ownsTexture;
+            internal bool OwnsTexture => ownsTexture;
             public MetalDeviceImage(MetalGraphicsDriver driver, MetalTexture texture, bool ownsTexture, int s, int t, int width, int height) : base(width, height)
             {
                 this.driver = driver ?? throw new ArgumentNullException(nameof(driver));

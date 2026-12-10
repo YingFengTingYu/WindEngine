@@ -1,4 +1,5 @@
 import { webGPUMeshes } from './wind-webgpu-mesh.mjs';
+import { createWebGPUCompute } from './wind-webgpu-compute.mjs';
 
 export function createWebGPU(getWasmHeapU8) {
     const VERTEX_STRIDE = 20;
@@ -36,6 +37,8 @@ export function createWebGPU(getWasmHeapU8) {
 
     const textures = new Map();
     let meshes = null;
+    const compute = createWebGPUCompute(() => initialized && !deviceLost ? device : null, getWasmHeapU8,
+        id => textures.get(id)?.storage ? textures.get(id) : null, () => meshes?.flush());
     function meshRenderer() {
         requireReady();
         return meshes ??= webGPUMeshes(device, getWasmHeapU8, (id, w, h) => {
@@ -129,11 +132,12 @@ export function createWebGPU(getWasmHeapU8) {
         }
     }
 
-    function createTextureResource(width, height, format = 'rgba8unorm', mipLevelCount = 1) {
+    function createTextureResource(width, height, format = 'rgba8unorm', mipLevelCount = 1, storage = false) {
         let usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC;
         if (format === 'rgba8unorm') {
             usage |= GPUTextureUsage.RENDER_ATTACHMENT;
         }
+        if (storage) usage |= GPUTextureUsage.STORAGE_BINDING;
         const texture = device.createTexture({
             size: { width, height, depthOrArrayLayers: 1 },
             format,
@@ -152,9 +156,9 @@ export function createWebGPU(getWasmHeapU8) {
         }
     }
 
-    function allocateTexture(id, width, height) {
+    function allocateTexture(id, width, height, storage = false) {
         requireReady();
-        if (id <= 0 || width <= 0 || height <= 0) {
+        if (id <= 0 || width <= 0 || height <= 0 || width > device.limits.maxTextureDimension2D || height > device.limits.maxTextureDimension2D) {
             return false;
         }
         const previous = textures.get(id);
@@ -165,11 +169,12 @@ export function createWebGPU(getWasmHeapU8) {
             previous.multisample?.texture.destroy();
             removeTextureBindGroups(id);
         }
-        const resource = createTextureResource(width, height);
+        const resource = createTextureResource(width, height, 'rgba8unorm', 1, storage);
         textures.set(id, {
             id,
             width,
             height,
+            storage,
             texture: resource.texture,
             view: resource.view,
             format: resource.format,
@@ -1002,6 +1007,7 @@ export function createWebGPU(getWasmHeapU8) {
     function dispose() {
         meshes?.dispose();
         meshes = null;
+        compute.dispose();
         for (const entry of textures.values()) {
             entry.texture.destroy();
             entry.multisample?.texture.destroy();
@@ -1041,6 +1047,8 @@ export function createWebGPU(getWasmHeapU8) {
         initialize,
         isTextureFormatSupported,
         allocateTexture,
+        allocateStorageTexture: (id, width, height) => allocateTexture(id, width, height, true),
+        compute,
         allocateMultisampleTexture,
         uploadTextureFromWasm,
         supportsAssetTexture,

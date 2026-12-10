@@ -142,6 +142,44 @@ namespace WindEngine.DirectX11
             return hresult;
         }
 
+        public static int CreateUnorderedAccessView<T>(this ComPtr<ID3D11Device> device, ComPtr<T> resource,
+            UnorderedAccessViewDesc* description, ref ComPtr<ID3D11UnorderedAccessView> view) where T : unmanaged
+        {
+            ID3D11UnorderedAccessView* result = null;
+            int hr = ((delegate* unmanaged[Stdcall]<ID3D11Device*, void*, UnorderedAccessViewDesc*, ID3D11UnorderedAccessView**, int>)GetVTable(device)[8])
+                (device.Handle, resource.Handle, description, &result);
+            view.Handle = result;
+            return hr;
+        }
+
+        public static int CreateComputeShader(this ComPtr<ID3D11Device> device, void* bytecode, nuint length, ref ComPtr<ID3D11ComputeShader> shader)
+        {
+            ID3D11ComputeShader* result = null;
+            int hr = ((delegate* unmanaged[Stdcall]<ID3D11Device*, void*, nuint, ID3D11ClassLinkage*, ID3D11ComputeShader**, int>)GetVTable(device)[18])
+                (device.Handle, bytecode, length, null, &result);
+            shader.Handle = result;
+            return hr;
+        }
+
+        public static void CSSetShaderResource(this ComPtr<ID3D11DeviceContext> context, uint slot, ID3D11ShaderResourceView* view)
+            => ((delegate* unmanaged[Stdcall]<ID3D11DeviceContext*, uint, uint, ID3D11ShaderResourceView**, void>)GetVTable(context)[67])
+                (context.Handle, slot, 1, &view);
+
+        public static void CSSetUnorderedAccessView(this ComPtr<ID3D11DeviceContext> context, uint slot, ID3D11UnorderedAccessView* view)
+            => ((delegate* unmanaged[Stdcall]<ID3D11DeviceContext*, uint, uint, ID3D11UnorderedAccessView**, uint*, void>)GetVTable(context)[68])
+                (context.Handle, slot, 1, &view, null);
+
+        public static void CSSetShader(this ComPtr<ID3D11DeviceContext> context, ID3D11ComputeShader* shader)
+            => ((delegate* unmanaged[Stdcall]<ID3D11DeviceContext*, ID3D11ComputeShader*, ID3D11ClassInstance**, uint, void>)GetVTable(context)[69])
+                (context.Handle, shader, null, 0);
+
+        public static void CSSetConstantBuffer(this ComPtr<ID3D11DeviceContext> context, uint slot, ID3D11Buffer* buffer)
+            => ((delegate* unmanaged[Stdcall]<ID3D11DeviceContext*, uint, uint, ID3D11Buffer**, void>)GetVTable(context)[71])
+                (context.Handle, slot, 1, &buffer);
+
+        public static void Dispatch(this ComPtr<ID3D11DeviceContext> context, uint x, uint y, uint z)
+            => ((delegate* unmanaged[Stdcall]<ID3D11DeviceContext*, uint, uint, uint, void>)GetVTable(context)[41])(context.Handle, x, y, z);
+
         public static int CreateDepthStencilView(this ComPtr<ID3D11Device> device, ComPtr<ID3D11Texture2D> texture, out ComPtr<ID3D11DepthStencilView> view)
         {
             ID3D11DepthStencilView* result = null;

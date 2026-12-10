@@ -6,6 +6,7 @@ namespace WindEngine
         internal DictionaryLineBreaks DictionaryBreaks { get; set; }
         public IGraphicsDriver GraphicsDriver { get; }
         public RenderDevice RenderDevice => GraphicsDriver.RenderDevice;
+        public ComputeDevice ComputeDevice => GraphicsDriver.ComputeDevice;
         public ScreenScales ScreenScales { get; } = new();
         public Image WhiteImage { get; }
         public bool SpriteBatchBegan { get; set; }

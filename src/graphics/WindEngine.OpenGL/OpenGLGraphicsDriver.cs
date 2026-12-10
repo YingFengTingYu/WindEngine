@@ -121,6 +121,10 @@ namespace WindEngine
             gl.InitializeProfile(isOpenGLES, RenderEffectApiVersion);
             RenderDevice = new OpenGLRenderDevice(this);
             InitializeDeviceObjects();
+            uint computeVersion = isOpenGLES ? RenderEffectApiVersion :
+                (uint)(gl.GetInteger(GLEnum.MajorVersion) * 100 + gl.GetInteger(GLEnum.MinorVersion) * 10);
+            if (computeVersion >= (isOpenGLES ? 310u : 430u) && gl.TryInitializeCompute())
+                this.computeDevice = new GLComputeDevice(this, computeVersion);
         }
 
         public RenderDevice RenderDevice { get; }
@@ -472,11 +476,11 @@ namespace WindEngine
             return 200;
         }
 
-        private OpenGLTexture CreateNativeTexture(int width, int height, bool renderTarget, TextureUploadFormat uploadFormat)
+        private OpenGLTexture CreateNativeTexture(int width, int height, bool renderTarget, TextureUploadFormat uploadFormat, bool storage = false)
         {
             if (!this.host.IsRenderThread)
             {
-                return InvokeOnRenderThread(() => CreateNativeTexture(width, height, renderTarget, uploadFormat));
+                return InvokeOnRenderThread(() => CreateNativeTexture(width, height, renderTarget, uploadFormat, storage));
             }
 
             width = Math.Max(1, width);
@@ -493,7 +497,18 @@ namespace WindEngine
             this.gl.TexParameter(GLEnum.Texture2D, GLEnum.TextureWrapS, (int)GLEnum.ClampToEdge);
             this.gl.TexParameter(GLEnum.Texture2D, GLEnum.TextureWrapT, (int)GLEnum.ClampToEdge);
             this.gl.PixelStore(PixelStoreParameter.UnpackAlignment, 1);
-            if (!uploadFormat.IsCompressed)
+            if (storage)
+            {
+                this.gl.AllocateComputeImage(width, height);
+                GLEnum error = this.gl.GetError();
+                if (error != 0)
+                {
+                    this.gl.DeleteTexture(textureId);
+                    BindTexture2D(0);
+                    throw new InvalidOperationException($"OpenGL storage texture allocation failed: {error}.");
+                }
+            }
+            else if (!uploadFormat.IsCompressed)
             {
                 this.gl.TexImage2D(GLEnum.Texture2D, 0, uploadFormat.InternalFormat, (uint)width, (uint)height, 0, uploadFormat.Format, uploadFormat.Type, null);
             }
@@ -519,7 +534,7 @@ namespace WindEngine
                 }
             }
 
-            return new OpenGLTexture(this, textureId, framebufferId, width, height, renderTarget);
+            return new OpenGLTexture(this, textureId, framebufferId, width, height, renderTarget) { IsStorage = storage };
         }
 
         internal bool UploadTextureData(OpenGLTexture texture, int x, int y, int width, int height, ReadOnlySpan<byte> rgba)
@@ -2011,6 +2026,7 @@ namespace WindEngine
             }
 
             this.disposed = true;
+            this.computeDevice?.DisposeResources();
             DisposeMeshes();
             this.whitePixel?.Dispose();
             if (this.vertexArray != 0)
@@ -2132,6 +2148,7 @@ namespace WindEngine
             public int Width { get; }
             public int Height { get; }
             public bool IsRenderTarget { get; }
+            public bool IsStorage { get; init; }
             public bool IsDisposed => TextureId == 0;
 
             public void Dispose()
@@ -2151,6 +2168,7 @@ namespace WindEngine
         {
             private readonly OpenGLGraphicsDriver driver;
             private readonly bool ownsTexture;
+            internal bool OwnsTexture => ownsTexture;
             public OpenGLDeviceImage(OpenGLGraphicsDriver driver, OpenGLTexture texture, bool ownsTexture, int s, int t, int width, int height) : base(width, height)
             {
                 this.driver = driver ?? throw new ArgumentNullException(nameof(driver));

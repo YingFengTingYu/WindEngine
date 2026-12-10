@@ -115,6 +115,8 @@ namespace WindEngine
             try
             {
                 CreateDeviceResources(coreWindow, useWarp);
+                if (this.selectedFeatureLevel >= D3DFeatureLevel.Level110)
+                    this.computeDevice = new D3D11ComputeDevice(this);
             }
             catch
             {
@@ -1079,7 +1081,7 @@ namespace WindEngine
             Check(this.device.CreateBuffer(ref description, (SubresourceData*)null, ref buffer));
         }
 
-        private D3D11Texture CreateTextureResource(int width, int height, DxgiFormat format, bool renderTarget, bool compressed, int mipCount = 1, SubresourceData* initial = null, bool resolveDestination = false)
+        private D3D11Texture CreateTextureResource(int width, int height, DxgiFormat format, bool renderTarget, bool compressed, int mipCount = 1, SubresourceData* initial = null, bool resolveDestination = false, bool storage = false)
         {
             bool createRenderView = renderTarget && !resolveDestination;
             Texture2DDesc description = new()
@@ -1091,11 +1093,13 @@ namespace WindEngine
                 Format = format,
                 SampleDesc = new SampleDesc(1, 0),
                 Usage = Usage.Default,
-                BindFlags = (uint)(BindFlag.ShaderResource | (createRenderView ? BindFlag.RenderTarget : BindFlag.None))
+                BindFlags = (uint)(BindFlag.ShaderResource | (createRenderView ? BindFlag.RenderTarget : BindFlag.None) |
+                    (storage ? BindFlag.UnorderedAccess : BindFlag.None))
             };
             ComPtr<ID3D11Texture2D> nativeTexture = default;
             ComPtr<ID3D11ShaderResourceView> shaderView = default;
             ComPtr<ID3D11RenderTargetView> renderTargetView = default;
+            ComPtr<ID3D11UnorderedAccessView> storageView = default;
             try
             {
                 Check(this.device.CreateTexture2D(ref description, initial, ref nativeTexture));
@@ -1105,10 +1109,15 @@ namespace WindEngine
                     Check(this.device.CreateRenderTargetView(nativeTexture, (RenderTargetViewDesc*)null, ref renderTargetView));
                 }
 
-                return new D3D11Texture(this, nativeTexture, shaderView, renderTargetView, width, height, renderTarget, format, compressed);
+                if (storage)
+                    Check(this.device.CreateUnorderedAccessView(nativeTexture, null, ref storageView));
+
+                return new D3D11Texture(this, nativeTexture, shaderView, renderTargetView, width, height, renderTarget, format, compressed)
+                    { StorageView = storageView };
             }
             catch
             {
+                DisposeIfSet(storageView);
                 DisposeIfSet(renderTargetView);
                 DisposeIfSet(shaderView);
                 DisposeIfSet(nativeTexture);
@@ -1992,6 +2001,7 @@ namespace WindEngine
             }
 
             this.disposed = true;
+            this.computeDevice?.DisposeResources();
             this.whitePixel?.Dispose();
             foreach (D3D11Texture texture in this.ownedTextures.ToArray())
             {
@@ -2077,6 +2087,7 @@ namespace WindEngine
             public ComPtr<ID3D11Texture2D> Texture;
             public ComPtr<ID3D11Texture2D> MultisampleTexture;
             public ComPtr<ID3D11ShaderResourceView> ShaderView;
+            public ComPtr<ID3D11UnorderedAccessView> StorageView;
             public ComPtr<ID3D11RenderTargetView> RenderTargetView;
             public ComPtr<ID3D11DepthStencilView> DepthView;
             public int Width { get; }
@@ -2105,10 +2116,12 @@ namespace WindEngine
                 DisposeIfSet(this.RenderTargetView);
                 DisposeIfSet(this.MultisampleTexture);
                 DisposeIfSet(this.ShaderView);
+                DisposeIfSet(this.StorageView);
                 DisposeIfSet(this.Texture);
                 this.RenderTargetView = default;
                 this.MultisampleTexture = default;
                 this.ShaderView = default;
+                this.StorageView = default;
                 this.Texture = default;
             }
         }
@@ -2137,6 +2150,7 @@ namespace WindEngine
             }
 
             public D3D11Texture Texture { get; private set; }
+            internal bool OwnsTexture => this.ownsTexture;
             public override bool IsDisposed => Texture == null || Texture.IsDisposed;
             public override int TextureWidth => Texture?.Width ?? this.ActualWidth;
             public override int TextureHeight => Texture?.Height ?? this.ActualHeight;

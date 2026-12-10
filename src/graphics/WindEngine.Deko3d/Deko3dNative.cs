@@ -55,5 +55,27 @@ namespace WindEngine
         internal static extern nint CreateProgram(void* vertex, int vertexSize, void* fragment, int fragmentSize);
         [DllImport(Library, EntryPoint = "wind_dk_program_destroy")]
         internal static extern void DestroyProgram(nint program);
+        [DllImport(Library, EntryPoint = "wind_dk_compute_program_create")]
+        internal static extern nint CreateComputeProgram(void* data, int size);
+        [DllImport(Library, EntryPoint = "wind_dk_compute_program_destroy")]
+        internal static extern void DestroyComputeProgram(nint program);
+        [DllImport(Library, EntryPoint = "wind_dk_compute_buffer_create")]
+        internal static extern nint CreateComputeBuffer(uint size, int uniform);
+        [DllImport(Library, EntryPoint = "wind_dk_compute_buffer_destroy")]
+        internal static extern void DestroyComputeBuffer(nint buffer);
+        [DllImport(Library, EntryPoint = "wind_dk_compute_buffer_transfer")]
+        internal static extern int TransferComputeBuffer(nint buffer, void* data, uint size, int write);
+        [DllImport(Library, EntryPoint = "wind_dk_storage_image_create")]
+        internal static extern nint CreateStorageImage(int width, int height);
+        [DllImport(Library, EntryPoint = "wind_dk_compute_dispatch")]
+        internal static extern int DispatchCompute(nint program, ComputeBinding* bindings, uint count, uint x, uint y, uint z);
+
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct ComputeBinding
+        {
+            public uint Kind;
+            public uint Slot;
+            public nint Resource;
+        }
     }
 }

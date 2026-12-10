@@ -152,6 +152,8 @@ namespace WindEngine
                 CreateInstanceAndSurface();
                 SelectPhysicalDevice();
                 CreateLogicalDevice();
+                if (this.computeQueueSupported)
+                    this.computeDevice = new VulkanComputeDevice(this, GetComputeLimits());
                 VkPhysicalDeviceMemoryProperties selectedMemoryProperties;
                 this.vk.VkGetPhysicalDeviceMemoryProperties(this.physicalDevice, &selectedMemoryProperties);
                 this.memoryProperties = selectedMemoryProperties;
@@ -1279,6 +1281,7 @@ namespace WindEngine
                     this.vk.VkGetPhysicalDeviceQueueFamilyProperties(candidate, &queueFamilyCount, queueFamiliesPointer);
                 }
 
+                uint selectedFamily = uint.MaxValue;
                 for (uint family = 0; family < queueFamilyCount; family++)
                 {
                     if ((queueFamilies[family].QueueFlags & VkQueueFlags.Graphics) == 0)
@@ -1288,13 +1291,22 @@ namespace WindEngine
 
                     uint presentSupported = 0;
                     VkResult result = this.vk.VkGetPhysicalDeviceSurfaceSupportKHR(candidate, family, this.surface, &presentSupported);
-                    if (result == VkResult.Success && presentSupported != 0)
-                    {
-                        this.physicalDevice = candidate;
-                        this.queueFamilyIndex = family;
-                        return;
-                    }
+                    if (result != VkResult.Success || presentSupported == 0)
+                        continue;
+                    if (selectedFamily == uint.MaxValue)
+                        selectedFamily = family;
+                    if ((queueFamilies[family].QueueFlags & VkQueueFlags.Compute) == 0)
+                        continue;
+                    selectedFamily = family;
+                    break;
                 }
+                if (selectedFamily == uint.MaxValue)
+                    continue;
+
+                this.physicalDevice = candidate;
+                this.queueFamilyIndex = selectedFamily;
+                this.computeQueueSupported = (queueFamilies[selectedFamily].QueueFlags & VkQueueFlags.Compute) != 0;
+                return;
             }
 
             throw new NotSupportedException("No Vulkan queue supports both graphics and the platform surface.");
@@ -2133,7 +2145,7 @@ namespace WindEngine
             return copy.ToArray();
         }
 
-        private VulkanTexture CreateTexture(int width, int height, VulkanUploadFormat uploadFormat, bool renderTarget, int mipCount = 1)
+        private VulkanTexture CreateTexture(int width, int height, VulkanUploadFormat uploadFormat, bool renderTarget, int mipCount = 1, bool storage = false)
         {
             ValidateTextureFormat(uploadFormat.Format, renderTarget);
             VkImageCreateInfo imageCreateInfo = new()
@@ -2146,7 +2158,8 @@ namespace WindEngine
                 ArrayLayers = 1,
                 Samples = VkSampleCountFlags.Count1,
                 Tiling = VkImageTiling.Optimal,
-                Usage = VkImageUsageFlags.TransferSrc | VkImageUsageFlags.TransferDst | VkImageUsageFlags.Sampled | (renderTarget ? VkImageUsageFlags.ColorAttachment : 0),
+                Usage = VkImageUsageFlags.TransferSrc | VkImageUsageFlags.TransferDst | VkImageUsageFlags.Sampled |
+                    (renderTarget ? VkImageUsageFlags.ColorAttachment : 0) | (storage ? VkImageUsageFlags.Storage : 0),
                 SharingMode = VkSharingMode.Exclusive,
                 InitialLayout = VkImageLayout.Undefined
             };
@@ -2175,7 +2188,8 @@ namespace WindEngine
                 }
 
                 descriptorSet = AllocateTextureDescriptor(imageView);
-                VulkanTexture texture = new(this, image, memory, imageView, framebuffer, descriptorSet, width, height, renderTarget, uploadFormat) { MipCount = mipCount };
+                VulkanTexture texture = new(this, image, memory, imageView, framebuffer, descriptorSet, width, height, renderTarget, uploadFormat)
+                    { MipCount = mipCount, IsStorage = storage };
                 this.ownedTextures.Add(texture);
                 return texture;
             }
@@ -2196,14 +2210,14 @@ namespace WindEngine
                     this.vk.VkDestroyImageView(this.device, imageView, null);
                 }
 
-                if (memory != 0)
-                {
-                    this.vk.VkFreeMemory(this.device, memory, null);
-                }
-
                 if (image != 0)
                 {
                     this.vk.VkDestroyImage(this.device, image, null);
+                }
+
+                if (memory != 0)
+                {
+                    this.vk.VkFreeMemory(this.device, memory, null);
                 }
 
                 throw;
@@ -2549,7 +2563,7 @@ namespace WindEngine
             }
 
             void* mapped = null;
-            VulkanNative.Check(this.vk.VkMapMemory(this.device, buffer.Memory, 0, (ulong)data.Length, 0, &mapped), "vkMapMemory(read)");
+            VulkanNative.Check(this.vk.VkMapMemory(this.device, buffer.Memory, 0, VulkanNative.WholeSize, 0, &mapped), "vkMapMemory(read)");
             try
             {
                 if (!buffer.IsHostCoherent)
@@ -2755,6 +2769,7 @@ namespace WindEngine
             }
 
             frame.InFlightTextures.Clear();
+            ReleaseComputeActions(frame.ComputeReleases);
         }
 
         private void SubmitAndWait()
@@ -2800,6 +2815,9 @@ namespace WindEngine
             this.commandBuffersToRelease.Clear();
             frame.InFlightTextures.AddRange(this.commandTexturesToRelease);
             this.commandTexturesToRelease.Clear();
+            frame.ComputeReleases.AddRange(this.pendingComputeReleases);
+            this.pendingComputeReleases.Clear();
+            this.lastSubmittedComputeFrame = frame;
             frame.FenceSubmitted = true;
             if (wait)
             {
@@ -3077,6 +3095,7 @@ namespace WindEngine
                 VkImageLayout.ColorAttachmentOptimal => VkAccessFlags.ColorAttachmentRead | VkAccessFlags.ColorAttachmentWrite,
                 VkImageLayout.DepthStencilAttachmentOptimal => VkAccessFlags.DepthStencilAttachmentRead | VkAccessFlags.DepthStencilAttachmentWrite,
                 VkImageLayout.ShaderReadOnlyOptimal => VkAccessFlags.ShaderRead,
+                VkImageLayout.General => VkAccessFlags.ShaderRead | VkAccessFlags.ShaderWrite,
                 VkImageLayout.TransferSrcOptimal => VkAccessFlags.TransferRead,
                 VkImageLayout.TransferDstOptimal => VkAccessFlags.TransferWrite,
                 _ => VkAccessFlags.None
@@ -3091,6 +3110,7 @@ namespace WindEngine
                 VkImageLayout.ColorAttachmentOptimal => VkPipelineStageFlags.ColorAttachmentOutput,
                 VkImageLayout.DepthStencilAttachmentOptimal => VkPipelineStageFlags.EarlyFragmentTests | VkPipelineStageFlags.LateFragmentTests,
                 VkImageLayout.ShaderReadOnlyOptimal => VkPipelineStageFlags.FragmentShader,
+                VkImageLayout.General => VkPipelineStageFlags.ComputeShader,
                 VkImageLayout.TransferSrcOptimal or VkImageLayout.TransferDstOptimal => VkPipelineStageFlags.Transfer,
                 VkImageLayout.PresentSrcKhr => VkPipelineStageFlags.BottomOfPipe,
                 _ => VkPipelineStageFlags.AllCommands
@@ -3624,6 +3644,7 @@ namespace WindEngine
                 }
 
                 frame.InFlightTextures.Clear();
+                ReleaseComputeActions(frame.ComputeReleases);
                 frame.FenceSubmitted = false;
             }
 
@@ -3633,6 +3654,7 @@ namespace WindEngine
             }
 
             this.commandTexturesToRelease.Clear();
+            ReleaseComputeActions(this.pendingComputeReleases);
         }
 
         private void LogSelectedDevice()
@@ -3667,6 +3689,9 @@ namespace WindEngine
 
                 this.vk.VkDeviceWaitIdle(this.device);
                 ReleaseCompletedFrameResources();
+                this.computeDevice?.DisposeResources();
+                if (this.computeDescriptorPool != 0)
+                    this.vk.VkDestroyDescriptorPool(this.device, this.computeDescriptorPool, null);
                 foreach (var frame in frameResources) if (frame != null) ReleaseUploadPage(frame);
                 foreach (var mesh in this.ownedMeshes) mesh.Destroy();
                 this.ownedMeshes.Clear();
@@ -3813,6 +3838,7 @@ namespace WindEngine
         {
             public readonly List<VulkanBuffer> InFlightBuffers = [];
             public readonly List<DeferredTextureResources> InFlightTextures = [];
+            public readonly List<Action> ComputeReleases = [];
             public VulkanBuffer Upload;
             public ulong SkinDescriptor;
             public byte* UploadData;
@@ -3954,6 +3980,7 @@ namespace WindEngine
             public int Width { get; }
             public int Height { get; }
             public bool IsRenderTarget { get; }
+            public bool IsStorage { get; init; }
             public DeferredTextureResources MultisampleColor;
             public DeferredTextureResources MultisampleDepth;
             public bool HasMultisample => MultisampleColor.Image != 0;
@@ -4010,6 +4037,7 @@ namespace WindEngine
             }
 
             public VulkanTexture Texture { get; private set; }
+            internal bool OwnsTexture => this.ownsTexture;
             public override bool IsDisposed => Texture == null || Texture.IsDisposed;
             public override int TextureWidth => Texture?.Width ?? this.ActualWidth;
             public override int TextureHeight => Texture?.Height ?? this.ActualHeight;

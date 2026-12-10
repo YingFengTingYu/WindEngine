@@ -87,6 +87,9 @@ namespace WindEngine
         public delegate* unmanaged<nint, ulong, uint, VkGraphicsPipelineCreateInfo*, void*, ulong*, VkResult> VkCreateGraphicsPipelines;
         public delegate* unmanaged<nint, ulong, void*, void> VkDestroyPipeline;
         public delegate* unmanaged<nint, VkPipelineStageFlags, VkPipelineStageFlags, uint, uint, void*, uint, void*, uint, VkImageMemoryBarrier*, void> VkCmdPipelineBarrier;
+        public delegate* unmanaged<nint, ulong, uint, VkComputePipelineCreateInfo*, void*, ulong*, VkResult> VkCreateComputePipelines;
+        public delegate* unmanaged<nint, uint, uint, uint, void> VkCmdDispatch;
+        public delegate* unmanaged<nint, ulong, ulong, uint, VkBufferCopy*, void> VkCmdCopyBuffer;
         public delegate* unmanaged<nint, ulong, ulong, VkImageLayout, uint, VkBufferImageCopy*, void> VkCmdCopyBufferToImage;
         public delegate* unmanaged<nint, ulong, VkImageLayout, ulong, uint, VkBufferImageCopy*, void> VkCmdCopyImageToBuffer;
         public delegate* unmanaged<nint, VkRenderPassBeginInfo*, uint, void> VkCmdBeginRenderPass;
@@ -193,6 +196,9 @@ namespace WindEngine
             this.VkCreateGraphicsPipelines = (delegate* unmanaged<nint, ulong, uint, VkGraphicsPipelineCreateInfo*, void*, ulong*, VkResult>)RequireDeviceProcAddress(device, "vkCreateGraphicsPipelines");
             this.VkDestroyPipeline = (delegate* unmanaged<nint, ulong, void*, void>)RequireDeviceProcAddress(device, "vkDestroyPipeline");
             this.VkCmdPipelineBarrier = (delegate* unmanaged<nint, VkPipelineStageFlags, VkPipelineStageFlags, uint, uint, void*, uint, void*, uint, VkImageMemoryBarrier*, void>)RequireDeviceProcAddress(device, "vkCmdPipelineBarrier");
+            this.VkCreateComputePipelines = (delegate* unmanaged<nint, ulong, uint, VkComputePipelineCreateInfo*, void*, ulong*, VkResult>)RequireDeviceProcAddress(device, "vkCreateComputePipelines");
+            this.VkCmdDispatch = (delegate* unmanaged<nint, uint, uint, uint, void>)RequireDeviceProcAddress(device, "vkCmdDispatch");
+            this.VkCmdCopyBuffer = (delegate* unmanaged<nint, ulong, ulong, uint, VkBufferCopy*, void>)RequireDeviceProcAddress(device, "vkCmdCopyBuffer");
             this.VkCmdCopyBufferToImage = (delegate* unmanaged<nint, ulong, ulong, VkImageLayout, uint, VkBufferImageCopy*, void>)RequireDeviceProcAddress(device, "vkCmdCopyBufferToImage");
             this.VkCmdCopyImageToBuffer = (delegate* unmanaged<nint, ulong, VkImageLayout, ulong, uint, VkBufferImageCopy*, void>)RequireDeviceProcAddress(device, "vkCmdCopyImageToBuffer");
             this.VkCmdBeginRenderPass = (delegate* unmanaged<nint, VkRenderPassBeginInfo*, uint, void>)RequireDeviceProcAddress(device, "vkCmdBeginRenderPass");

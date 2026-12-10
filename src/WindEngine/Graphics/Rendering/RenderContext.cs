@@ -27,7 +27,8 @@ namespace WindEngine
         private readonly ScreenScales frameScales = new();
         private DeviceImage frameTarget;
         private (int Width, int Height)? drawingFrameSize;
-        private Rect frameOutputBounds;
+        private FRect frameOutputBounds;
+        private Color? frameBarColor;
         private bool HasActiveFrameTarget => drawingFrameSize.HasValue && frameTarget != null;
         private bool disposed;
         public RenderContext(IGraphicsDriver driver)
@@ -72,9 +73,10 @@ namespace WindEngine
 
             double xScale = (double)frameTarget.Width / frameOutputBounds.Width;
             double yScale = (double)frameTarget.Height / frameOutputBounds.Height;
-            int left = (int)Math.Floor(rect.X * xScale), top = (int)Math.Floor(rect.Y * yScale);
-            int right = (int)Math.Ceiling((rect.X + (double)rect.Width) * xScale);
-            int bottom = (int)Math.Ceiling((rect.Y + (double)rect.Height) * yScale);
+            int left = (int)Math.Floor((rect.X - frameOutputBounds.X) * xScale);
+            int top = (int)Math.Floor((rect.Y - frameOutputBounds.Y) * yScale);
+            int right = (int)Math.Ceiling((rect.X + (double)rect.Width - frameOutputBounds.X) * xScale);
+            int bottom = (int)Math.Ceiling((rect.Y + (double)rect.Height - frameOutputBounds.Y) * yScale);
             return new(left, top, right - left, bottom - top);
         }
 
@@ -82,7 +84,10 @@ namespace WindEngine
         {
             int outputWidth = Math.Max(1, ScreenWidth), outputHeight = Math.Max(1, ScreenHeight);
             var (width, height) = FrameResolution.GetSize(outputWidth, outputHeight);
-            if (width == outputWidth && height == outputHeight)
+            bool letterbox = ScreenScales.ClipsToContent;
+            frameOutputBounds = letterbox ? ScreenScales.ContentPixels : new FRect(0, 0, outputWidth, outputHeight);
+            frameBarColor = letterbox ? ScreenScales.BarColor : null;
+            if (!letterbox && width == outputWidth && height == outputHeight)
             {
                 var unused = frameTarget;
                 frameTarget = null;
@@ -91,18 +96,20 @@ namespace WindEngine
                 return;
             }
 
+            // A fitted viewport uses the same app frame target as render-resolution scaling, sized to its visible area.
+            int targetWidth = Math.Max(1, (int)Math.Round(frameOutputBounds.Width * width / outputWidth));
+            int targetHeight = Math.Max(1, (int)Math.Round(frameOutputBounds.Height * height / outputHeight));
             int samples = FrameMultisampling ? IMultisampleRenderTargetDriver.SampleCount : 1;
-            bool needsTarget = frameTarget == null || frameTarget.Width != width || frameTarget.Height != height ||
+            bool needsTarget = frameTarget == null || frameTarget.Width != targetWidth || frameTarget.Height != targetHeight ||
                 frameTarget.RequestedSampleCount != samples;
             if (needsTarget)
             {
                 var previous = frameTarget;
-                frameTarget = CreateSceneRenderTarget(width, height, FrameMultisampling);
+                frameTarget = CreateSceneRenderTarget(targetWidth, targetHeight, FrameMultisampling);
                 previous?.Dispose();
             }
 
-            frameScales.MapToRenderTarget(ScreenScales, width, height, outputWidth, outputHeight);
-            frameOutputBounds = new(0, 0, outputWidth, outputHeight);
+            frameScales.MapToRenderTarget(ScreenScales, targetWidth, targetHeight, frameOutputBounds);
             drawingFrameSize = (width, height);
             RenderDevice.SetCurrentContext(HRenderContext.Screen);
             if (needsTarget)
@@ -116,8 +123,8 @@ namespace WindEngine
             GraphicsDriver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
             try
             {
-                // The frame is premultiplied. Blend onto transparent pixels to copy its color and alpha.
-                RenderDevice.Clear(Color.Transparent);
+                // The frame is premultiplied. Transparent output preserves its alpha when there are no bars.
+                RenderDevice.Clear(frameBarColor ?? Color.Transparent);
                 FRect output = frameOutputBounds;
                 RenderDevice.BltStretched(frameTarget, output, new Rect(0, 0, frameTarget.Width, frameTarget.Height),
                     output, Color.White, (int)DrawMode.Normal, fastStretch: false, mirror: false);

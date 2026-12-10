@@ -9,6 +9,11 @@ if (args is ["--frame-resolution"])
     Run("Whole-frame resolution preserves draw, touch, safe-area and IME coordinates", FrameResolutionTests.Run);
     return;
 }
+if (args is ["--screen-scale"])
+{
+    Run("Screen scaling shares scene, UI and input geometry", ScreenScaleTests.Run);
+    return;
+}
 
 Run("Unicode 18 grapheme, word and line breaking conformance", UnicodeTextTests.Boundaries);
 Run("Engine text data shares the default font bundle and loads dictionaries on demand", TextLayoutTests.BundledDictionaries);
@@ -234,6 +239,7 @@ Run("Popups and vertical labels reuse measured text geometry", NewUiTests.Retain
 Run("Native Markdown tables, grapheme selection and heading navigation", NewUiTests.MarkdownReading);
 Run("Input skips detached, hidden and disabled focus targets", UiFocusTests.InvalidFocus);
 Run("Safe-area updates move layout and hit targets and restore the whole window", HostFeatureTests.SafeArea);
+Run("Screen scaling shares scene, UI and input geometry", ScreenScaleTests.Run);
 Run("Safe-area layout respects ignored edges at half resolution", HostFeatureTests.SafeAreaIgnoredEdgesAtHalfResolution);
 Run("Cocos plist imports and binary definitions", CocosParticleTests.Import);
 Run("Cocos emission, gravity, radius and lifecycle", CocosParticleTests.Simulation);

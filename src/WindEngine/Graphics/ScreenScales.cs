@@ -2,6 +2,21 @@ using System;
 
 namespace WindEngine
 {
+    public enum ScreenScaleMode
+    {
+        Expand,
+        Fit,
+        Cover,
+        MatchWidth,
+        MatchHeight,
+        Stretch,
+        Fixed
+    }
+
+    /// <summary>One screen mapping for the whole app. Omitted design dimensions use the host's design size.</summary>
+    public sealed record ScreenScaleOptions(ScreenScaleMode Mode, int? DesignWidth = null, int? DesignHeight = null,
+        float FixedScale = 1f, Color? BarColor = null);
+
     public class ScreenScales
     {
         /// <summary>
@@ -25,22 +40,85 @@ namespace WindEngine
         public float ScaleRatioY { get; private set; } = 1f;
         public float ScaleRatioMin => this.ScaleFactor;
         public int StretchPercent { get; private set; }
+        private FRect? contentPixels;
+        /// <summary>The region occupied by this viewport in drawable pixels.</summary>
+        public FRect ContentPixels => contentPixels ?? new FRect(0, 0, Width, Height);
+        internal bool UsesExplicitMode => contentPixels.HasValue;
+        internal bool ClipsToContent => contentPixels is { } pixels && pixels != new FRect(0, 0, Width, Height);
+        internal Color BarColor { get; private set; } = Color.Black;
         internal Rect LogicalClipBounds { get; private set; }
 
-        internal void MapToRenderTarget(ScreenScales output, int width, int height, int outputWidth, int outputHeight)
+        internal void MapToRenderTarget(ScreenScales output, int width, int height, FRect outputArea)
         {
-            // Keep fractional offsets so letterbox boundaries and input coordinates still meet after upscaling.
-            float x = (float)width / outputWidth, y = (float)height / outputHeight;
+            float x = (float)(width / outputArea.Width), y = (float)(height / outputArea.Height);
             Width = width;
             Height = height;
             ScaleRatioX = output.ScaleRatioX * x;
             ScaleRatioY = output.ScaleRatioY * y;
-            renderOffsetX = output.TranslationX * x;
-            renderOffsetY = output.TranslationY * y;
+            renderOffsetX = (float)(output.TranslationX - outputArea.X) * x;
+            renderOffsetY = (float)(output.TranslationY - outputArea.Y) * y;
+        }
+
+        /// <summary>Maps drawable pixels to app coordinates using the selected scale mode.</summary>
+        public void Init(int screenWidth, int screenHeight, int virtualWidth, int virtualHeight, ScreenScaleOptions options)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            int width = Math.Max(1, screenWidth), height = Math.Max(1, screenHeight);
+            FRect window = new(0, 0, width, height);
+            if (options.Mode == ScreenScaleMode.Fixed)
+            {
+                float scale = options.FixedScale;
+                if (!float.IsFinite(scale) || scale <= 0 || Math.Max(width, height) / (double)scale > int.MaxValue / 2)
+                    throw new ArgumentOutOfRangeException(nameof(options), "Fixed scale must produce a representable logical viewport.");
+                Configure(width, height, scale, scale, 0, 0, window, Color.Black);
+                return;
+            }
+
+            int designWidth = options.DesignWidth ?? Math.Max(1, virtualWidth);
+            int designHeight = options.DesignHeight ?? Math.Max(1, virtualHeight);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(designWidth);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(designHeight);
+            double xRatio = (double)width / designWidth, yRatio = (double)height / designHeight;
+            double scaleRatio = options.Mode switch
+            {
+                ScreenScaleMode.Expand or ScreenScaleMode.Fit or ScreenScaleMode.Stretch => Math.Min(xRatio, yRatio),
+                ScreenScaleMode.Cover => Math.Max(xRatio, yRatio),
+                ScreenScaleMode.MatchWidth => xRatio,
+                ScreenScaleMode.MatchHeight => yRatio,
+                _ => throw new ArgumentOutOfRangeException(nameof(options), "Unknown screen scale mode.")
+            };
+            double sx = options.Mode == ScreenScaleMode.Stretch ? xRatio : scaleRatio;
+            double sy = options.Mode == ScreenScaleMode.Stretch ? yRatio : scaleRatio;
+            double mappedWidth = sx == xRatio ? width : designWidth * sx;
+            double mappedHeight = sy == yRatio ? height : designHeight * sy;
+            double left = (width - mappedWidth) / 2, top = (height - mappedHeight) / 2;
+            FRect content = options.Mode == ScreenScaleMode.Fit ? new(left, top, mappedWidth, mappedHeight) : window;
+            Configure(width, height, sx, sy, left, top, content, options.BarColor ?? Color.Black);
+        }
+
+        private void Configure(int width, int height, double sx, double sy, double x, double y, FRect content, Color barColor)
+        {
+            Width = width;
+            Height = height;
+            ScaleRatioX = (float)sx;
+            ScaleRatioY = (float)sy;
+            ScaleFactor = Math.Min(ScaleRatioX, ScaleRatioY);
+            TransX = (int)x;
+            TransY = (int)y;
+            renderOffsetX = (float)(x - TransX);
+            renderOffsetY = (float)(y - TransY);
+            this.contentPixels = content;
+            BarColor = barColor;
+            VirtualWidth = (int)Math.Min(int.MaxValue, Math.Ceiling(content.Width / sx));
+            VirtualHeight = (int)Math.Min(int.MaxValue, Math.Ceiling(content.Height / sy));
+            StretchPercent = 0;
+            UpdateLogicalClipBounds();
         }
 
         public void Init(int screenWidth, int screenHeight, int virtualWidth, int virtualHeight, int stretchPercent = 0)
         {
+            contentPixels = null;
+            renderOffsetX = renderOffsetY = 0;
             screenWidth = Math.Max(1, screenWidth);
             screenHeight = Math.Max(1, screenHeight);
             virtualWidth = Math.Max(1, virtualWidth);
@@ -91,6 +169,8 @@ namespace WindEngine
 
         public void Init(int screenWidth, int screenHeight, int virtualWidth, int virtualHeight, int transX, int transY)
         {
+            contentPixels = null;
+            renderOffsetX = renderOffsetY = 0;
             StretchPercent = 0;
             this.ScaleFactor = Math.Min((float)screenHeight / virtualHeight, (float)screenWidth / virtualWidth);
             this.TransX = transX;
@@ -120,14 +200,27 @@ namespace WindEngine
             return new FPoint(InvMapTouchX((float)point.X), InvMapTouchY((float)point.Y));
         }
 
+        /// <summary>Converts a drawable position inside the content region to logical coordinates.</summary>
+        public bool TryMapPoint(FPoint pixel, out FPoint logical)
+        {
+            if (!ContentPixels.Contains(pixel))
+            {
+                logical = default;
+                return false;
+            }
+
+            logical = new((pixel.X - TranslationX) / ScaleRatioX, (pixel.Y - TranslationY) / ScaleRatioY);
+            return true;
+        }
+
         public float InvMapTouchX(float x)
         {
-            return (x - this.TransX) / ScaleRatioX;
+            return (x - TranslationX) / ScaleRatioX;
         }
 
         public float InvMapTouchY(float y)
         {
-            return (y - this.TransY) / ScaleRatioY;
+            return (y - TranslationY) / ScaleRatioY;
         }
 
         public void Scale(ref Rect inRect)

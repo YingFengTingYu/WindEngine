@@ -152,6 +152,12 @@ namespace WindEngine.UI
             return true;
         }
 
+        internal void RefreshScreenViewports()
+        {
+            foreach (UiRoot root in this.roots.ToArray())
+                root.UpdateViewportFromScreen();
+        }
+
         private void InvalidateLocalizedLayout()
         {
             foreach (UiRoot root in this.roots)
@@ -417,7 +423,9 @@ namespace WindEngine.UI
             return GetFocusedRoot()?.InputRouter.FocusedNode as UiTextInputNode;
         }
 
-        public bool HandleMouseDown(int x, int y, int clickCount)
+        public bool HandleMouseDown(int x, int y, int clickCount) => HandleMouseDown((float)x, y, clickCount);
+
+        internal bool HandleMouseDown(float x, float y, int clickCount)
         {
             SetFocusVisible(false);
             if (this.mouseCapture != null)
@@ -425,7 +433,7 @@ namespace WindEngine.UI
                 return false;
             }
 
-            if (!TryGetRootAt(x, y, out UiRoot root, out int localX, out int localY))
+            if (!TryGetRootAt(x, y, out UiRoot root, out float localX, out float localY))
             {
                 return false;
             }
@@ -443,17 +451,19 @@ namespace WindEngine.UI
             return true;
         }
 
-        public bool HandleMouseMove(int x, int y)
+        public bool HandleMouseMove(int x, int y) => HandleMouseMove((float)x, y);
+
+        internal bool HandleMouseMove(float x, float y)
         {
             SetFocusVisible(false);
             if (this.mouseCapture != null)
             {
-                FPoint rootPosition = this.mouseCapture.GetAbsPos();
-                this.mouseCapture.MouseMove(x - (int)rootPosition.X, y - (int)rootPosition.Y);
+                UiPoint position = GetRootPointerOrigin(this.mouseCapture);
+                this.mouseCapture.MouseMove(x - position.X, y - position.Y);
                 return true;
             }
 
-            if (TryGetRootAt(x, y, out UiRoot root, out int localX, out int localY))
+            if (TryGetRootAt(x, y, out UiRoot root, out float localX, out float localY))
             {
                 if (root == null)
                 {
@@ -485,7 +495,9 @@ namespace WindEngine.UI
             return false;
         }
 
-        public bool HandleMouseUp(int x, int y, int clickCount)
+        public bool HandleMouseUp(int x, int y, int clickCount) => HandleMouseUp((float)x, y, clickCount);
+
+        internal bool HandleMouseUp(float x, float y, int clickCount)
         {
             SetFocusVisible(false);
             if (this.mouseCapture == null)
@@ -500,17 +512,19 @@ namespace WindEngine.UI
 
             UiRoot root = this.mouseCapture;
             this.mouseCapture = null;
-            FPoint rootPosition = root.GetAbsPos();
-            root.MouseUp(x - (int)rootPosition.X, y - (int)rootPosition.Y, this.capturedMouseButton, ButtonClicks(clickCount));
+            UiPoint position = GetRootPointerOrigin(root);
+            root.MouseUp(x - position.X, y - position.Y, this.capturedMouseButton, ButtonClicks(clickCount));
             return true;
         }
 
         public bool HandleMouseWheel(int delta, int x, int y) => HandleMouseWheel(delta, 0, x, y);
 
-        public bool HandleMouseWheel(int delta, int horizontalDelta, int x, int y)
+        public bool HandleMouseWheel(int delta, int horizontalDelta, int x, int y) => HandleMouseWheel(delta, horizontalDelta, (float)x, y);
+
+        internal bool HandleMouseWheel(int delta, int horizontalDelta, float x, float y)
         {
             SetFocusVisible(false);
-            if (!TryGetRootAt(x, y, out UiRoot root, out int localX, out int localY))
+            if (!TryGetRootAt(x, y, out UiRoot root, out float localX, out float localY))
             {
                 return false;
             }
@@ -527,7 +541,13 @@ namespace WindEngine.UI
         public bool HandleTouchBegan(Touch touch)
         {
             SetFocusVisible(false);
-            if (!TryGetRootAt((int)touch.Location.X, (int)touch.Location.Y, out UiRoot root, out _, out _))
+            float x = (float)touch.Location.X, y = (float)touch.Location.Y;
+            if (!Services.ScreenScales.UsesExplicitMode)
+            {
+                x = (int)touch.Location.X;
+                y = (int)touch.Location.Y;
+            }
+            if (!TryGetRootAt(x, y, out UiRoot root, out _, out _))
             {
                 return false;
             }
@@ -921,8 +941,15 @@ namespace WindEngine.UI
             }
         }
 
-        private bool TryGetRootAt(int x, int y, out UiRoot root, out int localX, out int localY)
+        private bool TryGetRootAt(float x, float y, out UiRoot root, out float localX, out float localY)
         {
+            if (Services.ScreenScales.ClipsToContent && !UiViewport.GetContentBounds(Services.ScreenScales).Contains(new UiPoint(x, y)))
+            {
+                root = null;
+                localX = localY = 0;
+                return false;
+            }
+
             for (int i = this.roots.Count - 1; i >= 0; i--)
             {
                 UiRoot candidate = this.roots[i];
@@ -931,9 +958,9 @@ namespace WindEngine.UI
                     continue;
                 }
 
-                FPoint rootPosition = candidate.GetAbsPos();
-                int candidateX = x - (int)rootPosition.X;
-                int candidateY = y - (int)rootPosition.Y;
+                UiPoint position = GetRootPointerOrigin(candidate);
+                float candidateX = x - position.X;
+                float candidateY = y - position.Y;
                 if (!candidate.IsPointVisible(candidateX, candidateY))
                 {
                     if (candidate.BlocksPointerInput)
@@ -1054,6 +1081,14 @@ namespace WindEngine.UI
 
         private static int ButtonNumber(int clickCount) => clickCount == 3 ? 2 : clickCount < 0 ? 1 : 0;
         private static int ButtonClicks(int clickCount) => clickCount == 3 ? 1 : Math.Abs(clickCount);
+
+        private UiPoint GetRootPointerOrigin(UiRoot root)
+        {
+            FPoint position = root.GetAbsPos();
+            return Services.ScreenScales.UsesExplicitMode
+                ? new UiPoint((float)position.X, (float)position.Y)
+                : new UiPoint((int)position.X, (int)position.Y);
+        }
 
         private static Touch ToRootTouch(Touch touch, UiRoot root)
         {

@@ -6,12 +6,15 @@ namespace WindEngine.Samples.UiGallery
         Action<string> demoSelected = null, int frameLimit = 0) : App(host)
     {
         internal static readonly Color Background = new(16, 23, 34);
+        private static readonly ScreenScaleOptions GalleryScale = new(ScreenScaleMode.Fixed, FixedScale: 2f);
         private UiSafeAreaNode safeArea;
         private GalleryView view;
         private GalleryDemos demos;
         private GalleryDemo activeDemo;
         private (string Id, bool Selected, bool Reset)? requestedDemo;
         private int frames;
+
+        protected override ScreenScaleOptions ChooseScreenScale(int drawableWidth, int drawableHeight) => GalleryScale;
 
         protected override void OnInitialize()
         {

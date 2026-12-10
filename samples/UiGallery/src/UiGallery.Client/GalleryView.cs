@@ -32,6 +32,7 @@ namespace WindEngine.Samples.UiGallery
         private readonly UiButtonNode homeButton;
         private readonly UiPanelNode demoHeading;
         private readonly UiPanelNode previewPanel;
+        private readonly UiScrollViewNode previewScroll;
         private readonly UiLabelNode title;
         private readonly UiLabelNode description;
         private readonly UiLabelNode hint;
@@ -169,7 +170,10 @@ namespace WindEngine.Samples.UiGallery
             previewPanel = Panel(page);
             PanelHeading(previewPanel, "交互预览");
             var stage = previewPanel.Add(new UiPanelNode { FillColor = inset, Layout = UiLayoutSpec.Stretch(1, 43, 1, 57) });
-            Preview = stage.Add(new UiPanelNode());
+            previewScroll = Scroll(stage, UiLayoutSpec.Fill());
+            previewScroll.AllowPointerDragScroll = false;
+            Preview = previewScroll.Add(new UiPanelNode());
+            AddScrollBar(stage, previewScroll, UiOrientation.Horizontal, UiLayoutSpec.Bottom(0, 0, 0, ScrollbarWidth));
             previewError = Label(stage, "", bodyFont, accent, UiLayoutSpec.Stretch(16, 10, 16, 10), wrap: true);
             previewError.Visible = false;
             hint = Label(previewPanel, "", detailFont, muted, UiLayoutSpec.Bottom(12, 4, 12, 48), wrap: true);
@@ -237,8 +241,9 @@ namespace WindEngine.Samples.UiGallery
 
             float inspectorWidth = splitInspector ? Math.Min(375, mainWidth * .33f) : mainWidth;
             float previewWidth = splitInspector ? mainWidth - inspectorWidth - Gap : mainWidth;
-            float previewScale = Math.Min(1, Math.Max(1, previewWidth - 2) / PreviewWidth);
-            float previewHeight = MathF.Ceiling(PreviewHeight * previewScale) + 100;
+            float stageWidth = Math.Max(0, previewWidth - 2);
+            float previewScrollbarHeight = stageWidth < PreviewWidth ? ScrollbarWidth : 0;
+            float previewHeight = PreviewHeight + 100 + previewScrollbarHeight;
             const float headingHeight = 91;
             const float sourceHeight = 313;
             const float eventsHeight = 201;
@@ -251,9 +256,8 @@ namespace WindEngine.Samples.UiGallery
             homePanel.Layout = new UiLayoutSpec { Width = mainWidth, MinHeight = mainHeight };
             demoHeading.Layout = UiLayoutSpec.Size(mainWidth, headingHeight);
             previewPanel.Layout = UiLayoutSpec.Absolute(0, previewY, previewWidth, previewHeight);
-            Preview.Layout = UiLayoutSpec.Absolute(Math.Max(0, (previewWidth - 2 - PreviewWidth * previewScale) / 2), 0,
-                PreviewWidth, PreviewHeight);
-            Preview.ScaleX = Preview.ScaleY = previewScale;
+            previewScroll.Layout = UiLayoutSpec.Stretch(0, 0, 0, previewScrollbarHeight);
+            Preview.Layout = UiLayoutSpec.Absolute(Math.Max(0, (stageWidth - PreviewWidth) / 2), 0, PreviewWidth, PreviewHeight);
             sourcePanel.Layout = UiLayoutSpec.Absolute(inspectorX, sourceY, inspectorWidth, sourceHeight);
             eventsPanel.Layout = UiLayoutSpec.Absolute(inspectorX, eventsY, inspectorWidth, eventsHeight);
         }
@@ -261,6 +265,7 @@ namespace WindEngine.Samples.UiGallery
         internal void Show(GalleryDemo demo)
         {
             Preview.ClearChildren();
+            previewScroll.SetScrollOffset(0, 0);
             previewError.Visible = false;
             bool isHome = demo == null;
             bool pageChanged = activeDemo != demo || homePanel.Visible != isHome;

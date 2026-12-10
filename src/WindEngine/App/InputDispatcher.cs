@@ -172,8 +172,14 @@ namespace WindEngine
                     break;
                 case InputEventKind.Mouse:
                     InputMouseState mouse = input.MouseState;
-                    int x = (int)this.services.ScreenScales.InvMapTouchX(mouse.Position.X);
-                    int y = (int)this.services.ScreenScales.InvMapTouchY(mouse.Position.Y);
+                    ScreenScales scales = this.services.ScreenScales;
+                    float x = scales.InvMapTouchX(mouse.Position.X);
+                    float y = scales.InvMapTouchY(mouse.Position.Y);
+                    if (!scales.UsesExplicitMode)
+                    {
+                        x = (int)x;
+                        y = (int)y;
+                    }
                     if (mouse.Position != this.previousMouse.Position)
                     {
                         this.ui.HandleMouseMove(x, y);

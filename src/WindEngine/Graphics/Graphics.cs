@@ -996,6 +996,12 @@ namespace WindEngine
             this.TransY += y;
         }
 
+        public void Translate(float x, float y)
+        {
+            this.TransX += x;
+            this.TransY += y;
+        }
+
         public void SetScale(float scaleX, float scaleY, float origX, float origY)
         {
             this.ScaleX = scaleX;

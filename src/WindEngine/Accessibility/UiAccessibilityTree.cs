@@ -66,6 +66,12 @@ internal sealed class UiAccessibilityTree
         UiNode inputFocus = focused ? ui.GetAccessibilityInputFocus() : null;
         int focus = focused ? AccessibilityTree.RootId : 0;
         Rect clip = visible ? client : default;
+        if (visible && ui.Services.ScreenScales.ClipsToContent)
+        {
+            FRect content = ui.Services.ScreenScales.ContentPixels;
+            clip = clip.Intersection(ScreenScales.EnclosingPixels(content.X + client.X, content.Y + client.Y,
+                content.X + content.Width + client.X, content.Y + content.Height + client.Y, null));
+        }
         var (modalRoot, modal) = ui.GetAccessibilityModal();
         if (modal != null)
         {

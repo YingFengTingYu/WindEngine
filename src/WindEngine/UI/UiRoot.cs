@@ -79,7 +79,11 @@ namespace WindEngine.UI
         {
             width = Math.Max(0, width);
             height = Math.Max(0, height);
-            UiViewport nextViewport = new(new UiPoint(x, y), new UiSize(width, height));
+            UpdateViewport(new(new UiPoint(x, y), new UiSize(width, height)));
+        }
+
+        private void UpdateViewport(UiViewport nextViewport)
+        {
             bool viewportChanged = nextViewport != this.viewport;
             this.viewport = nextViewport;
             if (viewportChanged)
@@ -96,27 +100,30 @@ namespace WindEngine.UI
             UpdateKeyRepeat();
             UpdateNavigationRepeat(GetInputTimestampSeconds());
             InputRouter.Update();
-            if (!AutoUpdateViewportFromScreen)
-            {
-                UpdateLayoutIfNeeded();
-                UpdateKeyboardAvoidance();
-                return;
-            }
-
-            ScreenScales screenScales = Services?.ScreenScales;
-            if (screenScales != null)
-            {
-                int viewportX = (int)Math.Floor(screenScales.InvMapTouchX(0f));
-                int viewportY = (int)Math.Floor(screenScales.InvMapTouchY(0f));
-                int viewportRight = (int)Math.Ceiling(screenScales.InvMapTouchX(screenScales.Width));
-                int viewportBottom = (int)Math.Ceiling(screenScales.InvMapTouchY(screenScales.Height));
-                UpdateViewport(viewportX, viewportY, viewportRight - viewportX, viewportBottom - viewportY);
-            }
-
+            if (AutoUpdateViewportFromScreen) UpdateViewportFromScreen();
+            else UpdateLayoutIfNeeded();
             UpdateKeyboardAvoidance();
         }
 
-        public bool IsPointVisible(int x, int y)
+        internal void UpdateViewportFromScreen()
+        {
+            if (!AutoUpdateViewportFromScreen || Services?.ScreenScales is not { } screenScales) return;
+
+            if (screenScales.UsesExplicitMode)
+            {
+                UiRect bounds = UiViewport.GetContentBounds(screenScales);
+                UpdateViewport(new(new UiPoint(bounds.X, bounds.Y), new UiSize(bounds.Width, bounds.Height)));
+                return;
+            }
+
+            int x = (int)Math.Floor(screenScales.InvMapTouchX(0f)), y = (int)Math.Floor(screenScales.InvMapTouchY(0f));
+            UpdateViewport(x, y, (int)Math.Ceiling(screenScales.InvMapTouchX(screenScales.Width)) - x,
+                (int)Math.Ceiling(screenScales.InvMapTouchY(screenScales.Height)) - y);
+        }
+
+        public bool IsPointVisible(int x, int y) => IsPointVisible((float)x, y);
+
+        internal bool IsPointVisible(float x, float y)
         {
             return InputRouter.HitTestVisibleAt(ToScreenPoint(x, y));
         }
@@ -125,7 +132,7 @@ namespace WindEngine.UI
         {
             UpdateLayoutIfNeeded();
             Graphics uiGraphics = Graphics.GetNew(g);
-            uiGraphics.Translate((int)this.viewport.WidgetOrigin.X, (int)this.viewport.WidgetOrigin.Y + RootNode.RootKeyboardOffsetY);
+            uiGraphics.Translate(this.viewport.WidgetOrigin.X, this.viewport.WidgetOrigin.Y + RootNode.RootKeyboardOffsetY);
             RootNode.DrawTree(uiGraphics);
             DrawGamepadHints?.Invoke(uiGraphics);
             if (DebugDrawEnabled)
@@ -136,21 +143,27 @@ namespace WindEngine.UI
             uiGraphics.PrepareForReuse();
         }
 
-        public void MouseMove(int x, int y)
+        public void MouseMove(int x, int y) => MouseMove((float)x, y);
+
+        internal void MouseMove(float x, float y)
         {
             UiPoint position = ToScreenPoint(x, y);
             InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Mouse, 0, position, this.previousMousePosition, UiPointerButton.None, UiPointerPhase.Move, 0, true) { TimestampSeconds = GetInputTimestampSeconds() });
             this.previousMousePosition = position;
         }
 
-        public void MouseDown(int x, int y, int buttonNumber, int clickCount)
+        public void MouseDown(int x, int y, int buttonNumber, int clickCount) => MouseDown((float)x, y, buttonNumber, clickCount);
+
+        internal void MouseDown(float x, float y, int buttonNumber, int clickCount)
         {
             UiPoint position = ToScreenPoint(x, y);
             InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Mouse, 0, position, this.previousMousePosition, ToPointerButton(buttonNumber), UiPointerPhase.Down, 0, true) { ClickCount = clickCount, TimestampSeconds = GetInputTimestampSeconds() });
             this.previousMousePosition = position;
         }
 
-        public void MouseUp(int x, int y, int buttonNumber, int clickCount)
+        public void MouseUp(int x, int y, int buttonNumber, int clickCount) => MouseUp((float)x, y, buttonNumber, clickCount);
+
+        internal void MouseUp(float x, float y, int buttonNumber, int clickCount)
         {
             UiPoint position = ToScreenPoint(x, y);
             InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Mouse, 0, position, this.previousMousePosition, ToPointerButton(buttonNumber), UiPointerPhase.Up, 0, true) { ClickCount = clickCount, TimestampSeconds = GetInputTimestampSeconds() });
@@ -171,7 +184,7 @@ namespace WindEngine.UI
 
         public void MouseWheel(int delta, int horizontalDelta) => MouseWheel(delta, horizontalDelta, this.previousMousePosition);
 
-        internal void MouseWheelAt(int delta, int horizontalDelta, int x, int y) => MouseWheel(delta, horizontalDelta, ToScreenPoint(x, y));
+        internal void MouseWheelAt(int delta, int horizontalDelta, float x, float y) => MouseWheel(delta, horizontalDelta, ToScreenPoint(x, y));
 
         private void MouseWheel(int delta, int horizontalDelta, UiPoint position)
         {
@@ -432,7 +445,7 @@ namespace WindEngine.UI
             this.keyRepeatUpdateCount = 0;
         }
 
-        private UiPoint ToScreenPoint(int x, int y)
+        private UiPoint ToScreenPoint(float x, float y)
         {
             UpdateLayoutIfNeeded();
             return ApplyKeyboardAvoidanceToInput(this.viewport.WidgetToScreen(new UiPoint(x, y)));

@@ -251,11 +251,19 @@ namespace WindEngine
         public void Resize(int drawableWidth, int drawableHeight, int logicalWidth, int logicalHeight, UiThickness insets)
         {
             using AppLoop.Scope scope = Loop.Enter();
+            ScreenScales scales = Render.ScreenScales;
+            bool usedExplicitMode = scales.UsesExplicitMode;
+            ScreenScaleOptions options = ChooseScreenScale(Math.Max(1, drawableWidth), Math.Max(1, drawableHeight));
+            if (options == null) scales.Init(drawableWidth, drawableHeight, logicalWidth, logicalHeight);
+            else scales.Init(drawableWidth, drawableHeight, logicalWidth, logicalHeight, options);
             safeAreaInsets = insets;
-            Render.ScreenScales.Init(drawableWidth, drawableHeight, logicalWidth, logicalHeight);
-            UI.UpdateSafeArea(UiViewport.CalculateSafeArea(Render.ScreenScales, safeAreaInsets));
+            UI.UpdateSafeArea(UiViewport.CalculateSafeArea(scales, insets));
+            if (usedExplicitMode || scales.UsesExplicitMode) UI.RefreshScreenViewports();
             OnResize();
         }
+
+        /// <summary>Chooses the app's screen mapping on resize. A null result uses the original host-based scaling.</summary>
+        protected virtual ScreenScaleOptions ChooseScreenScale(int drawableWidth, int drawableHeight) => null;
 
         /// <summary>Updates the window's edge insets, measured in drawable pixels.</summary>
         public void SetSafeAreaInsets(UiThickness insets)

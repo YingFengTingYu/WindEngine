@@ -1,10 +1,10 @@
 using WindEngine;
 
-sealed class TestHost : IGraphicsDriverHost
+sealed class TestHost(int width = 32, int height = 32) : IGraphicsDriverHost
 {
     public nint WindowHandle => 0;
-    public int BackBufferWidth => 32;
-    public int BackBufferHeight => 32;
+    public int BackBufferWidth { get; set; } = width;
+    public int BackBufferHeight { get; set; } = height;
     public int DisplayWidth => 32;
     public int DisplayHeight => 32;
     public bool IsFullScreen => false;

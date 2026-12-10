@@ -454,6 +454,35 @@ internal static class UiEditingTests
         root.InputRouter.SetFocus(null);
     }
 
+    internal static void UwpCompositionReplacesOriginalSelection()
+    {
+        var composition = new WindEngine.Platforms.Uwp.UwpTextComposition();
+        const string committed = "A旧词Z";
+        composition.Start();
+        composition.Replace(1, 3, 3); // "旧词" -> "xin"
+        var preview = composition.Preview("AxinZ", 2, 4);
+        Check(preview.Text == "xin" && preview.ReplacementRange == (1, 3) &&
+            preview.SelectionStart == 1 && preview.SelectionLength == 2, "Show the draft at the original selection.");
+
+        composition.Replace(1, 4, 1); // "xin" -> "新"
+        var edit = composition.Finish(committed, "A新Z", 2, 2);
+        Check(edit?.ReplacementStart == 1 && edit.ReplacementEnd == 3 && edit.Text == "新" &&
+            edit.SelectionCaret == 2 && !composition.Active, "Commit the final candidate over the original range.");
+
+        composition.Start();
+        composition.Replace(1, 3, 3);
+        composition.Replace(1, 4, 0); // Cancel by removing the draft without restoring the original selection.
+        Check(composition.Finish(committed, "AZ", 1, 1) == null && !composition.Active,
+            "Discarding the marked text must not delete the original selection.");
+
+        composition.Start();
+        composition.Replace(1, 3, 3);
+        composition.Replace(1, 5, 2); // The candidate also consumes the adjacent Z.
+        edit = composition.Finish(committed, "A新词", 3, 3);
+        Check(edit?.ReplacementStart == 1 && edit.ReplacementEnd == 4 && edit.Text == "新词",
+            "Extend the committed range when the IME expands the current draft.");
+    }
+
     internal static void MergeNativeEditorDraft()
     {
         var editsOnBothSides = TextInputDraft.Merge("aaa\nBBB\nccc", "aaa\nUSER\nccc", "111\nBBB\n333", 8, 4, 100);

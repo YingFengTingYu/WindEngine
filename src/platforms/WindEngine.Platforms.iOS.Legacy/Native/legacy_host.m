@@ -20,6 +20,7 @@ typedef struct
     void (*text)(void *, const char *, int, int, int, int);
     void (*audio)(void *, float *, int);
     void (*pump)(void *);
+    int (*should_change_text)(void *, const char *, int, int, const char *, int);
 } LegacyCallbacks;
 static LegacyCallbacks callbacks;
 static AudioQueueRef audioQueue;
@@ -35,6 +36,22 @@ static int keyboardHeight;
 - (void)display;
 @end
 @interface LegacyController : UIViewController
+@end
+@interface LegacyTextView : UITextView
+@end
+@implementation LegacyTextView
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event
+{
+    return NO; // The game owns pointer selection while UIKit owns keyboard input.
+}
+- (CGRect)caretRectForPosition:(UITextPosition *)position
+{
+    return self.bounds;
+}
+- (CGRect)firstRectForRange:(UITextRange *)range
+{
+    return self.bounds;
+}
 @end
 @interface LegacyHost : UIResponder <UIApplicationDelegate, GLKViewDelegate, UITextViewDelegate>
 @property(nonatomic, retain) UIWindow *window;
@@ -218,11 +235,12 @@ int WindLegacy_ReadGravity(float *x, float *y, float *z, double *timestamp, int 
     self.window.rootViewController = controller;
     [self.window makeKeyAndVisible];
     [self.gameView becomeFirstResponder];
-    self.editor = [[[UITextView alloc] initWithFrame:CGRectMake(0, 0, 1, 1)] autorelease];
+    self.editor = [[[LegacyTextView alloc] initWithFrame:CGRectMake(0, 0, 1, 1)] autorelease];
     self.editor.alpha = 0.01;
     self.editor.delegate = self;
     self.editor.autocorrectionType = UITextAutocorrectionTypeNo;
     self.editor.returnKeyType = UIReturnKeyDone;
+    self.editor.scrollEnabled = NO;
     [self.gameView addSubview:self.editor];
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(keyboardChanged:)
@@ -348,6 +366,19 @@ int WindLegacy_ReadGravity(float *x, float *y, float *z, double *timestamp, int 
 {
     [self textViewDidChange:view];
 }
+- (BOOL)textView:(UITextView *)view shouldChangeTextInRange:(NSRange)range replacementText:(NSString *)text
+{
+    if (self.changingText) return YES;
+    UITextRange *marked = view.markedTextRange;
+    int result = callbacks.should_change_text(callbacks.user_data, view.text.UTF8String, (int)range.location,
+                                              (int)range.length, text.UTF8String, marked && !marked.isEmpty);
+    if (result == 2)
+    {
+        [view unmarkText];
+        [self textViewDidChange:view];
+    }
+    return result == 1;
+}
 @end
 
 int WindLegacy_Run(const LegacyCallbacks *value)
@@ -433,21 +464,49 @@ void WindLegacy_ShowError(const char *message)
       NSLog(@"Legacy iOS failure: %@", text);
     });
 }
-void WindLegacy_SetText(const char *text, int start, int length, int enabled, int multiline)
+void WindLegacy_SetText(const char *text, int start, int length, int multiline, int secure, int cancelMarkedText,
+                        int x, int y, int width, int height)
 {
+    UITextView *editor = host.editor;
+    if (!editor) return;
+    CGRect bounds = host.gameView.bounds;
+    CGFloat scaleX = host.gameView.drawableWidth > 0 && bounds.size.width > 0
+        ? host.gameView.drawableWidth / bounds.size.width : host.gameView.contentScaleFactor;
+    CGFloat scaleY = host.gameView.drawableHeight > 0 && bounds.size.height > 0
+        ? host.gameView.drawableHeight / bounds.size.height : host.gameView.contentScaleFactor;
+    CGRect frame = CGRectMake(x / scaleX, y / scaleY, MAX(1, width / scaleX), MAX(1, height / scaleY));
     host.changingText = YES;
-    host.editor.returnKeyType = multiline ? UIReturnKeyDefault : UIReturnKeyDone;
-    host.editor.text = [NSString stringWithUTF8String:text];
-    host.editor.selectedRange = NSMakeRange(start, length);
-    if (enabled)
+    if (!CGRectEqualToRect(editor.frame, frame)) editor.frame = frame;
+    UITextRange *marked = editor.markedTextRange;
+    BOOL hasMarkedText = marked && !marked.isEmpty;
+    if (!hasMarkedText || cancelMarkedText)
     {
-        [host.editor becomeFirstResponder];
-    }
-    else
-    {
-        [host.editor resignFirstResponder];
+        UIReturnKeyType returnKey = multiline ? UIReturnKeyDefault : UIReturnKeyDone;
+        BOOL returnKeyChanged = editor.returnKeyType != returnKey;
+        BOOL secureChanged = editor.secureTextEntry != (secure != 0);
+        if (hasMarkedText) [editor unmarkText];
+        if (returnKeyChanged) editor.returnKeyType = returnKey;
+        if (secureChanged) editor.secureTextEntry = secure != 0;
+        NSString *value = [NSString stringWithUTF8String:text];
+        if (hasMarkedText || secureChanged || ![editor.text isEqualToString:value]) editor.text = value;
+        NSRange selection = NSMakeRange(start, length);
+        if (!NSEqualRanges(editor.selectedRange, selection)) editor.selectedRange = selection;
+        if ((returnKeyChanged || secureChanged) && editor.isFirstResponder) [editor reloadInputViews];
     }
     host.changingText = NO;
+}
+
+void WindLegacy_SetTextFocus(int enabled)
+{
+    if (enabled)
+    {
+        if (!host.editor.isFirstResponder) [host.editor becomeFirstResponder];
+    }
+    else if (host.editor.isFirstResponder)
+    {
+        [host.editor resignFirstResponder];
+        [host.gameView becomeFirstResponder];
+    }
 }
 const char *WindLegacy_TakeNotification(void)
 {

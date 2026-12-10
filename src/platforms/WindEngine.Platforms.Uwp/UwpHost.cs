@@ -353,6 +353,7 @@ namespace WindEngine.Platforms.Uwp
         private void ApplyActiveState()
         {
             input.SetGravityActive(IsActive);
+            input.SetTextInputActive(IsActive);
             if (!IsActive)
             {
                 input.Reset();

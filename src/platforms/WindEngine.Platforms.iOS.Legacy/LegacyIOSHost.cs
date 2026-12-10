@@ -79,7 +79,8 @@ namespace WindEngine.Platforms.iOS.Legacy
                     Touch = &Touch,
                     Text = &Text,
                     Audio = &Audio,
-                    Pump = &Pump
+                    Pump = &Pump,
+                    ShouldChangeText = &ShouldChangeText
                 };
                 int result = NativeMethods.WindLegacy_Run(&callbacks);
                 return this.failed ? 1 : result;
@@ -247,6 +248,22 @@ namespace WindEngine.Platforms.iOS.Legacy
             catch (Exception error)
             {
                 host.Fail(error);
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        private static int ShouldChangeText(nint context, nint text, int start, int length, nint replacement, int marked)
+        {
+            LegacyIOSHost host = Resolve(context);
+            try
+            {
+                return host.textInput.ShouldChange(Marshal.PtrToStringUTF8(text) ?? "", start, length,
+                    Marshal.PtrToStringUTF8(replacement) ?? "", marked != 0);
+            }
+            catch (Exception error)
+            {
+                host.Fail(error);
+                return 0;
             }
         }
 

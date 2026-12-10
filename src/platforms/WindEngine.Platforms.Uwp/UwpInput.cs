@@ -1,16 +1,16 @@
 using WindEngine;
 using System.Runtime.CompilerServices;
-using System.Text;
 using Windows.Devices.Input;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Gaming.Input;
 using Windows.UI.Core;
 using Windows.UI.Input;
 using Windows.Graphics.Display;
+using Windows.UI.ViewManagement;
 
 namespace WindEngine.Platforms.Uwp
 {
-    internal sealed class UwpInput : IInputSource, ITextInputHandler, IAsyncClipboardReader, IAsyncClipboardHandler, IDisposable
+    internal sealed partial class UwpInput : IInputSource, ITextInputEditHandler, ISoftwareKeyboardHandler, IAsyncClipboardReader, IAsyncClipboardHandler, IDisposable
     {
         private readonly Func<double> scale;
         private readonly CoreWindow window;
@@ -22,19 +22,18 @@ namespace WindEngine.Platforms.Uwp
         private InputMouseState mouse = new(new InputPoint(-1, -1), default, default, 0);
         private bool mouseCaptured;
         private int nextGamepadId;
-        private bool textInputEnabled;
         private string clipboardText = string.Empty;
         private readonly UwpGravityInput? gravity;
         public UwpInput(CoreWindow window, Func<double> scale, DisplayInformation? gravityDisplay)
         {
             this.scale = scale;
             this.window = window;
+            inputPane = InputPane.GetForCurrentView();
             if (gravityDisplay != null) gravity = new(gravityDisplay);
             int touchCount = (int)new TouchCapabilities().Contacts;
             MaximumTouchCount = touchCount > 0 ? touchCount : null;
             window.KeyDown += OnKeyDown;
             window.KeyUp += OnKeyUp;
-            window.CharacterReceived += OnCharacterReceived;
             window.PointerEntered += OnPointerMoved;
             window.PointerPressed += OnPointerPressed;
             window.PointerMoved += OnPointerMoved;
@@ -49,15 +48,6 @@ namespace WindEngine.Platforms.Uwp
 
         private void OnKeyDown(CoreWindow sender, KeyEventArgs args) => SetKey(args, true);
         private void OnKeyUp(CoreWindow sender, KeyEventArgs args) => SetKey(args, false);
-        private void OnCharacterReceived(CoreWindow sender, CharacterReceivedEventArgs args)
-        {
-            if (Enabled && Rune.TryCreate((int)args.KeyCode, out Rune character) && !Rune.IsControl(character))
-            {
-                TextInput?.Invoke(this, new TextInputReceivedEventArgs(character.ToString()));
-                args.Handled = true;
-            }
-        }
-
         private void OnPointerMoved(CoreWindow sender, PointerEventArgs args) => HandlePointer(args.CurrentPoint, InputTouchState.Moved);
         private void OnPointerPressed(CoreWindow sender, PointerEventArgs args) => HandlePointer(args.CurrentPoint, InputTouchState.Pressed);
         private void OnPointerReleased(CoreWindow sender, PointerEventArgs args) => HandlePointer(args.CurrentPoint, InputTouchState.Released);
@@ -77,7 +67,6 @@ namespace WindEngine.Platforms.Uwp
         {
             window.KeyDown -= OnKeyDown;
             window.KeyUp -= OnKeyUp;
-            window.CharacterReceived -= OnCharacterReceived;
             window.PointerEntered -= OnPointerMoved;
             window.PointerPressed -= OnPointerPressed;
             window.PointerMoved -= OnPointerMoved;
@@ -91,27 +80,6 @@ namespace WindEngine.Platforms.Uwp
 
         public int? MaximumTouchCount { get; }
         public bool SupportsOrderedInput => true;
-        public bool Enabled => textInputEnabled;
-        public int VirtualKeyboardHeight => 0;
-
-        public event EventHandler<TextInputReceivedEventArgs>? TextInput;
-        public event EventHandler<TextCompositionEventArgs> TextComposition
-        {
-            add
-            {
-            }
-
-            remove
-            {
-            }
-        }
-
-        public void StartTextInput(TextInputState state) => textInputEnabled = true;
-        public void UpdateTextInputState(TextInputState state)
-        {
-        }
-
-        public void StopTextInput() => textInputEnabled = false;
         public string GetClipboardText() => clipboardText;
         public void SetClipboardText(string text) => _ = TrySetClipboardTextAsync(text);
         public Task<string> TryGetClipboardTextAsync() => OnClipboardThread(async () =>
@@ -205,6 +173,11 @@ namespace WindEngine.Platforms.Uwp
                 164 or 165 => KeyCode.Menu,
                 _ => (KeyCode)virtualKey
             };
+            if (down && key is (KeyCode.Back or KeyCode.Delete or KeyCode.Return or KeyCode.Escape or
+                KeyCode.Left or KeyCode.Right or KeyCode.Up or KeyCode.Down or KeyCode.Home or KeyCode.End) &&
+                (composition.Active || args.KeyStatus.WasKeyDown))
+                return;
+
             bool changed = down ? keys.Add(key) : keys.Remove(key);
             if (changed)
             {

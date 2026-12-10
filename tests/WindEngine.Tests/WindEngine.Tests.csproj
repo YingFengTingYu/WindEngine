@@ -5,6 +5,7 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="../../src/platforms/WindEngine.Platforms.Uwp/UwpTextComposition.cs" Link="UwpTextComposition.cs" />
         <ProjectReference Include="../WindEngine.Testing/WindEngine.Testing.csproj" />
         <ProjectReference Include="../../src/video/WindEngine.ManagedVideo/WindEngine.ManagedVideo.csproj" />
         <None Update="Fixtures/text/*" CopyToOutputDirectory="PreserveNewest" />

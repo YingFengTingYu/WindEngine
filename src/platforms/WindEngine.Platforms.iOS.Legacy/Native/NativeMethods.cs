@@ -22,6 +22,7 @@ namespace WindEngine.Platforms.iOS.Legacy
             internal delegate* unmanaged[Cdecl]<nint, nint, int, int, int, int, void> Text;
             internal delegate* unmanaged[Cdecl]<nint, float*, int, void> Audio;
             internal delegate* unmanaged[Cdecl]<nint, void> Pump;
+            internal delegate* unmanaged[Cdecl]<nint, nint, int, int, nint, int, int> ShouldChangeText;
         }
 
         [DllImport("__Internal")]
@@ -51,7 +52,10 @@ namespace WindEngine.Platforms.iOS.Legacy
         [DllImport("__Internal")]
         internal static extern void WindLegacy_ShowError([MarshalAs(UnmanagedType.LPUTF8Str)] string message);
         [DllImport("__Internal")]
-        internal static extern void WindLegacy_SetText([MarshalAs(UnmanagedType.LPUTF8Str)] string text, int start, int length, int enabled, int multiline);
+        internal static extern void WindLegacy_SetText([MarshalAs(UnmanagedType.LPUTF8Str)] string text, int start, int length,
+            int multiline, int secure, int cancelMarkedText, int x, int y, int width, int height);
+        [DllImport("__Internal")]
+        internal static extern void WindLegacy_SetTextFocus(int enabled);
         [DllImport("__Internal")]
         internal static extern int WindLegacy_KeyboardHeight();
         [DllImport("__Internal")]

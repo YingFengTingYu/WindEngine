@@ -1,0 +1,29 @@
+## 查控件
+
+| 类型 | 用途与预览 |
+| --- | --- |
+| `UiNode`、`HoverableUiNode` | 节点基类和悬停交互。自定义节点可覆写绘制和事件处理。[界面入门](ui) |
+| `UiPanelNode`、`UiStackPanelNode`、`UiFlowPanelNode`、`UiWrapPanelNode`、`UiGridPanelNode`、`UiSplitViewNode`、`UiSafeAreaNode` | 面板、堆叠、流式布局、换行、网格、分栏和安全区。[容器布局](layout) |
+| `UiButtonNode`、`UiToggleNode`、`UiCheckboxNode`、`UiRadioGroupNode`、`UiHyperlinkNode` | 动作、布尔状态、互斥选择和链接。[按钮与选择](buttons) · [文字控件](text) |
+| `UiComboBoxNode`、`UiSearchComboBoxNode` | 用原列表索引返回选中项，可加过滤框。[下拉选择](choices) |
+| `UiSliderNode`、`UiNumericInputNode`、`UiTextInputNode` | 范围、数值和可编辑文字。[文本与数值输入](editing) |
+| `UiScrollViewNode`、`UiScrollbarNode`、`UiListNode`、`UiVirtualListNode` | 滚动容器、滚动条、标准列表和复用行的列表。[列表与滚动](lists) |
+| `UiTreeViewNode`、`UiDataGridNode` | 分层节点、表格数据与表头排序。[树形与表格](data) |
+| `UiExpanderNode`、`UiTabViewNode`、`UiFocusScopeNode` | 折叠区、标签页和局部焦点。[容器布局](layout) · [标签页与焦点](tabs) |
+| `UiModalLayerNode`、`UiPopupLayerNode`、`UiDialogNode`、`UiContextMenu`、`UiToolTipNode` | 模态窗口、弹出层、菜单和悬停提示。[弹层与菜单](overlays) |
+| `UiProgressBarNode`、`UiProgressRingNode`、`UiInfoBarNode`、`UiToastLayerNode`、`UiSeparatorNode` | 进度、加载、通知与分隔线。[状态反馈](feedback) |
+| `UiLabelNode`、`UiTextNode`、`UiMarkdownNode` | 普通标签、文字布局和富文本文档。[文字排版](text) · [Markdown](markdown) |
+| `UiImageNode`、`UiNineSlicePanelNode`、`UiVideoNode` | 静态图像、自适应边框和视频画面。[图像与视频](media) |
+| `UiDragDropBehavior`、`UiDropContext` | 设置拖动载荷、判断目标和处理放下事件。[拖放](drag) |
+| `SpineNode` | 在界面上显示骨骼动画，需另外引用 Spine 包，并有适用的 Spine Editor 许可。[Spine 课](spine) |
+
+## 找布局和运行时工具
+
+- `UiLayoutSpec` 描述锚点、边距和尺寸约束。`UiPoint`、`UiSize`、`UiRect`、`UiThickness` 配合布局；`UiTransform` 用于节点坐标与屏幕坐标之间的换算。
+- `UiStyle`、`UiMarkdownStyle` 配置控件与文档的外观。`UiTreeItem` 和 `UiDataGridColumn` 是控件的数据定义。
+- `UiManager`、`UiRoot`、`IUiRootHost`、`UiViewport`、`UiServices` 管理界面树和宿主。`UiRootHandle`、`UiScreenNodeHandle` 持有可移除的注册项。
+- `UiScreenController`、`IUiDialog`、`UiDialogController` 处理整屏页面与对话框生命周期。
+- `UiInputRouter`、`UiActionContext`、`UiPointerEvent`、`UiNavigation`、`UiNavigationGroup` 用于路由、命令和焦点。`UiHitTestMode` 决定节点及其子树是否参与命中。
+- `FolderFileDialogs` 提供目录形式的文件选择实现，业务代码通常从 App 的 `Interaction` 接入系统文件操作。
+
+[页面、焦点与无障碍](ui-lifecycle) · [UI 源码](../../../../../src/WindEngine/UI)

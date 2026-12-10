@@ -27,6 +27,7 @@ namespace WindEngine.Samples.UiGallery
 
         internal void Reset()
         {
+            ResetLesson();
             runningProgress = null;
             progressNotice = null;
         }
@@ -47,12 +48,14 @@ namespace WindEngine.Samples.UiGallery
                 case "markdown": Markdown(area); break;
                 case "media": Media(area); break;
                 case "drag": Drag(area); break;
-                default: Feedback(area); break;
+                case "feedback": Feedback(area); break;
+                default: BuildLesson(area, id); break;
             }
         }
 
         internal void Update(double seconds)
         {
+            updateLesson?.Invoke(seconds);
             if (runningProgress == null)
             {
                 return;
@@ -228,6 +231,7 @@ namespace WindEngine.Samples.UiGallery
 
         public void Dispose()
         {
+            ResetLesson();
             panelImage?.Dispose();
             sampleImage?.Dispose();
         }

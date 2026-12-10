@@ -1,0 +1,8 @@
+{
+    "package": "beacon",
+    "namespace": "Beacon.Client",
+    "class": "BeaconResources",
+    "resources": [
+        { "id": "Controls", "group": "intro", "type": "wind.binary", "source": "controls.txt" }
+    ]
+}

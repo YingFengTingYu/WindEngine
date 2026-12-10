@@ -1,0 +1,35 @@
+## 从 Beacon 加一个平台入口
+
+先用 [2D 练习](start-2d)跑通 Windows 入口。`src/Beacon.Simulation` 存玩法规则，`src/Beacon.Client` 持有 App、绘制和界面，并引用根目录 `assets` 下的清单。把这两个项目留在 `src`，其他平台也可以使用同一份游戏代码。
+
+每加一个平台，在 `platforms/Beacon.<平台>` 下建入口项目。把窗口参数、应用标识、签名和权限放到入口里。从入口项目到客户端的相对路径是 `../../src/Beacon.Client/Beacon.Client.csproj`。根目录的 `Directory.Build.props` 提供 `WindEngineVersion`，`NuGet.Config` 提供包源。
+
+例如按照 [SDL 步骤](platform-sdl)创建 `platforms/Beacon.SDL/Beacon.SDL.csproj` 后，在 Beacon 根目录执行：
+
+```powershell
+dotnet sln Beacon.slnx add platforms/Beacon.SDL/Beacon.SDL.csproj
+dotnet add platforms/Beacon.SDL/Beacon.SDL.csproj reference src/Beacon.Client/Beacon.Client.csproj
+```
+
+如果入口的示例项目已经含有 `ProjectReference`，只需加入解决方案。下面各平台都从 `Beacon.Client.FirstGame` 启动 2D 练习，要改跑 3D 就在入口创建 `FirstScene`。
+
+| 平台 | 最低版本 | 图形 API | 窗口或表面 | 交付 |
+| --- | --- | --- | --- | --- |
+| [Windows](platform-windows) | Windows 10；XP 5.1 用专门的 x86 兼容版 | D3D 9/11/12、GL、Vulkan | Win32 窗口 | EXE 与同目录文件 |
+| [SDL](platform-sdl) | Windows 10；Linux 与 macOS 取决于 RID 和原生依赖 | GL、GLES、Vulkan | SDL2 桌面窗口 | 按系统和 RID 发布的目录 |
+| [UWP](platform-uwp) | Windows 10 2004（19041） | D3D 11/12 | CoreWindow | MSIX |
+| [Android](platform-android) | Android 7.0（API 24） | GLES、Vulkan | Activity Surface | APK / AAB |
+| [Web](platform-web) | WebGPU 示例基线为 Chrome 113、Firefox 141（Windows）或 Safari 26，详见本节 | WebGL、WebGPU | 浏览器 Canvas | 静态站点 |
+| [iOS](platform-ios) | iOS／iPadOS 15.0 | Metal、GLES | UIKit 场景 | APP / IPA |
+| [tvOS](platform-tvos) | tvOS 15.0 | Metal、GLES | 全屏 UIKit 场景 | APP / IPA |
+| [Mac Catalyst](platform-maccatalyst) | Mac Catalyst 15.0（macOS 12） | Metal | UIKit 桌面窗口 | APP / PKG |
+| [macOS](platform-macos) | macOS 12.0（项目部署目标） | Metal、GL | AppKit 窗口 | APP / PKG |
+| [旧 iOS](platform-ios-legacy) | iOS 7.0（旧版工具链） | GLES | GLKView | ARMv7 / ARM64 IPA |
+| [OpenHarmony](platform-openharmony) | 5.0.1（API 13） | GLES、GL、Vulkan | XComponent | HAP |
+| [Switch](platform-switch) | 最低真机固件待验证 | Deko3d、GL | libnx 全屏输出 | NRO / NSP |
+
+上表列出仓库的宿主。Unity、Godot 的 Windows x64 Player 适配在独立仓库里，按各自的宿主文档走。[Unity](https://github.com/YingFengTingYu/WindEngine.Platforms.Unity) · [Godot](https://github.com/YingFengTingYu/WindEngine.Platforms.Godot)
+
+能启动某个图形 API，只说明基础设备可用。用了计算、MSAA、蒙皮或 RenderEffect 时，要在设备上检查这些能力。见[计算着色器](compute)和[图形后端](../../../../../docs/wiki/图形后端.md)。
+
+发布后在目标机做一次干净安装。打开游戏，加载首场景，试输入、声音、前后台切换和存档读写。桌面交付整目录，移动端装实际签名包，Web 部署整个 `site` 目录。

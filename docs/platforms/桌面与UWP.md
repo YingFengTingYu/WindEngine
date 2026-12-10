@@ -6,6 +6,12 @@
 
 ## Windows
 
+### 最低版本
+
+普通 .NET 10 桌面版从 Windows 10 起。Microsoft 当前支持的最低客户端版本是 Windows 10 1607 的 LTSC／企业版。系统能运行游戏后，仍要检查所选图形后端的驱动。Windows XP（5.1）走后面的 x86 NativeAOT 兼容构建。[.NET 10 的 Windows 支持列表](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md#windows)
+
+### 创建与发布
+
 **创建。** 在 Windows 安装 .NET SDK。创建 `Game.Windows/Game.Windows.csproj`，使用 `net10.0-windows`、`OutputType=Exe`，引用 `WindEngine.Platforms.Windows`。使用 NativeAOT 时，构建机还需 Visual C++ 工具链和 Windows SDK。
 
 将以下内容保存为 `Game.Windows/Program.cs`。`GetGameDataRoot` 返回 Windows 上的游戏数据目录，参数填自己的游戏名。
@@ -48,7 +54,37 @@ dotnet publish Game.Windows -c Release -r win-x64 -p:PublishAot=true -o dist/win
 
 参考 [Windows 入口](../../samples/Hello/platforms/Hello.Windows/Program.cs)及 [.NET NativeAOT 工具链要求](https://learn.microsoft.com/dotnet/core/deploying/native-aot/)。
 
+### Windows XP 兼容版
+
+XP 使用单独的 `win-x86` NativeAOT 产物，入口选择 `GraphicsBackend.Direct3D9`。客户端项目的通用 `net10.0` 目标可以沿用。在 Windows 入口项目加下面的配置。VC-LTL 负责旧系统的 C/C++ 运行库链接，YY-Thunks 为较新的 Win32 API 提供兼容入口。
+
+```xml
+<PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' == 'win-x86'">
+  <SupportedOSPlatformVersion>5.1</SupportedOSPlatformVersion>
+</PropertyGroup>
+<ItemGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' == 'win-x86'">
+  <PackageReference Include="VC-LTL" Version="5.3.1" />
+  <PackageReference Include="YY-Thunks" Version="1.2.3" />
+</ItemGroup>
+```
+
+同时从 [Hello.Windows.csproj](../../samples/Hello/platforms/Hello.Windows/Hello.Windows.csproj) 复制 `UseLegacyWindowsImports` 目标。它把 NativeAOT 的 `GetNamedPipeClientComputerNameW` 改为按需查找，避免 XP 启动时因找不到该导入而退出。然后单独发布 x86 版本。
+
+```powershell
+dotnet publish Game.Windows -c Release -r win-x86 -p:PublishAot=true -o dist/windows-xp
+```
+
+在目标 XP 机器上检查启动、D3D9、音频和资源。其他原生 DLL 也必须支持 XP。发布时把 `Game.content` 或对应的 `wind-assets/`、VC-LTL 和 YY-Thunks 的许可随程序分发。[VC-LTL](https://github.com/Chuyu-Team/VC-LTL5) · [YY-Thunks](https://github.com/Chuyu-Team/YY-Thunks)
+
 ## SDL
+
+### 最低版本
+
+Windows 的常规入口从 Windows 10 起。macOS 上要同时满足 .NET、打包用的 SDL 库和所选图形后端的要求。可用 `vtool -show-build` 查看游戏和随包 dylib 的 `minos`，取其中较高的版本。
+
+Linux 要看 libc 和 RID。仓库的 x64／ARM64 发布 SDK 以 glibc 2.27 或 musl 1.2.3 为链接基线。RISC-V64／LoongArch64 的 glibc 产物已检查到最高符号版本为 2.38。换一个 sysroot 自行编译时，按实际依赖填写版本。[SDL 原生库的构建基线](../../build/native/README.md) · [发布 SDK 和 RID](../../tools/WindEngine.Publish/README.md) · [.NET 10 支持的系统](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md)
+
+### 创建与发布
 
 **创建。** 新建 `Game.SDL`，用 `net10.0`、`OutputType=Exe`，引用 `WindEngine.Platforms.SDL`。入口在 `Program.cs` 里创建窗口并将 App 工厂交给 SDL。与 Win32 入口共用 `Game.Core`。
 
@@ -114,6 +150,12 @@ bash /path/to/WindEngine.Platforms.SDL/native/publish-linux.sh Game.SDL/Game.SDL
 脚本默认向 GCC 查询 sysroot，也可显式设置 `WIND_LINUX_SYSROOT`。LoongArch64 如需自定义 linker shim，可指定 `WIND_LINUX_LINKER_PREFIX`。工具链版本和架构所需链接库见 [发布 SDK 说明](../../tools/WindEngine.Publish/README.md#linux)。
 
 ## UWP
+
+### 最低版本
+
+示例的包清单最低为 Windows 10 2004（build 19041），项目使用 build 26100 的 SDK 构建。游戏里用到较新的 Windows API 时，要检测能力或提高 `TargetDeviceFamily.MinVersion`。[示例的 MSIX 清单](../../samples/Hello/platforms/Hello.Uwp/Package.appxmanifest)
+
+### 创建与发布
 
 **创建。** 在 Windows 安装 .NET SDK、VC++ 工具链、带 `makeappx.exe` 和 `signtool.exe` 的 Windows SDK，以及 PowerShell 7。新建 `Game.Uwp`，用 `net10.0-windows10.0.26100.0`、`OutputType=WinExe`，引用 `WindEngine.Platforms.Uwp`。保留仓库示例里的 `PublishAot`、`DisableRuntimeMarshalling` 和 `CsWinRTAotOptimizerEnabled` 设置。以现有 MSIX 清单为模板，配置 `Identity`、`TargetDeviceFamily` 和 `Application`。`Executable` 应与产出的 EXE 名匹配。为 `WindUwpAssets` 提供清单引用的图标，例如 `Assets/Square44x44Logo.png`。
 

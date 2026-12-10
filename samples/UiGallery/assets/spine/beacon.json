@@ -1,0 +1,34 @@
+{
+    "skeleton": { "hash": "wind-gallery-beacon", "spine": "4.3.0", "width": 128, "height": 128 },
+    "bones": [
+        { "name": "root" },
+        { "name": "body", "parent": "root" },
+        { "name": "antenna", "parent": "body", "y": 24, "length": 50 }
+    ],
+    "slots": [
+        { "name": "antenna", "bone": "antenna", "attachment": "antenna" },
+        { "name": "body", "bone": "body", "attachment": "body" }
+    ],
+    "skins": [
+        {
+            "name": "default",
+            "attachments": {
+                "body": { "body": { "width": 64, "height": 64 } },
+                "antenna": { "antenna": { "y": 25, "width": 64, "height": 64 } }
+            }
+        }
+    ],
+    "animations": {
+        "idle": {
+            "bones": {
+                "antenna": { "rotate": [{ "value": -18 }, { "time": 0.6, "value": 18 }, { "time": 1.2, "value": -18 }] }
+            }
+        },
+        "hop": {
+            "bones": {
+                "body": { "translate": [{ "y": 0 }, { "time": 0.3, "y": 36 }, { "time": 0.6, "y": 0 }] },
+                "antenna": { "rotate": [{ "value": -26 }, { "time": 0.3, "value": 30 }, { "time": 0.6, "value": -26 }] }
+            }
+        }
+    }
+}

@@ -1,8 +1,31 @@
-# WindEngine 控件实验室
+# WindEngine 项目教程
 
-控件实验室使用 WindEngine UI 呈现 Markdown 主页、分类目录、搜索、13 个交互演示、C# 用法和事件日志。所有平台共用 `src/UiGallery.Client/` 中的界面和演示，以及 `assets/` 中的资源清单。平台入口位于 `platforms/`，发布工具链见 [平台包与发布](../../docs/平台包与发布.md)。
+从「快速开始」了解 WindEngine、配置 SDK，再从空目录建一个 2D 或 3D 游戏。「平台与发布」列出各平台的图形 API、窗口和发布步骤。平时可按图形、动画、粒子特效、UI、资源、本地化、输入、音频、视频和系统查阅。
 
-[在线控件实验室](https://yingfengtingyu.github.io/WindEngine/) · [UI 文档](../../docs/wiki/输入界面与本地化.md)
+交互预览和可复制的代码放在课程小节里。「图形 → 2D 绘制」为每个绘制示例提供独立的预览和参数。「Graphics API 索引」也列出了状态查询、重载和上下文管理。找界面控件时打开「UI → 控件与服务索引」，或按布局、按钮、文字、列表、弹层等小节浏览。
+
+[在线教程](https://yingfengtingyu.github.io/WindEngine/) · [从空目录开始的代码](starter) · [平台包与发布](../../docs/平台包与发布.md)
+
+2D 和 3D 的起步项目沿用 MoleWorld 的目录。根目录放解决方案、包源和构建配置，`src` 放 Simulation 与 Client，`platforms` 放入口，`assets` 放资源及构建清单。
+
+课程正文在 `src/UiGallery.Client/Lessons/`，各系统的最低版本和发布步骤从仓库的 `docs/platforms/` 嵌入。资源分基础图文、媒体、模型和 Spine 四份 catalog。音频和视频分别打成 bundle，音效和音乐由试听按钮启动。
+
+## Windows 开发运行
+
+```powershell
+dotnet run --project samples/UiGallery/platforms/UiGallery.Windows -- Direct3D11 0 home
+dotnet run --project samples/UiGallery/platforms/UiGallery.Windows -- Direct3D11 0 compute
+```
+
+参数依次是图形后端、帧数和课程 ID。帧数用 `0` 时可持续操作。可用 `start-2d`、`start-3d`、`models`、`audio` 等 ID 直达课程。
+
+## Spine 预览
+
+Gallery 的发布版默认启用 Spine，并包含 `licenses/Spine/LICENSE`。集成 `WindEngine.Spine` 需要购买适用的 Spine Editor 许可。取得许可后，可以用下列命令运行带 Spine 的调试版。需要发布不含 Spine 的版本时，使用 `-p:WindGallerySpine=false`，并输出到一个新的发布目录。[官方购买页（中文）](https://zh.esotericsoftware.com/spine-purchase) · [许可协议](https://esotericsoftware.com/spine-editor-license)
+
+```powershell
+dotnet run --project samples/UiGallery/platforms/UiGallery.Windows -p:WindGallerySpine=true -- Direct3D11 0 spine
+```
 
 ## Windows Native AOT
 
@@ -30,7 +53,7 @@ dotnet publish $galleryProject -c Release --no-restore
 node tools/serve-web-sample.mjs samples/UiGallery/platforms/UiGallery.Web/bin/Release/site
 ```
 
-打开 [本地预览](http://127.0.0.1:8765/)。默认图形后端为 WebGL，浏览器支持 WebGPU 时可用 `?backend=webgpu`。无片段或使用 `#home` 时打开主页，也可用 `#text` 或 `#markdown` 直达对应演示。
+打开 [本地预览](http://127.0.0.1:8765/)。Gallery 优先使用 WebGPU，可用 `#compute` 打开计算示例。浏览器没有 WebGPU 时会使用 WebGL，也可以在地址中加 `?backend=webgl` 手动切换。用 `#platform-android` 或 `#audio` 可直达课程。
 
 ## Web 发布
 

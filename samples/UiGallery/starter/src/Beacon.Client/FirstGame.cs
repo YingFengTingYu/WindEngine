@@ -1,0 +1,78 @@
+using System.Text;
+using Beacon.Simulation;
+using WindEngine;
+
+namespace Beacon.Client;
+
+public sealed class FirstGame(AppHostServices services) : App(services)
+{
+    private double position = .5;
+    private double previous = .5;
+    private int direction;
+    private Font captionFont = null!;
+    private string caption = "";
+
+    protected override void OnInitialize()
+    {
+        Resources.MountAssetCatalog("beacon", "beacon.catalog");
+        using var message = Resources.Get<BinaryResource>(new ResourceId("beacon", "Controls")).Load();
+        caption = Encoding.UTF8.GetString(message.Value.Bytes.Span).Trim();
+        captionFont = Fonts.Create(20);
+        Input.EventReceived += ReadInput;
+    }
+
+    private void ReadInput(InputEvent input)
+    {
+        if (input.Kind == InputEventKind.Reset)
+            direction = 0;
+        if (input.Kind != InputEventKind.Keyboard)
+            return;
+
+        var keys = input.KeyboardState;
+        direction = (keys.IsKeyUp(KeyCode.Right) ? 0 : 1) - (keys.IsKeyUp(KeyCode.Left) ? 0 : 1);
+    }
+
+    protected override void OnUpdate(TimeSpan elapsed)
+    {
+        previous = position;
+        position = PlayerMotion.Move(position, direction, elapsed.TotalSeconds);
+    }
+
+    protected override void OnDraw(Graphics graphics, double interpolation)
+    {
+        var scales = Render.ScreenScales;
+        Draw(graphics, 0, 0, scales.VirtualWidth, scales.VirtualHeight, previous + (position - previous) * interpolation);
+        graphics.SetFont(captionFont);
+        graphics.SetColor(Color.White);
+        graphics.DrawString(caption, 24, 42);
+    }
+
+    public static void Draw(Graphics graphics, int x, int y, int width, int height, double position)
+    {
+        int floor = y + height * 3 / 4;
+        int size = Math.Max(1, Math.Min(width, height) / 7);
+        graphics.SetColor(new Color(16, 29, 46));
+        graphics.FillRect(x, y, width, height);
+        graphics.SetColor(new Color(35, 58, 79));
+        graphics.FillRect(x, floor, width, y + height - floor);
+        graphics.SetColor(new Color(83, 127, 147));
+        graphics.FillRect(x, floor, width, 2);
+        int left = x + (int)(width * position) - size / 2;
+        graphics.SetColor(new Color(104, 223, 195));
+        graphics.FillRect(left, floor - size, size, size);
+        graphics.SetColor(new Color(248, 207, 117));
+        graphics.FillRect(left + size / 4, floor - size * 3 / 4, size / 2, Math.Max(1, size / 6));
+    }
+
+    protected override void OnActiveChanged(bool active)
+    {
+        if (!active)
+            direction = 0;
+    }
+
+    protected override void OnDispose()
+    {
+        Input.EventReceived -= ReadInput;
+        captionFont?.Dispose();
+    }
+}

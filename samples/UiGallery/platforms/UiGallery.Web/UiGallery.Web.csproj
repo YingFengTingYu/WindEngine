@@ -6,6 +6,7 @@
         <OutputType>Exe</OutputType>
         <IsPackable>false</IsPackable>
         <PublishTrimmed Condition="'$(Configuration)' == 'Release'">true</PublishTrimmed>
+        <WindGallerySpine Condition="'$(WindGallerySpine)' == '' and '$(Configuration)' == 'Release'">true</WindGallerySpine>
         <CustomAfterMicrosoftCommonTargets>$(WindEngineRoot)src/platforms/WindEngine.Platforms.Web/buildTransitive/WindEngine.Platforms.Web.targets</CustomAfterMicrosoftCommonTargets>
     </PropertyGroup>
     <ItemGroup>
@@ -13,6 +14,8 @@
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Web/WindEngine.Platforms.Web.csproj" />
         <None Include="$(WindEngineRoot)licenses/components/Bootsharp/LICENSE.md" Link="licenses/Bootsharp/LICENSE.md" CopyToOutputDirectory="PreserveNewest" />
         <WindEngineWebFile Include="gallery.mjs" />
+        <WindEngineWebFile Include="$(WindEngineRoot)src/animations/WindEngine.Spine/LICENSE"
+                           Link="licenses/Spine/LICENSE" Condition="'$(WindGallerySpine)' == 'true'" />
     </ItemGroup>
     <Target Name="RequireGalleryNativeAot" BeforeTargets="PrepareForPublish;BootsharpJS">
         <Error Condition="'$(Configuration)' != 'Release' or '$(WindEngineWebHost)' != 'true'"

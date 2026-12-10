@@ -3,18 +3,44 @@
         <TargetFramework>net10.0</TargetFramework>
         <IsPackable>false</IsPackable>
         <GalleryPackerProject>$(WindEngineRoot)tools/WindEngine.Pack/WindEngine.Pack.csproj</GalleryPackerProject>
+        <GalleryModelCompiler>$(WindEngineRoot)tools/WindEngine.Models.Build/WindEngine.Models.Build.csproj</GalleryModelCompiler>
+        <GallerySpineCompiler>$(WindEngineRoot)tools/WindEngine.Spine.Build/WindEngine.Spine.Build.csproj</GallerySpineCompiler>
         <WindEnginePackDll>$(WindEngineRoot)tools/WindEngine.Pack/bin/$(Configuration)/net10.0/WindEngine.Pack.dll</WindEnginePackDll>
+        <WindGallerySpine Condition="'$(WindGallerySpine)' == '' and ('$(Configuration)' == 'Release' or '$(_IsPublishing)' == 'true')">true</WindGallerySpine>
+        <DefineConstants Condition="'$(WindGallerySpine)' == 'true'">$(DefineConstants);WIND_GALLERY_SPINE</DefineConstants>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="$(WindEngineRoot)src/video/WindEngine.ManagedVideo/WindEngine.ManagedVideo.csproj" />
-        <ProjectReference Include="$(GalleryPackerProject)" ReferenceOutputAssembly="false" Private="false"
+        <ProjectReference Include="$(WindEngineRoot)src/models/WindEngine.Models/WindEngine.Models.csproj" />
+        <ProjectReference Include="$(WindEngineRoot)src/particles/WindEngine.CocosParticle/WindEngine.CocosParticle.csproj" />
+        <GalleryBuildTool Include="$(GalleryPackerProject);$(GalleryModelCompiler)" />
+        <GalleryBuildTool Include="$(GallerySpineCompiler)" Condition="'$(WindGallerySpine)' == 'true'" />
+        <ProjectReference Include="@(GalleryBuildTool)" ReferenceOutputAssembly="false" Private="false"
                           SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishAot;PublishTrimmed" />
         <WindResource Include="../../assets/gallery.pack.json" LogicalName="UiGallery.catalog" />
+        <WindResource Include="../../assets/media/media.pack.json" LogicalName="UiGallery.Media.catalog" />
+        <WindResource Include="../../assets/models/models.pack.json" LogicalName="UiGallery.Models.catalog" />
+        <WindResourcePlugin Include="$(WindEngineRoot)tools/WindEngine.Models.Build/bin/$(Configuration)/net10.0/WindEngine.Models.Build.dll" />
         <WindResourceInput Include="$(WindEngineRoot)tests/WindEngine.Tests/Fixtures/video/silent.mp4" />
+        <Compile Include="../../starter/src/Beacon.Client/FirstGame.cs;../../starter/src/Beacon.Client/FirstScene.cs;../../starter/src/Beacon.Simulation/PlayerMotion.cs" />
+        <EmbeddedResource Include="../../starter/**/*" Exclude="../../starter/**/bin/**;../../starter/**/obj/**"
+                          LogicalName="Starter/%(Filename)%(Extension)" />
+        <EmbeddedResource Include="Lessons/*.md" LogicalName="Lessons/%(Filename)%(Extension)" />
+        <EmbeddedResource Include="$(WindEngineRoot)docs/platforms/*.md" LogicalName="docs/platforms/%(Filename)%(Extension)" />
+        <EmbeddedResource Include="../../assets/gallery.pack.json" LogicalName="gallery.pack.json" />
+        <EmbeddedResource Include="../../../ComputeShader/shaders/Contours.slang;../../../ComputeShader/shaders/Contours.windfx"
+                          LogicalName="%(Filename)%(Extension)" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(WindGallerySpine)' == 'true'">
+        <ProjectReference Include="$(WindEngineRoot)src/animations/WindEngine.Spine/WindEngine.Spine.csproj" />
+        <None Include="$(WindEngineRoot)src/animations/WindEngine.Spine/LICENSE" Link="licenses/Spine/LICENSE"
+              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        <WindResource Include="../../assets/spine/spine.pack.json" LogicalName="UiGallery.Spine.catalog" />
+        <WindResourcePlugin Include="$(WindEngineRoot)tools/WindEngine.Spine.Build/bin/$(Configuration)/net10.0/WindEngine.Spine.Build.dll" />
     </ItemGroup>
     <Import Project="$(WindEngineRoot)tools/WindEngine.Build/buildTransitive/WindEngine.Build.targets" />
     <Target Name="BuildGalleryAssetPacker" BeforeTargets="WindEnginePrepareResources">
-        <MSBuild Projects="$(GalleryPackerProject)" Targets="Build"
+        <MSBuild Projects="@(GalleryBuildTool)" Targets="Build"
                  RemoveProperties="RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishAot;PublishTrimmed;CustomAfterMicrosoftCommonTargets;WindEngineWebSiteDirectory" />
     </Target>
 </Project>

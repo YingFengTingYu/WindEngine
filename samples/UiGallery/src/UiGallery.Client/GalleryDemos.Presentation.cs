@@ -258,7 +258,7 @@ namespace WindEngine.Samples.UiGallery
             var video = Card(area, 396, 24, 348, 392);
             Heading(video, "视频控件", 18, 12, 312);
             var node = video.Add(new UiVideoNode { AutoPlay = false, Layout = Place(18, 61, 312, 213) });
-            var player = app.Videos.Open(new GalleryResources(app.Resources).PreviewClip);
+            var player = OpenPreviewVideo();
             player.IsLooping = true;
             node.Player = player;
             Button(video, "播放 / 暂停", 18, 311, 170, () =>

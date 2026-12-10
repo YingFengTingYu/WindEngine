@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Beacon.Simulation/Beacon.Simulation.csproj" />
+    <Project Path="src/Beacon.Client/Beacon.Client.csproj" />
+  </Folder>
+  <Folder Name="/platforms/">
+    <Project Path="platforms/Beacon.Windows/Beacon.Windows.csproj" />
+  </Folder>
+</Solution>

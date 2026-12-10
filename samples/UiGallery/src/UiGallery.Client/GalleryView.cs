@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using WindEngine.UI;
 
 namespace WindEngine.Samples.UiGallery
@@ -17,7 +18,6 @@ namespace WindEngine.Samples.UiGallery
         private static readonly Color accent = new(235, 211, 91);
         private static readonly Color selection = new(42, 59, 80);
         private static readonly Color hover = new(54, 77, 102);
-        private static readonly Uri documentation = new("https://github.com/YingFengTingYu/WindEngine/blob/main/docs/wiki/输入界面与本地化.md");
         private static readonly Uri repository = new("https://github.com/YingFengTingYu/WindEngine");
 
         private readonly Font bodyFont;
@@ -25,36 +25,41 @@ namespace WindEngine.Samples.UiGallery
         private readonly Font headingFont;
         private readonly UiPanelNode workspacePane;
         private readonly UiScrollViewNode workspace;
-        private readonly UiPanelNode page;
+        private readonly UiStackPanelNode page;
         private readonly UiStackPanelNode homePanel;
         private readonly UiPanelNode catalog;
         private readonly UiScrollViewNode catalogScroll;
         private readonly UiButtonNode homeButton;
+        private readonly UiButtonNode catalogToggle;
+        private readonly UiHyperlinkNode projectLink;
         private readonly UiPanelNode demoHeading;
-        private readonly UiPanelNode previewPanel;
-        private readonly UiScrollViewNode previewScroll;
         private readonly UiLabelNode title;
-        private readonly UiLabelNode description;
-        private readonly UiLabelNode hint;
-        private readonly UiPanelNode sourcePanel;
-        private readonly UiComboBoxNode snippetPicker;
-        private readonly UiScrollViewNode sourceScroll;
-        private readonly UiLabelNode code;
-        private readonly UiButtonNode copy;
-        private readonly UiPanelNode eventsPanel;
-        private readonly UiLabelNode emptyLog;
+        private readonly UiButtonNode resetButton;
         private readonly UiLabelNode emptyCatalog;
-        private readonly UiLabelNode previewError;
+        private readonly List<PreviewBlock> previews = [];
+        private readonly Queue<string> recentEvents = new();
+        private UiLabelNode eventLog;
+        private float articleWidth;
         private readonly Dictionary<string, UiExpanderNode> categories = [];
         private readonly HashSet<string> expandedGroups = [];
         private readonly Dictionary<string, UiButtonNode> navigation = [];
-        private readonly (UiLabelNode Control, UiLabelNode Value)[] logRows = new (UiLabelNode, UiLabelNode)[5];
+        private readonly Dictionary<string, string> apiIndexes = new()
+        {
+            ["graphics-api"] = GalleryLesson.ReadFile("Lessons/graphics-api.md"),
+            ["ui-api"] = GalleryLesson.ReadFile("Lessons/ui-api.md")
+        };
         private GalleryDemo activeDemo;
         private UiButtonNode catalogItemToReveal;
         private bool filtering;
-        private long copyRequest;
+        private bool catalogOpen;
+        private float lastWidth;
+        private float lastHeight;
+        private static readonly Regex inlineBlock = new(@"^<!-- (preview|code|graphics)(?:: (.+?))? -->$", RegexOptions.Multiline);
 
-        internal UiPanelNode Preview { get; }
+        internal sealed record PreviewBlock(UiPanelNode Panel, UiScrollViewNode Scroll, UiPanelNode Content,
+            UiLabelNode Error, bool FixedWidth, float HintHeight, GraphicsExample Example);
+
+        internal IReadOnlyList<PreviewBlock> Previews => previews;
 
         internal GalleryView(GalleryApp app, Action<string> select, Action reset)
         {
@@ -64,9 +69,13 @@ namespace WindEngine.Samples.UiGallery
             headingFont = app.Fonts.Create(23);
 
             var header = Add(new UiPanelNode { FillColor = surface, Layout = UiLayoutSpec.Top(0, 0, 0, HeaderHeight) });
-            Label(header, "WindEngine 控件实验室", headingFont, ink, UiLayoutSpec.Top(20, 0, 203, HeaderHeight));
-            Link(header, "UI 文档", UiLayoutSpec.TopRight(111, 8, 83, 40), documentation, app);
-            Link(header, "GitHub", UiLayoutSpec.TopRight(20, 8, 83, 40), repository, app);
+            Label(header, "WindEngine 项目教程", headingFont, ink, UiLayoutSpec.Top(16, 0, 93, HeaderHeight));
+            catalogToggle = Button(header, "目录", UiLayoutSpec.TopRight(12, 8, 68, 40), () =>
+            {
+                catalogOpen = !catalogOpen;
+                Resize(lastWidth, lastHeight);
+            });
+            projectLink = Link(header, "GitHub", UiLayoutSpec.TopRight(20, 8, 83, 40), repository, app);
             header.Add(new UiSeparatorNode { Layout = UiLayoutSpec.Bottom(0, 0, 0, 1), LineColor = border });
 
             catalog = Panel(this);
@@ -77,7 +86,9 @@ namespace WindEngine.Samples.UiGallery
                 AnchorMin = new(1, 0), AnchorMax = new(1, 1), Width = ScrollbarWidth,
                 HorizontalAlignment = UiHorizontalAlignment.Right
             });
-            page = workspace.Add(new UiPanelNode());
+            page = Column(workspace);
+            page.Padding = new UiThickness(12, 0, 12, 24);
+            page.Spacing = 14;
             homePanel = Column(workspace);
             homePanel.Visible = false;
             homePanel.FillColor = surface;
@@ -101,10 +112,10 @@ namespace WindEngine.Samples.UiGallery
                     select(target);
             };
 
-            Label(catalog, "控件目录", headingFont, ink, UiLayoutSpec.Top(14, 8, 14, 32));
+            Label(catalog, "课程目录", headingFont, ink, UiLayoutSpec.Top(14, 8, 14, 32));
             var filter = catalog.Add(new UiTextInputNode
             {
-                AccessibleName = "搜索控件目录", Placeholder = "搜索分类、名称或类型", Font = detailFont,
+                AccessibleName = "搜索课程目录", Placeholder = "搜索课程、平台或控件", Font = detailFont,
                 FillColor = inset, TextColor = ink, PlaceholderColor = muted, BorderColor = border,
                 FocusColor = accent, Layout = UiLayoutSpec.Top(14, 46, 14, 38)
             });
@@ -123,197 +134,257 @@ namespace WindEngine.Samples.UiGallery
             homeButton.Padding = new UiThickness(24, 0, 8, 0);
             foreach (string group in GalleryCatalog.Groups)
             {
-                var section = catalogEntries.Add(new UiExpanderNode
+                var lessons = GalleryCatalog.Demos.Where(demo => demo.Categories.Contains(group));
+                var section = AddCategory(catalogEntries, group, group, false);
+                foreach (var chapter in lessons.GroupBy(demo => demo.Group))
                 {
-                    Title = group, Font = bodyFont, IsExpanded = false, Spacing = 2
-                });
-                section.Header.Layout = new UiLayoutSpec { Height = 36 };
-                section.Header.Padding = new UiThickness(24, 0, 8, 0);
-                section.Header.TextAlignment = UiHorizontalAlignment.Left;
-                section.Header.TextColor = ink;
-                section.Header.NormalColor = inset;
-                section.Header.HoverColor = hover;
-                section.Header.PressedColor = border;
-                section.Header.FocusColor = accent;
-                section.Header.Activated = _ =>
-                {
-                    if (filtering)
-                        return;
-
-                    if (section.IsExpanded)
-                        expandedGroups.Add(group);
-                    else
-                        expandedGroups.Remove(group);
-                };
-                section.Content.Spacing = 2;
-                categories.Add(group, section);
-                foreach (GalleryDemo demo in GalleryCatalog.Demos.Where(demo => demo.Group == group))
-                {
-                    UiButtonNode button = Button(section.Content, demo.Title, new UiLayoutSpec { Height = 34 }, () => select(demo.Id));
-                    button.Font = detailFont;
-                    button.NormalColor = surface;
-                    button.Padding = new UiThickness(32, 0, 8, 0);
-                    button.TextAlignment = UiHorizontalAlignment.Left;
-                    navigation.Add(demo.Id, button);
+                    var parent = chapter.Key == group ? section : AddCategory(section.Content, chapter.Key, chapter.Key[(group.Length + 1)..], true);
+                    foreach (GalleryDemo demo in chapter)
+                    {
+                        UiButtonNode button = Button(parent.Content, demo.Title, new UiLayoutSpec { Height = 34 }, () => select(demo.Id));
+                        button.Font = detailFont;
+                        button.NormalColor = surface;
+                        button.Padding = new UiThickness(chapter.Key == group ? 27 : 38, 0, 6, 0);
+                        button.TextAlignment = UiHorizontalAlignment.Left;
+                        navigation.Add(demo.Id, button);
+                    }
                 }
             }
 
-            emptyCatalog = Label(catalogEntries, "没有匹配的控件。", bodyFont, muted, new UiLayoutSpec { Height = 44 });
+            emptyCatalog = Label(catalogEntries, "没有找到对应的课程。", bodyFont, muted, new UiLayoutSpec { Height = 44 });
             emptyCatalog.Visible = false;
             filter.TextChanged += (_, query) => Filter(query.Trim());
 
-            demoHeading = page.Add(new UiPanelNode());
-            title = Label(demoHeading, "", app.Fonts.Create(32), ink, UiLayoutSpec.Top(0, 0, 150, 45));
-            description = Label(demoHeading, "", bodyFont, muted, UiLayoutSpec.Top(0, 46, 0, 49), wrap: true);
-            Button(demoHeading, "重置演示", UiLayoutSpec.TopRight(0, 3, 124, 38), reset);
-
-            previewPanel = Panel(page);
-            PanelHeading(previewPanel, "交互预览");
-            var stage = previewPanel.Add(new UiPanelNode { FillColor = inset, Layout = UiLayoutSpec.Stretch(1, 43, 1, 57) });
-            previewScroll = Scroll(stage, UiLayoutSpec.Fill());
-            previewScroll.AllowPointerDragScroll = false;
-            Preview = previewScroll.Add(new UiPanelNode());
-            AddScrollBar(stage, previewScroll, UiOrientation.Horizontal, UiLayoutSpec.Bottom(0, 0, 0, ScrollbarWidth));
-            previewError = Label(stage, "", bodyFont, accent, UiLayoutSpec.Stretch(16, 10, 16, 10), wrap: true);
-            previewError.Visible = false;
-            hint = Label(previewPanel, "", detailFont, muted, UiLayoutSpec.Bottom(12, 4, 12, 48), wrap: true);
-
-            sourcePanel = Panel(page);
-            PanelHeading(sourcePanel, "C# 用法");
-            copy = Button(sourcePanel, "复制", UiLayoutSpec.TopRight(9, 6, 84, 31), CopyCode);
-            Label(sourcePanel, "控件", detailFont, muted, UiLayoutSpec.Absolute(12, 48, 40, 36));
-            snippetPicker = sourcePanel.Add(new UiComboBoxNode
-            {
-                AccessibleName = "选择要查看用法的控件", Font = detailFont,
-                Layout = UiLayoutSpec.Top(56, 48, 9, 36), Padding = new UiThickness(10, 0),
-                TextAlignment = UiHorizontalAlignment.Left, TextColor = ink, NormalColor = selection,
-                HoverColor = hover, PressedColor = border, FocusColor = accent,
-                PopupLayer = Add(new UiPopupLayerNode())
-            });
-            sourceScroll = Scroll(sourcePanel, UiLayoutSpec.Stretch(1, 91, 13, 13));
-            sourceScroll.FillColor = inset;
-            code = Label(sourceScroll, "", detailFont, ink, new UiLayoutSpec());
-            code.Padding = new UiThickness(10);
-            code.Trimming = TextTrimming.None;
-            code.VerticalAlignment = UiVerticalAlignment.Top;
-            AddScrollBar(sourcePanel, sourceScroll, UiOrientation.Vertical, new UiLayoutSpec
-            {
-                AnchorMin = new(1, 0), AnchorMax = new(1, 1), Width = 12,
-                Margin = new UiThickness(0, 91, 1, 13), HorizontalAlignment = UiHorizontalAlignment.Right
-            });
-            AddScrollBar(sourcePanel, sourceScroll, UiOrientation.Horizontal, UiLayoutSpec.Bottom(1, 1, 13, 12));
-            snippetPicker.SelectionChanged += (_, _) => ShowSnippet();
-
-            eventsPanel = Panel(page);
-            PanelHeading(eventsPanel, "交互事件");
-            emptyLog = Label(eventsPanel, "操作预览中的控件后，事件会显示在这里。", detailFont, muted,
-                UiLayoutSpec.Top(12, 47, 12, 55), wrap: true);
-            for (int i = 0; i < logRows.Length; i++)
-            {
-                var row = eventsPanel.Add(new UiPanelNode
-                {
-                    FillColor = i % 2 == 0 ? inset : surface,
-                    Layout = UiLayoutSpec.Top(1, 44 + i * 31, 1, 31)
-                });
-                logRows[i] = (
-                    Label(row, "", detailFont, accent, UiLayoutSpec.Absolute(11, 0, 133, 31)),
-                    Label(row, "", detailFont, ink, UiLayoutSpec.Top(150, 0, 10, 31)));
-            }
+            demoHeading = new UiPanelNode { Layout = new UiLayoutSpec { Height = 45 } };
+            title = Label(demoHeading, "", app.Fonts.Create(28), ink, UiLayoutSpec.Top(0, 0, 0, 45));
+            resetButton = Button(demoHeading, "重置演示", UiLayoutSpec.TopRight(0, 3, 92, 38), reset);
         }
 
         internal void Resize(float width, float height)
         {
+            lastWidth = width;
+            lastHeight = height;
             float pageWidth = Math.Max(1, Math.Min(1504, width - ScrollbarWidth) - 2 * Gap);
             float pageX = Math.Max(0, (width - ScrollbarWidth - pageWidth) / 2);
             float bodyTop = HeaderHeight + Gap;
             float bodyHeight = Math.Max(0, height - bodyTop - Gap);
-            bool compact = pageWidth < 900;
-            bool splitInspector = pageWidth >= 1000;
-            float catalogWidth = compact ? pageWidth : 210;
-            float compactCatalogHeight = homePanel.Visible ? 247 : Math.Clamp(height * .45f, 247, 420);
-            float catalogHeight = compact ? Math.Min(compactCatalogHeight, bodyHeight * .5f) : bodyHeight;
+            bool compact = pageWidth < 780;
+            catalogToggle.Visible = compact;
+            catalogToggle.Text = catalogOpen ? "收起" : "目录";
+            projectLink.Visible = !compact;
+            catalog.Visible = !compact || catalogOpen;
+            float catalogWidth = compact ? pageWidth : 216;
+            float catalogHeight = compact ? Math.Min(320, bodyHeight * .53f) : bodyHeight;
             float mainX = compact ? 0 : catalogWidth + Gap;
-            float mainY = compact ? catalogHeight + Gap : 0;
+            float mainY = compact && catalogOpen ? catalogHeight + Gap : 0;
             float mainWidth = pageWidth - mainX;
             float mainHeight = Math.Max(0, bodyHeight - mainY);
             catalog.Layout = UiLayoutSpec.Absolute(pageX, bodyTop, catalogWidth, catalogHeight);
             workspacePane.Layout = UiLayoutSpec.Absolute(pageX + mainX, bodyTop + mainY, mainWidth + ScrollbarWidth, mainHeight);
 
-            float inspectorWidth = splitInspector ? Math.Min(375, mainWidth * .33f) : mainWidth;
-            float previewWidth = splitInspector ? mainWidth - inspectorWidth - Gap : mainWidth;
-            float stageWidth = Math.Max(0, previewWidth - 2);
-            float previewScrollbarHeight = stageWidth < PreviewWidth ? ScrollbarWidth : 0;
-            float previewHeight = PreviewHeight + 100 + previewScrollbarHeight;
-            const float headingHeight = 91;
-            const float sourceHeight = 313;
-            const float eventsHeight = 201;
-            float previewY = headingHeight;
-            float inspectorX = splitInspector ? previewWidth + Gap : 0;
-            float sourceY = splitInspector ? previewY : previewY + previewHeight + Gap;
-            float eventsY = sourceY + sourceHeight + Gap;
-            float pageHeight = Math.Max(previewY + previewHeight, eventsY + eventsHeight);
-            page.Layout = UiLayoutSpec.Size(mainWidth, pageHeight + Gap);
+            articleWidth = Math.Min(mainWidth, 1040);
+            page.Layout = new UiLayoutSpec { Width = articleWidth, Offset = new((mainWidth - articleWidth) / 2, 0) };
             homePanel.Layout = new UiLayoutSpec { Width = mainWidth, MinHeight = mainHeight };
-            demoHeading.Layout = UiLayoutSpec.Size(mainWidth, headingHeight);
-            previewPanel.Layout = UiLayoutSpec.Absolute(0, previewY, previewWidth, previewHeight);
-            previewScroll.Layout = UiLayoutSpec.Stretch(0, 0, 0, previewScrollbarHeight);
-            Preview.Layout = UiLayoutSpec.Absolute(Math.Max(0, (stageWidth - PreviewWidth) / 2), 0, PreviewWidth, PreviewHeight);
-            sourcePanel.Layout = UiLayoutSpec.Absolute(inspectorX, sourceY, inspectorWidth, sourceHeight);
-            eventsPanel.Layout = UiLayoutSpec.Absolute(inspectorX, eventsY, inspectorWidth, eventsHeight);
+            homePanel.Padding = new UiThickness(compact ? 14 : 24);
+            foreach (var preview in previews)
+                SizePreview(preview);
         }
 
-        internal void Show(GalleryDemo demo)
+        internal void Show(GalleryApp app, GalleryDemo demo, Action<string> select)
         {
-            Preview.ClearChildren();
-            previewScroll.SetScrollOffset(0, 0);
-            previewError.Visible = false;
-            bool isHome = demo == null;
-            bool pageChanged = activeDemo != demo || homePanel.Visible != isHome;
-            homePanel.Visible = isHome;
-            page.Visible = !isHome;
-            if (pageChanged)
-            {
-                SelectInCatalog(demo);
-                workspace.ScrollToTop();
-            }
-            if (isHome)
-            {
-                snippetPicker.Close();
-                copyRequest++;
+            page.ClearChildren();
+            previews.Clear();
+            recentEvents.Clear();
+            eventLog = null;
+            SelectInCatalog(demo);
+            catalogOpen = false;
+            workspace.ScrollToTop();
+            homePanel.Visible = demo == null;
+            page.Visible = demo != null;
+            if (demo == null)
                 return;
+
+            page.Add(demoHeading);
+            title.Text = demo.Title;
+            resetButton.Visible = demo.Lesson.HasPreview;
+            title.Layout = UiLayoutSpec.Top(0, 0, resetButton.Visible ? 98 : 0, 45);
+
+            string markdown = demo.Lesson.Read();
+            var lab = GraphicsLab.All.FirstOrDefault(candidate => candidate.Id == demo.Id);
+            var remaining = new HashSet<GallerySnippet>(demo.Snippets);
+            bool previewAdded = false;
+            int position = 0;
+            foreach (Match match in inlineBlock.Matches(markdown))
+            {
+                AddDocument(markdown[position..match.Index]);
+                position = match.Index + match.Length;
+                string value = match.Groups[2].Value;
+                switch (match.Groups[1].Value)
+                {
+                    case "preview":
+                        AddPreview(demo.Lesson.FixedPreview, demo.Hint);
+                        previewAdded = true;
+                        break;
+                    case "code":
+                        var names = value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                        foreach (var snippet in names.Length == 0 ? demo.Snippets : names.Select(name => demo.Snippets.Single(item => item.TypeName == name)))
+                            AddSnippet(snippet);
+                        break;
+                    case "graphics":
+                        foreach (string name in value.Split(',', StringSplitOptions.TrimEntries))
+                            AddGraphicsExample(lab.Examples.Single(example => example.Snippet.Name == name));
+                        break;
+                }
+            }
+            AddDocument(markdown[position..]);
+            if (lab != null)
+            {
+                foreach (var example in lab.Examples.Where(example => remaining.Contains(example.Snippet)).ToArray())
+                    AddGraphicsExample(example);
+            }
+            else if (demo.Lesson.HasPreview && !previewAdded)
+                AddPreview(demo.Lesson.FixedPreview, demo.Hint);
+            foreach (var snippet in demo.Snippets)
+                AddSnippet(snippet);
+
+            void AddGraphicsExample(GraphicsExample example)
+            {
+                if (!remaining.Contains(example.Snippet))
+                    return;
+                AddDocument($"### {example.Snippet.Name}");
+                AddPreview(false, "", example);
+                AddSnippet(example.Snippet);
             }
 
-            title.Text = demo.Title;
-            description.Text = demo.Description;
-            hint.Text = demo.Hint;
-            if (pageChanged)
-                snippetPicker.SetItems(demo.Snippets.Select(snippet => snippet.Name), 0);
-            ShowSnippet();
-            emptyLog.Visible = true;
-            foreach (var (control, value) in logRows)
-                control.Parent.Visible = false;
+            void AddSnippet(GallerySnippet snippet)
+            {
+                if (remaining.Remove(snippet))
+                    AddCode(snippet);
+            }
+
+            void AddDocument(string text)
+            {
+                if (string.IsNullOrWhiteSpace(text))
+                    return;
+                var document = page.Add(new UiMarkdownNode
+                {
+                    Style = new UiMarkdownStyle
+                    {
+                        Font = bodyFont, CodeFont = detailFont, TextColor = ink,
+                        CodeBackground = selection, RuleColor = border
+                    },
+                    Markdown = text.Trim()
+                });
+                document.LinkActivated = target =>
+                {
+                    if (target.StartsWith('#'))
+                        page.Children.OfType<UiMarkdownNode>().Any(block => block.ScrollToHeading(target));
+                    else if (GalleryCatalog.Demos.Any(entry => entry.Id == target))
+                        select(target);
+                    else if (demo.Lesson.ResolveLink(target) is { Scheme: "http" or "https" } url)
+                        _ = app.Interaction.OpenUrlAsync(url);
+                };
+            }
+        }
+
+        private void AddPreview(bool fixedWidth, string hint, GraphicsExample example = null)
+        {
+            var panel = Panel(page);
+            PanelHeading(panel, "交互预览");
+            float hintHeight = hint.Length == 0 ? 0 : 56;
+            var stage = panel.Add(new UiPanelNode { FillColor = inset, Layout = UiLayoutSpec.Stretch(1, 43, 1, hintHeight + 1) });
+            var scroll = Scroll(stage, UiLayoutSpec.Fill());
+            scroll.AllowPointerDragScroll = false;
+            var content = scroll.Add(new UiPanelNode());
+            AddScrollBar(stage, scroll, UiOrientation.Horizontal, UiLayoutSpec.Bottom(0, 0, 0, ScrollbarWidth));
+            var error = Label(stage, "", bodyFont, accent, UiLayoutSpec.Stretch(16, 10, 16, 10), wrap: true);
+            error.Visible = false;
+            if (hintHeight > 0)
+                Label(panel, hint, detailFont, muted, UiLayoutSpec.Bottom(12, 4, 12, hintHeight - 8), wrap: true);
+
+            var preview = new PreviewBlock(panel, scroll, content, error, fixedWidth, hintHeight, example);
+            previews.Add(preview);
+            SizePreview(preview);
+
+            if (example == null)
+            {
+                var events = page.Add(new UiExpanderNode { Title = "交互记录", Font = detailFont, IsExpanded = false });
+                events.Header.Layout = new UiLayoutSpec { Height = 35 };
+                eventLog = Label(events.Content, "操作预览后，记录会显示在这里。", detailFont, muted,
+                    new UiLayoutSpec { Height = 118 }, wrap: true);
+                eventLog.VerticalAlignment = UiVerticalAlignment.Top;
+            }
+        }
+
+        private void SizePreview(PreviewBlock preview)
+        {
+            float stageWidth = Math.Max(1, articleWidth - page.Padding.Horizontal - 2);
+            float contentWidth = preview.FixedWidth ? PreviewWidth : stageWidth;
+            float height = preview.FixedWidth ? PreviewHeight
+                : preview.Example == null ? Math.Clamp(stageWidth * .54f, 320, 420)
+                : Math.Clamp(stageWidth * .42f, 225, 322);
+            float scrollbar = contentWidth > stageWidth ? ScrollbarWidth : 0;
+            preview.Panel.Layout = new UiLayoutSpec { Height = 44 + height + scrollbar + preview.HintHeight };
+            preview.Scroll.Layout = UiLayoutSpec.Stretch(0, 0, 0, scrollbar);
+            preview.Content.Layout = UiLayoutSpec.Absolute(Math.Max(0, (stageWidth - contentWidth) / 2), 0, contentWidth, height);
+        }
+
+        private void AddCode(GallerySnippet snippet)
+        {
+            const float headerHeight = 43;
+            const float scrollbar = ScrollbarWidth;
+            var panel = Panel(page);
+            int lines = 1 + snippet.Code.Count(character => character == '\n');
+            float codeHeight = Math.Clamp(lines * detailFont.GetLineSpacing() + 20, 55, 270);
+            panel.Layout = new UiLayoutSpec { Height = headerHeight + codeHeight + scrollbar + 1 };
+            var header = panel.Add(new UiPanelNode { FillColor = selection, Layout = UiLayoutSpec.Top(1, 1, 1, 42) });
+            Label(header, snippet.TypeName, detailFont, ink, UiLayoutSpec.Stretch(11, 0, 90, 0));
+            var copy = Button(header, "复制", UiLayoutSpec.TopRight(8, 6, 72, 30), () => { });
+            copy.Activated = context => { _ = CopyCode(copy, snippet.Code); };
+            var source = Scroll(panel, UiLayoutSpec.Stretch(1, headerHeight, scrollbar + 1, scrollbar + 1));
+            source.FillColor = inset;
+            var code = Label(source, snippet.Code, detailFont, ink, new UiLayoutSpec());
+            code.Padding = new UiThickness(10);
+            code.Trimming = TextTrimming.None;
+            code.VerticalAlignment = UiVerticalAlignment.Top;
+            AddScrollBar(panel, source, UiOrientation.Vertical, new UiLayoutSpec
+            {
+                AnchorMin = new(1, 0), AnchorMax = new(1, 1), Width = scrollbar,
+                Margin = new UiThickness(0, headerHeight, 1, scrollbar + 1), HorizontalAlignment = UiHorizontalAlignment.Right
+            });
+            AddScrollBar(panel, source, UiOrientation.Horizontal, UiLayoutSpec.Bottom(1, 1, scrollbar + 1, scrollbar));
+        }
+
+        internal void ClearPreviews()
+        {
+            foreach (var preview in previews)
+            {
+                preview.Content.ClearChildren();
+                preview.Error.Visible = false;
+            }
+            recentEvents.Clear();
+            if (eventLog != null)
+                eventLog.Text = "操作预览后，记录会显示在这里。";
         }
 
         internal void ShowError(string error)
         {
-            previewError.Text = $"演示加载失败\n{error}";
-            previewError.Visible = true;
+            foreach (var preview in previews)
+            {
+                preview.Error.Text = $"演示加载失败\n{error}";
+                preview.Error.Visible = true;
+            }
             Report("演示加载失败", error);
         }
 
         internal void Report(string control, string value)
         {
-            for (int i = logRows.Length - 1; i > 0; i--)
-            {
-                logRows[i].Control.Text = logRows[i - 1].Control.Text;
-                logRows[i].Value.Text = logRows[i - 1].Value.Text;
-                logRows[i].Control.Parent.Visible = logRows[i - 1].Control.Parent.Visible;
-            }
-
-            logRows[0].Control.Text = control;
-            logRows[0].Value.Text = value;
-            logRows[0].Control.Parent.Visible = true;
-            emptyLog.Visible = false;
+            if (eventLog == null)
+                return;
+            recentEvents.Enqueue($"{control} · {value}");
+            if (recentEvents.Count > 5)
+                recentEvents.Dequeue();
+            eventLog.Text = string.Join("\n", recentEvents.Reverse());
         }
 
         private void Filter(string query)
@@ -328,11 +399,14 @@ namespace WindEngine.Samples.UiGallery
                 bool matches = demo.Group.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                     demo.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                     demo.Description.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                    demo.Snippets.Any(snippet => snippet.TypeName.Contains(query, StringComparison.OrdinalIgnoreCase));
+                    demo.Id.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    demo.Snippets.Any(snippet => snippet.TypeName.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
+                    (apiIndexes.TryGetValue(demo.Id, out string reference) && reference.Contains(query, StringComparison.OrdinalIgnoreCase));
                 navigation[demo.Id].Visible = matches;
                 if (matches)
                 {
-                    categories[demo.Group].Visible = true;
+                    foreach (string group in demo.Categories)
+                        categories[group].Visible = true;
                     hasMatches = true;
                 }
             }
@@ -349,7 +423,8 @@ namespace WindEngine.Samples.UiGallery
         {
             if (activeDemo != null)
             {
-                categories[activeDemo.Group].Header.NormalColor = inset;
+                foreach (string group in activeDemo.Categories)
+                    categories[group].Header.NormalColor = inset;
                 navigation[activeDemo.Id].NormalColor = surface;
                 navigation[activeDemo.Id].TextColor = ink;
             }
@@ -363,16 +438,48 @@ namespace WindEngine.Samples.UiGallery
                 return;
             }
 
-            UiExpanderNode category = categories[demo.Group];
-            category.Header.NormalColor = selection;
-            expandedGroups.Add(demo.Group);
-            if (category.Visible)
-                category.IsExpanded = true;
+            foreach (string group in demo.Categories)
+            {
+                var category = categories[group];
+                category.Header.NormalColor = selection;
+                expandedGroups.Add(group);
+                if (category.Visible)
+                    category.IsExpanded = true;
+            }
 
             UiButtonNode button = navigation[demo.Id];
             button.NormalColor = selection;
             button.TextColor = accent;
-            catalogItemToReveal = category.Visible && button.Visible ? button : null;
+            catalogItemToReveal = button.Visible ? button : null;
+        }
+
+        private UiExpanderNode AddCategory(UiStackPanelNode parent, string path, string name, bool chapter)
+        {
+            var section = parent.Add(new UiExpanderNode
+            {
+                Title = name, Font = chapter ? detailFont : bodyFont, IsExpanded = false, Spacing = 2,
+                Padding = chapter ? new UiThickness(8, 0, 0, 0) : UiThickness.Zero
+            });
+            section.Header.Layout = new UiLayoutSpec { Height = chapter ? 32 : 36 };
+            section.Header.Padding = new UiThickness(24, 0, 4, 0);
+            section.Header.TextAlignment = UiHorizontalAlignment.Left;
+            section.Header.TextColor = ink;
+            section.Header.NormalColor = inset;
+            section.Header.HoverColor = hover;
+            section.Header.PressedColor = border;
+            section.Header.FocusColor = accent;
+            section.Header.Activated = _ =>
+            {
+                if (filtering)
+                    return;
+                if (section.IsExpanded)
+                    expandedGroups.Add(path);
+                else
+                    expandedGroups.Remove(path);
+            };
+            section.Content.Spacing = 2;
+            categories.Add(path, section);
+            return section;
         }
 
         protected override void ArrangeChildren()
@@ -385,30 +492,25 @@ namespace WindEngine.Samples.UiGallery
             }
         }
 
-        private void ShowSnippet()
+        private async Task CopyCode(UiButtonNode button, string code)
         {
-            code.Text = activeDemo.Snippets[snippetPicker.SelectedIndex].Code;
-            copyRequest++;
-            copy.Text = "复制";
-            sourceScroll.SetScrollOffset(0, 0);
-        }
-
-        private async void CopyCode()
-        {
-            long request = ++copyRequest;
-            copy.Text = "复制中";
+            if (!button.Enabled)
+                return;
+            button.Enabled = false;
+            button.Text = "复制中";
             bool accepted = false;
             try
             {
                 if (Services?.TextInput is IAsyncClipboardHandler clipboard)
-                    accepted = await clipboard.TrySetClipboardTextAsync(code.Text);
+                    accepted = await clipboard.TrySetClipboardTextAsync(code);
             }
             catch (OperationCanceledException) { }
             catch (Exception error)
             {
                 Console.Error.WriteLine(error);
             }
-            if (request == copyRequest) copy.Text = accepted ? "已复制" : "复制失败";
+            button.Text = accepted ? "已复制" : "复制失败";
+            button.Enabled = true;
         }
 
         private static UiPanelNode Panel(UiNode parent) => parent.Add(new UiPanelNode
@@ -441,7 +543,7 @@ namespace WindEngine.Samples.UiGallery
             HoverColor = hover, PressedColor = border, FocusColor = accent, Activated = _ => activate()
         });
 
-        private void Link(UiNode parent, string text, UiLayoutSpec layout, Uri url, GalleryApp app) => parent.Add(new UiHyperlinkNode
+        private UiHyperlinkNode Link(UiNode parent, string text, UiLayoutSpec layout, Uri url, GalleryApp app) => parent.Add(new UiHyperlinkNode
         {
             Text = text, Font = detailFont, Layout = layout, TextColor = ink,
             Activated = _ => app.Interaction.OpenUrlAsync(url)

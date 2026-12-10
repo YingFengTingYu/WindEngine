@@ -35,6 +35,10 @@ jobs:
           dotnet publish "$project" -c Release --no-restore -p:WindEngineWebSiteDirectory="$GITHUB_WORKSPACE/_site"
           test -s _site/index.html
           test -s _site/wind/wind-assets/UiGallery.catalog
+          test -s _site/wind/wind-assets/UiGallery.Media.catalog
+          test -s _site/wind/wind-assets/UiGallery.Models.catalog
+          test -s _site/wind/wind-assets/UiGallery.Spine.catalog
+          test -s _site/licenses/Spine/LICENSE
           test -n "$(find _site/runtime -name '*.wasm' -print -quit)"
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4

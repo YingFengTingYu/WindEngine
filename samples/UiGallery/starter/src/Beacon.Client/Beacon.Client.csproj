@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Beacon.Simulation/Beacon.Simulation.csproj" />
+    <PackageReference Include="WindEngine" Version="$(WindEngineVersion)" />
+    <PackageReference Include="WindEngine.Build" Version="$(WindEngineBuildVersion)" PrivateAssets="all" />
+    <WindResource Include="../../assets/main.pack.json" LogicalName="beacon.catalog" />
+  </ItemGroup>
+</Project>

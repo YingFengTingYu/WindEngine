@@ -8,6 +8,12 @@ iOS、tvOS 和 Mac Catalyst 使用 UIKit。保留对应样例的 `UIApplication.
 
 ## iOS
 
+### 最低版本
+
+入口项目的部署下限是 iOS／iPadOS 15.0，由 `SupportedOSPlatformVersion` 指定。App Store 需要的 Xcode 和 SDK 版本另外检查。
+
+### 创建与发布
+
 **创建。** 新建 `Game.iOS`，用 `net10.0-ios`、`OutputType=Exe`，引用 `WindEngine.Platforms.iOS`。复制 [iOS 入口](../../samples/Hello/platforms/Hello.iOS/Program.cs)和 [Info.plist](../../samples/Hello/platforms/Hello.iOS/Info.plist) 的结构，应用 delegate 派生自 `IOSAppDelegate`。根据设备设置最低系统版本和屏幕方向。
 
 iOS 宿主默认支持横屏。竖屏游戏可在 delegate 的 `HostOptions` 中设置 `SupportedOrientations = UIInterfaceOrientationMask.Portrait`，同时在 `Info.plist` 的 `UISupportedInterfaceOrientations` 中声明 `UIInterfaceOrientationPortrait`。
@@ -34,6 +40,12 @@ find Game.iOS/bin/Release -name '*.ipa'
 
 ## tvOS
 
+### 最低版本
+
+入口项目的部署下限是 tvOS 15.0，由 `SupportedOSPlatformVersion` 指定。发布前在打算支持的最低系统上试一遍遥控器导航和返回操作。
+
+### 创建与发布
+
 **创建。** 新建 `Game.tvOS`，用 `net10.0-tvos`、`OutputType=Exe`，引用 `WindEngine.Platforms.tvOS`。应用 delegate 派生自 `TVOSAppDelegate`。沿用样例的 tvOS 设备族设置和启动场景，加入游戏自己的 tvOS 图标资源。在初版中给菜单设置默认焦点，确保遥控器能进入并退出页面。参考 [tvOS 入口](../../samples/Hello/platforms/Hello.tvOS/Program.cs)和 [Info.plist](../../samples/Hello/platforms/Hello.tvOS/Info.plist)。
 
 **模拟器和真机。** Apple Silicon 模拟器使用 `tvossimulator-arm64`，Intel 变体为 `tvossimulator-x64`。真机用 `tvos-arm64`。先在 Xcode 与测试 Apple TV 配对，然后用匹配 tvOS 应用标识和设备的签名配置发布。
@@ -53,6 +65,12 @@ find Game.tvOS/bin/Release -name '*.ipa'
 
 ## Mac Catalyst
 
+### 最低版本
+
+项目声明的 Mac Catalyst API 下限是 15.0，对应 macOS 12 Monterey。发布时还要遵守所选 .NET／Xcode 工具链和所有原生依赖的部署要求。
+
+### 创建与发布
+
 **创建。** 新建 `Game.MacCatalyst`，用 `net10.0-maccatalyst`、`OutputType=Exe`，引用 `WindEngine.Platforms.MacCatalyst`。使用 UIKit 的 `UIApplication.Main` 和 `MacCatalystAppDelegate`，保留样例里为 UIKit 准备的场景清单。默认后端为 Metal。参考 [Mac Catalyst 入口](../../samples/Hello/platforms/Hello.MacCatalyst/Program.cs)与 [Info.plist](../../samples/Hello/platforms/Hello.MacCatalyst/Info.plist)。
 
 **运行和发布。** Apple Silicon 用 `maccatalyst-arm64`，Intel Mac 用 `maccatalyst-x64`。发布后从命令输出或以下查询中取实际 APP 路径。
@@ -67,6 +85,12 @@ open /path/to/Game.MacCatalyst.app
 
 ## macOS
 
+### 最低版本
+
+AppKit 入口的部署下限声明为 macOS 12.0。具体发布版本还要满足所用 .NET 运行时、SDK 和原生库的约束。[.NET 在 macOS 上的支持范围](https://learn.microsoft.com/dotnet/core/install/macos)
+
+### 创建与发布
+
 **创建。** 新建 `Game.macOS`，用 `net10.0-macos`、`OutputType=Exe`，引用 `WindEngine.Platforms.macOS`。采用 AppKit 入口。在 `Program.cs` 先调用 `NSApplication.Init()`，设置 `NSApplication.SharedApplication.Delegate` 为派生自 `MacOSAppDelegate` 的对象，再调用 `NSApplication.Main(args)`。参考 [macOS 入口](../../samples/Hello/platforms/Hello.macOS/Program.cs)和 [Info.plist](../../samples/Hello/platforms/Hello.macOS/Info.plist)。
 
 **运行和发布。** Apple Silicon 用 `osx-arm64`，Intel Mac 用 `osx-x64`。发布后打开 APP，分别在需要支持的架构上测试。
@@ -80,6 +104,12 @@ open /path/to/Game.macOS.app
 **部署。** 交付完整 APP，内含启动文件、运行库和资源。要做站外发行，按 Apple 流程使用 Developer ID 签名、公证并装订公证票据，随后使用目标机检查启动。走 Mac App Store 时使用相应分发身份与应用配置。参考 [Apple 公证说明](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)。
 
 ## 旧 iOS
+
+### 最低版本
+
+仓库的旧入口声明 iOS 7.0，目标架构为 ARMv7 或 ARM64。使用配套的旧版 SDK、定制运行时和 GLES 2.0。部署时核对 IPA 中的 `MinimumOSVersion` 与架构。
+
+### 创建与发布
 
 **创建。** 新建 `Game.iOS.Legacy`，用 `net10.0`、`OutputType=Exe`，引用 `WindEngine.Platforms.iOS.Legacy`。入口创建 `LegacyIOSHost` 并返回 `host.Run()`。项目设置 `WindLegacyInfoPlist` 指向自己的清单，另用 `WindLegacyBundleAssets` 指定图标和启动资源目录。参考 [旧 iOS 项目](../../samples/Hello/platforms/Hello.iOS.Legacy/Hello.iOS.Legacy.csproj)、[入口](../../samples/Hello/platforms/Hello.iOS.Legacy/Program.cs)及 [Info.plist](../../samples/Hello/platforms/Hello.iOS.Legacy/Info.plist)。
 

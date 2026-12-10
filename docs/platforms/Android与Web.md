@@ -4,6 +4,12 @@
 
 ## Android
 
+### 最低版本
+
+WindEngine 的 Android 项目从 Android 7.0（API 24）起。`SupportedOSPlatformVersion` 决定能装到哪些设备，应用商店要求的目标 API 单独设置。Vulkan 还要查设备和驱动，GLES 可以作为兼容后端。
+
+### 创建与发布
+
 **准备和创建。** 安装与 .NET SDK 匹配的 Android 工作负载、JDK、Android SDK 和 platform-tools。用 `dotnet workload install android` 安装 .NET 工作负载，用 `adb devices` 确认模拟器或开启 USB 调试的设备可用。
 
 创建 `Game.Android/Game.Android.csproj`，用 `net10.0-android`、`OutputType=Exe`，引用 `WindEngine.Platforms.Android` 和共享游戏项目。设置 `ApplicationId`、`ApplicationTitle`、`ApplicationVersion`、`ApplicationDisplayVersion` 及 `SupportedOSPlatformVersion`。仓库示例的最低 API 是 24。权限和其他 Android 清单项由游戏项目声明。
@@ -44,6 +50,12 @@ dotnet publish Game.Android/Game.Android.csproj -c Release -r android-arm64 -p:P
 参考 [签名属性](https://learn.microsoft.com/dotnet/android/building-apps/build-properties#androidkeystore)及 [Android 发布签名](https://developer.android.com/studio/publish/app-signing)。
 
 ## Web
+
+### 最低版本
+
+默认 WebGPU 路径可从 Chrome 113（Windows、macOS、ChromeOS）、Chrome 121（支持的 Android 设备）、Firefox 141（Windows）或 Safari 26（支持 WebGPU 的 Apple 系统）开始检查。需要 HTTPS 或 localhost，以及可用的 GPU 适配器。Linux 等系统请按浏览器的支持表核对。浏览器没有 WebGPU 时，Gallery 会选 WebGL。也可以用 `?backend=webgl` 从地址栏切换。WebGL 路径需要浏览器同时支持 WebAssembly 和可用的 WebGL 上下文。[Chrome](https://developer.chrome.com/docs/web-platform/webgpu/troubleshooting-tips) · [Firefox](https://developer.mozilla.org/docs/Mozilla/Firefox/Releases/141) · [Safari](https://webkit.org/blog/17333/webkit-features-in-safari-26-0/#webgpu)
+
+### 创建与发布
 
 ### 创建入口
 

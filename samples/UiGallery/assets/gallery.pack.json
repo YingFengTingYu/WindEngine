@@ -4,10 +4,10 @@
     "class": "GalleryResources",
     "resources": [
         {
-            "id": "PreviewClip",
-            "group": "media",
-            "type": "wind.video",
-            "source": "../../../tests/WindEngine.Tests/Fixtures/video/silent.mp4"
-        }
+            "id": "Beacon", "group": "sprites", "type": "wind.image", "source": "beacon.png"
+        },
+        { "id": "Chinese", "group": "text", "type": "wind.localization", "source": "zh.txt" },
+        { "id": "English", "group": "text", "type": "wind.localization", "source": "en.txt" },
+        { "id": "Japanese", "group": "text", "type": "wind.localization", "source": "ja.txt" }
     ]
 }

@@ -6,7 +6,6 @@ namespace WindEngine.Samples.UiGallery
         Action<string> demoSelected = null, int frameLimit = 0) : App(host)
     {
         internal static readonly Color Background = new(16, 23, 34);
-        private static readonly ScreenScaleOptions GalleryScale = new(ScreenScaleMode.Fixed, FixedScale: 2f);
         private UiSafeAreaNode safeArea;
         private GalleryView view;
         private GalleryDemos demos;
@@ -14,12 +13,22 @@ namespace WindEngine.Samples.UiGallery
         private (string Id, bool Selected, bool Reset)? requestedDemo;
         private int frames;
 
-        protected override ScreenScaleOptions ChooseScreenScale(int drawableWidth, int drawableHeight) => GalleryScale;
+        protected override ScreenScaleOptions ChooseScreenScale(int drawableWidth, int drawableHeight)
+        {
+            float designWidth = drawableWidth < drawableHeight ? 390f : 1280f;
+            return new(ScreenScaleMode.Fixed, FixedScale: Math.Clamp(drawableWidth / designWidth, 1f, 2f));
+        }
 
         protected override void OnInitialize()
         {
             RunWhenInactive = true;
             Resources.MountAssetCatalog("ui.gallery", "UiGallery.catalog");
+            Resources.MountAssetCatalog("ui.gallery.media", "UiGallery.Media.catalog");
+            Resources.MountAssetCatalog("ui.gallery.models", "UiGallery.Models.catalog");
+            if (Render.GraphicsDriver is IStaticMeshDevice)
+                StaticModelModule.Register(this);
+            if (Render.GraphicsDriver is ISkinnedMeshDevice or IDynamicMeshDevice)
+                SkinnedModelModule.Register(this);
             Videos.Backend = new ManagedVideoBackend();
             demos = new GalleryDemos(this);
             safeArea = UI.ScreenRoot.RootNode.Add(new UiSafeAreaNode());
@@ -47,12 +56,13 @@ namespace WindEngine.Samples.UiGallery
                     demoSelected?.Invoke(next?.Id ?? GalleryCatalog.HomeId);
             }
 
-            demos.Update(elapsed.TotalSeconds);
+            RunDemo(() => demos.Update(elapsed.TotalSeconds));
         }
 
         protected override void OnDraw(Graphics graphics, double interpolation)
         {
             graphics.Clear(Background);
+            RunDemo(demos.Draw);
             if (frameLimit > 0 && ++frames >= frameLimit)
                 RequestExit();
         }
@@ -77,24 +87,41 @@ namespace WindEngine.Samples.UiGallery
         {
             bool pageChanged = activeDemo != demo;
             activeDemo = demo;
-            view.Show(demo);
             if (pageChanged || demo == null)
+            {
+                view.Show(this, demo, SelectDemo);
                 LayoutGallery();
-            demos.Reset();
-            if (demo == null)
-                return;
+            }
+            else
+                view.ClearPreviews();
 
-            var content = view.Preview.Add(new UiPanelNode { Layout = UiLayoutSpec.Fill() });
+            demos.Reset();
+            RunDemo(() =>
+            {
+                foreach (var preview in view.Previews)
+                {
+                    var content = preview.Content.Add(new UiPanelNode { Layout = UiLayoutSpec.Fill() });
+                    if (preview.Example is { } example)
+                        demos.GraphicsPreview(content, example);
+                    else
+                        demos.Build(content, demo.Id);
+                }
+            });
+        }
+
+        private void RunDemo(Action action)
+        {
             try
             {
-                demos.Build(content, demo.Id);
+                action();
             }
             catch (Exception error)
             {
                 if (frameLimit > 0)
                     throw;
 
-                content.ClearChildren();
+                view.ClearPreviews();
+                demos.Reset();
                 view.ShowError(error.Message);
                 Console.Error.WriteLine(error);
             }

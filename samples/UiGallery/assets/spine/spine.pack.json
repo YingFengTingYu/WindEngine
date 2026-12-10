@@ -1,0 +1,11 @@
+{
+    "package": "ui.gallery.spine",
+    "namespace": "WindEngine.Samples.UiGallery",
+    "class": "GallerySpine",
+    "resources": [
+        { "id": "Beacon", "group": "rig", "type": "wind.spine", "source": "beacon.spine.json" },
+        { "id": "Skeleton", "group": "rig", "type": "wind.binary", "source": "beacon.json" },
+        { "id": "Atlas", "group": "rig", "type": "wind.binary", "source": "beacon.atlas" },
+        { "id": "Page", "group": "rig", "type": "wind.image", "source": "beacon.png" }
+    ]
+}

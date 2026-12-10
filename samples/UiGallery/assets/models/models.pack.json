@@ -1,0 +1,9 @@
+{
+    "package": "ui.gallery.models",
+    "namespace": "WindEngine.Samples.UiGallery",
+    "class": "GalleryModels",
+    "resources": [
+        { "id": "BeaconModel", "group": "models", "type": "wind.model", "source": "beacon.gltf" },
+        { "id": "BeaconRig", "group": "models", "type": "wind.skinnedModel", "source": "beacon-rig.gltf" }
+    ]
+}

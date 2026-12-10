@@ -1,0 +1,16 @@
+{
+    "package": "ui.gallery.media",
+    "namespace": "WindEngine.Samples.UiGallery",
+    "class": "GalleryMedia",
+    "bundles": { "startup": ["audio"], "rules": [{ "match": "^video$", "name": "video" }, { "match": "^audio$", "name": "audio" }] },
+    "resources": [
+        {
+            "id": "PreviewClip",
+            "group": "video",
+            "type": "wind.video",
+            "source": "../../../../tests/WindEngine.Tests/Fixtures/video/silent.mp4"
+        },
+        { "id": "Chime", "group": "audio", "type": "wind.sound", "source": "chime.wav" },
+        { "id": "Theme", "group": "audio", "type": "wind.music", "source": "theme.wav" }
+    ]
+}

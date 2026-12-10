@@ -1,0 +1,4 @@
+[TITLE]
+Beacon ready
+[HELP]
+Press the button to send a signal.

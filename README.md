@@ -19,7 +19,7 @@ WindEngine 是面向 .NET 10 的跨平台游戏引擎，支持 2D 绘制、UI、
 
 查找某个 NuGet 包、主包模块或代码入口，见 [WindEngine Wiki](docs/wiki/Home.md)。
 
-在各平台试用引擎的 UI 控件，查看用法和交互事件。 [在线控件实验室](https://yingfengtingyu.github.io/WindEngine/) · [UiGallery 源码与运行方式](samples/UiGallery) · [Hello 示例](samples/Hello)
+在项目教程里从零创建 2D 或 3D 游戏，查看平台发布步骤并操作引擎示例。 [在线教程](https://yingfengtingyu.github.io/WindEngine/) · [UiGallery 源码与运行方式](samples/UiGallery) · [Hello 示例](samples/Hello)
 
 用 Slang 计算着色器生成动态等高线，在同一帧显示 GPU 输出。[计算着色器示例](samples/ComputeShader)
 

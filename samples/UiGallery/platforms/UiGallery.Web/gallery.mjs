@@ -1,12 +1,18 @@
 const startup = document.querySelector('#startup');
 const readDemoId = () => location.hash.slice(1);
+const address = new URL(location.href);
+const requestedBackend = address.searchParams.get('backend');
+const backend = requestedBackend === 'webgl' || (requestedBackend !== 'webgpu' && !navigator.gpu)
+    ? 'webgl'
+    : 'webgpu';
 
 // Opt-in and local only. No events are retained on an ordinary gallery visit.
-const imeTrace = new URL(location.href).searchParams.get('imeTrace') === '1' ? createImeTrace() : null;
+const imeTrace = address.searchParams.get('imeTrace') === '1' ? createImeTrace() : null;
 
 try {
     const { startBrowserGame } = await import('./wind/wind-start.mjs');
     await startBrowserGame({
+        backend,
         configure({ bindings, host }) {
             imeTrace?.attach(host);
             const gallery = bindings.GalleryBrowser;
@@ -25,6 +31,13 @@ try {
     startup.hidden = true;
 } catch (error) {
     startup.textContent = `无法启动 WebAssembly：${error.message ?? error}`;
+    if (backend === 'webgpu') {
+        address.searchParams.set('backend', 'webgl');
+        const fallback = document.createElement('a');
+        fallback.href = address.href;
+        fallback.textContent = '用 WebGL 打开';
+        startup.append('　', fallback);
+    }
     console.error(error);
 }
 

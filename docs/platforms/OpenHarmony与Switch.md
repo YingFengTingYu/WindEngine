@@ -4,6 +4,12 @@
 
 ## OpenHarmony
 
+### 最低版本
+
+仓库 HAP 工程的 `compatibleSdkVersion` 为 5.0.1（API 13）。这是该示例运行环境的最低配置。开发工具使用的 `targetSdkVersion` 另外指定。[示例的构建配置](../../samples/Hello/platforms/Hello.OpenHarmony/Harmony/build-profile.json5)
+
+### 创建与发布
+
 **准备。** 安装 DevEco Studio、目标平台 SDK、Node.js，以及对应的 .NET SDK。准备 OpenHarmony NativeAOT 的 runtime 和交叉发布工具。按[工具链记录](../../provenance/platform-toolchains.json)使用配套的版本和发布载荷。仓库样例中的最小兼容 API 为 13，目标 API 为 26。设备 SDK、运行时的 ABI 和 DevEco 工程配置要对应。
 
 **创建。** 游戏根目录下建立两部分。
@@ -32,6 +38,12 @@ hdc install Game.OpenHarmony/Harmony/entry/build/default/outputs/default/entry-d
 只看到空页面时，查看设备日志中的 XComponent 加载、会话创建及 `libgame.so` 加载情况。启动目录打不开时，检查 HAP 里的 `resfile/wind-assets/`。参考 [OpenHarmony HDC 使用说明](https://github.com/openharmony/docs/blob/master/en/device-dev/subsystems/subsys-toolchain-hdc-guide.md)。
 
 ## Switch
+
+### 最低版本
+
+Switch 端还没有在真机上验证出统一的最低 Horizon OS 固件版本。当前发布针对仓库固定的 libnx 和渲染库。发布前在打算支持的最老固件上启动生成的 NRO 或 NSP，分别测图形、音频和存档，再填入自己的最低版本。使用系统 TLS 路径时，TLS 1.3 从 11.0.0 起。[工具链与现有验证记录](../../tools/WindEngine.Publish/README.md#验证范围)
+
+### 创建与发布
 
 **创建。** 新建 `Game.Switch`，用 `net10.0`、`OutputType=Library`，引用 `WindEngine.Platforms.Switch` 与共享项目。入口由原生宿主调用，导出 `wind_switch_main`。下面的路径供开发时存储日志或测试数据，改成游戏自己的目录。
 

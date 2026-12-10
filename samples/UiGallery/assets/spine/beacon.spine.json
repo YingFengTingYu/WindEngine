@@ -1,0 +1,6 @@
+{
+    "skeleton": "Skeleton",
+    "atlas": "Atlas",
+    "images": { "beacon.png": "Page" },
+    "format": "json"
+}

@@ -6,9 +6,8 @@ var options = SdlWindowOptions.ForGame(DesktopLaunch.Title, "wind-ui-gallery") w
 {
     Width = DesktopLaunch.Width,
     Height = DesktopLaunch.Height,
-    Backend = launch.Backend,
-    EnableAudio = false
+    Backend = launch.Backend
 };
 using SdlHost host = new(options);
 host.Run(launch.CreateApp);
-Console.WriteLine($"PASS {host.GraphicsBackendName}: UI gallery exited.");
+Console.WriteLine($"PASS {host.GraphicsBackendName}: tutorial gallery exited.");

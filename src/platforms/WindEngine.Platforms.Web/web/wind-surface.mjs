@@ -2282,7 +2282,8 @@ export function createBrowserSurface(getWasmHeapU8) {
         imeElement.style.top = `${rect.top + (y * rect.height) / Math.max(1, canvas.height)}px`;
     }
 
-    function focusTextInputElement() {
+    function focusTextInputElement(respectAccessibilityFocus = false) {
+        if (respectAccessibilityFocus && document.activeElement?.closest('[data-wind-accessibility]')) return;
         const useVirtualKeyboard = 'ontouchstart' in window;
         const target = useVirtualKeyboard ? textInputElement : imeElement;
         if (!target) {
@@ -2318,7 +2319,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             }
             imeElement.style.display = 'block';
             if (!wasEnabled) {
-                focusTextInputElement();
+                focusTextInputElement(true);
                 if (!imeFocusTimer) {
                     imeFocusTimer = window.setInterval(() => {
                         if (
@@ -2326,7 +2327,7 @@ export function createBrowserSurface(getWasmHeapU8) {
                             document.activeElement !== textInputElement &&
                             document.activeElement !== imeElement
                         ) {
-                            focusTextInputElement();
+                            focusTextInputElement(true);
                         }
                     }, 100);
                 }

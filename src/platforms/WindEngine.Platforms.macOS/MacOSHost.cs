@@ -24,6 +24,7 @@ namespace WindEngine.Platforms.macOS
         private readonly Stopwatch stopwatch = new();
         private readonly IMacOSGraphicsBackend graphicsBackend;
         private readonly App runtime;
+        private MacAccessibility? accessibility;
         private readonly AppLoop loop = new();
         private NSObject? audioEngineConfigurationObserver;
         private NSObject? screenParametersObserver;
@@ -137,6 +138,7 @@ namespace WindEngine.Platforms.macOS
                 if (clientBoundsChanged) ResizeRuntime();
                 audio?.Start();
                 runtime.Initialize();
+                accessibility = new(runtime, graphicsBackend.View);
                 stopwatch.Start();
                 lastFrameSeconds = stopwatch.Elapsed.TotalSeconds;
                 initialized = true;
@@ -487,6 +489,7 @@ namespace WindEngine.Platforms.macOS
                 }
 
                 runtime.Tick(TimeSpan.FromSeconds(elapsed));
+                accessibility?.Update(BackBufferWidth, BackBufferHeight, runtime.IsActive);
                 if (runtime.ExitRequested)
                 {
                     RequestExit();
@@ -512,6 +515,7 @@ namespace WindEngine.Platforms.macOS
 
             disposed = true;
             DisposalBatch cleanup = new();
+            cleanup.Dispose(accessibility);
             cleanup.Run(() => UpdateFullScreenPresentation(false));
             if (window is MacOSGameWindow gameWindow) gameWindow.BorderlessFullScreenHost = null;
             if (screenParametersObserver != null)

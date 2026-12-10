@@ -19,6 +19,7 @@ namespace WindEngine.Platforms.Web
         string GetSpeechVoicesJson();
         void SpeakText(string text, string language, string voiceId, int volume, int rate, bool interrupt);
         void StopSpeech();
+        void PublishAccessibility(string tree);
         double GetAssetLength(string path);
         void ReadAsset(string path, double offset, int destination, int count);
         void RequestLoopPump();

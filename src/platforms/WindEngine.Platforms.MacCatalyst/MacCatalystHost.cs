@@ -27,6 +27,7 @@ namespace WindEngine.Platforms.MacCatalyst
         private readonly List<NSObject> applicationObservers = [];
         private readonly IMacCatalystGraphicsBackend graphicsBackend;
         private readonly App runtime;
+        private AppleAccessibility? accessibility;
         private readonly AppLoop loop = new();
         private readonly int preferredPresentationFramesPerSecond;
         private NSObject? audioInterruptionObserver;
@@ -153,6 +154,7 @@ namespace WindEngine.Platforms.MacCatalyst
                 audio?.Start();
                 inputSource.SetTouchDisplaySize(DrawableWidth, DrawableHeight);
                 runtime.Initialize();
+                accessibility = new(runtime, graphicsBackend.View);
                 ResetFrameTiming();
                 initialized = true;
                 graphicsBackend.SetActive(true);
@@ -389,6 +391,7 @@ namespace WindEngine.Platforms.MacCatalyst
                 }
 
                 runtime.Tick(TimeSpan.FromSeconds(elapsedSeconds));
+                accessibility?.Update(BackBufferWidth, BackBufferHeight, runtime.IsActive);
                 if (runtime.ExitRequested)
                 {
                     RequestExit();
@@ -682,6 +685,7 @@ namespace WindEngine.Platforms.MacCatalyst
 
             disposed = true;
             DisposalBatch cleanup = new();
+            cleanup.Dispose(accessibility);
             NSNotificationCenter notificationCenter = NSNotificationCenter.DefaultCenter;
             foreach (NSObject observer in applicationObservers)
             {

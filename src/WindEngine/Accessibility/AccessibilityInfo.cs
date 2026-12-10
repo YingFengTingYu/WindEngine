@@ -9,7 +9,9 @@ namespace WindEngine
         TextInput,
         Dialog,
         Item,
-        ProgressBar
+        ProgressBar,
+        Text,
+        Link
     }
 
     /// <summary>与平台无关的控件语义；自绘列表可返回当前子项，供叙述及后续系统无障碍桥接使用。</summary>

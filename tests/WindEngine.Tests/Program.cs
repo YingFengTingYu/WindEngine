@@ -189,6 +189,7 @@ Run("Concave polygon scan conversion", PolygonAllocation);
 Run("Four physical gamepad seats and frame allocations", HostFeatureTests.Gamepads);
 Run("Focused UI narration, privacy and suspend", HostFeatureTests.Narration);
 Run("Focused slider narration follows game number formatting", HostFeatureTests.LocalizedSliderNarration);
+Run("System accessibility snapshots protect passwords and reject stale controls", HostFeatureTests.AccessibilityTree);
 Run("System language follows the host independently of game localization", HostFeatureTests.SystemLanguage);
 Run("Device locale selection belongs to project localization, not the editor", HostFeatureTests.ProjectLocaleSelection);
 Run("Storage partitions, interrupted fixed saves and migration", GameStorageTests.Run);

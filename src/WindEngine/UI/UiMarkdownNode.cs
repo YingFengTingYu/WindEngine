@@ -254,7 +254,7 @@ public sealed partial class UiMarkdownNode : UiNode
             HitTestMode = UiHitTestMode.Self;
         }
 
-        public override AccessibilityInfo GetAccessibilityInfo() => new(AccessibleName, AccessibilityRole.Button, Description: target);
+        public override AccessibilityInfo GetAccessibilityInfo() => new(AccessibleName, AccessibilityRole.Link, Description: target);
 
         internal void ClearFragments()
         {

@@ -8,6 +8,7 @@ namespace WindEngine.Platforms.Web
         private readonly BrowserInputSource input;
         private readonly BrowserTextInputHandler textInput;
         private readonly BrowserAudioEngine audio;
+        private readonly BrowserAccessibility accessibility;
         private readonly AppLoop loop = new() { SupportsSynchronousCrossThreadDispatch = false };
         private bool disposed;
         private readonly Dictionary<int, TaskCompletionSource> cacheRequests = [];
@@ -85,6 +86,7 @@ namespace WindEngine.Platforms.Web
                 });
                 Application.Resize(BackBufferWidth, BackBufferHeight, Options.LogicalWidth, Options.LogicalHeight);
                 Application.Initialize();
+                accessibility = new(Application, bridge);
             }
             catch (Exception error)
             {
@@ -109,6 +111,7 @@ namespace WindEngine.Platforms.Web
 
             this.backend.Begin();
             Application.Tick(TimeSpan.FromSeconds(elapsedSeconds));
+            accessibility.Update(BackBufferWidth, BackBufferHeight, Application.IsActive);
             if (Application.IsActive || Application.RunWhenInactive)
             {
                 this.backend.Present();
@@ -117,6 +120,9 @@ namespace WindEngine.Platforms.Web
 
             return !Application.ExitRequested;
         }
+
+        public bool PerformAccessibilityAction(int id, string action, double value, string text) =>
+            !disposed && accessibility.Perform(id, action, value, text);
 
         public void SetActive(bool active)
         {
@@ -314,6 +320,7 @@ namespace WindEngine.Platforms.Web
             foreach (var ready in cacheRequests.Values) ready.TrySetCanceled();
             cacheRequests.Clear();
             DisposalBatch cleanup = new();
+            cleanup.Dispose(accessibility);
             cleanup.Run(() => this.textInput?.StopTextInput());
             if (Application != null)
             {

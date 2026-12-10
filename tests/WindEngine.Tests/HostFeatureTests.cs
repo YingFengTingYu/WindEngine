@@ -298,6 +298,55 @@ internal static class HostFeatureTests
         Check(speaker.Messages.SequenceEqual(["Volume 0.5", "Volume 0,5", "Volume 0.5"]));
     }
 
+    public static void AccessibilityTree()
+    {
+        using var app = Create(new Source(), SpeechPlatform.Unavailable);
+        app.Resize(200, 100, 200, 100);
+        app.Initialize();
+        var panel = new UiPanelNode();
+        panel.Add(new UiLabelNode { Text = "Volume" });
+        var toggle = panel.Add(new UiToggleNode { Text = "Mute" });
+        var password = panel.Add(new UiTextInputNode { PasswordChar = '*', Text = "secret",
+            AccessibilityInfoProvider = () => new("Password", AccessibilityRole.TextInput, "secret", Details: "secret") });
+        var list = panel.Add(new UiVirtualListNode { Layout = UiLayoutSpec.Absolute(0, 0, 120, 50) });
+        list.SetItems(100, (row, index) => row.Text = $"Item {index}");
+        var modals = panel.Add(new UiModalLayerNode());
+        var root = new UiRoot(panel) { UpdateWithManager = true, DrawWithManager = true };
+        app.UI.AddRoot(root);
+        app.Tick(TimeSpan.FromMilliseconds(35));
+        root.InputRouter.SetFocus(toggle);
+        var tree = new UiAccessibilityTree();
+        var client = new Rect(20, 30, 200, 100);
+        var initial = tree.Capture(app.UI, client, visible: true, focused: true);
+
+        Check(initial.Nodes.Values.Any(node => node.Info is { Name: "Volume", Role: AccessibilityRole.Text }));
+        var mute = initial.Nodes[initial.Focus];
+        Check(mute.Info.Name == "Mute" && mute.Enabled);
+        var protectedEdit = initial.Nodes.Values.Single(node => node.Info.Name == "Password");
+        Check(protectedEdit.Info is { Password: true, Value: null, Details: null } &&
+            !protectedEdit.Actions.HasFlag(AccessibilityAction.SetText));
+        Check(tree.Perform(app.UI, protectedEdit.Id, AccessibilityAction.SetText, 0, "different") == AccessibilityActionResult.Unsupported);
+        Check(password.Text == "secret");
+        Check(tree.Perform(app.UI, mute.Id, AccessibilityAction.Toggle, 0, null) == AccessibilityActionResult.Applied && toggle.IsChecked);
+        Check(initial.Nodes[mute.Id].Info.Checked == false);
+        Check(tree.Capture(app.UI, client, true, true).Nodes[mute.Id].Info.Checked == true);
+
+        int oldRow = initial.Nodes.Values.Single(node => node.Info.Name == "Item 0").Id;
+        list.SelectIndex(70);
+        Check(tree.Perform(app.UI, oldRow, AccessibilityAction.Invoke, 0, null) == AccessibilityActionResult.Unavailable);
+        Check(!tree.Capture(app.UI, client, true, true).Nodes.ContainsKey(oldRow));
+
+        var dialog = new UiDialogNode { Title = "Settings" };
+        dialog.DefaultFocus = dialog.Add(new UiButtonNode { Text = "Close" });
+        modals.PushModal(root.InputRouter, dialog);
+        Check(tree.Perform(app.UI, mute.Id, AccessibilityAction.Toggle, 0, null) == AccessibilityActionResult.Unavailable);
+        var modal = tree.Capture(app.UI, client, true, true);
+        Check(!modal.Nodes.ContainsKey(mute.Id) && modal.Nodes.Values.Any(node => node.Info.Name == "Settings"));
+        modals.PopTopModal(root.InputRouter);
+        var restored = tree.Capture(app.UI, client, true, true);
+        Check(restored.Nodes.ContainsKey(mute.Id) && restored.Focus == mute.Id);
+    }
+
     private static void Check(bool value, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(value))] string expression = "")
     {
         if (!value) throw new InvalidOperationException(expression);

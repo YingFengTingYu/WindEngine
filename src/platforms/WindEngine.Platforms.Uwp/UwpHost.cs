@@ -1,4 +1,5 @@
 using WindEngine;
+using WindEngine.Platforms.Accessibility;
 using System.Diagnostics;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
@@ -19,6 +20,7 @@ namespace WindEngine.Platforms.Uwp
         private CoreApplicationView applicationView = null!;
         private UwpInput input = null!;
         private App? runtime;
+        private WindowsUiAutomation? accessibility;
         private AppLoop loop = null!;
         private UwpAudio? audio;
         private UwpGraphics? renderer;
@@ -89,6 +91,8 @@ namespace WindEngine.Platforms.Uwp
             window.VisibilityChanged += OnVisibilityChanged;
             window.Closed += OnClosed;
             window.SizeChanged += OnSizeChanged;
+            accessibility = new(UwpAccessibility.GetWindowHandle(window), getHostProvider: UwpAccessibility.GetHostProvider(window));
+            window.AutomationProviderRequested += OnAutomationProviderRequested;
             display.DpiChanged += OnDisplayChanged;
             display.OrientationChanged += OnDisplayChanged;
         }
@@ -124,6 +128,7 @@ namespace WindEngine.Platforms.Uwp
                 runtime = createApp(new AppHostServices(renderer.Driver, input, Registry, SetCursor, input, audio, musicDecoders, loop) { OpenMicrophoneAsync = UwpMicrophone.OpenAsync, SystemLanguageProvider = static () => global::Windows.System.UserProfile.GlobalizationPreferences.Languages.FirstOrDefault(), Storage = storage, Notifications = notifications, Interaction = UwpInteraction.Create() });
                 runtime.Resize(BackBufferWidth, BackBufferHeight, options.Width, options.Height);
                 runtime.Initialize();
+                accessibility?.Attach(runtime);
                 RunFrames();
             }
             catch (Exception error)
@@ -150,6 +155,7 @@ namespace WindEngine.Platforms.Uwp
                 window.VisibilityChanged -= OnVisibilityChanged;
                 window.Closed -= OnClosed;
                 window.SizeChanged -= OnSizeChanged;
+                window.AutomationProviderRequested -= OnAutomationProviderRequested;
             }
 
             if (display != null)
@@ -159,12 +165,23 @@ namespace WindEngine.Platforms.Uwp
             }
 
             DisposalBatch cleanup = new();
+            cleanup.Dispose(accessibility);
             cleanup.Dispose(runtime);
             cleanup.Dispose(loop);
             cleanup.Dispose(input);
             cleanup.Dispose(renderer);
             cleanup.Dispose(audio);
             cleanup.ThrowIfFailed("UWP host cleanup failed.");
+        }
+
+        private void OnAutomationProviderRequested(CoreWindow sender, AutomationProviderRequestedEventArgs args)
+        {
+            if (accessibility != null)
+            {
+                args.AutomationProvider = accessibility.GetRoot(BackBufferWidth, BackBufferHeight, visible && !suspended, IsActive);
+                // Keep CoreWindow from falling back to its default window provider.
+                args.Handled = true;
+            }
         }
 
         public void ExitGame()
@@ -278,6 +295,7 @@ namespace WindEngine.Platforms.Uwp
                 lastFrame = now;
                 runtime.SetActive(IsActive);
                 runtime.Tick(TimeSpan.FromSeconds(Math.Max(0, elapsed)));
+                accessibility?.Update(BackBufferWidth, BackBufferHeight, visible && !suspended, IsActive);
                 renderer.Present();
             }
 

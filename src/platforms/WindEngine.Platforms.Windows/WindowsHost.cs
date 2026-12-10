@@ -1,6 +1,7 @@
 namespace WindEngine.Platforms.Windows
 {
     using WindEngine;
+    using WindEngine.Platforms.Accessibility;
     using System;
     using System.Buffers.Binary;
     using System.Collections.Generic;
@@ -43,6 +44,8 @@ namespace WindEngine.Platforms.Windows
         private readonly AutoResetEvent loopWake = new(false);
         private IWindowsGraphicsBackend graphicsBackend;
         private App runtime;
+        private WindowsUiAutomation accessibility;
+        private bool returnedAutomationProvider;
         private Win32AudioEngine audio;
         private readonly MusicDecoderRegistry musicDecoders;
         private bool disposed;
@@ -164,6 +167,7 @@ namespace WindEngine.Platforms.Windows
                     }) });
                 this.runtime.Resize(ClientWidth, ClientHeight, Options.Width, Options.Height);
                 this.runtime.Initialize();
+                this.accessibility = new(WindowHandle, this.runtime);
                 ShowInitializedWindow();
                 SetWindowTitle();
                 Win32Native.TimeBeginPeriod(TimerResolutionMilliseconds);
@@ -958,6 +962,23 @@ namespace WindEngine.Platforms.Windows
             if (Win32Notifications.HandleBalloonClick(hwnd, message, wParam, lParam)) return IntPtr.Zero;
             if (WindowHandle == hwnd)
             {
+                if (message == Win32Native.WM_GETOBJECT && unchecked((int)lParam) == -25 && this.accessibility != null && !this.disposed)
+                {
+                    // UiaRootObjectId. Leave other object IDs to the normal window procedure.
+                    var root = this.accessibility.GetRoot(ClientWidth, ClientHeight, this.windowShown && !this.windowMinimized, IsActive);
+                    nint provider = root.GetInterface<IRawElementProviderSimple>();
+                    try
+                    {
+                        this.returnedAutomationProvider = true;
+                        return UiaNative.UiaReturnRawElementProvider(hwnd, wParam, lParam, provider);
+                    }
+                    finally { Marshal.Release(provider); }
+                }
+                if (message == Win32Native.WM_DESTROY && this.returnedAutomationProvider)
+                {
+                    this.returnedAutomationProvider = false;
+                    UiaNative.UiaReturnRawElementProvider(hwnd, 0, 0, 0);
+                }
                 if (message == Win32Native.WM_TABLET_QUERYSYSTEMGESTURESTATUS && (this.useTouchPointerMessages || this.touchWindowRegistered))
                 {
                     // 触摸长按由引擎处理，关闭系统的长按转右键手势。
@@ -1381,6 +1402,7 @@ namespace WindEngine.Platforms.Windows
             this.inputSource.SetReady(true);
             if (this.windowMinimized)
             {
+                this.accessibility?.Update(ClientWidth, ClientHeight, false, false);
                 return;
             }
 
@@ -1391,6 +1413,7 @@ namespace WindEngine.Platforms.Windows
             }
 
             this.runtime.Tick(elapsed);
+            this.accessibility?.Update(ClientWidth, ClientHeight, this.windowShown, IsActive);
             Present();
         }
 
@@ -1414,6 +1437,7 @@ namespace WindEngine.Platforms.Windows
 
             this.disposed = true;
             DisposalBatch cleanup = new();
+            cleanup.Dispose(this.accessibility);
             cleanup.Run(() => this.runtime?.Dispose());
             cleanup.Dispose(this.loop);
             cleanup.Dispose(this.loopWake);

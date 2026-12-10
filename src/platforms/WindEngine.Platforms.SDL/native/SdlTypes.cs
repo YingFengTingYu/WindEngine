@@ -25,7 +25,7 @@ namespace WindEngine.Platforms.SDL
     internal enum SdlSensorType : int { Accelerometer = 1 }
     internal enum SdlAudioStatus : int { Stopped = 0 }
     internal enum SdlSystemCursor : int { Arrow = 0, IBeam = 1, Hand = 11 }
-    internal enum SdlSysWmType : int { X11 = 2, Wayland = 6 }
+    internal enum SdlSysWmType : int { Windows = 1, X11 = 2, Cocoa = 4, Wayland = 6 }
 
     [Flags]
     internal enum SdlWindowFlags : uint
@@ -218,6 +218,8 @@ namespace WindEngine.Platforms.SDL
     [StructLayout(LayoutKind.Explicit, Size = 64)]
     internal struct SdlSysWmInfoData
     {
+        [FieldOffset(0)] internal nint WindowsHandle;
+        [FieldOffset(0)] internal nint CocoaWindow;
         [FieldOffset(0)] internal SdlX11Info X11;
         [FieldOffset(0)] internal SdlWaylandInfo Wayland;
     }

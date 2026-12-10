@@ -66,6 +66,98 @@ static int keyboardHeight;
 - (void)wake;
 @end
 static LegacyHost *host;
+typedef int (*LegacyAccessibilityAction)(void *, int, int, double);
+static LegacyAccessibilityAction accessibilityAction;
+static void *accessibilityContext;
+static NSMutableDictionary *accessibilityElementsById;
+
+@interface LegacyAccessibilityElement : UIAccessibilityElement
+@property(nonatomic, retain) NSDictionary *node;
+@end
+
+@implementation LegacyAccessibilityElement
+- (void)dealloc
+{
+    [_node release];
+    [super dealloc];
+}
+- (BOOL)performAction:(int)action value:(double)value
+{
+    return accessibilityAction && accessibilityAction(accessibilityContext, [[_node objectForKey:@"id"] intValue], action, value);
+}
+- (BOOL)accessibilityActivate
+{
+    int actions = [[_node objectForKey:@"actions"] intValue];
+    return [self performAction:(actions & 4) ? 4 : (actions & 2) ? 2 : 1 value:0];
+}
+- (void)adjust:(int)direction
+{
+    NSNumber *number = [_node objectForKey:@"number"];
+    if (!number) return;
+    double lo = [[_node objectForKey:@"min"] doubleValue], hi = [[_node objectForKey:@"max"] doubleValue];
+    double step = [[_node objectForKey:@"step"] doubleValue];
+    [self performAction:8 value:fmax(lo, fmin(hi, number.doubleValue + direction * (step > 0 ? step : (hi - lo) / 10)))];
+}
+- (void)accessibilityIncrement { [self adjust:1]; }
+- (void)accessibilityDecrement { [self adjust:-1]; }
+- (void)accessibilityElementDidBecomeFocused
+{
+    if (!CGRectIntersectsRect(self.accessibilityFrame, UIAccessibilityConvertFrameToScreenCoordinates(host.gameView.bounds, host.gameView)))
+        [self performAction:32 value:0];
+}
+@end
+
+void WindLegacy_SetAccessibility(const uint8_t *bytes, int length, void *context, LegacyAccessibilityAction action)
+{
+    accessibilityAction = action;
+    accessibilityContext = context;
+    if (!bytes || length <= 0)
+    {
+        host.gameView.accessibilityElements = nil;
+        [accessibilityElementsById release];
+        accessibilityElementsById = nil;
+        return;
+    }
+    NSArray *nodes = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:bytes length:(NSUInteger)length]
+        options:0 error:NULL];
+    if (![nodes isKindOfClass:[NSArray class]]) return;
+    NSMutableArray *elements = [NSMutableArray arrayWithCapacity:nodes.count];
+    NSMutableDictionary *next = [[NSMutableDictionary alloc] initWithCapacity:nodes.count];
+    CGRect viewBounds = host.gameView.bounds;
+    for (NSDictionary *node in nodes)
+    {
+        NSNumber *identifier = [node objectForKey:@"id"];
+        LegacyAccessibilityElement *element = [accessibilityElementsById objectForKey:identifier];
+        if (!element) element = [[[LegacyAccessibilityElement alloc] initWithAccessibilityContainer:host.gameView] autorelease];
+        element.node = node;
+        NSString *name = [node objectForKey:@"name"], *hint = [node objectForKey:@"hint"], *value = [node objectForKey:@"value"];
+        element.accessibilityLabel = [name isKindOfClass:[NSString class]] ? name : nil;
+        element.accessibilityHint = [hint isKindOfClass:[NSString class]] ? hint : nil;
+        element.accessibilityValue = [value isKindOfClass:[NSString class]] ? value : nil;
+        NSString *role = [node objectForKey:@"role"];
+        UIAccessibilityTraits traits = UIAccessibilityTraitNone;
+        if ([role isEqualToString:@"Button"] || [role isEqualToString:@"Toggle"]) traits = UIAccessibilityTraitButton;
+        if ([role isEqualToString:@"Link"]) traits = UIAccessibilityTraitLink;
+        if ([role isEqualToString:@"Text"]) traits = UIAccessibilityTraitStaticText;
+        if ([role isEqualToString:@"Slider"]) traits = UIAccessibilityTraitAdjustable;
+        if (![[node objectForKey:@"enabled"] boolValue]) traits |= UIAccessibilityTraitNotEnabled;
+        if ([[node objectForKey:@"checked"] boolValue]) traits |= UIAccessibilityTraitSelected;
+        element.accessibilityTraits = traits;
+        CGRect local = CGRectMake(viewBounds.origin.x + [[node objectForKey:@"x"] doubleValue] * viewBounds.size.width,
+            viewBounds.origin.y + [[node objectForKey:@"y"] doubleValue] * viewBounds.size.height,
+            [[node objectForKey:@"w"] doubleValue] * viewBounds.size.width,
+            [[node objectForKey:@"h"] doubleValue] * viewBounds.size.height);
+        element.accessibilityFrame = UIAccessibilityConvertFrameToScreenCoordinates(local, host.gameView);
+        [elements addObject:element];
+        [next setObject:element forKey:identifier];
+    }
+    BOOL changed = ![host.gameView.accessibilityElements isEqualToArray:elements];
+    host.gameView.isAccessibilityElement = NO;
+    host.gameView.accessibilityElements = elements;
+    [accessibilityElementsById release];
+    accessibilityElementsById = next;
+    if (changed && UIAccessibilityIsVoiceOverRunning()) UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, nil);
+}
 static NSString *windNotificationTap;
 static void (*windPermissionReply)(int);
 static void windTakeNote(UILocalNotification *note)

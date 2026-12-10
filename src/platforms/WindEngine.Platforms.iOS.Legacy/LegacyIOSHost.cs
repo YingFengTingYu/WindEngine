@@ -16,6 +16,7 @@ namespace WindEngine.Platforms.iOS.Legacy
         private readonly AppLoop loop = new();
         private LegacyIOSGraphicsBackend? backend;
         private LegacyAudioDevice? audio;
+        private LegacyAccessibility? accessibility;
         private double previousTime;
         private bool disposed;
         private volatile bool failed;
@@ -143,6 +144,7 @@ namespace WindEngine.Platforms.iOS.Legacy
                 }, this.textInput, this.audio, this.musicDecoders, this.loop) { OpenMicrophoneAsync = LegacyMicrophone.OpenAsync, SystemLanguageProvider = static () => Marshal.PtrToStringUTF8(NativeMethods.WindLegacy_Language()), Speech = new(static () => LegacyAccessibilitySpeech.IsSupported, static _ => LegacyAccessibilitySpeech.GetVoicesAsync(), LegacyAccessibilitySpeech.CreateOutput), Storage = storage, Notifications = LegacyNotifications.Create(), Interaction = new LegacyInteraction(loop, storage.CacheDirectory, () => Application).Create(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
                 Application.Resize(width, height, Options.LogicalWidth, Options.LogicalHeight);
                 Application.Initialize();
+                accessibility = new(Application);
                 if (this.audio != null)
                 {
                     int result = NativeMethods.WindLegacy_StartAudio();
@@ -194,6 +196,7 @@ namespace WindEngine.Platforms.iOS.Legacy
             if (Marshal.PtrToStringUTF8(NativeMethods.WindLegacy_TakeNotification()) is { } payload)
                 Application.Notifications.ReceiveActivation(payload);
             Application.Tick(TimeSpan.FromSeconds(elapsed));
+            accessibility?.Update(width, height, Application.IsActive);
             this.backend.Present();
             if (Application.ExitRequested)
             {
@@ -332,6 +335,7 @@ namespace WindEngine.Platforms.iOS.Legacy
             }
 
             this.textInput.StopTextInput();
+            this.accessibility?.Dispose();
             NativeMethods.WindLegacy_Stop();
             this.disposed = true;
             DisposalBatch cleanup = new();

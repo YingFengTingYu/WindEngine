@@ -83,6 +83,7 @@ namespace WindEngine.Platforms.Windows
         public const uint WM_APP = 0x8000;
         public const int WM_CHAR = 0x0102;
         public const int WM_CLOSE = 0x0010;
+        public const int WM_GETOBJECT = 0x003D;
         public const int WM_DESTROY = 0x0002;
         public const int WM_DISPLAYCHANGE = 0x007E;
         public const int WM_DPICHANGED = 0x02E0;

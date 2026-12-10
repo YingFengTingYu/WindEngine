@@ -27,6 +27,7 @@ namespace WindEngine.Platforms.Web
         void DispatchTextInputShortcut(int keyCode);
         void DispatchClipboardPaste(string text, string expectedText, int anchor, int caret, bool editing);
         void DispatchTextInput(string text);
+        bool PerformAccessibilityAction(int id, string action, double value, string text);
         BrowserTextState DispatchTextEdit(int start, int end, string text, int anchor, int caret);
         BrowserTextState DispatchTextSelection(int anchor, int caret);
         void DispatchTextComposition(string text, int start, int length);

@@ -1,3 +1,4 @@
+#nullable enable annotations
 namespace WindEngine.Platforms.SDL
 {
     using WindEngine;
@@ -26,6 +27,9 @@ namespace WindEngine.Platforms.SDL
         private SdlCursor* customCursor;
         private ISdlGraphicsBackend graphicsBackend;
         private App runtime;
+        private SdlLinuxAccessibility? linuxAccessibility;
+        private SdlWindowsAccessibility? windowsAccessibility;
+        private SdlMacAccessibility? macAccessibility;
         private SdlAudioEngine audio;
         private readonly MusicDecoderRegistry musicDecoders;
         private bool disposed;
@@ -121,6 +125,8 @@ namespace WindEngine.Platforms.SDL
 
                 return info.Subsystem switch
                 {
+                    SdlSysWmType.Windows => info.Info.WindowsHandle,
+                    SdlSysWmType.Cocoa => info.Info.CocoaWindow,
                     SdlSysWmType.X11 => (nint)info.Info.X11.Window,
                     SdlSysWmType.Wayland => (nint)info.Info.Wayland.Surface,
                     _ => 0
@@ -188,6 +194,9 @@ namespace WindEngine.Platforms.SDL
                     }) });
                 runtime.Resize(DrawableWidth, DrawableHeight, Options.Width, Options.Height);
                 runtime.Initialize();
+                if (OperatingSystem.IsLinux()) linuxAccessibility = SdlLinuxAccessibility.TryCreate(runtime, Options.Title);
+                if (OperatingSystem.IsWindows()) windowsAccessibility = SdlWindowsAccessibility.TryCreate(this, runtime);
+                if (OperatingSystem.IsMacOS()) macAccessibility = SdlMacAccessibility.TryCreate(runtime, NativeVideoWindowHandle);
                 ShowInitializedWindow();
                 stopwatch.Start();
                 lastFrameSeconds = stopwatch.Elapsed.TotalSeconds;
@@ -597,9 +606,28 @@ namespace WindEngine.Platforms.SDL
             lastFrameSeconds = seconds;
             runtime.SetActive(IsActive && !windowMinimized);
             runtime.Tick(TimeSpan.FromSeconds(elapsed));
+            UpdateAccessibility();
             if (!windowMinimized)
             {
                 graphicsBackend.Present();
+            }
+        }
+
+        private void UpdateAccessibility()
+        {
+            bool visible = windowShown && !windowMinimized;
+            bool focused = visible && IsActive;
+            if (linuxAccessibility != null)
+            {
+                SdlNative.GetWindowPosition(window, out int x, out int y);
+                SdlNative.GetWindowSize(window, out int width, out int height);
+                linuxAccessibility.Update(DrawableWidth, DrawableHeight, new Rect(x, y, width, height), visible, focused);
+            }
+            windowsAccessibility?.Update(DrawableWidth, DrawableHeight, visible, focused);
+            if (macAccessibility != null)
+            {
+                SdlNative.GetWindowSize(window, out int width, out int height);
+                macAccessibility.Update(DrawableWidth, DrawableHeight, width, height, visible, focused);
             }
         }
 
@@ -740,6 +768,9 @@ namespace WindEngine.Platforms.SDL
 
             disposed = true;
             DisposalBatch cleanup = new();
+            cleanup.Dispose(linuxAccessibility);
+            cleanup.Dispose(windowsAccessibility);
+            cleanup.Dispose(macAccessibility);
             cleanup.Run(() => runtime?.Dispose());
             cleanup.Dispose(loop);
             cleanup.Dispose(wakeSignal);

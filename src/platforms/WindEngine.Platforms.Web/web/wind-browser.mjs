@@ -7,6 +7,7 @@ import { createGamepadPoller } from './wind-gamepad.mjs';
 import { openGameStorage } from './wind-storage.mjs';
 import { openBrowserAssets } from './wind-assets.mjs';
 import { createBrowserInteraction } from './wind-interaction.mjs';
+import { createBrowserAccessibility } from './wind-accessibility.mjs';
 
 // The application supplies the canvas, WASM memory view and a game-specific settings namespace.
 export async function createBrowserHost({
@@ -31,6 +32,7 @@ export async function createBrowserHost({
     const speech = createSpeechController({ synthesis: globalThis.speechSynthesis, Utterance: globalThis.SpeechSynthesisUtterance });
     let session = null;
     let disposed = false;
+    const accessibility = createBrowserAccessibility(canvas, (...args) => session?.performAccessibilityAction(...args));
     const notifications = createNotifications(settingsKey, payload => session?.activateNotification(payload));
     const interaction = createBrowserInteraction((...args) => {
         if (!disposed) session?.completeInteraction(...args);
@@ -89,6 +91,7 @@ export async function createBrowserHost({
             getSpeechVoicesJson: speech.getVoicesJson,
             speakText: speech.speak,
             stopSpeech: speech.stop,
+            publishAccessibility: accessibility.publish,
             getAssetLength: packages.length,
             readAsset: (path, offset, destination, count) =>
                 packages.read(path, offset, memory().subarray(destination >>> 0, (destination >>> 0) + count)),
@@ -217,6 +220,7 @@ export async function createBrowserHost({
                     notifications.dispose();
                     interaction.dispose();
                     speech.dispose();
+                    accessibility.dispose();
                     surface.dispose();
                     gpu?.dispose();
                     packages.dispose();
@@ -230,6 +234,7 @@ export async function createBrowserHost({
         notifications.dispose();
         interaction.dispose();
         speech.dispose();
+        accessibility.dispose();
         packages?.dispose();
         storage.close();
         surface.dispose();

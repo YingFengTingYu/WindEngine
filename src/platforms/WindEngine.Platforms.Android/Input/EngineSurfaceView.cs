@@ -1,3 +1,4 @@
+#nullable enable annotations
 using global::Android.Content.PM;
 using global::Android.Content;
 using global::Android.Content.Res;
@@ -5,6 +6,7 @@ using global::Android.OS;
 using global::Android.Runtime;
 using global::Android.Text;
 using global::Android.Views;
+using AccessibilityNodeProvider = global::Android.Views.Accessibility.AccessibilityNodeProvider;
 using global::Android.Views.InputMethods;
 using global::Android.Window;
 using global::Android.Widget;
@@ -23,6 +25,7 @@ namespace WindEngine.Platforms.Android
         private readonly Lock sync = new();
         private readonly HandlerThread renderThread;
         private readonly Handler renderHandler;
+        private readonly AndroidAccessibilityProvider accessibility;
         private AndroidHost application;
         private bool disposed;
         private bool hostResumed;
@@ -34,6 +37,8 @@ namespace WindEngine.Platforms.Android
         public EngineSurfaceView(EngineActivity context) : base(context)
         {
             owner = context;
+            accessibility = new(this, () => GetApplication()?.Accessibility);
+            ImportantForAccessibility = ImportantForAccessibility.Yes;
             renderThread = new HandlerThread("WindEngineRenderThread");
             renderThread.Start();
             renderHandler = new Handler(renderThread.Looper);
@@ -218,6 +223,9 @@ namespace WindEngine.Platforms.Android
             try
             {
                 currentApplication?.OnSurfaceRendered(frameTimeNanos);
+                if (currentApplication?.Accessibility is { } host && accessibility.IsEnabled &&
+                    host.Update(currentApplication.DrawableWidth, currentApplication.DrawableHeight, true, currentApplication.IsActive))
+                    accessibility.NotifyChanged();
             }
             catch (Exception ex)
             {
@@ -420,8 +428,14 @@ namespace WindEngine.Platforms.Android
             }
 
             SetApplication(null);
+            accessibility.NotifyChanged();
             currentApplication.OnSurfaceDestroyed();
         }
+
+        public override AccessibilityNodeProvider AccessibilityNodeProvider => accessibility;
+
+        protected override bool DispatchHoverEvent(MotionEvent? e) =>
+            (e != null && accessibility.HandleHover(e)) || base.DispatchHoverEvent(e);
 
         private void DispatchTextInput(string text)
         {

@@ -41,6 +41,7 @@ namespace WindEngine.Platforms.Android
         private View cursorView;
         private IAndroidGraphicsBackend graphicsBackend;
         private App runtime;
+        internal UiAccessibilityHost Accessibility { get; private set; }
         private bool clientBoundsChanged = true;
         private UiThickness safeAreaInsets;
         private bool disposed;
@@ -126,6 +127,7 @@ namespace WindEngine.Platforms.Android
                     runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, textInputHandler, audio, musicDecoders, loop) { OpenMicrophoneAsync = activity.OpenMicrophoneAsync, SystemLanguageProvider = GetSystemLanguage, Speech = new(static () => AndroidAccessibilitySpeech.IsSupported, static _ => AndroidAccessibilitySpeech.GetVoicesAsync(), AndroidAccessibilitySpeech.CreateOutput), Storage = activity.Storage, Notifications = activity.LocalNotifications.Service, Interaction = activity.Interaction.Create(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => new AndroidAssetStream(assetManager, System.IO.Path.GetFileName(path)) });
                     runtime.Resize(DrawableWidth, DrawableHeight, options.Width, options.Height, safeAreaInsets);
                     runtime.Initialize();
+                    Accessibility = new(runtime);
                 }
 
                 if (!stopwatch.IsRunning)
@@ -481,6 +483,7 @@ namespace WindEngine.Platforms.Android
             DisposalBatch cleanup = new();
             cleanup.Run(() => DisposeCursor());
             cleanup.Run(() => Pause());
+            cleanup.Dispose(Accessibility);
             cleanup.Run(() => runtime?.Dispose());
             cleanup.Dispose(loop);
             cleanup.Run(() => audio?.Dispose());

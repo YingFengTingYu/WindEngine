@@ -10,6 +10,9 @@ namespace WindEngine.Platforms.macOS
 
     public sealed class MacOSGameView : NSView, INSTextInputClient
     {
+        internal NSObject? AccessibilityTreeFocus { get; set; }
+        public override NSObject? GetAccessibilityFocusedUIElement() =>
+            AccessibilityTreeFocus ?? base.GetAccessibilityFocusedUIElement();
         private readonly MacOSTextInputHandler textInput;
         private readonly MacOSInputSource inputSource;
         private readonly MacOSDirectTouchRecognizer directTouchRecognizer;

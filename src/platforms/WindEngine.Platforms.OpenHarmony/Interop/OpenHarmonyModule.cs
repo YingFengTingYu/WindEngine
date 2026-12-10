@@ -28,6 +28,7 @@ namespace WindEngine.Platforms.OpenHarmony
         private readonly OH_NativeXComponent* component;
         private OpenHarmonyHostOptions options;
         private OpenHarmonyHost host;
+        private HarmonyAccessibility accessibility;
         private nint window;
         private volatile bool layoutFullScreen;
         private bool active = true;
@@ -137,6 +138,7 @@ namespace WindEngine.Platforms.OpenHarmony
             {
                 this.host?.DetachWindow();
                 this.window = 0;
+                this.accessibility?.Update(this.component, 0, 0, 0, false);
             }));
             this.surfaceCallbacks->DispatchTouchEvent = Pin((component, window) => Guard(Touch));
             this.mouseCallbacks->DispatchMouseEvent = Pin((component, window) => Guard(Mouse));
@@ -192,9 +194,11 @@ namespace WindEngine.Platforms.OpenHarmony
                 this.host.SetSafeAreaInsets(this.safeArea.Width, this.safeArea.Height, this.safeArea.Insets);
                 this.host.TextInputHandler.SetWindowMetrics(textInputWindow.Left, textInputWindow.Top, textInputWindow.KeyboardHeight);
                 this.host.SetActive(this.active);
+                this.accessibility = HarmonyAccessibility.TryCreate(this.host.Application, this.component);
             }
 
             this.host.Frame(seconds);
+            this.accessibility?.Update(this.component, this.window, this.host.BackBufferWidth, this.host.BackBufferHeight, this.active);
             if (this.host.Application.ExitRequested)
             {
                 Send("exit", new());
@@ -455,6 +459,7 @@ namespace WindEngine.Platforms.OpenHarmony
             this.disposed = true;
             DisposalBatch cleanup = new();
             speech.CloseCatalog();
+            cleanup.Dispose(this.accessibility);
             cleanup.Dispose(this.host);
             interaction?.Close();
             if (this.component != null)

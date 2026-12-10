@@ -135,6 +135,9 @@ namespace WindEngine.Platforms.SDL
         [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
         internal static partial void GetWindowSize(SdlWindow* window, out int width, out int height);
 
+        [LibraryImport(LibraryName, EntryPoint = "SDL_GetWindowPosition")]
+        internal static partial void GetWindowPosition(SdlWindow* window, out int x, out int y);
+
         [LibraryImport(LibraryName, EntryPoint = "SDL_SetWindowSize")]
         [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
         internal static partial void SetWindowSize(SdlWindow* window, int width, int height);

@@ -151,6 +151,9 @@ Run("Rejected native replacements preserve selected text, visual caret and undo"
 Run("Native editor drafts preserve concurrent application edits and selection", UiEditingTests.MergeNativeEditorDraft);
 Run("Native IME replacements preserve emoji, composition and selection", UiEditingTests.NativeEmojiReplacement);
 Run("UWP IME updates replace the original selection once and preserve it on cancellation", UiEditingTests.UwpCompositionReplacesOriginalSelection);
+Run("Switch short text opens on touch release and preserves the editor on cancellation", SwitchTextInputTests.ReopenShortText);
+Run("Switch keyboard confirmation cannot overwrite another editor or a truncated prefill", SwitchTextInputTests.ProtectCommittedText);
+Run("Switch suppresses the applet's closing buttons until release", SwitchTextInputTests.IgnoreAppletClosingButtons);
 Run("Character messages commit a supplementary scalar as one edit", UiEditingTests.CharacterMessagesCommitWholeScalars);
 Run("Root drawing and updates reflow controls when a shared font changes", UiEditingTests.ReflowWhenSharedFontChanges);
 Run("Root dictionary changes reflow labels, links and the native text caret", UiEditingTests.ReflowWhenDictionaryContextChanges);

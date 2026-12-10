@@ -72,7 +72,7 @@ namespace WindEngine.Platforms.Switch
                     this.audio = SwitchAudioEngine.TryCreate();
                 }
 
-                this.textInput.UsesHardwareKeyboard = () => this.input.HardwareKeyboardUsed;
+                this.textInput.ShouldOpenOnFocus = () => !this.input.HardwareKeyboardUsed && !this.input.HasTouchContacts;
                 this.input.HardwareTextInput += this.textInput.ReceiveHardwareText;
                 this.input.HardwareKeyRepeat += OnKeyRepeat;
                 Application = createApp(new(this.backend.Driver, this.input, registry, SetCursor, this.textInput, this.audio, musicDecoders, this.loop) { OpenMicrophoneAsync = static () => Task.FromResult<IMicrophoneCapture>(new SwitchMicrophone()), SystemLanguageProvider = SwitchNative.GetSystemLanguage, Storage = storage, Interaction = new(
@@ -105,6 +105,7 @@ namespace WindEngine.Platforms.Switch
             AssertRenderThread();
             Stopwatch timer = Stopwatch.StartNew();
             double previous = timer.Elapsed.TotalSeconds;
+            bool plusWasPressed = false;
             while (!this.disposed && !Application.ExitRequested && SwitchNative.Poll(out SwitchNative.InputSnapshot snapshot, out int active) != 0)
             {
                 bool focused = active != 0;
@@ -121,6 +122,9 @@ namespace WindEngine.Platforms.Switch
                 Application.Tick(TimeSpan.FromSeconds(Math.Max(0, current - previous)));
                 previous = current;
                 this.input.PumpHardwareText();
+                bool plusPressed = (this.input.GetGamePadState().Buttons & InputGamePadButtons.Start) != 0;
+                bool reopenKeyboard = plusPressed && !plusWasPressed;
+                plusWasPressed = plusPressed;
                 if (focused || Application.RunWhenInactive)
                 {
                     if (this.input.MouseAvailable)
@@ -151,8 +155,7 @@ namespace WindEngine.Platforms.Switch
                     continue;
                 }
 
-                bool reopenKeyboard = (snapshot.Buttons & (1UL << 10)) != 0;
-                if (focused && this.textInput.Pump(reopenKeyboard, value =>
+                if (focused && !Application.ExitRequested && !this.input.IsInputSuppressed && this.textInput.Pump(reopenKeyboard, value =>
                 {
                     Application.SetActive(value);
                     this.audio?.SetActive(value);

@@ -1,15 +1,20 @@
 using WindEngine;
-using System.Text;
+using WindEngine.UI;
 
 namespace WindEngine.Platforms.Switch
 {
-    internal sealed unsafe class SwitchTextInputHandler : ITextInputEditHandler, IClipboardHandler
+    internal sealed class SwitchTextInputHandler(Func<string, int, bool, bool, string> showKeyboard = null)
+        : ITextInputEditHandler, ISoftwareKeyboardHandler, IClipboardHandler
     {
+        // libnx reserves 0x1f4 bytes for the initial UTF-16 text, including its terminator.
+        private const int MaxKeyboardLength = 0x1f4 / sizeof(char) - 1;
+        private readonly Func<string, int, bool, bool, string> showKeyboard = showKeyboard ?? SwitchNative.ShowKeyboard;
         private TextInputState state;
         private string clipboard = string.Empty;
         private bool pending;
         private bool showing;
-        internal Func<bool> UsesHardwareKeyboard { get; set; }
+        private int inputSession;
+        internal Func<bool> ShouldOpenOnFocus { get; set; }
         public bool Enabled { get; private set; }
         public int VirtualKeyboardHeight => 0; // swkbd is a separate full-screen applet.
 
@@ -28,9 +33,10 @@ namespace WindEngine.Platforms.Switch
 
         public void StartTextInput(TextInputState state)
         {
+            inputSession++;
             this.state = state;
             Enabled = true;
-            pending = UsesHardwareKeyboard?.Invoke() != true;
+            pending = ShouldOpenOnFocus?.Invoke() != false;
         }
 
         public void UpdateTextInputState(TextInputState state)
@@ -40,8 +46,16 @@ namespace WindEngine.Platforms.Switch
 
         public void StopTextInput()
         {
+            inputSession++;
             Enabled = false;
             pending = false;
+        }
+
+        bool ISoftwareKeyboardHandler.RequestOnTouchRelease => true;
+
+        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard(UiPointerKind pointerKind)
+        {
+            if (Enabled && pointerKind == UiPointerKind.Touch) pending = true;
         }
 
         public string GetClipboardText() => clipboard;
@@ -55,7 +69,7 @@ namespace WindEngine.Platforms.Switch
             }
         }
 
-        internal bool Pump(bool reopen, Action<bool> setAudioActive = null)
+        internal bool Pump(bool reopen, Action<bool> setActive = null)
         {
             if (!Enabled || showing || (!pending && !reopen))
             {
@@ -63,34 +77,42 @@ namespace WindEngine.Platforms.Switch
             }
 
             pending = false;
+            if (!CanPrefill(state)) return false;
+
+            int session = inputSession;
             showing = true;
             try
             {
-                setAudioActive?.Invoke(false);
-                TextInputState before = state;
-                byte[] bytes = new byte[0x1000];
-                uint result;
-                fixed (byte* output = bytes)
-                {
-                    result = SwitchNative.ShowKeyboard(before.Text, Math.Clamp(before.MaxLength, 1, 500), output, bytes.Length, before.Multiline ? 1 : 0);
-                }
+                setActive?.Invoke(false);
+                if (session != inputSession || !CanPrefill(state)) return false;
 
-                if (result == 0 && Enabled)
+                TextInputState before = state;
+                int limit = Math.Min(before.MaxLength, MaxKeyboardLength);
+                string draft = showKeyboard(before.Text, limit, before.Multiline, before.IsSecure);
+                if (draft == null || session != inputSession || state.Text != before.Text || state.IsSecure != before.IsSecure ||
+                    state.Multiline != before.Multiline || state.MaxLength == 0)
+                    return true;
+
+                string text = TextInputState.TruncateUtf16(draft, Math.Min(limit, state.MaxLength));
+                if (text != before.Text && (text.Length > 0 || draft.Length == 0) && TextEdit is { } publish)
                 {
-                    int length = Array.IndexOf(bytes, (byte)0);
-                    string text = TextInputState.TruncateUtf16(Encoding.UTF8.GetString(bytes, 0, length < 0 ? bytes.Length : length), before.MaxLength);
                     TextInputEditEventArgs edit = new(TextInputEdit.ReplaceRange(0, before.Text.Length, text, text.Length, text.Length));
-                    TextEdit?.Invoke(this, edit);
-                    state = edit.AcceptedState;
+                    publish(this, edit);
+                    if (session == inputSession) state = edit.AcceptedState;
                 }
 
                 return true;
             }
             finally
             {
-                setAudioActive?.Invoke(true);
-                showing = false;
+                try { setActive?.Invoke(true); }
+                finally { showing = false; }
             }
         }
+
+        // A truncated prefill, including one cut off by an embedded NUL,
+        // could replace unseen original text on confirmation.
+        private static bool CanPrefill(TextInputState state) =>
+            state.MaxLength > 0 && state.Text.Length <= Math.Min(state.MaxLength, MaxKeyboardLength) && !state.Text.Contains('\0');
     }
 }

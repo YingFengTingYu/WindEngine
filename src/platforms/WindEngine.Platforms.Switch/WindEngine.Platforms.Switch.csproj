@@ -3,6 +3,7 @@
         <TargetFramework>net10.0</TargetFramework>
     </PropertyGroup>
     <ItemGroup>
+        <InternalsVisibleTo Include="WindEngine.Tests" />
         <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Deko3d/WindEngine.Deko3d.csproj" />
         <DirectPInvoke Include="__Internal" />

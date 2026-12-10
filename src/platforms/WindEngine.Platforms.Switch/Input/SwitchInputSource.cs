@@ -92,6 +92,8 @@ namespace WindEngine.Platforms.Switch
 
         internal event Action<bool> MouseModeChanged;
         internal bool HardwareKeyboardUsed { get; private set; }
+        internal bool HasTouchContacts => currentTouches.Count > 0;
+        internal bool IsInputSuppressed => suppressUntilReleased;
 
         internal event Action<string> HardwareTextInput;
         internal event Action<KeyCode> HardwareKeyRepeat;

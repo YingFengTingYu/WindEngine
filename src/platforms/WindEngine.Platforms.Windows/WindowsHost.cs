@@ -37,6 +37,7 @@ namespace WindEngine.Platforms.Windows
         private const uint WmGraphicsWork = Win32Native.WM_APP + 1;
         private readonly Win32Native.WndProc windowProcedure;
         private readonly Win32InputSource inputSource;
+        private readonly bool useTouchPointerMessages = OperatingSystem.IsWindowsVersionAtLeast(6, 2);
         private readonly Stopwatch stopwatch = new();
         private readonly AppLoop loop = new();
         private readonly AutoResetEvent loopWake = new(false);
@@ -811,7 +812,7 @@ namespace WindEngine.Platforms.Windows
             }
 
             RefreshClientSize();
-            RegisterTouchWindow();
+            if (!this.useTouchPointerMessages) RegisterTouchWindow();
         }
 
         public bool SetWindowAppearance(WindowsWindowAppearance appearance)
@@ -955,10 +956,18 @@ namespace WindEngine.Platforms.Windows
         private IntPtr WndProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam)
         {
             if (Win32Notifications.HandleBalloonClick(hwnd, message, wParam, lParam)) return IntPtr.Zero;
-            WindowsHost app = this;
-            if (app != null && app.WindowHandle == hwnd && app.HandleWindowMessage(message, wParam, lParam))
+            if (WindowHandle == hwnd)
             {
-                return message == Win32Native.WM_SETCURSOR ? new IntPtr(1) : IntPtr.Zero;
+                if (message == Win32Native.WM_TABLET_QUERYSYSTEMGESTURESTATUS && (this.useTouchPointerMessages || this.touchWindowRegistered))
+                {
+                    // 触摸长按由引擎处理，关闭系统的长按转右键手势。
+                    return new IntPtr(Win32Native.TABLET_DISABLE_PRESSANDHOLD);
+                }
+
+                if (HandleWindowMessage(message, wParam, lParam))
+                {
+                    return message == Win32Native.WM_SETCURSOR ? new IntPtr(1) : IntPtr.Zero;
+                }
             }
 
             return Win32Native.DefWindowProc(hwnd, message, wParam, lParam);
@@ -1051,12 +1060,21 @@ namespace WindEngine.Platforms.Windows
                 case Win32Native.WM_THEMECHANGED:
                     UpdateWindowAppearance();
                     return false;
-                case Win32Native.WM_TOUCH:
+                case Win32Native.WM_POINTERDOWN:
+                case Win32Native.WM_POINTERUPDATE:
+                case Win32Native.WM_POINTERUP:
+                case Win32Native.WM_POINTERENTER:
+                case Win32Native.WM_POINTERLEAVE:
+                case Win32Native.WM_POINTERCAPTURECHANGED:
+                case Win32Native.WM_POINTERWHEEL:
+                case Win32Native.WM_POINTERHWHEEL:
+                    return this.useTouchPointerMessages && HandleTouchPointer(message, wParam, lParam);
+                case Win32Native.WM_TOUCH when this.touchWindowRegistered:
                     HandleTouchInput(wParam, lParam);
                     if (!this.inputSource.GetMouseState().AnyButtonPressed) ReleaseMouseCapture();
                     return true;
                 case Win32Native.WM_MOUSEMOVE:
-                    if (IsMouseMessageFromTouch())
+                    if (ShouldIgnoreMouseMessage(message))
                     {
                         return true;
                     }
@@ -1084,7 +1102,7 @@ namespace WindEngine.Platforms.Windows
                 case Win32Native.WM_XBUTTONUP:
                 case Win32Native.WM_MBUTTONDOWN:
                 case Win32Native.WM_MBUTTONUP:
-                    if (IsMouseMessageFromTouch()) return true;
+                    if (ShouldIgnoreMouseMessage(message)) return true;
                     UI.UiPointerButton button = message switch
                     {
                         Win32Native.WM_LBUTTONDOWN or Win32Native.WM_LBUTTONUP => UI.UiPointerButton.Primary,
@@ -1104,7 +1122,7 @@ namespace WindEngine.Platforms.Windows
                     return false;
                 case Win32Native.WM_MOUSEHWHEEL:
                 case Win32Native.WM_MOUSEWHEEL:
-                    if (IsMouseMessageFromTouch())
+                    if (ShouldIgnoreMouseMessage(message))
                     {
                         return true;
                     }
@@ -1143,6 +1161,49 @@ namespace WindEngine.Platforms.Windows
             }
         }
 
+        private bool HandleTouchPointer(uint message, IntPtr wParam, IntPtr lParam)
+        {
+            uint pointerId = (uint)((long)wParam & 0xFFFF);
+            bool hasInfo = Win32Native.GetPointerInfo(pointerId, out var pointer);
+            uint type = pointer.pointerType;
+            bool hasType = hasInfo || Win32Native.GetPointerType(pointerId, out type);
+            bool isTouch = hasType ? type == Win32Native.PT_TOUCH : this.inputSource.IsTrackingTouch(pointerId)
+                || (Win32Native.GetCurrentInputMessageSource(out var source) && source.deviceType == Win32Native.IMDT_TOUCH);
+            if (!isTouch)
+            {
+                return false;
+            }
+
+            if (message is Win32Native.WM_POINTERCAPTURECHANGED or Win32Native.WM_POINTERLEAVE)
+            {
+                this.inputSource.OnTouchCaptureLost(pointerId);
+                return true;
+            }
+
+            uint flags = hasInfo ? pointer.pointerFlags : (uint)(((long)wParam >> 16) & 0xFFFF);
+            InputTouchState? state = message switch
+            {
+                _ when (flags & Win32Native.POINTER_FLAG_CANCELED) != 0 => InputTouchState.Invalid,
+                Win32Native.WM_POINTERDOWN => InputTouchState.Pressed,
+                Win32Native.WM_POINTERUP => InputTouchState.Released,
+                Win32Native.WM_POINTERUPDATE when (flags & Win32Native.POINTER_FLAG_INCONTACT) != 0 => InputTouchState.Moved,
+                _ => null
+            };
+            if (state is { } touchState)
+            {
+                var point = hasInfo ? pointer.ptPixelLocation : new Win32Native.POINT
+                {
+                    x = Win32InputSource.GetSignedLowWord(lParam),
+                    y = Win32InputSource.GetSignedHighWord(lParam)
+                };
+                this.inputSource.OnTouchContact(WindowHandle, pointerId, point, touchState);
+                if (!this.inputSource.GetMouseState().AnyButtonPressed) ReleaseMouseCapture();
+            }
+
+            // 整条触摸指针序列在窗口内处理，避免 DefWindowProc 将它转换为鼠标输入。
+            return true;
+        }
+
         private void HandleTouchInput(IntPtr wParam, IntPtr lParam)
         {
             int touchInputCount = unchecked((ushort)((long)wParam & 0xFFFF));
@@ -1157,26 +1218,12 @@ namespace WindEngine.Platforms.Windows
             {
                 if (Win32Native.GetTouchInputInfo(lParam, (uint)touchInputs.Length, touchInputs, Marshal.SizeOf<Win32Native.TOUCHINPUT>()))
                 {
-                    UpdateTextCandidateWindowForTouchDown(touchInputs);
                     this.inputSource.OnTouchInput(WindowHandle, touchInputs);
                 }
             }
             finally
             {
                 CloseTouchInputHandle(lParam);
-            }
-        }
-
-        private void UpdateTextCandidateWindowForTouchDown(Win32Native.TOUCHINPUT[] touchInputs)
-        {
-            foreach (Win32Native.TOUCHINPUT touchInput in touchInputs)
-            {
-                if ((touchInput.dwFlags & Win32Native.TOUCHEVENTF_DOWN) == 0)
-                {
-                    continue;
-                }
-
-                return;
             }
         }
 
@@ -1188,16 +1235,25 @@ namespace WindEngine.Platforms.Windows
             }
         }
 
-        private bool IsMouseMessageFromTouch()
+        private bool ShouldIgnoreMouseMessage(uint message)
         {
-            if (!this.touchWindowRegistered)
+            if (!this.useTouchPointerMessages && !this.touchWindowRegistered)
             {
                 return false;
             }
 
-            long extraInfo = Win32Native.GetMessageExtraInfo().ToInt64();
+            uint extraInfo = unchecked((uint)Win32Native.GetMessageExtraInfo().ToInt64());
             // 签名同时用于笔和触摸；只有 0x80 标志表示触摸生成的兼容鼠标消息。
-            return (((uint)extraInfo) & Win32Native.MI_WP_SIGNATURE_MASK) == Win32Native.MI_WP_SIGNATURE && (((uint)extraInfo) & 0x80) != 0;
+            if ((extraInfo & Win32Native.MI_WP_SIGNATURE_MASK) == Win32Native.MI_WP_SIGNATURE && (extraInfo & 0x80) != 0)
+            {
+                return true;
+            }
+
+            // 系统可能在触摸过程中发送无设备来源的光标刷新消息，不能让它取消触摸。
+            return this.useTouchPointerMessages && Win32Native.GetCurrentInputMessageSource(out var source)
+                && (source.deviceType == Win32Native.IMDT_TOUCH
+                    || (message == Win32Native.WM_MOUSEMOVE && this.inputSource.HasActiveTouches
+                        && source.deviceType == Win32Native.IMDT_UNAVAILABLE && source.originId == Win32Native.IMO_SYSTEM));
         }
 
         private void ReleaseMouseCapture()

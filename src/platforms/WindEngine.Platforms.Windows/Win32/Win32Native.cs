@@ -107,6 +107,14 @@ namespace WindEngine.Platforms.Windows
         public const int WM_MOUSELEAVE = 0x02A3;
         public const int WM_MOUSEMOVE = 0x0200;
         public const int WM_MOUSEWHEEL = 0x020A;
+        public const int WM_POINTERUPDATE = 0x0245;
+        public const int WM_POINTERDOWN = 0x0246;
+        public const int WM_POINTERUP = 0x0247;
+        public const int WM_POINTERENTER = 0x0249;
+        public const int WM_POINTERLEAVE = 0x024A;
+        public const int WM_POINTERCAPTURECHANGED = 0x024C;
+        public const int WM_POINTERWHEEL = 0x024E;
+        public const int WM_POINTERHWHEEL = 0x024F;
         public const int WM_RBUTTONDOWN = 0x0204;
         public const int WM_RBUTTONUP = 0x0205;
         public const int WM_SETTINGCHANGE = 0x001A;
@@ -116,11 +124,19 @@ namespace WindEngine.Platforms.Windows
         public const int WM_SIZE = 0x0005;
         public const int WM_SYSKEYDOWN = 0x0104;
         public const int WM_SYSKEYUP = 0x0105;
+        public const int WM_TABLET_QUERYSYSTEMGESTURESTATUS = 0x02CC;
         public const int WM_THEMECHANGED = 0x031A;
         public const int WM_TIMER = 0x0113;
         public const int WM_TOUCH = 0x0240;
+        public const int TABLET_DISABLE_PRESSANDHOLD = 0x00000001;
+        public const uint IMDT_UNAVAILABLE = 0x00000000;
+        public const uint IMDT_TOUCH = 0x00000004;
+        public const uint IMO_SYSTEM = 0x00000004;
         public const uint MI_WP_SIGNATURE = 0xFF515700;
         public const uint MI_WP_SIGNATURE_MASK = 0xFFFFFF00;
+        public const uint PT_TOUCH = 2;
+        public const uint POINTER_FLAG_INCONTACT = 0x00000004;
+        public const uint POINTER_FLAG_CANCELED = 0x00008000;
         public const uint TOUCHEVENTF_MOVE = 0x0001;
         public const uint TOUCHEVENTF_DOWN = 0x0002;
         public const uint TOUCHEVENTF_UP = 0x0004;
@@ -263,6 +279,34 @@ namespace WindEngine.Platforms.Windows
             public uint dwStyle;
             public POINT ptCurrentPos;
             public RECT rcArea;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct INPUT_MESSAGE_SOURCE
+        {
+            public uint deviceType;
+            public uint originId;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct POINTER_INFO
+        {
+            public uint pointerType;
+            public uint pointerId;
+            public uint frameId;
+            public uint pointerFlags;
+            public IntPtr sourceDevice;
+            public IntPtr hwndTarget;
+            public POINT ptPixelLocation;
+            public POINT ptHimetricLocation;
+            public POINT ptPixelLocationRaw;
+            public POINT ptHimetricLocationRaw;
+            public uint dwTime;
+            public uint historyCount;
+            public int inputData;
+            public uint dwKeyStates;
+            public ulong performanceCount;
+            public uint buttonChangeType;
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -466,6 +510,12 @@ namespace WindEngine.Platforms.Windows
         public static extern uint MapVirtualKey(uint uCode, uint uMapType);
         [DllImport("user32.dll")]
         public static extern IntPtr GetMessageExtraInfo();
+        [DllImport("user32.dll")]
+        public static extern bool GetCurrentInputMessageSource(out INPUT_MESSAGE_SOURCE inputMessageSource);
+        [DllImport("user32.dll")]
+        public static extern bool GetPointerInfo(uint pointerId, out POINTER_INFO pointerInfo);
+        [DllImport("user32.dll")]
+        public static extern bool GetPointerType(uint pointerId, out uint pointerType);
         [DllImport("user32.dll", SetLastError = true)]
         public static extern bool RegisterTouchWindow(IntPtr hWnd, uint ulFlags);
         [DllImport("user32.dll", SetLastError = true)]

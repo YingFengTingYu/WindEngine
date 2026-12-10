@@ -97,6 +97,8 @@ namespace WindEngine.Platforms.Windows
 
         public bool SupportsOrderedInput => true;
 
+        internal bool HasActiveTouches => this.activeTouches.Count != 0;
+
         public bool TryDequeueInputEvent(out InputEvent inputEvent) => this.pendingEvents.TryDequeue(out inputEvent);
         public IReadOnlyList<InputTouch> GetTouchState()
         {
@@ -213,46 +215,68 @@ namespace WindEngine.Platforms.Windows
         {
             foreach (Win32Native.TOUCHINPUT touchInput in touchInputs)
             {
-                if (this.ignoredTouches.Contains(touchInput.dwID))
+                InputTouchState? state = touchInput.dwFlags switch
                 {
-                    if ((touchInput.dwFlags & Win32Native.TOUCHEVENTF_UP) != 0)
+                    var flags when (flags & Win32Native.TOUCHEVENTF_DOWN) != 0 => InputTouchState.Pressed,
+                    var flags when (flags & Win32Native.TOUCHEVENTF_UP) != 0 => InputTouchState.Released,
+                    var flags when (flags & Win32Native.TOUCHEVENTF_MOVE) != 0 => InputTouchState.Moved,
+                    _ => null
+                };
+                if (state is { } touchState)
+                {
+                    var point = new Win32Native.POINT
                     {
-                        this.ignoredTouches.Remove(touchInput.dwID);
-                    }
-
-                    continue;
-                }
-
-                OnWindowLeave();
-                InputPoint position = GetTouchPosition(windowHandle, touchInput);
-                if ((touchInput.dwFlags & Win32Native.TOUCHEVENTF_DOWN) != 0)
-                {
-                    BeginTouch(touchInput.dwID, position);
-                }
-                else if ((touchInput.dwFlags & Win32Native.TOUCHEVENTF_UP) != 0)
-                {
-                    EndTouch(touchInput.dwID, position, InputTouchState.Released);
-                }
-                else if ((touchInput.dwFlags & Win32Native.TOUCHEVENTF_MOVE) != 0)
-                {
-                    MoveTouch(touchInput.dwID, position);
+                        x = touchInput.x / TouchCoordinateScale,
+                        y = touchInput.y / TouchCoordinateScale
+                    };
+                    OnTouchContact(windowHandle, touchInput.dwID, point, touchState);
                 }
             }
         }
 
-        public static Win32Native.POINT GetTouchClientPoint(IntPtr windowHandle, Win32Native.TOUCHINPUT touchInput)
+        internal bool IsTrackingTouch(uint touchId) => this.activeTouches.ContainsKey(touchId) || this.ignoredTouches.Contains(touchId);
+
+        internal void OnTouchCaptureLost(uint touchId)
         {
-            Win32Native.POINT point = new()
+            this.ignoredTouches.Remove(touchId);
+            if (this.activeTouches.TryGetValue(touchId, out TrackedTouch touch))
             {
-                x = touchInput.x / TouchCoordinateScale,
-                y = touchInput.y / TouchCoordinateScale
-            };
+                EndTouch(touchId, touch.Position, InputTouchState.Invalid);
+            }
+        }
+
+        internal void OnTouchContact(IntPtr windowHandle, uint touchId, Win32Native.POINT point, InputTouchState state)
+        {
+            if (state == InputTouchState.Pressed)
+            {
+                this.ignoredTouches.Remove(touchId);
+            }
+            else if (this.ignoredTouches.Contains(touchId))
+            {
+                if (state is InputTouchState.Released or InputTouchState.Invalid) this.ignoredTouches.Remove(touchId);
+                return;
+            }
+
+            OnWindowLeave();
             if (windowHandle != IntPtr.Zero)
             {
                 Win32Native.ScreenToClient(windowHandle, ref point);
             }
 
-            return point;
+            var position = new InputPoint(Clamp(point.x, this.touchDisplayWidth), Clamp(point.y, this.touchDisplayHeight));
+            switch (state)
+            {
+                case InputTouchState.Pressed:
+                    BeginTouch(touchId, position);
+                    break;
+                case InputTouchState.Moved:
+                    MoveTouch(touchId, position);
+                    break;
+                case InputTouchState.Released:
+                case InputTouchState.Invalid:
+                    EndTouch(touchId, position, state);
+                    break;
+            }
         }
 
         public static int GetSignedLowWord(IntPtr value)
@@ -267,8 +291,6 @@ namespace WindEngine.Platforms.Windows
 
         private void BeginTouch(uint touchId, InputPoint position)
         {
-            this.mouseX = (int)position.X;
-            this.mouseY = (int)position.Y;
             TrackedTouch touch = new(touchId, position);
             this.activeTouches[touchId] = touch;
             this.pendingEvents.Enqueue(InputEvent.Touch(new InputTouch(touch.InputTouchId, position, position, false, InputTouchState.Pressed)));
@@ -276,8 +298,6 @@ namespace WindEngine.Platforms.Windows
 
         private void MoveTouch(uint touchId, InputPoint position)
         {
-            this.mouseX = (int)position.X;
-            this.mouseY = (int)position.Y;
             if (!this.activeTouches.TryGetValue(touchId, out TrackedTouch touch))
             {
                 BeginTouch(touchId, position);
@@ -291,8 +311,6 @@ namespace WindEngine.Platforms.Windows
 
         private void EndTouch(uint touchId, InputPoint position, InputTouchState state)
         {
-            this.mouseX = (int)position.X;
-            this.mouseY = (int)position.Y;
             if (!this.activeTouches.Remove(touchId, out TrackedTouch touch))
             {
                 this.pendingEvents.Enqueue(InputEvent.Touch(new InputTouch(ToInputTouchId(touchId), position, position, false, state)));
@@ -315,12 +333,6 @@ namespace WindEngine.Platforms.Windows
             }
 
             this.activeTouches.Clear();
-        }
-
-        private InputPoint GetTouchPosition(IntPtr windowHandle, Win32Native.TOUCHINPUT touchInput)
-        {
-            Win32Native.POINT point = GetTouchClientPoint(windowHandle, touchInput);
-            return new InputPoint(Clamp(point.x, this.touchDisplayWidth), Clamp(point.y, this.touchDisplayHeight));
         }
 
         private static int Clamp(int value, int upperBound)

@@ -13,6 +13,14 @@ internal sealed partial class MouseSmoke(AppHostServices services, WindowsHost h
     {
         if (captureChecked) return;
         nint window = host.WindowHandle;
+        if (OperatingSystem.IsWindowsVersionAtLeast(6, 2)) Check(!IsTouchWindow(window, out _));
+        nint gestureStatus = SendMessageW(window, Win32Native.WM_TABLET_QUERYSYSTEMGESTURESTATUS, 0, 0);
+        Check((gestureStatus & Win32Native.TABLET_DISABLE_PRESSANDHOLD) != 0);
+        SendMessageW(window, Win32Native.WM_RBUTTONDOWN, 0x02, 0);
+        Check(GetCapture() == window && source.GetMouseState().RightButton == InputButtonState.Pressed);
+        SendMessageW(window, Win32Native.WM_RBUTTONUP, 0, 0);
+        Check(GetCapture() != window && source.GetMouseState().RightButton == InputButtonState.Released);
+
         SendMessageW(window, 0x0207, 0x10, 0); // WM_MBUTTONDOWN
         Check(GetCapture() == window && source.GetMouseState().MiddleButton == InputButtonState.Pressed);
         SendMessageW(window, 0x0201, 0x11, 0); // WM_LBUTTONDOWN
@@ -52,6 +60,8 @@ internal sealed partial class MouseSmoke(AppHostServices services, WindowsHost h
 
     [DllImport("user32.dll")]
     private static extern nint SendMessageW(nint window, uint message, nint wParam, nint lParam);
+    [DllImport("user32.dll")]
+    private static extern bool IsTouchWindow(nint window, out uint flags);
     [DllImport("user32.dll")]
     private static extern nint GetCapture();
     [DllImport("user32.dll")]

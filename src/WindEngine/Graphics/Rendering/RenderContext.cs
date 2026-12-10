@@ -174,7 +174,6 @@ namespace WindEngine
             }
             Graphics surface = CreateGraphics(first);
             surface.RenderContext = new HRenderContext(targets);
-            if (surface.Graphics3D != null) surface.Graphics3D.RenderContext = surface.RenderContext;
             return surface;
         }
 

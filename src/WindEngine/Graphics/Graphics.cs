@@ -62,19 +62,6 @@ namespace WindEngine
         public double NextX;
     }
 
-    public sealed class Graphics3D
-    {
-        public Graphics Graphics;
-        public RenderDevice RenderDevice;
-        public HRenderContext RenderContext;
-        public Graphics3D(Graphics graphics, RenderDevice renderDevice, HRenderContext renderContext)
-        {
-            this.Graphics = graphics;
-            this.RenderDevice = renderDevice;
-            this.RenderContext = renderContext;
-        }
-    }
-
     public enum DrawMode
     {
         Normal,
@@ -88,7 +75,6 @@ namespace WindEngine
     {
         public RenderDevice RenderDevice;
         public HRenderContext RenderContext;
-        public Graphics3D Graphics3D;
         private Comparison<int> comparePolygonVertices;
         public Edge[] PFActiveEdgeList;
         public int PFNumActiveEdges;
@@ -119,7 +105,6 @@ namespace WindEngine
         {
             this.RenderDevice?.DeleteContext(this.RenderContext);
             this.RenderContext = HRenderContext.Screen;
-            this.Graphics3D = null;
             Context.GraphicsPool.Return(this);
         }
 
@@ -136,7 +121,6 @@ namespace WindEngine
             this.LinearBlend = false;
             this.RenderDevice = Context.RenderDevice;
             this.RenderContext = HRenderContext.Screen;
-            this.Graphics3D = null;
             this.DestImage = StaticImage;
             ClearClipRect();
             InitRenderInfo(null);
@@ -1315,15 +1299,10 @@ namespace WindEngine
         private static FRect PrepareRectsForClipping(FRect source, FRect destination) => source.Intersection(destination);
         private void InitRenderInfo(Graphics sharedGraphics)
         {
-            this.Graphics3D = null;
             this.RenderDevice = Context.RenderDevice;
             HRenderContext sharedContext = sharedGraphics?.RenderContext ?? HRenderContext.Screen;
             this.RenderContext = this.DestImage == null || ReferenceEquals(this.DestImage, StaticImage) ? HRenderContext.Screen : this.RenderDevice.CreateContext(this.DestImage, sharedContext);
             this.Is3DEnabled = this.RenderContext.IsScreen || (this.DestImage != null && (this.DestImage.DataLocation & ImageDataLocation.Gpu) != 0);
-            if (this.RenderDevice.Get3D())
-            {
-                this.Graphics3D = new Graphics3D(this, this.RenderDevice, this.RenderContext);
-            }
         }
 
         private void SetAsCurrentContext()
@@ -1359,11 +1338,6 @@ namespace WindEngine
                 }
             }
             finally { device.SetCurrentContext(context); }
-        }
-
-        public Graphics3D Get3D()
-        {
-            return this.Graphics3D;
         }
 
         public RenderEffect GetEffect(RenderEffectDefinition definition)

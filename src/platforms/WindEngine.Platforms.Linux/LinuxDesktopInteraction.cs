@@ -4,9 +4,9 @@ namespace WindEngine.Platforms.Linux;
 
 internal static partial class LinuxDesktopInteraction
 {
-    internal static SystemInteraction Create(AppLoop loop = null, string parent = "") => new(
-        () => LinuxPortalFiles.PickAsync(parent, loop?.Lifetime ?? default),
-        (name, source) => LinuxPortalFiles.SaveAsync(parent, name, source, loop?.Lifetime ?? default),
+    internal static SystemInteraction Create(AppLoop loop = null, string parent = "", Func<string> parentProvider = null) => new(
+        () => LinuxPortalFiles.PickAsync(parentProvider?.Invoke() ?? parent, loop?.Lifetime ?? default),
+        (name, source) => LinuxPortalFiles.SaveAsync(parentProvider?.Invoke() ?? parent, name, source, loop?.Lifetime ?? default),
         static url => Task.Run(() => LaunchUrl(url.AbsoluteUri)),
         (title, error) =>
         {

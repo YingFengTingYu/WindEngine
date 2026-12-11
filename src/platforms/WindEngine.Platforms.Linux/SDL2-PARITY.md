@@ -37,7 +37,8 @@ wayland-scanner server-header "$xml" "$test_dir/xdg-shell-server-protocol.h"
 wayland-scanner private-code "$xml" "$test_dir/xdg-shell-protocol.c"
 wayland-scanner server-header "$ime" "$test_dir/text-input-unstable-v3-server-protocol.h"
 wayland-scanner private-code "$ime" "$test_dir/text-input-unstable-v3-protocol.c"
-for protocol in staging/fractional-scale/fractional-scale-v1 stable/viewporter/viewporter; do
+for protocol in staging/fractional-scale/fractional-scale-v1 stable/viewporter/viewporter \
+    staging/xdg-toplevel-icon/xdg-toplevel-icon-v1 unstable/xdg-foreign/xdg-foreign-unstable-v2; do
   name="${protocol##*/}"
   wayland-scanner server-header "$protocols/$protocol.xml" "$test_dir/$name-server-protocol.h"
   wayland-scanner private-code "$protocols/$protocol.xml" "$test_dir/$name-protocol.c"
@@ -45,7 +46,8 @@ done
 cc -I"$test_dir" $(pkg-config --cflags wayland-server) \
   tests/LinuxWindowSmoke/wayland-window-fixture.c "$test_dir/xdg-shell-protocol.c" \
   "$test_dir/text-input-unstable-v3-protocol.c" "$test_dir/fractional-scale-v1-protocol.c" \
-  "$test_dir/viewporter-protocol.c" \
+  "$test_dir/viewporter-protocol.c" "$test_dir/xdg-toplevel-icon-v1-protocol.c" \
+  "$test_dir/xdg-foreign-unstable-v2-protocol.c" \
   $(pkg-config --libs wayland-server xkbcommon) -o "$test_dir/wayland-fixture"
 dotnet build tests/LinuxWindowSmoke
 python3 tests/LinuxWindowSmoke/check-wayland-window.py "$test_dir/wayland-fixture" \
@@ -66,3 +68,5 @@ Use `--host-vk` with a software Vulkan ICD (e.g. Mesa Lavapipe) for Vulkan.
 `--fractional` and `--fractional-vk` verify 125% / 150% buffer dimensions,
 logical viewporter sizes, cursor coordinates and fallback to normal scale. This is not a validation
 on a desktop compositor or physical GPU.
+
+Use `--appearance` to check premultiplied SHM icon and cursor pixels and the exported Wayland portal parent.

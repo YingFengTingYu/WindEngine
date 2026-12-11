@@ -35,7 +35,7 @@ public sealed partial class LinuxHost
             SystemLanguageProvider = static () => CultureInfo.CurrentUICulture.Name,
             Speech = new(static () => SpeechDispatcherAccessibility.IsSupported,
                 static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput),
-            Interaction = LinuxDesktopInteraction.Create(ownerLoop),
+            Interaction = LinuxDesktopInteraction.Create(ownerLoop, parentProvider: () => window.PortalParent),
             ResourceFilesWorkerSafe = true
         });
         app.Resize(width, height, options.Width, options.Height);

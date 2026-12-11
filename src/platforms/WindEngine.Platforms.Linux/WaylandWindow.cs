@@ -60,6 +60,17 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
         internal static readonly nint Viewport = Interface("wp_viewport",
             [("destroy", ""), ("set_source", "ffff"), ("set_destination", "ii")], []);
 
+        internal static readonly nint ShmPool = Export("wl_shm_pool");
+        internal static readonly nint Buffer = Export("wl_buffer");
+        internal static readonly nint IconManager = Interface("xdg_toplevel_icon_manager_v1",
+            [("destroy", ""), ("create_icon", "n"), ("set_icon", "o?o")], [("icon_size", "i"), ("done", "")]);
+        internal static readonly nint Icon = Interface("xdg_toplevel_icon_v1",
+            [("destroy", ""), ("set_name", "s"), ("add_buffer", "oi")], []);
+        internal static readonly nint Exporter = Interface("zxdg_exporter_v2",
+            [("destroy", ""), ("export_toplevel", "no")], []);
+        internal static readonly nint Exported = Interface("zxdg_exported_v2",
+            [("destroy", "")], [("handle", "s")]);
+
         private static nint Export(string name) => NativeLibrary.GetExport(Library, name + "_interface");
         private static nint Interface(string name, (string, string)[] requests, (string, string)[] events)
         {
@@ -145,6 +156,7 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
             Listen(xdgSurface, SurfaceListener);
             toplevel = New(xdgSurface, 1, Protocol.Toplevel, 1);
             Listen(toplevel, ToplevelListener);
+            CreateAppearanceExtensions();
             SendString(2, options.Title);
             SendString(3, options.ApplicationId);
             if (options.StartFullScreen) SetFullScreen(true);
@@ -234,6 +246,7 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
         DisposeClipboard();
         DisposeImeManager();
         DisposeCursor();
+        DisposeAppearanceExtensions();
         if (toplevel != 0) Destroy(ref toplevel);
         if (xdgSurface != 0) Destroy(ref xdgSurface);
         DisposeFractionalScale();
@@ -306,6 +319,8 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
             window.dataManagerName = name;
             window.dataManagerVersion = version;
         }
+        else if (interfaceName == "xdg_toplevel_icon_manager_v1" && version > 0 && window.iconManagerName == 0) window.iconManagerName = name;
+        else if (interfaceName == "zxdg_exporter_v2" && version > 0 && window.foreignName == 0) window.foreignName = name;
         else if (interfaceName == "wp_viewporter" && version > 0 && window.viewporterName == 0) window.viewporterName = name;
         else if (interfaceName == "wp_fractional_scale_manager_v1" && version > 0 && window.fractionalName == 0) window.fractionalName = name;
         else if (interfaceName == "wl_output" && version > 0)

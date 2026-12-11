@@ -8,7 +8,7 @@ internal sealed unsafe partial class WaylandWindow
     private uint shmName, cursorSerial;
     private nint cursorShm, cursorSurface, cursorTheme;
     private bool cursorDirty, cursorUnavailable;
-    private MouseCursorType cursorType;
+    private CursorRequest cursorRequest = new(MouseCursorType.Normal, default, 0, 0, 0, 0);
     private static readonly nint* ShmListener = Listener((nint)(delegate* unmanaged<nint, nint, uint, void>)&ShmFormat);
 
     [StructLayout(LayoutKind.Sequential)]
@@ -18,30 +18,30 @@ internal sealed unsafe partial class WaylandWindow
 
     internal void SetCursor(CursorRequest request)
     {
-        if (request == null || cursorType == request.Type) return;
-        cursorType = request.Type;
+        if (request == null || request == cursorRequest) return;
+        cursorRequest = request;
         cursorDirty = true;
     }
 
     private void ApplyCursor()
     {
-        if (!cursorDirty || !pointerFocused || compositor == 0 || cursorUnavailable || nativeInput == null) return;
+        if (!cursorDirty || !pointerFocused || compositor == 0 || nativeInput == null) return;
         if (cursorShm != 0 && shmName == 0) DisposeCursor();
         if (shmName == 0) return;
         cursorDirty = false;
         try
         {
+            if (TryCustomCursor(cursorRequest) || cursorUnavailable) return;
             if (cursorTheme == 0)
             {
-                cursorShm = Bind(shmName, Protocol.Shm, 1);
-                Listen(cursorShm, ShmListener);
+                if (!EnsureShm()) return;
                 int size = int.TryParse(Environment.GetEnvironmentVariable("XCURSOR_SIZE"), out int configured)
                     ? Math.Clamp(configured, 8, 128) : 24;
                 string theme = Environment.GetEnvironmentVariable("XCURSOR_THEME");
                 cursorTheme = wl_cursor_theme_load(string.IsNullOrWhiteSpace(theme) ? null : theme, size, cursorShm);
                 if (cursorTheme == 0) { DisposeCursor(); cursorUnavailable = true; return; }
             }
-            Cursor* cursor = cursorType switch
+            Cursor* cursor = cursorRequest.Type switch
             {
                 MouseCursorType.Link => FindCursor("pointer", "hand2"),
                 MouseCursorType.Text => FindCursor("text", "xterm"),
@@ -53,22 +53,25 @@ internal sealed unsafe partial class WaylandWindow
             if (image == null) return;
             nint buffer = wl_cursor_image_get_buffer(image);
             if (buffer == 0) return;
-            if (cursorSurface == 0)
-                cursorSurface = New(compositor, 0, Protocol.Surface, wl_proxy_get_version(compositor));
-
-            nint* set = stackalloc nint[4] { (nint)cursorSerial, cursorSurface, (nint)image->HotX, (nint)image->HotY };
-            _ = MarshalRequest(pointer, 0, set);
-            nint* attach = stackalloc nint[3] { buffer, 0, 0 };
-            _ = MarshalRequest(cursorSurface, 1, attach);
-            nint* damage = stackalloc nint[4] { 0, 0, (nint)image->Width, (nint)image->Height };
-            _ = MarshalRequest(cursorSurface, 2, damage);
-            _ = MarshalRequest(cursorSurface, 6);
+            CommitCursor(buffer, (int)image->Width, (int)image->Height, (int)image->HotX, (int)image->HotY);
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
         {
             DisposeCursor();
             cursorUnavailable = true;
         }
+    }
+
+    private void CommitCursor(nint buffer, int width, int height, int hotX, int hotY)
+    {
+        if (cursorSurface == 0) cursorSurface = New(compositor, 0, Protocol.Surface, wl_proxy_get_version(compositor));
+        nint* set = stackalloc nint[4] { (nint)cursorSerial, cursorSurface, hotX, hotY };
+        _ = MarshalRequest(pointer, 0, set);
+        nint* attach = stackalloc nint[3] { buffer, 0, 0 };
+        _ = MarshalRequest(cursorSurface, 1, attach);
+        nint* damage = stackalloc nint[4] { 0, 0, width, height };
+        _ = MarshalRequest(cursorSurface, 2, damage);
+        _ = MarshalRequest(cursorSurface, 6);
     }
 
     private Cursor* FindCursor(string name, string legacy)

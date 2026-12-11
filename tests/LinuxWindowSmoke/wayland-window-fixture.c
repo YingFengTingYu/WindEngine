@@ -13,13 +13,17 @@
 #include "xdg-shell-server-protocol.h"
 #include "fractional-scale-v1-server-protocol.h"
 #include "viewporter-server-protocol.h"
+#include "xdg-toplevel-icon-v1-server-protocol.h"
+#include "xdg-foreign-unstable-v2-server-protocol.h"
 #include "text-input-unstable-v3-server-protocol.h"
 
 static struct wl_display *display;
 static struct wl_resource *xdg, *top;
 static bool title, app_id, requested_fullscreen, ever_unset, pong, ready, finish;
 static int phase, next_destroy, frames;
-static bool rendering, host_test, clipboard_test, ime_test, scale_test, fractional_test, typing_test;
+static bool rendering, host_test, clipboard_test, ime_test, scale_test, fractional_test, typing_test, appearance_test;
+static bool icon_applied, exported_parent;
+static unsigned icon_mask;
 static unsigned num_lock_mask;
 static struct wl_event_source *typing_timer;
 static int typing_stage;
@@ -304,6 +308,64 @@ static void ime_bind(struct wl_client *c, void *unused, uint32_t version, uint32
     wl_resource_set_implementation(manager, &ime_manager_ops, NULL, NULL);
 }
 
+static void expect_color(struct wl_shm_buffer *image, int x, int y, uint32_t expected) {
+    uint32_t color;
+    const unsigned char *pixels = wl_shm_buffer_get_data(image);
+    memcpy(&color, pixels + y * wl_shm_buffer_get_stride(image) + x * 4, sizeof color);
+    assert(color == expected);
+}
+static void expect_appearance_buffer(struct wl_resource *buf, int width) {
+    struct wl_shm_buffer *image = wl_shm_buffer_get(buf);
+    assert(image && wl_shm_buffer_get_format(image) == WL_SHM_FORMAT_ARGB8888);
+    assert(wl_shm_buffer_get_width(image) == width && wl_shm_buffer_get_height(image) == width);
+    wl_shm_buffer_begin_access(image);
+    expect_color(image, 0, 0, 0xffff0000);
+    expect_color(image, width - 1, 0, 0x80008000);
+    expect_color(image, 0, width - 1, 0xff0000ff);
+    expect_color(image, width - 1, width - 1, 0);
+    wl_shm_buffer_end_access(image);
+}
+static void icon_add(struct wl_client *c, struct wl_resource *icon, struct wl_resource *buf, int32_t scale) {
+    (void)c; (void)icon; assert(scale == 1);
+    int width = wl_shm_buffer_get_width(wl_shm_buffer_get(buf));
+    assert(width == 2 || width == 4);
+    expect_appearance_buffer(buf, width);
+    icon_mask |= width;
+}
+static void icon_create(struct wl_client *c, struct wl_resource *manager, uint32_t id) {
+    (void)manager;
+    struct wl_resource *icon = wl_resource_create(c, &xdg_toplevel_icon_v1_interface, 1, id);
+    static const struct xdg_toplevel_icon_v1_interface ops = {.destroy = offer_release, .add_buffer = icon_add};
+    assert(icon); wl_resource_set_implementation(icon, &ops, NULL, NULL);
+}
+static void icon_set(struct wl_client *c, struct wl_resource *manager, struct wl_resource *target, struct wl_resource *icon) {
+    (void)c; (void)manager; assert(target == top && icon && icon_mask == 6);
+    icon_applied = true;
+}
+static void bind_icon_manager(struct wl_client *c, void *data, uint32_t version, uint32_t id) {
+    (void)data; assert(version == 1);
+    struct wl_resource *manager = wl_resource_create(c, &xdg_toplevel_icon_manager_v1_interface, 1, id);
+    static const struct xdg_toplevel_icon_manager_v1_interface ops = {.destroy = offer_release, .create_icon = icon_create, .set_icon = icon_set};
+    assert(manager); wl_resource_set_implementation(manager, &ops, NULL, NULL);
+    xdg_toplevel_icon_manager_v1_send_icon_size(manager, 2);
+    xdg_toplevel_icon_manager_v1_send_icon_size(manager, 4);
+    xdg_toplevel_icon_manager_v1_send_done(manager);
+}
+static void export_parent(struct wl_client *c, struct wl_resource *manager, uint32_t id, struct wl_resource *parent) {
+    (void)manager; assert(parent);
+    struct wl_resource *exported = wl_resource_create(c, &zxdg_exported_v2_interface, 1, id);
+    static const struct zxdg_exported_v2_interface ops = {.destroy = offer_release};
+    assert(exported); wl_resource_set_implementation(exported, &ops, NULL, NULL);
+    zxdg_exported_v2_send_handle(exported, "wind_fixture_parent");
+    exported_parent = true;
+}
+static void bind_exporter(struct wl_client *c, void *data, uint32_t version, uint32_t id) {
+    (void)data; assert(version == 1);
+    struct wl_resource *manager = wl_resource_create(c, &zxdg_exporter_v2_interface, 1, id);
+    static const struct zxdg_exporter_v2_interface ops = {.destroy = offer_release, .export_toplevel = export_parent};
+    assert(manager); wl_resource_set_implementation(manager, &ops, NULL, NULL);
+}
+
 static void get_fractional_scale(struct wl_client *c, struct wl_resource *r, uint32_t id, struct wl_resource *surface) {
     (void)r; assert(surface);
     fractional_scale = wl_resource_create(c, &wp_fractional_scale_v1_interface, 1, id);
@@ -566,6 +628,10 @@ static void destroy(struct wl_client *client, struct wl_resource *res) {
             assert(ime_entered && ime_commits == 4 && ime_destroyed);
             puts("PASS fixture: text-input-v3 surrounding offsets, moving cursor, serial gate and secure hints");
         } else assert(ever_unset && phase == 3 && (!rendering || frames == 2));
+        if (appearance_test) {
+            assert(icon_applied && exported_parent);
+            puts("PASS fixture: native 2x2/4x4 premultiplied icons and Wayland foreign window handle");
+        }
         if (host_test) {
             assert(sent_pointer && pointer_released && keyboard_released && touch_released && seat_released);
             puts("PASS fixture: pointer, German keyboard map and two contacts, capability removal and proxy releases");
@@ -600,6 +666,10 @@ static void commit(struct wl_client *client, struct wl_resource *surface) {
         assert(image && wl_shm_buffer_get_format(image) == WL_SHM_FORMAT_ARGB8888);
         int width = wl_shm_buffer_get_width(image), height = wl_shm_buffer_get_height(image);
         assert(cursor_x >= 0 && cursor_x < width && cursor_y >= 0 && cursor_y < height);
+        if (appearance_test) {
+            assert(width == 2 && height == 2 && cursor_x == 1 && cursor_y == 0);
+            expect_appearance_buffer(cursor_buffer, 2);
+        }
         const unsigned char *bytes = wl_shm_buffer_get_data(image);
         int pitch = wl_shm_buffer_get_stride(image);
         bool visible = false;
@@ -838,7 +908,12 @@ int main(int argc, char **argv) {
     display = wl_display_create();
     assert(display);
     assert(wl_global_create(display, &wl_compositor_interface, 4, NULL, bind_compositor));
-    host_test = argc == 3 && !strcmp(argv[2], "--host");
+    appearance_test = argc == 3 && !strcmp(argv[2], "--appearance");
+    if (appearance_test) {
+        assert(wl_global_create(display, &xdg_toplevel_icon_manager_v1_interface, 1, NULL, bind_icon_manager));
+        assert(wl_global_create(display, &zxdg_exporter_v2_interface, 1, NULL, bind_exporter));
+    }
+    host_test = appearance_test || (argc == 3 && !strcmp(argv[2], "--host"));
     clipboard_test = argc == 3 && !strcmp(argv[2], "--clipboard");
     if (clipboard_test) {
         clip_deadline = wl_event_loop_add_timer(wl_display_get_event_loop(display), clip_close, NULL);

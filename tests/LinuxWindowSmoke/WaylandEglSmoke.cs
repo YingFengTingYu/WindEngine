@@ -15,7 +15,7 @@ internal static unsafe class WaylandEglSmoke
         clear(0x4000);
         window.Swap();
     }
-    internal static void RunHost(GraphicsBackend backend)
+    internal static void RunHost(GraphicsBackend backend, bool customAppearance = false)
     {
         bool desktop = backend == GraphicsBackend.OpenGL;
         var host = new LinuxHost(new LinuxWindowOptions
@@ -35,7 +35,14 @@ internal static unsafe class WaylandEglSmoke
                 (backend is GraphicsBackend.Auto or GraphicsBackend.Vulkan) != (services.Graphics is VulkanGraphicsDriver) ||
                 (backend == GraphicsBackend.OpenGLES) != (services.Graphics is OpenGLESGraphicsDriver))
                 throw new InvalidOperationException("The public Linux host did not select native Wayland.");
-            services.SetCursor(new CursorRequest(desktop ? MouseCursorType.Text : MouseCursorType.Link,
+            if (customAppearance)
+            {
+                if (host.ActivePortalParent != "wayland:wind_fixture_parent")
+                    throw new InvalidOperationException("Wayland dialog parent was not exported.");
+                host.SetIcon(AppearanceSmoke.Png, 2, 2);
+                services.SetCursor(new CursorRequest(MouseCursorType.Link, AppearanceSmoke.Png, 2, 2, 1, 0));
+            }
+            else services.SetCursor(new CursorRequest(desktop ? MouseCursorType.Text : MouseCursorType.Link,
                 default, 0, 0, 0, 0));
             observed = new ObservedInput(services.Input);
             services.TextInput.TextInput += (_, e) => text.Append(e.Text);

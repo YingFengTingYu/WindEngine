@@ -43,6 +43,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
     private X11WindowAppearance appearance;
     private X11Monitors monitors;
 
+    internal string ActivePortalParent => wayland?.PortalParent;
     public nint WindowHandle => wayland?.Surface ?? unchecked((nint)window);
     public int BackBufferWidth => width;
     public int BackBufferHeight => height;
@@ -352,7 +353,8 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
     public void SetIcon(ReadOnlyMemory<byte> image, int width, int height)
     {
         VerifyOwner();
-        if (window != 0) appearance.SetIcon(image, width, height);
+        if (wayland != null) wayland.SetIcon(image, width, height);
+        else if (window != 0) appearance.SetIcon(image, width, height);
     }
 
     public void SetPreferredWindowSize(int width, int height)

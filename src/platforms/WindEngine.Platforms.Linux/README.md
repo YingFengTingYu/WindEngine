@@ -80,8 +80,9 @@ HTTP(S) URLs. Opening a link returns false when GIO or the default handler
 is unavailable. There is no shell or bundled launcher. File pick/save
 dialogs use the desktop's XDG portal. Errors use an optional system GTK3 modal dialog
 and report to standard error when GTK or a display is unavailable. X11 dialogs
-use the native parent window ID; Wayland currently falls back to an unparented
-portal dialog.
+use the native parent window ID; Wayland uses a native xdg-foreign parent when the compositor supports it and
+otherwise falls back to an unparented portal dialog. Native Wayland cursor PNGs
+and toplevel icons use optional wl_shm/xdg-toplevel-icon support.
 
 Desktop reminders use the session notification service through GIO. When a
 systemd user manager and an installed system notification command are present,

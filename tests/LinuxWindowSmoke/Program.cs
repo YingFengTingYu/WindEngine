@@ -104,7 +104,7 @@ if (args is ["--wayland-clipboard"])
     return;
 }
 
-if (args is ["--wayland-host"] or ["--wayland-host-gl"] or ["--wayland-host-vk"] or ["--wayland-host-auto-vk"])
+if (args is ["--wayland-host"] or ["--wayland-host-gl"] or ["--wayland-host-vk"] or ["--wayland-host-auto-vk"] or ["--wayland-appearance"])
 {
     WaylandEglSmoke.RunHost(args[0] switch
     {
@@ -112,7 +112,7 @@ if (args is ["--wayland-host"] or ["--wayland-host-gl"] or ["--wayland-host-vk"]
         "--wayland-host-auto-vk" => GraphicsBackend.Auto,
         "--wayland-host-gl" => GraphicsBackend.OpenGL,
         _ => GraphicsBackend.OpenGLES
-    });
+    }, args[0] == "--wayland-appearance");
     return;
 }
 

@@ -27,6 +27,7 @@
  * THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *****************************************************************************/
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.Serialization;
@@ -1965,11 +1966,7 @@ namespace Spine
             public float ReadFloat()
             {
                 input.ReadExactly(bytesBigEndian, 0, 4);
-                chars[3] = bytesBigEndian[0];
-                chars[2] = bytesBigEndian[1];
-                chars[1] = bytesBigEndian[2];
-                chars[0] = bytesBigEndian[3];
-                return BitConverter.ToSingle(chars, 0);
+                return BinaryPrimitives.ReadSingleBigEndian(bytesBigEndian);
             }
 
             public int ReadInt()

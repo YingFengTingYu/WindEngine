@@ -1,5 +1,6 @@
 using NVorbis.Contracts.Ogg;
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -50,10 +51,10 @@ namespace NVorbis.Ogg
                 ++pktCnt;
             }
 
-            StreamSerial = streamSerial ?? BitConverter.ToInt32(pageBuf, 14);
-            SequenceNumber = BitConverter.ToInt32(pageBuf, 18);
+            StreamSerial = streamSerial ?? BinaryPrimitives.ReadInt32LittleEndian(pageBuf.AsSpan(14));
+            SequenceNumber = BinaryPrimitives.ReadInt32LittleEndian(pageBuf.AsSpan(18));
             PageFlags = (PageFlags)pageBuf[5];
-            GranulePosition = BitConverter.ToInt64(pageBuf, 6);
+            GranulePosition = BinaryPrimitives.ReadInt64LittleEndian(pageBuf.AsSpan(6));
             PacketCount = (short)pktCnt;
             IsResync = isResync;
             IsContinued = isContinued;

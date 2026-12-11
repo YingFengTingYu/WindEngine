@@ -4,6 +4,11 @@ using WindEngine;
 using WindEngine.Build;
 
 int passed = 0;
+if (args is ["--ogg-endian"])
+{
+    Run("Ogg page fields decode consistently on either byte order", OggEndianTests.Run);
+    return;
+}
 if (args is ["--frame-resolution"])
 {
     Run("Whole-frame resolution preserves draw, touch, safe-area and IME coordinates", FrameResolutionTests.Run);
@@ -273,6 +278,7 @@ Run("Microphone permission and capture lifetime", () => SpatialMediaTests.Captur
 Run("Vertex streams, topologies and dynamic replacement", VertexGeometryTests.Run);
 Run("Bounded spatial intersections", SpatialMediaTests.Bounds);
 Run("Music resources own decoder and playback lifetime", MusicLifetime);
+Run("Ogg page fields decode consistently on either byte order", OggEndianTests.Run);
 Run("Bundled MP3 decodes, seeks and loops through the default music registry", Mp3MusicTests.BundlePlayback);
 Run("Bundled tracker files share one playback", TrackerMusicTests.BundlePlayback);
 Run("Noto collection switches regional faces", FontCultures);

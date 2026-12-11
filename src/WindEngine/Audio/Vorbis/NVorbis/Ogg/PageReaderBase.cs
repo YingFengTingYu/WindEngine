@@ -1,5 +1,6 @@
 using NVorbis.Contracts.Ogg;
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 
@@ -67,12 +68,12 @@ namespace NVorbis.Ogg
                 _crc.Update(pageBuf[i]);
             }
 
-            return _crc.Test(BitConverter.ToUInt32(pageBuf, 22));
+            return _crc.Test(BinaryPrimitives.ReadUInt32LittleEndian(pageBuf.AsSpan(22)));
         }
 
         private bool AddPage(byte[] pageBuf, bool isResync)
         {
-            var streamSerial = BitConverter.ToInt32(pageBuf, 14);
+            var streamSerial = BinaryPrimitives.ReadInt32LittleEndian(pageBuf.AsSpan(14));
             if (!_ignoredSerials.Contains(streamSerial))
             {
                 if (AddPage(streamSerial, pageBuf, isResync))

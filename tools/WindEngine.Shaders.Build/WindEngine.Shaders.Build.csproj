@@ -6,6 +6,7 @@
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     </PropertyGroup>
     <ItemGroup>
+        <InternalsVisibleTo Include="WindEngine.Tests" />
         <ProjectReference Include="../../src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj" />
         <PackageReference Include="Microsoft.Direct3D.DXC" Version="1.9.2609.5" GeneratePathProperty="true" />
         <PackageReference Include="Slangc.NET" Version="2026.19.0" GeneratePathProperty="true" />

@@ -849,9 +849,13 @@ namespace WindEngine.Build.Shaders
         private static void AppendHashValue(IncrementalHash hash, string name, ReadOnlySpan<byte> data)
         {
             byte[] nameBytes = Encoding.UTF8.GetBytes(name.Replace('\\', '/').ToLowerInvariant());
-            hash.AppendData(BitConverter.GetBytes(nameBytes.Length));
+            // Keep the historical little-endian hash framing on every host.
+            Span<byte> length = stackalloc byte[sizeof(int)];
+            BinaryPrimitives.WriteInt32LittleEndian(length, nameBytes.Length);
+            hash.AppendData(length);
             hash.AppendData(nameBytes);
-            hash.AppendData(BitConverter.GetBytes(data.Length));
+            BinaryPrimitives.WriteInt32LittleEndian(length, data.Length);
+            hash.AppendData(length);
             hash.AppendData(data);
         }
 

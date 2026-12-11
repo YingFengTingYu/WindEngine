@@ -4,6 +4,11 @@ using WindEngine;
 using WindEngine.Build;
 
 int passed = 0;
+if (args is ["--windfx-hash"])
+{
+    Run("WindFX source hashes preserve their little-endian encoding", WindFxSourceHashTests.Run);
+    return;
+}
 if (args is ["--asset-readback-endian"])
 {
     Run("RGBA asset readback preserves packed pixel values", AssetReadbackEndianTests.Run);
@@ -296,6 +301,7 @@ Run("Microphone permission and capture lifetime", () => SpatialMediaTests.Captur
 Run("Vertex streams, topologies and dynamic replacement", VertexGeometryTests.Run);
 Run("Bounded spatial intersections", SpatialMediaTests.Bounds);
 Run("Music resources own decoder and playback lifetime", MusicLifetime);
+Run("WindFX source hashes preserve their little-endian encoding", WindFxSourceHashTests.Run);
 Run("Ogg page fields decode consistently on either byte order", OggEndianTests.Run);
 Run("Bundled MP3 decodes, seeks and loops through the default music registry", Mp3MusicTests.BundlePlayback);
 Run("Bundled tracker files share one playback", TrackerMusicTests.BundlePlayback);

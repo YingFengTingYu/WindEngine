@@ -112,6 +112,40 @@ internal static unsafe class WaylandEglSmoke
         protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(21, 67, 131));
     }
 
+    internal static void RunFractional(bool vulkan)
+    {
+        var host = new LinuxHost(new LinuxWindowOptions
+        {
+            Title = "WindEngine 窗口", ApplicationId = "org.windengine.smoke", Width = 320,
+            Height = 200, StartFullScreen = true, WindowSystem = LinuxWindowSystem.Wayland,
+            Backend = vulkan ? GraphicsBackend.Vulkan : GraphicsBackend.OpenGLES,
+            EnableAudio = false, EnableMicrophone = false
+        });
+        FractionalApp app = null;
+        host.Run(services => app = new FractionalApp(services, host));
+        if (app is not { Verified: true }) throw new InvalidOperationException("Missing fractional-scaling reference frames.");
+        Console.WriteLine("PASS client: 125%, 150%, normal scale and scaled pointer coordinates.");
+    }
+
+    private sealed class FractionalApp(AppHostServices services, LinuxHost host) : App(services)
+    {
+        private int state;
+        private bool sawPointer;
+        internal bool Verified => state == 3 && sawPointer;
+        protected override void OnResize()
+        {
+            (int w, int h) = (host.BackBufferWidth, host.BackBufferHeight);
+            if (state == 0 && (w,h) == (403,253)) state = 1;
+            else if (state == 1 && (w,h) == (483,303)) state = 2;
+            else if (state == 2 && (w,h) == (322,202)) state = 3;
+        }
+        protected override void OnDraw(Graphics graphics, double interpolation)
+        {
+            if (state == 1) sawPointer |= Input.Mouse.Position is { X: > 54 and < 55, Y: > 83 and < 85 };
+            graphics.Clear(new Color(21, 67, 131));
+        }
+    }
+
     internal static void RunScale(bool vulkan)
     {
         var host = new LinuxHost(new LinuxWindowOptions

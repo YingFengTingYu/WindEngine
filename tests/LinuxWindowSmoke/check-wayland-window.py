@@ -12,9 +12,11 @@ vulkan = args[0] == "--host-vk"
 host_test = args[0] in ("--host", "--host-gl", "--host-vk", "--host-auto-vk")
 clipboard = args[0] == "--clipboard"
 ime = args[0] == "--ime"
+fractional = args[0] in ("--fractional", "--fractional-vk")
+fractional_vk = args[0] == "--fractional-vk"
 scale = args[0] in ("--scale", "--scale-vk")
 scale_vk = args[0] == "--scale-vk"
-egl = args[0] == "--egl" or desktop_gl or host_test or clipboard or ime or scale
+egl = args[0] == "--egl" or desktop_gl or host_test or clipboard or ime or scale or fractional
 if egl:
     args.pop(0)
 fixture, *client = args
@@ -23,7 +25,7 @@ for missing_shell in ((False,) if egl else (False, True)):
     with server_socket, client_socket:
         server_args = [fixture, str(server_socket.fileno())]
         if egl:
-            server_args.append("--scale" if scale else "--ime" if ime else "--clipboard" if clipboard else "--host" if host_test else "--egl")
+            server_args.append("--fractional" if fractional else "--scale" if scale else "--ime" if ime else "--clipboard" if clipboard else "--host" if host_test else "--egl")
         if missing_shell:
             server_args.append("--no-shell")
         with subprocess.Popen(server_args, pass_fds=(server_socket.fileno(),)) as server:
@@ -31,7 +33,7 @@ for missing_shell in ((False,) if egl else (False, True)):
             try:
                 env = dict(os.environ, WAYLAND_SOCKET=str(client_socket.fileno()))
                 env.pop("DISPLAY", None)
-                mode = ("--wayland-scale-vk" if scale_vk else "--wayland-scale" if scale else "--wayland-ime" if ime else "--wayland-clipboard" if clipboard else "--wayland-host-auto-vk" if auto_vulkan else "--wayland-host-vk" if vulkan else "--wayland-host-gl" if host_test and desktop_gl else "--wayland-host" if host_test else
+                mode = ("--wayland-fractional-vk" if fractional_vk else "--wayland-fractional" if fractional else "--wayland-scale-vk" if scale_vk else "--wayland-scale" if scale else "--wayland-ime" if ime else "--wayland-clipboard" if clipboard else "--wayland-host-auto-vk" if auto_vulkan else "--wayland-host-vk" if vulkan else "--wayland-host-gl" if host_test and desktop_gl else "--wayland-host" if host_test else
                         "--wayland-gl-smoke" if desktop_gl else "--wayland-egl-smoke" if egl else
                         "--wayland-no-shell" if missing_shell else "--wayland-window-smoke")
                 with tempfile.TemporaryDirectory(prefix="windengine-wayland-") as storage:

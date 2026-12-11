@@ -11,13 +11,17 @@
 #include <unistd.h>
 #include <wayland-server.h>
 #include "xdg-shell-server-protocol.h"
+#include "fractional-scale-v1-server-protocol.h"
+#include "viewporter-server-protocol.h"
 #include "text-input-unstable-v3-server-protocol.h"
 
 static struct wl_display *display;
 static struct wl_resource *xdg, *top;
 static bool title, app_id, requested_fullscreen, ever_unset, pong, ready, finish;
 static int phase, next_destroy, frames;
-static bool rendering, host_test, clipboard_test, ime_test, scale_test;
+static bool rendering, host_test, clipboard_test, ime_test, scale_test, fractional_test;
+static struct wl_resource *fractional_scale;
+static int32_t viewport_width, viewport_height;
 static struct wl_resource *normal_output, *scaled_output;
 static int current_scale = 1, scaled_frames;
 static bool scaled_pointer_sent;
@@ -296,6 +300,35 @@ static void ime_bind(struct wl_client *c, void *unused, uint32_t version, uint32
     wl_resource_set_implementation(manager, &ime_manager_ops, NULL, NULL);
 }
 
+static void get_fractional_scale(struct wl_client *c, struct wl_resource *r, uint32_t id, struct wl_resource *surface) {
+    (void)r; assert(surface);
+    fractional_scale = wl_resource_create(c, &wp_fractional_scale_v1_interface, 1, id);
+    static const struct wp_fractional_scale_v1_interface ops = {.destroy = offer_release};
+    assert(fractional_scale); wl_resource_set_implementation(fractional_scale, &ops, NULL, NULL);
+}
+static void get_viewport(struct wl_client *c, struct wl_resource *r, uint32_t id, struct wl_resource *surface);
+static void viewport_destination(struct wl_client *c, struct wl_resource *r, int32_t w, int32_t h) {
+    (void)c; (void)r; viewport_width = w; viewport_height = h;
+}
+static void get_viewport(struct wl_client *c, struct wl_resource *r, uint32_t id, struct wl_resource *surface) {
+    (void)r; assert(surface);
+    struct wl_resource *viewport = wl_resource_create(c, &wp_viewport_interface, 1, id);
+    static const struct wp_viewport_interface ops = {.destroy = offer_release, .set_destination = viewport_destination};
+    assert(viewport); wl_resource_set_implementation(viewport, &ops, NULL, NULL);
+}
+static void bind_fractional(struct wl_client *c, void *data, uint32_t version, uint32_t id) {
+    (void)data; assert(version == 1);
+    struct wl_resource *manager = wl_resource_create(c, &wp_fractional_scale_manager_v1_interface, 1, id);
+    static const struct wp_fractional_scale_manager_v1_interface ops = {.destroy = offer_release, .get_fractional_scale = get_fractional_scale};
+    assert(manager); wl_resource_set_implementation(manager, &ops, NULL, NULL);
+}
+static void bind_viewporter(struct wl_client *c, void *data, uint32_t version, uint32_t id) {
+    (void)data; assert(version == 1);
+    struct wl_resource *manager = wl_resource_create(c, &wp_viewporter_interface, 1, id);
+    static const struct wp_viewporter_interface ops = {.destroy = offer_release, .get_viewport = get_viewport};
+    assert(manager); wl_resource_set_implementation(manager, &ops, NULL, NULL);
+}
+
 static void scale_focus(void) {
     if (!scale_test || scaled_pointer_sent || !pointer_resource || scaled_frames != 1) return;
     scaled_pointer_sent = true;
@@ -484,8 +517,9 @@ static void destroy(struct wl_client *client, struct wl_resource *res) {
         if (clipboard_test) {
             assert(clip_announced && clip_served && clip_received && clip_released && !clip_source);
         } else if (scale_test) {
-            assert(scaled_frames == 3 && scaled_pointer_sent && phase == 3);
-            puts("PASS fixture: 320x200 -> 640x480 at 2x -> 320x200 at 1x");
+            assert(scaled_frames == (fractional_test ? 4 : 3) && scaled_pointer_sent && phase == 3);
+            puts(fractional_test ? "PASS fixture: 403x253 at 125%, 483x303 at 150%, 322x202 at 100%, viewport stays logical" :
+                "PASS fixture: 320x200 -> 640x480 at 2x -> 320x200 at 1x");
         } else if (ime_test) {
             assert(ime_entered && ime_commits == 4 && ime_destroyed);
             puts("PASS fixture: text-input-v3 surrounding offsets, moving cursor, serial gate and secure hints");
@@ -557,6 +591,46 @@ static void commit(struct wl_client *client, struct wl_resource *surface) {
     struct wl_shm_buffer *buffer = wl_shm_buffer_get(pending_buffer);
     assert(buffer);
     int32_t w = wl_shm_buffer_get_width(buffer), h = wl_shm_buffer_get_height(buffer);
+    if (fractional_test) {
+        assert(current_scale == 1);
+        uint32_t rgb;
+        wl_shm_buffer_begin_access(buffer);
+        const unsigned char *middle = wl_shm_buffer_get_data(buffer);
+        middle += (h / 2) * wl_shm_buffer_get_stride(buffer) + (w / 2) * 4;
+        memcpy(&rgb, middle, sizeof(rgb));
+        wl_shm_buffer_end_access(buffer);
+        assert((rgb & 0xffffff) == 0x154383);
+        if (scaled_frames == 0) {
+            assert(w == 320 && h == 200 && fractional_scale);
+            ++scaled_frames;
+            wp_fractional_scale_v1_send_preferred_scale(fractional_scale, 150);
+            configure(322, 202, true, 102);
+            scale_focus();
+        } else if (scaled_frames == 1 && w == 403 && h == 253) {
+            assert(viewport_width == 322 && viewport_height == 202 && phase == 2);
+            ++scaled_frames;
+            wp_fractional_scale_v1_send_preferred_scale(fractional_scale, 180);
+            configure(322, 202, false, 103);
+        } else if (scaled_frames == 2 && w == 483 && h == 303) {
+            assert(viewport_width == 322 && viewport_height == 202 && phase == 3);
+            ++scaled_frames;
+            wp_fractional_scale_v1_send_preferred_scale(fractional_scale, 120);
+        } else if (scaled_frames == 3 && w == 322 && h == 202) {
+            assert(viewport_width == 322 && viewport_height == 202 && phase == 3);
+            ++scaled_frames;
+            finish = true;
+            xdg_toplevel_send_close(top);
+        }
+        ++frames;
+        wl_buffer_send_release(pending_buffer);
+        pending_buffer = NULL;
+        if (frame_callback) {
+            wl_callback_send_done(frame_callback, 16 * frames);
+            wl_resource_destroy(frame_callback);
+            frame_callback = NULL;
+        }
+        return;
+    }
     if (scale_test) {
         if (scaled_frames == 0 && normal_output && scaled_output) {
             assert(w == 320 && h == 200 && current_scale == 1 && phase == 1);
@@ -735,8 +809,12 @@ int main(int argc, char **argv) {
         assert(ime_timer);
         assert(wl_global_create(display, &zwp_text_input_manager_v3_interface, 1, NULL, ime_bind));
     }
-    scale_test = argc == 3 && !strcmp(argv[2], "--scale");
-    if (scale_test) {
+    fractional_test = argc == 3 && !strcmp(argv[2], "--fractional");
+    scale_test = fractional_test || (argc == 3 && !strcmp(argv[2], "--scale"));
+    if (fractional_test) {
+        assert(wl_global_create(display, &wp_fractional_scale_manager_v1_interface, 1, NULL, bind_fractional));
+        assert(wl_global_create(display, &wp_viewporter_interface, 1, NULL, bind_viewporter));
+    } else if (scale_test) {
         assert(wl_global_create(display, &wl_output_interface, 4, NULL, scale_bind));
         assert(wl_global_create(display, &wl_output_interface, 4, &scale_test, scale_bind));
     }

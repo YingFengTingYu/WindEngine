@@ -37,9 +37,15 @@ wayland-scanner server-header "$xml" "$test_dir/xdg-shell-server-protocol.h"
 wayland-scanner private-code "$xml" "$test_dir/xdg-shell-protocol.c"
 wayland-scanner server-header "$ime" "$test_dir/text-input-unstable-v3-server-protocol.h"
 wayland-scanner private-code "$ime" "$test_dir/text-input-unstable-v3-protocol.c"
+for protocol in staging/fractional-scale/fractional-scale-v1 stable/viewporter/viewporter; do
+  name="${protocol##*/}"
+  wayland-scanner server-header "$protocols/$protocol.xml" "$test_dir/$name-server-protocol.h"
+  wayland-scanner private-code "$protocols/$protocol.xml" "$test_dir/$name-protocol.c"
+done
 cc -I"$test_dir" $(pkg-config --cflags wayland-server) \
   tests/LinuxWindowSmoke/wayland-window-fixture.c "$test_dir/xdg-shell-protocol.c" \
-  "$test_dir/text-input-unstable-v3-protocol.c" \
+  "$test_dir/text-input-unstable-v3-protocol.c" "$test_dir/fractional-scale-v1-protocol.c" \
+  "$test_dir/viewporter-protocol.c" \
   $(pkg-config --libs wayland-server xkbcommon) -o "$test_dir/wayland-fixture"
 dotnet build tests/LinuxWindowSmoke
 python3 tests/LinuxWindowSmoke/check-wayland-window.py "$test_dir/wayland-fixture" \
@@ -56,5 +62,7 @@ buffers on the server side before and after resize. Use `--host` or `--host-gl`
 in place of `--egl` to exercise the public LinuxHost with an engine App, or
 `--clipboard` for native clipboard transfers or `--ime` for text-input-v3.
 Use `--host-vk` with a software Vulkan ICD (e.g. Mesa Lavapipe) for Vulkan.
-`--scale` and `--scale-vk` exercise entering/leaving 1x/2x outputs. This is not a validation
+`--scale` and `--scale-vk` exercise entering/leaving 1x/2x outputs.
+`--fractional` and `--fractional-vk` verify 125% / 150% buffer dimensions,
+logical viewporter sizes, cursor coordinates and fallback to normal scale. This is not a validation
 on a desktop compositor or physical GPU.

@@ -51,6 +51,15 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
         internal static readonly nint TextInputManager = Interface("zwp_text_input_manager_v3",
             [("destroy", ""), ("get_text_input", "no")], []);
 
+        internal static readonly nint FractionalManager = Interface("wp_fractional_scale_manager_v1",
+            [("destroy", ""), ("get_fractional_scale", "no")], []);
+        internal static readonly nint FractionalScale = Interface("wp_fractional_scale_v1",
+            [("destroy", "")], [("preferred_scale", "u")]);
+        internal static readonly nint Viewporter = Interface("wp_viewporter",
+            [("destroy", ""), ("get_viewport", "no")], []);
+        internal static readonly nint Viewport = Interface("wp_viewport",
+            [("destroy", ""), ("set_source", "ffff"), ("set_destination", "ii")], []);
+
         private static nint Export(string name) => NativeLibrary.GetExport(Library, name + "_interface");
         private static nint Interface(string name, (string, string)[] requests, (string, string)[] events)
         {
@@ -131,6 +140,7 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
             Listen(shell, ShellListener);
             surface = New(compositor, 0, Protocol.Surface, wl_proxy_get_version(compositor));
             Listen(surface, WlSurfaceListener);
+            CreateFractionalScale();
             xdgSurface = New(shell, 2, Protocol.XdgSurface, 1, surface);
             Listen(xdgSurface, SurfaceListener);
             toplevel = New(xdgSurface, 1, Protocol.Toplevel, 1);
@@ -225,6 +235,7 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
         DisposeCursor();
         if (toplevel != 0) Destroy(ref toplevel);
         if (xdgSurface != 0) Destroy(ref xdgSurface);
+        DisposeFractionalScale();
         if (surface != 0) Destroy(ref surface);
         DisposeOutputs();
         if (shell != 0) Destroy(ref shell);
@@ -294,6 +305,8 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
             window.dataManagerName = name;
             window.dataManagerVersion = version;
         }
+        else if (interfaceName == "wp_viewporter" && version > 0 && window.viewporterName == 0) window.viewporterName = name;
+        else if (interfaceName == "wp_fractional_scale_manager_v1" && version > 0 && window.fractionalName == 0) window.fractionalName = name;
         else if (interfaceName == "wl_output" && version > 0)
         {
             window.outputGlobals[name] = version;
@@ -311,6 +324,8 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
         if (window.shell == 0 && window.shellName == name) window.shellName = 0;
         if (window.imeManagerName == name) window.imeManagerName = 0;
         if (window.dataManagerName == name) window.dataManagerName = 0;
+        if (window.viewporterName == name) window.viewporterName = 0;
+        if (window.fractionalName == name) window.fractionalName = 0;
         if (window.outputGlobals.Remove(name)) window.outputRegistryChanged = true;
         if (window.shmName == name) window.shmName = 0;
         if (window.seatGlobals.Remove(name) && window.seatName == name)

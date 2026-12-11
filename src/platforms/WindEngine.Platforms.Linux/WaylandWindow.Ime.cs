@@ -50,8 +50,8 @@ internal sealed unsafe partial class WaylandWindow
         }
         bool secureChanged = imeLastSnapshot is { } previous && (previous.Purpose == 8) != state.IsSecure;
         bool start = imeEditorSession != nativeInput.TextSession || secureChanged;
-        if (!start && (!imeCanSync || ReferenceEquals(imeLastEditorState, state) && imeLastEditorScale == outputScale)) return;
-        var snapshot = Snapshot(state, outputScale);
+        if (!start && (!imeCanSync || ReferenceEquals(imeLastEditorState, state) && imeLastEditorScale == EffectiveScaleUnits)) return;
+        var snapshot = Snapshot(state, EffectiveScaleUnits);
         // Unavailable surrounding must clear any previously published context.
         if (snapshot.Surrounding == null && imeLastSnapshot?.Surrounding != null) start = true;
         if (start)
@@ -67,7 +67,7 @@ internal sealed unsafe partial class WaylandWindow
         else if (imeLastSnapshot == snapshot)
         {
             imeLastEditorState = state;
-            imeLastEditorScale = outputScale;
+            imeLastEditorScale = EffectiveScaleUnits;
             return;
         }
         if (snapshot.Surrounding != null)
@@ -96,7 +96,7 @@ internal sealed unsafe partial class WaylandWindow
         CommitImeState();
         imeLastSnapshot = snapshot;
         imeLastEditorState = state;
-        imeLastEditorScale = outputScale;
+        imeLastEditorScale = EffectiveScaleUnits;
     }
 
     private void CommitImeState()
@@ -108,8 +108,9 @@ internal sealed unsafe partial class WaylandWindow
     private static ImeSnapshot Snapshot(TextInputState state, int scale)
     {
         var pixels = state.CaretRectangle;
-        var caret = new TextInputRectangle(pixels.X / scale, pixels.Y / scale,
-            (int)Math.Ceiling(pixels.Width / (double)scale), (int)Math.Ceiling(pixels.Height / (double)scale));
+        double ratio = ScaleUnits / (double)scale;
+        var caret = new TextInputRectangle((int)(pixels.X * ratio), (int)(pixels.Y * ratio),
+            (int)Math.Ceiling(pixels.Width * ratio), (int)Math.Ceiling(pixels.Height * ratio));
         uint hints = state.Multiline ? 0x200u : 0;
         if (state.IsSecure) return new(null, 0, 0, hints | 0xc0, 8, caret);
 

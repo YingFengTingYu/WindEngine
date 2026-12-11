@@ -9,15 +9,23 @@ internal sealed unsafe partial class WaylandWindow
     private readonly HashSet<nint> visibleOutputs = new();
     private readonly List<nint> removedOutputs = new();
     private bool outputRegistryChanged;
-    private int outputScale = 1, bufferScale = 1;
+    private const int ScaleUnits = 120;
+    private int outputScale = 1, bufferScale = 1, fractionalUnits;
+    private int bufferUnits = ScaleUnits, destinationWidth, destinationHeight;
+    private uint fractionalName, viewporterName;
+    private nint fractionalManager, fractionalScale, viewporter, viewport;
+    private int EffectiveScaleUnits => fractionalUnits > 0 ? fractionalUnits : outputScale * ScaleUnits;
     private int outputWidth, outputHeight;
-    private float CoordinateScale => outputScale / 256f;
+    private float CoordinateScale => (EffectiveScaleUnits / (float)ScaleUnits) / 256f;
     internal int PixelWidth => ScalePixels(Width);
     internal int PixelHeight => ScalePixels(Height);
     internal int DisplayWidth => outputWidth > 0 ? outputWidth : PixelWidth;
     internal int DisplayHeight => outputHeight > 0 ? outputHeight : PixelHeight;
-    internal bool NeedsBufferScale => outputScale != bufferScale;
-    private int ScalePixels(int logical) => (int)Math.Min((long)logical * outputScale, int.MaxValue);
+    internal bool NeedsBufferScale => EffectiveScaleUnits != bufferUnits
+        || (fractionalUnits > 0 && (Width != destinationWidth || Height != destinationHeight));
+    // Wayland recommends rounding positive half-way values up.
+    private int ScalePixels(int logical) =>
+        (int)Math.Clamp(((long)logical * EffectiveScaleUnits + ScaleUnits / 2) / ScaleUnits, 1, int.MaxValue);
 
     private sealed class OutputState(uint name)
     {
@@ -79,23 +87,67 @@ internal sealed unsafe partial class WaylandWindow
             outputWidth = outputHeight = 0;
             return;
         }
-        int previousScale = outputScale;
+        int previousScale = EffectiveScaleUnits;
         outputScale = surface != 0 && wl_proxy_get_version(surface) >= 3 ? best.Scale : 1;
-        if (outputScale != previousScale)
-        {
-            if (pointerFocused) UpdatePointerCoordinates(pointerX, pointerY);
-            nativeInput?.RescaleTouches(outputScale / (float)previousScale);
-        }
+        RescaleInput(previousScale);
         bool turned = best.Transform is 1 or 3 or 5 or 7;
         (outputWidth, outputHeight) = turned ? (best.Height, best.Width) : (best.Width, best.Height);
+    }
+
+    private void RescaleInput(int oldUnits)
+    {
+        if (oldUnits == EffectiveScaleUnits) return;
+        if (pointerFocused) UpdatePointerCoordinates(pointerX, pointerY);
+        nativeInput?.RescaleTouches(EffectiveScaleUnits / (float)oldUnits);
+    }
+
+    private static readonly nint* FractionalListener =
+        Listener((nint)(delegate* unmanaged<nint,nint,uint,void>)&PreferredScale);
+
+    private void CreateFractionalScale()
+    {
+        if (viewporterName == 0 || fractionalName == 0) return;
+        viewporter = Bind(viewporterName, Protocol.Viewporter, 1);
+        viewport = New(viewporter, 1, Protocol.Viewport, 1, surface);
+        fractionalManager = Bind(fractionalName, Protocol.FractionalManager, 1);
+        fractionalScale = New(fractionalManager, 1, Protocol.FractionalScale, 1, surface);
+        Listen(fractionalScale, FractionalListener);
+    }
+
+    [UnmanagedCallersOnly]
+    private static void PreferredScale(nint handle, nint proxy, uint units)
+    {
+        if (units == 0 || units > 8 * ScaleUnits) return;
+        var window = Owner(handle);
+        int previous = window.EffectiveScaleUnits;
+        window.fractionalUnits = (int)units;
+        window.RescaleInput(previous);
     }
 
     internal void ApplyBufferScale()
     {
         if (!NeedsBufferScale) return;
-        nint scale = outputScale;
-        _ = MarshalRequest(surface, 8, &scale); // Applies with the next buffer commit.
-        bufferScale = outputScale;
+        nint scale = fractionalUnits > 0 ? 1 : outputScale;
+        if (scale != bufferScale)
+        {
+            _ = MarshalRequest(surface, 8, &scale); // Applies with the next buffer commit.
+            bufferScale = (int)scale;
+        }
+        if (fractionalUnits > 0 && (Width != destinationWidth || Height != destinationHeight))
+        {
+            nint* size = stackalloc nint[2] { Width, Height };
+            _ = MarshalRequest(viewport, 2, size);
+            (destinationWidth, destinationHeight) = (Width, Height);
+        }
+        bufferUnits = EffectiveScaleUnits;
+    }
+
+    private void DisposeFractionalScale()
+    {
+        if (fractionalScale != 0) Destroy(ref fractionalScale);
+        if (fractionalManager != 0) Destroy(ref fractionalManager);
+        if (viewport != 0) Destroy(ref viewport);
+        if (viewporter != 0) Destroy(ref viewporter);
     }
 
     private void DisposeOutputs()

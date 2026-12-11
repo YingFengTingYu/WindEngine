@@ -67,6 +67,12 @@ if (args is ["--desktop-link", var url])
     return;
 }
 
+if (args is ["--wayland-fractional"] or ["--wayland-fractional-vk"])
+{
+    WaylandEglSmoke.RunFractional(args[0].EndsWith("-vk", StringComparison.Ordinal));
+    return;
+}
+
 if (args is ["--wayland-scale"] or ["--wayland-scale-vk"])
 {
     WaylandEglSmoke.RunScale(args[0] == "--wayland-scale-vk");

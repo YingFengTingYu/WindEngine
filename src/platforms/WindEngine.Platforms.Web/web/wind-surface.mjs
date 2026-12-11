@@ -681,6 +681,10 @@ export function createBrowserSurface(getWasmHeapU8) {
             case 'rgb565': return gl.UNSIGNED_SHORT_5_6_5;
             case 'bc1': return getExtension(['WEBGL_compressed_texture_s3tc'])?.COMPRESSED_RGBA_S3TC_DXT1_EXT;
             case 'bc3': return getExtension(['WEBGL_compressed_texture_s3tc'])?.COMPRESSED_RGBA_S3TC_DXT5_EXT;
+            case 'bc4': return getExtension(['EXT_texture_compression_rgtc'])?.COMPRESSED_RED_RGTC1_EXT;
+            case 'bc5': return getExtension(['EXT_texture_compression_rgtc'])?.COMPRESSED_RED_GREEN_RGTC2_EXT;
+            case 'eac-r11': return getExtension(['WEBGL_compressed_texture_etc'])?.COMPRESSED_R11_EAC;
+            case 'eac-rg11': return getExtension(['WEBGL_compressed_texture_etc'])?.COMPRESSED_RG11_EAC;
             case 'bc7': return getExtension(['EXT_texture_compression_bptc'])?.COMPRESSED_RGBA_BPTC_UNORM_EXT;
             case 'pvrtc1-2-rgb': return getExtension(['WEBGL_compressed_texture_pvrtc','WEBKIT_WEBGL_compressed_texture_pvrtc'])?.COMPRESSED_RGB_PVRTC_2BPPV1_IMG;
             case 'pvrtc1-4-rgb': return getExtension(['WEBGL_compressed_texture_pvrtc','WEBKIT_WEBGL_compressed_texture_pvrtc'])?.COMPRESSED_RGB_PVRTC_4BPPV1_IMG;

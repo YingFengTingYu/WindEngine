@@ -11,8 +11,6 @@ internal static partial class Etc1sTranscoder
 {
     internal static void Transcode(string target, ResourcePayload source, AssetMip[] levels, Span<byte> output)
     {
-        if (target is not ("etc1" or "etc2-rgba" or "bc3" or "rgba8888"))
-            throw new NotSupportedException($"Unsupported direct ETC1S target: {target}.");
         var decoder = new BasisEtc1sBitstreamDecoder();
         var alphaTable = target == "etc2-rgba" ? new EacEntry[256] : null;
         var container = source.Bytes.Span;
@@ -34,6 +32,17 @@ internal static partial class Etc1sTranscoder
             if (target == "rgba8888")
             {
                 DecodePixels(decoder, payload, level, dest, ref scratch);
+                continue;
+            }
+
+            if (target is "pvrtc2-4" or "pvrtc2-4-rgb" or "atc-rgb" or "atc-rgba-interpolated" or "fxt1-rgb")
+            {
+                TranscodeLegacy(target, decoder, payload, columns, rows, dest);
+                continue;
+            }
+            if (target is not ("bc3" or "etc2-rgba"))
+            {
+                TranscodeAdditional(target, decoder, payload, columns, rows, dest);
                 continue;
             }
 

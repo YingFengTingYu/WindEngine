@@ -120,7 +120,7 @@ internal static class AssetTextureUpload
         return order;
     }
 
-    private static AssetMip[] PackedLevels(string encoding, AssetMip[] mips, out int size, int[] order = null)
+    internal static AssetMip[] PackedLevels(string encoding, AssetMip[] mips, out int size, int[] order = null)
     {
         var levels = new AssetMip[mips.Length];
         size = 0;
@@ -186,14 +186,14 @@ internal static class AssetTextureUpload
             if (layout.Encoding != info.Encoding || !layout.Mips.AsSpan().SequenceEqual(info.Mips))
                 throw new InvalidDataException("Basis payload differs from bundle layout.");
         }
-        if (info.Encoding == "etc1s")
-        {
-            Etc1sTranscoder.Transcode(plan.CacheEncoding, source, plan.StorageLevels, output);
-            return;
-        }
-        if (plan.CacheEncoding != "rgba8888")
+        if ((info.Encoding is "etc1s" or "uastc") && plan.CacheEncoding != "rgba8888")
         {
             BasisTranscoder.Transcode(plan.CacheEncoding, source, plan.StorageLevels, output);
+            return;
+        }
+        if (info.Encoding == "etc1s")
+        {
+            Etc1sTranscoder.Transcode("rgba8888", source, plan.StorageLevels, output);
             return;
         }
         using var scratch = AssetTextureCodec.ScratchFor(source);

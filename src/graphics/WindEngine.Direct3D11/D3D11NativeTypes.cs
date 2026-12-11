@@ -24,6 +24,8 @@ namespace WindEngine.DirectX11
         FormatB8G8R8A8Unorm = 87,
         FormatBC6HUf16 = 95,
         FormatBC6HSf16 = 96,
+        FormatBC4Unorm = 80,
+        FormatBC5Unorm = 83,
         FormatBC7Unorm = 98,
         FormatB4G4R4A4Unorm = 115
     }

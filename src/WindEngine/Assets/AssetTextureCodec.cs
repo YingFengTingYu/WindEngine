@@ -64,6 +64,17 @@ internal static class AssetTextureCodec
         _ => encoding
     };
 
+    private static readonly TextureFormat Bc4 = TextureFormat.BlockCompressed(
+        "BC4_UNORM", TextureComponents.R, TextureValueKind.UNorm, 8, 0, 0, 0, 4, 4, 64);
+    private static readonly TextureFormat Bc5 = TextureFormat.BlockCompressed(
+        "BC5_UNORM", TextureComponents.Rg, TextureValueKind.UNorm, 8, 8, 0, 0, 4, 4, 128);
+    private static readonly TextureFormat EacR = TextureFormat.BlockCompressed(
+        "R11_EAC_UNORM", TextureComponents.R, TextureValueKind.UNorm, 11, 0, 0, 0, 4, 4, 64);
+    private static readonly TextureFormat EacRg = TextureFormat.BlockCompressed(
+        "RG11_EAC_UNORM", TextureComponents.Rg, TextureValueKind.UNorm, 11, 11, 0, 0, 4, 4, 128);
+    private static readonly TextureFormat Fxt1 = TextureFormat.BlockCompressed(
+        "RGB_FXT1_UNORM", TextureComponents.Rgb, TextureValueKind.UNorm, 5, 5, 5, 0, 8, 4, 128);
+
     internal static TextureFormat Format(string encoding) => encoding switch
     {
         "rgba8888" => TextureFormats.Rgba8UNorm,
@@ -73,6 +84,11 @@ internal static class AssetTextureCodec
         "bc1" => TextureFormats.Bc1Rgba,
         "bc2" => TextureFormats.Bc2Rgba,
         "bc3" => TextureFormats.Bc3Rgba,
+        "bc4" => Bc4,
+        "bc5" => Bc5,
+        "eac-r11" => EacR,
+        "eac-rg11" => EacRg,
+        "fxt1-rgb" => Fxt1,
         "bc6h-ufloat" => TextureFormats.Bc6HUFloat,
         "bc6h-sfloat" => TextureFormats.Bc6HSFloat,
         "bc7" => TextureFormats.Bc7UNorm,
@@ -88,7 +104,7 @@ internal static class AssetTextureCodec
         "pvrtc1-4-rgb" => TextureFormats.RgbPvrtcI4BppUNorm,
         "pvrtc1-4" => TextureFormats.RgbaPvrtcI4BppUNorm,
         "pvrtc2-2" => TextureFormats.RgbaPvrtcII2BppUNorm,
-        "pvrtc2-4" => TextureFormats.RgbaPvrtcII4BppUNorm,
+        "pvrtc2-4" or "pvrtc2-4-rgb" => TextureFormats.RgbaPvrtcII4BppUNorm,
         "uastc" => TextureFormats.RgbaBasisUastcLdr4x4UNorm,
         "etc1s" => TextureFormats.RgbaBasisEtc1sUNorm,
         _ when TryAstc(encoding, out int index, out bool hdr) => hdr ? Astc[index].Hdr : Astc[index].Ldr,
@@ -166,6 +182,7 @@ internal static class AssetTextureCodec
             return;
         }
 
+        if (AssetAdditionalTextureDecode.TryDecode(encoding, pixels, mip, output)) return;
         var format = Format(encoding);
         var view = new BitmapView<Rgba8UNorm>(MemoryMarshal.Cast<byte, Rgba8UNorm>(output), mip.Width, mip.Height);
         int pitch = format.GetRowByteCount(mip.Width);
@@ -184,8 +201,10 @@ internal static class AssetTextureCodec
                 new AtcTextureCoder(format).Decode(pixels, view, pitch);
                 break;
             case "pvrtc1-2-rgb": case "pvrtc1-2-rgba": case "pvrtc1-4-rgb": case "pvrtc1-4":
-            case "pvrtc2-2": case "pvrtc2-4":
+            case "pvrtc2-2": case "pvrtc2-4": case "pvrtc2-4-rgb":
                 new PvrtcTextureCoder(format).Decode(pixels, view);
+                if (encoding == "pvrtc2-4-rgb")
+                    for (int i = 3; i < output.Length; i += 4) output[i] = 255;
                 break;
             default:
                 if (!TryAstc(encoding, out _, out _))

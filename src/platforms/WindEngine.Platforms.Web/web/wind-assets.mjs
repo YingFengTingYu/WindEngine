@@ -74,12 +74,17 @@ async function textureKey(resource, supports) {
     if (!encoding || ['rgba8888','rgba4444','rgb565','rgba5551'].includes(encoding)) return null;
     const basis = encoding === 'etc1s' || encoding === 'uastc';
     // Match AssetTextureUpload and BasisTranscoder: these are runtime outputs.
-    const candidates = encoding === 'etc1s' ? ['etc1','etc2-rgba','bc3']
-        : ['astc4x4','bc7','etc2-rgba','bc3','etc1'];
+    const candidates = encoding === 'etc1s'
+        ? ['etc1','etc2-rgba','bc3','bc1','bc7','astc4x4','pvrtc1-4-rgb','pvrtc1-4',
+            'pvrtc2-4-rgb','pvrtc2-4','atc-rgb','atc-rgba-interpolated','fxt1-rgb']
+        : ['astc4x4','bc7','etc2-rgba','bc3','bc1','etc1','pvrtc1-4-rgb','pvrtc1-4'];
+    const opaqueOnly = ['etc1','bc1','pvrtc1-4-rgb','pvrtc2-4-rgb','atc-rgb','fxt1-rgb'];
+    const pot = n => n > 0 && (n & (n - 1)) === 0;
     function select(levels) {
         if (!basis && supports(encoding, levels)) return encoding;
         if (basis) {
-            const compressed = candidates.find(f => (f !== 'etc1' || alpha === 'opaque') && supports(f, levels));
+            const compressed = candidates.find(f => (!opaqueOnly.includes(f) || alpha === 'opaque') &&
+                (!f.startsWith('pvrtc1-') || pot(levels[0].w) && pot(levels[0].h)) && supports(f, levels));
             if (compressed) return compressed;
         }
         if (['rgba8888','bgra8888'].some(f => supports(f, levels))) return 'rgba8888';
@@ -100,7 +105,10 @@ async function textureKey(resource, supports) {
     for (const item of fields) {data.set(item,offset); offset+=item.length;}
     const pixelBytes = mips.slice(0,levels).reduce((n,m) => {
         if (target === 'rgba8888') return n + m.w*m.h*4;
-        return n + Math.ceil(m.w/4)*Math.ceil(m.h/4)*(target === 'etc1' ? 8 : 16);
+        const w = Math.ceil(m.w / 4), h = Math.ceil(m.h / 4);
+        if (target.startsWith('pvrtc1-')) return n + Math.max(2, w) * Math.max(2, h) * 8;
+        if (target === 'fxt1-rgb') return n + Math.ceil(m.w / 8) * h * 16;
+        return n + w * h * (['etc1','bc1','pvrtc2-4','pvrtc2-4-rgb','atc-rgb'].includes(target) ? 8 : 16);
     },0);
     return {key:hex(new Uint8Array(await crypto.subtle.digest('SHA-256',data))), length:pixelBytes};
 }

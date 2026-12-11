@@ -4,39 +4,76 @@ internal enum UastcTarget { Astc, Bc7, Etc2, Bc3, Etc1 }
 
 internal static class BasisTranscoder
 {
-    private static readonly string[] targets = ["astc4x4", "bc7", "etc2-rgba", "bc3", "etc1"];
+    // Color textures never automatically choose single/dual-channel data formats.
+    private static readonly string[] uastcColor = ["astc4x4", "bc7", "etc2-rgba", "bc3",
+        "bc1", "etc1", "pvrtc1-4-rgb", "pvrtc1-4"];
+    private static readonly string[] etc1sColor = ["etc1", "etc2-rgba", "bc3", "bc1", "bc7", "astc4x4",
+        "pvrtc1-4-rgb", "pvrtc1-4", "pvrtc2-4-rgb", "pvrtc2-4", "atc-rgb", "atc-rgba-interpolated", "fxt1-rgb"];
 
-    private static readonly string[] etc1sTargets = ["etc1", "etc2-rgba", "bc3"];
+    internal static bool DataTarget(string target) => target is "bc4" or "bc5" or "eac-r11" or "eac-rg11";
+
+    internal static bool OpaqueTarget(string target) =>
+        target is "etc1" or "bc1" or "pvrtc1-4-rgb" or "pvrtc2-4-rgb" or "atc-rgb" or "fxt1-rgb";
+
+    internal static bool Supports(string source, string target) =>
+        (source == "etc1s" ? etc1sColor : uastcColor).Contains(target, StringComparer.Ordinal) || DataTarget(target);
+
+    internal static bool SupportsSize(string target, AssetMip top) =>
+        !AssetTextureCodec.IsPvrtc1(target) ||
+        System.Numerics.BitOperations.IsPow2(top.Width) && System.Numerics.BitOperations.IsPow2(top.Height);
 
     internal static string Select(IAssetTextureDriver driver, AssetTextureInfo texture)
     {
         if (driver == null) return null;
-        foreach (string format in texture.Encoding == "etc1s" ? etc1sTargets : targets)
+        foreach (string format in texture.Encoding == "etc1s" ? etc1sColor : uastcColor)
         {
-            if (format == "etc1" && texture.Alpha != "opaque") continue;
-            if (AssetTextureUpload.SupportsLayout(driver, texture, format)) return format;
+            if (OpaqueTarget(format) && texture.Alpha != "opaque") continue;
+            if (SupportsSize(format, texture.Mips[0]) && AssetTextureUpload.SupportsLayout(driver, texture, format)) return format;
         }
         return null;
     }
 
     internal static void Transcode(string encoding, ResourcePayload source, AssetMip[] levels, Span<byte> output)
     {
-        UastcTarget direct = encoding switch
+        string input = source.Texture.Encoding;
+        if (!Supports(input, encoding) ||
+            OpaqueTarget(encoding) && source.Texture.Alpha != "opaque" ||
+            !SupportsSize(encoding, levels[0]))
+            throw new NotSupportedException($"Unsupported Basis transcode from {input} to {encoding} for this texture.");
+
+        if (AssetTextureCodec.IsPvrtc1(encoding))
         {
-            "astc4x4" => UastcTarget.Astc, "bc7" => UastcTarget.Bc7,
-            "etc2-rgba" => UastcTarget.Etc2, "bc3" => UastcTarget.Bc3,
-            "etc1" when source.Texture.Alpha == "opaque" => UastcTarget.Etc1,
-            _ => throw new NotSupportedException($"Unsupported direct UASTC target: {encoding}.")
-        };
-        TranscodeUastc(source, direct, levels, output);
+            BasisPvrtc1.Transcode(encoding, source, levels, output);
+            return;
+        }
+        if (input == "etc1s")
+        {
+            Etc1sTranscoder.Transcode(encoding, source, levels, output);
+            return;
+        }
+
+        TranscodeUastc(source, encoding, levels, output);
     }
 
-    private static void TranscodeUastc(ResourcePayload source, UastcTarget target, AssetMip[] levels, Span<byte> output)
+    private static void TranscodeBlock(string encoding, ReadOnlySpan<byte> input, Span<byte> output)
+    {
+        switch (encoding)
+        {
+            case "astc4x4": UastcBlock.Transcode(input, output, UastcTarget.Astc); break;
+            case "bc7": UastcBlock.Transcode(input, output, UastcTarget.Bc7); break;
+            case "etc2-rgba": UastcBlock.Transcode(input, output, UastcTarget.Etc2); break;
+            case "bc3": UastcBlock.Transcode(input, output, UastcTarget.Bc3); break;
+            case "etc1": UastcBlock.Transcode(input, output, UastcTarget.Etc1); break;
+            default: UastcBlock.TranscodeAdditional(input, output, encoding); break;
+        }
+    }
+
+    private static void TranscodeUastc(ResourcePayload source, string encoding, AssetMip[] levels, Span<byte> output)
     {
         var bytes = source.Bytes.Span;
         using var zstd = BasisContainer.Supercompression(bytes) == 2 ? new ZstdSharp.Decompressor() : null;
         const int inputBlockSize = 16;
-        int targetBlockSize = target == UastcTarget.Etc1 ? 8 : 16;
+        int targetBlockSize = AssetTextureCodec.Format(encoding).BytesPerBlock;
         Span<byte> block = stackalloc byte[inputBlockSize];
         byte[] scratch = null;
         for (int i = 0; i < levels.Length; i++)
@@ -58,7 +95,7 @@ internal static class BasisTranscoder
                 {
                     var slot = dest.Slice(offset, inputBlockSize);
                     slot.CopyTo(block);
-                    UastcBlock.Transcode(block, slot, target);
+                    TranscodeBlock(encoding, block, slot);
                 }
                 continue;
             }
@@ -73,8 +110,8 @@ internal static class BasisTranscoder
                 throw new InvalidDataException("Invalid UASTC block count.");
 
             for (int b = 0; b < count; b++)
-                UastcBlock.Transcode(input.Slice(b * inputBlockSize, inputBlockSize),
-                    dest.Slice(b * targetBlockSize, targetBlockSize), target);
+                TranscodeBlock(encoding, input.Slice(b * inputBlockSize, inputBlockSize),
+                    dest.Slice(b * targetBlockSize, targetBlockSize));
         }
     }
 }

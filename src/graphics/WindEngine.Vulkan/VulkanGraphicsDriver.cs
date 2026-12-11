@@ -214,14 +214,16 @@ namespace WindEngine
                 "rgba8888" => VkFormat.R8G8B8A8Unorm, "bgra8888" => VkFormat.B8G8R8A8Unorm, "rgba4444" => VkFormat.R4G4B4A4UnormPack16,
                 "bgra4444" => VkFormat.B4G4R4A4UnormPack16, "bgr565" => VkFormat.B5G6R5UnormPack16,
                 "rgb565" => VkFormat.R5G6B5UnormPack16, "bc1" => VkFormat.Bc1RgbaUnormBlock, "bc3" => VkFormat.Bc3UnormBlock,
+                "bc4" => VkFormat.Bc4UnormBlock, "bc5" => VkFormat.Bc5UnormBlock,
                 "bc7" => VkFormat.Bc7UnormBlock, "etc1" => VkFormat.Etc2R8G8B8UnormBlock,
                 "rgba5551" => VkFormat.R5G5B5A1UnormPack16, "argb1555" => VkFormat.A1R5G5B5UnormPack16,
                 "bc2" => VkFormat.Bc2UnormBlock, "bc6h-ufloat" => VkFormat.Bc6HUfloatBlock, "bc6h-sfloat" => VkFormat.Bc6HSfloatBlock,
                 "etc2-rgb" => VkFormat.Etc2R8G8B8UnormBlock, "etc2-rgba1" => VkFormat.Etc2R8G8B8A1UnormBlock,
                 "etc2-rgba" => VkFormat.Etc2R8G8B8A8UnormBlock,
+                "eac-r11" => VkFormat.EacR11UnormBlock, "eac-rg11" => VkFormat.EacR11G11UnormBlock,
                 "pvrtc1-2-rgba" or "pvrtc1-2-rgb" => VkFormat.Pvrtc1_2BppUnormBlockImg,
                 "pvrtc1-4" or "pvrtc1-4-rgb" => VkFormat.Pvrtc1_4BppUnormBlockImg,
-                "pvrtc2-2" => VkFormat.Pvrtc2_2BppUnormBlockImg, "pvrtc2-4" => VkFormat.Pvrtc2_4BppUnormBlockImg,
+                "pvrtc2-2" => VkFormat.Pvrtc2_2BppUnormBlockImg, "pvrtc2-4" or "pvrtc2-4-rgb" => VkFormat.Pvrtc2_4BppUnormBlockImg,
                 _ when Assets.AssetTextureCodec.TryAstc(encoding, out int index, out bool hdr) =>
                     (VkFormat)(hdr ? 1000066000 + index : 157 + 2 * index),
                 _ => default

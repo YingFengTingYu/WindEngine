@@ -258,6 +258,8 @@ namespace WindEngine
             "bc6h-ufloat" => DxgiFormat.FormatBC6HUf16,
             "bc6h-sfloat" => DxgiFormat.FormatBC6HSf16,
             "bc3" => DxgiFormat.FormatBC3Unorm,
+            "bc4" => DxgiFormat.FormatBC4Unorm,
+            "bc5" => DxgiFormat.FormatBC5Unorm,
             "bc7" => DxgiFormat.FormatBC7Unorm,
             _ => default
         };

@@ -539,7 +539,7 @@ internal static class AssetTextureTests
             };
             var cache = new TextureConversionCache(null);
             using var graphics = new SoftwareGraphicsDriver(new TestHost());
-            foreach (string upload in new[] { "rgba4444", "rgba8888", "bgra8888", "astc6x6", "pvrtc1-4", "bc1" })
+            foreach (string upload in new[] { "rgba4444", "rgba8888", "bgra8888", "astc6x6", "pvrtc1-4", "bc2" })
             {
                 var backend = new PixelUpload(graphics, upload);
                 var plan = AssetTextureUpload.PlanForDevice(backend, payload.Texture, ktx.Length);

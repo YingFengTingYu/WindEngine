@@ -336,6 +336,10 @@ namespace WindEngine
             "pvrtc1-2-rgb" => MTLPixelFormat.PVRTC_RGB_2BPP,
             "pvrtc1-4-rgb" => MTLPixelFormat.PVRTC_RGB_4BPP,
             "bc2" => (MTLPixelFormat)132,
+            "bc4" => (MTLPixelFormat)140,
+            "bc5" => (MTLPixelFormat)142,
+            "eac-r11" => MTLPixelFormat.EAC_R11Unorm,
+            "eac-rg11" => MTLPixelFormat.EAC_RG11Unorm,
             "bc6h-ufloat" => (MTLPixelFormat)151,
             "bc6h-sfloat" => (MTLPixelFormat)150,
             // Metal reserves one enum value between 6x6 and 8x5 in both profiles.

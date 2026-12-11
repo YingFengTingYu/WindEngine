@@ -19,6 +19,11 @@ if (args is ["--asset-readback-endian"])
     Run("RGBA asset readback preserves packed pixel values", AssetReadbackEndianTests.Run);
     return;
 }
+if (args is ["--basis-transcode-matrix"])
+{
+    Run("Basis GPU target matrix", AssetBasisMatrixTests.Run);
+    return;
+}
 if (args is ["--asset-texture-codecs"])
 {
     Run("Asset textures decode and directly transcode without a runtime codec package", AssetTextureTests.Codecs);
@@ -50,6 +55,7 @@ if (args is ["--screen-scale"])
     return;
 }
 
+Run("Basis GPU target matrix", AssetBasisMatrixTests.Run);
 Run("Unicode 18 grapheme, word and line breaking conformance", UnicodeTextTests.Boundaries);
 Run("Engine text data shares the default font bundle and loads dictionaries on demand", TextLayoutTests.BundledDictionaries);
 Run("CJK vertical metrics, punctuation and sideways Latin", FontShapingTests.Vertical);

@@ -537,6 +537,11 @@
                 "SDL-Input"
             ]
         },
+        "WindEngine.Platforms.Linux": {
+            "components": [
+                "SDL-Input"
+            ]
+        },
         "WindEngine.Platforms.SDL": {
             "components": [
                 "SDL"

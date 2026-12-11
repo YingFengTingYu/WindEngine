@@ -61,12 +61,17 @@ int fixture_ioctl(int fd, unsigned long request, ...)
     switch (_IOC_NR(request)) {
     case 0x21:
         if (_IOC_SIZE(request) != (KEY_MAX + 1) / 8) break;
-        if (i != 0) { set(data, BTN_A); set(data, BTN_X); set(data, BTN_TL); set(data, BTN_DPAD_DOWN); }
+        if (i == 2) for (int b = 0; b < 12; ++b) set(data, BTN_JOYSTICK + b);
+        else if (i == 3) for (int b = 0; b < 12; ++b) set(data, BTN_GAMEPAD + b);
+        else if (i == 4) { set(data, BTN_SOUTH); set(data, BTN_NORTH); set(data, BTN_WEST); }
+        else if (i != 0) { set(data, BTN_A); set(data, BTN_X); set(data, BTN_TL); set(data, BTN_DPAD_DOWN); }
         else set(data, KEY_A); // keyboard must not occupy a slot
         return _IOC_SIZE(request);
     case 0x23:
         if (_IOC_SIZE(request) != (ABS_MAX + 1) / 8) break;
         set(data, ABS_X); set(data, ABS_Y); set(data, ABS_Z); set(data, ABS_HAT0X);
+        if (i == 2 || i == 3 || i == 4) set(data, ABS_RZ);
+        if (i == 3 || i == 4) { set(data, ABS_RX); set(data, ABS_RY); }
         return _IOC_SIZE(request);
     case 0x35:
         if (_IOC_SIZE(request) != (FF_MAX + 1) / 8) break;
@@ -74,22 +79,32 @@ int fixture_ioctl(int fd, unsigned long request, ...)
         return _IOC_SIZE(request);
     case 0x18:
         if (_IOC_SIZE(request) != (KEY_MAX + 1) / 8) break;
-        if (phases[i] == 1) set(data, BTN_A);
+        if (i == 2) { set(data, BTN_TRIGGER); set(data, BTN_JOYSTICK + 9); set(data, BTN_JOYSTICK + 6); }
+        else if (i == 3) set(data, BTN_SOUTH);
+        else if (i == 4) set(data, BTN_NORTH);
+        else if (phases[i] == 1) set(data, BTN_A);
         if (phases[i] == 3) set(data, BTN_DPAD_DOWN);
         return _IOC_SIZE(request);
     case 0x02:
         if (_IOC_SIZE(request) != sizeof(struct input_id)) break;
-        *(struct input_id *)data = (struct input_id){BUS_USB, 0x045e, 0x02ea, 1};
+        if (i == 2) *(struct input_id *)data = (struct input_id){BUS_USB, 0x046d, 0xc219, 0x0111};
+        else if (i == 3 || i == 4) *(struct input_id *)data = (struct input_id){i == 3 ? BUS_USB : BUS_BLUETOOTH, 0x054c, 0x0ce6, i == 3 ? 0x0100 : 0x8100};
+        else *(struct input_id *)data = (struct input_id){BUS_USB, 0x045e, 0x02ea, 1};
         return 0;
     case 0x06:
+        if (i == 2) return snprintf(data, _IOC_SIZE(request), "Logitech F710") + 1;
+        if (i == 3 || i == 4) return snprintf(data, _IOC_SIZE(request), "DualSense Wireless Controller") + 1;
         return snprintf(data, _IOC_SIZE(request), "Xbox Fixture %u", i) + 1;
     default:
         if (_IOC_SIZE(request) != sizeof(struct input_absinfo)) break;
         switch (_IOC_NR(request) - 0x40) {
-            case ABS_X: *(struct input_absinfo *)data = (struct input_absinfo){phases[i] == 1 ? 32767 : 0, -32768, 32767}; return 0;
-            case ABS_Y: *(struct input_absinfo *)data = (struct input_absinfo){phases[i] == 1 ? -32768 : 0, -32768, 32767}; return 0;
-            case ABS_Z: *(struct input_absinfo *)data = (struct input_absinfo){phases[i] == 1 ? 255 : 0, 0, 255}; return 0;
-            case ABS_HAT0X: *(struct input_absinfo *)data = (struct input_absinfo){phases[i] == 1 ? -1 : 0, -1, 1}; return 0;
+            case ABS_X: *(struct input_absinfo *)data = (struct input_absinfo){.value = phases[i] == 1 ? 32767 : 0, .minimum = -32768, .maximum = 32767}; return 0;
+            case ABS_Y: *(struct input_absinfo *)data = (struct input_absinfo){.value = phases[i] == 1 ? -32768 : 0, .minimum = -32768, .maximum = 32767}; return 0;
+            case ABS_Z: *(struct input_absinfo *)data = (struct input_absinfo){.value = i == 2 || i == 3 || phases[i] == 1 ? 255 : 0, .minimum = 0, .maximum = 255}; return 0;
+            case ABS_RZ: *(struct input_absinfo *)data = (struct input_absinfo){.value = 255, .minimum = 0, .maximum = 255}; return 0;
+            case ABS_RX: *(struct input_absinfo *)data = (struct input_absinfo){.value = i == 3 ? 255 : 128, .minimum = 0, .maximum = 255}; return 0;
+            case ABS_RY: *(struct input_absinfo *)data = (struct input_absinfo){.value = 0, .minimum = 0, .maximum = 255}; return 0;
+            case ABS_HAT0X: *(struct input_absinfo *)data = (struct input_absinfo){.value = phases[i] == 1 ? -1 : 0, .minimum = -1, .maximum = 1}; return 0;
         }
     }
     errno = EINVAL;

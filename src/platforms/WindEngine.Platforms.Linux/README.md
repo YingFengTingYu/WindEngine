@@ -101,9 +101,17 @@ kernel evdev (`/dev/input/event*`), using the existing system C library. It
 does not grab devices or change permissions. If the desktop session does not
 grant access to a controller, keyboard and mouse still work. Buttons, sticks,
 triggers and D-pad are normalized to WindEngine's existing controller layout
-and device IDs remain stable while connected. The DirectInput mapping
-database in the Windows host is intentionally not used: its axis and button
-indices do not describe Linux input devices. Devices with kernel `FF_RUMBLE` and write access
+and device IDs remain stable while connected. The Linux backend owns its
+evdev mappings: it distinguishes generic Sony layouts from hid-playstation,
+handles selected older Xbox Bluetooth layouts, and recognizes Logitech
+Dual Action, RumblePad 2, F310 and F710 in their DInput-style USB mode.
+Other standard gamepads retain the kernel-code mapping. The Windows DirectInput
+database is not used: its indices do not describe Linux input devices.
+The selected ordinal profiles were adapted from the
+[SDL 3.4.22 Linux gamepad database](https://github.com/libsdl-org/SDL/blob/release-3.4.22/src/joystick/SDL_gamepad_db.h)
+and resolved against the local evdev capability bits; neither SDL nor a mapping
+database is loaded at runtime. See the [SDL notices](../../../licenses/components/SDL-Input/).
+Devices with kernel `FF_RUMBLE` and write access
 can use dual-motor vibration. Read-only devices still provide input. The host
 stops its own vibration on focus loss; driver-specific HID features are not
 implemented.

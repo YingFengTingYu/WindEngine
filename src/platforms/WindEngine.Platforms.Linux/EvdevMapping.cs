@@ -22,109 +22,187 @@ internal struct EvdevAxis
     }
 }
 
-internal static class EvdevMapping
+/// <summary>Linux event codes, chosen once per device from its identity and capabilities.</summary>
+internal sealed class EvdevMapping
 {
-    internal static ReadOnlySpan<int> UsedAxes => [0, 1, 2, 3, 4, 5, 16, 17, 18, 20];
+    internal const int KeyBytes = 96, AxisCount = 64;
     private const int South = 0x130, East = 0x131, North = 0x133, West = 0x134,
-        TL = 0x136, TR = 0x137, TL2 = 0x138, TR2 = 0x139;
-    private static readonly (int Key, InputGamePadButtons Button)[] Other =
+        TL = 0x136, TR = 0x137, TL2 = 0x138, TR2 = 0x139,
+        HatX = 16, HatY = 17, Gas = 9, Brake = 10;
+    private static readonly InputGamePadButtons[] LogicalButtons =
     [
-        (TL, InputGamePadButtons.LeftShoulder), (TR, InputGamePadButtons.RightShoulder),
-        (0x13a, InputGamePadButtons.Back), (0x13b, InputGamePadButtons.Start),
-        (0x13d, InputGamePadButtons.LeftStick), (0x13e, InputGamePadButtons.RightStick),
-        (0x220, InputGamePadButtons.DPadUp), (0x221, InputGamePadButtons.DPadDown),
-        (0x222, InputGamePadButtons.DPadLeft), (0x223, InputGamePadButtons.DPadRight)
+        InputGamePadButtons.A, InputGamePadButtons.B, InputGamePadButtons.X, InputGamePadButtons.Y,
+        InputGamePadButtons.LeftShoulder, InputGamePadButtons.RightShoulder,
+        InputGamePadButtons.Back, InputGamePadButtons.Start, InputGamePadButtons.LeftStick, InputGamePadButtons.RightStick,
+        InputGamePadButtons.DPadUp, InputGamePadButtons.DPadDown, InputGamePadButtons.DPadLeft, InputGamePadButtons.DPadRight
     ];
+
+    private readonly int[] buttonCodes;
+    private readonly int rightX, rightY, triggerL, triggerR, digitalL, digitalR;
+    private readonly bool nintendo, switch2;
+    private readonly int joyConSide, railL, railR;
+    private readonly InputGamePadType type;
+
+    internal ReadOnlySpan<int> UsedAxes => usedAxes;
+    private readonly int[] usedAxes;
+
+    private EvdevMapping(string name, ushort vendor, ushort product, ReadOnlySpan<byte> keys, ReadOnlySpan<byte> axes,
+        int[] buttons, int rx, int ry, int lt, int rt, int leftKey, int rightKey)
+    {
+        type = GamepadButtonMapping.Classify(name, vendor, product);
+        nintendo = GamepadButtonMapping.IsNintendoLayout(name, vendor, product);
+        switch2 = vendor == 0x057e && product is 0x2066 or 0x2067 or 0x2069;
+        joyConSide = type == InputGamePadType.JoyConLeft ? 1 : type == InputGamePadType.JoyConRight ? 2 : 0;
+        railL = joyConSide == 1 ? (switch2 ? 0x225 : TR) : (switch2 ? 0x226 : TL);
+        railR = joyConSide == 1 ? (switch2 ? 0x227 : TR2) : (switch2 ? 0x224 : TL2);
+        buttonCodes = buttons;
+        rightX = rx;
+        rightY = ry;
+        triggerL = lt;
+        triggerR = rt;
+        digitalL = leftKey;
+        digitalR = rightKey;
+        List<int> used = [];
+        ReadOnlySpan<int> selectedAxes = [0, 1, rightX, rightY, triggerL, triggerR, HatX, HatY];
+        foreach (int axis in selectedAxes)
+            if (Bit(axes, axis) && !used.Contains(axis)) used.Add(axis);
+        usedAxes = [.. used];
+        HasHatX = Bit(axes, HatX);
+        HasHatY = Bit(axes, HatY);
+        CapableButtons = MapJoyCon(new InputGamePadState(0, ReadButtons(keys) |
+            (HasHatX ? InputGamePadButtons.DPadLeft | InputGamePadButtons.DPadRight : 0) |
+            (HasHatY ? InputGamePadButtons.DPadUp | InputGamePadButtons.DPadDown : 0), default) { Type = type }, keys).Buttons;
+
+        GamepadAxes supported = (Bit(axes, 0) || Bit(axes, 1) ? GamepadAxes.LeftStick : 0)
+            | (Bit(axes, rx) || Bit(axes, ry) ? GamepadAxes.RightStick : 0)
+            | (Bit(axes, lt) || Bit(keys, leftKey) ? GamepadAxes.LeftTrigger : 0)
+            | (Bit(axes, rt) || Bit(keys, rightKey) ? GamepadAxes.RightTrigger : 0);
+        if (joyConSide != 0)
+        {
+            GamepadAxes stick = joyConSide == 1 ? GamepadAxes.LeftStick : GamepadAxes.RightStick;
+            GamepadAxes trigger = joyConSide == 1 ? GamepadAxes.LeftTrigger : GamepadAxes.RightTrigger;
+            supported = ((supported & stick) != 0 ? GamepadAxes.LeftStick : 0)
+                | ((supported & trigger) != 0 ? GamepadAxes.RightTrigger : 0)
+                | (Bit(keys, joyConSide == 1 ? TL : TR) ? GamepadAxes.LeftTrigger : 0);
+        }
+        CapableAxes = supported;
+    }
+
+    internal InputGamePadButtons CapableButtons { get; }
+    internal GamepadAxes CapableAxes { get; }
+    private bool HasHatX { get; }
+    private bool HasHatY { get; }
 
     internal static bool Bit(ReadOnlySpan<byte> bits, int index) =>
         (uint)(index >> 3) < (uint)bits.Length && (bits[index >> 3] & (1 << (index & 7))) != 0;
 
-    internal static bool IsGamepad(ReadOnlySpan<byte> keys, string name, ushort vendor, ushort product) =>
-        Bit(keys, South) ||
-        (GamepadButtonMapping.GetJoyConSide(name, vendor, product) == 1 && Bit(keys, TL) &&
-         (Bit(keys, 0x220) || Bit(keys, 0x13d)));
+    internal static EvdevMapping Create(string name, ushort bus, ushort vendor, ushort product, ushort version,
+        ReadOnlySpan<byte> keys, ReadOnlySpan<byte> axes)
+    {
+        // SDL3 Linux mappings resolve joystick ordinals against evdev, not Windows DirectInput.
+        // Keep only reviewed profiles here and guard them against unexpected kernel layouts.
+        if (bus == 3 && vendor == 0x046d && product is 0xc216 or 0xc218 or 0xc219 &&
+            Bit(axes, 0) && Bit(axes, 1) && Bit(axes, 2) && Bit(axes, 5) &&
+            TryButtonOrdinals(keys, 12, out var logitech))
+        {
+            return new(name, vendor, product, keys, axes,
+                [logitech[1], logitech[2], logitech[0], logitech[3], logitech[4], logitech[5],
+                 logitech[8], logitech[9], logitech[10], logitech[11], 0x220, 0x221, 0x222, 0x223],
+                2, 5, -1, -1, logitech[6], logitech[7]);
+        }
 
-    internal static InputGamePadButtons ReadButtons(ReadOnlySpan<byte> keys, ReadOnlySpan<byte> hats,
-        string name, ushort vendor, ushort product)
+        if (!Bit(keys, South) &&
+            !(GamepadButtonMapping.GetJoyConSide(name, vendor, product) == 1 && Bit(keys, TL) &&
+              (Bit(keys, 0x220) || Bit(keys, 0x13d)))) return null;
+
+        // Sony hid-generic and older hid-sony expose a different order than hid-playstation,
+        // which sets INPUT_ID.version bit 15. Match the reviewed old Linux SDL profiles.
+        if (bus is 3 or 5 && vendor == 0x054c && (version & 0x8000) == 0 &&
+            product is 0x05c4 or 0x09cc or 0x0ba0 or 0x0ce6 &&
+            Bit(axes, 2) && Bit(axes, 3) && Bit(axes, 4) && Bit(axes, 5) &&
+            Bit(keys, 0x132) && TryButtonOrdinals(keys, 12, out var sony))
+        {
+            return new(name, vendor, product, keys, axes,
+                [sony[1], sony[2], sony[0], sony[3], sony[4], sony[5], sony[8], sony[9], sony[10], sony[11],
+                 0x220, 0x221, 0x222, 0x223], 2, 5, 3, 4, sony[6], sony[7]);
+        }
+
+        // Early Xbox One S Bluetooth firmware exposes RX/RY as analog triggers.
+        if (bus == 5 && vendor == 0x045e && product == 0x02fd && version == 0x0903 &&
+            Bit(axes, 2) && Bit(axes, 3) && Bit(axes, 4) && Bit(axes, 5) &&
+            TryButtonOrdinals(keys, 16, out var xbox))
+        {
+            return new(name, vendor, product, keys, axes,
+                [xbox[0], xbox[1], xbox[3], xbox[4], xbox[6], xbox[7], xbox[15], xbox[11], xbox[13], xbox[14],
+                 0x220, 0x221, 0x222, 0x223], 2, 3, 5, 4, -1, -1);
+        }
+
+        // xpad and Steam use the historical BTN_X/BTN_Y aliases. hid-playstation and
+        // hid-nintendo use physical positions. Xbox and Xbox-emulated devices stay Xbox.
+        var type = GamepadButtonMapping.Classify(name, vendor, product);
+        bool xpad = type == InputGamePadType.Xbox &&
+            (vendor == 0x045e || name.Contains("Xbox", StringComparison.OrdinalIgnoreCase) ||
+             name.Contains("XInput", StringComparison.OrdinalIgnoreCase));
+        bool positional = !xpad && (vendor == 0x057e || type == InputGamePadType.PlayStation);
+        int[] buttons = [South, East, positional ? West : North, positional ? North : West,
+            TL, TR, 0x13a, 0x13b, 0x13d, 0x13e, 0x220, 0x221, 0x222, 0x223];
+        bool happyDpad = xpad && !Bit(axes, HatX) && !Bit(axes, HatY) &&
+            !Bit(keys, 0x220) && !Bit(keys, 0x221) && !Bit(keys, 0x222) && !Bit(keys, 0x223) &&
+            Bit(keys, 0x2c0) && Bit(keys, 0x2c1) && Bit(keys, 0x2c2) && Bit(keys, 0x2c3);
+        if (happyDpad)
+        {
+            buttons[10] = 0x2c2; buttons[11] = 0x2c3;
+            buttons[12] = 0x2c0; buttons[13] = 0x2c1;
+        }
+        bool pedalTriggers = xpad && bus == 5 && Bit(axes, Brake) && Bit(axes, Gas) &&
+            !Bit(axes, 2) && !Bit(axes, 5);
+        return new(name, vendor, product, keys, axes, buttons, 3, 4,
+            pedalTriggers ? Brake : Bit(axes, 2) ? 2 : 18,
+            pedalTriggers ? Gas : Bit(axes, 5) ? 5 : 20, TL2, TR2);
+    }
+
+    private static bool TryButtonOrdinals(ReadOnlySpan<byte> keys, int count, out int[] result)
+    {
+        result = new int[count];
+        int index = 0;
+        // SDL's Linux evdev ordering: joystick/gamepad buttons first, then low key codes.
+        for (int key = 0x120; key < KeyBytes * 8 && index < count; key++)
+            if (Bit(keys, key)) result[index++] = key;
+        for (int key = 0; key < 0x120 && index < count; key++)
+            if (Bit(keys, key)) result[index++] = key;
+        return index == count;
+    }
+
+    private InputGamePadButtons ReadButtons(ReadOnlySpan<byte> keys)
     {
         InputGamePadButtons buttons = 0;
-        foreach (var item in Other)
-            if (Bit(keys, item.Key)) buttons |= item.Button;
-        // xpad and Steam's kernel driver use the historical BTN_X/BTN_Y aliases.
-        // hid-playstation and first-generation hid-nintendo report North/West positions.
-        bool positional = vendor == 0x057e || GamepadButtonMapping.Classify(name, vendor, product) == InputGamePadType.PlayStation;
-        bool nintendo = GamepadButtonMapping.IsNintendoLayout(name, vendor, product);
-        bool switch2 = IsSwitch2(vendor, product);
-        if (Bit(keys, South)) buttons |= InputGamePadButtons.A;
-        if (Bit(keys, East)) buttons |= InputGamePadButtons.B;
-        if (Bit(keys, positional ? West : North)) buttons |= InputGamePadButtons.X;
-        if (Bit(keys, positional ? North : West)) buttons |= InputGamePadButtons.Y;
-        if (Bit(hats, 16)) buttons |= InputGamePadButtons.DPadLeft | InputGamePadButtons.DPadRight;
-        if (Bit(hats, 17)) buttons |= InputGamePadButtons.DPadUp | InputGamePadButtons.DPadDown;
-        if (switch2) return GamepadButtonMapping.FromNintendoLabels(buttons);
-        return GamepadButtonMapping.FromPositions(buttons, nintendo);
+        for (int i = 0; i < buttonCodes.Length; i++)
+            if (Bit(keys, buttonCodes[i])) buttons |= LogicalButtons[i];
+        return switch2 ? GamepadButtonMapping.FromNintendoLabels(buttons) : GamepadButtonMapping.FromPositions(buttons, nintendo);
     }
 
-    internal static GamepadAxes ReadAxes(ReadOnlySpan<byte> keys, ReadOnlySpan<byte> axes, string name, ushort vendor, ushort product)
+    internal InputGamePadState Read(int id, ReadOnlySpan<byte> keys, ReadOnlySpan<EvdevAxis> axes)
     {
-        GamepadAxes result = 0;
-        if (Bit(axes, 0) || Bit(axes, 1)) result |= GamepadAxes.LeftStick;
-        if (Bit(axes, 3) || Bit(axes, 4)) result |= GamepadAxes.RightStick;
-        if (Bit(axes, 2) || Bit(axes, 18) || Bit(keys, TL2)) result |= GamepadAxes.LeftTrigger;
-        if (Bit(axes, 5) || Bit(axes, 20) || Bit(keys, TR2)) result |= GamepadAxes.RightTrigger;
-        int joyCon = GamepadButtonMapping.GetJoyConSide(name, vendor, product);
-        if (joyCon != 0)
-        {
-            GamepadAxes stick = joyCon == 1 ? GamepadAxes.LeftStick : GamepadAxes.RightStick;
-            GamepadAxes trigger = joyCon == 1 ? GamepadAxes.LeftTrigger : GamepadAxes.RightTrigger;
-            result = ((result & stick) != 0 ? GamepadAxes.LeftStick : 0)
-                | ((result & trigger) != 0 ? GamepadAxes.RightTrigger : 0)
-                | (Bit(keys, joyCon == 1 ? TL : TR) ? GamepadAxes.LeftTrigger : 0);
-        }
-        return result;
-    }
-
-    internal static InputGamePadState Read(int id, ReadOnlySpan<byte> keys, ReadOnlySpan<EvdevAxis> axes,
-        string name, ushort vendor, ushort product)
-    {
-        var buttons = ReadButtons(keys, default, name, vendor, product);
-        if (axes[16].Value < 0) buttons |= InputGamePadButtons.DPadLeft;
-        if (axes[16].Value > 0) buttons |= InputGamePadButtons.DPadRight;
-        if (axes[17].Value < 0) buttons |= InputGamePadButtons.DPadUp;
-        if (axes[17].Value > 0) buttons |= InputGamePadButtons.DPadDown;
+        var buttons = ReadButtons(keys);
+        if (HasHatX && axes[HatX].Value < 0) buttons |= InputGamePadButtons.DPadLeft;
+        if (HasHatX && axes[HatX].Value > 0) buttons |= InputGamePadButtons.DPadRight;
+        if (HasHatY && axes[HatY].Value < 0) buttons |= InputGamePadButtons.DPadUp;
+        if (HasHatY && axes[HatY].Value > 0) buttons |= InputGamePadButtons.DPadDown;
         var state = new InputGamePadState(id, buttons, new(axes[0].Stick, -axes[1].Stick),
-            Trigger(axes[2], axes[18], Bit(keys, TL2)), Trigger(axes[5], axes[20], Bit(keys, TR2)),
-            new(axes[3].Stick, -axes[4].Stick))
-        {
-            Type = GamepadButtonMapping.Classify(name, vendor, product)
-        };
-        return MapJoyCon(state, keys, IsSwitch2(vendor, product));
+            Trigger(axes, triggerL, Bit(keys, digitalL)), Trigger(axes, triggerR, Bit(keys, digitalR)),
+            new(axes[rightX].Stick, -axes[rightY].Stick)) { Type = type };
+        return MapJoyCon(state, keys);
     }
 
-    internal static InputGamePadButtons CapableButtons(ReadOnlySpan<byte> keys, ReadOnlySpan<byte> hats,
-        string name, ushort vendor, ushort product)
+    private InputGamePadState MapJoyCon(InputGamePadState state, ReadOnlySpan<byte> keys) => joyConSide switch
     {
-        var state = new InputGamePadState(0, ReadButtons(keys, hats, name, vendor, product), default)
-        {
-            Type = GamepadButtonMapping.Classify(name, vendor, product)
-        };
-        return MapJoyCon(state, keys, IsSwitch2(vendor, product)).Buttons;
-    }
+        1 => GamepadButtonMapping.FromNintendoJoyCon(state, true, Bit(keys, railL), Bit(keys, railR)),
+        2 => GamepadButtonMapping.FromNintendoJoyCon(
+            state with { Buttons = GamepadButtonMapping.FromNintendoLabels(state.Buttons) }, false,
+            Bit(keys, railL), Bit(keys, railR)),
+        _ => state
+    };
 
-    private static bool IsSwitch2(ushort vendor, ushort product) =>
-        vendor == 0x057e && product is 0x2066 or 0x2067 or 0x2069;
-
-    private static InputGamePadState MapJoyCon(InputGamePadState state, ReadOnlySpan<byte> keys, bool switch2) =>
-        state.Type switch
-        {
-            InputGamePadType.JoyConLeft => GamepadButtonMapping.FromNintendoJoyCon(state, true,
-                Bit(keys, switch2 ? 0x225 : TR), Bit(keys, switch2 ? 0x227 : TR2)),
-            InputGamePadType.JoyConRight => GamepadButtonMapping.FromNintendoJoyCon(
-                state with { Buttons = GamepadButtonMapping.FromNintendoLabels(state.Buttons) }, false,
-                Bit(keys, switch2 ? 0x226 : TL), Bit(keys, switch2 ? 0x224 : TL2)),
-            _ => state
-        };
-
-    private static float Trigger(EvdevAxis primary, EvdevAxis alternative, bool digital) =>
-        primary.Present ? primary.Trigger : alternative.Present ? alternative.Trigger : digital ? 1 : 0;
+    private static float Trigger(ReadOnlySpan<EvdevAxis> axes, int axis, bool digital) =>
+        axis >= 0 && axes[axis].Present ? axes[axis].Trigger : digital ? 1 : 0;
 }

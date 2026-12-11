@@ -79,18 +79,16 @@ internal sealed unsafe class EvdevGamepads(string directory = "/dev/input") : ID
         Frame = default;
     }
 
-    private sealed class Device(string path, int fd, int id, string name, ushort vendor, ushort product,
-        byte[] supportedKeys, byte[] supportedAxes, bool canRumble) : IDisposable
+    private sealed class Device(string path, int fd, int id, string name, EvdevMapping mapping, bool canRumble) : IDisposable
     {
-        private readonly byte[] keys = new byte[96]; // KEY_CNT == 768
-        private readonly EvdevAxis[] axes = new EvdevAxis[64];
+        private readonly byte[] keys = new byte[EvdevMapping.KeyBytes];
+        private readonly EvdevAxis[] axes = new EvdevAxis[EvdevMapping.AxisCount];
         private bool dropped;
         private short effectId = -1;
         public string Path { get; } = path;
         public InputGamePadState State { get; private set; }
         public GamepadCapabilities Capabilities => new(true, name, canRumble ? GamepadRumble.DualMotor : GamepadRumble.None,
-            EvdevMapping.CapableButtons(supportedKeys, supportedAxes, name, vendor, product),
-            EvdevMapping.ReadAxes(supportedKeys, supportedAxes, name, vendor, product));
+            mapping.CapableButtons, mapping.CapableAxes);
 
         public static Device Open(string path, int id)
         {
@@ -102,19 +100,20 @@ internal sealed unsafe class EvdevGamepads(string directory = "/dev/input") : ID
             Device device = null;
             try
             {
-                var keys = new byte[96];
-                var axes = new byte[8];
+                var keys = new byte[EvdevMapping.KeyBytes];
+                var axes = new byte[EvdevMapping.AxisCount / 8];
                 InputId identity = default;
                 if (!Query(fd, 0x21, keys) || !Get(fd, 0x02, &identity, sizeof(InputId))) return null;
                 var name = new byte[256];
                 Query(fd, 0x06, name);
                 int end = Array.IndexOf(name, (byte)0);
                 string label = System.Text.Encoding.UTF8.GetString(name.AsSpan(0, end < 0 ? name.Length : end));
-                if (!EvdevMapping.IsGamepad(keys, label, identity.Vendor, identity.Product)) return null;
-                Query(fd, 0x23, axes);
+                Query(fd, 0x23, axes); // Digital-only devices can have no absolute axes.
+                var mapping = EvdevMapping.Create(label, identity.Bus, identity.Vendor, identity.Product, identity.Version, keys, axes);
+                if (mapping == null) return null;
                 var effects = new byte[16];
                 bool rumble = writable && Query(fd, 0x35, effects) && EvdevMapping.Bit(effects, 0x50);
-                var candidate = new Device(path, fd, id, label, identity.Vendor, identity.Product, keys, axes, rumble);
+                var candidate = new Device(path, fd, id, label, mapping, rumble);
                 if (!candidate.Refresh()) return null;
                 return device = candidate;
             }
@@ -155,14 +154,13 @@ internal sealed unsafe class EvdevGamepads(string directory = "/dev/input") : ID
         {
             Array.Clear(keys);
             if (!Query(fd, 0x18, keys)) return false; // EVIOCGKEY
-            foreach (int axis in EvdevMapping.UsedAxes)
+            foreach (int axis in mapping.UsedAxes)
             {
-                if (!EvdevMapping.Bit(supportedAxes, axis)) continue;
                 EvdevAxis info = default;
                 if (!Get(fd, 0x40 + axis, &info, sizeof(EvdevAxis))) return false;
                 axes[axis] = info;
             }
-            State = EvdevMapping.Read(id, keys, axes, name, vendor, product);
+            State = mapping.Read(id, keys, axes);
             return true;
         }
 

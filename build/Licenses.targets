@@ -43,6 +43,11 @@
         <None Include="$(WindEngineRoot)licenses/components/SDL-Input/SDL-Controller-List-License.txt" Pack="true" PackagePath="licenses/SDL-Input/" Link="licenses/SDL-Input/SDL-Controller-List-License.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/SDL-Input/SDL-License.txt" Pack="true" PackagePath="licenses/SDL-Input/" Link="licenses/SDL-Input/SDL-License.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Platforms.Linux'">
+        <None Include="$(WindEngineRoot)licenses/components/SDL-Input/SDL-Additional-Input-Licenses.txt" Pack="true" PackagePath="licenses/SDL-Input/" Link="licenses/SDL-Input/SDL-Additional-Input-Licenses.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL-Input/SDL-Controller-List-License.txt" Pack="true" PackagePath="licenses/SDL-Input/" Link="licenses/SDL-Input/SDL-Controller-List-License.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL-Input/SDL-License.txt" Pack="true" PackagePath="licenses/SDL-Input/" Link="licenses/SDL-Input/SDL-License.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+    </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Platforms.SDL'">
         <None Include="$(WindEngineRoot)licenses/components/SDL/LICENSE.txt" Pack="true" PackagePath="licenses/SDL/" Link="licenses/SDL/LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>

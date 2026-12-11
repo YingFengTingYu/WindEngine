@@ -1,7 +1,7 @@
 param(
     [string]$Configuration = 'Release',
     [string]$Version,
-    [string[]]$Platforms = @('Windows', 'SDL', 'Web', 'Android', 'Uwp', 'iOS', 'tvOS', 'MacCatalyst', 'macOS', 'iOS.Legacy', 'Switch', 'OpenHarmony'),
+    [string[]]$Platforms = @('Windows', 'SDL', 'Linux', 'Web', 'Android', 'Uwp', 'iOS', 'tvOS', 'MacCatalyst', 'macOS', 'iOS.Legacy', 'Switch', 'OpenHarmony'),
     [switch]$IncludeHotfixILRuntime
 )
 $ErrorActionPreference = 'Stop'

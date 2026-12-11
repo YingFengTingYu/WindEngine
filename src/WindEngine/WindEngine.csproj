@@ -30,6 +30,7 @@
         <InternalsVisibleTo Include="WindEngine.Platforms.Web" />
         <InternalsVisibleTo Include="WindEngine.Platforms.OpenHarmony" />
         <InternalsVisibleTo Include="WindEngine.Platforms.SDL" />
+        <InternalsVisibleTo Include="WindEngine.Platforms.Linux" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Switch" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Uwp" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Unity" />

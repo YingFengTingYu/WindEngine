@@ -1,0 +1,95 @@
+using System.Diagnostics;
+using System.Globalization;
+
+namespace WindEngine.Platforms.Linux;
+
+public sealed partial class LinuxHost
+{
+    private WaylandWindow wayland;
+
+    private void RunWayland(Func<AppHostServices, App> createApp)
+    {
+        using var nativeInput = new WaylandInput();
+        using var window = new WaylandWindow(options, nativeInput);
+        wayland = window;
+        if (window.CloseRequested) return;
+        (width, height) = (window.PixelWidth, window.PixelHeight);
+        using var wake = new AutoResetEvent(false);
+        using var ownerLoop = new AppLoop(() => wake.Set());
+        loop = ownerLoop;
+        window.ApplyBufferScale();
+        var (storage, registry) = CreateProfile();
+        using var graphics = LinuxGraphicsSelection.Create(options.Backend, registry.GetString("graphics.backend"),
+            backend => WaylandGraphicsSession.Create(this, window, options with { Backend = backend }), out var selected);
+        ActiveGraphicsBackend = selected;
+        using var notifications = LinuxNotifications.Create(options.Title, ((DirectoryUserData)storage.UserData).DirectoryPath);
+        using var audio = options.EnableAudio ? PulsePlayback.TryCreate(options.Title) : null;
+        using var app = createApp(new AppHostServices(graphics.Driver, nativeInput,
+            registry, window.SetCursor, nativeInput, Audio: audio,
+            MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
+        {
+            Storage = storage,
+            Notifications = notifications,
+            OpenMicrophoneAsync = options.EnableMicrophone && PulseMicrophone.IsAvailable()
+                ? () => PulseMicrophone.OpenAsync(options.Title) : null,
+            SystemLanguageProvider = static () => CultureInfo.CurrentUICulture.Name,
+            Speech = new(static () => SpeechDispatcherAccessibility.IsSupported,
+                static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput),
+            Interaction = LinuxDesktopInteraction.Create(ownerLoop, parentProvider: () => window.PortalParent),
+            ResourceFilesWorkerSafe = true
+        });
+        app.Resize(width, height, options.Width, options.Height);
+        app.Initialize();
+        using var accessibility = LinuxAccessibility.TryCreate(app, options.Title);
+
+        long lastFrame = Stopwatch.GetTimestamp(), nextFrame = lastFrame;
+        long foregroundTicks = IntervalTicks(FramePacing.GetInterval(true));
+        long inactiveTicks = IntervalTicks(FramePacing.GetInterval(false));
+        long eventPollTicks = IntervalTicks(TimeSpan.FromMilliseconds(8));
+        bool firstFrame = true, wasActive = false, wasPresenting = false;
+        while (!app.ExitRequested)
+        {
+            window.Pump(0);
+            if (window.CloseRequested) break;
+            // Toplevel activation is used for pacing only; keyboard and pointer focus
+            // must independently follow wl_seat events when those devices are bound.
+            bool active = window.Activated;
+            bool resized = width != window.PixelWidth || height != window.PixelHeight || window.NeedsBufferScale;
+            bool presenting = firstFrame || resized || active || app.RunWhenInactive;
+            app.SetActive(active);
+            nativeInput.UpdateGamepads(active);
+            ownerLoop.Pump();
+            if (app.ExitRequested) break;
+            long now = Stopwatch.GetTimestamp();
+            if (active != wasActive || presenting != wasPresenting)
+                nextFrame = lastFrame = now;
+            wasActive = active;
+            wasPresenting = presenting;
+            long interval = active ? foregroundTicks : inactiveTicks;
+            if (presenting && now >= nextFrame)
+            {
+                if (resized)
+                {
+                    (width, height) = (window.PixelWidth, window.PixelHeight);
+                    window.ApplyBufferScale();
+                    graphics.Resize(width, height);
+                    app.Resize(width, height, options.Width, options.Height);
+                }
+                bool draw = active || app.RunWhenInactive;
+                if (draw) app.Tick(Stopwatch.GetElapsedTime(lastFrame, now));
+                graphics.Present(draw);
+                firstFrame = false;
+                lastFrame = now;
+                long finished = Stopwatch.GetTimestamp(), deadline = nextFrame + interval;
+                nextFrame = interval == 0 ? finished : finished >= deadline + interval ? finished + interval : deadline;
+            }
+            // Wayland does not expose a reliable screen-global window position.
+            accessibility?.Update(width, height, new Rect(0, 0, window.Width, window.Height),
+                !firstFrame, active, hasScreenOrigin: false);
+            if (presenting && interval == 0) continue;
+            long remaining = presenting ? nextFrame - Stopwatch.GetTimestamp() : inactiveTicks;
+            long waitTicks = Math.Min(remaining, eventPollTicks);
+            if (waitTicks > 0) wake.WaitOne(Stopwatch.GetElapsedTime(0, waitTicks));
+        }
+    }
+}

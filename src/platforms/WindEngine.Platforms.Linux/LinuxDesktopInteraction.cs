@@ -1,0 +1,70 @@
+using System.Runtime.InteropServices;
+
+namespace WindEngine.Platforms.Linux;
+
+internal static partial class LinuxDesktopInteraction
+{
+    internal static SystemInteraction Create(AppLoop loop = null, string parent = "", Func<string> parentProvider = null) => new(
+        () => LinuxPortalFiles.PickAsync(parentProvider?.Invoke() ?? parent, loop?.Lifetime ?? default),
+        (name, source) => LinuxPortalFiles.SaveAsync(parentProvider?.Invoke() ?? parent, name, source, loop?.Lifetime ?? default),
+        static url => Task.Run(() => LaunchUrl(url.AbsoluteUri)),
+        (title, error) =>
+        {
+            void Show()
+            {
+                if (!TryShowGtkError(title, error.ToString())) Console.Error.WriteLine($"{title}: {error}");
+            }
+            if (loop != null && !loop.CheckAccess()) return loop.InvokeAsync(Show);
+            Show();
+            return Task.CompletedTask;
+        });
+
+    private static bool TryShowGtkError(string title, string text)
+    {
+        const int Modal = 1, Error = 3, Close = 2;
+        try
+        {
+            if (gtk_init_check(0, 0) == 0) return false;
+            nint dialog = gtk_message_dialog_new(0, Modal, Error, Close, "%s", text);
+            if (dialog == 0) return false;
+            try
+            {
+                gtk_window_set_title(dialog, title);
+                gtk_dialog_run(dialog);
+                return true;
+            }
+            finally { gtk_widget_destroy(dialog); }
+        }
+        catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException) { return false; }
+    }
+
+    private const string Gtk = "libgtk-3.so.0";
+    [LibraryImport(Gtk)] private static partial int gtk_init_check(nint argc, nint argv);
+    [LibraryImport(Gtk, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint gtk_message_dialog_new(nint parent, int flags, int type, int buttons, string format, string text);
+    [LibraryImport(Gtk, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial void gtk_window_set_title(nint window, string title);
+    [LibraryImport(Gtk)] private static partial int gtk_dialog_run(nint dialog);
+    [LibraryImport(Gtk)] private static partial void gtk_widget_destroy(nint widget);
+
+    private static bool LaunchUrl(string url)
+    {
+        // GIO chooses the existing desktop's HTTP(S) handler; no shell or bundled helper.
+        try
+        {
+            int accepted = g_app_info_launch_default_for_uri(url, 0, out nint error);
+            if (error != 0) g_error_free(error);
+            return accepted != 0;
+        }
+        catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException)
+        {
+            // A minimal Linux install may not have a desktop application launcher.
+            return false;
+        }
+    }
+
+    [LibraryImport("libgio-2.0.so.0", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int g_app_info_launch_default_for_uri(string uri, nint context, out nint error);
+    [LibraryImport("libglib-2.0.so.0")]
+    private static partial void g_error_free(nint error);
+}

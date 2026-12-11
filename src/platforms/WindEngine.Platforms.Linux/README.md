@@ -142,8 +142,10 @@ an end-to-end game or physical-device test.
 When available, the host connects to the desktop session's PulseAudio server
 (or PipeWire's PulseAudio-compatible server) through system `libpulse.so.0`.
 The shared engine mixes music and sound effects separately, then the Linux
-worker submits stereo PCM to the default sink. If a PulseAudio-compatible
-stream cannot run, it tries the default ALSA device through the installed
+worker submits stereo PCM to the default sink. It follows session default-sink
+changes by moving the same playback stream, without recreating the mixer. An
+explicit `PULSE_SINK` keeps the system's normal explicit-sink policy. If a
+PulseAudio-compatible stream cannot run, it tries the default ALSA device through the installed
 `libasound.so.2`. If neither can be opened, the window still runs. Set `EnableAudio = false` for a
 headless or silent application, or set `MusicDecoders` to supply extra codec
 registrations.
@@ -158,6 +160,16 @@ python3 tests/LinuxWindowSmoke/check-pulse.py wind_test.monitor dotnet \
 
 The test records the sink monitor and checks distinct tones from both buses,
 rather than just checking that the server accepts a stream.
+
+To test output switching on an isolated PulseAudio server with virtual outputs,
+including removal of the active default, run:
+
+```sh
+python3 tests/LinuxWindowSmoke/check-pulse-route.py dotnet tests/LinuxWindowSmoke/bin/Debug/net10.0/LinuxWindowSmoke.dll --pulse-route-smoke
+```
+
+The test checks that the same playback stream reaches each sink with sound
+from both buses. It does not require or change the host's audio devices.
 
 ## Microphone
 

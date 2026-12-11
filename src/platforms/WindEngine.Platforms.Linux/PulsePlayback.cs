@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace WindEngine.Platforms.Linux;
@@ -108,6 +109,7 @@ internal sealed unsafe class PulsePlayback : IAudioDevice, IDisposable
         nint mainloop = Native.pa_mainloop_new();
         if (mainloop == 0) return;
         nint context = 0, stream = 0;
+        GCHandle routingHandle = default;
         try
         {
             context = Native.pa_context_new(Native.pa_mainloop_get_api(mainloop), name);
@@ -122,11 +124,21 @@ internal sealed unsafe class PulsePlayback : IAudioDevice, IDisposable
             if (Native.pa_stream_connect_playback(stream, 0, in attr, 0x2000, 0, 0) < 0 || // ADJUST_LATENCY
                 !WaitUntilReady(mainloop, context, stream)) return;
 
+            // An explicitly configured sink is not part of the default-device policy.
+            DefaultSinkRouting routing = null;
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("PULSE_SINK")))
+            {
+                routing = new();
+                routingHandle = GCHandle.Alloc(routing);
+                routing.Subscribe(context, GCHandle.ToIntPtr(routingHandle));
+            }
+
             while (!stop.IsSet)
             {
                 if (Native.pa_mainloop_iterate(mainloop, 0, out _) < 0 ||
                     Native.pa_context_get_state(context) != ContextReady ||
                     Native.pa_stream_get_state(stream) != StreamReady) return;
+                routing?.Update(context, stream, GCHandle.ToIntPtr(routingHandle));
                 nuint available = Native.pa_stream_writable_size(stream);
                 if (available == nuint.MaxValue) return;
                 // Bound each pass even when a server asks for a large initial buffer.
@@ -155,7 +167,101 @@ internal sealed unsafe class PulsePlayback : IAudioDevice, IDisposable
                 Native.pa_context_unref(context);
             }
             Native.pa_mainloop_free(mainloop);
+            if (routingHandle.IsAllocated) routingHandle.Free();
         }
+    }
+
+    // Callbacks and Update run on the playback worker's PulseAudio mainloop. Moving the
+    // existing sink input keeps its queued PCM and does not reset either engine audio bus.
+    private sealed class DefaultSinkRouting
+    {
+        private const int ServerMask = 0x0080, ServerEvent = 7, FacilityMask = 0x0f;
+        private const int RetryDelayMs = 250;
+        private bool needsQuery = true, querying, needsMove;
+        private string defaultSink, movingTo;
+        private long retryQueryAt, retryMoveAt;
+
+        internal void Subscribe(nint context, nint state)
+        {
+            Native.pa_context_set_subscribe_callback(context, &OnServerChange, state);
+            nint operation = Native.pa_context_subscribe(context, ServerMask, 0, 0);
+            if (operation != 0) Native.pa_operation_unref(operation);
+        }
+
+        internal void Update(nint context, nint stream, nint state)
+        {
+            long now = Environment.TickCount64;
+            if (needsQuery && !querying && now >= retryQueryAt)
+            {
+                querying = true;
+                needsQuery = false;
+                nint operation = Native.pa_context_get_server_info(context, &OnServerInfo, state);
+                if (operation == 0)
+                {
+                    querying = false;
+                    needsQuery = true;
+                    retryQueryAt = now + RetryDelayMs;
+                }
+                else Native.pa_operation_unref(operation);
+            }
+
+            if (querying || needsQuery || !needsMove || movingTo != null || now < retryMoveAt) return;
+            needsMove = false;
+            if (string.IsNullOrEmpty(defaultSink) ||
+                string.Equals(Marshal.PtrToStringUTF8(Native.pa_stream_get_device_name(stream)), defaultSink,
+                    StringComparison.Ordinal)) return;
+
+            movingTo = defaultSink;
+            nint move = Native.pa_context_move_sink_input_by_name(context, Native.pa_stream_get_index(stream),
+                movingTo, &OnMoved, state);
+            if (move == 0) FinishMove(false);
+            else Native.pa_operation_unref(move);
+        }
+
+        private void FinishMove(bool success)
+        {
+            if (!success && movingTo == defaultSink)
+            {
+                needsMove = true;
+                retryMoveAt = Environment.TickCount64 + RetryDelayMs;
+            }
+            movingTo = null;
+        }
+
+        private static DefaultSinkRouting From(nint state) =>
+            (DefaultSinkRouting)GCHandle.FromIntPtr(state).Target;
+
+        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        private static void OnServerChange(nint context, int change, uint index, nint state)
+        {
+            if ((change & FacilityMask) == ServerEvent)
+            {
+                var routing = From(state);
+                routing.needsQuery = true;
+                routing.retryQueryAt = 0;
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        private static void OnServerInfo(nint context, ServerInfoPrefix* info, nint state)
+        {
+            var routing = From(state);
+            routing.querying = false;
+            if (info == null)
+            {
+                routing.needsQuery = true;
+                routing.retryQueryAt = Environment.TickCount64 + RetryDelayMs;
+                return;
+            }
+            string sink = Marshal.PtrToStringUTF8(info->DefaultSinkName);
+            if (sink == routing.defaultSink) return;
+            routing.defaultSink = sink;
+            routing.needsMove = !string.IsNullOrEmpty(sink);
+            routing.retryMoveAt = 0;
+        }
+
+        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        private static void OnMoved(nint context, int success, nint state) => From(state).FinishMove(success != 0);
     }
 
     private bool WaitUntilReady(nint mainloop, nint context, nint stream)
@@ -200,6 +306,15 @@ internal sealed unsafe class PulsePlayback : IAudioDevice, IDisposable
     [StructLayout(LayoutKind.Sequential)]
     internal readonly record struct BufferAttr(uint MaxLength, uint TargetLength, uint Prebuffer, uint MinimumRequest, uint FragmentSize);
 
+    // Prefix of pa_server_info, ending at the only field the router reads.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct ServerInfoPrefix
+    {
+        public nint UserName, HostName, ServerVersion, ServerName;
+        public SampleSpec Sample;
+        public nint DefaultSinkName;
+    }
+
     internal static class Native
     {
         internal const string Library = "libpulse.so.0";
@@ -214,6 +329,17 @@ internal sealed unsafe class PulsePlayback : IAudioDevice, IDisposable
         [DllImport(Library)] internal static extern void pa_context_disconnect(nint context);
         [DllImport(Library)] internal static extern void pa_context_unref(nint context);
 
+        [DllImport(Library)] internal static extern void pa_context_set_subscribe_callback(nint context,
+            delegate* unmanaged[Cdecl]<nint, int, uint, nint, void> callback, nint state);
+        [DllImport(Library)] internal static extern nint pa_context_subscribe(nint context, int mask, nint callback, nint state);
+        [DllImport(Library)] internal static extern nint pa_context_get_server_info(nint context,
+            delegate* unmanaged[Cdecl]<nint, ServerInfoPrefix*, nint, void> callback, nint state);
+        [DllImport(Library)] internal static extern nint pa_context_move_sink_input_by_name(nint context, uint stream,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string sink, delegate* unmanaged[Cdecl]<nint, int, nint, void> callback, nint state);
+        [DllImport(Library)] internal static extern void pa_operation_unref(nint operation);
+
+        [DllImport(Library)] internal static extern uint pa_stream_get_index(nint stream);
+        [DllImport(Library)] internal static extern nint pa_stream_get_device_name(nint stream);
         [DllImport(Library)] internal static extern nint pa_stream_new(nint context, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, in SampleSpec spec, nint channelMap);
         [DllImport(Library)] internal static extern int pa_stream_connect_playback(nint stream, nint device, in BufferAttr attr, uint flags, nint volume, nint syncStream);
         [DllImport(Library)] internal static extern int pa_stream_get_state(nint stream);

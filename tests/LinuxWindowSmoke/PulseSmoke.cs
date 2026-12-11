@@ -3,7 +3,7 @@ using WindEngine.Platforms.Linux;
 
 internal static class PulseSmoke
 {
-    public static void Run()
+    public static void Run(bool interactive)
     {
         using var playback = PulsePlayback.TryCreate("WindEngine Pulse smoke") ??
             throw new InvalidOperationException("No system audio library could be loaded.");
@@ -11,11 +11,13 @@ internal static class PulseSmoke
         var music = new Tone(660, 1);
         playback.RegisterSource(effect, AudioBus.SoundEffects);
         playback.RegisterSource(music, AudioBus.Music);
-        Thread.Sleep(3200);
+        if (interactive) Console.ReadLine(); // The external route test ends playback once all sinks have been sampled.
+        else Thread.Sleep(3200);
         playback.DiscardBufferedAudio(AudioBus.Music);
         playback.UnregisterSource(music, AudioBus.Music);
         playback.UnregisterSource(effect, AudioBus.SoundEffects);
-        if (effect.Frames < 20000 || music.Frames < 20000)
+        int minimum = interactive ? 4000 : 20000;
+        if (effect.Frames < minimum || music.Frames < minimum)
             throw new InvalidOperationException($"No continuous playback: effect={effect.Frames}, music={music.Frames}");
         Console.WriteLine($"Linux audio accepted playback; effect frames={effect.Frames}, music frames={music.Frames}");
     }

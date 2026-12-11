@@ -47,9 +47,9 @@ if (args is ["--evdev-fixture", var fixture])
     return;
 }
 
-if (args is ["--pulse-smoke"])
+if (args is ["--pulse-smoke"] or ["--pulse-route-smoke"])
 {
-    PulseSmoke.Run();
+    PulseSmoke.Run(interactive: args[0] == "--pulse-route-smoke");
     return;
 }
 

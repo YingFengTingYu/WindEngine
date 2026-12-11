@@ -12,6 +12,7 @@
 #include <wayland-cursor.h>
 #include <pulse/sample.h>
 #include <pulse/def.h>
+#include <pulse/introspect.h>
 #include <gio/gio.h>
 #define VK_USE_PLATFORM_XLIB_KHR
 #define VK_USE_PLATFORM_WAYLAND_KHR
@@ -200,6 +201,7 @@ int main(void)
     #define M "PulsePlayback+"
     S(M "SampleSpec",pa_sample_spec);
     F(M "SampleSpec",pa_sample_spec,"Format",format); F(M "SampleSpec",pa_sample_spec,"Rate",rate); F(M "SampleSpec",pa_sample_spec,"Channels",channels);
+    F(M "ServerInfoPrefix",pa_server_info,"DefaultSinkName",default_sink_name);
     S(M "BufferAttr",pa_buffer_attr);
     F(M "BufferAttr",pa_buffer_attr,"MaxLength",maxlength); F(M "BufferAttr",pa_buffer_attr,"TargetLength",tlength);
     F(M "BufferAttr",pa_buffer_attr,"Prebuffer",prebuf); F(M "BufferAttr",pa_buffer_attr,"MinimumRequest",minreq);

@@ -6,6 +6,7 @@
 #include <poll.h>
 #include <X11/Xlib.h>
 #include <X11/extensions/Xrandr.h>
+#include <X11/extensions/XInput2.h>
 #include <X11/Xcursor/Xcursor.h>
 #include <wayland-util.h>
 #include <wayland-cursor.h>
@@ -83,6 +84,35 @@ int main(void)
     CF("PropertyEvent",XPropertyEvent,"Atom",atom);
     CF("PropertyEvent",XPropertyEvent,"Time",time);
     CF("PropertyEvent",XPropertyEvent,"State",state);
+
+    #define M "X11Touch+EventMask"
+    S(M, XIEventMask);
+    F(M,XIEventMask,"DeviceId",deviceid); F(M,XIEventMask,"Length",mask_len); F(M,XIEventMask,"Mask",mask);
+    #undef M
+    #define M "X11Touch+DeviceInfo"
+    S(M, XIDeviceInfo);
+    F(M,XIDeviceInfo,"Id",deviceid); F(M,XIDeviceInfo,"Name",name); F(M,XIDeviceInfo,"Use",use);
+    F(M,XIDeviceInfo,"Attachment",attachment); F(M,XIDeviceInfo,"Enabled",enabled);
+    F(M,XIDeviceInfo,"ClassCount",num_classes); F(M,XIDeviceInfo,"Classes",classes);
+    #undef M
+    #define M "X11Touch+GenericCookie"
+    S(M, XGenericEventCookie);
+    F(M,XGenericEventCookie,"Header",type); F(M,XGenericEventCookie,"Extension",extension);
+    F(M,XGenericEventCookie,"EventType",evtype); F(M,XGenericEventCookie,"Cookie",cookie); F(M,XGenericEventCookie,"Data",data);
+    #undef M
+    #define M "X11Touch+TouchInfo"
+    S(M, XITouchClassInfo);
+    F(M,XITouchClassInfo,"Type",type); F(M,XITouchClassInfo,"SourceId",sourceid);
+    F(M,XITouchClassInfo,"Mode",mode); F(M,XITouchClassInfo,"Count",num_touches);
+    #undef M
+    #define M "X11Touch+TouchPrefix"
+    V(M ".align", _Alignof(XIDeviceEvent));
+    F(M,XIDeviceEvent,"Header",type); F(M,XIDeviceEvent,"Extension",extension); F(M,XIDeviceEvent,"EventType",evtype);
+    F(M,XIDeviceEvent,"Time",time); F(M,XIDeviceEvent,"DeviceId",deviceid); F(M,XIDeviceEvent,"SourceId",sourceid);
+    F(M,XIDeviceEvent,"Detail",detail); F(M,XIDeviceEvent,"Root",root); F(M,XIDeviceEvent,"Window",event); F(M,XIDeviceEvent,"Child",child);
+    F(M,XIDeviceEvent,"RootX",root_x); F(M,XIDeviceEvent,"RootY",root_y); F(M,XIDeviceEvent,"X",event_x); F(M,XIDeviceEvent,"Y",event_y);
+    F(M,XIDeviceEvent,"Flags",flags);
+    #undef M
 
     #define M "X11Monitors+MonitorInfo"
     S(M, XRRMonitorInfo);

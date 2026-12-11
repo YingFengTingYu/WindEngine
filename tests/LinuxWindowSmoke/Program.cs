@@ -67,6 +67,12 @@ if (args is ["--desktop-link", var url])
     return;
 }
 
+if (args is ["--x11-touch-fixture", var xiFixture])
+{
+    X11TouchSmoke.Run(xiFixture);
+    return;
+}
+
 if (args is ["--x11-layout"])
 {
     new LinuxHost(new LinuxWindowOptions { Title = "WindEngine Native Linux Smoke", ApplicationId = "wind-layout-smoke",

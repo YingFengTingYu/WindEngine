@@ -11,7 +11,10 @@ internal sealed unsafe class X11Input : IInputSource, IDisposable
     private InputKeyboardState keyboard = InputKeyboardState.Empty;
     private InputMouseState mouse;
 
-    public int? MaximumTouchCount => 0;
+    internal bool TouchAvailable { get; set; }
+    public int? MaximumTouchCount => TouchAvailable ? null : 0;
+    private readonly Dictionary<(int Source, int Detail), InputTouch> contacts = new();
+    private int nextTouchId;
     public bool SupportsOrderedInput => true;
     private readonly EvdevGamepads gamepads = new();
     public InputGamePadState GetGamePadState() => gamepads.Frame[0];
@@ -27,7 +30,7 @@ internal sealed unsafe class X11Input : IInputSource, IDisposable
     public void Dispose() => gamepads.Dispose();
     public InputKeyboardState GetKeyboardState() => keyboard;
     public InputMouseState GetMouseState() => mouse;
-    public IReadOnlyList<InputTouch> GetTouchState() => Array.Empty<InputTouch>();
+    public IReadOnlyList<InputTouch> GetTouchState() => contacts.Count == 0 ? Array.Empty<InputTouch>() : contacts.Values.ToArray();
     public void SetTouchDisplaySize(int width, int height) { }
     public bool TryDequeueInputEvent(out InputEvent entry)
     {
@@ -115,11 +118,39 @@ internal sealed unsafe class X11Input : IInputSource, IDisposable
         events.Enqueue(new(InputEvent.Mouse(mouse)));
     }
 
+    internal void Contact(int type, int source, int detail, float x, float y)
+    {
+        var key = (source, detail);
+        if (type == X11Touch.Begin)
+        {
+            if (contacts.Count >= 64 || contacts.ContainsKey(key)) return;
+            var touch = new InputTouch(++nextTouchId, new(x, y), new(x, y), false, InputTouchState.Pressed);
+            contacts.Add(key, touch);
+            events.Enqueue(new(InputEvent.Touch(touch)));
+        }
+        else if (contacts.TryGetValue(key, out var before))
+        {
+            var state = type == X11Touch.End ? InputTouchState.Released : InputTouchState.Moved;
+            var touch = new InputTouch(before.Id, new(x, y), before.Position, true, state);
+            if (state == InputTouchState.Released) contacts.Remove(key);
+            else contacts[key] = touch;
+            events.Enqueue(new(InputEvent.Touch(touch)));
+        }
+    }
+
+    internal void CancelTouches()
+    {
+        if (contacts.Count == 0) return;
+        contacts.Clear();
+        events.Enqueue(new(InputEvent.Touch(new InputTouch(-1, default, default, false, InputTouchState.CanceledAll))));
+    }
+
     public void Reset()
     {
         events.Clear();
         pendingCommit = null;
         held.Clear();
+        contacts.Clear();
         keyboard = InputKeyboardState.Empty;
         mouse = new(mouse.Position, 0, 0, mouse.ScrollWheelValue)
         {

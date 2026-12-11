@@ -131,6 +131,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
         appearance = windowAppearance;
         windowAppearance.SetTitle(options.Title);
         X11.XSelectInput(display, window, X11.EventMask);
+        var touch = X11Touch.TryCreate(display, root, window, input);
         using var clipboard = new X11Clipboard(display, window, root);
         using var textInput = new X11TextInput(display, window, clipboard);
         input.Text = textInput;
@@ -178,7 +179,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
         bool wasActive = false, wasPresenting = false;
         while (!close && !app.ExitRequested)
         {
-            ReadEvents(clipboard);
+            ReadEvents(clipboard, touch);
             input.Text.FlushComposition();
             clipboard.Update();
             if (close) break;
@@ -271,7 +272,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
         finally { File.Delete(temp); }
     }
 
-    private void ReadEvents(X11Clipboard clipboard)
+    private void ReadEvents(X11Clipboard clipboard, X11Touch touch)
     {
         nint* ev = stackalloc nint[24];
         nint* peek = stackalloc nint[24];
@@ -279,6 +280,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
         {
             X11.XNextEvent(display, ev);
             if (clipboard.Handle(ev)) continue;
+            if (touch?.Handle(ev, width / (float)Math.Max(1, nativeWidth), height / (float)Math.Max(1, nativeHeight)) == true) continue;
             int type = *(int*)ev;
             if (type is not (X11.KeyPress or X11.KeyRelease or X11.FocusIn or X11.FocusOut or X11.Unmap or X11.Destroy)
                 && input.Text.Filter(ev)) continue;

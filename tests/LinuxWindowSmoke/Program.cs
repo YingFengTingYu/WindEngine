@@ -67,6 +67,13 @@ if (args is ["--desktop-link", var url])
     return;
 }
 
+if (args is ["--x11-large-clipboard"])
+{
+    new LinuxHost(new LinuxWindowOptions { Title = "WindEngine Native Linux Smoke", ApplicationId = "wind-large-copy",
+        Width = 320, Height = 200, EnableAudio = false }).Run(services => new X11LargeClipboardSmoke(services));
+    return;
+}
+
 if (args is ["--x11-touch-fixture", var xiFixture])
 {
     X11TouchSmoke.Run(xiFixture);
@@ -354,6 +361,16 @@ sealed class X11LayoutSmoke(AppHostServices services) : App(services)
     {
         foreach (var code in keys)
             if (UI.Services.KeyDown[(int)code] && seen.Add(code)) Console.WriteLine("logical:" + (int)code);
+    }
+    protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
+}
+
+
+sealed class X11LargeClipboardSmoke(AppHostServices services) : App(services)
+{
+    protected override void OnInitialize()
+    {
+        ((IClipboardHandler)UI.Services.TextInput).SetClipboardText(string.Concat(Enumerable.Repeat("庄🌱z", 20000)));
     }
     protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
 }

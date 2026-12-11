@@ -89,6 +89,11 @@ systemd user manager and an installed system notification command are present,
 scheduled reminders can survive app exit, but not a restart of the user
 manager. The optional integrations do not require bundled system binaries.
 
+The native X11 clipboard supports UTF-8 and Latin-1 text, plus bounded INCR
+transfers in both directions. A running desktop clipboard manager can preserve
+a copied value after the app closes through SAVE_TARGETS; without a manager,
+clipboard ownership still ends when the window closes.
+
 ## Accessibility
 
 Both native hosts expose the engine UI tree and actions through the desktop AT-SPI

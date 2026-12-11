@@ -9,15 +9,17 @@ namespace WindEngine.Platforms.Linux;
 internal sealed unsafe class X11Clipboard : IDisposable
 {
     private const int PropertyNotify = 28, SelectionClear = 29, SelectionRequest = 30, SelectionNotify = 31;
-    private const nint PropertyChangeMask = 1 << 22;
+    private const nint PropertyChangeMask = 1 << 22, StructureNotifyMask = 1 << 17;
     private const nuint Atom = 4, String = 31;
     private const int MaximumBytes = 1024 * 1024;
     private readonly nint display;
     private readonly nuint window, root, clipboard, utf8, targets, incr, property;
+    private readonly nuint manager, saveTargets, handoffProperty;
     private readonly int maxDirectBytes;
+    private readonly Dictionary<(nuint Window, nuint Property), WriteRequest> outgoing = new();
     private string owned;
     private ReadRequest read;
-    private bool disposed;
+    private bool disposed, handoffWaiting;
 
     internal X11Clipboard(nint display, nuint window, nuint root)
     {
@@ -29,10 +31,13 @@ internal sealed unsafe class X11Clipboard : IDisposable
         targets = X11.XInternAtom(display, "TARGETS", 0);
         incr = X11.XInternAtom(display, "INCR", 0);
         property = X11.XInternAtom(display, "_WINDENGINE_CLIPBOARD", 0);
+        manager = X11.XInternAtom(display, "CLIPBOARD_MANAGER", 0);
+        saveTargets = X11.XInternAtom(display, "SAVE_TARGETS", 0);
+        handoffProperty = X11.XInternAtom(display, "_WINDENGINE_SAVE_TARGETS", 0);
         nint units = Native.XExtendedMaxRequestSize(display);
         if (units == 0) units = Native.XMaxRequestSize(display);
         // Compute the safe size for a single XChangeProperty request including its headers.
-        maxDirectBytes = (int)Math.Clamp(((long)units - 8) * 4, 0, MaximumBytes);
+        maxDirectBytes = (int)Math.Clamp(((long)units - 8) * 4, 0, 64 * 1024);
     }
 
     internal string LocalText => !disposed && owned != null && Native.XGetSelectionOwner(display, clipboard) == window ? owned : null;
@@ -41,7 +46,7 @@ internal sealed unsafe class X11Clipboard : IDisposable
     {
         if (disposed) return false;
         text ??= string.Empty;
-        if (Encoding.UTF8.GetByteCount(text) > maxDirectBytes) return false;
+        if (Encoding.UTF8.GetByteCount(text) > MaximumBytes) return false;
         Native.XSetSelectionOwner(display, clipboard, window, 0);
         if (Native.XGetSelectionOwner(display, clipboard) != window) return false;
         Complete(null);
@@ -81,6 +86,10 @@ internal sealed unsafe class X11Clipboard : IDisposable
             (Stopwatch.GetElapsedTime(request.LastProgress) >= TimeSpan.FromSeconds(1) ||
              Stopwatch.GetElapsedTime(request.Started) >= TimeSpan.FromSeconds(5)))
             Complete(null);
+        if (outgoing.Count != 0)
+            foreach (var entry in outgoing.ToArray())
+                if (Stopwatch.GetElapsedTime(entry.Value.LastProgress) >= TimeSpan.FromSeconds(3))
+                    DropOutgoing(entry.Key);
     }
 
     internal bool Handle(void* ev)
@@ -100,6 +109,12 @@ internal sealed unsafe class X11Clipboard : IDisposable
                 return true;
             case SelectionNotify:
                 var response = (NotifyEvent*)ev;
+                if (response->Selection == manager && handoffWaiting &&
+                    response->Requestor == window && response->Target == saveTargets)
+                {
+                    handoffWaiting = false;
+                    return true;
+                }
                 if (response->Selection != clipboard) return false;
                 if (read is not { } pending || response->Requestor != pending.Window ||
                     response->Target != pending.Target || pending.Stream != null) return true;
@@ -113,9 +128,22 @@ internal sealed unsafe class X11Clipboard : IDisposable
                 return true;
             case PropertyNotify:
                 var change = (PropertyEvent*)ev;
+                var key = (change->Window, change->Atom);
+                if (change->State == 1 && outgoing.TryGetValue(key, out var sending))
+                {
+                    SendNext(key, sending);
+                    return true;
+                }
                 if (read is not { } transfer || change->Window != transfer.Window || change->Atom != property) return false;
                 if (change->State == 0 && transfer.Stream != null) Load(transfer); // PropertyNewValue
                 return true;
+            case X11.Destroy:
+                nuint destroyed = ((X11.ConfigureEvent*)ev)->Window; // XDestroyWindowEvent shares this prefix.
+                if (destroyed == window) return false;
+                bool wasRequestor = false;
+                foreach (var transferKey in outgoing.Keys.Where(item => item.Window == destroyed).ToArray())
+                    wasRequestor |= outgoing.Remove(transferKey);
+                return wasRequestor;
             default:
                 return false;
         }
@@ -190,11 +218,25 @@ internal sealed unsafe class X11Clipboard : IDisposable
             else if (request.Target == utf8 || request.Target == String)
             {
                 byte[] bytes = (request.Target == utf8 ? Encoding.UTF8 : Encoding.Latin1).GetBytes(owned);
-                if (bytes.Length <= maxDirectBytes)
+                var key = (request.Requestor, destination);
+                if (bytes.Length <= maxDirectBytes && !outgoing.ContainsKey(key))
                 {
                     fixed (byte* payload = bytes)
                         Native.XChangeProperty(display, request.Requestor, destination, request.Target, 8, 0, payload, bytes.Length);
                     written = true;
+                }
+                else if (maxDirectBytes > 0 && outgoing.Count < 8 && !outgoing.ContainsKey(key) && request.Requestor != window)
+                {
+                    // Register before publishing the first property; fast peers may delete
+                    // the INCR header as soon as they see SelectionNotify.
+                    X11.XSelectInput(display, request.Requestor, PropertyChangeMask | StructureNotifyMask);
+                    nuint size = (nuint)bytes.Length;
+                    Native.XChangeProperty(display, request.Requestor, destination, incr, 32, 0, &size, 1);
+                    if (errors.Sync())
+                    {
+                        outgoing.Add(key, new(request.Target, bytes));
+                        written = true;
+                    }
                 }
             }
             if (written && errors.Sync()) reply.Property = destination;
@@ -205,13 +247,76 @@ internal sealed unsafe class X11Clipboard : IDisposable
         X11.XSendEvent(display, request.Requestor, 0, 0, message);
     }
 
+    private void SendNext((nuint Window, nuint Property) key, WriteRequest transfer)
+    {
+        int count = Math.Min(maxDirectBytes, transfer.Bytes.Length - transfer.Offset);
+        bool sent;
+        using (var errors = new PeerErrors(display))
+        {
+            fixed (byte* data = transfer.Bytes)
+                Native.XChangeProperty(display, key.Window, key.Property, transfer.Target, 8, 0, data + transfer.Offset, count);
+            sent = errors.Sync();
+        }
+        if (!sent || count == 0) DropOutgoing(key);
+        else
+        {
+            transfer.Offset += count;
+            transfer.LastProgress = Stopwatch.GetTimestamp();
+        }
+    }
+
+    private void DropOutgoing((nuint Window, nuint Property) key)
+    {
+        if (!outgoing.Remove(key) || outgoing.Keys.Any(item => item.Window == key.Window)) return;
+        using var errors = new PeerErrors(display);
+        X11.XSelectInput(display, key.Window, 0);
+    }
+
+    private void PreserveWithManager()
+    {
+        if (owned == null || Native.XGetSelectionOwner(display, clipboard) != window ||
+            Native.XGetSelectionOwner(display, manager) == 0) return;
+        using (var errors = new PeerErrors(display))
+        {
+            nuint* formats = stackalloc nuint[2] { utf8, String };
+            Native.XChangeProperty(display, window, handoffProperty, Atom, 32, 0, formats, 2);
+            Native.XConvertSelection(display, manager, saveTargets, handoffProperty, window, 0);
+            if (!errors.Sync()) return;
+        }
+        handoffWaiting = true;
+        long started = Stopwatch.GetTimestamp();
+        nint* ev = stackalloc nint[24];
+        while (handoffWaiting && Stopwatch.GetElapsedTime(started) < TimeSpan.FromMilliseconds(1200))
+        {
+            if (X11.XPending(display) == 0) { Thread.Sleep(3); continue; }
+            X11.XNextEvent(display, ev);
+            Handle(ev); // Remain the selection owner and answer the manager's transfers.
+        }
+        handoffWaiting = false;
+    }
+
     public void Dispose()
     {
         if (disposed) return;
-        disposed = true;
-        Complete(null);
-        owned = null;
-        // X11 releases the selection when the owner window closes.
+        try
+        {
+            Complete(null);
+            PreserveWithManager();
+        }
+        finally
+        {
+            disposed = true;
+            foreach (var key in outgoing.Keys.ToArray()) DropOutgoing(key);
+            owned = null;
+        }
+    }
+
+    private sealed class WriteRequest(nuint target, byte[] bytes)
+    {
+        public readonly nuint Target = target;
+        public readonly byte[] Bytes = bytes;
+        public int Offset;
+        public long LastProgress = Stopwatch.GetTimestamp();
     }
 
     private sealed class ReadRequest(nuint window, nuint owner, nuint target)

@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace WindEngine.Platforms.Linux;
 
-/// <summary>Feeds the session's PulseAudio-compatible server from a host-owned worker.</summary>
+/// <summary>Feeds PulseAudio or the default ALSA PCM from a host-owned worker.</summary>
 internal sealed unsafe class PulsePlayback : IAudioDevice, IDisposable
 {
     private const int Rate = 44100, Channels = 2, Frames = 512, BytesPerFrame = Channels * sizeof(short);
@@ -18,16 +18,22 @@ internal sealed unsafe class PulsePlayback : IAudioDevice, IDisposable
 
     private PulsePlayback(string name)
     {
-        worker = new Thread(() => Run(name)) { Name = "WindEngine PulseAudio playback", IsBackground = true };
+        worker = new Thread(() => Run(name)) { Name = "WindEngine Linux playback", IsBackground = true };
         try { worker.Start(); }
         catch { music.Dispose(); stop.Dispose(); throw; }
     }
 
     public static PulsePlayback TryCreate(string name)
     {
-        if (!NativeLibrary.TryLoad(Native.Library, out nint module)) return null;
-        NativeLibrary.Free(module);
+        if (!HasPulseLibrary() && !AlsaPcm.IsAvailable()) return null;
         return new(name);
+    }
+
+    internal static bool HasPulseLibrary()
+    {
+        if (!NativeLibrary.TryLoad(Native.Library, out nint module)) return false;
+        NativeLibrary.Free(module);
+        return true;
     }
 
     public AudioFormat MixFormat => new(Rate, Channels);
@@ -57,17 +63,43 @@ internal sealed unsafe class PulsePlayback : IAudioDevice, IDisposable
 
     private void Run(string name)
     {
-        try
+        while (!stop.IsSet)
         {
-            while (!stop.IsSet)
+            if (HasPulseLibrary())
             {
-                Play(name);
-                // A missing server or device must not affect window startup. Retry on session changes.
-                if (stop.Wait(2000)) break;
+                try { Play(name); }
+                catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException) { }
             }
+            if (!stop.IsSet)
+            {
+                try { PlayAlsa(); }
+                catch (Exception error) when (error is IOException or DllNotFoundException or EntryPointNotFoundException) { }
+            }
+            // A missing server or device must not affect window startup. Retry on session changes.
+            if (stop.Wait(2000)) break;
         }
-        catch (DllNotFoundException) { }
-        catch (EntryPointNotFoundException) { }
+    }
+
+    private void PlayAlsa()
+    {
+        using var alsa = AlsaPcm.TryOpen(capture: false, Rate, Channels);
+        if (alsa == null) return;
+        long deadline = Stopwatch.GetTimestamp();
+        long blockTicks = (long)((double)Frames * Stopwatch.Frequency / Rate);
+        while (!stop.IsSet)
+        {
+            Mix(Frames);
+            int sent = 0;
+            while (sent < Frames && !stop.IsSet)
+            {
+                int written = alsa.Write(pcm.AsSpan(sent * Channels), Frames - sent);
+                if (written == 0) stop.Wait(4);
+                else sent += written;
+            }
+            long now = Stopwatch.GetTimestamp();
+            deadline = Math.Max(now - blockTicks, deadline) + blockTicks;
+            if (deadline > now) stop.Wait(Stopwatch.GetElapsedTime(now, deadline));
+        }
     }
 
     private void Play(string name)

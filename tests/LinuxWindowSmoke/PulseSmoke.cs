@@ -6,7 +6,7 @@ internal static class PulseSmoke
     public static void Run()
     {
         using var playback = PulsePlayback.TryCreate("WindEngine Pulse smoke") ??
-            throw new InvalidOperationException("System libpulse.so.0 did not load.");
+            throw new InvalidOperationException("No system audio library could be loaded.");
         var effect = new Tone(330, 0);
         var music = new Tone(660, 1);
         playback.RegisterSource(effect, AudioBus.SoundEffects);
@@ -17,7 +17,7 @@ internal static class PulseSmoke
         playback.UnregisterSource(effect, AudioBus.SoundEffects);
         if (effect.Frames < 20000 || music.Frames < 20000)
             throw new InvalidOperationException($"No continuous playback: effect={effect.Frames}, music={music.Frames}");
-        Console.WriteLine($"PulseAudio accepted playback; effect frames={effect.Frames}, music frames={music.Frames}");
+        Console.WriteLine($"Linux audio accepted playback; effect frames={effect.Frames}, music frames={music.Frames}");
     }
 
     private sealed class Tone(int frequency, int channel) : IPcmSource

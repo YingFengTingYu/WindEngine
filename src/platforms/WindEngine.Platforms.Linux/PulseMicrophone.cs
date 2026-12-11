@@ -4,7 +4,7 @@ using static WindEngine.Platforms.Linux.PulsePlayback;
 
 namespace WindEngine.Platforms.Linux;
 
-/// <summary>Optional live mono PulseAudio capture, opened only at the game's request.</summary>
+/// <summary>Optional live mono PulseAudio or ALSA capture, opened only at the game's request.</summary>
 internal sealed class PulseMicrophone : IMicrophoneCapture
 {
     private const int Rate = 48000;
@@ -17,17 +17,12 @@ internal sealed class PulseMicrophone : IMicrophoneCapture
 
     private PulseMicrophone(string name)
     {
-        worker = new(() => Capture(name)) { Name = "WindEngine PulseAudio microphone", IsBackground = true };
+        worker = new(() => Capture(name)) { Name = "WindEngine Linux microphone", IsBackground = true };
         try { worker.Start(); }
         catch { stop.Dispose(); throw; }
     }
 
-    internal static bool IsAvailable()
-    {
-        if (!NativeLibrary.TryLoad(Native.Library, out nint library)) return false;
-        NativeLibrary.Free(library);
-        return true;
-    }
+    internal static bool IsAvailable() => HasPulseLibrary() || AlsaPcm.IsAvailable();
 
     internal static async Task<IMicrophoneCapture> OpenAsync(string name)
     {
@@ -41,13 +36,36 @@ internal sealed class PulseMicrophone : IMicrophoneCapture
     public int Read(Span<short> destination)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
-        if (Volatile.Read(ref failure) is { } error) throw new IOException("PulseAudio input stopped.", error);
+        if (Volatile.Read(ref failure) is { } error) throw new IOException("Linux microphone input stopped.", error);
         return samples.Read(destination);
     }
 
     private void Capture(string name)
     {
-        try { Run(name); }
+        try
+        {
+            Exception pulseStartupFailure = null;
+            if (HasPulseLibrary())
+            {
+                try { Run(name); return; }
+                catch (Exception error) when (!ready.Task.IsCompleted &&
+                    error is IOException or DllNotFoundException or EntryPointNotFoundException)
+                {
+                    pulseStartupFailure = error;
+                }
+            }
+            using var alsa = AlsaPcm.TryOpen(capture: true, Rate, 1);
+            if (alsa == null) throw new IOException("No Linux capture endpoint could be opened.", pulseStartupFailure);
+            ready.TrySetResult(this);
+            Span<short> block = stackalloc short[512];
+            while (!stop.IsSet)
+            {
+                int count = alsa.Read(block);
+                if (count != 0) samples.Write(block[..count]);
+                // Keep regular capture cadence even if a virtual PCM always reports ready.
+                stop.Wait(count == 0 ? 4 : Math.Max(1, count * 1000 / Rate));
+            }
+        }
         catch (Exception error)
         {
             if (!ready.TrySetException(error)) Volatile.Write(ref failure, error);

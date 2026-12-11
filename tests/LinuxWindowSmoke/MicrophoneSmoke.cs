@@ -35,7 +35,7 @@ internal static class MicrophoneSmoke
         }
         if (used != block.Length || amplitude <= 1200 || unrelated >= amplitude / 8)
             throw new InvalidOperationException($"Monitor tone mismatch: {amplitude:F1}, adjacent={unrelated:F1}.");
-        Console.WriteLine($"PASS: explicit PulseAudio capture, {rate} Hz mono PCM16, 440 Hz monitor tone amplitude={amplitude:F1}.");
+        Console.WriteLine($"PASS: explicit Linux microphone capture, {rate} Hz mono PCM16, 440 Hz monitor tone amplitude={amplitude:F1}.");
     }
 
     private static double TonePower(short[] block, int rate, int hz)

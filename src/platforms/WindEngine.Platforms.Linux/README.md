@@ -128,8 +128,9 @@ an end-to-end game or physical-device test.
 When available, the host connects to the desktop session's PulseAudio server
 (or PipeWire's PulseAudio-compatible server) through system `libpulse.so.0`.
 The shared engine mixes music and sound effects separately, then the Linux
-worker submits stereo PCM to the default sink. A missing library or server
-does not stop the window from running. Set `EnableAudio = false` for a
+worker submits stereo PCM to the default sink. If a PulseAudio-compatible
+stream cannot run, it tries the default ALSA device through the installed
+`libasound.so.2`. If neither can be opened, the window still runs. Set `EnableAudio = false` for a
 headless or silent application, or set `MusicDecoders` to supply extra codec
 registrations.
 
@@ -147,7 +148,8 @@ rather than just checking that the server accepts a stream.
 ## Microphone
 
 Games can explicitly call `Microphone.StartAsync()` to open the desktop's
-default PulseAudio-compatible recording source (48 kHz, mono PCM16). Merely
+default PulseAudio-compatible recording source, falling back to the default
+ALSA capture PCM if startup fails (48 kHz, mono PCM16). Merely
 starting the host does not record. The engine stops recording when the app
 loses focus or disposes the microphone. Set `EnableMicrophone = false` to
 disable the input service. A missing library or recording server does not
@@ -305,3 +307,10 @@ not runtime dependencies of the host.
 Not yet implemented: native Wayland, touch, per-monitor DPI, and full Linux desktop
 integration. Hardware acceleration and window-manager fullscreen behavior
 need validation outside the software-rendered smoke test.
+
+The same mixer/capture APIs can be checked without a PulseAudio server or a
+physical sound card using the optional ALSA file-PCM smoke test:
+
+```sh
+python3 tests/LinuxWindowSmoke/check-alsa.py dotnet   tests/LinuxWindowSmoke/bin/Debug/net10.0/LinuxWindowSmoke.dll
+```

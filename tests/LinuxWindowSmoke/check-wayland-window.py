@@ -1,0 +1,44 @@
+"""Native Wayland protocol and optional EGL pixel smoke against a headless peer."""
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+
+args = sys.argv[1:]
+desktop_gl = args[0] in ("--gl", "--host-gl")
+vulkan = args[0] == "--host-vk"
+host_test = args[0] in ("--host", "--host-gl", "--host-vk")
+clipboard = args[0] == "--clipboard"
+ime = args[0] == "--ime"
+scale = args[0] in ("--scale", "--scale-vk")
+scale_vk = args[0] == "--scale-vk"
+egl = args[0] == "--egl" or desktop_gl or host_test or clipboard or ime or scale
+if egl:
+    args.pop(0)
+fixture, *client = args
+for missing_shell in ((False,) if egl else (False, True)):
+    server_socket, client_socket = socket.socketpair()
+    with server_socket, client_socket:
+        server_args = [fixture, str(server_socket.fileno())]
+        if egl:
+            server_args.append("--scale" if scale else "--ime" if ime else "--clipboard" if clipboard else "--host" if host_test else "--egl")
+        if missing_shell:
+            server_args.append("--no-shell")
+        with subprocess.Popen(server_args, pass_fds=(server_socket.fileno(),)) as server:
+            server_socket.close()
+            try:
+                env = dict(os.environ, WAYLAND_SOCKET=str(client_socket.fileno()))
+                env.pop("DISPLAY", None)
+                mode = ("--wayland-scale-vk" if scale_vk else "--wayland-scale" if scale else "--wayland-ime" if ime else "--wayland-clipboard" if clipboard else "--wayland-host-vk" if vulkan else "--wayland-host-gl" if host_test and desktop_gl else "--wayland-host" if host_test else
+                        "--wayland-gl-smoke" if desktop_gl else "--wayland-egl-smoke" if egl else
+                        "--wayland-no-shell" if missing_shell else "--wayland-window-smoke")
+                with tempfile.TemporaryDirectory(prefix="windengine-wayland-") as storage:
+                    env.update(XDG_DATA_HOME=storage, XDG_CACHE_HOME=storage)
+                    subprocess.run([*client, mode], env=env, pass_fds=(client_socket.fileno(),),
+                                   timeout=12, check=True)
+                if not missing_shell and server.wait(timeout=5):
+                    raise RuntimeError("Wayland fixture failed")
+            finally:
+                if server.poll() is None:
+                    server.terminate()

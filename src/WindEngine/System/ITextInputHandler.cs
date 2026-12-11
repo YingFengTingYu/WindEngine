@@ -94,7 +94,8 @@ namespace WindEngine
         public int MaxLength { get; }
         public bool Multiline { get; }
         public bool IsSecure { get; init; }
-        internal bool IsComposing { get; init; }
+        /// <summary>Whether the game editor currently displays marked composition text.</summary>
+        public bool IsComposing { get; internal init; }
         internal WeakReference<ITextInputGeometry> GeometryReference { get; init; }
         internal ITextInputGeometry Geometry =>
             GeometryReference != null && GeometryReference.TryGetTarget(out var geometry) ? geometry : null;

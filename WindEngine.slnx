@@ -17,6 +17,7 @@
         <Project Path="src/platforms/WindEngine.Platforms.Android/WindEngine.Platforms.Android.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.iOS/WindEngine.Platforms.iOS.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.iOS.Legacy/WindEngine.Platforms.iOS.Legacy.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.Linux/WindEngine.Platforms.Linux.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.MacCatalyst/WindEngine.Platforms.MacCatalyst.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.macOS/WindEngine.Platforms.macOS.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.OpenHarmony/WindEngine.Platforms.OpenHarmony.csproj" />

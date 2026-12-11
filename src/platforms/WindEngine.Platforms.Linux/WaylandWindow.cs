@@ -1,0 +1,379 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+namespace WindEngine.Platforms.Linux;
+
+// Owns the xdg-shell role and Wayland connection on the host thread. Graphics must release
+// its native window/buffers before this object disconnects.
+internal sealed unsafe partial class WaylandWindow : IDisposable
+{
+    private const string Client = "libwayland-client.so.0";
+    private const uint DestroyFlag = 1;
+    private const int Interrupted = 4, WouldBlock = 11;
+    private const short Readable = 1, Writable = 4, Broken = 8 | 16 | 32;
+    private static class Protocol
+    {
+        // libwayland retains these descriptors for the lifetime of each proxy.
+        private static readonly nint Library = NativeLibrary.Load(Client, typeof(WaylandWindow).Assembly, null);
+        internal static readonly nint Registry = Export("wl_registry");
+        internal static readonly nint Compositor = Export("wl_compositor");
+        internal static readonly nint Surface = Export("wl_surface");
+        internal static readonly nint Callback = Export("wl_callback");
+        internal static readonly nint Seat = Export("wl_seat");
+        internal static readonly nint Pointer = Export("wl_pointer");
+        internal static readonly nint Keyboard = Export("wl_keyboard");
+        internal static readonly nint Touch = Export("wl_touch");
+        internal static readonly nint Shm = Export("wl_shm");
+        internal static readonly nint Output = Export("wl_output");
+        internal static readonly nint DataManager = Export("wl_data_device_manager");
+        internal static readonly nint DataDevice = Export("wl_data_device");
+        internal static readonly nint DataSource = Export("wl_data_source");
+        internal static readonly nint Toplevel = Interface("xdg_toplevel",
+            [("destroy", ""), ("set_parent", "?o"), ("set_title", "s"), ("set_app_id", "s"),
+             ("show_window_menu", "ouii"), ("move", "ou"), ("resize", "ouu"), ("set_max_size", "ii"),
+             ("set_min_size", "ii"), ("set_maximized", ""), ("unset_maximized", ""),
+             ("set_fullscreen", "?o"), ("unset_fullscreen", ""), ("set_minimized", "")],
+            [("configure", "iia"), ("close", "")]);
+        internal static readonly nint XdgSurface = Interface("xdg_surface",
+            [("destroy", ""), ("get_toplevel", "n"), ("get_popup", "n?oo"),
+             ("set_window_geometry", "iiii"), ("ack_configure", "u")],
+            [("configure", "u")]);
+        internal static readonly nint Shell = Interface("xdg_wm_base",
+            [("destroy", ""), ("create_positioner", "n"), ("get_xdg_surface", "no"), ("pong", "u")],
+            [("ping", "u")]);
+
+        internal static readonly nint TextInput = Interface("zwp_text_input_v3",
+            [("destroy", ""), ("enable", ""), ("disable", ""), ("set_surrounding_text", "sii"),
+             ("set_text_change_cause", "u"), ("set_content_type", "uu"), ("set_cursor_rectangle", "iiii"),
+             ("commit", "")],
+            [("enter", "o"), ("leave", "o"), ("preedit_string", "?sii"), ("commit_string", "?s"),
+             ("delete_surrounding_text", "uu"), ("done", "u")]);
+        internal static readonly nint TextInputManager = Interface("zwp_text_input_manager_v3",
+            [("destroy", ""), ("get_text_input", "no")], []);
+
+        private static nint Export(string name) => NativeLibrary.GetExport(Library, name + "_interface");
+        private static nint Interface(string name, (string, string)[] requests, (string, string)[] events)
+        {
+            var descriptor = (WlInterface*)NativeMemory.AllocZeroed((nuint)sizeof(WlInterface));
+            *descriptor = new(Marshal.StringToCoTaskMemUTF8(name), 1, requests.Length, Messages(requests), events.Length, Messages(events));
+            if (name == "zwp_text_input_v3")
+            {
+                var eventList = (WlMessage*)descriptor->Events;
+                *(nint*)eventList[0].Types = Surface;
+                *(nint*)eventList[1].Types = Surface;
+            }
+            return (nint)descriptor;
+        }
+        private static nint Messages((string Name, string Signature)[] messages)
+        {
+            var list = (WlMessage*)NativeMemory.AllocZeroed((nuint)messages.Length, (nuint)sizeof(WlMessage));
+            for (int i = 0; i < messages.Length; i++)
+            {
+                var (name, signature) = messages[i];
+                // Constructors pass the exact interface explicitly; incoming v1 events have only scalar/array args.
+                list[i] = new(Marshal.StringToCoTaskMemUTF8(name), Marshal.StringToCoTaskMemUTF8(signature),
+                    (nint)NativeMemory.AllocZeroed((nuint)Math.Max(1, signature.Replace("?", "").Length), (nuint)sizeof(nint)));
+            }
+            return (nint)list;
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private readonly record struct WlInterface(nint Name, int Version, int RequestCount, nint Requests, int EventCount, nint Events);
+    [StructLayout(LayoutKind.Sequential)] private readonly record struct WlMessage(nint Name, nint Signature, nint Types);
+    [StructLayout(LayoutKind.Sequential)] private struct WlArray { public nuint Size, Capacity; public uint* Data; }
+    [StructLayout(LayoutKind.Sequential)] private struct PollFd { public int Fd; public short Events, Returned; }
+
+    private static readonly nint* RegistryListener = Listener((nint)(delegate* unmanaged<nint, nint, uint, nint, uint, void>)&Global,
+                                                            (nint)(delegate* unmanaged<nint, nint, uint, void>)&GlobalRemoved);
+    private static readonly nint* SyncListener = Listener((nint)(delegate* unmanaged<nint, nint, uint, void>)&Synced);
+    private static readonly nint* ShellListener = Listener((nint)(delegate* unmanaged<nint, nint, uint, void>)&Ping);
+    private static readonly nint* SurfaceListener = Listener((nint)(delegate* unmanaged<nint, nint, uint, void>)&SurfaceConfigure);
+    private static readonly nint* ToplevelListener = Listener((nint)(delegate* unmanaged<nint, nint, int, int, WlArray*, void>)&ToplevelConfigure,
+                                                            (nint)(delegate* unmanaged<nint, nint, void>)&Close);
+    private nint display, registry, sync, compositor, shell, surface, xdgSurface, toplevel;
+    private GCHandle self;
+    private uint compositorName, shellName, compositorVersion;
+    private bool synced, pendingFullScreen, pendingActivated;
+    private int pendingWidth, pendingHeight;
+
+    public nint Display => display;
+    public nint Surface => surface;
+    public int Width { get; private set; }
+    public int Height { get; private set; }
+    public bool Configured { get; private set; }
+    public bool FullScreen { get; private set; }
+    public bool Activated { get; private set; }
+    public bool CloseRequested { get; private set; }
+
+    public WaylandWindow(LinuxWindowOptions options, WaylandInput input = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.Width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.Height);
+        nativeInput = input;
+        Width = options.Width;
+        Height = options.Height;
+        display = wl_display_connect(0);
+        if (display == 0) throw new InvalidOperationException("Cannot connect to the Wayland compositor.");
+        try
+        {
+            self = GCHandle.Alloc(this);
+            registry = New(display, 1, Protocol.Registry, 1);
+            Listen(registry, RegistryListener);
+            sync = New(display, 0, Protocol.Callback, 1);
+            Listen(sync, SyncListener);
+            WaitUntil(() => synced, "Wayland registry");
+            if (compositorName == 0 || shellName == 0)
+                throw new PlatformNotSupportedException("The Wayland compositor must advertise wl_compositor and xdg_wm_base.");
+
+            // Use compositor v4 where available so damage_buffer is usable by later renderers.
+            compositor = Bind(compositorName, Protocol.Compositor, Math.Min(compositorVersion, 4));
+            shell = Bind(shellName, Protocol.Shell, 1);
+            Listen(shell, ShellListener);
+            surface = New(compositor, 0, Protocol.Surface, wl_proxy_get_version(compositor));
+            Listen(surface, WlSurfaceListener);
+            xdgSurface = New(shell, 2, Protocol.XdgSurface, 1, surface);
+            Listen(xdgSurface, SurfaceListener);
+            toplevel = New(xdgSurface, 1, Protocol.Toplevel, 1);
+            Listen(toplevel, ToplevelListener);
+            SendString(2, options.Title);
+            SendString(3, options.ApplicationId);
+            if (options.StartFullScreen) SetFullScreen(true);
+            _ = MarshalRequest(surface, 6); // First commit has no buffer.
+            WaitUntil(() => Configured || CloseRequested, "initial Wayland window configure");
+            if (!Configured) throw new InvalidOperationException("The Wayland compositor closed the window before configuring it.");
+            if (nativeInput != null) nativeInput.Clipboard = this;
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    public void SetFullScreen(bool enabled)
+    {
+        nint output = 0; // Null lets the compositor select the output.
+        _ = MarshalRequest(toplevel, enabled ? 11u : 12u, enabled ? &output : null);
+    }
+
+    // Prepare/read/cancel must be paired even if poll times out or fails. This also keeps
+    // the main queue safe when a graphics driver has its own Wayland queues.
+    public void Pump(int timeoutMs)
+    {
+        ObjectDisposedException.ThrowIf(display == 0, this);
+        if (DispatchPending() > 0) timeoutMs = 0;
+        while (wl_display_prepare_read(display) != 0)
+        {
+            if (DispatchPending() > 0) timeoutMs = 0;
+        }
+        bool prepared = true;
+        try
+        {
+            bool needsWrite = !Flush();
+            var fd = new PollFd { Fd = wl_display_get_fd(display), Events = (short)(Readable | (needsWrite ? Writable : 0)) };
+            int result = poll(&fd, 1, timeoutMs);
+            if (result < 0 && Marshal.GetLastPInvokeError() != Interrupted) Check(result);
+            if (result > 0 && (fd.Returned & (Readable | Broken)) != 0)
+            {
+                prepared = false;
+                Check(wl_display_read_events(display));
+            }
+        }
+        finally { if (prepared) wl_display_cancel_read(display); }
+        _ = DispatchPending();
+        RefreshOutputs();
+        RefreshSeat();
+        RefreshDataDevice();
+        RefreshIme();
+        ApplyCursor();
+        _ = Flush();
+    }
+
+    private int DispatchPending()
+    {
+        int dispatched = wl_display_dispatch_pending(display);
+        Check(dispatched);
+        return dispatched;
+    }
+
+    private bool Flush()
+    {
+        int flushed = wl_display_flush(display);
+        if (flushed < 0 && Marshal.GetLastPInvokeError() == WouldBlock) return false;
+        Check(flushed);
+        return true;
+    }
+
+    private void WaitUntil(Func<bool> condition, string operation)
+    {
+        var elapsed = Stopwatch.StartNew();
+        while (!condition())
+        {
+            int remaining = 5000 - (int)elapsed.ElapsedMilliseconds;
+            if (remaining <= 0) throw new TimeoutException($"Timed out waiting for {operation}.");
+            Pump(remaining);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (display == 0) return;
+        if (nativeInput?.Clipboard == this) nativeInput.Clipboard = null;
+        DisposeSeat();
+        DisposeClipboard();
+        DisposeImeManager();
+        DisposeCursor();
+        if (toplevel != 0) Destroy(ref toplevel);
+        if (xdgSurface != 0) Destroy(ref xdgSurface);
+        if (surface != 0) Destroy(ref surface);
+        DisposeOutputs();
+        if (shell != 0) Destroy(ref shell);
+        if (compositor != 0) wl_proxy_destroy(compositor);
+        if (sync != 0) wl_proxy_destroy(sync);
+        if (registry != 0) wl_proxy_destroy(registry);
+        _ = wl_display_flush(display);
+        wl_display_disconnect(display);
+        display = 0;
+        if (self.IsAllocated) self.Free();
+    }
+
+    private nint Bind(uint name, nint descriptor, uint version)
+    {
+        nint* args = stackalloc nint[4] { (nint)name, ((WlInterface*)descriptor)->Name, (nint)version, 0 };
+        return Required(wl_proxy_marshal_array_flags(registry, 0, descriptor, version, 0, args));
+    }
+    private static nint New(nint proxy, uint opcode, nint descriptor, uint version, nint parent = 0)
+    {
+        nint* args = stackalloc nint[2] { 0, parent };
+        return Required(wl_proxy_marshal_array_flags(proxy, opcode, descriptor, version, 0, args));
+    }
+    private static nint Required(nint proxy) => proxy != 0 ? proxy : throw new InvalidOperationException("Could not allocate a Wayland proxy.");
+    private static nint MarshalRequest(nint proxy, uint opcode, nint* args = null, uint flags = 0)
+        => wl_proxy_marshal_array_flags(proxy, opcode, 0, wl_proxy_get_version(proxy), flags, args);
+    private static void Destroy(ref nint proxy) { _ = MarshalRequest(proxy, 0, flags: DestroyFlag); proxy = 0; }
+    private void SendString(uint opcode, string value)
+    {
+        nint arg = Marshal.StringToCoTaskMemUTF8(value ?? string.Empty);
+        try { _ = MarshalRequest(toplevel, opcode, &arg); }
+        finally { Marshal.FreeCoTaskMem(arg); }
+    }
+    private void Listen(nint proxy, nint* handlers)
+    {
+        if (wl_proxy_add_listener(proxy, handlers, GCHandle.ToIntPtr(self)) != 0)
+            throw new InvalidOperationException("Could not install a Wayland listener.");
+    }
+    private static nint* Listener(params nint[] methods)
+    {
+        var table = (nint*)NativeMemory.Alloc((nuint)methods.Length, (nuint)sizeof(nint));
+        methods.CopyTo(new Span<nint>(table, methods.Length));
+        return table;
+    }
+    private void Check(int result)
+    {
+        if (result >= 0) return;
+        int errno = Marshal.GetLastPInvokeError();
+        throw new IOException($"Wayland connection failed (Wayland error {wl_display_get_error(display)}, errno {errno}).");
+    }
+    private static WaylandWindow Owner(nint handle) => (WaylandWindow)GCHandle.FromIntPtr(handle).Target;
+
+    [UnmanagedCallersOnly]
+    private static void Global(nint handle, nint proxy, uint name, nint iface, uint version)
+    {
+        var window = Owner(handle);
+        var interfaceName = Marshal.PtrToStringUTF8(iface);
+        if (interfaceName == "wl_compositor" && window.compositorName == 0)
+        {
+            window.compositorName = name;
+            window.compositorVersion = version;
+        }
+        else if (interfaceName == "xdg_wm_base" && window.shellName == 0) window.shellName = name;
+        else if (interfaceName == "zwp_text_input_manager_v3" && window.imeManagerName == 0 && version != 0)
+            window.imeManagerName = name;
+        else if (interfaceName == "wl_data_device_manager" && window.dataManagerName == 0 && version > 0)
+        {
+            window.dataManagerName = name;
+            window.dataManagerVersion = version;
+        }
+        else if (interfaceName == "wl_output" && version > 0)
+        {
+            window.outputGlobals[name] = version;
+            window.outputRegistryChanged = true;
+        }
+        else if (interfaceName == "wl_shm" && window.shmName == 0 && version > 0) window.shmName = name;
+        else if (interfaceName == "wl_seat" && window.nativeInput != null && version != 0)
+            window.seatGlobals[name] = version;
+    }
+    [UnmanagedCallersOnly]
+    private static void GlobalRemoved(nint handle, nint proxy, uint name)
+    {
+        var window = Owner(handle);
+        if (window.compositor == 0 && window.compositorName == name) window.compositorName = 0;
+        if (window.shell == 0 && window.shellName == name) window.shellName = 0;
+        if (window.imeManagerName == name) window.imeManagerName = 0;
+        if (window.dataManagerName == name) window.dataManagerName = 0;
+        if (window.outputGlobals.Remove(name)) window.outputRegistryChanged = true;
+        if (window.shmName == name) window.shmName = 0;
+        if (window.seatGlobals.Remove(name) && window.seatName == name)
+        {
+            window.ResetPointer();
+            window.ResetKeyboard();
+            window.ResetTouch();
+        }
+    }
+    [UnmanagedCallersOnly]
+    private static void Synced(nint handle, nint proxy, uint serial)
+    {
+        var window = Owner(handle);
+        wl_proxy_destroy(proxy);
+        window.sync = 0;
+        window.synced = true;
+    }
+    [UnmanagedCallersOnly]
+    private static void Ping(nint handle, nint proxy, uint serial)
+    {
+        nint arg = (nint)serial;
+        _ = MarshalRequest(proxy, 3, &arg);
+    }
+    [UnmanagedCallersOnly]
+    private static void ToplevelConfigure(nint handle, nint proxy, int width, int height, WlArray* states)
+    {
+        var window = Owner(handle);
+        window.pendingWidth = width;
+        window.pendingHeight = height;
+        window.pendingFullScreen = window.pendingActivated = false;
+        if (states == null) return;
+        for (nuint i = 0; i < states->Size / sizeof(uint); i++)
+        {
+            window.pendingFullScreen |= states->Data[i] == 2;
+            window.pendingActivated |= states->Data[i] == 4;
+        }
+    }
+    [UnmanagedCallersOnly]
+    private static void SurfaceConfigure(nint handle, nint proxy, uint serial)
+    {
+        var window = Owner(handle);
+        nint arg = (nint)serial;
+        _ = MarshalRequest(proxy, 4, &arg);
+        if (window.pendingWidth > 0) window.Width = window.pendingWidth;
+        if (window.pendingHeight > 0) window.Height = window.pendingHeight;
+        window.FullScreen = window.pendingFullScreen;
+        window.Activated = window.pendingActivated;
+        window.Configured = true;
+    }
+    [UnmanagedCallersOnly] private static void Close(nint handle, nint proxy) => Owner(handle).CloseRequested = true;
+
+    [DllImport(Client, SetLastError = true)] private static extern nint wl_display_connect(nint name);
+    [DllImport(Client)] private static extern void wl_display_disconnect(nint display);
+    [DllImport(Client)] private static extern int wl_display_get_fd(nint display);
+    [DllImport(Client)] private static extern int wl_display_get_error(nint display);
+    [DllImport(Client, SetLastError = true)] private static extern int wl_display_dispatch_pending(nint display);
+    [DllImport(Client, SetLastError = true)] private static extern int wl_display_flush(nint display);
+    [DllImport(Client)] private static extern int wl_display_prepare_read(nint display);
+    [DllImport(Client)] private static extern void wl_display_cancel_read(nint display);
+    [DllImport(Client, SetLastError = true)] private static extern int wl_display_read_events(nint display);
+    [DllImport(Client)] private static extern uint wl_proxy_get_version(nint proxy);
+    [DllImport(Client)] private static extern void wl_proxy_destroy(nint proxy);
+    [DllImport(Client)] private static extern int wl_proxy_add_listener(nint proxy, nint* listener, nint data);
+    [DllImport(Client)] private static extern nint wl_proxy_marshal_array_flags(nint proxy, uint opcode, nint iface, uint version, uint flags, nint* args);
+    [DllImport("libc", SetLastError = true)] private static extern int poll(PollFd* fds, nuint count, int timeout);
+}

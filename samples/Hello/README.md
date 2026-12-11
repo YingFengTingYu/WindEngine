@@ -18,3 +18,12 @@ dotnet publish $helloProject -c Release -r win-x86 -o artifacts/hello/win-x86
 Release 的 `win-x86` 版本通过 YY-Thunks 和 VC-LTL 针对 Windows XP 5.1 链接，运行时可选 Direct3D9。发布时一起分发 EXE、`Game.content` 和 `licenses/`。
 
 Web、旧版 iOS、OpenHarmony 和 Switch 使用各自的 Native AOT 工具链。各平台发布入口见 [平台包与发布](../../docs/平台包与发布.md)。
+
+### 原生 Linux（X11 / OpenGL ES）
+
+```bash
+dotnet run --project samples/Hello/platforms/Hello.Linux
+```
+
+该入口不引用 SDL2。系统需要已有 X11 或 XWayland，以及 EGL / GLES 驱动。
+功能范围和测试方法见 [Linux 宿主说明](../../src/platforms/WindEngine.Platforms.Linux/README.md)。

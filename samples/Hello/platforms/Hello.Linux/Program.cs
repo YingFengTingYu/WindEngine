@@ -1,9 +1,25 @@
+using WindEngine;
 using WindEngine.Platforms.Linux;
 using WindEngine.Samples;
 
-new LinuxHost(new LinuxWindowOptions
+var system = LinuxWindowSystem.X11;
+var backend = GraphicsBackend.Auto;
+foreach (string option in args)
+{
+    switch (option)
     {
-        Title = "WindEngine Hello", ApplicationId = "windengine.hello",
-        WindowSystem = args.Contains("--wayland") ? LinuxWindowSystem.Wayland : LinuxWindowSystem.X11
-    })
-    .Run(services => new HelloApp(services));
+        case "--x11": system = LinuxWindowSystem.X11; break;
+        case "--wayland": system = LinuxWindowSystem.Wayland; break;
+        case "--backend=auto": backend = GraphicsBackend.Auto; break;
+        case "--backend=gles": backend = GraphicsBackend.OpenGLES; break;
+        case "--backend=gl": backend = GraphicsBackend.OpenGL; break;
+        case "--backend=vulkan": backend = GraphicsBackend.Vulkan; break;
+        default: throw new ArgumentException($"Unknown option {option}. Use --x11|--wayland and --backend=auto|gles|gl|vulkan.");
+    }
+}
+var host = new LinuxHost(new LinuxWindowOptions { Title = "WindEngine Hello", ApplicationId = "windengine.hello", WindowSystem = system, Backend = backend });
+host.Run(services =>
+{
+    Console.WriteLine($"{system} graphics: {host.ActiveGraphicsBackend}");
+    return new HelloApp(services);
+});

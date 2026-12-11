@@ -7,8 +7,9 @@ import tempfile
 
 args = sys.argv[1:]
 desktop_gl = args[0] in ("--gl", "--host-gl")
+auto_vulkan = args[0] == "--host-auto-vk"
 vulkan = args[0] == "--host-vk"
-host_test = args[0] in ("--host", "--host-gl", "--host-vk")
+host_test = args[0] in ("--host", "--host-gl", "--host-vk", "--host-auto-vk")
 clipboard = args[0] == "--clipboard"
 ime = args[0] == "--ime"
 scale = args[0] in ("--scale", "--scale-vk")
@@ -30,7 +31,7 @@ for missing_shell in ((False,) if egl else (False, True)):
             try:
                 env = dict(os.environ, WAYLAND_SOCKET=str(client_socket.fileno()))
                 env.pop("DISPLAY", None)
-                mode = ("--wayland-scale-vk" if scale_vk else "--wayland-scale" if scale else "--wayland-ime" if ime else "--wayland-clipboard" if clipboard else "--wayland-host-vk" if vulkan else "--wayland-host-gl" if host_test and desktop_gl else "--wayland-host" if host_test else
+                mode = ("--wayland-scale-vk" if scale_vk else "--wayland-scale" if scale else "--wayland-ime" if ime else "--wayland-clipboard" if clipboard else "--wayland-host-auto-vk" if auto_vulkan else "--wayland-host-vk" if vulkan else "--wayland-host-gl" if host_test and desktop_gl else "--wayland-host" if host_test else
                         "--wayland-gl-smoke" if desktop_gl else "--wayland-egl-smoke" if egl else
                         "--wayland-no-shell" if missing_shell else "--wayland-window-smoke")
                 with tempfile.TemporaryDirectory(prefix="windengine-wayland-") as storage:

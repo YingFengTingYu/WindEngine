@@ -14,6 +14,7 @@ public sealed record LinuxWindowOptions
     public string Title { get; init; } = "WindEngine";
     public string ApplicationId { get; init; } = "windengine";
     public string StorageDirectory { get; init; }
+    public string CacheRoot { get; init; }
     public int Width { get; init; } = 1280;
     public int Height { get; init; } = 720;
     public bool VerticalSync { get; init; } = true;
@@ -49,6 +50,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
     public int DisplayHeight => wayland?.DisplayHeight ?? monitors?.DisplaySize(nativeWidth, nativeHeight).Height ?? height;
     public FramePacingOptions FramePacing { get; } = options?.FramePacing ?? new(VerticalSync: options?.VerticalSync ?? true);
     public bool VerticalSync => FramePacing.VerticalSync;
+    public GraphicsBackend ActiveGraphicsBackend { get; private set; }
     public bool IsRenderThread => loop?.CheckAccess() == true;
     public bool CanToggleFullScreen => wayland != null || (display != 0 && HasAtom(root, netSupported, netFullscreen));
     public bool IsFullScreen => wayland?.FullScreen ?? (display != 0 && window != 0 && HasAtom(window, netState, netFullscreen));
@@ -107,8 +109,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
     private void RunCore(Func<AppHostServices, App> createApp)
     {
         // Vulkan implementations may access this Display on their presentation workers.
-        if (X11.XInitThreads() == 0 && options.Backend == GraphicsBackend.Vulkan)
-            throw new PlatformNotSupportedException("Vulkan X11 presentation needs a thread-safe Xlib.");
+        bool threadSafeXlib = X11.XInitThreads() != 0;
         display = X11.XOpenDisplay(0);
         if (display == 0) throw new InvalidOperationException("Cannot open X11 DISPLAY. An X11 or XWayland session is required.");
         screen = X11.XDefaultScreen(display);
@@ -138,12 +139,18 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
         using var ownerLoop = new AppLoop(() => wake.Set());
         loop = ownerLoop;
         if (options.StartFullScreen) SetFullScreen(true);
-        using var graphics = X11GraphicsSession.Create(this, options.Backend, display, window,
-            X11.XVisualIDFromVisual(X11.XDefaultVisual(display, screen)), options.AllowGles2Fallback);
+        var (storage, registry) = CreateProfile();
+        using var graphics = LinuxGraphicsSelection.Create(options.Backend, registry.GetString("graphics.backend"), backend =>
+        {
+            if (backend == GraphicsBackend.Vulkan && !threadSafeXlib)
+                throw new PlatformNotSupportedException("Vulkan X11 presentation needs a thread-safe Xlib.");
+            return X11GraphicsSession.Create(this, backend, display, window,
+                X11.XVisualIDFromVisual(X11.XDefaultVisual(display, screen)), options.AllowGles2Fallback);
+        }, out var selected);
+        ActiveGraphicsBackend = selected;
         using var audio = options.EnableAudio ? PulsePlayback.TryCreate(options.Title) : null;
-        GameStorage storage = CreateStorage();
         using var app = createApp(new AppHostServices(graphics.Driver, input,
-            new UserDataRegistry(storage.UserData), windowAppearance.SetCursor, textInput, Audio: audio, MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
+            registry, windowAppearance.SetCursor, textInput, Audio: audio, MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
         {
             Storage = storage,
             OpenMicrophoneAsync = options.EnableMicrophone && PulseMicrophone.IsAvailable()
@@ -213,22 +220,43 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
     private static long IntervalTicks(TimeSpan interval) =>
         interval == TimeSpan.Zero ? 0 : Math.Max(1, (long)Math.Round(interval.TotalSeconds * Stopwatch.Frequency));
 
-    private GameStorage CreateStorage()
+    internal (GameStorage Storage, IRegistry Registry) CreateProfile()
     {
-        if (!string.IsNullOrWhiteSpace(options.StorageDirectory)) return GameStorage.InDirectory(options.StorageDirectory);
-        ArgumentException.ThrowIfNullOrWhiteSpace(options.ApplicationId);
-        if (options.ApplicationId is "." or ".." || options.ApplicationId.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '.')))
-            throw new ArgumentException("ApplicationId must be a simple name.", nameof(options));
-        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        string Xdg(string variable, string fallback)
+        string data = options.StorageDirectory;
+        string cache = options.CacheRoot;
+        if (string.IsNullOrWhiteSpace(data))
         {
-            string candidate = Environment.GetEnvironmentVariable(variable);
-            return !string.IsNullOrEmpty(candidate) && Path.IsPathFullyQualified(candidate)
-                ? candidate : Path.Combine(home, fallback);
+            ArgumentException.ThrowIfNullOrWhiteSpace(options.ApplicationId);
+            if (options.ApplicationId is "." or ".." || options.ApplicationId.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '.')))
+                throw new ArgumentException("ApplicationId must be a simple name.", nameof(options));
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            string Xdg(string variable, string fallback)
+            {
+                string candidate = Environment.GetEnvironmentVariable(variable);
+                return !string.IsNullOrEmpty(candidate) && Path.IsPathFullyQualified(candidate) ? candidate : Path.Combine(home, fallback);
+            }
+            data = Path.Combine(Xdg("XDG_DATA_HOME", ".local/share"), options.ApplicationId);
+            if (string.IsNullOrWhiteSpace(cache)) cache = Path.Combine(Xdg("XDG_CACHE_HOME", ".cache"), options.ApplicationId);
         }
-        string data = Path.Combine(Xdg("XDG_DATA_HOME", ".local/share"), options.ApplicationId);
-        string cache = Path.Combine(Xdg("XDG_CACHE_HOME", ".cache"), options.ApplicationId);
-        return GameStorage.FromRoots(data, cache, data);
+        if (string.IsNullOrWhiteSpace(cache)) cache = data;
+        GameStorage storage = GameStorage.FromRoots(data, cache, data);
+        CopyLegacySettings(Path.Combine(data, "settings.json"), ((DirectoryUserData)storage.UserData).DirectoryPath);
+        return (storage, new UserDataRegistry(storage.UserData));
+    }
+
+    private static void CopyLegacySettings(string source, string userDirectory)
+    {
+        string destination = Path.Combine(userDirectory, "settings.json");
+        if (!File.Exists(source) || File.Exists(destination)) return;
+        Directory.CreateDirectory(userDirectory);
+        string temp = Path.Combine(userDirectory, ".settings-" + Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            File.Copy(source, temp);
+            File.Move(temp, destination, overwrite: false);
+        }
+        catch (IOException) when (File.Exists(destination) || !File.Exists(source)) { }
+        finally { File.Delete(temp); }
     }
 
     private void ReadEvents(X11Clipboard clipboard)

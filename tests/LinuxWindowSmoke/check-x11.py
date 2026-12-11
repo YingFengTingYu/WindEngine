@@ -102,8 +102,9 @@ def run(command):
                         wait(lambda: has("gles2:verified"))
                     maps = pathlib.Path(f"/proc/{proc.pid}/maps").read_text().lower()
                     assert all(s not in maps for s in ("libsdl", "libglfw")), "unexpected native library"
-                    library = "libvulkan.so" if "--vulkan" in command else "libgl.so" if "--desktop-gl" in command else "libglesv2.so"
-                    assert ("--vulkan" in command or "libegl.so" in maps) and library in maps, "Requested system EGL/OpenGL libraries did not load"
+                    use_vulkan = "--vulkan" in command or "--auto-vulkan" in command
+                    library = "libvulkan.so" if use_vulkan else "libgl.so" if "--desktop-gl" in command else "libglesv2.so"
+                    assert (use_vulkan or "libegl.so" in maps) and library in maps, "Requested system EGL/OpenGL libraries did not load"
                     resize(d, win, 460, 270)
                     sync(d, 0)
                     wait(lambda: has("size:460x270"))

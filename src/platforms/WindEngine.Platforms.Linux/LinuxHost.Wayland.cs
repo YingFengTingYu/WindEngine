@@ -18,11 +18,13 @@ public sealed partial class LinuxHost
         using var ownerLoop = new AppLoop(() => wake.Set());
         loop = ownerLoop;
         window.ApplyBufferScale();
-        using var graphics = WaylandGraphicsSession.Create(this, window, options);
+        var (storage, registry) = CreateProfile();
+        using var graphics = LinuxGraphicsSelection.Create(options.Backend, registry.GetString("graphics.backend"),
+            backend => WaylandGraphicsSession.Create(this, window, options with { Backend = backend }), out var selected);
+        ActiveGraphicsBackend = selected;
         using var audio = options.EnableAudio ? PulsePlayback.TryCreate(options.Title) : null;
-        GameStorage storage = CreateStorage();
         using var app = createApp(new AppHostServices(graphics.Driver, nativeInput,
-            new UserDataRegistry(storage.UserData), window.SetCursor, nativeInput, Audio: audio,
+            registry, window.SetCursor, nativeInput, Audio: audio,
             MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
         {
             Storage = storage,

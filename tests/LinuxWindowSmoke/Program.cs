@@ -2,6 +2,12 @@ using WindEngine;
 using WindEngine.Platforms.Linux;
 using WindEngine.UI;
 
+if (args is ["--profile-smoke"])
+{
+    LinuxProfileSmoke.Run();
+    return;
+}
+
 if (args is ["--native-abi", var manifest])
 {
     LinuxAbiSmoke.Run(manifest);
@@ -52,11 +58,12 @@ if (args is ["--wayland-clipboard"])
     return;
 }
 
-if (args is ["--wayland-host"] or ["--wayland-host-gl"] or ["--wayland-host-vk"])
+if (args is ["--wayland-host"] or ["--wayland-host-gl"] or ["--wayland-host-vk"] or ["--wayland-host-auto-vk"])
 {
     WaylandEglSmoke.RunHost(args[0] switch
     {
         "--wayland-host-vk" => GraphicsBackend.Vulkan,
+        "--wayland-host-auto-vk" => GraphicsBackend.Auto,
         "--wayland-host-gl" => GraphicsBackend.OpenGL,
         _ => GraphicsBackend.OpenGLES
     });
@@ -130,7 +137,7 @@ host.Run(services =>
             throw new InvalidOperationException("Expected an actual OpenGL ES 2 context renderer.");
         Console.WriteLine("gles2:verified");
     }
-    if (vulkan && services.Graphics.GetType().Name != "VulkanGraphicsDriver")
+    if ((vulkan || args.Contains("--auto-vulkan")) && services.Graphics.GetType().Name != "VulkanGraphicsDriver")
         throw new InvalidOperationException("Explicit Vulkan selected a different renderer.");
     if (desktopGl && services.Graphics.GetType().Name != "OpenGLGraphicsDriver")
         throw new InvalidOperationException("Explicit desktop GL selected a different renderer.");

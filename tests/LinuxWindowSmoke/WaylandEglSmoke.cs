@@ -32,7 +32,7 @@ internal static unsafe class WaylandEglSmoke
         {
             if (host.WindowHandle == 0 || !host.IsRenderThread || !host.IsFullScreen ||
                 !host.CanToggleFullScreen ||
-                (backend == GraphicsBackend.Vulkan) != (services.Graphics is VulkanGraphicsDriver) ||
+                (backend is GraphicsBackend.Auto or GraphicsBackend.Vulkan) != (services.Graphics is VulkanGraphicsDriver) ||
                 (backend == GraphicsBackend.OpenGLES) != (services.Graphics is OpenGLESGraphicsDriver))
                 throw new InvalidOperationException("The public Linux host did not select native Wayland.");
             services.SetCursor(new CursorRequest(desktop ? MouseCursorType.Text : MouseCursorType.Link,

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using TextureCompressor.Registry;
 
@@ -219,7 +220,14 @@ internal static class AssetTextureUpload
             {
                 var pixels = data.Span.Slice((int)mip.Offset, mip.Length);
                 if (from == "rgba8888") SwapRedBlue(pixels);
-                else ReorderWords(MemoryMarshal.Cast<byte, ushort>(pixels), to);
+                else
+                {
+                    var words = MemoryMarshal.Cast<byte, ushort>(pixels);
+                    // Storage and the driver-facing layout both use little-endian packed words.
+                    if (!BitConverter.IsLittleEndian) BinaryPrimitives.ReverseEndianness(words, words);
+                    ReorderWords(words, to);
+                    if (!BitConverter.IsLittleEndian) BinaryPrimitives.ReverseEndianness(words, words);
+                }
             }
             return new(to, plan.UploadLevels, data, plan.Native);
         }
@@ -247,7 +255,8 @@ internal static class AssetTextureUpload
             var pixels = inPlace ? expanded.Span.Slice((int)target.Offset / 2, mip.Length) : source.Span.Slice((int)mip.Offset, mip.Length);
             var words = MemoryMarshal.Cast<byte, ushort>(pixels);
             var dest = expanded.Span.Slice((int)target.Offset, target.Length);
-            Expand(words, dest, from, to == "bgra8888");
+            // Read each word before writing its expanded pixel, including when the spans overlap.
+            Expand(words, dest, from, to == "bgra8888", fromLittleEndianBytes: true);
         }
         return new(to, plan.UploadLevels, expanded, plan.Native);
     }
@@ -299,12 +308,14 @@ internal static class AssetTextureUpload
         return result;
     }
 
-    private static void Expand(ReadOnlySpan<ushort> source, Span<byte> dest, string encoding, bool bgra)
+    private static void Expand(ReadOnlySpan<ushort> source, Span<byte> dest, string encoding, bool bgra, bool fromLittleEndianBytes = false)
     {
         int red = bgra ? 2 : 0, blue = 2 - red;
         for (int i = source.Length - 1; i >= 0; i--)
         {
-            int word = source[i], offset = i * 4;
+            int word = !BitConverter.IsLittleEndian && fromLittleEndianBytes
+                ? BinaryPrimitives.ReverseEndianness(source[i]) : source[i];
+            int offset = i * 4;
             if (encoding == "rgb565")
             {
                 int r = word >> 11, g = (word >> 5) & 63, b = word & 31;

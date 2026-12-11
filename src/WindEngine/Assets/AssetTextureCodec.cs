@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using TextureCompressor.Bitmaps;
 using TextureCompressor.Codecs;
@@ -128,7 +129,16 @@ internal static class AssetTextureCodec
     internal static void Decode(string encoding, bool compact, ReadOnlySpan<byte> payload, AssetMip mip,
         int level, Span<byte> target, UastcScratch scratch = null)
     {
-        if (compact) Decode<Packed4444>(encoding, payload, mip, level, target, scratch);
+        if (compact)
+        {
+            Decode<Packed4444>(encoding, payload, mip, level, target, scratch);
+            // Packed4444 stores a native ushort. Keep the derived cache in the same byte layout as bundle pixels.
+            if (!BitConverter.IsLittleEndian)
+            {
+                var words = MemoryMarshal.Cast<byte, ushort>(target[..checked(mip.Width * mip.Height * 2)]);
+                BinaryPrimitives.ReverseEndianness(words, words);
+            }
+        }
         else Decode<Rgba8UNorm>(encoding, payload, mip, level, target, scratch);
     }
 

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 namespace WindEngine.Assets;
 
@@ -39,7 +40,8 @@ internal sealed class AssetImage(DeviceImage owner, int width, int height, Func<
             bool rgb = prepared.Encoding == "bgr565";
             for (int i = 0; i < words.Length; i++)
             {
-                int v = words[i], at = i * 4;
+                int v = BitConverter.IsLittleEndian ? words[i] : BinaryPrimitives.ReverseEndianness(words[i]);
+                int at = i * 4;
                 if (prepared.Encoding == "argb1555")
                 {
                     result[at] = AssetTextureUpload.ExpandFive(v >> 10);

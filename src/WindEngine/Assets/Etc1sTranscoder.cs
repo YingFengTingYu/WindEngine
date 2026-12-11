@@ -7,11 +7,11 @@ using WindEngine.Assets.Decoding.Colors;
 
 namespace WindEngine.Assets;
 
-internal static class Etc1sTranscoder
+internal static partial class Etc1sTranscoder
 {
     internal static void Transcode(string target, ResourcePayload source, AssetMip[] levels, Span<byte> output)
     {
-        if (target is not ("etc1" or "etc2-rgba" or "rgba8888"))
+        if (target is not ("etc1" or "etc2-rgba" or "bc3" or "rgba8888"))
             throw new NotSupportedException($"Unsupported direct ETC1S target: {target}.");
         var decoder = new BasisEtc1sBitstreamDecoder();
         var alphaTable = target == "etc2-rgba" ? new EacEntry[256] : null;
@@ -37,9 +37,16 @@ internal static class Etc1sTranscoder
                 continue;
             }
 
-            // Write the RGB half of ETC2/EAC directly. The alpha half is the
-            // ETC1S mask translated into EAC's selector representation.
+            // Unpack the codebook entries into 8-byte slots. BC3 remaps the
+            // four palette colors and selectors without materializing RGBA pixels.
             decoder.Unpack(payload.RgbSliceData, columns, rows, dest, 16, 8);
+            if (target == "bc3")
+            {
+                TranscodeBc3Alpha(decoder, payload, columns, rows, dest);
+                for (int at = 8; at < dest.Length; at += 16)
+                    TranscodeBc3Color(dest.Slice(at, 8));
+                continue;
+            }
             if (payload.AlphaSliceData.IsEmpty)
             {
                 for (int at = 0; at < dest.Length; at += 16)

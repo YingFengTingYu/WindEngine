@@ -73,37 +73,34 @@ async function textureKey(resource, supports) {
     const {encoding, alpha, space, mips, blob} = resource;
     if (!encoding || ['rgba8888','rgba4444','rgb565','rgba5551'].includes(encoding)) return null;
     const basis = encoding === 'etc1s' || encoding === 'uastc';
-    const pow2 = n => n > 0 && (n & (n - 1)) === 0;
-    const candidates = encoding === 'etc1s' ? ['etc1','etc2-rgba','bc3','bc1','bc7','astc4x4','astc6x6','pvrtc1-4']
-        : ['astc4x4','bc7','etc2-rgba','bc3','astc6x6','pvrtc1-4','bc1','etc1'];
+    // Match AssetTextureUpload and BasisTranscoder: these are runtime outputs.
+    const candidates = encoding === 'etc1s' ? ['etc1','etc2-rgba','bc3']
+        : ['astc4x4','bc7','etc2-rgba','bc3','etc1'];
     function select(levels) {
         if (!basis && supports(encoding, levels)) return encoding;
         if (basis) {
-            const compressed = candidates.find(f => (!['etc1','bc1'].includes(f) || alpha === 'opaque') &&
-                (f !== 'pvrtc1-4' || pow2(levels[0].w) && pow2(levels[0].h)) && supports(f, levels));
+            const compressed = candidates.find(f => (f !== 'etc1' || alpha === 'opaque') && supports(f, levels));
             if (compressed) return compressed;
         }
-        if (['rgba4444','argb4444','bgra4444','rgba8888','bgra8888'].some(f => supports(f, levels))) return 'rgba4444';
+        if (['rgba8888','bgra8888'].some(f => supports(f, levels))) return 'rgba8888';
         return null;
     }
     let levels = mips.length, target = select(mips);
     if (!target) {
         levels = 1;
-        target = select([mips[0]]) ?? 'rgba4444';
+        target = select([mips[0]]) ?? 'rgba8888';
     }
     if (target === encoding) return null;
     const count = new Uint8Array(4); new DataView(count.buffer).setInt32(0,levels,true);
     const utf8 = new TextEncoder();
-    const fields = [utf8.encode('TextureCompressor/0.1.1'),blob,
-        utf8.encode([encoding,alpha,space,(basis?'managed-v2/':'')+target].join('\0')),count,...mips.map(m=>m.bytes)];
+    const fields = [utf8.encode('WindEngine/texture-decoder-v1'),blob,
+        utf8.encode([encoding,alpha,space,target].join('\0')),count,...mips.map(m=>m.bytes)];
     const data = new Uint8Array(fields.reduce((n, item) => n + item.length, 0));
     let offset = 0;
     for (const item of fields) {data.set(item,offset); offset+=item.length;}
     const pixelBytes = mips.slice(0,levels).reduce((n,m) => {
-        if (target === 'rgba4444') return n + m.w*m.h*2;
-        if (target === 'pvrtc1-4') return n + Math.max(2,Math.ceil(m.w/4))*Math.max(2,Math.ceil(m.h/4))*8;
-        const block = target === 'astc6x6' ? 6 : 4;
-        return n + Math.ceil(m.w/block)*Math.ceil(m.h/block)*(['etc1','bc1'].includes(target)?8:16);
+        if (target === 'rgba8888') return n + m.w*m.h*4;
+        return n + Math.ceil(m.w/4)*Math.ceil(m.h/4)*(target === 'etc1' ? 8 : 16);
     },0);
     return {key:hex(new Uint8Array(await crypto.subtle.digest('SHA-256',data))), length:pixelBytes};
 }

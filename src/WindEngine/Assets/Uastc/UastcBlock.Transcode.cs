@@ -15,7 +15,7 @@ namespace WindEngine.Assets
     {
         private const int BasisBlockPixelCount = 16;
 
-        // Input and output are independent, validated 16-byte block slices.
+        // Input and output are independent, validated block slices.
         internal static void Transcode(ReadOnlySpan<byte> source, Span<byte> destination, UastcTarget target)
         {
             destination.Clear();
@@ -23,7 +23,8 @@ namespace WindEngine.Assets
             {
                 case UastcTarget.Astc: TranscodeBlockToAstc(source, destination); break;
                 case UastcTarget.Bc7: TranscodeBlockToBc7(source, destination); break;
-                case UastcTarget.Etc2: TranscodeBlockToEtc2Eac(source, destination); break;
+                case UastcTarget.Etc1: TranscodeBlockToEtc(source, destination, false); break;
+                case UastcTarget.Etc2: TranscodeBlockToEtc(source, destination, true); break;
                 case UastcTarget.Bc3: TranscodeBlockToBc3(source, destination); break;
                 default: throw new ArgumentOutOfRangeException(nameof(target));
             }
@@ -126,7 +127,7 @@ namespace WindEngine.Assets
             DecodeBlock(source, pixels);
         }
 
-        private static void TranscodeBlockToEtc2Eac(ReadOnlySpan<byte> source, Span<byte> destination)
+        private static void TranscodeBlockToEtc(ReadOnlySpan<byte> source, Span<byte> destination, bool alpha)
         {
             if (!TryUnpackBasisBlock(source, out BasisUastcBlock block))
             {
@@ -140,8 +141,8 @@ namespace WindEngine.Assets
                 DecodeBasisPixels(source, pixels);
             }
 
-            EncodeBasisEacAlpha(block, pixels, destination[..8]);
-            EncodeBasisEtc1Color(block, pixels, destination.Slice(8, 8));
+            if (alpha) EncodeBasisEacAlpha(block, pixels, destination[..8]);
+            EncodeBasisEtc1Color(block, pixels, alpha ? destination[8..] : destination);
         }
 
         private static void EncodeBasisEacAlpha(

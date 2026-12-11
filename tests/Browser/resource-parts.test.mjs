@@ -22,7 +22,7 @@ function catalogBytes(c) {
         parts.push(r.blob ?? Buffer.alloc(32)); int(r.atlas ? 1 : 0);
         if (r.atlas) {str('atlas'); str(r.atlas);}
         if (r.texture) {
-            parts.push(Buffer.from([1])); str(r.texture); str('premultiplied'); str('linear');
+            parts.push(Buffer.from([1])); str(r.texture); str(r.alpha ?? 'premultiplied'); str('linear');
             int(1); parts.push(r.mip);
         } else parts.push(Buffer.from([0]));
         parts.push(Buffer.from([0]));
@@ -152,8 +152,8 @@ test('a restored device-specific texture covers its source bundle without a netw
         resources:[{id:'hero', bundle:'hero', dependencies:[], texture:'bc3', blob, mip},
             {id:'cropped', bundle:'hero', dependencies:['hero'], atlas:'hero'}]});
     const count = Buffer.from([1,0,0,0]);
-    const key = createHash('sha256').update('TextureCompressor/0.1.1').update(blob)
-        .update(['bc3','premultiplied','linear','rgba4444'].join('\0')).update(count).update(mip).digest('hex');
+    const key = createHash('sha256').update('WindEngine/texture-decoder-v1').update(blob)
+        .update(['bc3','premultiplied','linear','rgba8888'].join('\0')).update(count).update(mip).digest('hex');
     let hits = 0, releases = 0, downloads = 0;
     for (const supported of ['rgba8888','bc3']) {
         const store = await openBrowserAssets(url, async file => {
@@ -162,7 +162,7 @@ test('a restored device-specific texture covers its source bundle without a netw
             downloads++;
             return new Response(bytes);
         }, null, 'test', (_, keys) => {
-            if (keys.length) {assert.deepEqual(keys, [{key,length:32}]); hits++;}
+            if (keys.length) {assert.deepEqual(keys, [{key,length:64}]); hits++;}
             return {ready:Promise.resolve(new Set(keys.map(k => k.key))), release:() => releases++};
         }, format => format === supported);
         store.dispose();
@@ -220,6 +220,39 @@ test('gallery downloads video on demand and releases it when the lesson closes',
         assert.throws(read, /not been prepared/);
     } finally {
         dispose();
+        store.dispose();
+    }
+});
+
+
+test('browser texture cache matches the new Basis targets and retains UASTC alpha', async () => {
+    const url = new URL('https://game.invalid/catalogs.list');
+    const bytes = Buffer.from('test basis source');
+    const blob = createHash('sha256').update(bytes).digest();
+    const mip = Buffer.alloc(24);
+    mip.writeInt32LE(5, 0); mip.writeInt32LE(7, 4); mip.writeInt32LE(bytes.length, 16);
+    for (const [texture, alpha, supported, target, length] of [
+        ['etc1s', 'premultiplied', 'bc3', 'bc3', 64],
+        ['uastc', 'opaque', 'etc1', 'etc1', 32],
+        ['uastc', 'premultiplied', 'etc1', 'rgba8888', 140],
+        ['etc1s', 'opaque', 'bc1', 'rgba8888', 140]
+    ]) {
+        const catalog = catalogBytes({version:1, package:'art', startup:['hero'],
+            bundles:[{name:'hero', hash:blob.toString('hex'), length:bytes.length, dependencies:[]}],
+            resources:[{id:'hero', bundle:'hero', dependencies:[], texture, alpha, blob, mip}]});
+        const key = createHash('sha256').update('WindEngine/texture-decoder-v1').update(blob)
+            .update([texture,alpha,'linear',target].join('\0')).update(Buffer.from([1,0,0,0])).update(mip).digest('hex');
+        let checked = false;
+        const store = await openBrowserAssets(url, async file => {
+            if (file.pathname.endsWith('.list')) return new Response(listBytesOf('art.catalog'));
+            if (file.pathname.endsWith('.catalog')) return new Response(catalog);
+            return new Response(bytes);
+        }, null, 'test', (_, keys) => {
+            assert.deepEqual(keys, [{key, length}]);
+            checked = true;
+            return {ready: Promise.resolve(), release() {}};
+        }, encoding => encoding === supported);
+        assert.ok(checked);
         store.dispose();
     }
 });

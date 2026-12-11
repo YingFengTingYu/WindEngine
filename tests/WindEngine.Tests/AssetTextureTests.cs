@@ -136,7 +136,7 @@ internal static class AssetTextureTests
                     throw new Exception($"Incorrect {info.Encoding} RGBA8 output: {Convert.ToHexString(pixels.AsSpan(0,4))}");
                 if (info.Encoding is "etc1s" or "uastc")
                 {
-                    foreach (var encoding in (info.Encoding == "etc1s" ? new[] { "etc1", "etc2-rgba" } : new[] { "astc4x4", "bc7", "etc2-rgba", "bc3" }))
+                    foreach (var encoding in (info.Encoding == "etc1s" ? new[] { "etc1", "etc2-rgba", "bc3" } : new[] { "astc4x4", "bc7", "etc2-rgba", "bc3", "etc1" }))
                     {
                         var backend = new PixelUpload(software, encoding);
                         var plan = AssetTextureUpload.PlanForDevice(backend, info, payload.Bytes.Length);
@@ -148,7 +148,7 @@ internal static class AssetTextureTests
                             throw new Exception("Incorrect opaque Basis blocks for " + encoding);
                     }
                     var blockCache = new TextureConversionCache(cachePath);
-                    capture.Expected = info.Encoding == "uastc" ? "bc3" : "etc2-rgba";
+                    capture.Expected = info.Encoding == "uastc" ? "etc1" : "bc3";
                     var blockPlan = AssetTextureUpload.PlanForDevice(capture, info, payload.Bytes.Length);
                     var result = AssetTextureUpload.Prepare(blockPlan, payload, blockCache);
                     using var blockBuffers = new AssetDecodeBuffers();
@@ -515,8 +515,10 @@ internal static class AssetTextureTests
             pixels[offset + 2] = (byte)(30 + x + y);
             pixels[offset + 3] = (byte)(140 + x + y);
         }
-        foreach (var (format, zstd) in new[] { (BasisUniversal.BasisTextureFormat.Etc1S, false),
-            (BasisUniversal.BasisTextureFormat.UastcLdr4x4, false), (BasisUniversal.BasisTextureFormat.UastcLdr4x4, true) })
+        foreach (var (format, zstd, opaque) in new[] { (BasisUniversal.BasisTextureFormat.Etc1S, false, false),
+            (BasisUniversal.BasisTextureFormat.UastcLdr4x4, false, false), (BasisUniversal.BasisTextureFormat.UastcLdr4x4, true, false),
+            (BasisUniversal.BasisTextureFormat.Etc1S, false, true),
+            (BasisUniversal.BasisTextureFormat.UastcLdr4x4, false, true), (BasisUniversal.BasisTextureFormat.UastcLdr4x4, true, true) })
         {
             var options = new BasisUniversal.BasisEncoderOptions
             {
@@ -524,6 +526,7 @@ internal static class AssetTextureTests
                 Flags = BasisUniversal.BasisCompressionFlags.Ktx2Output | BasisUniversal.BasisCompressionFlags.GenerateMipsClamp
                     | (zstd ? BasisUniversal.BasisCompressionFlags.Ktx2UastcZstd : 0)
             };
+            if (opaque) for (int i = 3; i < pixels.Length; i += 4) pixels[i] = 255;
             var ktx = BasisUniversal.BasisUniversalCodec.EncodeKtx2(pixels, width, height, options);
             using var reference = BasisUniversal.BasisKtx2Texture.Open(ktx);
             var layout = BasisContainer.Describe(ktx);
@@ -531,7 +534,7 @@ internal static class AssetTextureTests
                 throw new Exception("Basis fixture has an unexpected mip chain or supercompression.");
             using var payload = new ResourcePayload(ktx)
             {
-                Texture = new(layout.Encoding, "premultiplied", "linear", layout.Mips),
+                Texture = new(layout.Encoding, opaque ? "opaque" : "premultiplied", "linear", layout.Mips),
                 BlobHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(ktx))
             };
             var cache = new TextureConversionCache(null);
@@ -562,10 +565,16 @@ internal static class AssetTextureTests
                         throw new Exception($"Incorrect {layout.Encoding} to RGBA8888 at mip {i}.");
                 }
             }
+            if (!opaque)
+            {
+                var etcOnly = AssetTextureUpload.PlanForDevice(new PixelUpload(graphics, "etc1"), payload.Texture, ktx.Length);
+                if (etcOnly.CacheEncoding != "rgba8888") throw new Exception("ETC1 output would discard Basis alpha.");
+            }
             foreach (var target in Enum.GetValues<UastcTarget>())
             {
-                if (layout.Encoding == "etc1s" && target != UastcTarget.Etc2) continue;
-                var encoding = target switch { UastcTarget.Astc => "astc4x4", UastcTarget.Bc7 => "bc7", UastcTarget.Bc3 => "bc3", _ => "etc2-rgba" };
+                if (layout.Encoding == "etc1s" && target is not (UastcTarget.Etc2 or UastcTarget.Bc3)) continue;
+                if (target == UastcTarget.Etc1 && !opaque) continue;
+                var encoding = target switch { UastcTarget.Astc => "astc4x4", UastcTarget.Bc7 => "bc7", UastcTarget.Bc3 => "bc3", UastcTarget.Etc1 => "etc1", _ => "etc2-rgba" };
                 var plan = AssetTextureUpload.PlanForDevice(new PixelUpload(graphics, encoding), payload.Texture, ktx.Length);
                 var result = AssetTextureUpload.Prepare(plan, payload, cache);
                 for (int i = 0; i < layout.Mips.Length; i++)
@@ -573,7 +582,8 @@ internal static class AssetTextureTests
                     var source = layout.Mips[i];
                     var level = result.Levels[i];
                     if (level.Width != source.Width || level.Height != source.Height ||
-                        level.Length != 16 * ((source.Width + 3) / 4) * ((source.Height + 3) / 4))
+                        result.Encoding != encoding || level.RowPitch != (encoding == "etc1" ? 8 : 16) * ((source.Width + 3) / 4) ||
+                        level.Length != level.RowPitch * ((source.Height + 3) / 4))
                         throw new Exception("Invalid transcoded mip layout.");
                     if (layout.Encoding == "uastc")
                     {
@@ -582,6 +592,7 @@ internal static class AssetTextureTests
                             UastcTarget.Astc => BasisUniversal.TranscoderTextureFormat.AstcLdr4x4Rgba,
                             UastcTarget.Bc7 => BasisUniversal.TranscoderTextureFormat.Bc7Rgba,
                             UastcTarget.Etc2 => BasisUniversal.TranscoderTextureFormat.Etc2Rgba,
+                            UastcTarget.Etc1 => BasisUniversal.TranscoderTextureFormat.Etc1Rgb,
                             UastcTarget.Bc3 => BasisUniversal.TranscoderTextureFormat.Bc3Rgba,
                             _ => throw new ArgumentOutOfRangeException()
                         };
@@ -596,6 +607,8 @@ internal static class AssetTextureTests
                     for (int c = 0; c < 4; c++)
                     {
                         int error = 0;
+                        if (opaque && c == 3 && actual.Where((_, index) => index % 4 == 3).Any(a => a != 255))
+                            throw new Exception("Opaque ETC1S lost alpha in " + encoding);
                         for (int p = c; p < actual.Length; p += 4) error += Math.Abs(expected[p] - actual[p]);
                         if (error > source.Width * source.Height * 12)
                             throw new Exception($"Incorrect {layout.Encoding} to {result.Encoding} mip {i}, channel {c}, mean error {(double)error / (source.Width * source.Height):F1}.");

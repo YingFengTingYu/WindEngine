@@ -3,8 +3,10 @@
         <TargetFramework>net10.0</TargetFramework>
         <PackageId>WindEngine.Platforms.Linux</PackageId>
         <Description>Independent Linux desktop host using system X11 or Wayland with EGL or Vulkan.</Description>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
     </PropertyGroup>
     <ItemGroup>
+        <None Update="README.md;SDL2-PARITY.md" Pack="true" PackagePath="/" />
         <InternalsVisibleTo Include="LinuxWindowSmoke" />
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />

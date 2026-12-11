@@ -4,15 +4,48 @@ namespace WindEngine.Platforms.Linux;
 
 internal static partial class LinuxDesktopInteraction
 {
-    internal static SystemInteraction Create() => new(
-        static () => Task.FromException<PickedFile>(new PlatformNotSupportedException("Native Linux file selection is unavailable.")),
-        static (_, _) => Task.FromException<bool>(new PlatformNotSupportedException("Native Linux file saving is unavailable.")),
+    internal static SystemInteraction Create(AppLoop loop = null, string parent = "") => new(
+        () => LinuxPortalFiles.PickAsync(parent, loop?.Lifetime ?? default),
+        (name, source) => LinuxPortalFiles.SaveAsync(parent, name, source, loop?.Lifetime ?? default),
         static url => Task.Run(() => LaunchUrl(url.AbsoluteUri)),
-        static (title, error) =>
+        (title, error) =>
         {
-            Console.Error.WriteLine($"{title}: {error}");
+            void Show()
+            {
+                if (!TryShowGtkError(title, error.ToString())) Console.Error.WriteLine($"{title}: {error}");
+            }
+            if (loop != null && !loop.CheckAccess()) return loop.InvokeAsync(Show);
+            Show();
             return Task.CompletedTask;
         });
+
+    private static bool TryShowGtkError(string title, string text)
+    {
+        const int Modal = 1, Error = 3, Close = 2;
+        try
+        {
+            if (gtk_init_check(0, 0) == 0) return false;
+            nint dialog = gtk_message_dialog_new(0, Modal, Error, Close, "%s", text);
+            if (dialog == 0) return false;
+            try
+            {
+                gtk_window_set_title(dialog, title);
+                gtk_dialog_run(dialog);
+                return true;
+            }
+            finally { gtk_widget_destroy(dialog); }
+        }
+        catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException) { return false; }
+    }
+
+    private const string Gtk = "libgtk-3.so.0";
+    [LibraryImport(Gtk)] private static partial int gtk_init_check(nint argc, nint argv);
+    [LibraryImport(Gtk, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint gtk_message_dialog_new(nint parent, int flags, int type, int buttons, string format, string text);
+    [LibraryImport(Gtk, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial void gtk_window_set_title(nint window, string title);
+    [LibraryImport(Gtk)] private static partial int gtk_dialog_run(nint dialog);
+    [LibraryImport(Gtk)] private static partial void gtk_widget_destroy(nint widget);
 
     private static bool LaunchUrl(string url)
     {

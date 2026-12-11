@@ -148,17 +148,19 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
                 X11.XVisualIDFromVisual(X11.XDefaultVisual(display, screen)), options.AllowGles2Fallback);
         }, out var selected);
         ActiveGraphicsBackend = selected;
+        using var notifications = LinuxNotifications.Create(options.Title, ((DirectoryUserData)storage.UserData).DirectoryPath);
         using var audio = options.EnableAudio ? PulsePlayback.TryCreate(options.Title) : null;
         using var app = createApp(new AppHostServices(graphics.Driver, input,
             registry, windowAppearance.SetCursor, textInput, Audio: audio, MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
         {
             Storage = storage,
+            Notifications = notifications,
             OpenMicrophoneAsync = options.EnableMicrophone && PulseMicrophone.IsAvailable()
                 ? () => PulseMicrophone.OpenAsync(options.Title) : null,
             SystemLanguageProvider = static () => CultureInfo.CurrentUICulture.Name,
             Speech = new(static () => SpeechDispatcherAccessibility.IsSupported,
                 static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput),
-            Interaction = LinuxDesktopInteraction.Create(),
+            Interaction = LinuxDesktopInteraction.Create(ownerLoop, $"x11:{window:x}"),
             ResourceFilesWorkerSafe = true
         });
         app.Resize(width, height, options.Width, options.Height);

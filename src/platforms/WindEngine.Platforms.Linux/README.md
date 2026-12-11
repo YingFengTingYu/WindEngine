@@ -78,7 +78,15 @@ persistence after exit, non-text data and drag-and-drop are not provided.
 Both window systems ask the desktop's existing GIO launcher to open
 HTTP(S) URLs. Opening a link returns false when GIO or the default handler
 is unavailable. There is no shell or bundled launcher. File pick/save
-dialogs and graphical exception dialogs are not implemented yet.
+dialogs use the desktop's XDG portal. Errors use an optional system GTK3 modal dialog
+and report to standard error when GTK or a display is unavailable. X11 dialogs
+use the native parent window ID; Wayland currently falls back to an unparented
+portal dialog.
+
+Desktop reminders use the session notification service through GIO. When a
+systemd user manager and an installed system notification command are present,
+scheduled reminders can survive app exit, but not a restart of the user
+manager. The optional integrations do not require bundled system binaries.
 
 ## Accessibility
 

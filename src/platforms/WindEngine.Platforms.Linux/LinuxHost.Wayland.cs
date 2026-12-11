@@ -22,18 +22,20 @@ public sealed partial class LinuxHost
         using var graphics = LinuxGraphicsSelection.Create(options.Backend, registry.GetString("graphics.backend"),
             backend => WaylandGraphicsSession.Create(this, window, options with { Backend = backend }), out var selected);
         ActiveGraphicsBackend = selected;
+        using var notifications = LinuxNotifications.Create(options.Title, ((DirectoryUserData)storage.UserData).DirectoryPath);
         using var audio = options.EnableAudio ? PulsePlayback.TryCreate(options.Title) : null;
         using var app = createApp(new AppHostServices(graphics.Driver, nativeInput,
             registry, window.SetCursor, nativeInput, Audio: audio,
             MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
         {
             Storage = storage,
+            Notifications = notifications,
             OpenMicrophoneAsync = options.EnableMicrophone && PulseMicrophone.IsAvailable()
                 ? () => PulseMicrophone.OpenAsync(options.Title) : null,
             SystemLanguageProvider = static () => CultureInfo.CurrentUICulture.Name,
             Speech = new(static () => SpeechDispatcherAccessibility.IsSupported,
                 static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput),
-            Interaction = LinuxDesktopInteraction.Create(),
+            Interaction = LinuxDesktopInteraction.Create(ownerLoop),
             ResourceFilesWorkerSafe = true
         });
         app.Resize(width, height, options.Width, options.Height);

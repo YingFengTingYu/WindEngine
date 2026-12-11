@@ -2,6 +2,22 @@ using WindEngine;
 using WindEngine.Platforms.Linux;
 using WindEngine.UI;
 
+if (args is ["--portal-file-smoke"])
+{
+    LinuxDesktopSmoke.PortalFiles().GetAwaiter().GetResult();
+    return;
+}
+if (args is ["--notify-smoke"])
+{
+    LinuxDesktopSmoke.Notifications().GetAwaiter().GetResult();
+    return;
+}
+if (args is ["--gtk-error-smoke"])
+{
+    LinuxDesktopSmoke.ErrorDialog().GetAwaiter().GetResult();
+    return;
+}
+
 if (args is ["--accessibility-x11"] or ["--accessibility-wayland"])
 {
     LinuxAccessibilitySmoke.Run(args[0] == "--accessibility-x11" ? LinuxWindowSystem.X11 : LinuxWindowSystem.Wayland);

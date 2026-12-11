@@ -65,7 +65,7 @@ internal sealed class AssetImage(DeviceImage owner, int width, int height, Func<
                 }
             }
         }
-        else AssetTextureCodec.Decode(prepared.Encoding, false, prepared.Data.Span, mip, 0, result);
+        else AssetTextureCodec.Decode(prepared.Encoding, prepared.Data.Span, mip, 0, result);
         return result;
     }
 

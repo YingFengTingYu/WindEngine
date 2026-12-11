@@ -1,10 +1,9 @@
 // BasisLZ entropy decoder adapted from TextureCompressor (MIT, YingFengTingYu).
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
-using TextureCompressor.Bitmaps;
-using TextureCompressor.Codecs;
-using TextureCompressor.Colors;
-using TextureCompressor.Registry;
+using WindEngine.Assets.Decoding.Bitmaps;
+using WindEngine.Assets.Decoding.Codecs;
+using WindEngine.Assets.Decoding.Colors;
 
 namespace WindEngine.Assets;
 
@@ -12,19 +11,18 @@ internal static class Etc1sTranscoder
 {
     internal static void Transcode(string target, ResourcePayload source, AssetMip[] levels, Span<byte> output)
     {
+        if (target is not ("etc1" or "etc2-rgba" or "rgba8888"))
+            throw new NotSupportedException($"Unsupported direct ETC1S target: {target}.");
         var decoder = new BasisEtc1sBitstreamDecoder();
         var alphaTable = target == "etc2-rgba" ? new EacEntry[256] : null;
         var container = source.Bytes.Span;
         byte[] scratch = null;
+        Span<byte> alpha = stackalloc byte[8];
         for (int i = 0; i < levels.Length; i++)
         {
             var input = source.Texture.Mips[i];
             var payload = BasisContainer.Etc1s(container, container.Slice((int)input.Offset, input.Length), i);
-            if (i == 0)
-            {
-                decoder.DecodePalettes(payload.EndpointCount, payload.EndpointData, payload.SelectorCount, payload.SelectorData);
-                decoder.DecodeTables(payload.TablesData);
-            }
+            if (i == 0) Initialize(decoder, payload);
             var level = levels[i];
             var dest = output.Slice((int)level.Offset, level.Length);
             int columns = (level.Width + 3) / 4, rows = (level.Height + 3) / 4;
@@ -33,89 +31,78 @@ internal static class Etc1sTranscoder
                 decoder.Unpack(payload.RgbSliceData, columns, rows, dest, 8, 0);
                 continue;
             }
-            int stride = payload.AlphaSliceData.IsEmpty ? 8 : 16;
-            int length = checked(columns * rows * stride);
-            bool sameGrid = AssetTextureCodec.Format(target).BlockWidth == 4 && target != "pvrtc1-4";
-            Span<byte> blocks;
-            if (sameGrid && length <= dest.Length) blocks = dest[..length];
-            else
+            if (target == "rgba8888")
             {
-                if (scratch == null || scratch.Length < length) scratch = GC.AllocateUninitializedArray<byte>(length);
-                blocks = scratch.AsSpan(0, length);
+                DecodePixels(decoder, payload, level, dest, ref scratch);
+                continue;
             }
-            decoder.Unpack(payload.RgbSliceData, columns, rows, blocks, stride, 0);
-            if (stride == 16) decoder.Unpack(payload.AlphaSliceData, columns, rows, blocks, stride, 8);
-            Encode(target, blocks, stride, columns, level, dest, alphaTable);
+
+            // Write the RGB half of ETC2/EAC directly. The alpha half is the
+            // ETC1S mask translated into EAC's selector representation.
+            decoder.Unpack(payload.RgbSliceData, columns, rows, dest, 16, 8);
+            if (payload.AlphaSliceData.IsEmpty)
+            {
+                for (int at = 0; at < dest.Length; at += 16)
+                {
+                    dest.Slice(at, 8).Clear();
+                    dest[at] = 255;
+                }
+                continue;
+            }
+            decoder.Unpack(payload.AlphaSliceData, columns, rows, dest, 16, 0);
+            for (int at = 0; at < dest.Length; at += 16)
+            {
+                var block = dest.Slice(at, 8);
+                block.CopyTo(alpha);
+                TranscodeAlpha(alpha, block, alphaTable);
+            }
         }
     }
 
-    private static void Encode(string target, ReadOnlySpan<byte> blocks, int stride, int columns, AssetMip level, Span<byte> dest, EacEntry[] alphaTable)
+    internal static void DecodeMip(ReadOnlySpan<byte> container, ReadOnlySpan<byte> bytes, AssetMip mip,
+        int level, Span<byte> output)
     {
-        var etc = TextureCoderManager.Global.GetCoder(AssetTextureCodec.Format("etc1"));
-        var format = AssetTextureCodec.Format(target);
-        var encoder = TextureCoderManager.Global.GetCoder(format);
+        var payload = BasisContainer.Etc1s(container, bytes, level);
+        var decoder = new BasisEtc1sBitstreamDecoder();
+        Initialize(decoder, payload);
+        byte[] scratch = null;
+        DecodePixels(decoder, payload, mip, output, ref scratch);
+    }
+
+    private static void Initialize(BasisEtc1sBitstreamDecoder decoder, BasisContainer.Etc1sPayload payload)
+    {
+        decoder.DecodePalettes(payload.EndpointCount, payload.EndpointData, payload.SelectorCount, payload.SelectorData);
+        decoder.DecodeTables(payload.TablesData);
+    }
+
+    private static void DecodePixels(BasisEtc1sBitstreamDecoder decoder, BasisContainer.Etc1sPayload payload,
+        AssetMip level, Span<byte> dest, ref byte[] scratch)
+    {
+        int columns = (level.Width + 3) / 4, rows = (level.Height + 3) / 4;
+        int stride = payload.AlphaSliceData.IsEmpty ? 8 : 16;
+        int size = checked(columns * rows * stride);
+        if (scratch == null || scratch.Length < size) scratch = GC.AllocateUninitializedArray<byte>(size);
+        var blocks = scratch.AsSpan(0, size);
+        decoder.Unpack(payload.RgbSliceData, columns, rows, blocks, stride, 0);
+        if (stride == 16) decoder.Unpack(payload.AlphaSliceData, columns, rows, blocks, stride, 8);
+        var etc = new EtcTextureCoder(AssetTextureCodec.Format("etc1"));
         Span<Rgba8UNorm> rgb = stackalloc Rgba8UNorm[16], alpha = stackalloc Rgba8UNorm[16];
-        Span<byte> input = stackalloc byte[16];
-        if (target == "rgba4444")
-        {
-            for (int y = 0; y < level.Height; y += 4)
-                for (int x = 0; x < level.Width; x += 4)
-                {
-                    DecodeBlock(etc, blocks.Slice((y / 4 * columns + x / 4) * stride, stride), stride, rgb, alpha);
-                    for (int row = 0; row < Math.Min(4, level.Height - y); row++)
-                        for (int col = 0; col < Math.Min(4, level.Width - x); col++)
-                        {
-                            var pixel = rgb[row * 4 + col];
-                            ushort word = (ushort)((pixel.Red >> 4) << 12 | (pixel.Green >> 4) << 8 |
-                                (pixel.Blue & 0xf0) | (pixel.Alpha >> 4));
-                            BinaryPrimitives.WriteUInt16LittleEndian(dest.Slice((y + row) * level.RowPitch + (x + col) * 2), word);
-                        }
-                }
-            return;
-        }
-        if (format.BlockWidth == 4 && target != "pvrtc1-4")
-        {
-            // Forward writes could overwrite unread selectors when a destination block grows.
-            for (int i = blocks.Length / stride - 1; i >= 0; i--)
+        var rgbView = new BitmapView<Rgba8UNorm>(rgb, 4, 4);
+        var alphaView = new BitmapView<Rgba8UNorm>(alpha, 4, 4);
+        for (int y = 0; y < level.Height; y += 4)
+            for (int x = 0; x < level.Width; x += 4)
             {
-                blocks.Slice(i * stride, stride).CopyTo(input);
-                var block = dest.Slice(i * format.BytesPerBlock, format.BytesPerBlock);
-                if (target == "etc2-rgba")
+                int index = (y / 4 * columns + x / 4) * stride;
+                etc.Decode(blocks.Slice(index, 8), rgbView, 8);
+                if (stride == 16)
                 {
-                    input[..8].CopyTo(block[8..]);
-                    if (stride == 16) EncodeAlpha(input[8..], block[..8], alphaTable);
-                    else { block[..8].Clear(); block[0] = 255; }
+                    etc.Decode(blocks.Slice(index + 8, 8), alphaView, 8);
+                    for (int i = 0; i < 16; i++) rgb[i].Alpha = alpha[i].Green;
                 }
-                else
-                {
-                    DecodeBlock(etc, input, stride, rgb, alpha);
-                    encoder.Encode(new BitmapView<Rgba8UNorm>(rgb, 4, 4), block);
-                }
-            }
-            return;
-        }
-        if (target == "pvrtc1-4")
-        {
-            EncodePvrtc(etc, encoder, blocks, stride, level, dest);
-            return;
-        }
-        int tile = format.BlockWidth;
-        Span<Rgba8UNorm> pixels = stackalloc Rgba8UNorm[tile * tile];
-        for (int y = 0; y < level.Height; y += tile)
-            for (int x = 0; x < level.Width; x += tile)
-            {
-                int width = Math.Min(tile, level.Width - x), height = Math.Min(tile, level.Height - y);
-                for (int by = y/4; by <= (y+height-1)/4; by++)
-                    for (int bx = x/4; bx <= (x+width-1)/4; bx++)
-                    {
-                        DecodeBlock(etc, blocks.Slice((by*columns+bx)*stride, stride), stride, rgb, alpha);
-                        for (int yy = Math.Max(y, by*4); yy < Math.Min(y+height, by*4+4); yy++)
-                            for (int xx = Math.Max(x, bx*4); xx < Math.Min(x+width, bx*4+4); xx++)
-                                pixels[(yy-y)*width+xx-x] = rgb[(yy%4)*4+xx%4];
-                    }
-                int offset = y/tile * level.RowPitch + x/tile * format.BytesPerBlock;
-                encoder.Encode(new BitmapView<Rgba8UNorm>(pixels[..(width*height)], width, height),
-                    dest.Slice(offset, encoder.GetEncodedByteCount(width, height)));
+                int rowBytes = Math.Min(4, level.Width - x) * 4;
+                for (int row = 0; row < Math.Min(4, level.Height - y); row++)
+                    MemoryMarshal.AsBytes(rgb.Slice(row * 4, 4))[..rowBytes]
+                        .CopyTo(dest[(((y + row) * level.Width + x) * 4)..]);
             }
     }
 
@@ -142,7 +129,7 @@ internal static class Etc1sTranscoder
     private static ReadOnlySpan<int> EtcModifiers =>
         [-8,-2,2,8,-17,-5,5,17,-29,-9,9,29,-42,-13,13,42,-60,-18,18,60,-80,-24,24,80,-106,-33,33,106,-183,-47,47,183];
 
-    private static void EncodeAlpha(ReadOnlySpan<byte> input, Span<byte> output, EacEntry[] cache)
+    private static void TranscodeAlpha(ReadOnlySpan<byte> input, Span<byte> output, EacEntry[] cache)
     {
         int green = input[1] >> 3, intensity = input[3] >> 5, key = green * 8 + intensity;
         ref var entry = ref cache[key];
@@ -178,58 +165,6 @@ internal static class Etc1sTranscoder
             encoded |= (ulong)((entry.Map >> (3*code)) & 7) << (45-3*i);
         }
         BinaryPrimitives.WriteUInt64BigEndian(output, encoded);
-    }
-
-    private static void EncodePvrtc(ITextureCoder etc, ITextureCoder encoder, ReadOnlySpan<byte> blocks,
-        int stride, AssetMip mip, Span<byte> dest)
-    {
-        int columns = (mip.Width+3)/4, rows = (mip.Height+3)/4;
-        int physicalColumns = Math.Max(2, columns), physicalRows = Math.Max(2, rows);
-        // Four-by-four central words plus two neighboring words on every side for endpoint interpolation.
-        const int side = 8, border = 2, core = side - 2*border, pixelsPerRow = side * 4;
-        Span<Rgba8UNorm> tile = stackalloc Rgba8UNorm[pixelsPerRow * pixelsPerRow];
-        Span<byte> encoded = stackalloc byte[side * side * 8];
-        Span<Rgba8UNorm> rgb = stackalloc Rgba8UNorm[16], alpha = stackalloc Rgba8UNorm[16];
-        for (int y = 0; y < physicalRows; y += core)
-            for (int x = 0; x < physicalColumns; x += core)
-            {
-                for (int yy = 0; yy < side; yy++)
-                    for (int xx = 0; xx < side; xx++)
-                    {
-                        int bx = (x+xx-border) & (columns-1), by = (y+yy-border) & (rows-1);
-                        DecodeBlock(etc, blocks.Slice((by*columns+bx)*stride, stride), stride, rgb, alpha);
-                        for (int row = 0; row < 4; row++)
-                            for (int col = 0; col < 4; col++)
-                                tile[(yy*4+row)*pixelsPerRow + xx*4+col] =
-                                    rgb[(row % Math.Min(mip.Height,4))*4 + col % Math.Min(mip.Width,4)];
-                    }
-                encoder.Encode(new BitmapView<Rgba8UNorm>(tile, pixelsPerRow, pixelsPerRow), encoded);
-                for (int yy = 0; yy < Math.Min(core, physicalRows-y); yy++)
-                    for (int xx = 0; xx < Math.Min(core, physicalColumns-x); xx++)
-                        encoded.Slice(8 * PvrtcIndex(xx+border, yy+border, side, side), 8)
-                            .CopyTo(dest[(8*PvrtcIndex(x+xx,y+yy,physicalColumns,physicalRows))..]);
-            }
-    }
-
-    private static int PvrtcIndex(int x, int y, int w, int h)
-    {
-        int result = 0, bit = 1, pair = 1;
-        for (; bit < Math.Min(w,h); bit <<= 1, pair <<= 2)
-        {
-            if ((y & bit) != 0) result |= pair;
-            if ((x & bit) != 0) result |= pair << 1;
-        }
-        return result | ((w > h ? x : y) / bit * pair);
-    }
-
-    private static void DecodeBlock(ITextureCoder etc, ReadOnlySpan<byte> block, int stride, Span<Rgba8UNorm> pixels, Span<Rgba8UNorm> alpha)
-    {
-        etc.Decode(block[..8], new BitmapView<Rgba8UNorm>(pixels, 4, 4));
-        if (stride == 8) return;
-        etc.Decode(block.Slice(8, 8), new BitmapView<Rgba8UNorm>(alpha, 4, 4));
-        var rgba = MemoryMarshal.AsBytes(pixels);
-        var mask = MemoryMarshal.AsBytes(alpha);
-        for (int i = 0; i < 64; i += 4) rgba[i + 3] = mask[i + 1];
     }
 
     private sealed class BasisEtc1sBitstreamDecoder

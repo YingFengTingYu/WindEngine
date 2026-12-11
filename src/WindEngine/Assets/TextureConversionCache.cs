@@ -21,10 +21,9 @@ internal class TextureConversionCache(string directory, bool verifyReads = true,
     internal static string Key(string blob, AssetTextureInfo info, string output, int levels)
     {
         // Include source slices: two views of identical bytes can have different dimensions.
-        if (info.Encoding is "etc1s" or "uastc") output = "managed-v2/" + output;
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         // Codec fixes can change derived pixels and GPU blocks for the same source blob.
-        hash.AppendData("TextureCompressor/0.1.1"u8);
+        hash.AppendData("WindEngine/texture-decoder-v1"u8);
         hash.AppendData(Convert.FromHexString(blob));
         hash.AppendData(Encoding.UTF8.GetBytes(string.Join('\0', info.Encoding, info.Alpha, info.ColorSpace, output)));
         Span<byte> fields = stackalloc byte[24];

@@ -19,6 +19,11 @@ if (args is ["--asset-readback-endian"])
     Run("RGBA asset readback preserves packed pixel values", AssetReadbackEndianTests.Run);
     return;
 }
+if (args is ["--asset-texture-codecs"])
+{
+    Run("Asset textures decode and directly transcode without a runtime codec package", AssetTextureTests.Codecs);
+    return;
+}
 if (args is ["--packed-texture-endian"])
 {
     Run("Packed texture bytes stay little-endian across architectures", PackedTextureEndianTests.Run);

@@ -27,10 +27,10 @@ internal static class PackedTextureEndianTests
             throw new InvalidOperationException("Packed mips did not expand into the original buffer.");
         Equal(expanded.Data.Span, "554433663322114477665588", "out-of-order mip expansion");
 
-        byte[] compact = new byte[2];
-        AssetTextureCodec.Decode("rgba8888", true, Convert.FromHexString("11223344"),
-            new AssetMip(1, 1, 0, 4, 4), 0, compact);
-        Equal(compact, "3412", "compact texture cache bytes");
+        byte[] rgba8888 = new byte[4];
+        AssetTextureCodec.Decode("rgba8888", Convert.FromHexString("12345678"),
+            new AssetMip(1, 1, 0, 4, 4), 0, rgba8888);
+        Equal(rgba8888, "12345678", "RGBA8888 texture cache bytes");
     }
 
     private static void RoundTrip(string sourceLayout, string sourceHex, string rgba, string packedTarget, string packedHex)

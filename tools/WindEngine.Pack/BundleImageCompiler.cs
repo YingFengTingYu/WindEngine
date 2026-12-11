@@ -22,7 +22,7 @@ internal sealed class BundleImageCompiler(string defaultFormat, int maxTextureSi
     {
         if (width < 1 || width > limit || height < 1 || height > limit) throw new InvalidDataException($"Texture {id} ({width}x{height}) exceeds the {limit} pixel profile. Resize the sprite or import scenery as wind.tiled-image.");
         encoding = AssetTextureCodec.CanonicalName(encoding);
-        var format = AssetTextureCodec.Format(encoding);
+        var format = TextureCompressor.Formats.TextureFormatCatalog.Get(AssetTextureCodec.Format(encoding).Name);
         int PhysicalSize(int size, int blockSize)
         {
             if (AssetTextureCodec.IsPvrtc1(encoding)) return (int)BitOperations.RoundUpToPowerOf2((uint)size);

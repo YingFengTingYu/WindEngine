@@ -1968,7 +1968,7 @@ namespace WindEngine
                         byte[] packed = new byte[checked(rows * pitch)];
                         for (int row = 0; row < rows; row++)
                             new ReadOnlySpan<byte>((byte*)locked.DataPointer + row * locked.Pitch, pitch).CopyTo(packed.AsSpan(row * pitch));
-                        Assets.AssetTextureCodec.Decode(encoding, false, packed, new(width, height, 0, packed.Length, pitch), 0, bgra);
+                        Assets.AssetTextureCodec.Decode(encoding, packed, new(width, height, 0, packed.Length, pitch), 0, bgra);
                         Assets.AssetTextureUpload.SwapRedBlue(bgra);
                         break;
                     case Format.A8B8G8R8:

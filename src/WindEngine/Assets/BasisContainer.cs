@@ -1,11 +1,19 @@
 using System.Buffers.Binary;
-using TextureCompressor.Codecs;
 
 namespace WindEngine.Assets;
 
 // KTX2 level offsets are absolute. BasisLZ codebooks are shared between the level slices.
 internal static class BasisContainer
 {
+    internal readonly ref struct Etc1sPayload(int endpointCount, ReadOnlySpan<byte> endpointData,
+        int selectorCount, ReadOnlySpan<byte> selectorData, ReadOnlySpan<byte> tablesData,
+        ReadOnlySpan<byte> rgbSliceData, ReadOnlySpan<byte> alphaSliceData)
+    {
+        internal readonly int EndpointCount = endpointCount, SelectorCount = selectorCount;
+        internal readonly ReadOnlySpan<byte> EndpointData = endpointData, SelectorData = selectorData,
+            TablesData = tablesData, RgbSliceData = rgbSliceData, AlphaSliceData = alphaSliceData;
+    }
+
     private static int U32(ReadOnlySpan<byte> b,int at) => checked((int)BinaryPrimitives.ReadUInt32LittleEndian(b[at..]));
     private static int U64(ReadOnlySpan<byte> b,int at) => checked((int)BinaryPrimitives.ReadUInt64LittleEndian(b[at..]));
     internal static int Supercompression(ReadOnlySpan<byte> b) => U32(b,44);
@@ -31,7 +39,7 @@ internal static class BasisContainer
         return (encoding,mips);
     }
 
-    internal static BasisEtc1sRawPayload Etc1s(ReadOnlySpan<byte> container, ReadOnlySpan<byte> pixels, int level)
+    internal static Etc1sPayload Etc1s(ReadOnlySpan<byte> container, ReadOnlySpan<byte> pixels, int level)
     {
         var global = container.Slice(U64(container,64),U64(container,72));
         int count = U32(container,40), header = checked(20 + count * 20);
@@ -40,7 +48,7 @@ internal static class BasisContainer
         if ((U32(desc,0) & 2) != 0) throw new NotSupportedException("Animated Basis P-frames are not sprite textures.");
         int epSize = U32(global,4), selSize = U32(global,8), tableSize = U32(global,12);
         var books = global[header..];
-        return new BasisEtc1sRawPayload(BinaryPrimitives.ReadUInt16LittleEndian(global),books[..epSize],
+        return new Etc1sPayload(BinaryPrimitives.ReadUInt16LittleEndian(global),books[..epSize],
             BinaryPrimitives.ReadUInt16LittleEndian(global[2..]),books.Slice(epSize,selSize),books.Slice(checked(epSize+selSize),tableSize),
             pixels.Slice(U32(desc,4),U32(desc,8)),pixels.Slice(U32(desc,12),U32(desc,16)));
     }

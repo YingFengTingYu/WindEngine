@@ -1,10 +1,9 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
-using TextureCompressor.Bitmaps;
-using TextureCompressor.Codecs;
-using TextureCompressor.Colors;
-using TextureCompressor.Formats;
-using TextureCompressor.Registry;
+using WindEngine.Assets.Decoding.Bitmaps;
+using WindEngine.Assets.Decoding.Codecs;
+using WindEngine.Assets.Decoding.Colors;
+using WindEngine.Assets.Decoding.Formats;
 
 namespace WindEngine.Assets;
 
@@ -105,6 +104,11 @@ internal static class AssetTextureCodec
         return checked((width + format.BlockWidth - 1) / format.BlockWidth * format.BytesPerBlock);
     }
 
+    internal static int ByteCount(string encoding, int width, int height) =>
+        IsPixelLayout(encoding) ? checked(Pitch(encoding, width) * height) : Format(encoding).GetByteCount(width, height);
+
+    private static bool IsPixelLayout(string encoding) => AssetTextureUpload.IsPixelLayout(encoding);
+
     // A supercompressed UASTC chain reuses the largest encoded mip and one Zstd context.
     internal sealed class UastcScratch(int size) : IDisposable
     {
@@ -126,55 +130,74 @@ internal static class AssetTextureCodec
         return new UastcScratch(checked(((first.Width + 3) / 4) * ((first.Height + 3) / 4) * 16));
     }
 
-    internal static void Decode(string encoding, bool compact, ReadOnlySpan<byte> payload, AssetMip mip,
-        int level, Span<byte> target, UastcScratch scratch = null)
+    /// <summary>Decode a mip to tightly packed R, G, B, A bytes, independent of host endianness.</summary>
+    internal static void Decode(string encoding, ReadOnlySpan<byte> payload, AssetMip mip,
+        int level, Span<byte> output, UastcScratch scratch = null)
     {
-        if (compact)
-        {
-            Decode<Packed4444>(encoding, payload, mip, level, target, scratch);
-            // Packed4444 stores a native ushort. Keep the derived cache in the same byte layout as bundle pixels.
-            if (!BitConverter.IsLittleEndian)
-            {
-                var words = MemoryMarshal.Cast<byte, ushort>(target[..checked(mip.Width * mip.Height * 2)]);
-                BinaryPrimitives.ReverseEndianness(words, words);
-            }
-        }
-        else Decode<Rgba8UNorm>(encoding, payload, mip, level, target, scratch);
-    }
-
-    private static void Decode<T>(string encoding, ReadOnlySpan<byte> payload, AssetMip mip, int level,
-        Span<byte> output, UastcScratch scratch) where T : unmanaged, IPixel<T>
-    {
-        var dest = new BitmapView<T>(MemoryMarshal.Cast<byte,T>(output), mip.Width, mip.Height);
-        var coder = TextureCoderManager.Global.GetCoder(Format(encoding));
+        output = output[..checked(mip.Width * mip.Height * 4)];
         var pixels = payload.Slice(checked((int)mip.Offset), mip.Length);
         if (encoding == "etc1s")
         {
-            ((IBasisEtc1sTextureCoder)coder).Decode(BasisContainer.Etc1s(payload, pixels, level), dest);
+            Etc1sTranscoder.DecodeMip(payload, pixels, mip, level, output);
             return;
         }
-        int length = coder.GetEncodedByteCount(mip.Width, mip.Height);
+        int length = ByteCount(encoding, mip.Width, mip.Height);
         if (encoding == "uastc" && BasisContainer.Supercompression(payload) == 2)
         {
             using var local = scratch == null ? new UastcScratch(length) : null;
-            coder.Decode((scratch ?? local).Expand(pixels, length), dest);
+            UastcBlock.DecodeRgba((scratch ?? local).Expand(pixels, length), mip.Width, mip.Height, output);
             return;
         }
         if (pixels.Length != length) throw new InvalidDataException("Invalid encoded mip length.");
-        coder.Decode(pixels, dest);
+        if (encoding == "uastc")
+        {
+            UastcBlock.DecodeRgba(pixels, mip.Width, mip.Height, output);
+            return;
+        }
+        if (encoding is "rgba8888" or "bgra8888")
+        {
+            pixels.CopyTo(output);
+            if (encoding == "bgra8888") AssetTextureUpload.SwapRedBlue(output);
+            return;
+        }
+        if (encoding is "rgba4444" or "rgba5551" or "rgb565")
+        {
+            AssetTextureUpload.DecodePackedPixels(encoding, pixels, output);
+            return;
+        }
+
+        var format = Format(encoding);
+        var view = new BitmapView<Rgba8UNorm>(MemoryMarshal.Cast<byte, Rgba8UNorm>(output), mip.Width, mip.Height);
+        int pitch = format.GetRowByteCount(mip.Width);
+        switch (encoding)
+        {
+            case "bc1": case "bc2": case "bc3":
+                new S3tcTextureCoder(format).Decode(pixels, view, pitch);
+                break;
+            case "bc6h-ufloat": case "bc6h-sfloat": case "bc7":
+                new BptcTextureCoder(format).Decode(pixels, view, pitch);
+                break;
+            case "etc1": case "etc2-rgb": case "etc2-rgba1": case "etc2-rgba":
+                new EtcTextureCoder(format).Decode(pixels, view, pitch);
+                break;
+            case "atc-rgb": case "atc-rgba-explicit": case "atc-rgba-interpolated":
+                new AtcTextureCoder(format).Decode(pixels, view, pitch);
+                break;
+            case "pvrtc1-2-rgb": case "pvrtc1-2-rgba": case "pvrtc1-4-rgb": case "pvrtc1-4":
+            case "pvrtc2-2": case "pvrtc2-4":
+                new PvrtcTextureCoder(format).Decode(pixels, view);
+                break;
+            default:
+                if (!TryAstc(encoding, out _, out _))
+                    throw new NotSupportedException($"Unsupported texture encoding '{encoding}'.");
+                new AstcTextureCoder(format).Decode(pixels, view, pitch);
+                break;
+        }
     }
 
     internal static byte ExpandNibble(int value)
     {
         int nibble = value & 15;
         return (byte)((nibble << 4) | nibble);
-    }
-
-    private readonly record struct Packed4444(ushort Value) : IPixel<Packed4444>
-    {
-        public static Packed4444 FromRgba8UNorm(Rgba8UNorm p) => new((ushort)((p.Red >> 4) << 12 | (p.Green >> 4) << 8 | (p.Blue >> 4) << 4 | p.Alpha >> 4));
-        public static Rgba8UNorm ToRgba8UNorm(Packed4444 p) => new(
-            ExpandNibble(p.Value >> 12), ExpandNibble(p.Value >> 8),
-            ExpandNibble(p.Value >> 4), ExpandNibble(p.Value));
     }
 }

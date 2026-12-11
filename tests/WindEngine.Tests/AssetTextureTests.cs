@@ -131,23 +131,24 @@ internal static class AssetTextureTests
                 int size = info.Encoding == "astc6x6" ? 36 : sourceSize;
                 if (mip.Width != size || mip.Height != size || mip.Length <= 0) throw new Exception("Missing bundle mip layout.");
                 byte[] pixels = new byte[size*size*4];
-                AssetTextureCodec.Decode(info.Encoding,false,payload.Bytes.Span,mip,0,pixels);
+                AssetTextureCodec.Decode(info.Encoding, payload.Bytes.Span,mip,0,pixels);
                 if (Math.Abs(pixels[0]-68)>15 || Math.Abs(pixels[1]-119)>15 || Math.Abs(pixels[2]-170)>15 || pixels[3] < 240)
                     throw new Exception($"Incorrect {info.Encoding} RGBA8 output: {Convert.ToHexString(pixels.AsSpan(0,4))}");
                 if (info.Encoding is "etc1s" or "uastc")
                 {
-                    foreach (var encoding in new[] { "pvrtc1-4", "etc1", "bc1" })
+                    foreach (var encoding in (info.Encoding == "etc1s" ? new[] { "etc1", "etc2-rgba" } : new[] { "astc4x4", "bc7", "etc2-rgba", "bc3" }))
                     {
                         var backend = new PixelUpload(software, encoding);
                         var plan = AssetTextureUpload.PlanForDevice(backend, info, payload.Bytes.Length);
                         var prepared = AssetTextureUpload.Prepare(plan, payload, new TextureConversionCache(cachePath));
                         if (prepared.Encoding != encoding) throw new Exception("Missing opaque Basis target " + encoding);
                         var decoded = new byte[size*size*4];
-                        AssetTextureCodec.Decode(encoding, false, prepared.Data.Span, prepared.Levels[0], 0, decoded);
+                        AssetTextureCodec.Decode(encoding, prepared.Data.Span, prepared.Levels[0], 0, decoded);
                         if (Math.Abs(decoded[0]-68) > 16 || Math.Abs(decoded[2]-170) > 16 || decoded[3] != 255)
                             throw new Exception("Incorrect opaque Basis blocks for " + encoding);
                     }
                     var blockCache = new TextureConversionCache(cachePath);
+                    capture.Expected = info.Encoding == "uastc" ? "bc3" : "etc2-rgba";
                     var blockPlan = AssetTextureUpload.PlanForDevice(capture, info, payload.Bytes.Length);
                     var result = AssetTextureUpload.Prepare(blockPlan, payload, blockCache);
                     using var blockBuffers = new AssetDecodeBuffers();
@@ -155,14 +156,15 @@ internal static class AssetTextureTests
                     using var fromDisk = AssetTextureUpload.Read(blockPlan, blockCache, blockBuffers, Stream.Null, sourceBlob, info, false);
                     if (!result.Data.Span.SequenceEqual(fromDisk.Prepared.Value.Data.Span)) throw new Exception("Basis cache changed the GPU blocks.");
                     using var gpu = capture.CreateAssetTexture(result.Encoding,result.Levels,result.Data);
-                    if (capture.Encoding != "bc3" || Math.Abs(capture.Red-68) > 16) throw new Exception("Incorrect GPU transcode.");
+                    if (capture.Encoding != capture.Expected || Math.Abs(capture.Red-68) > 16) throw new Exception("Incorrect GPU transcode.");
                 }
                 if (info.Encoding is not ("rgba8888" or "rgba4444" or "rgb565"))
                 {
                     var plan = AssetTextureUpload.PlanForDevice(new PixelUpload(software, "rgba4444"), info, payload.Bytes.Length);
                     var cache = new TextureConversionCache(cachePath);
                     var first = AssetTextureUpload.Prepare(plan, payload, cache);
-                    if (first.Encoding != "rgba4444" || first.Data.Length != size*size*2) throw new Exception("Software fallback must cache 16-bit pixels.");
+                    if (first.Encoding != "rgba8888" || first.Native || first.Data.Length != size*size*4 || !first.Data.Span.SequenceEqual(pixels))
+                        throw new Exception("Software fallback must cache exact RGBA8 bytes even when the backend only advertises packed 4444.");
                     var repeat = AssetTextureUpload.Prepare(plan, payload, cache);
                     if (first.Data.Equals(repeat.Data) || !first.Data.Span.SequenceEqual(repeat.Data.Span)) throw new Exception("Disk reads must have independent upload storage.");
                     var disk = AssetTextureUpload.Prepare(plan, payload, new TextureConversionCache(cachePath));
@@ -185,14 +187,10 @@ internal static class AssetTextureTests
                         using var warm = AssetTextureUpload.Read(rgbaPlan, cache, reader, Stream.Null, blob, info, false);
                         using var image = AssetTextureUpload.UploadNative(driver, warm.Prepared.Value);
                         if (driver.Last.Length != size * size * 4 || !cold.Prepared.Value.Data.Span.SequenceEqual(driver.Last.Span)
-                            || !first.Data.Span.SequenceEqual(File.ReadAllBytes(path).AsSpan(0, size * size * 2)))
-                            throw new Exception("BC3 fallback on an RGBA8-only GPU must reuse canonical 4444 on disk.");
+                            || !first.Data.Span.SequenceEqual(File.ReadAllBytes(path).AsSpan(0, size * size * 4)))
+                            throw new Exception("BC3 fallback on an RGBA8-only GPU must reuse canonical RGBA8 on disk.");
                     }
                 }
-                byte[] packed = new byte[size*size*2];
-                AssetTextureCodec.Decode(info.Encoding,true,payload.Bytes.Span,mip,0,packed);
-                ushort expected = (ushort)((pixels[0]>>4)<<12 | (pixels[1]>>4)<<8 | (pixels[2]>>4)<<4 | pixels[3]>>4);
-                if (BitConverter.ToUInt16(packed) != expected) throw new Exception($"Incorrect packed RGBA4444 {info.Encoding} fallback.");
             }
         }
         finally { dir.Delete(true); }
@@ -228,7 +226,7 @@ internal static class AssetTextureTests
             int h = AssetTextureCodec.IsPvrtc1(encoding) ? 16 : (height+format.BlockHeight-1)/format.BlockHeight*format.BlockHeight;
             if (mips[0].Width != w || mips[0].Height != h) throw new Exception("Wrong storage dimensions for " + name);
             var fallback = AssetTextureUpload.PlanForDevice(new PixelUpload(software, "rgba8888"), info, asset.Data.Length);
-            if (fallback.CacheEncoding != (name == "rgba5551" ? null : "rgba4444")) throw new Exception("Wrong cache format for " + name);
+            if (fallback.CacheEncoding != (name == "rgba5551" ? null : "rgba8888")) throw new Exception("Wrong cache format for " + name);
             var result = AssetTextureUpload.Prepare(fallback, payload, cache);
             foreach (var mip in result.Levels)
             {
@@ -246,7 +244,7 @@ internal static class AssetTextureTests
             var asset = BundleImageCompiler.Encode("alpha", "images", 8, 4, bands, encoding, null);
             var mip = new AssetMip(8,4,0,asset.Data.Length,AssetTextureCodec.Pitch(encoding,8));
             byte[] decoded = new byte[bands.Length];
-            AssetTextureCodec.Decode(encoding, false, asset.Data.Span, mip, 0, decoded);
+            AssetTextureCodec.Decode(encoding, asset.Data.Span, mip, 0, decoded);
             if (decoded[3] != 0 || decoded[31] != 255) throw new Exception("Lost alpha endpoints for " + encoding);
         }
 
@@ -266,7 +264,7 @@ internal static class AssetTextureTests
             var asset = BundleImageCompiler.Encode("blocks","images",w,h,blocks,encoding,null);
             var mip = new AssetMip(w,h,0,64,32);
             var decoded = new byte[blocks.Length];
-            AssetTextureCodec.Decode(encoding, false, asset.Data.Span, mip, 0, decoded);
+            AssetTextureCodec.Decode(encoding, asset.Data.Span, mip, 0, decoded);
             if (!blocks.AsSpan().SequenceEqual(decoded)) throw new Exception("Wrong ASTC block order for " + footprint);
         }
 
@@ -277,7 +275,7 @@ internal static class AssetTextureTests
             var first = asset.Image.Mips[0];
             var mip = new AssetMip(first.Width,first.Height,0,first.Length,first.RowPitch);
             var decoded = new byte[first.Width*first.Height*4];
-            AssetTextureCodec.Decode(encoding,false,asset.Data.Span,mip,0,decoded);
+            AssetTextureCodec.Decode(encoding, asset.Data.Span,mip,0,decoded);
             if (decoded[3] != 0 || decoded[7] != 255 || Math.Abs(decoded[4]-128)>20 || blended[7] != 128)
                 throw new Exception("Premultiplied cutout colour or alpha threshold lost for " + encoding);
         }
@@ -314,17 +312,17 @@ internal static class AssetTextureTests
         {
             bool signed = name == "bc6h-sfloat";
             var asset = new BundleImageCompiler(name).Compile(new("hdr", "images", signed ? pfmPath : hdrPath, new Dictionary<string,string> { ["mipmaps"] = "true" }));
-            var coder = TextureCompressor.Registry.TextureCoderManager.Global.GetCoder(AssetTextureCodec.Format(name));
+            var coder = TextureCompressor.Registry.TextureCoderManager.Global.GetCoder(TextureCompressor.Formats.TextureFormatCatalog.Get(AssetTextureCodec.Format(name).Name));
             foreach (var mip in asset.Image.Mips)
             {
                 var pixels = new TextureCompressor.Colors.Rgba32Float[mip.Width*mip.Height];
                 coder.Decode(asset.Data.Span.Slice((int)mip.Offset,mip.Length), new TextureCompressor.Bitmaps.BitmapView<TextureCompressor.Colors.Rgba32Float>(pixels,mip.Width,mip.Height));
                 if (Math.Abs(pixels[0].Red - (signed ? -2 : 4)) > 0.25 || Math.Abs(pixels[0].Green - (signed ? 4 : 2)) > 0.25)
                     throw new Exception($"HDR range lost in {name} mip {mip.Width}x{mip.Height}: {pixels[0].Red}, {pixels[0].Green}");
-                var compact = new byte[mip.Width*mip.Height*2];
-                AssetTextureCodec.Decode(name, true, asset.Data.Span, new(mip.Width,mip.Height,mip.Offset,mip.Length,mip.RowPitch),0,compact);
-                if ((BitConverter.ToUInt16(compact) >> 8) != (signed ? 0x0F : 0xFF))
-                    throw new Exception("HDR software fallback did not clamp to its RGBA4444 storage range.");
+                var fallback = new byte[mip.Width*mip.Height*4];
+                AssetTextureCodec.Decode(name, asset.Data.Span, new(mip.Width,mip.Height,mip.Offset,mip.Length,mip.RowPitch),0,fallback);
+                if (fallback[0] != (signed ? 0 : 255) || fallback[1] != 255)
+                    throw new Exception("HDR software fallback did not clamp to its RGBA8888 storage range.");
             }
         }
     }
@@ -456,12 +454,10 @@ internal static class AssetTextureTests
         using (var lease = page.Load()) render.GraphicsDriver.GetImageData(lease.Value, first);
         if (readBytes != blob.StoredLength) throw new Exception("A cold load must read exactly one Zstd payload.");
         string file = Directory.GetFiles(Path.Combine(cachePath, "textures", "v1"), "*.tex").Single();
-        var compact = File.ReadAllBytes(file);
-        ushort word = BitConverter.ToUInt16(compact);
-        int expected = AssetTextureCodec.ExpandNibble(word >> 12) | (AssetTextureCodec.ExpandNibble(word >> 8) << 8) |
-            (AssetTextureCodec.ExpandNibble(word >> 4) << 16) | (AssetTextureCodec.ExpandNibble(word) << 24);
-        if (compact.Length != pixels.Length / 2 + 32 || first[0] != expected)
-            throw new Exception("BC3 fallback must persist RGBA4444 and present the expanded pixel.");
+        var cached = File.ReadAllBytes(file);
+        int expected = cached[0] | (cached[1] << 8) | (cached[2] << 16) | (cached[3] << 24);
+        if (cached.Length != pixels.Length + 32 || first[0] != expected)
+            throw new Exception("BC3 fallback must persist RGBA8888 and present the exact cached pixel.");
 
         readBytes = 0; opens = 0;
         using (var lease = page.Load()) render.GraphicsDriver.GetImageData(lease.Value, later);
@@ -474,10 +470,10 @@ internal static class AssetTextureTests
         if (readBytes != 0 || opens != 0 || !first.AsSpan().SequenceEqual(later))
             throw new Exception("Warm sync/worker loads must bypass bundle pixels and preserve the upload layout.");
 
-        compact[0] ^= 0xFF;
-        File.WriteAllBytes(file, compact);
+        cached[0] ^= 0xFF;
+        File.WriteAllBytes(file, cached);
         using (var lease = page.Load()) render.GraphicsDriver.GetImageData(lease.Value, later);
-        if (readBytes != blob.StoredLength || !first.AsSpan().SequenceEqual(later) || File.ReadAllBytes(file)[0] == compact[0])
+        if (readBytes != blob.StoredLength || !first.AsSpan().SequenceEqual(later) || File.ReadAllBytes(file)[0] == cached[0])
             throw new Exception("Invalid .tex entries must be regenerated from the bundle.");
     }
 
@@ -545,31 +541,30 @@ internal static class AssetTextureTests
                 var backend = new PixelUpload(graphics, upload);
                 var plan = AssetTextureUpload.PlanForDevice(backend, payload.Texture, ktx.Length);
                 var prepared = AssetTextureUpload.Prepare(plan, payload, cache);
-                if (layout.Encoding == "etc1s" && upload == "rgba4444")
-                    for (int i = 0; i < prepared.Levels.Length; i++)
-                    {
-                        var mip = prepared.Levels[i];
-                        var referencePixels = reference.TranscodeImageLevel(BasisUniversal.TranscoderTextureFormat.Rgba32, i).Span;
-                        var compact = prepared.Data.Span.Slice((int)mip.Offset, mip.Length);
-                        for (int pixel = 0; pixel < mip.Width * mip.Height; pixel++)
-                        {
-                            var rgba = referencePixels.Slice(pixel * 4, 4);
-                            int packed = (rgba[0] >> 4) << 12 | (rgba[1] >> 4) << 8 | (rgba[2] & 0xf0) | rgba[3] >> 4;
-                            if (System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(compact[(pixel * 2)..]) != packed)
-                                throw new Exception($"Incorrect ETC1S to RGBA4444 at mip {i}, pixel {pixel}.");
-                        }
-                    }
-                // NPOT PVRTC and opaque-only BC1 are ineligible for this transparent 19x13 fixture.
-                bool compressed = upload == "astc6x6";
-                if (prepared.Encoding != (upload is "pvrtc1-4" or "bc1" ? "rgba8888" : upload))
-                    throw new Exception("Wrong Basis cache format or selection for " + upload);
-                if (upload is "pvrtc1-4" or "bc1") continue;
+                bool nativeRgba = upload is "rgba8888" or "bgra8888";
+                if (prepared.Encoding != (nativeRgba ? upload : "rgba8888") ||
+                    prepared.Native != nativeRgba || plan.CacheEncoding != "rgba8888")
+                    throw new Exception("Wrong Basis pixel fallback for " + upload);
+                if (!nativeRgba)
+                {
+                    if (prepared.Levels.Length != 1) throw new Exception("Generic graphics API only accepts mip zero.");
+                    continue;
+                }
                 using var image = AssetTextureUpload.UploadNative(backend, prepared);
                 if (backend.Levels.Count != layout.Mips.Length) throw new Exception("Lost Basis mip levels.");
-                if (!compressed && plan.CacheEncoding != "rgba4444") throw new Exception("Wrong Basis disk encoding.");
+                for (int i = 0; i < prepared.Levels.Length; i++)
+                {
+                    var mip = prepared.Levels[i];
+                    var referencePixels = reference.TranscodeImageLevel(BasisUniversal.TranscoderTextureFormat.Rgba32, i).Span;
+                    var rgba = prepared.Data.Span.Slice((int)mip.Offset, mip.Length).ToArray();
+                    if (upload == "bgra8888") AssetTextureUpload.SwapRedBlue(rgba);
+                    if (!rgba.AsSpan().SequenceEqual(referencePixels))
+                        throw new Exception($"Incorrect {layout.Encoding} to RGBA8888 at mip {i}.");
+                }
             }
             foreach (var target in Enum.GetValues<UastcTarget>())
             {
+                if (layout.Encoding == "etc1s" && target != UastcTarget.Etc2) continue;
                 var encoding = target switch { UastcTarget.Astc => "astc4x4", UastcTarget.Bc7 => "bc7", UastcTarget.Bc3 => "bc3", _ => "etc2-rgba" };
                 var plan = AssetTextureUpload.PlanForDevice(new PixelUpload(graphics, encoding), payload.Texture, ktx.Length);
                 var result = AssetTextureUpload.Prepare(plan, payload, cache);
@@ -597,7 +592,7 @@ internal static class AssetTextureTests
                     }
                     var expected = reference.TranscodeImageLevel(BasisUniversal.TranscoderTextureFormat.Rgba32, i).Span;
                     var actual = new byte[expected.Length];
-                    AssetTextureCodec.Decode(result.Encoding, false, result.Data.Span, level, i, actual);
+                    AssetTextureCodec.Decode(result.Encoding, result.Data.Span, level, i, actual);
                     for (int c = 0; c < 4; c++)
                     {
                         int error = 0;
@@ -713,18 +708,13 @@ internal static class AssetTextureTests
             var mip = new AssetMip(level.Width, level.Height, level.Offset, level.Length, level.RowPitch);
             int pixelCount = level.Width * level.Height;
             var pixels = new byte[pixelCount * 4];
-            var packed = new byte[pixelCount * 2];
-            AssetTextureCodec.Decode(encoding, false, asset.Data.Span, mip, 0, pixels);
-            AssetTextureCodec.Decode(encoding, true, asset.Data.Span, mip, 0, packed);
+            AssetTextureCodec.Decode(encoding, asset.Data.Span, mip, 0, pixels);
             for (int i = 0; i < pixelCount; i++)
             {
                 var pixel = pixels.AsSpan(i * 4, 4);
                 for (int c = 0; c < 4; c++)
                     if (Math.Abs(pixel[c] - color[c]) > 17)
                         throw new Exception($"Transparent {encoding} pixel {i}: {Convert.ToHexString(pixel)}.");
-                int word = (pixel[0] >> 4) << 12 | (pixel[1] >> 4) << 8 | (pixel[2] >> 4) << 4 | pixel[3] >> 4;
-                if (BitConverter.ToUInt16(packed, i * 2) != word)
-                    throw new Exception($"Packed {encoding} transparency differs at pixel {i}.");
             }
         }
         foreach (string opaque in new[] { "etc1", "rgb565" })
@@ -739,12 +729,13 @@ internal static class AssetTextureTests
     {
         internal string Encoding;
         internal byte Red;
-        public bool SupportsAssetTexture(string encoding,IReadOnlyList<AssetMip> mips) => encoding == "bc3";
+        internal string Expected = "bc3";
+        public bool SupportsAssetTexture(string encoding,IReadOnlyList<AssetMip> mips) => encoding == Expected;
         public DeviceImage CreateAssetTexture(string encoding,IReadOnlyList<AssetMip> mips,ReadOnlyMemory<byte> bytes)
         {
             var mip = mips[0];
             byte[] pixels = new byte[mip.Width*mip.Height*4];
-            AssetTextureCodec.Decode(encoding,false,bytes.Span,mip,0,pixels);
+            AssetTextureCodec.Decode(encoding, bytes.Span,mip,0,pixels);
             Red = pixels[0];
             Encoding = encoding;
             return driver.CreateImage(1,1);

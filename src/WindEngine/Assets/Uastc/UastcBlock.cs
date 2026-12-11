@@ -122,6 +122,22 @@ namespace WindEngine.Assets
         private const int Pattern3Count = 11;
         private const int Mode7Partition2Count = 19;
 
+        internal static void DecodeRgba(ReadOnlySpan<byte> source, int width, int height, Span<byte> destination)
+        {
+            Span<Rgba32> decoded = stackalloc Rgba32[16];
+            int offset = 0;
+            for (int y = 0; y < height; y += 4)
+                for (int x = 0; x < width; x += 4)
+                {
+                    DecodeBlock(source.Slice(offset, BytesPerBlock), decoded);
+                    offset += BytesPerBlock;
+                    int copyWidth = Math.Min(4, width - x);
+                    for (int row = 0; row < Math.Min(4, height - y); row++)
+                        System.Runtime.InteropServices.MemoryMarshal.AsBytes(decoded.Slice(row * 4, copyWidth))
+                            .CopyTo(destination[(((y + row) * width + x) * 4)..]);
+                }
+        }
+
         private static void DecodeBlock(ReadOnlySpan<byte> source, Span<Rgba32> destination)
         {
             if (source.Length < BytesPerBlock)

@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
-using TextureCompressor.Registry;
 
 namespace WindEngine.Assets;
 
@@ -24,7 +23,6 @@ internal static class AssetTextureUpload
         if (mips == null || mips.Length is < 1 or > 13) throw new InvalidDataException("Missing or excessive mip levels.");
         string source = texture.Encoding;
         bool basis = source is "uastc" or "etc1s";
-        var coder = basis || source == "rgba8888" ? null : TextureCoderManager.Global.GetCoder(AssetTextureCodec.Format(source));
         for (int i = 0; i < mips.Length; i++)
         {
             var m = mips[i];
@@ -34,7 +32,7 @@ internal static class AssetTextureUpload
             if (i > 0 && mips[i-1].Width == 1 && mips[i-1].Height == 1)
                 throw new InvalidDataException("Mip chain continues past its terminal level.");
             if (!basis && (m.RowPitch != AssetTextureCodec.Pitch(source, m.Width) ||
-                m.Length != (coder?.GetEncodedByteCount(m.Width, m.Height) ?? checked(m.Width*m.Height*4))))
+                m.Length != AssetTextureCodec.ByteCount(source, m.Width, m.Height)))
                 throw new InvalidDataException("Invalid texture storage layout.");
             for (int j = 0; j < i; j++)
                 if (m.Offset < mips[j].Offset + mips[j].Length && mips[j].Offset < m.Offset + m.Length)
@@ -53,7 +51,7 @@ internal static class AssetTextureUpload
         upload ??= "rgba8888"; // The generic image API accepts a single RGBA8 level.
         bool raw = IsSourcePixelLayout(source);
         string cached = null;
-        if (!raw && source != upload) cached = basis && !IsPixelLayout(upload) ? upload : "rgba4444";
+        if (!raw && source != upload) cached = basis && !IsPixelLayout(upload) ? upload : "rgba8888";
         string storage = cached ?? source;
         var storedLevels = cached == null ? mips : PackedLevels(storage, mips, out length);
 
@@ -91,9 +89,8 @@ internal static class AssetTextureUpload
 
         if (source == "rgb565" && SupportsLayout(driver, info, "bgr565")) return "bgr565";
         if (source == "rgba5551" && SupportsLayout(driver, info, "argb1555")) return "argb1555";
-        if (source is not ("rgba8888" or "rgb565" or "rgba5551"))
+        if (source == "rgba4444")
         {
-            if (source != "rgba4444" && SupportsLayout(driver, info, "rgba4444")) return "rgba4444";
             if (SupportsLayout(driver, info, "argb4444")) return "argb4444";
             if (SupportsLayout(driver, info, "bgra4444")) return "bgra4444";
         }
@@ -125,7 +122,6 @@ internal static class AssetTextureUpload
 
     private static AssetMip[] PackedLevels(string encoding, AssetMip[] mips, out int size, int[] order = null)
     {
-        var coder = IsPixelLayout(encoding) ? null : TextureCoderManager.Global.GetCoder(AssetTextureCodec.Format(encoding));
         var levels = new AssetMip[mips.Length];
         size = 0;
         for (int index = 0; index < levels.Length; index++)
@@ -133,7 +129,7 @@ internal static class AssetTextureUpload
             int i = order?[index] ?? index;
             var m = mips[i];
             int pitch = AssetTextureCodec.Pitch(encoding, m.Width);
-            int length = coder?.GetEncodedByteCount(m.Width, m.Height) ?? checked(pitch * m.Height);
+            int length = AssetTextureCodec.ByteCount(encoding, m.Width, m.Height);
             levels[i] = new(m.Width, m.Height, size, length, pitch);
             size = checked(size + length);
         }
@@ -195,7 +191,7 @@ internal static class AssetTextureUpload
             Etc1sTranscoder.Transcode(plan.CacheEncoding, source, plan.StorageLevels, output);
             return;
         }
-        if (plan.CacheEncoding != "rgba4444")
+        if (plan.CacheEncoding != "rgba8888")
         {
             BasisTranscoder.Transcode(plan.CacheEncoding, source, plan.StorageLevels, output);
             return;
@@ -204,7 +200,7 @@ internal static class AssetTextureUpload
         for (int i = 0; i < plan.StorageLevels.Length; i++)
         {
             var mip = plan.StorageLevels[i];
-            AssetTextureCodec.Decode(info.Encoding, true, source.Bytes.Span, info.Mips[i], i, output.Slice((int)mip.Offset, mip.Length), scratch);
+            AssetTextureCodec.Decode(info.Encoding, source.Bytes.Span, info.Mips[i], i, output.Slice((int)mip.Offset, mip.Length), scratch);
         }
     }
 
@@ -307,6 +303,9 @@ internal static class AssetTextureUpload
         Expand(pixels[..count], result, encoding, false);
         return result;
     }
+
+    internal static void DecodePackedPixels(string encoding, ReadOnlySpan<byte> source, Span<byte> target) =>
+        Expand(MemoryMarshal.Cast<byte, ushort>(source), target, encoding, false, fromLittleEndianBytes: true);
 
     private static void Expand(ReadOnlySpan<ushort> source, Span<byte> dest, string encoding, bool bgra, bool fromLittleEndianBytes = false)
     {

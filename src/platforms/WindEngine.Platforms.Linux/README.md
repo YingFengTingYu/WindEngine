@@ -8,21 +8,16 @@ OpenGL ES renderer, and handles keyboard, mouse, wheel, resize, focus and
 window close. Fullscreen is requested through EWMH when the window manager
 advertises support. Application data and cache use XDG locations.
 
-This project does not reference `WindEngine.Platforms.SDL`, link host source
-files from it, or include native binaries in its package. At runtime it uses
-the existing system SONAMEs `libX11.so.6`, `libEGL.so.1`, and
-`libGLESv2.so.2`. The default X11 window system requires an X11 display (XWayland via `DISPLAY` also
-provides X11). The host requests GLES 3
-first and can fall back to GLES 2. Set `LinuxWindowOptions.Backend` to
-`GraphicsBackend.OpenGL` for desktop GL on EGL, using system `libGL.so.1`.
-The existing desktop renderer needs a 3.3+ core context. Pick
-`GraphicsBackend.Vulkan` to use the system `libvulkan.so.1` and an installed
-driver exposing `VK_KHR_xlib_surface`; no EGL is needed on that route.
-Auto still selects GLES in this native host. There is no SDL fallback in
-this project.
-When updating the original SDL host, nothing from this host needs to be
-compiled or loaded. The engine and managed GLES driver are regular project
-references.
+This project does not reference `WindEngine.Platforms.SDL`, link its host
+sources, or bundle native libraries. X11 remains the default; XWayland also
+works through `DISPLAY`. On X11, EGL uses the system X11 and EGL libraries.
+GLES requests version 3 first and can fall back to 2; desktop OpenGL needs a
+3.3+ core context. Vulkan uses the system Vulkan loader and a driver supporting
+`VK_KHR_xlib_surface` without EGL.
+
+The Auto renderer tries a supported saved preference first, then GLES,
+desktop OpenGL and Vulkan. Explicit backend choices are strict. The host
+does not switch to SDL or silently switch between X11 and Wayland.
 
 ## Run the sample
 
@@ -43,27 +38,24 @@ In a host application set `LinuxWindowOptions.WindowSystem` to
 and system `libwayland-client.so.0`. The EGL path for GLES or desktop GL also
 requires `libwayland-egl.so.1` and a Wayland-capable EGL driver. For Vulkan use
 `GraphicsBackend.Vulkan` with system `libvulkan.so.1` and a driver exposing
-`VK_KHR_wayland_surface`; EGL is not used by that path. The host
-handles compositor fullscreen, resize and close, supports mouse buttons, motion,
-two-axis scrolling, native multitouch and keyboard layouts through system
-`libxkbcommon.so.0`,
-and uses the same evdev,
-storage and audio services as the X11 route. Printable text from the keyboard layout reaches the engine editor. The normal,
-link and text cursors use the system theme when `libwayland-cursor.so.0` and
-Wayland shared memory are available. Native
+`VK_KHR_wayland_surface`; EGL is not used by that path. The host handles compositor fullscreen, resize and close, mouse buttons,
+two-axis scrolling, multitouch and layout-aware keyboard input. It uses system
+`libxkbcommon.so.0` for printable keys, Compose/dead keys and text repetition.
+Without it, rendering and the mouse can still work, but keyboard layout
+translation is unavailable. It uses the same evdev, storage and audio services
+as X11.
+
 On compositors exposing `text-input-v3`, editors support native composition,
 UTF-8 surrounding edits and cursor placement. Secure fields send only
-password/sensitive hints, not surrounding text. XKB printable text remains
-available otherwise. Compose/dead-key sequences, text repetition, a
-compositor-requested hidden preedit caret, custom cursors and fractional
-output scaling are not implemented yet. If libxkbcommon is absent, Wayland rendering
-and the mouse still work, but keyboard layout translation is unavailable.
-The host does not implicitly fall back to X11. Programmatic preferred
-window size and custom icon requests are currently X11-only. For integer
-Wayland scaling the surface uses the highest scale of its current outputs;
-framebuffer sizes and input coordinates are in output pixels. The fullscreen
-layout still uses the compositor's logical size, and the app's preferred
-logical size is not changed by a monitor transition.
+password/sensitive hints, not surrounding text. Compositor-requested hiding
+of the preedit caret is not supported. System cursors use the existing cursor
+theme when available. Custom PNG cursors use Wayland shared memory; icons
+require the compositor's optional `xdg-toplevel-icon` protocol.
+
+Fractional scale is used when the compositor offers both fractional scale and
+viewporter; otherwise the surface uses the highest integer scale of its
+outputs. Rendering and input use output-pixel coordinates while the viewport
+and preferred application size stay logical.
 
 ### Wayland clipboard
 

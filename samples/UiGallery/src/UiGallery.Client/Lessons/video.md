@@ -2,7 +2,7 @@
 
 先把影片以 `wind.video` 登记到资源清单。Gallery 使用独立的媒体目录和视频 bundle。自己的项目需要手动引用 `WindEngine.ManagedVideo` 并设置 `Videos.Backend = new ManagedVideoBackend()`，资源构建则用项目现有的 `WindEngine.Build` 配置。
 
-`Videos.Open(reference)` 得到 `VideoPlayer`，调用 `Play`、`Pause`、`Seek` 和 `Stop` 控制播放，用 `Position`、`Duration` 和 `State` 刷新状态显示。`IsLooping` 控制播完后是否从头开始。预览里的素材无声，便于看暂停和跳转。
+`Videos.Open(reference)` 得到 `VideoPlayer`，调用 `Play`、`Pause`、`Seek` 和 `Stop` 控制播放，用 `Position`、`Duration` 和 `State` 刷新状态显示。`IsLooping` 控制播完后是否从头开始。网页预览先显示「正在加载视频…」，由网页宿主按需下载并保留视频 bundle，再打开播放器并自动开始播放。预览素材无声，便于看暂停和跳转。
 
 <!-- preview -->
 

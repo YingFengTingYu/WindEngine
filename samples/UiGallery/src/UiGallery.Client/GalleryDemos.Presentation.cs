@@ -257,27 +257,23 @@ namespace WindEngine.Samples.UiGallery
 
             var video = Card(area, 396, 24, 348, 392);
             Heading(video, "视频控件", 18, 12, 312);
-            var node = video.Add(new UiVideoNode { AutoPlay = false, Layout = Place(18, 61, 312, 213) });
-            var player = OpenPreviewVideo();
-            player.IsLooping = true;
-            node.Player = player;
-            Button(video, "播放 / 暂停", 18, 311, 170, () =>
+            var node = video.Add(new UiVideoNode { Layout = Place(18, 61, 312, 213) });
+            var loading = Label(video, "正在加载视频…", Place(18, 68, 312, 42), bodyFont, muted);
+            StartPreviewVideo(node, loading, player =>
             {
-                if (player.State == VideoPlaybackState.Playing)
+                Button(video, "播放 / 暂停", 18, 311, 170, () =>
                 {
-                    player.Pause();
-                }
-                else
+                    if (player.State == VideoPlaybackState.Playing)
+                        player.Pause();
+                    else
+                        player.Play();
+                    Report("Video", player.State == VideoPlaybackState.Playing ? "正在播放" : "已暂停");
+                });
+                Button(video, "回到开头", 198, 311, 132, () =>
                 {
-                    player.Play();
-                }
-
-                Report("Video", player.State == VideoPlaybackState.Playing ? "正在播放" : "已暂停");
-            });
-            Button(video, "回到开头", 198, 311, 132, () =>
-            {
-                player.Seek(TimeSpan.Zero);
-                Report("Video", "回到开头");
+                    player.Seek(TimeSpan.Zero);
+                    Report("Video", "回到开头");
+                });
             });
         }
 

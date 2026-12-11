@@ -13,7 +13,7 @@
         <ProjectReference Include="../../src/UiGallery.Client/UiGallery.Client.csproj" />
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Web/WindEngine.Platforms.Web.csproj" />
         <None Include="$(WindEngineRoot)licenses/components/Bootsharp/LICENSE.md" Link="licenses/Bootsharp/LICENSE.md" CopyToOutputDirectory="PreserveNewest" />
-        <WindEngineWebFile Include="gallery.mjs" />
+        <WindEngineWebFile Include="gallery.mjs;video-bundle.mjs" />
         <WindEngineWebFile Include="$(WindEngineRoot)src/animations/WindEngine.Spine/LICENSE"
                            Link="licenses/Spine/LICENSE" Condition="'$(WindGallerySpine)' == 'true'" />
     </ItemGroup>

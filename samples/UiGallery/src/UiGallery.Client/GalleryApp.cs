@@ -3,8 +3,10 @@ using WindEngine.UI;
 namespace WindEngine.Samples.UiGallery
 {
     public sealed class GalleryApp(AppHostServices host, string initialDemo = null,
-        Action<string> demoSelected = null, int frameLimit = 0) : App(host)
+        Action<string> demoSelected = null, int frameLimit = 0,
+        Func<CancellationToken, Task<IDisposable>> prepareVideoBundle = null) : App(host)
     {
+        internal Func<CancellationToken, Task<IDisposable>> PrepareVideoBundle { get; } = prepareVideoBundle;
         internal static readonly Color Background = new(16, 23, 34);
         private UiSafeAreaNode safeArea;
         private GalleryView view;

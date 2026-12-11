@@ -232,37 +232,86 @@ internal sealed partial class GalleryDemos
 
     private void VideoPreview(UiPanelNode area)
     {
-        var player = OpenPreviewVideo();
-        player.IsLooping = true;
-        area.Add(new UiVideoNode
+        var node = area.Add(new UiVideoNode { Layout = UiLayoutSpec.Stretch(10, 9, 10, 78) });
+        var loading = LessonLabel(area, "正在加载视频…", 14, 170);
+        StartPreviewVideo(node, loading, player =>
         {
-            Player = player, AutoPlay = false, Layout = UiLayoutSpec.Stretch(10, 9, 10, 78)
+            var status = Label(area, "", UiLayoutSpec.Bottom(12, 45, 12, 28), smallFont, muted);
+            Footer(area, "播放／暂停", () =>
+            {
+                if (player.State == VideoPlaybackState.Playing)
+                    player.Pause();
+                else
+                    player.Play();
+                Report("VideoPlayer", player.State.ToString());
+            }, "回到开头", () =>
+            {
+                player.Seek(TimeSpan.Zero);
+                Report("Seek", "0 秒");
+            });
+            updateLesson = _ =>
+            {
+                string playback = player.State == VideoPlaybackState.Failed
+                    ? $"视频播放失败：{player.Error?.Message}"
+                    : $"{player.State} · {player.Position.TotalSeconds:0.0} / {player.Duration.TotalSeconds:0.0} s";
+                if (status.Text != playback)
+                    status.Text = playback;
+            };
         });
-        var status = Label(area, "", UiLayoutSpec.Bottom(12, 45, 12, 28), smallFont, muted);
-        Footer(area, "播放／暂停", () =>
-        {
-            if (player.State == VideoPlaybackState.Playing)
-                player.Pause();
-            else
-                player.Play();
-            Report("VideoPlayer", player.State.ToString());
-        }, "回到开头", () =>
-        {
-            player.Seek(TimeSpan.Zero);
-            Report("Seek", "0 秒");
-        });
-        updateLesson = _ =>
-        {
-            string playback = $"{player.State} · {player.Position.TotalSeconds:0.0} / {player.Duration.TotalSeconds:0.0} s";
-            if (status.Text != playback)
-                status.Text = playback;
-        };
     }
 
-    private VideoPlayer OpenPreviewVideo()
+    private void StartPreviewVideo(UiVideoNode node, UiLabelNode loading, Action<VideoPlayer> onReady)
     {
-        // Resolve only the video. Hosts without an audio device do not register sound loaders.
-        return app.Videos.Open(app.Resources.Get<VideoClip>(new ResourceId("ui.gallery.media", "PreviewClip")));
+        var lifetime = new CancellationTokenSource();
+        var cancellation = lifetime.Token;
+        releaseLesson += () =>
+        {
+            lifetime.Cancel();
+            lifetime.Dispose();
+        };
+        _ = LoadPreviewVideoAsync(node, loading, onReady, cancellation);
+    }
+
+    private async Task LoadPreviewVideoAsync(UiVideoNode node, UiLabelNode loading, Action<VideoPlayer> onReady,
+        CancellationToken cancellation)
+    {
+        IDisposable bundle = null;
+        try
+        {
+            // The browser must download and retain the bytes before the engine can open streams.
+            if (app.PrepareVideoBundle is { } prepare)
+                bundle = await prepare(cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            var player = app.Videos.Open(app.Resources.Get<VideoClip>(new ResourceId("ui.gallery.media", "PreviewClip")));
+            node.Player = player;
+            player.IsLooping = true;
+            onReady(player);
+            loading.Visible = false;
+            if (bundle != null)
+            {
+                Keep(bundle);
+                bundle = null;
+            }
+            Keep(node);
+            // UiVideoNode auto-plays once it first draws with a ready player.
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested || app.Loop.Lifetime.IsCancellationRequested)
+        {
+            // Leaving or resetting the lesson cancels the previous load.
+        }
+        catch (Exception error)
+        {
+            if (cancellation.IsCancellationRequested)
+                return;
+            node.Player = null;
+            loading.Text = "视频加载失败，点「重置演示」重试。";
+            loading.TextColor = accent;
+            Report("视频加载失败", error.Message);
+        }
+        finally
+        {
+            bundle?.Dispose();
+        }
     }
 
     private UiLabelNode LessonLabel(UiPanelNode area, string text, float top, float height, Font font = null)

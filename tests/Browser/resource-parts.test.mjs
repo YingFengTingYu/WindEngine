@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import { openBrowserAssets, readCatalog, readCatalogNames } from '../../src/platforms/WindEngine.Platforms.Web/web/wind-assets.mjs';
+import {bindGalleryVideoBundle} from '../../samples/UiGallery/platforms/UiGallery.Web/video-bundle.mjs';
 
 function catalogBytes(c) {
     const parts = [Buffer.from('WindCat4')];
@@ -169,4 +170,56 @@ test('a restored device-specific texture covers its source bundle without a netw
     }
     assert.equal(hits,1);
     assert.equal(releases,2);
+});
+
+test('gallery downloads video on demand and releases it when the lesson closes', async () => {
+    const media = 'UiGallery.Media.catalog';
+    const list = new URL('https://test.invalid/wind-assets/catalogs.list');
+    const bytes = Buffer.from('simulated video bundle');
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const catalog = catalogBytes({version:1, package:'ui.gallery.media', startup:[],
+        bundles:[{name:'video', hash, length:bytes.length, dependencies:[]}],
+        resources:[{id:'PreviewClip', bundle:'video', dependencies:[]}]});
+    let requests = 0, gate;
+    const store = await openBrowserAssets(list, async (url, {signal} = {}) => {
+        if (url.href === list.href) return new Response(listBytesOf(media));
+        if (url.pathname.endsWith(media)) return new Response(catalog);
+        assert.ok(url.pathname.endsWith(hash + '.bundle'));
+        requests++;
+        const current = gate = Promise.withResolvers();
+        signal.addEventListener('abort', () => current.reject(signal.reason), {once:true});
+        await current.promise;
+        return new Response(bytes);
+    });
+    const gallery = {};
+    const dispose = bindGalleryVideoBundle({retainBundle:store.retain}, gallery);
+    const target = new Uint8Array(bytes.length);
+    const read = () => store.read('wind-assets/' + hash + '.bundle', 0, target);
+    try {
+        assert.equal(requests, 0);
+        const first = gallery.prepareVideoBundle(1);
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(requests, 1);
+        assert.throws(read, /not been prepared/);
+        gallery.releaseVideoBundle(1);
+        assert.match(await first, /AbortError/);
+
+        const failed = gallery.prepareVideoBundle(2);
+        await new Promise(resolve => setImmediate(resolve));
+        gate.reject(new Error('offline'));
+        assert.match(await failed, /offline/);
+
+        const retry = gallery.prepareVideoBundle(3);
+        await new Promise(resolve => setImmediate(resolve));
+        assert.throws(read, /not been prepared/);
+        gate.resolve();
+        assert.equal(await retry, '');
+        read();
+        assert.deepEqual(target, new Uint8Array(bytes));
+        gallery.releaseVideoBundle(3);
+        assert.throws(read, /not been prepared/);
+    } finally {
+        dispose();
+        store.dispose();
+    }
 });

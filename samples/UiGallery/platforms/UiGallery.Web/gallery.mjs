@@ -1,3 +1,5 @@
+import { bindGalleryVideoBundle } from "./video-bundle.mjs";
+
 const startup = document.querySelector('#startup');
 const readDemoId = () => location.hash.slice(1);
 const address = new URL(location.href);
@@ -16,6 +18,7 @@ try {
         configure({ bindings, host }) {
             imeTrace?.attach(host);
             const gallery = bindings.GalleryBrowser;
+            const disposeVideoBundle = bindGalleryVideoBundle(host, gallery);
             gallery.readDemoId = readDemoId;
             gallery.writeDemoId = (id) => {
                 if (readDemoId() !== id) history.pushState(null, '', `#${id}`);
@@ -25,6 +28,7 @@ try {
             return () => {
                 window.removeEventListener('hashchange', onAddressChanged);
                 imeTrace?.dispose();
+                disposeVideoBundle();
             };
         },
     });

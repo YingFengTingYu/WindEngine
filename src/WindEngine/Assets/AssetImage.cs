@@ -123,11 +123,16 @@ internal sealed class AssetImage(DeviceImage owner, int width, int height, Func<
             gpuPixels = new int[checked(stride * parent.TextureHeight)];
             driver.GetImageData(parent, gpuPixels);
         }
-        ReadOnlySpan<int> pixels = bytes != null ? MemoryMarshal.Cast<byte,int>(bytes) : gpuPixels;
+        ReadOnlySpan<int> pixels = bytes != null ? MemoryMarshal.Cast<byte, int>(bytes) : gpuPixels;
+        // RGBA bytes map to a numeric ABGR word; driver readback already supplies those values.
+        bool swap = bytes != null && !BitConverter.IsLittleEndian;
         for (int i = 0; i < height && i * width < data.Length; i++)
         {
             int count = Math.Min(width, data.Length - i * width);
-            pixels.Slice((y+i)*stride+x, count).CopyTo(data.AsSpan(i*width));
+            var row = pixels.Slice((y + i) * stride + x, count);
+            var destination = data.AsSpan(i * width, count);
+            if (swap) BinaryPrimitives.ReverseEndianness(row, destination);
+            else row.CopyTo(destination);
         }
         return true;
     }

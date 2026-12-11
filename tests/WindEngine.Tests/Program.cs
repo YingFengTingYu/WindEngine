@@ -4,6 +4,11 @@ using WindEngine;
 using WindEngine.Build;
 
 int passed = 0;
+if (args is ["--asset-readback-endian"])
+{
+    Run("RGBA asset readback preserves packed pixel values", AssetReadbackEndianTests.Run);
+    return;
+}
 if (args is ["--packed-texture-endian"])
 {
     Run("Packed texture bytes stay little-endian across architectures", PackedTextureEndianTests.Run);
@@ -216,6 +221,7 @@ Run("Storage partitions, interrupted fixed saves and migration", GameStorageTest
 Run("System notifications replace pending deadlines and retain activation payloads", () => NotificationTests.Run().GetAwaiter().GetResult());
 Run("System dialogs serialize file requests and preserve exports on failure", () => SystemInteractionTests.RunAsync().GetAwaiter().GetResult());
 Run("Asset mip metadata and variable Basis formats survive packing and software fallback", AssetTextureTests.Codecs);
+Run("RGBA asset readback preserves packed pixel values", AssetReadbackEndianTests.Run);
 Run("Packed texture bytes stay little-endian across architectures", PackedTextureEndianTests.Run);
 Run("App icons generate platform assets and composite optional layers", AppIconTests.Run);
 Run("Native offline, on-demand and independent catalog update delivery", () => AssetDeliveryTests.Run().GetAwaiter().GetResult());

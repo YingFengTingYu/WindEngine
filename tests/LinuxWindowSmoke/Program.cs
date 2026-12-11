@@ -2,6 +2,17 @@ using WindEngine;
 using WindEngine.Platforms.Linux;
 using WindEngine.UI;
 
+if (args is ["--accessibility-x11"] or ["--accessibility-wayland"])
+{
+    LinuxAccessibilitySmoke.Run(args[0] == "--accessibility-x11" ? LinuxWindowSystem.X11 : LinuxWindowSystem.Wayland);
+    return;
+}
+if (args is ["--speech-smoke", var port])
+{
+    LinuxAccessibilitySmoke.RunSpeech(int.Parse(port));
+    return;
+}
+
 if (args is ["--profile-smoke"])
 {
     LinuxProfileSmoke.Run();

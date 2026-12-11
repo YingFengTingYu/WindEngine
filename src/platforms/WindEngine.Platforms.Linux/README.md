@@ -80,6 +80,14 @@ HTTP(S) URLs. Opening a link returns false when GIO or the default handler
 is unavailable. There is no shell or bundled launcher. File pick/save
 dialogs and graphical exception dialogs are not implemented yet.
 
+## Accessibility
+
+Both native hosts expose the engine UI tree and actions through the desktop AT-SPI
+bus when available. Password fields do not expose text interfaces. Wayland
+does not advertise screen-global coordinates; window-relative geometry remains
+available. Speech uses the existing user Speech Dispatcher session. These
+features are optional and do not start or bundle a speech service.
+
 ## Gamepads
 
 On Linux x64, ARM64 and ARM32, the host reads up to four standard gamepads through

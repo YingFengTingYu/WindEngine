@@ -31,11 +31,14 @@ public sealed partial class LinuxHost
             OpenMicrophoneAsync = options.EnableMicrophone && PulseMicrophone.IsAvailable()
                 ? () => PulseMicrophone.OpenAsync(options.Title) : null,
             SystemLanguageProvider = static () => CultureInfo.CurrentUICulture.Name,
+            Speech = new(static () => SpeechDispatcherAccessibility.IsSupported,
+                static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput),
             Interaction = LinuxDesktopInteraction.Create(),
             ResourceFilesWorkerSafe = true
         });
         app.Resize(width, height, options.Width, options.Height);
         app.Initialize();
+        using var accessibility = LinuxAccessibility.TryCreate(app, options.Title);
 
         long lastFrame = Stopwatch.GetTimestamp(), nextFrame = lastFrame;
         long foregroundTicks = IntervalTicks(FramePacing.GetInterval(true));
@@ -78,6 +81,9 @@ public sealed partial class LinuxHost
                 long finished = Stopwatch.GetTimestamp(), deadline = nextFrame + interval;
                 nextFrame = interval == 0 ? finished : finished >= deadline + interval ? finished + interval : deadline;
             }
+            // Wayland does not expose a reliable screen-global window position.
+            accessibility?.Update(width, height, new Rect(0, 0, window.Width, window.Height),
+                !firstFrame, active, hasScreenOrigin: false);
             if (presenting && interval == 0) continue;
             long remaining = presenting ? nextFrame - Stopwatch.GetTimestamp() : inactiveTicks;
             long waitTicks = Math.Min(remaining, eventPollTicks);

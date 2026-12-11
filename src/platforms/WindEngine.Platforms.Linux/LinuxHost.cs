@@ -156,11 +156,14 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
             OpenMicrophoneAsync = options.EnableMicrophone && PulseMicrophone.IsAvailable()
                 ? () => PulseMicrophone.OpenAsync(options.Title) : null,
             SystemLanguageProvider = static () => CultureInfo.CurrentUICulture.Name,
+            Speech = new(static () => SpeechDispatcherAccessibility.IsSupported,
+                static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput),
             Interaction = LinuxDesktopInteraction.Create(),
             ResourceFilesWorkerSafe = true
         });
         app.Resize(width, height, options.Width, options.Height);
         app.Initialize();
+        using var accessibility = LinuxAccessibility.TryCreate(app, options.Title);
         mappingStarted = true;
         X11.XMapWindow(display, window);
         X11.XFlush(display);
@@ -210,6 +213,12 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
                 nextFrame = interval == 0 ? finished : finished >= deadline + interval ? finished + interval : deadline;
             }
 
+            if (accessibility != null)
+            {
+                bool screenOrigin = X11.XTranslateCoordinates(display, window, root, 0, 0, out int screenX, out int screenY, out _) != 0;
+                accessibility.Update(width, height, new Rect(screenX, screenY, nativeWidth, nativeHeight),
+                    mapped, active, screenOrigin);
+            }
             if (presenting && interval == 0) continue;
             long remaining = presenting ? nextFrame - Stopwatch.GetTimestamp() : inactiveTicks;
             long waitTicks = Math.Min(remaining, eventPollTicks);

@@ -2,6 +2,12 @@ using WindEngine;
 using WindEngine.Platforms.Linux;
 using WindEngine.UI;
 
+if (args is ["--native-abi", var manifest])
+{
+    LinuxAbiSmoke.Run(manifest);
+    return;
+}
+
 if (args is ["--evdev-fixture", var fixture])
 {
     EvdevSmoke.Run(fixture);

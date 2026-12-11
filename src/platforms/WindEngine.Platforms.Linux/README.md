@@ -82,7 +82,7 @@ dialogs and graphical exception dialogs are not implemented yet.
 
 ## Gamepads
 
-On Linux x64 and ARM64, the host reads up to four standard gamepads through
+On Linux x64, ARM64 and ARM32, the host reads up to four standard gamepads through
 kernel evdev (`/dev/input/event*`), using the existing system C library. It
 does not grab devices or change permissions. If the desktop session does not
 grant access to a controller, keyboard and mouse still work. Buttons, sticks,
@@ -104,6 +104,24 @@ dotnet tests/LinuxWindowSmoke/bin/Debug/net10.0/LinuxWindowSmoke.dll --evdev-fix
 
 The fixture exercises the native ABI but does not replace physical gamepad
 testing. Its shared library is test-only and is not shipped with a game.
+
+For the native layout regression, use a C compiler and the development headers
+for X11, Xrandr, Xcursor, Wayland, Vulkan and PulseAudio. Build and run the C
+probe and run the managed comparison using a .NET process of the **same**
+architecture (QEMU userspace works for this focused test):
+
+```sh
+cc -std=gnu11 -o /tmp/wind-linux-layout tests/LinuxWindowSmoke/linux-abi-layout.c
+/tmp/wind-linux-layout > /tmp/wind-linux-layout.txt
+dotnet tests/LinuxWindowSmoke/bin/Debug/net10.0/LinuxWindowSmoke.dll --native-abi /tmp/wind-linux-layout.txt
+```
+
+The comparison covers selected sizes, alignments and field offsets, plus evdev
+open flags and rumble ioctl encoding. In particular, evdev event/effect sizes
+are 16/44 bytes on ARM32 and 24/48 on x64 and ARM64. The 32-bit event format
+remains the same with 64-bit libc time enabled. Re-run with
+`-D_TIME_BITS=64 -D_FILE_OFFSET_BITS=64` to check that ABI. The fixtures are not
+an end-to-end game or physical-device test.
 
 ## Audio playback
 

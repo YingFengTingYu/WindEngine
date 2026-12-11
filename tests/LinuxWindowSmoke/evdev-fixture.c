@@ -18,7 +18,8 @@ static int active_effect;
 void fixture_phase(int device, unsigned int phase) { phases[device] = phase; }
 unsigned int fixture_closed(void) { return closed; }
 unsigned int fixture_effects(void) { return (uploads << 16) | (starts << 8) | stops; }
-int open(const char *path, int flags, ...)
+int fixture_open(const char *path, int flags, ...) __asm__("open");
+int fixture_open(const char *path, int flags, ...)
 {
     if ((flags & (O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW)) != (O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW)) {
         errno = EINVAL; return -1;
@@ -35,7 +36,8 @@ int open(const char *path, int flags, ...)
 }
 int close(int fd) { if (fd >= 500 && fd < 506) closed++; return 0; }
 static void set(void *bits, int code) { ((unsigned char *)bits)[code / 8] |= 1u << (code % 8); }
-int ioctl(int fd, unsigned long request, ...)
+int fixture_ioctl(int fd, unsigned long request, ...) __asm__("ioctl");
+int fixture_ioctl(int fd, unsigned long request, ...)
 {
     va_list args;
     va_start(args, request);

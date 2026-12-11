@@ -10,12 +10,15 @@ internal sealed unsafe class EvdevGamepads(string directory = "/dev/input") : ID
     private long nextScan;
     private int nextId;
     private bool wasPublishing;
+    internal static bool IsSupported => RuntimeInformation.ProcessArchitecture is Architecture.X64 or Architecture.Arm64 or Architecture.Arm;
+    internal static int OpenFlags => 0x80000 | 0x800 | (RuntimeInformation.ProcessArchitecture == Architecture.X64 ? 0x20000 : 0x8000);
+    internal static nuint UploadEffectRequest => 0x40004580u | ((nuint)sizeof(FfEffect) << 16);
     public InputGamePadFrame Frame { get; private set; }
 
     public void Update(bool publish)
     {
-        // These architectures use the same asm-generic ioctl and 64-bit input_event ABI.
-        if (RuntimeInformation.ProcessArchitecture is not (Architecture.X64 or Architecture.Arm64)) return;
+        // All supported architectures use the asm-generic ioctl encoding.
+        if (!IsSupported) return;
         InputGamePadFrame frame = default;
         for (int i = 0; i < slots.Length; i++)
         {
@@ -91,7 +94,7 @@ internal sealed unsafe class EvdevGamepads(string directory = "/dev/input") : ID
 
         public static Device Open(string path, int id)
         {
-            const int flags = 0x80000 | 0x800 | 0x20000; // CLOEXEC | NONBLOCK | NOFOLLOW
+            int flags = OpenFlags; // CLOEXEC | NONBLOCK | NOFOLLOW
             int fd = Native.open(path, flags | 2); // O_RDWR for force feedback
             bool writable = fd >= 0;
             if (!writable) fd = Native.open(path, flags);
@@ -175,11 +178,9 @@ internal sealed unsafe class EvdevGamepads(string directory = "/dev/input") : ID
                 Type = 0x50, // FF_RUMBLE
                 Id = effectId,
                 Milliseconds = (ushort)Math.Clamp(Math.Ceiling(duration.TotalMilliseconds), 1, ushort.MaxValue),
-                Strong = a,
-                Weak = b
+                Data = new() { Strong = a, Weak = b }
             };
-            const uint UploadEffect = 0x40304580; // EVIOCSFF for the 64-bit ABI
-            if (Native.ioctl(fd, UploadEffect, &effect) < 0 || effect.Id < 0) return false;
+            if (Native.ioctl(fd, UploadEffectRequest, &effect) < 0 || effect.Id < 0) return false;
             effectId = effect.Id;
             return WriteEffect(1);
         }
@@ -215,19 +216,38 @@ internal sealed unsafe class EvdevGamepads(string directory = "/dev/input") : ID
     [StructLayout(LayoutKind.Sequential)]
     private struct InputEvent
     {
-        public long Seconds, Microseconds;
+        // evdev keeps these kernel ABI slots native-width even when libc time_t is 64-bit.
+        public nuint Seconds, Microseconds;
         public ushort Type, Code;
         public int Value;
     }
 
-    [StructLayout(LayoutKind.Explicit, Size = 48)]
+    [StructLayout(LayoutKind.Sequential)]
     private struct FfEffect
     {
-        [FieldOffset(0)] public ushort Type;
-        [FieldOffset(2)] public short Id;
-        [FieldOffset(10)] public ushort Milliseconds;
-        [FieldOffset(16)] public ushort Strong;
-        [FieldOffset(18)] public ushort Weak;
+        public ushort Type;
+        public short Id;
+        public ushort Direction, TriggerButton, TriggerInterval, Milliseconds, Delay;
+        public FfEffectData Data;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    private struct FfEffectData
+    {
+        [FieldOffset(0)] public ushort Strong;
+        [FieldOffset(2)] public ushort Weak;
+        // ff_periodic_effect is the largest member and determines union size and alignment.
+        [FieldOffset(0)] public FfPeriodicEffect Periodic;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FfPeriodicEffect
+    {
+        public ushort Waveform, Period;
+        public short Magnitude, Offset;
+        public ushort Phase, AttackLength, AttackLevel, FadeLength, FadeLevel;
+        public uint CustomLength;
+        public nint CustomData;
     }
 
     private static class Native

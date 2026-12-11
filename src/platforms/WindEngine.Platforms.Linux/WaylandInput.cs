@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-
 namespace WindEngine.Platforms.Linux;
 
 internal sealed class WaylandInput : IInputSource, ITextInputEditHandler, IAsyncClipboardReader, IAsyncClipboardHandler, IDisposable
@@ -10,7 +8,7 @@ internal sealed class WaylandInput : IInputSource, ITextInputEditHandler, IAsync
     public InputGamePadPair GetGamePadPair() => gamepads.Frame.Pair;
     public InputGamePadFrame GetGamePads() => gamepads.Frame;
     public GamepadCapabilities GetGamepadCapabilities(InputGamePadState state) => gamepads.Capabilities(state);
-    public bool SupportsGamepadVibration => RuntimeInformation.ProcessArchitecture is Architecture.X64 or Architecture.Arm64;
+    public bool SupportsGamepadVibration => EvdevGamepads.IsSupported;
     public void SetGamepadVibration(int id, TimeSpan duration) => gamepads.SetRumble(id, 0.5f, 0.5f, duration);
     public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration) => gamepads.SetRumble(id, low, high, duration);
     internal void UpdateGamepads(bool publish) => gamepads.Update(publish);

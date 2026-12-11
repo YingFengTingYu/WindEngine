@@ -18,9 +18,7 @@ internal sealed unsafe class X11Input : IInputSource, IDisposable
     public InputGamePadPair GetGamePadPair() => gamepads.Frame.Pair;
     public InputGamePadFrame GetGamePads() => gamepads.Frame;
     public GamepadCapabilities GetGamepadCapabilities(InputGamePadState state) => gamepads.Capabilities(state);
-    public bool SupportsGamepadVibration =>
-        System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture is
-            System.Runtime.InteropServices.Architecture.X64 or System.Runtime.InteropServices.Architecture.Arm64;
+    public bool SupportsGamepadVibration => EvdevGamepads.IsSupported;
     public void SetGamepadVibration(int id, TimeSpan duration) =>
         gamepads.SetRumble(id, 0.5f, 0.5f, duration);
     public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration) =>

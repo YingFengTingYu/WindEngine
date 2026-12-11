@@ -280,6 +280,8 @@ namespace WindEngine.Platforms.OpenHarmony
                     {
                         context = CreateContext(config, [EglContextMajorVersion, 4, EglContextMinorVersion, 3, EglContextOpenGlProfileMask, EglContextOpenGlCoreProfileBit, EglNone]);
                         if (context == 0)
+                            context = CreateContext(config, [EglContextMajorVersion, 4, EglContextMinorVersion, 2, EglContextOpenGlProfileMask, EglContextOpenGlCoreProfileBit, EglNone]);
+                        if (context == 0)
                             context = CreateContext(config, [EglContextMajorVersion, 3, EglContextMinorVersion, 2, EglContextOpenGlProfileMask, EglContextOpenGlCoreProfileBit, EglNone]);
                     }
                 }

@@ -40,14 +40,16 @@ dotnet msbuild samples/ComputeShader/platforms/ComputeShader.Uwp/ComputeShader.U
 
 | 平台入口 | 计算后端 |
 | --- | --- |
-| Windows | Direct3D11 FL 11.0、Direct3D12 SM 6.0、Vulkan、OpenGL 4.3+ |
+| Windows | Direct3D11 FL 11.0、Direct3D12 SM 6.0、Vulkan、OpenGL |
 | Uwp | Direct3D11 FL 11.0、Direct3D12 SM 6.0 |
-| SDL | Vulkan、OpenGL 4.3+、OpenGL ES 3.1+ |
+| SDL | Vulkan、OpenGL、OpenGL ES 3.1+ |
 | Android | Vulkan、OpenGL ES 3.1+ |
 | iOS、macOS、MacCatalyst、tvOS | Metal |
 | Web | WebGPU |
-| OpenHarmony | OpenGL ES 3.1+、OpenGL 4.3+、Vulkan，按设备和宿主选择 |
+| OpenHarmony | OpenGL ES 3.1+、OpenGL、Vulkan，按设备和宿主选择 |
 | Switch | Deko3d |
+
+桌面 OpenGL 需要 4.3+，或支持 `GL_ARB_compute_shader` 的 4.2。
 
 UIGallery 的 iOS Legacy 宿主使用 OpenGL ES 2.0，因此没有对应的示例入口。SDL 默认使用宿主的自动选择，也可按表显式指定后端。运行时以 [计算设备的能力检查](../../docs/wiki/图形后端.md#计算着色器)为准。
 

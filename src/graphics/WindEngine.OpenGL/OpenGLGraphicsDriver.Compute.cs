@@ -5,11 +5,26 @@ namespace WindEngine;
 
 public unsafe partial class OpenGLGraphicsDriver
 {
+    private const string ArbComputeShader = "GL_ARB_compute_shader";
+    private const string ArbShaderStorageBufferObject = "GL_ARB_shader_storage_buffer_object";
     private readonly GLComputeDevice computeDevice;
 
     public ComputeDevice ComputeDevice => disposed ? null : computeDevice;
 
-    private sealed class GLComputeDevice(OpenGLGraphicsDriver driver, uint version)
+    private GLComputeDevice CreateComputeDevice()
+    {
+        uint version = isOpenGLES ? RenderEffectApiVersion :
+            (uint)(gl.GetInteger(GLEnum.MajorVersion) * 100 + gl.GetInteger(GLEnum.MinorVersion) * 10);
+        bool useArbCompute = !isOpenGLES && version == 420 && IsExtensionPresent(ArbComputeShader);
+        if ((useArbCompute || version >= (isOpenGLES ? 310u : 430u)) && gl.TryInitializeCompute())
+        {
+            // The ARB path can load existing WindFX variants targeting OpenGL 4.3.
+            return new GLComputeDevice(this, useArbCompute ? 430u : version, useArbCompute);
+        }
+        return null;
+    }
+
+    private sealed class GLComputeDevice(OpenGLGraphicsDriver driver, uint version, bool useArbCompute)
         : ComputeDevice(driver, driver.isOpenGLES ? "opengles" : "opengl", driver.isOpenGLES ? "glsl-es" : "glsl",
             version, GetLimits(driver.gl))
     {
@@ -17,7 +32,8 @@ public unsafe partial class OpenGLGraphicsDriver
         private const GLEnum MaxStorageBufferBindings = (GLEnum)0x90DD;
         private const GLEnum MaxUniformBufferBindings = (GLEnum)0x8A2F;
         private const GLEnum MaxImageUnits = (GLEnum)0x8F38;
-        private readonly int storageBindings = driver.gl.GetInteger(MaxStorageBufferBindings);
+        private readonly int storageBindings = !useArbCompute || driver.IsExtensionPresent(ArbShaderStorageBufferObject)
+            ? driver.gl.GetInteger(MaxStorageBufferBindings) : 0;
         private readonly int uniformBindings = driver.gl.GetInteger(MaxUniformBufferBindings);
         private readonly int imageBindings = driver.gl.GetInteger(MaxImageUnits);
 
@@ -71,7 +87,7 @@ public unsafe partial class OpenGLGraphicsDriver
             }
 
             uint program = 0;
-            uint compiled = driver.CompileShader((ShaderType)0x91B9, shader.GetSourceText());
+            uint compiled = driver.CompileShader((ShaderType)0x91B9, GetComputeShaderSource(shader));
             try
             {
                 program = driver.gl.CreateProgram();
@@ -92,8 +108,28 @@ public unsafe partial class OpenGLGraphicsDriver
             }
         }
 
+        private string GetComputeShaderSource(WindFxShader shader)
+        {
+            string source = shader.GetSourceText();
+            const string coreHeader = "#version 430 core\n";
+            if (useArbCompute && source.StartsWith(coreHeader, StringComparison.Ordinal))
+            {
+                string header = $"#version 420 core\n#extension {ArbComputeShader} : require\n";
+                string body = source[coreHeader.Length..];
+                if (storageBindings > 0)
+                    header += $"#extension {ArbShaderStorageBufferObject} : require\n";
+                else
+                    body = body.Replace("layout(column_major) buffer;\n", "\n", StringComparison.Ordinal);
+                return header + body;
+            }
+
+            return source;
+        }
+
         internal override (object, Action) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
         {
+            if (kind == ComputeBufferKind.Storage && storageBindings == 0)
+                throw new NotSupportedException("This OpenGL context does not support shader storage buffers.");
             var target = BufferTarget(kind);
             int limit = driver.gl.GetInteger(kind == ComputeBufferKind.Constant ? (GLEnum)0x8A30 : (GLEnum)0x90DE);
             if (sizeInBytes > limit)
@@ -157,7 +193,7 @@ public unsafe partial class OpenGLGraphicsDriver
                     driver.gl.BindBufferBase(BufferTarget(resource.Buffer.Kind), (uint)parameter.Binding, (uint)resource.Buffer.Native);
             }
             driver.gl.DispatchCompute(x, y, z);
-            driver.gl.ComputeMemoryBarrier();
+            driver.gl.ComputeMemoryBarrier(storageBindings > 0);
             for (int i = 0; i < parameters.Length; i++)
             {
                 uint slot = (uint)parameters[i].Binding;

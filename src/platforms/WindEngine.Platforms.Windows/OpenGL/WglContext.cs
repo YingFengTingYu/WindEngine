@@ -104,8 +104,12 @@ namespace WindEngine.Platforms.Windows
                     renderingContext = createContext(deviceContext, IntPtr.Zero, attributes);
                     if (renderingContext == IntPtr.Zero)
                     {
-                        attributes[1] = 3;
                         attributes[3] = 2;
+                        renderingContext = createContext(deviceContext, IntPtr.Zero, attributes);
+                    }
+                    if (renderingContext == IntPtr.Zero)
+                    {
+                        attributes[1] = 3;
                         renderingContext = createContext(deviceContext, IntPtr.Zero, attributes);
                     }
                 }

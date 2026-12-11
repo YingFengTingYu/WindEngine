@@ -121,10 +121,7 @@ namespace WindEngine
             gl.InitializeProfile(isOpenGLES, RenderEffectApiVersion);
             RenderDevice = new OpenGLRenderDevice(this);
             InitializeDeviceObjects();
-            uint computeVersion = isOpenGLES ? RenderEffectApiVersion :
-                (uint)(gl.GetInteger(GLEnum.MajorVersion) * 100 + gl.GetInteger(GLEnum.MinorVersion) * 10);
-            if (computeVersion >= (isOpenGLES ? 310u : 430u) && gl.TryInitializeCompute())
-                this.computeDevice = new GLComputeDevice(this, computeVersion);
+            this.computeDevice = CreateComputeDevice();
         }
 
         public RenderDevice RenderDevice { get; }

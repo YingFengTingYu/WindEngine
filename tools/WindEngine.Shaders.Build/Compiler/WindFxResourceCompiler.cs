@@ -14,6 +14,8 @@ namespace WindEngine.Build.Shaders
     internal sealed partial class WindFxResourceCompiler
     {
         private const string CompilerSchemaVersion = "WindEngine.WindFX.Compiler/1-slang-uam-1.1.0";
+        private const string GlslEsDefaultPrecision = "precision highp float;\nprecision highp int;";
+
         public string CalculateSourceHash(string descriptorPath)
         {
             WindFxSourceDescriptor descriptor = ReadDescriptor(descriptorPath, out byte[] descriptorBytes);
@@ -21,7 +23,7 @@ namespace WindEngine.Build.Shaders
             using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             AppendHashValue(hash, CompilerSchemaVersion, Encoding.UTF8.GetBytes(CompilerSchemaVersion));
             if (descriptor.Techniques.Any(technique => technique.Passes.Any(pass => pass.IsCompute)))
-                AppendHashValue(hash, "compute", "2"u8);
+                AppendHashValue(hash, "compute", "3"u8);
             AppendHashValue(hash, "descriptor", NormalizeTextForHash(descriptorBytes));
             foreach ((string path, byte[] data) in dependencies)
             {
@@ -258,7 +260,9 @@ namespace WindEngine.Build.Shaders
             int headerEnd = source.IndexOf('\n');
             if (headerEnd < 0 || !source.StartsWith("#version ", StringComparison.Ordinal))
                 throw new InvalidDataException("Slang emitted compute GLSL without a #version line.");
-            string header = es ? "#version 310 es\nprecision highp float;\nprecision highp int;" : "#version 430 core";
+            string header = es
+                ? $"#version 310 es\n{GlslEsDefaultPrecision}\nprecision highp image2D;"
+                : "#version 430 core";
             return Encoding.UTF8.GetBytes(header + source[headerEnd..]);
         }
 
@@ -597,7 +601,7 @@ namespace WindEngine.Build.Shaders
                 throw new InvalidDataException("Slang emitted GLSL without a #version line.");
             }
 
-            string header = esProfile ? "#version 300 es\nprecision highp float;\nprecision highp int;" : "#version 330 core";
+            string header = esProfile ? $"#version 300 es\n{GlslEsDefaultPrecision}" : "#version 330 core";
             source = header + source[firstLineEnd..];
             source = source.Replace("layout(column_major) uniform;\n", string.Empty, StringComparison.Ordinal);
             source = source.Replace("layout(column_major) buffer;\n", string.Empty, StringComparison.Ordinal);

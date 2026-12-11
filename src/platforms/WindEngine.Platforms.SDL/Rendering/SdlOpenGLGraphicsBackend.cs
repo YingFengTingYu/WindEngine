@@ -23,7 +23,7 @@ namespace WindEngine.Platforms.SDL
                 if (embedded)
                     CreatePreferredContext([(3, 1), (3, 0), (2, 0)]);
                 else
-                    CreatePreferredContext([(4, 3), (3, 2)]);
+                    CreatePreferredContext([(4, 3), (4, 2), (3, 2)]);
 
                 if (SdlNative.GlMakeCurrent(app.Window, context) != 0)
                 {

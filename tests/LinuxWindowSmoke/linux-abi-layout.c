@@ -12,6 +12,7 @@
 #include <wayland-cursor.h>
 #include <pulse/sample.h>
 #include <pulse/def.h>
+#include <gio/gio.h>
 #define VK_USE_PLATFORM_XLIB_KHR
 #define VK_USE_PLATFORM_WAYLAND_KHR
 #include <vulkan/vulkan.h>
@@ -179,6 +180,21 @@ int main(void)
     F(M,VkWaylandSurfaceCreateInfoKHR,"Type",sType); F(M,VkWaylandSurfaceCreateInfoKHR,"Next",pNext);
     F(M,VkWaylandSurfaceCreateInfoKHR,"Flags",flags); F(M,VkWaylandSurfaceCreateInfoKHR,"Display",display);
     F(M,VkWaylandSurfaceCreateInfoKHR,"Surface",surface);
+    #undef M
+
+    #define M "AtSpiNative+VTable"
+    S(M,GDBusInterfaceVTable);
+    F(M,GDBusInterfaceVTable,"Method",method_call);
+    F(M,GDBusInterfaceVTable,"GetProperty",get_property);
+    F(M,GDBusInterfaceVTable,"SetProperty",set_property);
+    F(M,GDBusInterfaceVTable,"pad0",padding[0]);
+    F(M,GDBusInterfaceVTable,"pad1",padding[1]);
+    F(M,GDBusInterfaceVTable,"pad2",padding[2]);
+    F(M,GDBusInterfaceVTable,"pad3",padding[3]);
+    F(M,GDBusInterfaceVTable,"pad4",padding[4]);
+    F(M,GDBusInterfaceVTable,"pad5",padding[5]);
+    F(M,GDBusInterfaceVTable,"pad6",padding[6]);
+    F(M,GDBusInterfaceVTable,"pad7",padding[7]);
     #undef M
 
     #define M "PulsePlayback+"

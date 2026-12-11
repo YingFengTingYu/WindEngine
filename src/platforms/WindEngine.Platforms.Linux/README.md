@@ -128,12 +128,12 @@ The fixture exercises the native ABI but does not replace physical gamepad
 testing. Its shared library is test-only and is not shipped with a game.
 
 For the native layout regression, use a C compiler and the development headers
-for X11, Xrandr, Xcursor, Wayland, Vulkan and PulseAudio. Build and run the C
+for X11 (including Xi), Xrandr, Xcursor, Wayland, Vulkan, PulseAudio and GIO. Build and run the C
 probe and run the managed comparison using a .NET process of the **same**
 architecture (QEMU userspace works for this focused test):
 
 ```sh
-cc -std=gnu11 -o /tmp/wind-linux-layout tests/LinuxWindowSmoke/linux-abi-layout.c
+cc -std=gnu11 $(pkg-config --cflags gio-2.0) -o /tmp/wind-linux-layout tests/LinuxWindowSmoke/linux-abi-layout.c
 /tmp/wind-linux-layout > /tmp/wind-linux-layout.txt
 dotnet tests/LinuxWindowSmoke/bin/Debug/net10.0/LinuxWindowSmoke.dll --native-abi /tmp/wind-linux-layout.txt
 ```

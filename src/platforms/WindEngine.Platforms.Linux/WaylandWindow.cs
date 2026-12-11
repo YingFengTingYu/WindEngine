@@ -195,6 +195,7 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
         RefreshSeat();
         RefreshDataDevice();
         RefreshIme();
+        PumpKeyboardRepeat();
         ApplyCursor();
         _ = Flush();
     }

@@ -67,6 +67,8 @@ internal static unsafe partial class X11
     [LibraryImport(Lib)] internal static partial int XSendEvent(nint display, nuint window, int propagate, nint mask, void* ev);
     [LibraryImport(Lib)] internal static partial int XRefreshKeyboardMapping(void* ev);
     [LibraryImport(Lib)] internal static partial nuint XLookupKeysym(PointerEvent* ev, int index);
+    [LibraryImport(Lib)] internal static partial nuint XkbKeycodeToKeysym(nint display, byte keycode, int group, int level);
+    [LibraryImport(Lib)] internal static partial int XkbLookupKeySym(nint display, byte keycode, uint modifiers, out uint consumed, out nuint symbol);
     [LibraryImport(Lib)] internal static partial int XkbSetDetectableAutoRepeat(nint display, int detectable, out int supported);
     [LibraryImport(Lib)] internal static partial int XChangeProperty(nint display, nuint window, nuint property,
         nuint type, int format, int mode, void* data, int count);

@@ -56,7 +56,7 @@ internal sealed unsafe class X11Input : IInputSource, IDisposable
             }
 
             bool changed = pressed
-                ? !filtered && code != 0 && TryPress(code, X11.XLookupKeysym(&key, 0))
+                ? !filtered && code != 0 && TryPress(code, LogicalSymbol(&key))
                 : held.Remove(code); // release even if the IM consumed this edge
             if (changed)
             {
@@ -72,6 +72,19 @@ internal sealed unsafe class X11Input : IInputSource, IDisposable
         }
         entry = default;
         return false;
+    }
+
+    private static unsafe nuint LogicalSymbol(X11.PointerEvent* key)
+    {
+        // The core event carries the effective XKB group in bits 13–14. Match shortcuts
+        // using level 0 of that group, except numeric keys where Num Lock chooses the symbol.
+        if (key->Detail > byte.MaxValue) return 0;
+        byte code = (byte)key->Detail;
+        nuint symbol = X11.XkbKeycodeToKeysym(key->Header.Display, code, (int)((key->State >> 13) & 3), 0);
+        if ((LinuxKeySymbols.IsKeypad(symbol) || symbol == 0) &&
+            X11.XkbLookupKeySym(key->Header.Display, code, key->State, out _, out nuint effective) != 0)
+            symbol = effective;
+        return symbol != 0 ? symbol : X11.XLookupKeysym(key, 0);
     }
 
     internal void QueueKey(X11.PointerEvent key) => events.Enqueue(new(default, key));

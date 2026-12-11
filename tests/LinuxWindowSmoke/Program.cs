@@ -67,6 +67,19 @@ if (args is ["--desktop-link", var url])
     return;
 }
 
+if (args is ["--x11-layout"])
+{
+    new LinuxHost(new LinuxWindowOptions { Title = "WindEngine Native Linux Smoke", ApplicationId = "wind-layout-smoke",
+        Width = 320, Height = 200, EnableAudio = false }).Run(services => new X11LayoutSmoke(services));
+    return;
+}
+
+if (args is ["--wayland-typing"])
+{
+    WaylandEglSmoke.RunTyping();
+    return;
+}
+
 if (args is ["--wayland-fractional"] or ["--wayland-fractional-vk"])
 {
     WaylandEglSmoke.RunFractional(args[0].EndsWith("-vk", StringComparison.Ordinal));
@@ -318,5 +331,23 @@ sealed class FullScreenSmoke(AppHostServices services, LinuxHost host) : App(ser
         };
     }
     protected override void OnResize() => Console.WriteLine($"size:{Render.ScreenWidth}x{Render.ScreenHeight}");
+    protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
+}
+
+
+sealed class X11LayoutSmoke(AppHostServices services) : App(services)
+{
+    private readonly KeyCode[] keys = [(KeyCode)'Y', (KeyCode)'Z', KeyCode.End, KeyCode.Numpad1];
+    private readonly HashSet<KeyCode> seen = [];
+    protected override void OnInitialize()
+    {
+        UI.Services.TextInput.TextInput += (_, e) => Console.WriteLine("commit:" + e.Text);
+        UI.Services.TextInput.StartTextInput(TextInputState.CreateEmpty());
+    }
+    protected override void OnUpdate(TimeSpan step)
+    {
+        foreach (var code in keys)
+            if (UI.Services.KeyDown[(int)code] && seen.Add(code)) Console.WriteLine("logical:" + (int)code);
+    }
     protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
 }

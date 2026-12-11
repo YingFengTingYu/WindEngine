@@ -112,6 +112,33 @@ internal static unsafe class WaylandEglSmoke
         protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(21, 67, 131));
     }
 
+    internal static void RunTyping()
+    {
+        var host = new LinuxHost(new LinuxWindowOptions
+        {
+            Title = "WindEngine 窗口", ApplicationId = "org.windengine.smoke", Width = 320,
+            Height = 200, StartFullScreen = true, WindowSystem = LinuxWindowSystem.Wayland,
+            Backend = GraphicsBackend.OpenGLES, EnableAudio = false, EnableMicrophone = false
+        });
+        var observed = new System.Text.StringBuilder();
+        host.Run(services =>
+        {
+            services.TextInput.TextInput += (_, e) => observed.Append(e.Text);
+            services.TextInput.StartTextInput(TextInputState.CreateEmpty());
+            return new TypingApp(services);
+        });
+        string text = observed.ToString();
+        if (!text.StartsWith("y1á", StringComparison.Ordinal) || !text.EndsWith('z')
+            || text.Length < 7 || text.Length > 16 || text[3..^1].Any(c => c != 'e'))
+            throw new InvalidOperationException($"Incorrect layout/Compose/repeat commit sequence: {text}");
+        Console.WriteLine($"PASS client: layout, Num Lock, Compose and compositor repeat ({text}).");
+    }
+
+    private sealed class TypingApp(AppHostServices services) : App(services)
+    {
+        protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(21, 67, 131));
+    }
+
     internal static void RunFractional(bool vulkan)
     {
         var host = new LinuxHost(new LinuxWindowOptions

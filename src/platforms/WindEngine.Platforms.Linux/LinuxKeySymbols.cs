@@ -3,6 +3,8 @@ namespace WindEngine.Platforms.Linux;
 // X11 and XKB expose the same keysym namespace. The platform event sources stay separate.
 internal static class LinuxKeySymbols
 {
+    internal static bool IsKeypad(nuint symbol) => symbol is >= 0xFF80 and <= 0xFFBD;
+
     internal static KeyCode Map(nuint symbol)
     {
         if (symbol is >= (nuint)'a' and <= (nuint)'z') return (KeyCode)(symbol - 32);

@@ -19,7 +19,10 @@ static struct wl_display *display;
 static struct wl_resource *xdg, *top;
 static bool title, app_id, requested_fullscreen, ever_unset, pong, ready, finish;
 static int phase, next_destroy, frames;
-static bool rendering, host_test, clipboard_test, ime_test, scale_test, fractional_test;
+static bool rendering, host_test, clipboard_test, ime_test, scale_test, fractional_test, typing_test;
+static unsigned num_lock_mask;
+static struct wl_event_source *typing_timer;
+static int typing_stage;
 static struct wl_resource *fractional_scale;
 static int32_t viewport_width, viewport_height;
 static struct wl_resource *normal_output, *scaled_output;
@@ -34,6 +37,7 @@ struct xkb_keymap;
 struct xkb_rule_names { const char *rules, *model, *layout, *variant, *options; };
 extern struct xkb_context *xkb_context_new(int flags);
 extern void xkb_context_unref(struct xkb_context *);
+extern uint32_t xkb_keymap_mod_get_index(struct xkb_keymap *, const char *);
 extern struct xkb_keymap *xkb_keymap_new_from_names(struct xkb_context *, const struct xkb_rule_names *, int flags);
 extern char *xkb_keymap_get_as_string(struct xkb_keymap *, int format);
 extern void xkb_keymap_unref(struct xkb_keymap *);
@@ -352,6 +356,40 @@ static void scale_bind(struct wl_client *c, void *data, uint32_t version, uint32
     wl_output_send_done(out);
 }
 
+static void type_key(uint32_t raw) {
+    wl_keyboard_send_key(keyboard_resource, 450, 1, raw, WL_KEYBOARD_KEY_STATE_PRESSED);
+    wl_keyboard_send_key(keyboard_resource, 451, 2, raw, WL_KEYBOARD_KEY_STATE_RELEASED);
+}
+static int typing_tick(void *unused) {
+    (void)unused;
+    if (typing_stage == 0 && keyboard_resource && window_surface && frames) {
+        struct wl_array pressed;
+        wl_array_init(&pressed);
+        wl_keyboard_send_enter(keyboard_resource, 410, window_surface, &pressed);
+        wl_array_release(&pressed);
+        wl_keyboard_send_modifiers(keyboard_resource, 411, 0, 0, num_lock_mask, 1); // US, Num Lock on
+        type_key(21); // y in US
+        type_key(79); // KP1
+        wl_keyboard_send_modifiers(keyboard_resource, 412, 0, 0, 0, 0); // German
+        type_key(13); // dead acute
+        type_key(30); // a
+        wl_keyboard_send_key(keyboard_resource, 452, 3, 18, WL_KEYBOARD_KEY_STATE_PRESSED); // hold e
+        ++typing_stage;
+        wl_event_source_timer_update(typing_timer, 340);
+    } else if (typing_stage == 0) {
+        wl_event_source_timer_update(typing_timer, 20);
+    } else if (typing_stage == 1) {
+        wl_keyboard_send_key(keyboard_resource, 453, 4, 18, WL_KEYBOARD_KEY_STATE_RELEASED);
+        type_key(21); // z in German; repeat must not continue after this
+        ++typing_stage;
+        wl_event_source_timer_update(typing_timer, 150);
+    } else {
+        finish = true;
+        xdg_toplevel_send_close(top);
+    }
+    return 0;
+}
+
 static void send_keyboard(void) {
     struct wl_array pressed;
     wl_array_init(&pressed);
@@ -444,18 +482,19 @@ static void get_keyboard(struct wl_client *c, struct wl_resource *res, uint32_t 
     keyboard_resource = wl_resource_create(c, &wl_keyboard_interface, wl_resource_get_version(res), id);
     assert(keyboard_resource);
     wl_resource_set_implementation(keyboard_resource, &keyboard_ops, NULL, NULL);
-    struct xkb_rule_names names = {.rules = "evdev", .model = "pc105", .layout = "de"};
+    struct xkb_rule_names names = {.rules = "evdev", .model = "pc105", .layout = typing_test ? "de,us" : "de"};
     struct xkb_context *context = xkb_context_new(0);
     assert(context);
     struct xkb_keymap *map = xkb_keymap_new_from_names(context, &names, 0);
     assert(map);
+    if (typing_test) { uint32_t index = xkb_keymap_mod_get_index(map, "Mod2"); assert(index < 32); num_lock_mask = 1u << index; }
     char *text = xkb_keymap_get_as_string(map, 1);
     assert(text);
     size_t size = strlen(text) + 1;
     int fd = memfd_create("wind-fixture-de-keymap", MFD_CLOEXEC);
     assert(fd >= 0 && write(fd, text, size) == (ssize_t)size);
     wl_keyboard_send_keymap(keyboard_resource, WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1, fd, (uint32_t)size);
-    wl_keyboard_send_repeat_info(keyboard_resource, 25, 500);
+    wl_keyboard_send_repeat_info(keyboard_resource, 25, typing_test ? 100 : 500);
     close(fd);
     free(text);
     xkb_keymap_unref(map);
@@ -514,7 +553,10 @@ static void destroy(struct wl_client *client, struct wl_resource *res) {
     wl_resource_destroy(res);
     if (next_destroy == 4) {
         assert(finish && pong);
-        if (clipboard_test) {
+        if (typing_test) {
+            assert(typing_stage == 2 && phase == 1);
+            puts("PASS fixture: group switch, Num Lock, composition, printable repeat and release");
+        } else if (clipboard_test) {
             assert(clip_announced && clip_served && clip_received && clip_released && !clip_source);
         } else if (scale_test) {
             assert(scaled_frames == (fractional_test ? 4 : 3) && scaled_pointer_sent && phase == 3);
@@ -587,7 +629,7 @@ static void commit(struct wl_client *client, struct wl_resource *surface) {
         return;
     }
     if (!pending_buffer) return;
-    assert(rendering && (clipboard_test || ime_test || scale_test || host_test || ((frames == 0 || frames == 1) && phase == frames + 1)));
+    assert(rendering && (clipboard_test || ime_test || scale_test || typing_test || host_test || ((frames == 0 || frames == 1) && phase == frames + 1)));
     struct wl_shm_buffer *buffer = wl_shm_buffer_get(pending_buffer);
     assert(buffer);
     int32_t w = wl_shm_buffer_get_width(buffer), h = wl_shm_buffer_get_height(buffer);
@@ -663,7 +705,7 @@ static void commit(struct wl_client *client, struct wl_resource *surface) {
         }
         return;
     }
-    if (clipboard_test || ime_test) {
+    if (typing_test || clipboard_test || ime_test) {
         assert(w == 320 && h == 200 && phase == 1);
         ++frames;
         clip_focus();
@@ -818,14 +860,20 @@ int main(int argc, char **argv) {
         assert(wl_global_create(display, &wl_output_interface, 4, NULL, scale_bind));
         assert(wl_global_create(display, &wl_output_interface, 4, &scale_test, scale_bind));
     }
-    rendering = clipboard_test || ime_test || scale_test || host_test || (argc == 3 && !strcmp(argv[2], "--egl"));
+    typing_test = argc == 3 && !strcmp(argv[2], "--typing");
+    if (typing_test) {
+        typing_timer = wl_event_loop_add_timer(wl_display_get_event_loop(display), typing_tick, NULL);
+        assert(typing_timer); wl_event_source_timer_update(typing_timer, 20);
+    }
+    rendering = clipboard_test || ime_test || scale_test || typing_test || host_test || (argc == 3 && !strcmp(argv[2], "--egl"));
     if (argc == 2 || rendering) assert(wl_global_create(display, &xdg_wm_base_interface, 1, NULL, bind_shell));
     if (rendering) assert(wl_display_init_shm(display) == 0);
-    if (host_test || clipboard_test || ime_test || scale_test) assert(wl_global_create(display, &wl_seat_interface, 8, NULL, bind_seat));
+    if (host_test || clipboard_test || ime_test || scale_test || typing_test) assert(wl_global_create(display, &wl_seat_interface, 8, NULL, bind_seat));
     assert(wl_client_create(display, atoi(argv[1])));
     wl_display_run(display);
     if (clip_deadline) wl_event_source_remove(clip_deadline);
     if (ime_timer) wl_event_source_remove(ime_timer);
+    if (typing_timer) wl_event_source_remove(typing_timer);
     wl_display_destroy_clients(display);
     wl_display_destroy(display);
 }

@@ -6,19 +6,22 @@ include SDL, GLFW, an IM daemon, or extra .so files. System integrations may
 be unavailable in headless/minimal sessions; probe them and report absence
 rather than silently switching hosts.
 
-| Area | Verified or present | Remaining acceptance |
+| Area | Covered in code and smoke tests | Remaining acceptance |
 | --- | --- | --- |
-| X11 window and game loop | Xvfb window creation, app update, resize, focus, close, EGL/GLES, UTF-8 title, icon, native/custom cursors, drag release outside the X11 window, separate foreground/inactive frame caps, unmapped behavior and geometry following the current RandR monitor and fullscreen/restore on a real Openbox WM; MoleWorld plays and saves | Wayland game and desktop compositor acceptance; actual XWayland and physical multi-monitor fullscreen; monitor DPI scale, remaining window/storage options |
-| Wayland window protocol | Independent libwayland-server fixture: xdg-shell registry, initial configure/ack, title, app ID, resize, fullscreen/restore and close over real Wayland IPC; opt-in LinuxHost renders without X; MoleWorld reaches its title, accepts a Wayland click, enters the manor, saves and plays audio with GLES, desktop GL and Vulkan; integer monitor scale and rotated mode sizes verified | Fractional scaling, desktop integrations and real desktop compositor testing |
-| Rendering | EGL with GLES3 preferred; GLES2 fallback tested under Mesa; explicit native desktop GL 3.3+ and Xlib Vulkan tested on software renderers; Wayland EGL/GLES, desktop GL and Vulkan frames verified at two sizes over Wayland SHM | Physical GLES2-only GPU and hardware presentation |
-| Keyboard and pointer | X11 basic key events, buttons and wheel; Wayland pointer motion, buttons, outside drag, two-axis scroll, system cursor buffers and focus/seat loss cancellation verified over real IPC; compositor German QWERTZ keyboard with key edges and reset; Wayland multitouch motion, up and protocol/seat cancellation passed | Wayland IME, custom cursor and cursor scaling; Physical keyboard layout coverage, better non-letter mappings, XInput2 touch; accept missing device capabilities on hardware with no usable sensors |
-| Controllers | Standard evdev device input, four slots, rumble; ABI fixture verified | Real devices and quirks, permissions under desktop sessions, architectures/ABIs other than current x64/ARM64/ARM32 support |
-| Text and clipboard | Local Compose, UTF-8 commits, inline preedit and caret spot negotiation with external XIM fixture; real two-client X11 clipboard copy/paste, incoming INCR, in-game nickname saved; Wayland keyboard-layout Unicode with shortcut filtering, native UTF-8 clipboard paste and 160 KB copy, peer cancellation and timeout; Wayland text-input-v3 preedit, commit, UTF-8 deletion/cursor location and secure-field privacy verified with protocol peer | Actual IBus/Fcitx on Wayland, text repeat, Compose and protocol variants; Visually verify IBus/Fcitx and multi-monitor candidate windows; large outgoing clipboard and handoff on close |
-| Audio | PulseAudio-protocol playback, separate buses, sample and game capture; opt-in microphone capture from a real server monitor | Physical microphone, desktop permissions, default-device changes, actual PipeWire and speakers |
-| Desktop integration | XDG storage, current UI culture, system GIO HTTP(S) launcher verified in isolated XDG profile | File dialogs, error UI, notifications, AT-SPI accessibility, Speech Dispatcher, relevant storage migration |
-| Compatibility and packaging | Framework-dependent x64 smoke, no bundled .so at baseline | Recheck finished package and native maps, real desktop and architectures, demo/game regression and documented capability limits |
+| Windows and rendering | Native X11/Wayland, GLES and desktop GL, Vulkan; Mesa rendered frames and focus/resize/close exercised. Auto preserves explicit choices, prefers saved compatible renderer and falls back on initialization failure. | Hardware GPU and compositor/window-manager matrix. |
+| Display and appearance | RandR monitor selection and fullscreen/restore; Wayland integer/fractional scaling with logical pointer/caret conversion; cursor and icon SHM pixels checked by a separate compositor; native parent handles for portal dialogs where available. | Physical mixed-DPI displays and installed desktop shell presentation. |
+| Input | X11 and Wayland live XKB layout and Num Lock, local Compose, compositor printable repeat, pointer/wheel/drag, native Wayland multitouch and X11 XI2 direct contact subscriptions/fixture, evdev rumble/hotplug fixture. | Physical touchscreen, mouse/controller variants and system IME UI. |
+| Text and clipboard | XIM preedit and caret, Wayland text-input-v3, UTF-8 bounds and secure input. Wayland text and X11 INCR in both directions; X11 outgoing 160 KB and clipboard-manager SAVE_TARGETS verified. | Installed IME candidate surfaces; Wayland clipboard lifetime depends on compositor/manager. No DnD or non-text interchange. |
+| Audio | Real PulseAudio monitor playback and test capture; ALSA fallback keeps the buses separate and passes explicit 48 kHz mono recording on a virtual PCM. | Actual PipeWire/ALSA hardware devices, default-device switching and microphone permissions. |
+| Desktop integration | Compatible XDG storage and atomic legacy settings copy; GIO links and live notifications, optional user systemd scheduling, XDG file chooser, GTK exception box, AT-SPI and Speech Dispatcher. | Actual accessibility software/voices, desktop notification after process exit and portal/compositor variations. |
+| Packaging and ABI | Standalone managed NuGet includes docs, no bundled .so. x64, ARM64 and ARM32 native layout and evdev fixture; ARM32 also checked with a time64 C build. No 32-bit x86 claim. | Shipping app hardware acceptance and mobile/other ABI coverage remain separate. |
 
-Use the native sample and a real game regression before marking areas done.
+The x64 MoleWorldReloaded regression passed all six X11/Wayland × GLES/desktop
+GL/Vulkan combinations with software graphics. Each opened the title, accepted
+a native click, entered the game, wrote a 920-byte isolated save, produced
+non-silent PCM on a real PulseAudio null-sink monitor, and closed normally.
+The process mapped no SDL/GLFW libraries. Test hardware and desktop service
+limits are listed separately above.
 Test desktop-only behavior on the appropriate session or log the limitation
 instead of treating an Xvfb build as a native hardware pass. Local commits
 should each describe one independently testable increment.

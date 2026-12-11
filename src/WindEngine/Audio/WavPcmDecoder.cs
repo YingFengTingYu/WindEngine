@@ -264,7 +264,7 @@ namespace WindEngine
         {
             if (format == 3 && bitsPerSample == 32)
             {
-                return BitConverter.ToSingle(data.Slice(offset, 4));
+                return BinaryPrimitives.ReadSingleLittleEndian(data.Slice(offset, 4));
             }
 
             return bitsPerSample switch

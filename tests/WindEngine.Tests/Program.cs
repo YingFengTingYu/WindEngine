@@ -4,6 +4,11 @@ using WindEngine;
 using WindEngine.Build;
 
 int passed = 0;
+if (args is ["--wav-endian"])
+{
+    Run("RIFF float PCM keeps the same samples on either byte order", WavEndianTests.FloatPcm);
+    return;
+}
 if (args is ["--ogg-endian"])
 {
     Run("Ogg page fields decode consistently on either byte order", OggEndianTests.Run);
@@ -271,6 +276,7 @@ Run("Software multiply and screen use premultiplied alpha", SoftwareBlendModes);
 Run("Generated API stores references", GeneratedApi);
 Run("Embedded fonts and application lifetime", ApplicationLifetime);
 Run("Audio resource leases release active voices", AudioLifetime);
+Run("RIFF float PCM keeps the same samples on either byte order", WavEndianTests.FloatPcm);
 Run("MS ADPCM trims block padding before resampling", MsAdpcmFactFrames);
 Run("MS ADPCM without a usable fact length keeps the decoded frames", MsAdpcmLegacyFrames);
 Run("Spatial mono mixing and voice pause", SpatialMediaTests.Audio);

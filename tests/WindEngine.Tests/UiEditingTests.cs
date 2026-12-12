@@ -268,7 +268,7 @@ internal static class UiEditingTests
             string text = multiline ? "alpha beta\nאבג delta" : "alpha beta אבג delta";
             field.Text = text;
             field.Arrange(new(0, 0, 400, 96));
-            var layout = TextLineBreaker.Layout(font, text, 400, multiline, int.MaxValue, TextAlignment.Left, TextTrimming.None,
+            var layout = ParagraphComposer.Layout(font, text, 400, multiline, int.MaxValue, TextAlignment.Left, TextTrimming.None,
                 font.LayoutHeight, editable: multiline);
             var originalStart = new TextCaret(6);
             var originalEnd = new TextCaret(10, TextAffinity.Upstream);

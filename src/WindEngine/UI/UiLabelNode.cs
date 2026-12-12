@@ -357,7 +357,7 @@ namespace WindEngine.UI
                 UiHorizontalAlignment.Justify => TextAlignment.Justify,
                 _ => TextAlignment.Left
             };
-            var layout = TextLineBreaker.Layout(Font, Text, width, Wrapping == UiTextWrapping.Wrap, MaxLines,
+            var layout = ParagraphComposer.Layout(Font, Text, width, Wrapping == UiTextWrapping.Wrap, MaxLines,
                 alignment, Trimming, Font.LayoutHeight + LineSpacing, dictionaryBreaks: breaks);
             previous = recent;
             recent = (key, layout);

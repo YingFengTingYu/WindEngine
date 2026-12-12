@@ -10,6 +10,7 @@ if (args is ["--font-profile"])
     FontPipelineTests.ResidentGeneration();
     FontPipelineTests.RetainedEviction();
     FontPipelineTests.RunIsolation();
+    FontPipelineTests.ConcurrentLayouts();
     FontPipelineTests.Profile();
     return;
 }
@@ -83,6 +84,7 @@ if (args is ["--screen-scale"])
 Run("Resident fonts retire the original generation even during reentrant reload", FontPipelineTests.ResidentGeneration);
 Run("Retained glyphs survive metric, run and atlas eviction on both axes", FontPipelineTests.RetainedEviction);
 Run("Script feature settings and measurement runs stay isolated", FontPipelineTests.RunIsolation);
+Run("Concurrent layout hits keep caret maps paired with the original constraint", FontPipelineTests.ConcurrentLayouts);
 Run("Basis GPU target matrix", AssetBasisMatrixTests.Run);
 Run("Unicode 18 grapheme, word and line breaking conformance", UnicodeTextTests.Boundaries);
 Run("Engine text data shares the default font bundle and loads dictionaries on demand", TextLayoutTests.BundledDictionaries);

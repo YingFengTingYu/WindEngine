@@ -113,9 +113,8 @@ namespace WindEngine
         private readonly record struct BlockKey(string Text, float Width, bool Wrap, int MaxLines,
             TextAlignment Alignment, TextTrimming Trimming, float Spacing, int Indent, int Limit,
             float Ascent, float Height, int Revision, DictionaryLineBreaks Dictionaries, TextParagraphDirection Direction, TextFeatureSlice Features);
-        private sealed record CachedBlock(BlockKey Key, TextLayout Layout);
-        private volatile CachedBlock lastBlock;
-        internal void ClearBlockCache() => lastBlock = null;
+        private RecentLayouts<BlockKey, TextLayout> blocks;
+        internal void ClearBlockCache() => blocks.Clear();
 
         private BlockKey MakeBlockKey(string text, float width, bool wrap, int maxLines, TextAlignment alignment,
             TextTrimming trimming, float spacing, int firstIndent, int visibleLimit, DictionaryLineBreaks dictionaries, TextParagraphDirection direction, TextFeatureSlice features = default) =>
@@ -124,10 +123,10 @@ namespace WindEngine
 
         internal TextLayout FindCachedNaturalLayout(string text)
         {
-            if (lastBlock is not { } previous || this is not TrueTypeFont { StringWidthCachingEnabled: true }) return null;
+            if (this is not TrueTypeFont { StringWidthCachingEnabled: true }) return null;
             var key = MakeBlockKey(text, float.PositiveInfinity, false, int.MaxValue, TextAlignment.Left, TextTrimming.None,
                 LayoutLineSpacing, 0, int.MaxValue, DictionaryBreaks ?? DictionaryLineBreaks.Standalone, ParagraphDirection);
-            return previous.Key == key ? previous.Layout : null;
+            return blocks.Find(key);
         }
 
         internal TextLayout LayoutBlock(string text, float width, bool wrap, int maxLines, TextAlignment alignment,
@@ -140,10 +139,10 @@ namespace WindEngine
             dictionaryBreaks = DictionaryBreaks ?? dictionaryBreaks ?? DictionaryLineBreaks.Standalone;
             bool cache = this is TrueTypeFont trueType && trueType.CanCacheTextLayout(text);
             var key = MakeBlockKey(text, width, wrap, maxLines, alignment, trimming, spacing, firstIndent, visibleLimit, dictionaryBreaks, direction ?? ParagraphDirection, features);
-            if (cache && lastBlock is { } previous && previous.Key == key) return previous.Layout;
-            var layout = TextLineBreaker.Layout(this, text, width, wrap, maxLines, alignment, trimming, spacing,
+            if (cache && blocks.Find(key) is { } previous) return previous;
+            var layout = ParagraphComposer.Layout(this, text, width, wrap, maxLines, alignment, trimming, spacing,
                 dictionaryBreaks: dictionaryBreaks, firstIndent: firstIndent, visibleLimit: visibleLimit, direction: key.Direction, features: features);
-            if (cache) lastBlock = new(key, layout);
+            if (cache) blocks.Store(key, layout);
             return layout;
         }
 

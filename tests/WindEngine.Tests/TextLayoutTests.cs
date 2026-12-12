@@ -299,7 +299,7 @@ internal static class TextLayoutTests
                 && zero.GetCaretPosition(default).Y == 0 && !zero.Selection(0, 1).Any(),
                 "Empty text has zero extents in every non-editable block API.");
         }
-        var emptyEditor = TextLineBreaker.Layout(scaled, "", 60, true, int.MaxValue, TextAlignment.Left,
+        var emptyEditor = ParagraphComposer.Layout(scaled, "", 60, true, int.MaxValue, TextAlignment.Left,
             TextTrimming.None, scaled.LayoutHeight, editable: true);
         Check(emptyEditor.Lines.Count == 1 && emptyEditor.Height == scaled.LayoutHeight
             && scaled.LayoutText("\r\n").Lines.Count == 2, "Editors and explicit empty lines retain their line boxes.");
@@ -1096,7 +1096,7 @@ internal static class TextLayoutTests
             throw new Exception("Removing a trailing space must invalidate the contextual rule.");
         CheckWrap("Ay Z", 45, "A", 10);
         CheckWrap("y Z", 45, "y", 60);
-        var editable = TextLineBreaker.Layout(font, "Ay Z", 45, true, 1, TextAlignment.Left, TextTrimming.None,
+        var editable = ParagraphComposer.Layout(font, "Ay Z", 45, true, 1, TextAlignment.Left, TextTrimming.None,
             font.LayoutLineSpacing, editable: true).Lines[0];
         if (editable.Text != "Ay " || editable.Width != 25)
             throw new Exception($"Editable wrapping should keep the space and its context, got '{editable.Text}'/{editable.Width}.");

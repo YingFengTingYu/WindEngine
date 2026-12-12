@@ -143,11 +143,12 @@ public sealed class TextHitMap
         return invisible;
     }
 
-    private Dictionary<int, (float X, int Position)> caretStops;
-    private int[] visualOrder;
-    private void EnsureStops()
+    private sealed record LogicalStops(Dictionary<int, (float X, int Position)> ByOffset, int[] VisualOrder);
+    private volatile LogicalStops logicalStops;
+
+    private LogicalStops GetLogicalStops()
     {
-        if (caretStops != null) return;
+        if (logicalStops is { } existing) return existing;
         var stops = new Dictionary<int, (float X, int Position)>();
         if (HasControlStops)
         {
@@ -166,10 +167,10 @@ public sealed class TextHitMap
         // Prefer real source edges. An ellipsis-only line uses the leading edge of the marker.
         foreach (var cell in Cells)
             if (cell.Start == cell.End) stops.TryAdd(cell.Start, (LeadingX(cell), 0));
-        visualOrder = stops.OrderBy(pair => pair.Value.X).Select(pair => pair.Key).ToArray();
+        var visualOrder = stops.OrderBy(pair => pair.Value.X).Select(pair => pair.Key).ToArray();
         for (int i = 0; i < visualOrder.Length; i++)
             stops[visualOrder[i]] = (stops[visualOrder[i]].X, i);
-        caretStops = stops;
+        return logicalStops = new(stops, visualOrder);
     }
     public float CaretX(int offset)
     {
@@ -178,8 +179,7 @@ public sealed class TextHitMap
             var visual = GetVisualStops();
             if (visual.TryIndex(new(offset), out int index)) return visual.Edges[index].X;
         }
-        EnsureStops();
-        if (caretStops.TryGetValue(offset, out var stop)) return stop.X;
+        if (GetLogicalStops().ByOffset.TryGetValue(offset, out var stop)) return stop.X;
         // Hidden controls have no ink. Anchor an interior offset at its logical neighbour.
         TextCell? before = null, after = null;
         foreach (var cell in Cells)
@@ -196,8 +196,7 @@ public sealed class TextHitMap
     // Style boundaries can fall inside a grapheme without creating editable caret stops.
     internal float StyleEdgeX(int offset)
     {
-        EnsureStops();
-        if (caretStops.TryGetValue(offset, out var stop)) return stop.X;
+        if (GetLogicalStops().ByOffset.TryGetValue(offset, out var stop)) return stop.X;
         foreach (var cell in Cells)
         {
             if (offset <= cell.Start || offset >= cell.End) continue;
@@ -298,7 +297,7 @@ public sealed class TextHitMap
 
     public int Move(int offset, int direction)
     {
-        EnsureStops();
+        var (caretStops, visualOrder) = GetLogicalStops();
         if (visualOrder.Length == 0) return 0;
         int i = caretStops.TryGetValue(offset, out var stop) ? stop.Position : 0;
         return visualOrder[Math.Clamp(i + Math.Sign(direction), 0, visualOrder.Length - 1)];

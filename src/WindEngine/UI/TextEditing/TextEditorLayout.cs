@@ -61,7 +61,7 @@ internal sealed class TextEditorLayout
     }
 
     private TextLayout LayoutBlock(BlockKey spec) =>
-        TextLineBreaker.Layout(spec.Font ?? emptyFont, spec.Text, spec.Width, true, int.MaxValue,
+        ParagraphComposer.Layout(spec.Font ?? emptyFont, spec.Text, spec.Width, true, int.MaxValue,
             TextAlignment.Left, TextTrimming.None, LineHeight, editable: true, dictionaryBreaks: spec.Breaks);
 
     internal PreparedTextRun PlaceholderLine(Font font, string text) => placeholderLine.Get(font, text);

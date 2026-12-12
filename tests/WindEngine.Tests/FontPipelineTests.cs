@@ -94,6 +94,31 @@ internal static class FontPipelineTests
             throw new Exception("Unexpected shaped array sharing.");
     }
 
+    internal static void ConcurrentLayouts()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var font = app.Fonts.Create(20);
+        const string text = "甲乙丙丁戊ABC אבג";
+        int[] limits = [48, 84, 112];
+        var rows = limits.Select(limit => font.LayoutText(text, limit)).ToArray();
+        var columns = limits.Select(limit => font.LayoutVerticalText(text, limit)).ToArray();
+        Parallel.For(0, 180, i =>
+        {
+            int n = i % limits.Length;
+            var horizontal = font.LayoutText(text, limits[n]);
+            var vertical = font.LayoutVerticalText(text, limits[n]);
+            var caret = new TextCaret(i % text.Length, i % 2 == 0 ? TextAffinity.Downstream : TextAffinity.Upstream);
+            var h = horizontal.GetCaretPosition(caret);
+            var v = vertical.GetCaretPosition(caret);
+            var expectedH = rows[n].GetCaretPosition(caret);
+            var expectedV = columns[n].GetCaretPosition(caret);
+            if (h.X != expectedH.X || h.Y != expectedH.Y || v.X != expectedV.X || v.Y != expectedV.Y ||
+                horizontal.Lines.Count != rows[n].Lines.Count || vertical.Width != columns[n].Width)
+                throw new Exception("Published layout does not match its cache key.");
+        });
+    }
+
     internal static void Profile()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

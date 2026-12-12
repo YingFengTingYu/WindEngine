@@ -18,7 +18,6 @@ namespace WindEngine
         private readonly int layoutLayer;
         private readonly bool legacy;
         private readonly int legacyStroke;
-        private readonly Dictionary<(string, int, float, float, int, int, int, int, TextParagraphDirection, DictionaryLineBreaks), TextLayout> wrapped = new();
         private bool disposed;
         public float ScaleX = 1f;
         public float ScaleY = 1f;
@@ -86,9 +85,7 @@ namespace WindEngine
         internal void ClearLayoutCache()
         {
             ClearBlockCache();
-            wrapped.Clear();
-            lastVertical = null;
-            verticalKey = default;
+            columns.Clear();
             LayoutVersion++;
         }
 
@@ -168,120 +165,8 @@ namespace WindEngine
         internal override float LayoutHeight => Height * ScaleY;
         internal override float LayoutLineSpacing => (layers[layoutLayer].Run.LineHeight + LineSpacingOffset) * ScaleY;
 
-        private sealed class GlyphRun(TrueTypeFont font, string text, bool? rtl, ShapedLine[] shapes, FontLayer[] layers, float sx, float sy)
-            : PreparedTextRun(font, text, rtl, Math.Max(0, shapes[font.layoutLayer].Width * sx),
-                new TextHitMap(shapes[font.layoutLayer].Cells.Select(c => c with { Left = c.Left * sx, Right = c.Right * sx }),
-                    source: text, rightToLeft: rtl == true))
-        {
-            internal ShapedLine[] Shapes { get; } = shapes;
-            internal FontLayer[] Layers { get; } = layers;
-            internal bool[] EnabledLayers { get; } = font.enabledLayers;
-            internal int Ascent { get; } = font.Ascent;
-            internal Vector2 Scale { get; } = new(sx, sy);
-            internal override int PaintLayerCount => Layers.Length;
-
-            internal override void Draw(Graphics g, float x, float baseline, Color color, float scaleX = 1, float scaleY = 1) =>
-                DrawLayer(g, x, baseline, color, -1, scaleX, scaleY);
-
-            internal override void DrawLayer(Graphics g, float x, float baseline, Color color, int layer, float scaleX = 1, float scaleY = 1) =>
-                font.DrawPreparedText(g, x + g.TransX, baseline + g.TransY, this, color, new(Scale.X * scaleX, Scale.Y * scaleY), layer);
-
-            internal override void DrawColored(Graphics g, float x, float baseline, ReadOnlySpan<TextColorChange> colors) =>
-                DrawColoredLayer(g, x, baseline, colors, -1);
-
-            internal override void DrawColoredLayer(Graphics g, float x, float baseline, ReadOnlySpan<TextColorChange> colors, int layer) =>
-                font.DrawPreparedText(g, x + g.TransX, baseline + g.TransY, this, colors[0].Color, Scale, layer, colors);
-        }
-
-        internal readonly record struct JustificationGap(int Offset, int OwnerStart);
-
-        internal static JustificationGap[] JustificationGaps(TextFragment fragment, ReadOnlySpan<int> boundaries)
-        {
-            if (fragment.Prepared is not GlyphRun run || run.Scale.X <= 0) return [];
-            int start = fragment.SourceOffset, end = start + fragment.Text.Length;
-            int first = LowerBound(boundaries, start + 1);
-            var candidates = boundaries[first..LowerBound(boundaries, end)];
-            if (candidates.IsEmpty) return [];
-            var cells = run.HitMap.Cells.Where(c => c.Right > c.Left).OrderBy(c => c.Start).ToArray();
-            if (cells.Length < 2) return [];
-
-            var blocked = new bool[candidates.Length];
-            foreach (var shape in run.Shapes)
-                foreach (var glyph in shape.Glyphs.AsSpan(0, shape.Count))
-                {
-                    int lo = glyph.Source, hi = glyph.SourceEnd;
-                    if (glyph.AttachmentSource >= 0)
-                    {
-                        lo = Math.Min(lo, glyph.AttachmentSource);
-                        hi = Math.Max(hi, glyph.AttachmentSource + 1);
-                    }
-                    // Never put space inside a ligature or between a mark and its base.
-                    if (hi - lo < 2) continue;
-                    for (int i = LowerBound(candidates, start + lo + 1); i < candidates.Length && candidates[i] < start + hi; i++)
-                        blocked[i] = true;
-                }
-
-            var gaps = new List<JustificationGap>();
-            int next = 0;
-            for (int i = 0; i < candidates.Length; i++)
-            {
-                if (blocked[i]) continue;
-                int offset = candidates[i] - start;
-                while (next < cells.Length && cells[next].End <= offset) next++;
-                if (next == cells.Length) break;
-                if (next > 0 && cells[next].Start >= offset && (gaps.Count == 0 || gaps[^1].OwnerStart != cells[next - 1].Start))
-                    gaps.Add(new(offset, cells[next - 1].Start));
-            }
-            return gaps.ToArray();
-        }
-
-        internal static PreparedTextRun ExpandRun(PreparedTextRun prepared, JustificationGap[] gaps, float extra)
-        {
-            var run = (GlyphRun)prepared;
-            float unit = extra / run.Scale.X;
-            bool rtl = run.RightToLeft == true;
-            int[] offsets = Array.ConvertAll(gaps, gap => gap.Offset);
-            var owners = gaps.Select(gap => gap.OwnerStart).ToHashSet();
-            var shapes = new ShapedLine[run.Shapes.Length];
-            for (int i = 0; i < shapes.Length; i++)
-            {
-                var shape = run.Shapes[i];
-                if (i > 0 && run.Layers[i].Run == run.Layers[i - 1].Run)
-                {
-                    shapes[i] = shapes[i - 1];
-                    continue;
-                }
-                var glyphs = new GlyphPosition[shape.Count];
-                for (int j = 0; j < glyphs.Length; j++)
-                {
-                    var glyph = shape.Glyphs[j];
-                    int source = glyph.AttachmentSource >= 0 ? glyph.AttachmentSource : glyph.Source;
-                    glyphs[j] = glyph with { X = glyph.X + Shift(LowerBound(offsets, source + 1)) };
-                }
-                var cells = new TextCell[shape.Cells.Length];
-                for (int j = 0; j < cells.Length; j++)
-                {
-                    var cell = shape.Cells[j];
-                    int after = LowerBound(offsets, cell.Start + 1);
-                    float shift = Shift(after);
-                    float expansion = owners.Contains(cell.Start) ? unit : 0;
-                    if (cell.Left == cell.Right && after < gaps.Length && cell.Start > gaps[after].OwnerStart && cell.End <= offsets[after])
-                        shift += rtl ? -unit : unit;
-                    cells[j] = cell with { Left = cell.Left + shift - (rtl ? expansion : 0),
-                        Right = cell.Right + shift + (rtl ? 0 : expansion) };
-                }
-                shapes[i] = shape with { Glyphs = glyphs, Cells = cells, Width = shape.Width + unit * gaps.Length };
-            }
-            return new GlyphRun((TrueTypeFont)run.Font, run.Text, run.RightToLeft, shapes, run.Layers, run.Scale.X, run.Scale.Y);
-
-            float Shift(int precedingGaps) => unit * (rtl ? gaps.Length - precedingGaps : precedingGaps);
-        }
-
-        private static int LowerBound(ReadOnlySpan<int> sorted, int value)
-        {
-            int index = sorted.BinarySearch(value);
-            return index < 0 ? ~index : index;
-        }
+        internal int LayoutLayer => layoutLayer;
+        internal bool[] EnabledLayers => enabledLayers;
 
         internal override PreparedTextRun PrepareRun(string text, bool? rightToLeft, float pen) => PrepareRun(text, rightToLeft, pen, default);
 
@@ -495,9 +380,9 @@ namespace WindEngine
             DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, true);
         }
 
-        private (string Text, float Limit, int Count, VerticalColumnOrder Order, TextTrimming Trim, int Revision,
-            TextFeatureSlice Features, DictionaryLineBreaks Breaks) verticalKey;
-        private VerticalTextLayout lastVertical;
+        private readonly record struct ColumnKey(string Text, float Limit, int Count, VerticalColumnOrder Order,
+            TextTrimming Trim, int Revision, TextFeatureSlice Features, DictionaryLineBreaks Breaks);
+        private RecentLayouts<ColumnKey, VerticalTextLayout> columns;
 
         public VerticalTextLayout LayoutVerticalText(string text, float maxHeight = float.PositiveInfinity,
             int maxColumns = int.MaxValue, VerticalColumnOrder order = VerticalColumnOrder.RightToLeft, TextTrimming trimming = TextTrimming.None) =>
@@ -513,9 +398,9 @@ namespace WindEngine
             EnsureActive();
             text ??= string.Empty;
             var dictionaryBreaks = DictionaryBreaks ?? inheritedBreaks ?? DictionaryLineBreaks.Standalone;
-            var key = (text, maxHeight, maxColumns, order, trimming, MetricsVersion, features, dictionaryBreaks);
+            ColumnKey key = new(text, maxHeight, maxColumns, order, trimming, MetricsVersion, features, dictionaryBreaks);
             bool cache = CanCacheTextLayout(text);
-            if (cache && lastVertical != null && verticalKey.Equals(key)) return lastVertical;
+            if (cache && columns.Find(key) is { } previous) return previous;
             float limit = Math.Max(0, maxHeight / Math.Max(ScaleY, float.Epsilon));
             float reduction = ScaleY > 0 ? CharacterOffsetMagic / ScaleY : 0;
             var bodyRun = layers[layoutLayer].Run;
@@ -528,7 +413,7 @@ namespace WindEngine
                     i > 0 && run == layers[i - 1].Run ? shapes[i - 1] : run.Columns.AlignVerticalLayer(text, body, reduction, features);
             }
             var result = new VerticalTextLayout(this, shapes, layoutLayer, enabledLayers, new(ScaleX, ScaleY));
-            if (cache) { verticalKey = key; lastVertical = result; }
+            if (cache) columns.Store(key, result);
             return result;
         }
 
@@ -622,7 +507,7 @@ namespace WindEngine
             }
         }
 
-        private void DrawPreparedText(Graphics g, float x, float y, GlyphRun run, Color color, Vector2 scale, int layer,
+        internal void DrawPreparedText(Graphics g, float x, float y, GlyphRun run, Color color, Vector2 scale, int layer,
             ReadOnlySpan<TextColorChange> colors = default)
         {
             EnsureActive();
@@ -851,24 +736,7 @@ namespace WindEngine
         {
             EnsureActive();
             text ??= string.Empty;
-            if (!CanCacheTextLayout(text)) return new(LayoutText(text, rectangle.Width));
-            var key = (text, rectangle.Width, ScaleX, ScaleY, LineSpacingOffset, CharacterOffsetMagic, Ascent, Height, ParagraphDirection,
-                DictionaryBreaks ?? DictionaryLineBreaks.Standalone);
-            if (this.wrapped.TryGetValue(key, out TextLayout cached))
-            {
-                return new(cached);
-            }
-
-            var layout = LayoutText(text, rectangle.Width);
-            if (this.wrapped.Count >= 256)
-            {
-                this.wrapped.Clear();
-            }
-
-            this.wrapped.Add(key, layout);
-            return new(layout);
+            return new(LayoutText(text, rectangle.Width));
         }
-
-        private readonly record struct FontLayer(ResolvedFontLayer Style, ShapingRun Run);
     }
 }

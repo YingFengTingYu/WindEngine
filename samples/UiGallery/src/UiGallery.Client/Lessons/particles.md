@@ -4,7 +4,7 @@
 
 <!-- preview -->
 
-手动加 `WindEngine.CocosParticle` 就能运行这类代码：
+手动加 `WindEngine.Particles.Cocos` 就能运行这类代码：
 
 ```csharp
 var system = new ParticleSystem(
@@ -20,7 +20,7 @@ renderer.Draw(graphics, system, app.Render.WhiteImage, transform);
 
 Cocos 的 Y 向上，引擎的屏幕 Y 向下，所以绘制时先翻转一次，再移动到发射点。
 
-如果美术给的是 Cocos / Particle Designer 的 plist，另外手动引用 `WindEngine.CocosParticle.Build` 和 `WindEngine.Build`。清单里声明 `wind.cocos-particle`，在 `properties.texture` 填贴图资源 ID。运行时调用 `CocosParticleModule.Register(app)`，再从加载的 `ParticleAsset` 调用 `CreateSystem(seed)`。粒子还在绘制时保留这份租约。
+如果美术给的是 Cocos / Particle Designer 的 plist，另外手动引用 `WindEngine.Particles.Cocos.Build` 和 `WindEngine.Build`。清单里声明 `wind.cocos-particle`，在 `properties.texture` 填贴图资源 ID。运行时调用 `CocosParticleModule.Register(app)`，再从加载的 `ParticleAsset` 调用 `CreateSystem(seed)`。粒子还在绘制时保留这份租约。
 
 ## 做一簇命中火花
 

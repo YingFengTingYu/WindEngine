@@ -12,7 +12,7 @@
     <ItemGroup>
         <ProjectReference Include="$(WindEngineRoot)src/video/WindEngine.Video.Managed/WindEngine.Video.Managed.csproj" />
         <ProjectReference Include="$(WindEngineRoot)src/models/WindEngine.Models/WindEngine.Models.csproj" />
-        <ProjectReference Include="$(WindEngineRoot)src/particles/WindEngine.CocosParticle/WindEngine.CocosParticle.csproj" />
+        <ProjectReference Include="$(WindEngineRoot)src/particles/WindEngine.Particles.Cocos/WindEngine.Particles.Cocos.csproj" />
         <GalleryBuildTool Include="$(GalleryPackerProject);$(GalleryModelCompiler)" />
         <GalleryBuildTool Include="$(GallerySpineCompiler)" Condition="'$(WindGallerySpine)' == 'true'" />
         <ProjectReference Include="@(GalleryBuildTool)" ReferenceOutputAssembly="false" Private="false"

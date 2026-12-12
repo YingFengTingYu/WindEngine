@@ -5,7 +5,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using StbImageWriteSharp;
 using WindEngine;
-using WindEngine.CocosParticle;
+using WindEngine.Particles.Cocos;
 
 internal static class ParticleBlendVerification
 {

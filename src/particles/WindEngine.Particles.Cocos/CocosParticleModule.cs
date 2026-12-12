@@ -1,7 +1,7 @@
 using WindEngine.App;
 using WindEngine.Resources;
 
-namespace WindEngine.CocosParticle
+namespace WindEngine.Particles.Cocos
 {
     public static class CocosParticleModule
     {

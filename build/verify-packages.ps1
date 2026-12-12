@@ -20,10 +20,21 @@ $project = @"
     <PackageReference Include="WindEngine.Animation.Spine.Build" Version="$Version"
                       PrivateAssets="all" ExcludeAssets="all" GeneratePathProperty="true" />
     <WindResourcePlugin Include="`$(PkgWindEngine_Animation_Spine_Build)/lib/net10.0/WindEngine.Animation.Spine.Build.dll" />
+    <PackageReference Include="WindEngine.Particles.Cocos" Version="$Version" GeneratePathProperty="true" />
+    <PackageReference Include="WindEngine.Particles.Cocos.Build" Version="$Version"
+                      PrivateAssets="all" ExcludeAssets="all" GeneratePathProperty="true" />
     <WindResource Include="assets/pack.json" LogicalName="demo.catalog" />
     <PackageReference Include="WindEngine.Audio.Tracker" Version="$Version" />
     <PackageReference Include="WindEngine.Testing" Version="$Version" />
   </ItemGroup>
+  <Target Name="StageParticleCompiler" BeforeTargets="WindEnginePrepareResources">
+    <ItemGroup>
+      <_ParticleCompiler Include="`$(PkgWindEngine_Particles_Cocos_Build)/lib/net10.0/WindEngine.Particles.Cocos.Build.dll" />
+      <_ParticleCompiler Include="`$(PkgWindEngine_Particles_Cocos)/lib/net10.0/WindEngine.Particles.Cocos.dll" />
+      <WindResourcePlugin Include="`$(IntermediateOutputPath)particles-cocos/WindEngine.Particles.Cocos.Build.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_ParticleCompiler)" DestinationFolder="`$(IntermediateOutputPath)particles-cocos" SkipUnchangedFiles="true" />
+  </Target>
 </Project>
 "@
 Set-Content (Join-Path $consumer 'Consumer.csproj') $project -Encoding utf8NoBOM
@@ -48,6 +59,15 @@ bounds: 0,0,1,1
 # One opaque white pixel.
 $pixel = [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==')
 [System.IO.File]::WriteAllBytes((Join-Path $inputs 'page.png'), $pixel)
+Set-Content (Join-Path $inputs 'spark.plist') @'
+<plist version="1.0"><dict>
+  <key>maxParticles</key><integer>8</integer>
+  <key>particleLifespan</key><real>1</real>
+  <key>duration</key><real>-1</real>
+  <key>blendFuncSource</key><integer>770</integer>
+  <key>blendFuncDestination</key><integer>1</integer>
+</dict></plist>
+'@ -Encoding utf8NoBOM
 Copy-Item (Join-Path $repoRoot 'tests/WindEngine.Tests/Fixtures/audio/ms-adpcm-sine.wav') $inputs -Force
 Copy-Item (Join-Path $repoRoot 'tests/WindEngine.Tests/Fixtures/tracker/basic.xm') $inputs -Force
 $manifest = @'
@@ -63,6 +83,7 @@ $manifest = @'
         {"id":"Atlas","group":"GLOBAL","type":"wind.binary","source":"character.atlas"},
         {"id":"Click","group":"GLOBAL","type":"wind.sound","source":"ms-adpcm-sine.wav"},
         {"id":"Theme","group":"GLOBAL","type":"wind.music","source":"basic.xm"},
+        {"id":"Spark","group":"GLOBAL","type":"wind.cocos-particle","source":"spark.plist","properties":{"texture":"Page"}},
         {"id":"Page","group":"GLOBAL","type":"wind.image","source":"page.png"}
     ]
 }
@@ -70,6 +91,7 @@ $manifest = @'
 Set-Content (Join-Path $inputs 'pack.json') $manifest -Encoding utf8NoBOM
 $program = @'
 using WindEngine.Animation.Spine;
+using WindEngine.Particles.Cocos;
 using WindEngine.Input;
 using WindEngine;
 using WindEngine.App;
@@ -115,9 +137,18 @@ resources.Register(new BinaryResourceLoader());
 resources.Register(new ImageResourceLoader(render));
 resources.Register(new RenderEffectResourceLoader());
 SpineModule.Register(resources);
+CocosParticleModule.Register(resources);
 using var shader = new SpineResources(resources).TwoColor.Load();
 resources.MountAssetCatalog("demo", "demo.catalog");
 Demo.@namespace.@event generated = new(resources);
+using (ResourceLease<ParticleAsset> spark = generated.Spark.Load())
+using (ResourceLease<Image> page = generated.Page.Load())
+{
+    var particles = spark.Value.CreateSystem(seed: 7);
+    particles.Update(0.2f);
+    if (particles.Count != 1 || !ReferenceEquals(spark.Value.Texture, page.Value))
+        throw new InvalidOperationException("The generated particle asset or its texture dependency failed.");
+}
 using (ResourceLease<SpineAsset> lease = generated.resources.Load())
 {
     SpineAsset asset = lease.Value;
@@ -218,4 +249,4 @@ foreach ($library in $assets.libraries.PSObject.Properties) {
         throw "Unexpected source dependency: $($library.Name)"
     }
 }
-Write-Output 'PASS: NuGet-only consumer, application lifecycle, dynamic Spine plugin, JSON and binary animations, generated sound and tracker API, catalog and bundle loader.'
+Write-Output 'PASS: NuGet-only consumer, application lifecycle, dynamic Spine and Cocos plugins, JSON and binary animations, particle texture and emission, generated sound and tracker API, catalog and bundle loader.'

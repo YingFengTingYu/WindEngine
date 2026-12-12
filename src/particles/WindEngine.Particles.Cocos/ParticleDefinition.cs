@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace WindEngine.CocosParticle
+namespace WindEngine.Particles.Cocos
 {
     public enum ParticleEmitterMode { Gravity, Radius }
     public enum ParticlePositionType { Free, Relative, Grouped }

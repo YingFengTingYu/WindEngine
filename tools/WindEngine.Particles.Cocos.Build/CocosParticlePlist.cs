@@ -3,9 +3,8 @@ using System.Globalization;
 using System.Numerics;
 using System.Xml;
 using System.Xml.Linq;
-using WindEngine.CocosParticle;
 
-namespace WindEngine.Build
+namespace WindEngine.Particles.Cocos.Build
 {
     public sealed record CocosParticleImport(ParticleDefinition Definition, string TextureFileName, string TextureImageData);
 

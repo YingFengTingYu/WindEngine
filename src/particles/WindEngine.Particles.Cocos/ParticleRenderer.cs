@@ -9,7 +9,7 @@ using WindEngine.Graphics.Rendering;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
-namespace WindEngine.CocosParticle
+namespace WindEngine.Particles.Cocos
 {
     public sealed class ParticleRenderer
     {

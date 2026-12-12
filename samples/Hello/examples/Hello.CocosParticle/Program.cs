@@ -7,7 +7,7 @@ using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using StbImageWriteSharp;
 using WindEngine;
-using WindEngine.CocosParticle;
+using WindEngine.Particles.Cocos;
 using WindEngine.Fonts;
 using WindEngine.Platforms.Windows;
 using WindEngine.Resources;

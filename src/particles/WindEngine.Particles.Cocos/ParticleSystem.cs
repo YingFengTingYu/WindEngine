@@ -4,7 +4,7 @@ using WindEngine.Graphics.Drawing;
 // 2011 Zynga Inc.; 2013-2014 Chukong Technologies Inc. See licenses/Cocos2d-x.
 using System.Numerics;
 
-namespace WindEngine.CocosParticle
+namespace WindEngine.Particles.Cocos
 {
     public readonly record struct ParticleSnapshot(System.Numerics.Vector2 Position, Vector4 Color, float Size, float Rotation, float TimeToLive);
 

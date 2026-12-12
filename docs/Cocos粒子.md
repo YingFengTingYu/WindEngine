@@ -1,6 +1,6 @@
 # Cocos 粒子
 
-`WindEngine.CocosParticle` 是独立的 .NET 10 可选模块，运行时只依赖 `WindEngine`。命名空间为 `WindEngine.CocosParticle`。构建插件 `WindEngine.CocosParticle.Build` 读取 Cocos/Particle Designer XML plist，输出 `wind.cocos-particle` v1 二进制资源，通过显式资源 ID 引用 `wind.image`。
+`WindEngine.Particles.Cocos` 是独立的 .NET 10 可选模块，运行时只依赖 `WindEngine`。命名空间为 `WindEngine.Particles.Cocos`。构建插件 `WindEngine.Particles.Cocos.Build` 读取 Cocos/Particle Designer XML plist，输出 `wind.cocos-particle` v1 二进制资源，通过显式资源 ID 引用 `wind.image`。
 
 模拟参考 [Cocos2d-x 3.6 ParticleSystem](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.6/cocos/2d/CCParticleSystem.cpp) 和 [ParticleSystemQuad](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.6/cocos/2d/CCParticleSystemQuad.cpp)。版权与 MIT 原文见 `licenses/components/Cocos2d-x`，源码版本记录见 `provenance/cocos-particle.json`。
 
@@ -40,11 +40,13 @@ dotnet run --project samples/Hello/examples/Hello.CocosParticle -c Release -- --
 `texture` 必须是资源 ID；可以引用同包、跨包或者图集子图。构建插件生成正式依赖，加载粒子资源时由 ResourceManager 保留贴图租约。只有配置发生编译，PNG 仍经过引擎原有图片导入流程。plist 若带内嵌 `textureImageData`，先将贴图保存为独立图片，再声明为 `wind.image`。
 
 ```powershell
-dotnet build tools/WindEngine.CocosParticle.Build -c Release -p:NuGetAudit=false
-dotnet run --project tools/WindEngine.Pack -c Release -p:NuGetAudit=false -- bundle game.pack.json game.catalog --code ParticleResources.g.cs --plugin tools/WindEngine.CocosParticle.Build/bin/Release/net10.0/WindEngine.CocosParticle.Build.dll
+dotnet build tools/WindEngine.Particles.Cocos.Build -c Release -p:NuGetAudit=false
+dotnet run --project tools/WindEngine.Pack -c Release -p:NuGetAudit=false -- bundle game.pack.json game.catalog --code ParticleResources.g.cs --plugin tools/WindEngine.Particles.Cocos.Build/bin/Release/net10.0/WindEngine.Particles.Cocos.Build.dll
 ```
 
-MSBuild 消费时，将构建插件 DLL 加入 `WindResourcePlugin`；插件依赖 DLL 与插件一起保留在构建输出目录。游戏运行时只引用 `WindEngine.CocosParticle`，不引用构建插件，也不解析 XML、扫描程序集或反射创建粒子。
+使用 NuGet 和 MSBuild 时，给两个包都设置 `GeneratePathProperty="true"`，再给构建包设置 `PrivateAssets="all" ExcludeAssets="all"`。在 `WindEnginePrepareResources` 之前，从 `$(PkgWindEngine_Particles_Cocos)` 和 `$(PkgWindEngine_Particles_Cocos_Build)` 各自的 `lib/net10.0` 中取出运行时和插件 DLL，复制到同一个中间目录。将该目录下的 `WindEngine.Particles.Cocos.Build.dll` 加入 `WindResourcePlugin`。可运行的示例见 [NuGet 消费测试](../build/verify-packages.ps1)。
+
+插件为粒子条目生成 `WindEngine.Particles.Cocos.ParticleAsset` 类型的资源句柄。游戏运行时只需引用 `WindEngine.Particles.Cocos`，无需加载构建插件或解析 XML。
 
 ## 游戏侧调用
 

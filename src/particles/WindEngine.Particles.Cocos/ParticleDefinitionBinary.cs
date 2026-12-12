@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Text;
 
-namespace WindEngine.CocosParticle
+namespace WindEngine.Particles.Cocos
 {
     /// <summary>Versioned, reflection-free build/runtime format; no XML parser is needed at runtime.</summary>
     public static class ParticleDefinitionBinary

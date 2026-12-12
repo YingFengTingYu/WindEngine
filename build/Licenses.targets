@@ -215,12 +215,12 @@
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Platforms.Web'">
         <None Include="$(WindEngineRoot)licenses/components/Bootsharp/LICENSE.md" Pack="true" PackagePath="licenses/Bootsharp/" Link="licenses/Bootsharp/LICENSE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
-    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.CocosParticle'">
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Particles.Cocos'">
         <None Include="$(WindEngineRoot)licenses/components/Cocos2d-x/LICENSE" Pack="true" PackagePath="licenses/Cocos2d-x/" Link="licenses/Cocos2d-x/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Cocos2d-x/ParticleSystem-NOTICE.txt" Pack="true" PackagePath="licenses/Cocos2d-x/" Link="licenses/Cocos2d-x/ParticleSystem-NOTICE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Cocos2d-x/ParticleSystemQuad-NOTICE.txt" Pack="true" PackagePath="licenses/Cocos2d-x/" Link="licenses/Cocos2d-x/ParticleSystemQuad-NOTICE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
-    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.CocosParticle.Build'">
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Particles.Cocos.Build'">
         <None Include="$(WindEngineRoot)licenses/components/Cocos2d-x/LICENSE" Pack="true" PackagePath="licenses/Cocos2d-x/" Link="licenses/Cocos2d-x/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Cocos2d-x/ParticleSystem-NOTICE.txt" Pack="true" PackagePath="licenses/Cocos2d-x/" Link="licenses/Cocos2d-x/ParticleSystem-NOTICE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Cocos2d-x/ParticleSystemQuad-NOTICE.txt" Pack="true" PackagePath="licenses/Cocos2d-x/" Link="licenses/Cocos2d-x/ParticleSystemQuad-NOTICE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />

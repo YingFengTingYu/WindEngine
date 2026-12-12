@@ -7,7 +7,7 @@ using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using System.Numerics;
 using System.Runtime.InteropServices;
-using WindEngine.CocosParticle;
+using WindEngine.Particles.Cocos;
 using WindEngine.UI.Containers;
 using WindEngine.UI.Controls;
 using WindEngine.UI.Core;

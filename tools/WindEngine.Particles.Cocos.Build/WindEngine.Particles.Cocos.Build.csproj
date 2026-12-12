@@ -5,6 +5,6 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj" />
-        <ProjectReference Include="../../src/particles/WindEngine.CocosParticle/WindEngine.CocosParticle.csproj" />
+        <ProjectReference Include="../../src/particles/WindEngine.Particles.Cocos/WindEngine.Particles.Cocos.csproj" />
     </ItemGroup>
 </Project>

@@ -8,7 +8,7 @@
 | 编译 Slang / WindFX | `WindEngine.Shaders.Build` | 加到资源构建项目 |
 | [导入模型](models) | `WindEngine.Models`、`WindEngine.Models.Build` | 注册 Static / Skinned 加载器 |
 | [使用 Spine](spine) | `WindEngine.Animation.Spine`、`WindEngine.Animation.Spine.Build` | [购买适用的 Spine Editor 许可](https://zh.esotericsoftware.com/spine-purchase)后调用 `SpineModule.Register` |
-| [使用 Cocos 粒子](particles) | `WindEngine.CocosParticle`，导入 plist 时再加 `WindEngine.CocosParticle.Build` | 配置发射器或注册资源加载器 |
+| [使用 Cocos 粒子](particles) | `WindEngine.Particles.Cocos`，导入 plist 时再加 `WindEngine.Particles.Cocos.Build` | 配置发射器或注册资源加载器 |
 | [播放 MP4](media) | `WindEngine.Video.Managed` | 安装 `ManagedVideoBackend`，加载 `wind.video` |
 | 播放 Tracker 音乐 | `WindEngine.Audio.Tracker` | 创建 应用 前注册到 `MusicDecoderRegistry` |
 | 让玩家写模组 | `WindEngine.Mod` | 定义可导入的游戏能力，再加载 Lua、JS 或托管模组 |

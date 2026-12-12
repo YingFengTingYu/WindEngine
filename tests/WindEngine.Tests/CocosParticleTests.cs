@@ -7,7 +7,8 @@ using System.Text;
 using WindEngine;
 using WindEngine.Resources;
 using WindEngine.Build;
-using WindEngine.CocosParticle;
+using WindEngine.Particles.Cocos;
+using WindEngine.Particles.Cocos.Build;
 using Vec2 = System.Numerics.Vector2;
 
 internal static class CocosParticleTests
@@ -32,6 +33,17 @@ internal static class CocosParticleTests
         <key>textureFileName</key><string>snow.png</string>
         </dict></plist>
         """;
+
+    public static void ResourceContract()
+    {
+        CocosParticleCompiler compiler = new();
+        CocosParticleResourceLoader loader = new();
+        Check(compiler.Type == "wind.cocos-particle" && compiler.Type == loader.Type, "Particle resource type");
+        Check(compiler.FormatVersion == 1 && compiler.FormatVersion == loader.FormatVersion, "Particle resource version");
+        Check(compiler.CSharpType == $"global::{typeof(ParticleAsset).FullName}", "Generated particle handle type");
+        Check(typeof(ParticleAsset).Assembly.GetName().Name == "WindEngine.Particles.Cocos", "Particle runtime assembly");
+        Check(typeof(CocosParticleBuildPlugin).Assembly.GetName().Name == "WindEngine.Particles.Cocos.Build", "Particle plugin assembly");
+    }
 
     public static void Import()
     {

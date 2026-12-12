@@ -2,7 +2,7 @@ using WindEngine.IO;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Resources;
 
-namespace WindEngine.CocosParticle
+namespace WindEngine.Particles.Cocos
 {
     /// <summary>Keep the resource lease alive while drawing; the resource manager owns the texture.</summary>
     public sealed record ParticleAsset(ParticleDefinition Definition, Image Texture)

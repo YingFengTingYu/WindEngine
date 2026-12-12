@@ -389,6 +389,7 @@ Run("Input skips detached, hidden and disabled focus targets", UiFocusTests.Inva
 Run("Safe-area updates move layout and hit targets and restore the whole window", HostFeatureTests.SafeArea);
 Run("Screen scaling shares scene, UI and input geometry", ScreenScaleTests.Run);
 Run("Safe-area layout respects ignored edges at half resolution", HostFeatureTests.SafeAreaIgnoredEdgesAtHalfResolution);
+Run("Cocos particle package and resource contract", CocosParticleTests.ResourceContract);
 Run("Cocos plist imports and binary definitions", CocosParticleTests.Import);
 Run("Cocos emission, gravity, radius and lifecycle", CocosParticleTests.Simulation);
 Run("Cocos FREE, RELATIVE and GROUPED transforms", CocosParticleTests.Transforms);

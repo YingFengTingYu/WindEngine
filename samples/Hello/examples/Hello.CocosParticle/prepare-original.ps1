@@ -68,9 +68,9 @@ $manifest = [ordered]@{ package = 'cocos-original'; namespace = 'WindEngine.Samp
 $manifestPath = Join-Path $OutputDirectory 'original.pack.json'
 [IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 10) + "`n", [Text.UTF8Encoding]::new($false))
 [IO.File]::WriteAllText((Join-Path $OutputDirectory 'source-files.json'), ($provenance | ConvertTo-Json -Depth 10) + "`n", [Text.UTF8Encoding]::new($false))
-dotnet build (Join-Path $repoRoot 'tools/WindEngine.CocosParticle.Build') -c $Configuration -p:NuGetAudit=false --disable-build-servers -v:q
+dotnet build (Join-Path $repoRoot 'tools/WindEngine.Particles.Cocos.Build') -c $Configuration -p:NuGetAudit=false --disable-build-servers -v:q
 if ($LASTEXITCODE) { throw 'Particle compiler build failed.' }
-$plugin = Join-Path $repoRoot "tools/WindEngine.CocosParticle.Build/bin/$Configuration/net10.0/WindEngine.CocosParticle.Build.dll"
+$plugin = Join-Path $repoRoot "tools/WindEngine.Particles.Cocos.Build/bin/$Configuration/net10.0/WindEngine.Particles.Cocos.Build.dll"
 dotnet run --project (Join-Path $repoRoot 'tools/WindEngine.Pack') -c $Configuration -p:NuGetAudit=false -- bundle $manifestPath (Join-Path $OutputDirectory 'original.catalog') --plugin $plugin
 if ($LASTEXITCODE) { throw 'Original particle packing failed.' }
 Write-Output "Prepared original resources: $(Join-Path $OutputDirectory 'original.catalog')"

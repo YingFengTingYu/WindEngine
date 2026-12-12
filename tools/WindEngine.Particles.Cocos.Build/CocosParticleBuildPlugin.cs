@@ -1,7 +1,7 @@
+using WindEngine.Build;
 using WindEngine.Resources;
-using WindEngine.CocosParticle;
 
-namespace WindEngine.Build
+namespace WindEngine.Particles.Cocos.Build
 {
     public sealed class CocosParticleBuildPlugin : IResourceBuildPlugin
     {
@@ -12,7 +12,7 @@ namespace WindEngine.Build
     {
         public string Type => "wind.cocos-particle";
         public int FormatVersion => 1;
-        public string CSharpType => "global::WindEngine.CocosParticle.ParticleAsset";
+        public string CSharpType => "global::WindEngine.Particles.Cocos.ParticleAsset";
 
         public CompiledResource Compile(ResourceBuildInput input)
         {

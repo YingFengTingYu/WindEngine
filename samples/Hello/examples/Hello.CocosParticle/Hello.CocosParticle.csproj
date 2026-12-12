@@ -7,6 +7,6 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Windows/WindEngine.Platforms.Windows.csproj" />
-        <ProjectReference Include="$(WindEngineRoot)src/particles/WindEngine.CocosParticle/WindEngine.CocosParticle.csproj" />
+        <ProjectReference Include="$(WindEngineRoot)src/particles/WindEngine.Particles.Cocos/WindEngine.Particles.Cocos.csproj" />
     </ItemGroup>
 </Project>

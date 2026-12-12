@@ -625,12 +625,12 @@
                 "Bootsharp"
             ]
         },
-        "WindEngine.CocosParticle": {
+        "WindEngine.Particles.Cocos": {
             "components": [
                 "Cocos2d-x"
             ]
         },
-        "WindEngine.CocosParticle.Build": {
+        "WindEngine.Particles.Cocos.Build": {
             "components": [
                 "Cocos2d-x"
             ]

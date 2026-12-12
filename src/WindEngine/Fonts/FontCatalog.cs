@@ -4,16 +4,14 @@ namespace WindEngine
 {
     public sealed class FontCatalog : IDisposable
     {
-        private readonly StbFontData data;
+        private readonly FontCache data;
         private readonly RenderContext render;
         private readonly ResourceManager resources;
-        private readonly EngineResources engineResources;
+        private readonly DefaultFontSources defaults;
         internal DictionaryLineBreaks DictionaryBreaks { get; }
         private readonly Localization localization;
-        private readonly Dictionary<ResourceRef<FontAsset>, ResourceLease<FontAsset>> leases = new();
-        private readonly HashSet<StbFontData> customCaches = new();
+        private readonly HashSet<FontCache> customCaches = new();
         private readonly List<(TrueTypeFont Font, string Culture)> fonts = new();
-        private readonly Dictionary<int, FontFallbackChain> fallbackChains = new();
         private bool disposed;
         public string Culture { get; private set; } = "zh-CN";
 
@@ -21,10 +19,11 @@ namespace WindEngine
         {
             this.render = render;
             this.resources = resources;
-            engineResources = new EngineResources(resources);
+            var engineResources = new EngineResources(resources);
             UnicodeTextData.Initialize(engineResources.Unicode18);
             DictionaryBreaks = new(engineResources);
-            data = new StbFontData(render);
+            data = new FontCache(render);
+            defaults = new(engineResources, data);
             this.localization = localization;
             if (localization != null)
             {
@@ -48,7 +47,7 @@ namespace WindEngine
                 throw new ArgumentOutOfRangeException(nameof(size));
             }
 
-            StbFontFace[] faces = [GetFallbacks(OpenTypeLanguages.Resolve(culture ?? Culture).CjkFace).Get(0)];
+            FontFace[] faces = [defaults.GetFallbacks(OpenTypeLanguages.Resolve(culture ?? Culture).CjkFace).Get(0)];
             TrueTypeFont font = new(size, stroke, null, data, _ => null, faces, features: features, featureValues: featureValues);
             Track(font, culture);
             return font;
@@ -100,62 +99,32 @@ namespace WindEngine
 
         private TrueTypeFont CreateCustom(IDisposable lease, FontStyleDefinition definition, Func<string, FontAsset> resolve, float size, int stroke, string culture, FontFaceRequest request = null)
         {
-            StbFontData customData = new(render, request?.PaletteIndex ?? definition?.PaletteIndex ?? 0);
+            var source = new CustomFontSource(render, lease, definition, resolve, request);
             try
             {
-                TrueTypeFont font = new(size, stroke, definition, customData, id =>
-                {
-                    FontAsset asset = resolve(id);
-                    if (asset == null) return null;
-                    bool primary = definition == null || id == definition.Font || id == definition.Sources?.FirstOrDefault()?.Resource;
-                    if (primary && (request != null || definition?.Axes != null))
-                    {
-                        var axes = new Dictionary<string, float>(definition?.Axes ?? [], StringComparer.Ordinal);
-                        foreach (var axis in asset.GetVariationAxes())
-                        {
-                            if (request == null || axes.ContainsKey(axis.Tag)) continue;
-                            if (axis.Tag == "wght") axes.Add(axis.Tag, request.Weight);
-                            if (axis.Tag == "wdth") axes.Add(axis.Tag, request.Width);
-                            if (axis.Tag == "ital") axes.Add(axis.Tag, request.Italic ? 1 : 0);
-                        }
-                        if (request?.Axes != null)
-                            foreach (var (tag, value) in request.Axes) axes[tag] = value;
-                        if (axes.Count > 0 && FontVariations.Instantiate(asset, axes, out var location, out var phantoms,
-                            out bool cff2Outlines) is { } instance)
-                            return customData.LoadFace(instance, location: location, phantoms: phantoms, cff2Outlines: cff2Outlines);
-                    }
-                    return customData.LoadResidentFace(asset.Bytes, asset.FaceIndex);
-                }, [], features: request?.Features, featureValues: request?.FeatureValues);
-                Track(font, culture, customData, lease);
+                TrueTypeFont font = new(size, stroke, definition, source.Cache, source.Read,
+                    features: request?.Features, featureValues: request?.FeatureValues);
+                Track(font, culture, source);
                 return font;
             }
             catch (Exception error)
             {
-                throw DisposalBatch.Preserve(error, () =>
-                {
-                    DisposalBatch cleanup = new();
-                    cleanup.Dispose(customData);
-                    cleanup.Dispose(lease);
-                    cleanup.ThrowIfFailed();
-                });
+                throw DisposalBatch.Preserve(error, source.Dispose);
             }
         }
 
-        private void Track(TrueTypeFont font, string culture, StbFontData customData = null, IDisposable lease = null)
+        private void Track(TrueTypeFont font, string culture, CustomFontSource source = null)
         {
             font.DictionaryBreaks = DictionaryBreaks;
             var language = OpenTypeLanguages.Resolve(culture ?? Culture);
-            font.ReplaceFallbackFaces(GetFallbacks(language.CjkFace), language.Tags);
-            if (customData != null) customCaches.Add(customData);
+            font.ReplaceFallbackFaces(defaults.GetFallbacks(language.CjkFace), language.Tags);
+            if (source != null) customCaches.Add(source.Cache);
             fonts.Add((font, culture));
             font.OnDisposed = () =>
             {
                 fonts.Remove((font, culture));
-                if (customData != null) customCaches.Remove(customData);
-                DisposalBatch cleanup = new();
-                cleanup.Dispose(customData);
-                cleanup.Dispose(lease);
-                cleanup.ThrowIfFailed();
+                if (source != null) customCaches.Remove(source.Cache);
+                source?.Dispose();
             };
         }
 
@@ -169,7 +138,7 @@ namespace WindEngine
             }
 
             var language = OpenTypeLanguages.Resolve(culture);
-            FontFallbackChain faces = fonts.Count == 0 ? null : GetFallbacks(language.CjkFace);
+            FontFallbackChain faces = fonts.Count == 0 ? null : defaults.GetFallbacks(language.CjkFace);
             Culture = culture;
             foreach ((TrueTypeFont font, string fixedCulture) in fonts)
             {
@@ -215,34 +184,7 @@ namespace WindEngine
                 if (stamp == long.MaxValue || !oldest.RetireAtlas(stamp)) break;
             }
         }
-        public int LoadedDefaultFontCount { get { lock (leases) return leases.Count; } }
-        private FontFallbackChain GetFallbacks(int faceIndex)
-        {
-            if (!fallbackChains.TryGetValue(faceIndex, out var chain))
-            {
-                ResourceRef<FontAsset>[] resources = [engineResources.NotoSansCjk, engineResources.NotoColorEmoji, engineResources.Unifont, engineResources.UnifontUpper];
-                chain = new(slot =>
-                {
-                    var resource = resources[slot];
-                    ResourceLease<FontAsset> lease;
-                    lock (leases)
-                    {
-                        ObjectDisposedException.ThrowIf(disposed, this);
-                        if (!leases.TryGetValue(resource, out lease)) leases.Add(resource, lease = resource.Load());
-                    }
-                    return data.LoadResidentFace(lease.Value.Bytes, slot == 0 ? faceIndex : lease.Value.FaceIndex);
-                }, slot =>
-                {
-                    if (!resources[slot].Entry.Descriptor.Properties.TryGetValue("layout_metrics", out string metrics))
-                        return null;
-                    using var decoder = new ZstdSharp.Decompressor();
-                    return data.LoadFace(decoder.Unwrap(Convert.FromBase64String(metrics), 64 * 1024 * 1024));
-                }, hasVerticalMeasurement: resources.Skip(1).All(resource =>
-                    resource.Entry.Descriptor.Properties.GetValueOrDefault("layout_metrics_version") == "2"));
-                fallbackChains.Add(faceIndex, chain);
-            }
-            return chain;
-        }
+        public int LoadedDefaultFontCount => defaults.LoadedDefaultFontCount;
 
         public void Dispose()
         {
@@ -264,14 +206,8 @@ namespace WindEngine
             }
 
             cleanup.Dispose(data);
-            foreach (ResourceLease<FontAsset> lease in leases.Values)
-            {
-                cleanup.Dispose(lease);
-            }
-
+            cleanup.Dispose(defaults);
             fonts.Clear();
-            leases.Clear();
-            fallbackChains.Clear();
             cleanup.ThrowIfFailed();
         }
     }

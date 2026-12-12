@@ -8,11 +8,10 @@ namespace WindEngine
 {
     public sealed class TrueTypeFont : Font
     {
-        private readonly StbFontData data;
+        private readonly FontCache data;
         private readonly FontFeatureSettings fontFeatures;
-        private readonly bool ownsData;
         private FontLayer[] layers;
-        private readonly StbFontSource[][] primarySources;
+        private readonly FontSource[][] primarySources;
         internal Action OnDisposed { get; set; }
 
         private bool[] enabledLayers;
@@ -26,126 +25,45 @@ namespace WindEngine
         public int CharacterOffsetMagic;
         public string SpaceChar = "k";
         public bool StringWidthCachingEnabled = true;
-        internal TrueTypeFont(float size, int stroke, FontStyleDefinition definition, Func<string, ReadOnlyMemory<byte>> readFont, StbFontData sharedData = null) : this(size, stroke, definition, sharedData, sharedData == null, readFont, null)
+        internal TrueTypeFont(float size, int stroke, FontStyleDefinition definition, FontCache data,
+            Func<string, FontFace> readFace, FontFace[] defaultFaces = null,
+            IReadOnlyDictionary<string, bool> features = null, IReadOnlyDictionary<string, int> featureValues = null)
         {
-        }
-
-        internal TrueTypeFont(float size, int stroke, FontStyleDefinition definition, StbFontData sharedData, Func<string, StbFontFace> readFace, StbFontFace[] defaultFaces = null, Func<string, StbFontSource[]> readSourceChain = null, IReadOnlyDictionary<string, bool> features = null, IReadOnlyDictionary<string, int> featureValues = null) : this(size, stroke, definition, sharedData, false, null, readFace, defaultFaces, readSourceChain, features, featureValues)
-        {
-        }
-
-        private TrueTypeFont(float size, int stroke, FontStyleDefinition definition, StbFontData fontData, bool ownsData, Func<string, ReadOnlyMemory<byte>> readFont, Func<string, StbFontFace> readFace, StbFontFace[] defaultFaces = null, Func<string, StbFontSource[]> readSourceChain = null, IReadOnlyDictionary<string, bool> features = null, IReadOnlyDictionary<string, int> featureValues = null)
-        {
+            this.data = data ?? throw new ArgumentNullException(nameof(data));
             fontFeatures = FontFeatureSettings.Create(definition?.Features, features, definition?.FeatureValues, featureValues);
-            this.legacy = definition == null;
-            this.legacyStroke = Math.Max(stroke, 0);
-            ResolvedFontLayer[] definitions = (definition ?? new FontStyleDefinition()).Resolve(size);
-            this.ownsData = ownsData;
-            this.data = fontData ?? throw new ArgumentNullException(nameof(fontData));
-            this.layers = new FontLayer[definitions.Length];
-            this.primarySources = new StbFontSource[definitions.Length][];
-            this.enabledLayers = new bool[definitions.Length];
-            this.layoutLayer = definitions.Length - 1;
-            Dictionary<string, StbFontSource[]> loadedSources = new(StringComparer.Ordinal);
-            // 兼容旧 font/fallback ID，每个被引用资源最多展开 16 个文件。
-            StbFontFace[] faceBuffer = ArrayPool<StbFontFace>.Shared.Rent(9 * 16 + (defaultFaces?.Length ?? 0));
-            Span<float> sourceScales = stackalloc float[faceBuffer.Length];
-            try
+            legacy = definition == null;
+            legacyStroke = Math.Max(stroke, 0);
+            var definitions = (definition ?? new FontStyleDefinition()).Resolve(size);
+            var resolver = new FontSourceResolver(readFace);
+            layers = new FontLayer[definitions.Length];
+            primarySources = new FontSource[definitions.Length][];
+            enabledLayers = new bool[definitions.Length];
+            layoutLayer = definitions.Length - 1;
+            for (int i = 0; i < definitions.Length; i++)
             {
-                for (int i = 0; i < definitions.Length; i++)
-                {
-                    ResolvedFontLayer style = definitions[i];
-                    int sourceCount = style.Sources?.Length ?? style.Fallback.Length + 1;
-                    int faceCount = 0;
-                    for (int j = 0; j < sourceCount; j++)
-                    {
-                        FontSourceDefinition source = style.Sources?[j];
-                        string id = source?.Resource ?? (j == 0 ? style.Font : style.Fallback[j - 1]);
-                        string key = id ?? string.Empty;
-                        if (!loadedSources.TryGetValue(key, out StbFontSource[] chain))
-                        {
-                            if (source == null && readSourceChain != null)
-                            {
-                                chain = readSourceChain(id);
-                            }
-                            else
-                            {
-                                StbFontFace face = readFace != null ? readFace(id) : this.data.LoadFace(readFont(id).Span);
-                                chain = face == null ? [] : [new StbFontSource(face, 1f)];
-                            }
-
-                            loadedSources.Add(key, chain);
-                        }
-
-                        foreach (StbFontSource entry in chain)
-                        {
-                            faceBuffer[faceCount] = entry.Face;
-                            if (source?.NormalizeHeight == true && (entry.Face.EmHeight <= 0f || faceBuffer[0].EmHeight <= 0f))
-                            {
-                                throw new System.IO.InvalidDataException("normalize_height requires positive font vertical metrics: " + id);
-                            }
-
-                            sourceScales[faceCount++] = entry.Scale * (source?.Scale ?? 1f) * (source?.NormalizeHeight == true ? faceBuffer[0].EmHeight / entry.Face.EmHeight : 1f);
-                        }
-                    }
-
-                    this.primarySources[i] = new StbFontSource[faceCount];
-                    for (int sourceIndex = 0; sourceIndex < faceCount; sourceIndex++)
-                    {
-                        this.primarySources[i][sourceIndex] = new StbFontSource(faceBuffer[sourceIndex], sourceScales[sourceIndex]);
-                    }
-
-                    if (defaultFaces != null)
-                    {
-                        foreach (StbFontFace fallback in defaultFaces)
-                        {
-                            bool duplicate = false;
-                            for (int j = 0; j < faceCount; j++)
-                            {
-                                duplicate |= faceBuffer[j] == fallback;
-                            }
-
-                            if (!duplicate)
-                            {
-                                sourceScales[faceCount] = 1f;
-                                faceBuffer[faceCount++] = fallback;
-                            }
-                        }
-                    }
-
-                    if (faceCount == 0)
-                    {
-                        throw new System.IO.InvalidDataException("No available font source for layer: " + style.Name);
-                    }
-
-                    StbFontRun run = this.data.GetRun(faceBuffer.AsSpan(0, faceCount), style.Size * StbFontData.Resolution, style.Spacing, this.legacy, sourceScales[..faceCount], features: fontFeatures);
-                    this.layers[i] = new FontLayer(style, run);
-                    this.enabledLayers[i] = style.Enabled;
-                    if (definition?.LayoutLayer == style.Name)
-                    {
-                        this.layoutLayer = i;
-                    }
-                }
-
-                StbFontRun layout = this.layers[this.layoutLayer].Run;
-                this.Ascent = layout.LogicalAscent;
-                this.Height = layout.LogicalHeight;
-                this.LineSpacingOffset = definition?.LineSpacingOffset ?? 0;
-                this.data.SourcesInvalidated += OnSourcesInvalidated;
+                var style = definitions[i];
+                primarySources[i] = resolver.Resolve(style);
+                var sources = new List<FontSource>(primarySources[i]);
+                if (defaultFaces != null)
+                    foreach (var fallback in defaultFaces)
+                        if (!sources.Any(entry => entry.Face == fallback)) sources.Add(new(fallback, 1));
+                layers[i] = BindLayer(style, sources);
+                enabledLayers[i] = style.Enabled;
+                if (definition?.LayoutLayer == style.Name) layoutLayer = i;
             }
-            catch
-            {
-                if (ownsData)
-                {
-                    this.data.Dispose();
-                }
+            Ascent = layers[layoutLayer].Run.LogicalAscent;
+            Height = layers[layoutLayer].Run.LogicalHeight;
+            LineSpacingOffset = definition?.LineSpacingOffset ?? 0;
+            data.SourcesInvalidated += OnSourcesInvalidated;
+        }
 
-                throw;
-            }
-            finally
-            {
-                ArrayPool<StbFontFace>.Shared.Return(faceBuffer, clearArray: true);
-            }
+        private FontLayer BindLayer(ResolvedFontLayer style, List<FontSource> sources,
+            FontFallbackChain fallbacks = null, string language = null)
+        {
+            if (sources.Count == 0 && fallbacks != null) sources.Add(new(fallbacks.Get(0), 1f));
+            if (sources.Count == 0) throw new InvalidDataException("No available font source for layer: " + style.Name);
+            return new(style, data.GetRun(sources.Select(s => s.Face).ToArray(), style.Size * FontCache.Resolution,
+                style.Spacing, legacy, sources.Select(s => s.Scale).ToArray(), language, fallbacks, fontFeatures));
         }
 
         public override void Dispose()
@@ -158,20 +76,9 @@ namespace WindEngine
             this.disposed = true;
             this.data.SourcesInvalidated -= OnSourcesInvalidated;
             ClearLayoutCache();
-            DisposalBatch cleanup = new();
-            if (this.ownsData)
-            {
-                cleanup.Dispose(this.data);
-            }
-
             Action release = OnDisposed;
             OnDisposed = null;
-            if (release != null)
-            {
-                cleanup.Run(release);
-            }
-
-            cleanup.ThrowIfFailed();
+            release?.Invoke();
         }
 
         internal int LayoutVersion { get; private set; }
@@ -198,11 +105,7 @@ namespace WindEngine
             for (int index = 0; index < replacement.Length; index++)
             {
                 ResolvedFontLayer style = this.layers[index].Style;
-                List<StbFontSource> sources = new(this.primarySources[index]);
-                if (sources.Count == 0) sources.Add(new(fallbacks.Get(0), 1f));
-                StbFontRun run = data.GetRun(sources.Select(s => s.Face).ToArray(), style.Size * StbFontData.Resolution,
-                    style.Spacing, legacy, sources.Select(s => s.Scale).ToArray(), language, fallbacks, fontFeatures);
-                replacement[index] = new FontLayer(style, run);
+                replacement[index] = BindLayer(style, new(primarySources[index]), fallbacks, language);
             }
 
             this.layers = replacement;
@@ -840,13 +743,13 @@ namespace WindEngine
                 yZoom *= float.Hypot(m.M01, m.M11);
             }
             float zoom = metrics.Bitmap.Exists ? 1 : Math.Clamp(MathF.Ceiling(Math.Max(xZoom, yZoom)), 1, 16);
-            int pad = 2 * (radius + StbFontData.GetInsetPadding(inset));
+            int pad = 2 * (radius + FontCache.GetInsetPadding(inset));
             zoom = Math.Min(zoom, Math.Min((data.AtlasWidthLimit - 6f) / (metrics.Width + pad + 1),
                 (data.AtlasHeightLimit - 6f) / (metrics.Height + pad + 1)));
-            if (zoom == 1) return (index, radius, inset, StbFontData.Resolution);
+            if (zoom == 1) return (index, radius, inset, FontCache.Resolution);
             return (data.GetMetricIndex(metrics.Face, metrics.GlyphId, metrics.Pixels * zoom, metrics.Presentation,
                     metrics.BitmapPixels, metrics.VerticalBitmap),
-                (int)MathF.Round(radius * zoom), inset * zoom, StbFontData.Resolution * zoom);
+                (int)MathF.Round(radius * zoom), inset * zoom, FontCache.Resolution * zoom);
         }
 
         private static void DrawGlyph(Graphics g, StbCachedGlyph glyph, float x, float y, float width, float height, Color color, FRect clip, Transform2D? matrix, bool smoothing, bool clockwise)
@@ -881,7 +784,7 @@ namespace WindEngine
 
         private int GetRadius(FontLayer layer)
         {
-            return (int)Math.Ceiling((this.legacy ? this.legacyStroke : layer.Style.Bold) * StbFontData.Resolution);
+            return (int)Math.Ceiling((this.legacy ? this.legacyStroke : layer.Style.Bold) * FontCache.Resolution);
         }
 
         public Rect GetRenderBounds(string text)
@@ -896,7 +799,7 @@ namespace WindEngine
             {
                 var raster = RasterMetrics(position.GlyphIndex, glyph, radius, inset, scale: scale);
                 if (raster.Index != position.GlyphIndex) glyph = data.GetMetrics(raster.Index);
-                int padding = raster.Radius + StbFontData.GetInsetPadding(raster.Inset);
+                int padding = raster.Radius + FontCache.GetInsetPadding(raster.Inset);
                 float x = origin.X + (position.X + (glyph.X - padding) / raster.Resolution) * scale.X;
                 float y = origin.Y + (position.Y + (glyph.Y - padding) / raster.Resolution) * scale.Y;
                 float x2 = x + (glyph.Width + padding * 2) / raster.Resolution * scale.X;

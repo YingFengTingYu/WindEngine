@@ -6,11 +6,11 @@ internal static class RawColorBitmapTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var fixture = FontFixture.Open("VerticalPngBitmapFixture.ttf");
         using var bytes = new MemoryStream();
         fixture.CopyTo(bytes);
-        var face = data.LoadResidentFace(bytes.ToArray());
+        var face = data.Sources.LoadResidentFace(bytes.ToArray());
         var style = new FontStyleDefinition { Font = "VerticalPng", Smoothing = false };
         using var font = new TrueTypeFont(12, 0, style, data, _ => face);
         using var large = new TrueTypeFont(24, 0, style, data, _ => face);
@@ -95,15 +95,15 @@ internal static class RawColorBitmapTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var fixture = FontFixture.Open("RawColorBitmapFixture.ttf");
         using var bytes = new MemoryStream();
         fixture.CopyTo(bytes);
-        var face = data.LoadResidentFace(bytes.ToArray());
+        var face = data.Sources.LoadResidentFace(bytes.ToArray());
         var outlineTables = face.Tables.Records.ToDictionary();
         outlineTables.Remove(OpenTypeTables.Tag("CBLC"));
         outlineTables.Remove(OpenTypeTables.Tag("CBDT"));
-        var outlineFace = data.LoadResidentFace(FontVariations.PackTables(outlineTables, 0x00010000));
+        var outlineFace = data.Sources.LoadResidentFace(FontVariations.PackTables(outlineTables, 0x00010000));
         var style = new FontStyleDefinition { Font = "Fixture", Smoothing = false };
         using var font = new TrueTypeFont(12, 0, style, data, _ => face);
         using var large = new TrueTypeFont(24, 0, style, data, _ => face);

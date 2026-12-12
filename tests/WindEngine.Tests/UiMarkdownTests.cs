@@ -337,8 +337,8 @@ internal static class UiMarkdownTests
         using var app = new TestApp(driver);
         app.Initialize();
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
-        using var data = new StbFontData(app.Render);
-        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        using var data = new FontCache(app.Render);
+        var face = data.Sources.LoadResidentFace(asset.Value.Bytes, 2);
         using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Markdown selection", Spacing = -8 }, data, _ => face);
         using var icon = (MemoryImage)driver.CreateImage(12, 12);
         var iconGraphics = icon.GetGraphics(app.Render);

@@ -98,11 +98,11 @@ internal static class TextLayoutTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var fixture = FontFixture.Open("UprightCaretFixture.ttf");
         using var bytes = new MemoryStream();
         fixture.CopyTo(bytes);
-        var face = data.LoadFace(bytes.ToArray());
+        var face = data.Sources.LoadFace(bytes.ToArray());
         using var font = new TrueTypeFont(40, 0, new FontStyleDefinition { Font = "Invisible ligature carets" }, data, _ => face);
         using var image = (MemoryImage)driver.CreateImage(80, 135);
         var graphics = image.GetGraphics(app.Render);
@@ -730,8 +730,8 @@ internal static class TextLayoutTests
         using var app = new TestApp(driver);
         app.Initialize();
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
-        using var data = new StbFontData(app.Render);
-        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        using var data = new FontCache(app.Render);
+        var face = data.Sources.LoadResidentFace(asset.Value.Bytes, 2);
         using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Tracking test", Spacing = 12 }, data, _ => face);
         foreach (string text in new[] { "AB", "A\u202e甲乙\u202cB" })
         {
@@ -791,8 +791,8 @@ internal static class TextLayoutTests
         using var app = new TestApp(driver);
         app.Initialize();
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
-        using var data = new StbFontData(app.Render);
-        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        using var data = new FontCache(app.Render);
+        var face = data.Sources.LoadResidentFace(asset.Value.Bytes, 2);
         using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Overlap test", Spacing = -8 }, data, _ => face);
         foreach (string text in new[] { "甲乙丙", "甲\u200e乙丙", "\u202e甲乙丙\u202c" })
             CheckOrder(font.LayoutText(text).Lines.Single().HitMap);
@@ -834,8 +834,8 @@ internal static class TextLayoutTests
         using var app = new TestApp(driver);
         app.Initialize();
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
-        using var data = new StbFontData(app.Render);
-        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        using var data = new FontCache(app.Render);
+        var face = data.Sources.LoadResidentFace(asset.Value.Bytes, 2);
         using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Overlap hit test", Spacing = -8 }, data, _ => face);
         foreach (string text in new[] { "甲乙丙", "甲\u200e乙丙", "\u202e甲乙丙\u202c" })
             CheckHits(font.LayoutText(text).Lines.Single().HitMap);
@@ -871,8 +871,8 @@ internal static class TextLayoutTests
         using var app = new TestApp(driver);
         app.Initialize();
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
-        using var data = new StbFontData(app.Render);
-        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        using var data = new FontCache(app.Render);
+        var face = data.Sources.LoadResidentFace(asset.Value.Bytes, 2);
         using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Overlapping break", Spacing = -8 }, data, _ => face);
 
         const string row = "甲i";
@@ -983,11 +983,11 @@ internal static class TextLayoutTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("LigatureFitFixture.ttf");
         using var bytes = new MemoryStream();
         source.CopyTo(bytes);
-        var face = data.LoadFace(bytes.ToArray());
+        var face = data.Sources.LoadFace(bytes.ToArray());
         using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "Ligature Fit" }, data, _ => face);
 
         // The independently shaped fixture gives f, ff, ffi and ffnin advances of 600, 1200, 400 and 350 units.
@@ -1037,11 +1037,11 @@ internal static class TextLayoutTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("ContextualFitFixture.ttf");
         using var bytes = new MemoryStream();
         source.CopyTo(bytes);
-        var face = data.LoadFace(bytes.ToArray());
+        var face = data.Sources.LoadFace(bytes.ToArray());
         using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "Contextual Fit" }, data, _ => face);
 
         // The fixture generator verifies these advances independently with HarfBuzz.
@@ -1122,11 +1122,11 @@ internal static class TextLayoutTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("ContextualFitFixture.ttf");
         using var bytes = new MemoryStream();
         source.CopyTo(bytes);
-        var face = data.LoadFace(bytes.ToArray());
+        var face = data.Sources.LoadFace(bytes.ToArray());
         using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "Contextual Justification" }, data, _ => face);
         using var image = (MemoryImage)driver.CreateImage(100, 120);
         var graphics = image.GetGraphics(app.Render);
@@ -1166,7 +1166,7 @@ internal static class TextLayoutTests
             using var ligatureSource = FontFixture.Open("LigatureFitFixture.ttf");
             using var ligatureBytes = new MemoryStream();
             ligatureSource.CopyTo(ligatureBytes);
-            var ligatureFace = data.LoadFace(ligatureBytes.ToArray());
+            var ligatureFace = data.Sources.LoadFace(ligatureBytes.ToArray());
             using var ligatureFont = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "Ligature Justification" }, data, _ => ligatureFace);
             const string ligatureText = "f\u200bfix";
             var plainLigature = ligatureFont.LayoutText(ligatureText, 45, maxLines: 1).Lines.Single();
@@ -1182,11 +1182,11 @@ internal static class TextLayoutTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("ContextualFitFixture.ttf");
         using var bytes = new MemoryStream();
         source.CopyTo(bytes);
-        var face = data.LoadFace(bytes.ToArray());
+        var face = data.Sources.LoadFace(bytes.ToArray());
         using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "Contextual Fit" }, data, _ => face);
         using var surface = (MemoryImage)driver.CreateImage(160, 112);
         var graphics = surface.GetGraphics(app.Render);
@@ -1421,9 +1421,9 @@ internal static class TextLayoutTests
             long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
             if (allocated != 0) throw new Exception($"Warm horizontal drawing allocated {allocated} bytes.");
 
-            using var data = new StbFontData(app.Render);
+            using var data = new FontCache(app.Render);
             using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
-            var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+            var face = data.Sources.LoadResidentFace(asset.Value.Bytes, 2);
             var style = new FontStyleDefinition
             {
                 Layers = [new() { Size = 28, Spacing = 3, Offset = [2, 3], Inset = 1 }, new() { Size = 18 }]

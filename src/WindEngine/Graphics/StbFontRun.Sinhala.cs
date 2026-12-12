@@ -33,7 +33,7 @@ internal sealed partial class StbFontRun
         _ => SinhalaPart.Other
     };
 
-    private static void SplitSinhalaVowels(List<ShapedGlyph> glyphs, StbFontFace face)
+    private static void SplitSinhalaVowels(List<ShapedGlyph> glyphs, FontFace face)
     {
         List<ShapedGlyph> expanded = null;
         for (int i = 0; i < glyphs.Count; i++)
@@ -156,7 +156,7 @@ internal sealed partial class StbFontRun
         }
     }
 
-    private Dictionary<int, (int Start, int End)> ShapeSinhala(List<ShapedGlyph> glyphs, StbFontFace face, string language,
+    private Dictionary<int, (int Start, int End)> ShapeSinhala(List<ShapedGlyph> glyphs, FontFace face, string language,
         bool? horizontalRtl, TextFeatureSlice ranges)
     {
         SplitSinhalaVowels(glyphs, face);
@@ -233,7 +233,7 @@ internal sealed partial class StbFontRun
         return reordered;
     }
 
-    private static Dictionary<int, (int Start, int End)> MergeIndicEditingRanges(List<ShapedGlyph> glyphs, StbFontFace face,
+    private static Dictionary<int, (int Start, int End)> MergeIndicEditingRanges(List<ShapedGlyph> glyphs, FontFace face,
         Dictionary<int, (int Start, int End)> reordered)
     {
         // Glyphs that cross source boundaries by reordering or ligation share a

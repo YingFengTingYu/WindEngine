@@ -21,7 +21,7 @@ internal sealed partial class StbFontRun
         _ => CommonIndicCategory(scalar)
     };
 
-    private static void ExpandOdiaVowels(List<ShapedGlyph> glyphs, StbFontFace face)
+    private static void ExpandOdiaVowels(List<ShapedGlyph> glyphs, FontFace face)
     {
         const int left = 0x0b47;
         int leftGlyph = face.FindGlyph(left);

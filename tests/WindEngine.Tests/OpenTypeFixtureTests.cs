@@ -26,7 +26,7 @@ internal static class OpenTypeFixtureTests
         {
             byte[] instance = FontVariations.Instantiate(asset, new Dictionary<string, float> { ["wght"] = weight },
                 out var location, out _, out bool cff2Outlines);
-            using var face = new StbFontFace(instance ?? bytes, location: location, cff2Outlines: instance != null && cff2Outlines);
+            using var face = new FontFace(instance ?? bytes, location: location, cff2Outlines: instance != null && cff2Outlines);
             foreach (char glyph in "AB")
             {
                 var metric = face.GetMetrics(face.FindGlyph(glyph), 16);
@@ -213,7 +213,7 @@ internal static class OpenTypeFixtureTests
         using var archive = new ZipArchive(FontFixture.Open("PhantomAttachments.zip"));
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         foreach (var (name, weight, flat, characters) in new[]
         {
             ("Static", 0, "FlatDefault", "ABCDEF"), ("Variable", 400, "FlatDefault", "ABCDEF"),
@@ -254,7 +254,7 @@ internal static class OpenTypeFixtureTests
             throw new Exception($"Invalid phantom-point attachment {name} was accepted.");
         }
 
-        StbFontFace Open(string name, int weight = 0)
+        FontFace Open(string name, int weight = 0)
         {
             using var entry = archive.GetEntry(name + ".ttf").Open();
             using var copy = new MemoryStream();
@@ -262,8 +262,8 @@ internal static class OpenTypeFixtureTests
             var bytes = copy.ToArray();
             if (weight != 0 && FontVariations.Instantiate(new FontAsset(bytes), new Dictionary<string, float> { ["wght"] = weight },
                 out var location, out var phantoms) is { } instance)
-                return data.LoadFace(instance, location: location, phantoms: phantoms);
-            return data.LoadFace(bytes);
+                return data.Sources.LoadFace(instance, location: location, phantoms: phantoms);
+            return data.Sources.LoadFace(bytes);
         }
     }
 
@@ -303,14 +303,14 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var archive = new ZipArchive(FontFixture.Open("ShapedPresentation.zip"));
-        StbFontFace Read(string name)
+        FontFace Read(string name)
         {
             using var stream = archive.GetEntry(name + ".ttf").Open();
             using var bytes = new MemoryStream();
             stream.CopyTo(bytes);
-            return data.LoadFace(bytes.ToArray());
+            return data.Sources.LoadFace(bytes.ToArray());
         }
         var primary = Read("Primary");
         var fallback = Read("Fallback");
@@ -351,14 +351,14 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var archive = new ZipArchive(FontFixture.Open("ContextualPresentation.zip"));
-        StbFontFace Read(string name)
+        FontFace Read(string name)
         {
             using var stream = archive.GetEntry(name + ".ttf").Open();
             using var bytes = new MemoryStream();
             stream.CopyTo(bytes);
-            return data.LoadFace(bytes.ToArray());
+            return data.Sources.LoadFace(bytes.ToArray());
         }
         var primary = Read("Primary");
         var fallback = Read("Fallback");
@@ -416,11 +416,11 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var file = FontFixture.Open("RequiredFeaturesFixture.ttf");
         using var copy = new MemoryStream();
         file.CopyTo(copy);
-        var face = data.LoadFace(copy.ToArray());
+        var face = data.Sources.LoadFace(copy.ToArray());
         foreach (bool specify in new[] { false, true })
         {
             var requested = specify ? new Dictionary<string, bool> { ["XREQ"] = false, ["YREQ"] = false } : null;
@@ -519,7 +519,7 @@ internal static class OpenTypeFixtureTests
         using var source = archive.GetEntry("MarkOrder.ttf").Open();
         using var bytes = new MemoryStream();
         source.CopyTo(bytes);
-        using var face = new StbFontFace(bytes.ToArray());
+        using var face = new FontFace(bytes.ToArray());
         foreach (int baseId in new[] { 1, 2 })
         {
             List<ShapedGlyph> glyphs = [new(baseId, 64 + baseId, 0, 3), new(3, 0x338, 0, 3), new(4, 0x307, 0, 3)];
@@ -577,11 +577,11 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var file = FontFixture.Open("SharedPositioningFixture.ttf");
         using var copy = new MemoryStream();
         file.CopyTo(copy);
-        var face = data.LoadFace(copy.ToArray());
+        var face = data.Sources.LoadFace(copy.ToArray());
         foreach (var (kern, dist, width, x, y) in new[] {
             (true, true, 45, 30, -70), (true, false, 45, 10, -50), (false, true, 45, 30, -70), (false, false, 40, 10, -50) })
         {
@@ -598,7 +598,7 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var file = FontFixture.Open("LegacyKerning.zip");
         using var archive = new ZipArchive(file);
         foreach (var (name, legacyWidth) in new[] { ("private", 110), ("windows", 105), ("apple", 103) })
@@ -606,7 +606,7 @@ internal static class OpenTypeFixtureTests
             using var source = archive.GetEntry(name + ".ttf").Open();
             using var copy = new MemoryStream();
             source.CopyTo(copy);
-            var face = data.LoadFace(copy.ToArray());
+            var face = data.Sources.LoadFace(copy.ToArray());
             foreach (var (kern, custom) in new[] { (true, false), (false, false), (true, true), (false, true) })
             {
                 var features = new Dictionary<string, bool> { ["kern"] = kern, ["XTST"] = custom };
@@ -622,7 +622,7 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var file = FontFixture.Open("VerticalLegacyKerning.zip");
         using var archive = new ZipArchive(file);
         using var surface = (MemoryImage)driver.CreateImage(248, 224);
@@ -703,12 +703,12 @@ internal static class OpenTypeFixtureTests
         }
         finally { canvas.PrepareForReuse(); }
 
-        StbFontFace Load(string name)
+        FontFace Load(string name)
         {
             using var source = archive.GetEntry(name + ".ttf").Open();
             using var bytes = new MemoryStream();
             source.CopyTo(bytes);
-            return data.LoadFace(bytes.ToArray());
+            return data.Sources.LoadFace(bytes.ToArray());
         }
 
         int[] Draw(VerticalTextLayout layout)
@@ -741,7 +741,7 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var file = FontFixture.Open("HarfBuzz-Hangul.zip");
         using var archive = new ZipArchive(file);
         void Check(string font, string input, int[] expected, int[] origins = null, int? advance = null)
@@ -749,11 +749,11 @@ internal static class OpenTypeFixtureTests
             using var inputFont = archive.GetEntry(font + ".ttf").Open();
             using var copy = new MemoryStream();
             inputFont.CopyTo(copy);
-            var face = data.LoadFace(copy.ToArray());
+            var face = data.Sources.LoadFace(copy.ToArray());
             var layout = data.GetRun([face], 40, 0, false).Shape(input, 0, false);
             var actual = layout.Glyphs.Select(g => data.GetMetrics(g.GlyphIndex).GlyphId);
             if (!actual.SequenceEqual(expected)) throw new Exception($"Hangul {input}: expected [{string.Join(',', expected)}], got [{string.Join(',', actual)}].");
-            float units = face.Tables["head"].U16(18) * StbFontData.Resolution / 40;
+            float units = face.Tables["head"].U16(18) * FontCache.Resolution / 40;
             if (origins != null && (!layout.Glyphs.Select(g => (int)MathF.Round(g.X * units)).SequenceEqual(origins) ||
                 (int)MathF.Round(layout.Width * units) != advance))
                 throw new Exception($"Hangul tone {input}: origins [{string.Join(',', layout.Glyphs.Select(g => g.X * units))}], advance {layout.Width * units}.");
@@ -854,12 +854,12 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var archive = new ZipArchive(FontFixture.Open("IndicVowelConstraints.zip"));
         using var stream = archive.GetEntry("ConstraintFixture.ttf").Open();
         using var bytes = new MemoryStream();
         stream.CopyTo(bytes);
-        var face = data.LoadFace(bytes.ToArray());
+        var face = data.Sources.LoadFace(bytes.ToArray());
         var run = data.GetRun([face], 64, 0, false);
         using var font = new TrueTypeFont(32, 0, new FontStyleDefinition { Font = "constraint" }, data, _ => face);
         using var records = new StreamReader(archive.GetEntry("IndicShapingInvalidCluster.txt").Open());
@@ -909,7 +909,7 @@ internal static class OpenTypeFixtureTests
         using var missingCircleStream = archive.GetEntry("MissingCircle.ttf").Open();
         using var missingCircleBytes = new MemoryStream();
         missingCircleStream.CopyTo(missingCircleBytes);
-        var missingCircleFace = data.LoadFace(missingCircleBytes.ToArray());
+        var missingCircleFace = data.Sources.LoadFace(missingCircleBytes.ToArray());
         var missingCircleRun = data.GetRun([missingCircleFace], 64, 0, false);
         int[] Glyphs(string text) => missingCircleRun.Shape(text, 0, false).Glyphs.Select(g => data.GetMetrics(g.GlyphIndex).GlyphId).ToArray();
         int baseGlyph = missingCircleFace.FindGlyph(0x0c12), markGlyph = missingCircleFace.FindGlyph(0x0c55);
@@ -925,11 +925,11 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var file = FontFixture.Open(fixture);
         using var archive = new ZipArchive(file);
         using var reader = new StreamReader(archive.GetEntry("cases.txt").Open());
-        var faces = new Dictionary<string, StbFontFace>();
+        var faces = new Dictionary<string, FontFace>();
         const float size = 32f;
         int count = 0, pixelChecks = 0;
         var errors = new List<string>();
@@ -941,14 +941,14 @@ internal static class OpenTypeFixtureTests
                 using var input = archive.GetEntry(fields[1]).Open();
                 using var copy = new MemoryStream();
                 input.CopyTo(copy);
-                faces.Add(fields[1], face = data.LoadFace(copy.ToArray()));
+                faces.Add(fields[1], face = data.Sources.LoadFace(copy.ToArray()));
             }
             var text = string.Concat(Scalars(fields[2]).Select(char.ConvertFromUtf32));
             float units = face.Tables["head"].U16(18) / size;
             var style = new FontStyleDefinition { Font = fields[1] };
             if (fields.Length > 7 && fields[7].Length != 0) style.Features = new() { [fields[7]] = true };
             var settings = FontFeatureSettings.Create(style.Features, null);
-            var layout = data.GetRun([face], size * StbFontData.Resolution, 0, false, features: settings).Shape(text, 0, false);
+            var layout = data.GetRun([face], size * FontCache.Resolution, 0, false, features: settings).Shape(text, 0, false);
             var glyphs = layout.Glyphs;
             string Result(Func<StbGlyphPosition, int> value) => string.Join(',', glyphs.Select(value));
             int expectedAdvance = int.Parse(fields[6], CultureInfo.InvariantCulture);
@@ -995,8 +995,8 @@ internal static class OpenTypeFixtureTests
             throw new Exception($"{fixture}: matched {pixelChecks} rows for the rendered pixel sample {pixelSample}.");
     }
 
-    private static void CheckShapingPixels(SoftwareGraphicsDriver driver, TestApp app, StbFontData data,
-        StbFontFace face, TrueTypeFont font, TextLayout paragraph, string text, float size, float units, string[] fields)
+    private static void CheckShapingPixels(SoftwareGraphicsDriver driver, TestApp app, FontCache data,
+        FontFace face, TrueTypeFont font, TextLayout paragraph, string text, float size, float units, string[] fields)
     {
         const int left = 16, baseline = 56;
         using var surface = (MemoryImage)driver.CreateImage(160, 96);
@@ -1009,12 +1009,12 @@ internal static class OpenTypeFixtureTests
         // in design units, and the ordinary image blitter paints them without going through text drawing.
         static int[] Parse(string values) => values.Split(',').Select(value => int.Parse(value, CultureInfo.InvariantCulture)).ToArray();
         int[] ids = Parse(fields[3]), xs = Parse(fields[4]), ys = Parse(fields[5]);
-        float rasterScale = 1 / StbFontData.Resolution;
+        float rasterScale = 1 / FontCache.Resolution;
         var scale = Transform2D.CreateScale(rasterScale);
         string sample = $"{fields[1]} {fields[0]} ({fields[2]})";
         for (int i = 0; i < ids.Length; i++)
         {
-            int index = data.GetMetricIndex(face, ids[i], size * StbFontData.Resolution);
+            int index = data.GetMetricIndex(face, ids[i], size * FontCache.Resolution);
             if (data.GetMetrics(index) is not { Width: > 0, Height: > 0, Bitmap.Exists: false, HasColor: false })
                 throw new Exception($"{sample}: expected a nonempty monochrome outline for glyph {ids[i]}.");
 
@@ -1086,7 +1086,7 @@ internal static class OpenTypeFixtureTests
         foreach (var (weight, width, left, advance) in new[] { (900, 100, 308, 648), (400, 200, 79, 600), (900, 200, 193, 641) })
         {
             var bytes = FontVariations.Instantiate(font, new Dictionary<string, float> { ["wght"] = weight, ["wdth"] = width }, out _, out _);
-            using var face = new StbFontFace(bytes);
+            using var face = new FontFace(bytes);
             var glyph = face.GetMetrics(face.FindGlyph('A'), 1000);
             if (glyph.X != left || Math.Abs(glyph.Advance - advance) > .1f)
                 throw new Exception($"avar 2 at {weight}/{width}: x={glyph.X}, advance={glyph.Advance}, expected {left}/{advance}.");
@@ -1097,11 +1097,11 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var file = FontFixture.Open("SbixFixture.ttf");
         using var copy = new MemoryStream();
         file.CopyTo(copy);
-        var face = data.LoadResidentFace(copy.ToArray());
+        var face = data.Sources.LoadResidentFace(copy.ToArray());
         StbGlyphMetrics At(char c, float size) => face.GetMetrics(face.FindGlyph(c), size);
         var tall = At('a', 16);
         var wide = At('b', 4);
@@ -1127,7 +1127,7 @@ internal static class OpenTypeFixtureTests
         byte[] both = records[sbix].Bytes.ToArray();
         both[3] |= 2;
         records[sbix] = new(both);
-        var layeredFace = data.LoadFace(FontVariations.PackTables(records, 0x00010000));
+        var layeredFace = data.Sources.LoadFace(FontVariations.PackTables(records, 0x00010000));
         using var layered = new TrueTypeFont(16, 0, new FontStyleDefinition { Font = "Sbix" }, data, _ => layeredFace);
         int[] Draw(TrueTypeFont selected)
         {
@@ -1154,7 +1154,7 @@ internal static class OpenTypeFixtureTests
         int imageOffset = damagedTable.AsSpan().IndexOf(tall.Bitmap.ImageBytes.Span);
         corrupt.CopyTo(damagedTable, imageOffset);
         records[sbix] = new(damagedTable);
-        var damagedSbix = data.LoadFace(FontVariations.PackTables(records, 0x00010000));
+        var damagedSbix = data.Sources.LoadFace(FontVariations.PackTables(records, 0x00010000));
         int tallGlyph = damagedSbix.FindGlyph('a');
         if (damagedSbix.GetMetrics(tallGlyph, 16).Bitmap.PpemY != 4)
             throw new Exception("A damaged nearest sbix strike must leave the next valid size available.");
@@ -1163,9 +1163,9 @@ internal static class OpenTypeFixtureTests
         int smallCompressed = smallImage.IndexOf("IDAT"u8) + 4;
         if (smallOffset < 0 || smallCompressed < 37) throw new Exception("Expected a valid PNG at the smaller size.");
         damagedTable.AsSpan(smallOffset + smallCompressed, 2).Clear();
-        damagedSbix = data.LoadFace(FontVariations.PackTables(records, 0x00010000));
+        damagedSbix = data.Sources.LoadFace(FontVariations.PackTables(records, 0x00010000));
         records.Remove(sbix);
-        var outlineFace = data.LoadFace(FontVariations.PackTables(records, 0x00010000));
+        var outlineFace = data.Sources.LoadFace(FontVariations.PackTables(records, 0x00010000));
         CheckDamagedImage(damagedSbix, 'a');
 
         int colorGlyph = outlineFace.FindGlyph('a');
@@ -1197,13 +1197,13 @@ internal static class OpenTypeFixtureTests
         records[OpenTypeTables.Tag("CBLC")] = new(index);
         records[OpenTypeTables.Tag("CBDT")] = new(image);
         tall.Bitmap.ImageBytes.Span.CopyTo(image.AsSpan(13));
-        var healthyCbdt = data.LoadFace(FontVariations.PackTables(records, 0x00010000));
+        var healthyCbdt = data.Sources.LoadFace(FontVariations.PackTables(records, 0x00010000));
         if (!healthyCbdt.HasColor(colorGlyph, 16)) throw new Exception("The synthetic CBDT strike must work before damage.");
         corrupt.CopyTo(image, 13);
-        CheckDamagedImage(data.LoadFace(FontVariations.PackTables(records, 0x00010000)), 'a');
+        CheckDamagedImage(data.Sources.LoadFace(FontVariations.PackTables(records, 0x00010000)), 'a');
         canvas.PrepareForReuse();
 
-        void CheckDamagedImage(StbFontFace damaged, char scalar)
+        void CheckDamagedImage(FontFace damaged, char scalar)
         {
             int glyph = damaged.FindGlyph(scalar);
             var ink = damaged.GetMetrics(glyph, 16);
@@ -1233,13 +1233,13 @@ internal static class OpenTypeFixtureTests
         using var archive = new ZipArchive(file);
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
-        StbFontFace Face(string name)
+        using var data = new FontCache(app.Render);
+        FontFace Face(string name)
         {
             using var source = archive.GetEntry(name).Open();
             using var copy = new MemoryStream();
             source.CopyTo(copy);
-            return data.LoadFace(copy.ToArray());
+            return data.Sources.LoadFace(copy.ToArray());
         }
         var tiff = Face("tiff.ttf");
         var png = Face("png.ttf");
@@ -1296,9 +1296,9 @@ internal static class OpenTypeFixtureTests
             int directory = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(bitmap.ImageBytes.Span[4..]);
             table.AsSpan(imageOffset + 8, directory - 8).Fill(128); // PackBits no-ops cannot produce any samples.
             tables[sbix] = new(table);
-            var broken = data.LoadFace(FontVariations.PackTables(tables, 0x00010000));
+            var broken = data.Sources.LoadFace(FontVariations.PackTables(tables, 0x00010000));
             tables.Remove(sbix);
-            var outline = data.LoadFace(FontVariations.PackTables(tables, 0x00010000));
+            var outline = data.Sources.LoadFace(FontVariations.PackTables(tables, 0x00010000));
             using var brokenFont = new TrueTypeFont(size, 0, new FontStyleDefinition { Font = "Broken" }, data, _ => broken);
             using var outlineFont = new TrueTypeFont(size, 0, new FontStyleDefinition { Font = "Outline" }, data, _ => outline);
             int glyph = broken.FindGlyph(c);
@@ -1316,7 +1316,7 @@ internal static class OpenTypeFixtureTests
         app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
         var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Svg"));
         using var lease = reference.Load();
-        using var face = new StbFontFace(lease.Value.Bytes.Span);
+        using var face = new FontFace(lease.Value.Bytes.Span);
         SvgPathCommands(face);
         SvgClipBoundaries(face);
         var a = face.GetMetrics(face.FindGlyph('A'), 100);
@@ -1346,7 +1346,7 @@ internal static class OpenTypeFixtureTests
         canvas.PrepareForReuse();
     }
 
-    private static void SvgPathCommands(StbFontFace face)
+    private static void SvgPathCommands(FontFace face)
     {
         byte[] Pixels(string d, string rule = "nonzero")
         {
@@ -1369,7 +1369,7 @@ internal static class OpenTypeFixtureTests
             throw new Exception("Relative and reflected cubic and quadratic SVG controls.");
     }
 
-    private static void SvgClipBoundaries(StbFontFace face)
+    private static void SvgClipBoundaries(FontFace face)
     {
         SvgGlyphPaint Parse(string contents)
         {
@@ -1405,7 +1405,7 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var file = FontFixture.Open("SvgSmileys.zip");
         using var archive = new ZipArchive(file);
         TrueTypeFont FontFrom(string fileName)
@@ -1413,7 +1413,7 @@ internal static class OpenTypeFixtureTests
             using var stream = archive.GetEntry(fileName).Open();
             using var bytes = new MemoryStream();
             stream.CopyTo(bytes);
-            var face = data.LoadFace(bytes.ToArray());
+            var face = data.Sources.LoadFace(bytes.ToArray());
             return new TrueTypeFont(48, 0, new FontStyleDefinition { Font = fileName }, data, _ => face);
         }
         using var svg = FontFrom("twemoji_smiley-picosvgz.ttf");
@@ -1457,12 +1457,12 @@ internal static class OpenTypeFixtureTests
 
         using var file = FontFixture.Open("SvgMasks.zip");
         using var archive = new ZipArchive(file);
-        StbFontFace OpenMaskFace(string name)
+        FontFace OpenMaskFace(string name)
         {
             using var source = archive.GetEntry(name).Open();
             using var copy = new MemoryStream();
             source.CopyTo(copy);
-            return new StbFontFace(copy.ToArray());
+            return new FontFace(copy.ToArray());
         }
 
         using var face = OpenMaskFace("SvgMaskEdgeCases.ttf");
@@ -1505,7 +1505,7 @@ internal static class OpenTypeFixtureTests
         using var source = archive.GetEntry("SvgImageMasks.ttf").Open();
         using var copy = new MemoryStream();
         source.CopyTo(copy);
-        using var face = new StbFontFace(copy.ToArray());
+        using var face = new FontFace(copy.ToArray());
         var zero = face.GetMetrics(17, 64);
         if (zero is not { Paint: not null, Width: 0, Height: 0 } ||
             zero.Advance != face.GetMetrics(17, 64, GlyphPresentation.Outline).Advance)
@@ -1524,7 +1524,7 @@ internal static class OpenTypeFixtureTests
         using var source = archive.GetEntry("SvgLinearMaskGradients.ttf").Open();
         using var copy = new MemoryStream();
         source.CopyTo(copy);
-        using var face = new StbFontFace(copy.ToArray());
+        using var face = new FontFace(copy.ToArray());
         var glyph = face.GetMetrics(11, 64);
         byte[] pixels = new byte[4 * glyph.Width * glyph.Height];
         glyph.Paint.Render(glyph, pixels, 0, Color.Black);
@@ -1544,7 +1544,7 @@ internal static class OpenTypeFixtureTests
         using var source = archive.GetEntry("SvgRadialConicMaskGradients.ttf").Open();
         using var copy = new MemoryStream();
         source.CopyTo(copy);
-        using var face = new StbFontFace(copy.ToArray());
+        using var face = new FontFace(copy.ToArray());
         var glyph = face.GetMetrics(15, 64);
         byte[] pixels = new byte[4 * glyph.Width * glyph.Height];
         glyph.Paint.Render(glyph, pixels, 0, Color.Black);
@@ -1572,7 +1572,7 @@ internal static class OpenTypeFixtureTests
         using var source = archive.GetEntry("SvgMaskCalculations.ttf").Open();
         using var copy = new MemoryStream();
         source.CopyTo(copy);
-        using var face = new StbFontFace(copy.ToArray());
+        using var face = new FontFace(copy.ToArray());
         var empty = face.GetMetrics(13, 64);
         if (empty is not { Paint: not null, Width: 0, Height: 0 } ||
             empty.Advance != face.GetMetrics(13, 64, GlyphPresentation.Outline).Advance)
@@ -1591,7 +1591,7 @@ internal static class OpenTypeFixtureTests
         using var source = archive.GetEntry("SvgMaskPolarColors.ttf").Open();
         using var copy = new MemoryStream();
         source.CopyTo(copy);
-        using var face = new StbFontFace(copy.ToArray());
+        using var face = new FontFace(copy.ToArray());
         for (int id = 16; id <= 17; id++)
             if (face.GetMetrics(id, 64) != face.GetMetrics(id, 64, GlyphPresentation.Outline))
                 throw new Exception($"Invalid CSS color interpolation method in glyph {id} must use the outline fallback.");
@@ -1616,7 +1616,7 @@ internal static class OpenTypeFixtureTests
         using var source = archive.GetEntry("SvgMaskColorStops.ttf").Open();
         using var copy = new MemoryStream();
         source.CopyTo(copy);
-        using var face = new StbFontFace(copy.ToArray());
+        using var face = new FontFace(copy.ToArray());
         var glyph = face.GetMetrics(8, 64);
         if (glyph.Paint == null) throw new Exception("Missing mask with two unspecified alpha components.");
         byte[] pixels = new byte[4 * glyph.Width * glyph.Height];
@@ -1749,7 +1749,7 @@ internal static class OpenTypeFixtureTests
         using var source = archive.GetEntry(fontFile).Open();
         using var copy = new MemoryStream();
         source.CopyTo(copy);
-        using var face = new StbFontFace(copy.ToArray());
+        using var face = new FontFace(copy.ToArray());
         for (int id = first; id <= last; id++)
         {
             var glyph = face.GetMetrics(id, 64);
@@ -1779,11 +1779,11 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var file = FontFixture.Open("ScriptSelectionFixture.ttf");
         using var copy = new MemoryStream();
         file.CopyTo(copy);
-        var face = data.LoadResidentFace(copy.ToArray());
+        var face = data.Sources.LoadResidentFace(copy.ToArray());
         using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "ScriptSelection" }, data, _ => face);
         // Each scalar maps to the same glyph (400 units). Its localized form is 700 units.
         float unit = font.MeasureTextWidth("A") / 400;
@@ -1915,7 +1915,7 @@ internal static class OpenTypeFixtureTests
         using var output = new MemoryStream();
         input.CopyTo(output);
         byte[] bytes = output.ToArray();
-        return new(bytes, StbFontFace.ValidateFont(bytes, 0));
+        return new(bytes, SfntDirectory.ValidateFont(bytes, 0));
     }
 
     private static int[] Scalars(string input) => input.Split(',').Select(token =>

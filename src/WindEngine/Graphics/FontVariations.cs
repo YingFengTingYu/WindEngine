@@ -18,7 +18,7 @@ internal sealed partial class FontVariations
     internal static byte[] Instantiate(FontAsset asset, IReadOnlyDictionary<string, float> axes, out float[] location,
         out TrueTypePhantomPoints[] phantoms, out bool cff2Outlines)
     {
-        int face = StbFontFace.ValidateFont(asset.Bytes.Span, asset.FaceIndex);
+        int face = SfntDirectory.ValidateFont(asset.Bytes.Span, asset.FaceIndex);
         var instance = new FontVariations(new(asset.Bytes, face), axes);
         location = instance.coordinates;
         phantoms = null;

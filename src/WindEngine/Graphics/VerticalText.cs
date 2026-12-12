@@ -618,7 +618,7 @@ internal sealed partial class StbFontRun
                     foreach (var (source, index) in groupMarks[start])
                     {
                         var metric = data.GetMetrics(index);
-                        float inkCenter = (metric.X + metric.Width / 2f) / StbFontData.Resolution;
+                        float inkCenter = (metric.X + metric.Width / 2f) / FontCache.Resolution;
                         output.Add(new(index, (baseGlyph.X + baseGlyph.VerticalCursiveOffset) * scale - inkCenter,
                             y, Source: source, SourceEnd: boundaries[next]));
                     }
@@ -632,7 +632,7 @@ internal sealed partial class StbFontRun
         }
         return new(pen, false, output.ToArray(), 0, cells.ToArray(), pending);
 
-        static float OriginY(StbFontFace face, ShapedGlyph glyph) =>
+        static float OriginY(FontFace face, ShapedGlyph glyph) =>
             glyph.BitmapVerticalOrigin?.Y ?? face.VerticalOrigin(glyph.Id);
 
         float Advance(Segment segment, ShapedGlyph glyph, float scale)
@@ -644,10 +644,10 @@ internal sealed partial class StbFontRun
         }
 
         float Scale(Segment segment) =>
-            (Pixels * GetSourceScale(segment.Face) / faces[segment.Face].Tables["head"].U16(18)) / StbFontData.Resolution;
+            (Pixels * GetSourceScale(segment.Face) / faces[segment.Face].Tables["head"].U16(18)) / FontCache.Resolution;
     }
 
-    private void ApplyLegacyVerticalKerning(Segment segment, StbFontFace face, FontTable classes, TextFeatureSlice ranges)
+    private void ApplyLegacyVerticalKerning(Segment segment, FontFace face, FontTable classes, TextFeatureSlice ranges)
     {
         int enabled = Features?.Number("vkrn") ?? 1;
         if (face.Tables["kern"].Empty || enabled == 0 && !ranges.Includes("vkrn")) return;
@@ -676,11 +676,11 @@ internal sealed partial class StbFontRun
             if (glyph.Source != start || glyph.SourceEnd != end) continue;
             var metric = data.GetMetrics(glyph.GlyphIndex);
             int id = glyph.BaseGlyphId >= 0 ? glyph.BaseGlyphId : metric.GlyphId;
-            float scale = metric.Scale / StbFontData.Resolution;
+            float scale = metric.Scale / FontCache.Resolution;
             // Outlines are positioned at their design origin, while vertical strikes are at their vertical origin.
             float origin = glyph.Y + (metric.Bitmap.VerticalPlacement
                 ? (metric.BitmapVerticalOrigin?.Y ?? metric.Face.VerticalOrigin(id)) * scale : 0);
-            var stops = metric.Face.CaretStops(id, count, origin, scale, metric.Pixels / StbFontData.Resolution, top, bottom, vertical: true);
+            var stops = metric.Face.CaretStops(id, count, origin, scale, metric.Pixels / FontCache.Resolution, top, bottom, vertical: true);
             if (stops != null) return stops;
         }
         return null;

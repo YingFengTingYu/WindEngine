@@ -73,11 +73,11 @@ internal static class FontRenderingContractTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("UprightCaretFixture.ttf");
         using var bytes = new MemoryStream();
         source.CopyTo(bytes);
-        var face = data.LoadFace(bytes.ToArray());
+        var face = data.Sources.LoadFace(bytes.ToArray());
         var shadow = new FontLayerDefinition { Color = [255, 0, 0, 255], ColorMode = "fixed_rgb", Offset = [-24, -10] };
         using var font = new TrueTypeFont(40, 0, new FontStyleDefinition { Layers = [shadow, new()], LineSpacingOffset = -30 }, data, _ => face);
         using var shadowOnly = new TrueTypeFont(40, 0, new FontStyleDefinition { Layers = [shadow], LineSpacingOffset = -30 }, data, _ => face);
@@ -158,11 +158,11 @@ internal static class FontRenderingContractTests
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("UprightCaretFixture.ttf");
         using var bytes = new MemoryStream();
         source.CopyTo(bytes);
-        var face = data.LoadFace(bytes.ToArray());
+        var face = data.Sources.LoadFace(bytes.ToArray());
         var shadow = new FontLayerDefinition { Color = [255, 0, 0, 255], ColorMode = "fixed_rgb", Offset = [-24, 0] };
         using var font = new TrueTypeFont(40, 0, new FontStyleDefinition { Layers = [shadow, new()] }, data, _ => face);
         using var shadowOnly = new TrueTypeFont(40, 0, new FontStyleDefinition { Layers = [shadow] }, data, _ => face);

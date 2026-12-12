@@ -191,8 +191,8 @@ internal static class EngineCompletionTests
             ResourceRef<FontStyle> reference = app.Resources.Get<FontStyle>(new ResourceId("game", "Body"));
             TrueTypeFont first = app.Fonts.Create(reference, 18);
             TrueTypeFont second = app.Fonts.Create(reference, 24);
-            using var fontData = new StbFontData(app.Render);
-            StbFontFace symbols = fontData.LoadFace(File.ReadAllBytes(Path.Combine(folder, "symbols.otf")));
+            using var fontData = new FontCache(app.Render);
+            FontFace symbols = fontData.Sources.LoadFace(File.ReadAllBytes(Path.Combine(folder, "symbols.otf")));
             int expectedHeight = symbols.GetHeight(18);
             Check(first.GetHeight() == expectedHeight, "A requested font size is an em size in logical pixels.");
             Check(first.GetLayerCount() == 2 && first.GetLayerName(1) == "text", "Resource style layers must reach rendering.");

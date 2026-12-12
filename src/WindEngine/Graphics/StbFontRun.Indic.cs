@@ -109,7 +109,7 @@ internal sealed partial class StbFontRun
         return start + 1;
     }
 
-    private Dictionary<int, (int Start, int End)> ShapeIndicSyllables(List<ShapedGlyph> glyphs, StbFontFace face, string script, string language,
+    private Dictionary<int, (int Start, int End)> ShapeIndicSyllables(List<ShapedGlyph> glyphs, FontFace face, string script, string language,
         bool? horizontalRtl, TextFeatureSlice ranges)
     {
         var plan = script is "ory2" or "ory3" ? OdiaIndic : GurmukhiIndic;

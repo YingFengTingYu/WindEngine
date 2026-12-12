@@ -69,7 +69,7 @@ internal sealed partial class StbFontRun
         return cursor + 1;
     }
 
-    private Dictionary<int, (int Start, int End)> ShapeKhmer(List<ShapedGlyph> glyphs, StbFontFace face, string language,
+    private Dictionary<int, (int Start, int End)> ShapeKhmer(List<ShapedGlyph> glyphs, FontFace face, string language,
         bool? horizontalRtl, TextFeatureSlice ranges)
     {
         Dictionary<int, (int Start, int End)> reordered = null;

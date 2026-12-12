@@ -358,7 +358,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         return result;
     }
 
-    internal StbGlyphMetrics Metrics(StbFontFace face, int glyph, float pixels, float scale)
+    internal StbGlyphMetrics Metrics(FontFace face, int glyph, float pixels, float scale)
     {
         var bounds = root?.Box ?? default;
         if (!bounds.HasArea) bounds = default;

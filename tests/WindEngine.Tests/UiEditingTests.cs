@@ -35,8 +35,8 @@ internal static class UiEditingTests
         using var app = new TestApp(driver);
         app.Initialize();
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
-        using var data = new StbFontData(app.Render);
-        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        using var data = new FontCache(app.Render);
+        var face = data.Sources.LoadResidentFace(asset.Value.Bytes, 2);
         const string text = "甲乙丙";
         foreach (int spacing in new[] { 12, -8 })
         {
@@ -73,8 +73,8 @@ internal static class UiEditingTests
         using var app = new TestApp(driver);
         app.Initialize();
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
-        using var data = new StbFontData(app.Render);
-        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        using var data = new FontCache(app.Render);
+        var face = data.Sources.LoadResidentFace(asset.Value.Bytes, 2);
         using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Editor overhang", Spacing = -8 }, data, _ => face);
         using var image = (MemoryImage)driver.CreateImage(96, 60);
         var graphics = image.GetGraphics(app.Render);
@@ -212,8 +212,8 @@ internal static class UiEditingTests
         using var app = new TestApp(driver);
         app.Initialize();
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
-        using var data = new StbFontData(app.Render);
-        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        using var data = new FontCache(app.Render);
+        var face = data.Sources.LoadResidentFace(asset.Value.Bytes, 2);
         using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Overlapping words", Spacing = -8 }, data, _ => face);
         const string row = "甲i";
         var map = font.LayoutText(row).Lines.Single().HitMap;

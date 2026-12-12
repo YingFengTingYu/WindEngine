@@ -43,7 +43,7 @@ internal sealed partial class StbFontRun
     private static bool KannadaBase(KannadaPart part) => KannadaConsonant(part) ||
         part is KannadaPart.VowelLetter or KannadaPart.Placeholder or KannadaPart.DottedCircle or KannadaPart.Stacker;
 
-    private static void SplitKannadaMatras(List<ShapedGlyph> glyphs, StbFontFace face)
+    private static void SplitKannadaMatras(List<ShapedGlyph> glyphs, FontFace face)
     {
         List<ShapedGlyph> split = null;
         for (int i = 0; i < glyphs.Count; i++)
@@ -142,7 +142,7 @@ internal sealed partial class StbFontRun
         return start + 1;
     }
 
-    private Dictionary<int, (int Start, int End)> ShapeKannada(List<ShapedGlyph> glyphs, StbFontFace face, string script, string language,
+    private Dictionary<int, (int Start, int End)> ShapeKannada(List<ShapedGlyph> glyphs, FontFace face, string script, string language,
         bool? horizontalRtl, TextFeatureSlice ranges)
     {
         SplitKannadaMatras(glyphs, face);

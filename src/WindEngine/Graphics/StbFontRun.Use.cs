@@ -120,7 +120,7 @@ internal sealed partial class StbFontRun
     private static int TaiThamCombiningOrder(ShapedGlyph glyph) =>
         glyph.Scalar == 0x1a60 ? 254 : UnicodeTextData.CanonicalCombiningClass(glyph.Scalar);
 
-    private Dictionary<int, (int Start, int End)> ShapeTaiTham(List<ShapedGlyph> glyphs, StbFontFace face,
+    private Dictionary<int, (int Start, int End)> ShapeTaiTham(List<ShapedGlyph> glyphs, FontFace face,
         bool? horizontalRtl, TextFeatureSlice ranges)
     {
         var shaper = new OpenTypeShaper(face.Tables, "lana", Language, false, glyphs, Features, ranges: ranges);
@@ -349,7 +349,7 @@ internal sealed partial class StbFontRun
         return broken;
     }
 
-    private Dictionary<int, (int Start, int End)> ShapeUse(List<ShapedGlyph> glyphs, StbFontFace face, string script, string language,
+    private Dictionary<int, (int Start, int End)> ShapeUse(List<ShapedGlyph> glyphs, FontFace face, string script, string language,
         bool? horizontalRtl, TextFeatureSlice ranges, Func<int, UseSyllablePart> category, Func<ShapedGlyph, int> combiningOrder = null,
         OpenTypeShaper shaper = null)
     {

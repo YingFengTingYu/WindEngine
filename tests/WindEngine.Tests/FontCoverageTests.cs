@@ -13,11 +13,11 @@ internal static class FontCoverageTests
         using var emoji = resources.NotoColorEmoji.Load();
         using var unifont = resources.Unifont.Load();
         using var upper = resources.UnifontUpper.Load();
-        using var data = new StbFontData(app.Render);
-        var han = data.LoadResidentFace(cjk.Value.Bytes, 2);
-        var color = data.LoadResidentFace(emoji.Value.Bytes);
-        var basic = data.LoadResidentFace(unifont.Value.Bytes);
-        var supplemental = data.LoadResidentFace(upper.Value.Bytes);
+        using var data = new FontCache(app.Render);
+        var han = data.Sources.LoadResidentFace(cjk.Value.Bytes, 2);
+        var color = data.Sources.LoadResidentFace(emoji.Value.Bytes);
+        var basic = data.Sources.LoadResidentFace(unifont.Value.Bytes);
+        var supplemental = data.Sources.LoadResidentFace(upper.Value.Bytes);
 
         using var report = new StreamReader(FontFixture.Open("unicode-18-missing-glyphs.txt"));
         var expectedMissing = new HashSet<int>();

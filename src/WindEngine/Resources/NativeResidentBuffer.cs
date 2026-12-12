@@ -15,19 +15,20 @@ namespace WindEngine.Resources
         internal event Action<NativeResidentBuffer> Invalidated;
         internal int Generation { get; private set; }
         public int Length { get; }
-
-        public override Memory<byte> Memory
+        private GenerationMemory CurrentView
         {
             get
             {
                 lock (SyncRoot)
                 {
-                    ObjectDisposedException.ThrowIf(this.disposed, this);
-                    this.memoryView ??= new GenerationMemory(this, Generation);
-                    return this.memoryView.Memory;
+                    ObjectDisposedException.ThrowIf(disposed, this);
+                    return memoryView ??= new GenerationMemory(this, Generation);
                 }
             }
         }
+
+        internal object GenerationIdentity => CurrentView;
+        public override Memory<byte> Memory => CurrentView.Memory;
 
         internal static bool TryGetOwner(ReadOnlyMemory<byte> memory, out NativeResidentBuffer owner, out int start, out int length, out int generation)
         {

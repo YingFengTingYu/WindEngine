@@ -59,7 +59,7 @@ internal sealed partial class StbFontRun
     }
 
     // Preserve source offsets when OpenType shapes the two pieces of a vowel sign separately.
-    private static void ExpandSplitVowels(List<ShapedGlyph> glyphs, StbFontFace face, Func<int, (int First, int Second)> parts)
+    private static void ExpandSplitVowels(List<ShapedGlyph> glyphs, FontFace face, Func<int, (int First, int Second)> parts)
     {
         List<ShapedGlyph> expanded = null;
         for (int i = 0; i < glyphs.Count; i++)
@@ -165,7 +165,7 @@ internal sealed partial class StbFontRun
         return Math.Max(start + 1, cursor);
     }
 
-    private Dictionary<int, (int Start, int End)> ShapeGujaratiOrMalayalam(List<ShapedGlyph> glyphs, StbFontFace face, string script, string language,
+    private Dictionary<int, (int Start, int End)> ShapeGujaratiOrMalayalam(List<ShapedGlyph> glyphs, FontFace face, string script, string language,
         bool? horizontalRtl, TextFeatureSlice ranges, IndicSyllableRules rules)
     {
         bool universal = script[3] == '3';

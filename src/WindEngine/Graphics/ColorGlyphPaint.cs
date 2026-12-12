@@ -41,7 +41,7 @@ internal sealed partial class ColorGlyphPaint : IFontGlyphPaint
                 float.Lerp(Pixel(ix, iy + 1), Pixel(ix + 1, iy + 1), x - ix), y - iy) / 255f;
         }
     }
-    private readonly StbFontFace face;
+    private readonly FontFace face;
     private readonly float pixels;
     private readonly FontTable colr;
     private readonly Node root;
@@ -50,7 +50,7 @@ internal sealed partial class ColorGlyphPaint : IFontGlyphPaint
     private int[] heights = new int[65];
     private int work;
     public bool UsesForeground { get; private set; }
-    private ColorGlyphPaint(StbFontFace face, float pixels, int glyph, FontTable paint)
+    private ColorGlyphPaint(FontFace face, float pixels, int glyph, FontTable paint)
     {
         this.face = face;
         this.pixels = pixels;
@@ -73,7 +73,7 @@ internal sealed partial class ColorGlyphPaint : IFontGlyphPaint
         }
         return default;
     }
-    internal static StbGlyphMetrics Metrics(StbFontFace face, float pixels, int glyph, float scale, FontTable table)
+    internal static StbGlyphMetrics Metrics(FontFace face, float pixels, int glyph, float scale, FontTable table)
     {
         var paint = new ColorGlyphPaint(face, pixels, glyph, table);
         var bounds = paint.root.Bounds;

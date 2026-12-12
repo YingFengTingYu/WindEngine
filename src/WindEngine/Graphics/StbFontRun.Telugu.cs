@@ -145,7 +145,7 @@ internal sealed partial class StbFontRun
         }
     };
 
-    private static void SplitTeluguAi(List<ShapedGlyph> glyphs, StbFontFace face)
+    private static void SplitTeluguAi(List<ShapedGlyph> glyphs, FontFace face)
     {
         int first = face.FindGlyph(0x0c46), last = face.FindGlyph(0x0c56);
         if (first == 0 || last == 0) return;
@@ -167,7 +167,7 @@ internal sealed partial class StbFontRun
         glyphs.AddRange(result);
     }
 
-    private Dictionary<int, (int Start, int End)> ShapeTelugu(List<ShapedGlyph> glyphs, StbFontFace face, string script, string language,
+    private Dictionary<int, (int Start, int End)> ShapeTelugu(List<ShapedGlyph> glyphs, FontFace face, string script, string language,
         bool? horizontalRtl, TextFeatureSlice ranges)
     {
         SplitTeluguAi(glyphs, face);

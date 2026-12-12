@@ -2,7 +2,7 @@ namespace WindEngine;
 
 internal sealed partial class StbFontRun
 {
-    private Dictionary<int, (int Start, int End)> ShapeSouthAsian(List<ShapedGlyph> glyphs, StbFontFace face, string script, string language, bool? horizontalRtl, TextFeatureSlice ranges)
+    private Dictionary<int, (int Start, int End)> ShapeSouthAsian(List<ShapedGlyph> glyphs, FontFace face, string script, string language, bool? horizontalRtl, TextFeatureSlice ranges)
     {
         List<ShapedGlyph> expanded = null;
         for (int i = 0; i < glyphs.Count; i++)
@@ -103,7 +103,7 @@ internal sealed partial class StbFontRun
 
     private static readonly string[] MyanmarFeatures = ["rphf", "pref", "blwf", "pstf"];
 
-    private Dictionary<int, (int Start, int End)> ShapeTamil(List<ShapedGlyph> glyphs, StbFontFace face, string language, bool? horizontalRtl, TextFeatureSlice ranges)
+    private Dictionary<int, (int Start, int End)> ShapeTamil(List<ShapedGlyph> glyphs, FontFace face, string language, bool? horizontalRtl, TextFeatureSlice ranges)
     {
         // A pulli can connect consonants across Unicode editing-grapheme boundaries.
         int syllable = 0;

@@ -87,7 +87,7 @@ internal sealed partial class StbFontRun
         int start = -1, HashSet<(int Start, int Face)> rejected = null, bool hasSelectors = false, bool requireVariant = false)
     {
         string decomposed = null;
-        bool Match(StbFontFace face, out string value)
+        bool Match(FontFace face, out string value)
         {
             value = cluster;
             if (Covers(face, cluster, hasSelectors, requireVariant)) return true;
@@ -145,7 +145,7 @@ internal sealed partial class StbFontRun
         return false;
     }
 
-    private static bool Covers(StbFontFace face, ReadOnlySpan<char> cluster, bool hasSelectors = false, bool requireVariant = false)
+    private static bool Covers(FontFace face, ReadOnlySpan<char> cluster, bool hasSelectors = false, bool requireVariant = false)
     {
         var runes = cluster.EnumerateRunes();
         while (runes.MoveNext())
@@ -171,7 +171,7 @@ internal sealed partial class StbFontRun
         return true;
     }
 
-    private bool HasPresentation(StbFontFace face, string cluster, float pixels, bool textOnly, string script, bool? horizontalRtl, TextFeatureSlice ranges)
+    private bool HasPresentation(FontFace face, string cluster, float pixels, bool textOnly, string script, bool? horizontalRtl, TextFeatureSlice ranges)
     {
         var glyphs = new List<ShapedGlyph>();
         bool hasVariation = HasFontVariationSelector(cluster);
@@ -195,20 +195,20 @@ internal sealed partial class StbFontRun
             glyphs.Add(new(id, rune.Value, 0, cluster.Length) { UnicodeMirrored = mirrored, HasVariationSelector = hasVariation });
         }
         if (glyphs.Count > 0) ShapeGlyphs(glyphs, face, ResolveScript(face, script, horizontalRtl), horizontalRtl, ranges);
-        float ppem = pixels / StbFontData.Resolution;
+        float ppem = pixels / FontCache.Resolution;
         bool vertical = !horizontalRtl.HasValue;
         return glyphs.Where(g => !IsHiddenIgnorable(face, g))
             .All(g => textOnly ? face.HasTextGlyph(g.Id, ppem, vertical) : face.HasColor(g.Id, pixels, vertical, ppem));
     }
 
-    private static bool IsHiddenIgnorable(StbFontFace face, ShapedGlyph glyph) =>
+    private static bool IsHiddenIgnorable(FontFace face, ShapedGlyph glyph) =>
         glyph.ComponentCount == 1 && UnicodeTextData.DefaultIgnorable(glyph.Scalar) &&
         (glyph.Id == 0 || glyph.Id == face.FindGlyph(glyph.Scalar));
 
-    private static string ResolveScript(StbFontFace face, string script, bool? horizontalRtl) =>
+    private static string ResolveScript(FontFace face, string script, bool? horizontalRtl) =>
         !horizontalRtl.HasValue && script == "DFLT" ? "hani" : face.Tables.ShapingScript(script);
 
-    private Dictionary<int, (int Start, int End)> ShapeGlyphs(List<ShapedGlyph> glyphs, StbFontFace face,
+    private Dictionary<int, (int Start, int End)> ShapeGlyphs(List<ShapedGlyph> glyphs, FontFace face,
         string script, bool? horizontalRtl, TextFeatureSlice ranges)
     {
         if (script == "hang") PrepareHangul(glyphs, face);
@@ -436,9 +436,9 @@ internal sealed partial class StbFontRun
                     for (; index < requests.Count && requests[index].Start < glyph.End; index++)
                     {
                         var request = requests[index];
-                        bool matches = request.TextOnly ? face.HasTextGlyph(glyph.Id, pixels / StbFontData.Resolution, vertical) :
+                        bool matches = request.TextOnly ? face.HasTextGlyph(glyph.Id, pixels / FontCache.Resolution, vertical) :
                             !(hasTextSelector && line.AsSpan(glyph.Start - offset, glyph.End - glyph.Start).Contains('\ufe0e')) &&
-                            face.HasColor(glyph.Id, pixels, vertical, pixels / StbFontData.Resolution);
+                            face.HasColor(glyph.Id, pixels, vertical, pixels / FontCache.Resolution);
                         if (!matches) retry |= (rejected ??= []).Add((request.Start, segment.Face));
                     }
                 }
@@ -480,7 +480,7 @@ internal sealed partial class StbFontRun
             if (index == segments.Count - 1)
                 foreach (var glyph in glyphs) pendingContextStart = Math.Min(pendingContextStart, glyph.PendingContextStart);
             bool legacyKerning = !kerned && !tables["kern"].Empty && (Features?.Value("kern") != false || ranges.Includes("kern"));
-            float scale = pixels / (tables["head"].U16(18) * StbFontData.Resolution);
+            float scale = pixels / (tables["head"].U16(18) * FontCache.Resolution);
             if (rtl) glyphs.Reverse();
             if (hasPrevious) pen += Spacing;
             hasPrevious = true;
@@ -520,7 +520,7 @@ internal sealed partial class StbFontRun
                 var ligature = ligatures[range];
                 var carets = new ClusterCaretRanges(source, starts, source.Length);
                 float[] stops = carets.VisibleCount > 1 ? face.CaretStops(ligature.Id, carets.VisibleCount - 1, origins[ligature] + ligature.X * scale,
-                    scale, pixels / StbFontData.Resolution, extent.Left, extent.Right) : null;
+                    scale, pixels / FontCache.Resolution, extent.Left, extent.Right) : null;
                 carets.Append(cells, range.Start, extent.Left, extent.Right, rtl, stops);
             }
             if (hasLigatureCells && extents.Count > 1) MergeLigatureCells(cells, segmentCellStart);
@@ -551,7 +551,7 @@ internal sealed partial class StbFontRun
                 if (!cellsByStart.TryGetValue(start, out var cell)) continue;
                 float center = (cell.Left + cell.Right) / 2;
                 var metric = data.GetMetrics(index);
-                float inkCenter = (metric.X + metric.Width / 2f) / StbFontData.Resolution;
+                float inkCenter = (metric.X + metric.Width / 2f) / FontCache.Resolution;
                 output.Add(new(index, center - inkCenter, y, Source: start, SourceEnd: cell.End));
             }
         }
@@ -651,7 +651,7 @@ internal sealed partial class StbFontRun
                     var metrics = data.GetMetrics(metricIndex);
                     if (metrics.Bitmap.VerticalPlacement)
                     {
-                        glyph.BitmapVerticalAdvance = metrics.Advance / StbFontData.Resolution;
+                        glyph.BitmapVerticalAdvance = metrics.Advance / FontCache.Resolution;
                         glyph.BitmapVerticalOrigin = metrics.BitmapVerticalOrigin;
                     }
                     else if (metrics.Bitmap.StrikeAdvance.HasValue)
@@ -665,7 +665,7 @@ internal sealed partial class StbFontRun
             glyph.Advance = 0;
         }
         var positioning = new OpenTypeShaper(tables, segment.Script, Language, true, segment.Glyphs, Features,
-            pixels / StbFontData.Resolution, ranges, vertical);
+            pixels / FontCache.Resolution, ranges, vertical);
         bool kerned = positioning.ApplyPositioning(vertical ? face.VerticalOrigin : null, rightToLeft: (segment.Level & 1) != 0);
         if (script == "hang") PositionHangulTones(segment.Glyphs, face, vertical);
         return kerned;
@@ -675,7 +675,7 @@ internal sealed partial class StbFontRun
         hasTextSelector && line.AsSpan(glyph.Start - offset, glyph.End - glyph.Start).Contains('\ufe0e')
         ? GlyphPresentation.Text : GlyphPresentation.Default;
 
-    private void AppendPositionedGlyph(List<StbGlyphPosition> output, StbFontFace face, ShapedGlyph glyph, float pixels,
+    private void AppendPositionedGlyph(List<StbGlyphPosition> output, FontFace face, ShapedGlyph glyph, float pixels,
         float x, float y, GlyphPresentation presentation, bool vertical, int attachmentSource = -1)
     {
         int before = output.Count;

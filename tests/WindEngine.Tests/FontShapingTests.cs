@@ -16,9 +16,9 @@ internal static class FontShapingTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
-        var face = data.LoadResidentFace(asset.Value.Bytes, 2);
+        var face = data.Sources.LoadResidentFace(asset.Value.Bytes, 2);
         var run = data.GetRun(new[] { face }, 64, 0, false);
         var right = run.Vertical("甲（A\n乙", 200, 0, 5, VerticalColumnOrder.RightToLeft, TextTrimming.None, true);
         var left = run.Vertical("甲（A\n乙", 200, 0, 5, VerticalColumnOrder.LeftToRight, TextTrimming.None, true);
@@ -154,11 +154,11 @@ internal static class FontShapingTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("UprightPositioningFixture.ttf");
         using var bytes = new MemoryStream();
         source.CopyTo(bytes);
-        var face = data.LoadFace(bytes.ToArray());
+        var face = data.Sources.LoadFace(bytes.ToArray());
         using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "UprightPositioning" }, data, _ => face);
         using var surface = (MemoryImage)driver.CreateImage(232, 250);
         var g = surface.GetGraphics(app.Render);
@@ -261,9 +261,9 @@ internal static class FontShapingTests
         var imported = FontVariations.PackTables(tables, 0x00010000);
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
-        var face = data.LoadFace(imported);
-        var run = data.GetRun([face], 100 * StbFontData.Resolution, 0, false);
+        using var data = new FontCache(app.Render);
+        var face = data.Sources.LoadFace(imported);
+        var run = data.GetRun([face], 100 * FontCache.Resolution, 0, false);
         using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "VariationSelectorSource" }, data, _ => face);
         foreach (var (text, id, width, height) in new[]
         {
@@ -322,12 +322,12 @@ internal static class FontShapingTests
             "AAAAAgAAAAUAAAAUAAMACgAAAE8ADgAAADsAAAACDgEAAAAAAAAAACAOAQEAAAAzAAAAAAAAAAMAgqYAAwCCqAADAIKpAAMAAAABAIKmAQAMAAAAAABAAAAAAAAAAAQAAE4AAABOAAAAAAMAAE4BAABOAQAAAAIAAIKmAACCpgAAAAIAAIKnAACCpwAAAAI=");
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         var primary = Load(primaryMap);
         var mapped = Load(mappedMap);
         var style = new FontStyleDefinition { Font = "Primary", Fallback = ["Mapped"] };
         using var font = new TrueTypeFont(100, 0, style, data, name => name == "Primary" ? primary : mapped);
-        var run = data.GetRun([primary, mapped], 100 * StbFontData.Resolution, 0, false);
+        var run = data.GetRun([primary, mapped], 100 * FontCache.Resolution, 0, false);
         foreach (var (text, face, id, width, height) in new[]
         {
             ("\u82a6", primary, 1, 60, 140),
@@ -362,7 +362,7 @@ internal static class FontShapingTests
         // A format 14 data offset that points past its subtable into the nominal map.
         brokenMap[40] = 0x40;
         var broken = Load(brokenMap);
-        var brokenRun = data.GetRun([primary, broken], 100 * StbFontData.Resolution, 0, false);
+        var brokenRun = data.GetRun([primary, broken], 100 * FontCache.Resolution, 0, false);
         var brokenGlyph = data.GetMetrics(brokenRun.Shape("\u82a6\U000e0100", 0, false).Glyphs.Single().GlyphIndex);
         if (brokenGlyph.Face != primary || brokenGlyph.GlyphId != 1)
             throw new Exception("A malformed variation record must leave nominal fallback usable.");
@@ -401,10 +401,10 @@ internal static class FontShapingTests
         }
         finally { canvas.PrepareForReuse(); }
 
-        StbFontFace Load(byte[] map)
+        FontFace Load(byte[] map)
         {
             tables[OpenTypeTables.Tag("cmap")] = new(map);
-            return data.LoadFace(FontVariations.PackTables(tables, 0x00010000));
+            return data.Sources.LoadFace(FontVariations.PackTables(tables, 0x00010000));
         }
     }
 
@@ -412,12 +412,12 @@ internal static class FontShapingTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("HorizontalCursiveFixture.ttf");
         using var bytes = new MemoryStream();
         source.CopyTo(bytes);
-        var face = data.LoadFace(bytes.ToArray());
-        var run = data.GetRun([face], 100 * StbFontData.Resolution, 0, false);
+        var face = data.Sources.LoadFace(bytes.ToArray());
+        var run = data.GetRun([face], 100 * FontCache.Resolution, 0, false);
         using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "HorizontalCursive" }, data, _ => face);
         using var surface = (MemoryImage)driver.CreateImage(245, 245);
         var canvas = surface.GetGraphics(app.Render);
@@ -500,11 +500,11 @@ internal static class FontShapingTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("UprightCursiveFixture.ttf");
         using var bytes = new MemoryStream();
         source.CopyTo(bytes);
-        var face = data.LoadFace(bytes.ToArray());
+        var face = data.Sources.LoadFace(bytes.ToArray());
         using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "UprightCursive" }, data, _ => face);
         using var surface = (MemoryImage)driver.CreateImage(240, 210);
         var g = surface.GetGraphics(app.Render);
@@ -604,7 +604,7 @@ internal static class FontShapingTests
         var tables = new OpenTypeTables(buffer.ToArray(), 0).Records.ToDictionary();
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var surface = (MemoryImage)driver.CreateImage(180, 210);
         var canvas = surface.GetGraphics(app.Render);
         const string chain = "一二三", marked = "一二々三";
@@ -616,7 +616,7 @@ internal static class FontShapingTests
                 var (locations, images) = CursiveStrike(color, format);
                 tables[OpenTypeTables.Tag(color ? "CBLC" : "EBLC")] = new(locations);
                 tables[OpenTypeTables.Tag(color ? "CBDT" : "EBDT")] = new(images);
-                var face = data.LoadFace(FontVariations.PackTables(tables, 0x00010000));
+                var face = data.Sources.LoadFace(FontVariations.PackTables(tables, 0x00010000));
                 using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "CursiveBitmap", Smoothing = false }, data, _ => face);
                 var forward = font.LayoutVerticalText(chain, 141);
                 CheckGeometry(forward, [0, 18, 55, 141]);
@@ -833,7 +833,7 @@ internal static class FontShapingTests
         byte[] variableBytes = FontVariations.PackTables(tables, OpenTypeTables.Tag("OTTO"));
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
+        using var data = new FontCache(app.Render);
         using var surface = (MemoryImage)driver.CreateImage(160, 485);
         var canvas = surface.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
@@ -888,7 +888,7 @@ internal static class FontShapingTests
         {
             var instance = FontVariations.Instantiate(new FontAsset(bytes), new Dictionary<string, float> { ["wght"] = weight },
                 out var location, out _, out bool cff2);
-            var face = data.LoadFace(instance ?? bytes, location: location, cff2Outlines: instance != null && cff2);
+            var face = data.Sources.LoadFace(instance ?? bytes, location: location, cff2Outlines: instance != null && cff2);
             return new(100, 0, new FontStyleDefinition { Font = "Cff2Vorg" }, data, _ => face);
         }
     }
@@ -996,7 +996,7 @@ internal static class FontShapingTests
             throw new Exception($"The visible fallback {tail} must keep its full font's vertical metrics.");
     }
 
-    private static void VerticalLayers(StbFontData data, StbFontFace face)
+    private static void VerticalLayers(FontCache data, FontFace face)
     {
         var style = FontStyleDefinition.Parse("""
             {"font":"Cjk","layers":[{"name":"body","size":16},{"name":"decoration","size":36}],"layout_layer":"body","line_spacing_offset":7}
@@ -1152,14 +1152,14 @@ internal static class FontShapingTests
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var reference = new EngineResources(app.Resources).NotoColorEmoji.Load();
-        using var data = new StbFontData(app.Render);
-        var face = data.LoadResidentFace(reference.Value.Bytes);
+        using var data = new FontCache(app.Render);
+        var face = data.Sources.LoadResidentFace(reference.Value.Bytes);
         var run = data.GetRun([face], 32, 0, false);
         using var font = app.Fonts.Create(16);
         using var vectorFile = FontFixture.Open("Noto-COLRv1.ttf");
         using var vectorBytes = new MemoryStream();
         vectorFile.CopyTo(vectorBytes);
-        var vectorFace = data.LoadFace(vectorBytes.ToArray());
+        var vectorFace = data.Sources.LoadFace(vectorBytes.ToArray());
         var vectorRun = data.GetRun([vectorFace], 32, 0, false);
         using var vectorFont = new TrueTypeFont(16, 0, new FontStyleDefinition { Font = "vector" }, data, _ => vectorFace);
         using var surface = (MemoryImage)driver.CreateImage(40, 40);
@@ -1246,13 +1246,13 @@ internal static class FontShapingTests
         if (Sample(regular, "g", Color.White).SequenceEqual(Sample(styled, "g", Color.White)) ||
             Sample(regular, "fi", Color.White).SequenceEqual(Sample(styled, "fi", Color.White)))
             throw new Exception("ss01 or liga did not change the rendered Roboto glyphs.");
-        using var shared = new StbFontData(app.Render);
+        using var shared = new FontCache(app.Render);
         var featureStyle = FontStyleDefinition.Parse("""{"font":"Roboto","features":{"pnum":true,"ss01":true}}""");
-        using var fromStyle = new TrueTypeFont(48, 0, featureStyle, shared, _ => shared.LoadResidentFace(lease.Value.Bytes));
-        using var overridden = new TrueTypeFont(48, 0, featureStyle, shared, _ => shared.LoadResidentFace(lease.Value.Bytes),
+        using var fromStyle = new TrueTypeFont(48, 0, featureStyle, shared, _ => shared.Sources.LoadResidentFace(lease.Value.Bytes));
+        using var overridden = new TrueTypeFont(48, 0, featureStyle, shared, _ => shared.Sources.LoadResidentFace(lease.Value.Bytes),
             features: new Dictionary<string, bool> { ["ss01"] = false });
         using var stylePlain = new TrueTypeFont(48, 0, new FontStyleDefinition { Font = "Roboto" }, shared,
-            _ => shared.LoadResidentFace(lease.Value.Bytes));
+            _ => shared.Sources.LoadResidentFace(lease.Value.Bytes));
         if (Sample(stylePlain, "g", Color.White).SequenceEqual(Sample(fromStyle, "g", Color.White)) ||
             !Sample(stylePlain, "g", Color.White).SequenceEqual(Sample(overridden, "g", Color.White)) ||
             overridden.CharWidth('1') != styled.CharWidth('1'))
@@ -1302,18 +1302,18 @@ internal static class FontShapingTests
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
-        StbFontFace ScriptFixture(string script)
+        using var data = new FontCache(app.Render);
+        FontFace ScriptFixture(string script)
         {
             using var file = FontFixture.Open($"NotoSans{script}-Regular.ttf");
             using var bytes = new MemoryStream();
             file.CopyTo(bytes);
-            return data.LoadFace(bytes.ToArray());
+            return data.Sources.LoadFace(bytes.ToArray());
         }
         var thai = ScriptFixture("Thai");
         var bengali = ScriptFixture("Bengali");
         var myanmar = ScriptFixture("Myanmar");
-        int[] Ids(StbFontFace face, string text) => data.GetRun([face], 48, 0, false).Shape(text, 0, false)
+        int[] Ids(FontFace face, string text) => data.GetRun([face], 48, 0, false).Shape(text, 0, false)
             .Glyphs.Select(g => data.GetMetrics(g.GlyphIndex).GlyphId).ToArray();
         if (!Ids(thai, "น้ำ").SequenceEqual(Ids(thai, "นํ้า")))
             throw new Exception("Thai SARA AM decomposition and tone order.");
@@ -1327,8 +1327,8 @@ internal static class FontShapingTests
         var resources = new EngineResources(app.Resources);
         using var primaryAsset = resources.NotoSansCjk.Load();
         using var unifontAsset = resources.Unifont.Load();
-        var primary = data.LoadResidentFace(primaryAsset.Value.Bytes, 2);
-        var fallback = data.LoadResidentFace(unifontAsset.Value.Bytes);
+        var primary = data.Sources.LoadResidentFace(primaryAsset.Value.Bytes, 2);
+        var fallback = data.Sources.LoadResidentFace(unifontAsset.Value.Bytes);
         using var reference = new TrueTypeFont(28, 0, null, data, _ => primary, [fallback]);
         using var surface = (MemoryImage)driver.CreateImage(150, 70);
         var g = surface.GetGraphics(app.Render);
@@ -1358,7 +1358,7 @@ internal static class FontShapingTests
         if (defaults.MeasureTextWidth("\U00018E00") <= 0 || app.Fonts.LoadedDefaultFontCount != 3)
             throw new Exception("The first Jurchen character should load Unifont Upper on demand.");
         using var upperAsset = resources.UnifontUpper.Load();
-        var upper = data.LoadResidentFace(upperAsset.Value.Bytes);
+        var upper = data.Sources.LoadResidentFace(upperAsset.Value.Bytes);
         using var upperReference = new TrueTypeFont(28, 0, null, data, _ => primary, [upper]);
         foreach (string word in new[] { "\U00018E00", "\U00020000", "\U0001F321", "\U0001F321\uFE0E" })
         {
@@ -1407,7 +1407,7 @@ internal static class FontShapingTests
         var list = arabic.Tables["GDEF"].Offset(8);
         int coverage = list.Offset(0).Coverage(ligatureId);
         var caret = list.Offset(4 + 2 * coverage).Offset(2);
-        float expected = caret.I16(2) * 48f / (arabic.Tables["head"].U16(18) * StbFontData.Resolution);
+        float expected = caret.I16(2) * 48f / (arabic.Tables["head"].U16(18) * FontCache.Resolution);
         if (coverage < 0 || caret.U16(0) != 1 || lamAlef.Cells.Length != 2 ||
             Math.Abs(new TextHitMap(lamAlef.Cells).CaretX(1) - expected) > .01f)
             throw new Exception($"Arabic RTL ligature caret {expected}, glyph {ligatureId} coverage {coverage}.");

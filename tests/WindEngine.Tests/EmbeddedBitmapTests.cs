@@ -13,7 +13,7 @@ internal static class EmbeddedBitmapTests
         using var buffer = new MemoryStream();
         source.CopyTo(buffer);
         var bytes = buffer.ToArray();
-        using var face = new StbFontFace(bytes);
+        using var face = new FontFace(bytes);
 
         Check('A', 3, 2, 7, [255, 0, 255, 0, 255, 0]);                       // EBLC 1 / EBDT 1
         Check('B', 3, 2, 8, [0, 255, 255, 255, 0, 0]);                       // EBLC 3 / EBDT 2
@@ -57,7 +57,7 @@ internal static class EmbeddedBitmapTests
         var locations = damaged[eblc].Bytes.ToArray();
         BinaryPrimitives.WriteUInt32BigEndian(locations.AsSpan(12), uint.MaxValue);
         damaged[eblc] = new(locations);
-        using var damagedFace = new StbFontFace(FontVariations.PackTables(damaged, 0x00010000));
+        using var damagedFace = new FontFace(FontVariations.PackTables(damaged, 0x00010000));
         if (damagedFace.GetMetrics(damagedFace.FindGlyph('A'), 12) is not { Bitmap.Exists: false, Width: > 0, Advance: 12 } ||
             damagedFace.GetMetrics(damagedFace.FindGlyph('A'), 24).Bitmap.PpemY != 24)
             throw new Exception("An out-of-bounds index list should fall back without invalidating the other strikes.");
@@ -75,7 +75,7 @@ internal static class EmbeddedBitmapTests
         using (var colorBytes = new MemoryStream())
         {
             colorFile.CopyTo(colorBytes);
-            using var colorFace = new StbFontFace(colorBytes.ToArray());
+            using var colorFace = new FontFace(colorBytes.ToArray());
             var png = colorFace.GetMetrics(colorFace.FindGlyph('a'), 16).Bitmap.ImageBytes;
             bitmapRecords[sbix] = new(ColorStrike(png.Span, face.Tables["maxp"].U16(4),
                 [face.FindGlyph(0x1f600), face.FindGlyph('C'), face.FindGlyph('二')]));
@@ -161,7 +161,7 @@ internal static class EmbeddedBitmapTests
                     $"selection {mixedText.Selection(0, 3).Single().Width}px, equal text pixels {a.SequenceEqual(textPixels)}. VS16: {mixedColor.Width}px, " +
                     $"{colorPixels.Count(p => (p & 0x00ff00ff) != 0)} colored pixels.");
 
-            using var mixedFace = new StbFontFace(mixedBitmapOnly);
+            using var mixedFace = new FontFace(mixedBitmapOnly);
             if (!mixedFace.GetMetrics(mixedFace.FindGlyph('C'), 12, GlyphPresentation.Text).Bitmap.HasColor)
                 throw new Exception("A bitmap-only face without any text image still has a color fallback.");
             var mixedVertical = mixedFont.LayoutVerticalText("二︎");
@@ -234,8 +234,8 @@ internal static class EmbeddedBitmapTests
         fontTables.Remove(OpenTypeTables.Tag("loca"));
         byte[] bitmapOnly = FontVariations.PackTables(fontTables, 0x00010000);
 
-        using var face = new StbFontFace(bytes);
-        using var bitmapFace = new StbFontFace(bitmapOnly);
+        using var face = new FontFace(bytes);
+        using var bitmapFace = new FontFace(bitmapOnly);
         StbGlyphMetrics At(char c, int ppem) => face.GetMetrics(face.FindGlyph(c), ppem);
         if (At('A', 17) is not { Width: 9, Height: 3, X: 3, Y: -4, Advance: 20, Bitmap: { PpemX: 17, PpemY: 17 } } ||
             At('B', 17) is not { Width: 9, Height: 3, X: -3, Y: -3, Advance: 23 } ||
@@ -247,14 +247,14 @@ internal static class EmbeddedBitmapTests
             throw new Exception("EBSC must scale x and y independently, round metrics, and preserve native and fallback strike selection.");
 
         BinaryPrimitives.WriteUInt32BigEndian(scales.AsSpan(4), uint.MaxValue);
-        using var malformed = new StbFontFace(FontVariations.PackTables(fontTables, 0x00010000));
+        using var malformed = new FontFace(FontVariations.PackTables(fontTables, 0x00010000));
         if (malformed.GetMetrics(malformed.FindGlyph('A'), 17).Bitmap.PpemY != 12)
             throw new Exception("A truncated EBSC directory must allow nearest-strike fallback.");
 
         using var driver = new SoftwareGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        using var data = new StbFontData(app.Render);
-        var sourceFace = data.LoadFace(bytes);
+        using var data = new FontCache(app.Render);
+        var sourceFace = data.Sources.LoadFace(bytes);
         var style = new FontStyleDefinition { Font = "Scaled" };
         using var font = new TrueTypeFont(17, 0, style, data, _ => sourceFace);
         using var small = new TrueTypeFont(8, 0, style, data, _ => sourceFace);

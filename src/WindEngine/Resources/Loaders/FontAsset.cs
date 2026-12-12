@@ -10,14 +10,14 @@ namespace WindEngine.Resources
         /// <summary>Number of CPAL palettes in the selected face, including its default palette.</summary>
         public int GetColorPaletteCount()
         {
-            var tables = new OpenTypeTables(Bytes, StbFontFace.ValidateFont(Bytes.Span, FaceIndex));
+            var tables = new OpenTypeTables(Bytes, SfntDirectory.ValidateFont(Bytes.Span, FaceIndex));
             var cpal = tables["CPAL"];
             return cpal.Empty ? 0 : cpal.U16(4);
         }
 
         public IReadOnlyList<FontVariationAxis> GetVariationAxes()
         {
-            var tables = new OpenTypeTables(Bytes, StbFontFace.ValidateFont(Bytes.Span, FaceIndex));
+            var tables = new OpenTypeTables(Bytes, SfntDirectory.ValidateFont(Bytes.Span, FaceIndex));
             var fvar = tables["fvar"];
             if (fvar.Empty) return [];
             var axes = new FontVariationAxis[fvar.U16(8)];
@@ -32,7 +32,7 @@ namespace WindEngine.Resources
 
         public FontAsset(ReadOnlyMemory<byte> bytes, int faceIndex = 0)
         {
-            StbFontFace.ValidateFont(bytes.Span, faceIndex);
+            SfntDirectory.ValidateFont(bytes.Span, faceIndex);
             Bytes = bytes;
             FaceIndex = faceIndex;
         }

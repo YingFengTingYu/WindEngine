@@ -9,8 +9,8 @@ namespace WindEngine
     // 相同字体源、字号和字距共用排版；颜色、偏移、粗细不改变排版缓存。
     internal sealed partial class StbFontRun
     {
-        private readonly StbFontData data;
-        private readonly StbFontFace[] faces;
+        private readonly FontCache data;
+        private readonly FontFace[] faces;
         private readonly float[] sourceScales;
         private readonly bool legacy;
         private bool invalidated;
@@ -35,9 +35,9 @@ namespace WindEngine
         public int LayoutCount => this.layouts.Count;
         internal bool IsValid => !this.invalidated && !this.data.IsDisposed;
 
-        internal bool UsesAny(HashSet<StbFontFace> sources)
+        internal bool UsesAny(HashSet<FontFace> sources)
         {
-            foreach (StbFontFace face in this.faces)
+            foreach (FontFace face in this.faces)
             {
                 if (sources.Contains(face))
                 {
@@ -55,14 +55,14 @@ namespace WindEngine
             this.verticalLayouts.Clear();
         }
 
-        public StbFontRun(StbFontData data, StbFontFace[] faces, float pixels, float spacing, bool legacy, float[] sourceScales, string language, FontFallbackChain fallbacks, FontFeatureSettings features)
+        public StbFontRun(FontCache data, FontFace[] faces, float pixels, float spacing, bool legacy, float[] sourceScales, string language, FontFallbackChain fallbacks, FontFeatureSettings features)
         {
             Features = features;
             Language = language;
             this.data = data;
             primaryCount = faces.Length;
             Fallbacks = fallbacks;
-            this.faces = fallbacks == null ? faces : new StbFontFace[primaryCount + FontFallbackChain.Count];
+            this.faces = fallbacks == null ? faces : new FontFace[primaryCount + FontFallbackChain.Count];
             if (fallbacks != null) faces.CopyTo(this.faces, 0);
             this.sourceScales = sourceScales;
             this.legacy = legacy;
@@ -70,29 +70,29 @@ namespace WindEngine
             Spacing = spacing;
             float primaryPixels = pixels * GetSourceScale(0);
             var tables = faces[0].Tables;
-            float em = primaryPixels / StbFontData.Resolution;
+            float em = primaryPixels / FontCache.Resolution;
             int space = faces[0].FindGlyph(' ');
             float spaceAdvance = space == 0 ? em / 2 : tables.Advance(space) * em / tables["head"].U16(18);
             if (space != 0 && faces[0].HasBitmapStrikeMetrics)
             {
                 int metricIndex = data.GetMetricIndex(faces[0], space, primaryPixels);
                 var metrics = data.GetMetrics(metricIndex);
-                if (metrics.Bitmap.StrikeAdvance.HasValue) spaceAdvance = metrics.Advance / StbFontData.Resolution;
+                if (metrics.Bitmap.StrikeAdvance.HasValue) spaceAdvance = metrics.Advance / FontCache.Resolution;
             }
             TabInterval = 4 * spaceAdvance;
             var lineMetrics = faces[0].HasMonochromeStrikes ? faces[0].GetBitmapLineMetrics(em) : default;
             if (lineMetrics.Height > 0)
             {
                 float scale = em / lineMetrics.Ppem;
-                Ascent = MathF.Round(lineMetrics.Ascent * scale * StbFontData.Resolution) / StbFontData.Resolution;
-                LineHeight = MathF.Round(lineMetrics.Height * scale * StbFontData.Resolution) / StbFontData.Resolution;
+                Ascent = MathF.Round(lineMetrics.Ascent * scale * FontCache.Resolution) / FontCache.Resolution;
+                LineHeight = MathF.Round(lineMetrics.Height * scale * FontCache.Resolution) / FontCache.Resolution;
                 LogicalAscent = (int)MathF.Round(lineMetrics.Ascent * scale);
                 LogicalHeight = (int)MathF.Round(lineMetrics.Height * scale);
             }
             else
             {
-                Ascent = faces[0].GetAscent(primaryPixels) / StbFontData.Resolution;
-                LineHeight = faces[0].GetHeight(primaryPixels) / StbFontData.Resolution;
+                Ascent = faces[0].GetAscent(primaryPixels) / FontCache.Resolution;
+                LineHeight = faces[0].GetHeight(primaryPixels) / FontCache.Resolution;
                 LogicalAscent = faces[0].GetAscent(em);
                 LogicalHeight = faces[0].GetHeight(em);
             }
@@ -100,7 +100,7 @@ namespace WindEngine
         }
 
         private float GetSourceScale(int index) => index >= this.sourceScales.Length ? 1f : this.sourceScales[index];
-        public bool Matches(ReadOnlySpan<StbFontFace> otherFaces, float pixels, float spacing, bool isLegacy, ReadOnlySpan<float> otherScales)
+        public bool Matches(ReadOnlySpan<FontFace> otherFaces, float pixels, float spacing, bool isLegacy, ReadOnlySpan<float> otherScales)
         {
             if (!IsValid || Pixels != pixels || Spacing != spacing || this.legacy != isLegacy || primaryCount != otherFaces.Length)
             {

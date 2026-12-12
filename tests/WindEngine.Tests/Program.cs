@@ -5,6 +5,12 @@ using WindEngine.Resources;
 using WindEngine.Build;
 
 int passed = 0;
+if (args is ["--font-profile"])
+{
+    FontPipelineTests.ResidentGeneration();
+    FontPipelineTests.Profile();
+    return;
+}
 if (args is ["--graphics-2d"])
 {
     RunGraphics2D();
@@ -72,6 +78,7 @@ if (args is ["--screen-scale"])
     return;
 }
 
+Run("Resident fonts retire the original generation even during reentrant reload", FontPipelineTests.ResidentGeneration);
 Run("Basis GPU target matrix", AssetBasisMatrixTests.Run);
 Run("Unicode 18 grapheme, word and line breaking conformance", UnicodeTextTests.Boundaries);
 Run("Engine text data shares the default font bundle and loads dictionaries on demand", TextLayoutTests.BundledDictionaries);

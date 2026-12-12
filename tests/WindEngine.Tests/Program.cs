@@ -140,6 +140,8 @@ void RunUiLayout()
     Run("Wrap and stack panels respond to child moves and live constraints", UiLayoutTests.PanelChanges);
 }
 
+Run("OpenType languages load from the installed font bundle with no assembly fallback", FontFixture.EngineLanguageTable);
+Run("Custom fonts and standalone drawing keep independent dictionaries on one renderer", FontPipelineTests.TextOwnership);
 Run("Resident fonts retire the original generation even during reentrant reload", FontPipelineTests.ResidentGeneration);
 Run("Retained glyphs survive metric, run and atlas eviction on both axes", FontPipelineTests.RetainedEviction);
 Run("Script feature settings and measurement runs stay isolated", FontPipelineTests.RunIsolation);
@@ -501,6 +503,8 @@ void RunGraphics2D()
 
 void RunUiRouting()
 {
+    Run("Screen and root registrations survive callbacks, closure and reuse", UiRoutingTests.RegistrationLifetime);
+    Run("Only the active root owns native composition and caret geometry", UiEditingTests.CrossRootTextInput);
     Run("Detaching a root clears both pointer capture levels", UiRoutingTests.Detach);
     Run("Pointer callbacks may close roots or cancel input without duplicate release", UiRoutingTests.ReentrantDispatch);
     Run("Keyboard traversal stays in the top modal until it closes", UiRoutingTests.ModalNavigation);

@@ -55,7 +55,9 @@ internal sealed class UiKeyboardRouter(UiRoot root)
             return true;
         }
 
+        var registration = root.Registration;
         root.RaiseKeyDown(key);
+        if (registration != root.Registration) return true;
         bool handled = InputRouter.HandleKeyDown(key);
         UpdateHeldRepeatKey(key, handled);
         if (!handled && command.HasValue)
@@ -100,8 +102,9 @@ internal sealed class UiKeyboardRouter(UiRoot root)
             return;
         }
 
+        var registration = root.Registration;
         root.RaiseKeyChar(character);
-        InputRouter.HandleTextInput(character);
+        if (registration == root.Registration) InputRouter.HandleTextInput(character);
     }
 
     private UiCommand? ToCommand(KeyCode key)

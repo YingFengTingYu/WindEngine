@@ -1,7 +1,7 @@
 using WindEngine.Fonts;
 using WindEngine.Text.Unicode;
 
-namespace WindEngine.Text;
+namespace WindEngine.Text.HitTesting;
 
 /// <summary>Upstream follows the preceding logical grapheme; downstream precedes the following one.</summary>
 public enum TextAffinity { Downstream, Upstream }

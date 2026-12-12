@@ -44,6 +44,12 @@
             "source": "text/Unicode18.bin"
         },
         {
+            "id": "OpenTypeLanguages",
+            "group": "engine_fonts",
+            "type": "wind.binary",
+            "source": "text/OpenTypeLanguages.txt"
+        },
+        {
             "id": "ThaiDictionary",
             "group": "engine_fonts",
             "type": "wind.binary",

@@ -5,6 +5,8 @@ using System.Text;
 using WindEngine.Fonts.Drawing;
 using WindEngine.Fonts.Sources;
 using WindEngine.Text;
+using WindEngine.Text.Vertical;
+using WindEngine.Text.HitTesting;
 using WindEngine.Text.Layout;
 using WindEngine.Text.Shaping;
 using WindEngine.Text.Unicode;
@@ -33,7 +35,8 @@ namespace WindEngine.Fonts
 
         internal TrueTypeFont(float size, int stroke, FontStyleDefinition definition, FontCache data,
             Func<string, FontFace> readFace, FontFace[] defaultFaces = null,
-            IReadOnlyDictionary<string, bool> features = null, IReadOnlyDictionary<string, int> featureValues = null)
+            IReadOnlyDictionary<string, bool> features = null, IReadOnlyDictionary<string, int> featureValues = null,
+            FontFallbackChain fallbacks = null, string language = null)
         {
             this.data = data ?? throw new ArgumentNullException(nameof(data));
             fontFeatures = FontFeatureSettings.Create(definition?.Features, features, definition?.FeatureValues, featureValues);
@@ -52,7 +55,7 @@ namespace WindEngine.Fonts
                 if (defaultFaces != null)
                     foreach (var fallback in defaultFaces)
                         if (!sources.Any(entry => entry.Face == fallback)) sources.Add(new(fallback, 1));
-                layers[i] = BindLayer(style, sources);
+                layers[i] = BindLayer(style, sources, fallbacks, language);
                 enabledLayers[i] = style.Enabled;
                 if (definition?.LayoutLayer == style.Name) layoutLayer = i;
             }
@@ -379,7 +382,7 @@ namespace WindEngine.Fonts
         {
             EnsureActive();
             text ??= string.Empty;
-            var dictionaryBreaks = DictionaryBreaks ?? inheritedBreaks ?? DictionaryLineBreaks.Standalone;
+            var dictionaryBreaks = DictionaryLineBreaks.Resolve(this, inheritedBreaks);
             ColumnKey key = new(text, maxHeight, maxColumns, order, trimming, MetricsVersion, features, dictionaryBreaks);
             bool cache = CanCacheTextLayout(text);
             if (cache && columns.Find(key) is { } previous) return previous;

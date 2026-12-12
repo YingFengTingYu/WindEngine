@@ -3,6 +3,7 @@ using WindEngine.Graphics.Drawing;
 using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.Text;
+using WindEngine.Text.Vertical;
 using WindEngine.Text.Layout;
 using WindEngine.UI.Collections;
 using WindEngine.UI.Containers;
@@ -148,16 +149,18 @@ internal static class NewUiTests
         internal readonly List<PreparedTextRun> Drawn = [];
         internal override PreparedTextRun PrepareRun(string text, bool? rightToLeft, float pen)
         {
-            var run = new PopupRun(this, text);
+            var snapshot = new PopupSnapshot(this);
+            var run = new PreparedTextRun(this, text, null, text.Length * 10 + .5f, new([]), snapshot);
+            snapshot.Run = run;
             Prepared.Add(run);
             return run;
         }
 
-        private sealed class PopupRun(PopupFont font, string text)
-            : PreparedTextRun(font, text, null, text.Length * 10 + .5f, new([]))
+        private sealed class PopupSnapshot(PopupFont font) : Font
         {
-            internal override void Draw(DrawingContext g, float x, float baseline, Color color, float scaleX, float scaleY)
-                => font.Drawn.Add(this);
+            internal PreparedTextRun Run;
+            public override void DrawStringF(DrawingContext g, float x, float y, string text, Color color, FRect clip) => font.Drawn.Add(Run);
+            public override void DrawStringMatrix(DrawingContext g, Transform2D matrix, string text, Color color) => font.Drawn.Add(Run);
         }
     }
 

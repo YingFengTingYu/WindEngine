@@ -10,6 +10,8 @@ using WindEngine.Fonts.OpenType;
 using WindEngine.Fonts.Rasterization;
 using WindEngine.Resources;
 using WindEngine.Text;
+using WindEngine.Text.Vertical;
+using WindEngine.Text.HitTesting;
 using WindEngine.Text.Shaping;
 using WindEngine.Text.Shaping.OpenType;
 using WindEngine.Text.Shaping.Scripts;
@@ -1831,7 +1833,7 @@ internal static class OpenTypeFixtureTests
                 throw new Exception($"Incorrect locl or regional selection for {culture} and {text}.");
         }
         foreach (var (culture, expected) in new[] { ("ko-KR", 1), ("zh-hk-u-ca-gregory", 4), ("zh-hant-mo", 4), ("zh-Hans-TW", 2), ("zh-TW-x-hk", 3) })
-            if (OpenTypeLanguages.Resolve(culture).CjkFace != expected) throw new Exception($"CJK collection face for {culture}.");
+            if (app.Fonts.Languages.Resolve(culture).CjkFace != expected) throw new Exception($"CJK collection face for {culture}.");
     }
 
     public static void VariableMetrics()

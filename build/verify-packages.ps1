@@ -73,12 +73,22 @@ using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Resources;
 using WindEngine.Resources.Loaders;
+using WindEngine.Text.HitTesting;
+using WindEngine.Text.Vertical;
 var host = new HeadlessHost();
 using (var game = AppHostServices.Create(services => new Game(services),
     new(new HeadlessGraphicsDriver(host), host, host, _ => { })))
 {
     game.Resize(1, 1, 1, 1);
     game.Initialize();
+    var engine = new EngineResources(game.Resources);
+    using var languages = engine.OpenTypeLanguages.Load();
+    if (languages.Value.Bytes.IsEmpty || typeof(EngineResources).Assembly.GetManifestResourceNames().Any(n => n.Contains("OpenTypeLanguages")))
+        throw new InvalidOperationException("The packaged OpenType registry must come from the font bundle.");
+    using var font = game.Fonts.Create(18, culture: "zh-Hant-HK");
+    VerticalTextLayout columns = font.LayoutVerticalText("香港", order: VerticalColumnOrder.LeftToRight);
+    TextCaret caret = columns.HitTestCaret(0, 0);
+    if (caret.Offset != 0 || columns.Height <= 0) throw new InvalidOperationException("Packaged vertical text failed.");
     if (!game.Tick(game.Frames.Step) || !game.ExitRequested || Application.Current != null)
         throw new InvalidOperationException("Application lifecycle probe failed.");
 }

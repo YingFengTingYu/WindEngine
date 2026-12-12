@@ -1,6 +1,7 @@
 using WindEngine.Input;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Text;
+using WindEngine.Text.HitTesting;
 using WindEngine.Text.Unicode;
 using WindEngine.UI.Geometry;
 using WindEngine.UI.Input;

@@ -1,3 +1,4 @@
+using WindEngine.Text.HitTesting;
 using WindEngine.Text.Unicode;
 
 namespace WindEngine.Text.Layout;
@@ -29,7 +30,7 @@ internal static class TextLineBreaker
             yield break;
         }
 
-        bool[] opportunities = wrapping ? (dictionaryBreaks ?? DictionaryLineBreaks.Standalone).Opportunities(text) : null;
+        bool[] opportunities = wrapping ? dictionaryBreaks.Opportunities(text) : null;
         int[] boundaries = graphemeBoundaries ?? [.. UnicodeBreaks.Starts(text), text.Length];
         int paragraph = 0;
         while (true)

@@ -1,3 +1,4 @@
+using WindEngine.Fonts;
 using WindEngine.IO;
 using WindEngine.Resources;
 using WindEngine.Text.Shaping;
@@ -9,6 +10,9 @@ namespace WindEngine.Text.Unicode;
 internal sealed class DictionaryLineBreaks(EngineResources resources = null)
 {
     internal static DictionaryLineBreaks Standalone { get; } = new();
+
+    internal static DictionaryLineBreaks Resolve(Font font, DictionaryLineBreaks inherited = null) =>
+        font?.DictionaryBreaks ?? inherited ?? Standalone;
 
     private sealed class Lexicon
     {

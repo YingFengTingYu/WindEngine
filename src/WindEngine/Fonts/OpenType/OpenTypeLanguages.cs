@@ -1,25 +1,40 @@
+using System.Collections.Frozen;
+using WindEngine.IO;
+using WindEngine.Resources;
+using WindEngine.Text.Unicode;
+
 namespace WindEngine.Fonts.OpenType;
 
-internal static class OpenTypeLanguages
+internal sealed class OpenTypeLanguages
 {
     // Registry mappings from HarfBuzz 7b50f127611896ad280b610626bef94e761c6467, src/hb-ot-tag-table.hh.
     // ISO 639-2 aliases use the Library of Congress ISO-639-2_utf-8 registry.
     // Four-character tags in preference order. An empty mapping prevents an unrelated ISO code collision.
-    private static readonly Dictionary<string, string> languages = Read();
-    private static Dictionary<string, string> Read()
+    private readonly FrozenDictionary<string, string> languages;
+
+    // Only the standalone entry point opens installed storage. An application parses its own
+    // table on the resource owner thread and never retains the lease or its backing memory.
+    private static readonly Lazy<OpenTypeLanguages> standalone = new(() =>
+        EngineTextResources.ReadStandalone(nameof(EngineResources.OpenTypeLanguages), Parse));
+    internal static OpenTypeLanguages Standalone => standalone.Value;
+    internal static OpenTypeLanguages Load(EngineResources resources) =>
+        EngineTextResources.Read(resources.OpenTypeLanguages, Parse);
+
+    private static OpenTypeLanguages Parse(ReadOnlyMemory<byte> bytes) => new(bytes);
+
+    private OpenTypeLanguages(ReadOnlyMemory<byte> bytes)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        using var stream = typeof(OpenTypeLanguages).Assembly.GetManifestResourceStream("WindEngine.OpenTypeLanguages");
-        using var reader = new StreamReader(stream);
+        using var reader = new StreamReader(new ReadOnlyMemoryStream(bytes));
         while (reader.ReadLine() is { } line)
         {
             var fields = line.Split(' ');
             result.Add(fields[0], string.Concat(fields.Skip(1).Select(s => s.PadRight(4))));
         }
-        return result;
+        languages = result.ToFrozenDictionary(StringComparer.Ordinal);
     }
 
-    internal static (int CjkFace, string Tags) Resolve(string culture)
+    internal (int CjkFace, string Tags) Resolve(string culture)
     {
         var parts = culture.Replace('_', '-').ToLowerInvariant().Split('-');
         string language = parts[0];

@@ -1,5 +1,6 @@
 using WindEngine.Input;
 using WindEngine.Text;
+using WindEngine.Text.HitTesting;
 
 namespace WindEngine.UI.TextEditing;
 

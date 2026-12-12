@@ -2,6 +2,8 @@ using WindEngine.Graphics.Drawing;
 using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.Text;
+using WindEngine.Text.Vertical;
+using WindEngine.Text.HitTesting;
 using WindEngine.Text.Layout;
 using WindEngine.UI.Containers;
 using WindEngine.UI.Controls;

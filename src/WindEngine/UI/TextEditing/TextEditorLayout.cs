@@ -1,5 +1,6 @@
 using WindEngine.Fonts;
 using WindEngine.Text;
+using WindEngine.Text.HitTesting;
 using WindEngine.Text.Layout;
 using WindEngine.Text.Unicode;
 using WindEngine.UI.Geometry;

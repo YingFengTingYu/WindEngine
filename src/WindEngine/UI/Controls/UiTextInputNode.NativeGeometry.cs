@@ -1,5 +1,6 @@
 using WindEngine.Input;
 using WindEngine.Text;
+using WindEngine.Text.HitTesting;
 using WindEngine.UI.Geometry;
 
 namespace WindEngine.UI.Controls;
@@ -8,7 +9,7 @@ public partial class UiTextInputNode
 {
     int ITextInputGeometry.CharacterIndexAt(double x, double y)
     {
-        if (!IsFocused || Font == null) return -1;
+        if (!IsFocused || Font == null || Services != null && Session == null) return -1;
         UiPoint point = ScreenToLocal(x, y);
         UiRect inner = InnerRect;
         if (!inner.Contains(point)) return -1;
@@ -32,7 +33,7 @@ public partial class UiTextInputNode
 
     (TextInputRectangle Rectangle, int End)? ITextInputGeometry.FirstRectangle(int start, int end)
     {
-        if (!IsFocused || Font == null) return null;
+        if (!IsFocused || Font == null || Services != null && Session == null) return null;
         var layout = PrepareLayout();
         var display = layout.Display;
         int caret = IsComposing ? editor.Composition.Caret : CursorIndex;

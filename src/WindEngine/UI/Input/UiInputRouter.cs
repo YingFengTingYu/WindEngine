@@ -39,6 +39,7 @@ public sealed class UiInputRouter
     public bool FocusDefault(UiNode scope) => focus.FocusDefault(scope);
     public bool HitTestVisibleAt(UiPoint point) => popups.HitTest(point) != null;
 
+    internal Func<bool> RequestTextFocus { get; set; }
     internal Func<UiNode> PageProvider { get; set; }
     internal UiNode Page => PageProvider == null ? RootNode : PageProvider();
     internal UiNode ActiveScope => focus.ActiveScope;
@@ -98,7 +99,7 @@ public sealed class UiInputRouter
         if (e.Phase == UiPointerPhase.Down) return PointerDown(e);
         if (captures.TryGet(pointer, out var capture))
         {
-            if (capture.Revision != capture.Node.PointerCaptureRevision)
+            if (capture.Revision != capture.Node.InteractionRevision)
             {
                 captures.Cancel(pointer, capture, e);
                 return true;
@@ -142,7 +143,7 @@ public sealed class UiInputRouter
         if (!captures.IsCurrent(pointer, capture)) return true;
         capture.Node.NotifyPointerEvent(e);
         if (!captures.IsCurrent(pointer, capture)) return true;
-        if (capture.Revision != capture.Node.PointerCaptureRevision)
+        if (capture.Revision != capture.Node.InteractionRevision)
         {
             captures.Cancel(pointer, capture, e);
             return true;

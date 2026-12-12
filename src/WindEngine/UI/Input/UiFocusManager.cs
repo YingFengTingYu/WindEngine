@@ -1,3 +1,4 @@
+using WindEngine.UI.Controls;
 using WindEngine.UI.Core;
 using WindEngine.UI.Geometry;
 
@@ -14,7 +15,7 @@ internal sealed class UiFocusManager(UiInputRouter router)
     internal UiNode GetValidFocus()
     {
         // Rebuilding a subtree can leave its previous focus in the router.
-        if (FocusedNode != null && (!FocusedNode.IsFocused || !CanFocus(FocusedNode)))
+        if (FocusedNode != null && (FocusedNode.FocusOwner != this || !CanFocus(FocusedNode)))
         {
             SetFocus(null);
         }
@@ -34,14 +35,22 @@ internal sealed class UiFocusManager(UiInputRouter router)
 
     internal void SetFocus(UiNode node, bool bringIntoView)
     {
-        if (FocusedNode == node && (node == null || node.IsFocused))
+        if (FocusedNode == node && (node == null || node.FocusOwner == this))
         {
             return;
         }
 
         // A focus handler may redirect focus. The innermost request owns the remaining notifications.
         int revision = ++focusRevision;
-        FocusedNode?.SetFocused(false);
+        if (FocusedNode?.FocusOwner == this) FocusedNode.SetFocusOwner(null);
+        if (revision != focusRevision) return;
+        FocusedNode = null;
+        if (CanFocus(node))
+        {
+            node.FocusOwner?.SetFocus(null);
+            if (revision != focusRevision || node.FocusOwner != null) return;
+            if (node is UiTextInputNode && router.RequestTextFocus?.Invoke() == false) return;
+        }
         if (revision != focusRevision) return;
         FocusedNode = CanFocus(node) ? node : null;
         for (UiNavigationGroup group = FocusedNode?.Navigation.Group; group != null; group = group.Parent)
@@ -49,7 +58,7 @@ internal sealed class UiFocusManager(UiInputRouter router)
             group.LastFocusedNode = FocusedNode;
         }
 
-        FocusedNode?.SetFocused(true);
+        FocusedNode?.SetFocusOwner(this);
         if (revision != focusRevision) return;
         FocusedNode?.SetFocusVisible(FocusVisible);
         FocusedNode?.RouteDescendantFocused(router, FocusedNode, bringIntoView);

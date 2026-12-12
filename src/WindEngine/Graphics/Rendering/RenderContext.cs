@@ -1,7 +1,6 @@
 using WindEngine.Display;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
-using WindEngine.Text.Unicode;
 
 namespace WindEngine.Graphics.Rendering
 {
@@ -9,7 +8,6 @@ namespace WindEngine.Graphics.Rendering
     {
         internal GraphicsPool GraphicsPool { get; }
         internal bool IsDisposed => disposed;
-        internal DictionaryLineBreaks DictionaryBreaks { get; set; }
         public IGraphicsDriver GraphicsDriver { get; }
         public RenderDevice RenderDevice => GraphicsDriver.RenderDevice;
         public ComputeDevice ComputeDevice => GraphicsDriver.ComputeDevice;

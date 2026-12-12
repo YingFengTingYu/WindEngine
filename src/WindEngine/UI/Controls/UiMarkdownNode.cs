@@ -23,7 +23,7 @@ public sealed partial class UiMarkdownNode : UiNode
     private (int Body, int Heading, int Strong, int Emphasis, int Code, DictionaryLineBreaks Breaks) CurrentContext =>
         (style.Font?.MetricsVersion ?? 0, style.HeadingFont?.MetricsVersion ?? 0, style.StrongFont?.MetricsVersion ?? 0,
             style.EmphasisFont?.MetricsVersion ?? 0, style.CodeFont?.MetricsVersion ?? 0,
-            style.Font?.DictionaryBreaks ?? Services?.Render.DictionaryBreaks ?? DictionaryLineBreaks.Standalone);
+            DictionaryLineBreaks.Resolve(style.Font, Services?.DictionaryBreaks));
     private readonly List<LinkNode> links = [];
     private readonly Dictionary<string, Image> images = new(StringComparer.Ordinal);
     private Func<string, Image> resolveImage;

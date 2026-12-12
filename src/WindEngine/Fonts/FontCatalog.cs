@@ -13,6 +13,7 @@ namespace WindEngine.Fonts
         private readonly ResourceManager resources;
         private readonly DefaultFontSources defaults;
         internal DictionaryLineBreaks DictionaryBreaks { get; }
+        internal OpenTypeLanguages Languages { get; }
         private readonly Localization localization;
         private readonly HashSet<FontCache> customCaches = new();
         private readonly List<(TrueTypeFont Font, string Culture)> fonts = new();
@@ -26,6 +27,7 @@ namespace WindEngine.Fonts
             var engineResources = new EngineResources(resources);
             UnicodeTextData.Initialize(engineResources.Unicode18);
             DictionaryBreaks = new(engineResources);
+            Languages = OpenTypeLanguages.Load(engineResources);
             data = new FontCache(render);
             defaults = new(engineResources, data);
             this.localization = localization;
@@ -51,8 +53,9 @@ namespace WindEngine.Fonts
                 throw new ArgumentOutOfRangeException(nameof(size));
             }
 
-            FontFace[] faces = [defaults.GetFallbacks(OpenTypeLanguages.Resolve(culture ?? Culture).CjkFace).Get(0)];
-            TrueTypeFont font = new(size, stroke, null, data, _ => null, faces, features: features, featureValues: featureValues);
+            var language = Languages.Resolve(culture ?? Culture);
+            TrueTypeFont font = new(size, stroke, null, data, _ => null, features: features, featureValues: featureValues,
+                fallbacks: defaults.GetFallbacks(language.CjkFace), language: language.Tags);
             Track(font, culture);
             return font;
         }
@@ -106,8 +109,10 @@ namespace WindEngine.Fonts
             var source = new CustomFontSource(render, lease, definition, resolve, request);
             try
             {
+                var language = Languages.Resolve(culture ?? Culture);
                 TrueTypeFont font = new(size, stroke, definition, source.Cache, source.Read,
-                    features: request?.Features, featureValues: request?.FeatureValues);
+                    features: request?.Features, featureValues: request?.FeatureValues,
+                    fallbacks: defaults.GetFallbacks(language.CjkFace), language: language.Tags);
                 Track(font, culture, source);
                 return font;
             }
@@ -120,8 +125,6 @@ namespace WindEngine.Fonts
         private void Track(TrueTypeFont font, string culture, CustomFontSource source = null)
         {
             font.DictionaryBreaks = DictionaryBreaks;
-            var language = OpenTypeLanguages.Resolve(culture ?? Culture);
-            font.ReplaceFallbackFaces(defaults.GetFallbacks(language.CjkFace), language.Tags);
             if (source != null) customCaches.Add(source.Cache);
             fonts.Add((font, culture));
             font.OnDisposed = () =>
@@ -141,7 +144,7 @@ namespace WindEngine.Fonts
                 return;
             }
 
-            var language = OpenTypeLanguages.Resolve(culture);
+            var language = Languages.Resolve(culture);
             FontFallbackChain faces = fonts.Count == 0 ? null : defaults.GetFallbacks(language.CjkFace);
             Culture = culture;
             foreach ((TrueTypeFont font, string fixedCulture) in fonts)

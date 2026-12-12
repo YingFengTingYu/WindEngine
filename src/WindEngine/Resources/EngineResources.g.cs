@@ -8,6 +8,7 @@ namespace @WindEngine.@Resources
         public global::WindEngine.Resources.ResourceRef<global::WindEngine.Resources.FontAsset> @Unifont { get; }
         public global::WindEngine.Resources.ResourceRef<global::WindEngine.Resources.FontAsset> @UnifontUpper { get; }
         public global::WindEngine.Resources.ResourceRef<global::WindEngine.Resources.BinaryResource> @Unicode18 { get; }
+        public global::WindEngine.Resources.ResourceRef<global::WindEngine.Resources.BinaryResource> @OpenTypeLanguages { get; }
         public global::WindEngine.Resources.ResourceRef<global::WindEngine.Resources.BinaryResource> @ThaiDictionary { get; }
         public global::WindEngine.Resources.ResourceRef<global::WindEngine.Resources.BinaryResource> @BurmeseDictionary { get; }
 
@@ -18,6 +19,7 @@ namespace @WindEngine.@Resources
             this.@Unifont = resources.Get<global::WindEngine.Resources.FontAsset>(new global::WindEngine.Resources.ResourceId("engine", "Unifont"));
             this.@UnifontUpper = resources.Get<global::WindEngine.Resources.FontAsset>(new global::WindEngine.Resources.ResourceId("engine", "UnifontUpper"));
             this.@Unicode18 = resources.Get<global::WindEngine.Resources.BinaryResource>(new global::WindEngine.Resources.ResourceId("engine", "Unicode18"));
+            this.@OpenTypeLanguages = resources.Get<global::WindEngine.Resources.BinaryResource>(new global::WindEngine.Resources.ResourceId("engine", "OpenTypeLanguages"));
             this.@ThaiDictionary = resources.Get<global::WindEngine.Resources.BinaryResource>(new global::WindEngine.Resources.ResourceId("engine", "ThaiDictionary"));
             this.@BurmeseDictionary = resources.Get<global::WindEngine.Resources.BinaryResource>(new global::WindEngine.Resources.ResourceId("engine", "BurmeseDictionary"));
         }

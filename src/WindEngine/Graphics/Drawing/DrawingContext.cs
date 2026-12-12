@@ -4,6 +4,7 @@ using WindEngine.Graphics.Rendering;
 using System.Runtime.CompilerServices;
 using WindEngine.Fonts;
 using WindEngine.Text;
+using WindEngine.Text.Vertical;
 using WindEngine.Text.Layout;
 
 namespace WindEngine.Graphics.Drawing
@@ -293,10 +294,6 @@ namespace WindEngine.Graphics.Drawing
         /// <summary>Draw a prepared layout from its top-left origin using the current color.</summary>
         public void DrawText(TextLayout layout, float x, float y) =>
             Text.DrawText(layout, x, y);
-
-        internal void DrawRetainedLayout(TextLayout layout, float x, float y, Color color, bool baselineOrigin,
-            float scaleX = 1, float scaleY = 1) =>
-            Text.DrawRetainedLayout(layout, x, y, color, baselineOrigin, scaleX, scaleY);
 
         public void DrawText(VerticalTextLayout layout, float x, float y) =>
             Text.DrawText(layout, x, y);

@@ -3,6 +3,7 @@ using Markdig.Extensions.Tables;
 using System.Text;
 using WindEngine.Fonts;
 using WindEngine.Text;
+using WindEngine.Text.HitTesting;
 using WindEngine.Text.Bidi;
 using WindEngine.Text.Layout;
 using WindEngine.Text.Unicode;
@@ -87,7 +88,7 @@ internal sealed class UiMarkdownLayout
         DictionaryLineBreaks dictionaryBreaks = null)
     {
         if (style.Font == null) return;
-        this.dictionaryBreaks = style.Font.DictionaryBreaks ?? dictionaryBreaks;
+        this.dictionaryBreaks = dictionaryBreaks ?? DictionaryLineBreaks.Resolve(style.Font);
         float y = 0, widest = 0;
         foreach (var paragraph in document.Paragraphs)
         {

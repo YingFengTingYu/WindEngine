@@ -1,3 +1,4 @@
+using WindEngine.Text.Vertical;
 using System.Text;
 using WindEngine.UI.Collections;
 using WindEngine.UI.Containers;

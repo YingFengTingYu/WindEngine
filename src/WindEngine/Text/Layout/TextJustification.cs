@@ -1,3 +1,4 @@
+using WindEngine.Text.HitTesting;
 using WindEngine.Fonts;
 using WindEngine.Text.Shaping;
 

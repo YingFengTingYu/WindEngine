@@ -62,6 +62,7 @@ namespace WindEngine.UI.Core
             return AccessibilityInfoProvider?.Invoke() ?? new AccessibilityInfo(AccessibleName, Description: AccessibleDescription);
         }
 
+        internal UiRoot RegisteredRoot { get; set; }
         internal UiServices RootServices { get; set; }
         internal UiPoint RootOrigin { get; set; }
         internal UiPoint WidgetOrigin => Tree.Root.RootOrigin;
@@ -69,7 +70,7 @@ namespace WindEngine.UI.Core
         internal UiPoint WidgetDrawingOrigin => new(WidgetOrigin.X, WidgetOrigin.Y + Tree.Root.RootKeyboardOffsetY);
         public UiServices Services => Tree.Root.RootServices;
         public UiNode Parent => Tree.Parent;
-        internal int PointerCaptureRevision => Tree.CaptureRevision;
+        internal int InteractionRevision => Tree.InteractionRevision;
         public IReadOnlyList<UiNode> Children => Tree;
 
         public bool Visible
@@ -129,7 +130,7 @@ namespace WindEngine.UI.Core
         public bool Focusable { get; set; }
         internal virtual bool FocusOnPointerDown => true;
         internal virtual bool SuppressesAncestorDragScroll => false;
-        public bool IsFocused { get; private set; }
+        public bool IsFocused => FocusOwner != null;
         public bool IsFocusVisible { get; private set; }
         public bool IsHovered { get; private set; }
 
@@ -486,21 +487,21 @@ namespace WindEngine.UI.Core
             return false;
         }
 
-        internal void SetFocused(bool focused)
+        internal UiFocusManager FocusOwner { get; private set; }
+
+        internal void SetFocusOwner(UiFocusManager owner)
         {
-            if (IsFocused == focused)
+            bool focused = owner != null;
+            if (FocusOwner == owner)
             {
                 return;
             }
 
-            if (!focused)
-            {
-                SetFocusVisible(false);
-            }
-
-            IsFocused = focused;
+            FocusOwner = owner;
+            if (!focused) SetFocusVisible(false);
+            if (FocusOwner != owner) return;
             OnFocusChanged(focused);
-            FocusChanged?.Invoke(this, focused);
+            if (FocusOwner == owner) FocusChanged?.Invoke(this, focused);
         }
 
         internal void SetFocusVisible(bool focusVisible)

@@ -17,6 +17,10 @@ on:
       - 'tests/RenderEffectBlend/**'
       - 'tests/WindEngine.Tests/**'
       - 'assets/**'
+      - 'provenance/fonts.json'
+      - 'tools/fetch-fonts.mjs'
+      - 'build/rebuild-resources.ps1'
+      - 'licenses/components/OpenTypeLanguageData/**'
       - 'docs/unicode-18-missing-glyphs.txt'
       - 'tools/VerifyFontDependencies.cs'
       - 'tools/CompileTextProperties.cs'
@@ -46,6 +50,11 @@ jobs:
           dotnet-version: |
             10.0.x
             11.0.x
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Verify font sources and derived tables
+        run: node tools/fetch-fonts.mjs --verify
       - name: Run desktop suite
         run: |
           New-Item -ItemType Directory -Force artifacts/packages
@@ -65,7 +74,8 @@ jobs:
         run: |
           dotnet publish tests/FontSmoke -c Release -r win-x64 -p:PublishAot=true -o "$env:RUNNER_TEMP/font-aot"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & "$env:RUNNER_TEMP/font-aot/WindEngine.FontSmoke.exe"
+          Set-Location "$env:RUNNER_TEMP/font-aot"
+          & ./WindEngine.FontSmoke.exe
 
   browser:
     runs-on: ubuntu-latest

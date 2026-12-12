@@ -6,6 +6,8 @@ using WindEngine.Fonts;
 using WindEngine.Fonts.OpenType;
 using WindEngine.Resources;
 using WindEngine.Text;
+using WindEngine.Text.Vertical;
+using WindEngine.Text.HitTesting;
 using WindEngine.Text.Layout;
 using WindEngine.Text.Unicode;
 
@@ -1502,7 +1504,7 @@ internal static class FontShapingTests
             int[] DrawSnapshot()
             {
                 g.Clear(Color.Transparent);
-                retained.DrawColored(g, x, y, colors);
+                new TextDrawing(g).DrawColored(retained, x, y, colors);
                 return driver.ReadArgb(surface);
             }
             var snapshot = DrawSnapshot();

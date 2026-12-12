@@ -43,8 +43,6 @@ public sealed class UiVirtualListNode : UiScrollViewNode
     }
     public int Count { get; private set; }
     public int SelectedIndex => selected;
-    internal (int Version, int Index)? GetAccessibilityRow(UiNode node) =>
-        node is Row row && row.Parent == this ? (row.Version, row.Index) : null;
     public float ItemHeight
     {
         get => itemHeight;

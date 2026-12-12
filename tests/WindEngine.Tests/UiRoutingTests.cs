@@ -72,6 +72,63 @@ internal static class UiRoutingTests
             "Touch down restored capture on an already detached root.");
     }
 
+    internal static void RegistrationLifetime()
+    {
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        var ui = app.UI;
+        var page = new UiButtonNode();
+        using var old = ui.AddScreenNode(page, null, null, null, null, null, null, null);
+        using var replacement = ui.AddScreenNode(page, null, null, null, null, null, null, null);
+        old.Dispose();
+        replacement.FocusDefault();
+        Check(old.IsDisposed && old.InputRouter == null && replacement.InputRouter.FocusedNode == page,
+            "A stale page handle must not remove its replacement.");
+
+        int polls = 0, updates = 0;
+        UiScreenNodeHandle changing = null;
+        changing = ui.AddScreenNode(new UiPanelNode(), () => updates++, null, null, null, null, null, () =>
+        {
+            if (++polls == 2) changing?.Dispose();
+            return true;
+        });
+        Check(polls == 1, "Pointer blocking polled the mouse delegate twice.");
+        ui.Update();
+        Check(changing.IsDisposed && polls == 2 && updates == 0 && ui.ScreenRoot.BlocksPointerInput,
+            "A page removed from a predicate was updated or changed the surviving page's hit policy.");
+
+        UiScreenNodeHandle duringResize = null;
+        duringResize = ui.AddScreenNode(new UiPanelNode(), () => updates++, _ => duringResize?.Dispose(), null, null, null, null, null);
+        app.Resize(128, 96, 128, 96);
+        ui.Update();
+        Check(duringResize.IsDisposed && updates == 0, "Resize callbacks may close their own page.");
+        using var transient = new ClosingScreen();
+        transient.AddedToManager(ui);
+        Check(!transient.IsAdded && transient.RootNode.Parent == null, "Initial Resize resurrected a closed controller.");
+
+        var root = new UiRoot(new UiButtonNode());
+        using var original = ui.AddRoot(root);
+        ui.UnregisterRoot(root);
+        using var current = ui.AddRoot(root);
+        original.Dispose();
+        current.FocusDefault();
+        Check(original.IsDisposed && ui.FocusedRoot == root && root.RootNode.IsFocused, "The old root handle detached a reused tree.");
+        int forwarded = 0;
+        root.RootNode.KeyDownReceived += (_, _) => forwarded++;
+        root.KeyDownReceived += _ => current.Dispose();
+        ui.HandleKeyDown(KeyCode.Space);
+        Check(forwarded == 0 && root.Services == null && !root.RootNode.IsFocused,
+            "An input delegate forwarded a key into a detached tree.");
+        ui.Dispose();
+        Check(replacement.IsDisposed && page.Parent == null && ui.ScreenRoot.Services == null, "UI disposal kept a page or service alive.");
+    }
+
+    private sealed class ClosingScreen() : UiScreenController(new UiButtonNode())
+    {
+        public override void Resize(int x, int y, int width, int height) => RemovedFromManager();
+    }
+
     internal static void ModalNavigation()
     {
         var container = new UiPanelNode();

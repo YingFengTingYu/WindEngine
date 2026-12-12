@@ -1,3 +1,4 @@
+using WindEngine.Text.HitTesting;
 using System.Text;
 using WindEngine.Text.Bidi;
 using WindEngine.Text.Layout;
@@ -22,6 +23,7 @@ internal sealed class VerticalComposer(ShapingRun run)
         {
             ObjectDisposedException.ThrowIf(!context.IsValid, this);
             if (text.Length == 0 || maxColumns <= 0) return new([], 0, 0, [], context.ColumnWidth);
+            dictionaryBreaks ??= DictionaryLineBreaks.Standalone;
             var key = new VerticalLayoutKey(text, maxHeight, columnSpacing, maxColumns, order, trimming, reduction, dictionaryBreaks);
             cache &= features.Empty && text.Length <= 4096;
             if (cache && verticalLayouts.TryGetValue(key, out var cached)) return cached;

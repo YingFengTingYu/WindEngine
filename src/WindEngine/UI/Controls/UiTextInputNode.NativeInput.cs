@@ -5,8 +5,8 @@ namespace WindEngine.UI.Controls;
 
 public partial class UiTextInputNode
 {
-    private ITextInputHandler activeTextInput;
-    private TextInputState lastInputState;
+    internal UiTextInputSession Session { get; set; }
+    internal ITextInputHandler ActiveTextInput => Session?.HandlerFor(this);
     private WeakReference<ITextInputGeometry> nativeGeometry;
 
     internal TextInputState GetTextInputState()
@@ -75,48 +75,20 @@ public partial class UiTextInputNode
         base.OnFocusChanged(focused);
         characterInput.Reset();
         enterKeyHeld = false;
-        if (focused)
-        {
-            Services?.BeginTextInputCapture();
-            activeTextInput = Services?.TextInput;
-            activeTextInput?.StartTextInput(lastInputState = GetTextInputState());
-        }
-        else
-        {
-            EndPointerSelection();
-            ClearComposition(false);
-            pendingCut = null;
-            pendingPaste = null;
-            // A popup may already have been detached from its services when focus is restored.
-            var handler = activeTextInput;
-            activeTextInput = null;
-            lastInputState = null;
-            handler?.StopTextInput();
-        }
-
+        if (focused) Services?.TextSession.Select(this);
+        else if (Session != null) Session.Release(this);
+        else EndTextSession();
         InvalidateVisual();
     }
 
-    public override void OnUnreachable()
+    internal void EndTextSession()
     {
-        SetFocused(false);
-        base.OnUnreachable();
+        Session = null;
+        EndPointerSelection();
+        CancelPendingInput();
     }
 
-    internal void SyncNativeTextInputState()
-    {
-        if (!IsFocused || activeTextInput is not { Enabled: true } handler) return;
-        var state = GetTextInputState();
-        if (lastInputState is { } prior && prior.CaretRectangle == state.CaretRectangle && prior.ControlRectangle == state.ControlRectangle &&
-            prior.SelectionAnchor == state.SelectionAnchor && prior.SelectionCaret == state.SelectionCaret && prior.Multiline == state.Multiline &&
-            prior.MaxLength == state.MaxLength && prior.IsSecure == state.IsSecure &&
-            prior.IsComposing == state.IsComposing && prior.Text == state.Text) return;
-        if (lastInputState is { } before && (before.Text != state.Text ||
-            before.SelectionAnchor != state.SelectionAnchor || before.SelectionCaret != state.SelectionCaret))
-            pendingPaste = null;
-        lastInputState = state;
-        handler.UpdateTextInputState(state);
-    }
+    internal void SyncNativeTextInputState() => Session?.Sync(this);
 
     private static TextInputRectangle ToTextInputRectangle(Rect rectangle)
     {

@@ -4,6 +4,7 @@ using WindEngine.App.Services;
 using WindEngine.App.Storage;
 using WindEngine.Audio;
 using WindEngine.Audio.Devices;
+using WindEngine.Display;
 using WindEngine.Fonts;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
@@ -60,9 +61,9 @@ internal sealed class ApplicationServices
             Resources.MountAssetCatalog("engine", "engine.catalog");
             Localization = new Localization(Resources);
             Fonts = new FontCatalog(Render, Resources, Localization);
-            Render.DictionaryBreaks = Fonts.DictionaryBreaks;
             Cursor = new CursorService(Resources, host.SetCursor);
-            UI = new UiManager(new UiServices(Render, Registry, Localization, Cursor) { TextInput = host.TextInput });
+            var viewport = Viewport.Create(Render.ScreenWidth, Render.ScreenHeight, Render.ScreenWidth, Render.ScreenHeight);
+            UI = new UiManager(new UiServices(viewport, Registry, Localization, Cursor, Fonts) { TextInput = host.TextInput });
             Input = new InputDispatcher(host.Input, UI, loop);
             if (host.Audio != null)
             {

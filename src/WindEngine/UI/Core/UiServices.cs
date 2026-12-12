@@ -2,17 +2,18 @@ using WindEngine.Input;
 using WindEngine.Display;
 using WindEngine.App.Storage;
 using WindEngine.Graphics.Imaging;
-using WindEngine.Graphics.Rendering;
+using WindEngine.Text.Unicode;
 using WindEngine.Fonts;
 using WindEngine.UI.Containers;
 using WindEngine.UI.Geometry;
 using WindEngine.UI.Input;
+using WindEngine.UI.TextEditing;
 
 namespace WindEngine.UI.Core
 {
     public sealed class UiServices
     {
-        public RenderContext Render { get; }
+        internal DictionaryLineBreaks DictionaryBreaks { get; set; }
         public Viewport Viewport { get; internal set; }
         internal UiRect? SafeAreaConstraint { get; set; }
         public UiRect SafeAreaBounds => SafeAreaConstraint ??
@@ -20,6 +21,7 @@ namespace WindEngine.UI.Core
         public IRegistry Registry { get; }
         public Localization Localization { get; }
         public CursorService Cursor { get; }
+        internal UiTextInputSession TextSession { get; }
         public ITextInputHandler TextInput { get; set; }
         private IClipboardHandler localClipboard;
         internal IClipboardHandler TextClipboard => TextInput as IClipboardHandler ?? (localClipboard ??= new LocalTextClipboard());
@@ -39,13 +41,14 @@ namespace WindEngine.UI.Core
         public Action TextInputCaptureRequested { get; set; }
         internal GamepadHintRenderer Hints { get; }
 
-        public UiServices(RenderContext render, IRegistry registry, Localization localization, CursorService cursor)
+        public UiServices(Viewport viewport, IRegistry registry, Localization localization, CursorService cursor, FontCatalog fonts = null)
         {
-            Render = render ?? throw new ArgumentNullException(nameof(render));
-            Viewport = Viewport.Create(render.ScreenWidth, render.ScreenHeight, render.ScreenWidth, render.ScreenHeight);
+            Viewport = viewport ?? throw new ArgumentNullException(nameof(viewport));
+            DictionaryBreaks = fonts?.DictionaryBreaks;
             Registry = registry ?? throw new ArgumentNullException(nameof(registry));
             Localization = localization ?? throw new ArgumentNullException(nameof(localization));
             Cursor = cursor ?? throw new ArgumentNullException(nameof(cursor));
+            TextSession = new(this);
             Hints = new GamepadHintRenderer(this);
         }
 

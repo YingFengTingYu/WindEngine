@@ -18,7 +18,8 @@ internal sealed class UiNodeTree : IReadOnlyList<UiNode>
     internal UiLayoutContext LayoutContext => Root.Tree.context ??= new();
     internal UiNode Parent { get; private set; }
     internal UiNode Root { get; private set; }
-    internal int CaptureRevision { get; private set; }
+    // Pointer, popup, drag and accessibility targets all expire on hide, detach or row reuse.
+    internal int InteractionRevision { get; private set; }
 
     internal int Index => index;
     public int Count => children.Count;
@@ -65,12 +66,13 @@ internal sealed class UiNodeTree : IReadOnlyList<UiNode>
     internal void Attach(UiNode child)
     {
         ArgumentNullException.ThrowIfNull(child);
+        if (child.RegisteredRoot != null) throw new InvalidOperationException("Detach a registered root before parenting its tree.");
         if (child.ContainsNode(owner)) throw new InvalidOperationException("A node cannot contain itself.");
         if (child.Parent != null)
         {
             child.Parent.RemoveChild(child);
             // Removal runs user callbacks. Do not steal a node they have already attached.
-            if (child.Parent != null || child.ContainsNode(owner))
+            if (child.Parent != null || child.RegisteredRoot != null || child.ContainsNode(owner))
                 throw new InvalidOperationException("The tree changed while detaching the child.");
         }
 
@@ -146,7 +148,8 @@ internal sealed class UiNodeTree : IReadOnlyList<UiNode>
 
     internal void NotifyDescendants(bool hidden)
     {
-        CaptureRevision = unchecked(CaptureRevision + 1);
+        InteractionRevision = unchecked(InteractionRevision + 1);
+        owner.FocusOwner?.SetFocus(null);
         if (hidden) owner.NotifyHidden();
         // A callback can remove a sibling, close an overlay or reparent its own subtree.
         foreach (var child in children.ToArray())

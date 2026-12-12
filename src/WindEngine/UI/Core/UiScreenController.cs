@@ -51,7 +51,7 @@ namespace WindEngine.UI.Core
         public int Width { get; private set; }
         public int Height { get; private set; }
         public Rect FullRect { get; protected set; }
-        public bool IsAdded => this.screenNodeHandle != null;
+        public bool IsAdded => this.screenNodeHandle is { IsDisposed: false };
 
         public bool DebugDrawEnabled
         {
@@ -79,12 +79,31 @@ namespace WindEngine.UI.Core
         {
             UpdateRootNodeLayout();
             this.screenNodeHandle?.Dispose();
-            this.screenNodeHandle = manager.AddScreenNode(RootNode, OnUpdate, OnViewportChanged, OnKeyDown, OnKeyChar, () => Visible, () => Disabled, () => IsMouseVisible);
+            // Publish the handle before calling virtual Resize, which may close this screen.
+            Rect? initial = null;
+            UiScreenNodeHandle handle = null;
+            void ViewportChanged(Rect bounds)
+            {
+                if (handle == null) initial = bounds;
+                else Resize(bounds);
+            }
+            this.screenNodeHandle = handle = manager.AddScreenNode(RootNode, OnUpdate, ViewportChanged, OnKeyDown, OnKeyChar,
+                () => Visible, () => Disabled, () => IsMouseVisible);
+            try
+            {
+                if (initial.HasValue) Resize(initial.Value);
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, handle.Dispose);
+            }
+            if (handle.IsDisposed) return;
             this.screenNodeHandle.SetDebugDrawEnabled(this.debugDrawEnabled);
             this.screenNodeHandle.SetDebugFont(this.debugFont);
             this.screenNodeHandle.BringToFront();
-            UiScreenControllerRegistry.Register(this);
             UiNode pendingFocusedNode = this.detachedInputRouter.FocusedNode;
+            this.detachedInputRouter.SetFocus(null);
+            if (handle.IsDisposed) return;
             if (pendingFocusedNode != null && InputRouter.CanFocus(pendingFocusedNode))
             {
                 this.screenNodeHandle.SetFocused();
@@ -100,14 +119,11 @@ namespace WindEngine.UI.Core
 
         public virtual void RemovedFromManager()
         {
-            bool wasAdded = this.screenNodeHandle != null;
-            this.screenNodeHandle?.Dispose();
+            var handle = this.screenNodeHandle;
             this.screenNodeHandle = null;
-            if (wasAdded)
-            {
-                UiScreenControllerRegistry.Unregister(this);
-                OnRemovedFromManager();
-            }
+            if (handle == null) return;
+            handle.Dispose();
+            OnRemovedFromManager();
         }
 
         public virtual void Resize(int x, int y, int width, int height)
@@ -135,7 +151,7 @@ namespace WindEngine.UI.Core
         public void FocusDefault()
         {
             this.focusDefaultWhenAdded = true;
-            if (this.screenNodeHandle != null)
+            if (IsAdded)
             {
                 this.screenNodeHandle.FocusDefault();
                 return;
@@ -144,9 +160,7 @@ namespace WindEngine.UI.Core
             this.detachedInputRouter.FocusDefault();
         }
 
-        public void MarkDirty()
-        {
-        }
+        public void MarkDirty() => RootNode.InvalidateVisual();
 
         public virtual void Dispose()
         {
@@ -167,11 +181,6 @@ namespace WindEngine.UI.Core
 
         protected virtual void OnKeyChar(TextCharacter character)
         {
-        }
-
-        private void OnViewportChanged(Rect viewportBounds)
-        {
-            Resize(viewportBounds);
         }
 
         private void UpdateRootNodeLayout()

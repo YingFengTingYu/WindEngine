@@ -358,6 +358,11 @@ internal static class HostFeatureTests
         modals.PopTopModal(root.InputRouter);
         var restored = tree.Capture(app.UI, client, true, true);
         Check(restored.Nodes.ContainsKey(mute.Id) && restored.Focus == mute.Id);
+
+        panel.RemoveChild(toggle);
+        panel.AddChild(toggle);
+        Check(tree.Perform(app.UI, mute.Id, AccessibilityAction.Toggle, 0, null) == AccessibilityActionResult.Unavailable);
+        Check(toggle.IsChecked && !tree.Capture(app.UI, client, true, true).Nodes.ContainsKey(mute.Id));
     }
 
     private static void Check(bool value, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(value))] string expression = "")

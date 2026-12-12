@@ -1,3 +1,4 @@
+using WindEngine.Text.HitTesting;
 using WindEngine.Fonts;
 using WindEngine.Text.Bidi;
 using WindEngine.Text.Unicode;
@@ -13,7 +14,7 @@ internal static class ParagraphComposer
         text ??= string.Empty;
         if (maxLines <= 0 || (text.Length == 0 && !editable)) return TextLayout.Empty;
         width = Math.Max(0, width);
-        dictionaryBreaks = font.DictionaryBreaks ?? dictionaryBreaks ?? DictionaryLineBreaks.Standalone;
+        dictionaryBreaks ??= DictionaryLineBreaks.Resolve(font);
         var paragraph = new BidiText(text, paragraphDirection: direction ?? font.ParagraphDirection, features: features);
         float Measure(int start, int end, int hyphenAt) => paragraph.Measure(font, start, end, hyphenAt);
         Func<int, int, int> pendingContextStart = font is TrueTypeFont shaped

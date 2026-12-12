@@ -18,7 +18,7 @@ internal sealed class UiLayoutContext
     private readonly Dictionary<UiNode, List<Font>> dependencies = new(ReferenceEqualityComparer.Instance);
     private readonly Action<Font> collect;
     private UiServices services;
-    private DictionaryLineBreaks breaks = DictionaryLineBreaks.Standalone;
+    private DictionaryLineBreaks breaks;
     private string culture;
     private UiRect? safeArea;
 
@@ -27,7 +27,7 @@ internal sealed class UiLayoutContext
     internal void Validate(UiNode root)
     {
         var next = root.Services;
-        var dictionary = next?.Render.DictionaryBreaks ?? DictionaryLineBreaks.Standalone;
+        var dictionary = next?.DictionaryBreaks;
         if (services != next || culture != next?.Localization.Culture || breaks != dictionary || safeArea != next?.SafeAreaConstraint)
         {
             services = next;

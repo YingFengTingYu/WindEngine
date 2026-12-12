@@ -1,5 +1,14 @@
 [
     {
+        "file": "assets/text/OpenTypeLanguages.txt",
+        "sources": [
+            "https://github.com/harfbuzz/harfbuzz/blob/7b50f127611896ad280b610626bef94e761c6467/src/hb-ot-tag-table.hh",
+            "https://www.loc.gov/standards/iso639-2/ISO-639-2_utf-8.txt"
+        ],
+        "sha256": "1985e1b750644334bdf2adb8b65d7a118eb6fcc60666b0ee23d508e94dcd1683",
+        "bytes": 13151
+    },
+    {
         "file": "assets/fonts/NotoSansCJK-Regular.ttc",
         "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/OTC/NotoSansCJK-Regular.ttc",
         "sha256": "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a",

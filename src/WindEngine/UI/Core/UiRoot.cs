@@ -43,6 +43,7 @@ namespace WindEngine.UI.Core
         public event Action Updating;
         public event Action<KeyCode> KeyDownReceived;
         public event Action<TextCharacter> KeyCharReceived;
+        internal UiRootHandle Registration { get; set; }
         public UiNode RootNode { get; }
         public UiServices Services => RootNode.Services;
         public UiInputRouter InputRouter { get; }
@@ -243,7 +244,7 @@ namespace WindEngine.UI.Core
         {
             var textInput = InputRouter.FocusedNode as UiTextInputNode;
             int nextOffset = 0;
-            int keyboardHeight = textInput != null && Services?.TextInput is { Enabled: true } inputHandler
+            int keyboardHeight = textInput?.ActiveTextInput is { Enabled: true } inputHandler
                 ? inputHandler.VirtualKeyboardHeight : 0;
             if (keyboardHeight > 0 && Services?.Viewport is { } screen)
             {

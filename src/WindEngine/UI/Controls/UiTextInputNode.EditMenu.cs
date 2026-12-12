@@ -60,7 +60,7 @@ public partial class UiTextInputNode
         if (pendingPaste is not { } paste || !paste.Read.IsCompletedSuccessfully) return;
         pendingPaste = null;
         if (!string.IsNullOrEmpty(paste.Read.Result) && IsFocused && !IsComposing &&
-            ReferenceEquals(activeTextInput, paste.Clipboard) && paste.Selection.Matches(editor))
+            ReferenceEquals(ActiveTextInput, paste.Clipboard) && paste.Selection.Matches(editor))
             InsertText(paste.Read.Result);
     }
 
@@ -96,7 +96,7 @@ public partial class UiTextInputNode
     {
         if (pendingCut is not { } cut || !cut.Write.IsCompletedSuccessfully) return;
         pendingCut = null;
-        if (cut.Write.Result && IsFocused && !IsComposing && ReferenceEquals(activeTextInput, cut.Clipboard) &&
+        if (cut.Write.Result && IsFocused && !IsComposing && ReferenceEquals(ActiveTextInput, cut.Clipboard) &&
             cut.Selection.Matches(editor))
         {
             ApplyChange(editor.DeleteSelection());

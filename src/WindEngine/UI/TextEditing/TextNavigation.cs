@@ -1,4 +1,5 @@
 using WindEngine.Text;
+using WindEngine.Text.HitTesting;
 using WindEngine.Text.Unicode;
 
 namespace WindEngine.UI.TextEditing;

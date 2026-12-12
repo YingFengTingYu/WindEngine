@@ -86,6 +86,7 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
 
         bool hit = TryGetRootAt(x, y, inside, out UiRoot root, out float localX, out float localY);
         LeaveUnless(root);
+        if (root != null && !focus.IsRegistered(root)) return hit;
         hoverRoot = root;
         root?.MouseMove(localX, localY);
         return hit;
@@ -212,6 +213,7 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
 
         for (int i = roots.Count - 1; i >= 0; i--)
         {
+            if (i >= roots.Count) continue;
             UiRoot candidate = roots[i];
             if (!candidate.IsVisible || candidate.IsDisabled || !candidate.IsMouseVisible)
             {
@@ -221,7 +223,9 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
             UiPoint position = GetRootPointerOrigin(candidate);
             float candidateX = x - position.X;
             float candidateY = y - position.Y;
-            if (!candidate.IsPointVisible(candidateX, candidateY))
+            bool visible = candidate.IsPointVisible(candidateX, candidateY);
+            if (!focus.IsRegistered(candidate)) continue;
+            if (!visible)
             {
                 if (candidate.BlocksPointerInput)
                 {

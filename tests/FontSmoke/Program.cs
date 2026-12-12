@@ -1,4 +1,4 @@
-TestApp.OpenAssets = name => FontFixture.Open(Path.GetFileName(name));
+if (OperatingSystem.IsBrowser()) TestApp.OpenAssets = name => FontFixture.Open(Path.GetFileName(name));
 if (args is ["--preview", var path])
 {
     EmojiPreview.Write(path);
@@ -6,6 +6,7 @@ if (args is ["--preview", var path])
 }
 try
 {
+    FontFixture.EngineLanguageTable();
     // Initialize the engine catalog through the host's asset provider before standalone Unicode queries.
     TextLayoutTests.SharedLayout();
     ImageTransferTests.Run();
@@ -129,6 +130,7 @@ try
     UiEditingTests.RejectedReplacementPreservesSelection();
     UiEditingTests.CharacterMessagesCommitWholeScalars();
     UiEditingTests.ReflowWhenSharedFontChanges();
+    UiEditingTests.CrossRootTextInput();
     UiEditingTests.ReflowWhenDictionaryContextChanges();
     UiEditingTests.NativeCaretFollowsRootOrigin();
     UiEditingTests.NativeCaretFollowsKeyboardAvoidance();

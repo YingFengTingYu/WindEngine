@@ -66,7 +66,7 @@ public sealed class UiPopupLayerNode : UiModalLayerNode
         HideTip();
         router = input;
         anchor = owner;
-        revision = owner.PointerCaptureRevision;
+        revision = owner.InteractionRevision;
         requested = size;
         at = screenPoint;
         content.Navigation.IsFocusScope = content.Navigation.TrapFocus = true;
@@ -79,7 +79,7 @@ public sealed class UiPopupLayerNode : UiModalLayerNode
     internal void UpdatePlacement()
     {
         if (anchor == null) return;
-        if (anchor.PointerCaptureRevision != revision || !router.RootNode.ContainsNode(anchor)) { Close(); return; }
+        if (anchor.InteractionRevision != revision || !router.RootNode.ContainsNode(anchor)) { Close(); return; }
         for (var n = anchor; n != null; n = n.Parent)
             if (!n.Enabled || !n.Visible) { Close(); return; }
         ArrangeChildren();

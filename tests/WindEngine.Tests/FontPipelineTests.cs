@@ -7,10 +7,44 @@ using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.Resources;
 using WindEngine.Text;
+using WindEngine.Text.Vertical;
+using WindEngine.Text.HitTesting;
 using WindEngine.Text.Shaping;
 
 internal static class FontPipelineTests
 {
+    private sealed class FixedWidthFont(FontCatalog catalog = null) : Font(catalog)
+    {
+        public override int StringWidth(string text) => 10 * text.Length;
+    }
+
+    internal static void TextOwnership()
+    {
+        using var driver = TestGraphics.Create(new TestHost());
+        using var app = new TestApp(driver);
+        using var resources = new ResourceManager();
+        const string text = "ภาษาไทย";
+        FontFixture.MountTextTables(resources, text, "fre TST");
+        using var other = new FontCatalog(app.Render, resources);
+        if (app.Fonts.Languages.Resolve("fre").Tags != "FRA " || other.Languages.Resolve("fre").Tags != "TST ")
+            throw new Exception("Two catalogs on the same renderer shared a language table.");
+
+        using var regular = new FixedWidthFont(app.Fonts) { Height = 16 };
+        using var joined = new FixedWidthFont(other) { Height = 16 };
+        using var independent = new FixedWidthFont { Height = 16 };
+        using var scope = app.Render.BorrowGraphics();
+        var g = scope.Graphics;
+        g.WriteColoredString = true;
+        foreach (var (font, width) in new[] { (regular, 40), (joined, 50), (independent, 40), (regular, 40) })
+        {
+            g.Font = font;
+            int measured = 0;
+            int height = g.GetWordWrappedHeight(50, "ภาษา^ff0000^ไทย", -1, ref measured);
+            if (height != 32 || measured != width || font.LayoutText(text, 50).Width != width)
+                throw new Exception($"Font dictionary and drawing disagree: {measured}, {height}, expected {width}, 32.");
+        }
+    }
+
     internal static void ResidentGeneration()
     {
         using var driver = TestGraphics.Create(new TestHost());

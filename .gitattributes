@@ -1,4 +1,6 @@
 * text=auto eol=lf
+# Match the registry bytes shipped in WindEngine dev.80 on every checkout.
+assets/text/OpenTypeLanguages.txt text eol=crlf
 *.cs text eol=crlf
 *.csproj text eol=crlf
 *.props text eol=crlf

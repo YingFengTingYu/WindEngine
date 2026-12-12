@@ -2,6 +2,7 @@ using WindEngine.Graphics.Drawing;
 using System;
 using System.Text;
 using WindEngine.Text;
+using WindEngine.Text.HitTesting;
 using WindEngine.Text.Layout;
 using WindEngine.Text.Unicode;
 
@@ -14,13 +15,8 @@ namespace WindEngine.Fonts
         public int AscentPadding;
         public int Height;
         public int LineSpacingOffset;
-        protected Font()
-        {
-            this.Ascent = 0;
-            this.Height = 0;
-            this.AscentPadding = 0;
-            this.LineSpacingOffset = 0;
-        }
+        /// <summary>Custom fonts may use an application's word dictionaries for standalone drawing and layout.</summary>
+        protected Font(FontCatalog catalog = null) => DictionaryBreaks = catalog?.DictionaryBreaks;
 
         public virtual void Dispose()
         {
@@ -128,7 +124,7 @@ namespace WindEngine.Fonts
         {
             if (this is not TrueTypeFont { LayoutCachingEnabled: true }) return null;
             var key = MakeBlockKey(text, float.PositiveInfinity, false, int.MaxValue, TextAlignment.Left, TextTrimming.None,
-                LayoutLineSpacing, 0, int.MaxValue, DictionaryBreaks ?? DictionaryLineBreaks.Standalone, ParagraphDirection);
+                LayoutLineSpacing, 0, int.MaxValue, DictionaryLineBreaks.Resolve(this), ParagraphDirection);
             return blocks.Find(key);
         }
 
@@ -139,7 +135,7 @@ namespace WindEngine.Fonts
             text ??= string.Empty;
             wrap &= float.IsFinite(width);
             if (visibleLimit >= text.Length) visibleLimit = int.MaxValue;
-            dictionaryBreaks = DictionaryBreaks ?? dictionaryBreaks ?? DictionaryLineBreaks.Standalone;
+            dictionaryBreaks ??= DictionaryLineBreaks.Resolve(this);
             bool cache = this is TrueTypeFont trueType && trueType.CanCacheTextLayout(text);
             var key = MakeBlockKey(text, width, wrap, maxLines, alignment, trimming, spacing, firstIndent, visibleLimit, dictionaryBreaks, direction ?? ParagraphDirection, features);
             if (cache && blocks.Find(key) is { } previous) return previous;

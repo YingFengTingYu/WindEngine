@@ -4,6 +4,8 @@ using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.Resources;
 using WindEngine.Text;
+using WindEngine.Text.Vertical;
+using WindEngine.Text.HitTesting;
 using WindEngine.Text.Bidi;
 using WindEngine.Text.Layout;
 using WindEngine.Text.Unicode;

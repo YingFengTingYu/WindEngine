@@ -20,5 +20,5 @@ public sealed partial class UiManager
         return default;
     }
 
-    internal UiNode GetAccessibilityInputFocus() => this.focus.GetFocusedRoot()?.InputRouter.GetValidFocus();
+    internal (UiNode Scope, UiNode Focus) GetAccessibilityFocus() => focus.Current();
 }

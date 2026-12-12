@@ -6,6 +6,8 @@ using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.Resources;
 using WindEngine.Text;
+using WindEngine.Text.Vertical;
+using WindEngine.Text.HitTesting;
 using WindEngine.Text.Layout;
 using WindEngine.UI.Collections;
 using WindEngine.UI.Containers;
@@ -653,6 +655,50 @@ internal static class UiEditingTests
         }
         public void UpdateTextInputState(TextInputState state) => State = state;
         public void StopTextInput() => Enabled = false;
+    }
+
+    internal static void CrossRootTextInput()
+    {
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(18);
+        var keyboard = new TestKeyboard();
+        var ui = app.UI;
+        ui.Services.TextInput = keyboard;
+        var a = new UiTextInputNode { Font = font, Text = "甲" };
+        var b = new UiTextInputNode { Font = font, Text = "ب" };
+        var panel = new UiPanelNode();
+        panel.Add(a);
+        using var first = ui.AddRoot(panel);
+        using var next = ui.AddRoot(b);
+        first.Root.UpdateViewport(160, 40);
+        next.Root.UpdateViewport(160, 40);
+        first.InputRouter.SetFocus(a);
+        a.ApplyTextComposition(new("pin", 3, 0));
+        var original = keyboard.State;
+        Check(keyboard.Enabled && original.IsComposing && ui.GetFocusedTextInput() == a, "Preedit started outside the active root.");
+        next.FocusDefault();
+        Check(!a.IsComposing && a.Text == "甲" && keyboard.Enabled && keyboard.State.Text == b.Text &&
+            ui.GetAccessibilityFocus().Focus == b && original.Geometry.FirstRectangle(0, 0) == null,
+            "A second root must own the keyboard and candidate geometry exclusively.");
+        a.SetCursorIndex(1);
+        Check(keyboard.State.Text == b.Text, "A background selection updated the foreground keyboard.");
+        next.Dispose();
+        Check(keyboard.Enabled && keyboard.State.Text == a.Text && keyboard.State.SelectionCaret == 1 &&
+            !keyboard.State.IsComposing && ui.GetFocusedTextInput() == a, "The previous root lost its caret on return.");
+        panel.RemoveChild(a);
+        Check(!keyboard.Enabled && ui.GetFocusedTextInput() == null && first.InputRouter.FocusedNode == null,
+            "A detached editor continued accepting native edits.");
+        using var reused = ui.AddRoot(a);
+        reused.FocusDefault();
+        first.Dispose();
+        Check(keyboard.Enabled && ui.GetFocusedTextInput() == a, "Retiring a previous root stopped the reused editor.");
+        reused.InputRouter.SetFocus(null);
+        ui.Services.TextInputCaptureRequested = () => reused.InputRouter.SetFocus(null);
+        reused.InputRouter.SetFocus(a);
+        Check(!keyboard.Enabled && !a.IsFocused && ui.GetFocusedTextInput() == null,
+            "Reentrant focus cancellation reopened a stale input session.");
     }
 
     internal static void FocusedEditorRequestsSoftwareKeyboard()
@@ -1320,7 +1366,7 @@ internal static class UiEditingTests
         var segmented = font.DictionaryBreaks;
         var joined = FontFixture.MountThaiDictionary(resources, text);
         font.DictionaryBreaks = null;
-        app.Render.DictionaryBreaks = joined;
+        app.UI.Services.DictionaryBreaks = joined;
         float width = font.MeasureTextWidth(text[..5]) + .1f;
         float height = font.MeasureVerticalText(text[..5]).Y + .1f;
         var panel = new UiNode { RootServices = app.UI.Services, Layout = UiLayoutSpec.Fill() };
@@ -1348,7 +1394,7 @@ internal static class UiEditingTests
         try
         {
             int[] original = Draw();
-            app.Render.DictionaryBreaks = segmented;
+            app.UI.Services.DictionaryBreaks = segmented;
             root.Update();
             var movedLink = FindLink();
             var currentCaret = keyboard.State.CaretRectangle;
@@ -1360,7 +1406,7 @@ internal static class UiEditingTests
                 vertical.BuildVerticalLayout(font, height, vertical.VerticalColumns.Value).Layers[0].Lines[0].End == 4,
                 "The vertical label uses the same root dictionary for measuring and drawing columns.");
             Check(!Draw().SequenceEqual(original), "Painting uses the new text geometry.");
-            app.Render.DictionaryBreaks = joined;
+            app.UI.Services.DictionaryBreaks = joined;
             Check(Draw().SequenceEqual(original) && FindLink() == startLink && keyboard.State.CaretRectangle == startCaret,
                 "Switching back restores the original pixels, link hit and native caret.");
         }

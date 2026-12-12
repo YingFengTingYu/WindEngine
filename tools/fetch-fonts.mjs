@@ -12,7 +12,8 @@ await Promise.all(
             console.log(`Verified ${record.file}`);
             return;
         }
-        if (process.argv.includes('--verify')) throw new Error(`Missing or changed font: ${record.file}`);
+        // Derived tables are tracked in Git. Only byte-identical upstream files can be restored here.
+        if (!record.url || process.argv.includes('--verify')) throw new Error(`Missing or changed font: ${record.file}`);
         const response = await fetch(record.url);
         if (!response.ok) throw new Error(`${response.status}: ${record.url}`);
         const data = Buffer.from(await response.arrayBuffer());

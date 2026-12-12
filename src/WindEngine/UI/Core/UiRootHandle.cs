@@ -35,8 +35,10 @@ namespace WindEngine.UI.Core
         public void FocusDefault()
         {
             SetFocused();
-            Root.FocusDefault();
+            if (!IsDisposed) Root.FocusDefault();
         }
+
+        internal void Detach() => this.manager = null;
 
         public void Dispose()
         {

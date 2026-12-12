@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using WindEngine.Fonts.Atlas;
 using WindEngine.Fonts.Rasterization;
 using WindEngine.Text;
+using WindEngine.Text.HitTesting;
 using WindEngine.Text.Layout;
 using WindEngine.Text.Shaping;
 

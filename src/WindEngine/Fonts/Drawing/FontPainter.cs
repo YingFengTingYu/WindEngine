@@ -1,6 +1,8 @@
 using WindEngine.Graphics.Drawing;
 using WindEngine.Fonts.Rasterization;
 using WindEngine.Text;
+using WindEngine.Text.Vertical;
+using WindEngine.Text.HitTesting;
 using WindEngine.Text.Layout;
 using WindEngine.Text.Shaping;
 

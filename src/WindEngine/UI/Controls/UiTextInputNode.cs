@@ -2,6 +2,7 @@ using WindEngine.Input;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Fonts;
 using WindEngine.Text;
+using WindEngine.Text.HitTesting;
 using WindEngine.Text.Unicode;
 using WindEngine.UI.Geometry;
 using WindEngine.UI.Input;
@@ -276,7 +277,7 @@ public partial class UiTextInputNode : HoverableUiNode, ITextInputGeometry
         Math.Max(0f, Bounds.Width - Padding.Horizontal), Math.Max(0f, Bounds.Height - Padding.Vertical));
 
     private DictionaryLineBreaks DictionaryBreaks =>
-        Font?.DictionaryBreaks ?? Services?.Render?.DictionaryBreaks ?? DictionaryLineBreaks.Standalone;
+        DictionaryLineBreaks.Resolve(Font, Services?.DictionaryBreaks);
 
     private TextEditorLayout PrepareLayout()
     {

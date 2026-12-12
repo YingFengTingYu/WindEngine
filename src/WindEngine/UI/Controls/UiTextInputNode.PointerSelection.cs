@@ -1,6 +1,7 @@
 using WindEngine.Input;
 using WindEngine.Fonts;
 using WindEngine.Text;
+using WindEngine.Text.HitTesting;
 using WindEngine.UI.Geometry;
 using WindEngine.UI.Input;
 using WindEngine.UI.TextEditing;
@@ -51,10 +52,10 @@ public partial class UiTextInputNode
                     SetSelection(IsShiftDown() ? SelectionAnchor : pointerCaret, pointerCaret);
                 }
 
-                ITextInputHandler inputHandler = Services?.TextInput;
+                ITextInputHandler inputHandler = ActiveTextInput;
                 if (IsFocused && inputHandler is { Enabled: false })
                 {
-                    inputHandler.StartTextInput(GetTextInputState());
+                    Session.Reopen(this);
                 }
                 else
                 {
@@ -79,7 +80,7 @@ public partial class UiTextInputNode
                 EndPointerSelection();
                 if (showTouchMenu) inputRouter.ShowTouchSelectionMenu(this);
                 else if (e.Kind == UiPointerKind.Touch && IsFocused && ContainsPoint(e.Position) &&
-                    activeTextInput is ISoftwareKeyboardHandler { RequestOnTouchRelease: true } releaseKeyboard)
+                    ActiveTextInput is ISoftwareKeyboardHandler { RequestOnTouchRelease: true } releaseKeyboard)
                 {
                     releaseKeyboard.RequestSoftwareKeyboard(e.Kind == UiPointerKind.Touch);
                 }

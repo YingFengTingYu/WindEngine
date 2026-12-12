@@ -1,6 +1,5 @@
 using WindEngine.Display;
 using System.Runtime.CompilerServices;
-using WindEngine.UI.Collections;
 using WindEngine.UI.Controls;
 using WindEngine.UI.Core;
 using WindEngine.UI.Input;
@@ -11,8 +10,8 @@ namespace WindEngine.UI.Accessibility;
 /// <summary>Projects the UI and resolves actions on the application thread.</summary>
 internal sealed class UiAccessibilityTree
 {
-    private sealed record Identity(int Id, (int Version, int Index)? Row);
-    private sealed record Target(UiRoot Root, UiNode Node, (int Version, int Index)? Row);
+    private sealed record Identity(int Id, int Revision);
+    private sealed record Target(UiRoot Root, UiNode Node, int Revision);
 
     private readonly ConditionalWeakTable<UiNode, Identity> identities = new();
     private Dictionary<int, Target> targets = new();
@@ -23,7 +22,7 @@ internal sealed class UiAccessibilityTree
         Dictionary<int, AccessibilityNode> nodes = new();
         Dictionary<int, Target> nextTargets = new();
         List<int> children = new();
-        UiNode inputFocus = focused ? ui.GetAccessibilityInputFocus() : null;
+        UiNode inputFocus = focused ? ui.GetAccessibilityFocus().Focus : null;
         int focus = focused ? AccessibilityTree.RootId : 0;
         Rect clip = visible ? client : default;
         if (visible && ui.Services.Viewport.HasBars)
@@ -39,9 +38,9 @@ internal sealed class UiAccessibilityTree
         }
         else
         {
-            foreach (UiRoot root in ui.AccessibilityRoots)
+            foreach (UiRoot root in ui.AccessibilityRoots.ToArray())
             {
-                if (root.IsVisible) Visit(root, root.RootNode, AccessibilityTree.RootId, children, !root.IsDisabled, clip, null);
+                if (root.IsVisible && ui.AccessibilityRoots.Contains(root)) Visit(root, root.RootNode, AccessibilityTree.RootId, children, !root.IsDisabled, clip, null);
             }
         }
         nodes.Add(AccessibilityTree.RootId, AccessibilityTree.CreateRoot(client, clip, children.ToArray()));
@@ -50,9 +49,11 @@ internal sealed class UiAccessibilityTree
 
         void Visit(UiRoot root, UiNode node, int parent, List<int> siblings, bool enabled, Rect visibleClip, UiScrollViewNode scroll)
         {
-            if (!node.Visible) return;
+            if (!node.Visible || !root.RootNode.ContainsNode(node)) return;
+            int revision = node.InteractionRevision;
             enabled &= node.Enabled;
             AccessibilityInfo info = node.GetAccessibilityInfo();
+            if (node.InteractionRevision != revision || !ui.AccessibilityRoots.Contains(root)) return;
             if (node is UiLabelNode label) info = info with { Role = AccessibilityRole.Text,
                 Name = string.IsNullOrWhiteSpace(info.Name) ? label.Text : info.Name };
             if (node is UiHyperlinkNode) info = info with { Role = AccessibilityRole.Link };
@@ -66,10 +67,9 @@ internal sealed class UiAccessibilityTree
                 || !string.IsNullOrWhiteSpace(info.Description) || node.Focusable || node.Activated != null)
             {
                 if (info.Role == AccessibilityRole.None && node.Activated != null) info = info with { Role = AccessibilityRole.Button };
-                var row = (node.Parent as UiVirtualListNode)?.GetAccessibilityRow(node);
-                if (!identities.TryGetValue(node, out Identity identity) || identity.Row != row)
+                if (!identities.TryGetValue(node, out Identity identity) || identity.Revision != revision)
                 {
-                    identity = new(++nextId, row);
+                    identity = new(++nextId, revision);
                     identities.AddOrUpdate(node, identity);
                 }
                 childParent = identity.Id;
@@ -88,7 +88,7 @@ internal sealed class UiAccessibilityTree
                 if (node is UiTextInputNode && !info.Password) actions |= AccessibilityAction.SetText;
                 if (scroll != null) actions |= AccessibilityAction.ScrollIntoView;
                 if (inputFocus == node) focus = identity.Id;
-                nextTargets.Add(identity.Id, new(root, node, row));
+                nextTargets.Add(identity.Id, new(root, node, revision));
                 foreach (UiNode child in node.Tree.PaintOrder)
                     Visit(root, child, childParent, childSiblings, enabled,
                         node.ClipsDescendants ? visibleClip.Intersection(bounds) : visibleClip,
@@ -114,9 +114,9 @@ internal sealed class UiAccessibilityTree
             return AccessibilityActionResult.Applied;
         }
         if (!targets.TryGetValue(id, out Target target)) return AccessibilityActionResult.Unavailable;
-        var (root, node, row) = target;
+        var (root, node, revision) = target;
         if (!ui.AccessibilityRoots.Contains(root) || !root.IsVisible || !root.RootNode.ContainsNode(node) ||
-            row != (node.Parent as UiVirtualListNode)?.GetAccessibilityRow(node))
+            revision != node.InteractionRevision)
             return AccessibilityActionResult.Unavailable;
 
         var (_, modal) = ui.GetAccessibilityModal();

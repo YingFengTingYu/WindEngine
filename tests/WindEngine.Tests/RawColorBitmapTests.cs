@@ -3,6 +3,8 @@ using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.Fonts.OpenType;
 using WindEngine.Text;
+using WindEngine.Text.Vertical;
+using WindEngine.Text.HitTesting;
 
 internal static class RawColorBitmapTests
 {

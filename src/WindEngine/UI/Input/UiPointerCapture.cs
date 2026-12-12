@@ -31,7 +31,7 @@ internal sealed class UiPointerCapture(UiInputRouter router)
 
     internal Capture Begin(UiNode target, UiPointerEvent e)
     {
-        var capture = new Capture(target, e.Button, target.PointerCaptureRevision, ++sequence);
+        var capture = new Capture(target, e.Button, target.InteractionRevision, ++sequence);
         captures[(e.Kind, e.PointerId)] = capture;
         PreparePointerDragScroll(target, e);
         return capture;
@@ -77,9 +77,12 @@ internal sealed class UiPointerCapture(UiInputRouter router)
             return;
         }
 
-        HoveredNode?.SetHovered(false);
+        var previous = HoveredNode;
+        HoveredNode = null;
+        previous?.SetHovered(false);
+        if (HoveredNode != null || newHoveredNode == null || !router.IsInputReachable(newHoveredNode)) return;
         HoveredNode = newHoveredNode;
-        HoveredNode?.SetHovered(true);
+        newHoveredNode.SetHovered(true);
     }
 
     private void PreparePointerDragScroll(UiNode target, UiPointerEvent e)
@@ -142,7 +145,7 @@ internal sealed class UiPointerCapture(UiInputRouter router)
 
         pendingDragScrolls.Remove(pointer);
         var previous = capture.Node;
-        capture = new Capture(scrollView, UiPointerButton.Primary, scrollView.PointerCaptureRevision, ++sequence);
+        capture = new Capture(scrollView, UiPointerButton.Primary, scrollView.InteractionRevision, ++sequence);
         captures[pointer] = capture;
         if (previous != scrollView)
         {

@@ -11,6 +11,15 @@ internal sealed class UiRootFocus(IReadOnlyList<UiRoot> roots)
     internal bool IsRegistered(UiRoot root) => root != null && roots.Contains(root);
     internal bool IsActiveRoot(UiRoot root) => IsRegistered(root) && root.IsVisible && !root.IsDisabled;
 
+    internal (UiNode Scope, UiNode Focus) Current()
+    {
+        var root = GetFocusedRoot();
+        var router = root?.InputRouter;
+        var node = router?.GetValidFocus();
+        var scope = router?.ActiveScope;
+        return (scope, root == Selected && node != null && scope?.ContainsNode(node) == true ? node : null);
+    }
+
     internal void Restore()
     {
         var root = GetFocusedRoot();
@@ -37,8 +46,9 @@ internal sealed class UiRootFocus(IReadOnlyList<UiRoot> roots)
     {
         for (int i = roots.Count - 1; i >= 0; i--)
         {
+            if (i >= roots.Count) continue;
             var root = roots[i];
-            if (root.IsVisible && !root.IsDisabled && root.InputRouter.Page != null) return root;
+            if (root.IsVisible && !root.IsDisabled && root.InputRouter.Page != null && IsRegistered(root)) return root;
         }
         return null;
     }

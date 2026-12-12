@@ -83,7 +83,7 @@ internal sealed class UiPopupManager(UiInputRouter router, UiPointerCapture capt
             holdTarget = target;
             holdEvent = e;
             holdStarted = UiRoot.GetInputTimestampSeconds();
-            holdRevision = target.PointerCaptureRevision;
+            holdRevision = target.InteractionRevision;
         }
         return false;
     }
@@ -123,7 +123,7 @@ internal sealed class UiPopupManager(UiInputRouter router, UiPointerCapture capt
             var target = holdTarget;
             holdTarget = null;
             var key = (holdEvent.Kind, holdEvent.PointerId);
-            if (target.PointerCaptureRevision == holdRevision && captures.TryGet(key, out var capture) &&
+            if (target.InteractionRevision == holdRevision && captures.TryGet(key, out var capture) &&
                 capture.Node == target && RootNode.HitTest(holdEvent.Position) == target)
             {
                 var owner = WithPopup(target, false);

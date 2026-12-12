@@ -49,7 +49,7 @@ internal sealed class UiDragDropController(UiInputRouter router, UiPointerCaptur
         UiNode source = FindDragSource(target);
         if (source != null && dragPointer == null && dragPress == null)
         {
-            dragPress = new DragPress(source, source.PointerCaptureRevision, e);
+            dragPress = new DragPress(source, source.InteractionRevision, e);
         }
     }
 
@@ -98,7 +98,7 @@ internal sealed class UiDragDropController(UiInputRouter router, UiPointerCaptur
 
         DragPress press = dragPress;
         dragPress = null;
-        if (press.Source.PointerCaptureRevision != press.Revision || !press.Source.ContainsNode(capture.Node) || !TryStartDrag(press.Source))
+        if (press.Source.InteractionRevision != press.Revision || !press.Source.ContainsNode(capture.Node) || !TryStartDrag(press.Source))
         {
             return false;
         }
@@ -167,9 +167,9 @@ internal sealed class UiDragDropController(UiInputRouter router, UiPointerCaptur
             return false;
         }
 
-        int revision = source.PointerCaptureRevision;
+        int revision = source.InteractionRevision;
         object payload = create();
-        if (payload == null || source.PointerCaptureRevision != revision || source.DragDrop != behavior)
+        if (payload == null || source.InteractionRevision != revision || source.DragDrop != behavior)
         {
             return false;
         }
@@ -203,7 +203,7 @@ internal sealed class UiDragDropController(UiInputRouter router, UiPointerCaptur
             return null;
         }
 
-        if (session.Source.PointerCaptureRevision != session.Revision || session.Source.DragDrop != session.Behavior ||
+        if (session.Source.InteractionRevision != session.Revision || session.Source.DragDrop != session.Behavior ||
             !router.IsInputReachable(session.Source) || router.ActiveScope != session.Scope)
         {
             EndDrag();
@@ -214,11 +214,11 @@ internal sealed class UiDragDropController(UiInputRouter router, UiPointerCaptur
         {
             if (node != session.Source && node.DragDrop is { Dropped: not null } behavior && router.IsInputReachable(node))
             {
-                int revision = node.PointerCaptureRevision;
+                int revision = node.InteractionRevision;
                 UiDropContext drop = new UiDropContext(session.Source, node, session.Payload, position);
                 if (behavior.CanDrop?.Invoke(drop) != false && dragSession == session &&
-                    node.PointerCaptureRevision == revision && node.DragDrop == behavior && router.IsInputReachable(node) &&
-                    session.Source.PointerCaptureRevision == session.Revision && router.IsInputReachable(session.Source))
+                    node.InteractionRevision == revision && node.DragDrop == behavior && router.IsInputReachable(node) &&
+                    session.Source.InteractionRevision == session.Revision && router.IsInputReachable(session.Source))
                 {
                     return drop;
                 }

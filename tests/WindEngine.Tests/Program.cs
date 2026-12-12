@@ -1,3 +1,7 @@
+using WindEngine.Audio;
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Playback;
+using WindEngine.Audio.Decoding;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
@@ -9,6 +13,18 @@ using WindEngine.Fonts;
 using WindEngine.Resources;
 
 int passed = 0;
+if (args is ["--audio"])
+{
+    RunAudioChecks();
+    AudioLifetime();
+    MusicLifetime();
+    Mp3MusicTests.BundlePlayback();
+    TrackerMusicTests.BundlePlayback();
+    SpatialMediaTests.Audio();
+    await SpatialMediaTests.Capture();
+    Console.WriteLine("PASS audio");
+    return;
+}
 if (args is ["--ui-profile"])
 {
     UiLayoutTests.Profile();
@@ -367,6 +383,16 @@ Run("Whole-frame resolution preserves draw, touch, safe-area and IME coordinates
 Run("Device multiply and screen use premultiplied alpha", DeviceBlendModes);
 Run("Generated API stores references", GeneratedApi);
 Run("Embedded fonts and application lifetime", ApplicationLifetime);
+RunAudioChecks();
+void RunAudioChecks()
+{
+    Run("One device submission per audio update", AudioSubmission);
+    Run("Shared sound slots, stale handles and normalized gain", AudioTests.Effects);
+    Run("Layered seek, pause ownership, gain and fade boundaries", AudioTests.Transport);
+    Run("Compressed streams preserve PCM across irregular block sizes", AudioTests.Streams);
+    Run("Queued mixing, underruns and concurrent discard", AudioTests.Buffers);
+    Run("AAudio to OpenSL producer handoff", AudioTests.AndroidOutput);
+}
 Run("Audio resource leases release active voices", AudioLifetime);
 Run("RIFF float PCM keeps the same samples on either byte order", WavEndianTests.FloatPcm);
 Run("MS ADPCM trims block padding before resampling", MsAdpcmFactFrames);
@@ -826,6 +852,26 @@ static void ApplicationLifetime()
     Assert(app.Drawn);
 }
 
+static void AudioSubmission()
+{
+    TestAudioDevice device = new();
+    using var audio = new AudioService(device);
+    for (int i = 0; i < 100; i++) audio.Update();
+    Assert(device.Pumps == 100, $"100 updates caused {device.Pumps} pumps.");
+    audio.CommitChanges();
+    audio.Dispose();
+    audio.Dispose();
+    Throws<ObjectDisposedException>(audio.Update);
+    Assert(device.Pumps == 101);
+    using var app = new TestApp(new HeadlessGraphicsDriver(new TestHost()), device);
+    app.Initialize();
+    foreach (int ms in new[] { 0, 1, 16, 33, 100, 255 })
+        app.Tick(TimeSpan.FromMilliseconds(ms));
+    app.SetActive(false);
+    app.Tick(TimeSpan.FromSeconds(1));
+    Assert(device.Pumps == 107, "A tick submits once regardless of simulation step count.");
+}
+
 static void AudioLifetime()
 {
     using ResourceManager manager = Manager();
@@ -856,7 +902,7 @@ static void AudioLifetime()
         writer.Write((short)8000);
     }
 
-    using Pcm16SoundBuffer pcm = WavPcmDecoder.DecodeNative(wav.ToArray());
+    Pcm16SoundBuffer pcm = WavPcmDecoder.DecodeNative(wav.ToArray());
     Assert(pcm.FrameCount == 2, "PCM frame count comes from the data chunk.");
     Mount(manager, "sounds", new CompiledResource("SOUND", "sound", "wind.sound", 1, wav.ToArray()));
     SoundInstance voice;
@@ -883,11 +929,11 @@ static byte[] ReadMsAdpcmSine() => File.ReadAllBytes(Path.Combine(AppContext.Bas
 static void MsAdpcmFactFrames()
 {
     byte[] wav = ReadMsAdpcmSine();
-    using Pcm16SoundBuffer native = WavPcmDecoder.DecodeNative(wav);
-    using Pcm16SoundBuffer stereo = WavPcmDecoder.Decode(wav, new AudioFormat(48000, 2));
+    Pcm16SoundBuffer native = WavPcmDecoder.DecodeNative(wav);
+    Pcm16SoundBuffer stereo = WavPcmDecoder.Decode(wav, new AudioFormat(48000, 2));
     Assert(native.FrameCount == 6576 && stereo.Samples.SequenceEqual(native.Samples), "Both decoders must return the 6576 declared stereo frames.");
 
-    using Pcm16SoundBuffer upsampled = WavPcmDecoder.Decode(wav, new AudioFormat(96000, 2));
+    Pcm16SoundBuffer upsampled = WavPcmDecoder.Decode(wav, new AudioFormat(96000, 2));
     Assert(upsampled.FrameCount == 13152, "Upsampling must use the declared source length.");
     Assert(upsampled.Samples[^2..].SequenceEqual(native.Samples[^2..]), "The final interpolated frame must hold the last valid sample on each channel.");
 }
@@ -899,12 +945,12 @@ static void MsAdpcmLegacyFrames()
     foreach (uint frameCount in new[] { 0u, uint.MaxValue })
     {
         BinaryPrimitives.WriteUInt32LittleEndian(wav.AsSpan(factOffset + 8), frameCount);
-        using Pcm16SoundBuffer decoded = WavPcmDecoder.DecodeNative(wav);
+        Pcm16SoundBuffer decoded = WavPcmDecoder.DecodeNative(wav);
         Assert(decoded.FrameCount == 7084, "An unusable fact length must preserve all seven decoded blocks.");
     }
 
     "JUNK"u8.CopyTo(wav.AsSpan(factOffset));
-    using Pcm16SoundBuffer legacy = WavPcmDecoder.DecodeNative(wav);
+    Pcm16SoundBuffer legacy = WavPcmDecoder.DecodeNative(wav);
     Assert(legacy.FrameCount == 7084, "Without fact, the seven blocks yield 1012 frames each.");
 }
 
@@ -1128,13 +1174,9 @@ sealed class TestAudioDevice : IAudioDevice
     {
     }
 
-    public void PumpAudio()
-    {
-    }
+    public int Pumps { get; private set; }
+    public void PumpAudio() => Pumps++;
 
-    public void FlushAudio()
-    {
-    }
 }
 
 sealed record Dependent(BinaryResource Data);

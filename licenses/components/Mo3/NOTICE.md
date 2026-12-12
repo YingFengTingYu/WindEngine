@@ -1,4 +1,4 @@
-# WindEngine.Audio.Mo3 third-party attribution
+# WindEngine.Audio.Tracker.Decoder third-party attribution
 
 The managed MO3 reader, music-data LZ decompressor, delta/prediction sample
 unpacker, and XM command conversion are adapted from OpenMPT's

@@ -1,12 +1,14 @@
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Mixing;
 using WindEngine;
 using System.Runtime.InteropServices;
 
-namespace WindEngine.Platforms.Switch
+namespace WindEngine.Platforms.Switch.Audio
 {
-    internal sealed unsafe class SwitchAudioEngine : IAudioDevice, IDisposable
+    internal sealed unsafe class SwitchAudioEngine : BufferedAudioDevice, IDisposable
     {
         private const int FramesPerBuffer = 960;
-        private readonly PcmSourceSet sounds = new();
+        protected override IMusicBus Music => music;
         private readonly BufferedPcmBus music;
         private readonly AudioOutputLimiter limiter = new(48000);
         private readonly float[] mix = new float[FramesPerBuffer * 2];
@@ -53,7 +55,7 @@ namespace WindEngine.Platforms.Switch
             }
         }
 
-        public AudioFormat MixFormat => new(48000, 2);
+        public override AudioFormat MixFormat => new(48000, 2);
 
         internal void SetActive(bool value)
         {
@@ -68,56 +70,6 @@ namespace WindEngine.Platforms.Switch
                 Console.WriteLine("[WIND-NX] audio.active=" + value);
                 LogStats();
             }
-        }
-
-        public void RegisterSource(IPcmSource source, AudioBus bus)
-        {
-            if (bus == AudioBus.Music)
-            {
-                music.RegisterSource(source);
-            }
-            else
-            {
-                sounds.Add(source);
-            }
-        }
-
-        public void UnregisterSource(IPcmSource source, AudioBus bus)
-        {
-            if (bus == AudioBus.Music)
-            {
-                music.UnregisterSource(source);
-            }
-            else
-            {
-                sounds.Remove(source);
-            }
-        }
-
-        public void WithAudioLock(AudioBus bus, Action action)
-        {
-            if (bus == AudioBus.Music)
-            {
-                music.WithLock(action);
-            }
-            else
-            {
-                sounds.WithLock(action);
-            }
-        }
-
-        public bool TryWithAudioLock(AudioBus bus, Action action) => bus == AudioBus.Music ? music.TryWithLock(action) : sounds.TryWithLock(action);
-        public void DiscardBufferedAudio(AudioBus bus)
-        {
-            if (bus == AudioBus.Music)
-            {
-                music.Discard();
-            }
-        }
-
-        public void PumpAudio() => music.Pump();
-        public void FlushAudio()
-        {
         }
 
         internal void CheckHealth()
@@ -151,12 +103,7 @@ namespace WindEngine.Platforms.Switch
                     Array.Clear(mix);
                     if (active && !stopping)
                     {
-                        music.MixInto(mix, FramesPerBuffer);
-                        ReadOnlySpan<IPcmSource> snapshot = sounds.Snapshot;
-                        for (int i = 0; i < snapshot.Length; i++)
-                        {
-                            snapshot[i].MixInto(mix, FramesPerBuffer);
-                        }
+                        MixInto(mix, FramesPerBuffer);
                     }
 
                     limiter.ConvertToPcm16(mix, output, FramesPerBuffer);

@@ -25,7 +25,7 @@ string name = bytes == null ? "" : System.Text.Encoding.UTF8.GetString(bytes);
 ```csharp
 double volume = Math.Clamp(Registry.GetDouble("audio.music") ?? .7, 0, 1);
 Registry.SetDouble("audio.music", volume);
-Audio?.SetMusicVolume(volume);
+if (Audio != null) Audio.MusicVolume = volume;
 
 bool saved = Registry.Flush();
 ```

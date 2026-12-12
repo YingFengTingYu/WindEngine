@@ -1,220 +1,139 @@
-using WindEngine.Resources;
+using WindEngine.Audio.Decoding;
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Mixing;
+using WindEngine.Audio.Playback;
 
-namespace WindEngine
+namespace WindEngine.Audio;
+
+/// <summary>Owns clips and tracks. The host owns the output device and its callbacks.</summary>
+public sealed class AudioService : IDisposable
 {
-    // The host owns the device; this service owns all voices and music players registered on it.
-    public sealed class AudioService : IDisposable
+    public const int DefaultVoiceLimit = 32;
+    private readonly SoundMixer sounds;
+    private readonly MusicDecoderRegistry decoders;
+    private readonly HashSet<MusicTrack> tracks = [];
+    private readonly Action updateFades;
+    private readonly Func<double> readMusicVolume;
+    private double musicVolume = 1;
+    private int disposed;
+    internal IAudioDevice Device { get; }
+
+    public AudioService(IAudioDevice device, MusicDecoderRegistry decoders = null, int voiceLimit = DefaultVoiceLimit)
     {
-        private readonly IAudioDevice device;
-        internal VoiceSoundManager Sounds { get; }
-        internal MusicPlayer Music { get; }
-
-        private bool disposed;
-        public AudioService(IAudioDevice device, MusicDecoderRegistry decoders = null)
+        ArgumentNullException.ThrowIfNull(device);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(voiceLimit);
+        if (device.MixFormat.ChannelCount != 2)
+            throw new ArgumentException("The mixer requires stereo output.", nameof(device));
+        Device = device;
+        sounds = new(device, voiceLimit);
+        this.decoders = decoders ?? MusicDecoderRegistry.CreateDefault();
+        readMusicVolume = () => MusicVolume;
+        updateFades = () =>
         {
-            this.device = device ?? throw new ArgumentNullException(nameof(device));
-            Sounds = new VoiceSoundManager(new SoftwareAudioVoiceFactory(device));
-            Sounds.Enable(true);
-            Music = new MusicPlayer(device, decoders ?? MusicDecoderRegistry.CreateDefault());
+            foreach (var track in tracks) track.Playback.UpdateFade();
+        };
+    }
+
+    public double SoundVolume { get => sounds.Volume; set => sounds.Volume = value; }
+    public double MusicVolume
+    {
+        get => Volatile.Read(ref musicVolume);
+        set => Volatile.Write(ref musicVolume, double.IsFinite(value) ? Math.Clamp(value, 0, 1) : 0);
+    }
+
+    public SoundClip LoadSound(ReadOnlyMemory<byte> data)
+    {
+        CheckAlive();
+        var buffer = OggPcmDecoder.IsOgg(data.Span) ? OggPcmDecoder.DecodeNative(data) : WavPcmDecoder.DecodeNative(data);
+        if (buffer == null || buffer.FrameCount == 0) throw new InvalidDataException("Invalid or empty sound.");
+        return sounds.Load(buffer);
+    }
+
+    /// <summary>The encoded data must remain valid for the lifetime of the track.</summary>
+    public MusicTrack LoadMusic(ReadOnlyMemory<byte> data, string extension)
+    {
+        CheckAlive();
+        var decoder = decoders.Get(extension);
+        MusicPlayback playback;
+        try
+        {
+            playback = decoder.Create(data, readMusicVolume, Device.MixFormat.SampleRate)
+                ?? throw new InvalidDataException("The music decoder returned no playback.");
         }
-
-        public double SoundVolume { get => Sounds.GetMasterVolume(); set => Sounds.SetMasterVolume(value); }
-
-        public void SetMusicVolume(double volume) => Music.SetVolume(volume);
-        internal void Update()
+        catch (Exception error) when (error is not OutOfMemoryException and not InvalidDataException)
         {
-            Sounds.Update();
-            Music.Update();
-            this.device.PumpAudio();
+            throw new InvalidDataException($"Could not decode {extension} music.", error);
         }
-
-        internal void SetActive(bool active)
+        var track = new MusicTrack(this, playback);
+        try
         {
-            if (active)
+            Device.WithAudioLock(AudioBus.Music, () =>
             {
-                Music.ResumeFromBackground();
-            }
-            else
-            {
-                Sounds.StopAllSounds();
-                Music.SuspendForBackground();
-            }
+                CheckAlive();
+                Device.RegisterSource(playback, AudioBus.Music);
+                tracks.Add(track);
+            });
+            return track;
         }
-
-        public void Dispose()
+        catch (Exception error)
         {
-            if (this.disposed)
-            {
-                return;
-            }
-
-            this.disposed = true;
-            DisposalBatch cleanup = new();
-            cleanup.Run(Music.Dispose);
-            cleanup.Run(Sounds.Release);
-            cleanup.ThrowIfFailed("Audio cleanup failed.");
+            throw DisposalBatch.Preserve(error, playback.Dispose);
         }
     }
 
-    public sealed class SoundClip : IDisposable
+    internal void Unload(MusicTrack track)
     {
-        private readonly VoiceSoundManager sounds;
-        private readonly uint id;
-        private bool disposed;
-        internal SoundClip(VoiceSoundManager sounds, uint id)
+        MusicPlayback playback = null;
+        try
         {
-            this.sounds = sounds;
-            this.id = id;
-        }
-
-        public SoundInstance CreateInstance()
-        {
-            ObjectDisposedException.ThrowIf(this.disposed, this);
-            return this.sounds.GetSoundInstance(this.id);
-        }
-
-        /// <summary>Prepare a replayable sound without reserving a playback channel.
-        /// Play returns false when all channels are in use. Stop or natural completion returns the channel.</summary>
-        public SoundInstance CreateReusableInstance()
-        {
-            ObjectDisposedException.ThrowIf(this.disposed, this);
-            return this.sounds.CreateReusableInstance(this.id);
-        }
-
-        public void Dispose()
-        {
-            if (this.disposed)
+            Device.WithAudioLock(AudioBus.Music, () =>
             {
-                return;
-            }
-
-            this.sounds.ReleaseSound(this.id);
-            this.disposed = true;
+                if (!tracks.Remove(track)) return;
+                playback = track.Detach();
+                Device.UnregisterSource(playback, AudioBus.Music);
+            });
         }
+        finally { playback?.Dispose(); }
     }
 
-    public sealed class MusicTrack : IDisposable
+    /// <summary>Called once by App.Tick, even when several simulation steps ran.
+    /// Standalone hosts call this once per control update.</summary>
+    public void Update()
     {
-        private readonly MusicPlayer music;
-        private readonly int id;
-        private bool disposed;
-        internal MusicTrack(MusicPlayer music, int id)
-        {
-            this.music = music;
-            this.id = id;
-        }
-
-        private int TrackId
-        {
-            get
-            {
-                ObjectDisposedException.ThrowIf(disposed, this);
-                return id;
-            }
-        }
-
-        public bool IsPlaying => music.IsPlaying(TrackId) && !music.IsPausing(id);
-        public bool IsPaused => music.IsPausing(TrackId);
-        public TimeSpan Position => TimeSpan.FromSeconds(music.GetMusicPositionSeconds(TrackId));
-        public TimeSpan Duration => TimeSpan.FromSeconds(music.GetMusicDurationSeconds(TrackId));
-        public bool CanSeek => music.CanSeekMusic(TrackId);
-        public void Pause() => music.PauseMusic(TrackId);
-        public void Resume() => music.ResumeMusic(TrackId);
-        public void SetVolume(double volume) => music.SetSongVolume(TrackId, volume);
-        public void SetVolumeLimit(double volume) => music.SetSongMaxVolume(TrackId, volume);
-
-        /// <summary>Starts at the beginning, raising the normalized volume on each audio-service update.</summary>
-        public void FadeIn(double volumePerUpdate, bool loop = true) =>
-            music.FadeIn(TrackId, 0, FadeStep(volumePerUpdate), loop);
-
-        public void FadeOut(double volumePerUpdate, bool stopWhenSilent = true) =>
-            music.FadeOut(TrackId, stopWhenSilent, FadeStep(volumePerUpdate));
-
-        private static double FadeStep(double value) => double.IsFinite(value) && value > 0
-            ? value : throw new ArgumentOutOfRangeException(nameof(value));
-
-        /// <summary>Moves playback and any supplied synchronized layers under the same mixer lock.</summary>
-        public bool TrySeek(TimeSpan position, MusicTrack layer1 = null, MusicTrack layer2 = null)
-        {
-            return music.SeekMusic(TrackId, position.TotalSeconds, LayerId(layer1), LayerId(layer2));
-        }
-
-        private int LayerId(MusicTrack layer)
-        {
-            if (layer is null) return -1;
-            if (layer.music != music) throw new ArgumentException("Synchronized layers must use the same mixer.", nameof(layer));
-            return layer.TrackId;
-        }
-
-        /// <summary>Tracker module tempo. Sampled audio returns zero.</summary>
-        public int BeatsPerMinute => music.GetMusicBPM(TrackId);
-        public int TicksPerRow => music.GetMusicSpeed(TrackId);
-        public void SetTrackerTempo(int beatsPerMinute) => music.SetMusicBPM(TrackId, beatsPerMinute);
-        public void SetTrackerTicksPerRow(int ticks) => music.SetMusicSpeed(TrackId, ticks);
-        public void SetTrackerChannelVolume(int channel, float volume) => music.SetMusicTrackVolume(TrackId, channel, volume);
-        /// <summary>Zero-based order in the sequence and row in the current pattern.</summary>
-        public (int Order, int Row)? TrackerPosition => music.GetTrackerPosition(TrackId);
-        public void SetTrackerGain(double gain) => music.SetMusicAmplify(TrackId, gain);
-        public void PlayFromPatternOrder(int order, double volume = 1, bool loop = true) =>
-            music.PlayMusicFromOrder(TrackId, order, volume, loop);
-        public void JumpToPatternOrder(int order) => music.SetMusicOrderPosition(TrackId, order);
-
-        public void Play(bool loop = true)
-        {
-            ObjectDisposedException.ThrowIf(this.disposed, this);
-            this.music.PlayMusic(this.id, loop);
-        }
-
-        public void Stop()
-        {
-            ObjectDisposedException.ThrowIf(this.disposed, this);
-            this.music.StopMusic(this.id);
-        }
-
-        public void Dispose()
-        {
-            if (this.disposed)
-            {
-                return;
-            }
-
-            this.music.UnloadMusic(this.id);
-            this.disposed = true;
-        }
+        CheckAlive();
+        sounds.ReclaimFinished();
+        Device.TryWithAudioLock(AudioBus.Music, updateFades);
+        CommitChanges();
     }
 
-    public sealed class SoundResourceLoader(AudioService audio) : IResourceLoader<SoundClip>
+    /// <summary>Prime pending transport changes outside the normal tick, without advancing fades.</summary>
+    public void CommitChanges()
     {
-        public string Type => "wind.sound";
-        public int FormatVersion => 1;
-
-        public SoundClip Load(ResourceLoadContext context, ResourcePayload payload)
-        {
-            int id = audio.Sounds.GetFreeSoundId();
-            if (id < 0 || !audio.Sounds.LoadSound((uint)id, payload.Bytes))
-            {
-                throw new InvalidDataException($"Unable to load sound: {context.Descriptor.Id}");
-            }
-
-            return new SoundClip(audio.Sounds, (uint)id);
-        }
+        CheckAlive();
+        Device.PumpAudio();
     }
 
-    public sealed class MusicResourceLoader(AudioService audio) : IResourceLoader<MusicTrack>
+    internal void SetActive(bool active)
     {
-        public string Type => "wind.music";
-        public int FormatVersion => 1;
-
-        public MusicTrack Load(ResourceLoadContext context, ResourcePayload payload)
+        if (!active) sounds.StopAll();
+        Device.WithAudioLock(AudioBus.Music, () =>
         {
-            int id = audio.Music.GetFreeMusicId();
-            string extension = context.Descriptor.Properties.GetValueOrDefault("extension") ?? Path.GetExtension(context.Descriptor.Path);
-            if (id < 0 || !audio.Music.LoadMusicData(id, payload.Bytes, extension))
-            {
-                throw new InvalidDataException($"Unable to load music {context.Descriptor.Id}: {audio.Music.LastLoadError}");
-            }
+            bool changed = false;
+            foreach (var track in tracks) changed |= track.SetActive(active);
+            if (changed) Device.DiscardBufferedAudio(AudioBus.Music);
+        });
+    }
 
-            return new MusicTrack(audio.Music, id);
-        }
+    private void CheckAlive() => ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+        DisposalBatch cleanup = new();
+        MusicTrack[] remaining = [];
+        cleanup.Run(() => Device.WithAudioLock(AudioBus.Music, () => remaining = [.. tracks]));
+        foreach (var track in remaining) cleanup.Dispose(track);
+        cleanup.Dispose(sounds);
+        cleanup.ThrowIfFailed("Audio cleanup failed.");
     }
 }

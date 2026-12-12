@@ -1,0 +1,142 @@
+using WindEngine.Audio.Decoding;
+using WindEngine.Audio.Devices;
+
+namespace WindEngine.Audio.Playback;
+
+public sealed class MusicTrack : IDisposable
+{
+    private readonly AudioService owner;
+    private MusicPlayback playback;
+    private bool backgroundPaused;
+
+    internal MusicTrack(AudioService owner, MusicPlayback playback)
+    {
+        this.owner = owner;
+        this.playback = playback;
+    }
+
+    internal MusicPlayback Playback => Volatile.Read(ref playback) ?? throw new ObjectDisposedException(nameof(MusicTrack));
+    internal MusicPlayback Detach() => Interlocked.Exchange(ref playback, null);
+    public void Dispose()
+    {
+        if (Volatile.Read(ref playback) != null) owner.Unload(this);
+    }
+
+    public bool IsPlaying => Playback.IsActive;
+    public bool IsPaused => Playback.IsPaused;
+    public TimeSpan Position => TimeSpan.FromSeconds(Read(static p => p.GetPositionSeconds()));
+    public TimeSpan Duration => TimeSpan.FromSeconds(Read(static p => p.GetDurationSeconds()));
+    public bool CanSeek => Read(static p => p.IsPlaying && p.GetDurationSeconds() > 0);
+
+    private T Read<T>(Func<MusicPlayback, T> read)
+    {
+        T result = default;
+        owner.Device.WithAudioLock(AudioBus.Music, () => result = read(Playback));
+        return result;
+    }
+
+    private void Change(Action<MusicPlayback> change, bool transport = false)
+    {
+        owner.Device.WithAudioLock(AudioBus.Music, () =>
+        {
+            change(Playback);
+            if (transport)
+            {
+                backgroundPaused = false;
+                owner.Device.DiscardBufferedAudio(AudioBus.Music);
+            }
+        });
+    }
+
+    public void Play(bool loop = true) => Change(p => p.Play(loop), transport: true);
+    public void Pause() => Change(static p => p.Pause(), transport: true);
+    public void Resume() => Change(static p => p.Resume(), transport: true);
+    public void Stop() => Change(static p => p.Stop(), transport: true);
+    public void SetVolume(double volume) => Change(p => p.SetVolume(volume));
+    public void SetVolumeLimit(double volume) => Change(p => p.SetMaxVolume(volume));
+
+    internal bool SetActive(bool active)
+    {
+        if (!active && Playback.IsActive)
+        {
+            Playback.Pause();
+            backgroundPaused = true;
+            return true;
+        }
+        if (active && backgroundPaused)
+        {
+            Playback.Resume();
+            backgroundPaused = false;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Starts at the beginning and raises the volume per audio-service update.</summary>
+    public void FadeIn(double volumePerUpdate, bool loop = true)
+    {
+        ValidateFade(volumePerUpdate);
+        Change(p =>
+        {
+            p.Play(loop);
+            p.SetVolume(0);
+            p.Fade(volumePerUpdate, false);
+        }, transport: true);
+    }
+
+    public void FadeOut(double volumePerUpdate, bool stopWhenSilent = true)
+    {
+        ValidateFade(volumePerUpdate);
+        Change(p => p.Fade(-volumePerUpdate, stopWhenSilent));
+    }
+
+    private static void ValidateFade(double value)
+    {
+        if (!double.IsFinite(value) || value <= 0) throw new ArgumentOutOfRangeException(nameof(value));
+    }
+
+    /// <summary>Validate all handles and seek the active layers under one decoder lock.</summary>
+    public bool TrySeek(TimeSpan position, MusicTrack layer1 = null, MusicTrack layer2 = null)
+    {
+        return Read(main =>
+        {
+            var first = Layer(layer1);
+            var second = Layer(layer2);
+            if (!main.IsPlaying || !main.SetPositionSeconds(position.TotalSeconds)) return false;
+            double seconds = main.GetPositionSeconds();
+            if (first != main) SeekLayer(first, seconds);
+            if (second != main && second != first) SeekLayer(second, seconds);
+            owner.Device.DiscardBufferedAudio(AudioBus.Music);
+            return true;
+        });
+    }
+
+    private MusicPlayback Layer(MusicTrack layer)
+    {
+        if (layer == null) return null;
+        if (layer.owner != owner) throw new ArgumentException("Synchronized layers must use the same mixer.", nameof(layer));
+        return layer.Playback;
+    }
+
+    private static void SeekLayer(MusicPlayback layer, double seconds)
+    {
+        if (layer?.IsPlaying != true) return;
+        double duration = layer.GetDurationSeconds();
+        layer.SetPositionSeconds(layer.Loop && duration > 0 ? seconds % duration : seconds);
+    }
+
+    public (int Order, int Row)? TrackerPosition => Read(static p => (p as ITrackerPlayback)?.TrackerPosition);
+    public int BeatsPerMinute => Read(static p => (p as ITrackerPlayback)?.GetMusicBpm() ?? 0);
+    public int TicksPerRow => Read(static p => (p as ITrackerPlayback)?.GetMusicSpeed() ?? 0);
+    public void SetTrackerTempo(int beatsPerMinute) => Change(p => (p as ITrackerPlayback)?.SetMusicBpm(beatsPerMinute));
+    public void SetTrackerTicksPerRow(int ticks) => Change(p => (p as ITrackerPlayback)?.SetMusicSpeed(ticks));
+    public void SetTrackerChannelVolume(int channel, float volume) => Change(p => (p as ITrackerPlayback)?.SetTrackVolume(channel, volume));
+    public void SetTrackerGain(double gain) => Change(p => (p as ITrackerPlayback)?.SetAmplify(gain));
+    public void JumpToPatternOrder(int order) => Change(p => (p as ITrackerPlayback)?.SetOrderPosition(order), transport: true);
+    public void PlayFromPatternOrder(int order, double volume = 1, bool loop = true) => Change(p =>
+    {
+        if (p is not ITrackerPlayback tracker) throw new NotSupportedException("A tracker module is required.");
+        tracker.PlayFromOrder(order, loop);
+        p.SetVolume(volume);
+    }, transport: true);
+}

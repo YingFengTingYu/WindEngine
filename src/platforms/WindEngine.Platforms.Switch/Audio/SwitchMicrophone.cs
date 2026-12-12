@@ -1,6 +1,7 @@
+using WindEngine.Audio.Devices;
 using System.Runtime.InteropServices;
 
-namespace WindEngine.Platforms.Switch
+namespace WindEngine.Platforms.Switch.Audio
 {
     internal sealed class SwitchMicrophone : IMicrophoneCapture
     {

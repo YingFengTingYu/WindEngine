@@ -1,3 +1,6 @@
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Decoding;
+using WindEngine.Platforms.Switch.Audio;
 using WindEngine.Graphics.Rendering;
 using System.Diagnostics;
 using System.Text;

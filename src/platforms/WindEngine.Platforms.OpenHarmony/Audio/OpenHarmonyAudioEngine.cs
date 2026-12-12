@@ -1,16 +1,18 @@
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Mixing;
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace WindEngine.Platforms.OpenHarmony
+namespace WindEngine.Platforms.OpenHarmony.Audio
 {
-    internal unsafe sealed class OpenHarmonyAudioEngine : IAudioDevice, IDisposable
+    internal unsafe sealed class OpenHarmonyAudioEngine : BufferedAudioDevice, IDisposable
     {
         public const int SampleRate = 44100;
         public const int Channels = 2;
         private const int FrameSizeInCallback = 512;
         private readonly object rendererSync = new();
-        private readonly PcmSourceSet sounds = new();
+        protected override IMusicBus Music => musicBus;
         private readonly BufferedPcmBus musicBus;
         private readonly AudioOutputLimiter limiter;
         private readonly GCHandle userDataHandle;
@@ -45,65 +47,7 @@ namespace WindEngine.Platforms.OpenHarmony
             }
         }
 
-        public AudioFormat MixFormat => new(SampleRate, Channels);
-
-        public void RegisterSource(IPcmSource source, AudioBus bus)
-        {
-            if (bus == AudioBus.Music)
-            {
-                musicBus.RegisterSource(source);
-            }
-            else
-            {
-                sounds.Add(source);
-            }
-        }
-
-        public void UnregisterSource(IPcmSource source, AudioBus bus)
-        {
-            if (bus == AudioBus.Music)
-            {
-                musicBus.UnregisterSource(source);
-            }
-            else
-            {
-                sounds.Remove(source);
-            }
-        }
-
-        public void WithAudioLock(AudioBus bus, Action action)
-        {
-            if (bus == AudioBus.Music)
-            {
-                musicBus.WithLock(action);
-            }
-            else
-            {
-                sounds.WithLock(action);
-            }
-        }
-
-        public bool TryWithAudioLock(AudioBus bus, Action action)
-        {
-            return bus == AudioBus.Music ? musicBus.TryWithLock(action) : sounds.TryWithLock(action);
-        }
-
-        public void DiscardBufferedAudio(AudioBus bus)
-        {
-            if (bus == AudioBus.Music)
-            {
-                musicBus.Discard();
-            }
-        }
-
-        public void PumpAudio()
-        {
-            musicBus.Pump();
-        }
-
-        public void FlushAudio()
-        {
-        }
+        public override AudioFormat MixFormat => new(SampleRate, Channels);
 
         public void Dispose()
         {
@@ -269,12 +213,7 @@ namespace WindEngine.Platforms.OpenHarmony
                 int frameCount = Math.Min(FrameSizeInCallback, totalFrameCount - outputFrameOffset);
                 int sampleCount = frameCount * Channels;
                 Array.Clear(mixBuffer, 0, sampleCount);
-                musicBus.MixInto(mixBuffer, frameCount);
-                ReadOnlySpan<IPcmSource> soundSnapshot = sounds.Snapshot;
-                for (int i = 0; i < soundSnapshot.Length; i++)
-                {
-                    soundSnapshot[i].MixInto(mixBuffer, frameCount);
-                }
+                MixInto(mixBuffer, frameCount);
 
                 limiter.ConvertToPcm16(mixBuffer.AsSpan(0, sampleCount), output.Slice(outputFrameOffset * Channels, sampleCount), frameCount);
                 outputFrameOffset += frameCount;

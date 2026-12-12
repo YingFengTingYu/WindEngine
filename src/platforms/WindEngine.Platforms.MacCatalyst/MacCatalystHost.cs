@@ -1,3 +1,5 @@
+using WindEngine.Audio.Decoding;
+using WindEngine.Platforms.MacCatalyst.Audio;
 using WindEngine.Graphics.Metal;
 using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.MacCatalyst

@@ -1,3 +1,5 @@
+using WindEngine.Audio.Devices;
+using WindEngine.Platforms.OpenHarmony.Audio;
 using System.Text.Json.Nodes;
 
 namespace WindEngine.Platforms.OpenHarmony;

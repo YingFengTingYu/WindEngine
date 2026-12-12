@@ -1,3 +1,5 @@
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Decoding;
 using WindEngine;
 using System;
 using System.Collections.Generic;
@@ -387,7 +389,7 @@ internal sealed class WindowsAccessibilityOutput : ThreadedAccessibilityOutput
         internal void SpeakWave(byte[] wave)
         {
             // 复用共享 WAV 解码器；只把解码后的 PCM 交给 SAPI 的异步播放队列。
-            using Pcm16SoundBuffer pcm = WavPcmDecoder.Decode(wave, new AudioFormat(24000, 2));
+            Pcm16SoundBuffer pcm = WavPcmDecoder.Decode(wave, new AudioFormat(24000, 2));
             if (pcm == null) { throw new InvalidDataException("Invalid OneCore speech audio."); }
             nint memory = 0;
             nint stream = 0;

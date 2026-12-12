@@ -1,4 +1,6 @@
-namespace WindEngine.Platforms.tvOS
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Mixing;
+namespace WindEngine.Platforms.tvOS.Audio
 {
     using AudioToolbox;
     using AudioUnit;
@@ -83,7 +85,7 @@ namespace WindEngine.Platforms.tvOS
             engine.Prepare();
         }
 
-        public WindEngine.AudioFormat MixFormat => new(sampleRate, Channels);
+        public WindEngine.Audio.Devices.AudioFormat MixFormat => new(sampleRate, Channels);
 
         public bool ReconfigureForRouteChange()
         {
@@ -286,10 +288,6 @@ namespace WindEngine.Platforms.tvOS
             {
                 System.Diagnostics.Trace.WriteLine("Apple music pump failed: " + ex.Message);
             }
-        }
-
-        public void FlushAudio()
-        {
         }
 
         public void RequestMusicPump()

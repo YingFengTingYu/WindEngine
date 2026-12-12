@@ -3,6 +3,12 @@ using System.Runtime.InteropServices;
 using WindEngine;
 using WindEngine.Platforms.Windows;
 
+if (args is ["--audio"])
+{
+    AudioSmoke.Run();
+    return;
+}
+
 var backend = args.Length == 0 ? GraphicsBackend.Direct3D11 : Enum.Parse<GraphicsBackend>(args[0], ignoreCase: true);
 bool checkPresentedPixels = args.Contains("--pixels", StringComparer.OrdinalIgnoreCase);
 FullscreenLayoutSmoke.Check();

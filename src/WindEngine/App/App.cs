@@ -1,3 +1,6 @@
+using WindEngine.Audio;
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Decoding;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Fonts;

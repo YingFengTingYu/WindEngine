@@ -1,3 +1,5 @@
+using WindEngine.Audio.Decoding;
+using WindEngine.Platforms.iOS.Legacy.Audio;
 using WindEngine.Graphics.Rendering;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;

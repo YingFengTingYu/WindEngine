@@ -1,7 +1,8 @@
+using WindEngine.Audio.Devices;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace WindEngine.Platforms.OpenHarmony
+namespace WindEngine.Platforms.OpenHarmony.Audio
 {
     internal sealed unsafe class HarmonyMicrophone : IMicrophoneCapture
     {

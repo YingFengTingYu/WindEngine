@@ -1,10 +1,10 @@
 ## 导入时选对资源类型
 
-短音效用 `wind.sound`，长音乐用 `wind.music`。短声可以用 WAV 或 Ogg Vorbis。音乐还可以用 MP3，Tracker 格式需要手动加 `WindEngine.Tracker` 并注册解码器。选择资源格式后先在目标宿主播放一次，确认声明、解码器和音频设备都已启用。
+短音效用 `wind.sound`，长音乐用 `wind.music`。短声可以用 WAV 或 Ogg Vorbis。音乐还可以用 MP3，Tracker 格式需要手动加 `WindEngine.Audio.Tracker` 并注册解码器。选择资源格式后先在目标宿主播放一次，确认声明、解码器和音频设备都已启用。
 
 ## 在游戏中控制混音
 
-用 `Audio.SoundVolume` 控制全局音效，`Audio.SetMusicVolume` 控制全局音乐。单曲可单独设 `MusicTrack.SetVolume`，单个声音实例可设音量与声像。更新实例前看它是否还在播放，用完及时释放。立体声 UI 音效适合固定播放；场景声可用单声道加 `Apply3D`。
+用 `Audio.SoundVolume` 控制全局音效，`Audio.MusicVolume` 控制全局音乐。单曲可单独设 `MusicTrack.SetVolume`，单个声音实例可设音量与声像。更新实例前看它是否还在播放，用完及时释放。立体声 UI 音效适合固定播放；场景声可用单声道加 `Apply3D`。
 
 切入后台时，宿主可能暂停音频。浏览器通常要等用户操作。把播放按钮和音量设置放到界面，回来后以真实播放器状态为准。
 

@@ -1,3 +1,4 @@
+using WindEngine.Audio.Decoding;
 using NVorbis;
 using WindEngine;
 
@@ -8,7 +9,7 @@ internal static class OggEndianTests
         // Synthetic 440 Hz mono sine, 48 kHz, three seconds, spanning several Ogg pages.
         byte[] file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "audio", "ogg-endian.ogg"));
         const int rate = 48000;
-        using var pcm = OggPcmDecoder.DecodeNative(file) ?? throw new InvalidOperationException("Cannot decode Ogg fixture.");
+        var pcm = OggPcmDecoder.DecodeNative(file) ?? throw new InvalidOperationException("Cannot decode Ogg fixture.");
         Check(pcm.Format.SampleRate == rate && pcm.Format.ChannelCount == 1 && pcm.FrameCount == 3 * rate,
               "Unexpected Ogg PCM format or length.");
         int peak = 0;

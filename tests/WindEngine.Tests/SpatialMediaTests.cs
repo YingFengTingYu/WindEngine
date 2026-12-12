@@ -1,3 +1,7 @@
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Playback;
+using WindEngine.Audio.Mixing;
+using WindEngine.Audio.Decoding;
 using WindEngine.Graphics.Geometry;
 using WindEngine;
 using Vec3 = System.Numerics.Vector3;
@@ -9,13 +13,15 @@ internal static class SpatialMediaTests
     internal static void Audio()
     {
         var device = new TestAudioDevice();
-        using var buffer = new Pcm16SoundBuffer([8192, 8192, 8192, 8192], new AudioFormat(device.MixFormat.SampleRate, 1), device.MixFormat.SampleRate);
-        var factory = new SoftwareAudioVoiceFactory(device, 1);
+        var buffer = new Pcm16SoundBuffer([8192, 8192, 8192, 8192], new AudioFormat(device.MixFormat.SampleRate, 1), device.MixFormat.SampleRate);
+        using var mixer = new SoundMixer(device, 1);
+        using var clip = mixer.Load(buffer);
         var listener = new AudioListener(Vec3.Zero, -Vec3.UnitZ, Vec3.UnitY);
         var emitter = new AudioEmitter(Vec3.UnitX * 2);
         foreach (bool prepared in new[] { false, true })
         {
-            SoundInstance voice = prepared ? factory.Reusable.Prepare(0, buffer, () => 1d, 1, 0) : factory.CreateVoice(0, buffer, () => 1d);
+            SoundInstance voice = prepared ? clip.CreateReusableInstance() : clip.CreateInstance();
+            voice.SetVolume(1 / .65); // Measure unit gain before effect headroom.
             voice.Apply3D(listener, emitter);
             Check(voice.Play(true, true));
             var source = device.Sources.Single();
@@ -25,7 +31,7 @@ internal static class SpatialMediaTests
             int cursor = voice.GetSoundPosition();
             voice.Pause();
             Array.Clear(signal);
-            factory.Update();
+            mixer.ReclaimFinished();
             source.MixInto(signal, 1);
             Check(voice.IsPaused && !voice.IsPlaying() && !voice.IsReleased() && voice.GetSoundPosition() == cursor && signal.All(s => s == 0));
             voice.Resume();
@@ -36,7 +42,7 @@ internal static class SpatialMediaTests
             Array.Clear(signal);
             source.MixInto(signal, 1);
             Check(signal[0] == signal[1] && signal[0] > .24f);
-            if (prepared) voice.Release(); else factory.DestroyVoice((AudioVoice)voice);
+            voice.Release();
         }
         Check(SpatialMix.Calculate(listener, new AudioEmitter(Vec3.UnitX, -Vec3.UnitX * 20)).Rate > 1);
         Check(SpatialMix.Calculate(listener, new AudioEmitter(Vec3.UnitX, Vec3.UnitX * 20)).Rate < 1);

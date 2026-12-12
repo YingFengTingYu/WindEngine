@@ -1,7 +1,8 @@
+using WindEngine.Audio.Devices;
 using AVFoundation;
 using Foundation;
 
-namespace WindEngine
+namespace WindEngine.Platforms.iOS.Audio
 {
     internal static class AppleMicrophone
     {

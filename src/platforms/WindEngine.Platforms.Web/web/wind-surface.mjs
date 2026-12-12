@@ -1919,13 +1919,15 @@ export function createBrowserSurface(getWasmHeapU8) {
             }
         }
 
-        function readPcmSamples(bytes) {
+        function readPcmSamples(bytes, frameCount) {
             const data = toByteArray(bytes);
             if (!data || data.byteLength < 2) {
                 return new Int16Array(0);
             }
 
-            const sampleCount = Math.floor(data.byteLength / 2);
+            const available = Math.floor(data.byteLength / (2 * CHANNELS));
+            const frames = Math.min(available, Math.max(0, Math.trunc(frameCount ?? available)));
+            const sampleCount = frames * CHANNELS;
             const samples = new Int16Array(sampleCount);
             for (let i = 0, j = 0; i < sampleCount; i++, j += 2) {
                 const value = data[j] | (data[j + 1] << 8);
@@ -1959,24 +1961,17 @@ export function createBrowserSurface(getWasmHeapU8) {
                 });
             }
 
-            const samples = readPcmSamples(bytes);
-            const frames = Math.min(
-                Math.max(0, Math.trunc(frameCount || samples.length / CHANNELS)),
-                Math.floor(samples.length / CHANNELS),
-            );
+            const samples = readPcmSamples(bytes, frameCount);
+            const frames = samples.length / CHANNELS;
             if (frames <= 0) {
                 return queuedFrames;
             }
 
-            if (queuedFrames + frames > MAX_QUEUE_FRAMES) {
-                dropQueuedFrames(queuedFrames + frames - MAX_QUEUE_FRAMES);
-            }
-
-            queue.push({
-                samples: frames * CHANNELS === samples.length ? samples : samples.slice(0, frames * CHANNELS),
-                offset: 0,
-            });
+            queue.push({ samples, offset: 0 });
             queuedFrames += frames;
+            if (!workletNode && queuedFrames > MAX_QUEUE_FRAMES) {
+                dropQueuedFrames(queuedFrames - MAX_QUEUE_FRAMES);
+            }
             sendQueuedToWorklet();
             return queuedFrames;
         }

@@ -1,3 +1,5 @@
+using WindEngine.Audio.Decoding;
+using WindEngine.Platforms.Uwp.Audio;
 using WindEngine.Graphics.Rendering;
 using WindEngine;
 using WindEngine.Platforms.Accessibility;

@@ -1,3 +1,6 @@
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Decoding;
+using WindEngine.Platforms.Android.Audio;
 using global::Android.Content.PM;
 using global::Android.Content;
 using global::Android.Content.Res;

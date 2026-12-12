@@ -1,3 +1,6 @@
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Decoding;
+using WindEngine.Platforms.Windows.Audio;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.Windows

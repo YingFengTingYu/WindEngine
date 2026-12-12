@@ -1,3 +1,6 @@
+using WindEngine.Audio;
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Playback;
 using WindEngine;
 using WindEngine.Assets;
 using WindEngine.Resources;
@@ -59,13 +62,19 @@ internal static class Mp3MusicTests
             }
 
             Check(device.Sources.Count == 0, "Releasing the resource unregisters playback");
-            Check(!audio.Music.LoadMusicData(0, new byte[128], ".mp3"), "Rejects invalid MP3 instead of registering silence");
+            Check(Rejected(audio, new byte[128], ".mp3"), "Rejects invalid MP3 instead of registering silence");
             Check(device.Sources.Count == 0, "Failed load leaves no mixer source");
         }
         finally
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    private static bool Rejected(AudioService audio, byte[] bytes, string format)
+    {
+        try { using var track = audio.LoadMusic(bytes, format); return false; }
+        catch (InvalidDataException) { return true; }
     }
 
     private static void Check(bool condition, string message)

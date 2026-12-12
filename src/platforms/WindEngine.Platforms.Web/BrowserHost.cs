@@ -1,3 +1,5 @@
+using WindEngine.Audio.Decoding;
+using WindEngine.Platforms.Web.Audio;
 using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.Web
 {
@@ -116,7 +118,6 @@ namespace WindEngine.Platforms.Web
             if (Application.IsActive || Application.RunWhenInactive)
             {
                 this.backend.Present();
-                this.audio?.PumpAudio();
             }
 
             return !Application.ExitRequested;

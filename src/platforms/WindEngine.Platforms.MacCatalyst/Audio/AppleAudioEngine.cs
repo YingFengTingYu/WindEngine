@@ -1,4 +1,6 @@
-namespace WindEngine.Platforms.MacCatalyst
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Mixing;
+namespace WindEngine.Platforms.MacCatalyst.Audio
 {
     using AudioToolbox;
     using AudioUnit;
@@ -83,7 +85,7 @@ namespace WindEngine.Platforms.MacCatalyst
             engine.Prepare();
         }
 
-        public WindEngine.AudioFormat MixFormat => new(sampleRate, Channels);
+        public WindEngine.Audio.Devices.AudioFormat MixFormat => new(sampleRate, Channels);
 
         public bool ReconfigureForRouteChange()
         {
@@ -286,10 +288,6 @@ namespace WindEngine.Platforms.MacCatalyst
             {
                 System.Diagnostics.Trace.WriteLine("Apple music pump failed: " + ex.Message);
             }
-        }
-
-        public void FlushAudio()
-        {
         }
 
         public void RequestMusicPump()

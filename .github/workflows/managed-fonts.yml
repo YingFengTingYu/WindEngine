@@ -5,6 +5,8 @@ on:
     paths: &font-paths
       - 'src/WindEngine/**'
       - 'src/graphics/**'
+      - 'src/audio/**'
+      - 'src/platforms/*/Audio/**'
       - 'src/platforms/WindEngine.Platforms.Web/**'
       - 'tests/Browser/**'
       - 'tests/WindEngine.Testing/**'

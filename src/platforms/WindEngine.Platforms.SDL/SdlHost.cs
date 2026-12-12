@@ -1,3 +1,6 @@
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Decoding;
+using WindEngine.Platforms.SDL.Audio;
 using WindEngine.Graphics.Rendering;
 #nullable enable annotations
 namespace WindEngine.Platforms.SDL

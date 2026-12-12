@@ -15,6 +15,7 @@ $project = @"
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="WindEngine.Spine" Version="$Version" />
+    <PackageReference Include="WindEngine.Audio.Tracker" Version="$Version" />
     <PackageReference Include="WindEngine.Testing" Version="$Version" />
   </ItemGroup>
 </Project>
@@ -33,6 +34,8 @@ bounds: 0,0,1,1
 # One opaque white pixel.
 $pixel = [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==')
 [System.IO.File]::WriteAllBytes((Join-Path $consumer 'page.png'), $pixel)
+Copy-Item (Join-Path $repoRoot 'tests/WindEngine.Tests/Fixtures/audio/ms-adpcm-sine.wav') $consumer -Force
+Copy-Item (Join-Path $repoRoot 'tests/WindEngine.Tests/Fixtures/tracker/basic.xm') $consumer -Force
 $manifest = @'
 {
     "package": "demo",
@@ -42,6 +45,8 @@ $manifest = @'
         {"id":"resources","group":"GLOBAL","type":"wind.spine","source":"character.json"},
         {"id":"Skeleton","group":"GLOBAL","type":"wind.binary","source":"skeleton.json"},
         {"id":"Atlas","group":"GLOBAL","type":"wind.binary","source":"character.atlas"},
+        {"id":"Click","group":"GLOBAL","type":"wind.sound","source":"ms-adpcm-sine.wav"},
+        {"id":"Theme","group":"GLOBAL","type":"wind.music","source":"basic.xm"},
         {"id":"Page","group":"GLOBAL","type":"wind.image","source":"page.png"}
     ]
 }
@@ -55,11 +60,22 @@ if ($LASTEXITCODE -ne 0) {
 }
 $program = @'
 using WindEngine;
+using WindEngine.Audio;
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Decoding;
+using WindEngine.Audio.Playback;
+using WindEngine.Audio.Tracker;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Resources;
 using RenderContext render = new(new HeadlessGraphicsDriver(new HeadlessHost()));
 using ResourceManager resources = new();
+var device = new Probe();
+var decoders = MusicDecoderRegistry.CreateDefault();
+TrackerMusicDecoder.RegisterAll(decoders);
+using var audio = new AudioService(device, decoders);
+resources.Register(new SoundResourceLoader(audio));
+resources.Register(new MusicResourceLoader(audio));
 resources.Register(new BinaryResourceLoader());
 resources.Register(new ImageResourceLoader(render));
 resources.Register(new SpineResourceLoader());
@@ -74,7 +90,35 @@ using (ResourceLease<SpineAsset> lease = generated.resources.Load())
         throw new InvalidOperationException("The Spine animation or atlas texture did not load.");
     }
 }
+using (ResourceLease<SoundClip> clip = generated.Click.Load())
+using (ResourceLease<MusicTrack> track = generated.Theme.Load())
+{
+    using var voice = clip.Value.CreateReusableInstance();
+    track.Value.Play();
+    if (!voice.Play(false) || track.Value.TrackerPosition == null || device.Sources.Count != 2)
+        throw new InvalidOperationException("Generated audio handles did not start.");
+    audio.Update();
+    foreach (var source in device.Sources)
+    {
+        var pcm = new float[16384];
+        source.MixInto(pcm, pcm.Length / 2);
+        if (!pcm.Any(value => Math.Abs(value) > .0001f)) throw new InvalidOperationException("Silent decoded audio.");
+    }
+}
+if (device.Sources.Count != 0) throw new InvalidOperationException("Audio source leak.");
 resources.Unmount("demo");
+
+sealed class Probe : IAudioDevice
+{
+    public HashSet<IPcmSource> Sources { get; } = [];
+    public AudioFormat MixFormat => new(48000, 2);
+    public void RegisterSource(IPcmSource source, AudioBus bus) => Sources.Add(source);
+    public void UnregisterSource(IPcmSource source, AudioBus bus) => Sources.Remove(source);
+    public void WithAudioLock(AudioBus bus, Action action) => action();
+    public bool TryWithAudioLock(AudioBus bus, Action action) { action(); return true; }
+    public void DiscardBufferedAudio(AudioBus bus) { }
+    public void PumpAudio() { }
+}
 
 sealed class HeadlessHost : IGraphicsDriverHost
 {
@@ -107,4 +151,4 @@ foreach ($library in $assets.libraries.PSObject.Properties) {
         throw "Unexpected source dependency: $($library.Name)"
     }
 }
-Write-Output 'PASS: NuGet-only consumer, dynamic Spine plugin, generated API, catalog and bundle loader.'
+Write-Output 'PASS: NuGet-only consumer, dynamic Spine plugin, generated sound and tracker API, catalog and bundle loader.'

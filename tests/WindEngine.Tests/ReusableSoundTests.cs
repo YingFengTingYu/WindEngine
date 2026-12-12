@@ -1,3 +1,5 @@
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Playback;
 using WindEngine;
 using WindEngine.Resources;
 
@@ -13,10 +15,10 @@ internal static class ReusableSoundTests
             for (int i = 0; i < handles.Length; i++) handles[i] = clip.CreateReusableInstance();
             var mixer = device.Sources.Single();
             Check(!mixer.IsActive && handles.All(h => !h.IsReleased() && !h.IsPlaying()), "Preparation should leave every playback channel free");
-            var legacy = new SoundInstance[31];
-            for (int i = 0; i < legacy.Length; i++) legacy[i] = clip.CreateInstance();
+            var reserved = new SoundInstance[31];
+            for (int i = 0; i < reserved.Length; i++) reserved[i] = clip.CreateInstance();
             var sound = handles[^1];
-            Check(sound.Play(true) && !handles[0].Play(false) && clip.CreateInstance() == null, "Reserved legacy channels share the playback limit");
+            Check(sound.Play(true) && !handles[0].Play(false) && clip.CreateInstance() == null, "Reserved channels share the playback limit");
             mixer.MixInto(pcm, 2);
             Check(pcm[0] > 0 && sound.IsPlaying(), "A prepared looping clip reaches the device");
             sound.Stop();
@@ -24,7 +26,7 @@ internal static class ReusableSoundTests
             mixer.MixInto(pcm, 2);
             Check(handles[0].IsDormant() && !handles[0].IsPlaying() && sound.Play(false), "The final PCM sample frees one-shot capacity");
             sound.Stop();
-            foreach (var instance in legacy) instance.Release();
+            foreach (var instance in reserved) instance.Release();
             for (int i = 0; i < 32; i++) Check(handles[i].Play(true), "All 32 prepared loops can play");
             Check(!handles[32].Play(false) && !handles[32].IsReleased(), "The 33rd voice may retry later");
             app.SetActive(false);
@@ -71,7 +73,7 @@ internal static class ReusableSoundTests
         Check(handles.All(h => h.IsReleased() && !h.Play(false)) && device.Sources.Count == 0, "Unloading invalidates idle and playing prepared handles");
         using var reload = resource.Load();
         var replacement = reload.Value.CreateReusableInstance();
-        Check(replacement.Play(false) && !handles[0].Play(false), "A reused sound ID cannot reactivate an old handle");
+        Check(replacement.Play(false) && !handles[0].Play(false), "Reloading a clip cannot reactivate an old handle");
         replacement.Release();
         Check(replacement.IsReleased() && !replacement.Play(false), "Explicit release is final");
     }

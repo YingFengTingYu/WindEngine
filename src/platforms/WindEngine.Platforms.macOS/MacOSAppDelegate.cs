@@ -1,3 +1,4 @@
+using WindEngine.Audio.Decoding;
 namespace WindEngine.Platforms.macOS
 {
     using AppKit;

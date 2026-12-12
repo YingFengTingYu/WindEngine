@@ -1,7 +1,8 @@
+using WindEngine.Audio.Devices;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace WindEngine
+namespace WindEngine.Platforms.iOS.Audio
 {
     internal sealed unsafe class AppleInputQueue : IMicrophoneCapture
     {

@@ -22,18 +22,18 @@ class WindPcmOutputProcessor extends AudioWorkletProcessor {
             return;
         }
 
-        const samples = new Int16Array(message.samples);
+        const samples = new Int16Array(message.samples, 0, Math.floor(message.samples.byteLength / 2));
         const frameCount = Math.min(
-            Math.max(0, Math.trunc(message.frameCount || samples.length / this.channels)),
+            Math.max(0, Math.trunc(message.frameCount ?? samples.length / this.channels)),
             Math.floor(samples.length / this.channels),
         );
         if (frameCount <= 0) {
             return;
         }
 
-        this.dropFrames(Math.max(0, this.queuedFrames + frameCount - this.maxQueueFrames));
-        this.queue.push({ samples, offset: 0, frameCount });
+        this.queue.push({ samples: samples.subarray(0, frameCount * this.channels), offset: 0 });
         this.queuedFrames += frameCount;
+        this.dropFrames(this.queuedFrames - this.maxQueueFrames);
     }
 
     dropFrames(frameCount) {

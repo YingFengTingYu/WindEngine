@@ -126,7 +126,7 @@
             },
             {
                 "file": "licenses/components/Mo3/NOTICE.md",
-                "sha256": "ab0ad0193e5ee380d9fb9f9850c40b4c40e5c821c4ff64df091f3e5ae2a6ba77",
+                "sha256": "709492aec288dc6cc4eb1c1ec8bfc6cc0edd7499663c58f724405870693e9a29",
                 "source": "WindEngine notice for the OpenMPT 0.8.7 C# adaptation: https://github.com/OpenMPT/openmpt/blob/11363ff11ba021b1cf1533da17d9fdf20c8d883c/soundlib/Load_mo3.cpp"
             }
         ],
@@ -570,7 +570,7 @@
                 "ManagedCodecs"
             ]
         },
-        "WindEngine.Tracker": {
+        "WindEngine.Audio.Tracker": {
             "components": [
                 "Mo3"
             ]

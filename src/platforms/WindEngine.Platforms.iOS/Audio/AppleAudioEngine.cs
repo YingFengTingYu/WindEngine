@@ -1,4 +1,6 @@
-namespace WindEngine.Platforms.iOS
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Mixing;
+namespace WindEngine.Platforms.iOS.Audio
 {
     using AudioToolbox;
     using AudioUnit;
@@ -83,7 +85,7 @@ namespace WindEngine.Platforms.iOS
             engine.Prepare();
         }
 
-        public WindEngine.AudioFormat MixFormat => new(sampleRate, Channels);
+        public WindEngine.Audio.Devices.AudioFormat MixFormat => new(sampleRate, Channels);
 
         public bool ReconfigureForRouteChange()
         {
@@ -286,10 +288,6 @@ namespace WindEngine.Platforms.iOS
             {
                 System.Diagnostics.Trace.WriteLine("Apple music pump failed: " + ex.Message);
             }
-        }
-
-        public void FlushAudio()
-        {
         }
 
         public void RequestMusicPump()

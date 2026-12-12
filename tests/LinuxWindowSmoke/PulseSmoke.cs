@@ -1,12 +1,13 @@
-using WindEngine;
-using WindEngine.Platforms.Linux;
+using WindEngine.Audio.Devices;
+using WindEngine.Platforms.Linux.Audio;
 
 internal static class PulseSmoke
 {
     public static void Run(bool interactive)
     {
-        using var playback = PulsePlayback.TryCreate("WindEngine Pulse smoke") ??
+        using var output = PulsePlayback.TryCreate("WindEngine Pulse smoke") ??
             throw new InvalidOperationException("No system audio library could be loaded.");
+        IAudioDevice playback = output;
         var effect = new Tone(330, 0);
         var music = new Tone(660, 1);
         playback.RegisterSource(effect, AudioBus.SoundEffects);

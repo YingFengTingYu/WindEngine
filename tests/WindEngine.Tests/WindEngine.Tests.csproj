@@ -5,6 +5,7 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="../../src/platforms/WindEngine.Platforms.Android/Audio/AndroidMusicPcmBus.cs" Link="AndroidMusicPcmBus.cs" />
         <Compile Include="../../src/platforms/WindEngine.Platforms.Uwp/UwpTextComposition.cs" Link="UwpTextComposition.cs" />
         <ProjectReference Include="../../src/platforms/WindEngine.Platforms.Switch/WindEngine.Platforms.Switch.csproj" />
         <ProjectReference Include="../WindEngine.Testing/WindEngine.Testing.csproj" />
@@ -15,7 +16,7 @@
         <None Update="Fixtures/video/*.mp4" CopyToOutputDirectory="PreserveNewest" />
         <None Update="Fixtures/audio/*.wav;Fixtures/audio/*.mp3;Fixtures/audio/*.ogg" CopyToOutputDirectory="PreserveNewest" />
         <None Update="Fixtures/tracker/*" CopyToOutputDirectory="PreserveNewest" />
-        <ProjectReference Include="../../src/audio/WindEngine.Tracker/WindEngine.Tracker.csproj" />
+        <ProjectReference Include="../../src/audio/WindEngine.Audio.Tracker/WindEngine.Audio.Tracker.csproj" />
         <ProjectReference Include="../../src/WindEngine/WindEngine.csproj" />
         <ProjectReference Include="../../src/graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
         <ProjectReference Include="../../src/graphics/WindEngine.Graphics.WebGPU/WindEngine.Graphics.WebGPU.csproj" />

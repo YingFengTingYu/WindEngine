@@ -10,7 +10,7 @@
 
 <!-- code -->
 
-单声道音效可以用 `Apply3D(listener, emitter)` 更新位置、速度与参考距离。Tracker 格式需要手动引用 `WindEngine.Tracker`，把解码器注册到宿主使用的 `MusicDecoderRegistry`。普通 WAV、Vorbis 和 MP3 音乐用主包的解码器。
+单声道音效可以用 `Apply3D(listener, emitter)` 更新位置、速度与参考距离。Tracker 格式需要手动引用 `WindEngine.Audio.Tracker`，把解码器注册到宿主使用的 `MusicDecoderRegistry`。普通 WAV、Vorbis 和 MP3 音乐用主包的解码器。
 
 ## 调音量、声像和进度
 

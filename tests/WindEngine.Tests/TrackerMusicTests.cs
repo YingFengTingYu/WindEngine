@@ -1,3 +1,8 @@
+using WindEngine.Audio;
+using WindEngine.Audio.Devices;
+using WindEngine.Audio.Playback;
+using WindEngine.Audio.Decoding;
+using WindEngine.Audio.Tracker;
 using System.Text.Json;
 using WindEngine;
 using WindEngine.Assets;
@@ -49,6 +54,17 @@ internal static class TrackerMusicTests
                     source.MixInto(pcm, pcm.Length / 2);
                     Check(pcm.All(float.IsFinite) && pcm.Any(sample => Math.Abs(sample) > 0.0001), $"{format}: audible PCM");
                     Check(track.TrySeek(TimeSpan.Zero), $"{format}: seek");
+                    track.PlayFromPatternOrder(0, .75);
+                    track.SetTrackerTempo(160);
+                    track.SetTrackerTicksPerRow(4);
+                    Check(track.BeatsPerMinute == 160 && track.TicksPerRow == 4, $"{format}: tempo and speed");
+                    track.SetTrackerGain(.8);
+                    track.SetTrackerChannelVolume(0, .5f);
+                    track.JumpToPatternOrder(0);
+                    Check(track.TrackerPosition is (0, 0), $"{format}: return to the first row");
+                    Array.Clear(pcm);
+                    source.MixInto(pcm, pcm.Length / 2);
+                    Check(pcm.All(float.IsFinite) && pcm.Any(value => value != 0), $"{format}: controlled layer playback");
                     track.Stop();
                     Check(!track.IsPlaying, $"{format}: stop");
                 }
@@ -57,7 +73,7 @@ internal static class TrackerMusicTests
                 foreach (int length in new[] { 0, 3, 8 })
                 {
                     byte[] invalid = File.ReadAllBytes(Path.Combine(directory.FullName, "basic." + format))[..length];
-                    Check(!audio.Music.LoadMusicData(0, invalid, format), $"{format}: reject truncated header");
+                    Check(Rejected(audio, invalid, format), $"{format}: reject truncated header");
                     Check(device.Sources.Count == 0, $"{format}: invalid load does not register audio");
                 }
             }
@@ -66,6 +82,12 @@ internal static class TrackerMusicTests
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    private static bool Rejected(AudioService audio, byte[] bytes, string format)
+    {
+        try { using var track = audio.LoadMusic(bytes, format); return false; }
+        catch (InvalidDataException) { return true; }
     }
 
     private static void Check(bool condition, string message)

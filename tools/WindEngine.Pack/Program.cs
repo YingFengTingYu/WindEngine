@@ -207,8 +207,8 @@ namespace WindEngine.Build
                     throw new InvalidDataException("maxTextureSize must be a power of two between 4 and 4096.");
                 registry.Register(new BundleImageCompiler(textureFormat, maxTextureSize));
                 registry.Register(new RenderEffectCompiler());
-                registry.Register(new PassthroughCompiler("wind.sound", "global::WindEngine.SoundClip"));
-                registry.Register(new PassthroughCompiler("wind.music", "global::WindEngine.MusicTrack"));
+                registry.Register(new PassthroughCompiler("wind.sound", "global::WindEngine.Audio.Playback.SoundClip"));
+                registry.Register(new PassthroughCompiler("wind.music", "global::WindEngine.Audio.Playback.MusicTrack"));
                 registry.Register(new PassthroughCompiler(VideoClipLoader.ResourceType, "global::WindEngine.VideoClip"));
                 string codePath = null;
                 for (int i = 3; i < args.Length; i += 2)

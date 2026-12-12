@@ -1,7 +1,8 @@
+using WindEngine.Audio.Devices;
 using System.Runtime.InteropServices;
 using System.Runtime.CompilerServices;
 
-namespace WindEngine.Platforms.iOS.Legacy
+namespace WindEngine.Platforms.iOS.Legacy.Audio
 {
     internal static class LegacyMicrophone
     {

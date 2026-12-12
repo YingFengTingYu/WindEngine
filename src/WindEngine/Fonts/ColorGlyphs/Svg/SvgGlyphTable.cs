@@ -13,7 +13,7 @@ internal sealed class SvgGlyphTable(OpenTypeTables tables, int unitsPerEm)
     private int lastDocument = -1;
     private XElement root;
     private Dictionary<string, XElement> elements;
-    private SvgGlyphPaint.StyleSheet styles;
+    private SvgStyleResolver.StyleSheet styles;
 
     internal SvgGlyphPaint Find(int glyph)
     {

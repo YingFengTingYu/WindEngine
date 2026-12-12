@@ -1,15 +1,17 @@
 using System.Text;
 using System.Xml.Linq;
+using static WindEngine.SvgSceneBuilder;
+using static WindEngine.SvgStyleResolver;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal static partial class SvgSelectors
 {
     private const int SelectorDepthLimit = 8;
     private const int SelectorPartLimit = 32;
     private const int SelectorWorkLimit = WorkLimit * 128;
-    private delegate bool SelectorTest(XElement element, SelectorContext context);
-    private enum Relation { Descendant, Child, Adjacent, Sibling }
+    internal delegate bool SelectorTest(XElement element, SelectorContext context);
+    internal enum Relation { Descendant, Child, Adjacent, Sibling }
 
     internal sealed class SelectorContext
     {
@@ -45,7 +47,7 @@ internal sealed partial class SvgGlyphPaint
         }
     }
 
-    private sealed record Selector(Compound[] Parts, (int Ids, int Classes, int Types) Specificity)
+    internal sealed record Selector(Compound[] Parts, (int Ids, int Classes, int Types) Specificity)
     {
         internal static Selector[] ParseList(string input, int depth = 0, bool forgiving = false)
         {
@@ -145,7 +147,7 @@ internal sealed partial class SvgGlyphPaint
         }
     }
 
-    private sealed record Compound(string Type, SelectorTest[] Tests, Relation Relation)
+    internal sealed record Compound(string Type, SelectorTest[] Tests, Relation Relation)
     {
         internal bool Matches(XElement element, SelectorContext context)
         {
@@ -267,7 +269,7 @@ internal sealed partial class SvgGlyphPaint
     private static bool ValidEscape(ReadOnlySpan<char> input, int at) => at + 1 < input.Length && !CssNewline(input[at + 1]);
     private static bool NameStart(char c) => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or '_' or >= '\u0080';
     private static bool CssNewline(char c) => c is '\n' or '\r' or '\f';
-    private static bool CssSpace(char c) => c is ' ' or '\t' || CssNewline(c);
+    internal static bool CssSpace(char c) => c is ' ' or '\t' || CssNewline(c);
 
     private static bool HasCssToken(string text, string name, bool ignoreCase)
     {

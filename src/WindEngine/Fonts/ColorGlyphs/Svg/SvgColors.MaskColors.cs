@@ -1,18 +1,19 @@
 using V3 = System.Numerics.Vector3;
 using V4 = System.Numerics.Vector4;
+using static WindEngine.SvgSceneBuilder;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal static partial class SvgColors
 {
-    private enum MaskColorSpace { Srgb, LinearSrgb, Oklab, Oklch, Hsl, Hwb, Lab, Lch, DisplayP3, A98, ProPhoto, Rec2020, LinearDisplayP3, XyzD50, XyzD65 }
-    private enum MaskHue { Shorter, Longer, Increasing, Decreasing }
-    private readonly record struct MaskInterpolation(MaskColorSpace Space, MaskHue Hue, bool Explicit = false)
+    internal enum MaskColorSpace { Srgb, LinearSrgb, Oklab, Oklch, Hsl, Hwb, Lab, Lch, DisplayP3, A98, ProPhoto, Rec2020, LinearDisplayP3, XyzD50, XyzD65 }
+    internal enum MaskHue { Shorter, Longer, Increasing, Decreasing }
+    internal readonly record struct MaskInterpolation(MaskColorSpace Space, MaskHue Hue, bool Explicit = false)
     {
         internal bool IsPolar => Space is MaskColorSpace.Oklch or MaskColorSpace.Hsl or MaskColorSpace.Hwb or MaskColorSpace.Lch;
     }
 
-    private readonly struct MaskGradientColor(CssPaintColor? value, MaskColorSpace space)
+    internal readonly struct MaskGradientColor(CssPaintColor? value, MaskColorSpace space)
     {
         private readonly bool hasColor = value.HasValue;
         private readonly V4 rgb = value?.ToSrgb() ?? default;
@@ -26,7 +27,7 @@ internal sealed partial class SvgGlyphPaint
         internal V3 Apply(V3 channels) => new(V3.Dot(X, channels), V3.Dot(Y, channels), V3.Dot(Z, channels));
     }
 
-    private static MaskInterpolation ParseMaskColorInterpolation(ref string[] prelude)
+    internal static MaskInterpolation ParseMaskColorInterpolation(ref string[] prelude)
     {
         int index = Array.IndexOf(prelude, "in");
         if (index < 0) return default;
@@ -60,7 +61,7 @@ internal sealed partial class SvgGlyphPaint
         return interpolation;
     }
 
-    private static V4 InterpolateMaskColor(MaskGradientColor left, MaskGradientColor right, V4 foreground, float t, MaskInterpolation interpolation)
+    internal static V4 InterpolateMaskColor(MaskGradientColor left, MaskGradientColor right, V4 foreground, float t, MaskInterpolation interpolation)
     {
         var from = left.Coordinates(foreground);
         var to = right.Coordinates(foreground);

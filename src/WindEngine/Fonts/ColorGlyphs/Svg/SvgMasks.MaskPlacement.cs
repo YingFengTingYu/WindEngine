@@ -1,16 +1,19 @@
 using V2 = System.Numerics.Vector2;
 using V4 = System.Numerics.Vector4;
+using static WindEngine.SvgImages;
+using static WindEngine.SvgMaskMath;
+using static WindEngine.SvgSceneBuilder;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal sealed partial class SvgMasks
 {
     private enum MaskGeometry { BorderBox, ContentBox, PaddingBox, FillBox, StrokeBox, ViewBox, NoClip }
     private enum MaskTiling { Repeat, NoRepeat, Round, Space }
     private enum MaskFit { Explicit, Contain, Cover }
     private enum MaskAxis { Neither, Horizontal, Vertical, Either }
 
-    private readonly record struct MaskLength(float Fraction, float Offset, Func<double, double> Expression = null)
+    internal readonly record struct MaskLength(float Fraction, float Offset, Func<double, double> Expression = null)
     {
         internal float Resolve(float basis) => Expression == null ? Fraction * basis + Offset : MaskFloat(Expression(basis));
         internal float ResolveSize(float basis) => Math.Max(0, Resolve(basis));
@@ -118,7 +121,7 @@ internal sealed partial class SvgGlyphPaint
     {
         try
         {
-            var raster = EmbeddedRaster(reference.Trim());
+            var raster = images.EmbeddedRaster(reference.Trim());
             if (raster.Pixels.Value.Length != 4 * raster.Bitmap.Width * raster.Bitmap.Height) throw new Unsupported();
             return raster;
         }

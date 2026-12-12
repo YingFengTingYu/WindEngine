@@ -2,13 +2,14 @@ using System.Xml.Linq;
 using Matrix = System.Numerics.Matrix3x2;
 using V2 = System.Numerics.Vector2;
 using V4 = System.Numerics.Vector4;
+using static WindEngine.SvgColors;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal sealed partial class SvgSceneBuilder
 {
     private readonly record struct Stop(float Offset, Func<V4, V4> Color);
-    private static V4 Premultiply(V4 color) => new(color.X * color.W, color.Y * color.W, color.Z * color.W, color.W);
+    internal static V4 Premultiply(V4 color) => new(color.X * color.W, color.Y * color.W, color.Z * color.W, color.W);
 
     private Func<V4, V4> Solid(string value, string inherited)
     {
@@ -17,7 +18,7 @@ internal sealed partial class SvgGlyphPaint
         return _ => rgb;
     }
 
-    private CssPaintColor? SolidColor(string value, string inherited)
+    internal CssPaintColor? SolidColor(string value, string inherited)
     {
         value = value.Trim();
         if (value.Equals("currentColor", StringComparison.OrdinalIgnoreCase)) value = inherited.Trim();
@@ -57,7 +58,7 @@ internal sealed partial class SvgGlyphPaint
             float offset = Math.Clamp(Length((string)stop.Attribute("offset"), 1), stops.Count == 0 ? 0 : stops[^1].Offset, 1);
             var color = Solid(PaintProperty(stop, "stop-color", "black", "black"),
                 PaintProperty(stop, "color", inheritedColor, InitialStyle.Color));
-            float opacity = Property(stop, "stop-opacity") is { } alpha ? Opacity(alpha) : 1;
+            float opacity = styles.Property(stop, "stop-opacity") is { } alpha ? Opacity(alpha) : 1;
             stops.Add(new(offset, fg => { var c = color(fg); c.W *= opacity; return c; }));
         }
 
@@ -86,7 +87,7 @@ internal sealed partial class SvgGlyphPaint
             position = ColorGlyphPaint.RadialParameter(start, Math.Clamp(fr, 0, r), end, r);
         }
         string spread = Attribute("spreadMethod") ?? "pad";
-        bool linear = (Property(gradient, "color-interpolation") ?? Attribute("color-interpolation")) == "linearRGB";
+        bool linear = (styles.Property(gradient, "color-interpolation") ?? Attribute("color-interpolation")) == "linearRGB";
         return (point, fg) =>
         {
             float t = position(V2.Transform(point, inverse));
@@ -121,6 +122,6 @@ internal sealed partial class SvgGlyphPaint
         };
     }
 
-    private static float LinearChannel(float x) => x <= .04045f ? x / 12.92f : MathF.Pow((x + .055f) / 1.055f, 2.4f);
-    private static float Srgb(float x) => x <= .0031308f ? x * 12.92f : 1.055f * MathF.Pow(x, 1 / 2.4f) - .055f;
+    internal static float LinearChannel(float x) => x <= .04045f ? x / 12.92f : MathF.Pow((x + .055f) / 1.055f, 2.4f);
+    internal static float Srgb(float x) => x <= .0031308f ? x * 12.92f : 1.055f * MathF.Pow(x, 1 / 2.4f) - .055f;
 }

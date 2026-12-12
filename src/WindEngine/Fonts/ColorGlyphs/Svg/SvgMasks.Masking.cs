@@ -2,15 +2,27 @@ using System.Xml.Linq;
 using Matrix = System.Numerics.Matrix3x2;
 using V2 = System.Numerics.Vector2;
 using V4 = System.Numerics.Vector4;
+using static WindEngine.SvgSceneBuilder;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal sealed partial class SvgMasks
 {
+    private readonly SvgSceneBuilder scene;
+    private readonly SvgStyleResolver styles;
+    private readonly SvgImages images;
+
+    internal SvgMasks(SvgSceneBuilder scene, SvgStyleResolver styles, SvgImages images)
+    {
+        this.scene = scene;
+        this.styles = styles;
+        this.images = images;
+    }
+
     private static readonly V4 LuminanceCoefficients = new(.2126f, .7152f, .0722f, 0);
     private readonly record struct MaskLayer(Bounds Box, Func<V2, V4, float> Sample, MaskComposite Composite);
 
-    private Node Masked(Node content, XElement element, string color, Dictionary<string, XElement> ids, HashSet<XElement> ancestors,
+    internal Node Masked(Node content, XElement element, string color, Dictionary<string, XElement> ids, HashSet<XElement> ancestors,
         ref int work, Space space)
     {
         if (ReadMaskStyle(element) is not { } style) return content;
@@ -73,8 +85,8 @@ internal sealed partial class SvgGlyphPaint
         if (!content.Box.HasArea || (relativeRegion || relativeContent) && !geometry.HasArea) return empty;
 
         var extent = relativeRegion ? V2.One : space.Viewport;
-        var origin = new V2(Length(Property(target, "x") ?? "-10%", extent.X), Length(Property(target, "y") ?? "-10%", extent.Y));
-        var size = new V2(Length(Property(target, "width") ?? "120%", extent.X), Length(Property(target, "height") ?? "120%", extent.Y));
+        var origin = new V2(Length(styles.Property(target, "x") ?? "-10%", extent.X), Length(styles.Property(target, "y") ?? "-10%", extent.Y));
+        var size = new V2(Length(styles.Property(target, "width") ?? "120%", extent.X), Length(styles.Property(target, "height") ?? "120%", extent.Y));
         var units = relativeRegion || relativeContent
             ? Matrix.CreateScale(geometry.Max - geometry.Min) * Matrix.CreateTranslation(geometry.Min)
             : Matrix.Identity;
@@ -87,16 +99,16 @@ internal sealed partial class SvgGlyphPaint
         work += parents.Length;
         if (work > WorkLimit) throw new Unsupported();
         var style = new Style("black", "currentColor", 1, "nonzero");
-        for (int i = parents.Length - 1; i >= 0; i--) style = ReadStyle(parents[i], style);
+        for (int i = parents.Length - 1; i >= 0; i--) style = scene.ReadStyle(parents[i], style);
         var transform = relativeContent ? units : Matrix.Identity;
-        var maskContent = Build(target, style, ids, ancestors, ref work, space with { ToFont = transform * space.ToFont }, rootElement: true);
+        var maskContent = scene.Build(target, style, ids, ancestors, ref work, space with { ToFont = transform * space.ToFont }, rootElement: true);
         var mask = maskContent == null ? null : Transformed(maskContent, transform);
         if (mask == null) return empty;
 
         box = box.Intersect(mask.Box);
         bool alpha = settings.Mode == MaskMode.Alpha || settings.Mode == MaskMode.MatchSource &&
-            string.Equals(Property(target, "mask-type")?.Trim(), "alpha", StringComparison.OrdinalIgnoreCase);
-        bool linear = !alpha && target.AncestorsAndSelf().Select(n => Property(n, "color-interpolation"))
+            string.Equals(styles.Property(target, "mask-type")?.Trim(), "alpha", StringComparison.OrdinalIgnoreCase);
+        bool linear = !alpha && target.AncestorsAndSelf().Select(n => styles.Property(n, "color-interpolation"))
             .FirstOrDefault(x => x is "sRGB" or "linearRGB" or "auto") == "linearRGB";
         return new(box, (p, foreground) =>
         {

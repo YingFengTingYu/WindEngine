@@ -3,18 +3,15 @@ using System.Xml.Linq;
 using Matrix = System.Numerics.Matrix3x2;
 using V2 = System.Numerics.Vector2;
 using V4 = System.Numerics.Vector4;
+using static WindEngine.SvgColors;
+using static WindEngine.SvgPaths;
+using static WindEngine.SvgStyleResolver;
 
 namespace WindEngine;
 
-internal interface IFontGlyphPaint
+internal sealed partial class SvgSceneBuilder
 {
-    bool UsesForeground { get; }
-    void Render(in GlyphMetrics glyph, Span<byte> output, int padding, Color foreground);
-}
-
-internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
-{
-    private readonly record struct Bounds(V2 Min, V2 Max)
+    internal readonly record struct Bounds(V2 Min, V2 Max)
     {
         internal static Bounds Empty => new(new(float.PositiveInfinity), new(float.NegativeInfinity));
         internal bool HasArea => Max.X > Min.X && Max.Y > Min.Y;
@@ -33,45 +30,26 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             return new(V2.Min(V2.Min(a, b), V2.Min(c, d)), V2.Max(V2.Max(a, b), V2.Max(c, d)));
         }
     }
-    private sealed record Node(Bounds Box, Func<V2, V4, V4> Sample, Bounds? Unclipped = null, Bounds? Stroke = null)
+    internal sealed record Node(Bounds Box, Func<V2, V4, V4> Sample, Bounds? Unclipped = null, Bounds? Stroke = null)
     {
         internal Bounds Geometry => Unclipped ?? Box;
         internal Bounds StrokeGeometry => Stroke ?? Geometry;
     }
-    private readonly record struct Space(Matrix ToFont, V2 Viewport, bool Clip = false);
-    private sealed class Unsupported : Exception;
-    private const int WorkLimit = 8192;
-    private readonly Node root;
+    internal readonly record struct Space(Matrix ToFont, V2 Viewport, bool Clip = false);
+    internal sealed class Unsupported : Exception;
+    internal const int WorkLimit = 8192;
+    internal Node Root { get; }
+    internal bool UsesForeground { get; private set; }
     private readonly V2 viewport;
     private readonly float pathTolerance;
-    private readonly OpenTypeTables tables;
-    public bool UsesForeground { get; private set; }
+    private readonly SvgStyleResolver styles;
+    private readonly SvgMasks masks;
+    private readonly SvgImages images = new();
 
-    internal static SvgGlyphPaint Create(XElement document, XElement selected, Dictionary<string, XElement> ids, int em, OpenTypeTables tables = null)
+    internal SvgSceneBuilder(XElement document, XElement selected, Dictionary<string, XElement> ids, int em, StyleSheet sheet, OpenTypeTables tables)
     {
-        StyleSheet sheet = null;
-        return Create(document, selected, ids, em, tables, ref sheet);
-    }
-
-    internal static SvgGlyphPaint Create(XElement document, XElement selected, Dictionary<string, XElement> ids, int em,
-        OpenTypeTables tables, ref StyleSheet sheet)
-    {
-        try
-        {
-            var paint = new SvgGlyphPaint(document, selected, ids, em, tables, sheet ??= new(document));
-            paint.styleSheet = null;
-            paint.elementStyles = null;
-            paint.selectorContext = null;
-            paint.documentVariables = null;
-            return paint;
-        }
-        catch (Unsupported) { return null; }
-    }
-
-    private SvgGlyphPaint(XElement document, XElement selected, Dictionary<string, XElement> ids, int em, OpenTypeTables tables, StyleSheet sheet)
-    {
-        this.tables = tables;
-        styleSheet = sheet;
+        styles = new(sheet, tables);
+        masks = new(this, styles, images);
         if (document.Name.LocalName != "svg") throw new Unsupported();
         var ancestors = new HashSet<XElement>();
         int work = 0;
@@ -80,7 +58,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         var documentStyle = InitialStyle;
         if (selected != document)
         {
-            if (Property(document, "display") == "none") return;
+            if (styles.Property(document, "display") == "none") return;
             documentStyle = ReadStyle(document, documentStyle);
         }
         var selectedStyle = documentStyle;
@@ -94,23 +72,23 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         if (node != null && selected != document)
         {
             node = Clipped(node, document, ids, ancestors, ref work, space);
-            node = Masked(node, document, documentStyle.Color, ids, ancestors, ref work, space);
-            if (Property(document, "opacity") is { } opacity) node = WithOpacity(node, Opacity(opacity));
+            node = masks.Masked(node, document, documentStyle.Color, ids, ancestors, ref work, space);
+            if (styles.Property(document, "opacity") is { } opacity) node = WithOpacity(node, Opacity(opacity));
         }
-        if (node != null) root = Transformed(node, transform);
+        if (node != null) Root = Transformed(node, transform);
     }
 
-    private readonly record struct Style(string Fill, string Color, float FillOpacity, string FillRule, string Visibility = "visible",
+    internal readonly record struct Style(string Fill, string Color, float FillOpacity, string FillRule, string Visibility = "visible",
         string ImageRendering = "auto", StrokeStyle Stroke = default);
     private static readonly Style InitialStyle = new("black", "currentColor", 1, "nonzero");
 
-    private Style ReadStyle(XElement element, Style inherited, bool clip = false) => new(
+    internal Style ReadStyle(XElement element, Style inherited, bool clip = false) => new(
         PaintProperty(element, "fill", inherited.Fill, InitialStyle.Fill),
         PaintProperty(element, "color", inherited.Color, InitialStyle.Color),
-        InheritedValue(Property(element, "fill-opacity"), null, "1") is { } a ? Opacity(a) : inherited.FillOpacity,
-        InheritedValue(Property(element, clip ? "clip-rule" : "fill-rule"), inherited.FillRule, InitialStyle.FillRule),
-        InheritedValue(Property(element, "visibility"), inherited.Visibility, InitialStyle.Visibility),
-        InheritedValue(Property(element, "image-rendering"), inherited.ImageRendering, InitialStyle.ImageRendering),
+        InheritedValue(styles.Property(element, "fill-opacity"), null, "1") is { } a ? Opacity(a) : inherited.FillOpacity,
+        InheritedValue(styles.Property(element, clip ? "clip-rule" : "fill-rule"), inherited.FillRule, InitialStyle.FillRule),
+        InheritedValue(styles.Property(element, "visibility"), inherited.Visibility, InitialStyle.Visibility),
+        InheritedValue(styles.Property(element, "image-rendering"), inherited.ImageRendering, InitialStyle.ImageRendering),
         clip ? default : ReadStroke(element, inherited.Stroke));
 
     private static string InheritedValue(string value, string inherited, string initial = null)
@@ -123,12 +101,12 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
 
     private string PaintProperty(XElement element, string name, string inherited, string initial = null)
     {
-        string value = Property(element, name)?.Trim();
+        string value = styles.Property(element, name)?.Trim();
         if (name == "color" && string.Equals(value, "currentColor", StringComparison.OrdinalIgnoreCase)) return inherited;
         return InheritedValue(value, inherited, initial);
     }
-    private static float Opacity(string value) => Math.Clamp(Length(value, 1), 0, 1);
-    private static float Length(string value, float percent = 0)
+    internal static float Opacity(string value) => Math.Clamp(Length(value, 1), 0, 1);
+    internal static float Length(string value, float percent = 0)
     {
         if (value == null) return 0;
         var s = value.AsSpan().Trim();
@@ -139,7 +117,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         return relative ? v * percent / 100 : v;
     }
 
-    private Node Build(XElement element, Style inherited, Dictionary<string, XElement> ids, HashSet<XElement> ancestors, ref int work,
+    internal Node Build(XElement element, Style inherited, Dictionary<string, XElement> ids, HashSet<XElement> ancestors, ref int work,
         Space space, bool rootElement = false)
     {
         if (++work > WorkLimit || ancestors.Count >= 64 || !ancestors.Add(element)) throw new Unsupported();
@@ -150,8 +128,8 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             if (name is "defs" or "style" or "title" or "desc" or "metadata" or "linearGradient" or "radialGradient" or "pattern" or "filter" or "marker" ||
                 name == "mask" && !maskDefinition ||
                 name == "clipPath" && !space.Clip || name.StartsWith("animate", StringComparison.Ordinal) ||
-                !maskDefinition && Property(element, "display") == "none") return null;
-            if (!space.Clip && !maskDefinition && Property(element, "filter") is { } filter && filter != "none") throw new Unsupported();
+                !maskDefinition && styles.Property(element, "display") == "none") return null;
+            if (!space.Clip && !maskDefinition && styles.Property(element, "filter") is { } filter && filter != "none") throw new Unsupported();
             Style style = ReadStyle(element, inherited, space.Clip);
             var local = rootElement ? Matrix.Identity : Transform((string)element.Attribute("transform"));
             float N(string attribute) => Length((string)element.Attribute(attribute), attribute switch
@@ -182,26 +160,15 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             }
             else if (name == "image" && !space.Clip)
             {
-                node = Image(element, style, space.Viewport);
+                node = images.Image(element, style, space.Viewport);
             }
             else if (name == "use")
             {
                 string reference = (string)element.Attribute("href") ?? (string)element.Attribute(XName.Get("href", "http://www.w3.org/1999/xlink"));
                 if (reference == null || !reference.StartsWith('#') || !ids.TryGetValue(reference[1..], out var target)) throw new Unsupported();
                 // The referenced subtree inherits from use, with its own selector ancestry.
-                var previousScope = selectorScope;
-                var previousVariables = useVariables;
-                try
-                {
-                    useVariables = new(target, VariablesFor(element), previousVariables);
-                    selectorScope = target;
-                    node = Build(target, style, ids, ancestors, ref work, space);
-                }
-                finally
-                {
-                    useVariables = previousVariables;
-                    selectorScope = previousScope;
-                }
+                using var scope = styles.EnterReference(element, target);
+                node = Build(target, style, ids, ancestors, ref work, space);
             }
             else
             {
@@ -264,8 +231,8 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             node = Clipped(node, element, ids, ancestors, ref work, space);
             if (!space.Clip)
             {
-                node = Masked(node, element, style.Color, ids, ancestors, ref work, space);
-                if (Property(element, "opacity") is { } opacity) node = WithOpacity(node, Opacity(opacity));
+                node = masks.Masked(node, element, style.Color, ids, ancestors, ref work, space);
+                if (styles.Property(element, "opacity") is { } opacity) node = WithOpacity(node, Opacity(opacity));
             }
             return Transformed(node, local);
         }
@@ -273,7 +240,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
     }
 
     private static Node WithOpacity(Node content, float opacity) => content with { Sample = (p, color) => content.Sample(p, color) * opacity };
-    private static CssPaintColor ParseColor(string value)
+    internal static CssPaintColor ParseColor(string value)
     {
         int function = value.IndexOf('(');
         if (function > 0) return CssColor(value, function);
@@ -292,7 +259,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         return new(new V4(named.R, named.G, named.B, named.A) / 255);
     }
 
-    private static Node Transformed(Node node, Matrix transform)
+    internal static Node Transformed(Node node, Matrix transform)
     {
         if (transform.IsIdentity) return node;
         if (!Matrix.Invert(transform, out var inverse)) return null;
@@ -312,7 +279,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         return Matrix.CreateTranslation(-values[0], -values[1]) * Fit(viewport, new(w, h), (string)root.Attribute("preserveAspectRatio"));
     }
 
-    private static Matrix Fit(V2 source, V2 target, string aspect)
+    internal static Matrix Fit(V2 source, V2 target, string aspect)
     {
         aspect ??= "xMidYMid meet";
         float sx = target.X / source.X, sy = target.Y / source.Y, dx = 0, dy = 0;
@@ -356,34 +323,5 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
             value = value[(close + 1)..];
         }
         return result;
-    }
-
-    internal GlyphMetrics Metrics(FontFace face, int glyph, float pixels, float scale)
-    {
-        var bounds = root?.Box ?? default;
-        if (!bounds.HasArea) bounds = default;
-        int x = checked((int)MathF.Floor(bounds.Min.X * scale)), y = checked((int)MathF.Floor(bounds.Min.Y * scale));
-        int w = checked((int)MathF.Ceiling(bounds.Max.X * scale) - x), h = checked((int)MathF.Ceiling(bounds.Max.Y * scale) - y);
-        return new(face, glyph, pixels, scale, face.Tables.Advance(glyph) * scale, x, y, w, h, Paint: this);
-    }
-
-    public void Render(in GlyphMetrics glyph, Span<byte> output, int padding, Color foreground)
-    {
-        output.Clear();
-        if (root == null) return;
-        var color = new V4(foreground.Red, foreground.Green, foreground.Blue, 255) / 255f;
-        for (int y = 0; y < glyph.Height; y++)
-        for (int x = 0; x < glyph.Width; x++)
-        {
-            V4 sum = default;
-            for (int j = 0; j < 4; j++)
-            for (int i = 0; i < 4; i++)
-            {
-                var p = new V2(glyph.X + x + (i + .5f) / 4, glyph.Y + y + (j + .5f) / 4) / glyph.Scale;
-                sum += root.Sample(p, color);
-            }
-            int at = 4 * ((y + padding) * (glyph.Width + 2 * padding) + x + padding);
-            for (int c = 0; c < 4; c++) output[at + c] = (byte)Math.Clamp((int)MathF.Round(sum[c] * (255f / 16)), 0, 255);
-        }
     }
 }

@@ -2,7 +2,7 @@ using V3 = System.Numerics.Vector3;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal static partial class SvgColors
 {
     // CSS Color 4 conversion matrices composed through XYZ. ProPhoto and CIE Lab
     // include Bradford adaptation between sRGB's D65 white and their D50 white.

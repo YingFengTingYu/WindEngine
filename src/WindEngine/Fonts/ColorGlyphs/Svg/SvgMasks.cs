@@ -1,8 +1,11 @@
 using System.Xml.Linq;
+using static WindEngine.SvgMaskMath;
+using static WindEngine.SvgSceneBuilder;
+using static WindEngine.SvgStyleResolver;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal sealed partial class SvgMasks
 {
     private enum MaskMode { MatchSource, Alpha, Luminance }
     private enum MaskComposite { Add, Subtract, Intersect, Exclude }
@@ -17,10 +20,10 @@ internal sealed partial class SvgGlyphPaint
 
     private MaskStyle? ReadMaskStyle(XElement element)
     {
-        var shorthand = Declaration(element, "mask");
+        var shorthand = styles.Declaration(element, "mask");
         CssValue Longhand(string property)
         {
-            var value = Declaration(element, property);
+            var value = styles.Declaration(element, property);
             return value.Priority.CompareTo(shorthand.Priority) >= 0 ? value : default;
         }
         var images = Longhand("mask-image");
@@ -158,7 +161,7 @@ internal sealed partial class SvgGlyphPaint
         return new(url.Length > 0 && url[0] is '\'' or '"' ? url[1..^1] : url);
     }
 
-    private static IEnumerable<string> MaskTokens(string value)
+    internal static IEnumerable<string> MaskTokens(string value)
     {
         int at = 0;
         while (at < value.Length)

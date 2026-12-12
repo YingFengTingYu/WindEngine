@@ -1,11 +1,14 @@
 using V3 = System.Numerics.Vector3;
 using V4 = System.Numerics.Vector4;
+using static WindEngine.SvgMaskMath;
+using static WindEngine.SvgMasks;
+using static WindEngine.SvgSceneBuilder;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal static partial class SvgColors
 {
-    private readonly record struct CssPaintColor(V4 Components, MaskColorSpace Space = MaskColorSpace.Srgb, bool ColorFunction = false)
+    internal readonly record struct CssPaintColor(V4 Components, MaskColorSpace Space = MaskColorSpace.Srgb, bool ColorFunction = false)
     {
         internal bool UsesOklabByDefault => ColorFunction || Space is MaskColorSpace.Lab or MaskColorSpace.Lch or
             MaskColorSpace.Oklab or MaskColorSpace.Oklch || HasMissingChannels(RgbChannels(Components)) || float.IsNaN(Components.W);
@@ -32,7 +35,7 @@ internal sealed partial class SvgGlyphPaint
     private static V3 ZeroMissingChannels(V3 value) => new(ZeroMissing(value.X), ZeroMissing(value.Y), ZeroMissing(value.Z));
     private static bool HasMissingChannels(V3 value) => float.IsNaN(value.X) || float.IsNaN(value.Y) || float.IsNaN(value.Z);
 
-    private static CssPaintColor CssColor(string value, int function)
+    internal static CssPaintColor CssColor(string value, int function)
     {
         string name = value[..function].ToLowerInvariant();
         if (!value.EndsWith(')')) throw new Unsupported();

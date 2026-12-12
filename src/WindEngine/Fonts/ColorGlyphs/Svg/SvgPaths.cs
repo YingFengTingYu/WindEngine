@@ -1,11 +1,12 @@
 using System.Globalization;
 using V2 = System.Numerics.Vector2;
+using static WindEngine.SvgSceneBuilder;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal static partial class SvgPaths
 {
-    private sealed class PathNumbers(string text)
+    internal sealed class PathNumbers(string text)
     {
         private int at;
         private void Skip()
@@ -49,7 +50,7 @@ internal sealed partial class SvgGlyphPaint
         internal V2 Point() => new(Number(), Number());
     }
 
-    private sealed partial class PathOutline(float tolerance, bool keepContours = false)
+    internal sealed partial class PathOutline(float tolerance, bool keepContours = false)
     {
         private readonly record struct Edge(V2 A, V2 B);
         private readonly List<Edge> edges = [];

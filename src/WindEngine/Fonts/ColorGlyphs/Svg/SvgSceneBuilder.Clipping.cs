@@ -3,7 +3,7 @@ using Matrix = System.Numerics.Matrix3x2;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal sealed partial class SvgSceneBuilder
 {
     private static XElement LocalReference(string value, Dictionary<string, XElement> ids)
     {
@@ -18,7 +18,7 @@ internal sealed partial class SvgGlyphPaint
     private Node Clipped(Node content, XElement element, Dictionary<string, XElement> ids, HashSet<XElement> ancestors,
         ref int work, Space space)
     {
-        if (Property(element, "clip-path") is not { } value || value == "none") return content;
+        if (styles.Property(element, "clip-path") is not { } value || value == "none") return content;
         var target = LocalReference(value, ids);
         if (target.Name.LocalName != "clipPath") throw new Unsupported();
         bool relative = (string)target.Attribute("clipPathUnits") == "objectBoundingBox";

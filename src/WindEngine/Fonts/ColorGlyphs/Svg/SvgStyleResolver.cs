@@ -1,12 +1,46 @@
 using System.Text;
 using System.Xml.Linq;
+using static WindEngine.SvgSceneBuilder;
+using static WindEngine.SvgSelectors;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal sealed partial class SvgStyleResolver
 {
     private Dictionary<(XElement Element, XElement Scope), Dictionary<string, CssValue>> elementStyles;
-    private StyleSheet styleSheet;
+    private readonly StyleSheet styleSheet;
+    private readonly OpenTypeTables tables;
+
+    internal SvgStyleResolver(StyleSheet styleSheet, OpenTypeTables tables)
+    {
+        this.styleSheet = styleSheet;
+        this.tables = tables;
+    }
+
+    internal ReferenceScope EnterReference(XElement element, XElement target) => new(this, element, target);
+
+    internal readonly ref struct ReferenceScope
+    {
+        private readonly SvgStyleResolver resolver;
+        private readonly XElement previousScope;
+        private readonly VariableScope previousVariables;
+
+        internal ReferenceScope(SvgStyleResolver resolver, XElement element, XElement target)
+        {
+            this.resolver = resolver;
+            previousScope = resolver.selectorScope;
+            previousVariables = resolver.useVariables;
+            resolver.useVariables = new(target, resolver.VariablesFor(element), previousVariables);
+            resolver.selectorScope = target;
+        }
+
+        public void Dispose()
+        {
+            resolver.useVariables = previousVariables;
+            resolver.selectorScope = previousScope;
+        }
+    }
+
     private XElement selectorScope;
     private SelectorContext selectorContext;
 
@@ -30,7 +64,7 @@ internal sealed partial class SvgGlyphPaint
         return values;
     }
 
-    private CssValue Declaration(XElement element, string name)
+    internal CssValue Declaration(XElement element, string name)
     {
         var values = CascadedDeclarations(element, selectorScope);
         var declaration = values?.TryGetValue(name, out var value) == true
@@ -38,7 +72,7 @@ internal sealed partial class SvgGlyphPaint
         return SubstituteDeclaration(element, name, declaration);
     }
 
-    private string Property(XElement element, string name) => Declaration(element, name).Value;
+    internal string Property(XElement element, string name) => Declaration(element, name).Value;
 
     private static readonly HashSet<string> StyledProperties = new(StringComparer.Ordinal)
     {
@@ -159,7 +193,7 @@ internal sealed partial class SvgGlyphPaint
     }
 
     // Quoted strings and functional values can contain CSS delimiters, including in data URLs.
-    private static IEnumerable<int> CssSeparators(string css, string separators)
+    internal static IEnumerable<int> CssSeparators(string css, string separators)
     {
         int depth = 0;
         char quote = '\0';

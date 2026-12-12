@@ -1,13 +1,15 @@
 using System.Globalization;
+using static WindEngine.SvgMasks;
+using static WindEngine.SvgSceneBuilder;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal static class SvgMaskMath
 {
-    private enum MaskNumericUnit { Number, Length, Angle, Percentage }
+    internal enum MaskNumericUnit { Number, Length, Angle, Percentage }
 
     // Products add dimension exponents, divisions subtract them, and sums require matching types.
-    private readonly record struct MaskNumericType(int Length, int Angle, int Percent, MaskNumericUnit Hint = MaskNumericUnit.Number)
+    internal readonly record struct MaskNumericType(int Length, int Angle, int Percent, MaskNumericUnit Hint = MaskNumericUnit.Number)
     {
         internal static MaskNumericType Of(MaskNumericUnit unit) => unit switch
         {
@@ -25,14 +27,14 @@ internal sealed partial class SvgGlyphPaint
         };
     }
 
-    private readonly record struct MaskNumeric(MaskNumericType Type, double Constant, Func<double, double> Expression = null, int Depth = 0)
+    internal readonly record struct MaskNumeric(MaskNumericType Type, double Constant, Func<double, double> Expression = null, int Depth = 0)
     {
         internal double Resolve(double basis) => Expression == null ? Constant : Expression(basis);
     }
 
-    private static bool IsMaskCalculation(string value) => value.StartsWith("calc(", StringComparison.OrdinalIgnoreCase);
+    internal static bool IsMaskCalculation(string value) => value.StartsWith("calc(", StringComparison.OrdinalIgnoreCase);
 
-    private static MaskLength ParseMaskMeasurement(string value, MaskNumericUnit unit, bool allowPercentage)
+    internal static MaskLength ParseMaskMeasurement(string value, MaskNumericUnit unit, bool allowPercentage)
     {
         bool calculation = IsMaskCalculation(value);
         var hint = allowPercentage ? unit : MaskNumericUnit.Number;
@@ -48,7 +50,7 @@ internal sealed partial class SvgGlyphPaint
         throw new Unsupported();
     }
 
-    private static float MaskFloat(double value)
+    internal static float MaskFloat(double value)
     {
         float result = (float)value;
         if (!float.IsFinite(result)) throw new Unsupported();
@@ -113,7 +115,7 @@ internal sealed partial class SvgGlyphPaint
         return new(type, 0, basis => value.Resolve(basis) * Math.Pow(basis, value.Type.Percent), depth);
     }
 
-    private ref struct MaskCalculationParser
+    internal ref struct MaskCalculationParser
     {
         private readonly ReadOnlySpan<char> source;
         private readonly MaskNumericUnit hint;

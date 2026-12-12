@@ -1,41 +1,12 @@
 using System.Xml.Linq;
 using V2 = System.Numerics.Vector2;
+using static WindEngine.SvgSceneBuilder;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal static partial class SvgPaths
 {
-    private readonly record struct StrokeStyle(string Paint, string Width, string Opacity, string Cap, string Join, string MiterLimit,
-        string Dashes, string DashOffset);
-
-    private StrokeStyle ReadStroke(XElement element, StrokeStyle inherited) => new(
-        PaintProperty(element, "stroke", inherited.Paint),
-        InheritedValue(Property(element, "stroke-width"), inherited.Width),
-        InheritedValue(Property(element, "stroke-opacity"), inherited.Opacity),
-        InheritedValue(Property(element, "stroke-linecap"), inherited.Cap),
-        InheritedValue(Property(element, "stroke-linejoin"), inherited.Join),
-        InheritedValue(Property(element, "stroke-miterlimit"), inherited.MiterLimit),
-        InheritedValue(Property(element, "stroke-dasharray"), inherited.Dashes),
-        InheritedValue(Property(element, "stroke-dashoffset"), inherited.DashOffset));
-
-    private Node WithStroke(Node fill, PathOutline outline, float width, Style style, Bounds geometry, Dictionary<string, XElement> ids,
-        V2 viewportSize, string pathLength)
-    {
-        var pen = style.Stroke;
-        var stroke = outline.Stroke(width / 2, pen, viewportSize, pathLength);
-        if (!stroke.Box.HasArea) return fill;
-        var brush = Brush(style with { Fill = pen.Paint }, geometry, ids);
-        float opacity = Opacity(pen.Opacity ?? "1");
-        return new(fill.Box.Union(stroke.Box), (point, foreground) =>
-        {
-            var under = fill.Box.Contains(point) ? fill.Sample(point, foreground) : default;
-            if (!stroke.Contains(point, false)) return under;
-            var over = brush(point, foreground) * opacity;
-            return over + under * (1 - over.W);
-        }, geometry, geometry.Union(stroke.Box));
-    }
-
-    private sealed partial class PathOutline
+    internal sealed partial class PathOutline
     {
         internal void Segment(V2 a, V2 b)
         {

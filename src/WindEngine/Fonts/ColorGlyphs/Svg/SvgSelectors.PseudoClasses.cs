@@ -3,7 +3,7 @@ using System.Xml.Linq;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal static partial class SvgSelectors
 {
     private static SelectorTest ReadPseudoClass(ReadOnlySpan<char> input, ref int at, int depth, string name,
         ref (int Ids, int Classes, int Types) weight)

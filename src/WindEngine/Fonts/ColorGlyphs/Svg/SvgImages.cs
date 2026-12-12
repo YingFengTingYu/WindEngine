@@ -2,12 +2,13 @@ using System.Xml.Linq;
 using Matrix = System.Numerics.Matrix3x2;
 using V2 = System.Numerics.Vector2;
 using V4 = System.Numerics.Vector4;
+using static WindEngine.SvgSceneBuilder;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal sealed class SvgImages
 {
-    private sealed record Raster(FontBitmap Bitmap, Lazy<byte[]> Pixels)
+    internal sealed record Raster(FontBitmap Bitmap, Lazy<byte[]> Pixels)
     {
         private V4 Pixel(byte[] data, int x, int y)
         {
@@ -29,7 +30,7 @@ internal sealed partial class SvgGlyphPaint
 
     private Dictionary<string, Raster> images;
 
-    private Node Image(XElement element, Style style, V2 viewportSize)
+    internal Node Image(XElement element, Style style, V2 viewportSize)
     {
         string href = (string)element.Attribute("href") ?? (string)element.Attribute(XName.Get("href", "http://www.w3.org/1999/xlink"));
         if (string.IsNullOrWhiteSpace(href)) return null;
@@ -49,7 +50,7 @@ internal sealed partial class SvgGlyphPaint
         return new(ink, (p, _) => ink.Contains(p) ? raster.Sample(V2.Transform(p, inverse), nearest) : default, box);
     }
 
-    private Raster EmbeddedRaster(string href)
+    internal Raster EmbeddedRaster(string href)
     {
         images ??= new(StringComparer.Ordinal);
         if (images.TryGetValue(href, out var raster)) return raster;

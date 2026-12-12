@@ -1,10 +1,11 @@
 using V2 = System.Numerics.Vector2;
+using static WindEngine.SvgSceneBuilder;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal static partial class SvgPaths
 {
-    private sealed partial class PathOutline
+    internal sealed partial class PathOutline
     {
         private readonly record struct Dashes(double[] Lengths, int First, double Remaining);
 

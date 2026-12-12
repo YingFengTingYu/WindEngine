@@ -2,7 +2,7 @@ using System.Xml.Linq;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal static partial class SvgSelectors
 {
     private enum AttributeMatch { Exists, Equals, Word, Language, Prefix, Suffix, Contains }
 

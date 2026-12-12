@@ -16,16 +16,18 @@ public sealed class VerticalTextLayout
 {
     internal TrueTypeFont Font { get; }
     internal VerticalGlyphLayout[] Layers { get; }
+    internal FontLayer[] FontLayers { get; }
     internal bool[] EnabledLayers { get; }
     internal Vector2 Scale { get; }
     private readonly VerticalGlyphLayout main;
     public float Width => main.Width * Scale.X;
     public float Height => main.Height * Scale.Y;
 
-    internal VerticalTextLayout(TrueTypeFont font, VerticalGlyphLayout[] layers, int layoutLayer, bool[] enabledLayers, Vector2 scale)
+    internal VerticalTextLayout(TrueTypeFont font, VerticalGlyphLayout[] layers, FontLayer[] fontLayers, int layoutLayer, bool[] enabledLayers, Vector2 scale)
     {
         Font = font;
         Layers = layers;
+        FontLayers = fontLayers;
         EnabledLayers = enabledLayers;
         main = layers[layoutLayer];
         Scale = scale;

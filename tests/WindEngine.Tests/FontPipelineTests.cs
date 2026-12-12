@@ -119,6 +119,36 @@ internal static class FontPipelineTests
         });
     }
 
+    internal static void RetainedPaint()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var font = app.Fonts.Create(24, stroke: 1);
+        using var surface = (MemoryImage)driver.CreateImage(320, 210);
+        const string text = "骨令 👋";
+        var rows = font.LayoutText(text);
+        var columns = font.LayoutVerticalText(text);
+        int[] Paint()
+        {
+            using var scope = app.Render.BorrowGraphics(surface);
+            var graphics = scope.Graphics;
+            graphics.Clear(Color.Transparent);
+            graphics.SetColor(new Color(75, 190, 230, 200));
+            graphics.DrawText(rows, 8, 8);
+            graphics.DrawText(columns, 200, 8);
+            return surface.Bits.ToArray();
+        }
+        var before = Paint();
+        app.Fonts.SetCulture("ja-JP");
+        font.ScaleX = 2;
+        font.ScaleY = .75f;
+        font.EnableLayer(0, false);
+        app.Fonts.AtlasBudgetBytes = 0;
+        app.Fonts.TrimAtlasCache();
+        if (app.Fonts.AtlasBytes != 0 || !before.Any(pixel => pixel != 0) || !before.SequenceEqual(Paint()))
+            throw new Exception("Drawing a retained layout picked up new font state.");
+    }
+
     internal static void Profile()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

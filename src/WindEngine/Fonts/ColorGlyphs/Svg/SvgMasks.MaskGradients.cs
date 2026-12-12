@@ -1,9 +1,12 @@
 using V2 = System.Numerics.Vector2;
 using V4 = System.Numerics.Vector4;
+using static WindEngine.SvgColors;
+using static WindEngine.SvgMaskMath;
+using static WindEngine.SvgSceneBuilder;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal sealed partial class SvgMasks
 {
     private enum MaskGradientKind { Linear, Radial, Conic }
     private enum RadialExtent { FarthestCorner, FarthestSide, ClosestSide, ClosestCorner }
@@ -234,7 +237,7 @@ internal sealed partial class SvgGlyphPaint
                 continue;
             }
             if (term.Length > 3 || definitions.Count >= WorkLimit - 1) throw new Unsupported();
-            var color = SolidColor(term[0], inheritedColor);
+            var color = scene.SolidColor(term[0], inheritedColor);
             definitions.Add(new(term.Length > 1 ? ReadPosition(term[1]) : null, color));
             if (term.Length == 3) definitions.Add(new(ReadPosition(term[2]), color));
         }

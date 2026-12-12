@@ -16,12 +16,12 @@ namespace WindEngine
             DrawLayer(g, x, baseline, color, -1, scaleX, scaleY);
 
         internal override void DrawLayer(Graphics g, float x, float baseline, Color color, int layer, float scaleX = 1, float scaleY = 1) =>
-            font.DrawPreparedText(g, x + g.TransX, baseline + g.TransY, this, color, new(Scale.X * scaleX, Scale.Y * scaleY), layer);
+            font.Painter.DrawPreparedText(g, x + g.TransX, baseline + g.TransY, this, color, new(Scale.X * scaleX, Scale.Y * scaleY), layer);
 
         internal override void DrawColored(Graphics g, float x, float baseline, ReadOnlySpan<TextColorChange> colors) =>
             DrawColoredLayer(g, x, baseline, colors, -1);
 
         internal override void DrawColoredLayer(Graphics g, float x, float baseline, ReadOnlySpan<TextColorChange> colors, int layer) =>
-            font.DrawPreparedText(g, x + g.TransX, baseline + g.TransY, this, colors[0].Color, Scale, layer, colors);
+            font.Painter.DrawPreparedText(g, x + g.TransX, baseline + g.TransY, this, colors[0].Color, Scale, layer, colors);
     }
 }

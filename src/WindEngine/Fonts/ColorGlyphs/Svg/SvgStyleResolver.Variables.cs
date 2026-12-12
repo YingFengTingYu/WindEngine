@@ -1,10 +1,12 @@
 using System.Globalization;
 using System.Text;
 using System.Xml.Linq;
+using static WindEngine.SvgSceneBuilder;
+using static WindEngine.SvgSelectors;
 
 namespace WindEngine;
 
-internal sealed partial class SvgGlyphPaint
+internal sealed partial class SvgStyleResolver
 {
     private const int VariableDepthLimit = 64;
     private const int VariableLengthLimit = 1024 * 1024;

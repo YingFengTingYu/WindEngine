@@ -1,8 +1,6 @@
 using System;
-using System.Buffers;
 using System.Collections.Generic;
 using System.Text;
-using System.Runtime.CompilerServices;
 
 namespace WindEngine
 {
@@ -17,7 +15,7 @@ namespace WindEngine
         private bool[] enabledLayers;
         private readonly int layoutLayer;
         private readonly bool legacy;
-        private readonly int legacyStroke;
+        internal FontPainter Painter { get; }
         private bool disposed;
         public float ScaleX = 1f;
         public float ScaleY = 1f;
@@ -31,7 +29,6 @@ namespace WindEngine
             this.data = data ?? throw new ArgumentNullException(nameof(data));
             fontFeatures = FontFeatureSettings.Create(definition?.Features, features, definition?.FeatureValues, featureValues);
             legacy = definition == null;
-            legacyStroke = Math.Max(stroke, 0);
             var definitions = (definition ?? new FontStyleDefinition()).Resolve(size);
             var resolver = new FontSourceResolver(readFace);
             layers = new FontLayer[definitions.Length];
@@ -53,6 +50,7 @@ namespace WindEngine
             Ascent = layers[layoutLayer].Run.LogicalAscent;
             Height = layers[layoutLayer].Run.LogicalHeight;
             LineSpacingOffset = definition?.LineSpacingOffset ?? 0;
+            Painter = new(this, data, layoutLayer, legacy, Math.Max(stroke, 0));
             data.SourcesInvalidated += OnSourcesInvalidated;
         }
 
@@ -311,7 +309,7 @@ namespace WindEngine
             }
         }
 
-        private void EnsureActive()
+        internal void EnsureActive()
         {
             ObjectDisposedException.ThrowIf(!IsValid, this);
         }
@@ -321,7 +319,7 @@ namespace WindEngine
 
         public override void DrawString(Graphics g, int x, int y, string text, Color color, FRect clip)
         {
-            DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, false);
+            Painter.DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, false);
         }
 
         /// <summary>Prepares the current layers' text layout and glyph atlas on the render thread.</summary>
@@ -333,51 +331,26 @@ namespace WindEngine
             {
                 var fragments = lines[row].Fragments;
                 for (int index = 0; index < fragments.Count; index++)
-                    if (fragments[index].Prepared is GlyphRun run) PrecacheRun(run);
-            }
-        }
-
-        private void PrecacheRun(GlyphRun run)
-        {
-            for (int i = 0; i < run.Layers.Length; i++)
-            {
-                FontLayer layer = run.Layers[i];
-                if (!run.EnabledLayers[i] || layer.Style.Alpha == 0) continue;
-                var layout = run.Shapes[i];
-                int radius = GetRadius(layer);
-                float inset = layer.Style.Inset;
-                Color tint = GetLayerColor(layer.Style, Color.White);
-                foreach (var position in layout.Glyphs.AsSpan(0, layout.Count))
-                {
-                    var metrics = position.Entry.Metrics;
-                    if (metrics.Width == 0 || metrics.Height == 0) continue;
-                    if (inset > 0)
-                    {
-                        var rim = RasterMetrics(position.Entry, metrics, radius, inset, scale: run.Scale);
-                        data.Atlas.GetGlyph(rim.Entry, rim.Radius, layer.Style.Smoothing, false, rim.Inset, false);
-                    }
-                    var raster = RasterMetrics(position.Entry, metrics, radius, 0, scale: run.Scale);
-                    data.Atlas.GetGlyph(raster.Entry, raster.Radius, layer.Style.Smoothing, legacy && radius > 0, intrinsicColor: i == layoutLayer, foreground: tint);
-                }
+                    if (fragments[index].Prepared is GlyphRun run) Painter.PrecacheRun(run);
             }
         }
 
         public override void DrawStringF(Graphics g, float x, float y, string text, Color color, FRect clip)
         {
-            DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, false);
+            Painter.DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, false);
         }
 
         protected internal override void DrawRun(Graphics g, float x, float y, string text, Color color, FRect clip, bool? rightToLeft) =>
-            DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, false, rightToLeft: rightToLeft);
+            Painter.DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, false, rightToLeft: rightToLeft);
 
         public void DrawString(Graphics g, int x, int y, StringBuilder text, Color color)
         {
-            DrawText(g, x + g.TransX, y + g.TransY, text?.ToString(), color, g.ClippingRectangle, null, false);
+            Painter.DrawText(g, x + g.TransX, y + g.TransY, text?.ToString(), color, g.ClippingRectangle, null, false);
         }
 
         public void DrawStringWithoutEffects(Graphics g, int x, int y, string text, Color color, FRect clip)
         {
-            DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, true);
+            Painter.DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, true);
         }
 
         private readonly record struct ColumnKey(string Text, float Limit, int Count, VerticalColumnOrder Order,
@@ -412,7 +385,7 @@ namespace WindEngine
                 shapes[i] = run == bodyRun ? body :
                     i > 0 && run == layers[i - 1].Run ? shapes[i - 1] : run.Columns.AlignVerticalLayer(text, body, reduction, features);
             }
-            var result = new VerticalTextLayout(this, shapes, layoutLayer, enabledLayers, new(ScaleX, ScaleY));
+            var result = new VerticalTextLayout(this, shapes, layers, layoutLayer, enabledLayers, new(ScaleX, ScaleY));
             if (cache) columns.Store(key, result);
             return result;
         }
@@ -439,297 +412,26 @@ namespace WindEngine
             DrawVertical(g, LayoutVerticalText(text, maxHeight, maxColumns, order, trimming), x, y, color);
         }
 
-        internal void DrawVertical(Graphics g, VerticalTextLayout prepared, float x, float y, Color color, float sx = 1, float sy = 1)
-        {
-            EnsureActive();
-            if (g.ClippingRectangle.IsEmpty()) return;
-            Vector2 scale = new(prepared.Scale.X * sx, prepared.Scale.Y * sy);
-            g.Context.EndDrawImageTransformed(g, false);
-            for (int i = 0; i < layers.Length; i++)
-            {
-                var layer = layers[i];
-                if (!prepared.EnabledLayers[i] || layer.Style.Alpha == 0) continue;
-                var layout = prepared.Layers[i];
-                float left = x + g.TransX + layer.Style.OffsetX * scale.X, top = y + g.TransY + layer.Style.OffsetY * scale.Y;
-                Color tint = GetLayerColor(layer.Style, color);
-                int radius = GetRadius(layer);
-                if (layer.Style.Inset > 0)
-                    DrawGlyphRun(g, layout.Glyphs, left, top, new Color(255, 255, 255, tint.Alpha), g.ClippingRectangle,
-                        null, radius, layer.Style.Smoothing, false, layer.Style.Inset, scale: scale);
-                DrawGlyphRun(g, layout.Glyphs, left, top, tint, g.ClippingRectangle, null, radius, layer.Style.Smoothing,
-                    legacy && radius > 0, 0, i == layoutLayer, scale: scale);
-            }
-        }
+        internal void DrawVertical(Graphics g, VerticalTextLayout prepared, float x, float y, Color color, float sx = 1, float sy = 1) =>
+            Painter.DrawVertical(g, prepared, x, y, color, sx, sy);
 
         public override void DrawStringMatrix(Graphics g, Transform2D matrix, string text, Color color)
         {
             // 与原版 TodDrawStringMatrix（0x511E50）一致：矩阵作用于左侧基线，平移由调用方提供。
-            DrawText(g, 0f, 0f, text, color, g.ClippingRectangle, matrix, false);
+            Painter.DrawText(g, 0f, 0f, text, color, g.ClippingRectangle, matrix, false);
         }
 
         public void DrawStringLayer(Graphics g, int x, int y, string text, Color color, int layer)
         {
-            DrawText(g, x + g.TransX, y + g.TransY, text, color, g.ClippingRectangle, null, false, layer);
+            Painter.DrawText(g, x + g.TransX, y + g.TransY, text, color, g.ClippingRectangle, null, false, layer);
         }
 
         public void DrawStringMatrixLayer(Graphics g, float x, float y, string text, Color color, int layer, Transform2D matrix)
         {
-            DrawText(g, x, y, text, color, g.ClippingRectangle, matrix, false, layer);
+            Painter.DrawText(g, x, y, text, color, g.ClippingRectangle, matrix, false, layer);
         }
 
-        private void DrawText(Graphics g, float x, float y, string text, Color color, FRect clip, Transform2D? matrix, bool withoutEffects,
-            int onlyLayer = -1, bool? rightToLeft = null)
-        {
-            EnsureActive();
-            if (string.IsNullOrEmpty(text) || clip.IsEmpty() || color.Alpha == 0) return;
-
-            g.Context.EndDrawImageTransformed(g, false);
-            if (rightToLeft.HasValue)
-            {
-                if (PrepareRun(text, rightToLeft, 0) is GlyphRun run)
-                    DrawLayers(g, x, y, run, color, clip, run.Scale, matrix, withoutEffects, onlyLayer);
-                return;
-            }
-
-            var layout = LayoutText(text);
-            int first = onlyLayer < 0 ? 0 : onlyLayer;
-            int end = onlyLayer < 0 ? layout.PaintLayerCount : Math.Min(onlyLayer + 1, layout.PaintLayerCount);
-            for (int layer = first; layer < end; layer++)
-            for (int i = 0; i < layout.Lines.Count; i++)
-            {
-                var line = layout.Lines[i];
-                for (int j = 0; j < line.Fragments.Count; j++)
-                {
-                    var fragment = line.Fragments[j];
-                    if (fragment.Prepared is GlyphRun run)
-                        DrawLayers(g, x + fragment.X, y + line.Top, run, color, clip, run.Scale, matrix, withoutEffects, layer);
-                }
-            }
-        }
-
-        internal void DrawPreparedText(Graphics g, float x, float y, GlyphRun run, Color color, Vector2 scale, int layer,
-            ReadOnlySpan<TextColorChange> colors = default)
-        {
-            EnsureActive();
-            FRect clip = g.ClippingRectangle;
-            if (clip.IsEmpty() || (colors.IsEmpty && color.Alpha == 0)) return;
-            g.Context.EndDrawImageTransformed(g, false);
-            DrawLayers(g, x, y, run, color, clip, scale, onlyLayer: layer, colors: colors);
-        }
-
-        private void DrawLayers(Graphics g, float x, float y, GlyphRun run, Color color, FRect clip, Vector2 scale,
-            Transform2D? matrix = null, bool withoutEffects = false, int onlyLayer = -1, ReadOnlySpan<TextColorChange> colors = default)
-        {
-            TextCell[] previousCells = null;
-            TextHitMap colorMap = null;
-            int first = onlyLayer < 0 ? 0 : onlyLayer;
-            int end = onlyLayer < 0 ? run.Layers.Length : Math.Min(onlyLayer + 1, run.Layers.Length);
-            for (int i = first; i < end; i++)
-            {
-                FontLayer layer = run.Layers[i];
-                if (!run.EnabledLayers[i] || (withoutEffects && i != this.layoutLayer && (layer.Style.Bold > 0f || layer.Style.Inset > 0f)))
-                {
-                    continue;
-                }
-
-                Color tint = GetLayerColor(layer.Style, color);
-                if (layer.Style.Alpha == 0 || (colors.IsEmpty && tint.Alpha == 0))
-                {
-                    continue;
-                }
-
-                int radius = withoutEffects ? 0 : GetRadius(layer);
-                float inset = withoutEffects ? 0f : layer.Style.Inset;
-                Vector2 origin = GetLayerOrigin(run, layer, x, y, scale);
-                var layout = run.Shapes[i];
-                if (!colors.IsEmpty && layout.Cells != previousCells)
-                {
-                    colorMap = new(layout.Cells);
-                    previousCells = layout.Cells;
-                }
-                ReadOnlySpan<GlyphPosition> positions = layout.Glyphs.AsSpan(0, layout.Count);
-                bool smoothing = layer.Style.Smoothing;
-                if (inset > 0f)
-                {
-                    DrawGlyphRun(g, positions, origin.X, origin.Y, new Color(255, 255, 255, tint.Alpha), clip, matrix, radius, smoothing, false, inset,
-                        scale: scale, colors: colors, colorMap: colorMap, style: layer.Style, rtl: run.RightToLeft == true);
-                }
-
-                DrawGlyphRun(g, positions, origin.X, origin.Y, tint, clip, matrix, radius, smoothing, this.legacy && radius > 0, 0f, i == layoutLayer,
-                    scale: scale, colors: colors, colorMap: colorMap, style: layer.Style, rtl: run.RightToLeft == true);
-            }
-        }
-
-        private Vector2 GetLayerOrigin(GlyphRun run, FontLayer layer, float x, float y, Vector2 scale)
-        {
-            float originY = y + layer.Style.OffsetY * scale.Y;
-            if (legacy) originY += (layer.Run.Ascent - run.Ascent) * scale.Y;
-            return new(x + layer.Style.OffsetX * scale.X, originY);
-        }
-
-        private void DrawGlyphRun(Graphics g, ReadOnlySpan<GlyphPosition> positions, float originX, float originY, Color tint, FRect clip,
-            Transform2D? matrix, int radius, bool smoothing, bool blackOutline, float inset, bool usePalette = false, Vector2? scale = null,
-            ReadOnlySpan<TextColorChange> colors = default, TextHitMap colorMap = null, ResolvedFontLayer style = null, bool rtl = false)
-        {
-            foreach (GlyphPosition position in positions)
-            {
-                GlyphMetrics metrics = position.Entry.Metrics;
-                if (metrics.Width == 0 || metrics.Height == 0)
-                {
-                    continue;
-                }
-
-                var raster = RasterMetrics(position.Entry, metrics, radius, inset, matrix, scale);
-                float sx = scale?.X ?? ScaleX, sy = scale?.Y ?? ScaleY;
-                if (colors.IsEmpty) Paint(tint, clip);
-                else
-                {
-                    for (int i = TextColorChange.Find(colors, position.Source); i < colors.Length; i++)
-                    {
-                        int end = i + 1 < colors.Length ? colors[i + 1].Start : int.MaxValue;
-                        var partClip = TextColorChange.Clip(clip, originX, sx, rtl, colorMap,
-                            position.Source, position.SourceEnd, colors[i].Start, end);
-                        Color partColor = GetLayerColor(style, colors[i].Color);
-                        if (inset > 0) partColor = new(255, 255, 255, partColor.Alpha);
-                        if (partColor.Alpha != 0 && !partClip.IsEmpty()) Paint(partColor, partClip);
-                        if (end >= position.SourceEnd) break;
-                    }
-                }
-
-                void Paint(Color tint, FRect clip)
-                {
-                    float resolution = raster.Resolution;
-                    AtlasGlyph glyph = this.data.Atlas.GetGlyph(raster.Entry, raster.Radius, smoothing, blackOutline, raster.Inset, usePalette, tint);
-                    float gx = originX + (position.X + glyph.X / resolution) * sx;
-                    float gy = originY + (position.Y + glyph.Y / resolution) * sy;
-                    float width = glyph.Source.Width / resolution * sx;
-                    float height = glyph.Source.Height / resolution * sy;
-                    Color color = usePalette && metrics.HasColor ? new Color(255, 255, 255, tint.Alpha)
-                        : usePalette && position.PaletteColor is { } palette
-                        ? new Color(palette.Red, palette.Green, palette.Blue, palette.Alpha * tint.Alpha / 255) : tint;
-                    if (position.Clockwise)
-                    {
-                        gx = originX + (position.X - (glyph.Y + glyph.Source.Height) / resolution) * sx;
-                        gy = originY + (position.Y + glyph.X / resolution) * sy;
-                        width = glyph.Source.Height / resolution * sx;
-                        height = glyph.Source.Width / resolution * sy;
-                    }
-                    DrawGlyph(g, glyph, gx, gy, width, height, color, clip, matrix, smoothing, position.Clockwise);
-                }
-            }
-        }
-
-        private (GlyphEntry Entry, int Radius, float Inset, float Resolution) RasterMetrics(GlyphEntry index, GlyphMetrics metrics, int radius, float inset, Transform2D? matrix = null, Vector2? scale = null)
-        {
-            float xZoom = Math.Abs(scale?.X ?? ScaleX), yZoom = Math.Abs(scale?.Y ?? ScaleY);
-            if (matrix is { } m)
-            {
-                xZoom *= float.Hypot(m.M00, m.M10);
-                yZoom *= float.Hypot(m.M01, m.M11);
-            }
-            float zoom = metrics.Bitmap.Exists ? 1 : Math.Clamp(MathF.Ceiling(Math.Max(xZoom, yZoom)), 1, 16);
-            int pad = 2 * (radius + GlyphRasterizer.GetInsetPadding(inset));
-            zoom = Math.Min(zoom, Math.Min((data.Atlas.AtlasWidthLimit - 6f) / (metrics.Width + pad + 1),
-                (data.Atlas.AtlasHeightLimit - 6f) / (metrics.Height + pad + 1)));
-            if (zoom == 1) return (index, radius, inset, FontCache.Resolution);
-            return (data.Metrics.Get(metrics.Face, metrics.GlyphId, metrics.Pixels * zoom, metrics.Presentation,
-                    metrics.BitmapPixels, metrics.VerticalBitmap),
-                (int)MathF.Round(radius * zoom), inset * zoom, FontCache.Resolution * zoom);
-        }
-
-        private static void DrawGlyph(Graphics g, AtlasGlyph glyph, float x, float y, float width, float height, Color color, FRect clip, Transform2D? matrix, bool smoothing, bool clockwise)
-        {
-            float u = (float)glyph.Source.X / glyph.Image.TextureWidth;
-            float v = (float)glyph.Source.Y / glyph.Image.TextureHeight;
-            float u2 = (float)(glyph.Source.X + glyph.Source.Width) / glyph.Image.TextureWidth;
-            float v2 = (float)(glyph.Source.Y + glyph.Source.Height) / glyph.Image.TextureHeight;
-            InlineArray4<TriVertex> vertices = new();
-            vertices[0] = MakeVertex(x, y, u, clockwise ? v2 : v, color, matrix);
-            vertices[1] = MakeVertex(x + width, y, clockwise ? u : u2, v, color, matrix);
-            vertices[2] = MakeVertex(x, y + height, clockwise ? u2 : u, v2, color, matrix);
-            vertices[3] = MakeVertex(x + width, y + height, u2, clockwise ? v : v2, color, matrix);
-            g.DrawTexturedQuad(glyph.Image, vertices, color, (int)g.DrawMode, 0f, 0f, smoothing, clip);
-        }
-
-        private static TriVertex MakeVertex(float x, float y, float u, float v, Color color, Transform2D? matrix)
-        {
-            Vector2 position = new(x, y);
-            if (matrix.HasValue)
-            {
-                position = matrix.Value.Transform(position);
-            }
-
-            return new TriVertex(position.X, position.Y, u, v, color.ToInt());
-        }
-
-        private static Color GetLayerColor(ResolvedFontLayer style, Color color)
-        {
-            return new Color(style.FixedRgb ? style.Red : color.Red * style.Red / 255, style.FixedRgb ? style.Green : color.Green * style.Green / 255, style.FixedRgb ? style.Blue : color.Blue * style.Blue / 255, color.Alpha * style.Alpha / 255);
-        }
-
-        private int GetRadius(FontLayer layer)
-        {
-            return (int)Math.Ceiling((this.legacy ? this.legacyStroke : layer.Style.Bold) * FontCache.Resolution);
-        }
-
-        public Rect GetRenderBounds(string text)
-        {
-            var lines = NaturalLayout(text).Lines;
-            float left = float.PositiveInfinity;
-            float top = float.PositiveInfinity;
-            float right = float.NegativeInfinity;
-            float bottom = float.NegativeInfinity;
-
-            void Include(GlyphPosition position, GlyphMetrics glyph, Vector2 origin, Vector2 scale, int radius, float inset)
-            {
-                var raster = RasterMetrics(position.Entry, glyph, radius, inset, scale: scale);
-                if (raster.Entry != position.Entry) glyph = raster.Entry.Metrics;
-                int padding = raster.Radius + GlyphRasterizer.GetInsetPadding(raster.Inset);
-                float x = origin.X + (position.X + (glyph.X - padding) / raster.Resolution) * scale.X;
-                float y = origin.Y + (position.Y + (glyph.Y - padding) / raster.Resolution) * scale.Y;
-                float x2 = x + (glyph.Width + padding * 2) / raster.Resolution * scale.X;
-                float y2 = y + (glyph.Height + padding * 2) / raster.Resolution * scale.Y;
-                left = Math.Min(left, Math.Min(x, x2));
-                top = Math.Min(top, Math.Min(y, y2));
-                right = Math.Max(right, Math.Max(x, x2));
-                bottom = Math.Max(bottom, Math.Max(y, y2));
-            }
-
-            for (int row = 0; row < lines.Count; row++)
-            {
-                var line = lines[row];
-                for (int index = 0; index < line.Fragments.Count; index++)
-                {
-                    var fragment = line.Fragments[index];
-                    if (fragment.Prepared is not GlyphRun run) continue;
-                    for (int i = 0; i < run.Layers.Length; i++)
-                    {
-                        FontLayer layer = run.Layers[i];
-                        if (!run.EnabledLayers[i] || layer.Style.Alpha == 0) continue;
-                        int radius = GetRadius(layer);
-                        Vector2 origin = GetLayerOrigin(run, layer, fragment.X, line.Top, run.Scale);
-                        var layout = run.Shapes[i];
-                        foreach (var position in layout.Glyphs.AsSpan(0, layout.Count))
-                        {
-                            var glyph = position.Entry.Metrics;
-                            if (glyph.Width == 0 || glyph.Height == 0) continue;
-                            if (layer.Style.Inset > 0)
-                                Include(position, glyph, origin, run.Scale, radius, layer.Style.Inset);
-                            Include(position, glyph, origin, run.Scale, radius, 0);
-                        }
-                    }
-                }
-            }
-
-            if (!float.IsFinite(left))
-            {
-                return new Rect();
-            }
-
-            int originX = (int)Math.Floor(left);
-            int originY = (int)Math.Floor(top);
-            return new Rect(originX, originY, (int)Math.Ceiling(right) - originX, (int)Math.Ceiling(bottom) - originY);
-        }
+        public Rect GetRenderBounds(string text) => Painter.GetRenderBounds(NaturalLayout(text));
 
         /// <summary>Returns caller-owned line and size arrays with a shared, read-only positioned layout.</summary>
         public CachedStringInfo GetWordWrappedSubStrings(string text, Rect rectangle)

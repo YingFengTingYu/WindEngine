@@ -71,6 +71,7 @@ internal static class ApplicationTests
                 Check(loop.Pump() == 0);
                 app.Dispose();
                 Check(!app.IsDisposed && driver.RenderDevice.Context != null);
+                Check(!loop.TryPost(() => throw new Exception("Accepted after stop.")));
             }
             if (name == "dispose")
             {
@@ -201,11 +202,13 @@ internal static class ApplicationTests
         using var wake = new AutoResetEvent(false);
         using var app = new Probe(new(new HeadlessGraphicsDriver(new TestHost()), new EmptyInput(), new TestRegistry(), _ => { }), []);
         app.Initialize();
-        int presents = 0;
+        int presents = 0, snapshots = 0;
+        app.Loop.Post(() => { snapshots++; app.Loop.Post(() => snapshots++); });
         frames.Run(app, new(0), wake, () => false, () => true, () => { }, () =>
         {
             clock.Advance(20);
-            if (app.Tick(frames.Sample())) presents++;
+            if (app.TickAfterPump(frames.Sample())) presents++;
+            Check(presents == snapshots, "Each host iteration dispatches one bounded snapshot.");
             if (presents == 2) app.Loop.Post(app.RequestExit);
         });
         Check(presents == 2 && !frames.IsRunning && !app.Tick(TimeSpan.Zero));

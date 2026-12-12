@@ -80,7 +80,7 @@ public sealed partial class LinuxHost
                     app.Resize(width, height, options.Width, options.Height);
                 }
                 bool draw = active || app.RunWhenInactive;
-                if (draw) draw = app.Tick(Stopwatch.GetElapsedTime(lastFrame, now));
+                if (draw) draw = app.TickAfterPump(Stopwatch.GetElapsedTime(lastFrame, now));
                 if (app.IsDisposed) break;
                 graphics.Present(draw);
                 firstFrame = false;

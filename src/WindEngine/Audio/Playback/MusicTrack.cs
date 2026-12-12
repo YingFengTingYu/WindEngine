@@ -3,11 +3,10 @@ using WindEngine.Audio.Devices;
 
 namespace WindEngine.Audio.Playback;
 
-public sealed class MusicTrack : IDisposable
+public sealed class MusicTrack : IPcmSource, IDisposable
 {
     private readonly AudioService owner;
     private MusicPlayback playback;
-    private bool backgroundPaused;
 
     internal MusicTrack(AudioService owner, MusicPlayback playback)
     {
@@ -22,8 +21,16 @@ public sealed class MusicTrack : IDisposable
         if (Volatile.Read(ref playback) != null) owner.Unload(this);
     }
 
-    public bool IsPlaying => Playback.IsActive;
-    public bool IsPaused => Playback.IsPaused;
+    // The decoder records user transport intent, even while output is suspended.
+    // Devices serialize music callbacks and removal under the music lock.
+    bool IPcmSource.IsActive => owner.Active && playback?.IsActive == true;
+    void IPcmSource.MixInto(float[] destination, int frameCount)
+    {
+        if (owner.Active && playback is { IsActive: true } active) active.MixInto(destination, frameCount);
+    }
+
+    public bool IsPlaying => Playback.IsActive && owner.Active;
+    public bool IsPaused => Playback.IsPaused || (!owner.Active && Playback.IsPlaying);
     public TimeSpan Position => TimeSpan.FromSeconds(Read(static p => p.GetPositionSeconds()));
     public TimeSpan Duration => TimeSpan.FromSeconds(Read(static p => p.GetDurationSeconds()));
     public bool CanSeek => Read(static p => p.IsPlaying && p.GetDurationSeconds() > 0);
@@ -40,11 +47,7 @@ public sealed class MusicTrack : IDisposable
         owner.Device.WithAudioLock(AudioBus.Music, () =>
         {
             change(Playback);
-            if (transport)
-            {
-                backgroundPaused = false;
-                owner.Device.DiscardBufferedAudio(AudioBus.Music);
-            }
+            if (transport && owner.Active) owner.Device.DiscardBufferedAudio(AudioBus.Music);
         });
     }
 
@@ -54,23 +57,6 @@ public sealed class MusicTrack : IDisposable
     public void Stop() => Change(static p => p.Stop(), transport: true);
     public void SetVolume(double volume) => Change(p => p.SetVolume(volume));
     public void SetVolumeLimit(double volume) => Change(p => p.SetMaxVolume(volume));
-
-    internal bool SetActive(bool active)
-    {
-        if (!active && Playback.IsActive)
-        {
-            Playback.Pause();
-            backgroundPaused = true;
-            return true;
-        }
-        if (active && backgroundPaused)
-        {
-            Playback.Resume();
-            backgroundPaused = false;
-            return true;
-        }
-        return false;
-    }
 
     /// <summary>Starts at the beginning and raises the volume per audio-service update.</summary>
     public void FadeIn(double volumePerUpdate, bool loop = true)
@@ -106,7 +92,7 @@ public sealed class MusicTrack : IDisposable
             double seconds = main.GetPositionSeconds();
             if (first != main) SeekLayer(first, seconds);
             if (second != main && second != first) SeekLayer(second, seconds);
-            owner.Device.DiscardBufferedAudio(AudioBus.Music);
+            if (owner.Active) owner.Device.DiscardBufferedAudio(AudioBus.Music);
             return true;
         });
     }
@@ -132,7 +118,12 @@ public sealed class MusicTrack : IDisposable
     public void SetTrackerTicksPerRow(int ticks) => Change(p => (p as ITrackerPlayback)?.SetMusicSpeed(ticks));
     public void SetTrackerChannelVolume(int channel, float volume) => Change(p => (p as ITrackerPlayback)?.SetTrackVolume(channel, volume));
     public void SetTrackerGain(double gain) => Change(p => (p as ITrackerPlayback)?.SetAmplify(gain));
-    public void JumpToPatternOrder(int order) => Change(p => (p as ITrackerPlayback)?.SetOrderPosition(order), transport: true);
+    public void JumpToPatternOrder(int order) => Change(p =>
+    {
+        if (p is not ITrackerPlayback tracker) return;
+        tracker.SetOrderPosition(order);
+        if (owner.Active) owner.Device.DiscardBufferedAudio(AudioBus.Music);
+    });
     public void PlayFromPatternOrder(int order, double volume = 1, bool loop = true) => Change(p =>
     {
         if (p is not ITrackerPlayback tracker) throw new NotSupportedException("A tracker module is required.");

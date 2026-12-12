@@ -28,7 +28,9 @@ namespace WindEngine.Platforms.Windows.Audio
         private readonly WasapiAudioOutput wasapiOutput;
         private readonly int outputSampleRate;
         private IntPtr waveOut;
-        private bool disposed;
+        private volatile bool disposed;
+        internal int? LastPaddingFrames => wasapiOutput?.LastPaddingFrames;
+        internal int OutputBufferFrames => wasapiOutput?.BufferFrames ?? BufferCount * FramesPerBuffer;
         public Win32AudioEngine(bool supportsThreads = true, bool lowLatency = false)
         {
             if (supportsThreads && WasapiAudioOutput.TryCreate(FillAudio, lowLatency, out this.wasapiOutput))

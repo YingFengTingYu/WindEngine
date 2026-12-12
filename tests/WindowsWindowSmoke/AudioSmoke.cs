@@ -22,13 +22,16 @@ internal static class AudioSmoke
             using var audio = new AudioService(device);
             var sound = new SilentSource();
             var music = new SilentSource();
-            device.RegisterSource(sound, AudioBus.SoundEffects);
+            device.RegisterSource(sound, AudioBus.Direct);
             device.RegisterSource(music, AudioBus.Music);
             device.DiscardBufferedAudio(AudioBus.Music);
             audio.CommitChanges();
             if (!SpinWait.SpinUntil(() => Volatile.Read(ref sound.Frames) >= 2048 && Volatile.Read(ref music.Frames) > 0, 5000))
                 throw new TimeoutException("The Windows endpoint did not consume PCM after a standalone commit.");
-            device.UnregisterSource(sound, AudioBus.SoundEffects);
+            double ms = 1000d / device.MixFormat.SampleRate;
+            Console.WriteLine($"Endpoint padding before fill={output.LastPaddingFrames?.ToString() ?? "unavailable"} frames, " +
+                $"capacity={output.OutputBufferFrames} frames ({output.OutputBufferFrames * ms:F2} ms).");
+            device.UnregisterSource(sound, AudioBus.Direct);
             device.UnregisterSource(music, AudioBus.Music);
             Console.WriteLine($"Windows audio threaded={threaded}, {device.MixFormat.SampleRate} Hz, effect frames={sound.Frames}, music frames={music.Frames}.");
         }

@@ -313,7 +313,7 @@ namespace WindEngine.Platforms.Uwp
                 double elapsed = Stopwatch.GetElapsedTime(lastFrame, now).TotalSeconds;
                 lastFrame = now;
                 runtime.SetActive(IsActive);
-                bool drawn = runtime.Tick(TimeSpan.FromSeconds(Math.Max(0, elapsed)));
+                bool drawn = runtime.TickAfterPump(TimeSpan.FromSeconds(Math.Max(0, elapsed)));
                 if (runtime.IsDisposed) break;
                 accessibility?.Update(BackBufferWidth, BackBufferHeight, visible && !suspended, IsActive);
                 if (drawn || !runtime.ExitRequested) renderer.Present();

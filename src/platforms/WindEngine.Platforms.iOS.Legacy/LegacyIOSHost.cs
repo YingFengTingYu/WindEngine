@@ -211,7 +211,7 @@ namespace WindEngine.Platforms.iOS.Legacy
             this.previousTime = timestamp;
             if (Marshal.PtrToStringUTF8(NativeMethods.WindLegacy_TakeNotification()) is { } payload)
                 Application.Notifications.ReceiveActivation(payload);
-            Application.Tick(TimeSpan.FromSeconds(elapsed));
+            Application.TickAfterPump(TimeSpan.FromSeconds(elapsed));
             if (Application.IsDisposed) { Dispose(); return; }
             accessibility?.Update(width, height, Application.IsActive);
             this.backend.Present();

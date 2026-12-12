@@ -9,7 +9,7 @@
 | [WindEngine 主包](核心包.md) | `App`、`Assets`、`Resources`、`Graphics`、`Input`、`UI`、`Localization`、`Accessibility`、`System`、`Audio`、`Music`、`Sound`、`Video` |
 | [平台包](平台包.md) | Windows、SDL、Android、iOS、旧 iOS、tvOS、Mac Catalyst、macOS、UWP、Web、OpenHarmony、Switch |
 | [图形后端](图形后端.md) | Direct3D 9/11/12、OpenGL / OpenGL ES / WebGL、Vulkan、Metal、WebGPU、Deko3d |
-| [运行时扩展](运行时扩展.md) | Spine、Models、CocosParticle、Mo3、ManagedVideo、Hotfix.ILRuntime |
+| [运行时扩展](运行时扩展.md) | Spine、Models、CocosParticle、Mo3、Video.Managed、Hotfix.ILRuntime |
 | [构建与发布包](构建与发布包.md) | WindEngine.Build、插件接口和实现、`windpack`、各目标的 Windows NativeAOT 发布 SDK |
 | [测试与示例](测试与示例.md) | WindEngine.Testing、回归程序、浏览器测试及示例项目 |
 

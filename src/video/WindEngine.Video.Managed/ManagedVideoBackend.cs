@@ -7,13 +7,27 @@ using ManagedCodecs.Aac;
 using ManagedCodecs.Containers;
 using ManagedCodecs.H264;
 
-namespace WindEngine;
+namespace WindEngine.Video.Managed;
 
 /// <summary>Caller-thread MP4 playback with H.264 video and optional AAC audio.</summary>
 public sealed class ManagedVideoBackend : IVideoBackend
 {
     public IVideoPlayback Open(VideoClip clip, IGraphicsDriver graphics, IAudioDevice audio) =>
-        new ManagedPlayback(clip, graphics, audio);
+        Open(clip, graphics, audio, null);
+
+    /// <summary>Takes ownership of the optional alpha track, including on open failure.</summary>
+    public IVideoPlayback Open(VideoClip clip, IGraphicsDriver graphics, IAudioDevice audio, IVideoAlphaTrack alpha) =>
+        new ManagedPlayback(clip, graphics, audio, alpha);
+}
+
+/// <summary>Optional opacity for the top-left visible area of each decoded picture.</summary>
+public interface IVideoAlphaTrack : IDisposable
+{
+    int Width { get; }
+    int Height { get; }
+    TimeSpan Duration { get; }
+    /// <summary>Borrowed until the next call. Supply one constant byte or Width × Height bytes in row order.</summary>
+    ReadOnlySpan<byte> GetOpacity(TimeSpan presentationTime);
 }
 
 internal sealed class ManagedPlayback : IVideoPlayback
@@ -25,7 +39,6 @@ internal sealed class ManagedPlayback : IVideoPlayback
     private readonly VideoStreamInfo video;
     private readonly AudioStreamInfo audio;
     private readonly VideoPicture output;
-    private readonly IAudioDevice device;
     private readonly VideoPcmBuffer pcm;
     private readonly double videoBase, audioBase;
     private IEnumerator<Packet> videoPackets, audioPackets;
@@ -36,20 +49,19 @@ internal sealed class ManagedPlayback : IVideoPlayback
     private VideoFrame candidate;
     private AudioFrame pendingAudio;
     private double seconds, duration;
-    private bool videoEof, audioEof, playing, registered, seeking;
+    private bool videoEof, audioEof, playing, seeking, disposed;
     private float volume = 1;
 
-    internal ManagedPlayback(VideoClip clip, IGraphicsDriver graphics, IAudioDevice device)
+    internal ManagedPlayback(VideoClip clip, IGraphicsDriver graphics, IAudioDevice device, IVideoAlphaTrack alpha)
     {
-        output = new VideoPicture(graphics);
-        this.device = device;
+        output = new VideoPicture(graphics, alpha);
         try
         {
             pictures = OpenTrack(clip, MediaTypes.Video);
             video = pictures.Video;
             if (video?.Codec != CodecIds.H264) throw new NotSupportedException("Expected an MP4 with an H.264 video track.");
             videoBase = video.TimeBase.ToDouble();
-            duration = video.Duration * videoBase;
+            duration = Math.Max(video.Duration * videoBase, alpha?.Duration.TotalSeconds ?? 0);
             if (device != null)
             {
                 sound = OpenTrack(clip, MediaTypes.Audio);
@@ -59,31 +71,26 @@ internal sealed class ManagedPlayback : IVideoPlayback
                     if (audio.Codec != CodecIds.Aac) throw new NotSupportedException("Expected an AAC audio track.");
                     audioBase = audio.TimeBase.ToDouble();
                     duration = Math.Max(duration, audio.Duration * audioBase);
-                    pcm = new VideoPcmBuffer(device.MixFormat);
+                    pcm = new VideoPcmBuffer(device);
                 }
             }
             ResetDecoders();
-            if (pcm != null)
-            {
-                device.RegisterSource(pcm, AudioBus.Music);
-                registered = true;
-            }
         }
-        catch { Dispose(); throw; }
+        catch (Exception error) { throw DisposalBatch.Preserve(error, Dispose); }
     }
 
     private static Mp4Demuxer OpenTrack(VideoClip clip, MediaTypes track)
     {
         var stream = clip.OpenRead();
         try { return new Mp4Demuxer(stream, track, leaveOpen: false); }
-        catch { stream.Dispose(); throw; }
+        catch (Exception error) { throw DisposalBatch.Preserve(error, stream.Dispose); }
     }
 
     public Image Frame => output.Frame;
-    public int Width => Frame?.Width ?? video.Width;
-    public int Height => Frame?.Height ?? video.Height;
+    public int Width => output.Width ?? video.Width;
+    public int Height => output.Height ?? video.Height;
     public TimeSpan Duration => TimeSpan.FromSeconds(duration);
-    public TimeSpan Position => TimeSpan.FromSeconds(Math.Min(seconds, duration));
+    public TimeSpan Position => TimeSpan.FromSeconds(Math.Min(pcm?.IsActive == true ? pcm.Seconds : seconds, duration));
     public float Volume
     {
         get => volume;
@@ -92,19 +99,27 @@ internal sealed class ManagedPlayback : IVideoPlayback
 
     public void SetPlaying(bool value)
     {
+        ObjectDisposedException.ThrowIf(disposed, this);
         playing = value;
-        if (!value) pcm?.SetActive(false);
+        if (!value && pcm?.IsActive == true)
+        {
+            pcm.Pause();
+            seconds = pcm.Seconds;
+        }
     }
 
     public void Seek(TimeSpan position)
     {
-        seconds = Math.Clamp(position.TotalSeconds, 0, duration);
+        ObjectDisposedException.ThrowIf(disposed, this);
+        seconds = position >= Duration ? duration : Math.Max(0, position.TotalSeconds);
         pcm?.Reset(seconds);
         ReleaseDecoders();
         // Seek from a sync sample and let H.264 reorder B pictures before choosing what to show.
         pictures.Seek((long)(seconds / videoBase), video.StreamIndex);
+        // Edited MP4s can carry AAC overlap samples before presentation time zero.
+        // Decode the preroll and let the PCM writer trim to the requested sample.
         if (audio != null)
-            sound.Seek((long)(Math.Max(0, seconds - 0.1) / audioBase), audio.StreamIndex);
+            sound.Seek((long)Math.Floor((seconds - 0.1) / audioBase), audio.StreamIndex);
         seeking = true;
         output.Hide();
         ResetDecoders();
@@ -125,12 +140,14 @@ internal sealed class ManagedPlayback : IVideoPlayback
 
     public bool Advance(TimeSpan elapsed)
     {
-        if (playing)
-            seconds = pcm != null ? pcm.Seconds : seconds + elapsed.TotalSeconds;
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (playing && pcm == null) seconds += elapsed.TotalSeconds;
         if (pcm != null && playing)
         {
             PumpAudio();
-            pcm.SetActive(true);
+            pcm.UpdateOutput(elapsed);
+            // Presentation times need not fall on an exact device sample.
+            seconds = Math.Max(seconds, pcm.Seconds);
         }
         PumpVideo();
         return videoEof && batch == null && audioEof && seconds >= duration;
@@ -146,10 +163,19 @@ internal sealed class ManagedPlayback : IVideoPlayback
                 if (!audioPackets.MoveNext()) { audioEof = true; break; }
                 pendingAudio = aac.Decode(audioPackets.Current);
             }
+            if (pendingAudio.SampleCount == 0)
+            {
+                pendingAudio = null;
+                if (Stopwatch.GetElapsedTime(start) >= Slice) break;
+                continue;
+            }
             double timestamp = pendingAudio.Pts * audioBase;
-            if (pendingAudio.SampleCount > 0)
-                duration = Math.Max(duration, timestamp + (double)pendingAudio.SampleCount / pendingAudio.SampleRate);
-            if (!pcm.Append(pendingAudio, timestamp)) break;
+            // The last AAC packet can decode a full block even for a shorter MP4 edit.
+            var packet = audioPackets.Current;
+            double end = timestamp + (double)pendingAudio.SampleCount / pendingAudio.SampleRate;
+            if (packet.Duration > 0) end = Math.Min(end, (packet.Pts + packet.Duration) * audioBase);
+            duration = Math.Max(duration, end);
+            if (!pcm.Append(pendingAudio, timestamp, end)) break;
             pendingAudio = null;
             if (Stopwatch.GetElapsedTime(start) >= Slice) break;
         }
@@ -201,27 +227,31 @@ internal sealed class ManagedPlayback : IVideoPlayback
 
     private void ReleaseDecoders()
     {
-        candidate?.Dispose();
+        // Only returned pictures and packet enumerators own disposable storage.
+        using var videoReader = videoPackets;
+        using var audioReader = audioPackets;
+        using var last = candidate;
         candidate = null;
-        if (batch != null)
-            for (; next < batch.Count; next++) batch[next].Dispose();
-        batch = null;
+        videoPackets = audioPackets = null;
         pendingAudio = null;
-        videoPackets?.Dispose();
-        audioPackets?.Dispose();
-        videoPackets = null;
-        audioPackets = null;
         h264 = null;
         aac = null;
+        var remaining = batch;
+        batch = null;
+        if (remaining != null)
+            for (; next < remaining.Count; next++) remaining[next].Dispose();
     }
 
     public void Dispose()
     {
-        pcm?.SetActive(false);
-        if (registered) { device.UnregisterSource(pcm, AudioBus.Music); registered = false; }
-        ReleaseDecoders();
-        sound?.Dispose();
-        pictures?.Dispose();
-        output.Dispose();
+        if (disposed) return;
+        disposed = true;
+        var cleanup = new DisposalBatch();
+        cleanup.Dispose(pcm);
+        cleanup.Run(ReleaseDecoders);
+        cleanup.Dispose(sound);
+        cleanup.Dispose(pictures);
+        cleanup.Dispose(output);
+        cleanup.ThrowIfFailed("Video playback cleanup failed.");
     }
 }

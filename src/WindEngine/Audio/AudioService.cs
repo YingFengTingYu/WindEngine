@@ -16,7 +16,9 @@ public sealed class AudioService : IDisposable
     private readonly Func<double> readMusicVolume;
     private double musicVolume = 1;
     private int disposed;
+    private volatile bool active = true;
     internal IAudioDevice Device { get; }
+    internal bool Active => active;
 
     public AudioService(IAudioDevice device, MusicDecoderRegistry decoders = null, int voiceLimit = DefaultVoiceLimit)
     {
@@ -70,8 +72,14 @@ public sealed class AudioService : IDisposable
             Device.WithAudioLock(AudioBus.Music, () =>
             {
                 CheckAlive();
-                Device.RegisterSource(playback, AudioBus.Music);
                 tracks.Add(track);
+                try { Device.RegisterSource(track, AudioBus.Music); }
+                catch (Exception error)
+                {
+                    tracks.Remove(track);
+                    track.Detach();
+                    throw DisposalBatch.Preserve(error, () => Device.UnregisterSource(track, AudioBus.Music));
+                }
             });
             return track;
         }
@@ -90,7 +98,7 @@ public sealed class AudioService : IDisposable
             {
                 if (!tracks.Remove(track)) return;
                 playback = track.Detach();
-                Device.UnregisterSource(playback, AudioBus.Music);
+                Device.UnregisterSource(track, AudioBus.Music);
             });
         }
         finally { playback?.Dispose(); }
@@ -102,7 +110,7 @@ public sealed class AudioService : IDisposable
     {
         CheckAlive();
         sounds.ReclaimFinished();
-        Device.TryWithAudioLock(AudioBus.Music, updateFades);
+        if (Active) Device.TryWithAudioLock(AudioBus.Music, updateFades);
         CommitChanges();
     }
 
@@ -115,12 +123,13 @@ public sealed class AudioService : IDisposable
 
     internal void SetActive(bool active)
     {
-        if (!active) sounds.StopAll();
+        sounds.SetActive(active);
         Device.WithAudioLock(AudioBus.Music, () =>
         {
-            bool changed = false;
-            foreach (var track in tracks) changed |= track.SetActive(active);
-            if (changed) Device.DiscardBufferedAudio(AudioBus.Music);
+            if (Active == active) return;
+            this.active = active;
+            // A one-shot may already report stopped while its tail is still queued.
+            if (!active && tracks.Count != 0) Device.DiscardBufferedAudio(AudioBus.Music);
         });
     }
 

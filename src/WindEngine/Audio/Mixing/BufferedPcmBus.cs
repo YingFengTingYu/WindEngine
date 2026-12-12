@@ -9,7 +9,7 @@ namespace WindEngine.Audio.Mixing
     {
         private readonly AudioFormat format;
         private readonly int blockFrames;
-        private readonly int targetQueuedFrames;
+        private int targetQueuedFrames;
         private readonly object sourceSync = new();
         private readonly List<IPcmSource> sources = [];
         private readonly float[] renderBuffer;
@@ -20,6 +20,7 @@ namespace WindEngine.Audio.Mixing
         private long writeSamplePosition;
         private readonly float[] consumerBuffer;
         private volatile bool renderDeferredAfterDiscard;
+        private volatile bool synchronous;
         private volatile bool disposed;
         public BufferedPcmBus(AudioFormat format, int blockFrames, int targetQueuedFrames, int maxQueuedFrames, bool useBackgroundThread)
         {
@@ -45,6 +46,7 @@ namespace WindEngine.Audio.Mixing
             this.renderBuffer = new float[format.GetSampleCount(blockFrames)];
             this.ringBuffer = new float[format.GetSampleCount(maxQueuedFrames)];
             this.consumerBuffer = new float[format.GetSampleCount(targetQueuedFrames)];
+            synchronous = !useBackgroundThread;
             if (useBackgroundThread)
             {
                 this.renderSignal = new AutoResetEvent(false);
@@ -63,6 +65,7 @@ namespace WindEngine.Audio.Mixing
             ArgumentNullException.ThrowIfNull(source);
             lock (this.sourceSync)
             {
+                ObjectDisposedException.ThrowIf(disposed, this);
                 this.sources.Add(source);
             }
 
@@ -125,9 +128,32 @@ namespace WindEngine.Audio.Mixing
             WakeRenderer();
         }
 
+        /// <summary>Hand off production after the output has stopped. Keep already
+        /// decoded samples and drain them before rendering a block at a time.</summary>
+        internal void UseSynchronousProducer()
+        {
+            lock (sourceSync)
+            {
+                ObjectDisposedException.ThrowIf(disposed, this);
+                targetQueuedFrames = blockFrames;
+                if (synchronous) return;
+                WakeRenderer();
+                synchronous = true;
+            }
+        }
+
+        // A managed feeder can commit controls on one thread and produce the
+        // next block on another. It must not undo a concurrent discard.
+        internal void CommitPending()
+        {
+            lock (sourceSync) renderDeferredAfterDiscard = false;
+        }
+
+        internal void RenderBlock() => FillToTarget(blockFrames);
+
         public void Pump()
         {
-            if (this.renderThread == null || this.renderDeferredAfterDiscard)
+            if (synchronous || this.renderDeferredAfterDiscard)
             {
                 lock (this.sourceSync)
                 {
@@ -138,7 +164,7 @@ namespace WindEngine.Audio.Mixing
                     {
                         FillToTarget(this.targetQueuedFrames);
                     }
-                    catch (Exception ex) when (this.renderThread != null)
+                    catch (Exception ex) when (!synchronous)
                     {
                         // Preserve the background decoder's error handling while priming here.
                         Debug.Log(DebugType.Error, $"Music decoder failed: {ex.Message}");
@@ -174,7 +200,7 @@ namespace WindEngine.Audio.Mixing
                 }
             }
 
-            if (!renderDeferredAfterDiscard && QueuedFrames < targetQueuedFrames) WakeRenderer();
+            if (!synchronous && !renderDeferredAfterDiscard && QueuedFrames < targetQueuedFrames) WakeRenderer();
         }
 
         public void Dispose()
@@ -204,31 +230,31 @@ namespace WindEngine.Audio.Mixing
         private void RenderThreadProc()
         {
             using var signal = renderSignal;
-            while (!this.disposed)
+            while (!this.disposed && !synchronous)
             {
                 try
                 {
-                    FillToTarget();
+                    FillToTarget(background: true);
                 }
                 catch (Exception ex)
                 {
                     Debug.Log(DebugType.Error, $"Music decoder failed: {ex.Message}");
                 }
 
-                if (!this.disposed)
+                if (!this.disposed && !synchronous)
                 {
                     _ = signal.WaitOne(10);
                 }
             }
         }
 
-        private void FillToTarget(int maxFrames = int.MaxValue)
+        private void FillToTarget(int maxFrames = int.MaxValue, bool background = false)
         {
             while (!this.disposed && maxFrames > 0 && !this.renderDeferredAfterDiscard && QueuedFrames < this.targetQueuedFrames)
             {
                 lock (this.sourceSync)
                 {
-                    if (this.disposed || this.renderDeferredAfterDiscard)
+                    if (this.disposed || this.renderDeferredAfterDiscard || (background && synchronous))
                     {
                         return;
                     }
@@ -289,7 +315,7 @@ namespace WindEngine.Audio.Mixing
         {
             try
             {
-                _ = this.renderSignal?.Set();
+                if (!synchronous) _ = this.renderSignal?.Set();
             }
             catch (ObjectDisposedException)
             {

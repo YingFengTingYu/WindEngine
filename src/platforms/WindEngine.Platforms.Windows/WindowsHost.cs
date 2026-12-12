@@ -1388,7 +1388,7 @@ namespace WindEngine.Platforms.Windows
                 this.clientBoundsChanged = false;
             }
 
-            bool drawn = runtime.Tick(elapsed);
+            bool drawn = runtime.TickAfterPump(elapsed);
             if (runtime.IsDisposed) return;
             this.accessibility?.Update(ClientWidth, ClientHeight, this.windowShown, IsActive);
             if (drawn || !runtime.ExitRequested) Present();

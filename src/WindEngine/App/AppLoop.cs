@@ -18,6 +18,7 @@ namespace WindEngine.App
         private bool notifyingOwner;
         private readonly Lock wakeGate = new();
         private bool stopping;
+        internal bool IsStopping => Volatile.Read(ref stopping);
         private bool disposed;
         internal static AppLoop Current =>
             System.Threading.SynchronizationContext.Current is AppSynchronizationContext context && context.Loop.CheckAccess()
@@ -319,20 +320,25 @@ namespace WindEngine.App
             }
         }
 
-        internal void Stop()
+        // Close admission immediately, even if a frame must finish unwinding
+        // before the application can safely cancel and release its services.
+        internal void CloseQueue()
         {
             VerifyAccess();
-            WorkItem[] canceled;
             lock (wakeGate)
             lock (gate)
             {
-                if (stopping)
-                {
-                    return;
-                }
-
                 stopping = true;
                 wake = null;
+            }
+        }
+
+        internal void Stop()
+        {
+            CloseQueue();
+            WorkItem[] canceled;
+            lock (gate)
+            {
                 canceled = pending.ToArray();
                 pending.Clear();
             }

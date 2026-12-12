@@ -190,7 +190,6 @@ namespace WindEngine.Platforms.Android
                     return;
                 }
 
-                loop.Pump();
                 graphicsBackend.SwapBuffers();
             }
             catch (AndroidEglException ex)
@@ -614,7 +613,7 @@ namespace WindEngine.Platforms.Android
                 clientBoundsChanged = false;
             }
 
-            if (runtime.Tick(TimeSpan.FromSeconds(Math.Max(0, elapsed)))) graphicsBackend.Flush();
+            if (runtime.TickAfterPump(TimeSpan.FromSeconds(Math.Max(0, elapsed)))) graphicsBackend.Flush();
         }
 
         private double GetFrameElapsedSeconds(long frameTimeNanos, double totalSeconds)

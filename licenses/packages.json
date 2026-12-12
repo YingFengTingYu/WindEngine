@@ -565,7 +565,7 @@
                 "Deko3d"
             ]
         },
-        "WindEngine.ManagedVideo": {
+        "WindEngine.Video.Managed": {
             "components": [
                 "ManagedCodecs"
             ]

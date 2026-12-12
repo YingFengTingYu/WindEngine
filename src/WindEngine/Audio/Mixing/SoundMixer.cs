@@ -14,6 +14,7 @@ internal sealed class SoundMixer(IAudioDevice device, int capacity) : IPcmSource
     private int occupied;
     private bool registered;
     private bool disposed;
+    private bool active = true;
     private double volume = 1;
     public bool IsActive => Volatile.Read(ref occupied) != 0;
 
@@ -43,7 +44,11 @@ internal sealed class SoundMixer(IAudioDevice device, int capacity) : IPcmSource
             if (reserve && slot < 0) return null;
             if (!registered)
             {
-                device.RegisterSource(this, AudioBus.SoundEffects);
+                try { device.RegisterSource(this, AudioBus.Direct); }
+                catch (Exception error)
+                {
+                    throw DisposalBatch.Preserve(error, () => device.UnregisterSource(this, AudioBus.Direct));
+                }
                 registered = true;
             }
             var instance = new SoundInstance(clip, device.MixFormat.SampleRate);
@@ -70,7 +75,7 @@ internal sealed class SoundMixer(IAudioDevice device, int capacity) : IPcmSource
     {
         lock (gate)
         {
-            if (sound.IsReleased()) return false;
+            if (!active || sound.IsReleased()) return false;
             if (sound.Slot < 0)
             {
                 int slot = FindSlot();
@@ -107,10 +112,12 @@ internal sealed class SoundMixer(IAudioDevice device, int capacity) : IPcmSource
         }
     }
 
-    internal void StopAll()
+    internal void SetActive(bool value)
     {
         lock (gate)
         {
+            active = value;
+            if (active) return;
             foreach (var sound in slots)
                 if (sound != null) Detach(sound, sound.AutoRelease, stop: true);
         }
@@ -127,7 +134,7 @@ internal sealed class SoundMixer(IAudioDevice device, int capacity) : IPcmSource
             if (registered && clips.Count == 0)
             {
                 registered = false;
-                device.UnregisterSource(this, AudioBus.SoundEffects);
+                device.UnregisterSource(this, AudioBus.Direct);
             }
         }
     }

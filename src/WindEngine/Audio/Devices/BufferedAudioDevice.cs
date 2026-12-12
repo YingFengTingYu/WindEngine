@@ -17,30 +17,31 @@ internal interface IMusicBus : IDisposable
 
 internal abstract class BufferedAudioDevice : IAudioDevice
 {
-    private readonly PcmSourceSet effects = new();
+    private readonly PcmSourceSet direct = new();
     protected abstract IMusicBus Music { get; }
     public abstract AudioFormat MixFormat { get; }
+    public virtual IScheduledPcmOutput OpenScheduledOutput() => null;
 
     public void RegisterSource(IPcmSource source, AudioBus bus)
     {
         if (bus == AudioBus.Music) Music.RegisterSource(source);
-        else effects.Add(source);
+        else direct.Add(source);
     }
 
     public void UnregisterSource(IPcmSource source, AudioBus bus)
     {
         if (bus == AudioBus.Music) Music.UnregisterSource(source);
-        else effects.Remove(source);
+        else direct.Remove(source);
     }
 
     public void WithAudioLock(AudioBus bus, Action action)
     {
         if (bus == AudioBus.Music) Music.WithLock(action);
-        else effects.WithLock(action);
+        else direct.WithLock(action);
     }
 
     public bool TryWithAudioLock(AudioBus bus, Action action) =>
-        bus == AudioBus.Music ? Music.TryWithLock(action) : effects.TryWithLock(action);
+        bus == AudioBus.Music ? Music.TryWithLock(action) : direct.TryWithLock(action);
 
     public void DiscardBufferedAudio(AudioBus bus)
     {
@@ -52,7 +53,7 @@ internal abstract class BufferedAudioDevice : IAudioDevice
     protected void MixInto(float[] destination, int frames)
     {
         Music.MixInto(destination, frames);
-        foreach (IPcmSource source in effects.Snapshot)
+        foreach (IPcmSource source in direct.Snapshot)
             source.MixInto(destination, frames);
     }
 }

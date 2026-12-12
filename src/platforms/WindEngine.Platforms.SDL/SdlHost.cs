@@ -614,7 +614,7 @@ namespace WindEngine.Platforms.SDL
             ApplyPendingDrawableSizeReset();
             TimeSpan elapsed = frames.Sample();
             runtime.SetActive(IsActive && !windowMinimized);
-            bool drawn = runtime.Tick(elapsed);
+            bool drawn = runtime.TickAfterPump(elapsed);
             if (runtime.IsDisposed) return;
             UpdateAccessibility();
             if (!windowMinimized && (drawn || !runtime.ExitRequested))

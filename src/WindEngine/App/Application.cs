@@ -1,3 +1,4 @@
+using WindEngine.Video;
 using WindEngine.Input;
 using WindEngine.Display;
 using WindEngine.App.Services;
@@ -111,7 +112,12 @@ public abstract class Application : IDisposable
     }
 
     /// <summary>Pumps pending work, then runs at most one frame. Returns true if a frame is ready to present.</summary>
-    public bool Tick(TimeSpan elapsed)
+    public bool Tick(TimeSpan elapsed) => Tick(elapsed, pump: true);
+
+    // Native loops that already dispatched a bounded snapshot for this iteration.
+    internal bool TickAfterPump(TimeSpan elapsed) => Tick(elapsed, pump: false);
+
+    private bool Tick(TimeSpan elapsed, bool pump)
     {
         VerifyAlive();
         if (state != State.Running)
@@ -119,7 +125,7 @@ public abstract class Application : IDisposable
         ArgumentOutOfRangeException.ThrowIfLessThan(elapsed, TimeSpan.Zero);
         if (Loop.InCallback || Loop.IsPumping) return false;
 
-        Loop.Pump();
+        if (pump && !ExitRequested) Loop.Pump();
         if (ExitRequested || (!IsActive && !RunWhenInactive)) return false;
 
         Execute(static (app, delta) => app.driver.Run(delta), elapsed);
@@ -207,6 +213,11 @@ public abstract class Application : IDisposable
         try
         {
             try { callback(this, argument); }
+            catch
+            {
+                Loop.CloseQueue();
+                throw;
+            }
             finally { Loop.EndCallback(); }
         }
         catch (Exception error)
@@ -226,6 +237,7 @@ public abstract class Application : IDisposable
         {
             // Never tear down the renderer while the driver is recording a frame.
             disposeRequested = true;
+            Loop.CloseQueue();
             driver.RequestStop();
             ExitRequested = true;
             return;

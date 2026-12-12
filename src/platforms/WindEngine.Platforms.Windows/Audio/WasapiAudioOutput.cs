@@ -48,6 +48,9 @@ namespace WindEngine.Platforms.Windows.Audio
         }
 
         public int SampleRate { get; private set; }
+        internal int LastPaddingFrames => Volatile.Read(ref lastPadding);
+        internal int BufferFrames => Volatile.Read(ref bufferFrames);
+        private int lastPadding, bufferFrames;
 
         public static bool TryCreate(Action<IntPtr, int> fillAudio, bool lowLatency, out WasapiAudioOutput output)
         {
@@ -143,6 +146,7 @@ namespace WindEngine.Platforms.Windows.Audio
                             }
                         }
 
+                        Volatile.Write(ref bufferFrames, checked((int)bufferFrameCount));
                         PrimeRenderBuffer(renderClient, bufferFrameCount);
                         Check(CallAudioClientStart(audioClient), "IAudioClient.Start");
                         audioClientStarted = true;
@@ -321,6 +325,7 @@ namespace WindEngine.Platforms.Windows.Audio
                     throw new InvalidOperationException("IAudioRenderClient.GetBuffer returned no buffer.");
                 }
 
+                Volatile.Write(ref lastPadding, checked((int)padding));
                 this.fillAudio((IntPtr)output, checked((int)availableFrames * Win32AudioEngine.Channels));
                 Check(CallRenderClientReleaseBuffer(renderClient, availableFrames, 0), "IAudioRenderClient.ReleaseBuffer");
             }

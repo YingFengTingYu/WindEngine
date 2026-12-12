@@ -31,6 +31,11 @@ if (args is ["--app"])
     RunApplicationChecks();
     return;
 }
+if (args is ["--video"])
+{
+    RunVideoChecks();
+    return;
+}
 if (args is ["--audio"])
 {
     RunAudioChecks();
@@ -390,7 +395,15 @@ Run("Skeletal clips sample, blend and update independent dynamic meshes", Skinne
 Run("GPU skinning shares geometry, preserves instance palettes, and falls back per primitive", SkinnedModelTests.SharedGpuGeometry);
 Run("glTF skins remap hierarchy, inverse binds, normalized weights and step tracks", SkinnedGltfTests.CompileAndSample);
 Run("Perspective projection, inverse depth and world-space picking rays", Camera3DTests.ProjectionAndRays);
-Run("Bundled H.264 and AAC playback on the engine thread", VideoTests.BundlePlayback);
+RunVideoChecks();
+void RunVideoChecks()
+{
+    Run("Bundled H.264 and AAC playback on the engine thread", VideoTests.BundlePlayback);
+    Run("Video clock follows output across transport changes, looping and underrun", VideoOutputTests.Transport);
+    Run("Concurrent video streams leave queued music and each other intact", VideoOutputTests.Concurrent);
+    Run("Scheduled PCM follows the device clock and cancels unconsumed samples", VideoOutputTests.ScheduledPlayback);
+    Run("Video ownership, custom backends and failed callbacks", VideoOutputTests.Ownership);
+}
 Run("Resident text decoding preserves stream and Unicode semantics", ResidentText);
 Run("Bundle writer is deterministic", Determinism);
 Run("Localization switches tables transactionally", LocalizationSwitch);
@@ -1224,7 +1237,12 @@ sealed class TestAudioDevice : IAudioDevice
     public HashSet<IPcmSource> Sources { get; } = new();
     public AudioFormat MixFormat => new(44100, 2);
 
-    public void RegisterSource(IPcmSource source, AudioBus bus) => Sources.Add(source);
+    public bool FailRegistration { get; set; }
+    public void RegisterSource(IPcmSource source, AudioBus bus)
+    {
+        Sources.Add(source);
+        if (FailRegistration) throw new IOException("Failed after registration.");
+    }
     public void UnregisterSource(IPcmSource source, AudioBus bus) => Sources.Remove(source);
     public void WithAudioLock(AudioBus bus, Action action) => action();
     public bool TryWithAudioLock(AudioBus bus, Action action)

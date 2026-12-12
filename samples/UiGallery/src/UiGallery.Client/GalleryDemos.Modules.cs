@@ -1,3 +1,4 @@
+using WindEngine.Video;
 using WindEngine.Input;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
@@ -301,7 +302,7 @@ internal sealed partial class GalleryDemos
                 bundle = null;
             }
             Keep(node);
-            // UiVideoNode auto-plays once it first draws with a ready player.
+            // UiVideoNode starts a ready player during the next UI update.
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested || app.Loop.Lifetime.IsCancellationRequested)
         {

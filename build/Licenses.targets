@@ -64,7 +64,7 @@
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Graphics.Deko3d'">
         <None Include="$(WindEngineRoot)licenses/components/Deko3d/LICENSE" Pack="true" PackagePath="licenses/Deko3d/" Link="licenses/Deko3d/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
-    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.ManagedVideo'">
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Video.Managed'">
         <None Include="$(WindEngineRoot)licenses/components/ManagedCodecs/LICENSE" Pack="true" PackagePath="licenses/ManagedCodecs/" Link="licenses/ManagedCodecs/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/ManagedCodecs/THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="licenses/ManagedCodecs/" Link="licenses/ManagedCodecs/THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>

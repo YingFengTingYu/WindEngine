@@ -10,13 +10,13 @@ internal static class PulseSmoke
         IAudioDevice playback = output;
         var effect = new Tone(330, 0);
         var music = new Tone(660, 1);
-        playback.RegisterSource(effect, AudioBus.SoundEffects);
+        playback.RegisterSource(effect, AudioBus.Direct);
         playback.RegisterSource(music, AudioBus.Music);
         if (interactive) Console.ReadLine(); // The external route test ends playback once all sinks have been sampled.
         else Thread.Sleep(3200);
         playback.DiscardBufferedAudio(AudioBus.Music);
         playback.UnregisterSource(music, AudioBus.Music);
-        playback.UnregisterSource(effect, AudioBus.SoundEffects);
+        playback.UnregisterSource(effect, AudioBus.Direct);
         int minimum = interactive ? 4000 : 20000;
         if (effect.Frames < minimum || music.Frames < minimum)
             throw new InvalidOperationException($"No continuous playback: effect={effect.Frames}, music={music.Frames}");

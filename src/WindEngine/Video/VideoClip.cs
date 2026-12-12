@@ -1,6 +1,6 @@
 using WindEngine.Resources;
 
-namespace WindEngine;
+namespace WindEngine.Video;
 
 /// <summary>Encoded video. Each opener gets an independent seekable stream, relative to the clip.</summary>
 public sealed class VideoClip

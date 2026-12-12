@@ -54,6 +54,11 @@ internal static class AudioTests
         Throws<InvalidDataException>(() => audio.LoadSound(Wave(0)));
         Throws<ArgumentException>(() => new Pcm16SoundBuffer([1], device.MixFormat, 44100));
         using var clip = audio.LoadSound(Wave(4));
+        device.FailRegistration = true;
+        Throws<IOException>(() => clip.CreateInstance());
+        Throws<IOException>(() => audio.LoadMusic(Wave(4), "wav"));
+        Check(device.Sources.Count == 0, "A failed registration must detach both kinds of source.");
+        device.FailRegistration = false;
         var one = clip.CreateInstance();
         var next = clip.CreateReusableInstance();
         var mixer = device.Sources.Single();
@@ -127,6 +132,25 @@ internal static class AudioTests
         audio.SetActive(false);
         audio.SetActive(true);
         Check(main.IsPlaying && layer.IsPlaying && manual.IsPaused, "Resume only background-paused tracks.");
+        using (var effect = audio.LoadSound(Wave(4)))
+        using (var voice = effect.CreateReusableInstance())
+        {
+            audio.SetActive(false);
+            main.Pause();
+            layer.Stop();
+            layer.Play();
+            manual.Resume();
+            using var late = audio.LoadMusic(data, "wav");
+            late.FadeIn(.5);
+            audio.Update();
+            Check(!voice.Play(true) && layer.IsPaused && manual.IsPaused && late.IsPaused,
+                "Late commands cannot restart muted background playback.");
+            manual.Pause();
+            audio.SetActive(true);
+            Check(main.IsPaused && layer.IsPlaying && manual.IsPaused && late.IsPlaying && voice.Play(true),
+                "Foreground restores only outstanding play requests.");
+            main.Resume();
+        }
         Check(main.TrySeek(TimeSpan.FromMilliseconds(75), layer, manual), "Seek under a shared lock.");
         Check(Math.Abs(layer.Position.TotalMilliseconds - 15) < .05 &&
               Math.Abs(manual.Position.TotalMilliseconds - 75) < .05 && manual.IsPaused, "Short loop wraps independently.");
@@ -256,6 +280,11 @@ internal static class AudioTests
         bus.MixInto(block, 8);
         Check(source.Calls == 2 && block.All(v => v == .25f), "AAudio consumes pre-rendered samples.");
         bus.UseOpenSlOutput();
+        source.Value = .75f;
+        Array.Clear(block);
+        bus.MixInto(block, 8);
+        Check(source.Calls == 2 && block.All(v => v == .25f), "Switching producers must drain the old queue before decoding more.");
+        source.Value = .25f;
         bus.Discard();
         Array.Clear(block);
         bus.MixInto(block, 8);

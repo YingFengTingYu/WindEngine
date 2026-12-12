@@ -1952,6 +1952,55 @@ export function createBrowserSurface(getWasmHeapU8) {
             }
         }
 
+        const outputs = new Map();
+
+        function stopOutput(id) {
+            const output = outputs.get(id);
+            if (!output) return;
+            outputs.delete(id);
+            output.gain.disconnect();
+            for (const source of output.sources) source.stop();
+        }
+
+        function getOutputTime(id, volume) {
+            if (!(window.AudioContext || window.webkitAudioContext) || navigator.userActivation?.hasBeenActive === false) return -1;
+            ensureContext();
+            if (context.state !== 'running') {
+                stopOutput(id);
+                return -1;
+            }
+            let output = outputs.get(id);
+            if (!output) {
+                const gain = context.createGain();
+                gain.connect(context.destination);
+                output = { gain, origin: context.currentTime, sources: new Set() };
+                outputs.set(id, output);
+            }
+            output.gain.gain.value = volume;
+            return context.currentTime - output.origin;
+        }
+
+        function schedulePcm(id, seconds, bytes, frames) {
+            const output = outputs.get(id);
+            if (!output || frames <= 0) return;
+            const data = toByteArray(bytes);
+            const samples = new Float32Array(data.buffer, data.byteOffset, frames * CHANNELS);
+            const buffer = context.createBuffer(CHANNELS, frames, SAMPLE_RATE);
+            for (let c = 0; c < CHANNELS; c++) {
+                const channel = buffer.getChannelData(c);
+                for (let i = 0; i < frames; i++) channel[i] = samples[i * CHANNELS + c];
+            }
+            const start = output.origin + seconds;
+            const late = Math.max(0, context.currentTime - start);
+            if (late >= frames / SAMPLE_RATE) return;
+            const source = context.createBufferSource();
+            source.buffer = buffer;
+            source.connect(output.gain);
+            source.onended = () => output.sources.delete(source);
+            output.sources.add(source);
+            source.start(start + late, late);
+        }
+
         function queuePcm(bytes, frameCount) {
             if (!(window.AudioContext || window.webkitAudioContext) || navigator.userActivation?.hasBeenActive === false) return -1;
             ensureContext();
@@ -1990,6 +2039,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         }
 
         function flush() {
+            for (const id of outputs.keys()) stopOutput(id);
             queue = [];
             queuedFrames = 0;
             workletNode?.port.postMessage({ type: 'flush' });
@@ -2019,6 +2069,9 @@ export function createBrowserSurface(getWasmHeapU8) {
         return {
             unlock,
             queuePcm,
+            getOutputTime,
+            schedulePcm,
+            stopOutput,
             flush,
             dispose,
             getState: () => context?.state ?? 'uninitialized',

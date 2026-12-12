@@ -1,3 +1,4 @@
+using WindEngine.Video;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text;
@@ -209,7 +210,7 @@ namespace WindEngine.Build
                 registry.Register(new RenderEffectCompiler());
                 registry.Register(new PassthroughCompiler("wind.sound", "global::WindEngine.Audio.Playback.SoundClip"));
                 registry.Register(new PassthroughCompiler("wind.music", "global::WindEngine.Audio.Playback.MusicTrack"));
-                registry.Register(new PassthroughCompiler(VideoClipLoader.ResourceType, "global::WindEngine.VideoClip"));
+                registry.Register(new PassthroughCompiler(VideoClipLoader.ResourceType, "global::WindEngine.Video.VideoClip"));
                 string codePath = null;
                 for (int i = 3; i < args.Length; i += 2)
                 {

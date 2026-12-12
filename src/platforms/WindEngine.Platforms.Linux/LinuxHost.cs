@@ -213,7 +213,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
                     graphics.SizeChanged();
                     app.Resize(w, h, options.Width, options.Height);
                 }
-                if (app.Tick(Stopwatch.GetElapsedTime(lastFrame, now))) graphics.Present();
+                if (app.TickAfterPump(Stopwatch.GetElapsedTime(lastFrame, now))) graphics.Present();
                 if (app.IsDisposed) break;
                 lastFrame = now;
                 long finished = Stopwatch.GetTimestamp();

@@ -10,7 +10,7 @@
         <DefineConstants Condition="'$(WindGallerySpine)' == 'true'">$(DefineConstants);WIND_GALLERY_SPINE</DefineConstants>
     </PropertyGroup>
     <ItemGroup>
-        <ProjectReference Include="$(WindEngineRoot)src/video/WindEngine.ManagedVideo/WindEngine.ManagedVideo.csproj" />
+        <ProjectReference Include="$(WindEngineRoot)src/video/WindEngine.Video.Managed/WindEngine.Video.Managed.csproj" />
         <ProjectReference Include="$(WindEngineRoot)src/models/WindEngine.Models/WindEngine.Models.csproj" />
         <ProjectReference Include="$(WindEngineRoot)src/particles/WindEngine.CocosParticle/WindEngine.CocosParticle.csproj" />
         <GalleryBuildTool Include="$(GalleryPackerProject);$(GalleryModelCompiler)" />

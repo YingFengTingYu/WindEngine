@@ -1,3 +1,4 @@
+using WindEngine.Video;
 using WindEngine.Graphics.Drawing;
 using System;
 using WindEngine.UI.Core;
@@ -7,10 +8,10 @@ namespace WindEngine.UI.Controls
 {
     public class UiVideoNode : UiNode, IDisposable
     {
-        private IVideoPlayer player;
+        private VideoPlayer player;
         private int naturalWidth = -1;
         private int naturalHeight = -1;
-        public IVideoPlayer Player
+        public VideoPlayer Player
         {
             get => this.player;
             set
@@ -20,19 +21,13 @@ namespace WindEngine.UI.Controls
                     return;
                 }
 
-                if (OwnsPlayer)
-                {
-                    this.player?.Dispose();
-                }
-                else
-                {
-                    this.player?.SetDisplayArea(VideoDisplayArea.Hidden);
-                }
-
+                var previous = this.player;
                 this.player = value;
                 this.naturalWidth = -1;
                 this.naturalHeight = -1;
                 InvalidateMeasure();
+                if (OwnsPlayer) previous?.Dispose();
+                else previous?.SetDisplayArea(VideoDisplayArea.Hidden);
             }
         }
 
@@ -41,44 +36,32 @@ namespace WindEngine.UI.Controls
 
         public void Dispose()
         {
-            if (OwnsPlayer)
-            {
-                this.player?.Dispose();
-            }
-            else
-            {
-                this.player?.SetDisplayArea(VideoDisplayArea.Hidden);
-            }
-
-            this.player = null;
-            this.naturalWidth = -1;
-            this.naturalHeight = -1;
+            Player = null;
             GC.SuppressFinalize(this);
         }
 
         public override void OnUnreachable()
         {
-            base.OnUnreachable();
-            Dispose();
+            try { base.OnUnreachable(); }
+            finally { Dispose(); }
+        }
+
+        internal override void UpdateTime(double now)
+        {
+            if (player == null) return;
+            if (AutoPlay && player.State == VideoPlaybackState.Ready) player.Play();
+            if (naturalWidth != player.Width || naturalHeight != player.Height)
+            {
+                naturalWidth = player.Width;
+                naturalHeight = player.Height;
+                InvalidateMeasure();
+            }
         }
 
         protected override void DrawSelf(DrawingContext g)
         {
             if (this.player != null)
             {
-                this.player.Update();
-                if (this.naturalWidth != this.player.Width || this.naturalHeight != this.player.Height)
-                {
-                    this.naturalWidth = this.player.Width;
-                    this.naturalHeight = this.player.Height;
-                    InvalidateMeasure();
-                }
-
-                if (AutoPlay && this.player.State == VideoPlaybackState.Ready)
-                {
-                    this.player.Play();
-                }
-
                 if (this.player.State is VideoPlaybackState.Failed or VideoPlaybackState.Disposed)
                 {
                     this.player.SetDisplayArea(VideoDisplayArea.Hidden);

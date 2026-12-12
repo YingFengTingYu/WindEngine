@@ -1,73 +1,42 @@
+using WindEngine.Audio.Devices;
 using WindEngine.Graphics.Imaging;
-using System;
+using WindEngine.Graphics.Rendering;
 
-namespace WindEngine
+namespace WindEngine.Video;
+
+public readonly record struct VideoDisplayArea(double X, double Y, double Width, double Height, bool IsVisible)
 {
-    public readonly record struct VideoDisplayArea(double X, double Y, double Width, double Height, bool IsVisible)
-    {
-        public static VideoDisplayArea Hidden { get; } = new(0.0, 0.0, 0.0, 0.0, false);
-    }
+    public static VideoDisplayArea Hidden { get; } = new(0, 0, 0, 0, false);
+}
 
-    public enum VideoPlaybackState
-    {
-        Preparing,
-        Ready,
-        Playing,
-        Paused,
-        Ended,
-        Failed,
-        Disposed
-    }
+public enum VideoPlaybackState
+{
+    Ready,
+    Playing,
+    Paused,
+    Ended,
+    Failed,
+    Disposed
+}
 
-    public interface IVideoPlayer : IDisposable
-    {
-        VideoPlaybackState State { get; }
+/// <summary>The engine owns scheduling. Backends receive one Advance call per presentation tick.</summary>
+public interface IVideoBackend
+{
+    IVideoPlayback Open(VideoClip clip, IGraphicsDriver graphics, IAudioDevice audio);
+}
 
-        /// <summary>Current engine texture, when the backend renders through the engine.</summary>
-        Image Frame => null;
-
-        int Width { get; }
-
-        int Height { get; }
-
-        TimeSpan Duration { get; }
-
-        TimeSpan Position { get; }
-
-        bool IsLooping { get; set; }
-
-        double Volume { get; set; }
-
-        string Error { get; }
-
-        void Play();
-        void Pause();
-        void Stop();
-        void Seek(TimeSpan position);
-        void SetDisplayArea(VideoDisplayArea area);
-        void Update();
-    }
-
-    public interface IVideoPlayerFactory
-    {
-        bool IsSupported { get; }
-
-        IVideoPlayer Open(string source);
-    }
-
-    internal sealed class UnsupportedVideoPlayerFactory : IVideoPlayerFactory
-    {
-        public static UnsupportedVideoPlayerFactory Instance { get; } = new();
-
-        private UnsupportedVideoPlayerFactory()
-        {
-        }
-
-        public bool IsSupported => false;
-
-        public IVideoPlayer Open(string source)
-        {
-            throw new PlatformNotSupportedException("Video playback is not available on this platform.");
-        }
-    }
+public interface IVideoPlayback : IDisposable
+{
+    /// <summary>Borrowed until the next advance, seek or disposal. May be null before the first picture.</summary>
+    Image Frame { get; }
+    int Width => Frame?.Width ?? 0;
+    int Height => Frame?.Height ?? 0;
+    TimeSpan Duration { get; }
+    TimeSpan Position { get; }
+    float Volume { get; set; }
+    void SetPlaying(bool playing);
+    void Seek(TimeSpan position);
+    void SetDisplayArea(VideoDisplayArea area) { }
+    /// <returns>True after the last picture and audio sample have finished.</returns>
+    bool Advance(TimeSpan elapsed);
 }

@@ -42,7 +42,6 @@ internal sealed class DesktopFrameLoop(TimeProvider clock)
                 app.Loop.Pump();
                 if (closing() || app.ExitRequested) break;
                 updateAndDraw();
-                app.Loop.Pump();
                 Schedule(pacing.GetInterval(foreground()));
                 while (!closing() && !app.ExitRequested)
                 {

@@ -33,6 +33,9 @@ namespace WindEngine.Platforms.Web.Audio
 
         public override AudioFormat MixFormat => new(SampleRate, Channels);
 
+        private int nextOutput;
+        public override IScheduledPcmOutput OpenScheduledOutput() => new BrowserPcmOutput(platform, ++nextOutput);
+
         public override void PumpAudio()
         {
             if (disposed || jsAudioFailed)

@@ -52,7 +52,9 @@ internal sealed class ApplicationFrameDriver
         Scheduler.Advance(elapsed, updateStep);
         if (stopRequested) return;
         services.Videos.Advance(elapsed);
+        if (stopRequested) return;
         services.Audio?.Update();
+        if (stopRequested) return;
 
         var graphics = services.Graphics;
         var render = services.Render;
@@ -81,7 +83,7 @@ internal sealed class ApplicationFrameDriver
         update(step);
         if (stopRequested) return;
         services.UI.Update();
-        NarrateFocus();
+        if (!stopRequested) NarrateFocus();
     }
 
     private void NarrateFocus()

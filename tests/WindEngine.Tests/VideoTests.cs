@@ -1,3 +1,5 @@
+using WindEngine.Video;
+using WindEngine.Video.Managed;
 using WindEngine.Assets.Storage;
 using WindEngine;
 using WindEngine.Resources;
@@ -29,7 +31,7 @@ internal static class VideoTests
                  {"id":"SILENT","group":"clips","type":"wind.video","source":"silent.mp4"}]}
                 """);
             Check(WindEngine.Build.Program.Main(["bundle", manifest, catalog, "--code", code]) == 0, "pack");
-            Check(File.ReadAllText(code).Contains("ResourceRef<global::WindEngine.VideoClip> @INTRO"), "typed codegen");
+            Check(File.ReadAllText(code).Contains("ResourceRef<global::WindEngine.Video.VideoClip> @INTRO"), "typed codegen");
             var audio = new TestAudioDevice();
             var graphics = TestGraphics.Create(new TestHost());
             using var app = new TestApp(graphics, audio);

@@ -172,7 +172,7 @@ namespace WindEngine.Platforms.iOS.Audio
 
         public void RegisterSource(IPcmSource source, AudioBus bus)
         {
-            if (bus == AudioBus.SoundEffects)
+            if (bus == AudioBus.Direct)
             {
                 soundSources.Add(source);
                 return;
@@ -191,7 +191,7 @@ namespace WindEngine.Platforms.iOS.Audio
 
         public void UnregisterSource(IPcmSource source, AudioBus bus)
         {
-            if (bus == AudioBus.SoundEffects)
+            if (bus == AudioBus.Direct)
             {
                 soundSources.Remove(source);
                 return;
@@ -212,7 +212,7 @@ namespace WindEngine.Platforms.iOS.Audio
 
         public void WithAudioLock(AudioBus bus, Action action)
         {
-            if (bus == AudioBus.SoundEffects)
+            if (bus == AudioBus.Direct)
             {
                 soundSources.WithLock(action);
                 return;
@@ -231,7 +231,7 @@ namespace WindEngine.Platforms.iOS.Audio
 
         public bool TryWithAudioLock(AudioBus bus, Action action)
         {
-            if (bus == AudioBus.SoundEffects)
+            if (bus == AudioBus.Direct)
             {
                 return soundSources.TryWithLock(action);
             }
@@ -263,7 +263,7 @@ namespace WindEngine.Platforms.iOS.Audio
             {
                 ClearQueuedMusic();
             }
-            else if (bus != AudioBus.SoundEffects)
+            else if (bus != AudioBus.Direct)
             {
                 throw new ArgumentOutOfRangeException(nameof(bus));
             }

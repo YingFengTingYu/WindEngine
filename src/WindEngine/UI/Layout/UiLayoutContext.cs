@@ -1,7 +1,9 @@
 using WindEngine.Fonts;
 using WindEngine.Text.Unicode;
+using WindEngine.UI.Core;
+using WindEngine.UI.Geometry;
 
-namespace WindEngine.UI;
+namespace WindEngine.UI.Layout;
 
 /// <summary>Dependencies shared by an attached tree. A local edit must not rescan every node.</summary>
 internal sealed class UiLayoutContext

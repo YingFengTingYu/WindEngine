@@ -1,5 +1,10 @@
 using WindEngine;
-using WindEngine.UI;
+using WindEngine.UI.Accessibility;
+using WindEngine.UI.Containers;
+using WindEngine.UI.Controls;
+using WindEngine.UI.Core;
+using WindEngine.UI.Geometry;
+using WindEngine.UI.Layout;
 
 internal static class ScreenScaleTests
 {

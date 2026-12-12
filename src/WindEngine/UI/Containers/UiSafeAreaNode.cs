@@ -1,0 +1,74 @@
+using WindEngine.UI.Core;
+using WindEngine.UI.Geometry;
+using WindEngine.UI.Layout;
+
+namespace WindEngine.UI.Containers
+{
+    /// <summary>Identifies the edges of the window's safe area.</summary>
+    [Flags]
+    public enum UiSafeAreaEdges
+    {
+        None = 0,
+        Left = 1,
+        Top = 2,
+        Right = 4,
+        Bottom = 8,
+        All = Left | Top | Right | Bottom
+    }
+
+    /// <summary>Arranges children within the selected edges of the window's safe area.</summary>
+    public sealed class UiSafeAreaNode : UiNode
+    {
+        private UiSafeAreaEdges ignoredEdges;
+
+        public UiSafeAreaNode()
+        {
+            Layout = UiLayoutSpec.Fill();
+        }
+
+        /// <summary>The edges where children may extend to this node's bounds. The default respects all edges.</summary>
+        public UiSafeAreaEdges IgnoredEdges
+        {
+            get => ignoredEdges;
+            set
+            {
+                if (ignoredEdges == value) return;
+                ignoredEdges = value;
+                InvalidateArrange();
+            }
+        }
+
+        /// <summary>The safe content rectangle in this node's local coordinates, after layout.</summary>
+        public UiRect ContentBounds { get; private set; }
+
+        protected override void ArrangeChildren()
+        {
+            UiRect available = new(0f, 0f, Bounds.Width, Bounds.Height);
+            UiRect previous = ContentBounds;
+            ContentBounds = available;
+            if (Services?.SafeAreaConstraint is UiRect safeArea)
+            {
+                UiPoint origin = WidgetOrigin;
+                UiTransform transform = GetAbsoluteTransform();
+                if (transform.ScaleX == 0 || transform.ScaleY == 0)
+                    ContentBounds = UiRect.Empty;
+                else
+                {
+                    UiRect localSafeArea = transform.InverseRect(safeArea.Offset(-origin.X, -origin.Y));
+                    ContentBounds = UiServices.ConstrainToSafeArea(available, localSafeArea, IgnoredEdges);
+                }
+            }
+
+            foreach (UiNode child in Children)
+            {
+                if (ContentBounds.Width != available.Width || ContentBounds.Height != available.Height ||
+                    ContentBounds.Width != previous.Width || ContentBounds.Height != previous.Height)
+                    child.Measure(new UiSize(ContentBounds.Width, ContentBounds.Height));
+                child.Arrange(child.Layout.Arrange(ContentBounds, child.DesiredSize));
+            }
+        }
+
+        protected override bool ContainsPoint(UiPoint point)
+            => GetAbsoluteTransform().TransformRect(ContentBounds).Contains(point);
+    }
+}

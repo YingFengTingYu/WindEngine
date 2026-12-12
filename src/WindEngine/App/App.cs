@@ -1,7 +1,8 @@
 using WindEngine.Fonts;
 using WindEngine.Resources;
 using WindEngine.Textures;
-using WindEngine.UI;
+using WindEngine.UI.Core;
+using WindEngine.UI.Geometry;
 
 namespace WindEngine
 {

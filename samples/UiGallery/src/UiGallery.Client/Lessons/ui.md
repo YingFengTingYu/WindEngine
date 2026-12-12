@@ -1,5 +1,7 @@
 ## 从一棵节点树开始
 
+从 dev.71 起，本例使用 `WindEngine.UI.Containers`、`WindEngine.UI.Controls` 和 `WindEngine.UI.Layout`。直接创建根节点时还要导入 `WindEngine.UI.Core`。
+
 在 `UI.ScreenRoot.RootNode` 下加 `UiSafeAreaNode`，再放面板和按钮。预览里的三个节点放在 `UiStackPanelNode` 中，窗口变宽时，按钮会跟着容器变宽。
 
 固定在角落的控件用 `UiLayoutSpec.TopRight` 之类的锚点。设置菜单通常需要 `UiScrollViewNode`，分辨率低时仍然能滚到下面。输入框、弹出菜单和对话框可以直接用已有控件。

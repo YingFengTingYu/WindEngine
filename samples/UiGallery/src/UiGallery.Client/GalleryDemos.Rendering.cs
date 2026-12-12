@@ -1,7 +1,11 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using WindEngine.CocosParticle;
-using WindEngine.UI;
+using WindEngine.UI.Containers;
+using WindEngine.UI.Controls;
+using WindEngine.UI.Core;
+using WindEngine.UI.Geometry;
+using WindEngine.UI.Layout;
 using Beacon.Client;
 using Beacon.Simulation;
 using NumericsVector3 = System.Numerics.Vector3;

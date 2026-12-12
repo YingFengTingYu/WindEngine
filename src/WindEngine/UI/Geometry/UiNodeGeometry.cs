@@ -1,4 +1,6 @@
-namespace WindEngine.UI;
+using WindEngine.UI.Core;
+
+namespace WindEngine.UI.Geometry;
 
 /// <summary>Root-space geometry is independent of the host origin and keyboard pan.</summary>
 internal struct UiNodeGeometry

@@ -2,7 +2,7 @@ using global::Android.Content.Res;
 using global::Android.Graphics;
 using global::Android.Views;
 using WindEngine.Platforms.Android;
-using WindEngine.UI;
+using WindEngine.UI.Geometry;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 

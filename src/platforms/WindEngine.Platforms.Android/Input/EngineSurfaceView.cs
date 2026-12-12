@@ -12,7 +12,7 @@ using global::Android.Window;
 using global::Android.Widget;
 using Java.Lang;
 using WindEngine;
-using WindEngine.UI;
+using WindEngine.UI.Geometry;
 using AndroidFormat = global::Android.Graphics.Format;
 using Exception = System.Exception;
 using Math = System.Math;

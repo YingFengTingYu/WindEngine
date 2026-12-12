@@ -183,17 +183,17 @@ namespace WindEngine.Platforms.Windows
             this.pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
         }
 
-        public void OnMouseButton(IntPtr lParam, UI.UiPointerButton button, bool pressed)
+        public void OnMouseButton(IntPtr lParam, UI.Input.UiPointerButton button, bool pressed)
         {
             OnMouseMove(lParam);
             InputMouseState previous = GetMouseState();
             switch (button)
             {
-                case UI.UiPointerButton.Primary: this.leftButtonPressed = pressed; break;
-                case UI.UiPointerButton.Secondary: this.rightButtonPressed = pressed; break;
-                case UI.UiPointerButton.XButton1: xButton1Pressed = pressed; break;
-                case UI.UiPointerButton.XButton2: xButton2Pressed = pressed; break;
-                case UI.UiPointerButton.Middle: this.middleButtonPressed = pressed; break;
+                case UI.Input.UiPointerButton.Primary: this.leftButtonPressed = pressed; break;
+                case UI.Input.UiPointerButton.Secondary: this.rightButtonPressed = pressed; break;
+                case UI.Input.UiPointerButton.XButton1: xButton1Pressed = pressed; break;
+                case UI.Input.UiPointerButton.XButton2: xButton2Pressed = pressed; break;
+                case UI.Input.UiPointerButton.Middle: this.middleButtonPressed = pressed; break;
             }
 
             if (previous != GetMouseState())

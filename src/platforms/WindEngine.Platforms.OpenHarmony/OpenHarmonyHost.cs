@@ -97,16 +97,16 @@ namespace WindEngine.Platforms.OpenHarmony
             this.backend.SwapBuffers();
         }
 
-        private (int Width, int Height, UI.UiThickness Insets) windowSafeArea;
+        private (int Width, int Height, UI.Geometry.UiThickness Insets) windowSafeArea;
 
-        internal void SetSafeAreaInsets(int width, int height, UI.UiThickness insets)
+        internal void SetSafeAreaInsets(int width, int height, UI.Geometry.UiThickness insets)
         {
             AssertRenderThread();
             windowSafeArea = (width, height, insets);
             Application.SetSafeAreaInsets(GetSurfaceSafeArea(BackBufferWidth, BackBufferHeight));
         }
 
-        private UI.UiThickness GetSurfaceSafeArea(int width, int height)
+        private UI.Geometry.UiThickness GetSurfaceSafeArea(int width, int height)
         {
             // ArkUI may already inset the surface when it doesn't span the window.
             bool spansWidth = width == windowSafeArea.Width;

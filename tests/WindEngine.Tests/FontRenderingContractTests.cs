@@ -2,7 +2,11 @@ using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.Text;
 using WindEngine.Text.Layout;
-using WindEngine.UI;
+using WindEngine.UI.Containers;
+using WindEngine.UI.Controls;
+using WindEngine.UI.Core;
+using WindEngine.UI.Geometry;
+using WindEngine.UI.Layout;
 
 internal static class FontRenderingContractTests
 {

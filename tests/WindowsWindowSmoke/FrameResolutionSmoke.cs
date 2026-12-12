@@ -2,7 +2,10 @@ using System.Runtime.InteropServices;
 using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.Resources;
-using WindEngine.UI;
+using WindEngine.UI.Containers;
+using WindEngine.UI.Controls;
+using WindEngine.UI.Core;
+using WindEngine.UI.Layout;
 
 internal sealed partial class MouseSmoke
 {

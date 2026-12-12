@@ -1,5 +1,11 @@
 using WindEngine.Text;
-using WindEngine.UI;
+using WindEngine.UI.Containers;
+using WindEngine.UI.Controls;
+using WindEngine.UI.Geometry;
+using WindEngine.UI.Layout;
+using WindEngine.UI.Overlays;
+using WindEngine.UI.Scrolling;
+using WindEngine.UI.Styling;
 
 namespace WindEngine.Samples.UiGallery
 {

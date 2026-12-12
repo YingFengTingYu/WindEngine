@@ -1,7 +1,8 @@
 using System.Runtime.CompilerServices;
 using WindEngine;
 using WindEngine.Fonts;
-using WindEngine.UI;
+using WindEngine.UI.Core;
+using WindEngine.UI.Layout;
 
 internal static class GraphicsDrawingTests
 {

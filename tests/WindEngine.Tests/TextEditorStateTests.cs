@@ -1,6 +1,6 @@
 using WindEngine;
 using WindEngine.Text;
-using WindEngine.UI;
+using WindEngine.UI.Controls;
 using WindEngine.UI.TextEditing;
 
 internal static class TextEditorStateTests

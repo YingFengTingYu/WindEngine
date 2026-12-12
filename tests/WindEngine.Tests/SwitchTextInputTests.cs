@@ -1,6 +1,6 @@
 using WindEngine;
 using WindEngine.Platforms.Switch;
-using WindEngine.UI;
+using WindEngine.UI.Input;
 
 internal static class SwitchTextInputTests
 {

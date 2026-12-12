@@ -1,6 +1,6 @@
 namespace WindEngine.Platforms.OpenHarmony
 {
-    using WindEngine.UI;
+    using WindEngine.UI.Input;
 
     internal sealed class OpenHarmonyTextInputHandler : ITextInputEditHandler, ISoftwareKeyboardHandler, IAsyncClipboardHandler, IDisposable
     {

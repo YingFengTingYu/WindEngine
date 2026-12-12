@@ -1,4 +1,6 @@
-namespace WindEngine.UI;
+using WindEngine.UI.Geometry;
+
+namespace WindEngine.UI.Layout;
 
 [Flags]
 internal enum UiInvalidation : byte
@@ -46,7 +48,7 @@ internal struct UiLayoutState()
         if (active) throw new InvalidOperationException("Recursive layout of the same node.");
         if (!NeedsArrange && Bounds == bounds) return false;
         active = true;
-        pending = (pending & ~UiInvalidation.Arrange) | UiInvalidation.Visual;
+        pending = (pending & ~UiInvalidation.Arrangement) | UiInvalidation.Visual;
         Bounds = bounds;
         return true;
     }

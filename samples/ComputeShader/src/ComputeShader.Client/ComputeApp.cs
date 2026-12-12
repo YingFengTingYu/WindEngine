@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using WindEngine.Fonts;
-using WindEngine.UI;
+using WindEngine.UI.Containers;
+using WindEngine.UI.Controls;
+using WindEngine.UI.Layout;
 
 namespace WindEngine.Samples.ComputeShader;
 

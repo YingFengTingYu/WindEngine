@@ -201,14 +201,14 @@ namespace WindEngine.Platforms.macOS
             if (theEvent.ButtonNumber is < 2 or > 4) return;
             EnsureFirstResponder();
             (int x, int y) = GetDrawablePoint(theEvent);
-            inputSource.OnMouseButton(x, y, theEvent.ButtonNumber switch { 3 => UI.UiPointerButton.XButton1, 4 => UI.UiPointerButton.XButton2, _ => UI.UiPointerButton.Middle }, true);
+            inputSource.OnMouseButton(x, y, theEvent.ButtonNumber switch { 3 => UI.Input.UiPointerButton.XButton1, 4 => UI.Input.UiPointerButton.XButton2, _ => UI.Input.UiPointerButton.Middle }, true);
         }
 
         public override void OtherMouseUp(NSEvent theEvent)
         {
             if (theEvent.ButtonNumber is < 2 or > 4) return;
             (int x, int y) = GetDrawablePoint(theEvent);
-            inputSource.OnMouseButton(x, y, theEvent.ButtonNumber switch { 3 => UI.UiPointerButton.XButton1, 4 => UI.UiPointerButton.XButton2, _ => UI.UiPointerButton.Middle }, false);
+            inputSource.OnMouseButton(x, y, theEvent.ButtonNumber switch { 3 => UI.Input.UiPointerButton.XButton1, 4 => UI.Input.UiPointerButton.XButton2, _ => UI.Input.UiPointerButton.Middle }, false);
         }
 
         public override void OtherMouseDragged(NSEvent theEvent)

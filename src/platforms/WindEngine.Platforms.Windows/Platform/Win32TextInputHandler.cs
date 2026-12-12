@@ -1,7 +1,7 @@
 namespace WindEngine.Platforms.Windows
 {
     using WindEngine;
-    using WindEngine.UI;
+    using WindEngine.UI.Input;
     using System;
     using System.Runtime.InteropServices;
 

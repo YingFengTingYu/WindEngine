@@ -1,5 +1,7 @@
 ## 查控件
 
+类型按职责放在 `WindEngine.UI` 下。节点和根使用 `.Core`，布局规格使用 `.Layout`，点和矩形使用 `.Geometry`。按钮和文字使用 `.Controls`，面板使用 `.Containers`，列表和滚动分别使用 `.Collections` 与 `.Scrolling`。导航命令、弹层和样式分别使用 `.Input`、`.Overlays` 和 `.Styling`。
+
 | 类型 | 用途与预览 |
 | --- | --- |
 | `UiNode`、`HoverableUiNode` | 节点基类和悬停交互。自定义节点可覆写绘制和事件处理。[界面入门](ui) |
@@ -19,7 +21,7 @@
 
 ## 找布局和运行时工具
 
-- `UiLayoutSpec` 描述锚点、边距和尺寸约束。`UiPoint`、`UiSize`、`UiRect`、`UiThickness` 配合布局；`UiTransform` 用于节点坐标与屏幕坐标之间的换算。
+- `UiLayoutSpec` 描述锚点、边距和尺寸约束。`UiPoint`、`UiSize`、`UiRect`、`UiThickness` 配合布局；`UiTransform` 表示缩放和平移。节点的 `LocalToRoot` 转为根坐标，`LocalToScreen` 转为屏幕像素。
 - `UiStyle`、`UiMarkdownStyle` 配置控件与文档的外观。`UiTreeItem` 和 `UiDataGridColumn` 是控件的数据定义。
 - `UiManager`、`UiRoot`、`IUiRootHost`、`UiViewport`、`UiServices` 管理界面树和宿主。`UiRootHandle`、`UiScreenNodeHandle` 持有可移除的注册项。
 - `UiScreenController`、`IUiDialog`、`UiDialogController` 处理整屏页面与对话框生命周期。

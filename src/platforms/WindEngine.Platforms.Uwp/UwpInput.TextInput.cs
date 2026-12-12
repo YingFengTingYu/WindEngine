@@ -1,7 +1,7 @@
 using Windows.UI.Core;
 using Windows.UI.Text.Core;
 using Windows.UI.ViewManagement;
-using WindEngine.UI;
+using WindEngine.UI.Input;
 
 namespace WindEngine.Platforms.Uwp;
 

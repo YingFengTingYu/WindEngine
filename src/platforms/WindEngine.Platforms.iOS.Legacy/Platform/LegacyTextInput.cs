@@ -1,6 +1,6 @@
 using WindEngine;
 using System.Runtime.InteropServices;
-using WindEngine.UI;
+using WindEngine.UI.Input;
 
 namespace WindEngine.Platforms.iOS.Legacy
 {

@@ -1,4 +1,6 @@
-namespace WindEngine.UI;
+using WindEngine.UI.Input;
+
+namespace WindEngine.UI.Collections;
 
 internal static class UiListNavigation
 {

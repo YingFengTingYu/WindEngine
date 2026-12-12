@@ -36,7 +36,7 @@ namespace WindEngine.Platforms.OpenHarmony
         private bool disposed;
         private OH_NativeXComponent_Callback* surfaceCallbacks;
         private OH_NativeXComponent_MouseEvent_Callback* mouseCallbacks;
-        private (int Width, int Height, UI.UiThickness Insets) safeArea;
+        private (int Width, int Height, UI.Geometry.UiThickness Insets) safeArea;
         private (int Left, int Top, int KeyboardHeight) textInputWindow;
         private OpenHarmonyJsDispatcher commands;
         private napi_ref systemLanguage;
@@ -368,7 +368,7 @@ namespace WindEngine.Platforms.OpenHarmony
         {
             napi_value[] args = Arguments(env, info, 6);
             var metrics = (Width: ReadInt(env, args[0]), Height: ReadInt(env, args[1]),
-                Insets: new UI.UiThickness(ReadInt(env, args[2]), ReadInt(env, args[3]), ReadInt(env, args[4]), ReadInt(env, args[5])));
+                Insets: new UI.Geometry.UiThickness(ReadInt(env, args[2]), ReadInt(env, args[3]), ReadInt(env, args[4]), ReadInt(env, args[5])));
             this.safeArea = metrics;
             this.host?.InvokeOnRenderThread(() => this.host.SetSafeAreaInsets(metrics.Width, metrics.Height, metrics.Insets));
         });

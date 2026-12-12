@@ -1,6 +1,13 @@
 using WindEngine;
 using WindEngine.Fonts;
-using WindEngine.UI;
+using WindEngine.UI.Containers;
+using WindEngine.UI.Controls;
+using WindEngine.UI.Core;
+using WindEngine.UI.Geometry;
+using WindEngine.UI.Input;
+using WindEngine.UI.Layout;
+using WindEngine.UI.Scrolling;
+using WindEngine.UI.Styling;
 
 internal static class UiMarkdownTests
 {

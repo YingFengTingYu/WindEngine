@@ -1,5 +1,5 @@
 using WindEngine;
-using WindEngine.UI;
+using WindEngine.UI.Input;
 
 namespace WindEngine.Platforms.Switch
 {

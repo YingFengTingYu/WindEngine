@@ -1,4 +1,7 @@
-namespace WindEngine.UI
+using WindEngine.UI.Geometry;
+using WindEngine.UI.Layout;
+
+namespace WindEngine.UI.Scrolling
 {
     /// <summary>Animated targets and velocity history in local units, independent of pointer capture.</summary>
     internal sealed class UiScrollMotion

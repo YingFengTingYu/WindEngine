@@ -1,5 +1,9 @@
 using WindEngine.Fonts;
-using WindEngine.UI;
+using WindEngine.UI.Containers;
+using WindEngine.UI.Controls;
+using WindEngine.UI.Core;
+using WindEngine.UI.Layout;
+using WindEngine.UI.Overlays;
 
 namespace WindEngine.Samples.UiGallery
 {

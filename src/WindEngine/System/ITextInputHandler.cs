@@ -1,6 +1,6 @@
 using System;
 using WindEngine.Text.Layout;
-using WindEngine.UI;
+using WindEngine.UI.Input;
 
 namespace WindEngine
 {

@@ -1,4 +1,6 @@
-namespace WindEngine.UI;
+using WindEngine.UI.Layout;
+
+namespace WindEngine.UI.Core;
 
 /// <summary>Owns structural order, attachment and the derived paint order of one node.</summary>
 internal sealed class UiNodeTree : IReadOnlyList<UiNode>

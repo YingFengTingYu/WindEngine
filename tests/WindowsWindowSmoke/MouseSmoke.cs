@@ -1,7 +1,6 @@
 using System.Runtime.InteropServices;
 using WindEngine;
 using WindEngine.Platforms.Windows;
-using WindEngine.UI;
 
 internal sealed partial class MouseSmoke(AppHostServices services, WindowsHost host, bool checkPresentedPixels) : App(services)
 {

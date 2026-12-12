@@ -1,3 +1,6 @@
+using WindEngine.UI.Core;
+using WindEngine.UI.Geometry;
+
 namespace WindEngine.UI.Input;
 
 internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices services, UiRootFocus focus, Action notifyPointer)

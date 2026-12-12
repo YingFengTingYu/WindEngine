@@ -1,3 +1,6 @@
+using WindEngine.UI.Core;
+using WindEngine.UI.Scrolling;
+
 namespace WindEngine.UI.Input;
 
 internal sealed class UiGamepadNavigator(UiRootFocus focus)

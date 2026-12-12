@@ -5,7 +5,7 @@ namespace WindEngine.Platforms.macOS
     using CoreGraphics;
     using Foundation;
     using WindEngine;
-    using WindEngine.UI;
+    using WindEngine.UI.Geometry;
     using System.Diagnostics;
 
     public sealed class MacOSHost : IMetalGraphicsHost, IGraphicsDriverHost, IDisposable

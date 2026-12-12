@@ -1,7 +1,10 @@
 using System.Net.Sockets;
 using WindEngine;
 using WindEngine.Platforms.Linux;
-using WindEngine.UI;
+using WindEngine.UI.Containers;
+using WindEngine.UI.Controls;
+using WindEngine.UI.Core;
+using WindEngine.UI.Layout;
 
 internal static class LinuxAccessibilitySmoke
 {

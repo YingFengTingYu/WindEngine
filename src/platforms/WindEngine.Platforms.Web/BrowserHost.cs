@@ -152,7 +152,7 @@ namespace WindEngine.Platforms.Web
                 return;
             }
 
-            UI.UiThickness safeArea = new(left, top, right, bottom);
+            UI.Geometry.UiThickness safeArea = new(left, top, right, bottom);
             if (width == BackBufferWidth && height == BackBufferHeight)
             {
                 Application.SetSafeAreaInsets(safeArea);

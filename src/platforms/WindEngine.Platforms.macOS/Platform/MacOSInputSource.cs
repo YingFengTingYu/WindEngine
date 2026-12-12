@@ -238,9 +238,9 @@ namespace WindEngine.Platforms.macOS
         }
 
         public void OnMouseButton(int x, int y, bool rightButton, bool pressed)
-            => OnMouseButton(x, y, rightButton ? UI.UiPointerButton.Secondary : UI.UiPointerButton.Primary, pressed);
+            => OnMouseButton(x, y, rightButton ? UI.Input.UiPointerButton.Secondary : UI.Input.UiPointerButton.Primary, pressed);
 
-        internal void OnMouseButton(int x, int y, UI.UiPointerButton button, bool pressed)
+        internal void OnMouseButton(int x, int y, UI.Input.UiPointerButton button, bool pressed)
         {
             if (pressed)
             {
@@ -252,11 +252,11 @@ namespace WindEngine.Platforms.macOS
             InputMouseState previous = GetMouseState();
             switch (button)
             {
-                case UI.UiPointerButton.Primary: leftButtonPressed = pressed; break;
-                case UI.UiPointerButton.Secondary: rightButtonPressed = pressed; break;
-                case UI.UiPointerButton.XButton1: xButton1Pressed = pressed; break;
-                case UI.UiPointerButton.XButton2: xButton2Pressed = pressed; break;
-                case UI.UiPointerButton.Middle: middleButtonPressed = pressed; break;
+                case UI.Input.UiPointerButton.Primary: leftButtonPressed = pressed; break;
+                case UI.Input.UiPointerButton.Secondary: rightButtonPressed = pressed; break;
+                case UI.Input.UiPointerButton.XButton1: xButton1Pressed = pressed; break;
+                case UI.Input.UiPointerButton.XButton2: xButton2Pressed = pressed; break;
+                case UI.Input.UiPointerButton.Middle: middleButtonPressed = pressed; break;
             }
 
             if (GetMouseState() != previous)

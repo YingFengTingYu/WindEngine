@@ -5,7 +5,8 @@ using WindEngine.Text;
 using WindEngine.Text.Bidi;
 using WindEngine.Text.Layout;
 using WindEngine.Text.Unicode;
-using WindEngine.UI;
+using WindEngine.UI.Controls;
+using WindEngine.UI.Styling;
 
 internal static class TextLayoutTests
 {

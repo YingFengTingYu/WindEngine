@@ -5,7 +5,7 @@ namespace WindEngine.Platforms.iOS
     using CoreGraphics;
     using Foundation;
     using WindEngine;
-    using WindEngine.UI;
+    using WindEngine.UI.Input;
     using System.Collections.Generic;
     using UIKit;
 

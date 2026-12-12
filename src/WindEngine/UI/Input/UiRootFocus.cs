@@ -1,3 +1,5 @@
+using WindEngine.UI.Core;
+
 namespace WindEngine.UI.Input;
 
 internal sealed class UiRootFocus(IReadOnlyList<UiRoot> roots)

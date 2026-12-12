@@ -47,6 +47,9 @@ foreach (var display in displays)
 }
 Console.WriteLine($"{backend}: fullscreen, display selection and restore passed on {displays.Count} display(s).");
 AppearanceSmoke.Check(host);
+// --pixels samples the composed desktop. Keep this test window unobscured without activating it.
+if (checkPresentedPixels && !SetWindowPos(host.WindowHandle, -1, 0, 0, 0, 0, 0x0013))
+    throw new InvalidOperationException("Could not prepare the test window for desktop pixel sampling.");
 host.Run(services => new MouseSmoke(services, host, checkPresentedPixels));
 if (!WindowsHost.GetDisplays().SequenceEqual(displays))
     throw new InvalidOperationException("An output resolution or refresh rate changed.");

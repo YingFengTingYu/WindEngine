@@ -1,6 +1,7 @@
 using WindEngine;
 using WindEngine.Platforms.Linux;
-using WindEngine.UI;
+using WindEngine.UI.Controls;
+using WindEngine.UI.Core;
 
 if (args is ["--portal-file-smoke"])
 {

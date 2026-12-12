@@ -1124,12 +1124,12 @@ namespace WindEngine.Platforms.Windows
                 case Win32Native.WM_MBUTTONDOWN:
                 case Win32Native.WM_MBUTTONUP:
                     if (ShouldIgnoreMouseMessage(message)) return true;
-                    UI.UiPointerButton button = message switch
+                    UI.Input.UiPointerButton button = message switch
                     {
-                        Win32Native.WM_LBUTTONDOWN or Win32Native.WM_LBUTTONUP => UI.UiPointerButton.Primary,
-                        Win32Native.WM_RBUTTONDOWN or Win32Native.WM_RBUTTONUP => UI.UiPointerButton.Secondary,
-                        Win32Native.WM_XBUTTONDOWN or Win32Native.WM_XBUTTONUP => ((long)wParam >> 16 & 0xffff) == 1 ? UI.UiPointerButton.XButton1 : UI.UiPointerButton.XButton2,
-                        _ => UI.UiPointerButton.Middle
+                        Win32Native.WM_LBUTTONDOWN or Win32Native.WM_LBUTTONUP => UI.Input.UiPointerButton.Primary,
+                        Win32Native.WM_RBUTTONDOWN or Win32Native.WM_RBUTTONUP => UI.Input.UiPointerButton.Secondary,
+                        Win32Native.WM_XBUTTONDOWN or Win32Native.WM_XBUTTONUP => ((long)wParam >> 16 & 0xffff) == 1 ? UI.Input.UiPointerButton.XButton1 : UI.Input.UiPointerButton.XButton2,
+                        _ => UI.Input.UiPointerButton.Middle
                     };
                     bool pressed = message is Win32Native.WM_LBUTTONDOWN or Win32Native.WM_RBUTTONDOWN or Win32Native.WM_MBUTTONDOWN or Win32Native.WM_XBUTTONDOWN;
                     bool wasPressed = this.inputSource.GetMouseState().AnyButtonPressed;

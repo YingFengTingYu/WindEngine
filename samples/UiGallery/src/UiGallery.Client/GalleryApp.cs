@@ -1,4 +1,6 @@
-using WindEngine.UI;
+using WindEngine.UI.Containers;
+using WindEngine.UI.Geometry;
+using WindEngine.UI.Layout;
 
 namespace WindEngine.Samples.UiGallery
 {

@@ -1,3 +1,6 @@
+using WindEngine.UI.Core;
+using WindEngine.UI.Overlays;
+
 namespace WindEngine.UI.Input;
 
 internal static class UiInputScope

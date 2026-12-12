@@ -6,7 +6,7 @@
 
 ## 需要系统帮忙的操作
 
-文件选择、链接与剪贴板取决于宿主。用 App 的 `Interaction` 处理此类操作。文件对话框关闭后区分选择成功和取消；打开 URL 时检查宿主返回值，应用内的帮助页则可以走自己的导航。
+文件选择、链接与剪贴板取决于宿主。用 应用 的 `Interaction` 处理此类操作。文件对话框关闭后区分选择成功和取消；打开 URL 时检查宿主返回值，应用内的帮助页则可以走自己的导航。
 
 `Notifications` 负责宿主通知。只在相关功能被启用时请求权限。触屏设备与浏览器的权限、通知和音频行为可能不同，按实际宿主测试。
 
@@ -36,6 +36,6 @@ if (await Notifications.RequestPermissionAsync())
 }
 ```
 
-在 App 恢复活动或更新时用 `TryTakeActivation(out var payload)` 取回打开通知时的参数，再按游戏支持的页面跳转。
+在 应用 恢复活动或更新时用 `TryTakeActivation(out var payload)` 取回打开通知时的参数，再按游戏支持的页面跳转。
 
 [存档与设置](storage) · [各平台入口和发布](platforms)

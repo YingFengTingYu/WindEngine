@@ -64,7 +64,7 @@ LIBGL_ALWAYS_SOFTWARE=1 python3 tests/LinuxWindowSmoke/check-wayland-window.py -
 The fixture runs a separate Wayland server on inherited local IPC. The
 optional EGL modes verify real software Mesa frames by reading Wayland SHM
 buffers on the server side before and after resize. Use `--host` or `--host-gl`
-in place of `--egl` to exercise the public LinuxHost with an engine App, or
+in place of `--egl` to exercise the public LinuxHost with an engine Application, or
 `--clipboard` for native clipboard transfers or `--ime` for text-input-v3.
 Use `--host-vk` with a software Vulkan ICD (e.g. Mesa Lavapipe) for Vulkan.
 `--scale` and `--scale-vk` exercise entering/leaving 1x/2x outputs.

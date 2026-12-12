@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine;
 using WindEngine.Fonts;
@@ -14,7 +15,7 @@ namespace Hello.iOS.Legacy
         }
     }
 
-    internal sealed class HelloApp : App
+    internal sealed class HelloApp : Application
     {
         private Font font;
         public HelloApp(AppHostServices services) : base(services)

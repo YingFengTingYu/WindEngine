@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Rendering;
 using WindEngine;
 
@@ -19,5 +20,5 @@ internal sealed record DesktopLaunch(GraphicsBackend Backend, int FrameLimit)
         return new(backend, frameLimit);
     }
 
-    internal App CreateApp(AppHostServices services) => new ComputeApp(services, FrameLimit);
+    internal Application CreateApp(AppHostServices services) => new ComputeApp(services, FrameLimit);
 }

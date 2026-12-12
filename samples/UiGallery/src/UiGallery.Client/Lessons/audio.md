@@ -4,7 +4,7 @@
 
 <!-- preview -->
 
-在资源清单里把短声声明成 `wind.sound`，背景音乐声明成 `wind.music`。这两种基础类型随核心包提供。宿主需要启用音频，App 中有 `AudioService` 才能加载这两类资源。
+在资源清单里把短声声明成 `wind.sound`，背景音乐声明成 `wind.music`。这两种基础类型随核心包提供。宿主需要启用音频，应用 中有 `AudioService` 才能加载这两类资源。
 
 常用短音效保留一个 `CreateReusableInstance()` 返回的实例。每次 `Play(false)` 从头播放，返回值会告诉你是否拿到了通道。音乐用 `MusicTrack.Play`、`Pause`、`Resume` 和 `Stop` 控制。场景退出前先释放短音效实例，再释放素材租约。
 

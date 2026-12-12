@@ -1,3 +1,4 @@
+using WindEngine.App;
 namespace WindEngine.Platforms.Windows
 {
     using WindEngine;

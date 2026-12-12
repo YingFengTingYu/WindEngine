@@ -1,3 +1,5 @@
+using WindEngine.Platforms.OpenHarmony.Interop;
+using WindEngine.App;
 using WindEngine.Audio.Decoding;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -18,7 +20,7 @@ namespace WindEngine.Platforms.OpenHarmony
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate napi_value JsCallback(napi_env environment, napi_callback_info information);
         private readonly List<Delegate> delegates = new();
-        private readonly Func<AppHostServices, App> createApp;
+        private readonly Func<AppHostServices, Application> createApp;
         private readonly OpenHarmonyGraphicsDrivers drivers;
         private readonly MusicDecoderRegistry musicDecoders;
         private readonly napi_env environment;
@@ -42,7 +44,7 @@ namespace WindEngine.Platforms.OpenHarmony
         private OpenHarmonyJsDispatcher commands;
         private napi_ref systemLanguage;
         private GCHandle lifetime;
-        private OpenHarmonyModule(napi_env environment, OH_NativeXComponent* component, Func<AppHostServices, App> createApp, OpenHarmonyGraphicsDrivers drivers, MusicDecoderRegistry musicDecoders)
+        private OpenHarmonyModule(napi_env environment, OH_NativeXComponent* component, Func<AppHostServices, Application> createApp, OpenHarmonyGraphicsDrivers drivers, MusicDecoderRegistry musicDecoders)
         {
             speech = new(Send);
             this.environment = environment;
@@ -64,7 +66,7 @@ namespace WindEngine.Platforms.OpenHarmony
             this.loop.SetWakeCallback(this.loopWake.Request);
         }
 
-        public static nint Initialize(nint environment, nint exports, Func<AppHostServices, App> createApp, OpenHarmonyGraphicsDrivers drivers = null, MusicDecoderRegistry musicDecoders = null)
+        public static nint Initialize(nint environment, nint exports, Func<AppHostServices, Application> createApp, OpenHarmonyGraphicsDrivers drivers = null, MusicDecoderRegistry musicDecoders = null)
         {
             napi_env env = Unsafe.BitCast<nint, napi_env>(environment);
             napi_value value = Unsafe.BitCast<nint, napi_value>(exports);

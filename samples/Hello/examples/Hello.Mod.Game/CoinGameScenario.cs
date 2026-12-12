@@ -1,3 +1,4 @@
+using WindEngine.App;
 using System.Globalization;
 using System.Numerics;
 using Hello.Mod;
@@ -95,16 +96,10 @@ namespace Hello.Mod.Game
             {
                 game.Loop.Post(() => ungranted.Reload(javascript, ungrantedJs));
                 host.Keyboard = space;
-                try
-                {
-                    game.Tick(game.Frames.Step);
+                game.Tick(game.Frames.Step);
+                if (game.DeniedApi is not { } denied || !denied.Message.Contains("Game API 'bonus'", StringComparison.Ordinal))
                     throw new InvalidOperationException("The bonus API should have been denied.");
-                }
-                catch (InvalidOperationException error) when (error.GetBaseException() is UnauthorizedAccessException denied &&
-                                                              denied.Message.Contains("Game API 'bonus'", StringComparison.Ordinal))
-                {
-                    VerifyFrame("Deny ungranted API", 11);
-                }
+                VerifyFrame("Deny ungranted API", 11);
             }
 
             host.Keyboard = InputKeyboardState.Empty;
@@ -121,6 +116,7 @@ namespace Hello.Mod.Game
 
                 host.Keyboard = space;
                 game.Tick(game.Frames.Step);
+                if (game.DeniedApi != null) throw game.DeniedApi;
                 expectedTotal += expectedAward;
                 expectedOriginalCalls++;
                 VerifyFrame(stage, expectedAward);

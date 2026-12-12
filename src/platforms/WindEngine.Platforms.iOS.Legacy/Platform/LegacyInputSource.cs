@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine;
 
 namespace WindEngine.Platforms.iOS.Legacy

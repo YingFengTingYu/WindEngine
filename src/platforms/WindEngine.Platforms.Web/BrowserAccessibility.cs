@@ -1,10 +1,11 @@
+using WindEngine.App;
 using System.Buffers;
 using System.Text;
 using System.Text.Json;
 
 namespace WindEngine.Platforms.Web;
 
-internal sealed class BrowserAccessibility(App app, IBrowserBridge bridge) : IDisposable
+internal sealed class BrowserAccessibility(Application app, IBrowserBridge bridge) : IDisposable
 {
     private readonly UiAccessibilityHost host = new(app);
 

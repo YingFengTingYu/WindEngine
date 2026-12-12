@@ -119,7 +119,7 @@ internal static class VideoTests
             Check(mix.All(x => x == 0), "volume");
             player.Volume = 1;
 
-            // Isolate the video service from test app drawing, device I/O, and the rest of App.Tick.
+            // Isolate the video service from test app drawing, device I/O, and the rest of Application.Tick.
             player.Pause();
             for (int i = 0; i < 512; i++) app.Videos.Advance(delta);
             long begin = GC.GetAllocatedBytesForCurrentThread();

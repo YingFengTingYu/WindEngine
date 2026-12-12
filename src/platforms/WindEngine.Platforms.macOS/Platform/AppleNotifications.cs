@@ -1,7 +1,9 @@
+using WindEngine.Platforms.macOS.Notifications;
+using WindEngine.App.Services;
 using Foundation;
 using UserNotifications;
 
-namespace WindEngine.Platforms.macOS;
+namespace WindEngine.Platforms.macOS.Platform;
 
 internal sealed class AppleNotifications : UNUserNotificationCenterDelegate
 {

@@ -1,3 +1,6 @@
+using WindEngine.Platforms.Switch.Storage;
+using WindEngine.App;
+using WindEngine.App.Storage;
 using WindEngine.Audio.Devices;
 using WindEngine.Audio.Decoding;
 using WindEngine.Platforms.Switch.Audio;
@@ -21,7 +24,7 @@ namespace WindEngine.Platforms.Switch
         private SoftwareCursor cursor;
         private readonly SwitchAccountUserData accountSave;
         private bool disposed;
-        public App Application { get; private set; }
+        public Application Application { get; private set; }
         public SwitchHostOptions Options { get; }
         public nint WindowHandle => 0;
         public int BackBufferWidth => 1280;
@@ -31,7 +34,7 @@ namespace WindEngine.Platforms.Switch
         public bool IsFullScreen => true;
         public bool IsRenderThread => this.loop.CheckAccess();
 
-        public SwitchHost(Func<AppHostServices, App> createApp, SwitchHostOptions options, SwitchGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        public SwitchHost(Func<AppHostServices, Application> createApp, SwitchHostOptions options, SwitchGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
         {
             ArgumentNullException.ThrowIfNull(createApp);
             Options = options ?? throw new ArgumentNullException(nameof(options));
@@ -79,18 +82,26 @@ namespace WindEngine.Platforms.Switch
                 this.textInput.ShouldOpenOnFocus = () => !this.input.HardwareKeyboardUsed && !this.input.HasTouchContacts;
                 this.input.HardwareTextInput += this.textInput.ReceiveHardwareText;
                 this.input.HardwareKeyRepeat += OnKeyRepeat;
-                Application = createApp(new(this.backend.Driver, this.input, registry, SetCursor, this.textInput, this.audio, musicDecoders, this.loop) { OpenMicrophoneAsync = static () => Task.FromResult<IMicrophoneCapture>(new SwitchMicrophone()), SystemLanguageProvider = SwitchNative.GetSystemLanguage, Storage = storage, Interaction = new(
-                    () => FolderFileDialogs.PickAsync(Application, Path.Combine(storageDirectory, "imports")),
-                    (name, source) => FolderFileDialogs.SaveAsync(Path.Combine(storageDirectory, "exports"), name, source),
-                    url => ScheduleApplet(() => SwitchNative.OpenUrl(url.AbsoluteUri) == 0),
-                    (title, error) => ScheduleApplet(() =>
-                    {
-                        string details = error.ToString();
-                        Console.Error.WriteLine($"{title}: {details}");
-                        uint result = SwitchNative.ShowError(AppletText(title + "\n" + error.Message), AppletText(details));
-                        if (result != 0) throw new IOException($"Switch error applet failed (0x{result:X}).", error);
-                        return true;
-                    })), ResourceFilesWorkerSafe = true, OpenResourceFile = static path => File.OpenRead("/romfs/" + Path.GetFileName(path)) });
+                Application = AppHostServices.Create(createApp, new(this.backend.Driver, this.input, registry, SetCursor, this.textInput, this.audio, musicDecoders, this.loop)
+                {
+                    OpenMicrophoneAsync = static () => Task.FromResult<IMicrophoneCapture>(new SwitchMicrophone()),
+                    SystemLanguageProvider = SwitchNative.GetSystemLanguage,
+                    Storage = storage,
+                    Interaction = new(
+                        () => FolderFileDialogs.PickAsync(Application, Path.Combine(storageDirectory, "imports")),
+                        (name, source) => FolderFileDialogs.SaveAsync(Path.Combine(storageDirectory, "exports"), name, source),
+                        url => ScheduleApplet(() => SwitchNative.OpenUrl(url.AbsoluteUri) == 0),
+                        (title, error) => ScheduleApplet(() =>
+                        {
+                            string details = error.ToString();
+                            Console.Error.WriteLine($"{title}: {details}");
+                            uint result = SwitchNative.ShowError(AppletText(title + "\n" + error.Message), AppletText(details));
+                            if (result != 0) throw new IOException($"Switch error applet failed (0x{result:X}).", error);
+                            return true;
+                        })),
+                    ResourceFilesWorkerSafe = true,
+                    OpenResourceFile = static path => File.OpenRead("/romfs/" + Path.GetFileName(path))
+                });
                 this.cursor = new SoftwareCursor(Application.Render);
                 Application.Resize(BackBufferWidth, BackBufferHeight, options.LogicalWidth, options.LogicalHeight);
                 Application.Cursor.Refresh();
@@ -104,9 +115,13 @@ namespace WindEngine.Platforms.Switch
             }
         }
 
+        private bool started;
         public void Run()
         {
             AssertRenderThread();
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (started) throw new InvalidOperationException("Host already used.");
+            started = true;
             Stopwatch timer = Stopwatch.StartNew();
             double previous = timer.Elapsed.TotalSeconds;
             bool plusWasPressed = false;
@@ -123,13 +138,14 @@ namespace WindEngine.Platforms.Switch
                 this.audio?.SetActive(focused);
                 double current = timer.Elapsed.TotalSeconds;
                 if (Options.EnableGravity) this.input.UpdateGravity(focused, current);
-                Application.Tick(TimeSpan.FromSeconds(Math.Max(0, current - previous)));
+                bool drawn = Application.Tick(TimeSpan.FromSeconds(Math.Max(0, current - previous)));
+                if (Application.IsDisposed) break;
                 previous = current;
                 this.input.PumpHardwareText();
                 bool plusPressed = (this.input.GetGamePadState().Buttons & InputGamePadButtons.Start) != 0;
                 bool reopenKeyboard = plusPressed && !plusWasPressed;
                 plusWasPressed = plusPressed;
-                if (focused || Application.RunWhenInactive)
+                if (drawn)
                 {
                     if (this.input.MouseAvailable)
                     {
@@ -240,6 +256,7 @@ namespace WindEngine.Platforms.Switch
 
         public void Dispose()
         {
+            loop.VerifyAccess();
             if (this.disposed)
             {
                 return;

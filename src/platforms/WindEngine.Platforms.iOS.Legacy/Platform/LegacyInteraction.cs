@@ -1,10 +1,12 @@
+using WindEngine.App;
+using WindEngine.App.Services;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using WindEngine.UI.Overlays;
 
-namespace WindEngine.Platforms.iOS.Legacy;
+namespace WindEngine.Platforms.iOS.Legacy.Platform;
 
-internal sealed class LegacyInteraction(AppLoop loop, string cacheDirectory, Func<App> app)
+internal sealed class LegacyInteraction(AppLoop loop, string cacheDirectory, Func<Application> app)
 {
     private static readonly Dictionary<int, TaskCompletionSource<string>> requests = [];
     private static int nextRequest;

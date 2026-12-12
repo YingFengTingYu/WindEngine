@@ -6,7 +6,7 @@
 
 ## 装载一个内容快照
 
-`AssetDelivery.OpenAsync` 可选 `Offline`、`OnDemand` 或 `CheckForUpdates`。联机方式要有客户端、远端目录和可写缓存。先读到 catalog，再准备启动或指定 bundle，然后由 `Resources.MountAssetCatalog` 将相同快照作为存储挂入当前 App。依赖其他 package 时，把已打开的依赖快照传给 `importedPackages`。
+`AssetDelivery.OpenAsync` 可选 `Offline`、`OnDemand` 或 `CheckForUpdates`。联机方式要有客户端、远端目录和可写缓存。先读到 catalog，再准备启动或指定 bundle，然后由 `Resources.MountAssetCatalog` 将相同快照作为存储挂入当前 应用。依赖其他 package 时，把已打开的依赖快照传给 `importedPackages`。
 
 切换版本前先停止旧场景使用资源并释放租约。共享对象持有租约期间，依赖也必须留着。退出或卸载时调用 `Unmount`，最后释放内容快照。开发中可以先用完整的本地包跑通，再分别试首包、缺包与离线启动。
 

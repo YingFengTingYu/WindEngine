@@ -1,7 +1,8 @@
+using WindEngine.App;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace WindEngine.Platforms.OpenHarmony
+namespace WindEngine.Platforms.OpenHarmony.Interop
 {
     // A native wake signal only. All business work remains in Core's AppLoop queue.
     internal sealed unsafe class OpenHarmonyLoopWake : IDisposable

@@ -1,3 +1,5 @@
+using WindEngine.Platforms.SDL.Notifications;
+using WindEngine.App.Services;
 namespace WindEngine.Platforms.SDL;
 
 public static class SdlNotifications

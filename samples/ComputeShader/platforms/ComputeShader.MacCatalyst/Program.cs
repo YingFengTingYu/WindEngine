@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Rendering;
 using UIKit;
 using Foundation;
@@ -19,6 +20,6 @@ namespace ComputeShader.MacCatalyst
     public sealed class GameDelegate : MacCatalystAppDelegate
     {
         protected override MacCatalystHostOptions HostOptions => new(Backend: GraphicsBackend.Metal, EnableAudio: false);
-        protected override App CreateApp(AppHostServices services) => new ComputeApp(services);
+        protected override Application CreateApp(AppHostServices services) => new ComputeApp(services);
     }
 }

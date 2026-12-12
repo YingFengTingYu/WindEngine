@@ -1,3 +1,6 @@
+using Application = WindEngine.App.Application;
+using WindEngine.App;
+using WindEngine.App.Storage;
 using WindEngine.Audio.Decoding;
 using WindEngine.Platforms.Android.Audio;
 using WindEngine.Graphics.Rendering;
@@ -30,7 +33,7 @@ namespace WindEngine.Platforms.Android
         private readonly AndroidNativeTextInputHandler textInputHandler = new();
         private readonly Lock cursorCacheLock = new();
         private readonly EngineActivity activity;
-        private readonly Func<AppHostServices, App> createApp;
+        private readonly Func<AppHostServices, Application> createApp;
         private readonly AndroidHostOptions options;
         private readonly MusicDecoderRegistry musicDecoders;
         private readonly AndroidGraphicsDrivers drivers;
@@ -43,7 +46,7 @@ namespace WindEngine.Platforms.Android
         private nint window;
         private View cursorView;
         private IAndroidGraphicsBackend graphicsBackend;
-        private App runtime;
+        private Application runtime;
         internal UiAccessibilityHost Accessibility { get; private set; }
         private bool clientBoundsChanged = true;
         private UiThickness safeAreaInsets;
@@ -54,7 +57,7 @@ namespace WindEngine.Platforms.Android
         private long lastFrameTimeNanos;
         private double lastFrameSeconds;
         private RenderDisplayOrientation interfaceOrientation = RenderDisplayOrientation.LandscapeLeft;
-        internal AndroidHost(EngineActivity activity, Func<AppHostServices, App> createApp, AndroidHostOptions options, AndroidGraphicsDrivers drivers, IRegistry registry, MusicDecoderRegistry musicDecoders, nint window, int width, int height)
+        internal AndroidHost(EngineActivity activity, Func<AppHostServices, Application> createApp, AndroidHostOptions options, AndroidGraphicsDrivers drivers, IRegistry registry, MusicDecoderRegistry musicDecoders, nint window, int width, int height)
         {
             this.activity = activity;
             inputSource.GravityInput = activity.GravityInput;
@@ -66,7 +69,7 @@ namespace WindEngine.Platforms.Android
             AttachSurface(window, width, height);
         }
 
-        public App Application => runtime;
+        public Application Application => runtime;
         internal AndroidNativeTextInputHandler TextInputHandler => textInputHandler;
         public bool IsActive { get; private set; } = true;
         public bool ExitRequested => exitRequested;
@@ -127,7 +130,17 @@ namespace WindEngine.Platforms.Android
                     }
 
                     var assetManager = activity.Assets;
-                    runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, textInputHandler, audio, musicDecoders, loop) { OpenMicrophoneAsync = activity.OpenMicrophoneAsync, SystemLanguageProvider = GetSystemLanguage, Speech = new(static () => AndroidAccessibilitySpeech.IsSupported, static _ => AndroidAccessibilitySpeech.GetVoicesAsync(), AndroidAccessibilitySpeech.CreateOutput), Storage = activity.Storage, Notifications = activity.LocalNotifications.Service, Interaction = activity.Interaction.Create(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => new AndroidAssetStream(assetManager, System.IO.Path.GetFileName(path)) });
+                    runtime = AppHostServices.Create(createApp, new(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, textInputHandler, audio, musicDecoders, loop)
+                    {
+                        OpenMicrophoneAsync = activity.OpenMicrophoneAsync,
+                        SystemLanguageProvider = GetSystemLanguage,
+                        Speech = new(static () => AndroidAccessibilitySpeech.IsSupported, static _ => AndroidAccessibilitySpeech.GetVoicesAsync(), AndroidAccessibilitySpeech.CreateOutput),
+                        Storage = activity.Storage,
+                        Notifications = activity.LocalNotifications.Service,
+                        Interaction = activity.Interaction.Create(),
+                        ResourceFilesWorkerSafe = true,
+                        OpenResourceFile = path => new AndroidAssetStream(assetManager, System.IO.Path.GetFileName(path))
+                    });
                     runtime.Resize(DrawableWidth, DrawableHeight, options.Width, options.Height, safeAreaInsets);
                     runtime.Initialize();
                     Accessibility = new(runtime);
@@ -160,7 +173,7 @@ namespace WindEngine.Platforms.Android
                 loop.VerifyAccess();
                 graphicsBackend.MakeCurrent();
                 loop.Pump();
-                if (initialized)
+                if (initialized && !runtime.ExitRequested)
                 {
                     UpdateAndDraw(frameTimeNanos);
                 }
@@ -237,7 +250,7 @@ namespace WindEngine.Platforms.Android
 
             IsActive = false;
             inputSource.ResetInput();
-            runtime?.SetActive(false);
+            if (runtime is { IsDisposed: false }) runtime.SetActive(false);
             audio?.SuspendForBackground();
         }
 
@@ -477,6 +490,7 @@ namespace WindEngine.Platforms.Android
 
         public void Dispose()
         {
+            loop.VerifyAccess();
             if (disposed)
             {
                 return;
@@ -539,7 +553,7 @@ namespace WindEngine.Platforms.Android
 
         private bool RequestGraphicsContextRecovery(Exception exception)
         {
-            runtime?.SetActive(false);
+            if (runtime is { IsDisposed: false }) runtime.SetActive(false);
             Registry.Flush();
             return activity.TryRestartAfterGraphicsContextLoss(exception);
         }
@@ -598,13 +612,13 @@ namespace WindEngine.Platforms.Android
                 clientBoundsChanged = false;
             }
 
-            runtime.Tick(TimeSpan.FromSeconds(Math.Max(0, elapsed)));
-            graphicsBackend.Flush();
+            if (runtime.Tick(TimeSpan.FromSeconds(Math.Max(0, elapsed)))) graphicsBackend.Flush();
         }
 
         private double GetFrameElapsedSeconds(long frameTimeNanos, double totalSeconds)
         {
             double elapsedSeconds = Math.Max(0.0, totalSeconds - lastFrameSeconds);
+            lastFrameSeconds = totalSeconds;
             if (frameTimeNanos > 0)
             {
                 if (lastFrameTimeNanos > 0 && frameTimeNanos >= lastFrameTimeNanos)

@@ -1,4 +1,5 @@
-namespace WindEngine.Platforms.iOS.Legacy;
+using WindEngine.App.Services;
+namespace WindEngine.Platforms.iOS.Legacy.Platform;
 
 internal static unsafe class LegacyNotifications
 {

@@ -3,6 +3,12 @@ using System.Runtime.InteropServices;
 using WindEngine;
 using WindEngine.Platforms.Windows;
 
+if (args is ["--lifecycle"])
+{
+    LifecycleSmoke.Run();
+    return;
+}
+
 if (args is ["--audio"])
 {
     AudioSmoke.Run();

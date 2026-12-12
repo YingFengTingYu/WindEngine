@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Rendering;
 #nullable enable
 using System;
@@ -8,14 +9,15 @@ using WindEngine.Platforms.Web;
 // Compiled into the entry assembly so Bootsharp can generate its browser exports.
 public static partial class BrowserApplication
 {
-    private static Func<AppHostServices, App> createApp = null!;
+    private static Func<AppHostServices, Application> createApp = null!;
     private static BrowserHostOptions options = new();
     private static string settingsKey = string.Empty;
 
-    public static void Run(string gameId, Func<AppHostServices, App> factory, BrowserHostOptions? hostOptions = null)
+    public static void Run(string gameId, Func<AppHostServices, Application> factory, BrowserHostOptions? hostOptions = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
         ArgumentNullException.ThrowIfNull(factory);
+        if (createApp != null) throw new InvalidOperationException("Browser entry point is already registered.");
         settingsKey = gameId;
         createApp = factory;
         options = hostOptions ?? new BrowserHostOptions();

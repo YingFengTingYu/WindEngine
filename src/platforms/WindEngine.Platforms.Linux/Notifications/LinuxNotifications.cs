@@ -1,8 +1,9 @@
+using WindEngine.App.Services;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using static WindEngine.Platforms.Linux.AtSpiNative;
 
-namespace WindEngine.Platforms.Linux;
+namespace WindEngine.Platforms.Linux.Notifications;
 
 internal static class LinuxNotifications
 {

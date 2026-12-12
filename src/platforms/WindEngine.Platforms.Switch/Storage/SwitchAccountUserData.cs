@@ -1,6 +1,7 @@
+using WindEngine.App.Storage;
 using System.Runtime.InteropServices;
 
-namespace WindEngine.Platforms.Switch;
+namespace WindEngine.Platforms.Switch.Storage;
 
 internal sealed class SwitchAccountUserData : GameUserData, IDisposable
 {

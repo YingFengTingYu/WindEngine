@@ -1,5 +1,7 @@
 using Hello.Mod.Game;
 using WindEngine;
+using WindEngine.App;
+using WindEngine.Graphics.Drawing;
 using WindEngine.Mod;
 using WindEngine.Mod.DotNet;
 
@@ -131,7 +133,7 @@ internal enum QuestEvent
     Complete
 }
 
-internal sealed class FrameGame(AppHostServices services) : App(services)
+internal sealed class FrameGame(AppHostServices services) : Application(services)
 {
     private static readonly string HookPrefix = typeof(FrameGame).Assembly.GetName().Name + ":frame.";
     private int? questEntity;
@@ -164,7 +166,7 @@ internal sealed class FrameGame(AppHostServices services) : App(services)
         ModDispatch.TryInvoke(HookPrefix + "award", this, [(int)NextOperation, NextPoints], (_, _) => null, out _);
     }
 
-    protected override void OnDraw(Graphics graphics, double interpolation)
+    protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         graphics.Clear(Color.Black);
         graphics.SetColor(Color.White);

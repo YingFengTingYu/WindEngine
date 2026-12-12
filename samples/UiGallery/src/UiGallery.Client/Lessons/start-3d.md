@@ -8,7 +8,7 @@
 
 ## 从现有入口启动 3D
 
-用下面的代码更新 `platforms/Beacon.Windows/Program.cs`，让它根据 `--3d` 选择 App。复制了整个起步项目的话，这个入口已经写好了。同一个宿主继续负责窗口和事件，两个场景共用解决方案、包源和资源配置。
+用下面的代码更新 `platforms/Beacon.Windows/Program.cs`，让它根据 `--3d` 选择 应用。复制了整个起步项目的话，这个入口已经写好了。同一个宿主继续负责窗口和事件，两个场景共用解决方案、包源和资源配置。
 
 <!-- code: platforms/Beacon.Windows/Program.cs -->
 

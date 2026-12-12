@@ -1,4 +1,4 @@
-namespace WindEngine
+namespace WindEngine.App
 {
     /// <summary>Routes captured async continuations to an application's Core loop.</summary>
     public sealed class AppSynchronizationContext : SynchronizationContext
@@ -26,6 +26,7 @@ namespace WindEngine
                 throw new NotSupportedException("Cross-thread Send is not supported. Await AppLoop.InvokeAsync instead.");
             }
 
+            ObjectDisposedException.ThrowIf(Loop.Lifetime.IsCancellationRequested, Loop);
             Loop.Invoke(() => callback(state));
         }
 

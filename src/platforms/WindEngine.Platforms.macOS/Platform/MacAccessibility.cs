@@ -1,3 +1,4 @@
+using WindEngine.App;
 using AppKit;
 using CoreGraphics;
 using Foundation;
@@ -5,7 +6,7 @@ using ObjCRuntime;
 
 namespace WindEngine.Platforms.macOS;
 
-internal sealed class MacAccessibility(App app, MacOSGameView view) : IDisposable
+internal sealed class MacAccessibility(Application app, MacOSGameView view) : IDisposable
 {
     private readonly UiAccessibilityHost host = new(app);
     private readonly Dictionary<int, Element> elements = new();

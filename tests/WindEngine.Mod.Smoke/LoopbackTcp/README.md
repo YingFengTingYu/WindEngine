@@ -1,6 +1,6 @@
 # Loopback TCP guest smoke
 
-The host runs the same compiled .NET 10 and .NET 11 guest DLLs through a standalone `ModSession` and through `App.OnUpdate` in a headless WindEngine game. A real CLR `TcpClient` connects to each guest's granted listener on `127.0.0.1` and exchanges bytes across separate callbacks. The guest checks partial reads into both byte-array and `Memory<byte>` slices. The host checks the sliced reply and end of stream.
+The host runs the same compiled .NET 10 and .NET 11 guest DLLs through a standalone `ModSession` and through `Application.OnUpdate` in a headless WindEngine game. A real CLR `TcpClient` connects to each guest's granted listener on `127.0.0.1` and exchanges bytes across separate callbacks. The guest checks partial reads into both byte-array and `Memory<byte>` slices. The host checks the sliced reply and end of stream.
 
 The suite also checks default denial, exact endpoint grants, the grant's snapshot semantics, socket errors against the CLR on the host platform, cancellation token identity for pending accept and read, listener stop, independent sessions, failed replacement, successful reload on the same port, and cleanup on unload. The guest verifies that an external socket continuation cannot call the game API with the receiver of a later callback.
 
@@ -45,7 +45,7 @@ $stream = ./tests/WindEngine.Mod.Smoke/LoopbackTcp/verify-nkg-stream.ps1 `
     -OutputDirectory artifacts/nkg-stream/native -Standalone -GameRuns 3
 ```
 
-`-GamePlayer` accepts a managed player DLL or a published NativeAOT Windows x64 executable. The verifier records the player hash and checks the PE machine, CLI header, and dynamic code support for a native player. The optional proof and loopback directories come from `verify.ps1` and exercise the original NKG startup, the separate health guest, and the staged .NET 10 and .NET 11 TCP guests. Pass `-ContractManifest` with a tab-separated replay manifest to dispatch the staged adapters through the same player's `App.OnUpdate` and compare their stdout against desktop CLR.
+`-GamePlayer` accepts a managed player DLL or a published NativeAOT Windows x64 executable. The verifier records the player hash and checks the PE machine, CLI header, and dynamic code support for a native player. The optional proof and loopback directories come from `verify.ps1` and exercise the original NKG startup, the separate health guest, and the staged .NET 10 and .NET 11 TCP guests. Pass `-ContractManifest` with a tab-separated replay manifest to dispatch the staged adapters through the same player's `Application.OnUpdate` and compare their stdout against desktop CLR.
 
 ## NativeAOT host
 

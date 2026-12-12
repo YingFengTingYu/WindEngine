@@ -1,7 +1,8 @@
+using WindEngine.App.Services;
 using Foundation;
 using UserNotifications;
 
-namespace WindEngine;
+namespace WindEngine.Platforms.iOS.Platform;
 
 internal sealed class AppleNotifications : UNUserNotificationCenterDelegate
 {

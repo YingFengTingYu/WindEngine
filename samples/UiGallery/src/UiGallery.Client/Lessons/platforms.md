@@ -1,6 +1,6 @@
 ## 从 Beacon 加一个平台入口
 
-先用 [2D 练习](start-2d)跑通 Windows 入口。`src/Beacon.Simulation` 存玩法规则，`src/Beacon.Client` 持有 App、绘制和界面，并引用根目录 `assets` 下的清单。把这两个项目留在 `src`，其他平台也可以使用同一份游戏代码。
+先用 [2D 练习](start-2d)跑通 Windows 入口。`src/Beacon.Simulation` 存玩法规则，`src/Beacon.Client` 持有 应用、绘制和界面，并引用根目录 `assets` 下的清单。把这两个项目留在 `src`，其他平台也可以使用同一份游戏代码。
 
 每加一个平台，在 `platforms/Beacon.<平台>` 下建入口项目。把窗口参数、应用标识、签名和权限放到入口里。从入口项目到客户端的相对路径是 `../../src/Beacon.Client/Beacon.Client.csproj`。根目录的 `Directory.Build.props` 提供 `WindEngineVersion`，`NuGet.Config` 提供包源。
 

@@ -1,3 +1,7 @@
+using WindEngine.Platforms.Windows.Notifications;
+using WindEngine.Platforms.Windows.Platform;
+using WindEngine.App;
+using WindEngine.App.Storage;
 using WindEngine.Audio.Devices;
 using WindEngine.Audio.Decoding;
 using WindEngine.Platforms.Windows.Audio;
@@ -44,16 +48,17 @@ namespace WindEngine.Platforms.Windows
         private readonly Win32Native.WndProc windowProcedure;
         private readonly Win32InputSource inputSource;
         private readonly bool useTouchPointerMessages = OperatingSystem.IsWindowsVersionAtLeast(6, 2);
-        private readonly Stopwatch stopwatch = new();
+        private readonly DesktopFrameLoop frames = new(TimeProvider.System);
         private readonly AppLoop loop = new();
         private readonly AutoResetEvent loopWake = new(false);
         private IWindowsGraphicsBackend graphicsBackend;
-        private App runtime;
+        private Application runtime;
         private WindowsUiAutomation accessibility;
         private bool returnedAutomationProvider;
         private Win32AudioEngine audio;
         private readonly MusicDecoderRegistry musicDecoders;
         private bool disposed;
+        private bool started;
         private bool exitRequested;
         private bool clientBoundsChanged;
         private bool pendingClientSizeReset;
@@ -77,7 +82,6 @@ namespace WindEngine.Platforms.Windows
         private IntPtr smallIcon;
         private readonly Dictionary<(ReadOnlyMemory<byte> PngBytes, int Width, int Height, int HotSpotX, int HotSpotY), IntPtr> cursorCache = [];
         private IntPtr customCursor;
-        private double lastFrameSeconds;
         public WindowsHost(WindowOptions options, WindowsGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
         {
             Options = options ?? throw new ArgumentNullException(nameof(options));
@@ -97,13 +101,15 @@ namespace WindEngine.Platforms.Windows
             }
 
             Storage = GameStorage.InDirectory(options.StorageDirectory);
-            string userDirectory = ((DirectoryUserData)Storage.UserData).DirectoryPath;
+            var user = (DirectoryUserData)Storage.UserData;
+            string userDirectory = user.DirectoryPath;
             Directory.CreateDirectory(userDirectory);
-            foreach (string name in new[] { "settings.json", "gamepad-bindings.json" })
-                DirectoryUserData.ImportFile(Path.Combine(options.StorageDirectory, name), Path.Combine(userDirectory, name));
+            user.ImportLegacySettings(options.StorageDirectory);
+            const string bindings = "gamepad-bindings.json";
+            DirectoryUserData.ImportFile(Path.Combine(options.StorageDirectory, bindings), Path.Combine(userDirectory, bindings));
             Registry = registry ?? new UserDataRegistry(Storage.UserData);
             this.musicDecoders = musicDecoders;
-            this.inputSource = new Win32InputSource(Path.Combine(userDirectory, "gamepad-bindings.json"));
+            this.inputSource = new Win32InputSource(Path.Combine(userDirectory, bindings));
             this.windowProcedure = WndProc;
             this.loop.SetWakeCallback(WakeLoop);
             TextInputHandler = new Win32TextInputHandler(() => WindowHandle, this.loop);
@@ -147,12 +153,12 @@ namespace WindEngine.Platforms.Windows
         }
         public string GraphicsBackendName => this.graphicsBackend?.Name ?? "Unknown";
 
-        public void Run(Func<AppHostServices, App> createApp)
+        public void Run(Func<AppHostServices, Application> createApp)
         {
-            if (this.runtime != null)
-            {
-                throw new InvalidOperationException("Host already used.");
-            }
+            loop.VerifyAccess();
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (started) throw new InvalidOperationException("Host already used.");
+            started = true;
 
             try
             {
@@ -161,15 +167,23 @@ namespace WindEngine.Platforms.Windows
                     this.audio = new Win32AudioEngine(lowLatency: Registry.GetBool("audio.lowLatency") ?? false);
                 }
 
-                this.runtime = createApp(new AppHostServices(this.graphicsBackend.GraphicsDriver, this.inputSource, Registry, SetCursor, TextInputHandler, this.audio, this.musicDecoders, this.loop) { OpenMicrophoneAsync = static () => Task.FromResult<IMicrophoneCapture>(new Win32Microphone()), SystemLanguageProvider = Win32Native.GetSystemLanguage, Speech = new(static () => WindowsAccessibilityOutput.IsSupported, static preferred => Task.Run(() => WindowsAccessibilityOutput.GetInstalledVoices(preferred)), static () => new WindowsAccessibilityOutput()), Storage = Storage, Notifications = Win32Notifications.Create(Options.Title, Options.StorageDirectory, Options.NotificationLaunchArguments, () => WindowHandle), Interaction = new(
-                    () => Win32FileDialogs.PickAsync(WindowHandle),
-                    (name, source) => Win32FileDialogs.SaveAsync(WindowHandle, name, source),
-                    Win32FileDialogs.OpenUrlAsync,
-                    (title, error) =>
-                    {
-                        ShowMessageBox(title, error.ToString());
-                        return Task.CompletedTask;
-                    }) });
+                this.runtime = AppHostServices.Create(createApp, new(this.graphicsBackend.GraphicsDriver, this.inputSource, Registry, SetCursor, TextInputHandler, this.audio, this.musicDecoders, this.loop)
+                {
+                    OpenMicrophoneAsync = static () => Task.FromResult<IMicrophoneCapture>(new Win32Microphone()),
+                    SystemLanguageProvider = Win32Native.GetSystemLanguage,
+                    Speech = new(static () => WindowsAccessibilityOutput.IsSupported, static preferred => Task.Run(() => WindowsAccessibilityOutput.GetInstalledVoices(preferred)), static () => new WindowsAccessibilityOutput()),
+                    Storage = Storage,
+                    Notifications = Win32Notifications.Create(Options.Title, Options.StorageDirectory, Options.NotificationLaunchArguments, () => WindowHandle),
+                    Interaction = new(
+                        () => Win32FileDialogs.PickAsync(WindowHandle),
+                        (name, source) => Win32FileDialogs.SaveAsync(WindowHandle, name, source),
+                        Win32FileDialogs.OpenUrlAsync,
+                        (title, error) =>
+                        {
+                            ShowMessageBox(title, error.ToString());
+                            return Task.CompletedTask;
+                        })
+                });
                 this.runtime.Resize(ClientWidth, ClientHeight, Options.Width, Options.Height);
                 this.runtime.Initialize();
                 this.accessibility = new(WindowHandle, this.runtime);
@@ -178,24 +192,8 @@ namespace WindEngine.Platforms.Windows
                 Win32Native.TimeBeginPeriod(TimerResolutionMilliseconds);
                 try
                 {
-                    this.stopwatch.Start();
-                    this.lastFrameSeconds = this.stopwatch.Elapsed.TotalSeconds;
-                    long nextFrameTicks = this.stopwatch.ElapsedTicks;
-                    while (!this.exitRequested && !this.runtime.ExitRequested)
-                    {
-                        PumpMessages();
-                        this.loop.Pump();
-                        UpdateAndDraw();
-                        this.loop.Pump();
-                        long interval = (long)(FramePacing.GetInterval(IsActive && !this.windowMinimized).TotalSeconds * Stopwatch.Frequency);
-                        nextFrameTicks = interval == 0 ? this.stopwatch.ElapsedTicks : nextFrameTicks + interval;
-                        if (this.stopwatch.ElapsedTicks - nextFrameTicks > interval)
-                        {
-                            nextFrameTicks = this.stopwatch.ElapsedTicks;
-                        }
-
-                        WaitForNextFrame(nextFrameTicks);
-                    }
+                    frames.Run(runtime, FramePacing, loopWake, () => exitRequested,
+                        () => IsActive && !windowMinimized, PumpMessages, UpdateAndDraw);
                 }
                 finally
                 {
@@ -856,8 +854,7 @@ namespace WindEngine.Platforms.Windows
         private void ShowInitializedWindow()
         {
             ApplyPendingClientSizeReset();
-            this.runtime.Tick(TimeSpan.Zero);
-            Present();
+            if (runtime.Tick(TimeSpan.Zero)) Present();
             this.windowShown = true;
             Win32Native.ShowWindow(WindowHandle, Win32Native.SW_SHOW);
             Win32Native.UpdateWindow(WindowHandle);
@@ -927,38 +924,6 @@ namespace WindEngine.Platforms.Windows
             catch (EntryPointNotFoundException)
             {
                 this.touchWindowRegistered = false;
-            }
-        }
-
-        private void WaitForNextFrame(long nextFrameTicks)
-        {
-            while (!this.exitRequested)
-            {
-                long remainingTicks = nextFrameTicks - this.stopwatch.ElapsedTicks;
-                if (remainingTicks <= 0)
-                {
-                    return;
-                }
-
-                double remainingMilliseconds = remainingTicks * 1000.0 / Stopwatch.Frequency;
-                if (remainingMilliseconds >= 2.0)
-                {
-                    if (this.loopWake.WaitOne(Math.Max(1, (int)remainingMilliseconds - 1)))
-                    {
-                        this.loop.Pump();
-                    }
-                }
-                else if (remainingMilliseconds >= 1.0)
-                {
-                    if (this.loopWake.WaitOne(1))
-                    {
-                        this.loop.Pump();
-                    }
-                }
-                else
-                {
-                    Thread.Sleep(0);
-                }
             }
         }
 
@@ -1348,13 +1313,13 @@ namespace WindEngine.Platforms.Windows
 
         private void DrawSizingFrame()
         {
-            if (this.disposed || this.exitRequested || this.runtime == null || this.graphicsBackend == null || !this.stopwatch.IsRunning)
+            if (this.disposed || this.exitRequested || this.runtime == null || this.graphicsBackend == null || !frames.IsRunning || runtime.ExitRequested || loop.InCallback || loop.IsPumping)
             {
                 return;
             }
 
-            this.loop.Pump();
-            UpdateAndDraw();
+            loop.Pump();
+            if (!runtime.ExitRequested) UpdateAndDraw();
         }
 
         private void ApplyClientSizeChange()
@@ -1400,9 +1365,7 @@ namespace WindEngine.Platforms.Windows
 
             RefreshFullscreenLayout();
             ApplyPendingClientSizeReset();
-            double now = this.stopwatch.Elapsed.TotalSeconds;
-            TimeSpan elapsed = TimeSpan.FromSeconds(Math.Max(0, now - this.lastFrameSeconds));
-            this.lastFrameSeconds = now;
+            TimeSpan elapsed = frames.Sample();
             this.runtime.SetActive(IsActive);
             this.inputSource.SetReady(true);
             if (this.windowMinimized)
@@ -1417,9 +1380,10 @@ namespace WindEngine.Platforms.Windows
                 this.clientBoundsChanged = false;
             }
 
-            this.runtime.Tick(elapsed);
+            bool drawn = runtime.Tick(elapsed);
+            if (runtime.IsDisposed) return;
             this.accessibility?.Update(ClientWidth, ClientHeight, this.windowShown, IsActive);
-            Present();
+            if (drawn || !runtime.ExitRequested) Present();
         }
 
         private void ApplyPendingClientSizeReset()
@@ -1435,6 +1399,7 @@ namespace WindEngine.Platforms.Windows
 
         public void Dispose()
         {
+            loop.VerifyAccess();
             if (this.disposed)
             {
                 return;

@@ -1,5 +1,7 @@
 using Hello.Mod.Game;
 using WindEngine;
+using WindEngine.App;
+using WindEngine.Graphics.Drawing;
 using WindEngine.Mod;
 
 [assembly: ModHookExport("loopback.tick", "System.Int32", ["System.Int32", "System.Int32", "System.Int32"])]
@@ -35,7 +37,7 @@ internal sealed class LoopbackHookHost : IDisposable
     internal void VerifyCallbackContext(object? receiver)
     {
         if (Environment.CurrentManagedThreadId != thread || receiver != game ||
-            game != null && (App.Current != game || !game.Loop.CheckAccess() || !game.RunningHook))
+            game != null && (Application.Current != game || !game.Loop.CheckAccess() || !game.RunningHook))
         {
             throw new InvalidOperationException("The guest resumed outside the active host callback.");
         }
@@ -43,7 +45,7 @@ internal sealed class LoopbackHookHost : IDisposable
 
     public void Dispose() => game?.Dispose();
 
-    private sealed class LoopbackGame(AppHostServices services) : App(services)
+    private sealed class LoopbackGame(AppHostServices services) : Application(services)
     {
         internal bool RunningHook { get; private set; }
         private Func<object?>? hook;
@@ -82,6 +84,6 @@ internal sealed class LoopbackHookHost : IDisposable
             finally { RunningHook = false; }
         }
 
-        protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(Color.Black);
+        protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(Color.Black);
     }
 }

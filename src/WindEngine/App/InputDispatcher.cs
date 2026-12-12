@@ -1,7 +1,7 @@
 using WindEngine.Graphics.Rendering;
 using WindEngine.UI.Core;
 
-namespace WindEngine
+namespace WindEngine.App
 {
     public sealed class InputDispatcher : IDisposable
     {
@@ -9,6 +9,7 @@ namespace WindEngine
         private readonly UiManager ui;
         private readonly UiServices services;
         private readonly AppLoop loop;
+        private bool disposed;
         private InputKeyboardState previousKeyboard = InputKeyboardState.Empty;
         private InputMouseState previousMouse;
         private double timeSeconds;
@@ -78,14 +79,16 @@ namespace WindEngine
             this.services = ui.Services;
             this.loop = loop;
             Controller.SetInputSource(source);
-            if (this.services.TextInput != null)
+            if (services.TextInput == null) return;
+            try
             {
-                this.services.TextInput.TextInput += OnText;
-                this.services.TextInput.TextComposition += OnComposition;
-                if (this.services.TextInput is ITextInputEditHandler editor)
-                {
-                    editor.TextEdit += OnEdit;
-                }
+                services.TextInput.TextInput += OnText;
+                services.TextInput.TextComposition += OnComposition;
+                if (services.TextInput is ITextInputEditHandler editor) editor.TextEdit += OnEdit;
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, Dispose);
             }
         }
 
@@ -323,16 +326,16 @@ namespace WindEngine
 
         public void Dispose()
         {
+            loop?.VerifyAccess();
+            if (disposed) return;
+            disposed = true;
             DisposalBatch cleanup = new();
             cleanup.Run(Reset);
-            if (this.services.TextInput != null)
+            if (services.TextInput is { } text)
             {
-                this.services.TextInput.TextInput -= OnText;
-                this.services.TextInput.TextComposition -= OnComposition;
-                if (this.services.TextInput is ITextInputEditHandler editor)
-                {
-                    editor.TextEdit -= OnEdit;
-                }
+                cleanup.Run(() => text.TextInput -= OnText);
+                cleanup.Run(() => text.TextComposition -= OnComposition);
+                if (text is ITextInputEditHandler editor) cleanup.Run(() => editor.TextEdit -= OnEdit);
             }
 
             cleanup.ThrowIfFailed("Input cleanup failed.");

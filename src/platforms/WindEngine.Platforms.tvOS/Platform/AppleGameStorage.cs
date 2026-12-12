@@ -1,6 +1,7 @@
+using WindEngine.App.Storage;
 using Foundation;
 
-namespace WindEngine;
+namespace WindEngine.Platforms.tvOS.Platform;
 
 internal static class AppleGameStorage
 {

@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.App.Services;
 
 /// <summary>One local reminder. Payload is opaque application data returned on activation.</summary>
 public sealed record LocalNotification(string Id, DateTimeOffset Due, string Title, string Body, string Payload = "");
@@ -11,12 +11,14 @@ public sealed class SystemNotifications : IDisposable
     private readonly Action close;
     private readonly SemaphoreSlim updates = new(1);
     private readonly Queue<string> activations = new();
+    private readonly CancellationTokenSource shutdown = new();
+    private readonly CancellationToken stopped;
     private volatile bool disposed;
     public NotificationDelivery Delivery { get; }
 
-    public SystemNotifications() { }
+    public SystemNotifications() => stopped = shutdown.Token;
     public SystemNotifications(NotificationDelivery delivery, Func<Task<bool>> requestPermission,
-        Func<IReadOnlyList<LocalNotification>, Task<bool>> replacePending, Action close = null)
+        Func<IReadOnlyList<LocalNotification>, Task<bool>> replacePending, Action close = null) : this()
     {
         Delivery = delivery;
         permission = requestPermission ?? throw new ArgumentNullException(nameof(requestPermission));
@@ -28,7 +30,7 @@ public sealed class SystemNotifications : IDisposable
     public async Task<bool> RequestPermissionAsync()
     {
         if (permission == null || disposed) return false;
-        try { return await permission(); }
+        try { return await permission().WaitAsync(stopped).ConfigureAwait(false); }
         catch (Exception e) when (e is not OutOfMemoryException) { System.Diagnostics.Debug.WriteLine(e); return false; }
     }
 
@@ -45,13 +47,21 @@ public sealed class SystemNotifications : IDisposable
                 string.IsNullOrWhiteSpace(item.Title) || string.IsNullOrWhiteSpace(item.Body) || item.Payload == null)
                 throw new ArgumentException("Reminders need unique IDs, a title, body and non-null payload.", nameof(reminders));
         }
-        await updates.WaitAsync();
+        // Keep the native call on the initiating context, but never require that context
+        // to pump again for the public task to finish during shutdown.
+        try { return await ReplaceCoreAsync(items).WaitAsync(stopped).ConfigureAwait(false); }
+        catch (Exception e) when (e is not OutOfMemoryException) { System.Diagnostics.Debug.WriteLine(e); return false; }
+    }
+
+    private async Task<bool> ReplaceCoreAsync(LocalNotification[] items)
+    {
+        await updates.WaitAsync(stopped);
         try
         {
+            if (disposed) return false;
             var now = DateTimeOffset.UtcNow;
             return await replace(items.Where(n => n.Due > now).OrderBy(n => n.Due).ToArray()).ConfigureAwait(false);
         }
-        catch (Exception e) when (e is not OutOfMemoryException) { System.Diagnostics.Debug.WriteLine(e); return false; }
         finally { updates.Release(); }
     }
 
@@ -80,6 +90,8 @@ public sealed class SystemNotifications : IDisposable
             disposed = true;
             activations.Clear();
         }
+        shutdown.Cancel();
+        shutdown.Dispose();
         close?.Invoke();
     }
 }

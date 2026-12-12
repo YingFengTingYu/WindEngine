@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace WindEngine.Platforms.Web;
+namespace WindEngine.App.Services;
 
 internal static class NotificationJson
 {

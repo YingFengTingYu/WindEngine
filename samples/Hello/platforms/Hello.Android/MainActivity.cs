@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using Android.App;
 using Android.Content.PM;
@@ -10,10 +11,10 @@ namespace Hello.Android
     [Activity(Label = "WindEngine", MainLauncher = true, Exported = true, Theme = "@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen", ScreenOrientation = ScreenOrientation.SensorLandscape, ConfigurationChanges = ConfigChanges.KeyboardHidden | ConfigChanges.Keyboard | ConfigChanges.Navigation | ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.SmallestScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.Density)]
     public sealed class MainActivity : EngineActivity
     {
-        protected override App CreateApp(AppHostServices services) => new HelloApp(services);
+        protected override WindEngine.App.Application CreateApp(AppHostServices services) => new HelloApp(services);
     }
 
-    internal sealed class HelloApp : App
+    internal sealed class HelloApp : WindEngine.App.Application
     {
         private Font font;
         public HelloApp(AppHostServices host) : base(host)

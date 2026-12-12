@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using System.Globalization;
 using WindEngine;
@@ -28,7 +29,7 @@ internal static class HostFeatureTests
         public void SetTouchDisplaySize(int width, int height) { }
     }
 
-    private sealed class HostApp(AppHostServices services) : App(services)
+    private sealed class HostApp(AppHostServices services) : Application(services)
     {
         public int SafeAreaChanges { get; private set; }
         protected override void OnSafeAreaChanged() => SafeAreaChanges++;

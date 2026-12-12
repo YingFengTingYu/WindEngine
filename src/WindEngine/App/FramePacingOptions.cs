@@ -1,4 +1,4 @@
-namespace WindEngine
+namespace WindEngine.App
 {
     /// <summary>Desktop presentation policy. A zero foreground limit leaves pacing to the display.</summary>
     public sealed record FramePacingOptions(int MaxFramesPerSecond = 60, int InactiveFramesPerSecond = 15, bool VerticalSync = true)
@@ -19,9 +19,11 @@ namespace WindEngine
         }
     }
 
-    /// <summary>Fixed simulation steps, independent of rendering and vertical synchronization.</summary>
+    /// <summary>Simulation steps, independent of rendering and vertical synchronization.</summary>
     public sealed record FrameScheduleOptions
     {
+        /// <summary>When false, deliver one clamped, variable-length update per frame, with no interpolation.</summary>
+        public bool IsFixedTimeStep { get; init; } = true;
         public int UpdatesPerSecond { get; init; } = 60;
         public int MaxUpdatesPerFrame { get; init; } = 8;
         public TimeSpan? MaxElapsedTime { get; init; } = TimeSpan.FromMilliseconds(250);

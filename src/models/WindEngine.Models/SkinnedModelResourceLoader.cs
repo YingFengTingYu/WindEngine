@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using System.Buffers.Binary;
@@ -10,8 +11,8 @@ namespace WindEngine;
 
 public static class SkinnedModelModule
 {
-    public static void Register(App app) => Register(app.Resources, app.Render);
-    public static void Register(App app, bool enableLighting) => Register(app.Resources, app.Render, enableLighting);
+    public static void Register(Application app) => Register(app.Resources, app.Render);
+    public static void Register(Application app, bool enableLighting) => Register(app.Resources, app.Render, enableLighting);
     public static void Register(ResourceManager resources, RenderContext render) => Register(resources, render, false);
     public static void Register(ResourceManager resources, RenderContext render, bool enableLighting)
     {

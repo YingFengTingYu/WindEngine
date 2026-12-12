@@ -1,9 +1,10 @@
+using WindEngine.App.Services;
 using Microsoft.Win32;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Xml.Linq;
 
-namespace WindEngine.Platforms.Windows;
+namespace WindEngine.Platforms.Windows.Notifications;
 
 [SupportedOSPlatform("windows")]
 internal sealed unsafe partial class WindowsToastNotifications

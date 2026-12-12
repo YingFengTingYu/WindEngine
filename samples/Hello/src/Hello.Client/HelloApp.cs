@@ -1,10 +1,11 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine;
 using WindEngine.Fonts;
 
 namespace WindEngine.Samples
 {
-    public sealed class HelloApp : App
+    public sealed class HelloApp : Application
     {
         private Font font;
         public HelloApp(AppHostServices services) : base(services)

@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.OpenGL;
 using WindEngine.Graphics.Rendering;
@@ -87,7 +88,7 @@ internal static unsafe class WaylandEglSmoke
         Console.WriteLine("PASS client: external UTF-8 paste, large copy, missing serial, owner cancellation and timeout");
     }
 
-    private sealed class ClipboardApp(AppHostServices services, IAsyncClipboardReader paste, IAsyncClipboardHandler copy) : App(services)
+    private sealed class ClipboardApp(AppHostServices services, IAsyncClipboardReader paste, IAsyncClipboardHandler copy) : Application(services)
     {
         private Task<string> reading;
         private string sentText;
@@ -145,7 +146,7 @@ internal static unsafe class WaylandEglSmoke
         Console.WriteLine($"PASS client: layout, Num Lock, Compose and compositor repeat ({text}).");
     }
 
-    private sealed class TypingApp(AppHostServices services) : App(services)
+    private sealed class TypingApp(AppHostServices services) : Application(services)
     {
         protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(21, 67, 131));
     }
@@ -165,7 +166,7 @@ internal static unsafe class WaylandEglSmoke
         Console.WriteLine("PASS client: 125%, 150%, normal scale and scaled pointer coordinates.");
     }
 
-    private sealed class FractionalApp(AppHostServices services, LinuxHost host) : App(services)
+    private sealed class FractionalApp(AppHostServices services, LinuxHost host) : Application(services)
     {
         private int state;
         private bool sawPointer;
@@ -199,7 +200,7 @@ internal static unsafe class WaylandEglSmoke
         Console.WriteLine("PASS client: two output scales, rotated pixel metrics and scaled pointer coordinates");
     }
 
-    private sealed class ScaleApp(AppHostServices services, LinuxHost host) : App(services)
+    private sealed class ScaleApp(AppHostServices services, LinuxHost host) : Application(services)
     {
         private int stage;
         internal bool Verified => stage == 2;
@@ -243,7 +244,7 @@ internal static unsafe class WaylandEglSmoke
         Console.WriteLine("PASS client: UTF-16 preedit, surrounding edit, stale serial isolation, secure field and blur");
     }
 
-    private sealed class ImeApp : App
+    private sealed class ImeApp : Application
     {
         private readonly ITextInputEditHandler ime;
         private int stage;
@@ -356,7 +357,7 @@ internal static unsafe class WaylandEglSmoke
         }
     }
 
-    private sealed class HostApp(AppHostServices services, LinuxHost host) : App(services)
+    private sealed class HostApp(AppHostServices services, LinuxHost host) : Application(services)
     {
         internal bool Resized { get; private set; }
         internal bool Disposed { get; private set; }

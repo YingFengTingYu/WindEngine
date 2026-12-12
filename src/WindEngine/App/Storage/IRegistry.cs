@@ -1,4 +1,4 @@
-namespace WindEngine
+namespace WindEngine.App.Storage
 {
     public interface IRegistry
     {

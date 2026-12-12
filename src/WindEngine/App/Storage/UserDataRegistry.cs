@@ -1,11 +1,12 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace WindEngine;
+namespace WindEngine.App.Storage;
 
 /// <summary>Game settings stored as one small file, with optional reads from a previous platform registry.</summary>
 public sealed class UserDataRegistry : IRegistry
 {
+    internal const string FileName = "settings.json";
     private readonly GameUserData storage;
     private readonly IRegistry previous;
     private readonly JsonObject values;
@@ -15,7 +16,7 @@ public sealed class UserDataRegistry : IRegistry
     {
         this.storage = storage;
         this.previous = previous;
-        byte[] bytes = storage.Read("settings.json");
+        byte[] bytes = storage.Read(FileName);
         try { values = bytes == null ? new() : JsonNode.Parse(bytes) as JsonObject ?? new(); }
         catch (JsonException) { values = new(); }
     }
@@ -48,7 +49,7 @@ public sealed class UserDataRegistry : IRegistry
             {
                 using var stream = new MemoryStream();
                 using (var writer = new Utf8JsonWriter(stream)) values.WriteTo(writer);
-                storage.Write("settings.json", stream.GetBuffer().AsSpan(0, checked((int)stream.Length)));
+                storage.Write(FileName, stream.GetBuffer().AsSpan(0, checked((int)stream.Length)));
             }
             catch
             {

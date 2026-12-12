@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.App.Storage;
 
 /// <summary>Host-selected storage for one game. Virtual hosts may supply user data without a filesystem path.</summary>
 public sealed class GameStorage(GameUserData userData, string cacheDirectory, string contentDirectory)
@@ -38,6 +38,9 @@ public abstract class GameUserData
 public sealed class DirectoryUserData(string directory) : GameUserData
 {
     public string DirectoryPath { get; } = directory ?? throw new ArgumentNullException(nameof(directory));
+
+    internal void ImportLegacySettings(string root) =>
+        ImportFile(Path.Combine(root, UserDataRegistry.FileName), Path.Combine(DirectoryPath, UserDataRegistry.FileName));
 
     public static void ImportFile(string source, string destination)
     {

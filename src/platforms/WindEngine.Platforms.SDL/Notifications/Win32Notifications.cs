@@ -1,9 +1,10 @@
+using WindEngine.App.Services;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-namespace WindEngine.Platforms.SDL;
+namespace WindEngine.Platforms.SDL.Notifications;
 
 internal static class Win32Notifications
 {

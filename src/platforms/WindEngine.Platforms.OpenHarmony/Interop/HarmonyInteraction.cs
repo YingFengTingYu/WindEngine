@@ -1,8 +1,10 @@
+using WindEngine.App;
+using WindEngine.App.Services;
 using WindEngine.Audio.Devices;
 using WindEngine.Platforms.OpenHarmony.Audio;
 using System.Text.Json.Nodes;
 
-namespace WindEngine.Platforms.OpenHarmony;
+namespace WindEngine.Platforms.OpenHarmony.Interop;
 
 internal sealed class HarmonyInteraction(AppLoop loop, string cacheRoot, Action<string, JsonObject> send)
 {

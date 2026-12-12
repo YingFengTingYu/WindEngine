@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Rendering;
@@ -223,7 +224,7 @@ static void RunChecks(RenderContext context)
     Console.WriteLine($"{driver.RenderDevice.RenderEffectBackend} API {driver.RenderDevice.RenderEffectApiVersion}, {driver.MaxColorTargets} color targets: PASS");
 }
 
-internal sealed class CaptureProbe(AppHostServices services) : App(services)
+internal sealed class CaptureProbe(AppHostServices services) : Application(services)
 {
     protected override void OnInitialize()
     {
@@ -237,7 +238,7 @@ internal sealed class CaptureProbe(AppHostServices services) : App(services)
     protected override void OnDraw(DrawingContext graphics, double interpolation) { }
 }
 
-internal sealed class ProbeApp(AppHostServices services, Action<RenderContext> check) : App(services)
+internal sealed class ProbeApp(AppHostServices services, Action<RenderContext> check) : Application(services)
 {
     protected override void OnInitialize()
     {

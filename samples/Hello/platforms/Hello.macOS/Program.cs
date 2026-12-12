@@ -1,3 +1,4 @@
+using WindEngine.App;
 using AppKit;
 using Foundation;
 using WindEngine;
@@ -19,6 +20,6 @@ namespace Hello.macOS
     [Register("GameDelegate")]
     public sealed class GameDelegate : MacOSAppDelegate
     {
-        protected override App CreateApp(AppHostServices services) => new HelloApp(services);
+        protected override Application CreateApp(AppHostServices services) => new HelloApp(services);
     }
 }

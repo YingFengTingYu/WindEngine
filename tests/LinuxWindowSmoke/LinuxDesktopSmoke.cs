@@ -1,3 +1,5 @@
+using WindEngine.Platforms.Linux.Notifications;
+using WindEngine.App.Services;
 using WindEngine;
 using WindEngine.Platforms.Linux;
 

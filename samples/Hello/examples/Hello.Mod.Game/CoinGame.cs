@@ -1,10 +1,11 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using Hello.Mod;
 using WindEngine;
 
 namespace Hello.Mod.Game
 {
-    internal sealed class CoinGame(AppHostServices services, ScoreRules rules) : App(services)
+    internal sealed class CoinGame(AppHostServices services, ScoreRules rules) : Application(services)
     {
         private const int CoinPoints = 10;
         internal const int BarX = 4;
@@ -16,6 +17,7 @@ namespace Hello.Mod.Game
         private bool spaceDown;
         private int pendingCoins;
 
+        public UnauthorizedAccessException? DeniedApi { get; private set; }
         public int LastAward { get; private set; }
         public int TotalScore { get; private set; }
 
@@ -38,11 +40,20 @@ namespace Hello.Mod.Game
 
         protected override void OnUpdate(TimeSpan elapsed)
         {
+            DeniedApi = null;
             while (pendingCoins > 0)
             {
                 pendingCoins--;
-                LastAward = rules.Award(CoinPoints);
-                TotalScore += LastAward;
+                try
+                {
+                    LastAward = rules.Award(CoinPoints);
+                    TotalScore += LastAward;
+                }
+                catch (InvalidOperationException error) when (error.GetBaseException() is UnauthorizedAccessException denied)
+                {
+                    // A rejected mod action is recoverable. Unhandled frame failures shut down the game.
+                    DeniedApi = denied;
+                }
             }
         }
 

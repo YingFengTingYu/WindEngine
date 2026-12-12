@@ -1,7 +1,8 @@
+using WindEngine.App.Services;
 using AppKit;
 using Foundation;
 
-namespace WindEngine.Platforms.macOS;
+namespace WindEngine.Platforms.macOS.Platform;
 
 internal static class MacOSInteraction
 {

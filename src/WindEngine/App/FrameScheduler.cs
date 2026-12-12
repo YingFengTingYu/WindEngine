@@ -1,8 +1,9 @@
-namespace WindEngine
+namespace WindEngine.App
 {
     public sealed class FrameScheduler
     {
         private TimeSpan accumulated;
+        private bool advancing;
         private readonly FrameScheduleOptions options;
         public TimeSpan DroppedTime { get; private set; }
         public TimeSpan Step { get; }
@@ -46,18 +47,32 @@ namespace WindEngine
             }
 
             ArgumentNullException.ThrowIfNull(update);
+            if (advancing) throw new InvalidOperationException("Frame scheduling cannot reenter an update.");
+            advancing = true;
+            try { AdvanceCore(elapsed, update); }
+            finally { advancing = false; }
+        }
+
+        private void AdvanceCore(TimeSpan elapsed, Action<TimeSpan> update)
+        {
             if (options.MaxElapsedTime is { } limit && elapsed > limit)
             {
                 DroppedTime += elapsed - limit;
                 elapsed = limit;
             }
 
+            if (!options.IsFixedTimeStep)
+            {
+                update(elapsed);
+                return;
+            }
+
             this.accumulated += elapsed;
             int count = 0;
             while (this.accumulated >= Step && count++ < MaxUpdatesPerFrame)
             {
-                update(Step);
                 this.accumulated -= Step;
+                update(Step);
             }
 
             if (options.DiscardBacklog && this.accumulated >= Step)

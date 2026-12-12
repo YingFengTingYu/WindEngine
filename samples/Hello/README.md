@@ -1,6 +1,6 @@
 # Hello
 
-`platforms/` 放各平台入口，`src/Hello.Client/` 放共用的 App 和循环探针，`assets/` 放资源清单及字体样式。资源构建、热更新、粒子和模组等专项示例在 `examples/`。
+`platforms/` 放各平台入口，`src/Hello.Client/` 放共用的 Application 和循环探针，`assets/` 放资源清单及字体样式。资源构建、热更新、粒子和模组等专项示例在 `examples/`。
 
 ## Windows Native AOT
 

@@ -1,3 +1,4 @@
+using WindEngine.App;
 using Bootsharp;
 using WindEngine;
 using WindEngine.Samples.UiGallery;
@@ -7,7 +8,7 @@ public static partial class GalleryBrowser
     private static WeakReference<GalleryApp> activeApp;
     private static int nextVideoRequest;
 
-    internal static App CreateApp(AppHostServices services)
+    internal static Application CreateApp(AppHostServices services)
     {
         var app = new GalleryApp(services, ReadDemoId(), WriteDemoId, prepareVideoBundle: AcquireVideoBundleAsync);
         activeApp = new(app);

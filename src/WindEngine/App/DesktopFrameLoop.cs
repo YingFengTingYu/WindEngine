@@ -1,0 +1,58 @@
+namespace WindEngine.App;
+
+/// <summary>For hosts that own an interruptible window loop. A queue wake is never a frame deadline.</summary>
+internal sealed class DesktopFrameLoop(TimeProvider clock)
+{
+    private long previous;
+    private long deadline;
+    internal bool IsRunning { get; private set; }
+
+    internal void Reset() => previous = deadline = clock.GetTimestamp();
+
+    internal TimeSpan Sample()
+    {
+        long now = clock.GetTimestamp();
+        var elapsed = clock.GetElapsedTime(previous, now);
+        previous = now;
+        return elapsed < TimeSpan.Zero ? TimeSpan.Zero : elapsed;
+    }
+
+    internal void Schedule(TimeSpan interval)
+    {
+        long now = clock.GetTimestamp();
+        long ticks = (long)(interval.TotalSeconds * clock.TimestampFrequency);
+        deadline += ticks;
+        if (ticks == 0 || now - deadline > ticks) deadline = now;
+    }
+
+    internal TimeSpan Remaining => clock.GetElapsedTime(clock.GetTimestamp(), deadline);
+
+    internal void Run(Application app, FramePacingOptions pacing, WaitHandle wake, Func<bool> closing,
+        Func<bool> foreground, Action pollEvents, Action updateAndDraw)
+    {
+        app.Loop.VerifyAccess();
+        if (IsRunning) throw new InvalidOperationException("The desktop loop is already running.");
+        IsRunning = true;
+        try
+        {
+            Reset();
+            while (!closing() && !app.ExitRequested)
+            {
+                pollEvents();
+                app.Loop.Pump();
+                if (closing() || app.ExitRequested) break;
+                updateAndDraw();
+                app.Loop.Pump();
+                Schedule(pacing.GetInterval(foreground()));
+                while (!closing() && !app.ExitRequested)
+                {
+                    double milliseconds = Remaining.TotalMilliseconds;
+                    if (milliseconds <= 0) break;
+                    if (milliseconds < 1) Thread.Sleep(0);
+                    else if (wake.WaitOne(Math.Max(1, (int)milliseconds - 1))) app.Loop.Pump();
+                }
+            }
+        }
+        finally { IsRunning = false; }
+    }
+}

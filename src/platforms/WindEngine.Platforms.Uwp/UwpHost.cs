@@ -1,3 +1,6 @@
+using WindEngine.App;
+using WindEngine.App.Storage;
+using WindEngine.App.Services;
 using WindEngine.Audio.Decoding;
 using WindEngine.Platforms.Uwp.Audio;
 using WindEngine.Graphics.Rendering;
@@ -22,7 +25,7 @@ namespace WindEngine.Platforms.Uwp
         private DisplayInformation display = null!;
         private CoreApplicationView applicationView = null!;
         private UwpInput input = null!;
-        private App? runtime;
+        private Application? runtime;
         private WindowsUiAutomation? accessibility;
         private AppLoop loop = null!;
         private UwpAudio? audio;
@@ -35,7 +38,7 @@ namespace WindEngine.Platforms.Uwp
         private bool sizeChanged = true;
         private bool checkSize = true;
         private RenderDisplayOrientation interfaceOrientation = RenderDisplayOrientation.LandscapeLeft;
-        private readonly Func<AppHostServices, App> createApp;
+        private readonly Func<AppHostServices, Application> createApp;
         private readonly UwpHostOptions options;
         private readonly UwpGraphicsDrivers drivers;
         private readonly MusicDecoderRegistry musicDecoders;
@@ -43,7 +46,7 @@ namespace WindEngine.Platforms.Uwp
         private readonly SystemNotifications notifications = UwpNotifications.Create();
         public IRegistry Registry { get; }
 
-        public UwpHost(Func<AppHostServices, App> createApp, UwpHostOptions options = null, UwpGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        public UwpHost(Func<AppHostServices, Application> createApp, UwpHostOptions options = null, UwpGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
         {
             this.createApp = createApp ?? throw new ArgumentNullException(nameof(createApp));
             this.options = options ?? new UwpHostOptions();
@@ -75,6 +78,8 @@ namespace WindEngine.Platforms.Uwp
 
         public void Initialize(CoreApplicationView appView)
         {
+            ObjectDisposedException.ThrowIf(uninitialized, this);
+            if (loop != null) throw new InvalidOperationException("Host already initialized.");
             loop = new AppLoop(WakeLoop);
             applicationView = appView;
             appView.Activated += OnActivated;
@@ -128,7 +133,14 @@ namespace WindEngine.Platforms.Uwp
                     audio.SetActive(visible && !suspended);
                 }
 
-                runtime = createApp(new AppHostServices(renderer.Driver, input, Registry, SetCursor, input, audio, musicDecoders, loop) { OpenMicrophoneAsync = UwpMicrophone.OpenAsync, SystemLanguageProvider = static () => global::Windows.System.UserProfile.GlobalizationPreferences.Languages.FirstOrDefault(), Storage = storage, Notifications = notifications, Interaction = UwpInteraction.Create() });
+                runtime = AppHostServices.Create(createApp, new(renderer.Driver, input, Registry, SetCursor, input, audio, musicDecoders, loop)
+                {
+                    OpenMicrophoneAsync = UwpMicrophone.OpenAsync,
+                    SystemLanguageProvider = static () => global::Windows.System.UserProfile.GlobalizationPreferences.Languages.FirstOrDefault(),
+                    Storage = storage,
+                    Notifications = notifications,
+                    Interaction = UwpInteraction.Create()
+                });
                 runtime.Resize(BackBufferWidth, BackBufferHeight, options.Width, options.Height);
                 runtime.Initialize();
                 accessibility?.Attach(runtime);
@@ -148,28 +160,30 @@ namespace WindEngine.Platforms.Uwp
                 return;
             }
 
+            loop?.VerifyAccess();
             uninitialized = true;
-            applicationView.Activated -= OnActivated;
-            CoreApplication.Suspending -= OnSuspending;
-            CoreApplication.Resuming -= OnResuming;
+            DisposalBatch cleanup = new();
+            if (applicationView != null) cleanup.Run(() => applicationView.Activated -= OnActivated);
+            cleanup.Run(() => CoreApplication.Suspending -= OnSuspending);
+            cleanup.Run(() => CoreApplication.Resuming -= OnResuming);
             if (window != null)
             {
-                window.Activated -= OnWindowActivated;
-                window.VisibilityChanged -= OnVisibilityChanged;
-                window.Closed -= OnClosed;
-                window.SizeChanged -= OnSizeChanged;
-                window.AutomationProviderRequested -= OnAutomationProviderRequested;
+                cleanup.Run(() => window.Activated -= OnWindowActivated);
+                cleanup.Run(() => window.VisibilityChanged -= OnVisibilityChanged);
+                cleanup.Run(() => window.Closed -= OnClosed);
+                cleanup.Run(() => window.SizeChanged -= OnSizeChanged);
+                cleanup.Run(() => window.AutomationProviderRequested -= OnAutomationProviderRequested);
             }
 
             if (display != null)
             {
-                display.DpiChanged -= OnDisplayChanged;
-                display.OrientationChanged -= OnDisplayChanged;
+                cleanup.Run(() => display.DpiChanged -= OnDisplayChanged);
+                cleanup.Run(() => display.OrientationChanged -= OnDisplayChanged);
             }
 
-            DisposalBatch cleanup = new();
             cleanup.Dispose(accessibility);
             cleanup.Dispose(runtime);
+            cleanup.Dispose(notifications);
             cleanup.Dispose(loop);
             cleanup.Dispose(input);
             cleanup.Dispose(renderer);
@@ -269,6 +283,7 @@ namespace WindEngine.Platforms.Uwp
             while (!closed && !exiting && !runtime.ExitRequested)
             {
                 loop.Pump();
+                if (runtime.ExitRequested) break;
                 if (!visible || suspended)
                 {
                     window.Dispatcher.ProcessEvents(CoreProcessEventsOption.ProcessOneAndAllPending);
@@ -297,9 +312,10 @@ namespace WindEngine.Platforms.Uwp
                 double elapsed = Stopwatch.GetElapsedTime(lastFrame, now).TotalSeconds;
                 lastFrame = now;
                 runtime.SetActive(IsActive);
-                runtime.Tick(TimeSpan.FromSeconds(Math.Max(0, elapsed)));
+                bool drawn = runtime.Tick(TimeSpan.FromSeconds(Math.Max(0, elapsed)));
+                if (runtime.IsDisposed) break;
                 accessibility?.Update(BackBufferWidth, BackBufferHeight, visible && !suspended, IsActive);
-                renderer.Present();
+                if (drawn || !runtime.ExitRequested) renderer.Present();
             }
 
             Registry.Flush();

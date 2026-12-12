@@ -1,3 +1,5 @@
+using WindEngine.App;
+using WindEngine.App.Storage;
 using WindEngine.Audio.Devices;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
@@ -33,7 +35,7 @@ sealed class TestHost(int width = 32, int height = 32) : IGraphicsDriverHost
     }
 }
 
-sealed class TestApp : App
+sealed class TestApp : Application
 {
     internal static Func<string, Stream> OpenAssets { get; set; }
     private Font font;

@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
 using System.Numerics;
@@ -7,7 +8,7 @@ using Vector3 = System.Numerics.Vector3;
 
 namespace Beacon.Client;
 
-public sealed class FirstScene(AppHostServices services) : App(services)
+public sealed class FirstScene(AppHostServices services) : Application(services)
 {
     private IStaticMeshDevice device = null!;
     private IStaticMesh cube = null!;

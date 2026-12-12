@@ -1,8 +1,8 @@
-namespace WindEngine.Platforms.SDL;
+namespace WindEngine.App.Services;
 
 internal static class RunningNotifications
 {
-    internal static SystemNotifications Create(Func<LocalNotification, bool> show, Action close = null)
+    internal static SystemNotifications Create(Func<LocalNotification, bool> show, Action close = null, Func<Task<bool>> permission = null)
     {
         var gate = new object();
         Timer timer = null;
@@ -26,7 +26,7 @@ internal static class RunningNotifications
                 Arm();
             }
         });
-        return new(NotificationDelivery.WhileRunning, () => Task.FromResult(true), items =>
+        return new(NotificationDelivery.WhileRunning, permission ?? (() => Task.FromResult(true)), items =>
         {
             lock (gate)
             {

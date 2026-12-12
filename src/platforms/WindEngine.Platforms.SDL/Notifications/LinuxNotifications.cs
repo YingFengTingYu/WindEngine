@@ -1,6 +1,7 @@
+using WindEngine.App.Services;
 using System.Globalization;
 
-namespace WindEngine.Platforms.SDL;
+namespace WindEngine.Platforms.SDL.Notifications;
 
 internal static class LinuxNotifications
 {

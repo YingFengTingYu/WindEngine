@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
@@ -5,7 +6,7 @@ using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.Resources;
 
-sealed class HelloApp : App
+sealed class HelloApp : Application
 {
     private readonly string backend;
     private readonly int frameLimit;

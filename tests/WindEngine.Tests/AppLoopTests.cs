@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine;
 
@@ -12,12 +13,12 @@ internal static class AppLoopTests
         int owner = Environment.CurrentManagedThreadId;
         Task<int> operation = app.Loop.InvokeAsync(async () =>
         {
-            Assert(App.Current == app, "Invocation has no application context.");
+            Assert(Application.Current == app, "Invocation has no application context.");
             int value = await background.Task;
             Assert(Environment.CurrentManagedThreadId == owner, "Continuation left the loop thread.");
-            Assert(SynchronizationContext.Current == app.Loop.SynchronizationContext && App.Current == app, "Continuation lost its context.");
+            Assert(SynchronizationContext.Current == app.Loop.SynchronizationContext && Application.Current == app, "Continuation lost its context.");
             await Task.Yield();
-            await Task.Run(() => Assert(App.Current == null, "Application context leaked to a worker."));
+            await Task.Run(() => Assert(Application.Current == null, "Application context leaked to a worker."));
             return value + 1;
         });
         app.Loop.Pump();
@@ -26,12 +27,12 @@ internal static class AppLoopTests
         PumpUntil(app.Loop, () => operation.IsCompleted);
         Assert(operation.GetAwaiter().GetResult() == 42, "Async result was lost.");
         Assert(app.Draws == 0, "Pumping continuations drew a frame.");
-        Assert(SynchronizationContext.Current == previous && App.Current == null, "Context leaked into the host.");
+        Assert(SynchronizationContext.Current == previous && Application.Current == null, "Context leaked into the host.");
 
         bool received = false;
         app.Input.EventReceived += _ =>
         {
-            Assert(App.Current == app, "Native input did not enter the application context.");
+            Assert(Application.Current == app, "Native input did not enter the application context.");
             received = true;
         };
         app.Input.Dispatch(InputEvent.Keyboard(InputKeyboardState.Empty));
@@ -46,10 +47,10 @@ internal static class AppLoopTests
         {
             using (other.Loop.Enter())
             {
-                Assert(App.Current == other, "Nested context selected the wrong App.");
+                Assert(Application.Current == other, "Nested context selected the wrong App.");
             }
 
-            Assert(App.Current == app, "Nested context was not restored.");
+            Assert(Application.Current == app, "Nested context was not restored.");
         }
         app.Dispose();
         Assert(app.DisposeObserved && app.Loop.Lifetime.IsCancellationRequested, "Disposal context/cancellation was missing.");
@@ -163,6 +164,68 @@ internal static class AppLoopTests
         Throws<ObjectDisposedException>(() => loop.Post(() => { }));
     }
 
+    internal static void Races()
+    {
+        var previous = SynchronizationContext.Current;
+        using var loop = new AppLoop();
+        bool observed = false;
+        loop.Post(() => SynchronizationContext.SetSynchronizationContext(null));
+        loop.Post(() => observed = SynchronizationContext.Current == loop.SynchronizationContext);
+        loop.Pump();
+        Assert(observed && SynchronizationContext.Current == previous, "A callback contaminated its neighbor.");
+        loop.SetWakeCallback(() =>
+        {
+            var query = Task.Run(() => loop.HasPendingWork);
+            Assert(query.Wait(TimeSpan.FromSeconds(3)) && query.Result, "Wake held the work queue lock.");
+            Assert(loop.Pump() == 0, "A wake callback reentered the pump.");
+        });
+        var token = new CancellationTokenSource();
+        TaskCompletionSource never = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task waiting = loop.InvokeAsync(() => never.Task, token.Token);
+        loop.Pump();
+        token.Cancel();
+        Assert(waiting.IsCanceled, "Caller cancellation stranded a started async wait.");
+        never.SetResult();
+        token.Dispose();
+
+        using var closing = new AppLoop();
+        Task bridge = Task.Run(() => Throws<OperationCanceledException>(() => closing.Invoke(() => 1)));
+        Assert(SpinWait.SpinUntil(() => closing.HasPendingWork, 3000), "Bridge did not submit its request.");
+        closing.Lifetime.Register(() =>
+        {
+            closing.Dispose();
+            throw new IOException("cancellation failure");
+        });
+        Throws<AggregateException>(closing.Dispose);
+        Assert(bridge.Wait(3000) && closing.IsDisposed, "Shutdown did not release a synchronous caller.");
+        closing.Dispose();
+
+        for (int i = 0; i < 32; i++)
+        {
+            using var race = new AppLoop(maxCallbacksPerPump: 8);
+            using var start = new ManualResetEventSlim();
+            using var cancel = new CancellationTokenSource();
+            List<Task> accepted = [];
+            var producer = Task.Run(() =>
+            {
+                accepted.Add(race.InvokeAsync(() => 0, cancel.Token));
+                start.Set();
+                for (int j = 0; j < 64; j++)
+                {
+                    try { accepted.Add(race.InvokeAsync(() => 1, cancel.Token)); }
+                    catch (ObjectDisposedException) { break; }
+                }
+            });
+            Assert(start.Wait(3000), "Producer stalled.");
+            Task canceler = Task.Run(cancel.Cancel);
+            race.Pump();
+            race.Dispose();
+            Assert(Task.WaitAll([producer, canceler], 3000), "Producer deadlocked during cancellation.");
+            Assert(!race.HasPendingWork && accepted.All(t => t.IsCanceled || t.IsCompletedSuccessfully),
+                "A cancellation or stop race stranded an invocation.");
+        }
+    }
+
     private static void PumpUntil(AppLoop loop, Func<bool> finished)
     {
         long deadline = Environment.TickCount64 + 5000;
@@ -189,11 +252,11 @@ internal static class AppLoopTests
         throw new Exception("Expected " + typeof(T).Name);
     }
 
-    private sealed class LoopApp : App
+    private sealed class LoopApp : Application
     {
         public int Draws;
         public bool PostedFromDraw, DisposeObserved;
-        public LoopApp() : base(new HeadlessGraphicsDriver(new TestHost()), new EmptyInput(), new TestRegistry(), _ => { }) { }
+        public LoopApp() : base(new(new HeadlessGraphicsDriver(new TestHost()), new EmptyInput(), new TestRegistry(), _ => { })) { }
         protected override void OnInitialize() => Assert(Current == this, "Initialize context missing.");
         protected override void OnActiveChanged(bool active) => Assert(Current == this, "Activation context missing.");
         protected override void OnResize() => Assert(Current == this, "Resize context missing.");

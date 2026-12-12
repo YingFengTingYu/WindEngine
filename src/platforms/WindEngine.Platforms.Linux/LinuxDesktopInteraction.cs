@@ -1,3 +1,5 @@
+using WindEngine.App;
+using WindEngine.App.Services;
 using System.Runtime.InteropServices;
 
 namespace WindEngine.Platforms.Linux;

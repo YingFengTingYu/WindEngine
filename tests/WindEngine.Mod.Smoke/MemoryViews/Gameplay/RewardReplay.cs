@@ -1,5 +1,7 @@
 using Hello.Mod.Game;
 using WindEngine;
+using WindEngine.App;
+using WindEngine.Graphics.Drawing;
 using WindEngine.Mod;
 using WindEngine.Mod.DotNet;
 
@@ -114,7 +116,7 @@ internal static class RewardReplay
     }
 }
 
-internal sealed class RewardGame(AppHostServices services, string test) : App(services)
+internal sealed class RewardGame(AppHostServices services, string test) : Application(services)
 {
     private readonly string hook = typeof(RewardGame).Assembly.GetName().Name + ":rewards." + test;
 
@@ -134,7 +136,7 @@ internal sealed class RewardGame(AppHostServices services, string test) : App(se
         }
     }
 
-    protected override void OnDraw(Graphics graphics, double interpolation)
+    protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         graphics.Clear(Color.Black);
         graphics.SetColor(Color.White);

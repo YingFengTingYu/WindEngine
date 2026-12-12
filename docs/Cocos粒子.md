@@ -48,7 +48,7 @@ MSBuild 消费时，将构建插件 DLL 加入 `WindResourcePlugin`；插件依�
 
 ## 游戏侧调用
 
-在 App 注册资源模块，然后挂载包含粒子与贴图的资源目录：
+在 Application 注册资源模块，然后挂载包含粒子与贴图的资源目录：
 
 ```csharp
 CocosParticleModule.Register(app);
@@ -71,7 +71,7 @@ renderer.Draw(graphics, system, lease.Value.Texture, camera);
 system.Stop();
 ```
 
-`ParticleAsset` 不拥有贴图；绘制期间保持 `lease` 有效，场景销毁时释放租约。`ParticleSystem` 和 `ParticleRenderer` 只有托管状态，无需 Dispose；两者都由所属 App 线程更新/绘制。场景根据 `IsFinished` 自行移除发射器。
+`ParticleAsset` 不拥有贴图；绘制期间保持 `lease` 有效，场景销毁时释放租约。`ParticleSystem` 和 `ParticleRenderer` 只有托管状态，无需 Dispose；两者都由所属 Application 线程更新/绘制。场景根据 `IsFinished` 自行移除发射器。
 
 `Reset(seed)` 会立即清空旧粒子并重新开始；显式传入 seed 可重复播放相同随机序列。不传 seed 则接着使用当前随机序列。系统采用固定容量数组，CPU 更新不按帧分配；渲染器复用三角形数组。
 

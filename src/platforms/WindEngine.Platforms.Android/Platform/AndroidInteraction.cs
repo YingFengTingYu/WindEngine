@@ -1,8 +1,9 @@
+using WindEngine.App.Services;
 using global::Android.App;
 using global::Android.Content;
 using Uri = global::Android.Net.Uri;
 
-namespace WindEngine.Platforms.Android;
+namespace WindEngine.Platforms.Android.Platform;
 
 internal sealed class AndroidInteraction(EngineActivity activity)
 {

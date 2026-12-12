@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
@@ -13,8 +14,8 @@ namespace WindEngine;
 
 public static class StaticModelModule
 {
-    public static void Register(App app) => Register(app.Resources, app.Render);
-    public static void Register(App app, bool enableLighting = false, bool enablePicking = false) =>
+    public static void Register(Application app) => Register(app.Resources, app.Render);
+    public static void Register(Application app, bool enableLighting = false, bool enablePicking = false) =>
         Register(app.Resources, app.Render, enableLighting, enablePicking);
     public static void Register(ResourceManager resources, RenderContext render) => Register(resources, render, false, false);
     public static void Register(ResourceManager resources, RenderContext render, bool enableLighting = false, bool enablePicking = false) =>

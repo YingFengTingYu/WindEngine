@@ -1,3 +1,5 @@
+using WindEngine.App;
+using WindEngine.App.Services;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Fonts;
 using WindEngine.UI.Controls;
@@ -11,7 +13,7 @@ public static class FolderFileDialogs
 {
     private const int PageSize = 5;
 
-    public static async Task<PickedFile> PickAsync(App app, string directory)
+    public static async Task<PickedFile> PickAsync(Application app, string directory)
     {
         ArgumentNullException.ThrowIfNull(app);
         Directory.CreateDirectory(directory);

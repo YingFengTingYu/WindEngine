@@ -1,3 +1,6 @@
+using WindEngine.Platforms.Linux.Notifications;
+using WindEngine.App;
+using WindEngine.App.Storage;
 using WindEngine.Audio.Decoding;
 using WindEngine.Platforms.Linux.Audio;
 using WindEngine.Graphics.Rendering;
@@ -59,7 +62,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
     public bool CanToggleFullScreen => wayland != null || (display != 0 && HasAtom(root, netSupported, netFullscreen));
     public bool IsFullScreen => wayland?.FullScreen ?? (display != 0 && window != 0 && HasAtom(window, netState, netFullscreen));
 
-    public void Run(Func<AppHostServices, App> createApp)
+    public void Run(Func<AppHostServices, Application> createApp)
     {
         ArgumentNullException.ThrowIfNull(createApp);
         if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("The native Linux host requires Linux.");
@@ -110,7 +113,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
         }
     }
 
-    private void RunCore(Func<AppHostServices, App> createApp)
+    private void RunCore(Func<AppHostServices, Application> createApp)
     {
         // Vulkan implementations may access this Display on their presentation workers.
         bool threadSafeXlib = X11.XInitThreads() != 0;
@@ -155,7 +158,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
         ActiveGraphicsBackend = selected;
         using var notifications = LinuxNotifications.Create(options.Title, ((DirectoryUserData)storage.UserData).DirectoryPath);
         using var audio = options.EnableAudio ? PulsePlayback.TryCreate(options.Title) : null;
-        using var app = createApp(new AppHostServices(graphics.Driver, input,
+        using var app = AppHostServices.Create(createApp, new AppHostServices(graphics.Driver, input,
             registry, windowAppearance.SetCursor, textInput, Audio: audio, MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
         {
             Storage = storage,
@@ -210,8 +213,8 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
                     graphics.SizeChanged();
                     app.Resize(w, h, options.Width, options.Height);
                 }
-                app.Tick(Stopwatch.GetElapsedTime(lastFrame, now));
-                graphics.Present();
+                if (app.Tick(Stopwatch.GetElapsedTime(lastFrame, now))) graphics.Present();
+                if (app.IsDisposed) break;
                 lastFrame = now;
                 long finished = Stopwatch.GetTimestamp();
                 long deadline = nextFrame + interval;

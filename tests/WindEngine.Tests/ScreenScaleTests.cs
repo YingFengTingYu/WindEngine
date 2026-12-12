@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Direct3D11;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
@@ -125,7 +126,7 @@ internal static class ScreenScaleTests
     private static ScaleApp CreateApp(IGraphicsDriver driver) =>
         new(new AppHostServices(driver, new EmptyInput(), new TestRegistry(), _ => { }, null));
 
-    private sealed class ScaleApp(AppHostServices services) : App(services)
+    private sealed class ScaleApp(AppHostServices services) : Application(services)
     {
         public ScreenScaleOptions Scale { get; set; }
         public (int Width, int Height) DrawSize { get; private set; }

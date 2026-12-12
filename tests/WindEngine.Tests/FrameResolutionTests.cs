@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
@@ -75,7 +76,7 @@ internal static class FrameResolutionTests
         uint Pixel(int x, int y) => unchecked((uint)driver.ReadFrame()[y * driver.BackBufferWidth + x]);
     }
 
-    private sealed class ResolutionApp(AppHostServices services) : App(services)
+    private sealed class ResolutionApp(AppHostServices services) : Application(services)
     {
         public UiTextInputNode Field { get; private set; }
         public (int, int) DrawSize { get; private set; }

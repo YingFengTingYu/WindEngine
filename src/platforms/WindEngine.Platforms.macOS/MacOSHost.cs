@@ -1,3 +1,6 @@
+using WindEngine.Platforms.macOS.Platform;
+using WindEngine.App;
+using WindEngine.App.Storage;
 using WindEngine.Audio.Decoding;
 using WindEngine.Platforms.macOS.Audio;
 using WindEngine.Graphics.Metal;
@@ -23,11 +26,11 @@ namespace WindEngine.Platforms.macOS
         private readonly MacOSHostOptions options;
         public IRegistry Registry { get; }
         public MacOSTextInputHandler TextInputHandler { get; } = new();
-        public App Application => runtime;
+        public Application Application => runtime;
 
         private readonly Stopwatch stopwatch = new();
         private readonly IMacOSGraphicsBackend graphicsBackend;
-        private readonly App runtime;
+        private readonly Application runtime;
         private MacAccessibility? accessibility;
         private readonly AppLoop loop = new();
         private NSObject? audioEngineConfigurationObserver;
@@ -44,7 +47,7 @@ namespace WindEngine.Platforms.macOS
         private int drawableWidth = 1;
         private int drawableHeight = 1;
         private double lastFrameSeconds;
-        public MacOSHost(NSWindow window, MacOSInputSource inputSource, Func<AppHostServices, App> createApp, MacOSHostOptions options = null, MacOSGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        public MacOSHost(NSWindow window, MacOSInputSource inputSource, Func<AppHostServices, Application> createApp, MacOSHostOptions options = null, MacOSGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
         {
             this.window = window ?? throw new ArgumentNullException(nameof(window));
             this.inputSource = inputSource ?? throw new ArgumentNullException(nameof(inputSource));
@@ -73,7 +76,17 @@ namespace WindEngine.Platforms.macOS
                 TextInputHandler.AttachView(graphicsBackend.View);
                 graphicsBackend.View.CursorRefreshRequested = () => runtime?.Cursor.Refresh();
                 var resourceDirectory = NSBundle.MainBundle.ResourcePath;
-                runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop) { OpenMicrophoneAsync = AppleMicrophone.OpenAsync, SystemLanguageProvider = static () => NSLocale.PreferredLanguages.FirstOrDefault(), Speech = new(static () => AppleAccessibilitySpeech.IsSupported, static _ => AppleAccessibilitySpeech.GetVoicesAsync(), AppleAccessibilitySpeech.CreateOutput), Storage = storage, Notifications = AppleNotifications.GetService(), Interaction = MacOSInteraction.Create(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
+                runtime = AppHostServices.Create(createApp, new(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop)
+                {
+                    OpenMicrophoneAsync = AppleMicrophone.OpenAsync,
+                    SystemLanguageProvider = static () => NSLocale.PreferredLanguages.FirstOrDefault(),
+                    Speech = new(static () => AppleAccessibilitySpeech.IsSupported, static _ => AppleAccessibilitySpeech.GetVoicesAsync(), AppleAccessibilitySpeech.CreateOutput),
+                    Storage = storage,
+                    Notifications = AppleNotifications.GetService(),
+                    Interaction = MacOSInteraction.Create(),
+                    ResourceFilesWorkerSafe = true,
+                    OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path))
+                });
                 runtime.Resize(DrawableWidth, DrawableHeight, this.options.Width, this.options.Height);
                 if (!this.options.UseNativeFullScreen && window is MacOSGameWindow gameWindow)
                     gameWindow.BorderlessFullScreenHost = this;
@@ -493,7 +506,7 @@ namespace WindEngine.Platforms.macOS
                 }
 
                 runtime.Tick(TimeSpan.FromSeconds(elapsed));
-                accessibility?.Update(BackBufferWidth, BackBufferHeight, runtime.IsActive);
+                if (!runtime.IsDisposed) accessibility?.Update(BackBufferWidth, BackBufferHeight, runtime.IsActive);
                 if (runtime.ExitRequested)
                 {
                     RequestExit();
@@ -501,7 +514,7 @@ namespace WindEngine.Platforms.macOS
             }
             finally
             {
-                graphicsBackend.Present();
+                if (!runtime.IsDisposed) graphicsBackend.Present();
             }
         }
 
@@ -512,6 +525,7 @@ namespace WindEngine.Platforms.macOS
 
         public void Dispose()
         {
+            loop.VerifyAccess();
             if (disposed)
             {
                 return;

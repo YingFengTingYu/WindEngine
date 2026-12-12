@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Rendering;
 using UIKit;
 using Foundation;
@@ -19,6 +20,6 @@ namespace ComputeShader.tvOS
     public sealed class GameDelegate : TVOSAppDelegate
     {
         protected override TVOSHostOptions HostOptions => new(Backend: GraphicsBackend.Metal, EnableAudio: false);
-        protected override App CreateApp(AppHostServices services) => new ComputeApp(services);
+        protected override Application CreateApp(AppHostServices services) => new ComputeApp(services);
     }
 }

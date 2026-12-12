@@ -1,3 +1,6 @@
+using WindEngine.Platforms.Linux.Notifications;
+using WindEngine.App;
+using WindEngine.App.Storage;
 using WindEngine.Platforms.Linux.Audio;
 using System.Diagnostics;
 using System.Globalization;
@@ -8,7 +11,7 @@ public sealed partial class LinuxHost
 {
     private WaylandWindow wayland;
 
-    private void RunWayland(Func<AppHostServices, App> createApp)
+    private void RunWayland(Func<AppHostServices, Application> createApp)
     {
         using var nativeInput = new WaylandInput();
         using var window = new WaylandWindow(options, nativeInput);
@@ -25,7 +28,7 @@ public sealed partial class LinuxHost
         ActiveGraphicsBackend = selected;
         using var notifications = LinuxNotifications.Create(options.Title, ((DirectoryUserData)storage.UserData).DirectoryPath);
         using var audio = options.EnableAudio ? PulsePlayback.TryCreate(options.Title) : null;
-        using var app = createApp(new AppHostServices(graphics.Driver, nativeInput,
+        using var app = AppHostServices.Create(createApp, new AppHostServices(graphics.Driver, nativeInput,
             registry, window.SetCursor, nativeInput, Audio: audio,
             MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
         {
@@ -77,7 +80,8 @@ public sealed partial class LinuxHost
                     app.Resize(width, height, options.Width, options.Height);
                 }
                 bool draw = active || app.RunWhenInactive;
-                if (draw) app.Tick(Stopwatch.GetElapsedTime(lastFrame, now));
+                if (draw) draw = app.Tick(Stopwatch.GetElapsedTime(lastFrame, now));
+                if (app.IsDisposed) break;
                 graphics.Present(draw);
                 firstFrame = false;
                 lastFrame = now;

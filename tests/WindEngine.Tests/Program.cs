@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Audio;
 using WindEngine.Audio.Devices;
 using WindEngine.Audio.Playback;
@@ -13,6 +14,11 @@ using WindEngine.Fonts;
 using WindEngine.Resources;
 
 int passed = 0;
+if (args is ["--app"])
+{
+    RunApplicationChecks();
+    return;
+}
 if (args is ["--audio"])
 {
     RunAudioChecks();
@@ -418,9 +424,22 @@ Run("WebGL and WebGPU image leases preserve group textures", BrowserTextureTests
 Run("Compressed bundles preserve large binary and texture assets", PipelineTests.Compression);
 Run("Spine resource IDs load real skeletons", PipelineTests.Spine);
 Run("Unload failures release dependency payloads", UnloadFailures);
-Run("AppLoop restores application context across async and native callbacks", AppLoopTests.Continuations);
-Run("AppLoop bounds work and coalesces wake signals", AppLoopTests.Pumping);
-Run("AppLoop dispatch, cancellation and shutdown", AppLoopTests.DispatchAndShutdown);
+RunApplicationChecks();
+
+void RunApplicationChecks()
+{
+    Run("Application lifecycle and frame order", ApplicationTests.Order);
+    Run("Application rejects invalid transitions and defers disposal", ApplicationTests.InvalidTransitions);
+    Run("Application drops failed frames and releases services", ApplicationTests.Failures);
+    Run("Host factory reclaims partially constructed services", ApplicationTests.Construction);
+    Run("Pacing clocks, variable steps and simulated host", ApplicationTests.Clocks);
+    Run("Resource continuations stay on their own application", ApplicationTests.Isolation);
+    Run("AppLoop restores application context across async and native callbacks", AppLoopTests.Continuations);
+    Run("AppLoop bounds work and coalesces wake signals", AppLoopTests.Pumping);
+    Run("AppLoop dispatch, cancellation and shutdown", AppLoopTests.DispatchAndShutdown);
+    Run("AppLoop shutdown and cancellation races", AppLoopTests.Races);
+    Run("Notification shutdown releases native waits", NotificationTests.Shutdown);
+}
 Console.WriteLine($"PASS: {passed} scenarios on {System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}");
 void RunGraphics2D()
 {
@@ -842,7 +861,7 @@ static void ApplicationLifetime()
     app.Tick(TimeSpan.FromSeconds(1d / 60));
     Assert(app.Drawn && app.ObservedCurrent);
     Assert(driver.ReadFrame().ContainsAnyExcept(unchecked((int)0xff000000)), "The embedded font must paint ink.");
-    Assert(App.Current == null);
+    Assert(Application.Current == null);
     app.SetActive(false);
     app.Drawn = false;
     app.Tick(TimeSpan.FromSeconds(1));

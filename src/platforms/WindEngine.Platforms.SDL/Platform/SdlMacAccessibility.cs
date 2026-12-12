@@ -1,3 +1,4 @@
+using WindEngine.App;
 #nullable enable annotations
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
@@ -5,7 +6,7 @@ using System.Runtime.InteropServices;
 
 namespace WindEngine.Platforms.SDL;
 
-internal sealed unsafe partial class SdlMacAccessibility(App app, nint view, nint elementClass) : IDisposable
+internal sealed unsafe partial class SdlMacAccessibility(Application app, nint view, nint elementClass) : IDisposable
 {
     private const string ObjC = "/usr/lib/libobjc.A.dylib";
     private static readonly ConcurrentDictionary<nint, (UiAccessibilityHost Host, int Id)> actions = new();
@@ -15,7 +16,7 @@ internal sealed unsafe partial class SdlMacAccessibility(App app, nint view, nin
     private int[] order = [];
     private int focus;
 
-    internal static SdlMacAccessibility? TryCreate(App app, nint window)
+    internal static SdlMacAccessibility? TryCreate(Application app, nint window)
     {
         if (!OperatingSystem.IsMacOS() || window == 0 || proxyClass.Value == 0) return null;
         nint content = Send(window, sel_registerName("contentView"));

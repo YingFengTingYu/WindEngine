@@ -96,7 +96,7 @@ public sealed class AudioService : IDisposable
         finally { playback?.Dispose(); }
     }
 
-    /// <summary>Called once by App.Tick, even when several simulation steps ran.
+    /// <summary>Called once by Application.Tick, even when several simulation steps ran.
     /// Standalone hosts call this once per control update.</summary>
     public void Update()
     {

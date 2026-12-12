@@ -1,3 +1,5 @@
+using WindEngine.App;
+using WindEngine.App.Services;
 namespace WindEngine.Platforms.Web;
 
 internal sealed class BrowserInteraction(IBrowserBridge bridge, AppLoop loop)

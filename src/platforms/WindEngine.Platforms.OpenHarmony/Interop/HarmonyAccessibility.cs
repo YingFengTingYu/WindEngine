@@ -1,3 +1,4 @@
+using WindEngine.App;
 #nullable enable annotations
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -31,7 +32,7 @@ internal sealed unsafe partial class HarmonyAccessibility : IDisposable
     [StructLayout(LayoutKind.Sequential)] private record struct Operation(int Action, nint Description);
     [StructLayout(LayoutKind.Sequential)] private record struct Range(double Minimum, double Maximum, double Current);
 
-    private HarmonyAccessibility(App app, nint provider)
+    private HarmonyAccessibility(Application app, nint provider)
     {
         host = new(app);
         this.provider = provider;
@@ -39,7 +40,7 @@ internal sealed unsafe partial class HarmonyAccessibility : IDisposable
             new Execute(Perform), new Clear(() => { focused = 0; return 0; }), new Cursor((_, _, _) => -1)];
     }
 
-    internal static HarmonyAccessibility? TryCreate(App app, OH_NativeXComponent* component)
+    internal static HarmonyAccessibility? TryCreate(Application app, OH_NativeXComponent* component)
     {
         try
         {

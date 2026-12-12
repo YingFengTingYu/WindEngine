@@ -1,3 +1,6 @@
+using WindEngine.Platforms.SDL.Platform;
+using WindEngine.App;
+using WindEngine.App.Storage;
 using WindEngine.Audio.Devices;
 using WindEngine.Audio.Decoding;
 using WindEngine.Platforms.SDL.Audio;
@@ -21,7 +24,7 @@ namespace WindEngine.Platforms.SDL
         private int InitialHeight => Options.Height;
 
         private readonly SdlInputSource inputSource = new();
-        private readonly Stopwatch stopwatch = new();
+        private readonly DesktopFrameLoop frames = new(TimeProvider.System);
         private readonly AppLoop loop = new();
         private readonly AutoResetEvent wakeSignal = new(false);
         private readonly Dictionary<(ReadOnlyMemory<byte> PngBytes, int Width, int Height, int HotSpotX, int HotSpotY), nint> cursorCache = [];
@@ -30,7 +33,7 @@ namespace WindEngine.Platforms.SDL
         private readonly Dictionary<MouseCursorType, nint> systemCursorCache = [];
         private SdlCursor* customCursor;
         private ISdlGraphicsBackend graphicsBackend;
-        private App runtime;
+        private Application runtime;
         private SdlLinuxAccessibility? linuxAccessibility;
         private SdlWindowsAccessibility? windowsAccessibility;
         private SdlMacAccessibility? macAccessibility;
@@ -38,11 +41,11 @@ namespace WindEngine.Platforms.SDL
         private readonly MusicDecoderRegistry musicDecoders;
         private bool disposed;
         private bool sdlInitCalled;
+        private bool started;
         private bool exitRequested;
         private bool pendingDrawableSizeReset;
         private bool windowMinimized;
         private bool windowShown;
-        private double lastFrameSeconds;
         public SdlWindowOptions Options { get; }
         public FramePacingOptions FramePacing { get; }
         public bool VerticalSync => FramePacing.VerticalSync;
@@ -66,7 +69,7 @@ namespace WindEngine.Platforms.SDL
 
             storage = GameStorage.FromRoots(options.StorageDirectory, options.CacheRoot ?? options.StorageDirectory, options.StorageDirectory);
             var user = (DirectoryUserData)storage.UserData;
-            DirectoryUserData.ImportFile(Path.Combine(options.StorageDirectory, "settings.json"), Path.Combine(user.DirectoryPath, "settings.json"));
+            user.ImportLegacySettings(options.StorageDirectory);
             Registry = registry ?? new UserDataRegistry(user);
             this.musicDecoders = musicDecoders;
             DrawableWidth = options.Width;
@@ -160,12 +163,12 @@ namespace WindEngine.Platforms.SDL
         public int DisplayWidth => GetDisplaySize().Width;
         public int DisplayHeight => GetDisplaySize().Height;
 
-        public void Run(Func<AppHostServices, App> createApp)
+        public void Run(Func<AppHostServices, Application> createApp)
         {
-            if (runtime != null)
-            {
-                throw new InvalidOperationException("Host already used.");
-            }
+            loop.VerifyAccess();
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (started) throw new InvalidOperationException("Host already used.");
+            started = true;
 
             try
             {
@@ -189,37 +192,29 @@ namespace WindEngine.Platforms.SDL
                 }
 
                 var files = new SdlFileDialogs(() => runtime, () => NativeVideoWindowHandle, Options.StorageDirectory);
-                runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop) { OpenMicrophoneAsync = () => Task.FromResult<IMicrophoneCapture>(new SdlMicrophone()), SystemLanguageProvider = GetSystemLanguage, Speech = new(static () => SpeechDispatcherAccessibility.IsSupported, static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput), Storage = storage, Notifications = SdlNotifications.Create(Options), Interaction = new(files.PickAsync, files.SaveAsync,
-                    url => Task.FromResult(SdlNative.OpenUrl(url.AbsoluteUri) == 0),
-                    (title, error) =>
-                    {
-                        ShowMessageBox(title, error.ToString(), SdlMessageBoxFlags.Error);
-                        return Task.CompletedTask;
-                    }) });
+                runtime = AppHostServices.Create(createApp, new(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop)
+                {
+                    OpenMicrophoneAsync = () => Task.FromResult<IMicrophoneCapture>(new SdlMicrophone()),
+                    SystemLanguageProvider = GetSystemLanguage,
+                    Speech = new(static () => SpeechDispatcherAccessibility.IsSupported, static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput),
+                    Storage = storage,
+                    Notifications = SdlNotifications.Create(Options),
+                    Interaction = new(files.PickAsync, files.SaveAsync,
+                        url => Task.FromResult(SdlNative.OpenUrl(url.AbsoluteUri) == 0),
+                        (title, error) =>
+                        {
+                            ShowMessageBox(title, error.ToString(), SdlMessageBoxFlags.Error);
+                            return Task.CompletedTask;
+                        })
+                });
                 runtime.Resize(DrawableWidth, DrawableHeight, Options.Width, Options.Height);
                 runtime.Initialize();
                 if (OperatingSystem.IsLinux()) linuxAccessibility = SdlLinuxAccessibility.TryCreate(runtime, Options.Title);
                 if (OperatingSystem.IsWindows()) windowsAccessibility = SdlWindowsAccessibility.TryCreate(this, runtime);
                 if (OperatingSystem.IsMacOS()) macAccessibility = SdlMacAccessibility.TryCreate(runtime, NativeVideoWindowHandle);
                 ShowInitializedWindow();
-                stopwatch.Start();
-                lastFrameSeconds = stopwatch.Elapsed.TotalSeconds;
-                long nextFrameTicks = stopwatch.ElapsedTicks;
-                while (!exitRequested && !runtime.ExitRequested)
-                {
-                    PumpEvents();
-                    loop.Pump();
-                    UpdateAndDraw();
-                    loop.Pump();
-                    long interval = (long)(FramePacing.GetInterval(IsActive && !windowMinimized).TotalSeconds * Stopwatch.Frequency);
-                    nextFrameTicks = interval == 0 ? stopwatch.ElapsedTicks : nextFrameTicks + interval;
-                    if (stopwatch.ElapsedTicks - nextFrameTicks > interval)
-                    {
-                        nextFrameTicks = stopwatch.ElapsedTicks;
-                    }
-
-                    WaitForNextFrame(nextFrameTicks);
-                }
+                frames.Run(runtime, FramePacing, wakeSignal, () => exitRequested,
+                    () => IsActive && !windowMinimized, PumpEvents, UpdateAndDraw);
             }
             catch (Exception error)
             {
@@ -563,7 +558,7 @@ namespace WindEngine.Platforms.SDL
                     inputSource.GravityInput?.Start();
                     IsActive = true;
                     TextInputHandler.OnWindowFocusGained();
-                    ResetFrameTiming();
+                    frames.Reset();
                     break;
                 case SdlWindowEventId.FocusLost:
                     inputSource.GravityInput?.Stop();
@@ -605,13 +600,12 @@ namespace WindEngine.Platforms.SDL
         private void UpdateAndDraw()
         {
             ApplyPendingDrawableSizeReset();
-            double seconds = stopwatch.Elapsed.TotalSeconds;
-            double elapsed = Math.Max(0, seconds - lastFrameSeconds);
-            lastFrameSeconds = seconds;
+            TimeSpan elapsed = frames.Sample();
             runtime.SetActive(IsActive && !windowMinimized);
-            runtime.Tick(TimeSpan.FromSeconds(elapsed));
+            bool drawn = runtime.Tick(elapsed);
+            if (runtime.IsDisposed) return;
             UpdateAccessibility();
-            if (!windowMinimized)
+            if (!windowMinimized && (drawn || !runtime.ExitRequested))
             {
                 graphicsBackend.Present();
             }
@@ -717,45 +711,6 @@ namespace WindEngine.Platforms.SDL
             return (DrawableWidth, DrawableHeight);
         }
 
-        private void ResetFrameTiming()
-        {
-            if (!stopwatch.IsRunning)
-            {
-                return;
-            }
-
-            lastFrameSeconds = stopwatch.Elapsed.TotalSeconds;
-        }
-
-        private void WaitForNextFrame(long nextFrameTicks)
-        {
-            while (!exitRequested)
-            {
-                long remainingTicks = nextFrameTicks - stopwatch.ElapsedTicks;
-                if (remainingTicks <= 0)
-                {
-                    return;
-                }
-
-                double remainingMilliseconds = remainingTicks * 1000.0 / Stopwatch.Frequency;
-                if (remainingMilliseconds >= 2.0)
-                {
-                    if (wakeSignal.WaitOne(Math.Max(1, (int)remainingMilliseconds - 1)))
-                    {
-                        loop.Pump();
-                    }
-                }
-                else if (remainingMilliseconds >= 1.0)
-                {
-                    System.Threading.Thread.Sleep(1);
-                }
-                else
-                {
-                    System.Threading.Thread.Sleep(0);
-                }
-            }
-        }
-
         private void ReleaseMouseCapture()
         {
             if (!mouseCaptured) return;
@@ -765,6 +720,7 @@ namespace WindEngine.Platforms.SDL
 
         public void Dispose()
         {
+            loop.VerifyAccess();
             if (disposed)
             {
                 return;

@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace WindEngine;
+namespace WindEngine.App.Storage;
 
 /// <summary>A fixed-size file with two independent snapshots for hosts without a journaled save mount.</summary>
 public sealed class FixedSizeUserData : GameUserData

@@ -1,7 +1,30 @@
+using WindEngine.App;
+using WindEngine.App.Services;
 using WindEngine;
 
 internal static class NotificationTests
 {
+    internal static void Shutdown()
+    {
+        using var loop = new AppLoop();
+        int calls = 0, closes = 0;
+        var blocked = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var service = new SystemNotifications(NotificationDelivery.SystemScheduled, () => blocked.Task,
+            _ => { calls++; return blocked.Task; }, () => closes++);
+        Task<bool>[] operations;
+        using (loop.Enter())
+            operations = [service.RequestPermissionAsync(), service.ReplaceAsync([]), service.ReplaceAsync([])];
+        service.ReceiveActivation("one");
+        loop.Dispose();
+        service.Dispose();
+        service.Dispose();
+        service.ReceiveActivation("two");
+        if (!Task.WaitAll(operations, 3000) || operations.Any(task => task.Result) ||
+            service.TryTakeActivation(out _) || calls != 1 || closes != 1)
+            throw new Exception("Retired notifications called the platform or left a wait pending.");
+        blocked.SetResult(true);
+    }
+
     internal static async Task Run()
     {
         var entered = new TaskCompletionSource();

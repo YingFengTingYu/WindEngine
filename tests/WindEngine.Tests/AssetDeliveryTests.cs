@@ -1,3 +1,4 @@
+using WindEngine.App.Storage;
 using System.Net;
 using System.Text.Json;
 using WindEngine.Assets;
@@ -8,7 +9,7 @@ internal static class AssetDeliveryTests
     internal static async Task Run()
     {
         var root = Directory.CreateTempSubdirectory();
-        var storage = WindEngine.GameStorage.InDirectory(root.FullName);
+        var storage = GameStorage.InDirectory(root.FullName);
         var cache = storage.ContentDirectory;
         string name = "sample.catalog";
         var uri = new Uri("https://game.invalid/art/");

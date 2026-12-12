@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace WindEngine.Platforms.macOS;
+namespace WindEngine.Platforms.macOS.Notifications;
 
 internal static class NotificationProcess
 {

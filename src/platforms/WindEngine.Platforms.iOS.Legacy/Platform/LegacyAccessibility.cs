@@ -1,3 +1,4 @@
+using WindEngine.App;
 using System.Buffers;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -10,7 +11,7 @@ internal sealed unsafe class LegacyAccessibility : IDisposable
     private readonly UiAccessibilityHost host;
     private GCHandle handle;
 
-    internal LegacyAccessibility(App app)
+    internal LegacyAccessibility(Application app)
     {
         host = new(app);
         handle = GCHandle.Alloc(this);

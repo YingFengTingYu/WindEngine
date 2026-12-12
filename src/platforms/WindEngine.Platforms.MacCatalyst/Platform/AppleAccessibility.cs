@@ -1,3 +1,4 @@
+using WindEngine.App;
 using CoreGraphics;
 using Foundation;
 using ObjCRuntime;
@@ -6,7 +7,7 @@ using UIKit;
 
 namespace WindEngine.Platforms;
 
-internal sealed partial class AppleAccessibility(App app, UIView view) : IDisposable
+internal sealed partial class AppleAccessibility(Application app, UIView view) : IDisposable
 {
     private static readonly NativeHandle SetElements = Selector.GetHandle("setAccessibilityElements:");
     private readonly UiAccessibilityHost host = new(app);

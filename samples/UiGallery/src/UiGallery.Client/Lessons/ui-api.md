@@ -26,6 +26,6 @@
 - `UiManager`、`UiRoot`、`IUiRootHost`、`UiViewport`、`UiServices` 管理界面树和宿主。`UiRootHandle`、`UiScreenNodeHandle` 持有可移除的注册项。
 - `UiScreenController`、`IUiDialog`、`UiDialogController` 处理整屏页面与对话框生命周期。
 - `UiInputRouter`、`UiActionContext`、`UiPointerEvent`、`UiNavigation`、`UiNavigationGroup` 用于路由、命令和焦点。`UiHitTestMode` 决定节点及其子树是否参与命中。
-- `FolderFileDialogs` 提供目录形式的文件选择实现，业务代码通常从 App 的 `Interaction` 接入系统文件操作。
+- `FolderFileDialogs` 提供目录形式的文件选择实现，业务代码通常从 应用 的 `Interaction` 接入系统文件操作。
 
 [页面、焦点与无障碍](ui-lifecycle) · [UI 源码](../../../../../src/WindEngine/UI)

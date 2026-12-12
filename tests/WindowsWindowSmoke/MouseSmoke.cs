@@ -1,8 +1,9 @@
+using WindEngine.App;
 using System.Runtime.InteropServices;
 using WindEngine;
 using WindEngine.Platforms.Windows;
 
-internal sealed partial class MouseSmoke(AppHostServices services, WindowsHost host, bool checkPresentedPixels) : App(services)
+internal sealed partial class MouseSmoke(AppHostServices services, WindowsHost host, bool checkPresentedPixels) : Application(services)
 {
     private readonly IInputSource source = services.Input;
     private readonly ITextInputHandler textInput = services.TextInput;

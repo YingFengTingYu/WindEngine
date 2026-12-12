@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Imaging;
 namespace WindEngine.Resources
 {
@@ -16,6 +17,7 @@ namespace WindEngine.Resources
         private bool disposed;
         private long nextLoadOrder;
         internal bool IsDisposed => disposed;
+        internal AppLoop OwnerLoop { get; init; }
 
         private readonly Func<string, Stream> openResourceFile;
 
@@ -209,10 +211,10 @@ namespace WindEngine.Resources
             if (reference.Manager != this) throw new ArgumentException("Resource belongs to another manager.", nameof(reference));
             if (cancellation.IsCancellationRequested) return Task.FromCanceled<ResourceLease<T>>(cancellation);
             if (reference.Entry.Asset != null) return Task.FromResult(Load(reference));
-            if (SynchronizationContext.Current is not AppSynchronizationContext context)
-                throw new InvalidOperationException("Start asynchronous loading on the application loop.");
-
-            var loop = context.Loop;
+            // Standalone managers can be used by tools in an explicit loop scope.
+            // Game-owned resources always dispatch to their own instance, even on a shared thread.
+            var loop = OwnerLoop ?? (SynchronizationContext.Current as AppSynchronizationContext)?.Loop
+                ?? throw new InvalidOperationException("Start asynchronous loading on the application loop.");
             return loop.InvokeAsync<ResourceLease<T>>(async () =>
             {
                 using var preload = reference.BeginPreload();

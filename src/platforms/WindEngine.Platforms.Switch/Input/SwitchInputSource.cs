@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine;
 using System.Text;
 
@@ -138,7 +139,7 @@ namespace WindEngine.Platforms.Switch
             return true;
         }
 
-        // Call after App.Tick so modifier state and the focused text field are current.
+        // Call after Application.Tick so modifier state and the focused text field are current.
         internal void PumpHardwareText()
         {
             if (pendingText.Length > 0)

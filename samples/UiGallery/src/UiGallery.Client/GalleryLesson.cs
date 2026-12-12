@@ -31,7 +31,7 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
         int end = markdown.IndexOf("\n## ", begin, StringComparison.Ordinal);
         return $"### 图形后端与宿主\n\n{Detail}\n\n从 Beacon 根目录开始。入口项目放在 " +
             "`platforms/`，引用 `../../src/Beacon.Client/Beacon.Client.csproj`，并加入 `Beacon.slnx`。" +
-            "引擎包版本沿用根目录的 `Directory.Build.props`。从仓库示例复制入口时，让 App 工厂创建 `Beacon.Client.FirstGame`。\n\n" +
+            "引擎包版本沿用根目录的 `Directory.Build.props`。从仓库示例复制入口时，让应用工厂创建 `Beacon.Client.FirstGame`。\n\n" +
             UseStarterProjectPaths(markdown[begin..(end < 0 ? markdown.Length : end)].Trim());
     }
 
@@ -83,7 +83,7 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
             using var host = new WindowsHost(options);
             host.Run(services => new FirstGame(services));
             """));
-        yield return Lesson("start-3d", start, "你的第一个 3D 游戏", "把第二个 App 接到同一个宿主，绘制可旋转的立体场景。",
+        yield return Lesson("start-3d", start, "你的第一个 3D 游戏", "把第二个应用接到同一个宿主，绘制可旋转的立体场景。",
             "拖动转速或点「暂停」，观察前后两个物体的遮挡。",
             Starter("src/Beacon.Client/FirstScene.cs"), Starter("platforms/Beacon.Windows/Program.cs"));
         yield return Lesson("game-loop", start, "游戏循环与屏幕", "安排初始化、固定更新、插值绘制和尺寸变化。");

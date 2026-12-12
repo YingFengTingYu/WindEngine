@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
@@ -9,7 +10,7 @@ using WindEngine.UI.Layout;
 
 namespace WindEngine.Samples.ComputeShader;
 
-public sealed class ComputeApp(AppHostServices host, int frameLimit = 0) : App(host)
+public sealed class ComputeApp(AppHostServices host, int frameLimit = 0) : Application(host)
 {
     public const string Title = "WindEngine Compute Contours";
     private const int ImageWidth = 640;
@@ -90,7 +91,7 @@ public sealed class ComputeApp(AppHostServices host, int frameLimit = 0) : App(h
             hasOutput = true;
         }
 
-        // App draws the UI after OnDraw. Its image node samples this frame's GPU output.
+        // Application draws the UI after OnDraw. Its image node samples this frame's GPU output.
         if (frameLimit > 0 && ++frames == frameLimit)
         {
             Console.WriteLine($"PASS {Render.GraphicsDriver.RenderDevice.RenderEffectBackend}: {frames} compute frames.");

@@ -1,8 +1,10 @@
+using WindEngine.App;
+using WindEngine.App.Services;
 using Foundation;
 using UIKit;
 using UniformTypeIdentifiers;
 
-namespace WindEngine;
+namespace WindEngine.Platforms.MacCatalyst.Platform;
 
 internal sealed class AppleInteraction(UIViewController controller, AppLoop loop)
 {

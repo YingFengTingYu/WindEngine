@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.App.Services;
 
 /// <summary>Copies a completed export into a user-selected filesystem location.</summary>
 public static class FileDialogStorage

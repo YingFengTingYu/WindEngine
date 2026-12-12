@@ -13,4 +13,4 @@
 
 如果角色在切回游戏时还在走，接住 `InputEventKind.Reset`，并在 `OnActiveChanged(false)` 清掉长按和拖动状态。
 
-[用方块试一下固定步长](start-2d) · [App 与异步工作](../../../../../docs/应用循环.md)
+[用方块试一下固定步长](start-2d) · [应用 与异步工作](../../../../../docs/应用循环.md)

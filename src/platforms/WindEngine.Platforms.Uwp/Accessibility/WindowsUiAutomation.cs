@@ -1,3 +1,4 @@
+using WindEngine.App;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
@@ -5,7 +6,7 @@ using WindEngine.UI.Accessibility;
 
 namespace WindEngine.Platforms.Accessibility;
 
-internal sealed partial class WindowsUiAutomation(nint window, App app = null, Func<nint> getHostProvider = null) : IDisposable
+internal sealed partial class WindowsUiAutomation(nint window, Application app = null, Func<nint> getHostProvider = null) : IDisposable
 {
     private readonly UiAccessibilityTree tree = new();
     private readonly ConcurrentDictionary<int, UiaProvider> providers = new();
@@ -15,7 +16,7 @@ internal sealed partial class WindowsUiAutomation(nint window, App app = null, F
 
     internal AccessibilityTree Snapshot => Volatile.Read(ref snapshot);
 
-    internal void Attach(App application) => app = application;
+    internal void Attach(Application application) => app = application;
 
     internal UiaRootProvider GetRoot(int width, int height, bool visible, bool focused)
     {
@@ -109,7 +110,7 @@ internal sealed partial class WindowsUiAutomation(nint window, App app = null, F
 
     internal int Perform(int id, AccessibilityAction action, double number = 0, string text = null)
     {
-        App application = app;
+        Application application = app;
         if (application == null) return UiaNative.ElementNotAvailable;
         if (Snapshot?.Nodes.TryGetValue(id, out AccessibilityNode node) != true) return UiaNative.ElementNotAvailable;
         if (!node.Enabled) return UiaNative.ElementNotEnabled;

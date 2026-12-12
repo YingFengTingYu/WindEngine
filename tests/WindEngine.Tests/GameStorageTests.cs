@@ -1,3 +1,4 @@
+using WindEngine.App.Storage;
 using WindEngine;
 
 internal static class GameStorageTests
@@ -25,6 +26,16 @@ internal static class GameStorageTests
             Check(File.Exists(path) && File.Exists(Path.Combine(game.ContentDirectory, "catalog")));
             try { user.Write("../escape", []); throw new Exception("Accepted traversal"); }
             catch (InvalidDataException) { }
+
+            string legacySettings = Path.Combine(root, "settings.json");
+            File.WriteAllText(legacySettings, """{"language":"zh-Hans","audio.lowLatency":true}""");
+            user.ImportLegacySettings(root);
+            Check(!File.Exists(legacySettings) && File.Exists(Path.Combine(root, "userdata", "settings.json")));
+            var imported = new UserDataRegistry(user);
+            Check(imported.GetString("language") == "zh-Hans" && imported.GetBool("audio.lowLatency") == true);
+            File.WriteAllText(legacySettings, "{}");
+            user.ImportLegacySettings(root);
+            Check(new UserDataRegistry(user).GetBool("audio.lowLatency") == true && File.Exists(legacySettings));
 
             user.Write("settings.json", "partial"u8);
             var recovered = new UserDataRegistry(user);

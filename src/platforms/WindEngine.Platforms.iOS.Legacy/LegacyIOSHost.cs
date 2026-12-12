@@ -1,3 +1,6 @@
+using WindEngine.Platforms.iOS.Legacy.Platform;
+using WindEngine.App;
+using WindEngine.App.Storage;
 using WindEngine.Audio.Decoding;
 using WindEngine.Platforms.iOS.Legacy.Audio;
 using WindEngine.Graphics.Rendering;
@@ -8,7 +11,7 @@ namespace WindEngine.Platforms.iOS.Legacy
 {
     public sealed unsafe class LegacyIOSHost : IGraphicsDriverHost, IDisposable
     {
-        private readonly Func<AppHostServices, App> createApp;
+        private readonly Func<AppHostServices, Application> createApp;
         private readonly LegacyIOSGraphicsDrivers drivers;
         private readonly GameStorage storage;
         private readonly HttpClient contentHttpClient;
@@ -24,7 +27,7 @@ namespace WindEngine.Platforms.iOS.Legacy
         private bool disposed;
         private volatile bool failed;
         private GCHandle callbackHandle;
-        public App? Application { get; private set; }
+        public Application? Application { get; private set; }
         public LegacyIOSHostOptions Options { get; }
         public Exception? Failure { get; private set; }
         public nint WindowHandle => 0;
@@ -35,7 +38,7 @@ namespace WindEngine.Platforms.iOS.Legacy
         public bool IsFullScreen => true;
         public bool IsRenderThread => this.loop.CheckAccess();
 
-        public LegacyIOSHost(Func<AppHostServices, App> createApp, LegacyIOSHostOptions? options = null, LegacyIOSGraphicsDrivers? drivers = null, IRegistry? registry = null, MusicDecoderRegistry? musicDecoders = null)
+        public LegacyIOSHost(Func<AppHostServices, Application> createApp, LegacyIOSHostOptions? options = null, LegacyIOSGraphicsDrivers? drivers = null, IRegistry? registry = null, MusicDecoderRegistry? musicDecoders = null)
         {
             this.createApp = createApp ?? throw new ArgumentNullException(nameof(createApp));
             Options = options ?? new();
@@ -142,9 +145,18 @@ namespace WindEngine.Platforms.iOS.Legacy
                     this.input.SetGravityActive(true);
 
                 var resourceDirectory = Marshal.PtrToStringUTF8(NativeMethods.WindLegacy_Bundle())!;
-                Application = this.createApp(new(this.backend.Driver, this.input, this.registry, _ =>
+                Application = AppHostServices.Create(createApp, new(backend.Driver, input, registry, _ => { },
+                    textInput, audio, musicDecoders, loop)
                 {
-                }, this.textInput, this.audio, this.musicDecoders, this.loop) { OpenMicrophoneAsync = LegacyMicrophone.OpenAsync, SystemLanguageProvider = static () => Marshal.PtrToStringUTF8(NativeMethods.WindLegacy_Language()), Speech = new(static () => LegacyAccessibilitySpeech.IsSupported, static _ => LegacyAccessibilitySpeech.GetVoicesAsync(), LegacyAccessibilitySpeech.CreateOutput), Storage = storage, Notifications = LegacyNotifications.Create(), Interaction = new LegacyInteraction(loop, storage.CacheDirectory, () => Application).Create(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
+                    OpenMicrophoneAsync = LegacyMicrophone.OpenAsync,
+                    SystemLanguageProvider = static () => Marshal.PtrToStringUTF8(NativeMethods.WindLegacy_Language()),
+                    Speech = new(static () => LegacyAccessibilitySpeech.IsSupported, static _ => LegacyAccessibilitySpeech.GetVoicesAsync(), LegacyAccessibilitySpeech.CreateOutput),
+                    Storage = storage,
+                    Notifications = LegacyNotifications.Create(),
+                    Interaction = new LegacyInteraction(loop, storage.CacheDirectory, () => Application).Create(),
+                    ResourceFilesWorkerSafe = true,
+                    OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path))
+                });
                 Application.Resize(width, height, Options.LogicalWidth, Options.LogicalHeight);
                 Application.Initialize();
                 accessibility = new(Application);
@@ -199,6 +211,7 @@ namespace WindEngine.Platforms.iOS.Legacy
             if (Marshal.PtrToStringUTF8(NativeMethods.WindLegacy_TakeNotification()) is { } payload)
                 Application.Notifications.ReceiveActivation(payload);
             Application.Tick(TimeSpan.FromSeconds(elapsed));
+            if (Application.IsDisposed) { Dispose(); return; }
             accessibility?.Update(width, height, Application.IsActive);
             this.backend.Present();
             if (Application.ExitRequested)
@@ -337,11 +350,11 @@ namespace WindEngine.Platforms.iOS.Legacy
                 return;
             }
 
-            this.textInput.StopTextInput();
-            this.accessibility?.Dispose();
-            NativeMethods.WindLegacy_Stop();
             this.disposed = true;
             DisposalBatch cleanup = new();
+            cleanup.Run(this.textInput.StopTextInput);
+            cleanup.Dispose(this.accessibility);
+            cleanup.Run(() => NativeMethods.WindLegacy_Stop());
             cleanup.Run(() => Application?.Dispose());
             cleanup.Dispose(this.contentHttpClient);
             cleanup.Dispose(this.loop);

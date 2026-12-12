@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Direct3D11;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
@@ -74,7 +75,7 @@ using WindowsHost host = new(new WindowOptions("WindEngine · Cocos particles", 
 host.Run(services => new ParticleApp(services, catalog, frames));
 Console.WriteLine($"PASS {host.GraphicsBackendName}: original particle demo exited.");
 
-internal sealed class ParticleApp(AppHostServices services, string catalog, int frameLimit) : App(services)
+internal sealed class ParticleApp(AppHostServices services, string catalog, int frameLimit) : Application(services)
 {
     private ParticleDemo demo;
     private Font font;

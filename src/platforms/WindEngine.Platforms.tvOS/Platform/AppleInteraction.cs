@@ -1,12 +1,14 @@
+using WindEngine.App;
+using WindEngine.App.Services;
 using Foundation;
 using UIKit;
 using WindEngine.UI.Overlays;
 
-namespace WindEngine;
+namespace WindEngine.Platforms.tvOS.Platform;
 
 internal sealed class AppleInteraction(UIViewController controller, AppLoop loop)
 {
-    internal SystemInteraction Create(string cacheDirectory, Func<App> app) => new(
+    internal SystemInteraction Create(string cacheDirectory, Func<Application> app) => new(
         () => FolderFileDialogs.PickAsync(app(), Path.Combine(cacheDirectory, "imports")),
         (name, source) => FolderFileDialogs.SaveAsync(Path.Combine(cacheDirectory, "exports"), name, source),
         OpenUrlAsync, ShowExceptionAsync);

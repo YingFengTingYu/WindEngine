@@ -1,3 +1,4 @@
+using WindEngine.App;
 using Android.App;
 using Android.Content.PM;
 using WindEngine;
@@ -10,6 +11,6 @@ namespace ComputeShader.Android
     public sealed class MainActivity : EngineActivity
     {
         protected override AndroidHostOptions HostOptions => new(EnableAudio: false);
-        protected override App CreateApp(AppHostServices services) => new ComputeApp(services);
+        protected override WindEngine.App.Application CreateApp(AppHostServices services) => new ComputeApp(services);
     }
 }

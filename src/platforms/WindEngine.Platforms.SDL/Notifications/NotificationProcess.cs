@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace WindEngine.Platforms.SDL;
+namespace WindEngine.Platforms.SDL.Notifications;
 
 internal static class NotificationProcess
 {

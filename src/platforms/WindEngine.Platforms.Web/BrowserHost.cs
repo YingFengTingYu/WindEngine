@@ -1,3 +1,6 @@
+using WindEngine.App;
+using WindEngine.App.Storage;
+using WindEngine.App.Services;
 using WindEngine.Audio.Decoding;
 using WindEngine.Platforms.Web.Audio;
 using WindEngine.Graphics.Rendering;
@@ -35,7 +38,7 @@ namespace WindEngine.Platforms.Web
             else ready.SetException(new IOException(error));
         }
         public void ActivateNotification(string payload) => Application.Notifications.ReceiveActivation(payload);
-        public App Application { get; private set; }
+        public Application Application { get; private set; }
         public BrowserHostOptions Options { get; }
         public nint WindowHandle => 0;
         public int BackBufferWidth { get; private set; }
@@ -46,7 +49,7 @@ namespace WindEngine.Platforms.Web
         public bool IsFullScreen { get; private set; }
         public bool IsRenderThread => this.loop.CheckAccess();
 
-        public BrowserHost(IBrowserBridge bridge, Func<AppHostServices, App> createApp, BrowserHostOptions options = null, BrowserGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        public BrowserHost(IBrowserBridge bridge, Func<AppHostServices, Application> createApp, BrowserHostOptions options = null, BrowserGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
         {
             this.bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
             this.loop.SetWakeCallback(bridge.RequestLoopPump);
@@ -72,7 +75,7 @@ namespace WindEngine.Platforms.Web
                 var previous = new BrowserRegistry(bridge);
                 string cache = bridge.GetCacheDirectory();
                 var storage = new GameStorage(new KeyValueUserData(previous), string.IsNullOrEmpty(cache) ? null : cache, null) { RestoreCacheFolderAsync = RestoreCacheFolderAsync };
-                Application = createApp(new(this.backend.Driver, this.input, registry ?? previous, SetCursor, this.textInput, this.audio, musicDecoders, this.loop)
+                Application = AppHostServices.Create(createApp, new(this.backend.Driver, this.input, registry ?? previous, SetCursor, this.textInput, this.audio, musicDecoders, this.loop)
                 {
                     Notifications = bridge.SupportsNotifications()
                         ? new SystemNotifications(NotificationDelivery.WhileRunning, async () => await bridge.RequestNotifications() != 0,
@@ -113,9 +116,10 @@ namespace WindEngine.Platforms.Web
             }
 
             this.backend.Begin();
-            Application.Tick(TimeSpan.FromSeconds(elapsedSeconds));
+            bool drawn = Application.Tick(TimeSpan.FromSeconds(elapsedSeconds));
+            if (Application.IsDisposed) return false;
             accessibility.Update(BackBufferWidth, BackBufferHeight, Application.IsActive);
-            if (Application.IsActive || Application.RunWhenInactive)
+            if (drawn)
             {
                 this.backend.Present();
             }
@@ -133,6 +137,7 @@ namespace WindEngine.Platforms.Web
                 return;
             }
 
+            if (Application.IsActive == active) return;
             Application.SetActive(active);
             if (!active)
             {
@@ -313,6 +318,7 @@ namespace WindEngine.Platforms.Web
         private static int Clamp(double value, int length) => double.IsFinite(value) ? (int)Math.Clamp(Math.Round(value), 0, Math.Max(0, length - 1)) : 0;
         public void Dispose()
         {
+            loop.VerifyAccess();
             if (this.disposed)
             {
                 return;
@@ -334,7 +340,7 @@ namespace WindEngine.Platforms.Web
             }
 
             cleanup.Run(() => this.audio?.Dispose());
-            interaction.Close();
+            cleanup.Run(interaction.Close);
             cleanup.Dispose(this.loop);
             cleanup.ThrowIfFailed("Platform host cleanup failed.");
         }

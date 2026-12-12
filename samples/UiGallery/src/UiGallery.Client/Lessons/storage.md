@@ -14,7 +14,7 @@ string name = bytes == null ? "" : System.Text.Encoding.UTF8.GetString(bytes);
 
 ## 把结果送回应用线程
 
-在 App 回调里用 `await` 避免阻塞。后台线程完成 I/O 后，通过 `app.Loop.InvokeAsync` 回到应用线程再更新节点或上传纹理。切场景时取消该场景的任务，退出时检查 `Loop.Lifetime`。从 App 调用 `.Result` 等应用线程的后续工作，可能把这个线程自己卡住。
+在 应用 回调里用 `await` 避免阻塞。后台线程完成 I/O 后，通过 `app.Loop.InvokeAsync` 回到应用线程再更新节点或上传纹理。切场景时取消该场景的任务，退出时检查 `Loop.Lifetime`。从 应用 调用 `.Result` 等应用线程的后续工作，可能把这个线程自己卡住。
 
 文件选择和链接交给 `Interaction`。通知用 `Notifications`，在按钮等用户操作中请求权限。录音用 `Microphone.StartAsync()`，按 `SampleRate` 读 PCM16，离开录音页时 `Stop()`。支持情况和权限配置按宿主而定。
 

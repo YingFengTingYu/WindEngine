@@ -7,6 +7,9 @@ on:
       - 'src/graphics/**'
       - 'src/audio/**'
       - 'src/platforms/*/Audio/**'
+      - 'src/platforms/*/*Host*.cs'
+      - 'src/platforms/*/Notifications/**'
+      - 'tests/WindowsWindowSmoke/**'
       - 'src/platforms/WindEngine.Platforms.Web/**'
       - 'tests/Browser/**'
       - 'tests/WindEngine.Testing/**'
@@ -42,6 +45,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force artifacts/packages
           dotnet run --project tests/WindEngine.Tests -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build tests/WindowsWindowSmoke -c Release
       - name: Check font sources and restored packages for native code
         run: dotnet run --file tools/VerifyFontDependencies.cs
       - name: Run D3D11 readback probes on WARP

@@ -1,3 +1,5 @@
+using WindEngine.App;
+using WindEngine.App.Storage;
 using WindEngine.Audio.Decoding;
 namespace WindEngine.Platforms.macOS
 {
@@ -11,7 +13,7 @@ namespace WindEngine.Platforms.macOS
     {
         private NSWindow? window;
         private MacOSHost? app;
-        protected abstract App CreateApp(AppHostServices services);
+        protected abstract Application CreateApp(AppHostServices services);
         protected virtual MacOSHostOptions HostOptions => new();
 
         protected virtual MacOSGraphicsDrivers CreateGraphicsDrivers() => MacOSGraphicsDrivers.CreateDefault();
@@ -23,15 +25,22 @@ namespace WindEngine.Platforms.macOS
             ConfigureApplicationMenu(options);
             CGRect frame = new(0, 0, options.Width, options.Height);
             MacOSInputSource inputSource = new();
-            window = new MacOSGameWindow(frame) { Title = options.Title };
-            app = new MacOSHost(window, inputSource, CreateApp, options, CreateGraphicsDrivers(), CreateRegistry(), CreateMusicDecoders());
-            window.AcceptsMouseMovedEvents = true;
-            window.Center();
-            if (options.StartFullScreen && !options.UseNativeFullScreen)
-                app.SetFullScreen(true);
-            window.MakeKeyAndOrderFront(null);
-            window.MakeFirstResponder(window.ContentView);
-            app.Start();
+            try
+            {
+                window = new MacOSGameWindow(frame) { Title = options.Title };
+                app = new MacOSHost(window, inputSource, CreateApp, options, CreateGraphicsDrivers(), CreateRegistry(), CreateMusicDecoders());
+                window.AcceptsMouseMovedEvents = true;
+                window.Center();
+                if (options.StartFullScreen && !options.UseNativeFullScreen)
+                    app.SetFullScreen(true);
+                window.MakeKeyAndOrderFront(null);
+                window.MakeFirstResponder(window.ContentView);
+                app.Start();
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, ReleaseWindow);
+            }
         }
 
         public override bool ApplicationShouldTerminateAfterLastWindowClosed(NSApplication sender)
@@ -39,12 +48,15 @@ namespace WindEngine.Platforms.macOS
             return true;
         }
 
-        public override void WillTerminate(NSNotification notification)
+        public override void WillTerminate(NSNotification notification) => ReleaseWindow();
+
+        private void ReleaseWindow()
         {
-            app?.Dispose();
+            var currentApp = app;
+            var currentWindow = window;
             app = null;
-            window?.Dispose();
             window = null;
+            DisposalBatch.DisposeAll(currentApp, currentWindow);
         }
 
         public override void DidBecomeActive(NSNotification notification)

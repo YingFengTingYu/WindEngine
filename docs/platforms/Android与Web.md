@@ -20,12 +20,13 @@ WindEngine 的 Android 项目从 Android 7.0（API 24）起。`SupportedOSPlatfo
 using Android.App;
 using Game.Core;
 using WindEngine;
+using WindEngine.App;
 using WindEngine.Platforms.Android;
 
 [Activity(Label = "Game", MainLauncher = true, Exported = true)]
 public sealed class MainActivity : EngineActivity
 {
-    protected override App CreateApp(AppHostServices services) => new GameApp(services);
+    protected override WindEngine.App.Application CreateApp(AppHostServices services) => new GameApp(services);
 }
 ```
 

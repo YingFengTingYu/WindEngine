@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
 using System.Runtime.CompilerServices;
@@ -28,7 +29,7 @@ internal static class Program
     }
 }
 
-internal sealed class ComputeProbe(AppHostServices services) : App(services)
+internal sealed class ComputeProbe(AppHostServices services) : Application(services)
 {
     private Color status = new(0, 0, 0);
     protected override void OnInitialize()

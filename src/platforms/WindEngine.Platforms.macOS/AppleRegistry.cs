@@ -1,4 +1,5 @@
-namespace WindEngine.Platforms.iOS
+using WindEngine.App.Storage;
+namespace WindEngine.Platforms.macOS
 {
     using Foundation;
     using WindEngine;

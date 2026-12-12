@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using System.Net.Sockets;
 using WindEngine;
@@ -31,7 +32,7 @@ internal static class LinuxAccessibilitySmoke
         Console.WriteLine("PASS: private Speech Dispatcher peer, escaped UTF-8, completion and cancellation.");
     }
 
-    private sealed class TestApp(AppHostServices services) : App(services)
+    private sealed class TestApp(AppHostServices services) : Application(services)
     {
         protected override void OnInitialize()
         {

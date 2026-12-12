@@ -1,3 +1,5 @@
+using WindEngine.App;
+using WindEngine.App.Storage;
 using WindEngine.Audio.Decoding;
 using Foundation;
 using UIKit;
@@ -9,7 +11,7 @@ namespace WindEngine.Platforms.tvOS
         private TVOSHost host;
         private UIWindow gameWindow;
         private TVOSGameViewController controller;
-        protected abstract App CreateApp(AppHostServices services);
+        protected abstract Application CreateApp(AppHostServices services);
         protected virtual TVOSHostOptions HostOptions => new();
 
         protected virtual TVOSGraphicsDrivers CreateGraphicsDrivers() => TVOSGraphicsDrivers.CreateDefault();
@@ -33,11 +35,11 @@ namespace WindEngine.Platforms.tvOS
 
             TVOSNativeTextInputHandler textInput = new();
             TVOSInputSource input = new(() => textInput.IsPresented || controller?.PresentedViewController != null);
-            controller = new TVOSGameViewController(textInput);
-            textInput.Controller = controller;
-            gameWindow = new UIWindow(scene);
             try
             {
+                controller = new TVOSGameViewController(textInput);
+                textInput.Controller = controller;
+                gameWindow = new UIWindow(scene);
                 host = new TVOSHost(gameWindow, controller, input, textInput, CreateApp, HostOptions, CreateGraphicsDrivers(), CreateRegistry(), CreateMusicDecoders());
                 host.ExitRequested += OnExitRequested;
                 controller.AttachApplication(host);
@@ -45,13 +47,9 @@ namespace WindEngine.Platforms.tvOS
                 gameWindow.MakeKeyAndVisible();
                 return gameWindow;
             }
-            catch
+            catch (Exception error)
             {
-                host?.Dispose();
-                controller.Dispose();
-                gameWindow.Dispose();
-                gameWindow = null;
-                throw;
+                throw DisposalBatch.Preserve(error, ReleaseScene);
             }
         }
 
@@ -96,19 +94,21 @@ namespace WindEngine.Platforms.tvOS
             gameWindow.WindowScene = null;
         }
 
+        private void ReleaseScene()
+        {
+            var currentHost = host;
+            var currentController = controller;
+            var currentWindow = gameWindow;
+            host = null;
+            controller = null;
+            gameWindow = null;
+            DisposalBatch.DisposeAll(currentHost, currentController, currentWindow);
+        }
+
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
-            {
-                host?.Dispose();
-                host = null;
-                controller?.Dispose();
-                controller = null;
-                gameWindow?.Dispose();
-                gameWindow = null;
-            }
-
-            base.Dispose(disposing);
+            try { if (disposing) ReleaseScene(); }
+            finally { base.Dispose(disposing); }
         }
     }
 }

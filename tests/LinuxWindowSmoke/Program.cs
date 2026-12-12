@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.OpenGL;
 using WindEngine.Graphics.Rendering;
@@ -219,7 +220,7 @@ host.Run(services =>
     return args is ["--text-smoke"] ? new TextSmoke(services) : new Smoke(services);
 });
 
-sealed class Smoke(AppHostServices services) : App(services)
+sealed class Smoke(AppHostServices services) : Application(services)
 {
     private bool key, click, scroll, outsideDrag, outsideRelease;
     protected override void OnUpdate(TimeSpan step)
@@ -257,7 +258,7 @@ sealed class Smoke(AppHostServices services) : App(services)
     protected override void OnDispose() => Console.WriteLine("closed");
 }
 
-sealed class TextSmoke(AppHostServices services) : App(services)
+sealed class TextSmoke(AppHostServices services) : Application(services)
 {
     protected override void OnInitialize()
     {
@@ -276,7 +277,7 @@ sealed class TextSmoke(AppHostServices services) : App(services)
     protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
 }
 
-sealed class AppearanceSmoke(AppHostServices services, Action<CursorRequest> apply) : App(services)
+sealed class AppearanceSmoke(AppHostServices services, Action<CursorRequest> apply) : Application(services)
 {
     internal static readonly byte[] Png = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFUlEQVR4nGP4z8DwHwgbGIA0CDAAAEPTCHnJFRwPAAAAAElFTkSuQmCC");
@@ -296,7 +297,7 @@ sealed class AppearanceSmoke(AppHostServices services, Action<CursorRequest> app
     protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
 }
 
-sealed class PacingSmoke(AppHostServices services) : App(services)
+sealed class PacingSmoke(AppHostServices services) : Application(services)
 {
     private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
     private int callbacks;
@@ -320,7 +321,7 @@ sealed class PacingSmoke(AppHostServices services) : App(services)
     }
 }
 
-sealed class MonitorSmoke(AppHostServices services) : App(services)
+sealed class MonitorSmoke(AppHostServices services) : Application(services)
 {
     private (int Width, int Height) previous;
     protected override void OnUpdate(TimeSpan step)
@@ -333,7 +334,7 @@ sealed class MonitorSmoke(AppHostServices services) : App(services)
     protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
 }
 
-sealed class FullScreenSmoke(AppHostServices services, LinuxHost host) : App(services)
+sealed class FullScreenSmoke(AppHostServices services, LinuxHost host) : Application(services)
 {
     private bool f11;
     protected override void OnInitialize()
@@ -352,7 +353,7 @@ sealed class FullScreenSmoke(AppHostServices services, LinuxHost host) : App(ser
 }
 
 
-sealed class X11LayoutSmoke(AppHostServices services) : App(services)
+sealed class X11LayoutSmoke(AppHostServices services) : Application(services)
 {
     private readonly KeyCode[] keys = [(KeyCode)'Y', (KeyCode)'Z', KeyCode.End, KeyCode.Numpad1];
     private readonly HashSet<KeyCode> seen = [];
@@ -370,7 +371,7 @@ sealed class X11LayoutSmoke(AppHostServices services) : App(services)
 }
 
 
-sealed class X11LargeClipboardSmoke(AppHostServices services) : App(services)
+sealed class X11LargeClipboardSmoke(AppHostServices services) : Application(services)
 {
     protected override void OnInitialize()
     {

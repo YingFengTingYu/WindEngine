@@ -1,9 +1,11 @@
+using WindEngine.App;
+using WindEngine.App.Services;
 using System.Diagnostics;
 using WindEngine.UI.Overlays;
 
-namespace WindEngine.Platforms.SDL;
+namespace WindEngine.Platforms.SDL.Platform;
 
-internal sealed class SdlFileDialogs(Func<App> app, Func<nint> owner, string directory)
+internal sealed class SdlFileDialogs(Func<Application> app, Func<nint> owner, string directory)
 {
     internal async Task<PickedFile> PickAsync()
     {

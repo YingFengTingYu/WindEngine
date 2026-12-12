@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.App.Services;
 
 /// <summary>A selected file. Dispose the stream when finished reading it.</summary>
 public sealed record PickedFile(string Name, Stream Content);
@@ -12,7 +12,7 @@ public sealed class SystemInteraction(
 {
     private int fileDialogOpen;
 
-    internal static SystemInteraction Unavailable { get; } = new(
+    internal static SystemInteraction Unavailable => new(
         () => Task.FromException<PickedFile>(new PlatformNotSupportedException("File selection is unavailable.")),
         (_, _) => Task.FromException<bool>(new PlatformNotSupportedException("File saving is unavailable.")),
         _ => Task.FromResult(false),

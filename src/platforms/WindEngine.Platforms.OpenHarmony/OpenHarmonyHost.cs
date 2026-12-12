@@ -1,3 +1,5 @@
+using WindEngine.App;
+using WindEngine.App.Storage;
 using WindEngine.Audio.Devices;
 using WindEngine.Audio.Decoding;
 using WindEngine.Platforms.OpenHarmony.Audio;
@@ -16,7 +18,7 @@ namespace WindEngine.Platforms.OpenHarmony
         private readonly AppLoop loop;
         private double previousTime;
         private bool disposed;
-        public App Application { get; private set; }
+        public Application Application { get; private set; }
         public OpenHarmonyHostOptions Options { get; }
         internal OpenHarmonyTextInputHandler TextInputHandler { get; }
         public int NativeWindowId => Options.WindowId;
@@ -30,7 +32,7 @@ namespace WindEngine.Platforms.OpenHarmony
         public bool IsFullScreen => Options.ReadLayoutFullScreen?.Invoke() ?? synchronousFullScreen;
         public bool IsRenderThread => this.loop.CheckAccess();
 
-        public OpenHarmonyHost(nint window, int width, int height, Func<AppHostServices, App> createApp, OpenHarmonyHostOptions options, Action<CursorRequest> setCursor, Action<bool> setFullScreen, Action<bool> setTextInput, OpenHarmonyGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null, AppLoop loop = null)
+        public OpenHarmonyHost(nint window, int width, int height, Func<AppHostServices, Application> createApp, OpenHarmonyHostOptions options, Action<CursorRequest> setCursor, Action<bool> setFullScreen, Action<bool> setTextInput, OpenHarmonyGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null, AppLoop loop = null)
         {
             ArgumentNullException.ThrowIfNull(createApp);
             Options = options ?? throw new ArgumentNullException(nameof(options));
@@ -50,7 +52,7 @@ namespace WindEngine.Platforms.OpenHarmony
             synchronousFullScreen = options.FullScreen;
             var storage = GameStorage.FromRoots(options.StorageDirectory, options.CacheRoot ?? options.StorageDirectory, options.StorageDirectory);
             var user = (DirectoryUserData)storage.UserData;
-            DirectoryUserData.ImportFile(Path.Combine(options.StorageDirectory, "settings.json"), Path.Combine(user.DirectoryPath, "settings.json"));
+            user.ImportLegacySettings(options.StorageDirectory);
             registry ??= new UserDataRegistry(user);
             GraphicsBackend requested = options.GraphicsBackend;
             if (requested == GraphicsBackend.Auto && Enum.TryParse(registry.GetString("graphics.backend"), true, out GraphicsBackend saved))
@@ -68,7 +70,17 @@ namespace WindEngine.Platforms.OpenHarmony
 
                 TextInputHandler = new(this);
                 var resourceDirectory = options.ResourceDirectory;
-                Application = createApp(new(this.backend.GraphicsDriver, this.input, registry, this.setCursor, TextInputHandler, this.audio, musicDecoders, this.loop) { OpenMicrophoneAsync = options.OpenMicrophoneAsync ?? (static () => Task.FromResult<IMicrophoneCapture>(new HarmonyMicrophone())), SystemLanguageProvider = options.SystemLanguageProvider, Speech = options.Speech, Storage = storage, Interaction = options.Interaction, Notifications = options.Notifications ?? new(), ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
+                Application = AppHostServices.Create(createApp, new(this.backend.GraphicsDriver, this.input, registry, this.setCursor, TextInputHandler, this.audio, musicDecoders, this.loop)
+                {
+                    OpenMicrophoneAsync = options.OpenMicrophoneAsync ?? (static () => Task.FromResult<IMicrophoneCapture>(new HarmonyMicrophone())),
+                    SystemLanguageProvider = options.SystemLanguageProvider,
+                    Speech = options.Speech,
+                    Storage = storage,
+                    Interaction = options.Interaction,
+                    Notifications = options.Notifications ?? new(),
+                    ResourceFilesWorkerSafe = true,
+                    OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path))
+                });
                 Resize(width, height);
                 Application.Initialize();
             }
@@ -96,7 +108,7 @@ namespace WindEngine.Platforms.OpenHarmony
             this.backend.MakeCurrent();
             double elapsed = this.previousTime > 0 ? Math.Max(0, seconds - this.previousTime) : 1.0 / 60;
             this.previousTime = seconds;
-            Application.Tick(TimeSpan.FromSeconds(elapsed));
+            if (!Application.Tick(TimeSpan.FromSeconds(elapsed))) return;
             this.backend.Flush();
             this.backend.SwapBuffers();
         }

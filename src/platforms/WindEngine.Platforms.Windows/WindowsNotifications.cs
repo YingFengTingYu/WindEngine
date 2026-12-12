@@ -1,3 +1,4 @@
+using WindEngine.Platforms.Windows.Notifications;
 namespace WindEngine.Platforms.Windows;
 
 public static class WindowsNotifications

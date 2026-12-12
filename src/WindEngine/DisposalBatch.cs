@@ -24,6 +24,13 @@ namespace WindEngine
             }
         }
 
+        internal static void DisposeAll(params ReadOnlySpan<IDisposable> resources)
+        {
+            DisposalBatch cleanup = new();
+            foreach (var resource in resources) cleanup.Dispose(resource);
+            cleanup.ThrowIfFailed();
+        }
+
         public void ThrowIfFailed(string message = "One or more cleanup operations failed.")
         {
             if (failures.Count != 0)

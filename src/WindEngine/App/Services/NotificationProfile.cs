@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace WindEngine.Platforms.Linux;
+namespace WindEngine.App.Services;
 
 internal static class NotificationProfile
 {

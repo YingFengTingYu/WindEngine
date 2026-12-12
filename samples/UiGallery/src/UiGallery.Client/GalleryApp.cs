@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
 using WindEngine.UI.Containers;
@@ -8,7 +9,7 @@ namespace WindEngine.Samples.UiGallery
 {
     public sealed class GalleryApp(AppHostServices host, string initialDemo = null,
         Action<string> demoSelected = null, int frameLimit = 0,
-        Func<CancellationToken, Task<IDisposable>> prepareVideoBundle = null) : App(host)
+        Func<CancellationToken, Task<IDisposable>> prepareVideoBundle = null) : Application(host)
     {
         internal Func<CancellationToken, Task<IDisposable>> PrepareVideoBundle { get; } = prepareVideoBundle;
         internal static readonly Color Background = new(16, 23, 34);

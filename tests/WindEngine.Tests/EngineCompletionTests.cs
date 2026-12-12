@@ -1,3 +1,5 @@
+using WindEngine.App;
+using WindEngine.App.Storage;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
 using System.Text;
@@ -355,15 +357,13 @@ internal static class EngineCompletionTests
         }
     }
 
-    private sealed class FailingApp : App
+    private sealed class FailingApp : Application
     {
         private readonly bool failInitialization;
         public ProbeLoader Loader { get; } = new();
 
         public ResourceLease<ProbeAsset> Lease;
-        public FailingApp(IGraphicsDriver driver, IRegistry registry, bool fail) : base(driver, new EmptyInput(), registry, _ =>
-        {
-        })
+        public FailingApp(IGraphicsDriver driver, IRegistry registry, bool fail) : base(new(driver, new EmptyInput(), registry, _ => { }))
         {
             failInitialization = fail;
         }
@@ -387,11 +387,9 @@ internal static class EngineCompletionTests
         protected override void OnDispose() => throw new InvalidOperationException("User disposal failure");
     }
 
-    private sealed class InvalidScheduleApp : App
+    private sealed class InvalidScheduleApp : Application
     {
-        public InvalidScheduleApp(IGraphicsDriver driver) : base(driver, new EmptyInput(), new TestRegistry(), _ =>
-        {
-        }, updatesPerSecond: 0)
+        public InvalidScheduleApp(IGraphicsDriver driver) : base(new(driver, new EmptyInput(), new TestRegistry(), _ => { }), updatesPerSecond: 0)
         {
         }
 

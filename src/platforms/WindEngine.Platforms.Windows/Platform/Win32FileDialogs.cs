@@ -1,8 +1,9 @@
+using WindEngine.App.Services;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace WindEngine;
+namespace WindEngine.Platforms.Windows.Platform;
 
 internal static class Win32FileDialogs
 {

@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Rendering;
 using WindEngine;
 
@@ -17,6 +18,6 @@ namespace WindEngine.Samples.UiGallery
             return new(backend, frames, demo);
         }
 
-        internal App CreateApp(AppHostServices services) => new GalleryApp(services, initialDemo: Demo, frameLimit: FrameLimit);
+        internal Application CreateApp(AppHostServices services) => new GalleryApp(services, initialDemo: Demo, frameLimit: FrameLimit);
     }
 }

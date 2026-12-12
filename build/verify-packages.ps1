@@ -60,6 +60,9 @@ if ($LASTEXITCODE -ne 0) {
 }
 $program = @'
 using WindEngine;
+using WindEngine.App;
+using WindEngine.App.Storage;
+using WindEngine.Graphics.Drawing;
 using WindEngine.Audio;
 using WindEngine.Audio.Devices;
 using WindEngine.Audio.Decoding;
@@ -68,6 +71,15 @@ using WindEngine.Audio.Tracker;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Resources;
+var host = new HeadlessHost();
+using (var game = AppHostServices.Create(services => new Game(services),
+    new(new HeadlessGraphicsDriver(host), host, host, _ => { })))
+{
+    game.Resize(1, 1, 1, 1);
+    game.Initialize();
+    if (!game.Tick(game.Frames.Step) || !game.ExitRequested || Application.Current != null)
+        throw new InvalidOperationException("Application lifecycle probe failed.");
+}
 using RenderContext render = new(new HeadlessGraphicsDriver(new HeadlessHost()));
 using ResourceManager resources = new();
 var device = new Probe();
@@ -120,8 +132,29 @@ sealed class Probe : IAudioDevice
     public void PumpAudio() { }
 }
 
-sealed class HeadlessHost : IGraphicsDriverHost
+sealed class Game(AppHostServices services) : Application(services)
 {
+    protected override void OnDraw(DrawingContext graphics, double interpolation)
+    {
+        if (Current != this) throw new InvalidOperationException("Application scope missing.");
+        RequestExit();
+    }
+}
+
+sealed class HeadlessHost : IGraphicsDriverHost, IInputSource, IRegistry
+{
+    public int? MaximumTouchCount => 0;
+    public InputGamePadState GetGamePadState() => default;
+    public InputKeyboardState GetKeyboardState() => InputKeyboardState.Empty;
+    public InputMouseState GetMouseState() => default;
+    public IReadOnlyList<InputTouch> GetTouchState() => [];
+    public void SetTouchDisplaySize(int width, int height) { }
+    public void SetBool(string key, bool value) { }
+    public bool? GetBool(string key) => null;
+    public void SetInt(string key, int value) { }
+    public int? GetInt(string key) => null;
+    public void SetDouble(string key, double value) { }
+    public double? GetDouble(string key) => null;
     public nint WindowHandle => 0;
     public int BackBufferWidth => 1;
     public int BackBufferHeight => 1;
@@ -151,4 +184,4 @@ foreach ($library in $assets.libraries.PSObject.Properties) {
         throw "Unexpected source dependency: $($library.Name)"
     }
 }
-Write-Output 'PASS: NuGet-only consumer, dynamic Spine plugin, generated sound and tracker API, catalog and bundle loader.'
+Write-Output 'PASS: NuGet-only consumer, application lifecycle, dynamic Spine plugin, generated sound and tracker API, catalog and bundle loader.'

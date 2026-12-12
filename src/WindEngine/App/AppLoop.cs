@@ -1,4 +1,4 @@
-namespace WindEngine
+namespace WindEngine.App
 {
     /// <summary>
     /// Owns one application's execution thread and continuation queue. The host drives it;
@@ -14,12 +14,15 @@ namespace WindEngine
         private Action wake;
         private bool wakePending;
         private bool pumping;
-        private bool ticking;
+        private bool inCallback;
+        private bool notifyingOwner;
+        private readonly Lock wakeGate = new();
         private bool stopping;
         private bool disposed;
-        internal App Application { get; private set; }
+        internal Application Application { get; private set; }
         public AppSynchronizationContext SynchronizationContext { get; }
-        public FrameScheduler Frames { get; private set; }
+        internal bool InCallback => inCallback;
+        internal bool IsPumping => pumping || notifyingOwner;
         public CancellationToken Lifetime => lifetimeToken;
         public int MaxCallbacksPerPump { get; }
         /// <summary>Whether a worker may block waiting for a synchronous callback on the owning thread.</summary>
@@ -69,26 +72,50 @@ namespace WindEngine
         public void SetWakeCallback(Action callback)
         {
             VerifyAccess();
+            lock (wakeGate)
             lock (gate)
             {
                 ObjectDisposedException.ThrowIf(stopping, this);
                 wake = callback;
                 wakePending = false;
-                RequestWake();
+            }
+            RequestWake();
+        }
+
+        internal void VerifyAvailable()
+        {
+            VerifyAccess();
+            ObjectDisposedException.ThrowIf(stopping, this);
+            if (Application != null)
+                throw new InvalidOperationException("An AppLoop belongs to exactly one application.");
+        }
+
+        internal void Attach(Application application)
+        {
+            VerifyAvailable();
+            Application = application;
+        }
+
+        internal void Detach()
+        {
+            Application = null;
+            Volatile.Write(ref disposed, true);
+            lifetime.Dispose();
+        }
+
+        internal void BeginCallback()
+        {
+            lock (gate)
+            {
+                if (inCallback) throw new InvalidOperationException("Lifecycle callbacks cannot be nested.");
+                inCallback = true;
             }
         }
 
-        internal void Attach(App application, FrameScheduleOptions schedule)
+        internal void EndCallback()
         {
-            VerifyAccess();
-            ObjectDisposedException.ThrowIf(IsDisposed, this);
-            if (Application != null)
-            {
-                throw new InvalidOperationException("An AppLoop belongs to exactly one App.");
-            }
-
-            Frames = new FrameScheduler(schedule);
-            Application = application;
+            lock (gate) inCallback = false;
+            RequestWake();
         }
 
         /// <summary>Always queues the callback, including calls made on the loop thread.</summary>
@@ -136,8 +163,11 @@ namespace WindEngine
             return work.Task;
         }
 
-        public Task InvokeAsync(Func<Task> callback, CancellationToken cancellationToken = default) => InvokeAsync<Task>(callback, cancellationToken).Unwrap().WaitAsync(Lifetime);
-        public Task<T> InvokeAsync<T>(Func<Task<T>> callback, CancellationToken cancellationToken = default) => InvokeAsync<Task<T>>(callback, cancellationToken).Unwrap().WaitAsync(Lifetime);
+        /// <summary>Cancellation stops the wait. Already started work must observe the token itself.</summary>
+        public Task InvokeAsync(Func<Task> callback, CancellationToken cancellationToken = default) =>
+            InvokeAsync<Task>(callback, cancellationToken).Unwrap().WaitAsync(cancellationToken).WaitAsync(Lifetime);
+        public Task<T> InvokeAsync<T>(Func<Task<T>> callback, CancellationToken cancellationToken = default) =>
+            InvokeAsync<Task<T>>(callback, cancellationToken).Unwrap().WaitAsync(cancellationToken).WaitAsync(Lifetime);
 
         /// <summary>
         /// Compatibility bridge for synchronous native/graphics APIs. Application code should
@@ -177,7 +207,7 @@ namespace WindEngine
         public int Pump()
         {
             VerifyAccess();
-            if (pumping || ticking || IsDisposed)
+            if (IsPumping || inCallback || IsDisposed)
             {
                 return 0;
             }
@@ -192,14 +222,13 @@ namespace WindEngine
                 }
 
                 count = Math.Min(pending.Count, MaxCallbacksPerPump);
+                pumping = true;
             }
 
-            pumping = true;
             DisposalBatch failures = new();
             int executed = 0;
             try
             {
-                using Scope scope = Enter();
                 for (int index = 0; index < count; index++)
                 {
                     WorkItem work;
@@ -213,54 +242,23 @@ namespace WindEngine
                         work = pending.Dequeue();
                     }
 
+                    using Scope scope = Enter();
                     failures.Run(work.Execute);
                     executed++;
                 }
             }
             finally
             {
-                pumping = false;
-                failures.Run(() =>
-                {
-                    lock (gate)
-                    {
-                        RequestWake();
-                    }
-                });
+                lock (gate) pumping = false;
+                failures.Run(RequestWake);
             }
 
-            failures.ThrowIfFailed("Application loop callbacks failed.");
+            try { failures.ThrowIfFailed("Application loop callbacks failed."); }
+            catch (Exception error) when (Application != null)
+            {
+                throw DisposalBatch.Preserve(error, Application.Dispose);
+            }
             return executed;
-        }
-
-        internal void Tick(TimeSpan elapsed)
-        {
-            VerifyAccess();
-            if (ticking || pumping)
-            {
-                return;
-            }
-
-            Pump();
-            if (IsDisposed || stopping)
-            {
-                return;
-            }
-
-            ticking = true;
-            try
-            {
-                using Scope scope = Enter();
-                Application.TickCore(elapsed);
-            }
-            finally
-            {
-                ticking = false;
-                lock (gate)
-                {
-                    RequestWake();
-                }
-            }
         }
 
         private bool Enqueue(WorkItem work, bool throwWhenStopped = true)
@@ -278,28 +276,43 @@ namespace WindEngine
                 }
 
                 pending.Enqueue(work);
-                RequestWake();
+                if (!NeedsWake) return true;
             }
+            RequestWake();
             return true;
         }
 
+        // Evaluate under gate. Never call native code while holding the queue lock.
+        private bool NeedsWake => !wakePending && !stopping && pending.Count != 0 && wake != null && !pumping && !inCallback;
+
         private void RequestWake()
         {
-            if (wakePending || stopping || pending.Count == 0 || wake == null || pumping || ticking)
+            lock (gate)
             {
-                return;
+                if (!NeedsWake) return;
             }
+            lock (wakeGate)
+            {
+                Action callback;
+                lock (gate)
+                {
+                    if (!NeedsWake) return;
+                    wakePending = true;
+                    callback = wake;
+                }
 
-            wakePending = true;
-            try
-            {
-                wake();
-            }
-            catch
-            {
-                // Let a later post retry a failed OS wake request.
-                wakePending = false;
-                throw;
+                bool owner = CheckAccess();
+                if (owner) notifyingOwner = true;
+                try { callback(); }
+                catch
+                {
+                    lock (gate) wakePending = false;
+                    throw;
+                }
+                finally
+                {
+                    if (owner) notifyingOwner = false;
+                }
             }
         }
 
@@ -307,6 +320,7 @@ namespace WindEngine
         {
             VerifyAccess();
             WorkItem[] canceled;
+            lock (wakeGate)
             lock (gate)
             {
                 if (stopping)
@@ -333,37 +347,33 @@ namespace WindEngine
         public void Dispose()
         {
             VerifyAccess();
-            if (IsDisposed)
+            if (IsDisposed) return;
+            if (Application != null)
             {
+                Application.Dispose();
                 return;
             }
-
-            try
-            {
-                Stop();
-            }
-            finally
-            {
-                Volatile.Write(ref disposed, true);
-                lifetime.Dispose();
-            }
+            if (stopping) return;
+            try { Stop(); }
+            finally { Detach(); }
         }
 
         public readonly struct Scope : IDisposable
         {
             private readonly SynchronizationContext previous;
-            private readonly bool active;
+            private readonly AppLoop loop;
             internal Scope(AppSynchronizationContext context)
             {
                 previous = System.Threading.SynchronizationContext.Current;
-                active = true;
+                loop = context.Loop;
                 System.Threading.SynchronizationContext.SetSynchronizationContext(context);
             }
 
             public void Dispose()
             {
-                if (active)
+                if (loop != null)
                 {
+                    loop.VerifyAccess();
                     System.Threading.SynchronizationContext.SetSynchronizationContext(previous);
                 }
             }

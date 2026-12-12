@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
@@ -14,7 +15,7 @@ string storage = Path.Combine(WindowsHost.GetGameDataRoot("WindEngine"), "Hello"
 using WindowsHost host = new(new WindowOptions("WindEngine · 独立 NuGet 示例", storage, Backend: backend, FramePacing: new(frameRate, 15, verticalSync)));
 host.Run(services => new HelloApp(services, host.GraphicsBackendName, frames));
 Console.WriteLine($"PASS {host.GraphicsBackendName}: application exited and returned ownership to host.");
-sealed class HelloApp : App
+sealed class HelloApp : Application
 {
     private readonly string backend;
     private readonly int frameLimit;

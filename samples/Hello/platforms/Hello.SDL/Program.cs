@@ -1,3 +1,5 @@
+using WindEngine.App;
+using WindEngine.App.Storage;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
@@ -16,7 +18,7 @@ DirectoryUserData.ImportFile(previous, Path.Combine(options.StorageDirectory, "u
 using SdlHost host = new(options with { Backend = backend });
 host.Run(services => new HelloApp(services, host.GraphicsBackendName, frames, showMsaa));
 Console.WriteLine($"PASS {host.GraphicsBackendName}: application exited and returned ownership to host.");
-sealed class HelloApp : App
+sealed class HelloApp : Application
 {
     private readonly string backend;
     private readonly int frameLimit;

@@ -1,3 +1,6 @@
+using WindEngine.Platforms.tvOS.Platform;
+using WindEngine.App;
+using WindEngine.App.Storage;
 using WindEngine.Audio.Decoding;
 using WindEngine.Platforms.tvOS.Audio;
 using WindEngine.Graphics.Metal;
@@ -30,12 +33,13 @@ namespace WindEngine.Platforms.tvOS
         private readonly AppleAudioEngine audio;
         private readonly TVOSHostOptions options;
         public IRegistry Registry { get; }
-        public App Application => runtime;
+        public Application Application => runtime;
 
         public event Action ExitRequested;
+        private bool exiting;
         private readonly List<NSObject> applicationObservers = [];
         private readonly ITVOSGraphicsBackend graphicsBackend;
-        private readonly App runtime;
+        private readonly Application runtime;
         private AppleAccessibility? accessibility;
         private readonly AppLoop loop = new();
         private readonly int preferredPresentationFramesPerSecond;
@@ -48,12 +52,10 @@ namespace WindEngine.Platforms.tvOS
         private bool safeAreaChanged = true;
         private int drawableWidth = 1;
         private int drawableHeight = 1;
-        private double lastDisplayTargetSeconds;
-        private double presentationTotalSeconds;
-        private double pendingFrameTotalSeconds;
+        private readonly DisplayFrameClock clock = new();
         private double pendingFrameElapsedSeconds;
         private bool displayLinkFramePending;
-        public TVOSHost(UIWindow window, TVOSGameViewController controller, TVOSInputSource inputSource, TVOSNativeTextInputHandler textInputHandler, Func<AppHostServices, App> createApp, TVOSHostOptions options = null, TVOSGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        public TVOSHost(UIWindow window, TVOSGameViewController controller, TVOSInputSource inputSource, TVOSNativeTextInputHandler textInputHandler, Func<AppHostServices, Application> createApp, TVOSHostOptions options = null, TVOSGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
         {
             this.window = window ?? throw new ArgumentNullException(nameof(window));
             this.controller = controller ?? throw new ArgumentNullException(nameof(controller));
@@ -83,7 +85,17 @@ namespace WindEngine.Platforms.tvOS
                 graphicsBackend.View.AddSubview(pointerCursor);
                 UpdateDrawableSize(graphicsBackend.DrawableSize);
                 var resourceDirectory = NSBundle.MainBundle.ResourcePath;
-                runtime = createApp(new AppHostServices(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, textInputHandler, audio, musicDecoders, loop) { OpenMicrophoneAsync = OperatingSystem.IsTvOSVersionAtLeast(17) ? AppleMicrophone.OpenAsync : null, SystemLanguageProvider = static () => NSLocale.PreferredLanguages.FirstOrDefault(), Speech = new(static () => AppleAccessibilitySpeech.IsSupported, static _ => AppleAccessibilitySpeech.GetVoicesAsync(), AppleAccessibilitySpeech.CreateOutput), Storage = storage, Notifications = TVOSNotifications.Create(), Interaction = new AppleInteraction(controller, loop).Create(storage.CacheDirectory, () => runtime), ResourceFilesWorkerSafe = true, OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path)) });
+                runtime = AppHostServices.Create(createApp, new(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, textInputHandler, audio, musicDecoders, loop)
+                {
+                    OpenMicrophoneAsync = OperatingSystem.IsTvOSVersionAtLeast(17) ? AppleMicrophone.OpenAsync : null,
+                    SystemLanguageProvider = static () => NSLocale.PreferredLanguages.FirstOrDefault(),
+                    Speech = new(static () => AppleAccessibilitySpeech.IsSupported, static _ => AppleAccessibilitySpeech.GetVoicesAsync(), AppleAccessibilitySpeech.CreateOutput),
+                    Storage = storage,
+                    Notifications = TVOSNotifications.Create(),
+                    Interaction = new AppleInteraction(controller, loop).Create(storage.CacheDirectory, () => runtime),
+                    ResourceFilesWorkerSafe = true,
+                    OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path))
+                });
                 runtime.Resize(DrawableWidth, DrawableHeight, this.options.Width, this.options.Height);
                 preferredPresentationFramesPerSecond = GetPreferredPresentationFramesPerSecond();
                 // Keep one Godot-style display link in charge of both renderers so their timing and
@@ -171,12 +183,12 @@ namespace WindEngine.Platforms.tvOS
                 return;
             }
 
-            UpdateAndDraw(pendingFrameTotalSeconds, pendingFrameElapsedSeconds);
+            UpdateAndDraw(pendingFrameElapsedSeconds);
         }
 
         public void SetActive(bool active)
         {
-            if (disposed || IsActive == active)
+            if (disposed || IsActive == active || (active && exiting))
             {
                 return;
             }
@@ -193,7 +205,7 @@ namespace WindEngine.Platforms.tvOS
                 graphicsBackend.SetActive(false);
                 remoteInput.CancelPresses();
                 textInputHandler.StopTextInput();
-                runtime.SetActive(false);
+                if (!runtime.IsDisposed) runtime.SetActive(false);
                 PauseAudioEngine();
                 return;
             }
@@ -209,6 +221,8 @@ namespace WindEngine.Platforms.tvOS
 
         public void RequestExit()
         {
+            if (disposed || exiting) return;
+            exiting = true;
             SetActive(false);
             Registry.Flush();
             ExitRequested?.Invoke();
@@ -368,7 +382,7 @@ namespace WindEngine.Platforms.tvOS
             });
         }
 
-        private void UpdateAndDraw(double totalSeconds, double elapsedSeconds)
+        private void UpdateAndDraw(double elapsedSeconds)
         {
             graphicsBackend.BeginFrame();
             try
@@ -387,7 +401,7 @@ namespace WindEngine.Platforms.tvOS
                 }
 
                 runtime.Tick(TimeSpan.FromSeconds(elapsedSeconds));
-                accessibility?.Update(BackBufferWidth, BackBufferHeight, runtime.IsActive);
+                if (!runtime.IsDisposed) accessibility?.Update(BackBufferWidth, BackBufferHeight, runtime.IsActive);
                 if (runtime.ExitRequested)
                 {
                     RequestExit();
@@ -395,7 +409,7 @@ namespace WindEngine.Platforms.tvOS
             }
             finally
             {
-                graphicsBackend.Present();
+                if (!runtime.IsDisposed) graphicsBackend.Present();
             }
         }
 
@@ -599,9 +613,8 @@ namespace WindEngine.Platforms.tvOS
 
         private void ResetFrameTiming()
         {
-            lastDisplayTargetSeconds = 0.0;
+            clock.Reset();
             pendingFrameElapsedSeconds = 0.0;
-            pendingFrameTotalSeconds = presentationTotalSeconds;
             displayLinkFramePending = false;
         }
 
@@ -612,34 +625,10 @@ namespace WindEngine.Platforms.tvOS
                 return;
             }
 
-            // Target timestamps follow the presentation cadence without feeding main-run-loop
-            // callback arrival jitter back into the fixed-step accumulator.
-            double targetSeconds = displayLink.TargetTimestamp;
-            if (!double.IsFinite(targetSeconds) || targetSeconds <= 0.0)
-            {
-                targetSeconds = displayLink.Timestamp;
-            }
-
-            double elapsedSeconds;
-            if (lastDisplayTargetSeconds > 0.0 && targetSeconds > lastDisplayTargetSeconds)
-            {
-                elapsedSeconds = targetSeconds - lastDisplayTargetSeconds;
-            }
-            else
-            {
-                elapsedSeconds = displayLink.TargetTimestamp - displayLink.Timestamp;
-                if (!double.IsFinite(elapsedSeconds) || elapsedSeconds <= 0.0)
-                {
-                    elapsedSeconds = 1.0 / preferredPresentationFramesPerSecond;
-                }
-            }
-
-            lastDisplayTargetSeconds = targetSeconds;
-            pendingFrameElapsedSeconds = Math.Max(0, elapsedSeconds);
+            pendingFrameElapsedSeconds = clock.Sample(displayLink.Timestamp,
+                displayLink.TargetTimestamp, preferredPresentationFramesPerSecond);
             remoteInput.Refresh(pendingFrameElapsedSeconds);
             controller.UpdateInputRouting(remoteInput.UsesResponderInput);
-            presentationTotalSeconds += pendingFrameElapsedSeconds;
-            pendingFrameTotalSeconds = presentationTotalSeconds;
             displayLinkFramePending = true;
             try
             {
@@ -677,6 +666,7 @@ namespace WindEngine.Platforms.tvOS
 
         public void Dispose()
         {
+            loop.VerifyAccess();
             if (disposed)
             {
                 return;

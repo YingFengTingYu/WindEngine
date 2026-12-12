@@ -1,3 +1,4 @@
+using WindEngine.App;
 #nullable enable annotations
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -15,14 +16,14 @@ internal sealed unsafe partial class SdlWindowsAccessibility : IDisposable
     private GCHandle handle;
     private bool returnedProvider;
 
-    private SdlWindowsAccessibility(SdlHost host, App app, nint window)
+    private SdlWindowsAccessibility(SdlHost host, Application app, nint window)
     {
         this.host = host;
         this.window = window;
         automation = new(window, app);
     }
 
-    internal static SdlWindowsAccessibility? TryCreate(SdlHost host, App app)
+    internal static SdlWindowsAccessibility? TryCreate(SdlHost host, Application app)
     {
         nint window = host.NativeVideoWindowHandle;
         if (window == 0) return null;

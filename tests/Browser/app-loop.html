@@ -61,6 +61,11 @@
                 await sleep(50);
                 if (state.pumps !== before + 1) throw Error('Browser wake requests were not coalesced.');
                 window.requestAnimationFrame = raf;
+                session.setActive(false);
+                session.setActive(false);
+                clears.length = 0;
+                if (!session.frame(5) || clears.length) throw Error('Inactive frame drew or exited.');
+                session.setActive(true);
                 session.setActive(true);
                 const pixelCanvas = document.createElement('canvas');
                 pixelCanvas.width = pixelCanvas.height = 1;

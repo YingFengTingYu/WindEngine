@@ -2,7 +2,7 @@
 
 WindEngine 是面向 .NET 10 的跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静态和骨骼 3D 模型。游戏逻辑可以在各平台共用，平台宿主负责窗口、输入和系统生命周期。包版本见 [Directory.Build.props](Directory.Build.props)。
 
-`App` 提供渲染、资源、字体、本地化、UI、输入、音频、光标和设置服务，宿主通过构造参数传入平台实现。游戏逻辑引用 `WindEngine` 和所需的功能包，平台入口引用对应的 `WindEngine.Platforms.*`。
+`WindEngine.App.Application` 提供渲染、资源、字体、本地化、UI、输入、音频、光标和设置服务，宿主通过构造参数传入平台实现。游戏逻辑引用 `WindEngine` 和所需的功能包，平台入口引用对应的 `WindEngine.Platforms.*`。
 
 ## 内容
 
@@ -53,7 +53,7 @@ dotnet run --project samples/Hello/examples/Hello.Resources -p:NuGetAudit=false
 
 - [UI 控件树与布局](docs/UI控件树与布局.md) 介绍 dev.71 的命名空间、布局失效和坐标转换。
 - [字体与文字排版](docs/字体与文字排版.md) 介绍 dev.70 的 API 迁移、布局复用、资源与图集生命周期。
-- [引擎与资源边界](docs/引擎与资源边界.md)：App、注入、资源生命周期、字体、可选模块。
+- [引擎与资源边界](docs/引擎与资源边界.md)：Application、注入、资源生命周期、字体、可选模块。
 - [AppLoop 与异步调用](docs/应用循环.md)：Core 队列、同步上下文、平台唤醒、取消和关闭规则。
 - [资源构建](docs/资源构建.md)：清单、图集、Spine 构建插件、着色器、增量构建。
 - [平台包与发布](docs/平台包与发布.md)：各平台的项目创建、发布和部署步骤。

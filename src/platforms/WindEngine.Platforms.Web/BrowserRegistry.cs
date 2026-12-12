@@ -1,3 +1,4 @@
+using WindEngine.App.Storage;
 using System.Globalization;
 
 namespace WindEngine.Platforms.Web

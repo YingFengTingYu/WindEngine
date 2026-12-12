@@ -1,12 +1,52 @@
+using WindEngine.App.Storage;
+using WindEngine.App.Services;
 using WindEngine.Audio.Devices;
 using WindEngine.Audio.Decoding;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Textures;
 
-namespace WindEngine
+namespace WindEngine.App
 {
-    public sealed record AppHostServices(IGraphicsDriver Graphics, IInputSource Input, IRegistry Registry, Action<CursorRequest> SetCursor, ITextInputHandler TextInput, IAudioDevice Audio = null, MusicDecoderRegistry MusicDecoders = null, AppLoop Loop = null)
+    /// <summary>The application takes ownership of the loop, notifications and render context.
+    /// The host retains its native backend, audio device, input, registry and installed assets.</summary>
+    public sealed record AppHostServices(
+        IGraphicsDriver Graphics,
+        IInputSource Input,
+        IRegistry Registry,
+        Action<CursorRequest> SetCursor,
+        ITextInputHandler TextInput = null,
+        IAudioDevice Audio = null,
+        MusicDecoderRegistry MusicDecoders = null,
+        AppLoop Loop = null)
     {
+        /// <summary>Runs a game factory on a fresh loop. Reclaims services even when the derived constructor throws.</summary>
+        public static Application Create(Func<AppHostServices, Application> factory, AppHostServices host)
+        {
+            ArgumentNullException.ThrowIfNull(host);
+            var loop = host.Loop ?? new AppLoop();
+            loop.VerifyAvailable();
+            try
+            {
+                ArgumentNullException.ThrowIfNull(factory);
+                var application = factory(host.Loop == null ? host with { Loop = loop } : host);
+                if (application == null || application != loop.Application)
+                    throw new InvalidOperationException("The factory must construct an application using the supplied loop.");
+                return application;
+            }
+            catch (Exception error)
+            {
+                // A failed constructor cannot safely receive virtual lifecycle callbacks.
+                throw DisposalBatch.Preserve(error, () =>
+                {
+                    DisposalBatch cleanup = new();
+                    if (loop.Application != null) cleanup.Run(loop.Application.AbortConstruction);
+                    cleanup.Dispose(host.Notifications);
+                    cleanup.Dispose(loop);
+                    cleanup.ThrowIfFailed();
+                });
+            }
+        }
+
         public SpeechPlatform Speech { get; init; } = SpeechPlatform.Unavailable;
         public Func<Task<IMicrophoneCapture>> OpenMicrophoneAsync { get; init; }
         public GameStorage Storage { get; init; }

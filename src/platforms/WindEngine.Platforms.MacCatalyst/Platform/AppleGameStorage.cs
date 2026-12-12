@@ -1,6 +1,7 @@
+using WindEngine.App.Storage;
 using Foundation;
 
-namespace WindEngine;
+namespace WindEngine.Platforms.MacCatalyst.Platform;
 
 internal static class AppleGameStorage
 {

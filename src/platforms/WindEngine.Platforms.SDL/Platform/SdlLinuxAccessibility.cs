@@ -1,3 +1,4 @@
+using WindEngine.App;
 #nullable enable annotations
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -33,7 +34,7 @@ internal sealed unsafe class SdlLinuxAccessibility : IDisposable
     private int applicationId;
     private bool disposed;
 
-    private SdlLinuxAccessibility(App app, string title, nint connection, nint context, nint interfaces)
+    private SdlLinuxAccessibility(Application app, string title, nint connection, nint context, nint interfaces)
     {
         host = new(app);
         this.title = title;
@@ -44,7 +45,7 @@ internal sealed unsafe class SdlLinuxAccessibility : IDisposable
         handle = GCHandle.Alloc(this);
     }
 
-    internal static SdlLinuxAccessibility? TryCreate(App app, string title)
+    internal static SdlLinuxAccessibility? TryCreate(Application app, string title)
     {
         if (!OperatingSystem.IsLinux()) return null;
         nint connection = 0, context = 0, interfaces = 0;

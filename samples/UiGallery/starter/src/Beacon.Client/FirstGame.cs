@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using Beacon.Simulation;
 using System.Text;
@@ -7,7 +8,7 @@ using WindEngine.Resources;
 
 namespace Beacon.Client;
 
-public sealed class FirstGame(AppHostServices services) : App(services)
+public sealed class FirstGame(AppHostServices services) : Application(services)
 {
     private double position = .5;
     private double previous = .5;

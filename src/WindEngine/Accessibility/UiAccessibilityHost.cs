@@ -1,9 +1,10 @@
+using WindEngine.App;
 using WindEngine.UI.Accessibility;
 
 namespace WindEngine;
 
 /// <summary>Keeps platform readers on immutable snapshots and sends their actions to the application loop.</summary>
-internal sealed class UiAccessibilityHost(App app) : IDisposable
+internal sealed class UiAccessibilityHost(Application app) : IDisposable
 {
     private readonly UiAccessibilityTree tree = new();
     private AccessibilityTree snapshot;

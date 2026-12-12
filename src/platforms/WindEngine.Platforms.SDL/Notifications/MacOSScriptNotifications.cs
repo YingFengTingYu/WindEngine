@@ -1,4 +1,5 @@
-namespace WindEngine.Platforms.SDL;
+using WindEngine.App.Services;
+namespace WindEngine.Platforms.SDL.Notifications;
 
 internal static class MacOSScriptNotifications
 {

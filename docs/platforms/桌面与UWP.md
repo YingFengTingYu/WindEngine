@@ -86,7 +86,7 @@ Linux 要看 libc 和 RID。仓库的 x64／ARM64 发布 SDK 以 glibc 2.27 或 
 
 ### 创建与发布
 
-**创建。** 新建 `Game.SDL`，用 `net10.0`、`OutputType=Exe`，引用 `WindEngine.Platforms.SDL`。入口在 `Program.cs` 里创建窗口并将 App 工厂交给 SDL。与 Win32 入口共用 `Game.Core`。
+**创建。** 新建 `Game.SDL`，用 `net10.0`、`OutputType=Exe`，引用 `WindEngine.Platforms.SDL`。入口在 `Program.cs` 里创建窗口并将 Application 工厂交给 SDL。与 Win32 入口共用 `Game.Core`。
 
 ```csharp
 using Game.Core;

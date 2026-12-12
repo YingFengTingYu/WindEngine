@@ -1,6 +1,6 @@
 # WindEngine 玩家 Mod 游戏循环示例
 
-这个无窗口金币小游戏使用 WindEngine 的 `App.Tick` 驱动输入、固定步更新和绘制。宿主提交空格键状态，`InputDispatcher` 分发按键。游戏在 `CoinGame.OnUpdate` 调用 `Hello.Mod` 中已经织入 `score.award.v1` 的 `ScoreRules.Award`，把返回值计入总分。`CoinGame.OnDraw` 按每分一像素的宽度绘制最近一次得分，验收程序读取 `TestGraphics.Create` 创建的 Direct3D 11 离屏目标。
+这个无窗口金币小游戏使用 WindEngine 的 `Application.Tick` 驱动输入、固定步更新和绘制。宿主提交空格键状态，`InputDispatcher` 分发按键。游戏在 `CoinGame.OnUpdate` 调用 `Hello.Mod` 中已经织入 `score.award.v1` 的 `ScoreRules.Award`，把返回值计入总分。`CoinGame.OnDraw` 按每分一像素的宽度绘制最近一次得分，验收程序读取 `TestGraphics.Create` 创建的 Direct3D 11 离屏目标。
 
 ## 运行
 
@@ -46,7 +46,7 @@ dotnet publish samples/Hello/examples/Hello.Mod.Game -c Release -r $rid -p:Publi
 
 ## 验收结果
 
-同一个 `App` 实例逐帧执行下表中的操作。游戏在帧开始时应用通过 `AppLoop.Post` 提交的 Mod 变更，每次按下空格尝试收集一枚金币。
+同一个 `Application` 实例逐帧执行下表中的操作。游戏在帧开始时应用通过 `AppLoop.Post` 提交的 Mod 变更，每次按下空格尝试收集一枚金币。
 
 | 游戏状态 | 本次得分 | 累计得分 | 像素条宽度 |
 | --- | ---: | ---: | ---: |
@@ -61,4 +61,4 @@ dotnet publish samples/Hello/examples/Hello.Mod.Game -c Release -r $rid -p:Publi
 | 拒绝 JavaScript 访问 `bonus` | 11 | 170 | 11 px |
 | 卸载被拒绝的脚本后再次收集 | 11 | 181 | 11 px |
 
-程序还会验证按住空格时只计分一次，以及拒绝未授权调用时没有调用原始计分规则。全部断言通过后打印 `PASS WindEngine player Mod game loop`。
+游戏在 `OnUpdate` 中捕获模组权限拒绝，保留上一帧的分数并继续绘制。未处理的更新异常会使应用关闭。程序还会验证按住空格时只计分一次，以及拒绝未授权调用时没有调用原始计分规则。全部断言通过后打印 `PASS WindEngine player Mod game loop`。

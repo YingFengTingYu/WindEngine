@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -13,7 +14,7 @@ namespace Hello.OpenHarmony
         public static nint Initialize(nint environment, nint exports) => OpenHarmonyModule.Initialize(environment, exports, services => new HelloApp(services));
     }
 
-    internal sealed class HelloApp : App
+    internal sealed class HelloApp : Application
     {
         private Font font;
         public HelloApp(AppHostServices services) : base(services)

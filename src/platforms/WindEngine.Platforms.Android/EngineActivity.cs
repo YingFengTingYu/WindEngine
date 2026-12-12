@@ -1,3 +1,7 @@
+using WindEngine.Platforms.Android.Platform;
+using Application = WindEngine.App.Application;
+using WindEngine.App;
+using WindEngine.App.Storage;
 using WindEngine.Audio.Devices;
 using WindEngine.Audio.Decoding;
 using WindEngine.Platforms.Android.Audio;
@@ -30,7 +34,7 @@ namespace WindEngine.Platforms.Android
         private FrameLayout rootView;
         private BackInvokedCallback backInvokedCallback;
         private bool graphicsContextRestartRequested;
-        protected abstract App CreateApp(AppHostServices services);
+        protected abstract Application CreateApp(AppHostServices services);
         protected virtual AndroidHostOptions HostOptions => new();
         internal AndroidGravityInput GravityInput { get; private set; }
 
@@ -46,7 +50,7 @@ namespace WindEngine.Platforms.Android
         protected virtual IRegistry CreateRegistry()
         {
             var user = (DirectoryUserData)Storage.UserData;
-            DirectoryUserData.ImportFile(Path.Combine(FilesDir.AbsolutePath, "settings.json"), Path.Combine(user.DirectoryPath, "settings.json"));
+            user.ImportLegacySettings(FilesDir.AbsolutePath);
             return new UserDataRegistry(user);
         }
         protected virtual MusicDecoderRegistry CreateMusicDecoders() => MusicDecoderRegistry.CreateDefault();

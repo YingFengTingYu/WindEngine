@@ -342,7 +342,7 @@
         ],
         "Spine": [
             {
-                "file": "src/animations/WindEngine.Spine/LICENSE",
+                "file": "src/animation/WindEngine.Animation.Spine/LICENSE",
                 "sha256": "c7251dc5f2c9bd94114a6aebfb9ca4c1b10ad13275d9f33f3a634fa96560a7df",
                 "source": "https://github.com/EsotericSoftware/spine-runtimes/tree/4.3"
             }
@@ -575,7 +575,7 @@
                 "Mo3"
             ]
         },
-        "WindEngine.Spine": {
+        "WindEngine.Animation.Spine": {
             "components": [
                 "Spine"
             ]

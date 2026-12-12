@@ -1,6 +1,7 @@
 using System.Text.Json;
+using WindEngine.Build;
 
-namespace WindEngine.Build
+namespace WindEngine.Animation.Spine.Build
 {
     public sealed class SpineBuildPlugin : IResourceBuildPlugin
     {
@@ -9,7 +10,7 @@ namespace WindEngine.Build
         {
             public string Type => "wind.spine";
             public int FormatVersion => 1;
-            public string CSharpType => "global::WindEngine.SpineAsset";
+            public string CSharpType => "global::WindEngine.Animation.Spine.SpineAsset";
 
             public IEnumerable<string> GetAtlasPages(string sourceFile)
             {

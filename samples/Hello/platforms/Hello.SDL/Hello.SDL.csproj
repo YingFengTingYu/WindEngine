@@ -8,7 +8,9 @@
     <ItemGroup>
         <Compile Include="../../src/Hello.Client/LoopProbe.cs" Link="LoopProbe.cs" />
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.SDL/WindEngine.Platforms.SDL.csproj" />
-        <ProjectReference Include="$(WindEngineRoot)src/animations/WindEngine.Spine/WindEngine.Spine.csproj" />
+        <ProjectReference Include="$(WindEngineRoot)src/animation/WindEngine.Animation.Spine/WindEngine.Animation.Spine.csproj" />
+        <None Include="$(WindEngineRoot)src/animation/WindEngine.Animation.Spine/LICENSE" Link="licenses/Spine/LICENSE"
+              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
     <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.SDL/buildTransitive/WindEngine.Platforms.SDL.targets" />
 </Project>

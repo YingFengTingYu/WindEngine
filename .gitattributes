@@ -14,7 +14,7 @@ assets/text/OpenTypeLanguages.txt text eol=crlf
 *.slnx text eol=crlf
 # Preserve byte-for-byte upstream license texts and their recorded hashes.
 licenses/components/** -text -whitespace
-src/animations/WindEngine.Spine/LICENSE -text -whitespace
+src/animation/WindEngine.Animation.Spine/LICENSE -text -whitespace
 src/WindEngine/Audio/Vorbis/LICENSE -text -whitespace
 *.cs diff=csharp
 src/platforms/WindEngine.Platforms.Switch/Native/cacert.pem -text

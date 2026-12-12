@@ -11,6 +11,7 @@
         <Compile Include="../../src/Hello.Client/LoopProbe.cs" Link="LoopProbe.cs" />
         <None Include="$(WindEngineRoot)licenses/components/Bootsharp/LICENSE.md" Link="licenses/Bootsharp/LICENSE.md" CopyToOutputDirectory="PreserveNewest" />
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Web/WindEngine.Platforms.Web.csproj" />
-        <ProjectReference Include="$(WindEngineRoot)src/animations/WindEngine.Spine/WindEngine.Spine.csproj" />
+        <ProjectReference Include="$(WindEngineRoot)src/animation/WindEngine.Animation.Spine/WindEngine.Animation.Spine.csproj" />
+        <WindEngineWebFile Include="$(WindEngineRoot)src/animation/WindEngine.Animation.Spine/LICENSE" Link="licenses/Spine/LICENSE" />
     </ItemGroup>
 </Project>

@@ -28,8 +28,8 @@
         <Project Path="src/platforms/WindEngine.Platforms.Web/WindEngine.Platforms.Web.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.Windows/WindEngine.Platforms.Windows.csproj" />
     </Folder>
-    <Folder Name="/Animations/">
-        <Project Path="src/animations/WindEngine.Spine/WindEngine.Spine.csproj" />
+    <Folder Name="/Animation/">
+        <Project Path="src/animation/WindEngine.Animation.Spine/WindEngine.Animation.Spine.csproj" />
     </Folder>
     <Folder Name="/Models/">
         <Project Path="src/models/WindEngine.Models/WindEngine.Models.csproj" />
@@ -56,7 +56,7 @@
         <Project Path="tools/WindEngine.Models.Build/WindEngine.Models.Build.csproj" />
         <Project Path="tools/WindEngine.Pack/WindEngine.Pack.csproj" />
         <Project Path="tools/WindEngine.Shaders.Build/WindEngine.Shaders.Build.csproj" />
-        <Project Path="tools/WindEngine.Spine.Build/WindEngine.Spine.Build.csproj" />
+        <Project Path="tools/WindEngine.Animation.Spine.Build/WindEngine.Animation.Spine.Build.csproj" />
     </Folder>
     <Folder Name="/Tests/">
         <Project Path="tests/WindEngine.Testing/WindEngine.Testing.csproj" />

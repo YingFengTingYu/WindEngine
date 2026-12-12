@@ -30,6 +30,6 @@
         <EmbeddedResource Include="Compute.windfx" LogicalName="Compute.windfx" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/variation.catalog;../WindEngine.Tests/Fixtures/text/*.bundle" LogicalName="fixture.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/EmbeddedBitmapFixture.ttf;../WindEngine.Tests/Fixtures/text/EmbeddedBitmapScalingFixture.ttf" LogicalName="fixture.%(Filename)%(Extension)" />
-        <EmbeddedResource Include="../../src/animations/WindEngine.Spine/compiled/*" LogicalName="%(Filename)%(Extension)" />
+        <EmbeddedResource Include="../../src/animation/WindEngine.Animation.Spine/compiled/*" LogicalName="%(Filename)%(Extension)" />
     </ItemGroup>
 </Project>

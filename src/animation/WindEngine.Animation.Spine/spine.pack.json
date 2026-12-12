@@ -1,6 +1,6 @@
 {
     "package": "wind.spine",
-    "namespace": "WindEngine",
+    "namespace": "WindEngine.Animation.Spine",
     "class": "SpineResources",
     "resources": [
         {

@@ -6,6 +6,8 @@ on:
       - 'src/WindEngine/**'
       - 'src/graphics/**'
       - 'src/audio/**'
+      - 'src/animation/WindEngine.Animation.Spine/**'
+      - 'tools/WindEngine.Animation.Spine.Build/**'
       - 'src/platforms/*/Audio/**'
       - 'src/platforms/*/*Host*.cs'
       - 'src/platforms/*/Notifications/**'

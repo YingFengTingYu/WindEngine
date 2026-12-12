@@ -1,3 +1,4 @@
+using WindEngine.Animation.Spine;
 using WindEngine.Resources.Loaders;
 using WindEngine.IO;
 using WindEngine.App;
@@ -450,6 +451,7 @@ Run("GPU texture bundles, compiled atlas and channel order", PipelineTests.Image
 Run("Web fullscreen follows the confirmed browser state", BrowserTextureTests.FullScreenState);
 Run("WebGL and WebGPU image leases preserve group textures", BrowserTextureTests.GroupLifetime);
 Run("Compressed bundles preserve large binary and texture assets", PipelineTests.Compression);
+Run("Spine compiler and runtime share the resource contract", PipelineTests.SpineContract);
 Run("Spine resource IDs load real skeletons", PipelineTests.Spine);
 Run("Unload failures release dependency payloads", UnloadFailures);
 RunApplicationChecks();

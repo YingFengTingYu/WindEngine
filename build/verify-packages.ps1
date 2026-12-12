@@ -4,9 +4,10 @@ $repoRoot = Split-Path $PSScriptRoot -Parent
 if (!$Version) {
     $Version = ([xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
 }
-$consumer = Join-Path $repoRoot 'artifacts/package-consumer'
+$consumer = Join-Path $repoRoot 'artifacts/nuget-consumer'
+$inputs = Join-Path $consumer 'assets'
 $feed = Join-Path $repoRoot 'artifacts/packages'
-New-Item -ItemType Directory -Path $consumer -Force | Out-Null
+New-Item -ItemType Directory -Path $inputs -Force | Out-Null
 # Stop MSBuild directory searches at this directory: the consumer must supply all its own settings.
 Set-Content (Join-Path $consumer 'Directory.Build.props') '<Project />' -Encoding utf8NoBOM
 Set-Content (Join-Path $consumer 'Directory.Build.targets') '<Project />' -Encoding utf8NoBOM
@@ -14,16 +15,29 @@ $project = @"
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="WindEngine.Spine" Version="$Version" />
+    <PackageReference Include="WindEngine.Animation.Spine" Version="$Version" />
+    <PackageReference Include="WindEngine.Build" Version="$Version" PrivateAssets="all" />
+    <PackageReference Include="WindEngine.Animation.Spine.Build" Version="$Version"
+                      PrivateAssets="all" ExcludeAssets="all" GeneratePathProperty="true" />
+    <WindResourcePlugin Include="`$(PkgWindEngine_Animation_Spine_Build)/lib/net10.0/WindEngine.Animation.Spine.Build.dll" />
+    <WindResource Include="assets/pack.json" LogicalName="demo.catalog" />
     <PackageReference Include="WindEngine.Audio.Tracker" Version="$Version" />
     <PackageReference Include="WindEngine.Testing" Version="$Version" />
   </ItemGroup>
 </Project>
 "@
 Set-Content (Join-Path $consumer 'Consumer.csproj') $project -Encoding utf8NoBOM
-Set-Content (Join-Path $consumer 'character.json') '{"skeleton":"Skeleton","atlas":"Atlas","images":{"page.png":"Page"}}' -Encoding utf8NoBOM
-Set-Content (Join-Path $consumer 'skeleton.json') '{"bones":[{"name":"root"}],"animations":{"idle":{}}}' -Encoding utf8NoBOM
-Set-Content (Join-Path $consumer 'character.atlas') @'
+Set-Content (Join-Path $inputs 'character.json') '{"skeleton":"Skeleton","atlas":"Atlas","images":{"page.png":"Page"}}' -Encoding utf8NoBOM
+Set-Content (Join-Path $inputs 'skeleton.json') '{"bones":[{"name":"root"}],"animations":{"idle":{}}}' -Encoding utf8NoBOM
+Set-Content (Join-Path $inputs 'turn.json') '{"skeleton":"Binary","format":"binary","atlas":"Atlas","images":{"page.png":"Page"}}' -Encoding utf8NoBOM
+# Spine 4.3, one root bone rotating from 0 to 90 degrees in one second.
+$skeleton = [Convert]::FromHexString(
+    '000000000000000006342E332E30' + '0000000000000000000000000000000042C80000' +
+    '00000105726F6F74' + '0000000000000000000000003F8000003F8000000000000000000000' +
+    '000000000000' + '0000000000' + '01057475726E' + '0100010001000200' +
+    '00000000000000003F80000042B4000000' + '000000000000000000')
+[IO.File]::WriteAllBytes((Join-Path $inputs 'turn.skel'), $skeleton)
+Set-Content (Join-Path $inputs 'character.atlas') @'
 page.png
 size: 1,1
 filter: Nearest,Nearest
@@ -33,9 +47,9 @@ bounds: 0,0,1,1
 '@ -Encoding utf8NoBOM
 # One opaque white pixel.
 $pixel = [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==')
-[System.IO.File]::WriteAllBytes((Join-Path $consumer 'page.png'), $pixel)
-Copy-Item (Join-Path $repoRoot 'tests/WindEngine.Tests/Fixtures/audio/ms-adpcm-sine.wav') $consumer -Force
-Copy-Item (Join-Path $repoRoot 'tests/WindEngine.Tests/Fixtures/tracker/basic.xm') $consumer -Force
+[System.IO.File]::WriteAllBytes((Join-Path $inputs 'page.png'), $pixel)
+Copy-Item (Join-Path $repoRoot 'tests/WindEngine.Tests/Fixtures/audio/ms-adpcm-sine.wav') $inputs -Force
+Copy-Item (Join-Path $repoRoot 'tests/WindEngine.Tests/Fixtures/tracker/basic.xm') $inputs -Force
 $manifest = @'
 {
     "package": "demo",
@@ -44,6 +58,8 @@ $manifest = @'
     "resources": [
         {"id":"resources","group":"GLOBAL","type":"wind.spine","source":"character.json"},
         {"id":"Skeleton","group":"GLOBAL","type":"wind.binary","source":"skeleton.json"},
+        {"id":"Turn","group":"GLOBAL","type":"wind.spine","source":"turn.json"},
+        {"id":"Binary","group":"GLOBAL","type":"wind.binary","source":"turn.skel"},
         {"id":"Atlas","group":"GLOBAL","type":"wind.binary","source":"character.atlas"},
         {"id":"Click","group":"GLOBAL","type":"wind.sound","source":"ms-adpcm-sine.wav"},
         {"id":"Theme","group":"GLOBAL","type":"wind.music","source":"basic.xm"},
@@ -51,14 +67,9 @@ $manifest = @'
     ]
 }
 '@
-Set-Content (Join-Path $consumer 'pack.json') $manifest -Encoding utf8NoBOM
-$tool = Join-Path $repoRoot 'tools/WindEngine.Pack/bin/Release/net10.0/WindEngine.Pack.dll'
-$plugin = Join-Path $repoRoot 'tools/WindEngine.Spine.Build/bin/Release/net10.0/WindEngine.Spine.Build.dll'
-dotnet $tool bundle (Join-Path $consumer 'pack.json') (Join-Path $consumer 'demo.catalog') --plugin $plugin --code (Join-Path $consumer 'Resources.g.cs')
-if ($LASTEXITCODE -ne 0) {
-    throw 'Dynamic packer plugin failed.'
-}
+Set-Content (Join-Path $inputs 'pack.json') $manifest -Encoding utf8NoBOM
 $program = @'
+using WindEngine.Animation.Spine;
 using WindEngine.Input;
 using WindEngine;
 using WindEngine.App;
@@ -102,17 +113,30 @@ resources.Register(new SoundResourceLoader(audio));
 resources.Register(new MusicResourceLoader(audio));
 resources.Register(new BinaryResourceLoader());
 resources.Register(new ImageResourceLoader(render));
-resources.Register(new SpineResourceLoader());
-resources.MountAssetCatalog("demo", Path.GetFileName(args[0]), new WindEngine.Assets.Storage.LooseAssetStorage(Path.GetDirectoryName(args[0])!));
+resources.Register(new RenderEffectResourceLoader());
+SpineModule.Register(resources);
+using var shader = new SpineResources(resources).TwoColor.Load();
+resources.MountAssetCatalog("demo", "demo.catalog");
 Demo.@namespace.@event generated = new(resources);
 using (ResourceLease<SpineAsset> lease = generated.resources.Load())
 {
     SpineAsset asset = lease.Value;
+    var player = asset.CreateAnimation();
+    player.SetAnimation("idle", true);
+    player.Update(1f / 60);
     if (asset.SkeletonData.FindAnimation("idle") == null ||
         asset.Atlas.FindRegion("pixel")?.page.rendererObject is not Image)
     {
         throw new InvalidOperationException("The Spine animation or atlas texture did not load.");
     }
+}
+using (ResourceLease<SpineAsset> lease = generated.Turn.Load())
+{
+    var player = lease.Value.CreateAnimation();
+    global::Spine.Animation turn = player.SetAnimation("turn", false).Animation;
+    player.Update(0.5f);
+    if (turn.Duration != 1 || Math.Abs(player.Skeleton.RootBone.Pose.Rotation - 45) > 0.001f)
+        throw new InvalidOperationException("The binary Spine timeline did not advance.");
 }
 using (ResourceLease<SoundClip> clip = generated.Click.Load())
 using (ResourceLease<MusicTrack> track = generated.Theme.Load())
@@ -184,7 +208,7 @@ dotnet restore (Join-Path $consumer 'Consumer.csproj') --source $feed -p:NuGetAu
 if ($LASTEXITCODE -ne 0) {
     throw 'Consumer restore failed.'
 }
-dotnet run --project (Join-Path $consumer 'Consumer.csproj') --no-restore -- (Join-Path $consumer 'demo.catalog')
+dotnet run --project (Join-Path $consumer 'Consumer.csproj') --no-restore
 if ($LASTEXITCODE -ne 0) {
     throw 'Consumer execution failed.'
 }
@@ -194,4 +218,4 @@ foreach ($library in $assets.libraries.PSObject.Properties) {
         throw "Unexpected source dependency: $($library.Name)"
     }
 }
-Write-Output 'PASS: NuGet-only consumer, application lifecycle, dynamic Spine plugin, generated sound and tracker API, catalog and bundle loader.'
+Write-Output 'PASS: NuGet-only consumer, application lifecycle, dynamic Spine plugin, JSON and binary animations, generated sound and tracker API, catalog and bundle loader.'

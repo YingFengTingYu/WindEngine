@@ -20,7 +20,8 @@
         <ProjectReference Include="../../src/WindEngine/WindEngine.csproj" />
         <ProjectReference Include="../../src/graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
         <ProjectReference Include="../../src/graphics/WindEngine.Graphics.WebGPU/WindEngine.Graphics.WebGPU.csproj" />
-        <ProjectReference Include="../../src/animations/WindEngine.Spine/WindEngine.Spine.csproj" />
+        <ProjectReference Include="../../src/animation/WindEngine.Animation.Spine/WindEngine.Animation.Spine.csproj" />
+        <ProjectReference Include="../../tools/WindEngine.Animation.Spine.Build/WindEngine.Animation.Spine.Build.csproj" />
         <ProjectReference Include="../../tools/WindEngine.CocosParticle.Build/WindEngine.CocosParticle.Build.csproj" />
         <ProjectReference Include="../../tools/WindEngine.Pack/WindEngine.Pack.csproj" />
         <ProjectReference Include="../../tools/WindEngine.Models.Build/WindEngine.Models.Build.csproj" />

@@ -1,4 +1,4 @@
-namespace WindEngine
+namespace WindEngine.Animation.Spine
 {
     public enum UnsupportedSpineFeatureBehavior
     {

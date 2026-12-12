@@ -21,7 +21,7 @@ dotnet run --project samples/UiGallery/platforms/UiGallery.Windows -- Direct3D11
 
 ## Spine 预览
 
-Gallery 的发布版默认启用 Spine，并包含 `licenses/Spine/LICENSE`。集成 `WindEngine.Spine` 需要购买适用的 Spine Editor 许可。取得许可后，可以用下列命令运行带 Spine 的调试版。需要发布不含 Spine 的版本时，使用 `-p:WindGallerySpine=false`，并输出到一个新的发布目录。[官方购买页（中文）](https://zh.esotericsoftware.com/spine-purchase) · [许可协议](https://esotericsoftware.com/spine-editor-license)
+Gallery 的发布版默认启用 Spine，并包含 `licenses/Spine/LICENSE`。集成 `WindEngine.Animation.Spine` 需要购买适用的 Spine Editor 许可。取得许可后，可以用下列命令运行带 Spine 的调试版。需要发布不含 Spine 的版本时，使用 `-p:WindGallerySpine=false`，并输出到一个新的发布目录。[官方购买页（中文）](https://zh.esotericsoftware.com/spine-purchase) · [许可协议](https://esotericsoftware.com/spine-editor-license)
 
 ```powershell
 dotnet run --project samples/UiGallery/platforms/UiGallery.Windows -p:WindGallerySpine=true -- Direct3D11 0 spine

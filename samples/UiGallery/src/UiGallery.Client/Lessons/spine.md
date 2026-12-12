@@ -1,6 +1,6 @@
 ## 使用前先购买许可
 
-在游戏中集成 `WindEngine.Spine` 需要购买适用的 **Spine Editor 许可**。WindEngine 包里有 Spine Runtime，发布含该运行时的游戏时，要按官方条款随游戏附上运行时许可和版权声明。
+在游戏中集成 `WindEngine.Animation.Spine` 需要购买适用的 **Spine Editor 许可**。WindEngine 包里有 Spine Runtime，发布含该运行时的游戏时，要按官方条款随游戏附上运行时许可和版权声明。
 
 [官方购买页（中文）](https://zh.esotericsoftware.com/spine-purchase) · [Spine Editor 许可协议](https://esotericsoftware.com/spine-editor-license) · [Spine Runtime 许可](https://esotericsoftware.com/spine-runtimes-license)
 
@@ -18,9 +18,9 @@ dotnet run --project samples/UiGallery/platforms/UiGallery.Windows -p:WindGaller
 
 ## 接到自己的游戏
 
-1. 手动引用 `WindEngine.Spine`、`WindEngine.Build` 和 `WindEngine.Spine.Build`。构建包可设 `PrivateAssets="all"`，三个包用同一版。
+1. 手动引用 `WindEngine.Animation.Spine`、`WindEngine.Build` 和 `WindEngine.Animation.Spine.Build`。构建包可设 `PrivateAssets="all"`，三个包用同一版。
 2. 准备 Spine 4.3 的骨架数据、atlas 文本和 PNG 页。骨架和 atlas 用 `wind.binary`，页用 `wind.image`。在 `wind.spine` 的描述文件里把 atlas 页名映射到页的资源 ID。
-3. 初始化时调用 `SpineModule.Register(app)`，挂载自己的 catalog，加载 `SpineAsset`。同一个资产可以创建多个动画实例。
+3. 引入 `using WindEngine.Animation.Spine;`，初始化时调用 `SpineModule.Register(app)`，挂载自己的 catalog，加载 `SpineAsset`。同一个资产可以创建多个动画实例。
 4. 在逻辑更新里传入实际秒数。UI 用 `SpineNode.Update` 和 `SpineNode` 默认绘制，场景绘制也可以交给 `SpineRenderer`。
 
 <!-- code -->

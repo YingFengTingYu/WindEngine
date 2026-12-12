@@ -25,14 +25,14 @@ using WindEngine.Graphics.Rendering;
  * DISCLAIMED. IN NO EVENT SHALL ESOTERIC SOFTWARE LLC BE LIABLE FOR ANY DIRECT,
  * INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES.
  *****************************************************************************/
-using Spine;
+using global::Spine;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.CompilerServices;
 using WindEngine.Resources;
 
-namespace WindEngine
+namespace WindEngine.Animation.Spine
 {
     public sealed class SpineRenderer : IDisposable
     {

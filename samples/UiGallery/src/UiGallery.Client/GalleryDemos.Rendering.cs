@@ -1,3 +1,6 @@
+#if WIND_GALLERY_SPINE
+using WindEngine.Animation.Spine;
+#endif
 using WindEngine.Input;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;

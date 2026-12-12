@@ -1,3 +1,5 @@
+using WindEngine.Animation.Spine;
+using WindEngine.Animation.Spine.Build;
 using WindEngine.Resources.Loaders;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
@@ -142,6 +144,23 @@ internal static class PipelineTests
         {
             Directory.Delete(directory, true);
         }
+    }
+
+    public static void SpineContract()
+    {
+        var registry = new CompilerRegistry();
+        new SpineBuildPlugin().Register(registry);
+        var loader = new SpineResourceLoader();
+        var compiler = registry.Get("wind.spine", 1);
+        Check(compiler.Type == loader.Type && compiler.FormatVersion == loader.FormatVersion,
+            "Compiled Spine resources must remain readable by the runtime loader.");
+        Check(compiler.CSharpType == "global::" + typeof(SpineAsset).FullName,
+            "Generated Spine resource references must resolve to the runtime type.");
+        Check(typeof(SpineAsset).Assembly.GetName().Name == "WindEngine.Animation.Spine" &&
+              typeof(SpineBuildPlugin).Assembly.GetName().Name == "WindEngine.Animation.Spine.Build" &&
+              typeof(SpineResources).Namespace == typeof(SpineAsset).Namespace &&
+              typeof(global::Spine.Animation).Namespace == "Spine",
+            "The runtime, plugin, generated API and upstream Spine types must retain their public identities.");
     }
 
     public static void Spine()

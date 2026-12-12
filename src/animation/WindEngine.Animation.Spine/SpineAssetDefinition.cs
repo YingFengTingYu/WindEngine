@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using WindEngine.Resources;
 
-namespace WindEngine
+namespace WindEngine.Animation.Spine
 {
     public sealed class SpineAssetDefinition
     {

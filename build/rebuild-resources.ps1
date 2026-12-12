@@ -16,7 +16,7 @@ try {
     if ($LASTEXITCODE) {
         throw 'Engine resource build failed.'
     }
-    dotnet $compiler bundle src/animations/WindEngine.Spine/spine.pack.json src/animations/WindEngine.Spine/compiled/spine.catalog --code src/animations/WindEngine.Spine/SpineResources.g.cs
+    dotnet $compiler bundle src/animation/WindEngine.Animation.Spine/spine.pack.json src/animation/WindEngine.Animation.Spine/compiled/spine.catalog --code src/animation/WindEngine.Animation.Spine/SpineResources.g.cs
     if ($LASTEXITCODE) {
         throw 'Spine resource build failed.'
     }

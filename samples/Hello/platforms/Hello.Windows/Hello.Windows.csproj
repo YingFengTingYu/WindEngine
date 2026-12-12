@@ -17,7 +17,9 @@
     <ItemGroup>
         <Compile Include="../../src/Hello.Client/LoopProbe.cs" Link="LoopProbe.cs" />
         <PackageReference Include="WindEngine.Platforms.Windows" Version="$(WindEngineVersion)" />
-        <PackageReference Include="WindEngine.Spine" Version="$(WindEngineVersion)" />
+        <PackageReference Include="WindEngine.Animation.Spine" Version="$(WindEngineVersion)" GeneratePathProperty="true" />
+        <None Include="$(PkgWindEngine_Animation_Spine)/licenses/Spine/LICENSE" Link="licenses/Spine/LICENSE"
+              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
         <PackageReference Include="WindEngine.Build" Version="$(WindEngineVersion)" PrivateAssets="all" />
         <WindResource Include="../../assets/hello.pack.json" LogicalName="Hello.assets.catalog" />
         <WindResourceInput Include="$(WindEngineRoot)assets/fonts/Unifont.otf" />

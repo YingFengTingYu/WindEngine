@@ -73,8 +73,8 @@
         <None Include="$(WindEngineRoot)licenses/components/Mo3/LICENSE.OpenMPT.txt" Pack="true" PackagePath="licenses/Mo3/" Link="licenses/Mo3/LICENSE.OpenMPT.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Mo3/NOTICE.md" Pack="true" PackagePath="licenses/Mo3/" Link="licenses/Mo3/NOTICE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
-    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Spine'">
-        <None Include="$(WindEngineRoot)src/animations/WindEngine.Spine/LICENSE" Pack="true" PackagePath="licenses/Spine/" Link="licenses/Spine/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Animation.Spine'">
+        <None Include="$(WindEngineRoot)src/animation/WindEngine.Animation.Spine/LICENSE" Pack="true" PackagePath="licenses/Spine/" Link="licenses/Spine/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Hotfix.ILRuntime'">
         <None Include="$(WindEngineRoot)licenses/components/CommandLineParser/LICENSE.md" Pack="true" PackagePath="licenses/CommandLineParser/" Link="licenses/CommandLineParser/LICENSE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />

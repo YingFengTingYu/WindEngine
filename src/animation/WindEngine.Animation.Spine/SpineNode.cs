@@ -2,10 +2,10 @@ using WindEngine.Graphics.Drawing;
 using WindEngine.UI.Core;
 using WindEngine.UI.Geometry;
 using WindEngine.UI.Input;
-using Spine;
+using global::Spine;
 using System;
 
-namespace WindEngine
+namespace WindEngine.Animation.Spine
 {
     public sealed class SpineNode : UiNode
     {

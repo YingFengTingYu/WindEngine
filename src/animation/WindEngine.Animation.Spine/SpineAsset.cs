@@ -1,10 +1,10 @@
 using WindEngine.IO;
-using Spine;
+using global::Spine;
 using System;
 using System.IO;
 using System.Text;
 
-namespace WindEngine
+namespace WindEngine.Animation.Spine
 {
     public sealed class SpineAsset : IDisposable
     {

@@ -14,7 +14,7 @@
 | WindEngine.Platforms.Web | 浏览器宿主使用的 Bootsharp |
 | WindEngine.Platforms.Switch | libnx、Mesa、Nouveau |
 | WindEngine.Graphics.Deko3d | deko3d |
-| WindEngine.Spine | Spine Runtime |
+| WindEngine.Animation.Spine | Spine Runtime |
 | WindEngine.CocosParticle | Cocos2d-x 3.6 粒子算法的 MIT 许可和原文件版权声明 |
 | WindEngine.CocosParticle.Build | Cocos plist 参数映射的 MIT 许可和原文件版权声明 |
 | WindEngine.Audio.Tracker | OpenMPT、Opal |

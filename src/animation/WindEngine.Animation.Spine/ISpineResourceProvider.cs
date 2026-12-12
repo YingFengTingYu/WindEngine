@@ -1,7 +1,7 @@
 using WindEngine.Graphics.Imaging;
 using System.IO;
 
-namespace WindEngine
+namespace WindEngine.Animation.Spine
 {
     internal interface ISpineResourceProvider
     {

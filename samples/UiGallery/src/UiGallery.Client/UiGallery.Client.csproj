@@ -4,7 +4,7 @@
         <IsPackable>false</IsPackable>
         <GalleryPackerProject>$(WindEngineRoot)tools/WindEngine.Pack/WindEngine.Pack.csproj</GalleryPackerProject>
         <GalleryModelCompiler>$(WindEngineRoot)tools/WindEngine.Models.Build/WindEngine.Models.Build.csproj</GalleryModelCompiler>
-        <GallerySpineCompiler>$(WindEngineRoot)tools/WindEngine.Spine.Build/WindEngine.Spine.Build.csproj</GallerySpineCompiler>
+        <GallerySpineCompiler>$(WindEngineRoot)tools/WindEngine.Animation.Spine.Build/WindEngine.Animation.Spine.Build.csproj</GallerySpineCompiler>
         <WindEnginePackDll>$(WindEngineRoot)tools/WindEngine.Pack/bin/$(Configuration)/net10.0/WindEngine.Pack.dll</WindEnginePackDll>
         <WindGallerySpine Condition="'$(WindGallerySpine)' == '' and ('$(Configuration)' == 'Release' or '$(_IsPublishing)' == 'true')">true</WindGallerySpine>
         <DefineConstants Condition="'$(WindGallerySpine)' == 'true'">$(DefineConstants);WIND_GALLERY_SPINE</DefineConstants>
@@ -32,11 +32,11 @@
                           LogicalName="%(Filename)%(Extension)" />
     </ItemGroup>
     <ItemGroup Condition="'$(WindGallerySpine)' == 'true'">
-        <ProjectReference Include="$(WindEngineRoot)src/animations/WindEngine.Spine/WindEngine.Spine.csproj" />
-        <None Include="$(WindEngineRoot)src/animations/WindEngine.Spine/LICENSE" Link="licenses/Spine/LICENSE"
+        <ProjectReference Include="$(WindEngineRoot)src/animation/WindEngine.Animation.Spine/WindEngine.Animation.Spine.csproj" />
+        <None Include="$(WindEngineRoot)src/animation/WindEngine.Animation.Spine/LICENSE" Link="licenses/Spine/LICENSE"
               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
         <WindResource Include="../../assets/spine/spine.pack.json" LogicalName="UiGallery.Spine.catalog" />
-        <WindResourcePlugin Include="$(WindEngineRoot)tools/WindEngine.Spine.Build/bin/$(Configuration)/net10.0/WindEngine.Spine.Build.dll" />
+        <WindResourcePlugin Include="$(WindEngineRoot)tools/WindEngine.Animation.Spine.Build/bin/$(Configuration)/net10.0/WindEngine.Animation.Spine.Build.dll" />
     </ItemGroup>
     <Import Project="$(WindEngineRoot)tools/WindEngine.Build/buildTransitive/WindEngine.Build.targets" />
     <Target Name="BuildGalleryAssetPacker" BeforeTargets="WindEnginePrepareResources">

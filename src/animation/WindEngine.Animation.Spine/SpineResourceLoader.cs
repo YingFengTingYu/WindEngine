@@ -4,7 +4,7 @@ using WindEngine.Graphics.Imaging;
 using System.Text.Json;
 using WindEngine.Resources;
 
-namespace WindEngine
+namespace WindEngine.Animation.Spine
 {
     public static class SpineModule
     {

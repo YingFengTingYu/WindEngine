@@ -1,10 +1,10 @@
 using WindEngine.Graphics.Imaging;
-using Spine;
+using global::Spine;
 using System;
 using System.Collections.Generic;
 using System.IO;
 
-namespace WindEngine
+namespace WindEngine.Animation.Spine
 {
     internal sealed class SpineTextureLoader : TextureLoader
     {

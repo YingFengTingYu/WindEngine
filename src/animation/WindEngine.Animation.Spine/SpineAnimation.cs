@@ -1,7 +1,7 @@
-using Spine;
+using global::Spine;
 using System;
 
-namespace WindEngine
+namespace WindEngine.Animation.Spine
 {
     public sealed class SpineAnimation
     {

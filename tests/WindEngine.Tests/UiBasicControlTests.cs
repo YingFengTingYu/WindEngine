@@ -3,6 +3,32 @@ using WindEngine.UI;
 
 internal static class UiBasicControlTests
 {
+    internal static void PaintOrder()
+    {
+        var panel = new UiNode();
+        var red = panel.Add(new UiPanelNode { Layout = UiLayoutSpec.Fill(), FillColor = new Color(255, 0, 0), HitTestMode = UiHitTestMode.Self });
+        var blue = panel.Add(new UiPanelNode { Layout = UiLayoutSpec.Fill(), FillColor = new Color(0, 0, 255), HitTestMode = UiHitTestMode.Self });
+        var root = new UiRoot(panel) { AutoUpdateViewportFromScreen = false };
+        root.UpdateViewport(24, 24);
+        using var frame = new ControlFrame();
+        Verify(blue);
+        panel.SetChildIndex(blue, 0);
+        root.Update();
+        Verify(red);
+        blue.ZIndex = 1;
+        Check(!panel.IsMeasureDirty && !panel.IsArrangeDirty && panel.IsVisualDirty, "Z order affects only paint and hit testing");
+        Verify(blue);
+        blue.ZIndex = 0;
+        Verify(red);
+
+        void Verify(UiPanelNode top)
+        {
+            frame.Draw(panel);
+            Check(frame.Pixel(8, 8) == top.FillColor.ToInt() && panel.HitTest(new(8, 8)) == top,
+                "Top pixel and pointer target agree with stable sibling order");
+        }
+    }
+
     internal static void PanelBorderInScrollView()
     {
         var fill = new Color(24, 34, 49);

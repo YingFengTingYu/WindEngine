@@ -6,6 +6,16 @@ using WindEngine.Fonts;
 using WindEngine.Resources;
 
 int passed = 0;
+if (args is ["--ui-profile"])
+{
+    UiLayoutTests.Profile();
+    return;
+}
+if (args is ["--ui-layout"])
+{
+    RunUiLayout();
+    return;
+}
 if (args is ["--font-profile"])
 {
     FontPipelineTests.Profile();
@@ -76,6 +86,17 @@ if (args is ["--screen-scale"])
 {
     Run("Screen scaling shares scene, UI and input geometry", ScreenScaleTests.Run);
     return;
+}
+
+RunUiLayout();
+void RunUiLayout()
+{
+    Run("Stable stacking agrees with software rendering and hit testing", UiBasicControlTests.PaintOrder);
+    Run("Shared constraints, reparenting and cycle rejection", UiLayoutTests.SharedConstraints);
+    Run("Reentrant updates and changes during layout settle or fail deterministically", UiLayoutTests.DuringLayout);
+    Run("Font versions, visibility and content invalidate only dependent paths", UiLayoutTests.FontDependencies);
+    Run("Incremental layout respects constraints and clean siblings", UiLayoutTests.Incremental);
+    Run("Wrap and stack panels respond to child moves and live constraints", UiLayoutTests.PanelChanges);
 }
 
 Run("Resident fonts retire the original generation even during reentrant reload", FontPipelineTests.ResidentGeneration);

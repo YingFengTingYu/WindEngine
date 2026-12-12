@@ -1,0 +1,245 @@
+using System.Diagnostics;
+using WindEngine;
+using WindEngine.UI;
+using WindEngine.Fonts;
+
+internal static class UiLayoutTests
+{
+    internal static void PanelChanges()
+    {
+        var failures = new List<string>();
+        foreach (UiNode panel in new UiNode[] { new UiWrapPanelNode(), new UiStackPanelNode { Orientation = UiOrientation.Horizontal } })
+        {
+            var a = panel.Add(new UiButtonNode { Layout = UiLayoutSpec.Size(20, 10) });
+            var b = panel.Add(new UiButtonNode { Layout = UiLayoutSpec.Size(30, 10) });
+            var root = new UiRoot(panel) { AutoUpdateViewportFromScreen = false };
+            root.UpdateViewport(120, 40);
+            Check(a.Bounds.X == 0 && b.Bounds.X == 20, "Initial positions");
+            Check(panel.SetChildIndex(b, 0) && panel.Children[0] == b, "Model order");
+            Verify(30);
+            b.Layout.Width = 45;
+            Verify(45);
+
+            void Verify(float width)
+            {
+                root.Update();
+                if (b.Bounds.X != 0 || b.Bounds.Width != width || a.Bounds.X != width)
+                {
+                    failures.Add($"{panel.GetType().Name} expected {width}, A.X={a.Bounds.X}, B.X={b.Bounds.X}, B.Width={b.Bounds.Width}");
+                    // Keep the two regressions independent, even on an older engine.
+                    panel.InvalidateMeasure();
+                    root.Update();
+                    Check(b.Bounds.X == 0 && b.Bounds.Width == width && a.Bounds.X == width, "Forced layout");
+                }
+                Check(panel.HitTest(new(1, 1)) == b && panel.HitTest(new(width + 1, 1)) == a, "Hit follows layout");
+            }
+        }
+        Check(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    internal static void SharedConstraints()
+    {
+        var spec = UiLayoutSpec.Size(10, 10);
+        var a = new UiNode { Layout = spec };
+        var b = new UiNode { Layout = spec };
+        var first = new UiNode { Layout = UiLayoutSpec.Fill() };
+        var second = new UiNode { Layout = UiLayoutSpec.Fill() };
+        first.Add(a);
+        second.Add(b);
+        var one = new UiRoot(first);
+        var two = new UiRoot(second);
+        one.UpdateViewport(100, 40);
+        two.UpdateViewport(100, 40);
+        spec.Height = 20;
+        one.Update();
+        two.Update();
+        Check(a.Bounds.Height == 20 && b.Bounds.Height == 20, "Shared change reaches both roots");
+        spec.Height = 20;
+        Check(!first.IsMeasureDirty && !second.IsMeasureDirty, "Same value is inert");
+        a.Layout = UiLayoutSpec.Size(5, 5);
+        one.Update();
+        spec.WithOffset(7, 8);
+        Check(!first.IsArrangeDirty && !second.IsMeasureDirty && second.IsArrangeDirty, "Unsubscribe and position only");
+        two.Update();
+        Check(b.Bounds.X == 7 && b.Bounds.Y == 8, "Fluent changes notify");
+        first.Add(b);
+        Check(second.Children.Count == 0 && b.Parent == first, "Single parent");
+        bool rejected = false;
+        try { b.Add(first); }
+        catch (InvalidOperationException) { rejected = true; }
+        Check(rejected && first.Parent == null && b.Parent == first, "Cycle rejected before detaching");
+        first.ClearChildren();
+        Check(b.Parent == null && a.Parent == null && first.Children.Count == 0, "Clear detaches all children");
+    }
+
+    private sealed class CallbackNode : UiNode
+    {
+        internal Action Measuring, Arranging;
+        protected override UiSize MeasureSelf(UiSize availableSize)
+        {
+            var value = base.MeasureSelf(availableSize);
+            Measuring?.Invoke();
+            return value;
+        }
+        protected override void ArrangeChildren()
+        {
+            base.ArrangeChildren();
+            Arranging?.Invoke();
+        }
+    }
+
+    internal static void DuringLayout()
+    {
+        var stack = new UiStackPanelNode { Layout = UiLayoutSpec.Fill() };
+        var child = stack.Add(new CallbackNode { Layout = UiLayoutSpec.Size(10, 10) });
+        var other = stack.Add(new UiNode { Layout = UiLayoutSpec.Size(5, 5) });
+        var root = new UiRoot(stack) { AutoUpdateViewportFromScreen = false };
+        child.Measuring = () =>
+        {
+            child.Layout.Width = 15;
+            root.UpdateViewport(90, 30);
+        };
+        child.Arranging = () => child.Layout.Height = 12;
+        root.UpdateViewport(120, 40);
+        Check(child.Bounds.Height == 12 && other.Bounds.X == 15 && stack.Bounds.Width == 90 &&
+            !stack.IsMeasureDirty && !stack.IsArrangeDirty, "Layout settles mutations and a nested viewport update");
+        child.Measuring = () => child.Layout.Width = child.Layout.Width == 15 ? 16 : 15;
+        child.InvalidateMeasure();
+        bool failed = false;
+        try { root.Update(); }
+        catch (InvalidOperationException) { failed = true; }
+        Check(failed && stack.IsMeasureDirty, "A non-convergent measure is bounded");
+        child.Measuring = null;
+        root.Update();
+        Check(!stack.IsMeasureDirty, "A failed pass is recoverable");
+
+        var notice = new UiInfoBarNode { Text = "A long message" };
+        var noticeRoot = new UiRoot(notice);
+        noticeRoot.UpdateViewport(90, 30);
+        noticeRoot.UpdateViewport(50, 30);
+        Check(notice.Children[0].Layout.MaxWidth == null && !notice.IsMeasureDirty, "Transient constraints stay local");
+    }
+
+    private sealed class VariableFont : Font
+    {
+        public int Advance = 8;
+        public override int MetricsVersion => Advance;
+        public override int StringWidth(string text) => Advance * text.Length;
+        public override void DrawString(Graphics g, int x, int y, string text, Color color, FRect clip) { }
+    }
+
+    internal static void FontDependencies()
+    {
+        using var font = new VariableFont();
+        var stack = new UiStackPanelNode { Layout = UiLayoutSpec.Fill() };
+        var label = stack.Add(new UiLabelNode { Layout = new(), Text = "AB", Font = font });
+        var probe = stack.Add(new Probe());
+        var root = new UiRoot(stack);
+        root.UpdateViewport(100, 30);
+        Probe.Measures = 0;
+        font.Advance = 11;
+        root.Update();
+        Check(probe.Bounds.X == 22 && Probe.Measures == 0, "Font metric invalidation is local");
+        label.Text = "ABC";
+        root.Update();
+        Check(probe.Bounds.X == 33, "Content change moves siblings");
+        label.Visible = false;
+        root.Update();
+        Check(probe.Bounds.X == 0, "Hidden children do not occupy stack slots");
+        label.Visible = true;
+        root.Update();
+        Check(probe.Bounds.X == 33, "Showing restores the slot");
+        stack.RemoveChild(label);
+        root.Update();
+        label.Measure(new(100, 30));
+        font.Advance = 15;
+        root.Update();
+        Check(!label.IsMeasureDirty && !stack.IsMeasureDirty, "Detach separates measurement dependencies");
+        label.Measure(new(100, 30));
+        Check(label.DesiredSize.Width == 45, "A detached node can be measured independently");
+    }
+
+    internal static void Incremental()
+    {
+        var tree = new Probe { Layout = UiLayoutSpec.Fill() };
+        var branch = tree.Add(new Probe { Layout = UiLayoutSpec.Size(30, 30) });
+        var leaf = branch.Add(new Probe { Layout = UiLayoutSpec.Size(10, 10) });
+        tree.Add(new Probe { Layout = UiLayoutSpec.Size(10, 10) }).Add(new Probe());
+        var root = new UiRoot(tree);
+        root.UpdateViewport(100, 60);
+        Probe.Measures = Probe.Arranges = 0;
+        tree.Measure(new(100, 60));
+        tree.Arrange(new(0, 0, 100, 60));
+        Check(Probe.Measures == 0 && Probe.Arranges == 0, "Identical layout reuses all results");
+        leaf.Layout.Width = 12;
+        root.Update();
+        Check(Probe.Measures == 3 && Probe.Arranges == 3 && leaf.Bounds.Width == 12, "Only the edited path runs");
+        Probe.Measures = Probe.Arranges = 0;
+        leaf.Layout.Offset = new(3, 4);
+        root.Update();
+        Check(Probe.Measures == 0 && Probe.Arranges == 3 && leaf.Bounds.Y == 4, "Position does not measure");
+        Probe.Measures = Probe.Arranges = 0;
+        root.UpdateViewport(101, 60);
+        Check(Probe.Measures == 3 && Probe.Arranges == 3, "Fixed branches shield grandchildren from viewport changes");
+    }
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private sealed class Probe : UiNode
+    {
+        internal static int Measures, Arranges;
+        protected override UiSize MeasureSelf(UiSize availableSize)
+        {
+            Measures++;
+            return base.MeasureSelf(availableSize);
+        }
+        protected override void ArrangeChildren()
+        {
+            Arranges++;
+            base.ArrangeChildren();
+        }
+    }
+
+    internal static void Profile()
+    {
+        var tree = new Probe { Layout = UiLayoutSpec.Fill() };
+        for (int i = 0; i < 32; i++)
+        {
+            var row = tree.Add(new Probe { Layout = UiLayoutSpec.Absolute(0, i * 16, 512, 16) });
+            for (int j = 0; j < 32; j++)
+                row.Add(new Probe { Layout = UiLayoutSpec.Absolute(j * 16, 0, 16, 16), HitTestMode = UiHitTestMode.Self });
+        }
+        var leaf = tree.Children[0].Children[0];
+        var size = new UiSize(512, 512);
+        var rect = new UiRect(0, 0, 512, 512);
+        void Layout()
+        {
+            tree.Measure(size);
+            tree.Arrange(rect);
+        }
+        Layout();
+        Sample("repeat", Layout);
+        Sample("local", () =>
+        {
+            leaf.Visible = !leaf.Visible;
+            Layout();
+        });
+        Sample("hit", () => Check(tree.HitTest(new(8, 8)) == leaf, "Hit"));
+        Console.WriteLine($"leaf {leaf.GetAbsoluteBounds()} last {tree.Children[31].Children[31].GetAbsoluteBounds()}");
+
+        static void Sample(string name, Action run)
+        {
+            for (int i = 0; i < 200; i++) run();
+            Probe.Measures = Probe.Arranges = 0;
+            long start = Stopwatch.GetTimestamp();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 1000; i++) run();
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            var elapsed = Stopwatch.GetElapsedTime(start);
+            Console.WriteLine($"{name} x1000 {elapsed.TotalMilliseconds:F3} ms {bytes} B measures {Probe.Measures} arranges {Probe.Arranges}");
+        }
+    }
+}

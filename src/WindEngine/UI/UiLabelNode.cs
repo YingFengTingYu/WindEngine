@@ -224,13 +224,15 @@ namespace WindEngine.UI
 
         protected internal override void CollectLayoutFonts(Action<Font> collect) => collect(Font);
 
+        internal bool LimitToAvailableWidth { get; init; }
+
         protected override UiSize MeasureSelf(UiSize availableSize)
         {
             bool fixedWidth = Layout.Width.HasValue || Layout.StretchesWidth;
             bool fixedHeight = Layout.Height.HasValue || Layout.StretchesHeight;
             UiSize slot = Layout.ResolveMeasureSize(availableSize);
             float ResolveWidth(float content) => fixedWidth ? slot.Width :
-                UiLayoutSpec.ClampSize(content + Padding.Horizontal, Layout.MinWidth, Layout.MaxWidth);
+                UiLayoutSpec.ClampSize(content + Padding.Horizontal, Layout.MinWidth, LimitToAvailableWidth ? slot.Width : Layout.MaxWidth);
             float ResolveHeight(float content) => fixedHeight ? slot.Height :
                 UiLayoutSpec.ClampSize(content + Padding.Vertical, Layout.MinHeight, Layout.MaxHeight);
 

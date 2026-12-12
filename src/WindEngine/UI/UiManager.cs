@@ -118,7 +118,7 @@ namespace WindEngine.UI
             if (Services.SafeAreaConstraint == safeArea) return false;
             Services.SafeAreaConstraint = safeArea;
             foreach (UiRoot root in this.roots)
-                root.RootNode.InvalidateMeasure();
+                root.RootNode.InvalidateSubtree(UiInvalidation.Measure);
             return true;
         }
 
@@ -132,7 +132,7 @@ namespace WindEngine.UI
         {
             foreach (UiRoot root in this.roots)
             {
-                root.RootNode.InvalidateMeasure();
+                root.RootNode.InvalidateSubtree(UiInvalidation.Measure);
             }
 
             var (scope, focus) = GetAccessibilityFocus();

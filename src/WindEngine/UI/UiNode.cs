@@ -7,17 +7,20 @@ namespace WindEngine.UI
 {
     public class UiNode : IAccessibleNode
     {
-        private readonly List<UiNode> children = [];
-        private UiNode[] childrenInZOrder = Array.Empty<UiNode>();
-        private bool childrenInZOrderDirty = true;
+        internal UiNodeTree Tree { get; }
+
+        public UiNode()
+        {
+            Tree = new(this);
+        }
+
         private bool enabled = true;
         private bool hitTestVisible = true;
-        private UiLayoutSpec layout = UiLayoutSpec.Absolute(0f, 0f, 0f, 0f);
+        private UiLayoutSpec layout;
         private float scaleX = 1f;
         private float scaleY = 1f;
         private UiPoint scalePivot = UiPoint.Zero;
         private bool visible = true;
-        private int zIndex;
         public string DebugName { get; set; } = string.Empty;
         // DebugName 是开发标识，不能作为面向玩家的无障碍名称。
         private string accessibleName = string.Empty;
@@ -55,13 +58,13 @@ namespace WindEngine.UI
 
         internal UiServices RootServices { get; set; }
         internal UiPoint RootOrigin { get; set; }
-        internal UiPoint WidgetOrigin => Parent?.WidgetOrigin ?? RootOrigin;
+        internal UiPoint WidgetOrigin => Tree.Root.RootOrigin;
         internal int RootKeyboardOffsetY { get; set; }
-        internal UiPoint WidgetDrawingOrigin => Parent?.WidgetDrawingOrigin ?? new(RootOrigin.X, RootOrigin.Y + RootKeyboardOffsetY);
-        public UiServices Services => Parent?.Services ?? RootServices;
-        public UiNode Parent { get; private set; }
-        internal int PointerCaptureRevision { get; private set; }
-        public IReadOnlyList<UiNode> Children => this.children;
+        internal UiPoint WidgetDrawingOrigin => new(WidgetOrigin.X, WidgetOrigin.Y + Tree.Root.RootKeyboardOffsetY);
+        public UiServices Services => Tree.Root.RootServices;
+        public UiNode Parent => Tree.Parent;
+        internal int PointerCaptureRevision => Tree.CaptureRevision;
+        public IReadOnlyList<UiNode> Children => Tree;
 
         public bool Visible
         {
@@ -76,7 +79,7 @@ namespace WindEngine.UI
                 this.visible = value;
                 if (!this.visible)
                 {
-                    NotifyHiddenFromTree();
+                    Tree.NotifyDescendants(hidden: true);
                 }
 
                 InvalidateMeasure();
@@ -124,26 +127,21 @@ namespace WindEngine.UI
         public bool IsFocusVisible { get; private set; }
         public bool IsHovered { get; private set; }
 
-        public int ZIndex
-        {
-            get => this.zIndex;
-            set
-            {
-                if (this.zIndex == value)
-                {
-                    return;
-                }
-
-                this.zIndex = value;
-                Parent?.InvalidateChildOrder();
-            }
-        }
+        public int ZIndex { get => Tree.ZIndex; set => Tree.ZIndex = value; }
 
         public UiHitTestMode HitTestMode { get; set; } = UiHitTestMode.ChildrenOnly;
 
         public UiLayoutSpec Layout
         {
-            get => this.layout;
+            get
+            {
+                if (layout == null)
+                {
+                    layout = UiLayoutSpec.Size(0, 0);
+                    layout.Attach(this);
+                }
+                return layout;
+            }
             set
             {
                 if (this.layout == value)
@@ -151,17 +149,20 @@ namespace WindEngine.UI
                     return;
                 }
 
-                this.layout = value ?? UiLayoutSpec.Absolute(0f, 0f, 0f, 0f);
+                layout?.Detach(this);
+                layout = value ?? UiLayoutSpec.Absolute(0f, 0f, 0f, 0f);
+                layout.Attach(this);
                 InvalidateMeasure();
             }
         }
 
         public UiNavigation Navigation { get; } = new();
-        public UiSize DesiredSize { get; private set; } = UiSize.Zero;
-        public UiRect Bounds { get; private set; } = UiRect.Empty;
-        public bool IsMeasureDirty { get; private set; } = true;
-        public bool IsArrangeDirty { get; private set; } = true;
-        public bool IsVisualDirty { get; private set; } = true;
+        private UiLayoutState state = new();
+        public UiSize DesiredSize => state.Desired;
+        public UiRect Bounds => state.Bounds;
+        public bool IsMeasureDirty => state.NeedsMeasure;
+        public bool IsArrangeDirty => state.NeedsArrange;
+        public bool IsVisualDirty => state.NeedsPaint;
 
         public float ScaleX
         {
@@ -237,23 +238,7 @@ namespace WindEngine.UI
         public event Action<UiNode, KeyCode> KeyDownReceived;
         public event Action<UiNode, KeyCode> KeyUpReceived;
         public event Action<UiNode, TextCharacter> TextInputReceived;
-        public void AddChild(UiNode child)
-        {
-            if (child == null)
-            {
-                throw new ArgumentNullException(nameof(child));
-            }
-
-            if (child.Parent != null)
-            {
-                child.Parent.RemoveChild(child);
-            }
-
-            child.Parent = this;
-            this.children.Add(child);
-            InvalidateChildOrder();
-            InvalidateMeasure();
-        }
+        public void AddChild(UiNode child) => Tree.Attach(child);
 
         public T Add<T>(T child)
             where T : UiNode
@@ -262,100 +247,72 @@ namespace WindEngine.UI
             return child;
         }
 
-        public bool RemoveChild(UiNode child)
-        {
-            if (child == null || !this.children.Remove(child))
-            {
-                return false;
-            }
+        public bool RemoveChild(UiNode child) => Tree.Detach(child);
+        public bool SetChildIndex(UiNode child, int index) => Tree.Move(child, index);
+        public void ClearChildren() => Tree.Clear();
 
-            child.Parent = null;
-            child.OnUnreachable();
-            InvalidateChildOrder();
-            InvalidateMeasure();
-            return true;
+        public void InvalidateMeasure() => Invalidate(UiInvalidation.Measure);
+        public void InvalidateArrange() => Invalidate(UiInvalidation.Arrange);
+        public void InvalidateVisual() => Invalidate(UiInvalidation.Visual);
+
+        private void Invalidate(UiInvalidation work)
+        {
+            for (var node = this; node != null; node = node.Parent) node.state.Mark(work);
         }
 
-        public bool SetChildIndex(UiNode child, int index)
+        internal void MarkAttached() => state.Mark(UiInvalidation.Measure);
+
+        internal void InvalidateSubtree(UiInvalidation work)
         {
-            int currentIndex = this.children.IndexOf(child);
-            if (currentIndex < 0)
-            {
-                return false;
-            }
-
-            int targetIndex = Math.Clamp(index, 0, this.children.Count - 1);
-            if (currentIndex == targetIndex)
-            {
-                return true;
-            }
-
-            this.children.RemoveAt(currentIndex);
-            this.children.Insert(targetIndex, child);
-            InvalidateChildOrder();
-            return true;
-        }
-
-        public void ClearChildren()
-        {
-            foreach (UiNode child in this.children)
-            {
-                child.Parent = null;
-                child.OnUnreachable();
-            }
-
-            this.children.Clear();
-            InvalidateChildOrder();
-            InvalidateMeasure();
-        }
-
-        public void InvalidateMeasure()
-        {
-            IsMeasureDirty = true;
-            IsArrangeDirty = true;
-            IsVisualDirty = true;
-            Parent?.InvalidateMeasure();
-        }
-
-        public void InvalidateArrange()
-        {
-            IsArrangeDirty = true;
-            IsVisualDirty = true;
-            Parent?.InvalidateArrange();
-        }
-
-        public void InvalidateVisual()
-        {
-            IsVisualDirty = true;
-            Parent?.InvalidateVisual();
+            state.Mark(work);
+            foreach (var child in Tree) child.InvalidateSubtree(work);
         }
 
         public void Measure(UiSize availableSize)
         {
-            UiSize measuredSize = MeasureSelf(availableSize);
-            MeasureChildren(measuredSize);
-
-            DesiredSize = MeasureSelfAfterChildren(availableSize, measuredSize);
-            IsMeasureDirty = false;
+            if (Parent == null) Tree.LayoutContext.Validate(this);
+            if (!state.BeginMeasure(availableSize)) return;
+            try
+            {
+                Tree.LayoutContext.Track(this);
+                UiSize measured = MeasureSelf(availableSize);
+                MeasureChildren(measured);
+                state.EndMeasure(MeasureSelfAfterChildren(availableSize, measured));
+            }
+            catch
+            {
+                state.Abort();
+                throw;
+            }
         }
 
         protected virtual void MeasureChildren(UiSize availableSize)
         {
-            foreach (UiNode child in this.children) child.Measure(availableSize);
+            for (int i = 0; i < Tree.Count; i++) Tree[i].Measure(availableSize);
         }
+
         public void Arrange(UiRect bounds)
         {
-            Bounds = bounds;
-            ArrangeChildren();
-            IsArrangeDirty = false;
+            if (!state.BeginArrange(bounds)) return;
+            try
+            {
+                ArrangeChildren();
+                state.EndArrange();
+            }
+            catch
+            {
+                state.Abort();
+                throw;
+            }
         }
 
         protected virtual void ArrangeChildren()
         {
-            foreach (UiNode child in this.children)
+            UiRect area = new(0f, 0f, Bounds.Width, Bounds.Height);
+            for (int i = 0; i < Tree.Count; i++)
             {
-                UiRect childBounds = child.Layout.Arrange(new UiRect(0f, 0f, Bounds.Width, Bounds.Height), child.DesiredSize);
-                child.Arrange(childBounds);
+                UiNode child = Tree[i];
+                child.Arrange(child.Layout.Arrange(area, child.DesiredSize));
             }
         }
 
@@ -416,6 +373,7 @@ namespace WindEngine.UI
                 return;
             }
 
+            state.BeginPaint();
             DrawSelf(g);
             DrawChildren(g);
             if (IsDropTarget && DragDrop is { } behavior)
@@ -423,7 +381,6 @@ namespace WindEngine.UI
                 g.SetColor(behavior.HighlightColor);
                 g.DrawRectInside(GetAbsoluteBounds().ToRect());
             }
-            IsVisualDirty = false;
         }
 
         internal void SetDropTarget(bool highlighted)
@@ -435,7 +392,7 @@ namespace WindEngine.UI
         public IEnumerable<UiNode> EnumerateDepthFirst()
         {
             yield return this;
-            foreach (UiNode child in this.children)
+            foreach (UiNode child in Tree)
             {
                 foreach (UiNode descendant in child.EnumerateDepthFirst())
                 {
@@ -666,7 +623,7 @@ namespace WindEngine.UI
 
         protected virtual void DrawChildren(Graphics g)
         {
-            foreach (UiNode child in GetChildrenInZOrder())
+            foreach (UiNode child in Tree.PaintOrder)
             {
                 child.DrawTree(g);
             }
@@ -704,24 +661,9 @@ namespace WindEngine.UI
             PointerEventReceived?.Invoke(this, e);
         }
 
-        public virtual void OnUnreachable() // 该Node移除或顶级RootNode被更改时调用
-        {
-            PointerCaptureRevision = unchecked(PointerCaptureRevision + 1);
-            foreach (UiNode child in this.children)
-            {
-                child.OnUnreachable();
-            }
-        }
+        public virtual void OnUnreachable() => Tree.NotifyDescendants(hidden: false);
 
-        private void NotifyHiddenFromTree()
-        {
-            PointerCaptureRevision = unchecked(PointerCaptureRevision + 1);
-            OnHiddenFromTree();
-            foreach (UiNode child in this.children)
-            {
-                child.NotifyHiddenFromTree();
-            }
-        }
+        internal void NotifyHidden() => OnHiddenFromTree();
 
         protected bool Press(UiInputRouter inputRouter)
         {
@@ -803,30 +745,7 @@ namespace WindEngine.UI
             return null;
         }
 
-        protected IReadOnlyList<UiNode> GetChildrenInZOrder()
-        {
-            if (!this.childrenInZOrderDirty)
-            {
-                return this.childrenInZOrder;
-            }
-
-            this.childrenInZOrder = this.children.ToArray();
-            Array.Sort(this.childrenInZOrder, CompareChildZOrder);
-            this.childrenInZOrderDirty = false;
-            return this.childrenInZOrder;
-        }
-
-        private int CompareChildZOrder(UiNode left, UiNode right)
-        {
-            int zOrder = left.ZIndex.CompareTo(right.ZIndex);
-            return zOrder != 0 ? zOrder : this.children.IndexOf(left).CompareTo(this.children.IndexOf(right));
-        }
-
-        private void InvalidateChildOrder()
-        {
-            this.childrenInZOrderDirty = true;
-            InvalidateVisual();
-        }
+        protected IReadOnlyList<UiNode> GetChildrenInZOrder() => Tree.PaintOrder;
 
         private UiTransform GetAbsoluteChildrenTransform()
         {

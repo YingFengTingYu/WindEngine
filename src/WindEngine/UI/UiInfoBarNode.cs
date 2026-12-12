@@ -18,6 +18,7 @@ namespace WindEngine.UI
         private readonly UiLabelNode message;
         private readonly UiWrapPanelNode buttons;
         private UiNoticeKind kind;
+        private float measuredContentWidth = -1;
 
         public UiInfoBarNode()
         {
@@ -25,7 +26,7 @@ namespace WindEngine.UI
             FillColor = new Color(32, 38, 48);
             BorderColor = new Color(24, 30, 38);
             DrawBorder = true;
-            message = Add(new UiLabelNode { Layout = new(), Wrapping = UiTextWrapping.Wrap });
+            message = Add(new UiLabelNode { Layout = new(), LimitToAvailableWidth = true, Wrapping = UiTextWrapping.Wrap });
             buttons = Add(new UiWrapPanelNode { ColumnSpacing = Gap, RowSpacing = Gap });
             ActionButton = buttons.Add(CreateButton());
             DismissButton = buttons.Add(CreateButton());
@@ -84,7 +85,7 @@ namespace WindEngine.UI
         protected override void MeasureChildren(UiSize availableSize)
         {
             UiSize inner = new(ContentWidth(availableSize.Width), availableSize.Height);
-            message.Layout.MaxWidth = inner.Width;
+            measuredContentWidth = inner.Width;
             message.Measure(inner);
             buttons.Measure(inner);
         }
@@ -103,7 +104,7 @@ namespace WindEngine.UI
         protected override void ArrangeChildren()
         {
             float width = ContentWidth(Bounds.Width);
-            if (message.Layout.MaxWidth != width)
+            if (measuredContentWidth != width)
             {
                 MeasureChildren(new(Bounds.Width, Bounds.Height));
             }

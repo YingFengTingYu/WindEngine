@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using WindEngine.Fonts;
-using WindEngine.Text.Unicode;
 using WindEngine.UI.Input;
 
 namespace WindEngine.UI
@@ -18,9 +17,7 @@ namespace WindEngine.UI
         private static readonly Func<bool> defaultIsVisible = () => true;
         private static readonly Func<bool> defaultIsDisabled = () => false;
         private static readonly Func<bool> defaultIsMouseVisible = () => true;
-        private readonly Dictionary<Font, int> layoutFontVersions = new(ReferenceEqualityComparer.Instance);
-        private DictionaryLineBreaks layoutBreaks = DictionaryLineBreaks.Standalone;
-        private readonly Action<Font> trackLayoutFont;
+        private bool updatingLayout;
         private Func<FPoint> getAbsPos = defaultGetAbsPos;
         private Func<bool> isVisible = defaultIsVisible;
         private Func<bool> isDisabled = defaultIsDisabled;
@@ -34,7 +31,6 @@ namespace WindEngine.UI
             RootNode = rootNode ?? throw new ArgumentNullException(nameof(rootNode));
             InputRouter = new UiInputRouter(rootNode);
             this.keyboard = new UiKeyboardRouter(this);
-            this.trackLayoutFont = TrackLayoutFont;
         }
 
         public event Action Updating;
@@ -97,7 +93,7 @@ namespace WindEngine.UI
             Updating?.Invoke();
             this.keyboard.Update(GetInputTimestampSeconds());
             InputRouter.Update();
-            if (AutoUpdateViewportFromScreen) UpdateViewportFromScreen();
+            if (AutoUpdateViewportFromScreen && Services?.ScreenScales != null) UpdateViewportFromScreen();
             else UpdateLayoutIfNeeded();
             UpdateKeyboardAvoidance();
         }
@@ -281,35 +277,39 @@ namespace WindEngine.UI
 
         private void UpdateLayoutIfNeeded()
         {
-            if (InputRouter.FocusedNode is UiTextInputNode editor)
+            if (updatingLayout) return;
+            updatingLayout = true;
+            try
             {
-                editor.CompletePendingCut();
-                editor.CompletePendingPaste();
-            }
-            FPoint hostOrigin = GetAbsPos();
-            UiPoint origin = new(this.viewport.WidgetOrigin.X + (int)hostOrigin.X,
-                this.viewport.WidgetOrigin.Y + (int)hostOrigin.Y);
-            if (RootNode.RootOrigin != origin)
-            {
-                RootNode.RootOrigin = origin;
-                RootNode.InvalidateArrange();
-            }
+                if (InputRouter.FocusedNode is UiTextInputNode editor)
+                {
+                    editor.CompletePendingCut();
+                    editor.CompletePendingPaste();
+                }
 
-            var dictionaryBreaks = Services?.Render.DictionaryBreaks ?? DictionaryLineBreaks.Standalone;
-            if (RootNode.IsMeasureDirty || layoutBreaks != dictionaryBreaks || LayoutFontsChanged())
-            {
-                RootNode.Measure(this.viewport.Size);
-                RootNode.Arrange(this.viewport.ScreenBounds);
-                this.layoutFontVersions.Clear();
-                CollectLayoutFonts(RootNode);
-                layoutBreaks = dictionaryBreaks;
-            }
-            else if (RootNode.IsArrangeDirty)
-            {
-                RootNode.Arrange(this.viewport.ScreenBounds);
-            }
+                // A callback may resize the viewport or change a constraint already consumed.
+                // Coalesce reentrant updates and settle them before input or drawing sees the tree.
+                for (int pass = 0; pass < 16; pass++)
+                {
+                    FPoint host = GetAbsPos();
+                    UiPoint origin = new(viewport.WidgetOrigin.X + (int)host.X, viewport.WidgetOrigin.Y + (int)host.Y);
+                    if (RootNode.RootOrigin != origin)
+                    {
+                        RootNode.RootOrigin = origin;
+                        RootNode.InvalidateSubtree(UiInvalidation.Arrange);
+                    }
 
-            SyncNativeTextGeometry();
+                    RootNode.Measure(viewport.Size);
+                    if (RootNode.IsMeasureDirty) continue;
+                    RootNode.Arrange(viewport.ScreenBounds);
+                    if (RootNode.IsMeasureDirty || RootNode.IsArrangeDirty) continue;
+                    SyncNativeTextGeometry();
+                    return;
+                }
+
+                throw new InvalidOperationException($"UI layout did not converge for {RootNode.DebugName} ({RootNode.GetType().Name}).");
+            }
+            finally { updatingLayout = false; }
         }
 
         private void SyncNativeTextGeometry()
@@ -327,36 +327,6 @@ namespace WindEngine.UI
             {
                 this.nativeTextGeometry = geometry;
                 textInput.SyncNativeTextInputState();
-            }
-        }
-
-        private bool LayoutFontsChanged()
-        {
-            foreach (var (font, version) in this.layoutFontVersions)
-            {
-                if (font.MetricsVersion != version)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private void CollectLayoutFonts(UiNode node)
-        {
-            node.CollectLayoutFonts(this.trackLayoutFont);
-            foreach (UiNode child in node.Children)
-            {
-                CollectLayoutFonts(child);
-            }
-        }
-
-        private void TrackLayoutFont(Font font)
-        {
-            if (font != null && !this.layoutFontVersions.ContainsKey(font))
-            {
-                this.layoutFontVersions.Add(font, font.MetricsVersion);
             }
         }
     }

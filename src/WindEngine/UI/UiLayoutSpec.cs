@@ -4,18 +4,59 @@ namespace WindEngine.UI
 {
     public sealed class UiLayoutSpec
     {
-        public UiPoint AnchorMin { get; set; } = UiPoint.Zero;
-        public UiPoint AnchorMax { get; set; } = UiPoint.Zero;
-        public UiThickness Margin { get; set; } = UiThickness.Zero;
-        public UiPoint Offset { get; set; } = UiPoint.Zero;
-        public float? Width { get; set; }
-        public float? Height { get; set; }
-        public float? MinWidth { get; set; }
-        public float? MinHeight { get; set; }
-        public float? MaxWidth { get; set; }
-        public float? MaxHeight { get; set; }
-        public UiHorizontalAlignment HorizontalAlignment { get; set; } = UiHorizontalAlignment.Left;
-        public UiVerticalAlignment VerticalAlignment { get; set; } = UiVerticalAlignment.Top;
+        // Specs may be kept as templates by a screen long after its nodes were released.
+        private WeakReference<UiNode> owner;
+        private List<WeakReference<UiNode>> shared;
+
+        internal void Attach(UiNode node)
+        {
+            if (owner == null) owner = new(node);
+            else if (!owner.TryGetTarget(out _)) owner.SetTarget(node);
+            else (shared ??= []).Add(new(node));
+        }
+
+        internal void Detach(UiNode node)
+        {
+            if (owner.TryGetTarget(out var first) && first == node) owner.SetTarget(null);
+            else if (shared != null)
+            {
+                for (int i = shared.Count - 1; i >= 0; i--)
+                    if (!shared[i].TryGetTarget(out var target) || target == node) shared.RemoveAt(i);
+            }
+        }
+
+        private void Change<T>(ref T field, T value, bool measure = true)
+        {
+            if (EqualityComparer<T>.Default.Equals(field, value)) return;
+            field = value;
+            if (owner == null) return;
+            if (owner.TryGetTarget(out var first)) Notify(first);
+            if (shared == null) return;
+            for (int i = shared.Count - 1; i >= 0; i--)
+            {
+                if (shared[i].TryGetTarget(out var target)) Notify(target);
+                else shared.RemoveAt(i);
+            }
+
+            void Notify(UiNode node)
+            {
+                if (measure) node.InvalidateMeasure();
+                else node.InvalidateArrange();
+            }
+        }
+
+        public UiPoint AnchorMin { get; set => Change(ref field, value); }
+        public UiPoint AnchorMax { get; set => Change(ref field, value); }
+        public UiThickness Margin { get; set => Change(ref field, value); }
+        public UiPoint Offset { get; set => Change(ref field, value, measure: false); }
+        public float? Width { get; set => Change(ref field, value); }
+        public float? Height { get; set => Change(ref field, value); }
+        public float? MinWidth { get; set => Change(ref field, value); }
+        public float? MinHeight { get; set => Change(ref field, value); }
+        public float? MaxWidth { get; set => Change(ref field, value); }
+        public float? MaxHeight { get; set => Change(ref field, value); }
+        public UiHorizontalAlignment HorizontalAlignment { get; set => Change(ref field, value); }
+        public UiVerticalAlignment VerticalAlignment { get; set => Change(ref field, value); }
 
         internal bool StretchesWidth => HorizontalAlignment == UiHorizontalAlignment.Stretch || AnchorMin.X != AnchorMax.X;
         internal bool StretchesHeight => VerticalAlignment == UiVerticalAlignment.Stretch || AnchorMin.Y != AnchorMax.Y;

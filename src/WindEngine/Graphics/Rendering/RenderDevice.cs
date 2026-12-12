@@ -409,8 +409,12 @@ namespace WindEngine
             triangles[1][0] = quad[1];
             triangles[1][1] = quad[3];
             triangles[1][2] = quad[2];
+            if (texture != null && activeRenderEffectPass == null &&
+                TrySubmitScissoredQuad(texture, triangles, clipRect, color, drawMode, blend)) return;
             BltTriangles(texture, triangles, 2, clipRect, color, drawMode, 0, 0, blend);
         }
+
+        protected virtual bool TrySubmitScissoredQuad(Image texture, Span<InlineArray3<TriVertex>> triangles, FRect clip, Color color, int drawMode, bool blend) => false;
 
         public void BltTriangles(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, FRect clipRect, Color color, int drawMode, float tx, float ty, bool blend)
         {

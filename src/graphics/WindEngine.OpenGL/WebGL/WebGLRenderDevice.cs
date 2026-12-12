@@ -57,6 +57,17 @@ namespace WindEngine
             graphicsDriver.BltTriangles(GetCurrentContext(), texture, vertices, numTriangles, null, color, drawMode, tx, ty);
         }
 
+        protected override bool TrySubmitScissoredQuad(Image texture, Span<InlineArray3<TriVertex>> triangles, FRect clip, Color color, int drawMode, bool blend)
+        {
+            // Preserve the original UV interpolation across color slices of a single glyph.
+            // A pixel-center scissor is exact only for unscaled, single-sample targets.
+            var target = GetCurrentContext();
+            if (Context.GetTargetScales(target) != null || target.Image?.GetRenderSource() is not DeviceImage { ActualSampleCount: 1 })
+                return false;
+            graphicsDriver.BltTriangles(target, texture, triangles, 2, PixelBounds(clip), color, drawMode, 0, 0);
+            return true;
+        }
+
         public override void BltMirror(Image image, int x, int y, Rect srcRect, Color color, int drawMode)
         {
             graphicsDriver.StretchBlt(GetCurrentContext(), image, new Rect(x, y, srcRect.Width, srcRect.Height), srcRect, new Rect(0, 0, BackingWidth, BackingHeight), color, drawMode, true);

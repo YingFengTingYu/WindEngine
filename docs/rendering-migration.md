@@ -41,4 +41,6 @@ node --test tests/Browser/*.test.mjs
 
 Windows 实测 Direct3D 9、11、12、OpenGL、OpenGL ES 和 Vulkan 的混合、字体和多重采样探针，共 18 项通过。另通过 WARP 的混合和字体探针、35 个 Node 测试、Windows x64 NativeAOT 和 Chrome WebAssembly 字体回归。浏览器 [图形回读页面](../tests/Browser/static-mesh.html) 验证 WebGL 1、WebGL 2、WebGPU 的几何、蒙皮、多目标和采样，以及 WebGPU 计算回读。WebGL 1 在本机使用单样本回退，WebGL 2 和 WebGPU 两种尺寸均为 4× 多重采样。浏览器图形 API 可能由驱动提供的软件实现执行。NativeAOT 和浏览器发布步骤见 [managed-fonts](../.github/workflows/managed-fonts.yml)。
 
+WebGL 在未缩放的单样本离屏目标上，使用按像素中心取整的矩形裁剪来绘制普通纹理四边形，保留原始三角形的 UV 插值。连字分色前后逐像素比较透明度，差值上限为 1。复合字形和独立展开的轮廓使用两个布局相同的图集，在相同纹理坐标下要求整幅回读完全相同。
+
 测试工厂当前支持 Windows 和浏览器的离屏绘制。其他平台可使用独立检查、Headless 和命令记录。Metal 的 macOS、iOS、tvOS 和 Mac Catalyst 目标、Android 测试项目及 Switch 开发包已在 Windows 构建。此次没有在 Apple Metal、Switch、移动设备、UWP 或 Linux 桌面上运行图形回读。

@@ -50,6 +50,20 @@ internal static class ImageTransferTests
         var rows = driver.ReadArgb(target);
         Check(rows[2] == -1 && rows[10] == unchecked((int)0xff000000));
         Check(rows[50] == unchecked((int)0xffff0000) && rows[58] == unchecked((int)0xff0000ff));
+        using (var scope = render.BorrowGraphics(target))
+        {
+            var g = scope.Graphics;
+            g.Clear(Color.Transparent);
+            TriVertex[] quad = [new(0, 0, 0, 0), new(8, 0, 1, 0), new(0, 8, 0, 1), new(8, 8, 1, 1)];
+            g.DrawTexturedQuad(copy, quad, Color.White, DrawMode.Normal, 0, 0, true, new FRect(1.25, 2.75, 4.5, 3.5));
+            g.DrawImage(copy, 7, 7);
+        }
+        var clipped = driver.ReadArgb(target);
+        for (int i = 0; i < clipped.Length; i++)
+        {
+            bool painted = i == 63 || i % 8 is >= 1 and <= 5 && i / 8 is >= 3 and <= 5;
+            Check(clipped[i] == (painted ? unchecked((int)0xffff0000) : 0));
+        }
         cpu.Dispose();
         Check(inner.IsDisposed && !copy.IsDisposed);
     }

@@ -15,7 +15,7 @@ internal sealed partial class StbFontRun
         public int CompareTo(PresentationRequest other) => Start.CompareTo(other.Start);
     }
 
-    internal StbTextLayout Shape(string text, int lineSpacing, bool cache, bool? rightToLeft = null, float advanceReduction = 0, TextFeatureSlice ranges = default)
+    internal ShapedLine Shape(string text, int lineSpacing, bool cache, bool? rightToLeft = null, float advanceReduction = 0, TextFeatureSlice ranges = default)
     {
         lock (data.SyncRoot)
         {
@@ -23,7 +23,7 @@ internal sealed partial class StbFontRun
             cache &= ranges.Empty && text.Length <= 4096;
             var key = (text, lineSpacing, rightToLeft, advanceReduction);
             if (cache && layouts.TryGetValue(key, out var existing)) return existing;
-            var output = new List<StbGlyphPosition>();
+            var output = new List<GlyphPosition>();
             var cells = new List<TextCell>();
             float width = 0, y = 0;
             int pendingContextStart = int.MaxValue;
@@ -38,7 +38,7 @@ internal sealed partial class StbFontRun
                 start = end + (text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? 2 : 1);
                 y += LineHeight + lineSpacing;
             }
-            var result = new StbTextLayout(output.ToArray(), output.Count, width, cells.ToArray(), pendingContextStart);
+            var result = new ShapedLine(output.ToArray(), output.Count, width, cells.ToArray(), pendingContextStart);
             if (cache)
             {
                 if (layouts.Count >= 512) layouts.Clear();
@@ -256,7 +256,7 @@ internal sealed partial class StbFontRun
     }
 
     private List<Segment> BuildSegments(string line, int offset, bool vertical, bool? rightToLeft, TextFeatureSlice ranges,
-        HashSet<(int Start, int Face)> rejected, out List<(int Start, int Metric)> fallbackMarks)
+        HashSet<(int Start, int Face)> rejected, out List<(int Start, GlyphEntry Metric)> fallbackMarks)
     {
         int[] scalars = line.EnumerateRunes().Select(r => r.Value).ToArray();
         var bidi = rightToLeft.HasValue ? null : BidiParagraph.Resolve(scalars);
@@ -338,7 +338,7 @@ internal sealed partial class StbFontRun
                         if (markFace >= 0)
                         {
                             var source = faces[markFace];
-                            int metric = data.GetMetricIndex(source, source.FindGlyph(rune.Value), Pixels * GetSourceScale(markFace));
+                            var metric = data.Metrics.Get(source, source.FindGlyph(rune.Value), Pixels * GetSourceScale(markFace));
                             (fallbackMarks ??= []).Add((start, metric));
                             continue;
                         }
@@ -361,7 +361,7 @@ internal sealed partial class StbFontRun
         return segments;
     }
 
-    private float ShapeLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells,
+    private float ShapeLine(string line, int offset, float y, List<GlyphPosition> output, List<TextCell> cells,
         out int pendingContextStart, bool? rightToLeft = null, float advanceReduction = 0, TextFeatureSlice ranges = default)
     {
         pendingContextStart = int.MaxValue;
@@ -395,7 +395,7 @@ internal sealed partial class StbFontRun
     }
 
     private List<Segment> ShapeSegments(string line, int offset, bool vertical, bool? rightToLeft, TextFeatureSlice ranges,
-        out List<(int Start, int Metric)> fallbackMarks, out int pendingContextStart)
+        out List<(int Start, GlyphEntry Metric)> fallbackMarks, out int pendingContextStart)
     {
         bool hasTextSelector = line.Contains('\ufe0e');
         HashSet<(int Start, int Face)> rejected = null;
@@ -453,8 +453,8 @@ internal sealed partial class StbFontRun
         }
     }
 
-    private float PositionLine(string line, int offset, float y, List<StbGlyphPosition> output, List<TextCell> cells,
-        List<Segment> segments, List<(int Start, int Metric)> fallbackMarks, float advanceReduction, TextFeatureSlice ranges,
+    private float PositionLine(string line, int offset, float y, List<GlyphPosition> output, List<TextCell> cells,
+        List<Segment> segments, List<(int Start, GlyphEntry Metric)> fallbackMarks, float advanceReduction, TextFeatureSlice ranges,
         ref int pendingContextStart)
     {
         int lineCellStart = cells.Count;
@@ -550,7 +550,7 @@ internal sealed partial class StbFontRun
             {
                 if (!cellsByStart.TryGetValue(start, out var cell)) continue;
                 float center = (cell.Left + cell.Right) / 2;
-                var metric = data.GetMetrics(index);
+                var metric = index.Metrics;
                 float inkCenter = (metric.X + metric.Width / 2f) / FontCache.Resolution;
                 output.Add(new(index, center - inkCenter, y, Source: start, SourceEnd: cell.End));
             }
@@ -647,8 +647,8 @@ internal sealed partial class StbFontRun
                 var presentation = PresentationFor(glyph, line, offset, hasTextSelector);
                 if (presentation != GlyphPresentation.Default || tables["COLR"].Empty || !tables.ColorLayers(glyph.Id).Any())
                 {
-                    int metricIndex = data.GetMetricIndex(face, glyph.Id, pixels, presentation, verticalBitmap: vertical);
-                    var metrics = data.GetMetrics(metricIndex);
+                    var metricIndex = data.Metrics.Get(face, glyph.Id, pixels, presentation, verticalBitmap: vertical);
+                    var metrics = metricIndex.Metrics;
                     if (metrics.Bitmap.VerticalPlacement)
                     {
                         glyph.BitmapVerticalAdvance = metrics.Advance / FontCache.Resolution;
@@ -675,7 +675,7 @@ internal sealed partial class StbFontRun
         hasTextSelector && line.AsSpan(glyph.Start - offset, glyph.End - glyph.Start).Contains('\ufe0e')
         ? GlyphPresentation.Text : GlyphPresentation.Default;
 
-    private void AppendPositionedGlyph(List<StbGlyphPosition> output, FontFace face, ShapedGlyph glyph, float pixels,
+    private void AppendPositionedGlyph(List<GlyphPosition> output, FontFace face, ShapedGlyph glyph, float pixels,
         float x, float y, GlyphPresentation presentation, bool vertical, int attachmentSource = -1)
     {
         int before = output.Count;
@@ -683,13 +683,13 @@ internal sealed partial class StbFontRun
         bool color = presentation == GlyphPresentation.Default;
         if (color && !tables["COLR"].Empty && !face.HasSvgGlyph(glyph.Id) && ColorGlyphPaint.Root(tables["COLR"], glyph.Id).Empty)
             foreach (var layer in tables.ColorLayers(glyph.Id))
-                output.Add(new(data.GetMetricIndex(face, layer.Glyph, pixels, GlyphPresentation.Outline), x, y, layer.Color,
+                output.Add(new(data.Metrics.Get(face, layer.Glyph, pixels, GlyphPresentation.Outline), x, y, layer.Color,
                     Source: glyph.Start, SourceEnd: glyph.End, BaseGlyphId: glyph.Id, AttachmentSource: attachmentSource));
         if (before != output.Count) return;
-        int metricIndex = data.GetMetricIndex(face, glyph.Id, pixels, presentation, verticalBitmap: vertical);
+        var metricIndex = data.Metrics.Get(face, glyph.Id, pixels, presentation, verticalBitmap: vertical);
         output.Add(new(metricIndex, x, y, Source: glyph.Start, SourceEnd: glyph.End, AttachmentSource: attachmentSource));
-        if (color && face.Bitmaps?.DrawOutlines == true && data.GetMetrics(metricIndex).Bitmap.RelativeToOutline && face.HasOutline(glyph.Id))
-            output.Add(new(data.GetMetricIndex(face, glyph.Id, pixels, GlyphPresentation.Outline), x, y,
+        if (color && face.Bitmaps?.DrawOutlines == true && metricIndex.Metrics.Bitmap.RelativeToOutline && face.HasOutline(glyph.Id))
+            output.Add(new(data.Metrics.Get(face, glyph.Id, pixels, GlyphPresentation.Outline), x, y,
                 Source: glyph.Start, SourceEnd: glyph.End, AttachmentSource: attachmentSource));
     }
 

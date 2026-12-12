@@ -3,7 +3,7 @@ namespace WindEngine;
 public enum VerticalColumnOrder { RightToLeft, LeftToRight }
 internal sealed record VerticalColumn(int Start, int End, float Left, TextHitMap Map,
     int HyphenAt = -1, bool Ellipsized = false);
-internal sealed record VerticalGlyphLayout(StbGlyphPosition[] Glyphs, float Width, float Height, VerticalColumn[] Lines, float ColumnWidth)
+internal sealed record VerticalGlyphLayout(GlyphPosition[] Glyphs, float Width, float Height, VerticalColumn[] Lines, float ColumnWidth)
 {
     internal int Columns => Lines.Length;
 }
@@ -73,13 +73,13 @@ public sealed class VerticalTextLayout
 
 internal sealed partial class StbFontRun
 {
-    private sealed record VerticalUnit(float Advance, bool Sideways, StbGlyphPosition[] Glyphs, float OriginY,
+    private sealed record VerticalUnit(float Advance, bool Sideways, GlyphPosition[] Glyphs, float OriginY,
         TextCell[] Cells = null, int PendingContextStart = int.MaxValue);
 
     private sealed class UprightShape
     {
         internal List<Segment> Segments = [];
-        internal List<(int Start, int Metric)> Marks;
+        internal List<(int Start, GlyphEntry Metric)> Marks;
         internal bool HasVerticalAlternate, CrossesOrientation;
     }
 
@@ -221,7 +221,7 @@ internal sealed partial class StbFontRun
         }
 
         private void SaveUprightShapes(int first, int begin, int stop, bool[] sideways, List<Segment> segments,
-            List<(int Start, int Metric)> marks, Dictionary<int, UprightShape> shapes)
+            List<(int Start, GlyphEntry Metric)> marks, Dictionary<int, UprightShape> shapes)
         {
             int start = elements[begin];
             if (!sideways.AsSpan(begin - first, stop - begin).Contains(true))
@@ -304,7 +304,7 @@ internal sealed partial class StbFontRun
                 pendingContextStart: probes.PendingContextStart).Take(maxColumns).ToList();
             int count = columns.Count;
             var lines = new VerticalColumn[count];
-            var output = new List<StbGlyphPosition>();
+            var output = new List<GlyphPosition>();
             float height = 0;
             for (int col = 0; col < count; col++)
             {
@@ -416,7 +416,7 @@ internal sealed partial class StbFontRun
         lock (data.SyncRoot)
         {
             ObjectDisposedException.ThrowIf(!IsValid, this);
-            var glyphs = new List<StbGlyphPosition>();
+            var glyphs = new List<GlyphPosition>();
             foreach (var column in body.Lines)
             {
                 float center = column.Left + body.ColumnWidth / 2;
@@ -462,7 +462,7 @@ internal sealed partial class StbFontRun
         }
     }
 
-    private static StbGlyphPosition PlaceVerticalGlyph(VerticalUnit unit, StbGlyphPosition glyph, float center, float top) =>
+    private static GlyphPosition PlaceVerticalGlyph(VerticalUnit unit, GlyphPosition glyph, float center, float top) =>
         unit.Sideways
             ? glyph with { X = center - unit.OriginY - glyph.Y, Y = top + glyph.X, Clockwise = true }
             : glyph with { X = center + glyph.X, Y = top + glyph.Y };
@@ -474,7 +474,7 @@ internal sealed partial class StbFontRun
     }
 
     private VerticalUnit UprightUnit(string text, float reduction, TextFeatureSlice ranges, bool place,
-        List<Segment> segments, List<(int Start, int Metric)> marks, int pending)
+        List<Segment> segments, List<(int Start, GlyphEntry Metric)> marks, int pending)
     {
         bool hasTextSelector = text.Contains('\ufe0e');
         foreach (var segment in segments)
@@ -579,7 +579,7 @@ internal sealed partial class StbFontRun
         if (!place) return new(pen, false, [], 0, PendingContextStart: pending);
 
         var groupMarks = marks?.ToLookup(mark => groupStarts[mark.Start]);
-        var output = new List<StbGlyphPosition>();
+        var output = new List<GlyphPosition>();
         var cells = new List<TextCell>(boundaries.Length - 1);
         foreach (var (i, next, top, advance) in spans)
         {
@@ -617,7 +617,7 @@ internal sealed partial class StbFontRun
                     if (baseGlyph.UsesVerticalBitmap) y -= OriginY(faces[segment.Face], baseGlyph) * scale;
                     foreach (var (source, index) in groupMarks[start])
                     {
-                        var metric = data.GetMetrics(index);
+                        var metric = index.Metrics;
                         float inkCenter = (metric.X + metric.Width / 2f) / FontCache.Resolution;
                         output.Add(new(index, (baseGlyph.X + baseGlyph.VerticalCursiveOffset) * scale - inkCenter,
                             y, Source: source, SourceEnd: boundaries[next]));
@@ -668,13 +668,13 @@ internal sealed partial class StbFontRun
         if (previous != null) previous.PendingContextStart = Math.Min(previous.PendingContextStart, previous.Start);
     }
 
-    private float[] UprightCaretStops(List<StbGlyphPosition> glyphs, int first, int start, int end, int count, float top, float bottom)
+    private float[] UprightCaretStops(List<GlyphPosition> glyphs, int first, int start, int end, int count, float top, float bottom)
     {
         for (int i = first; i < glyphs.Count; i++)
         {
             var glyph = glyphs[i];
             if (glyph.Source != start || glyph.SourceEnd != end) continue;
-            var metric = data.GetMetrics(glyph.GlyphIndex);
+            var metric = glyph.Entry.Metrics;
             int id = glyph.BaseGlyphId >= 0 ? glyph.BaseGlyphId : metric.GlyphId;
             float scale = metric.Scale / FontCache.Resolution;
             // Outlines are positioned at their design origin, while vertical strikes are at their vertical origin.

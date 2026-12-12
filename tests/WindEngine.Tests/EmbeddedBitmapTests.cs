@@ -236,7 +236,7 @@ internal static class EmbeddedBitmapTests
 
         using var face = new FontFace(bytes);
         using var bitmapFace = new FontFace(bitmapOnly);
-        StbGlyphMetrics At(char c, int ppem) => face.GetMetrics(face.FindGlyph(c), ppem);
+        GlyphMetrics At(char c, int ppem) => face.GetMetrics(face.FindGlyph(c), ppem);
         if (At('A', 17) is not { Width: 9, Height: 3, X: 3, Y: -4, Advance: 20, Bitmap: { PpemX: 17, PpemY: 17 } } ||
             At('B', 17) is not { Width: 9, Height: 3, X: -3, Y: -3, Advance: 23 } ||
             At('A', 8) is not { Width: 4, Height: 1, X: 1, Y: -2, Advance: 9 } ||

@@ -164,8 +164,8 @@ namespace WindEngine
         {
             get
             {
-                long bytes = data.AtlasBytes;
-                foreach (var cache in customCaches) bytes += cache.AtlasBytes;
+                long bytes = data.Atlas.AtlasBytes;
+                foreach (var cache in customCaches) bytes += cache.Atlas.AtlasBytes;
                 return bytes;
             }
         }
@@ -175,13 +175,13 @@ namespace WindEngine
             while (AtlasBytes > atlasBudget)
             {
                 var oldest = data;
-                long stamp = data.OldestAtlas;
+                long stamp = data.Atlas.OldestAtlas;
                 foreach (var cache in customCaches)
                 {
-                    long candidate = cache.OldestAtlas;
+                    long candidate = cache.Atlas.OldestAtlas;
                     if (candidate < stamp) { oldest = cache; stamp = candidate; }
                 }
-                if (stamp == long.MaxValue || !oldest.RetireAtlas(stamp)) break;
+                if (stamp == long.MaxValue || !oldest.Atlas.RetireAtlas(stamp)) break;
             }
         }
         public int LoadedDefaultFontCount => defaults.LoadedDefaultFontCount;

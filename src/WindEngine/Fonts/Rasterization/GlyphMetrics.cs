@@ -2,7 +2,7 @@ namespace WindEngine
 {
     internal enum GlyphPresentation { Default, Text, Outline }
 
-    internal readonly record struct StbGlyphMetrics(FontFace Face, int GlyphId, float Pixels, float Scale, float Advance, int X, int Y, int Width, int Height, FontBitmap Bitmap = default, IFontGlyphPaint Paint = null)
+    internal readonly record struct GlyphMetrics(FontFace Face, int GlyphId, float Pixels, float Scale, float Advance, int X, int Y, int Width, int Height, FontBitmap Bitmap = default, IFontGlyphPaint Paint = null)
     {
         internal bool HasColor => Bitmap.HasColor || Paint != null;
         internal float BitmapPixels { get; init; }

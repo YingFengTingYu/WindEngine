@@ -34,6 +34,42 @@ internal static class FontPipelineTests
         throw new Exception("A retained run drew with retired font memory.");
     }
 
+    internal static void RetainedEviction()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var cache = new FontCache(app.Render, metricCapacity: 2);
+        using var fixture = FontFixture.Open("UprightCaretFixture.ttf");
+        using var bytes = new MemoryStream();
+        fixture.CopyTo(bytes);
+        var face = cache.Sources.LoadFace(bytes.ToArray());
+        using var font = new TrueTypeFont(32, 0, null, cache, _ => face);
+        var rows = font.LayoutText("AB");
+        var columns = font.LayoutVerticalText("AB");
+        using var surface = (MemoryImage)driver.CreateImage(200, 128);
+        int[] Paint()
+        {
+            using var scope = app.Render.BorrowGraphics(surface);
+            var graphics = scope.Graphics;
+            graphics.Clear(Color.Transparent);
+            graphics.SetColor(Color.White);
+            graphics.DrawText(rows, 0, 0);
+            graphics.DrawText(columns, 90, 0);
+            return surface.Bits.ToArray();
+        }
+
+        var before = Paint();
+        if (!before.Any(pixel => pixel != 0)) throw new Exception("Expected visible fixture ink.");
+        Parallel.For(0, FontCache.RunCapacity + 8, i =>
+        {
+            cache.Metrics.Get(face, face.FindGlyph('A'), 20 + i);
+            cache.GetRun([face], 20 + i, 0, false).Shape("AB", 0, true);
+        });
+        if (cache.Metrics.Count > 2 || !cache.Atlas.RetireAtlas(cache.Atlas.OldestAtlas) || cache.Atlas.AtlasBytes != 0)
+            throw new Exception("Cache capacity or atlas retirement failed.");
+        if (!Paint().SequenceEqual(before)) throw new Exception("A retained glyph changed after eviction.");
+    }
+
     internal static void Profile()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

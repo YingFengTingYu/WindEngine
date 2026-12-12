@@ -24,8 +24,8 @@ internal sealed partial class ColorGlyphPaint : IFontGlyphPaint
     private sealed class Canvas(Color foreground)
     {
         internal readonly Color Foreground = foreground;
-        private readonly Dictionary<StbGlyphMetrics, byte[]> masks = [];
-        internal float Coverage(StbGlyphMetrics glyph, V2 p)
+        private readonly Dictionary<GlyphMetrics, byte[]> masks = [];
+        internal float Coverage(GlyphMetrics glyph, V2 p)
         {
             float x = p.X * glyph.Scale - glyph.X - .5f, y = -p.Y * glyph.Scale - glyph.Y - .5f;
             if (x <= -1 || y <= -1 || x >= glyph.Width || y >= glyph.Height) return 0;
@@ -73,7 +73,7 @@ internal sealed partial class ColorGlyphPaint : IFontGlyphPaint
         }
         return default;
     }
-    internal static StbGlyphMetrics Metrics(FontFace face, float pixels, int glyph, float scale, FontTable table)
+    internal static GlyphMetrics Metrics(FontFace face, float pixels, int glyph, float scale, FontTable table)
     {
         var paint = new ColorGlyphPaint(face, pixels, glyph, table);
         var bounds = paint.root.Bounds;
@@ -82,7 +82,7 @@ internal sealed partial class ColorGlyphPaint : IFontGlyphPaint
         int w = checked((int)MathF.Ceiling(bounds.Max.X * scale) - x), h = checked((int)MathF.Ceiling(-bounds.Min.Y * scale) - y);
         return new(face, glyph, pixels, scale, face.Tables.Advance(glyph) * scale, x, y, Math.Max(0, w), Math.Max(0, h), Paint: paint);
     }
-    public void Render(in StbGlyphMetrics glyph, Span<byte> output, int padding, Color foreground)
+    public void Render(in GlyphMetrics glyph, Span<byte> output, int padding, Color foreground)
     {
         var canvas = new Canvas(foreground);
         output.Clear();

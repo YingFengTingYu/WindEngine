@@ -24,7 +24,7 @@ internal static class FontShapingTests
         var left = run.Vertical("甲（A\n乙", 200, 0, 5, VerticalColumnOrder.LeftToRight, TextTrimming.None, true);
         if (right.Columns != 2 || right.Glyphs[0].X <= right.Glyphs[^1].X || left.Glyphs[0].X >= left.Glyphs[^1].X ||
             right.Glyphs[0].Clockwise || !right.Glyphs[2].Clockwise || right.Glyphs[1].Clockwise ||
-            data.GetMetrics(right.Glyphs[1].GlyphIndex).GlyphId == face.FindGlyph('（'))
+            right.Glyphs[1].Entry.Metrics.GlyphId == face.FindGlyph('（'))
             throw new Exception("CJK vertical forms, sideways Latin, or column progression.");
         using var font = app.Fonts.Create(32);
         foreach (string word in new[] { "AV", "To", "ffi", "office", "甲AV", "AV\tTo" })
@@ -118,12 +118,12 @@ internal static class FontShapingTests
             var mixed = font.LayoutVerticalText("A" + context);
             var masked = font.LayoutVerticalText("A" + context, [new("vert", 0, 1, 1)]);
             if (!mixed.Layers[0].Glyphs[0].Clockwise || mixed.Height + 8 != masked.Height ||
-                mixed.Layers[0].Glyphs[1].GlyphIndex != contextual.Layers[0].Glyphs[0].GlyphIndex)
+                mixed.Layers[0].Glyphs[1].Entry != contextual.Layers[0].Glyphs[0].Entry)
                 throw new Exception("Upright contextual shaping lost its source feature range after a sideways run.");
 
             var punctuation = font.LayoutVerticalText("\u3008" + context + "\u3002");
             if (!punctuation.Layers[0].Glyphs[0].Clockwise || punctuation.Layers[0].Glyphs[^1].Clockwise ||
-                punctuation.Layers[0].Glyphs[1].GlyphIndex != contextual.Layers[0].Glyphs[0].GlyphIndex)
+                punctuation.Layers[0].Glyphs[1].Entry != contextual.Layers[0].Glyphs[0].Entry)
                 throw new Exception("Tr fallback and Tu orientation must survive adjacent upright shaping.");
 
             var contracted = font.LayoutVerticalText(ligature, 20);
@@ -240,7 +240,7 @@ internal static class FontShapingTests
             {
                 var (id, cluster, x, positionY) = expected[i];
                 var glyph = glyphs[i];
-                if (data.GetMetrics(glyph.GlyphIndex).GlyphId != id || glyph.Source != cluster || glyph.Clockwise ||
+                if (glyph.Entry.Metrics.GlyphId != id || glyph.Source != cluster || glyph.Clockwise ||
                     Math.Abs(glyph.X - x) > .001f || Math.Abs(glyph.Y - positionY) > .001f)
                     throw new Exception($"Expected glyph {id} at ({x}, {positionY}) for {cluster}, got {glyph}.");
             }
@@ -275,8 +275,8 @@ internal static class FontShapingTests
             var layout = font.LayoutText(text);
             var upright = font.LayoutVerticalText(text);
             var glyph = run.Shape(text, 0, false).Glyphs.Single();
-            if (data.GetMetrics(glyph.GlyphIndex).GlyphId != id ||
-                data.GetMetrics(upright.Layers[0].Glyphs.Single().GlyphIndex).GlyphId != id ||
+            if (glyph.Entry.Metrics.GlyphId != id ||
+                upright.Layers[0].Glyphs.Single().Entry.Metrics.GlyphId != id ||
                 layout.Width != width || font.MeasureTextWidth(text) != width ||
                 upright.Height != height || font.MeasureVerticalText(text).Y != height)
                 throw new Exception($"Variation sequence U+{string.Join(" U+", text.EnumerateRunes().Select(r => $"{r.Value:X}"))} must select glyph {id}.");
@@ -342,8 +342,8 @@ internal static class FontShapingTests
         {
             var layout = font.LayoutText(text);
             var upright = font.LayoutVerticalText(text);
-            var normal = data.GetMetrics(run.Shape(text, 0, false).Glyphs.Single().GlyphIndex);
-            var vertical = data.GetMetrics(upright.Layers[0].Glyphs.Single().GlyphIndex);
+            var normal = run.Shape(text, 0, false).Glyphs.Single().Entry.Metrics;
+            var vertical = upright.Layers[0].Glyphs.Single().Entry.Metrics;
             if (normal.Face != face || vertical.Face != face || normal.GlyphId != id || vertical.GlyphId != id ||
                 layout.Width != width || font.MeasureTextWidth(text) != width ||
                 upright.Height != height || font.MeasureVerticalText(text).Y != height)
@@ -363,7 +363,7 @@ internal static class FontShapingTests
         brokenMap[40] = 0x40;
         var broken = Load(brokenMap);
         var brokenRun = data.GetRun([primary, broken], 100 * FontCache.Resolution, 0, false);
-        var brokenGlyph = data.GetMetrics(brokenRun.Shape("\u82a6\U000e0100", 0, false).Glyphs.Single().GlyphIndex);
+        var brokenGlyph = brokenRun.Shape("\u82a6\U000e0100", 0, false).Glyphs.Single().Entry.Metrics;
         if (brokenGlyph.Face != primary || brokenGlyph.GlyphId != 1)
             throw new Exception("A malformed variation record must leave nominal fallback usable.");
 
@@ -463,7 +463,7 @@ internal static class FontShapingTests
             {
                 var glyph = shape.Glyphs[i];
                 var (id, x, y) = expected[i];
-                if (data.GetMetrics(glyph.GlyphIndex).GlyphId != id || Math.Abs(glyph.X - x) > .001f || Math.Abs(glyph.Y - y) > .001f)
+                if (glyph.Entry.Metrics.GlyphId != id || Math.Abs(glyph.X - x) > .001f || Math.Abs(glyph.Y - y) > .001f)
                     throw new Exception($"Expected cursive glyph {id} at ({x},{y}) for {text}, got {glyph}.");
             }
             for (int i = 0; i < stops.Length; i++)
@@ -1047,8 +1047,8 @@ internal static class FontShapingTests
                 throw new Exception("All vertical layers must use the body columns and display text.");
             for (int i = 0; i < glyphs; i++)
             {
-                var primary = data.GetMetrics(body.Glyphs[i].GlyphIndex);
-                var secondary = data.GetMetrics(decoration.Glyphs[i].GlyphIndex);
+                var primary = body.Glyphs[i].Entry.Metrics;
+                var secondary = decoration.Glyphs[i].Entry.Metrics;
                 if (primary.GlyphId != secondary.GlyphId || primary.Pixels >= secondary.Pixels)
                     throw new Exception("Vertical decoration must keep its own size for the body's displayed glyphs.");
             }
@@ -1179,7 +1179,7 @@ internal static class FontShapingTests
                 string emoji = string.Concat(fields[0].Split(' ', StringSplitOptions.RemoveEmptyEntries)
                     .Select(s => char.ConvertFromUtf32(Convert.ToInt32(s, 16))));
                 var shape = run.Shape(emoji, 0, false);
-                if (shape.Count != 1 || !data.GetMetrics(shape.Glyphs[0].GlyphIndex).Bitmap.Exists)
+                if (shape.Count != 1 || !shape.Glyphs[0].Entry.Metrics.Bitmap.Exists)
                     throw new Exception($"Emoji did not resolve to one Noto bitmap: {line}");
                 graphics.Clear(Color.Transparent);
                 graphics.DrawString(emoji, 4, 24);
@@ -1187,7 +1187,7 @@ internal static class FontShapingTests
                     Math.Abs(font.MeasureTextWidth(emoji) - font.MeasureTextWidth("😀")) > 1)
                     throw new Exception($"Default font rendering or caret failed: {line}");
                 var vector = vectorRun.Shape(emoji, 0, false);
-                if (vector.Count != 1 || data.GetMetrics(vector.Glyphs[0].GlyphIndex).Paint == null || vector.Cells.Length != 1)
+                if (vector.Count != 1 || vector.Glyphs[0].Entry.Metrics.Paint == null || vector.Cells.Length != 1)
                     throw new Exception($"Emoji did not resolve to one COLR glyph: {line}");
                 graphics.Clear(Color.Transparent);
                 graphics.SetFont(vectorFont);
@@ -1314,7 +1314,7 @@ internal static class FontShapingTests
         var bengali = ScriptFixture("Bengali");
         var myanmar = ScriptFixture("Myanmar");
         int[] Ids(FontFace face, string text) => data.GetRun([face], 48, 0, false).Shape(text, 0, false)
-            .Glyphs.Select(g => data.GetMetrics(g.GlyphIndex).GlyphId).ToArray();
+            .Glyphs.Select(g => g.Entry.Metrics.GlyphId).ToArray();
         if (!Ids(thai, "น้ำ").SequenceEqual(Ids(thai, "นํ้า")))
             throw new Exception("Thai SARA AM decomposition and tone order.");
         int[] split = Ids(bengali, "কো");
@@ -1377,8 +1377,8 @@ internal static class FontShapingTests
             var plain = mixedRun.Shape(baseText, 0, false);
             var combined = mixedRun.Shape(accented, 0, false);
             if (combined.Count != 2 || combined.Cells.Length != 1 || combined.Cells[0].End != accented.Length ||
-                combined.Width != plain.Width || data.GetMetrics(combined.Glyphs[1].GlyphIndex).Face != primary ||
-                data.GetMetrics(combined.Glyphs[1].GlyphIndex).GlyphId != primary.FindGlyph(0x301) ||
+                combined.Width != plain.Width || combined.Glyphs[1].Entry.Metrics.Face != primary ||
+                combined.Glyphs[1].Entry.Metrics.GlyphId != primary.FindGlyph(0x301) ||
                 defaults.LayoutText(accented).Width != defaults.LayoutText(baseText).Width)
                 throw new Exception("A cross-font accent must share its base's advance and caret cell.");
         }
@@ -1387,7 +1387,7 @@ internal static class FontShapingTests
         var deva = ScriptFixture("Devanagari");
         var run = data.GetRun(new[] { arabic, hebrew, deva }, 48, 0, false);
         var joined = run.Shape("بب", 0, true);
-        int[] ids = joined.Glyphs.Select(g => data.GetMetrics(g.GlyphIndex).GlyphId).ToArray();
+        int[] ids = joined.Glyphs.Select(g => g.Entry.Metrics.GlyphId).ToArray();
         if (!ids.SequenceEqual(new[] { arabic.FindGlyph(0xfe90), arabic.FindGlyph(0xfe91) }))
             throw new Exception("Arabic contextual forms or visual order are incorrect: " + string.Join(',', ids));
         var lamAlef = run.Shape("لا", 0, true);
@@ -1403,7 +1403,7 @@ internal static class FontShapingTests
                 throw new Exception($"Invalid caret or selection for marked Arabic ligature {text}.");
         }
         if (lamAlef.Count != 1) throw new Exception("Lam-alef ligature.");
-        int ligatureId = data.GetMetrics(lamAlef.Glyphs[0].GlyphIndex).GlyphId;
+        int ligatureId = lamAlef.Glyphs[0].Entry.Metrics.GlyphId;
         var list = arabic.Tables["GDEF"].Offset(8);
         int coverage = list.Offset(0).Coverage(ligatureId);
         var caret = list.Offset(4 + 2 * coverage).Offset(2);
@@ -1493,7 +1493,7 @@ internal static class FontShapingTests
         finally { g.PrepareForReuse(); }
 
         var vowel = run.Shape("कि", 0, true);
-        if (vowel.Count != 2 || data.GetMetrics(vowel.Glyphs[^1].GlyphIndex).GlyphId != deva.FindGlyph('क') ||
+        if (vowel.Count != 2 || vowel.Glyphs[^1].Entry.Metrics.GlyphId != deva.FindGlyph('क') ||
             vowel.Cells.Length != 1 || vowel.Cells[0].End != 2) throw new Exception("Devanagari pre-base matra and caret cluster.");
         var marked = run.Shape("שָ", 0, true);
         if (marked.Count != 2 || marked.Cells.Length != 1 || marked.Glyphs[0].X == marked.Glyphs[1].X)

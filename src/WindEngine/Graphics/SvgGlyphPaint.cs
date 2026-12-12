@@ -9,7 +9,7 @@ namespace WindEngine;
 internal interface IFontGlyphPaint
 {
     bool UsesForeground { get; }
-    void Render(in StbGlyphMetrics glyph, Span<byte> output, int padding, Color foreground);
+    void Render(in GlyphMetrics glyph, Span<byte> output, int padding, Color foreground);
 }
 
 internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
@@ -358,7 +358,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         return result;
     }
 
-    internal StbGlyphMetrics Metrics(FontFace face, int glyph, float pixels, float scale)
+    internal GlyphMetrics Metrics(FontFace face, int glyph, float pixels, float scale)
     {
         var bounds = root?.Box ?? default;
         if (!bounds.HasArea) bounds = default;
@@ -367,7 +367,7 @@ internal sealed partial class SvgGlyphPaint : IFontGlyphPaint
         return new(face, glyph, pixels, scale, face.Tables.Advance(glyph) * scale, x, y, w, h, Paint: this);
     }
 
-    public void Render(in StbGlyphMetrics glyph, Span<byte> output, int padding, Color foreground)
+    public void Render(in GlyphMetrics glyph, Span<byte> output, int padding, Color foreground)
     {
         output.Clear();
         if (root == null) return;

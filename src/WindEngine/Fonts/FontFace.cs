@@ -232,7 +232,7 @@ namespace WindEngine
             }
         }
 
-        public StbGlyphMetrics GetMetrics(int glyph, float pixels, GlyphPresentation presentation = GlyphPresentation.Default,
+        public GlyphMetrics GetMetrics(int glyph, float pixels, GlyphPresentation presentation = GlyphPresentation.Default,
             float? bitmapPixels = null, bool verticalBitmap = false)
         {
             lock (this.buffer.SyncRoot)
@@ -284,7 +284,7 @@ namespace WindEngine
                 stbtt_GetGlyphHMetrics(this.info, glyph, &advance, &bearing);
                 stbtt_GetGlyphBitmapBox(this.info, glyph, scale, scale, &x0, &y0, &x1, &y1);
                 GC.KeepAlive(this);
-                return new StbGlyphMetrics(this, glyph, pixels, scale, advance * scale, x0, y0, x1 - x0, y1 - y0);
+                return new GlyphMetrics(this, glyph, pixels, scale, advance * scale, x0, y0, x1 - x0, y1 - y0);
             }
         }
 
@@ -309,7 +309,7 @@ namespace WindEngine
             }
         }
 
-        public void Rasterize(in StbGlyphMetrics glyph, Span<byte> pixels, int width, int padding)
+        public void Rasterize(in GlyphMetrics glyph, Span<byte> pixels, int width, int padding)
         {
             lock (this.buffer.SyncRoot)
             {
@@ -350,7 +350,7 @@ namespace WindEngine
             }
         }
 
-        public void PaintBitmap(in StbGlyphMetrics glyph, Span<byte> output, int padding, bool smoothing)
+        public void PaintBitmap(in GlyphMetrics glyph, Span<byte> output, int padding, bool smoothing)
         {
             lock (buffer.SyncRoot)
             {

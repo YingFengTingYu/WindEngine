@@ -1439,7 +1439,7 @@ internal static class TextLayoutTests
             const string lines = "A\t甲\n甲\tAV";
             var layout = layered.LayoutText(lines);
             layered.PrecacheText(lines);
-            if (data.AtlasBytes <= 0 || !ReferenceEquals(layout, layered.LayoutText(lines)))
+            if (data.Atlas.AtlasBytes <= 0 || !ReferenceEquals(layout, layered.LayoutText(lines)))
                 throw new Exception("PrecacheText must warm the atlas from the retained layout.");
             Rect bounds = layered.GetRenderBounds(lines);
             Rect first = layered.GetRenderBounds(layout.Lines[0].Text);

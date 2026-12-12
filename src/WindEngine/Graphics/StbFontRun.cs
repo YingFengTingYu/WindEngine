@@ -3,9 +3,9 @@ using System.Collections.Generic;
 
 namespace WindEngine
 {
-    internal readonly record struct StbGlyphPosition(int GlyphIndex, float X, float Y, Color? PaletteColor = null,
+    internal readonly record struct GlyphPosition(GlyphEntry Entry, float X, float Y, Color? PaletteColor = null,
         bool Clockwise = false, int Source = 0, int SourceEnd = 0, int BaseGlyphId = -1, int AttachmentSource = -1);
-    internal readonly record struct StbTextLayout(StbGlyphPosition[] Glyphs, int Count, float Width, TextCell[] Cells, int PendingContextStart);
+    internal readonly record struct ShapedLine(GlyphPosition[] Glyphs, int Count, float Width, TextCell[] Cells, int PendingContextStart);
     // 相同字体源、字号和字距共用排版；颜色、偏移、粗细不改变排版缓存。
     internal sealed partial class StbFontRun
     {
@@ -13,8 +13,7 @@ namespace WindEngine
         private readonly FontFace[] faces;
         private readonly float[] sourceScales;
         private readonly bool legacy;
-        private bool invalidated;
-        private readonly Dictionary<(string, int, bool?, float), StbTextLayout> layouts = new(32);
+        private readonly Dictionary<(string, int, bool?, float), ShapedLine> layouts = new(32);
         internal string Language { get; }
         internal FontFeatureSettings Features { get; }
         internal FontFallbackChain Fallbacks { get; }
@@ -32,8 +31,17 @@ namespace WindEngine
         private float ColumnWidth { get; }
         public int LogicalAscent { get; }
         public int LogicalHeight { get; }
-        public int LayoutCount => this.layouts.Count;
-        internal bool IsValid => !this.invalidated && !this.data.IsDisposed;
+        // Even a run evicted from the lookup list can still be held by a live font.
+        internal bool IsValid
+        {
+            get
+            {
+                if (data.IsDisposed) return false;
+                foreach (var face in faces)
+                    if (face?.IsDisposed == true) return false;
+                return true;
+            }
+        }
 
         internal bool UsesAny(HashSet<FontFace> sources)
         {
@@ -46,13 +54,6 @@ namespace WindEngine
             }
 
             return false;
-        }
-
-        internal void Invalidate()
-        {
-            this.invalidated = true;
-            this.layouts.Clear();
-            this.verticalLayouts.Clear();
         }
 
         public StbFontRun(FontCache data, FontFace[] faces, float pixels, float spacing, bool legacy, float[] sourceScales, string language, FontFallbackChain fallbacks, FontFeatureSettings features)
@@ -75,8 +76,8 @@ namespace WindEngine
             float spaceAdvance = space == 0 ? em / 2 : tables.Advance(space) * em / tables["head"].U16(18);
             if (space != 0 && faces[0].HasBitmapStrikeMetrics)
             {
-                int metricIndex = data.GetMetricIndex(faces[0], space, primaryPixels);
-                var metrics = data.GetMetrics(metricIndex);
+                var metricIndex = data.Metrics.Get(faces[0], space, primaryPixels);
+                var metrics = metricIndex.Metrics;
                 if (metrics.Bitmap.StrikeAdvance.HasValue) spaceAdvance = metrics.Advance / FontCache.Resolution;
             }
             TabInterval = 4 * spaceAdvance;

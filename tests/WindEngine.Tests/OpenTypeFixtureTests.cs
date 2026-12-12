@@ -751,7 +751,7 @@ internal static class OpenTypeFixtureTests
             inputFont.CopyTo(copy);
             var face = data.Sources.LoadFace(copy.ToArray());
             var layout = data.GetRun([face], 40, 0, false).Shape(input, 0, false);
-            var actual = layout.Glyphs.Select(g => data.GetMetrics(g.GlyphIndex).GlyphId);
+            var actual = layout.Glyphs.Select(g => g.Entry.Metrics.GlyphId);
             if (!actual.SequenceEqual(expected)) throw new Exception($"Hangul {input}: expected [{string.Join(',', expected)}], got [{string.Join(',', actual)}].");
             float units = face.Tables["head"].U16(18) * FontCache.Resolution / 40;
             if (origins != null && (!layout.Glyphs.Select(g => (int)MathF.Round(g.X * units)).SequenceEqual(origins) ||
@@ -879,14 +879,14 @@ internal static class OpenTypeFixtureTests
                 string expanded = string.Concat(input.EnumerateRunes().Select(r => state.Expand(r.ToString(), [r.Value])));
                 if (expanded != explicitCircle) throw new Exception($"Wrong constraint break in {line}");
                 var layout = run.Shape(input, 0, false);
-                if (!layout.Glyphs.Any(g => data.GetMetrics(g.GlyphIndex).GlyphId == face.FindGlyph(0x25cc)))
+                if (!layout.Glyphs.Any(g => g.Entry.Metrics.GlyphId == face.FindGlyph(0x25cc)))
                     throw new Exception($"Missing dotted circle for {line}");
                 // Explicitly inserting a circle in this triple exposes a second listed
                 // pair to preprocessing. The original input consumes its first pair once.
                 if (!(values.Length == 3 && values[0] == 0x11200))
                 {
                     var expected = run.Shape(explicitCircle, 0, false);
-                    static (int, float, float) Ink(StbGlyphPosition g) => (g.GlyphIndex, g.X, g.Y);
+                    static (GlyphKey, float, float) Ink(GlyphPosition g) => (g.Entry.Key, g.X, g.Y);
                     if (!layout.Glyphs.Select(Ink).SequenceEqual(expected.Glyphs.Select(Ink)))
                         throw new Exception($"Implicit and explicit circle glyphs differ for {line}");
                 }
@@ -911,7 +911,7 @@ internal static class OpenTypeFixtureTests
         missingCircleStream.CopyTo(missingCircleBytes);
         var missingCircleFace = data.Sources.LoadFace(missingCircleBytes.ToArray());
         var missingCircleRun = data.GetRun([missingCircleFace], 64, 0, false);
-        int[] Glyphs(string text) => missingCircleRun.Shape(text, 0, false).Glyphs.Select(g => data.GetMetrics(g.GlyphIndex).GlyphId).ToArray();
+        int[] Glyphs(string text) => missingCircleRun.Shape(text, 0, false).Glyphs.Select(g => g.Entry.Metrics.GlyphId).ToArray();
         int baseGlyph = missingCircleFace.FindGlyph(0x0c12), markGlyph = missingCircleFace.FindGlyph(0x0c55);
         int question = missingCircleFace.FindGlyph('?');
         if (question == 0 || baseGlyph == 0 || markGlyph == 0 || missingCircleFace.FindGlyph(0x25cc) != 0 ||
@@ -950,12 +950,12 @@ internal static class OpenTypeFixtureTests
             var settings = FontFeatureSettings.Create(style.Features, null);
             var layout = data.GetRun([face], size * FontCache.Resolution, 0, false, features: settings).Shape(text, 0, false);
             var glyphs = layout.Glyphs;
-            string Result(Func<StbGlyphPosition, int> value) => string.Join(',', glyphs.Select(value));
+            string Result(Func<GlyphPosition, int> value) => string.Join(',', glyphs.Select(value));
             int expectedAdvance = int.Parse(fields[6], CultureInfo.InvariantCulture);
-            if (Result(g => data.GetMetrics(g.GlyphIndex).GlyphId) != fields[3] ||
+            if (Result(g => g.Entry.Metrics.GlyphId) != fields[3] ||
                 Result(g => (int)MathF.Round(g.X * units)) != fields[4] || Result(g => (int)MathF.Round(g.Y * units)) != fields[5] ||
                 (int)MathF.Round(layout.Width * units) != expectedAdvance)
-                errors.Add($"{fields[0]} {fields[2]}: expected glyphs/x/y {fields[3]}/{fields[4]}/{fields[5]}, got {Result(g => data.GetMetrics(g.GlyphIndex).GlyphId)}/{Result(g => (int)MathF.Round(g.X * units))}/{Result(g => (int)MathF.Round(g.Y * units))}.");
+                errors.Add($"{fields[0]} {fields[2]}: expected glyphs/x/y {fields[3]}/{fields[4]}/{fields[5]}, got {Result(g => g.Entry.Metrics.GlyphId)}/{Result(g => (int)MathF.Round(g.X * units))}/{Result(g => (int)MathF.Round(g.Y * units))}.");
             using var font = new TrueTypeFont(size, 0, style, data, _ => face);
             var paragraph = font.LayoutText(text);
             if (pixelSample == (fields[1], fields[2]))
@@ -1014,11 +1014,11 @@ internal static class OpenTypeFixtureTests
         string sample = $"{fields[1]} {fields[0]} ({fields[2]})";
         for (int i = 0; i < ids.Length; i++)
         {
-            int index = data.GetMetricIndex(face, ids[i], size * FontCache.Resolution);
-            if (data.GetMetrics(index) is not { Width: > 0, Height: > 0, Bitmap.Exists: false, HasColor: false })
+            var index = data.Metrics.Get(face, ids[i], size * FontCache.Resolution);
+            if (index.Metrics is not { Width: > 0, Height: > 0, Bitmap.Exists: false, HasColor: false })
                 throw new Exception($"{sample}: expected a nonempty monochrome outline for glyph {ids[i]}.");
 
-            var glyph = data.GetGlyph(index, 0, smoothing: true, blackOutline: false);
+            var glyph = data.Atlas.GetGlyph(index, 0, smoothing: true, blackOutline: false);
             float x = left + xs[i] / units + (glyph.X + glyph.Source.Width / 2f) * rasterScale;
             float y = baseline + ys[i] / units + (glyph.Y + glyph.Source.Height / 2f) * rasterScale;
             canvas.DrawImageMatrix(glyph.Image, ref scale, glyph.Source, x, y);
@@ -1102,7 +1102,7 @@ internal static class OpenTypeFixtureTests
         using var copy = new MemoryStream();
         file.CopyTo(copy);
         var face = data.Sources.LoadResidentFace(copy.ToArray());
-        StbGlyphMetrics At(char c, float size) => face.GetMetrics(face.FindGlyph(c), size);
+        GlyphMetrics At(char c, float size) => face.GetMetrics(face.FindGlyph(c), size);
         var tall = At('a', 16);
         var wide = At('b', 4);
         var duplicate = At('c', 4);

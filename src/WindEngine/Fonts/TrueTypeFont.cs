@@ -168,12 +168,12 @@ namespace WindEngine
         internal override float LayoutHeight => Height * ScaleY;
         internal override float LayoutLineSpacing => (layers[layoutLayer].Run.LineHeight + LineSpacingOffset) * ScaleY;
 
-        private sealed class GlyphRun(TrueTypeFont font, string text, bool? rtl, StbTextLayout[] shapes, FontLayer[] layers, float sx, float sy)
+        private sealed class GlyphRun(TrueTypeFont font, string text, bool? rtl, ShapedLine[] shapes, FontLayer[] layers, float sx, float sy)
             : PreparedTextRun(font, text, rtl, Math.Max(0, shapes[font.layoutLayer].Width * sx),
                 new TextHitMap(shapes[font.layoutLayer].Cells.Select(c => c with { Left = c.Left * sx, Right = c.Right * sx }),
                     source: text, rightToLeft: rtl == true))
         {
-            internal StbTextLayout[] Shapes { get; } = shapes;
+            internal ShapedLine[] Shapes { get; } = shapes;
             internal FontLayer[] Layers { get; } = layers;
             internal bool[] EnabledLayers { get; } = font.enabledLayers;
             internal int Ascent { get; } = font.Ascent;
@@ -242,7 +242,7 @@ namespace WindEngine
             bool rtl = run.RightToLeft == true;
             int[] offsets = Array.ConvertAll(gaps, gap => gap.Offset);
             var owners = gaps.Select(gap => gap.OwnerStart).ToHashSet();
-            var shapes = new StbTextLayout[run.Shapes.Length];
+            var shapes = new ShapedLine[run.Shapes.Length];
             for (int i = 0; i < shapes.Length; i++)
             {
                 var shape = run.Shapes[i];
@@ -251,7 +251,7 @@ namespace WindEngine
                     shapes[i] = shapes[i - 1];
                     continue;
                 }
-                var glyphs = new StbGlyphPosition[shape.Count];
+                var glyphs = new GlyphPosition[shape.Count];
                 for (int j = 0; j < glyphs.Length; j++)
                 {
                     var glyph = shape.Glyphs[j];
@@ -290,7 +290,7 @@ namespace WindEngine
             EnsureActive();
             if (text == "\t") return base.PrepareRun(text, rightToLeft, pen);
             var layers = this.layers;
-            var shapes = new StbTextLayout[layers.Length];
+            var shapes = new ShapedLine[layers.Length];
             for (int i = 0; i < layers.Length; i++)
                 shapes[i] = i > 0 && layers[i].Run == layers[i - 1].Run ? shapes[i - 1] : GetLayout(layers[i].Run, text, rightToLeft, ranges);
             return new GlyphRun(this, text, rightToLeft, shapes, layers, ScaleX, ScaleY);
@@ -317,7 +317,7 @@ namespace WindEngine
             return layout.PendingContextStart == int.MaxValue ? int.MaxValue : start + layout.PendingContextStart;
         }
 
-        private StbTextLayout MeasureLayout(string text, bool? rightToLeft, TextFeatureSlice ranges)
+        private ShapedLine MeasureLayout(string text, bool? rightToLeft, TextFeatureSlice ranges)
         {
             var run = layers[layoutLayer].Run;
             return GetLayout(ranges.Empty ? run.ForMeasurement() : run, text, rightToLeft, ranges);
@@ -431,7 +431,7 @@ namespace WindEngine
             ObjectDisposedException.ThrowIf(!IsValid, this);
         }
 
-        private StbTextLayout GetLayout(StbFontRun run, string text, bool? rightToLeft = null, TextFeatureSlice ranges = default) =>
+        private ShapedLine GetLayout(StbFontRun run, string text, bool? rightToLeft = null, TextFeatureSlice ranges = default) =>
             run.Shape(text, LineSpacingOffset, StringWidthCachingEnabled, rightToLeft, ScaleX > 0 ? CharacterOffsetMagic / ScaleX : 0, ranges);
 
         public override void DrawString(Graphics g, int x, int y, string text, Color color, FRect clip)
@@ -464,15 +464,15 @@ namespace WindEngine
                 Color tint = GetLayerColor(layer.Style, Color.White);
                 foreach (var position in layout.Glyphs.AsSpan(0, layout.Count))
                 {
-                    var metrics = data.GetMetrics(position.GlyphIndex);
+                    var metrics = position.Entry.Metrics;
                     if (metrics.Width == 0 || metrics.Height == 0) continue;
                     if (inset > 0)
                     {
-                        var rim = RasterMetrics(position.GlyphIndex, metrics, radius, inset, scale: run.Scale);
-                        data.GetGlyph(rim.Index, rim.Radius, layer.Style.Smoothing, false, rim.Inset, false);
+                        var rim = RasterMetrics(position.Entry, metrics, radius, inset, scale: run.Scale);
+                        data.Atlas.GetGlyph(rim.Entry, rim.Radius, layer.Style.Smoothing, false, rim.Inset, false);
                     }
-                    var raster = RasterMetrics(position.GlyphIndex, metrics, radius, 0, scale: run.Scale);
-                    data.GetGlyph(raster.Index, raster.Radius, layer.Style.Smoothing, legacy && radius > 0, intrinsicColor: i == layoutLayer, foreground: tint);
+                    var raster = RasterMetrics(position.Entry, metrics, radius, 0, scale: run.Scale);
+                    data.Atlas.GetGlyph(raster.Entry, raster.Radius, layer.Style.Smoothing, legacy && radius > 0, intrinsicColor: i == layoutLayer, foreground: tint);
                 }
             }
         }
@@ -662,7 +662,7 @@ namespace WindEngine
                     colorMap = new(layout.Cells);
                     previousCells = layout.Cells;
                 }
-                ReadOnlySpan<StbGlyphPosition> positions = layout.Glyphs.AsSpan(0, layout.Count);
+                ReadOnlySpan<GlyphPosition> positions = layout.Glyphs.AsSpan(0, layout.Count);
                 bool smoothing = layer.Style.Smoothing;
                 if (inset > 0f)
                 {
@@ -682,19 +682,19 @@ namespace WindEngine
             return new(x + layer.Style.OffsetX * scale.X, originY);
         }
 
-        private void DrawGlyphRun(Graphics g, ReadOnlySpan<StbGlyphPosition> positions, float originX, float originY, Color tint, FRect clip,
+        private void DrawGlyphRun(Graphics g, ReadOnlySpan<GlyphPosition> positions, float originX, float originY, Color tint, FRect clip,
             Transform2D? matrix, int radius, bool smoothing, bool blackOutline, float inset, bool usePalette = false, Vector2? scale = null,
             ReadOnlySpan<TextColorChange> colors = default, TextHitMap colorMap = null, ResolvedFontLayer style = null, bool rtl = false)
         {
-            foreach (StbGlyphPosition position in positions)
+            foreach (GlyphPosition position in positions)
             {
-                StbGlyphMetrics metrics = this.data.GetMetrics(position.GlyphIndex);
+                GlyphMetrics metrics = position.Entry.Metrics;
                 if (metrics.Width == 0 || metrics.Height == 0)
                 {
                     continue;
                 }
 
-                var raster = RasterMetrics(position.GlyphIndex, metrics, radius, inset, matrix, scale);
+                var raster = RasterMetrics(position.Entry, metrics, radius, inset, matrix, scale);
                 float sx = scale?.X ?? ScaleX, sy = scale?.Y ?? ScaleY;
                 if (colors.IsEmpty) Paint(tint, clip);
                 else
@@ -714,7 +714,7 @@ namespace WindEngine
                 void Paint(Color tint, FRect clip)
                 {
                     float resolution = raster.Resolution;
-                    StbCachedGlyph glyph = this.data.GetGlyph(raster.Index, raster.Radius, smoothing, blackOutline, raster.Inset, usePalette, tint);
+                    AtlasGlyph glyph = this.data.Atlas.GetGlyph(raster.Entry, raster.Radius, smoothing, blackOutline, raster.Inset, usePalette, tint);
                     float gx = originX + (position.X + glyph.X / resolution) * sx;
                     float gy = originY + (position.Y + glyph.Y / resolution) * sy;
                     float width = glyph.Source.Width / resolution * sx;
@@ -734,7 +734,7 @@ namespace WindEngine
             }
         }
 
-        private (int Index, int Radius, float Inset, float Resolution) RasterMetrics(int index, StbGlyphMetrics metrics, int radius, float inset, Transform2D? matrix = null, Vector2? scale = null)
+        private (GlyphEntry Entry, int Radius, float Inset, float Resolution) RasterMetrics(GlyphEntry index, GlyphMetrics metrics, int radius, float inset, Transform2D? matrix = null, Vector2? scale = null)
         {
             float xZoom = Math.Abs(scale?.X ?? ScaleX), yZoom = Math.Abs(scale?.Y ?? ScaleY);
             if (matrix is { } m)
@@ -743,16 +743,16 @@ namespace WindEngine
                 yZoom *= float.Hypot(m.M01, m.M11);
             }
             float zoom = metrics.Bitmap.Exists ? 1 : Math.Clamp(MathF.Ceiling(Math.Max(xZoom, yZoom)), 1, 16);
-            int pad = 2 * (radius + FontCache.GetInsetPadding(inset));
-            zoom = Math.Min(zoom, Math.Min((data.AtlasWidthLimit - 6f) / (metrics.Width + pad + 1),
-                (data.AtlasHeightLimit - 6f) / (metrics.Height + pad + 1)));
+            int pad = 2 * (radius + GlyphRasterizer.GetInsetPadding(inset));
+            zoom = Math.Min(zoom, Math.Min((data.Atlas.AtlasWidthLimit - 6f) / (metrics.Width + pad + 1),
+                (data.Atlas.AtlasHeightLimit - 6f) / (metrics.Height + pad + 1)));
             if (zoom == 1) return (index, radius, inset, FontCache.Resolution);
-            return (data.GetMetricIndex(metrics.Face, metrics.GlyphId, metrics.Pixels * zoom, metrics.Presentation,
+            return (data.Metrics.Get(metrics.Face, metrics.GlyphId, metrics.Pixels * zoom, metrics.Presentation,
                     metrics.BitmapPixels, metrics.VerticalBitmap),
                 (int)MathF.Round(radius * zoom), inset * zoom, FontCache.Resolution * zoom);
         }
 
-        private static void DrawGlyph(Graphics g, StbCachedGlyph glyph, float x, float y, float width, float height, Color color, FRect clip, Transform2D? matrix, bool smoothing, bool clockwise)
+        private static void DrawGlyph(Graphics g, AtlasGlyph glyph, float x, float y, float width, float height, Color color, FRect clip, Transform2D? matrix, bool smoothing, bool clockwise)
         {
             float u = (float)glyph.Source.X / glyph.Image.TextureWidth;
             float v = (float)glyph.Source.Y / glyph.Image.TextureHeight;
@@ -795,11 +795,11 @@ namespace WindEngine
             float right = float.NegativeInfinity;
             float bottom = float.NegativeInfinity;
 
-            void Include(StbGlyphPosition position, StbGlyphMetrics glyph, Vector2 origin, Vector2 scale, int radius, float inset)
+            void Include(GlyphPosition position, GlyphMetrics glyph, Vector2 origin, Vector2 scale, int radius, float inset)
             {
-                var raster = RasterMetrics(position.GlyphIndex, glyph, radius, inset, scale: scale);
-                if (raster.Index != position.GlyphIndex) glyph = data.GetMetrics(raster.Index);
-                int padding = raster.Radius + FontCache.GetInsetPadding(raster.Inset);
+                var raster = RasterMetrics(position.Entry, glyph, radius, inset, scale: scale);
+                if (raster.Entry != position.Entry) glyph = raster.Entry.Metrics;
+                int padding = raster.Radius + GlyphRasterizer.GetInsetPadding(raster.Inset);
                 float x = origin.X + (position.X + (glyph.X - padding) / raster.Resolution) * scale.X;
                 float y = origin.Y + (position.Y + (glyph.Y - padding) / raster.Resolution) * scale.Y;
                 float x2 = x + (glyph.Width + padding * 2) / raster.Resolution * scale.X;
@@ -826,7 +826,7 @@ namespace WindEngine
                         var layout = run.Shapes[i];
                         foreach (var position in layout.Glyphs.AsSpan(0, layout.Count))
                         {
-                            var glyph = data.GetMetrics(position.GlyphIndex);
+                            var glyph = position.Entry.Metrics;
                             if (glyph.Width == 0 || glyph.Height == 0) continue;
                             if (layer.Style.Inset > 0)
                                 Include(position, glyph, origin, run.Scale, radius, layer.Style.Inset);

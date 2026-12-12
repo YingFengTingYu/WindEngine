@@ -1,20 +1,20 @@
 namespace WindEngine;
 
-internal sealed partial class StbFontRun
+internal static class IndicSyllables
 {
-    private static readonly string[] IndicSyllableBasic = ["nukt", "akhn", "rphf", "rkrf", "pref", "blwf", "abvf", "half", "pstf", "vatu", "cjct"];
+    internal static readonly string[] IndicSyllableBasic = ["nukt", "akhn", "rphf", "rkrf", "pref", "blwf", "abvf", "half", "pstf", "vatu", "cjct"];
     private static readonly string[] IndicSyllableCommon = ["rlig", "rclt", "calt", "clig"];
 
-    private enum IndicSyllablePart { Other, Consonant, Vowel, Placeholder, Circle, Symbol, Nukta, Virama, Joiner, NonJoiner, Left, Above, Below, Right, Modifier, Accent, Repha }
-    private readonly record struct IndicSyllableRules(int Virama, int Ra, Func<int, IndicSyllablePart> Category, int Repha = 0)
+    internal enum IndicSyllablePart { Other, Consonant, Vowel, Placeholder, Circle, Symbol, Nukta, Virama, Joiner, NonJoiner, Left, Above, Below, Right, Modifier, Accent, Repha }
+    internal readonly record struct IndicSyllableRules(int Virama, int Ra, Func<int, IndicSyllablePart> Category, int Repha = 0)
     {
         internal bool LogicalRepha => Repha != 0;
     }
 
-    private static readonly IndicSyllableRules GujaratiRules = new(0x0acd, 0x0ab0, GujaratiCategory);
-    private static readonly IndicSyllableRules MalayalamRules = new(0x0d4d, 0x0d30, MalayalamCategory, 0x0d4e);
+    internal static readonly IndicSyllableRules GujaratiRules = new(0x0acd, 0x0ab0, GujaratiCategory);
+    internal static readonly IndicSyllableRules MalayalamRules = new(0x0d4d, 0x0d30, MalayalamRuleset.MalayalamCategory, 0x0d4e);
 
-    private static IndicSyllablePart IndicSyllableCommonCategory(int scalar) => scalar switch
+    internal static IndicSyllablePart IndicSyllableCommonCategory(int scalar) => scalar switch
     {
         0x25cc => IndicSyllablePart.Circle,
         0xa0 or 0x2011 or 0x2015 or 0x2022 or >= 0x25fb and <= 0x25fe => IndicSyllablePart.Placeholder,
@@ -42,7 +42,7 @@ internal sealed partial class StbFontRun
         _ => IndicSyllableCommonCategory(scalar)
     };
 
-    private static string IndicPlaceholderScript(int scalar, ReadOnlySpan<int> grapheme, string inherited)
+    internal static string IndicPlaceholderScript(int scalar, ReadOnlySpan<int> grapheme, string inherited)
     {
         // Grantha also uses the Tamil digits and historical numbers.
         bool tamilNumber = scalar is >= 0x0be6 and <= 0x0bf2;
@@ -59,7 +59,7 @@ internal sealed partial class StbFontRun
     }
 
     // Preserve source offsets when OpenType shapes the two pieces of a vowel sign separately.
-    private static void ExpandSplitVowels(List<ShapedGlyph> glyphs, FontFace face, Func<int, (int First, int Second)> parts)
+    internal static void ExpandSplitVowels(List<ShapedGlyph> glyphs, FontFace face, Func<int, (int First, int Second)> parts)
     {
         List<ShapedGlyph> expanded = null;
         for (int i = 0; i < glyphs.Count; i++)
@@ -84,8 +84,8 @@ internal sealed partial class StbFontRun
         glyphs.AddRange(expanded);
     }
 
-    private static bool IndicIsBase(IndicSyllablePart part) => part is IndicSyllablePart.Consonant or IndicSyllablePart.Vowel or IndicSyllablePart.Placeholder or IndicSyllablePart.Circle;
-    private static bool IndicIsJoiner(IndicSyllablePart part) => part is IndicSyllablePart.Joiner or IndicSyllablePart.NonJoiner;
+    internal static bool IndicIsBase(IndicSyllablePart part) => part is IndicSyllablePart.Consonant or IndicSyllablePart.Vowel or IndicSyllablePart.Placeholder or IndicSyllablePart.Circle;
+    internal static bool IndicIsJoiner(IndicSyllablePart part) => part is IndicSyllablePart.Joiner or IndicSyllablePart.NonJoiner;
     private static bool IndicIsVowelSign(IndicSyllablePart part) => part is >= IndicSyllablePart.Left and <= IndicSyllablePart.Right;
 
     private static int FindIndicSyllableEnd(List<ShapedGlyph> glyphs, IndicSyllablePart[] parts, int[] afterJoiners, int start, bool universal, IndicSyllableRules rules, out bool broken)
@@ -165,18 +165,18 @@ internal sealed partial class StbFontRun
         return Math.Max(start + 1, cursor);
     }
 
-    private Dictionary<int, (int Start, int End)> ShapeGujaratiOrMalayalam(List<ShapedGlyph> glyphs, FontFace face, string script, string language,
+    internal static Dictionary<int, (int Start, int End)> ShapeGujaratiOrMalayalam(ScriptOptions options, List<ShapedGlyph> glyphs, FontFace face, string script,
         bool? horizontalRtl, TextFeatureSlice ranges, IndicSyllableRules rules)
     {
         bool universal = script[3] == '3';
-        var shaper = new OpenTypeShaper(face.Tables, script, language, false, glyphs, Features, ranges: ranges)
+        var shaper = new OpenTypeShaper(face.Tables, script, options.Language, false, glyphs, options.Features, ranges: ranges)
         {
             // Joiners can be explicit lookup inputs but do not block a context that omits them.
             ContextualJoinerGlyph = face.FindGlyph(0x200d)
         };
         if (shaper.SelectedScript == "DFLT")
         {
-            ApplySubstitution(glyphs, face.Tables, script, language, horizontalRtl, ranges);
+            SubstitutionPlan.ApplySubstitution(options, glyphs, face.Tables, script, horizontalRtl, ranges);
             return null;
         }
 
@@ -210,10 +210,10 @@ internal sealed partial class StbFontRun
             if (sources.Count == 0) sources.Add((glyphs[0].Start, glyphs[^1].End));
         }
         shaper.WithinSyllable = universal;
-        StartSubstitution(shaper, script, horizontalRtl, deferLocalization: universal);
+        SubstitutionPlan.StartSubstitution(shaper, script, horizontalRtl, deferLocalization: universal);
         shaper.WithinSyllable = true;
         if (universal)
-            shaper.ApplyMaskedStage(UseInitial);
+            shaper.ApplyMaskedStage(UniversalShaper.UseInitial);
         else
             InsertIndicCircles(glyphs, brokenSyllables, dottedCircle, rules.Repha);
 
@@ -231,7 +231,7 @@ internal sealed partial class StbFontRun
         if (universal)
         {
             ApplyIndicUniversalReorderingFeatures(glyphs, shaper, rules);
-            shaper.ApplyMaskedStage(UseBasic);
+            shaper.ApplyMaskedStage(UniversalShaper.UseBasic);
             InsertIndicCircles(glyphs, brokenSyllables, dottedCircle, rules.Repha);
         }
         else
@@ -251,7 +251,7 @@ internal sealed partial class StbFontRun
         {
             int end = FindSyllableGlyphEnd(glyphs, start);
             if (universal) ReorderIndicUniversalSyllable(glyphs, start, end, rules);
-            else if (rules.LogicalRepha) FinishMalayalamSyllable(glyphs, start, end, virama);
+            else if (rules.LogicalRepha) MalayalamRuleset.FinishMalayalamSyllable(glyphs, start, end, virama);
             else FinishGujaratiSyllable(glyphs, start, end, virama);
             int previousSource = glyphs[start].Start;
             for (int i = start + 1; i < end; i++)
@@ -265,14 +265,14 @@ internal sealed partial class StbFontRun
             }
             start = end;
         }
-        if (!universal) shaper.ApplyMaskedStage(IndicForms);
+        if (!universal) shaper.ApplyMaskedStage(SubstitutionPlan.IndicForms);
         shaper.WithinSyllable = false;
-        if (universal) shaper.ApplyPresentation(IndicForms, IndicSyllableCommon);
+        if (universal) shaper.ApplyPresentation(SubstitutionPlan.IndicForms, IndicSyllableCommon);
         else shaper.ApplyPresentation([], IndicSyllableCommon);
         return reordered;
     }
 
-    private static int FindSyllableGlyphEnd(List<ShapedGlyph> glyphs, int start)
+    internal static int FindSyllableGlyphEnd(List<ShapedGlyph> glyphs, int start)
     {
         int end = start + 1;
         while (end < glyphs.Count && glyphs[end].Syllable == glyphs[start].Syllable) end++;
@@ -503,7 +503,7 @@ internal sealed partial class StbFontRun
         }
     }
 
-    private static void MoveGlyphInSyllable(List<ShapedGlyph> glyphs, int from, int to)
+    internal static void MoveGlyphInSyllable(List<ShapedGlyph> glyphs, int from, int to)
     {
         if (from == to) return;
         var glyph = glyphs[from];
@@ -513,4 +513,5 @@ internal sealed partial class StbFontRun
 }
 
 [Flags]
-internal enum IndicSyllableMask : byte { None = 0, Reph = 1, PreBase = 2, Below = 4, PostBase = 8, Half = 16 }
+internal enum IndicSyllableMask : byte { None = 0, Reph = 1, PreBase = 2, Below = 4, PostBase = 8, Half = 16
+}

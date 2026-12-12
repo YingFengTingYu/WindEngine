@@ -1,26 +1,18 @@
 namespace WindEngine;
 
-internal enum IndicPosition : byte
+internal static class IndicShaper
 {
-    Reph, LeftVowel, BeforeBase, Base, AboveVowel, AboveSign, BelowBase, BelowVowel, AfterBase, Vowel, Sign
-}
-
-[Flags]
-internal enum IndicForm : byte { None = 0, Half = 1, Below = 2, AfterBase = 4, PreBase = 8, Reph = 16 }
-
-internal sealed partial class StbFontRun
-{
-    private static readonly string[] IndicPresentation = ["init", "pres", "abvs", "blws", "psts", "haln"];
+    internal static readonly string[] IndicPresentation = ["init", "pres", "abvs", "blws", "psts", "haln"];
     private static readonly string[] IndicCommon = ["rlig", "rclt", "calt", "clig"];
-    private enum IndicPart
+    internal enum IndicPart
     {
         Other, Consonant, Ra, VowelLetter, Placeholder, DottedCircle, Symbol, Virama, Nukta, Medial, Joiner, NonJoiner,
         LeftVowel, AboveVowel, BelowVowel, Vowel, PostVowel, Udaat, AboveSign, Sign
     }
 
     private sealed record IndicSyllableScript(int Virama, string LegacyTag, Func<int, IndicPart> Category, int RephRa = 0);
-    private static readonly IndicSyllableScript GurmukhiIndic = new(0x0a4d, "guru", GurmukhiCategory);
-    private static readonly IndicSyllableScript OdiaIndic = new(0x0b4d, "orya", OdiaCategory, RephRa: 0x0b30);
+    private static readonly IndicSyllableScript GurmukhiIndic = new(0x0a4d, "guru", GurmukhiRules.GurmukhiCategory);
+    private static readonly IndicSyllableScript OdiaIndic = new(0x0b4d, "orya", OdiaRules.OdiaCategory, RephRa: 0x0b30);
 
     private static bool IndicJoiner(IndicPart part) => part is IndicPart.Joiner or IndicPart.NonJoiner;
     private static bool IndicVowel(IndicPart part) => part is IndicPart.LeftVowel or IndicPart.AboveVowel or IndicPart.BelowVowel or
@@ -30,7 +22,7 @@ internal sealed partial class StbFontRun
     private static bool IndicBase(IndicPart part) => IndicConsonant(part) ||
         part is IndicPart.VowelLetter or IndicPart.Placeholder or IndicPart.DottedCircle or IndicPart.Medial;
 
-    private static IndicPart CommonIndicCategory(int scalar) => scalar switch
+    internal static IndicPart CommonIndicCategory(int scalar) => scalar switch
     {
         0x25cc => IndicPart.DottedCircle,
         0x00a0 or 0x2015 or 0x2022 or >= 0x25fb and <= 0x25fe => IndicPart.Placeholder,
@@ -109,11 +101,11 @@ internal sealed partial class StbFontRun
         return start + 1;
     }
 
-    private Dictionary<int, (int Start, int End)> ShapeIndicSyllables(List<ShapedGlyph> glyphs, FontFace face, string script, string language,
+    internal static Dictionary<int, (int Start, int End)> ShapeIndicSyllables(ScriptOptions options, List<ShapedGlyph> glyphs, FontFace face, string script,
         bool? horizontalRtl, TextFeatureSlice ranges)
     {
         var plan = script is "ory2" or "ory3" ? OdiaIndic : GurmukhiIndic;
-        if (plan == OdiaIndic) ExpandOdiaVowels(glyphs, face);
+        if (plan == OdiaIndic) OdiaRules.ExpandOdiaVowels(glyphs, face);
         var category = plan.Category;
         int virama = plan.Virama;
         var parts = new IndicPart[glyphs.Count + 1];
@@ -134,12 +126,12 @@ internal sealed partial class StbFontRun
             start = end;
         }
 
-        var shaper = new OpenTypeShaper(face.Tables, script, language, false, glyphs, Features, ranges: ranges)
+        var shaper = new OpenTypeShaper(face.Tables, script, options.Language, false, glyphs, options.Features, ranges: ranges)
         {
             WithinSyllable = true,
             ContextualJoinerGlyph = face.FindGlyph(0x200d)
         };
-        StartSubstitution(shaper, script, horizontalRtl);
+        SubstitutionPlan.StartSubstitution(shaper, script, horizontalRtl);
         bool legacy = shaper.SelectedScript == plan.LegacyTag;
         int dottedCircle = face.FindGlyph(0x25cc), viramaGlyph = face.FindGlyph(virama);
         var consonantPositions = new Dictionary<int, IndicPosition>();
@@ -153,7 +145,7 @@ internal sealed partial class StbFontRun
             start = end;
         }
 
-        foreach (string feature in IndicFeatures)
+        foreach (string feature in SubstitutionPlan.IndicFeatures)
         {
             var form = feature switch
             {
@@ -187,7 +179,7 @@ internal sealed partial class StbFontRun
         return reordered;
     }
 
-    private static int IndicGlyphSyllableEnd(List<ShapedGlyph> glyphs, int start)
+    internal static int IndicGlyphSyllableEnd(List<ShapedGlyph> glyphs, int start)
     {
         int end = start + 1;
         while (end < glyphs.Count && glyphs[end].Syllable == glyphs[start].Syllable) end++;
@@ -365,7 +357,7 @@ internal sealed partial class StbFontRun
                 !UnicodeTextData.DefaultIgnorable(glyphs[start - 1].Scalar))) glyphs[start].ShapingForm = "init";
     }
 
-    private static void MoveIndicGlyph(List<ShapedGlyph> glyphs, int from, int to)
+    internal static void MoveIndicGlyph(List<ShapedGlyph> glyphs, int from, int to)
     {
         var glyph = glyphs[from];
         glyphs.RemoveAt(from);

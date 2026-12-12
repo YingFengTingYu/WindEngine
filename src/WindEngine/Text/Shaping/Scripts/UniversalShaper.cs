@@ -1,17 +1,17 @@
 namespace WindEngine;
 
-internal sealed partial class StbFontRun
+internal static class UniversalShaper
 {
-    private static readonly string[] UseInitial = ["locl", "ccmp", "nukt", "akhn"];
-    private static readonly string[] UseBasic = ["rkrf", "abvf", "blwf", "half", "pstf", "vatu", "cjct"];
-    private static readonly string[] UseJoining = ["isol", "init", "medi", "fina"];
-    private enum UseSyllablePart : byte
+    internal static readonly string[] UseInitial = ["locl", "ccmp", "nukt", "akhn"];
+    internal static readonly string[] UseBasic = ["rkrf", "abvf", "blwf", "half", "pstf", "vatu", "cjct"];
+    internal static readonly string[] UseJoining = ["isol", "init", "medi", "fina"];
+    internal enum UseSyllablePart : byte
     {
         Symbol, Space, Base, Placeholder, Ignorable, NonJoiner, Nukta, NuktaBelow, Subjoined, Halant, InvisibleStacker, Sakot,
         MedialLeft, MedialAbove, MedialBelow, MedialRight, VowelLeft, VowelAbove, VowelBelow, VowelRight, SignAbove, SignBelow, SignRight, FinalAbove, FinalModifierBelow, SymbolModifier
     }
 
-    private static UseSyllablePart UseCommonCategory(int scalar) => scalar switch
+    internal static UseSyllablePart UseCommonCategory(int scalar) => scalar switch
     {
         0x0020 => UseSyllablePart.Space,
         0x034f or 0x200d or >= 0xfe00 and <= 0xfe0f or >= 0xe0100 and <= 0xe01ef => UseSyllablePart.Ignorable,
@@ -20,7 +20,7 @@ internal sealed partial class StbFontRun
         _ => UseSyllablePart.Symbol
     };
 
-    private static UseSyllablePart JavaneseCategory(int scalar) => scalar switch
+    internal static UseSyllablePart JavaneseCategory(int scalar) => scalar switch
     {
         0x002d or 0x00a0 or 0x2011 => UseSyllablePart.Placeholder,
         >= 0xa984 and <= 0xa9b2 or >= 0xa9d0 and <= 0xa9d9 => UseSyllablePart.Base,
@@ -38,7 +38,7 @@ internal sealed partial class StbFontRun
         _ => UseCommonCategory(scalar)
     };
 
-    private static UseSyllablePart BalineseCategory(int scalar) => scalar switch
+    internal static UseSyllablePart BalineseCategory(int scalar) => scalar switch
     {
         0x0020 => UseSyllablePart.Symbol,
         0x002d or 0x00a0 or 0x2010 or 0x2011 => UseSyllablePart.Placeholder,
@@ -56,7 +56,7 @@ internal sealed partial class StbFontRun
         _ => UseCommonCategory(scalar)
     };
 
-    private static UseSyllablePart SundaneseCategory(int scalar) => scalar switch
+    internal static UseSyllablePart SundaneseCategory(int scalar) => scalar switch
     {
         0x0020 => UseSyllablePart.Symbol,
         0x002d or 0x00a0 or 0x2010 or 0x2011 => UseSyllablePart.Placeholder,
@@ -73,7 +73,7 @@ internal sealed partial class StbFontRun
         _ => UseCommonCategory(scalar)
     };
 
-    private static UseSyllablePart ChakmaCategory(int scalar) => scalar switch
+    internal static UseSyllablePart ChakmaCategory(int scalar) => scalar switch
     {
         0x0020 => UseSyllablePart.Symbol,
         0x002d or 0x00a0 or 0x2010 or 0x2011 => UseSyllablePart.Placeholder,
@@ -88,7 +88,7 @@ internal sealed partial class StbFontRun
         _ => UseCommonCategory(scalar)
     };
 
-    private static (int First, int Second) ChakmaVowelParts(int scalar) => scalar switch
+    internal static (int First, int Second) ChakmaVowelParts(int scalar) => scalar switch
     {
         0x1112e => (0x11131, 0x11127),
         0x1112f => (0x11132, 0x11127),
@@ -120,12 +120,12 @@ internal sealed partial class StbFontRun
     private static int TaiThamCombiningOrder(ShapedGlyph glyph) =>
         glyph.Scalar == 0x1a60 ? 254 : UnicodeTextData.CanonicalCombiningClass(glyph.Scalar);
 
-    private Dictionary<int, (int Start, int End)> ShapeTaiTham(List<ShapedGlyph> glyphs, FontFace face,
+    internal static Dictionary<int, (int Start, int End)> ShapeTaiTham(ScriptOptions options, List<ShapedGlyph> glyphs, FontFace face,
         bool? horizontalRtl, TextFeatureSlice ranges)
     {
-        var shaper = new OpenTypeShaper(face.Tables, "lana", Language, false, glyphs, Features, ranges: ranges);
+        var shaper = new OpenTypeShaper(face.Tables, "lana", options.Language, false, glyphs, options.Features, ranges: ranges);
         if (shaper.SelectedScript == "lana")
-            return ShapeUse(glyphs, face, "lana", Language, horizontalRtl, ranges, TaiThamCategory, TaiThamCombiningOrder, shaper);
+            return ShapeUse(options, glyphs, face, "lana", horizontalRtl, ranges, TaiThamCategory, TaiThamCombiningOrder, shaper);
 
         // Tai Tham sakot follows the tone marks even when the font uses DFLT lookups.
         ReorderUseMarks(glyphs, TaiThamCombiningOrder);
@@ -134,12 +134,12 @@ internal sealed partial class StbFontRun
         shaper.ContextualNonJoinerGlyph = face.FindGlyph(0x200c);
         shaper.TransparentCgjGlyph = hasTransparentCgj ? face.FindGlyph(0x034f) : null;
         shaper.AutomaticJoinerInputs = glyphs.Any(static glyph => glyph.Scalar == 0x200d);
-        StartSubstitution(shaper, "lana", horizontalRtl, deferLocalization: true);
-        shaper.ApplyPresentation(DefaultLocalization, CommonFeatures);
+        SubstitutionPlan.StartSubstitution(shaper, "lana", horizontalRtl, deferLocalization: true);
+        shaper.ApplyPresentation(DefaultLocalization, SubstitutionPlan.CommonFeatures);
         return null;
     }
 
-    private static UseSyllablePart GranthaCategory(int scalar) => scalar switch
+    internal static UseSyllablePart GranthaCategory(int scalar) => scalar switch
     {
         0x0020 => UseSyllablePart.Symbol,
         0x002d or 0x00a0 or 0x2010 or 0x2011 => UseSyllablePart.Placeholder,
@@ -166,7 +166,7 @@ internal sealed partial class StbFontRun
         _ => UseCommonCategory(scalar)
     };
 
-    private static (int First, int Second) GranthaVowelParts(int scalar) => scalar switch
+    internal static (int First, int Second) GranthaVowelParts(int scalar) => scalar switch
     {
         0x1134b => (0x11347, 0x1133e),
         0x1134c => (0x11347, 0x11357),
@@ -174,7 +174,7 @@ internal sealed partial class StbFontRun
     };
 
     // Tibetan USE categories from the Unicode 18 Indic syllabic and positional data with USE overrides.
-    private static UseSyllablePart TibetanCategory(int scalar) => scalar switch
+    internal static UseSyllablePart TibetanCategory(int scalar) => scalar switch
     {
         0x0020 => UseSyllablePart.Symbol,
         0x002d or 0x00a0 or 0x2010 or 0x2011 => UseSyllablePart.Placeholder,
@@ -192,7 +192,7 @@ internal sealed partial class StbFontRun
         _ => UseCommonCategory(scalar)
     };
 
-    private static int TibetanCombiningOrder(ShapedGlyph glyph) => glyph.Scalar switch
+    internal static int TibetanCombiningOrder(ShapedGlyph glyph) => glyph.Scalar switch
     {
         0x0f39 => 127, // TSA -PHRU precedes the vowels.
         0x0fc6 => 254, // Padma follows the vowels.
@@ -242,7 +242,7 @@ internal sealed partial class StbFontRun
     private static bool IsUseStacker(UseSyllablePart part) =>
         part is UseSyllablePart.Halant or UseSyllablePart.InvisibleStacker or UseSyllablePart.Sakot;
 
-    private static (int First, int Second) BalineseVowelParts(int scalar) => scalar switch
+    internal static (int First, int Second) BalineseVowelParts(int scalar) => scalar switch
     {
         0x1b3b => (0x1b3a, 0x1b35),
         0x1b3d => (0x1b3c, 0x1b35),
@@ -349,27 +349,27 @@ internal sealed partial class StbFontRun
         return broken;
     }
 
-    private Dictionary<int, (int Start, int End)> ShapeUse(List<ShapedGlyph> glyphs, FontFace face, string script, string language,
+    internal static Dictionary<int, (int Start, int End)> ShapeUse(ScriptOptions options, List<ShapedGlyph> glyphs, FontFace face, string script,
         bool? horizontalRtl, TextFeatureSlice ranges, Func<int, UseSyllablePart> category, Func<ShapedGlyph, int> combiningOrder = null,
         OpenTypeShaper shaper = null)
     {
         if (combiningOrder != null) ReorderUseMarks(glyphs, combiningOrder);
         bool hasTransparentCgj = MarkTransparentCgj(glyphs, combiningOrder ?? (static glyph => UnicodeTextData.CanonicalCombiningClass(glyph.Scalar)));
         var broken = FindUseSyllables(glyphs, category);
-        shaper ??= new OpenTypeShaper(face.Tables, script, language, false, glyphs, Features, ranges: ranges);
+        shaper ??= new OpenTypeShaper(face.Tables, script, options.Language, false, glyphs, options.Features, ranges: ranges);
         shaper.WithinSyllable = true;
         shaper.ContextualJoinerGlyph = face.FindGlyph(0x200d);
         shaper.ContextualNonJoinerGlyph = face.FindGlyph(0x200c);
         shaper.TransparentCgjGlyph = hasTransparentCgj ? face.FindGlyph(0x034f) : null;
-        StartSubstitution(shaper, script, horizontalRtl, deferLocalization: true);
+        SubstitutionPlan.StartSubstitution(shaper, script, horizontalRtl, deferLocalization: true);
         shaper.AutomaticJoinerInputs = glyphs.Any(static glyph => glyph.Scalar == 0x200d);
         shaper.ApplyMaskedStage(UseInitial, manualJoinerFeature: "akhn");
         shaper.AutomaticJoinerInputs = false;
         shaper.RecordSubstitutions = true;
         shaper.Apply("rphf", static glyph => glyph.RephCandidate, constrainInput: true);
-        RecordUseForm(glyphs, IndicSyllablePosition.Reph);
+        RecordUseForm(glyphs, IndicSyllables.IndicSyllablePosition.Reph);
         shaper.Apply("pref");
-        RecordUseForm(glyphs, IndicSyllablePosition.Left);
+        RecordUseForm(glyphs, IndicSyllables.IndicSyllablePosition.Left);
         shaper.RecordSubstitutions = false;
         shaper.ApplyMaskedStage(UseBasic);
 
@@ -379,10 +379,10 @@ internal sealed partial class StbFontRun
         bool Halant(int i) => At(i) is UseSyllablePart.Halant or UseSyllablePart.InvisibleStacker && result[i].ComponentCount == 1;
         for (int start = 0; start < glyphs.Count;)
         {
-            int end = FindSyllableGlyphEnd(glyphs, start);
+            int end = IndicSyllables.FindSyllableGlyphEnd(glyphs, start);
             var first = glyphs[start];
             int front = result.Count, next = start;
-            bool hasReph = first.IndicSyllablePosition == IndicSyllablePosition.Reph;
+            bool hasReph = first.IndicSyllablePosition == IndicSyllables.IndicSyllablePosition.Reph;
             if (hasReph) result.Add(glyphs[next++]);
             if (broken[first.Syllable] && dottedCircle != 0)
                 result.Add(new(dottedCircle, 0x25cc, first.Start, first.End) { Syllable = first.Syllable, ShapingForm = first.ShapingForm });
@@ -391,14 +391,14 @@ internal sealed partial class StbFontRun
             {
                 int afterBase = front + 1;
                 while (afterBase < result.Count && !Halant(afterBase) && At(afterBase) < UseSyllablePart.MedialLeft) afterBase++;
-                MoveGlyphInSyllable(result, front, afterBase - 1);
+                IndicSyllables.MoveGlyphInSyllable(result, front, afterBase - 1);
             }
             for (int i = front; i < result.Count; i++)
             {
                 if (Halant(i)) front = i + 1;
-                else if ((At(i) == UseSyllablePart.VowelLeft || result[i].IndicSyllablePosition == IndicSyllablePosition.Left) &&
+                else if ((At(i) == UseSyllablePart.VowelLeft || result[i].IndicSyllablePosition == IndicSyllables.IndicSyllablePosition.Left) &&
                     result[i].ExpansionIndex == 0 && i > front)
-                    MoveGlyphInSyllable(result, i, front);
+                    IndicSyllables.MoveGlyphInSyllable(result, i, front);
             }
             start = end;
         }
@@ -406,11 +406,11 @@ internal sealed partial class StbFontRun
         glyphs.AddRange(result);
         shaper.WithinSyllable = false;
         shaper.ApplyMaskedStage(UseJoining);
-        shaper.ApplyPresentation(IndicForms, CommonFeatures);
-        return MergeIndicEditingRanges(glyphs, face, null);
+        shaper.ApplyPresentation(SubstitutionPlan.IndicForms, SubstitutionPlan.CommonFeatures);
+        return SinhalaShaper.MergeIndicEditingRanges(glyphs, face, null);
     }
 
-    private static void RecordUseForm(List<ShapedGlyph> glyphs, IndicSyllablePosition position)
+    private static void RecordUseForm(List<ShapedGlyph> glyphs, IndicSyllables.IndicSyllablePosition position)
     {
         int marked = -1;
         foreach (var glyph in glyphs)

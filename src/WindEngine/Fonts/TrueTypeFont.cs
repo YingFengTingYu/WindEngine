@@ -431,7 +431,7 @@ namespace WindEngine
             ObjectDisposedException.ThrowIf(!IsValid, this);
         }
 
-        private ShapedLine GetLayout(StbFontRun run, string text, bool? rightToLeft = null, TextFeatureSlice ranges = default) =>
+        private ShapedLine GetLayout(ShapingRun run, string text, bool? rightToLeft = null, TextFeatureSlice ranges = default) =>
             run.Shape(text, LineSpacingOffset, StringWidthCachingEnabled, rightToLeft, ScaleX > 0 ? CharacterOffsetMagic / ScaleX : 0, ranges);
 
         public override void DrawString(Graphics g, int x, int y, string text, Color color, FRect clip)
@@ -519,13 +519,13 @@ namespace WindEngine
             float limit = Math.Max(0, maxHeight / Math.Max(ScaleY, float.Epsilon));
             float reduction = ScaleY > 0 ? CharacterOffsetMagic / ScaleY : 0;
             var bodyRun = layers[layoutLayer].Run;
-            var body = bodyRun.Vertical(text, limit, LineSpacingOffset, maxColumns, order, trimming, cache, reduction, dictionaryBreaks, features);
+            var body = bodyRun.Columns.Vertical(text, limit, LineSpacingOffset, maxColumns, order, trimming, cache, reduction, dictionaryBreaks, features);
             var shapes = new VerticalGlyphLayout[layers.Length];
             for (int i = 0; i < layers.Length; i++)
             {
                 var run = layers[i].Run;
                 shapes[i] = run == bodyRun ? body :
-                    i > 0 && run == layers[i - 1].Run ? shapes[i - 1] : run.AlignVerticalLayer(text, body, reduction, features);
+                    i > 0 && run == layers[i - 1].Run ? shapes[i - 1] : run.Columns.AlignVerticalLayer(text, body, reduction, features);
             }
             var result = new VerticalTextLayout(this, shapes, layoutLayer, enabledLayers, new(ScaleX, ScaleY));
             if (cache) { verticalKey = key; lastVertical = result; }
@@ -869,6 +869,6 @@ namespace WindEngine
             return new(layout);
         }
 
-        private readonly record struct FontLayer(ResolvedFontLayer Style, StbFontRun Run);
+        private readonly record struct FontLayer(ResolvedFontLayer Style, ShapingRun Run);
     }
 }

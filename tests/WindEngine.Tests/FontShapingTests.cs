@@ -20,8 +20,8 @@ internal static class FontShapingTests
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
         var face = data.Sources.LoadResidentFace(asset.Value.Bytes, 2);
         var run = data.GetRun(new[] { face }, 64, 0, false);
-        var right = run.Vertical("甲（A\n乙", 200, 0, 5, VerticalColumnOrder.RightToLeft, TextTrimming.None, true);
-        var left = run.Vertical("甲（A\n乙", 200, 0, 5, VerticalColumnOrder.LeftToRight, TextTrimming.None, true);
+        var right = run.Columns.Vertical("甲（A\n乙", 200, 0, 5, VerticalColumnOrder.RightToLeft, TextTrimming.None, true);
+        var left = run.Columns.Vertical("甲（A\n乙", 200, 0, 5, VerticalColumnOrder.LeftToRight, TextTrimming.None, true);
         if (right.Columns != 2 || right.Glyphs[0].X <= right.Glyphs[^1].X || left.Glyphs[0].X >= left.Glyphs[^1].X ||
             right.Glyphs[0].Clockwise || !right.Glyphs[2].Clockwise || right.Glyphs[1].Clockwise ||
             right.Glyphs[1].Entry.Metrics.GlyphId == face.FindGlyph('（'))
@@ -29,15 +29,15 @@ internal static class FontShapingTests
         using var font = app.Fonts.Create(32);
         foreach (string word in new[] { "AV", "To", "ffi", "office", "甲AV", "AV\tTo" })
         {
-            var natural = run.Vertical(word, float.PositiveInfinity, 0, 4, VerticalColumnOrder.RightToLeft, TextTrimming.None, true);
-            var fitting = run.Vertical(word, natural.Height + .001f, 0, 4, VerticalColumnOrder.RightToLeft, TextTrimming.None, true);
-            var narrow = run.Vertical(word, natural.Height - .01f, 0, 4, VerticalColumnOrder.RightToLeft, TextTrimming.None, true);
+            var natural = run.Columns.Vertical(word, float.PositiveInfinity, 0, 4, VerticalColumnOrder.RightToLeft, TextTrimming.None, true);
+            var fitting = run.Columns.Vertical(word, natural.Height + .001f, 0, 4, VerticalColumnOrder.RightToLeft, TextTrimming.None, true);
+            var narrow = run.Columns.Vertical(word, natural.Height - .01f, 0, 4, VerticalColumnOrder.RightToLeft, TextTrimming.None, true);
             if (natural.Columns != 1 || fitting.Columns != 1 || narrow.Columns <= 1 || !natural.Glyphs.SequenceEqual(fitting.Glyphs))
                 throw new Exception($"Vertical wrapping and drawing disagree for {word}.");
         }
         var order = VerticalColumnOrder.LeftToRight;
-        var avEllipsis = run.Vertical("AV…", float.PositiveInfinity, 0, 1, order, TextTrimming.None, true);
-        var trimmed = run.Vertical("AV甲乙丙丁", avEllipsis.Height + .001f, 0, 1, order, TextTrimming.Ellipsis, true);
+        var avEllipsis = run.Columns.Vertical("AV…", float.PositiveInfinity, 0, 1, order, TextTrimming.None, true);
+        var trimmed = run.Columns.Vertical("AV甲乙丙丁", avEllipsis.Height + .001f, 0, 1, order, TextTrimming.Ellipsis, true);
         if (trimmed.Lines[0].End != 2 || !trimmed.Glyphs.SequenceEqual(avEllipsis.Glyphs) || trimmed.Height != avEllipsis.Height)
             throw new Exception("Vertical ellipsis must match the painted form of the retained kerned pair and suffix.");
         var clipped = new string('甲', 80) + "\U00018e00";

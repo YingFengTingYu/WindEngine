@@ -1,8 +1,8 @@
 namespace WindEngine;
 
-internal sealed partial class StbFontRun
+internal static class SouthAsianShaper
 {
-    private Dictionary<int, (int Start, int End)> ShapeSouthAsian(List<ShapedGlyph> glyphs, FontFace face, string script, string language, bool? horizontalRtl, TextFeatureSlice ranges)
+    internal static Dictionary<int, (int Start, int End)> ShapeSouthAsian(ScriptOptions options, List<ShapedGlyph> glyphs, FontFace face, string script, bool? horizontalRtl, TextFeatureSlice ranges)
     {
         List<ShapedGlyph> expanded = null;
         for (int i = 0; i < glyphs.Count; i++)
@@ -42,13 +42,13 @@ internal sealed partial class StbFontRun
         }
         if (script == "thai")
         {
-            ApplySubstitution(glyphs, face.Tables, script, language, horizontalRtl, ranges);
+            SubstitutionPlan.ApplySubstitution(options, glyphs, face.Tables, script, horizontalRtl, ranges);
             return null;
         }
         if (script == "tml2")
-            return ShapeTamil(glyphs, face, language, horizontalRtl, ranges);
+            return ShapeTamil(options, glyphs, face, horizontalRtl, ranges);
         if (script == "khmr")
-            return ShapeKhmer(glyphs, face, language, horizontalRtl, ranges);
+            return KhmerShaper.ShapeKhmer(options, glyphs, face, horizontalRtl, ranges);
 
         // A Myanmar virama can link two Unicode graphemes into one shaping syllable.
         var result = new List<ShapedGlyph>(glyphs.Count);
@@ -59,8 +59,8 @@ internal sealed partial class StbFontRun
                 glyphs[end - 1].Scalar is 0x1039 or 0x09cd ||
                 (script == "mym2" && glyphs[end].Scalar is >= 0x102b and <= 0x103e))) end++;
             var syllable = glyphs.GetRange(start, end - start);
-            var shaper = new OpenTypeShaper(face.Tables, script, language, false, syllable, Features, ranges: ranges);
-            StartSubstitution(shaper, script, horizontalRtl);
+            var shaper = new OpenTypeShaper(face.Tables, script, options.Language, false, syllable, options.Features, ranges: ranges);
+            SubstitutionPlan.StartSubstitution(shaper, script, horizontalRtl);
             if (script == "mym2")
             {
                 bool kinzi = syllable.Count > 3 && syllable[0].Scalar is 0x1004 or 0x101b or 0x105a &&
@@ -80,7 +80,7 @@ internal sealed partial class StbFontRun
                 bool reph = syllable.Count > 2 && syllable[0].Scalar == 0x09b0 &&
                     syllable[1].Scalar == 0x09cd && syllable[2].Scalar is not (0x200c or 0x200d);
                 int initialId = syllable[0].Id;
-                foreach (string feature in IndicFeatures) shaper.Apply(feature);
+                foreach (string feature in SubstitutionPlan.IndicFeatures) shaper.Apply(feature);
                 if (reph && syllable[0].Id != initialId)
                 {
                     var ra = syllable[0];
@@ -90,8 +90,8 @@ internal sealed partial class StbFontRun
                 }
                 MoveToFront(syllable, s => s is 0x09bf or 0x09c7 or 0x09c8);
             }
-            foreach (string feature in IndicForms) shaper.Apply(feature);
-            foreach (string feature in CommonFeatures) shaper.Apply(feature);
+            foreach (string feature in SubstitutionPlan.IndicForms) shaper.Apply(feature);
+            foreach (string feature in SubstitutionPlan.CommonFeatures) shaper.Apply(feature);
             shaper.ApplyRequested();
             result.AddRange(syllable);
             start = end;
@@ -101,9 +101,9 @@ internal sealed partial class StbFontRun
         return null;
     }
 
-    private static readonly string[] MyanmarFeatures = ["rphf", "pref", "blwf", "pstf"];
+    internal static readonly string[] MyanmarFeatures = ["rphf", "pref", "blwf", "pstf"];
 
-    private Dictionary<int, (int Start, int End)> ShapeTamil(List<ShapedGlyph> glyphs, FontFace face, string language, bool? horizontalRtl, TextFeatureSlice ranges)
+    private static Dictionary<int, (int Start, int End)> ShapeTamil(ScriptOptions options, List<ShapedGlyph> glyphs, FontFace face, bool? horizontalRtl, TextFeatureSlice ranges)
     {
         // A pulli can connect consonants across Unicode editing-grapheme boundaries.
         int syllable = 0;
@@ -114,8 +114,8 @@ internal sealed partial class StbFontRun
             glyphs[i].Syllable = syllable;
         }
 
-        var shaper = new OpenTypeShaper(face.Tables, "tml2", language, false, glyphs, Features, ranges: ranges) { WithinSyllable = true };
-        StartSubstitution(shaper, "tml2", horizontalRtl);
+        var shaper = new OpenTypeShaper(face.Tables, "tml2", options.Language, false, glyphs, options.Features, ranges: ranges) { WithinSyllable = true };
+        SubstitutionPlan.StartSubstitution(shaper, "tml2", horizontalRtl);
         Dictionary<int, (int Start, int End)> reordered = null;
         int front = 0;
         for (int i = 0; i < glyphs.Count; i++)
@@ -140,11 +140,11 @@ internal sealed partial class StbFontRun
             front += length;
             i = end - 1;
         }
-        foreach (string feature in IndicFeatures) shaper.Apply(feature);
+        foreach (string feature in SubstitutionPlan.IndicFeatures) shaper.Apply(feature);
         // Contextual alternates can see adjacent syllables. Presentation and requested
         // features share a stage so the font's lookup order governs their interaction.
         shaper.WithinSyllable = false;
-        shaper.ApplyPresentation(IndicForms, CommonFeatures);
+        shaper.ApplyPresentation(SubstitutionPlan.IndicForms, SubstitutionPlan.CommonFeatures);
         return reordered;
     }
 

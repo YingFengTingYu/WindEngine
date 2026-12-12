@@ -1,9 +1,9 @@
 namespace WindEngine;
 
-internal sealed partial class StbFontRun
+internal static class KhmerShaper
 {
-    private static readonly string[] KhmerBasic = ["locl", "ccmp", "pref", "blwf", "abvf", "pstf", "cfar"];
-    private static readonly string[] KhmerPresentation = ["pres", "abvs", "blws", "psts"];
+    internal static readonly string[] KhmerBasic = ["locl", "ccmp", "pref", "blwf", "abvf", "pstf", "cfar"];
+    internal static readonly string[] KhmerPresentation = ["pres", "abvs", "blws", "psts"];
     private static readonly string[] KhmerCommon = ["rlig", "rclt", "calt", "clig"];
 
     private enum KhmerPart { Other, Consonant, Base, Coeng, Joiner, Shifter, Above, Below, Left, Right, AboveSign, FinalSign }
@@ -69,7 +69,7 @@ internal sealed partial class StbFontRun
         return cursor + 1;
     }
 
-    private Dictionary<int, (int Start, int End)> ShapeKhmer(List<ShapedGlyph> glyphs, FontFace face, string language,
+    internal static Dictionary<int, (int Start, int End)> ShapeKhmer(ScriptOptions options, List<ShapedGlyph> glyphs, FontFace face,
         bool? horizontalRtl, TextFeatureSlice ranges)
     {
         Dictionary<int, (int Start, int End)> reordered = null;
@@ -118,8 +118,8 @@ internal sealed partial class StbFontRun
 
         glyphs.Clear();
         glyphs.AddRange(result);
-        var shaper = new OpenTypeShaper(face.Tables, "khmr", language, false, glyphs, Features, ranges: ranges) { WithinSyllable = true };
-        StartSubstitution(shaper, "khmr", horizontalRtl);
+        var shaper = new OpenTypeShaper(face.Tables, "khmr", options.Language, false, glyphs, options.Features, ranges: ranges) { WithinSyllable = true };
+        SubstitutionPlan.StartSubstitution(shaper, "khmr", horizontalRtl);
         shaper.ApplyMaskedStage(KhmerBasic);
         shaper.WithinSyllable = false;
         shaper.ApplyPresentation(KhmerPresentation, KhmerCommon);

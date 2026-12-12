@@ -2,17 +2,11 @@ using System.Runtime.InteropServices;
 
 namespace WindEngine;
 
-internal enum SinhalaPart : byte
+internal static class SinhalaShaper
 {
-    Other, Base, Placeholder, Space, Joiner, NonJoiner, Halant,
-    VowelLeft, VowelAbove, VowelBelow, VowelRight, SignAbove, SignRight, Reph
-}
-
-internal sealed partial class StbFontRun
-{
-    private static readonly string[] SinhalaInitial = ["locl", "ccmp", "nukt", "akhn"];
-    private static readonly string[] SinhalaBasic = ["rkrf", "abvf", "blwf", "half", "pstf", "vatu", "cjct"];
-    private static readonly string[] SinhalaJoining = ["isol", "init", "medi", "fina"];
+    internal static readonly string[] SinhalaInitial = ["locl", "ccmp", "nukt", "akhn"];
+    internal static readonly string[] SinhalaBasic = ["rkrf", "abvf", "blwf", "half", "pstf", "vatu", "cjct"];
+    internal static readonly string[] SinhalaJoining = ["isol", "init", "medi", "fina"];
 
     // Sinhala categories used by the Universal Shaping Engine.
     private static SinhalaPart SinhalaCategory(int scalar) => scalar switch
@@ -156,13 +150,13 @@ internal sealed partial class StbFontRun
         }
     }
 
-    private Dictionary<int, (int Start, int End)> ShapeSinhala(List<ShapedGlyph> glyphs, FontFace face, string language,
+    internal static Dictionary<int, (int Start, int End)> ShapeSinhala(ScriptOptions options, List<ShapedGlyph> glyphs, FontFace face,
         bool? horizontalRtl, TextFeatureSlice ranges)
     {
         SplitSinhalaVowels(glyphs, face);
         var broken = FindSinhalaSyllables(glyphs);
-        var shaper = new OpenTypeShaper(face.Tables, "sinh", language, false, glyphs, Features, ranges: ranges) { WithinSyllable = true };
-        StartSubstitution(shaper, "sinh", horizontalRtl);
+        var shaper = new OpenTypeShaper(face.Tables, "sinh", options.Language, false, glyphs, options.Features, ranges: ranges) { WithinSyllable = true };
+        SubstitutionPlan.StartSubstitution(shaper, "sinh", horizontalRtl);
         shaper.ApplyMaskedStage(SinhalaInitial);
         shaper.RecordSubstitutions = true;
         shaper.Apply("rphf");
@@ -175,7 +169,7 @@ internal sealed partial class StbFontRun
         var reordered = ReorderSinhala(glyphs, broken, face.FindGlyph(0x25cc));
         shaper.WithinSyllable = false;
         shaper.ApplyMaskedStage(SinhalaJoining);
-        shaper.ApplyPresentation(IndicForms, CommonFeatures);
+        shaper.ApplyPresentation(SubstitutionPlan.IndicForms, SubstitutionPlan.CommonFeatures);
         return MergeIndicEditingRanges(glyphs, face, reordered);
     }
 
@@ -233,7 +227,7 @@ internal sealed partial class StbFontRun
         return reordered;
     }
 
-    private static Dictionary<int, (int Start, int End)> MergeIndicEditingRanges(List<ShapedGlyph> glyphs, FontFace face,
+    internal static Dictionary<int, (int Start, int End)> MergeIndicEditingRanges(List<ShapedGlyph> glyphs, FontFace face,
         Dictionary<int, (int Start, int End)> reordered)
     {
         // Glyphs that cross source boundaries by reordering or ligation share a
@@ -250,7 +244,7 @@ internal sealed partial class StbFontRun
                 for (int i = start; i < end; i++)
                 {
                     var glyph = glyphs[i];
-                    if (IsHiddenIgnorable(face, glyph)) continue;
+                    if (ScriptShaper.IsHiddenIgnorable(face, glyph)) continue;
                     var range = (glyph.Start, glyph.End);
                     overlaps |= previous is { } prior && prior != range && range.Start < prior.End;
                     previous = range;

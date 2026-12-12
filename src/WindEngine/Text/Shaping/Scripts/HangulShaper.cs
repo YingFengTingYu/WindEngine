@@ -1,8 +1,8 @@
 namespace WindEngine;
 
-internal sealed partial class StbFontRun
+internal static class HangulShaper
 {
-    private static void PrepareHangul(List<ShapedGlyph> glyphs, FontFace face)
+    internal static void PrepareHangul(List<ShapedGlyph> glyphs, FontFace face)
     {
         int syllable = -1;
         for (int i = 0; i < glyphs.Count; i++)
@@ -43,7 +43,7 @@ internal sealed partial class StbFontRun
         }
     }
 
-    private static void PositionHangulTones(List<ShapedGlyph> glyphs, FontFace face, bool vertical)
+    internal static void PositionHangulTones(List<ShapedGlyph> glyphs, FontFace face, bool vertical)
     {
         foreach (var tone in glyphs)
         {

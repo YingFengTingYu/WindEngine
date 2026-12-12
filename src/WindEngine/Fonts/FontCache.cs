@@ -4,7 +4,7 @@ namespace WindEngine
     {
         public const float Resolution = 2f;
         internal const int RunCapacity = 128;
-        private readonly List<StbFontRun> runs = new(32);
+        private readonly List<ShapingRun> runs = new(32);
         private volatile bool disposed;
         internal object SyncRoot { get; } = new();
         internal FontFaceStore Sources { get; }
@@ -42,12 +42,12 @@ namespace WindEngine
             foreach (Action listener in listeners.GetInvocationList()) cleanup.Run(listener);
         }
 
-        public StbFontRun GetRun(ReadOnlySpan<FontFace> runFaces, float pixels, float spacing, bool legacy, ReadOnlySpan<float> sourceScales = default, string language = null, FontFallbackChain fallbacks = null, FontFeatureSettings features = null)
+        public ShapingRun GetRun(ReadOnlySpan<FontFace> runFaces, float pixels, float spacing, bool legacy, ReadOnlySpan<float> sourceScales = default, string language = null, FontFallbackChain fallbacks = null, FontFeatureSettings features = null)
         {
             lock (SyncRoot)
             {
                 ObjectDisposedException.ThrowIf(this.disposed, this);
-                foreach (StbFontRun run in this.runs)
+                foreach (ShapingRun run in this.runs)
                 {
                     if (run.Language == language && run.Fallbacks == fallbacks && FontFeatureSettings.Match(run.Features, features) && run.Matches(runFaces, pixels, spacing, legacy, sourceScales))
                     {
@@ -55,7 +55,7 @@ namespace WindEngine
                     }
                 }
 
-                StbFontRun created = new(this, runFaces.ToArray(), pixels, spacing, legacy, sourceScales.ToArray(), language, fallbacks, features);
+                ShapingRun created = new(this, runFaces.ToArray(), pixels, spacing, legacy, sourceScales.ToArray(), language, fallbacks, features);
                 if (runs.Count >= RunCapacity) runs.RemoveAt(0);
                 this.runs.Add(created);
                 return created;

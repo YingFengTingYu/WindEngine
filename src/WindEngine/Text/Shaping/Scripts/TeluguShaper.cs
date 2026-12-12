@@ -2,12 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace WindEngine;
 
-internal enum TeluguPosition : byte { None, Reph, BeforeBase, Base, BeforeSubscript, Below, AfterSubscript, Post, Sign, End }
-
-[Flags]
-internal enum TeluguForm : byte { None = 0, Half = 1, Post = 2, Reph = 4, Pref = 8 }
-
-internal sealed partial class StbFontRun
+internal static class TeluguShaper
 {
     private const int TeluguVirama = 0x0c4d, TeluguRa = 0x0c30;
     private static readonly string[] TeluguLocalization = ["locl", "ccmp"];
@@ -124,24 +119,24 @@ internal sealed partial class StbFontRun
         return syllables;
     }
 
-    private static UseSyllablePart TeluguUseCategory(int scalar) => scalar switch
+    private static UniversalShaper.UseSyllablePart TeluguUseCategory(int scalar) => scalar switch
     {
-        0x0020 or 0x25cc => UseCommonCategory(scalar),
-        0x0c5d => UseSyllablePart.Symbol,
-        0x0c3d or >= 0x0c66 and <= 0x0c6f => UseSyllablePart.Base,
-        0x0c41 or 0x0c42 or 0x0c43 or 0x0c44 => UseSyllablePart.VowelRight,
-        0x0c56 or 0x0c62 or 0x0c63 => UseSyllablePart.VowelBelow,
-        0x0c00 or 0x0c04 => UseSyllablePart.SignAbove,
+        0x0020 or 0x25cc => UniversalShaper.UseCommonCategory(scalar),
+        0x0c5d => UniversalShaper.UseSyllablePart.Symbol,
+        0x0c3d or >= 0x0c66 and <= 0x0c6f => UniversalShaper.UseSyllablePart.Base,
+        0x0c41 or 0x0c42 or 0x0c43 or 0x0c44 => UniversalShaper.UseSyllablePart.VowelRight,
+        0x0c56 or 0x0c62 or 0x0c63 => UniversalShaper.UseSyllablePart.VowelBelow,
+        0x0c00 or 0x0c04 => UniversalShaper.UseSyllablePart.SignAbove,
         _ => TeluguCategory(scalar) switch
         {
-            TeluguPart.Consonant or TeluguPart.IndependentVowel => UseSyllablePart.Base,
-            TeluguPart.Placeholder => UseSyllablePart.Placeholder,
-            TeluguPart.Nukta => UseSyllablePart.Nukta,
-            TeluguPart.Halant => UseSyllablePart.Halant,
-            TeluguPart.Vowel => UseSyllablePart.VowelAbove,
-            TeluguPart.Sign => UseSyllablePart.SignRight,
-            TeluguPart.Accent => UseSyllablePart.SignAbove,
-            _ => UseCommonCategory(scalar)
+            TeluguPart.Consonant or TeluguPart.IndependentVowel => UniversalShaper.UseSyllablePart.Base,
+            TeluguPart.Placeholder => UniversalShaper.UseSyllablePart.Placeholder,
+            TeluguPart.Nukta => UniversalShaper.UseSyllablePart.Nukta,
+            TeluguPart.Halant => UniversalShaper.UseSyllablePart.Halant,
+            TeluguPart.Vowel => UniversalShaper.UseSyllablePart.VowelAbove,
+            TeluguPart.Sign => UniversalShaper.UseSyllablePart.SignRight,
+            TeluguPart.Accent => UniversalShaper.UseSyllablePart.SignAbove,
+            _ => UniversalShaper.UseCommonCategory(scalar)
         }
     };
 
@@ -167,15 +162,15 @@ internal sealed partial class StbFontRun
         glyphs.AddRange(result);
     }
 
-    private Dictionary<int, (int Start, int End)> ShapeTelugu(List<ShapedGlyph> glyphs, FontFace face, string script, string language,
+    internal static Dictionary<int, (int Start, int End)> ShapeTelugu(ScriptOptions options, List<ShapedGlyph> glyphs, FontFace face, string script,
         bool? horizontalRtl, TextFeatureSlice ranges)
     {
         SplitTeluguAi(glyphs, face);
-        if (script == "tel3") return ShapeUse(glyphs, face, script, language, horizontalRtl, ranges, TeluguUseCategory);
+        if (script == "tel3") return UniversalShaper.ShapeUse(options, glyphs, face, script, horizontalRtl, ranges, TeluguUseCategory);
 
         var syllables = FindTeluguSyllables(glyphs);
-        var shaper = new OpenTypeShaper(face.Tables, script, language, false, glyphs, Features, ranges: ranges) { WithinSyllable = true };
-        StartSubstitution(shaper, script, horizontalRtl);
+        var shaper = new OpenTypeShaper(face.Tables, script, options.Language, false, glyphs, options.Features, ranges: ranges) { WithinSyllable = true };
+        SubstitutionPlan.StartSubstitution(shaper, script, horizontalRtl);
         shaper.ApplyMaskedStage(TeluguLocalization);
         bool legacy = shaper.SelectedScript == "telu";
         int dottedCircle = face.FindGlyph(0x25cc), virama = face.FindGlyph(TeluguVirama);
@@ -199,7 +194,7 @@ internal sealed partial class StbFontRun
         glyphs.Clear();
         glyphs.AddRange(result);
 
-        foreach (string feature in IndicFeatures)
+        foreach (string feature in SubstitutionPlan.IndicFeatures)
         {
             var form = feature switch
             {
@@ -219,8 +214,8 @@ internal sealed partial class StbFontRun
             ReorderTeluguFinal(glyphs, start, end);
             start = end;
         }
-        shaper.ApplyPresentation(IndicForms, TeluguCommon, constrainForms: true);
-        return MergeIndicEditingRanges(glyphs, face, null);
+        shaper.ApplyPresentation(SubstitutionPlan.IndicForms, TeluguCommon, constrainForms: true);
+        return SinhalaShaper.MergeIndicEditingRanges(glyphs, face, null);
     }
 
     private static int TeluguGlyphSyllableEnd(List<ShapedGlyph> glyphs, int start)

@@ -7,19 +7,30 @@ namespace WindEngine
         bool Clockwise = false, int Source = 0, int SourceEnd = 0, int BaseGlyphId = -1, int AttachmentSource = -1);
     internal readonly record struct ShapedLine(GlyphPosition[] Glyphs, int Count, float Width, TextCell[] Cells, int PendingContextStart);
     // 相同字体源、字号和字距共用排版；颜色、偏移、粗细不改变排版缓存。
-    internal sealed partial class StbFontRun
+    internal sealed class ShapingRun
     {
         private readonly FontCache data;
         private readonly FontFace[] faces;
         private readonly float[] sourceScales;
         private readonly bool legacy;
-        private readonly Dictionary<(string, int, bool?, float), ShapedLine> layouts = new(32);
+        internal FontCache Cache => data;
+        internal FontFace[] Faces => faces;
+        internal int PrimaryCount => primaryCount;
+        internal ScriptOptions Options => new(Features, Language);
+        internal SegmentShaper Segments { get; }
+        internal GlyphPositioner Positioner { get; }
+        private readonly HorizontalShaper horizontal;
+        internal VerticalComposer Columns { get; }
+
+        internal ShapedLine Shape(string text, int lineSpacing, bool cache, bool? rightToLeft = null,
+            float advanceReduction = 0, TextFeatureSlice ranges = default) =>
+            horizontal.Shape(text, lineSpacing, cache, rightToLeft, advanceReduction, ranges);
         internal string Language { get; }
         internal FontFeatureSettings Features { get; }
         internal FontFallbackChain Fallbacks { get; }
-        private StbFontRun measurementRun;
+        private ShapingRun measurementRun;
         // Probes and retained glyphs have separate caches. Only retained glyphs need paint data.
-        internal StbFontRun ForMeasurement(bool vertical = false) => Fallbacks?.Measurement is { } metrics && (!vertical || Fallbacks.HasVerticalMeasurement)
+        internal ShapingRun ForMeasurement(bool vertical = false) => Fallbacks?.Measurement is { } metrics && (!vertical || Fallbacks.HasVerticalMeasurement)
             ? measurementRun ??= data.GetRun(faces.AsSpan(0, primaryCount), Pixels, Spacing, legacy, sourceScales, Language, metrics, Features)
             : this;
         private readonly int primaryCount;
@@ -28,7 +39,7 @@ namespace WindEngine
         public float TabInterval { get; }
         public float Ascent { get; }
         public float LineHeight { get; }
-        private float ColumnWidth { get; }
+        internal float ColumnWidth { get; }
         public int LogicalAscent { get; }
         public int LogicalHeight { get; }
         // Even a run evicted from the lookup list can still be held by a live font.
@@ -56,8 +67,12 @@ namespace WindEngine
             return false;
         }
 
-        public StbFontRun(FontCache data, FontFace[] faces, float pixels, float spacing, bool legacy, float[] sourceScales, string language, FontFallbackChain fallbacks, FontFeatureSettings features)
+        public ShapingRun(FontCache data, FontFace[] faces, float pixels, float spacing, bool legacy, float[] sourceScales, string language, FontFallbackChain fallbacks, FontFeatureSettings features)
         {
+            Segments = new(this);
+            Positioner = new(this);
+            horizontal = new(this);
+            Columns = new(this);
             Features = features;
             Language = language;
             this.data = data;
@@ -100,7 +115,7 @@ namespace WindEngine
             ColumnWidth = lineMetrics.ColumnWidth > 0 ? lineMetrics.ColumnWidth * em / lineMetrics.Ppem : LineHeight;
         }
 
-        private float GetSourceScale(int index) => index >= this.sourceScales.Length ? 1f : this.sourceScales[index];
+        internal float GetSourceScale(int index) => index >= this.sourceScales.Length ? 1f : this.sourceScales[index];
         public bool Matches(ReadOnlySpan<FontFace> otherFaces, float pixels, float spacing, bool isLegacy, ReadOnlySpan<float> otherScales)
         {
             if (!IsValid || Pixels != pixels || Spacing != spacing || this.legacy != isLegacy || primaryCount != otherFaces.Length)

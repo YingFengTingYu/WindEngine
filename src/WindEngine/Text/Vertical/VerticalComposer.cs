@@ -1,78 +1,11 @@
+using System.Text;
+
 namespace WindEngine;
 
-public enum VerticalColumnOrder { RightToLeft, LeftToRight }
-internal sealed record VerticalColumn(int Start, int End, float Left, TextHitMap Map,
-    int HyphenAt = -1, bool Ellipsized = false);
-internal sealed record VerticalGlyphLayout(GlyphPosition[] Glyphs, float Width, float Height, VerticalColumn[] Lines, float ColumnWidth)
+internal sealed class VerticalComposer(ShapingRun run)
 {
-    internal int Columns => Lines.Length;
-}
+    private readonly ShapingRun context = run;
 
-/// <summary>A retained vertical layout. Coordinates are relative to its top-left corner.</summary>
-public sealed class VerticalTextLayout
-{
-    internal TrueTypeFont Font { get; }
-    internal VerticalGlyphLayout[] Layers { get; }
-    internal bool[] EnabledLayers { get; }
-    internal Vector2 Scale { get; }
-    private readonly VerticalGlyphLayout main;
-    public float Width => main.Width * Scale.X;
-    public float Height => main.Height * Scale.Y;
-
-    internal VerticalTextLayout(TrueTypeFont font, VerticalGlyphLayout[] layers, int layoutLayer, bool[] enabledLayers, Vector2 scale)
-    {
-        Font = font;
-        Layers = layers;
-        EnabledLayers = enabledLayers;
-        main = layers[layoutLayer];
-        Scale = scale;
-    }
-
-    public TextCaret HitTestCaret(float x, float y)
-    {
-        if (main.Columns == 0) return default;
-        var nearest = main.Lines[0];
-        float best = float.PositiveInfinity;
-        foreach (var column in main.Lines)
-        {
-            // The caret sits at its column's left edge, even when it touches the previous column.
-            if (x == column.Left * Scale.X)
-            {
-                nearest = column;
-                break;
-            }
-            float distance = Math.Abs(x - (column.Left + main.ColumnWidth / 2) * Scale.X);
-            if (distance < best) { best = distance; nearest = column; }
-        }
-        var caret = nearest.Map.HitTestCaret(Scale.Y == 0 ? 0 : y / Scale.Y);
-        return caret with { Offset = caret.Offset + nearest.Start };
-    }
-
-    public Vector2 GetCaretPosition(TextCaret caret)
-    {
-        if (main.Columns == 0) return default;
-        int i = 0;
-        while (i + 1 < main.Columns && main.Lines[i + 1].Start <= caret.Offset)
-        {
-            if (caret.Affinity == TextAffinity.Upstream && main.Lines[i].End == caret.Offset) break;
-            i++;
-        }
-        var line = main.Lines[i];
-        int offset = Math.Clamp(caret.Offset, line.Start, line.End) - line.Start;
-        return new(line.Left * Scale.X, line.Map.CaretX(caret with { Offset = offset }) * Scale.Y);
-    }
-
-    public IEnumerable<FRect> Selection(int start, int end)
-    {
-        foreach (var column in main.Lines)
-            foreach (var interval in column.Map.Selection(start - column.Start, end - column.Start))
-                yield return new(column.Left * Scale.X, interval.Left * Scale.Y, main.ColumnWidth * Scale.X,
-                    (interval.Right - interval.Left) * Scale.Y);
-    }
-}
-
-internal sealed partial class StbFontRun
-{
     private sealed record VerticalUnit(float Advance, bool Sideways, GlyphPosition[] Glyphs, float OriginY,
         TextCell[] Cells = null, int PendingContextStart = int.MaxValue);
 
@@ -83,7 +16,7 @@ internal sealed partial class StbFontRun
         internal bool HasVerticalAlternate, CrossesOrientation;
     }
 
-    private sealed class VerticalUnits(StbFontRun run, string text, int[] elements, float reduction, TextFeatureSlice features)
+    private sealed class VerticalUnits(VerticalComposer run, string text, int[] elements, float reduction, TextFeatureSlice features)
     {
         private static readonly VerticalUnit Tab = new(0, false, [], 0);
         private readonly Dictionary<(string Text, TextFeatureSlice Features, bool Place), VerticalUnit> upright = [];
@@ -96,7 +29,7 @@ internal sealed partial class StbFontRun
                 int offset = elements[i];
                 if (offset == hyphenAt || text[offset] == '\t') continue;
                 int scalar = Font.DecodeRune(text.AsSpan(offset), out _).Value;
-                orientations[i - first] = UnicodeTextData.DefaultIgnorable(scalar) && IsIgnorableGrapheme(text.AsSpan(offset, elements[i + 1] - offset))
+                orientations[i - first] = UnicodeTextData.DefaultIgnorable(scalar) && ClusterCaretRanges.IsIgnorableGrapheme(text.AsSpan(offset, elements[i + 1] - offset))
                     ? -1 : UnicodeTextData.VerticalOrientation(scalar);
             }
             for (int i = 0; i < orientations.Length;)
@@ -139,7 +72,7 @@ internal sealed partial class StbFontRun
                 if (text[start] == '\t')
                 {
                     unit = Tab;
-                    advance = Font.TabAdvance(pen, run.TabInterval - 4 * reduction);
+                    advance = Font.TabAdvance(pen, run.context.TabInterval - 4 * reduction);
                 }
                 else
                 {
@@ -196,7 +129,7 @@ internal sealed partial class StbFontRun
                 // The selected face, feature ranges and substitutions all precede rotation.
                 int start = elements[begin], end = elements[i];
                 string display = text[start..end];
-                var segments = run.ShapeSegments(display, 0, true, null, features.Window(start, display.Length), out var marks, out int context);
+                var segments = run.context.Segments.ShapeSegments(display, 0, true, null, features.Window(start, display.Length), out var marks, out int context);
                 if (i == stop && context != int.MaxValue) pending = start + context;
                 bool hasVerticalAlternate = false;
                 foreach (var segment in segments)
@@ -211,7 +144,7 @@ internal sealed partial class StbFontRun
                             if (!sideways[element - first]) continue;
                             int scalar = Font.DecodeRune(text.AsSpan(elements[element]), out _).Value;
                             if ((elements[element] != glyphStart || scalar == glyph.Scalar) &&
-                                run.faces[segment.Face].FindGlyph(scalar) != 0)
+                                run.context.Faces[segment.Face].FindGlyph(scalar) != 0)
                                 sideways[element - first] = false;
                         }
                     }
@@ -287,16 +220,16 @@ internal sealed partial class StbFontRun
     internal VerticalGlyphLayout Vertical(string text, float maxHeight, int columnSpacing, int maxColumns,
         VerticalColumnOrder order, TextTrimming trimming, bool cache, float reduction = 0, DictionaryLineBreaks dictionaryBreaks = null, TextFeatureSlice features = default)
     {
-        lock (data.SyncRoot)
+        lock (context.Cache.SyncRoot)
         {
-            ObjectDisposedException.ThrowIf(!IsValid, this);
-            if (text.Length == 0 || maxColumns <= 0) return new([], 0, 0, [], ColumnWidth);
+            ObjectDisposedException.ThrowIf(!context.IsValid, this);
+            if (text.Length == 0 || maxColumns <= 0) return new([], 0, 0, [], context.ColumnWidth);
             var key = new VerticalLayoutKey(text, maxHeight, columnSpacing, maxColumns, order, trimming, reduction, dictionaryBreaks);
             cache &= features.Empty && text.Length <= 4096;
             if (cache && verticalLayouts.TryGetValue(key, out var cached)) return cached;
             int[] elements = [.. UnicodeBreaks.Starts(text), text.Length];
             var units = new VerticalUnits(this, text, elements, reduction, features);
-            var measureRun = features.Empty && float.IsFinite(maxHeight) ? ForMeasurement(vertical: true) : this;
+            var measureRun = features.Empty && float.IsFinite(maxHeight) ? context.ForMeasurement(vertical: true).Columns : this;
             var probes = measureRun == this ? units : new VerticalUnits(measureRun, text, elements, reduction, features);
             float Measure(int start, int end, int hyphenAt) =>
                 probes.LayoutRange(Array.BinarySearch(elements, start), Array.BinarySearch(elements, end), hyphenAt);
@@ -309,7 +242,7 @@ internal sealed partial class StbFontRun
             for (int col = 0; col < count; col++)
             {
                 var range = columns[col];
-                float center = ColumnWidth / 2 + (order == VerticalColumnOrder.LeftToRight ? col : count - col - 1) * (ColumnWidth + columnSpacing);
+                float center = context.ColumnWidth / 2 + (order == VerticalColumnOrder.LeftToRight ? col : count - col - 1) * (context.ColumnWidth + columnSpacing);
                 int first = Array.BinarySearch(elements, range.Start), stop = Array.BinarySearch(elements, range.End);
                 int hyphenAt = range.HyphenAt;
                 bool trim = trimming == TextTrimming.Ellipsis && (col + 1 == maxColumns && TextLineBreaker.HasMore(text, range) ||
@@ -328,7 +261,7 @@ internal sealed partial class StbFontRun
                         pendingContextStart: probes.PendingContextStart);
                     if (stop == first && !emptyFits)
                     {
-                        lines[col] = new(range.Start, range.Start, center - ColumnWidth / 2, new([]));
+                        lines[col] = new(range.Start, range.Start, center - context.ColumnWidth / 2, new([]));
                         continue;
                     }
                     hyphenAt = -1;
@@ -345,12 +278,12 @@ internal sealed partial class StbFontRun
                 List<TextCell> invisible = null;
                 int visibleLength = elements[stop] - range.Start;
                 float used = displayedUnits.LayoutRange(displayFirst, displayStop, hyphenAt, Emit);
-                var marker = trim ? null : range.BreakMarker(text, used, ColumnWidth);
-                lines[col] = new(range.Start, elements[stop], center - ColumnWidth / 2,
+                var marker = trim ? null : range.BreakMarker(text, used, context.ColumnWidth);
+                lines[col] = new(range.Start, elements[stop], center - context.ColumnWidth / 2,
                     new(cells, controls: invisible, lineBreak: marker), hyphenAt, trim);
                 height = Math.Max(height, used);
 
-                VerticalUnits WithEllipsis(StbFontRun run, int end, out string value, out int unitEnd)
+                VerticalUnits WithEllipsis(VerticalComposer run, int end, out string value, out int unitEnd)
                 {
                     int length = end - range.Start;
                     value = string.Concat(text.AsSpan(range.Start, length), "…");
@@ -382,7 +315,7 @@ internal sealed partial class StbFontRun
                         Left = pen + cell.Left, Right = pen + cell.Right };
                 }
             }
-            var layout = new VerticalGlyphLayout(output.ToArray(), count == 0 ? 0 : ColumnWidth + (count - 1) * (ColumnWidth + columnSpacing), height, lines, ColumnWidth);
+            var layout = new VerticalGlyphLayout(output.ToArray(), count == 0 ? 0 : context.ColumnWidth + (count - 1) * (context.ColumnWidth + columnSpacing), height, lines, context.ColumnWidth);
             if (cache)
             {
                 if (verticalLayouts.Count >= 128) verticalLayouts.Clear();
@@ -413,9 +346,9 @@ internal sealed partial class StbFontRun
 
     internal VerticalGlyphLayout AlignVerticalLayer(string text, VerticalGlyphLayout body, float reduction, TextFeatureSlice features = default)
     {
-        lock (data.SyncRoot)
+        lock (context.Cache.SyncRoot)
         {
-            ObjectDisposedException.ThrowIf(!IsValid, this);
+            ObjectDisposedException.ThrowIf(!context.IsValid, this);
             var glyphs = new List<GlyphPosition>();
             foreach (var column in body.Lines)
             {
@@ -469,7 +402,7 @@ internal sealed partial class StbFontRun
 
     private VerticalUnit UprightUnit(string text, float reduction, TextFeatureSlice ranges, bool place)
     {
-        var segments = ShapeSegments(text, 0, true, null, ranges, out var marks, out int pending);
+        var segments = context.Segments.ShapeSegments(text, 0, true, null, ranges, out var marks, out int pending);
         return UprightUnit(text, reduction, ranges, place, segments, marks, pending);
     }
 
@@ -480,11 +413,11 @@ internal sealed partial class StbFontRun
         foreach (var segment in segments)
         {
             if (segment.Glyphs.Count == 0) continue;
-            var face = faces[segment.Face];
-            string script = ResolveScript(face, segment.Script, null);
-            float pixels = Pixels * GetSourceScale(segment.Face);
-            var classes = GlyphClasses(face.Tables);
-            bool kerned = ApplyGlyphPositioning(segment, script, pixels, text, 0, hasTextSelector, ranges, vertical: true,
+            var face = context.Faces[segment.Face];
+            string script = ScriptShaper.ResolveScript(face, segment.Script, null);
+            float pixels = context.Pixels * context.GetSourceScale(segment.Face);
+            var classes = GlyphPositioner.GlyphClasses(face.Tables);
+            bool kerned = context.Positioner.ApplyGlyphPositioning(segment, script, pixels, text, 0, hasTextSelector, ranges, vertical: true,
                 offsetUseMark: false, classes);
             if (!kerned) ApplyLegacyVerticalKerning(segment, face, classes, ranges);
             if (ReferenceEquals(segment, segments[^1]))
@@ -528,7 +461,7 @@ internal sealed partial class StbFontRun
             if (groups[start] is { } group)
             {
                 var (baseSegment, baseGlyph) = group[0];
-                var face = faces[baseSegment.Face];
+                var face = context.Faces[baseSegment.Face];
                 float scale = Scale(baseSegment);
                 float natural = Advance(baseSegment, baseGlyph, scale);
                 float width = 0, down = 0, cursiveAdvance = 0;
@@ -541,7 +474,7 @@ internal sealed partial class StbFontRun
                         if (place)
                         {
                             float x = -glyph.VerticalOriginX * glyphScale;
-                            float y = OriginY(faces[segment.Face], glyph) * glyphScale;
+                            float y = OriginY(context.Faces[segment.Face], glyph) * glyphScale;
                             origins[glyph] = (x, pen + down + cursiveAdvance + y);
                         }
                         cursiveAdvance += glyph.VerticalCursiveAdvance is float adjusted ? adjusted * glyphScale :
@@ -549,7 +482,7 @@ internal sealed partial class StbFontRun
                     }
                     if (place)
                     {
-                        if (previous != null && previous != segment) width += Spacing;
+                        if (previous != null && previous != segment) width += context.Spacing;
                         if (!glyph.HasVerticalCursive) origins[glyph] = (width, down);
                         width += glyph.Advance * glyphScale;
                         previous = segment;
@@ -589,8 +522,8 @@ internal sealed partial class StbFontRun
             {
                 foreach (var (segment, glyph) in group)
                 {
-                    var face = faces[segment.Face];
-                    float pixels = Pixels * GetSourceScale(segment.Face);
+                    var face = context.Faces[segment.Face];
+                    float pixels = context.Pixels * context.GetSourceScale(segment.Face);
                     float scale = Scale(segment);
                     var root = glyph;
                     float y = glyph.Y;
@@ -604,9 +537,9 @@ internal sealed partial class StbFontRun
                     // selected for vertical writing use their own top and left bearings.
                     if (glyph.UsesVerticalBitmap)
                         origin = (origin.X + glyph.VerticalOriginX * scale, origin.Y - OriginY(face, glyph) * scale);
-                    AppendPositionedGlyph(output, face, glyph, pixels,
+                    context.Positioner.AppendPositionedGlyph(output, face, glyph, pixels,
                         origin.X + (glyph.X + glyph.VerticalCursiveOffset) * scale, origin.Y - y * scale,
-                        PresentationFor(glyph, text, 0, hasTextSelector), vertical: true,
+                        GlyphPositioner.PresentationFor(glyph, text, 0, hasTextSelector), vertical: true,
                         attachmentSource: groupStarts[root.Start] == start ? -1 : groupStarts[root.Start]);
                 }
                 if (groupMarks != null)
@@ -614,7 +547,7 @@ internal sealed partial class StbFontRun
                     var (segment, baseGlyph) = group[0];
                     float scale = Scale(segment);
                     float y = origins[baseGlyph].Y - baseGlyph.Y * scale;
-                    if (baseGlyph.UsesVerticalBitmap) y -= OriginY(faces[segment.Face], baseGlyph) * scale;
+                    if (baseGlyph.UsesVerticalBitmap) y -= OriginY(context.Faces[segment.Face], baseGlyph) * scale;
                     foreach (var (source, index) in groupMarks[start])
                     {
                         var metric = index.Metrics;
@@ -637,19 +570,19 @@ internal sealed partial class StbFontRun
 
         float Advance(Segment segment, ShapedGlyph glyph, float scale)
         {
-            var face = faces[segment.Face];
-            if (glyph.Advance == 0 && (glyph.AttachedTo != null || GlyphClasses(face.Tables).Class(glyph.Id) == 3))
+            var face = context.Faces[segment.Face];
+            if (glyph.Advance == 0 && (glyph.AttachedTo != null || GlyphPositioner.GlyphClasses(face.Tables).Class(glyph.Id) == 3))
                 return 0;
             return glyph.BitmapVerticalAdvance ?? face.Tables.Advance(glyph.Id, true) * scale;
         }
 
         float Scale(Segment segment) =>
-            (Pixels * GetSourceScale(segment.Face) / faces[segment.Face].Tables["head"].U16(18)) / FontCache.Resolution;
+            (context.Pixels * context.GetSourceScale(segment.Face) / context.Faces[segment.Face].Tables["head"].U16(18)) / FontCache.Resolution;
     }
 
     private void ApplyLegacyVerticalKerning(Segment segment, FontFace face, FontTable classes, TextFeatureSlice ranges)
     {
-        int enabled = Features?.Number("vkrn") ?? 1;
+        int enabled = context.Features?.Number("vkrn") ?? 1;
         if (face.Tables["kern"].Empty || enabled == 0 && !ranges.Includes("vkrn")) return;
         ShapedGlyph previous = null;
         foreach (var glyph in segment.Glyphs)
@@ -688,7 +621,7 @@ internal sealed partial class StbFontRun
 
     private VerticalUnit SidewaysUnit(string text, float reduction, TextFeatureSlice features)
     {
-        var layout = Shape(text, 0, true, advanceReduction: reduction, ranges: features);
-        return new(layout.Width, true, layout.Glyphs, Ascent - LineHeight / 2, layout.Cells, layout.PendingContextStart);
+        var layout = context.Shape(text, 0, true, advanceReduction: reduction, ranges: features);
+        return new(layout.Width, true, layout.Glyphs, context.Ascent - context.LineHeight / 2, layout.Cells, layout.PendingContextStart);
     }
 }

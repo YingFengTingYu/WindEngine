@@ -18,7 +18,7 @@ internal sealed class ShapedGlyph(int id, int scalar, int start, int end)
     internal TeluguPosition TeluguPosition;
     internal TeluguForm TeluguForm;
     internal IndicSyllableMask IndicSyllableMask;
-    internal StbFontRun.IndicSyllablePosition IndicSyllablePosition;
+    internal IndicSyllables.IndicSyllablePosition IndicSyllablePosition;
     internal int IndicSyllableInputId;
     internal string ShapingForm;
     internal bool UnicodeMirrored;

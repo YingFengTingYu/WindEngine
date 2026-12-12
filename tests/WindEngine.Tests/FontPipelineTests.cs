@@ -70,6 +70,30 @@ internal static class FontPipelineTests
         if (!Paint().SequenceEqual(before)) throw new Exception("A retained glyph changed after eviction.");
     }
 
+    internal static void RunIsolation()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        using var cache = new FontCache(app.Render);
+        using var fixture = FontFixture.Open("UprightCaretFixture.ttf");
+        using var bytes = new MemoryStream();
+        fixture.CopyTo(bytes);
+        var face = cache.Sources.LoadFace(bytes.ToArray());
+        var features = new Dictionary<string, bool> { ["liga"] = false };
+        var frozen = FontFeatureSettings.Create(null, features);
+        var run = cache.GetRun([face], 40, 0, false, features: frozen);
+        features["liga"] = true;
+        var changed = cache.GetRun([face], 40, 0, false, features: FontFeatureSettings.Create(null, features));
+        var lazy = new FontFallbackChain(_ => face, _ => face);
+        var full = cache.GetRun([face], 40, 0, false, fallbacks: lazy);
+        if (run == changed || run.Features.Value("liga") != false || full.ForMeasurement() == full ||
+            full.ForMeasurement(vertical: true) != full || full.ForMeasurement() != full.ForMeasurement())
+            throw new Exception("Shaping caches mixed request settings or fallback sources.");
+        var shape = run.Shape("AB", 0, true);
+        if (shape.Glyphs != run.Shape("AB", 0, true).Glyphs || shape.Glyphs == changed.Shape("AB", 0, true).Glyphs)
+            throw new Exception("Unexpected shaped array sharing.");
+    }
+
     internal static void Profile()
     {
         using var driver = new SoftwareGraphicsDriver(new TestHost());

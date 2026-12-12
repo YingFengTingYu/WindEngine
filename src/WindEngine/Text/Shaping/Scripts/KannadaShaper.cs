@@ -1,11 +1,6 @@
 namespace WindEngine;
 
-internal enum KannadaPosition : byte { Start, Reph, BeforeBase, Base, BeforeSubjoined, BelowBase, AfterSubjoined, PostBase, Sign, End }
-
-[Flags]
-internal enum KannadaForm : byte { None = 0, Reph = 1, Half = 2, PostBase = 4, PreBase = 8 }
-
-internal sealed partial class StbFontRun
+internal static class KannadaShaper
 {
     private const int KannadaRa = 0x0cb0;
     private const int KannadaVirama = 0x0ccd;
@@ -142,7 +137,7 @@ internal sealed partial class StbFontRun
         return start + 1;
     }
 
-    private Dictionary<int, (int Start, int End)> ShapeKannada(List<ShapedGlyph> glyphs, FontFace face, string script, string language,
+    internal static Dictionary<int, (int Start, int End)> ShapeKannada(ScriptOptions options, List<ShapedGlyph> glyphs, FontFace face, string script,
         bool? horizontalRtl, TextFeatureSlice ranges)
     {
         SplitKannadaMatras(glyphs, face);
@@ -164,8 +159,8 @@ internal sealed partial class StbFontRun
             start = end;
         }
 
-        var shaper = new OpenTypeShaper(face.Tables, script, language, false, glyphs, Features, ranges: ranges) { WithinSyllable = true };
-        StartSubstitution(shaper, script, horizontalRtl);
+        var shaper = new OpenTypeShaper(face.Tables, script, options.Language, false, glyphs, options.Features, ranges: ranges) { WithinSyllable = true };
+        SubstitutionPlan.StartSubstitution(shaper, script, horizontalRtl);
         bool legacy = shaper.SelectedScript == "knda";
         int circle = face.FindGlyph(0x25cc), virama = face.FindGlyph(KannadaVirama);
         var consonantPositions = new Dictionary<int, KannadaPosition>();
@@ -175,11 +170,11 @@ internal sealed partial class StbFontRun
             for (int start = 0; start < glyphs.Count;)
             {
                 InsertKannadaCircle(glyphs, start, circle, brokenSyllables);
-                int end = IndicGlyphSyllableEnd(glyphs, start);
+                int end = IndicShaper.IndicGlyphSyllableEnd(glyphs, start);
                 if (end - start > 1) ReorderKannada(glyphs, start, end, shaper, legacy, virama, consonantPositions);
                 start = end;
             }
-            foreach (string feature in IndicFeatures)
+            foreach (string feature in SubstitutionPlan.IndicFeatures)
             {
                 var form = feature switch
                 {
@@ -198,7 +193,7 @@ internal sealed partial class StbFontRun
         for (int start = 0; start < glyphs.Count;)
         {
             if (use) InsertKannadaCircle(glyphs, start, circle, brokenSyllables);
-            int end = IndicGlyphSyllableEnd(glyphs, start);
+            int end = IndicShaper.IndicGlyphSyllableEnd(glyphs, start);
             if (use) FinishKannadaUse(glyphs, start, end);
             else FinishKannada(glyphs, start, end);
             for (int i = start + 1; i < end; i++)
@@ -214,7 +209,7 @@ internal sealed partial class StbFontRun
             start = end;
         }
         if (use) shaper.WithinSyllable = false;
-        shaper.ApplyPresentation(IndicForms, KannadaCommon, constrainForms: !use);
+        shaper.ApplyPresentation(SubstitutionPlan.IndicForms, KannadaCommon, constrainForms: !use);
         return reordered;
     }
 
@@ -267,7 +262,7 @@ internal sealed partial class StbFontRun
             if (first >= 0)
             {
                 int last = glyphs.FindLastIndex(end - 1, end - first - 1, g => g.Scalar == KannadaVirama || KannadaBase(KannadaCategory(g.Scalar)));
-                if (last > first && glyphs[last].Scalar != KannadaVirama) MoveIndicGlyph(glyphs, first, last);
+                if (last > first && glyphs[last].Scalar != KannadaVirama) IndicShaper.MoveIndicGlyph(glyphs, first, last);
             }
         }
 
@@ -366,7 +361,7 @@ internal sealed partial class StbFontRun
                     glyphs.FindIndex(baseIndex + 1, target - baseIndex - 1, g => KannadaVowel(KannadaCategory(g.Scalar))) >= 0)
                     target--;
             }
-            MoveIndicGlyph(glyphs, start, target);
+            IndicShaper.MoveIndicGlyph(glyphs, start, target);
             if (start < baseIndex && baseIndex <= target) baseIndex--;
         }
         if (pref == null || baseIndex == end) return;
@@ -374,7 +369,7 @@ internal sealed partial class StbFontRun
         int before = baseIndex;
         while (before > start && !KannadaExplicitVirama(glyphs[before - 1]) && !KannadaVowel(KannadaCategory(glyphs[before - 1].Scalar))) before--;
         if (before > start && KannadaExplicitVirama(glyphs[before - 1]) && KannadaJoiner(KannadaCategory(glyphs[before].Scalar))) before++;
-        if (from > before) MoveIndicGlyph(glyphs, from, before);
+        if (from > before) IndicShaper.MoveIndicGlyph(glyphs, from, before);
     }
 
     private static void ShapeKannadaUse(List<ShapedGlyph> glyphs, OpenTypeShaper shaper)
@@ -382,7 +377,7 @@ internal sealed partial class StbFontRun
         shaper.ApplyMaskedStage(["nukt", "akhn"]);
         for (int start = 0; start < glyphs.Count;)
         {
-            int end = IndicGlyphSyllableEnd(glyphs, start);
+            int end = IndicShaper.IndicGlyphSyllableEnd(glyphs, start);
             for (int i = start; i < Math.Min(start + 3, end); i++) glyphs[i].KannadaForm = KannadaForm.Reph;
             start = end;
         }
@@ -409,14 +404,14 @@ internal sealed partial class StbFontRun
             while (target + 1 < end && !KannadaExplicitVirama(glyphs[target + 1]) &&
                 !KannadaVowel(KannadaCategory(glyphs[target + 1].Scalar)) && KannadaCategory(glyphs[target + 1].Scalar) != KannadaPart.Sign)
                 target++;
-            if (target > start) MoveIndicGlyph(glyphs, start, target);
+            if (target > start) IndicShaper.MoveIndicGlyph(glyphs, start, target);
         }
         int left = start;
         for (int i = start; i < end; i++)
         {
             var glyph = glyphs[i];
             if (KannadaExplicitVirama(glyph)) left = i + 1;
-            else if (glyph.KannadaPosition == KannadaPosition.BeforeBase && i > left) MoveIndicGlyph(glyphs, i, left);
+            else if (glyph.KannadaPosition == KannadaPosition.BeforeBase && i > left) IndicShaper.MoveIndicGlyph(glyphs, i, left);
         }
     }
 }

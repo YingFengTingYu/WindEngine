@@ -175,8 +175,16 @@ namespace WindEngine.Graphics.Drawing
         public void DrawLine(int startXInput, int startYInput, int endXInput, int endYInput) =>
             Primitives.DrawLine(startXInput, startYInput, endXInput, endYInput);
 
-        public void PolyFill(Point[] vertexList, int numVertices, bool convex) =>
-            PolygonTessellator.Fill(this, vertexList, numVertices, convex);
+        public void PolyFill(Point[] vertexList, int numVertices, bool convex)
+        {
+            if (vertexList == null || ClippingRectangle.IsEmpty() || EffectiveColorMult.Alpha == 0) return;
+            int count = Math.Min(numVertices, vertexList.Length);
+            if (count < 3) return;
+            Target.Bind();
+            PolygonTessellator.Tessellate(vertexList.AsSpan(0, count), convex, this, static (g, triangles) =>
+                g.RenderDevice.BltTriangles(null, triangles, triangles.Length, g.ClippingRectangle, g.EffectiveColorMult,
+                    (int)g.DrawMode, g.TransX, g.TransY, true));
+        }
 
         /// <summary>Draw using an explicit matrix; coordinates do not inherit DrawingContext translation.</summary>
         public void BltMatrix(Image image, ref Transform2D transform, FRect clip, Color color, DrawMode drawMode, Rect source) =>

@@ -1,3 +1,4 @@
+using WindEngine.Display;
 using WindEngine.App.Storage;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
@@ -11,7 +12,7 @@ namespace WindEngine.UI.Core
     public sealed class UiServices
     {
         public RenderContext Render { get; }
-        public ScreenScales ScreenScales => Render.ScreenScales;
+        public Viewport Viewport { get; internal set; }
         internal UiRect? SafeAreaConstraint { get; set; }
         public UiRect SafeAreaBounds => SafeAreaConstraint ??
             (UiViewport.TryGetCurrentScreenBounds(this, out UiRect bounds) ? bounds : UiRect.Empty);
@@ -40,6 +41,7 @@ namespace WindEngine.UI.Core
         public UiServices(RenderContext render, IRegistry registry, Localization localization, CursorService cursor)
         {
             Render = render ?? throw new ArgumentNullException(nameof(render));
+            Viewport = Viewport.Create(render.ScreenWidth, render.ScreenHeight, render.ScreenWidth, render.ScreenHeight);
             Registry = registry ?? throw new ArgumentNullException(nameof(registry));
             Localization = localization ?? throw new ArgumentNullException(nameof(localization));
             Cursor = cursor ?? throw new ArgumentNullException(nameof(cursor));

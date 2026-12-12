@@ -487,7 +487,7 @@ namespace WindEngine.Graphics.Direct3D12
                 this.renderTargetBound = false;
             }
 
-            this.currentTransform = GetCurrentTransform();
+            this.currentTransform = Context.GetTargetCamera(this.currentContext);
             this.currentTransformStackVersion = Context.TransformStackVersion;
             this.cachedBatchClipValid = false;
         }
@@ -532,7 +532,8 @@ namespace WindEngine.Graphics.Direct3D12
                 return;
             }
 
-            rect = Context.MapOutputClearRect(this.currentContext, rect);
+            rect = Context.MapClip(this.currentContext, rect, Context.CurrentTransform);
+            if (rect.IsEmpty()) return;
 
             Flush();
             EnsureRenderTargetBound();
@@ -568,7 +569,7 @@ namespace WindEngine.Graphics.Direct3D12
                 }
                 else
                 {
-                    scissorRect = DeviceClip.Map(Context, sourceClip, this.currentContext, this.currentTransform);
+                    scissorRect = Context.MapClip(this.currentContext, sourceClip, this.currentTransform);
                     this.cachedBatchClipValid = true;
                     this.cachedBatchClipSource = sourceClip;
                     this.cachedBatchDeviceClip = scissorRect;
@@ -1471,10 +1472,9 @@ namespace WindEngine.Graphics.Direct3D12
                 y = transformed.Y;
             }
 
-            if (Context?.GetTargetScales(this.currentContext) is { } scales)
+            if (Context?.GetTargetTransform(this.currentContext) is { } scales)
             {
-                x = x * scales.ScaleRatioX + scales.TranslationX;
-                y = y * scales.ScaleRatioY + scales.TranslationY;
+                scales.Apply(ref x, ref y);
             }
 
             ToClipSpace(ref x, ref y);
@@ -1683,16 +1683,6 @@ namespace WindEngine.Graphics.Direct3D12
             return Math.Max(1, this.currentContext.Image?.Height ?? BackBufferHeight);
         }
 
-        private Transform2D? GetCurrentTransform()
-        {
-            if (Context.GetTargetScales(this.currentContext) == null)
-            {
-                return null;
-            }
-
-            return Context.TransformStack.Count > 0 ? Context.TransformStack.Peek() : null;
-        }
-
         private void RefreshCurrentTransform()
         {
             ulong transformStackVersion = Context.TransformStackVersion;
@@ -1701,7 +1691,7 @@ namespace WindEngine.Graphics.Direct3D12
                 return;
             }
 
-            this.currentTransform = GetCurrentTransform();
+            this.currentTransform = Context.GetTargetCamera(this.currentContext);
             this.currentTransformStackVersion = transformStackVersion;
             this.cachedBatchClipValid = false;
         }

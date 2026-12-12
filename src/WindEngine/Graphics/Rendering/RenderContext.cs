@@ -1,3 +1,4 @@
+using WindEngine.Display;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Text.Unicode;
@@ -12,7 +13,6 @@ namespace WindEngine.Graphics.Rendering
         public IGraphicsDriver GraphicsDriver { get; }
         public RenderDevice RenderDevice => GraphicsDriver.RenderDevice;
         public ComputeDevice ComputeDevice => GraphicsDriver.ComputeDevice;
-        public ScreenScales ScreenScales { get; } = new();
         public Image WhiteImage { get; }
         internal bool SpriteBatchBegan { get; set; }
         internal Stack<Transform2D> TransformStack { get; } = new();
@@ -26,15 +26,22 @@ namespace WindEngine.Graphics.Rendering
         /// <summary>Requests 4× MSAA with depth for reduced-resolution frames when supported.</summary>
         public bool FrameMultisampling { get; set; }
         /// <summary>The frame's pixel size, independent of the logical viewport and the output window.</summary>
-        public (int Width, int Height) FrameRenderSize => drawingFrameSize ??
+        public (int Width, int Height) FrameRenderSize => frame?.Size ??
             FrameResolution.GetSize(Math.Max(1, ScreenWidth), Math.Max(1, ScreenHeight));
 
-        private readonly ScreenScales frameScales = new();
+        private sealed record Output(ViewportTransform Transform, FRect Area, Color? Bars, Rect Clip)
+        {
+            internal RenderTargetTransform Native { get; } = new((float)Transform.ScaleX, (float)Transform.ScaleY,
+                (float)Transform.OffsetX, (float)Transform.OffsetY);
+        }
+
+        private readonly record struct Frame((int Width, int Height) Size, RenderTargetTransform Mapping, FRect Area, Color? Bars);
+
+        private Output output = new(ViewportTransform.Identity, default, null, default);
+        private Frame? frame;
         private DeviceImage frameTarget;
-        private (int Width, int Height)? drawingFrameSize;
-        private FRect frameOutputBounds;
-        private Color? frameBarColor;
-        private bool HasActiveFrameTarget => drawingFrameSize.HasValue && frameTarget != null;
+        private bool HasActiveFrameTarget => frame.HasValue && frameTarget != null;
+        internal Rect LogicalClipBounds => output.Clip;
         private bool disposed;
         public RenderContext(IGraphicsDriver driver)
         {
@@ -50,7 +57,6 @@ namespace WindEngine.Graphics.Rendering
             {
                 WhiteImage = driver.CreateImage(1, 1);
                 driver.SetImageData(WhiteImage, new[] { unchecked((int)0xFFFFFFFF) });
-                ScreenScales.Init(Math.Max(1, ScreenWidth), Math.Max(1, ScreenHeight), Math.Max(1, ScreenWidth), Math.Max(1, ScreenHeight));
             }
             catch (Exception error)
             {
@@ -77,43 +83,41 @@ namespace WindEngine.Graphics.Rendering
         internal RenderTargetBinding ResolveFrameTarget(RenderTargetBinding target)
             => HasActiveFrameTarget && target.IsLogicalScreen ? new(frameTarget) : target;
 
-        internal ScreenScales GetTargetScales(RenderTargetBinding target)
-            => target.IsLogicalScreen ? ScreenScales :
-                HasActiveFrameTarget && ReferenceEquals(target.Image, frameTarget) ? frameScales : null;
-
-        // Some native clear commands already take output pixels. Retain that convention on the reduced target.
-        internal Rect MapOutputClearRect(RenderTargetBinding target, Rect rect)
+        internal void SetOutput(ViewportTransform transform, FRect content, Color? bars, Rect logicalBounds)
         {
-            if (!HasActiveFrameTarget || !ReferenceEquals(target.Image, frameTarget)) return rect;
-
-            double xScale = (double)frameTarget.Width / frameOutputBounds.Width;
-            double yScale = (double)frameTarget.Height / frameOutputBounds.Height;
-            int left = (int)Math.Floor((rect.X - frameOutputBounds.X) * xScale);
-            int top = (int)Math.Floor((rect.Y - frameOutputBounds.Y) * yScale);
-            int right = (int)Math.Ceiling((rect.X + (double)rect.Width - frameOutputBounds.X) * xScale);
-            int bottom = (int)Math.Ceiling((rect.Y + (double)rect.Height - frameOutputBounds.Y) * yScale);
-            return new(left, top, right - left, bottom - top);
+            // Drawing may clip before applying a translated or scaled game camera.
+            output = new(transform, content, bars, logicalBounds.Inflate(logicalBounds.Width / 2, logicalBounds.Height / 2));
         }
+
+        internal RenderTargetTransform? GetTargetTransform(RenderTargetBinding target)
+            => target.IsLogicalScreen ? frame?.Mapping ?? output.Native :
+                HasActiveFrameTarget && ReferenceEquals(target.Image, frameTarget) ? frame.Value.Mapping : null;
+
+        internal Transform2D? GetTargetCamera(RenderTargetBinding target) =>
+            GetTargetTransform(target).HasValue ? CurrentTransform : null;
+
+        internal Rect MapClip(RenderTargetBinding target, Rect clip, Transform2D? camera) =>
+            RenderTargetTransform.Clip(clip, GetTargetTransform(target), camera,
+                target.Image?.Width ?? ScreenWidth, target.Image?.Height ?? ScreenHeight);
 
         internal void BeginAppFrame()
         {
             int outputWidth = Math.Max(1, ScreenWidth), outputHeight = Math.Max(1, ScreenHeight);
             var (width, height) = FrameResolution.GetSize(outputWidth, outputHeight);
-            bool letterbox = ScreenScales.ClipsToContent;
-            frameOutputBounds = letterbox ? ScreenScales.ContentPixels : new FRect(0, 0, outputWidth, outputHeight);
-            frameBarColor = letterbox ? ScreenScales.BarColor : null;
-            if (!letterbox && width == outputWidth && height == outputHeight)
+            var window = output;
+            FRect area = window.Bars.HasValue ? window.Area : new(0, 0, outputWidth, outputHeight);
+            if (!window.Bars.HasValue && width == outputWidth && height == outputHeight)
             {
                 var unused = frameTarget;
                 frameTarget = null;
                 unused?.Dispose();
-                drawingFrameSize = (width, height);
+                frame = new((width, height), window.Native, area, null);
                 return;
             }
 
             // A fitted viewport uses the same app frame target as render-resolution scaling, sized to its visible area.
-            int targetWidth = Math.Max(1, (int)Math.Round(frameOutputBounds.Width * width / outputWidth));
-            int targetHeight = Math.Max(1, (int)Math.Round(frameOutputBounds.Height * height / outputHeight));
+            int targetWidth = Math.Max(1, (int)Math.Round(area.Width * width / outputWidth));
+            int targetHeight = Math.Max(1, (int)Math.Round(area.Height * height / outputHeight));
             int samples = FrameMultisampling ? IMultisampleRenderTargetDriver.SampleCount : 1;
             bool needsTarget = frameTarget == null || frameTarget.Width != targetWidth || frameTarget.Height != targetHeight ||
                 frameTarget.RequestedSampleCount != samples;
@@ -124,8 +128,8 @@ namespace WindEngine.Graphics.Rendering
                 previous?.Dispose();
             }
 
-            frameScales.MapToRenderTarget(ScreenScales, targetWidth, targetHeight, frameOutputBounds);
-            drawingFrameSize = (width, height);
+            var mapping = RenderTargetTransform.FromOutput(window.Transform, area, targetWidth, targetHeight);
+            frame = new((width, height), mapping, area, window.Bars);
             RenderDevice.BindTargets(RenderTargetBinding.Screen);
             if (needsTarget)
                 RenderDevice.Clear(Color.Transparent);
@@ -139,8 +143,8 @@ namespace WindEngine.Graphics.Rendering
             try
             {
                 // The frame is premultiplied. Transparent output preserves its alpha when there are no bars.
-                RenderDevice.Clear(frameBarColor ?? Color.Transparent);
-                FRect output = frameOutputBounds;
+                RenderDevice.Clear(frame.Value.Bars ?? Color.Transparent);
+                FRect output = frame.Value.Area;
                 RenderDevice.BltStretched(frameTarget, output, new Rect(0, 0, frameTarget.Width, frameTarget.Height),
                     output, Color.White, (int)DrawMode.Normal, fastStretch: false, mirror: false);
             }
@@ -150,7 +154,7 @@ namespace WindEngine.Graphics.Rendering
         internal void EndAppFrame()
         {
             bool resetTarget = HasActiveFrameTarget;
-            drawingFrameSize = null;
+            frame = null;
             if (resetTarget) RenderDevice.BindTargets(RenderTargetBinding.Screen);
         }
 

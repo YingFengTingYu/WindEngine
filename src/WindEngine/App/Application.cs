@@ -1,3 +1,4 @@
+using WindEngine.Display;
 using WindEngine.App.Services;
 using WindEngine.App.Storage;
 using WindEngine.Audio;
@@ -31,6 +32,8 @@ public abstract class Application : IDisposable
     public AppLoop Loop { get; }
     public FrameScheduler Frames => driver.Scheduler;
     public RenderContext Render => services.Render;
+    /// <summary>Current drawable and logical bounds. A resize publishes a new immutable snapshot.</summary>
+    public Viewport Viewport { get; private set; }
     public ResourceManager Resources => services.Resources;
     public Microphone Microphone => services.Microphone;
     public GameStorage Storage => services.Storage;
@@ -66,6 +69,7 @@ public abstract class Application : IDisposable
         {
             systemLanguageProvider = host.SystemLanguageProvider;
             services = new(host, Loop);
+            Viewport = UI.Services.Viewport;
             driver = new(services, frameSchedule ?? new() { UpdatesPerSecond = updatesPerSecond }, OnUpdate, OnDraw);
         }
         catch (Exception error)
@@ -149,14 +153,15 @@ public abstract class Application : IDisposable
 
     private void ApplySize(int drawableWidth, int drawableHeight, int logicalWidth, int logicalHeight, UiThickness insets)
     {
-        ScreenScales scales = Render.ScreenScales;
-        bool usedExplicitMode = scales.UsesExplicitMode;
-        ScreenScaleOptions options = ChooseScreenScale(Math.Max(1, drawableWidth), Math.Max(1, drawableHeight));
-        if (options == null) scales.Init(drawableWidth, drawableHeight, logicalWidth, logicalHeight);
-        else scales.Init(drawableWidth, drawableHeight, logicalWidth, logicalHeight, options);
+        var options = ChooseScreenScale(Math.Max(1, drawableWidth), Math.Max(1, drawableHeight));
+        var next = Viewport.Create(drawableWidth, drawableHeight, logicalWidth, logicalHeight, options);
+        Input.BeforeViewportChange(Viewport);
+        Viewport = next;
         safeAreaInsets = insets;
-        UI.UpdateSafeArea(UiViewport.CalculateSafeArea(scales, insets));
-        if (usedExplicitMode || scales.UsesExplicitMode) UI.RefreshScreenViewports();
+        Render.SetOutput(next.Transform, next.ContentPixels, next.BarColor, next.EnclosingLogicalBounds);
+        UI.Services.Viewport = next;
+        UI.UpdateSafeArea(UiViewport.CalculateSafeArea(next, insets));
+        UI.RefreshScreenViewports();
         OnResize();
     }
 
@@ -168,7 +173,7 @@ public abstract class Application : IDisposable
         Execute(static (app, value) =>
         {
             app.safeAreaInsets = value;
-            if (app.UI.UpdateSafeArea(UiViewport.CalculateSafeArea(app.Render.ScreenScales, value)))
+            if (app.UI.UpdateSafeArea(UiViewport.CalculateSafeArea(app.Viewport, value)))
                 app.OnSafeAreaChanged();
         }, insets);
     }

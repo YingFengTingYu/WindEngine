@@ -1,3 +1,4 @@
+using WindEngine.Display;
 using WindEngine.Graphics.Drawing;
 using System;
 using System.Collections.Generic;
@@ -29,7 +30,7 @@ namespace WindEngine.UI.Core
         private Func<bool> isMouseVisible = defaultIsMouseVisible;
         private UiViewport viewport = UiViewport.Empty;
         private UiPoint previousMousePosition = UiPoint.Zero;
-        private (UiTransform Editor, UiPoint Origin, UiTransform Screen) nativeTextGeometry;
+        private (UiTransform Editor, UiPoint Origin, ViewportTransform Screen) nativeTextGeometry;
 
         public UiRoot(UiNode rootNode)
         {
@@ -98,30 +99,21 @@ namespace WindEngine.UI.Core
             Updating?.Invoke();
             this.keyboard.Update(GetInputTimestampSeconds());
             InputRouter.Update();
-            if (AutoUpdateViewportFromScreen && Services?.ScreenScales != null) UpdateViewportFromScreen();
+            if (AutoUpdateViewportFromScreen && Services?.Viewport != null) UpdateViewportFromScreen();
             else UpdateLayoutIfNeeded();
             UpdateKeyboardAvoidance();
         }
 
         internal void UpdateViewportFromScreen()
         {
-            if (!AutoUpdateViewportFromScreen || Services?.ScreenScales is not { } screenScales) return;
-
-            if (screenScales.UsesExplicitMode)
-            {
-                UiRect bounds = UiViewport.GetContentBounds(screenScales);
-                UpdateViewport(new(new UiPoint(bounds.X, bounds.Y), new UiSize(bounds.Width, bounds.Height)));
-                return;
-            }
-
-            int x = (int)Math.Floor(screenScales.InvMapTouchX(0f)), y = (int)Math.Floor(screenScales.InvMapTouchY(0f));
-            UpdateViewport(x, y, (int)Math.Ceiling(screenScales.InvMapTouchX(screenScales.Width)) - x,
-                (int)Math.Ceiling(screenScales.InvMapTouchY(screenScales.Height)) - y);
+            if (!AutoUpdateViewportFromScreen || Services?.Viewport is not { } screen) return;
+            UiRect bounds = UiViewport.ToUiRect(screen.LayoutBounds);
+            UpdateViewport(new(new UiPoint(bounds.X, bounds.Y), new UiSize(bounds.Width, bounds.Height)));
         }
 
         public bool IsPointVisible(int x, int y) => IsPointVisible((float)x, y);
 
-        internal bool IsPointVisible(float x, float y)
+        public bool IsPointVisible(float x, float y)
         {
             return InputRouter.HitTestVisibleAt(ToRootPoint(x, y));
         }
@@ -252,11 +244,11 @@ namespace WindEngine.UI.Core
             int nextOffset = 0;
             int keyboardHeight = textInput != null && Services?.TextInput is { Enabled: true } inputHandler
                 ? inputHandler.VirtualKeyboardHeight : 0;
-            if (keyboardHeight > 0 && Services?.ScreenScales is { } screenScales)
+            if (keyboardHeight > 0 && Services?.Viewport is { } screen)
             {
                 float origin = RootNode.RootOrigin.Y;
-                float screenTop = screenScales.InvMapTouchY(0) - origin;
-                float keyboardTop = screenScales.InvMapTouchY(Math.Max(0, screenScales.Height - keyboardHeight)) - origin;
+                float screenTop = screen.Transform.PixelsToLogical(0, 0).Y - origin;
+                float keyboardTop = screen.Transform.PixelsToLogical(0, Math.Max(0, screen.PixelHeight - keyboardHeight)).Y - origin;
                 UiRect inputBounds = textInput.GetAbsoluteBounds();
                 const float Margin = 16f;
                 float target = Math.Max(keyboardTop - inputBounds.Bottom - Margin, screenTop + Margin - inputBounds.Top);
@@ -289,7 +281,7 @@ namespace WindEngine.UI.Core
                 for (int pass = 0; pass < 16; pass++)
                 {
                     FPoint host = GetAbsPos();
-                    UiPoint origin = new(viewport.WidgetOrigin.X + (int)host.X, viewport.WidgetOrigin.Y + (int)host.Y);
+                    UiPoint origin = new(viewport.WidgetOrigin.X + (float)host.X, viewport.WidgetOrigin.Y + (float)host.Y);
                     if (RootNode.RootOrigin != origin)
                     {
                         RootNode.RootOrigin = origin;
@@ -316,10 +308,7 @@ namespace WindEngine.UI.Core
                 return;
             }
 
-            var scales = Services?.ScreenScales;
-            UiTransform screen = scales == null ? UiTransform.Identity :
-                new(scales.TranslationX, scales.TranslationY, scales.ScaleRatioX, scales.ScaleRatioY);
-            var geometry = (textInput.GetAbsoluteTransform(), textInput.WidgetDrawingOrigin, screen);
+            var geometry = (textInput.GetAbsoluteTransform(), textInput.WidgetDrawingOrigin, Services?.Viewport.Transform);
             if (this.nativeTextGeometry != geometry)
             {
                 this.nativeTextGeometry = geometry;

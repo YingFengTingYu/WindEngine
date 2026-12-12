@@ -1,4 +1,3 @@
-using WindEngine.Graphics.Drawing;
 using System.Buffers;
 using System.Runtime.CompilerServices;
 
@@ -11,16 +10,21 @@ internal static class PolygonTessellator
         public double At(double dy) => X + Slope * dy;
     }
 
-    public static void Fill(DrawingContext g, Point[] points, int count, bool convex)
+    internal static void Tessellate<T>(ReadOnlySpan<Point> polygon, bool convex, T state,
+        Action<T, Span<InlineArray3<TriVertex>>> emit)
     {
-        if (g.ClippingRectangle.IsEmpty() || points == null || g.EffectiveColorMult.Alpha == 0) return;
-        count = Math.Min(points.Length, count);
+        int count = polygon.Length;
         if (count < 3) return;
-        var device = g.Target.Bind();
-        ReadOnlySpan<Point> polygon = points.AsSpan(0, count);
         if (convex)
         {
-            device.FillConvexPolygon(polygon, g.ClippingRectangle, g.EffectiveColorMult, (int)g.DrawMode, g.TransX, g.TransY);
+            Span<InlineArray3<TriVertex>> triangle = stackalloc InlineArray3<TriVertex>[1];
+            for (int i = 1; i < count - 1; i++)
+            {
+                triangle[0][0] = new(polygon[0].X, polygon[0].Y);
+                triangle[0][1] = new(polygon[i].X, polygon[i].Y);
+                triangle[0][2] = new(polygon[i + 1].X, polygon[i + 1].Y);
+                emit(state, triangle);
+            }
             return;
         }
 
@@ -28,7 +32,7 @@ internal static class PolygonTessellator
         try
         {
             Span<Edge> edges = rented == null ? stackalloc Edge[count] : rented.AsSpan(0, count);
-            Tessellate(g, polygon, edges);
+            TessellateBands(polygon, edges, state, emit);
         }
         finally
         {
@@ -38,7 +42,8 @@ internal static class PolygonTessellator
 
     // Between consecutive vertices or intersections the edge order is fixed. Pair boundaries
     // by parity and split each trapezoid into two triangles, independent of framebuffer size.
-    private static void Tessellate(DrawingContext g, ReadOnlySpan<Point> points, Span<Edge> edges)
+    private static void TessellateBands<T>(ReadOnlySpan<Point> points, Span<Edge> edges, T state,
+        Action<T, Span<InlineArray3<TriVertex>>> emit)
     {
         double top = points[0].Y;
         foreach (var p in points) top = Math.Min(top, p.Y);
@@ -81,16 +86,16 @@ internal static class PolygonTessellator
                 }
                 edges[j] = e;
             }
-            float y0 = (float)top + g.TransY, y1 = (float)bottom + g.TransY;
+            float y0 = (float)top, y1 = (float)bottom;
             for (int i = 0; i + 1 < count; i += 2)
             {
                 var left = edges[i];
                 var right = edges[i + 1];
-                pair[0][0] = new((float)left.X + g.TransX, y0);
-                pair[0][1] = pair[1][0] = new((float)right.X + g.TransX, y0);
-                pair[0][2] = pair[1][2] = new((float)left.At(height) + g.TransX, y1);
-                pair[1][1] = new((float)right.At(height) + g.TransX, y1);
-                g.RenderDevice.BltTriangles(null, pair, 2, g.ClippingRectangle, g.EffectiveColorMult, (int)g.DrawMode, 0, 0, true);
+                pair[0][0] = new((float)left.X, y0);
+                pair[0][1] = pair[1][0] = new((float)right.X, y0);
+                pair[0][2] = pair[1][2] = new((float)left.At(height), y1);
+                pair[1][1] = new((float)right.At(height), y1);
+                emit(state, pair);
             }
             top = bottom;
         }

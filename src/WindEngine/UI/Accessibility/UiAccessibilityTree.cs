@@ -1,4 +1,4 @@
-using WindEngine.Graphics.Rendering;
+using WindEngine.Display;
 using System.Runtime.CompilerServices;
 using WindEngine.UI.Collections;
 using WindEngine.UI.Controls;
@@ -26,11 +26,11 @@ internal sealed class UiAccessibilityTree
         UiNode inputFocus = focused ? ui.GetAccessibilityInputFocus() : null;
         int focus = focused ? AccessibilityTree.RootId : 0;
         Rect clip = visible ? client : default;
-        if (visible && ui.Services.ScreenScales.ClipsToContent)
+        if (visible && ui.Services.Viewport.HasBars)
         {
-            FRect content = ui.Services.ScreenScales.ContentPixels;
-            clip = clip.Intersection(ScreenScales.EnclosingPixels(content.X + client.X, content.Y + client.Y,
-                content.X + content.Width + client.X, content.Y + content.Height + client.Y, null));
+            FRect content = ui.Services.Viewport.ContentPixels;
+            content.Offset(client.X, client.Y);
+            clip = clip.Intersection(ViewportTransform.Identity.LogicalToPixelBounds(content));
         }
         var (modalRoot, modal) = ui.GetAccessibilityModal();
         if (modal != null)

@@ -156,9 +156,9 @@ internal sealed class UiTextEditMenu : UiPanelNode
         var viewport = root.Services?.ConstrainToSafeArea(root.GetAbsoluteBounds()) ?? root.GetAbsoluteBounds();
         var keyboard = root.Services?.TextInput;
         int occlusion = keyboard is ITextInputOcclusion overlay ? overlay.TextInputOcclusionHeight : keyboard?.VirtualKeyboardHeight ?? 0;
-        if (occlusion > 0 && root.Services?.ScreenScales is { } scales)
+        if (occlusion > 0 && root.Services?.Viewport is { } screen)
         {
-            float keyboardTop = scales.InvMapTouchY(Math.Max(0, scales.Height - occlusion)) -
+            float keyboardTop = screen.Transform.PixelsToLogical(0, Math.Max(0, screen.PixelHeight - occlusion)).Y -
                 root.RootOrigin.Y - root.RootKeyboardOffsetY;
             viewport = new(viewport.X, viewport.Y, viewport.Width, Math.Max(0, Math.Min(viewport.Bottom, keyboardTop) - viewport.Y));
         }

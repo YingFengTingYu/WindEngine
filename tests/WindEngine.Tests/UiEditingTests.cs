@@ -1312,7 +1312,7 @@ internal static class UiEditingTests
         using var font = app.Fonts.Create(20);
         using var resources = new ResourceManager();
         using var image = driver.CreateRenderTarget(300, 174);
-        app.Render.ScreenScales.Init(image.Width, image.Height, image.Width, image.Height);
+        app.Resize(image.Width, image.Height, image.Width, image.Height);
         var keyboard = new TestKeyboard();
         app.UI.Services.TextInput = keyboard;
         const string text = "ภาษาไทย";
@@ -1396,7 +1396,7 @@ internal static class UiEditingTests
         app.Initialize();
         using var font = app.Fonts.Create(20);
         using var image = driver.CreateRenderTarget(240, 180);
-        app.Render.ScreenScales.Init(image.Width, image.Height, image.Width, image.Height);
+        app.Resize(image.Width, image.Height, image.Width, image.Height);
         var keyboard = new TestKeyboard();
         app.UI.Services.TextInput = keyboard;
         var panel = new UiNode { Layout = UiLayoutSpec.Fill() };
@@ -1457,7 +1457,7 @@ internal static class UiEditingTests
         app.Initialize();
         using var font = app.Fonts.Create(20);
         using var image = driver.CreateRenderTarget(240, 180);
-        app.Render.ScreenScales.Init(image.Width, image.Height, image.Width, image.Height);
+        app.Resize(image.Width, image.Height, image.Width, image.Height);
         var keyboard = new TestKeyboard();
         app.UI.Services.TextInput = keyboard;
         var panel = new UiNode { Layout = UiLayoutSpec.Fill() };
@@ -1542,7 +1542,8 @@ internal static class UiEditingTests
                 keyboard.State.ControlRectangle == new TextInputRectangle(0, 0, 280, 180),
                 "Changing the drawable scale republishes the native rectangles without changing the logical editor.");
 
-            app.Render.ScreenScales.Init(480, 360, 240, 180, 11, 17);
+            app.Scale = new(WindEngine.Display.ScreenScaleMode.Expand, Offset: new(11, 17));
+            app.Resize(480, 360, 240, 180);
             graphics.Clear(Color.Transparent);
             root.Draw(graphics);
             Check(driver.ReadArgb(image).Any(pixel => pixel != 0), "Reflow must paint the editor.");
@@ -1564,7 +1565,7 @@ internal static class UiEditingTests
         app.Initialize();
         using var font = app.Fonts.Create(20);
         using var image = driver.CreateRenderTarget(140, 120);
-        app.Render.ScreenScales.Init(image.Width, image.Height, image.Width, image.Height);
+        app.Resize(image.Width, image.Height, image.Width, image.Height);
         var keyboard = new TestKeyboard();
         app.UI.Services.TextInput = keyboard;
         var scroll = new UiScrollViewNode { Layout = UiLayoutSpec.Fill(), RootServices = app.UI.Services, BounceEnabled = false };

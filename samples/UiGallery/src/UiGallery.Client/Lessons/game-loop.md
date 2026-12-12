@@ -9,7 +9,7 @@
 
 ## 窗口拉伸后
 
-`OnResize` 有可能在初始化前调用。布局和重建离屏目标前，检查相关对象已经创建。逻辑坐标看 `Render.ScreenScales`，实际渲染像素看 `Render.FrameRenderSize`。有刘海和系统手势条的页面，在 `UiSafeAreaNode` 里放按钮。
+`OnResize` 有可能在初始化前调用。布局和重建离屏目标前，检查相关对象已经创建。可见逻辑范围看 `Viewport.LogicalBounds`，实际渲染像素看 `Render.FrameRenderSize`。有刘海和系统手势条的页面，在 `UiSafeAreaNode` 里放按钮。
 
 如果角色在切回游戏时还在走，接住 `InputEventKind.Reset`，并在 `OnActiveChanged(false)` 清掉长按和拖动状态。
 

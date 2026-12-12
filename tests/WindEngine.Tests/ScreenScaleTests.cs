@@ -1,3 +1,4 @@
+using WindEngine.Display;
 using WindEngine.App;
 using WindEngine.Graphics.Direct3D11;
 using WindEngine.Graphics.Drawing;
@@ -16,12 +17,12 @@ internal static class ScreenScaleTests
     {
         ScaleGeometry();
         SharedViewport();
-        LegacySafeArea();
+        TranslatedSafeArea();
+        TargetClips();
     }
 
     private static void ScaleGeometry()
     {
-        var scales = new ScreenScales();
         foreach (var (mode, x, y, left, top) in new[]
         {
             (ScreenScaleMode.Expand, 2f, 2f, 20f, 0f), (ScreenScaleMode.Fit, 2f, 2f, 20f, 0f),
@@ -30,15 +31,30 @@ internal static class ScreenScaleTests
             (ScreenScaleMode.Fixed, 1.5f, 1.5f, 0f, 0f)
         })
         {
-            scales.Init(80, 48, 800, 600, new ScreenScaleOptions(mode, 20, 24, FixedScale: 1.5f));
-            Check(scales.ScaleRatioX == x && scales.ScaleRatioY == y && scales.TranslationX == left && scales.TranslationY == top);
-            Check(scales.TryMapPoint(new FPoint(19, 24), out _) == (mode != ScreenScaleMode.Fit));
+            var view = Viewport.Create(80, 48, 800, 600, new ScreenScaleOptions(mode, 20, 24, FixedScale: 1.5f));
+            var scales = view.Transform;
+            Check(scales.ScaleX == x && scales.ScaleY == y && scales.OffsetX == left && scales.OffsetY == top);
+            Check(view.TryPixelsToLogical(19, 24, out _) == (mode != ScreenScaleMode.Fit));
         }
 
-        scales.Init(81, 48, 20, 24, new ScreenScaleOptions(ScreenScaleMode.Fit));
-        Check(scales.ContentPixels == new FRect(20.5, 0, 40, 48));
-        Check(scales.TryMapPoint(new FPoint(20.5, 0), out var origin) && origin == new FPoint(0, 0));
-        Check(!scales.TryMapPoint(new FPoint(60.5, 0), out _));
+        var fit = Viewport.Create(81, 48, 20, 24, new(ScreenScaleMode.Fit));
+        Check(fit.ContentPixels == new FRect(20.5, 0, 40, 48));
+        Check(fit.TryPixelsToLogical(20.5, 0, out var origin) && origin == default);
+        Check(!fit.TryPixelsToLogical(60.5, 0, out _));
+        Check(!fit.TryPixelsToLogical(20.49, 0, out _) && !fit.TryPixelsToLogical(21, 48, out _));
+        Check(fit.Transform.PixelsToLogical(19.5, 0).X == -.5f);
+        Check(fit.Transform.LogicalToPixelBounds(new Rect(0, 0, 1, 1)) == new Rect(20, 0, 3, 2));
+        var standard = Viewport.Create(81, 48, 20, 24);
+        Check(standard.Transform.OffsetX == 20 && standard.EnclosingLogicalBounds == new Rect(-10, 0, 41, 24));
+        var expand = Viewport.Create(81, 48, 20, 24, new(ScreenScaleMode.Expand));
+        Check(expand.Transform.OffsetX == 20.5 && expand.LogicalBounds.X == -10.25);
+        var stretch = Viewport.Create(1001, 667, 1024, 768, new(ScreenScaleMode.Stretch));
+        Check(stretch.EnclosingLogicalBounds == new Rect(0, 0, 1024, 768));
+        var pixel = stretch.Transform.LogicalToPixels(123.5, 234.25);
+        var logical = stretch.Transform.PixelsToLogical(pixel.X, pixel.Y);
+        Check(Math.Abs(logical.X - 123.5) < .0001 && Math.Abs(logical.Y - 234.25) < .0001);
+        Check(Viewport.Create(0, 0, 0, 0).LogicalBounds == new FRect(0, 0, 1, 1));
+        Check(Viewport.Create(100000, 90000, 50000, 60000).Transform.OffsetX == 12500);
     }
 
     private static void SharedViewport()
@@ -63,7 +79,7 @@ internal static class ScreenScaleTests
         var step = TimeSpan.FromMilliseconds(20);
         app.Tick(step);
 
-        Check(ReferenceEquals(app.Render.ScreenScales, app.UI.Services.ScreenScales));
+        Check(ReferenceEquals(app.Viewport, app.UI.Services.Viewport));
         Check(app.DrawSize == (40, 48) && app.Render.FrameRenderSize == (80, 48));
         Check(root.Bounds.Width == 20 && root.Bounds.Height == 24);
         Check(app.SafeAreaBounds == new UiRect(0, 0, 20, 24));
@@ -78,17 +94,31 @@ internal static class ScreenScaleTests
 
         app.SetSafeAreaInsets(new UiThickness(24, 0, 0, 0));
         Check(app.SafeAreaBounds == new UiRect(2, 0, 18, 24));
+        var snapshot = app.Viewport;
         app.Render.FrameResolution = FrameRenderResolution.AtScale(.5);
         app.Tick(step);
         Check(app.DrawSize == (20, 24) && app.Render.FrameRenderSize == (40, 24));
         Check(Pixel(19, 5) == 0xff0e1923 && Pixel(58, 5) == 0xffc81020);
+        Check(ReferenceEquals(snapshot, app.Viewport));
+        var reduced = new UiAccessibilityTree().Capture(app.UI, new Rect(17, 11, 80, 48), true, true);
+        Check(reduced.Nodes.Values.Single(node => node.Info.Name == "Clipped panel").VisibleBounds == new Rect(37, 13, 8, 8));
         Click(33, 10);
         Check(clicks == 2);
+        var down = new InputPoint(33, 10);
+        app.Input.Dispatch(InputEvent.Touch(new(5, down, default, false, InputTouchState.Pressed)));
+        Check(app.UI.HasTouchCapture(5));
+        app.Input.Dispatch(InputEvent.Touch(new(5, new(18, 10), down, true, InputTouchState.Moved)));
+        Check(app.UI.HasTouchCapture(5));
+        app.Input.Dispatch(InputEvent.Touch(new(5, new(18, 10), down, true, InputTouchState.Released)));
+        Check(!app.UI.HasTouchCapture(5) && clicks == 2);
+        app.Input.Dispatch(InputEvent.Touch(new(6, new(19.9f, 5), default, false, InputTouchState.Pressed)));
+        Check(!app.UI.HasTouchCapture(6));
 
         app.Scale = new(ScreenScaleMode.Fixed, FixedScale: 2);
         app.Render.FrameResolution = FrameRenderResolution.Native;
         app.Resize(80, 48, 800, 600, UiThickness.Zero);
         app.Tick(step);
+        Check(snapshot.Transform.OffsetX == 20 && app.Viewport.Transform.OffsetX == 0);
         Check(root.Bounds.Width == 40 && app.DrawSize == (80, 48));
         Check(Pixel(7, 5) == 0xff00c828 && Pixel(8, 5) == 0xffc81020);
 
@@ -111,15 +141,30 @@ internal static class ScreenScaleTests
         }
     }
 
-    private static void LegacySafeArea()
+    private static void TargetClips()
+    {
+        var fit = Viewport.Create(81, 48, 20, 24, new(ScreenScaleMode.Fit));
+        var reduced = RenderTargetTransform.FromOutput(fit.Transform, fit.ContentPixels, 20, 24);
+        Check(reduced == RenderTargetTransform.Identity);
+        var camera = Transform2D.Identity;
+        camera.M02 = .25f;
+        var stretch = new RenderTargetTransform(2, 3, .5f, 1);
+        var clip = new Rect(1, 2, 4, 3);
+        Check(RenderTargetTransform.Clip(clip, stretch, camera, 40, 40) == new Rect(3, 7, 8, 9));
+        Check(RenderTargetTransform.Clip(clip, null, camera, 4, 4) == new Rect(1, 2, 3, 2));
+        Check(RenderTargetTransform.Clip(Rect.Empty, stretch, camera, 4, 4).IsEmpty());
+    }
+
+    private static void TranslatedSafeArea()
     {
         using var driver = TestGraphics.Create(new TestHost(80, 48));
         using var app = CreateApp(driver);
         app.Resize(80, 48, 80, 48);
-        ScreenScales scales = app.Render.ScreenScales;
-        scales.Init(80, 48, 40, 24, 6, 4);
+        app.Scale = new(ScreenScaleMode.Expand, Offset: new(6, 4));
+        app.Resize(80, 48, 40, 24);
+        var scales = app.Viewport.Transform;
         app.SetSafeAreaInsets(new UiThickness(10, 8, 2, 4));
-        Check(scales.ScaleRatioX == 2 && scales.TranslationX == 6 && scales.TranslationY == 4);
+        Check(scales.ScaleX == 2 && scales.OffsetX == 6 && scales.OffsetY == 4);
         Check(app.SafeAreaBounds == new UiRect(2, 2, 34, 18));
     }
 

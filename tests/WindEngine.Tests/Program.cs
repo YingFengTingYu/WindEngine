@@ -106,6 +106,7 @@ if (args is ["--ogg-endian"])
 if (args is ["--frame-resolution"])
 {
     Run("Whole-frame resolution preserves draw, touch, safe-area and IME coordinates", FrameResolutionTests.Run);
+    Run("Queued pointers retain the viewport at sample time", FrameResolutionTests.QueuedPointers);
     return;
 }
 if (args is ["--screen-scale"])
@@ -388,6 +389,7 @@ Run("Editor menu translations support project overrides, per-locale fallback and
 Run("Dependency leases and cycles", Dependencies);
 Run("DrawingContext ownership and matrix translation", Rendering);
 Run("Whole-frame resolution preserves draw, touch, safe-area and IME coordinates", FrameResolutionTests.Run);
+Run("Queued pointers retain the viewport at sample time", FrameResolutionTests.QueuedPointers);
 Run("Device multiply and screen use premultiplied alpha", DeviceBlendModes);
 Run("Generated API stores references", GeneratedApi);
 Run("Embedded fonts and application lifetime", ApplicationLifetime);
@@ -447,6 +449,8 @@ void RunGraphics2D()
 {
     Run("Ordered clipped command geometry, state, UVs and matrices", GraphicsDrawingTests.Commands);
     Run("CPU buffers, device locks, nested atlas uploads and invalidation", ImageTransferTests.Run);
+    Run("Locked upload rescaling rolls back and retries on the same texture", ImageTransferTests.ScaleAndRetry);
+    Run("Image frame sequences recompute independently of explicit maps and delays", ImageTransferTests.Animation);
     Run("Scoped CPU writes, texture renewal and device ownership", ImageTransferTests.Lifetime);
     Run("Render attachment identity, conflicts and failed binding rollback", ImageTransferTests.Targets);
     Run("Concave arrows, self-intersections and circular fans", GraphicsDrawingTests.PolygonParity);

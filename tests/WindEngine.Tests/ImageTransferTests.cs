@@ -71,6 +71,51 @@ internal static class ImageTransferTests
         Check(inner.IsDisposed && !copy.IsDisposed);
     }
 
+    public static void ScaleAndRetry()
+    {
+        using var driver = TestGraphics.Create(new TestHost());
+        using var image = new MemoryImage(8, 8);
+        var upload = image.GetTexture(driver);
+        using var view = new ImageView(upload, 2, 2, 4, 4);
+        upload.Lock(Rect.Empty);
+        Expect<InvalidOperationException>(() => image.SetInvScale(2));
+        Check(image.Width == 8 && image.Height == 8 && image.InvScale == 1);
+        Check(upload.Width == 8 && upload.Height == 8 && upload.InvScale == 1);
+        upload.Unlock();
+        Check(ReferenceEquals(upload, image.GetTexture(driver)));
+        image.SetInvScale(2);
+        Check(image.Width == 4 && image.Height == 4 && image.InvScale == 2);
+        Check(upload.Width == 4 && upload.Height == 4 && upload.InvScale == 2);
+        Check(ReferenceEquals(upload, image.GetTexture(driver)) && view.Width == 4 && view.TextureWidth == 8);
+        Expect<ArgumentOutOfRangeException>(() => image.SetInvScale(9));
+        Check(image.Width == upload.Width && image.InvScale == upload.InvScale);
+        upload.SetInvScale(1);
+        Check(image.GetTexture(driver).Width == 4);
+    }
+
+    public static void Animation()
+    {
+        var animation = new AnimInfo { AnimType = AnimType.PingPong };
+        animation.Compute(4);
+        Check(Enumerable.Range(0, 7).Select(animation.GetCel).SequenceEqual([0, 1, 2, 3, 2, 1, 0]));
+        animation.Compute(2);
+        Check(Enumerable.Range(0, 6).Select(animation.GetCel).SequenceEqual([0, 1, 0, 1, 0, 1]));
+        animation.Compute(1);
+        Check(animation.GetCel(-1) == 0 && animation.FrameMap.Count == 0);
+        animation.FrameMap.AddRange([2, 0, 1]);
+        animation.FrameDelay = 2;
+        animation.Compute(4, 3, 4);
+        Check(animation.TotalAnimTime == 9 && animation.GetCel(3) == 0 && animation.GetCel(-1) == 1);
+        animation.AnimType = AnimType.Once;
+        animation.Compute(3);
+        Check(animation.TotalAnimTime == 6 && animation.GetCel(99) == 1 && animation.GetCel(0) == 2);
+        animation.FrameMap.Clear();
+        animation.SetPerFrameDelay(1, 4);
+        animation.AnimType = AnimType.Loop;
+        animation.Compute(3);
+        Check(animation.TotalAnimTime == 8 && animation.GetCel(5) == 1 && animation.GetCel(6) == 2 && animation.GetCel(8) == 0);
+    }
+
     public static void Lifetime()
     {
         using var first = new HeadlessGraphicsDriver(new TestHost());

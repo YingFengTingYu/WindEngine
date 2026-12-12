@@ -1,12 +1,10 @@
-using WindEngine.Graphics.Drawing;
-using WindEngine.Graphics.Rendering;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Numerics;
 using Vec2 = System.Numerics.Vector2;
 using Vec3 = System.Numerics.Vector3;
 
-namespace WindEngine.Graphics.Geometry
+namespace WindEngine.Graphics.Rendering
 {
     public enum MeshAttribute { Position, Normal, TextureCoordinate, Color }
     public enum VertexFormat3D { Float2, Float3, Float4, Rgba8Normalized, Half2, Half4 }

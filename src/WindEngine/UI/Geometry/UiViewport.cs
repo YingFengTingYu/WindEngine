@@ -1,4 +1,4 @@
-using WindEngine.Graphics.Rendering;
+using WindEngine.Display;
 using WindEngine.UI.Core;
 
 namespace WindEngine.UI.Geometry
@@ -20,59 +20,30 @@ namespace WindEngine.UI.Geometry
         }
 
         // A null constraint allows roots that manage their own viewport to keep their original bounds.
-        internal static UiRect? CalculateSafeArea(ScreenScales scales, UiThickness insets)
+        internal static UiRect? CalculateSafeArea(Viewport viewport, UiThickness insets)
         {
-            if (scales.Width <= 0 || scales.Height <= 0 || insets == UiThickness.Zero)
+            if (insets == UiThickness.Zero) return null;
+            FRect content = viewport.ContentPixels;
+            int width = viewport.PixelWidth, height = viewport.PixelHeight;
+            double left = Math.Clamp(Inset(insets.Left), content.X, content.X + content.Width);
+            double top = Math.Clamp(Inset(insets.Top), content.Y, content.Y + content.Height);
+            double right = Math.Clamp(width - Inset(insets.Right), left, content.X + content.Width);
+            double bottom = Math.Clamp(height - Inset(insets.Bottom), top, content.Y + content.Height);
+            if (left == content.X && top == content.Y && right == content.X + content.Width && bottom == content.Y + content.Height)
                 return null;
 
-            float left = ClampInset(insets.Left, scales.Width);
-            float top = ClampInset(insets.Top, scales.Height);
-            float right = Math.Max(left, scales.Width - ClampInset(insets.Right, scales.Width));
-            float bottom = Math.Max(top, scales.Height - ClampInset(insets.Bottom, scales.Height));
-            bool clipped = scales.ClipsToContent;
-            if (clipped)
-            {
-                FRect content = scales.ContentPixels;
-                float contentLeft = (float)content.X, contentTop = (float)content.Y;
-                float contentRight = (float)(content.X + content.Width), contentBottom = (float)(content.Y + content.Height);
-                left = Math.Clamp(left, contentLeft, contentRight);
-                top = Math.Clamp(top, contentTop, contentBottom);
-                right = Math.Clamp(right, contentLeft, contentRight);
-                bottom = Math.Clamp(bottom, contentTop, contentBottom);
-                if (left == contentLeft && top == contentTop && right == contentRight && bottom == contentBottom)
-                    return null;
-            }
-            if (left == 0 && top == 0 && right == scales.Width && bottom == scales.Height)
-                return null;
+            return ToUiRect(viewport.Transform.PixelsToLogical(new FRect(left, top, right - left, bottom - top)));
 
-            float x = scales.InvMapTouchX(left);
-            float y = scales.InvMapTouchY(top);
-            return new UiRect(x, y, scales.InvMapTouchX(right) - x, scales.InvMapTouchY(bottom) - y);
+            static double Inset(float value) => float.IsFinite(value) ? Math.Max(0, value) : 0;
         }
 
-        private static float ClampInset(float value, int length)
-            => float.IsFinite(value) ? Math.Clamp(value, 0, length) : 0;
+        internal static UiRect ToUiRect(FRect bounds) =>
+            new((float)bounds.X, (float)bounds.Y, (float)bounds.Width, (float)bounds.Height);
 
-        internal static UiRect GetContentBounds(ScreenScales scales)
+        public static bool TryGetCurrentScreenBounds(UiServices services, out UiRect bounds)
         {
-            FRect pixels = scales.ContentPixels;
-            float left = scales.InvMapTouchX((float)pixels.X), top = scales.InvMapTouchY((float)pixels.Y);
-            float right = scales.InvMapTouchX((float)(pixels.X + pixels.Width));
-            float bottom = scales.InvMapTouchY((float)(pixels.Y + pixels.Height));
-            return new UiRect(Math.Min(left, right), Math.Min(top, bottom), Math.Abs(right - left), Math.Abs(bottom - top));
-        }
-
-        public static bool TryGetCurrentScreenBounds(UiServices Services, out UiRect bounds)
-        {
-            ScreenScales screenScales = Services?.ScreenScales;
-            if (screenScales != null && screenScales.Width > 0 && screenScales.Height > 0 && System.Math.Abs(screenScales.ScaleRatioMin) > 0.0001f)
-            {
-                bounds = GetContentBounds(screenScales);
-                return bounds.Width > 0f && bounds.Height > 0f;
-            }
-
-            bounds = UiRect.Empty;
-            return false;
+            bounds = services == null ? UiRect.Empty : ToUiRect(services.Viewport.LogicalBounds);
+            return bounds.Width > 0f && bounds.Height > 0f;
         }
     }
 }

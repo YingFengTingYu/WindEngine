@@ -158,7 +158,7 @@ internal sealed partial class MouseSmoke
 
     private void ClickField()
     {
-        Rect pixel = Render.ScreenScales.Scale(new Rect(110, 147, 1, 1));
+        Rect pixel = Viewport.Transform.LogicalToPixelBounds(new Rect(110, 147, 1, 1));
         nint position = (pixel.Y << 16) | pixel.X;
         SendMessageW(host.WindowHandle, 0x0201, 1, position);
         SendMessageW(host.WindowHandle, 0x0202, 0, position);
@@ -172,7 +172,7 @@ internal sealed partial class MouseSmoke
         try
         {
             if (!ImmGetCompositionWindow(context, out var form) || form.Style != 2) return; // CFS_POINT
-            var rect = Render.ScreenScales.Scale(new Rect(40, 130, 144, 40));
+            var rect = Viewport.Transform.LogicalToPixelBounds(new Rect(40, 130, 144, 40));
             Check(form.Position.X >= rect.X && form.Position.X <= rect.X + rect.Width &&
                 form.Position.Y >= rect.Y && form.Position.Y <= rect.Y + rect.Height);
             nativeCompositionChecked = true;
@@ -182,7 +182,7 @@ internal sealed partial class MouseSmoke
 
     private void CheckPixel(int logicalX, int logicalY, Color color)
     {
-        Rect pixel = Render.ScreenScales.Scale(new Rect(logicalX, logicalY, 1, 1));
+        Rect pixel = Viewport.Transform.LogicalToPixelBounds(new Rect(logicalX, logicalY, 1, 1));
         var point = new NativePoint(pixel.X, pixel.Y);
         Check(ClientToScreen(host.WindowHandle, ref point));
         nint screen = GetDC(0);

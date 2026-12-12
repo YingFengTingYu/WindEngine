@@ -46,7 +46,7 @@ namespace WindEngine.Graphics.Deko3d
         private bool currentAdditive, currentScissorEnabled;
         private Rect currentScissorRect;
         private float currentOffsetX, currentOffsetY;
-        private float vertexProjectionScaleX, vertexProjectionScaleY, vertexProjectionOffsetX, vertexProjectionOffsetY;
+        private RenderTargetTransform vertexProjection;
         private Transform2D? currentTransform;
         private ulong currentTransformStackVersion;
         private bool cachedBatchClipValid;
@@ -378,7 +378,7 @@ namespace WindEngine.Graphics.Deko3d
 
             SubmitPendingDraws();
             this.currentContext = context;
-            this.currentTransform = GetCurrentTransform();
+            this.currentTransform = Context.GetTargetCamera(this.currentContext);
             this.currentTransformStackVersion = Context.TransformStackVersion;
             this.cachedBatchClipValid = false;
             BindCurrentFramebuffer();
@@ -398,7 +398,8 @@ namespace WindEngine.Graphics.Deko3d
                 return;
             }
 
-            rect = Context.MapOutputClearRect(this.currentContext, rect);
+            rect = Context.MapClip(this.currentContext, rect, Context.CurrentTransform);
+            if (rect.IsEmpty()) return;
 
             SubmitPendingDraws();
             bool oldScissor = this.currentScissorEnabled;
@@ -418,7 +419,7 @@ namespace WindEngine.Graphics.Deko3d
             ulong transformStackVersion = Context.TransformStackVersion;
             if (this.currentTransformStackVersion != transformStackVersion)
             {
-                this.currentTransform = GetCurrentTransform();
+                this.currentTransform = Context.GetTargetCamera(this.currentContext);
                 this.currentTransformStackVersion = transformStackVersion;
                 this.cachedBatchClipValid = false;
             }
@@ -436,7 +437,7 @@ namespace WindEngine.Graphics.Deko3d
                 }
                 else
                 {
-                    scissorRect = DeviceClip.Map(Context, sourceClip, this.currentContext, this.currentTransform);
+                    scissorRect = Context.MapClip(this.currentContext, sourceClip, this.currentTransform);
                     this.cachedBatchClipValid = true;
                     this.cachedBatchClipSource = sourceClip;
                     this.cachedBatchDeviceClip = scissorRect;
@@ -716,8 +717,8 @@ namespace WindEngine.Graphics.Deko3d
                 y -= 0.5f;
             }
 
-            float ndcX = x * this.vertexProjectionScaleX + this.vertexProjectionOffsetX;
-            float ndcY = y * this.vertexProjectionScaleY + this.vertexProjectionOffsetY;
+            float ndcX = x * this.vertexProjection.ScaleX + this.vertexProjection.OffsetX;
+            float ndcY = y * this.vertexProjection.ScaleY + this.vertexProjection.OffsetY;
             this.vertices[this.vertexCount++] = new Deko3dVertex(ndcX, ndcY, u, v, color.R, color.G, color.B, color.A);
         }
 
@@ -930,22 +931,8 @@ namespace WindEngine.Graphics.Deko3d
         {
             int targetWidth = GetCurrentTargetWidth();
             int targetHeight = GetCurrentTargetHeight();
-            float coordinateScaleX = 1.0f;
-            float coordinateScaleY = 1.0f;
-            float translationX = 0.0f;
-            float translationY = 0.0f;
-            if (Context?.GetTargetScales(this.currentContext) is { } scales)
-            {
-                coordinateScaleX = scales.ScaleRatioX;
-                coordinateScaleY = scales.ScaleRatioY;
-                translationX = scales.TranslationX;
-                translationY = scales.TranslationY;
-            }
-
-            this.vertexProjectionScaleX = 2.0f * coordinateScaleX / targetWidth;
-            this.vertexProjectionScaleY = -2.0f * coordinateScaleY / targetHeight;
-            this.vertexProjectionOffsetX = 2.0f * translationX / targetWidth - 1.0f;
-            this.vertexProjectionOffsetY = 1.0f - 2.0f * translationY / targetHeight;
+            var mapping = Context?.GetTargetTransform(this.currentContext) ?? RenderTargetTransform.Identity;
+            this.vertexProjection = mapping.ToClipSpace(targetWidth, targetHeight, flipY: true);
         }
 
         private int GetCurrentTargetWidth()
@@ -966,17 +953,6 @@ namespace WindEngine.Graphics.Deko3d
             }
 
             return Math.Max(1, this.currentContext.Image?.Height ?? BackBufferHeight);
-        }
-
-        private Transform2D? GetCurrentTransform()
-        {
-            // 离屏图集使用自身坐标，屏幕相机变换只在贴回屏幕时应用。
-            if (Context.GetTargetScales(this.currentContext) == null)
-            {
-                return null;
-            }
-
-            return Context.TransformStack.Count > 0 ? Context.TransformStack.Peek() : null;
         }
 
         private static VertexColor ToVertexColor(Color color, bool additive)

@@ -116,11 +116,7 @@ namespace WindEngine.Graphics.Metal
         private Image? cachedBatchClipTarget;
         private int currentTargetWidth = 1;
         private int currentTargetHeight = 1;
-        private bool currentScreenScaleEnabled;
-        private float currentScreenScaleRatioX = 1f;
-        private float currentScreenScaleRatioY = 1f;
-        private float currentScreenTranslationX;
-        private float currentScreenTranslationY;
+        private RenderTargetTransform? currentMapping;
         private int lastVertexUploadFrameIndex = -1;
         private long vertexUploadGeneration;
         private int vertexUploadFrameIndex = -1;
@@ -212,7 +208,7 @@ namespace WindEngine.Graphics.Metal
             this.screenPassHasLoaded = false;
             this.currentContext = RenderTargetBinding.Screen;
             this.currentTexture = null;
-            this.currentTransform = GetCurrentTransform();
+            this.currentTransform = Context.GetTargetCamera(this.currentContext);
             this.currentTransformStackVersion = Context.TransformStackVersion;
             this.cachedBatchClipValid = false;
             this.currentScissorEnabled = false;
@@ -700,7 +696,7 @@ namespace WindEngine.Graphics.Metal
             this.multisampleTarget = context.IsScreen ? null : GetTexture(context.Image);
             if (this.multisampleTarget?.MultisampleColor == null) this.multisampleTarget = null;
             this.currentTexture = null;
-            this.currentTransform = GetCurrentTransform();
+            this.currentTransform = Context.GetTargetCamera(this.currentContext);
             this.currentTransformStackVersion = Context.TransformStackVersion;
             this.cachedBatchClipValid = false;
             RefreshCurrentTargetMetrics();
@@ -751,7 +747,7 @@ namespace WindEngine.Graphics.Metal
                 }
                 else
                 {
-                    scissorRect = DeviceClip.Map(Context, sourceClip, this.currentContext, transform, GetCurrentTargetWidth(), GetCurrentTargetHeight());
+                    scissorRect = RenderTargetTransform.Clip(sourceClip, Context.GetTargetTransform(this.currentContext), transform, GetCurrentTargetWidth(), GetCurrentTargetHeight());
                     this.cachedBatchClipValid = true;
                     this.cachedBatchClipSource = sourceClip;
                     this.cachedBatchDeviceClip = scissorRect;
@@ -1155,11 +1151,7 @@ namespace WindEngine.Graphics.Metal
                 y -= 0.5f;
             }
 
-            if (this.currentScreenScaleEnabled)
-            {
-                x = x * this.currentScreenScaleRatioX + this.currentScreenTranslationX;
-                y = y * this.currentScreenScaleRatioY + this.currentScreenTranslationY;
-            }
+            if (this.currentMapping is { } mapping) mapping.Apply(ref x, ref y);
 
             float ndcX = (2.0f * x / this.currentTargetWidth) - 1.0f;
             float ndcY = 1.0f - (2.0f * y / this.currentTargetHeight);
@@ -2032,22 +2024,7 @@ namespace WindEngine.Graphics.Metal
         {
             this.currentTargetWidth = Math.Max(1, this.currentContext.Image?.Width ?? BackBufferWidth);
             this.currentTargetHeight = Math.Max(1, this.currentContext.Image?.Height ?? BackBufferHeight);
-            ScreenScales? scales = Context.GetTargetScales(this.currentContext);
-            this.currentScreenScaleEnabled = scales != null;
-            this.currentScreenScaleRatioX = scales?.ScaleRatioX ?? 1f;
-            this.currentScreenScaleRatioY = scales?.ScaleRatioY ?? 1f;
-            this.currentScreenTranslationX = scales?.TranslationX ?? 0f;
-            this.currentScreenTranslationY = scales?.TranslationY ?? 0f;
-        }
-
-        private Transform2D? GetCurrentTransform()
-        {
-            if (Context.GetTargetScales(this.currentContext) == null)
-            {
-                return null;
-            }
-
-            return Context.TransformStack.Count > 0 ? Context.TransformStack.Peek() : null;
+            this.currentMapping = Context.GetTargetTransform(this.currentContext);
         }
 
         private bool RefreshCurrentTransform()
@@ -2058,7 +2035,7 @@ namespace WindEngine.Graphics.Metal
                 return false;
             }
 
-            this.currentTransform = GetCurrentTransform();
+            this.currentTransform = Context.GetTargetCamera(this.currentContext);
             this.currentTransformStackVersion = transformStackVersion;
             this.cachedBatchClipValid = false;
             return true;

@@ -1,7 +1,7 @@
-using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
-namespace WindEngine
+
+namespace WindEngine.Graphics.Drawing
 {
     /// <summary>A cursor overlay for platforms without an operating-system pointer surface.</summary>
     public sealed class SoftwareCursor : IDisposable
@@ -51,10 +51,9 @@ namespace WindEngine
             this.request = request;
         }
 
-        public void Draw(InputPoint position)
+        public void Draw(System.Numerics.Vector2 logicalPosition)
         {
-            int x = (int)this.render.ScreenScales.InvMapTouchX(position.X);
-            int y = (int)this.render.ScreenScales.InvMapTouchY(position.Y);
+            int x = (int)logicalPosition.X, y = (int)logicalPosition.Y;
             this.graphics.Reset();
             this.render.GraphicsDriver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
             try

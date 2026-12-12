@@ -74,7 +74,7 @@ namespace WindEngine.Graphics.Drawing
                 int width = Handle.IsScreen ? Context.ScreenWidth : Destination.GetWidth();
                 int height = Handle.IsScreen ? Context.ScreenHeight : Destination.GetHeight();
                 Rect bounds = new(-width / 2, -height / 2, width * 2, height * 2);
-                return Handle.IsScreen ? bounds.Union(Context.ScreenScales.LogicalClipBounds) : bounds;
+                return Handle.IsScreen ? bounds.Union(Context.LogicalClipBounds) : bounds;
             }
         }
 

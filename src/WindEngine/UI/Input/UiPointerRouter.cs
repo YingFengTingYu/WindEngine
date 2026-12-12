@@ -45,7 +45,7 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
         }
     }
 
-    internal bool HandleMouseDown(float x, float y, int clickCount)
+    internal bool HandleMouseDown(float x, float y, int clickCount, bool? inside = null)
     {
         notifyPointer();
         if (mouseCapture != null)
@@ -53,7 +53,7 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
             return false;
         }
 
-        if (!TryGetRootAt(x, y, out UiRoot root, out float localX, out float localY))
+        if (!TryGetRootAt(x, y, inside, out UiRoot root, out float localX, out float localY))
         {
             return false;
         }
@@ -73,7 +73,7 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
         return true;
     }
 
-    internal bool HandleMouseMove(float x, float y)
+    internal bool HandleMouseMove(float x, float y, bool? inside = null)
     {
         notifyPointer();
         if (mouseCapture != null)
@@ -83,19 +83,19 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
             return true;
         }
 
-        bool hit = TryGetRootAt(x, y, out UiRoot root, out float localX, out float localY);
+        bool hit = TryGetRootAt(x, y, inside, out UiRoot root, out float localX, out float localY);
         LeaveUnless(root);
         hoverRoot = root;
         root?.MouseMove(localX, localY);
         return hit;
     }
 
-    internal bool HandleMouseUp(float x, float y, int clickCount)
+    internal bool HandleMouseUp(float x, float y, int clickCount, bool? inside = null)
     {
         notifyPointer();
         if (mouseCapture == null)
         {
-            return TryGetRootAt(x, y, out UiRoot targetRoot, out _, out _) && (targetRoot == null || targetRoot.BlocksPointerInput);
+            return TryGetRootAt(x, y, inside, out UiRoot targetRoot, out _, out _) && (targetRoot == null || targetRoot.BlocksPointerInput);
         }
 
         if (ButtonNumber(clickCount) != capturedMouseButton)
@@ -110,10 +110,10 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
         return true;
     }
 
-    internal bool HandleMouseWheel(int delta, int horizontalDelta, float x, float y)
+    internal bool HandleMouseWheel(int delta, int horizontalDelta, float x, float y, bool? inside = null)
     {
         notifyPointer();
-        if (!TryGetRootAt(x, y, out UiRoot root, out float localX, out float localY))
+        if (!TryGetRootAt(x, y, inside, out UiRoot root, out float localX, out float localY))
         {
             return false;
         }
@@ -127,16 +127,11 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
         return true;
     }
 
-    internal bool HandleTouchBegan(Touch touch)
+    internal bool HandleTouchBegan(Touch touch, bool? inside = null)
     {
         notifyPointer();
         float x = (float)touch.Location.X, y = (float)touch.Location.Y;
-        if (!services.ScreenScales.UsesExplicitMode)
-        {
-            x = (int)touch.Location.X;
-            y = (int)touch.Location.Y;
-        }
-        if (!TryGetRootAt(x, y, out UiRoot root, out _, out _))
+        if (!TryGetRootAt(x, y, inside, out UiRoot root, out _, out _))
         {
             return false;
         }
@@ -205,9 +200,9 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
         }
     }
 
-    private bool TryGetRootAt(float x, float y, out UiRoot root, out float localX, out float localY)
+    private bool TryGetRootAt(float x, float y, bool? inside, out UiRoot root, out float localX, out float localY)
     {
-        if (services.ScreenScales.ClipsToContent && !UiViewport.GetContentBounds(services.ScreenScales).Contains(new UiPoint(x, y)))
+        if (!(inside ?? (!services.Viewport.HasBars || services.Viewport.LogicalBounds.Contains(x, y))))
         {
             root = null;
             localX = localY = 0;
@@ -253,12 +248,10 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
     private static int ButtonNumber(int clickCount) => clickCount == 3 ? 2 : clickCount < 0 ? 1 : 0;
     private static int ButtonClicks(int clickCount) => clickCount == 3 ? 1 : Math.Abs(clickCount);
 
-    private UiPoint GetRootPointerOrigin(UiRoot root)
+    private static UiPoint GetRootPointerOrigin(UiRoot root)
     {
         FPoint position = root.GetAbsPos();
-        return services.ScreenScales.UsesExplicitMode
-            ? new UiPoint((float)position.X, (float)position.Y)
-            : new UiPoint((int)position.X, (int)position.Y);
+        return new UiPoint((float)position.X, (float)position.Y);
     }
 
     private static Touch ToRootTouch(Touch touch, UiRoot root)

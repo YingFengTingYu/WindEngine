@@ -40,6 +40,8 @@ sealed class TestApp : Application
     internal static Func<string, Stream> OpenAssets { get; set; }
     private Font font;
     public bool Drawn, ObservedCurrent;
+    internal WindEngine.Display.ScreenScaleOptions Scale { get; set; }
+    protected override WindEngine.Display.ScreenScaleOptions ChooseScreenScale(int drawableWidth, int drawableHeight) => Scale;
     public TestApp(IGraphicsDriver driver, IAudioDevice audio = null) : base(new AppHostServices(driver, new EmptyInput(), new TestRegistry(), _ => { }, null, audio) { OpenResourceFile = OpenAssets })
     {
     }

@@ -46,7 +46,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
         public override void Blt(Image image, int x, int y, Rect srcRect, Color color, int drawMode)
         {
             ValidateSample(image);
-            graphicsDriver.Blt(CurrentTargets, image, x, y, srcRect, new Rect(0, 0, BackingWidth, BackingHeight), color, drawMode);
+            graphicsDriver.Blt(CurrentTargets, image, x, y, srcRect, null, color, drawMode);
         }
 
         protected override void SubmitTriangles(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend)
@@ -59,7 +59,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             // Preserve the original UV interpolation across color slices of a single glyph.
             // A pixel-center scissor is exact only for unscaled, single-sample targets.
             var target = CurrentTargets;
-            if (Context.GetTargetScales(target) != null || target.Image?.GetRenderSource() is not DeviceImage { ActualSampleCount: 1 })
+            if (Context.GetTargetTransform(target) != null || target.Image?.GetRenderSource() is not DeviceImage { ActualSampleCount: 1 })
                 return false;
             graphicsDriver.BltTriangles(target, texture, triangles, 2, PixelBounds(clip), color, drawMode, 0, 0);
             return true;
@@ -68,10 +68,8 @@ namespace WindEngine.Graphics.OpenGL.WebGL
         public override void BltMirror(Image image, int x, int y, Rect srcRect, Color color, int drawMode)
         {
             ValidateSample(image);
-            graphicsDriver.StretchBlt(CurrentTargets, image, new Rect(x, y, srcRect.Width, srcRect.Height), srcRect, new Rect(0, 0, BackingWidth, BackingHeight), color, drawMode, true);
+            graphicsDriver.StretchBlt(CurrentTargets, image, new Rect(x, y, srcRect.Width, srcRect.Height), srcRect, null, color, drawMode, true);
         }
 
-        private int BackingWidth => Context.GetTargetScales(CurrentTargets) != null ? graphicsDriver.BackBufferWidth : CurrentTargets.Image?.GetWidth() ?? graphicsDriver.BackBufferWidth;
-        private int BackingHeight => Context.GetTargetScales(CurrentTargets) != null ? graphicsDriver.BackBufferHeight : CurrentTargets.Image?.GetHeight() ?? graphicsDriver.BackBufferHeight;
     }
 }

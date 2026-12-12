@@ -58,7 +58,10 @@ public sealed class MemoryImage : Image
         ArgumentNullException.ThrowIfNull(driver);
         var source = GetBuffer();
         if (uploaded is { IsDisposed: false } && ReferenceEquals(driver.RenderDevice, uploaded.GraphicsDriver.RenderDevice))
+        {
+            if (uploaded.InvScale != InvScale) uploaded.SetInvScale(InvScale);
             return uploaded;
+        }
         InvalidateUpload();
         var texture = driver.CreateImage(PixelWidth, PixelHeight);
         try
@@ -70,11 +73,9 @@ public sealed class MemoryImage : Image
         catch { texture.Dispose(); throw; }
     }
 
-    public override void SetInvScale(float invScale)
+    private protected override void PrepareScaleChange(float invScale)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
-        base.SetInvScale(invScale);
-        if (uploaded is { IsDisposed: false }) uploaded.SetInvScale(InvScale);
+        if (uploaded is { IsDisposed: false }) uploaded.SetInvScale(invScale);
     }
 
     public override void Dispose()

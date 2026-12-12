@@ -111,7 +111,10 @@ namespace WindEngine
         internal InputGamePadState Keyboard { get; init; }
     }
 
-    public readonly record struct InputPoint(float X, float Y);
+    public readonly record struct InputPoint(float X, float Y)
+    {
+        public InputPoint(System.Numerics.Vector2 position) : this(position.X, position.Y) { }
+    }
     public enum InputButtonState
     {
         Released,

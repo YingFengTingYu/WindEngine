@@ -23,15 +23,12 @@ namespace WindEngine.Graphics.Imaging
         public int LockCount { get; private set; }
         public bool HasLock => LockCount > 0;
         public override bool IsDisposed => disposed;
-        internal virtual object ResourceIdentity => this;
         public DrawingContext GetGraphics(RenderContext context) => context.CreateGraphics(this);
 
-        public override void SetInvScale(float invScale)
+        private protected override void PrepareScaleChange(float invScale)
         {
-            ObjectDisposedException.ThrowIf(IsDisposed, this);
             if (HasLock || (IsRenderTarget && invScale != 1))
                 throw new InvalidOperationException("Locked images and render targets cannot be rescaled.");
-            base.SetInvScale(invScale);
         }
 
         /// <summary>The sample count requested when this target was created.</summary>

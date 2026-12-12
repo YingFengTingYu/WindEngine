@@ -73,12 +73,8 @@ namespace WindEngine.Graphics.Direct3D12
                 return;
             }
 
-            if (texture != null)
-            {
-                Image.AdjustTriangleTextureCoordinates(texture, vertices, numTriangles);
-            }
-
-            Span<TriVertex> flatVertices = MemoryMarshal.CreateSpan(ref vertices[0][0], numTriangles * 3);
+            var flatVertices = MemoryMarshal.Cast<InlineArray3<TriVertex>, TriVertex>(vertices[..numTriangles]);
+            MapTextureCoordinates(texture, flatVertices);
             this.driver.AddTriVertices(flatVertices, numTriangles, color);
         }
 
@@ -90,10 +86,7 @@ namespace WindEngine.Graphics.Direct3D12
             }
 
             Span<TriVertex> quad = vertices.Slice(0, 4);
-            if (texture != null)
-            {
-                Image.AdjustTextureCoordinates(texture, quad);
-            }
+            MapTextureCoordinates(texture, quad);
 
             this.driver.AddQuadVertices(quad, color);
         }

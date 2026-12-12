@@ -1,5 +1,4 @@
 using WindEngine.Graphics.Drawing;
-using WindEngine.Graphics.Rendering;
 using System;
 using WindEngine.UI.Core;
 using WindEngine.UI.Geometry;
@@ -109,9 +108,8 @@ namespace WindEngine.UI.Controls
         private VideoDisplayArea GetDisplayArea()
         {
             UiRect bounds = GetAbsoluteBounds();
-            ScreenScales scales = Services?.ScreenScales;
-            double screenWidth = scales?.Width ?? Services?.Render.ScreenWidth ?? 0;
-            double screenHeight = scales?.Height ?? Services?.Render.ScreenHeight ?? 0;
+            double screenWidth = Services?.Viewport.PixelWidth ?? 0;
+            double screenHeight = Services?.Viewport.PixelHeight ?? 0;
             if (screenWidth <= 0.0 || screenHeight <= 0.0 || bounds.Width <= 0f || bounds.Height <= 0f)
             {
                 return VideoDisplayArea.Hidden;

@@ -46,7 +46,7 @@ namespace WindEngine.Graphics.WebGPU
         public override void Blt(Image image, int x, int y, Rect srcRect, Color color, int drawMode)
         {
             ValidateSample(image);
-            graphicsDriver.Blt(CurrentTargets, image, x, y, srcRect, new Rect(0, 0, BackingWidth, BackingHeight), color, drawMode);
+            graphicsDriver.Blt(CurrentTargets, image, x, y, srcRect, null, color, drawMode);
         }
 
         protected override void SubmitTriangles(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend)
@@ -57,10 +57,8 @@ namespace WindEngine.Graphics.WebGPU
         public override void BltMirror(Image image, int x, int y, Rect srcRect, Color color, int drawMode)
         {
             ValidateSample(image);
-            graphicsDriver.StretchBlt(CurrentTargets, image, new Rect(x, y, srcRect.Width, srcRect.Height), srcRect, new Rect(0, 0, BackingWidth, BackingHeight), color, drawMode, true);
+            graphicsDriver.StretchBlt(CurrentTargets, image, new Rect(x, y, srcRect.Width, srcRect.Height), srcRect, null, color, drawMode, true);
         }
 
-        private int BackingWidth => Context.GetTargetScales(CurrentTargets) != null ? graphicsDriver.BackBufferWidth : CurrentTargets.Image?.GetWidth() ?? graphicsDriver.BackBufferWidth;
-        private int BackingHeight => Context.GetTargetScales(CurrentTargets) != null ? graphicsDriver.BackBufferHeight : CurrentTargets.Image?.GetHeight() ?? graphicsDriver.BackBufferHeight;
     }
 }

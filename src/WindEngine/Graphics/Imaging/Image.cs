@@ -1,225 +1,5 @@
-using System.Runtime.CompilerServices;
-using WindEngine.Graphics.Geometry;
-using System;
-using System.Collections.Generic;
-
 namespace WindEngine.Graphics.Imaging
 {
-    public enum AnimType
-    {
-        None,
-        Once,
-        PingPong,
-        Loop
-    }
-
-    public class AnimInfo
-    {
-        public AnimType AnimType;
-        public int FrameDelay;
-        public int NumCels;
-        public List<int> PerFrameDelay = [];
-        public List<int> FrameMap = [];
-        public int TotalAnimTime;
-        public AnimInfo()
-        {
-            this.AnimType = AnimType.None;
-            this.FrameDelay = 1;
-            this.NumCels = 1;
-            this.TotalAnimTime = 0;
-        }
-
-        public void SetPerFrameDelay(int frame, int time)
-        {
-            if (frame < 0)
-            {
-                return;
-            }
-
-            if (this.PerFrameDelay.Count <= frame)
-            {
-                while (this.PerFrameDelay.Count <= frame)
-                {
-                    this.PerFrameDelay.Add(0);
-                }
-            }
-
-            this.PerFrameDelay[frame] = time;
-        }
-
-        public void Compute(int numCels, int beginFrameTime = 0, int endFrameTime = 0)
-        {
-            this.NumCels = numCels;
-            if (this.NumCels <= 0)
-            {
-                this.NumCels = 1;
-            }
-
-            if (this.FrameDelay <= 0)
-            {
-                this.FrameDelay = 1;
-            }
-
-            if (this.AnimType == AnimType.PingPong && this.NumCels > 1 && this.FrameMap.Count == 0)
-            {
-                this.FrameMap.AddRange(new int[numCels * 2 - 2]);
-                int index = 0;
-                for (int i = 0; i < numCels; i++)
-                {
-                    this.FrameMap[index++] = i;
-                }
-
-                for (int i = numCels - 2; i >= 1; i--)
-                {
-                    this.FrameMap[index++] = i;
-                }
-            }
-
-            if (this.FrameMap.Count != 0)
-            {
-                this.NumCels = this.FrameMap.Count;
-            }
-
-            if (beginFrameTime > 0)
-            {
-                SetPerFrameDelay(0, beginFrameTime);
-            }
-
-            if (endFrameTime > 0)
-            {
-                SetPerFrameDelay(this.NumCels - 1, endFrameTime);
-            }
-
-            if (this.PerFrameDelay.Count != 0)
-            {
-                this.TotalAnimTime = 0;
-                while (this.PerFrameDelay.Count < this.NumCels)
-                {
-                    this.PerFrameDelay.Add(0);
-                }
-
-                if (this.PerFrameDelay.Count > this.NumCels)
-                {
-                    this.PerFrameDelay.RemoveRange(this.NumCels, this.PerFrameDelay.Count - this.NumCels);
-                }
-
-                for (int i = 0; i < this.NumCels; i++)
-                {
-                    if (this.PerFrameDelay[i] <= 0)
-                    {
-                        this.PerFrameDelay[i] = this.FrameDelay;
-                    }
-
-                    this.TotalAnimTime += this.PerFrameDelay[i];
-                }
-            }
-            else
-            {
-                this.TotalAnimTime = this.FrameDelay * this.NumCels;
-            }
-
-            if (this.FrameMap.Count != 0)
-            {
-                while (this.FrameMap.Count < this.NumCels)
-                {
-                    this.FrameMap.Add(0);
-                }
-
-                if (this.FrameMap.Count > this.NumCels)
-                {
-                    this.FrameMap.RemoveRange(this.NumCels, this.FrameMap.Count - this.NumCels);
-                }
-            }
-        }
-
-        private int GetMappedFrame(int frame)
-        {
-            if (this.NumCels <= 0)
-            {
-                return 0;
-            }
-
-            if (frame < 0)
-            {
-                frame = 0;
-            }
-
-            int frameCount = this.FrameMap.Count == 0 ? this.NumCels : this.FrameMap.Count;
-            if (frameCount <= 0)
-            {
-                return 0;
-            }
-
-            if (frame >= frameCount)
-            {
-                frame = frameCount - 1;
-            }
-
-            return this.FrameMap.Count == 0 ? frame : this.FrameMap[frame];
-        }
-
-        public int GetPerFrameCel(int time)
-        {
-            if (this.NumCels <= 0)
-            {
-                return 0;
-            }
-
-            int frameCount = Math.Min(this.NumCels, this.PerFrameDelay.Count);
-            for (int i = 0; i < frameCount; i++)
-            {
-                time -= this.PerFrameDelay[i];
-                if (time < 0)
-                {
-                    return i;
-                }
-            }
-
-            return frameCount > 0 ? frameCount - 1 : 0;
-        }
-
-        public int GetCel(int time)
-        {
-            if (this.NumCels <= 0)
-            {
-                return 0;
-            }
-
-            if (this.FrameDelay <= 0)
-            {
-                this.FrameDelay = 1;
-            }
-
-            if (this.TotalAnimTime <= 0)
-            {
-                this.TotalAnimTime = this.FrameDelay * this.NumCels;
-            }
-
-            if (this.AnimType == AnimType.Once && time >= this.TotalAnimTime)
-            {
-                return GetMappedFrame(this.NumCels - 1);
-            }
-
-            time %= this.TotalAnimTime;
-            if (time < 0)
-            {
-                time += this.TotalAnimTime;
-            }
-
-            int aFrame;
-            if (this.PerFrameDelay.Count != 0)
-            {
-                aFrame = GetPerFrameCel(time);
-            }
-            else
-            {
-                aFrame = time / this.FrameDelay % this.NumCels;
-            }
-
-            return GetMappedFrame(aFrame);
-        }
-    }
-
     /// <summary>Logical drawing size and a physical texel region. Only views borrow a parent.</summary>
     public abstract class Image : IDisposable
     {
@@ -256,7 +36,7 @@ namespace WindEngine.Graphics.Imaging
             T = t;
             PixelWidth = width;
             PixelHeight = height;
-            SetInvScale(parent.InvScale);
+            ApplyScale(parent.InvScale);
         }
 
         public virtual ImageDataLocation DataLocation => IsDisposed ? ImageDataLocation.None :
@@ -282,14 +62,13 @@ namespace WindEngine.Graphics.Imaging
             return parentImage.GetRenderSource();
         }
 
+        internal virtual object ResourceIdentity => this;
+
         /// <summary>Compares backing storage independently of region and logical scale.</summary>
         public bool SharesStorageWith(Image other)
         {
             if (other == null || IsDisposed || other.IsDisposed) return false;
-            var a = GetRenderSource();
-            var b = other.GetRenderSource();
-            return ReferenceEquals(a, b) || a is DeviceImage first && b is DeviceImage second &&
-                ReferenceEquals(first.ResourceIdentity, second.ResourceIdentity);
+            return ReferenceEquals(GetRenderSource().ResourceIdentity, other.GetRenderSource().ResourceIdentity);
         }
 
         public bool IsSameRegion(Image other) => SharesStorageWith(other) &&
@@ -373,60 +152,28 @@ namespace WindEngine.Graphics.Imaging
         }
 
         /// <summary>Changes logical units only. Texture transfers always use physical pixels.</summary>
-        public virtual void SetInvScale(float invScale)
+        public void SetInvScale(float invScale)
+        {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            ApplyScale(invScale);
+        }
+
+        private void ApplyScale(float invScale)
         {
             if (!float.IsFinite(invScale) || invScale <= 0 || PixelWidth / (double)invScale > int.MaxValue ||
                 PixelHeight / (double)invScale > int.MaxValue)
                 throw new ArgumentOutOfRangeException(nameof(invScale));
             if (invScale > Math.Min(PixelWidth, PixelHeight))
                 throw new ArgumentOutOfRangeException(nameof(invScale), "The logical size must be positive.");
+            // A view has its own logical dimensions. Only the owner can constrain or synchronize a cached upload.
+            if (parentImage == null) PrepareScaleChange(invScale);
             Width = (int)(PixelWidth / (double)invScale);
             Height = (int)(PixelHeight / (double)invScale);
             InvScale = invScale;
         }
 
+        private protected virtual void PrepareScaleChange(float invScale) { }
+
         public abstract void Dispose();
-
-        internal static void AdjustTriangleTextureCoordinates(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles)
-        {
-            Image renderSource = texture.GetRenderSource();
-            int textureWidth = renderSource.TextureWidth;
-            int textureHeight = renderSource.TextureHeight;
-            if (textureWidth <= 0 || textureHeight <= 0)
-            {
-                return;
-            }
-
-            float sourceWidth = texture.Width * texture.InvScale;
-            float sourceHeight = texture.Height * texture.InvScale;
-            for (int i = 0; i < numTriangles; i++)
-            {
-                for (int j = 0; j < 3; j++)
-                {
-                    vertices[i][j].U = (vertices[i][j].U * sourceWidth + texture.TextureX) / textureWidth;
-                    vertices[i][j].V = (vertices[i][j].V * sourceHeight + texture.TextureY) / textureHeight;
-                }
-            }
-        }
-
-        internal static void AdjustTextureCoordinates(Image texture, Span<TriVertex> vertices)
-        {
-            Image renderSource = texture.GetRenderSource();
-            int textureWidth = renderSource.TextureWidth;
-            int textureHeight = renderSource.TextureHeight;
-            if (textureWidth <= 0 || textureHeight <= 0)
-            {
-                return;
-            }
-
-            float sourceWidth = texture.Width * texture.InvScale;
-            float sourceHeight = texture.Height * texture.InvScale;
-            for (int i = 0; i < vertices.Length; i++)
-            {
-                vertices[i].U = (vertices[i].U * sourceWidth + texture.TextureX) / textureWidth;
-                vertices[i].V = (vertices[i].V * sourceHeight + texture.TextureY) / textureHeight;
-            }
-        }
     }
-
 }

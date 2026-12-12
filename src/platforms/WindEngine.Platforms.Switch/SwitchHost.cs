@@ -4,6 +4,7 @@ using WindEngine.App.Storage;
 using WindEngine.Audio.Devices;
 using WindEngine.Audio.Decoding;
 using WindEngine.Platforms.Switch.Audio;
+using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
 using System.Diagnostics;
 using System.Text;
@@ -149,7 +150,8 @@ namespace WindEngine.Platforms.Switch
                 {
                     if (this.input.MouseAvailable)
                     {
-                        this.cursor.Draw(this.input.GetMouseState().Position);
+                        var pixel = this.input.GetMouseState().Position;
+                        this.cursor.Draw(Application.Viewport.Transform.PixelsToLogical(pixel.X, pixel.Y));
                     }
 
                     this.backend.Present();

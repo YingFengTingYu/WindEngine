@@ -320,7 +320,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
         internal void ClearRect(RenderTargetBinding context, Rect rect)
         {
             WebGLTarget target = ResolveTarget(context, true);
-            Rect targetRect = GetDeviceClipRect(Context, target, rect);
+            Rect targetRect = GetDeviceClipRect(target, rect);
             ClearTarget(target, targetRect, Color.Transparent);
         }
 
@@ -362,7 +362,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             }
 
             WebGLTarget target = ResolveTarget(context, true);
-            Rect clip = clipRect.HasValue ? GetDeviceClipRect(Context, target, clipRect.Value) : new Rect(0, 0, target.Width, target.Height);
+            Rect clip = clipRect.HasValue ? GetDeviceClipRect(target, clipRect.Value) : new Rect(0, 0, target.Width, target.Height);
             if (clip.Width <= 0 || clip.Height <= 0)
             {
                 return true;
@@ -400,19 +400,19 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             MarkTargetWritten(target);
         }
 
-        internal void Blt(RenderTargetBinding context, Image image, float x, float y, Rect srcRect, Rect clipRect, Color color, int drawMode)
+        internal void Blt(RenderTargetBinding context, Image image, float x, float y, Rect srcRect, Rect? clipRect, Color color, int drawMode)
         {
             RectF destination = new(x, y, srcRect.Width, srcRect.Height);
             DrawTexturedRect(context, image, destination, srcRect, clipRect, color, drawMode, false);
         }
 
-        internal void StretchBlt(RenderTargetBinding context, Image image, Rect destRect, Rect srcRect, Rect clipRect, Color color, int drawMode, bool mirror)
+        internal void StretchBlt(RenderTargetBinding context, Image image, Rect destRect, Rect srcRect, Rect? clipRect, Color color, int drawMode, bool mirror)
         {
             RectF destination = new(destRect.X, destRect.Y, destRect.Width, destRect.Height);
             DrawTexturedRect(context, image, destination, srcRect, clipRect, color, drawMode, mirror);
         }
 
-        internal void BltRotated(RenderTargetBinding context, Image image, float x, float y, Rect srcRect, Rect clipRect, Color color, int drawMode, double rotation, float rotationCenterX, float rotationCenterY)
+        internal void BltRotated(RenderTargetBinding context, Image image, float x, float y, Rect srcRect, Rect? clipRect, Color color, int drawMode, double rotation, float rotationCenterX, float rotationCenterY)
         {
             if (!TryResolveTextureSource(image, out WebGLSource source) || color.Alpha <= 0)
             {
@@ -488,7 +488,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             }
 
             WebGLTarget target = ResolveTarget(context, true);
-            Rect clip = clipRect.HasValue ? GetDeviceClipRect(Context, target, clipRect.Value) : new Rect(0, 0, target.Width, target.Height);
+            Rect clip = clipRect.HasValue ? GetDeviceClipRect(target, clipRect.Value) : new Rect(0, 0, target.Width, target.Height);
             if (clip.Width <= 0 || clip.Height <= 0)
             {
                 return;
@@ -616,12 +616,12 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             if (context.IsScreen)
             {
                 var attachment = offscreen ? GetTexture(BackBufferImage) : null;
-                return new WebGLTarget(attachment?.Id ?? 0, BackBufferWidth, BackBufferHeight, 0, 0, attachment, true, Context.GetTargetScales(context));
+                return new WebGLTarget(attachment?.Id ?? 0, BackBufferWidth, BackBufferHeight, 0, 0, attachment, Context.GetTargetTransform(context));
             }
 
             if (!TryResolveDeviceImage(context.Image, out DeviceImage? image, out int offsetX, out int offsetY))
             {
-                return new WebGLTarget(0, BackBufferWidth, BackBufferHeight, 0, 0, null, false, null);
+                return new WebGLTarget(0, BackBufferWidth, BackBufferHeight, 0, 0, null, null);
             }
 
             DeviceImage targetImage = image!;
@@ -631,19 +631,13 @@ namespace WindEngine.Graphics.OpenGL.WebGL
                 texture.IsRenderTarget = true;
             }
 
-            return new WebGLTarget(texture.Id, texture.Width, texture.Height, offsetX, offsetY, texture, false, Context.GetTargetScales(context));
+            return new WebGLTarget(texture.Id, texture.Width, texture.Height, offsetX, offsetY, texture, Context.GetTargetTransform(context));
         }
 
-        private Rect GetDeviceClipRect(RenderContext Context, WebGLTarget target, Rect rect)
+        private Rect GetDeviceClipRect(WebGLTarget target, Rect rect)
         {
             Rect offsetRect = new(rect.X + target.OffsetX, rect.Y + target.OffsetY, rect.Width, rect.Height);
-            if (target.Scales == null)
-            {
-                return offsetRect.Intersection(new Rect(0, 0, target.Width, target.Height));
-            }
-
-            Rect transformed = TransformRect(target, offsetRect);
-            return transformed.Intersection(new Rect(0, 0, target.Width, target.Height));
+            return RenderTargetTransform.Clip(offsetRect, target.Mapping, GetCurrentTransform(target), target.Width, target.Height);
         }
 
         private bool TryResolveTextureSource(Image image, out WebGLSource source)
@@ -760,7 +754,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             return rgba;
         }
 
-        private void DrawTexturedRect(RenderTargetBinding context, Image image, RectF destination, Rect srcRect, Rect clipRect, Color color, int drawMode, bool mirror)
+        private void DrawTexturedRect(RenderTargetBinding context, Image image, RectF destination, Rect srcRect, Rect? clipRect, Color color, int drawMode, bool mirror)
         {
             if (!TryResolveTextureSource(image, out WebGLSource source) || color.Alpha <= 0)
             {
@@ -779,10 +773,10 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             DrawTexturedQuad(context, source, quad, srcRect, clipRect, color, drawMode, mirror);
         }
 
-        private void DrawTexturedQuad(RenderTargetBinding context, WebGLSource source, Span<double> quad, Rect srcRect, Rect clipRect, Color color, int drawMode, bool mirror)
+        private void DrawTexturedQuad(RenderTargetBinding context, WebGLSource source, Span<double> quad, Rect srcRect, Rect? clipRect, Color color, int drawMode, bool mirror)
         {
             WebGLTarget target = ResolveTarget(context, true);
-            Rect clip = GetDeviceClipRect(Context, target, clipRect);
+            Rect clip = clipRect.HasValue ? GetDeviceClipRect(target, clipRect.Value) : new Rect(0, 0, target.Width, target.Height);
             if (clip.Width <= 0 || clip.Height <= 0 || srcRect.Width <= 0 || srcRect.Height <= 0)
             {
                 return;
@@ -807,37 +801,6 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             AppendTexturedQuad(target, source.TextureId, clip, drawMode, color, quad[0] + target.OffsetX, quad[1] + target.OffsetY, sourceLeft, sourceTop, quad[2] + target.OffsetX, quad[3] + target.OffsetY, sourceRight, sourceTop, quad[4] + target.OffsetX, quad[5] + target.OffsetY, sourceRight, sourceBottom, quad[6] + target.OffsetX, quad[7] + target.OffsetY, sourceLeft, sourceBottom);
         }
 
-        private Rect TransformRect(WebGLTarget target, Rect rect)
-        {
-            if (target.IsScreen && rect.X == 0 && rect.Y == 0 && rect.Width >= target.Width && rect.Height >= target.Height)
-            {
-                return new Rect(0, 0, target.Width, target.Height);
-            }
-
-            if (!HasTargetTransform(target))
-            {
-                return rect;
-            }
-
-            Span<double> quad = stackalloc double[8];
-            quad[0] = rect.X;
-            quad[1] = rect.Y;
-            quad[2] = rect.X + rect.Width;
-            quad[3] = rect.Y;
-            quad[4] = rect.X + rect.Width;
-            quad[5] = rect.Y + rect.Height;
-            quad[6] = rect.X;
-            quad[7] = rect.Y + rect.Height;
-            TransformQuad(target, quad);
-            double minX = Math.Min(Math.Min(quad[0], quad[2]), Math.Min(quad[4], quad[6]));
-            double minY = Math.Min(Math.Min(quad[1], quad[3]), Math.Min(quad[5], quad[7]));
-            double maxX = Math.Max(Math.Max(quad[0], quad[2]), Math.Max(quad[4], quad[6]));
-            double maxY = Math.Max(Math.Max(quad[1], quad[3]), Math.Max(quad[5], quad[7]));
-            int x = (int)Math.Floor(minX);
-            int y = (int)Math.Floor(minY);
-            return new Rect(x, y, Math.Max(0, (int)Math.Ceiling(maxX) - x), Math.Max(0, (int)Math.Ceiling(maxY) - y));
-        }
-
         private void TransformQuad(WebGLTarget target, Span<double> quad)
         {
             Transform2D? current = GetCurrentTransform(target);
@@ -859,17 +822,12 @@ namespace WindEngine.Graphics.OpenGL.WebGL
 
         private Transform2D? GetCurrentTransform(WebGLTarget target)
         {
-            if (target.Scales == null)
+            if (target.Mapping == null)
             {
                 return null;
             }
 
-            return Context.TransformStack.Count > 0 ? Context.TransformStack.Peek() : this.currentTransform;
-        }
-
-        private bool HasTargetTransform(WebGLTarget target)
-        {
-            return GetCurrentTransform(target).HasValue || target.Scales != null;
+            return Context.CurrentTransform ?? this.currentTransform;
         }
 
         private void ApplyTargetTransform(WebGLTarget target, Transform2D? transform, ref double x, ref double y)
@@ -883,14 +841,11 @@ namespace WindEngine.Graphics.OpenGL.WebGL
                 y = (matrix.M10 * oldX) + (matrix.M11 * oldY) + matrix.M12;
             }
 
-            ScreenScales? scales = target.Scales;
-            if (scales == null)
+            if (target.Mapping is { } mapping)
             {
-                return;
+                x = x * mapping.ScaleX + mapping.OffsetX;
+                y = y * mapping.ScaleY + mapping.OffsetY;
             }
-
-            x = (x * scales.ScaleRatioX) + scales.TranslationX;
-            y = (y * scales.ScaleRatioY) + scales.TranslationY;
         }
 
         private void ClearTarget(WebGLTarget target, Rect clip, Color color)

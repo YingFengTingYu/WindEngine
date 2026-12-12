@@ -1,4 +1,3 @@
-using WindEngine.Graphics.Drawing;
 namespace WindEngine.Graphics.Geometry
 {
     public struct TriVertex

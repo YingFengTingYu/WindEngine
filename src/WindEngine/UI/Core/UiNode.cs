@@ -1,5 +1,5 @@
 using WindEngine.Graphics.Drawing;
-using WindEngine.Graphics.Rendering;
+using WindEngine.Display;
 using System;
 using System.Collections.Generic;
 using WindEngine.Fonts;
@@ -385,25 +385,24 @@ namespace WindEngine.UI.Core
         {
             var root = LocalToRoot(point);
             var origin = WidgetDrawingOrigin;
-            var scales = Services?.ScreenScales;
-            return new((root.X + origin.X) * (scales?.ScaleRatioX ?? 1) + (scales?.TranslationX ?? 0),
-                (root.Y + origin.Y) * (scales?.ScaleRatioY ?? 1) + (scales?.TranslationY ?? 0));
+            var pixels = ScreenTransform.LogicalToPixels(root.X + origin.X, root.Y + origin.Y);
+            return new(pixels.X, pixels.Y);
         }
+
+        private ViewportTransform ScreenTransform => Services?.Viewport.Transform ?? ViewportTransform.Identity;
 
         public UiPoint ScreenToLocal(double x, double y)
         {
-            var scales = Services?.ScreenScales;
+            var point = ScreenTransform.PixelsToLogical(x, y);
             var origin = WidgetDrawingOrigin;
-            return RootToLocal(new(
-                (float)((x - (scales?.TranslationX ?? 0)) / (scales?.ScaleRatioX ?? 1)) - origin.X,
-                (float)((y - (scales?.TranslationY ?? 0)) / (scales?.ScaleRatioY ?? 1)) - origin.Y));
+            return RootToLocal(new(point.X - origin.X, point.Y - origin.Y));
         }
 
         public Rect LocalToScreenPixels(UiRect local)
         {
             var origin = WidgetDrawingOrigin;
             var rect = LocalToAbsolute(local).Offset(origin.X, origin.Y);
-            return ScreenScales.EnclosingPixels(rect.Left, rect.Top, rect.Right, rect.Bottom, Services?.ScreenScales);
+            return ScreenTransform.LogicalToPixelBounds(new(rect.X, rect.Y, rect.Width, rect.Height));
         }
 
         public UiNode HitTest(UiPoint point)

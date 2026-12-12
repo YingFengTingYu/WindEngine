@@ -44,8 +44,8 @@ public sealed class FirstGame(AppHostServices services) : Application(services)
 
     protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
-        var scales = Render.ScreenScales;
-        Draw(graphics, 0, 0, scales.VirtualWidth, scales.VirtualHeight, previous + (position - previous) * interpolation);
+        var bounds = Viewport.EnclosingLogicalBounds;
+        Draw(graphics, bounds.X, bounds.Y, bounds.Width, bounds.Height, previous + (position - previous) * interpolation);
         graphics.SetFont(captionFont);
         graphics.SetColor(Color.White);
         graphics.DrawString(caption, 24, 42);

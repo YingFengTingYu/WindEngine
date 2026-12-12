@@ -330,15 +330,16 @@ namespace WindEngine.UI.Core
         }
 
         public bool HandleMouseDown(int x, int y, int clickCount) => HandleMouseDown((float)x, y, clickCount);
-        internal bool HandleMouseDown(float x, float y, int clickCount) => this.pointers.HandleMouseDown(x, y, clickCount);
+        internal bool HandleMouseDown(float x, float y, int clickCount, bool? inside = null) => this.pointers.HandleMouseDown(x, y, clickCount, inside);
         public bool HandleMouseMove(int x, int y) => HandleMouseMove((float)x, y);
-        internal bool HandleMouseMove(float x, float y) => this.pointers.HandleMouseMove(x, y);
+        internal bool HandleMouseMove(float x, float y, bool? inside = null) => this.pointers.HandleMouseMove(x, y, inside);
         public bool HandleMouseUp(int x, int y, int clickCount) => HandleMouseUp((float)x, y, clickCount);
-        internal bool HandleMouseUp(float x, float y, int clickCount) => this.pointers.HandleMouseUp(x, y, clickCount);
+        internal bool HandleMouseUp(float x, float y, int clickCount, bool? inside = null) => this.pointers.HandleMouseUp(x, y, clickCount, inside);
         public bool HandleMouseWheel(int delta, int x, int y) => HandleMouseWheel(delta, 0, x, y);
         public bool HandleMouseWheel(int delta, int horizontalDelta, int x, int y) => HandleMouseWheel(delta, horizontalDelta, (float)x, y);
-        internal bool HandleMouseWheel(int delta, int horizontalDelta, float x, float y) => this.pointers.HandleMouseWheel(delta, horizontalDelta, x, y);
+        internal bool HandleMouseWheel(int delta, int horizontalDelta, float x, float y, bool? inside = null) => this.pointers.HandleMouseWheel(delta, horizontalDelta, x, y, inside);
         public bool HandleTouchBegan(Touch touch) => this.pointers.HandleTouchBegan(touch);
+        internal bool HandleTouchBegan(Touch touch, bool inside) => this.pointers.HandleTouchBegan(touch, inside);
         public bool HandleTouchMoved(Touch touch) => this.pointers.HandleTouchMoved(touch);
         public bool HandleTouchEnded(Touch touch) => this.pointers.HandleTouchEnded(touch);
         public void HandleTouchCanceled(Touch touch) => this.pointers.HandleTouchCanceled(touch);

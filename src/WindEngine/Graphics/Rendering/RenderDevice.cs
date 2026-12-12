@@ -440,6 +440,21 @@ namespace WindEngine.Graphics.Rendering
             SubmitTriangles(texture, vertices, vertices.Length, color, drawMode, 0, 0, blend);
         }
 
+        // Native batches use normalized texture coordinates. Web batches also account for
+        // the attachment orientation when they emit their vertices.
+        protected static void MapTextureCoordinates(Image texture, Span<TriVertex> vertices)
+        {
+            if (texture == null) return;
+            float width = texture.Width * texture.InvScale, height = texture.Height * texture.InvScale;
+            int x = texture.TextureX, y = texture.TextureY;
+            int textureWidth = texture.TextureWidth, textureHeight = texture.TextureHeight;
+            foreach (ref var vertex in vertices)
+            {
+                vertex.U = (vertex.U * width + x) / textureWidth;
+                vertex.V = (vertex.V * height + y) / textureHeight;
+            }
+        }
+
         protected abstract void SubmitTriangles(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend);
 
         protected virtual void SubmitTexturedQuad(Image texture, Span<TriVertex> vertices, Color color, int drawMode, float tx, float ty, bool blend)
@@ -467,19 +482,6 @@ namespace WindEngine.Graphics.Rendering
             quad[2] = new TriVertex((float)rect.X, (float)(rect.Y + rect.Height));
             quad[3] = new TriVertex((float)(rect.X + rect.Width), (float)(rect.Y + rect.Height));
             SubmitTexturedQuad(null, quad, color, drawMode, 0, 0, true);
-        }
-
-        internal void FillConvexPolygon(ReadOnlySpan<Point> vertices, FRect clipRect, Color color, int drawMode, float tx, float ty)
-        {
-            InlineArray3<TriVertex> triangle = new();
-            Span<InlineArray3<TriVertex>> triangles = MemoryMarshal.CreateSpan(ref triangle, 1);
-            for (int i = 1; i + 1 < vertices.Length; i++)
-            {
-                triangle[0] = new TriVertex(vertices[0].X + tx, vertices[0].Y + ty);
-                triangle[1] = new TriVertex(vertices[i].X + tx, vertices[i].Y + ty);
-                triangle[2] = new TriVertex(vertices[i + 1].X + tx, vertices[i + 1].Y + ty);
-                BltTriangles(null, triangles, 1, clipRect, color, drawMode, 0, 0, true);
-            }
         }
 
         // ClearRect is a framebuffer sample operation, unlike drawing geometry.

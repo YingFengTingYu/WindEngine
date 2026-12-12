@@ -124,10 +124,7 @@ namespace WindEngine.Graphics.Vulkan
         private Rect currentScissorRect;
         private float currentOffsetX;
         private float currentOffsetY;
-        private float vertexProjectionScaleX;
-        private float vertexProjectionScaleY;
-        private float vertexProjectionOffsetX;
-        private float vertexProjectionOffsetY;
+        private RenderTargetTransform vertexProjection;
         private Transform2D? currentTransform;
         private ulong currentTransformStackVersion;
         private bool cachedBatchClipValid;
@@ -575,7 +572,7 @@ namespace WindEngine.Graphics.Vulkan
             SubmitPendingDraws();
             EndRenderPass();
             this.currentContext = context;
-            this.currentTransform = GetCurrentTransform();
+            this.currentTransform = Context.GetTargetCamera(this.currentContext);
             this.currentTransformStackVersion = Context.TransformStackVersion;
             this.cachedBatchClipValid = false;
             UpdateVertexProjection();
@@ -601,7 +598,8 @@ namespace WindEngine.Graphics.Vulkan
                 return;
             }
 
-            rect = Context.MapOutputClearRect(this.currentContext, rect);
+            rect = Context.MapClip(this.currentContext, rect, Context.CurrentTransform);
+            if (rect.IsEmpty()) return;
 
             SubmitPendingDraws();
             Color clearColor = new(0, 0, 0, 0);
@@ -624,7 +622,7 @@ namespace WindEngine.Graphics.Vulkan
             ulong transformStackVersion = Context.TransformStackVersion;
             if (this.currentTransformStackVersion != transformStackVersion)
             {
-                this.currentTransform = GetCurrentTransform();
+                this.currentTransform = Context.GetTargetCamera(this.currentContext);
                 this.currentTransformStackVersion = transformStackVersion;
                 this.cachedBatchClipValid = false;
             }
@@ -642,7 +640,7 @@ namespace WindEngine.Graphics.Vulkan
                 }
                 else
                 {
-                    scissorRect = DeviceClip.Map(Context, sourceClip, this.currentContext, this.currentTransform);
+                    scissorRect = Context.MapClip(this.currentContext, sourceClip, this.currentTransform);
                     this.cachedBatchClipValid = true;
                     this.cachedBatchClipSource = sourceClip;
                     this.cachedBatchDeviceClip = scissorRect;
@@ -833,8 +831,8 @@ namespace WindEngine.Graphics.Vulkan
                 y -= 0.5f;
             }
 
-            float projectedX = x * this.vertexProjectionScaleX + this.vertexProjectionOffsetX;
-            float projectedY = y * this.vertexProjectionScaleY + this.vertexProjectionOffsetY;
+            float projectedX = x * this.vertexProjection.ScaleX + this.vertexProjection.OffsetX;
+            float projectedY = y * this.vertexProjection.ScaleY + this.vertexProjection.OffsetY;
             ApplySurfaceTransformCompensation(ref projectedX, ref projectedY);
             this.vertices[this.vertexCount++] = new VulkanVertex(projectedX, projectedY, u, v, color.R, color.G, color.B, color.A);
         }
@@ -3144,22 +3142,8 @@ namespace WindEngine.Graphics.Vulkan
         {
             int targetWidth = GetCurrentTargetWidth();
             int targetHeight = GetCurrentTargetHeight();
-            float coordinateScaleX = 1f;
-            float coordinateScaleY = 1f;
-            float translationX = 0f;
-            float translationY = 0f;
-            if (Context?.GetTargetScales(this.currentContext) is { } scales)
-            {
-                coordinateScaleX = scales.ScaleRatioX;
-                coordinateScaleY = scales.ScaleRatioY;
-                translationX = scales.TranslationX;
-                translationY = scales.TranslationY;
-            }
-
-            this.vertexProjectionScaleX = 2f * coordinateScaleX / targetWidth;
-            this.vertexProjectionScaleY = 2f * coordinateScaleY / targetHeight;
-            this.vertexProjectionOffsetX = 2f * translationX / targetWidth - 1f;
-            this.vertexProjectionOffsetY = 2f * translationY / targetHeight - 1f;
+            var mapping = Context?.GetTargetTransform(this.currentContext) ?? RenderTargetTransform.Identity;
+            this.vertexProjection = mapping.ToClipSpace(targetWidth, targetHeight, flipY: false);
         }
 
         private int GetCurrentTargetWidth()
@@ -3170,16 +3154,6 @@ namespace WindEngine.Graphics.Vulkan
         private int GetCurrentTargetHeight()
         {
             return this.currentContext.IsScreen ? Math.Max(1, BackBufferHeight) : Math.Max(1, this.currentContext.Image?.Height ?? BackBufferHeight);
-        }
-
-        private Transform2D? GetCurrentTransform()
-        {
-            if (Context.GetTargetScales(this.currentContext) == null)
-            {
-                return null;
-            }
-
-            return Context.TransformStack.Count > 0 ? Context.TransformStack.Peek() : null;
         }
 
         private static VertexColor ToVertexColor(Color color, bool additive)

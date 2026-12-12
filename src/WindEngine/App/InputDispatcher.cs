@@ -1,4 +1,4 @@
-using WindEngine.Graphics.Rendering;
+using WindEngine.Display;
 using WindEngine.UI.Core;
 
 namespace WindEngine.App
@@ -12,6 +12,7 @@ namespace WindEngine.App
         private bool disposed;
         private InputKeyboardState previousKeyboard = InputKeyboardState.Empty;
         private InputMouseState previousMouse;
+        private Viewport mouseViewport;
         private double timeSeconds;
         private double lastTouchTime;
         private long pollTimestamp;
@@ -92,6 +93,24 @@ namespace WindEngine.App
             }
         }
 
+        // Ordered host queues can span multiple resizes between two polls. Keep only the
+        // boundaries needed by pending samples. Polled states use the current viewport.
+        private readonly List<(long End, Viewport Viewport)> previousViewports = new();
+
+        internal void BeforeViewportChange(Viewport previous)
+        {
+            if (source.SupportsOrderedInput)
+                previousViewports.Add((System.Diagnostics.Stopwatch.GetTimestamp(), previous));
+        }
+
+        private Viewport ViewportAt(long timestamp)
+        {
+            if (timestamp != 0)
+                foreach (var entry in previousViewports)
+                    if (timestamp < entry.End) return entry.Viewport;
+            return services.Viewport;
+        }
+
         public void Poll(TimeSpan elapsed)
         {
             using AppLoop.Scope scope = loop?.Enter() ?? default;
@@ -125,6 +144,7 @@ namespace WindEngine.App
                 }
             }
 
+            previousViewports.Clear();
             pollTimestamp = 0;
             Gestures.Advance(timeSeconds);
 
@@ -143,6 +163,8 @@ namespace WindEngine.App
         public void Dispatch(InputEvent input)
         {
             using AppLoop.Scope scope = loop?.Enter() ?? default;
+            if (input.Kind is InputEventKind.Mouse or InputEventKind.Touch && input.Viewport == null)
+                input = input.Project(ViewportAt(input.EnqueueTimestamp));
             switch (input.Kind)
             {
                 case InputEventKind.Keyboard:
@@ -176,17 +198,10 @@ namespace WindEngine.App
                     break;
                 case InputEventKind.Mouse:
                     InputMouseState mouse = input.MouseState;
-                    ScreenScales scales = this.services.ScreenScales;
-                    float x = scales.InvMapTouchX(mouse.Position.X);
-                    float y = scales.InvMapTouchY(mouse.Position.Y);
-                    if (!scales.UsesExplicitMode)
+                    float x = input.LogicalPosition.X, y = input.LogicalPosition.Y;
+                    if (mouse.Position != this.previousMouse.Position || input.Viewport != mouseViewport)
                     {
-                        x = (int)x;
-                        y = (int)y;
-                    }
-                    if (mouse.Position != this.previousMouse.Position)
-                    {
-                        this.ui.HandleMouseMove(x, y);
+                        this.ui.HandleMouseMove(x, y, input.IsInsideViewport);
                     }
 
                     Button(mouse.LeftButton, this.previousMouse.LeftButton, 1);
@@ -196,9 +211,10 @@ namespace WindEngine.App
                     int horizontalDelta = unchecked(mouse.HorizontalScrollWheelValue - this.previousMouse.HorizontalScrollWheelValue);
                     if (verticalDelta != 0 || horizontalDelta != 0)
                     {
-                        this.ui.HandleMouseWheel(verticalDelta, horizontalDelta, x, y);
+                        this.ui.HandleMouseWheel(verticalDelta, horizontalDelta, x, y, input.IsInsideViewport);
                     }
 
+                    mouseViewport = input.Viewport;
                     this.previousMouse = mouse;
                     break;
                     void Button(InputButtonState current, InputButtonState previous, int clicks)
@@ -210,11 +226,11 @@ namespace WindEngine.App
 
                         if (current == InputButtonState.Pressed)
                         {
-                            this.ui.HandleMouseDown(x, y, clicks);
+                            this.ui.HandleMouseDown(x, y, clicks, input.IsInsideViewport);
                         }
                         else
                         {
-                            this.ui.HandleMouseUp(x, y, clicks);
+                            this.ui.HandleMouseUp(x, y, clicks, input.IsInsideViewport);
                         }
                     }
 
@@ -239,11 +255,12 @@ namespace WindEngine.App
                     if (pollTimestamp != 0 && input.EnqueueTimestamp != 0 && input.EnqueueTimestamp < pollTimestamp)
                         sampleTime -= System.Diagnostics.Stopwatch.GetElapsedTime(input.EnqueueTimestamp, pollTimestamp).TotalSeconds;
                     lastTouchTime = Math.Clamp(sampleTime, lastTouchTime, timeSeconds);
+                    var previous = input.Viewport.Transform.PixelsToLogical(state.PreviousPosition.X, state.PreviousPosition.Y);
                     Touch touch = new()
                     {
                         IdEnt = state.Id,
-                        Location = this.services.ScreenScales.InvMapTouch(new FPoint(state.Position.X, state.Position.Y)),
-                        PreviousLocation = this.services.ScreenScales.InvMapTouch(new FPoint(state.PreviousPosition.X, state.PreviousPosition.Y)),
+                        Location = new(input.LogicalPosition.X, input.LogicalPosition.Y),
+                        PreviousLocation = new(previous.X, previous.Y),
                         Timestamp = lastTouchTime,
                         TapCount = 1
                     };
@@ -251,7 +268,7 @@ namespace WindEngine.App
                     if (state.State == InputTouchState.Pressed)
                     {
                         touch.Phase = TouchPhase.TouchBegan;
-                        this.ui.HandleTouchBegan(touch);
+                        this.ui.HandleTouchBegan(touch, input.IsInsideViewport);
                     }
                     else if (state.State == InputTouchState.Moved)
                     {

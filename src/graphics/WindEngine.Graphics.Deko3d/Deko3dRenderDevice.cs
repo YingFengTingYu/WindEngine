@@ -95,12 +95,8 @@ namespace WindEngine.Graphics.Deko3d
                 return;
             }
 
-            if (texture != null)
-            {
-                Image.AdjustTriangleTextureCoordinates(texture, vertices, numTriangles);
-            }
-
-            Span<TriVertex> flatVertices = MemoryMarshal.CreateSpan(ref vertices[0][0], numTriangles * 3);
+            var flatVertices = MemoryMarshal.Cast<InlineArray3<TriVertex>, TriVertex>(vertices[..numTriangles]);
+            MapTextureCoordinates(texture, flatVertices);
             this.driver.AddTriVertices(flatVertices, numTriangles, color);
         }
 
@@ -113,10 +109,7 @@ namespace WindEngine.Graphics.Deko3d
             }
 
             Span<TriVertex> quad = vertices[..4];
-            if (texture != null)
-            {
-                Image.AdjustTextureCoordinates(texture, quad);
-            }
+            MapTextureCoordinates(texture, quad);
 
             this.driver.AddQuadVertices(quad, color);
         }

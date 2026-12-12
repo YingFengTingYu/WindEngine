@@ -91,7 +91,7 @@ if (args is ["--screen-scale"])
 RunUiLayout();
 void RunUiLayout()
 {
-    Run("Stable stacking agrees with software rendering and hit testing", UiBasicControlTests.PaintOrder);
+    Run("Stable stacking agrees with device rendering and hit testing", UiBasicControlTests.PaintOrder);
     Run("Shared constraints, reparenting and cycle rejection", UiLayoutTests.SharedConstraints);
     Run("Reentrant updates and changes during layout settle or fail deterministically", UiLayoutTests.DuringLayout);
     Run("Font versions, visibility and content invalidate only dependent paths", UiLayoutTests.FontDependencies);
@@ -361,7 +361,7 @@ Run("Editor menu translations support project overrides, per-locale fallback and
 Run("Dependency leases and cycles", Dependencies);
 Run("Graphics ownership and matrix translation", Rendering);
 Run("Whole-frame resolution preserves draw, touch, safe-area and IME coordinates", FrameResolutionTests.Run);
-Run("Software multiply and screen use premultiplied alpha", SoftwareBlendModes);
+Run("Device multiply and screen use premultiplied alpha", DeviceBlendModes);
 Run("Generated API stores references", GeneratedApi);
 Run("Embedded fonts and application lifetime", ApplicationLifetime);
 Run("Audio resource leases release active voices", AudioLifetime);
@@ -395,10 +395,13 @@ Run("AppLoop dispatch, cancellation and shutdown", AppLoopTests.DispatchAndShutd
 Console.WriteLine($"PASS: {passed} scenarios on {System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}");
 void RunGraphics2D()
 {
+    Run("Ordered clipped command geometry, state, UVs and matrices", GraphicsDrawingTests.Commands);
+    Run("CPU buffers, device locks, nested atlas uploads and invalidation", ImageTransferTests.Run);
+    Run("Concave arrows, self-intersections and circular fans", GraphicsDrawingTests.PolygonParity);
     Run("Graphics image, primitive and polygon pixels", GraphicsDrawingTests.Pixels);
     Run("Polygon scratch space and tall clipped spans", GraphicsDrawingTests.PolygonWorkspace);
     Run("Graphics nested snapshots and color multipliers", GraphicsDrawingTests.Snapshots);
-    Run("Concave polygon scan conversion", PolygonAllocation);
+    Run("Concave polygon tessellation", PolygonAllocation);
     Run("Graphics state and triangle allocations", GraphicsDrawingTests.Allocations);
     Run("Graphics reset and pool isolation", GraphicsDrawingTests.Reuse);
     Run("Graphics acquisition and font exception cleanup", GraphicsDrawingTests.Exceptions);
@@ -724,9 +727,9 @@ static void Dependencies()
 
 static void Rendering()
 {
-    SoftwareGraphicsDriver driver = new(new TestHost());
+    IGraphicsDriver driver = TestGraphics.Create(new TestHost());
     using RenderContext first = new(driver);
-    using RenderContext second = new(new SoftwareGraphicsDriver(new TestHost()));
+    using RenderContext second = new(TestGraphics.Create(new TestHost()));
     using var firstSurface = first.BorrowGraphics();
     using var secondSurface = second.BorrowGraphics();
     Graphics a = firstSurface.Graphics;
@@ -743,8 +746,8 @@ static void Rendering()
     matrix.M12 = 4;
     a.BltMatrix(first.WhiteImage, ref matrix, new FRect(0, 0, 32, 32), Color.White, DrawMode.Normal, new Rect(0, 0, 1, 1));
     driver.EndFrame();
-    Assert(driver.Framebuffer[4 * 32 + 4] == unchecked((int)0xFFFFFFFF), "Matrix origin must not inherit Graphics translation.");
-    Assert(driver.Framebuffer[14 * 32 + 14] == unchecked((int)0xFF000000));
+    Assert(driver.ReadFrame()[4 * 32 + 4] == unchecked((int)0xFFFFFFFF), "Matrix origin must not inherit Graphics translation.");
+    Assert(driver.ReadFrame()[14 * 32 + 14] == unchecked((int)0xFF000000));
 }
 
 static void GeneratedApi()
@@ -754,9 +757,9 @@ static void GeneratedApi()
     Throws<ArgumentException>(() => ResourceCodeGenerator.Generate("game", "bad;code", "Resources", []));
 }
 
-static void SoftwareBlendModes()
+static void DeviceBlendModes()
 {
-    SoftwareGraphicsDriver driver = new(new TestHost());
+    IGraphicsDriver driver = TestGraphics.Create(new TestHost());
     using RenderContext context = new(driver);
     using var surface = context.BorrowGraphics();
     Graphics graphics = surface.Graphics;
@@ -785,7 +788,7 @@ static void SoftwareBlendModes()
             transform.M12 = 4;
             graphics.BltMatrix(context.WhiteImage, ref transform, new FRect(0, 0, 32, 32), new Color(128, 96, 240, alpha), mode, new Rect(0, 0, 1, 1));
             driver.EndFrame();
-            uint pixel = (uint)driver.Framebuffer[4 * 32 + 4];
+            uint pixel = (uint)driver.ReadFrame()[4 * 32 + 4];
             Assert((pixel >> 24) == 255, "Opaque destination must stay opaque.");
             int[] channels = [128, 96, 240];
             for (int index = 0; index < channels.Length; index++)
@@ -802,11 +805,12 @@ static void SoftwareBlendModes()
 
 static void ApplicationLifetime()
 {
-    SoftwareGraphicsDriver driver = new(new TestHost());
+    IGraphicsDriver driver = TestGraphics.Create(new TestHost());
     using TestApp app = new(driver);
     app.Initialize();
     app.Tick(TimeSpan.FromSeconds(1d / 60));
     Assert(app.Drawn && app.ObservedCurrent);
+    Assert(driver.ReadFrame().ContainsAnyExcept(unchecked((int)0xff000000)), "The embedded font must paint ink.");
     Assert(App.Current == null);
     app.SetActive(false);
     app.Drawn = false;
@@ -863,7 +867,7 @@ static void AudioLifetime()
     Assert(voice.IsReleased() && device.Sources.Count == 0);
     manager.Unmount("sounds");
 
-    using TestApp app = new(new SoftwareGraphicsDriver(new TestHost()), device);
+    using TestApp app = new(new HeadlessGraphicsDriver(new TestHost()), device);
     Mount(app.Resources, "sounds", new CompiledResource("SOUND", "sound", "wind.sound", 1, wav.ToArray()));
     ReusableSoundTests.Run(app.Resources.Get<SoundClip>(new ResourceId("sounds", "SOUND")), device, app);
 }
@@ -960,7 +964,7 @@ static void MusicLifetime()
 
 static void PolygonAllocation()
 {
-    using var driver = new SoftwareGraphicsDriver(new TestHost());
+    using var driver = TestGraphics.Create(new TestHost());
     using TestApp app = new(driver);
     app.Initialize();
     app.Resize(32, 32, 32, 32);
@@ -971,22 +975,23 @@ static void PolygonAllocation()
     Point[] points = [new(1, 1), new(8, 1), new(4, 4), new(8, 8), new(1, 8)];
     void Draw() => graphics.PolyFill(points, points.Length, false);
     for (int i = 0; i < 512; i++) Draw();
+    driver.EndFrame(); // Warm up the first batch upload and pipeline bind as well.
     long before = GC.GetAllocatedBytesForCurrentThread();
     for (int i = 0; i < 4096; i++) Draw();
     long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-    Console.WriteLine($"Concave polygon scan conversion and draws: {bytes} B, 512 warmup, 4096 samples, thread {Environment.CurrentManagedThreadId}.");
-    Assert(driver.Framebuffer[2 * 32 + 2] != 0 && driver.Framebuffer[4 * 32 + 7] == 0, "Concave polygon produced the wrong pixels.");
-    Assert(bytes == 0, "Small polygon scan conversion allocated managed memory.");
+    Console.WriteLine($"Concave polygon tessellation and draws: {bytes} B, 512 warmup, 4096 samples, thread {Environment.CurrentManagedThreadId}.");
+    Assert(driver.ReadFrame()[2 * 32 + 2] != 0 && driver.ReadFrame()[4 * 32 + 7] == 0, "Concave polygon produced the wrong pixels.");
+    Assert(bytes == 0, "Small polygon tessellation allocated managed memory.");
 }
 
 static void FontCultures()
 {
-    using SoftwareGraphicsDriver driver = new(new TestHost());
+    using IGraphicsDriver driver = TestGraphics.Create(new TestHost());
     using TestApp app = new(driver);
     app.Initialize();
     TrueTypeFont font = app.Fonts.Create(20);
     TrueTypeFont fixedChinese = app.Fonts.Create(20, culture: "zh-CN");
-    using MemoryImage surface = (MemoryImage)driver.CreateImage(160, 48);
+    using DeviceImage surface = driver.CreateRenderTarget(160, 48);
     Graphics graphics = surface.GetGraphics(app.Render);
     graphics.SetColor(Color.White);
     int[] Render(Font selected)
@@ -994,7 +999,7 @@ static void FontCultures()
         graphics.Clear(Color.Transparent);
         graphics.SetFont(selected);
         graphics.DrawString("骨直令", 2, 35);
-        return surface.Bits.ToArray();
+        return driver.ReadArgb(surface);
     }
 
     int[] chinese = Render(font);
@@ -1030,7 +1035,7 @@ static void UnloadFailures()
 
 static void SpineShader()
 {
-    SoftwareGraphicsDriver driver = new(new TestHost());
+    IGraphicsDriver driver = TestGraphics.Create(new TestHost());
     using TestApp app = new(driver);
     SpineModule.Register(app);
     app.Initialize();
@@ -1065,14 +1070,14 @@ static void SpineShader()
     effect.SetColor("DarkColor", new Color(255, 0, 0));
     using (RenderEffectAutoState state = new(graphics, effect))
     {
-        Assert(!state.IsDone, "The CPU variant must select a registered shader.");
+        Assert(!state.IsDone, "The device must select the compiled Spine shader.");
         graphics.DrawImage(texture, new Rect(0, 0, 8, 8), new Rect(0, 0, 1, 1));
     }
 
-    Assert(driver.Framebuffer[3 * 32 + 3] == unchecked((int)0xFFFF0000), "Black texels should receive the dark tint.");
+    Assert(driver.ReadFrame()[3 * 32 + 3] == unchecked((int)0xFFFF0000), "Black texels should receive the dark tint.");
     graphics.DrawImage(texture, new Rect(8, 0, 8, 8), new Rect(0, 0, 1, 1));
     driver.EndFrame();
-    Assert(driver.Framebuffer[3 * 32 + 10] == unchecked((int)0xFF000000), "Ending a pass must restore ordinary drawing.");
+    Assert(driver.ReadFrame()[3 * 32 + 10] == unchecked((int)0xFF000000), "Ending a pass must restore ordinary drawing.");
     lease.Dispose();
     Assert(definition.IsDisposed);
     Throws<ObjectDisposedException>(() => effect.SetColor("DarkColor", Color.White));

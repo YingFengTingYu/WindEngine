@@ -292,7 +292,7 @@ namespace WindEngine
 
         public Image CreateImage(Image parent, int s, int t, int width, int height)
         {
-            return new Image(parent, s, t, width, height);
+            return new ImageView(parent, s, t, width, height);
         }
 
         public DeviceImage CreateImageFromNativeTexture(object nativeTexture, int s, int t, int width, int height)
@@ -752,8 +752,8 @@ namespace WindEngine
             float sourceY = source.Y;
             if (sourceOffsetsUsed)
             {
-                sourceX += image.S / image.InvScale;
-                sourceY += image.T / image.InvScale;
+                sourceX += image.TextureX / image.InvScale;
+                sourceY += image.TextureY / image.InvScale;
             }
 
             bool mirrorX = (effects & VulkanBatchEffects.MirrorHorizontally) != 0;
@@ -4020,6 +4020,7 @@ namespace WindEngine
                 this.GraphicsDriver = driver;
                 if (texture.HasMultisample)
                     this.ActualSampleCount = this.RequestedSampleCount = IMultisampleRenderTargetDriver.SampleCount;
+                IsRenderTarget = texture.IsRenderTarget;
                 SetNativeData(texture, !ownsTexture);
                 this.S = s;
                 this.T = t;
@@ -4040,101 +4041,6 @@ namespace WindEngine
             public override Image GetRenderSource()
             {
                 return this;
-            }
-
-            protected override bool EnsureBitsForLock()
-            {
-                if (this.Bits != null)
-                {
-                    return true;
-                }
-
-                if (Texture == null || Texture.IsDisposed)
-                {
-                    return base.EnsureBitsForLock();
-                }
-
-                byte[] rgba = this.driver.ReadTextureData(Texture);
-                this.Bits = ConvertRgbaToPackedArgb(rgba, Texture.Width, Texture.Height);
-                this.ActualWidth = Texture.Width;
-                this.ActualHeight = Texture.Height;
-                this.HasAlpha = false;
-                this.HasTrans = false;
-                foreach (int pixel in this.Bits)
-                {
-                    if (((uint)pixel >> 24) < 255)
-                    {
-                        this.HasAlpha = true;
-                        this.HasTrans = true;
-                        break;
-                    }
-                }
-
-                return true;
-            }
-
-            public override void Unlock()
-            {
-                bool upload = this.LockCount == 1 && this.Bits != null && Texture != null && !Texture.IsDisposed;
-                base.Unlock();
-                if (!upload)
-                {
-                    return;
-                }
-
-                byte[] rgba = ConvertPackedArgbToRgba(this.Bits, Texture.Width, Texture.Height);
-                this.driver.UploadTextureData(Texture, 0, 0, Texture.Width, Texture.Height, rgba);
-                SetNativeData(Texture, this.NativeDataExplicit);
-            }
-
-            public override void FillRect(Rect rect, Color color, int drawMode)
-            {
-                this.driver.RenderDevice.FillRect(rect, color, drawMode);
-            }
-
-            public override void ClearRect(Rect rect)
-            {
-                this.driver.RenderDevice.ClearRect(rect);
-            }
-
-            public override void Blt(Image image, int x, int y, Rect source, Color color, int drawMode)
-            {
-                this.driver.RenderDevice.Blt(image, x, y, source, color, drawMode);
-            }
-
-            public override void BltF(Image image, float x, float y, Rect source, Rect clip, Color color, int drawMode)
-            {
-                this.driver.RenderDevice.BltF(image, x, y, source, clip, color, drawMode);
-            }
-
-            public override void BltRotated(Image image, float x, float y, Rect source, Rect clip, Color color, int drawMode, double rotation, float rotationCenterX, float rotationCenterY)
-            {
-                this.driver.RenderDevice.BltRotated(image, x, y, source, clip, color, drawMode, rotation, rotationCenterX, rotationCenterY);
-            }
-
-            public override void StretchBlt(Image image, Rect destination, Rect source, Rect clip, Color color, int drawMode, bool fastStretch)
-            {
-                this.driver.RenderDevice.BltStretched(image, destination, source, clip, color, drawMode, fastStretch, false);
-            }
-
-            public override void BltMirror(Image image, int x, int y, Rect source, Color color, int drawMode)
-            {
-                this.driver.RenderDevice.BltMirror(image, x, y, source, color, drawMode);
-            }
-
-            public override void StretchBltMirror(Image image, Rect destination, Rect source, Rect clip, Color color, int drawMode, bool fastStretch)
-            {
-                this.driver.RenderDevice.BltStretched(image, destination, source, clip, color, drawMode, fastStretch, true);
-            }
-
-            public override void BltMatrix(Image image, float x, float y, ref Transform2D matrix, Rect clip, Color color, int drawMode, Rect source, bool blend)
-            {
-                this.driver.RenderDevice.BltMatrix(image, x, y, ref matrix, clip, color, drawMode, source, blend);
-            }
-
-            public override void BltTrianglesTex(Image texture, Span<InlineArray3<TriVertex>> vertices, int triangleCount, Rect clip, Color color, int drawMode, float tx, float ty, bool blend)
-            {
-                this.driver.RenderDevice.BltTriangles(texture, vertices, triangleCount, clip, color, drawMode, tx, ty, blend);
             }
 
             public override void Dispose()

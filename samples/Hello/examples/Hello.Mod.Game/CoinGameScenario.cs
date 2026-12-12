@@ -19,7 +19,7 @@ namespace Hello.Mod.Game
             params (string Stage, int ExpectedAward, Action<ModSession> Attempt)[] rejectedReloads)
         {
             var host = new HeadlessHost();
-            var driver = new SoftwareGraphicsDriver(host);
+            var driver = TestGraphics.Create(host);
             var rules = new ScoreRules(bonus: 3);
             using var game = new CoinGame(new AppHostServices(driver, host, host, _ => { }, null), rules);
             game.Initialize();
@@ -153,8 +153,9 @@ namespace Hello.Mod.Game
                         $"got {game.LastAward}/{game.TotalScore}/{rules.OriginalCalls}.");
                 }
 
-                int start = CoinGame.BarY * driver.FramebufferWidth + CoinGame.BarX;
-                ReadOnlySpan<int> bar = driver.Framebuffer.Slice(start, CoinGame.BarWidth);
+                int start = CoinGame.BarY * driver.BackBufferWidth + CoinGame.BarX;
+                var frame = driver.ReadFrame();
+                ReadOnlySpan<int> bar = frame.Slice(start, CoinGame.BarWidth);
                 for (int x = 0; x < bar.Length; x++)
                 {
                     var expectedColor = x < expectedAward ? CoinGame.Ink : CoinGame.Background;
@@ -167,7 +168,7 @@ namespace Hello.Mod.Game
                 if (emit)
                 {
                     report($"{stage,-22} award={expectedAward,2} total={game.TotalScore,3} bar={expectedAward,2}px");
-                    present?.Invoke(stage, driver.Framebuffer.ToArray(), driver.FramebufferWidth, driver.FramebufferHeight);
+                    present?.Invoke(stage, frame.ToArray(), driver.BackBufferWidth, driver.BackBufferHeight);
                 }
             }
         }

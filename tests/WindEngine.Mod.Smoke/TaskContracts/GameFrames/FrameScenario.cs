@@ -20,7 +20,7 @@ internal static class FrameScenario
         });
         var invalid = new ModPackage(dll, new Dictionary<string, byte[]> { [dll] = [0] });
         var host = new HeadlessHost();
-        var driver = new SoftwareGraphicsDriver(host);
+        var driver = TestGraphics.Create(host);
         using var game = new FrameGame(new AppHostServices(driver, host, host, _ => { }, null));
         game.Initialize();
         var backend = new DotNetModBackend();
@@ -82,7 +82,7 @@ internal static class FrameScenario
                 throw new InvalidOperationException($"{stage}: unexpected quest cancellation {game.QuestCanceled}.");
             }
             var expectedPixel = removed ? Color.Black : Color.White;
-            if ((uint)driver.Framebuffer[driver.FramebufferWidth] != expectedPixel.ToInt())
+            if ((uint)driver.ReadFrame()[driver.BackBufferWidth] != expectedPixel.ToInt())
             {
                 throw new InvalidOperationException($"{stage}: the quest entity marker did not match the scene.");
             }
@@ -101,10 +101,11 @@ internal static class FrameScenario
             {
                 throw new InvalidOperationException($"{stage}: expected one update and score {expectedScore}, got {game.Updates - before} and {game.Score}.");
             }
-            for (int x = 0; x < driver.FramebufferWidth; x++)
+            var framePixels = driver.ReadFrame();
+            for (int x = 0; x < driver.BackBufferWidth; x++)
             {
                 var expectedPixel = x < expectedScore ? Color.White : Color.Black;
-                if ((uint)driver.Framebuffer[x] != expectedPixel.ToInt())
+                if ((uint)framePixels[x] != expectedPixel.ToInt())
                 {
                     throw new InvalidOperationException($"{stage}: score bar did not match the new score.");
                 }
@@ -112,7 +113,7 @@ internal static class FrameScenario
         }
 
         void Present(string stage) =>
-            present?.Invoke(stage, driver.Framebuffer.ToArray(), driver.FramebufferWidth, driver.FramebufferHeight);
+            present?.Invoke(stage, driver.ReadFrame().ToArray(), driver.BackBufferWidth, driver.BackBufferHeight);
     }
 }
 

@@ -31,7 +31,7 @@ internal static class VideoTests
             Check(WindEngine.Build.Program.Main(["bundle", manifest, catalog, "--code", code]) == 0, "pack");
             Check(File.ReadAllText(code).Contains("ResourceRef<global::WindEngine.VideoClip> @INTRO"), "typed codegen");
             var audio = new TestAudioDevice();
-            var graphics = new SoftwareGraphicsDriver(new TestHost());
+            var graphics = TestGraphics.Create(new TestHost());
             using var app = new TestApp(graphics, audio);
             app.Initialize();
             app.Videos.Backend = new ManagedVideoBackend();
@@ -165,7 +165,7 @@ internal static class VideoTests
                 silent.Error?.ToString() ?? $"UI autoplay, silent engine clock, and looping: {silent.State} at {silent.Position}");
             Check(audio.Sources.SetEquals(before), "silent video registers no audio source");
             bool colored = false;
-            foreach (var pixel in graphics.Framebuffer)
+            foreach (var pixel in graphics.ReadFrame())
                 if ((pixel & 255) != (pixel >> 16 & 255)) { colored = true; break; }
             Check(colored, "UI drew the video in the framebuffer");
             node.Dispose();
@@ -173,7 +173,7 @@ internal static class VideoTests
             try { using var stream = clip.OpenRead(); throw new Exception("clip lease leaked"); }
             catch (ObjectDisposedException) { }
 
-            using var mutedApp = new TestApp(new SoftwareGraphicsDriver(new TestHost()));
+            using var mutedApp = new TestApp(TestGraphics.Create(new TestHost()));
             mutedApp.Initialize();
             mutedApp.Resources.MountAssetCatalog("movies", "movies.catalog", new LooseAssetStorage(directory.FullName));
             mutedApp.Videos.Backend = new ManagedVideoBackend();

@@ -73,9 +73,9 @@ internal static class AssetTextureTests
             catch (NotSupportedException error) when (error.Message.Contains("2048x2048")) { }
             VerifySharedPreparation(dir.FullName);
             VerifyCancelledWorkerUnmount(dir.FullName);
-            using var software = new SoftwareGraphicsDriver(new TestHost());
+            using var headless = new HeadlessGraphicsDriver(new TestHost());
             using (var manager = new ResourceManager())
-            using (var render = new RenderContext(new SoftwareGraphicsDriver(new TestHost())))
+            using (var render = new RenderContext(new HeadlessGraphicsDriver(new TestHost())))
             {
                 manager.Register(new ImageResourceLoader(render));
                 manager.MountAssetCatalog("demo", "demo.catalog", new LooseAssetStorage(dir.FullName));
@@ -118,13 +118,13 @@ internal static class AssetTextureTests
                     if ((values[0] & 255) != 60 + i) throw new Exception("Texture buffer reused before upload.");
                 }
             }
-            using (var compressed = new AssetImage(software.CreateImage(4, 4), 4, 4,
+            using (var compressed = new AssetImage(headless.CreateImage(4, 4), 4, 4,
                 () => throw new Exception("Compressed asset reopened for pixel access."), compressed: true))
             {
-                try { software.GetImageData(compressed, new int[16]); throw new Exception("Compressed readback accepted."); }
+                try { headless.GetImageData(compressed, new int[16]); throw new Exception("Compressed readback accepted."); }
                 catch (NotSupportedException) { }
             }
-            var capture = new BlockUpload(software);
+            var capture = new BlockUpload(headless);
             string cachePath = Path.Combine(dir.FullName, "converted");
             foreach (var descriptor in package.Descriptors)
             {
@@ -142,7 +142,7 @@ internal static class AssetTextureTests
                 {
                     foreach (var encoding in (info.Encoding == "etc1s" ? new[] { "etc1", "etc2-rgba", "bc3" } : new[] { "astc4x4", "bc7", "etc2-rgba", "bc3", "etc1" }))
                     {
-                        var backend = new PixelUpload(software, encoding);
+                        var backend = new PixelUpload(headless, encoding);
                         var plan = TextureUploadPlanner.PlanForDevice(backend, info, payload.Bytes.Length);
                         var prepared = TextureConverter.Prepare(plan, payload, new TextureConversionCache(cachePath));
                         if (prepared.Encoding != encoding) throw new Exception("Missing opaque Basis target " + encoding);
@@ -164,7 +164,7 @@ internal static class AssetTextureTests
                 }
                 if (info.Encoding is not ("rgba8888" or "rgba4444" or "rgb565"))
                 {
-                    var plan = TextureUploadPlanner.PlanForDevice(new PixelUpload(software, "rgba4444"), info, payload.Bytes.Length);
+                    var plan = TextureUploadPlanner.PlanForDevice(new PixelUpload(headless, "rgba4444"), info, payload.Bytes.Length);
                     var cache = new TextureConversionCache(cachePath);
                     var first = TextureConverter.Prepare(plan, payload, cache);
                     if (first.Encoding != "rgba8888" || first.Native || first.Data.Length != size*size*4 || !first.Data.Span.SequenceEqual(pixels))
@@ -186,7 +186,7 @@ internal static class AssetTextureTests
                     if (info.Encoding == "bc3")
                     {
                         File.Delete(path);
-                        var driver = new PixelUpload(software, "rgba8888");
+                        var driver = new PixelUpload(headless, "rgba8888");
                         var rgbaPlan = TextureUploadPlanner.PlanForDevice(driver, info, payload.Bytes.Length);
                         var blob = new AssetBlob(payload.BlobHash, 0, payload.Bytes.Length, payload.Bytes.Length, false);
                         using var reader = new AssetDecodeBuffers();
@@ -216,7 +216,7 @@ internal static class AssetTextureTests
         {
             pixels[i] = 68; pixels[i+1] = 119; pixels[i+2] = 170; pixels[i+3] = 255;
         }
-        using var software = new SoftwareGraphicsDriver(new TestHost());
+        using var headless = new HeadlessGraphicsDriver(new TestHost());
         var cache = new TextureConversionCache(directory);
         foreach (string name in formats)
         {
@@ -225,14 +225,14 @@ internal static class AssetTextureTests
             var mips = asset.Image.Mips.Select(m => new AssetMip(m.Width,m.Height,m.Offset,m.Length,m.RowPitch)).ToArray();
             var info = new AssetTextureInfo(encoding, "premultiplied", "linear", mips);
             using var payload = new ResourcePayload(asset.Data.ToArray()) { Texture = info, BlobHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(asset.Data.Span)) };
-            var direct = TextureUploadPlanner.PlanForDevice(new PixelUpload(software, encoding), info, asset.Data.Length);
+            var direct = TextureUploadPlanner.PlanForDevice(new PixelUpload(headless, encoding), info, asset.Data.Length);
             if (direct.CacheEncoding != null || direct.UploadEncoding != encoding || mips[^1].Width != 1 || mips[^1].Height != 1)
                 throw new Exception("Invalid native mip chain for " + name);
             var format = TextureFormatInfo.Format(encoding);
             int w = TextureFormatInfo.IsPvrtc1(encoding) ? 32 : (width+format.BlockWidth-1)/format.BlockWidth*format.BlockWidth;
             int h = TextureFormatInfo.IsPvrtc1(encoding) ? 16 : (height+format.BlockHeight-1)/format.BlockHeight*format.BlockHeight;
             if (mips[0].Width != w || mips[0].Height != h) throw new Exception("Wrong storage dimensions for " + name);
-            var fallback = TextureUploadPlanner.PlanForDevice(new PixelUpload(software, "rgba8888"), info, asset.Data.Length);
+            var fallback = TextureUploadPlanner.PlanForDevice(new PixelUpload(headless, "rgba8888"), info, asset.Data.Length);
             if (fallback.CacheEncoding != (name == "rgba5551" ? null : "rgba8888")) throw new Exception("Wrong cache format for " + name);
             var result = TextureConverter.Prepare(fallback, payload, cache);
             foreach (var mip in result.Levels)
@@ -291,7 +291,7 @@ internal static class AssetTextureTests
         using var packed = new ResourcePayload(new byte[] { 0x83, 0x09, 0, 0 }) { Texture = packedInfo };
         foreach (string target in new[] { "argb1555", "rgba8888", "bgra8888" })
         {
-            var plan = TextureUploadPlanner.PlanForDevice(new PixelUpload(software, target), packedInfo, 4);
+            var plan = TextureUploadPlanner.PlanForDevice(new PixelUpload(headless, target), packedInfo, 4);
             var result = TextureConverter.Prepare(plan, packed, cache);
             if (plan.CacheEncoding != null || !AssetImage.Decode(result).AsSpan().SequenceEqual(new byte[] { 8,49,8,255,0,0,0,0 }))
                 throw new Exception("RGBA5551 lost channel precision for " + target);
@@ -336,8 +336,8 @@ internal static class AssetTextureTests
 
     private static void VerifyUploadBuffers()
     {
-        using var software = new SoftwareGraphicsDriver(new TestHost());
-        var bgra = new PixelUpload(software, "bgra8888");
+        using var headless = new HeadlessGraphicsDriver(new TestHost());
+        var bgra = new PixelUpload(headless, "bgra8888");
         var cache = new TextureConversionCache(null);
         AssetMip[] mips = [new(2, 1, 0, 8, 8), new(1, 1, 12, 4, 4)];
         var info = new AssetTextureInfo("rgba8888", "premultiplied", "linear", mips);
@@ -374,7 +374,7 @@ internal static class AssetTextureTests
         var compactBlob = blob with { StoredLength = 6, Length = 6 };
         foreach (var (format, word) in new[] { ("argb4444", 0x4123), ("bgra4444", 0x3214) })
         {
-            var driver = new PixelUpload(software, format);
+            var driver = new PixelUpload(headless, format);
             using var owned = pool.Read(new MemoryStream(compact), compactBlob, compactInfo, true);
             var input = owned.Bytes;
             var result = TextureConverter.Prepare(TextureUploadPlanner.PlanForDevice(driver, compactInfo, 6), owned, cache);
@@ -413,7 +413,7 @@ internal static class AssetTextureTests
         using var rgbSource = new ResourcePayload(BitConverter.GetBytes((ushort)((3 << 11) | (37 << 5) | 27))) { Texture = rgb };
         foreach (string format in new[] { "rgba8888", "bgra8888", "bgr565" })
         {
-            var rgbPlan = TextureUploadPlanner.PlanForDevice(new PixelUpload(software, format), rgb, 2);
+            var rgbPlan = TextureUploadPlanner.PlanForDevice(new PixelUpload(headless, format), rgb, 2);
             var rgbData = TextureConverter.Prepare(rgbPlan, rgbSource, cache).Data;
             byte[] wanted = format switch
             {
@@ -452,7 +452,7 @@ internal static class AssetTextureTests
             return new CountBlobReads(bundleBytes, blob.Offset, count => Interlocked.Add(ref readBytes, count));
         }) { WorkerSafe = true };
         string cachePath = Path.Combine(directory, "io-cache");
-        using var render = new RenderContext(new SoftwareGraphicsDriver(new TestHost()));
+        using var render = new RenderContext(new HeadlessGraphicsDriver(new TestHost()));
         using var manager = new ResourceManager();
         manager.Register(new ImageResourceLoader(render, cachePath));
         manager.MountAssetCatalog("cache", "cache.catalog", storage);
@@ -494,7 +494,7 @@ internal static class AssetTextureTests
         }
     }
 
-    private sealed class PixelUpload(SoftwareGraphicsDriver graphics, string format, int maxSize = 4096) : IAssetTextureDriver
+    private sealed class PixelUpload(HeadlessGraphicsDriver graphics, string format, int maxSize = 4096) : IAssetTextureDriver
     {
         public int MaxAssetTextureWidth => maxSize;
         public int MaxAssetTextureHeight => maxSize;
@@ -545,7 +545,7 @@ internal static class AssetTextureTests
                 BlobHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(ktx))
             };
             var cache = new TextureConversionCache(null);
-            using var graphics = new SoftwareGraphicsDriver(new TestHost());
+            using var graphics = new HeadlessGraphicsDriver(new TestHost());
             foreach (string upload in new[] { "rgba4444", "rgba8888", "bgra8888", "astc6x6", "pvrtc1-4", "bc2" })
             {
                 var backend = new PixelUpload(graphics, upload);
@@ -641,7 +641,7 @@ internal static class AssetTextureTests
             }
             return File.OpenRead(Path.Combine(directory, name));
         }) { WorkerSafe = true };
-        using var render = new RenderContext(new SoftwareGraphicsDriver(new TestHost()));
+        using var render = new RenderContext(new HeadlessGraphicsDriver(new TestHost()));
         using var manager = new ResourceManager();
         manager.Register(new ImageResourceLoader(render));
         manager.MountAssetCatalog("demo", "demo.catalog", storage);
@@ -690,7 +690,7 @@ internal static class AssetTextureTests
             }
             return File.OpenRead(Path.Combine(directory, name));
         }) { WorkerSafe = true };
-        using var render = new RenderContext(new SoftwareGraphicsDriver(new TestHost()));
+        using var render = new RenderContext(new HeadlessGraphicsDriver(new TestHost()));
         using var manager = new ResourceManager();
         manager.Register(new ImageResourceLoader(render));
         manager.MountAssetCatalog("demo", "demo.catalog", storage);
@@ -731,7 +731,7 @@ internal static class AssetTextureTests
         builder.Add(asset);
         builder.Add(BundleImageCompiler.Encode("sheet", "g", 2, 1, [255,0,0,255, 0,0,255,255], "rgba8888", null));
         builder.Write(Path.Combine(directory,"odd.catalog"));
-        using var render = new RenderContext(new SoftwareGraphicsDriver(new TestHost()));
+        using var render = new RenderContext(new HeadlessGraphicsDriver(new TestHost()));
         using var manager = new ResourceManager();
         manager.Register(new ImageResourceLoader(render));
         manager.MountAssetCatalog("odd","odd.catalog",new LooseAssetStorage(directory));
@@ -794,7 +794,7 @@ internal static class AssetTextureTests
         }
     }
 
-    private sealed class BlockUpload(SoftwareGraphicsDriver driver) : IAssetTextureDriver
+    private sealed class BlockUpload(HeadlessGraphicsDriver driver) : IAssetTextureDriver
     {
         internal string Encoding;
         internal byte Red;

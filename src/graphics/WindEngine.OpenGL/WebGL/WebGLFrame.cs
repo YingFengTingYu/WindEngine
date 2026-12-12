@@ -78,14 +78,11 @@ namespace WindEngine
         public int Height { get; set; }
         public bool IsRenderTarget { get; set; }
         public bool HasRenderTargetContent { get; set; }
-        public int RenderTargetBitsVersion { get; set; } = int.MinValue;
         public bool AllocatedOnGpu { get; set; }
         public bool IsDisposed { get; set; }
-        public int UploadedBitsVersion { get; set; } = -1;
-        public bool HasExternalContent { get; set; }
     }
 
-    internal readonly record struct WebGLTarget(int Id, int Width, int Height, int OffsetX, int OffsetY, WebGLTexture? Texture, int BitsVersion, bool IsScreen, ScreenScales? Scales);
+    internal readonly record struct WebGLTarget(int Id, int Width, int Height, int OffsetX, int OffsetY, WebGLTexture? Texture, bool IsScreen, ScreenScales? Scales);
     internal readonly record struct WebGLSource(int TextureId, int Width, int Height, int OffsetX, int OffsetY, double SourceWidth, double SourceHeight, double InvScale, bool FlipY);
     internal readonly record struct RectF(double X, double Y, double Width, double Height);
     internal readonly record struct VertexColor(byte Red, byte Green, byte Blue, byte Alpha);

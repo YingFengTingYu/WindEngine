@@ -45,7 +45,7 @@ internal sealed class GraphicsHost : IGraphicsDriverHost, IDisposable
     public T InvokeOnRenderThread<T>(Func<T> action) => action();
     public IGraphicsDriver CreateDriver() => Environment.GetCommandLineArgs().Skip(1).FirstOrDefault()?.ToUpperInvariant() switch
     {
-        "DIRECT3D11" => new D3D11GraphicsDriver(this),
+        "DIRECT3D11" => new D3D11GraphicsDriver(this, 0, useWarp: Environment.GetCommandLineArgs().Contains("--warp")),
         "DIRECT3D12" => new D3D12GraphicsDriver(this),
         null or "DIRECT3D9" => new D3D9GraphicsDriver(this),
         var backend => throw new ArgumentException($"Unknown graphics backend {backend}.")

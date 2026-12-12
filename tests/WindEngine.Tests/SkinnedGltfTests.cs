@@ -41,7 +41,7 @@ internal static class SkinnedGltfTests
             var compiler = registry.Get("wind.skinnedModel", 1);
             var input = new ResourceBuildInput("Actor", "models", source, null);
             var packed = new TestCatalog("scene", [compiler.Compile(input)]);
-            using var render = new RenderContext(new SoftwareGraphicsDriver(new TestHost()));
+            using var render = new RenderContext(new HeadlessGraphicsDriver(new TestHost()));
             using var resources = new ResourceManager();
             var device = new Device();
             resources.Register(new SkinnedModelResourceLoader(device, render.WhiteImage));

@@ -67,7 +67,11 @@ namespace WindEngine
         private HRenderContext SingleTarget(Image target)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            return target == null || ReferenceEquals(target, WhiteImage) ? HRenderContext.Screen : new(target);
+            if (target == null || ReferenceEquals(target, WhiteImage)) return HRenderContext.Screen;
+            if (target.IsDisposed || target is not DeviceImage { IsDisposed: false, IsRenderTarget: true } device ||
+                !ReferenceEquals(device.GraphicsDriver?.RenderDevice, RenderDevice))
+                throw new ArgumentException("Expected a live device render target.", nameof(target));
+            return new(target);
         }
 
         internal HRenderContext ResolveFrameTarget(HRenderContext target)
@@ -188,7 +192,7 @@ namespace WindEngine
                 ObjectDisposedException.ThrowIf(target.IsDisposed, target);
                 if (target is DeviceImage { ActualSampleCount: > 1 })
                     throw new NotSupportedException("Multisampled scene targets require a single color attachment.");
-                if (target is not DeviceImage device || !ReferenceEquals(device.GraphicsDriver, GraphicsDriver) || target.S != 0 || target.T != 0 ||
+                if (target is not DeviceImage { IsRenderTarget: true } device || !ReferenceEquals(device.GraphicsDriver?.RenderDevice, RenderDevice) || target.S != 0 || target.T != 0 ||
                     target.GetWidth() * target.InvScale != target.TextureWidth || target.GetHeight() * target.InvScale != target.TextureHeight ||
                     !ReferenceEquals(target.GetRenderSource(), target) || target.GetWidth() != first.GetWidth() || target.GetHeight() != first.GetHeight())
                     throw new ArgumentException("Render attachments must be full images of identical dimensions.");

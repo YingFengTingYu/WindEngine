@@ -26,12 +26,6 @@ namespace WindEngine
             this.driver.SetRenderEffectState(pass, parameters, context);
         }
 
-        public override bool Get3D()
-        {
-            EnsureHardwareTarget();
-            return true;
-        }
-
         public override void SetCurrentContext(HRenderContext context)
         {
             base.SetCurrentContext(context);
@@ -61,17 +55,6 @@ namespace WindEngine
 
             ConfigureQuads(this.driver.GetWhitePixelImage(), drawMode, null);
             this.driver.AddQuad(this.driver.GetWhitePixelImage(), new FRect(rect.X, rect.Y, rect.Width, rect.Height), new Rect(0, 0, 1, 1), color, true, true, VulkanBatchEffects.None, drawMode == (int)DrawMode.Additive);
-        }
-
-        public override void FillScanLines(ReadOnlySpan<ImageSpan> spans, int spanCount, Color color, int drawMode)
-        {
-            EnsureHardwareTarget();
-            int count = Math.Min(spanCount, spans.Length);
-            for (int i = 0; i < count; i++)
-            {
-                ImageSpan span = spans[i];
-                FillRect(new Rect(span.X, span.Y, span.Width, 1), color, drawMode);
-            }
         }
 
         public override void DrawRect(Rect rect, Color color, int drawMode)

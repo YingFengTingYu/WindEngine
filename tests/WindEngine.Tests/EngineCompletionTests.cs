@@ -12,7 +12,7 @@ internal static class EngineCompletionTests
 {
     public static void TouchAfterMouseCancel()
     {
-        using TestApp app = new(new SoftwareGraphicsDriver(new TestHost()));
+        using TestApp app = new(new HeadlessGraphicsDriver(new TestHost()));
         app.Initialize();
         app.Resize(120, 60, 120, 60);
         int firstClicks = 0, secondClicks = 0;
@@ -79,7 +79,7 @@ internal static class EngineCompletionTests
 
     public static void TouchGestures()
     {
-        using TestApp app = new(new SoftwareGraphicsDriver(new TestHost()));
+        using TestApp app = new(new HeadlessGraphicsDriver(new TestHost()));
         app.Initialize();
         app.Resize(120, 60, 120, 60);
         var input = app.Input;
@@ -127,7 +127,7 @@ internal static class EngineCompletionTests
 
     public static void PlayerGamepads()
     {
-        using TestApp app = new(new SoftwareGraphicsDriver(new TestHost()));
+        using TestApp app = new(new HeadlessGraphicsDriver(new TestHost()));
         app.Initialize();
         var source = new PlayerInput();
         using InputDispatcher input = new(source, app.UI);
@@ -174,7 +174,7 @@ internal static class EngineCompletionTests
 
     public static void Fonts()
     {
-        using TestApp app = new(new SoftwareGraphicsDriver(new TestHost()));
+        using TestApp app = new(new HeadlessGraphicsDriver(new TestHost()));
         string folder = Path.Combine(Path.GetTempPath(), "wind-fonts-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
@@ -233,7 +233,7 @@ internal static class EngineCompletionTests
         )
         {
             ProbeRegistry registry = new();
-            SoftwareGraphicsDriver driver = new(new TestHost());
+            HeadlessGraphicsDriver driver = new(new TestHost());
             FailingApp app = new(driver, registry, failInitialization);
             if (failInitialization)
             {
@@ -253,7 +253,7 @@ internal static class EngineCompletionTests
             Check(registry.Flushes == 1, "Dispose must remain idempotent after an error.");
         }
 
-        SoftwareGraphicsDriver invalidDriver = new(new TestHost());
+        HeadlessGraphicsDriver invalidDriver = new(new TestHost());
         Throws<ArgumentOutOfRangeException>(() => new InvalidScheduleApp(invalidDriver));
         Check(invalidDriver.RenderDevice.Context == null, "A constructor failure must release the render context.");
     }

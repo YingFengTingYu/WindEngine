@@ -1,6 +1,6 @@
 # Windows NativeAOT linked-module acceptance
 
-The opt-in `Hello.Mod.Game` player runs the linked coin packages in both hot-swap orders with Lua and JavaScript on the same hook. The coin replay also verifies a binary `BigInteger` checkpoint across DLL reload and records four balances per replay. The same executable runs the linked reward game and the staged CLR contract comparisons. The games verify their actual software framebuffers.
+The opt-in `Hello.Mod.Game` player runs the linked coin packages in both hot-swap orders with Lua and JavaScript on the same hook. The coin replay also verifies a binary `BigInteger` checkpoint across DLL reload and records four balances per replay. The same executable runs the linked reward game and the staged CLR contract comparisons. The games verify their Direct3D 11 offscreen framebuffers.
 
 Run the commands from the repository root in PowerShell 7.4 or newer. Staging uses the .NET 11 SDK, the .NET Framework 4.8 targeting pack and ILAsm, and x64 and x86 desktop runtimes for .NET 10.0.15 and .NET 11.0.0.
 

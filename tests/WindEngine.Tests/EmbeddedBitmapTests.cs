@@ -84,7 +84,7 @@ internal static class EmbeddedBitmapTests
                 [face.FindGlyph(0x1f600), face.FindGlyph('C'), face.FindGlyph('二')]));
         }
         byte[] mixedBitmapOnly = FontVariations.PackTables(bitmapRecords, 0x00010000);
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         var directory = Directory.CreateTempSubdirectory("wind-embedded-bitmap-");
         try
@@ -110,7 +110,7 @@ internal static class EmbeddedBitmapTests
         using var bitmapFont = app.Fonts.Create(app.Resources.Get<FontAsset>(new("bitmap", "Collection")), 18);
         using var bitmapFontExact = app.Fonts.Create(app.Resources.Get<FontAsset>(new("bitmap", "Collection")), 12);
         using var mixedFont = app.Fonts.Create(app.Resources.Get<FontAsset>(new("bitmap", "Mixed")), 12);
-        using var surface = (MemoryImage)driver.CreateImage(96, 96);
+        using var surface = driver.CreateRenderTarget(96, 96);
         var g = surface.GetGraphics(app.Render);
         g.SetColor(new(0, 255, 0));
         try
@@ -120,7 +120,7 @@ internal static class EmbeddedBitmapTests
                 g.Clear(Color.Transparent);
                 var retained = selected.LayoutText(text);
                 g.DrawText(retained, 8, 8 + font.Ascent - retained.Lines[0].Baseline);
-                return surface.Bits.ToArray();
+                return driver.ReadArgb(surface);
             }
 
             var layout = font.LayoutText("AB");
@@ -147,7 +147,7 @@ internal static class EmbeddedBitmapTests
             g.Clear(Color.Transparent);
             g.SetFont(font);
             g.DrawString("AB", 8, 8 + font.Ascent);
-            if (!pair.SequenceEqual(surface.Bits)) throw new Exception("Immediate and retained bitmap drawing differ.");
+            if (!pair.SequenceEqual(driver.ReadArgb(surface))) throw new Exception("Immediate and retained bitmap drawing differ.");
             float nearestAdvance = bitmapFont.MeasureTextWidth("A");
             int nearestPixels = Draw(bitmapFont, "A").Count(pixel => pixel != 0);
             if (Math.Abs(nearestAdvance - 6.75f) > 0.001f || nearestPixels == 0)
@@ -172,10 +172,10 @@ internal static class EmbeddedBitmapTests
                 throw new Exception($"The text selector must preserve the vertical-only monochrome advance, got {mixedVertical.Height}.");
             g.Clear(Color.Transparent);
             g.DrawText(mixedVertical, 8, 8);
-            int[] verticalPixels = surface.Bits.ToArray();
+            int[] verticalPixels = driver.ReadArgb(surface);
             g.Clear(Color.Transparent);
             g.DrawText(bitmapFontExact.LayoutVerticalText("二"), 8, 8);
-            if (!verticalPixels.Contains(unchecked((int)0xff00ff00)) || !verticalPixels.SequenceEqual(surface.Bits))
+            if (!verticalPixels.Contains(unchecked((int)0xff00ff00)) || !verticalPixels.SequenceEqual(driver.ReadArgb(surface)))
                 throw new Exception("The vertical-only strike must paint its coverage in the text color.");
 
             var vertical = font.LayoutVerticalText("一二");
@@ -185,7 +185,7 @@ internal static class EmbeddedBitmapTests
                 throw new Exception("Big and small vertical bitmap metrics must drive the shared vertical layout.");
             g.Clear(Color.Transparent);
             g.DrawText(vertical, 8, 8);
-            if (surface.Bits.Count(p => p != 0) != 6)
+            if (driver.ReadArgb(surface).Count(p => p != 0) != 6)
                 throw new Exception("Both upright vertical bitmaps must paint their coverage.");
         }
         finally { g.PrepareForReuse(); }
@@ -254,7 +254,7 @@ internal static class EmbeddedBitmapTests
         if (malformed.GetMetrics(malformed.FindGlyph('A'), 17).Bitmap.PpemY != 12)
             throw new Exception("A truncated EBSC directory must allow nearest-strike fallback.");
 
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         var sourceFace = data.Sources.LoadFace(bytes);
@@ -264,7 +264,7 @@ internal static class EmbeddedBitmapTests
         using var verticalFont = new TrueTypeFont(21, 0, style, data, _ => sourceFace);
         using var fallback = new TrueTypeFont(18, 0, style, data, _ => sourceFace);
         using var native = new TrueTypeFont(24, 0, style, data, _ => sourceFace);
-        using var surface = (MemoryImage)driver.CreateImage(96, 96);
+        using var surface = driver.CreateRenderTarget(96, 96);
         var g = surface.GetGraphics(app.Render);
         var tint = new Color(0, 255, 0);
         g.SetColor(tint);
@@ -290,7 +290,7 @@ internal static class EmbeddedBitmapTests
                 throw new Exception("EBSC vertical metrics must set column width and advance in the shared layout.");
             g.Clear(Color.Transparent);
             g.DrawText(vertical, 8, 8);
-            if (surface.Bits.Count(p => p != 0) != 32)
+            if (driver.ReadArgb(surface).Count(p => p != 0) != 32)
                 throw new Exception("Both scaled vertical glyphs must paint their full grayscale bitmap.");
         }
         finally { g.PrepareForReuse(); }
@@ -300,7 +300,7 @@ internal static class EmbeddedBitmapTests
             var retained = selected.LayoutText("A");
             g.Clear(Color.Transparent);
             g.DrawText(retained, 8, 8);
-            var actual = surface.Bits.ToArray();
+            var actual = driver.ReadArgb(surface);
             var expected = new int[actual.Length];
             int start = (8 + (int)retained.Lines[0].Baseline + top) * surface.Width + 8 + left;
             for (int y = 0; y < rows.Length; y++)
@@ -311,7 +311,7 @@ internal static class EmbeddedBitmapTests
             g.Clear(Color.Transparent);
             g.SetFont(selected);
             g.DrawString("A", 8, 8 + selected.Ascent);
-            if (!surface.Bits.SequenceEqual(expected))
+            if (!driver.ReadArgb(surface).SequenceEqual(expected))
                 throw new Exception("Immediate and retained EBSC drawing must match.");
         }
     }

@@ -1,0 +1,315 @@
+序号,dev.71 测试场景,旧绘图调用数,跳过旧绘制后,dev.72 测试场景,实际路径,Release
+1,Stable stacking agrees with software rendering and hit testing,8,FAIL,Stable stacking agrees with device rendering and hit testing,D3D11,PASS
+2,"Shared constraints, reparenting and cycle rejection",0,PASS,"Shared constraints, reparenting and cycle rejection",独立检查,PASS
+3,Reentrant updates and changes during layout settle or fail deterministically,0,PASS,Reentrant updates and changes during layout settle or fail deterministically,独立检查,PASS
+4,"Font versions, visibility and content invalidate only dependent paths",0,PASS,"Font versions, visibility and content invalidate only dependent paths",独立检查,PASS
+5,"Scaled pivots, nested clipping and host geometry agree",0,PASS,"Scaled pivots, nested clipping and host geometry agree",独立检查,PASS
+6,Virtual rows track slot constraints across resize and reentrant binding,0,PASS,Virtual rows track slot constraints across resize and reentrant binding,独立检查,PASS
+7,Incremental layout respects constraints and clean siblings,0,PASS,Incremental layout respects constraints and clean siblings,独立检查,PASS
+8,Wrap and stack panels respond to child moves and live constraints,0,PASS,Wrap and stack panels respond to child moves and live constraints,独立检查,PASS
+9,Resident fonts retire the original generation even during reentrant reload,0,PASS,Resident fonts retire the original generation even during reentrant reload,D3D11,PASS
+10,"Retained glyphs survive metric, run and atlas eviction on both axes",8,FAIL,"Retained glyphs survive metric, run and atlas eviction on both axes",D3D11,PASS
+11,Script feature settings and measurement runs stay isolated,0,PASS,Script feature settings and measurement runs stay isolated,Headless,PASS
+12,Concurrent layout hits keep caret maps paired with the original constraint,0,PASS,Concurrent layout hits keep caret maps paired with the original constraint,Headless,PASS
+13,"Culture, scale and atlas changes preserve retained layered text in a borrowed target",12,FAIL,"Culture, scale and atlas changes preserve retained layered text in a borrowed target",D3D11,PASS
+14,Basis GPU target matrix,0,PASS,Basis GPU target matrix,独立检查,PASS
+15,"Unicode 18 grapheme, word and line breaking conformance",0,PASS,"Unicode 18 grapheme, word and line breaking conformance",独立检查,PASS
+16,Engine text data shares the default font bundle and loads dictionaries on demand,0,PASS,Engine text data shares the default font bundle and loads dictionaries on demand,独立检查,PASS
+17,"CJK vertical metrics, punctuation and sideways Latin",19,FAIL,"CJK vertical metrics, punctuation and sideways Latin",D3D11 + Headless,PASS
+18,Imported CJK upright context preserves outlines and editing geometry,12,FAIL,Imported CJK upright context preserves outlines and editing geometry,D3D11,PASS
+19,"Imported TrueType, CFF and CFF2 ligature carets preserve editing geometry on both axes",0,PASS,"Imported TrueType, CFF and CFF2 ligature carets preserve editing geometry on both axes",Headless,PASS
+20,CFF2 VVAR adjusts each glyph's vertical origin and column geometry,24,FAIL,CFF2 VVAR adjusts each glyph's vertical origin and column geometry,D3D11,PASS
+21,"Upright OpenType positioning preserves vertical advances, attachments and column geometry",10,FAIL,"Upright OpenType positioning preserves vertical advances, attachments and column geometry",D3D11,PASS
+22,Upright OpenType cursive joins preserve column advances and editing geometry,32,FAIL,Upright OpenType cursive joins preserve column advances and editing geometry,D3D11,PASS
+23,Horizontal OpenType cursive joins follow both directions and preserve editing geometry,18,FAIL,Horizontal OpenType cursive joins follow both directions and preserve editing geometry,D3D11,PASS
+24,Explicit variation selectors preserve the mapped source character and editing cell,4,FAIL,Explicit variation selectors preserve the mapped source character and editing cell,D3D11,PASS
+25,Font fallback honors default and non-default Unicode variation sequences,4,FAIL,Font fallback honors default and non-default Unicode variation sequences,D3D11,PASS
+26,Vertical cursive joins align embedded bitmap pixels and editing geometry,30,FAIL,Vertical cursive joins align embedded bitmap pixels and editing geometry,D3D11,PASS
+27,Contextual vertical punctuation uses the selected font alternate,52,FAIL,Contextual vertical punctuation uses the selected font alternate,D3D11,PASS
+28,Color emoji sequences and text presentation,12,FAIL,Color emoji sequences and text presentation,D3D11,PASS
+29,Noto Color Emoji renders every Emoji 18.0 sequence,7944,FAIL,Noto Color Emoji renders every Emoji 18.0 sequence,D3D11,PASS
+30,TrueType variations change real outlines and advances,26,FAIL,TrueType variations change real outlines and advances,D3D11,PASS
+31,Static font family matching,0,PASS,Static font family matching,独立检查,PASS
+32,"Contextual shaping, script fallback and visual editing",58,FAIL,"Contextual shaping, script fallback and visual editing",D3D11,PASS
+33,Unicode 18 bidirectional conformance,0,PASS,Unicode 18 bidirectional conformance,独立检查,PASS
+34,Unicode 18 bidirectional class combinations in all paragraph directions,0,PASS,Unicode 18 bidirectional class combinations in all paragraph directions,独立检查,PASS
+35,Unicode 18 canonical equivalents preserve their rendering and source boundaries,0,PASS,Unicode 18 canonical equivalents preserve their rendering and source boundaries,独立检查,PASS
+36,"Adobe OpenType cmap, GSUB and GPOS fixtures",0,PASS,"Adobe OpenType cmap, GSUB and GPOS fixtures",独立检查,PASS
+37,Language system required features run before optional consumers,0,PASS,Language system required features run before optional consumers,Headless,PASS
+38,Numeric OpenType features choose alternate outlines and preserve source geometry,12,FAIL,Numeric OpenType features choose alternate outlines and preserve source geometry,D3D11,PASS
+39,"Scoped OpenType features retain UTF-16 ranges through drawing, wrapping and hit tests",8,PASS,"Scoped OpenType features retain UTF-16 ranges through drawing, wrapping and hit tests",D3D11,PASS
+40,Shared positioning lookups run once in font order,0,PASS,Shared positioning lookups run once in font order,Headless,PASS
+41,Attached and stacked marks preserve cross-stream placement at lookup time,0,PASS,Attached and stacked marks preserve cross-stream placement at lookup time,D3D11,PASS
+42,OpenType marks attach across uncovered multiple-substitution continuations,34,FAIL,OpenType marks attach across uncovered multiple-substitution continuations,D3D11,PASS
+43,Legacy kerning uses its own horizontal subtables and honors feature selection,0,PASS,Legacy kerning uses its own horizontal subtables and honors feature selection,Headless,PASS
+44,"Legacy vertical kerning aligns drawn glyphs, column fitting and editing",42,FAIL,"Legacy vertical kerning aligns drawn glyphs, column fitting and editing",D3D11,PASS
+45,Bundled font maps match the entire Unicode 18 coverage report,0,PASS,Bundled font maps match the entire Unicode 18 coverage report,Headless,PASS
+46,Global variable metrics match independent static Noto instances,0,PASS,Global variable metrics match independent static Noto instances,独立检查,PASS
+47,Coupled variation axes affect outlines and advances at the same location,0,PASS,Coupled variation axes affect outlines and advances at the same location,独立检查,PASS
+48,Imported variable layout selects GSUB and GPOS at inclusive axis boundaries,0,PASS,Imported variable layout selects GSUB and GPOS at inclusive axis boundaries,Headless,PASS
+49,Roboto kerning tracks the selected variable weight,0,PASS,Roboto kerning tracks the selected variable weight,Headless,PASS
+50,Mixed script runs select their own OpenType layout features,0,PASS,Mixed script runs select their own OpenType layout features,Headless,PASS
+51,"Language-specific forms honor BCP 47 regions, extensions and registered alternatives",0,PASS,"Language-specific forms honor BCP 47 regions, extensions and registered alternatives",Headless,PASS
+52,"Hangul syllables select leading, vowel and trailing jamo forms",0,PASS,"Hangul syllables select leading, vowel and trailing jamo forms",Headless,PASS
+53,Adlam and Phags-pa joining match independent glyphs and positions,0,PASS,Adlam and Phags-pa joining match independent glyphs and positions,D3D11,PASS
+54,Mongolian variation selectors and joining match upstream glyphs and positions,0,PASS,Mongolian variation selectors and joining match upstream glyphs and positions,D3D11,PASS
+55,Syriac Alaph selects its medial and final forms across marks and joiners,0,PASS,Syriac Alaph selects its medial and final forms across marks and joiners,D3D11,PASS
+56,Gujarati Indic and USE shaping match upstream glyphs and editing geometry,0,PASS,Gujarati Indic and USE shaping match upstream glyphs and editing geometry,D3D11,PASS
+57,"Noto Sans Gujarati conjuncts, joiners, and vowel marks match independent glyphs and positions",6,FAIL,"Noto Sans Gujarati conjuncts, joiners, and vowel marks match independent glyphs and positions",D3D11,PASS
+58,"Malayalam dot reph, pre-base forms and legacy conjuncts match upstream glyphs and editing geometry",0,PASS,"Malayalam dot reph, pre-base forms and legacy conjuncts match upstream glyphs and editing geometry",D3D11,PASS
+59,"Noto Sans Malayalam words, chillus and split vowels match independent glyphs and positions",15,FAIL,"Noto Sans Malayalam words, chillus and split vowels match independent glyphs and positions",D3D11,PASS
+60,Tamil syllables reorder split vowels and their attached Grantha marks,0,PASS,Tamil syllables reorder split vowels and their attached Grantha marks,D3D11,PASS
+61,"Telugu syllables, subscript forms and editing geometry match upstream glyphs and positions",9,FAIL,"Telugu syllables, subscript forms and editing geometry match upstream glyphs and positions",D3D11,PASS
+62,"Khmer syllables, subscripts and split vowels match upstream glyphs and positions",0,PASS,"Khmer syllables, subscripts and split vowels match upstream glyphs and positions",D3D11,PASS
+63,"Gurmukhi syllables, below-base forms and positioned marks match upstream glyphs and positions",12,FAIL,"Gurmukhi syllables, below-base forms and positioned marks match upstream glyphs and positions",D3D11,PASS
+64,"Odia split vowels, reph and joiner behavior match independent glyphs and positions",9,FAIL,"Odia split vowels, reph and joiner behavior match independent glyphs and positions",D3D11,PASS
+65,"Kannada syllables, split vowels and reph match upstream glyphs and positions",15,FAIL,"Kannada syllables, split vowels and reph match upstream glyphs and positions",D3D11,PASS
+66,USE vowel constraints preserve glyph placement and source editing stops,0,PASS,USE vowel constraints preserve glyph placement and source editing stops,Headless,PASS
+67,Color fallback verifies the same substituted glyphs that retained layout draws,7,FAIL,Color fallback verifies the same substituted glyphs that retained layout draws,D3D11,PASS
+68,Contextual presentation matches retained pixels and editing geometry across graphemes,30,FAIL,Contextual presentation matches retained pixels and editing geometry across graphemes,D3D11,PASS
+69,"Indic font script versions choose substitutions, positioning and mark advances independently",0,PASS,"Indic font script versions choose substitutions, positioning and mark advances independently",D3D11,PASS
+70,"Sinhala conjuncts, split vowels and editing geometry match upstream glyphs and positions",9,FAIL,"Sinhala conjuncts, split vowels and editing geometry match upstream glyphs and positions",D3D11,PASS
+71,"Javanese pasangan, vowel reordering and editing geometry match independent glyphs and positions",9,FAIL,"Javanese pasangan, vowel reordering and editing geometry match independent glyphs and positions",D3D11,PASS
+72,"Balinese conjuncts, split vowels and editing geometry match independent glyphs and positions",15,FAIL,"Balinese conjuncts, split vowels and editing geometry match independent glyphs and positions",D3D11,PASS
+73,"Sundanese subjoined letters, pre-base vowels and broken clusters match HarfBuzz and preserve editing geometry",15,FAIL,"Sundanese subjoined letters, pre-base vowels and broken clusters match HarfBuzz and preserve editing geometry",D3D11,PASS
+74,"Tibetan stacks, Dzongkha vowel order and join controls match HarfBuzz and preserve editing geometry",9,FAIL,"Tibetan stacks, Dzongkha vowel order and join controls match HarfBuzz and preserve editing geometry",D3D11,PASS
+75,"Grantha conjuncts, split vowels and broken clusters match HarfBuzz and preserve editing geometry",12,FAIL,"Grantha conjuncts, split vowels and broken clusters match HarfBuzz and preserve editing geometry",D3D11,PASS
+76,"Chakma virama stacks, vowels and broken clusters match HarfBuzz and preserve editing geometry",9,FAIL,"Chakma virama stacks, vowels and broken clusters match HarfBuzz and preserve editing geometry",D3D11,PASS
+77,Tai Tham sakot and tone marks match HarfBuzz and preserve editing geometry,9,FAIL,Tai Tham sakot and tone marks match HarfBuzz and preserve editing geometry,D3D11,PASS
+78,"Tai Tham USE matches Payap and Lamphun glyphs, positions and editing geometry",21,FAIL,"Tai Tham USE matches Payap and Lamphun glyphs, positions and editing geometry",D3D11,PASS
+79,"Imported EBDT and EBLC strikes preserve tint, pixels and editing geometry",17,FAIL,"Imported EBDT and EBLC strikes preserve tint, pixels and editing geometry",D3D11,PASS
+80,Raw CBLC and CBDT color bitmaps preserve pixels and horizontal and vertical geometry,39,FAIL,Raw CBLC and CBDT color bitmaps preserve pixels and horizontal and vertical geometry,D3D11,PASS
+81,"CBDT PNG strikes share direction-specific pixels, advances and editing geometry",9,FAIL,"CBDT PNG strikes share direction-specific pixels, advances and editing geometry",D3D11,PASS
+82,EBSC scales substituted bitmap pixels and line geometry,6,FAIL,EBSC scales substituted bitmap pixels and line geometry,D3D11,PASS
+83,"Imported sbix PNG and JPEG strikes retain color, geometry and outline fallback",12,FAIL,"Imported sbix PNG and JPEG strikes retain color, geometry and outline fallback",D3D11,PASS
+84,"TIFF sbix strikes match independent PNG pixels across compressions, samples and orientations",20,FAIL,"TIFF sbix strikes match independent PNG pixels across compressions, samples and orientations",D3D11,PASS
+85,CCITT TIFF sbix strikes match independent pixels and preserve outline fallback for damaged data,64,FAIL,CCITT TIFF sbix strikes match independent pixels and preserve outline fallback for damaged data,D3D11,PASS
+86,"Imported SVG glyphs honor baselines, document ranges and foreground colors",6,FAIL,"Imported SVG glyphs honor baselines, document ranges and foreground colors",D3D11,PASS
+87,SVG paths reproduce the independent COLR version of fifteen emoji glyphs,30,FAIL,SVG paths reproduce the independent COLR version of fifteen emoji glyphs,D3D11,PASS
+88,Nine SVG gradients match independent browser raster references,0,PASS,Nine SVG gradients match independent browser raster references,独立检查,PASS
+89,"SVG clipping geometry, references and bounding boxes match browser pixels",0,PASS,"SVG clipping geometry, references and bounding boxes match browser pixels",独立检查,PASS
+90,"SVG alpha, luminance and CSS mask layers match browser pixels",0,PASS,"SVG alpha, luminance and CSS mask layers match browser pixels",独立检查,PASS
+91,SVG embedded CSS mask images and their placement match browser pixels,0,PASS,SVG embedded CSS mask images and their placement match browser pixels,独立检查,PASS
+92,SVG CSS linear and repeating-linear mask gradients match browser pixels,0,PASS,SVG CSS linear and repeating-linear mask gradients match browser pixels,独立检查,PASS
+93,"SVG CSS radial, conic and repeating mask gradients match browser pixels",0,PASS,"SVG CSS radial, conic and repeating mask gradients match browser pixels",独立检查,PASS
+94,SVG CSS mask and gradient calculations match browser pixels,0,PASS,SVG CSS mask and gradient calculations match browser pixels,独立检查,PASS
+95,SVG CSS Oklab and polar mask color interpolation match browser pixels,0,PASS,SVG CSS Oklab and polar mask color interpolation match browser pixels,独立检查,PASS
+96,"SVG CSS mask gradients match browser pixels for Lab, LCH and wide RGB",0,PASS,"SVG CSS mask gradients match browser pixels for Lab, LCH and wide RGB",独立检查,PASS
+97,SVG mask gradients preserve wide and missing color stop components,0,PASS,SVG mask gradients preserve wide and missing color stop components,独立检查,PASS
+98,"SVG glyph stylesheets match browser pixels for selector, paint and mask cascade",0,PASS,"SVG glyph stylesheets match browser pixels for selector, paint and mask cascade",独立检查,PASS
+99,"SVG stroked glyphs match browser pixels for caps, joins, gradients and transformed shapes",0,PASS,"SVG stroked glyphs match browser pixels for caps, joins, gradients and transformed shapes",独立检查,PASS
+100,SVG dashed glyphs match browser pixels across curved paths and closed seams,0,PASS,SVG dashed glyphs match browser pixels across curved paths and closed seams,独立检查,PASS
+101,Numerical SVG colors and inherited currentColor match browser pixels,0,PASS,Numerical SVG colors and inherited currentColor match browser pixels,独立检查,PASS
+102,"SVG CSS color functions, currentColor and gradient stops match browser pixels",0,PASS,"SVG CSS color functions, currentColor and gradient stops match browser pixels",独立检查,PASS
+103,"SVG font palette variables, opacity and fallback colors match browser pixels",0,PASS,"SVG font palette variables, opacity and fallback colors match browser pixels",独立检查,PASS
+104,"SVG custom properties, fallback cycles, paint and CSS masks match browser pixels",0,PASS,"SVG custom properties, fallback cycles, paint and CSS masks match browser pixels",独立检查,PASS
+105,Imported SVG and COLR faces honor request and style palettes in retained layouts,18,FAIL,Imported SVG and COLR faces honor request and style palettes in retained layouts,D3D11,PASS
+106,SVG embedded PNG and JPEG glyph images match independent browser pixels,0,PASS,SVG embedded PNG and JPEG glyph images match independent browser pixels,独立检查,PASS
+107,Original Noto writing-hand SVGs match browser references for every skin tone,0,PASS,Original Noto writing-hand SVGs match browser references for every skin tone,独立检查,PASS
+108,Presentation selectors choose individual glyphs in mixed color fonts,5,FAIL,Presentation selectors choose individual glyphs in mixed color fonts,D3D11,PASS
+109,Imported collections preserve nonzero variable TrueType and color CFF2 faces,16,FAIL,Imported collections preserve nonzero variable TrueType and color CFF2 faces,D3D11,PASS
+110,Overlapping CFF2 contours preserve coverage across variation instances,6,FAIL,Overlapping CFF2 contours preserve coverage across variation instances,D3D11,PASS
+111,Imported TrueType point attachments match independent flattened outlines,36,FAIL,Imported TrueType point attachments match independent flattened outlines,D3D11,PASS
+112,Transformed TrueType components match independent flattened outlines,12,FAIL,Transformed TrueType components match independent flattened outlines,D3D11,PASS
+113,TrueType phantom-point attachments match independent flattened outlines,0,PASS,TrueType phantom-point attachments match independent flattened outlines,Headless,PASS
+114,"Shared line ranges, truncation, justification and block measurement",75,FAIL,"Shared line ranges, truncation, justification and block measurement",D3D11,PASS
+115,Retained layout preserves editing stops for invisible graphemes,0,PASS,Retained layout preserves editing stops for invisible graphemes,Headless,PASS
+116,Retained font drawing preserves ink and caret geometry,15,FAIL,Retained font drawing preserves ink and caret geometry,D3D11,PASS
+117,Published font geometry stays read-only while legacy arrays remain caller-owned,0,PASS,Published font geometry stays read-only while legacy arrays remain caller-owned,Headless,PASS
+118,Legacy text wrapping respects the shared layout cache limits and dictionary context,0,PASS,Legacy text wrapping respects the shared layout cache limits and dictionary context,Headless,PASS
+119,"Vertical wrapping updates measurement, ink and editing when the dictionary changes",21,FAIL,"Vertical wrapping updates measurement, ink and editing when the dictionary changes",D3D11,PASS
+120,Horizontal and vertical ellipses use the final original source caret,0,PASS,Horizontal and vertical ellipses use the final original source caret,Headless,PASS
+121,Justification preserves the visible edges of invisible grapheme carets,0,PASS,Justification preserves the visible edges of invisible grapheme carets,Headless,PASS
+122,Text tracking gaps hit the nearest retained visual caret,0,PASS,Text tracking gaps hit the nearest retained visual caret,Headless,PASS
+123,Overlapping glyphs preserve visual caret order around invisible controls,0,PASS,Overlapping glyphs preserve visual caret order around invisible controls,Headless,PASS
+124,Overlapping glyphs hit the nearest visual caret edge,0,PASS,Overlapping glyphs hit the nearest visual caret edge,Headless,PASS
+125,Hard break markers stay outside overlapping glyph cells,0,PASS,Hard break markers stay outside overlapping glyph cells,Headless,PASS
+126,Font contexts recover fitting prefixes across wrapping and trimming,0,PASS,Font contexts recover fitting prefixes across wrapping and trimming,Headless,PASS
+127,Justification preserves contextual shaping across line-break opportunities,32,FAIL,Justification preserves contextual shaping across line-break opportunities,D3D11,PASS
+128,Invisible graphemes inside ligatures share a caret coordinate,12,FAIL,Invisible graphemes inside ligatures share a caret coordinate,D3D11,PASS
+129,Line fitting crosses several overflowing prefixes of an imported ligature,0,PASS,Line fitting crosses several overflowing prefixes of an imported ligature,Headless,PASS
+130,Horizontal ellipsis probes visible text and skips distant fallback glyphs,0,PASS,Horizontal ellipsis probes visible text and skips distant fallback glyphs,Headless,PASS
+131,"Contextual ellipsis shares glyphs, measurement and source editing geometry",10,FAIL,"Contextual ellipsis shares glyphs, measurement and source editing geometry",D3D11,PASS
+132,"Natural font metrics, painting, bounds and atlas preparation share positioned runs",9885,FAIL,"Natural font metrics, painting, bounds and atlas preparation share positioned runs",D3D11,PASS
+133,Widget text helpers paint the same pixels as the retained paragraph,824,FAIL,Widget text helpers paint the same pixels as the retained paragraph,D3D11,PASS
+134,Label measurement and drawing share width and height constraints,84,FAIL,Label measurement and drawing share width and height constraints,D3D11,PASS
+135,Padded stacks measure the rows and columns that they draw,24,FAIL,Padded stacks measure the rows and columns that they draw,D3D11,PASS
+136,Anchored grid and wrap panels measure the text rows they place,56,FAIL,Anchored grid and wrap panels measure the text rows they place,D3D11,PASS
+137,Split panes remeasure text at the allocated size,13,FAIL,Split panes remeasure text at the allocated size,D3D11,PASS
+138,Status bar rows and actions share the arranged text width,18,FAIL,Status bar rows and actions share the arranged text width,D3D11,PASS
+139,Direct multiline drawing shares centered and right-aligned retained rows,20,FAIL,Direct multiline drawing shares centered and right-aligned retained rows,D3D11,PASS
+140,Matrix text drawing honors the current multiplied color and opacity,20,FAIL,Matrix text drawing honors the current multiplied color and opacity,D3D11,PASS
+141,"Text layer ordering is stable across rows, bidi runs and drawing APIs",156,FAIL,"Text layer ordering is stable across rows, bidi runs and drawing APIs",D3D11,PASS
+142,Markdown draws font layers across directional and styled runs,56,FAIL,Markdown draws font layers across directional and styled runs,D3D11,PASS
+143,Colored drawing accepts literal carets and keeps their visible measurement,180,FAIL,Colored drawing accepts literal carets and keeps their visible measurement,D3D11,PASS
+144,Searchable virtual combo preserves original indices and IME selection,0,PASS,Searchable virtual combo preserves original indices and IME selection,Headless,PASS
+145,"Numeric draft validation, localized steps and bounds",0,PASS,"Numeric draft validation, localized steps and bounds",独立检查,PASS
+146,Exclusive radio options and directional navigation,0,PASS,Exclusive radio options and directional navigation,独立检查,PASS
+147,"Headless text editing preserves graphemes, history and secure boundaries",0,PASS,"Headless text editing preserves graphemes, history and secure boundaries",独立检查,PASS
+148,"Headless native edits preserve offset mapping, affinity and composition",0,PASS,"Headless native edits preserve offset mapping, affinity and composition",独立检查,PASS
+149,Text input publishes one settled selection per committed edit,0,PASS,Text input publishes one settled selection per committed edit,独立检查,PASS
+150,"Multiline editing, soft wraps, native composition and undo",54,FAIL,"Multiline editing, soft wraps, native composition and undo",D3D11,PASS
+151,Double-click uses Unicode words and whole graphemes,0,PASS,Double-click uses Unicode words and whole graphemes,Headless,PASS
+152,Double-click uses the visible word at overlapping glyph cells,0,PASS,Double-click uses the visible word at overlapping glyph cells,Headless,PASS
+153,Dragging a double-click selection preserves whole words across directions and rows,0,PASS,Dragging a double-click selection preserves whole words across directions and rows,Headless,PASS
+154,Word shortcuts use shared boundaries and undo one complete edit,0,PASS,Word shortcuts use shared boundaries and undo one complete edit,Headless,PASS
+155,"Rejected native replacements preserve selected text, visual caret and undo",0,PASS,"Rejected native replacements preserve selected text, visual caret and undo",Headless,PASS
+156,Native editor drafts preserve concurrent application edits and selection,0,PASS,Native editor drafts preserve concurrent application edits and selection,独立检查,PASS
+157,"Native IME replacements preserve emoji, composition and selection",0,PASS,"Native IME replacements preserve emoji, composition and selection",Headless,PASS
+158,UWP IME updates replace the original selection once and preserve it on cancellation,0,PASS,UWP IME updates replace the original selection once and preserve it on cancellation,独立检查,PASS
+159,Switch short text opens on touch release and preserves the editor on cancellation,0,PASS,Switch short text opens on touch release and preserves the editor on cancellation,独立检查,PASS
+160,Switch keyboard confirmation cannot overwrite another editor or a truncated prefill,0,PASS,Switch keyboard confirmation cannot overwrite another editor or a truncated prefill,独立检查,PASS
+161,Switch suppresses the applet's closing buttons until release,0,PASS,Switch suppresses the applet's closing buttons until release,独立检查,PASS
+162,Character messages commit a supplementary scalar as one edit,0,PASS,Character messages commit a supplementary scalar as one edit,Headless,PASS
+163,Root drawing and updates reflow controls when a shared font changes,21,PASS,Root drawing and updates reflow controls when a shared font changes,D3D11,PASS
+164,"Root dictionary changes reflow labels, links and the native text caret",104,FAIL,"Root dictionary changes reflow labels, links and the native text caret",D3D11,PASS
+165,Native editor geometry follows the drawn host and viewport origin,32,FAIL,Native editor geometry follows the drawn host and viewport origin,D3D11,PASS
+166,A focused editor can request its software keyboard without restarting text input,0,PASS,A focused editor can request its software keyboard without restarting text input,Headless,PASS
+167,Native editor geometry follows virtual keyboard avoidance,32,FAIL,Native editor geometry follows virtual keyboard avoidance,D3D11,PASS
+168,Native editor geometry follows changes in framebuffer scale and origin,8,PASS,Native editor geometry follows changes in framebuffer scale and origin,D3D11,PASS
+169,Native editor geometry follows scrolling ancestors,8,FAIL,Native editor geometry follows scrolling ancestors,D3D11,PASS
+170,Cut waits for clipboard acceptance and preserves a newer selection,0,PASS,Cut waits for clipboard acceptance and preserves a newer selection,Headless,PASS
+171,Multiline editor hits the clamped hard-break marker it paints,12,FAIL,Multiline editor hits the clamped hard-break marker it paints,D3D11,PASS
+172,"Editor uses fractional text geometry for highlights, composition and clipping",104,FAIL,"Editor uses fractional text geometry for highlights, composition and clipping",D3D11,PASS
+173,"Editor pointer selection preserves bidi anchors, pointer identity and focus",0,PASS,"Editor pointer selection preserves bidi anchors, pointer identity and focus",Headless,PASS
+174,Stationary editor drags outside the viewport continue scrolling and selecting,0,PASS,Stationary editor drags outside the viewport continue scrolling and selecting,Headless,PASS
+175,Multiline placeholders paint wrapped rows while preserving the empty caret,66,FAIL,Multiline placeholders paint wrapped rows while preserving the empty caret,D3D11,PASS
+176,Vertical navigation takes its preferred column from the reflowed layout,0,PASS,Vertical navigation takes its preferred column from the reflowed layout,Headless,PASS
+177,Vertical limits preserve the exact caret among coincident invisible stops,0,PASS,Vertical limits preserve the exact caret among coincident invisible stops,Headless,PASS
+178,Pointer and keyboard preserve both visual sides of a tracking boundary,0,PASS,Pointer and keyboard preserve both visual sides of a tracking boundary,Headless,PASS
+179,Editor viewports reveal tracked carets that extend past the advance,24,FAIL,Editor viewports reveal tracked carets that extend past the advance,D3D11,PASS
+180,Arrows collapse coincident selection ends in visual caret order,0,PASS,Arrows collapse coincident selection ends in visual caret order,Headless,PASS
+181,Native selection updates preserve soft-wrap affinity and refresh the preferred column,0,PASS,Native selection updates preserve soft-wrap affinity and refresh the preferred column,Headless,PASS
+182,Home and End visit the displayed line edges and preserve the shift anchor,0,PASS,Home and End visit the displayed line edges and preserve the shift anchor,Headless,PASS
+183,Masked text navigation follows visual wraps and RTL caret stops,0,PASS,Masked text navigation follows visual wraps and RTL caret stops,Headless,PASS
+184,IME caret and masked preedit share the shaped grapheme edges,40,FAIL,IME caret and masked preedit share the shaped grapheme edges,D3D11,PASS
+185,Localized edit menu refreshes and wraps for touch on a narrow screen,0,PASS,Localized edit menu refreshes and wraps for touch on a narrow screen,Headless,PASS
+186,Text edit menu follows input source on hybrid devices and supports controllers,0,PASS,Text edit menu follows input source on hybrid devices and supports controllers,Headless,PASS
+187,Text edit paste is tied to the original selection,0,PASS,Text edit paste is tied to the original selection,Headless,PASS
+188,Direct touch text selection opens the menu on release,0,PASS,Direct touch text selection opens the menu on release,Headless,PASS
+189,"Text edit menu works with right click, long press and drag handles",0,PASS,"Text edit menu works with right click, long press and drag handles",Headless,PASS
+190,Caret navigation preserves the active native preedit and replacement range,0,PASS,Caret navigation preserves the active native preedit and replacement range,Headless,PASS
+191,Clicking the committed caret cancels preedit and restores native geometry,96,FAIL,Clicking the committed caret cancels preedit and restores native geometry,D3D11,PASS
+192,Pointer hits during preedit map visible text back to committed offsets,0,PASS,Pointer hits during preedit map visible text back to committed offsets,Headless,PASS
+193,"Graphics image, primitive and polygon pixels",38,FAIL,"Graphics image, primitive and polygon pixels",D3D11,PASS
+194,Polygon scratch space and tall clipped spans,8200,FAIL,Polygon scratch space and tall clipped spans,D3D11,PASS
+195,Graphics nested snapshots and color multipliers,0,PASS,Graphics nested snapshots and color multipliers,D3D11,PASS
+196,Concave polygon scan conversion,32256,FAIL,Concave polygon tessellation,D3D11,PASS
+197,Graphics state and triangle allocations,96768,PASS,Graphics state and triangle allocations,D3D11,PASS
+198,Graphics reset and pool isolation,0,PASS,Graphics reset and pool isolation,D3D11,PASS
+199,Graphics acquisition and font exception cleanup,0,PASS,Graphics acquisition and font exception cleanup,D3D11,PASS
+200,Nested graphics scopes restore targets and reject stale returns,1,FAIL,Nested graphics scopes restore targets and reject stale returns,D3D11,PASS
+201,UI drawing failures return nested graphics,0,PASS,UI drawing failures return nested graphics,D3D11,PASS
+202,Colored text metrics and failure state,0,PASS,Colored text metrics and failure state,D3D11,PASS
+203,Four physical gamepad seats and frame allocations,0,PASS,Four physical gamepad seats and frame allocations,Headless,PASS
+204,"Focused UI narration, privacy and suspend",0,PASS,"Focused UI narration, privacy and suspend",Headless,PASS
+205,Focused slider narration follows game number formatting,0,PASS,Focused slider narration follows game number formatting,Headless,PASS
+206,System accessibility snapshots protect passwords and reject stale controls,9,PASS,System accessibility snapshots protect passwords and reject stale controls,Commands,PASS
+207,System language follows the host independently of game localization,0,PASS,System language follows the host independently of game localization,Headless,PASS
+208,"Device locale selection belongs to project localization, not the editor",0,PASS,"Device locale selection belongs to project localization, not the editor",Headless,PASS
+209,"Storage partitions, interrupted fixed saves and migration",0,PASS,"Storage partitions, interrupted fixed saves and migration",独立检查,PASS
+210,System notifications replace pending deadlines and retain activation payloads,0,PASS,System notifications replace pending deadlines and retain activation payloads,独立检查,PASS
+211,System dialogs serialize file requests and preserve exports on failure,0,PASS,System dialogs serialize file requests and preserve exports on failure,D3D11,PASS
+212,Asset mip metadata and variable Basis formats survive packing and software fallback,0,PASS,Asset mip metadata and variable Basis formats survive packing and software fallback,Headless,PASS
+213,RGBA asset readback preserves packed pixel values,0,PASS,RGBA asset readback preserves packed pixel values,独立检查,PASS
+214,Packed texture bytes stay little-endian across architectures,0,PASS,Packed texture bytes stay little-endian across architectures,独立检查,PASS
+215,App icons generate platform assets and composite optional layers,0,PASS,App icons generate platform assets and composite optional layers,独立检查,PASS
+216,"Native offline, on-demand and independent catalog update delivery",0,PASS,"Native offline, on-demand and independent catalog update delivery",独立检查,PASS
+217,"Independent bundles are deterministic, shared, lazy and content addressed",0,PASS,"Independent bundles are deterministic, shared, lazy and content addressed",独立检查,PASS
+218,Portable content views survive interrupted updates and concurrent reads,0,PASS,Portable content views survive interrupted updates and concurrent reads,独立检查,PASS
+219,"Middle-button drag outside, chorded release and two-axis wheel after focus reset",0,PASS,"Middle-button drag outside, chorded release and two-axis wheel after focus reset",Headless,PASS
+220,"Player capabilities, independent dead zones and simultaneous motors",0,PASS,"Player capabilities, independent dead zones and simultaneous motors",Headless,PASS
+221,"Shared tap, double tap, hold, flick and two-contact pinch",0,PASS,"Shared tap, double tap, hold, flick and two-contact pinch",Headless,PASS
+222,Touch gestures survive mouse cancellation between Android contact edges,0,PASS,Touch gestures survive mouse cancellation between Android contact edges,Headless,PASS
+223,"Native Markdown layout, drawing and delegated link activation",3,FAIL,"Native Markdown layout, drawing and delegated link activation",D3D11,PASS
+224,Stretch preserves Markdown rendering and hit testing without explicit anchors,50,FAIL,Stretch preserves Markdown rendering and hit testing without explicit anchors,D3D11,PASS
+225,Fractional Markdown and scroll view clips paint where links are hittable,6,FAIL,Fractional Markdown and scroll view clips paint where links are hittable,D3D11,PASS
+226,A narrowed scroll viewport measures the last Markdown row and link,22,FAIL,A narrowed scroll viewport measures the last Markdown row and link,D3D11,PASS
+227,Markdown pointer and keyboard selection follow the retained visual line,0,PASS,Markdown pointer and keyboard selection follow the retained visual line,Headless,PASS
+228,Markdown blends selection once across overlapping text and inline images,7,FAIL,Markdown blends selection once across overlapping text and inline images,D3D11,PASS
+229,Markdown clicks and drags prefer the displayed row before its horizontal edge,0,PASS,Markdown clicks and drags prefer the displayed row before its horizontal edge,Headless,PASS
+230,Markdown visual selection reverses across paragraphs of different directions,0,PASS,Markdown visual selection reverses across paragraphs of different directions,Headless,PASS
+231,Panel borders remain inside a clipped scroll viewport,4,FAIL,Panel borders remain inside a clipped scroll viewport,D3D11,PASS
+232,Nested scroll views choose the drag target and preserve scrollbar capture,0,PASS,Nested scroll views choose the drag target and preserve scrollbar capture,独立检查,PASS
+233,Control borders and highlights stay within their pixel bounds,53,FAIL,Control borders and highlights stay within their pixel bounds,D3D11,PASS
+234,"Read-only progress range, orientation and native fill",11,FAIL,"Read-only progress range, orientation and native fill",D3D11,PASS
+235,Compact loading ring rotates in the progress palette,208,FAIL,Compact loading ring rotates in the progress palette,D3D11,PASS
+236,"Inline status severity, action and dismissal",5,FAIL,"Inline status severity, action and dismissal",D3D11,PASS
+237,Temporary HUD notices stack and keep input on the page,0,PASS,Temporary HUD notices stack and keep input on the page,独立检查,PASS
+238,UI pickup and drop use captured pointers and focus navigation,0,PASS,UI pickup and drop use captured pointers and focus navigation,独立检查,PASS
+239,Split panes clamp and resize through pointer and focus navigation,0,PASS,Split panes clamp and resize through pointer and focus navigation,独立检查,PASS
+240,"Tree navigation, stable selection and virtual rows",0,PASS,"Tree navigation, stable selection and virtual rows",独立检查,PASS
+241,Virtual data grid keeps fixed columns and source row identity through sorting,0,PASS,Virtual data grid keeps fixed columns and source row identity through sorting,独立检查,PASS
+242,"Separator measurement, centered stroke and hit testing",2,FAIL,"Separator measurement, centered stroke and hit testing",D3D11,PASS
+243,"Expander layout, delegated state changes and retained children",0,PASS,"Expander layout, delegated state changes and retained children",独立检查,PASS
+244,"Anchored combo placement, selection, cancellation and focus",0,PASS,"Anchored combo placement, selection, cancellation and focus",独立检查,PASS
+245,"Tab headers, shoulder commands and per-page focus",0,PASS,"Tab headers, shoulder commands and per-page focus",独立检查,PASS
+246,Responsive equal columns and natural-width wrapping,0,PASS,Responsive equal columns and natural-width wrapping,独立检查,PASS
+247,Virtual rows recycle without losing logical input state,0,PASS,Virtual rows recycle without losing logical input state,独立检查,PASS
+248,"Passive tooltips, secondary clicks and cancelable long presses",0,PASS,"Passive tooltips, secondary clicks and cancelable long presses",独立检查,PASS
+249,Popups and vertical labels reuse measured text geometry,34,FAIL,Popups and vertical labels reuse measured text geometry,D3D11,PASS
+250,"Native Markdown tables, grapheme selection and heading navigation",0,PASS,"Native Markdown tables, grapheme selection and heading navigation",Headless,PASS
+251,Detaching a root clears both pointer capture levels,0,PASS,Detaching a root clears both pointer capture levels,Headless,PASS
+252,Pointer callbacks may close roots or cancel input without duplicate release,0,PASS,Pointer callbacks may close roots or cancel input without duplicate release,Headless,PASS
+253,Keyboard traversal stays in the top modal until it closes,0,PASS,Keyboard traversal stays in the top modal until it closes,独立检查,PASS
+254,Tab traversal preserves order and wraps across equal and extreme indices,0,PASS,Tab traversal preserves order and wraps across equal and extreme indices,独立检查,PASS
+255,Text key repeat ends on cancellation and root changes,0,PASS,Text key repeat ends on cancellation and root changes,Headless,PASS
+256,"Keyboard, gamepad and accessibility agree on page and modal focus",0,PASS,"Keyboard, gamepad and accessibility agree on page and modal focus",Headless,PASS
+257,Focus callbacks can redirect a pending focus change,0,PASS,Focus callbacks can redirect a pending focus change,独立检查,PASS
+258,"Input skips detached, hidden and disabled focus targets",0,PASS,"Input skips detached, hidden and disabled focus targets",独立检查,PASS
+259,Safe-area updates move layout and hit targets and restore the whole window,0,PASS,Safe-area updates move layout and hit targets and restore the whole window,Headless,PASS
+260,"Screen scaling shares scene, UI and input geometry",26,FAIL,"Screen scaling shares scene, UI and input geometry",D3D11,PASS
+261,Safe-area layout respects ignored edges at half resolution,0,PASS,Safe-area layout respects ignored edges at half resolution,Headless,PASS
+262,Cocos plist imports and binary definitions,0,PASS,Cocos plist imports and binary definitions,独立检查,PASS
+263,"Cocos emission, gravity, radius and lifecycle",0,PASS,"Cocos emission, gravity, radius and lifecycle",独立检查,PASS
+264,"Cocos FREE, RELATIVE and GROUPED transforms",0,PASS,"Cocos FREE, RELATIVE and GROUPED transforms",独立检查,PASS
+265,Cocos resource leases and WindEngine particle rendering,2,FAIL,Cocos resource leases and WindEngine particle rendering,D3D11,PASS
+266,"Bundle packages, scopes and lifetime",0,PASS,"Bundle packages, scopes and lifetime",独立检查,PASS
+267,Custom resource packages preload and release groups,0,PASS,Custom resource packages preload and release groups,独立检查,PASS
+268,Bundled static meshes share geometry and lease engine textures,0,PASS,Bundled static meshes share geometry and lease engine textures,Headless,PASS
+269,"Lit skinned pose, fog and transparent draw order",0,PASS,"Lit skinned pose, fog and transparent draw order",Headless,PASS
+270,"Skeletal clips sample, blend and update independent dynamic meshes",0,PASS,"Skeletal clips sample, blend and update independent dynamic meshes",Headless,PASS
+271,"GPU skinning shares geometry, preserves instance palettes, and falls back per primitive",0,PASS,"GPU skinning shares geometry, preserves instance palettes, and falls back per primitive",Headless,PASS
+272,"glTF skins remap hierarchy, inverse binds, normalized weights and step tracks",0,PASS,"glTF skins remap hierarchy, inverse binds, normalized weights and step tracks",Headless,PASS
+273,"Perspective projection, inverse depth and world-space picking rays",0,PASS,"Perspective projection, inverse depth and world-space picking rays",独立检查,PASS
+274,Bundled H.264 and AAC playback on the engine thread,1015,FAIL,Bundled H.264 and AAC playback on the engine thread,D3D11,PASS
+275,Resident text decoding preserves stream and Unicode semantics,0,PASS,Resident text decoding preserves stream and Unicode semantics,独立检查,PASS
+276,Bundle writer is deterministic,0,PASS,Bundle writer is deterministic,独立检查,PASS
+277,Localization switches tables transactionally,0,PASS,Localization switches tables transactionally,独立检查,PASS
+278,Locale fallback follows ordered preferences and project rules,0,PASS,Locale fallback follows ordered preferences and project rules,独立检查,PASS
+279,Locale fallback loads registered tables in order and falls back per key,0,PASS,Locale fallback loads registered tables in order and falls back per key,独立检查,PASS
+280,"Editor menu translations support project overrides, per-locale fallback and varied scripts",0,PASS,"Editor menu translations support project overrides, per-locale fallback and varied scripts",独立检查,PASS
+281,Dependency leases and cycles,0,PASS,Dependency leases and cycles,独立检查,PASS
+282,Graphics ownership and matrix translation,1,FAIL,Graphics ownership and matrix translation,D3D11,PASS
+283,"Whole-frame resolution preserves draw, touch, safe-area and IME coordinates",47,FAIL,"Whole-frame resolution preserves draw, touch, safe-area and IME coordinates",D3D11,PASS
+284,Software multiply and screen use premultiplied alpha,4,FAIL,Device multiply and screen use premultiplied alpha,D3D11,PASS
+285,Generated API stores references,0,PASS,Generated API stores references,独立检查,PASS
+286,Embedded fonts and application lifetime,6,PASS,Embedded fonts and application lifetime,D3D11,PASS
+287,Audio resource leases release active voices,0,PASS,Audio resource leases release active voices,Headless,PASS
+288,RIFF float PCM keeps the same samples on either byte order,0,PASS,RIFF float PCM keeps the same samples on either byte order,独立检查,PASS
+289,MS ADPCM trims block padding before resampling,0,PASS,MS ADPCM trims block padding before resampling,独立检查,PASS
+290,MS ADPCM without a usable fact length keeps the decoded frames,0,PASS,MS ADPCM without a usable fact length keeps the decoded frames,独立检查,PASS
+291,Spatial mono mixing and voice pause,0,PASS,Spatial mono mixing and voice pause,独立检查,PASS
+292,Microphone permission and capture lifetime,0,PASS,Microphone permission and capture lifetime,独立检查,PASS
+293,"Vertex streams, topologies and dynamic replacement",0,PASS,"Vertex streams, topologies and dynamic replacement",独立检查,PASS
+294,Bounded spatial intersections,0,PASS,Bounded spatial intersections,独立检查,PASS
+295,Music resources own decoder and playback lifetime,0,PASS,Music resources own decoder and playback lifetime,独立检查,PASS
+296,Spine binary floats preserve big-endian values,0,PASS,Spine binary floats preserve big-endian values,独立检查,PASS
+297,WindFX source hashes preserve their little-endian encoding,0,PASS,WindFX source hashes preserve their little-endian encoding,独立检查,PASS
+298,Ogg page fields decode consistently on either byte order,0,PASS,Ogg page fields decode consistently on either byte order,独立检查,PASS
+299,"Bundled MP3 decodes, seeks and loops through the default music registry",0,PASS,"Bundled MP3 decodes, seeks and loops through the default music registry",独立检查,PASS
+300,Bundled tracker files share one playback,0,PASS,Bundled tracker files share one playback,独立检查,PASS
+301,Noto collection switches regional faces,12,FAIL,Noto collection switches regional faces,D3D11,PASS
+302,"Business font resources own styles, fallback and leases",0,PASS,"Business font resources own styles, fallback and leases",Headless,PASS
+303,Application failures complete cleanup,0,PASS,Application failures complete cleanup,Headless,PASS
+304,Simulation and presentation policies are independent,0,PASS,Simulation and presentation policies are independent,独立检查,PASS
+305,Spine shaders use optional RenderEffect resources,2,FAIL,Spine shaders use optional RenderEffect resources,D3D11,PASS
+306,"GPU texture bundles, compiled atlas and channel order",3,FAIL,"GPU texture bundles, compiled atlas and channel order",D3D11,PASS
+307,Web fullscreen follows the confirmed browser state,0,PASS,Web fullscreen follows the confirmed browser state,独立检查,PASS
+308,WebGL and WebGPU image leases preserve group textures,0,PASS,WebGL and WebGPU image leases preserve group textures,独立检查,PASS
+309,Compressed bundles preserve large binary and texture assets,1,FAIL,Compressed bundles preserve large binary and texture assets,D3D11,PASS
+310,Spine resource IDs load real skeletons,1,FAIL,Spine resource IDs load real skeletons,D3D11,PASS
+311,Unload failures release dependency payloads,0,PASS,Unload failures release dependency payloads,独立检查,PASS
+312,AppLoop restores application context across async and native callbacks,0,PASS,AppLoop restores application context across async and native callbacks,Headless,PASS
+313,AppLoop bounds work and coalesces wake signals,0,PASS,AppLoop bounds work and coalesces wake signals,Headless,PASS
+314,"AppLoop dispatch, cancellation and shutdown",0,PASS,"AppLoop dispatch, cancellation and shutdown",独立检查,PASS

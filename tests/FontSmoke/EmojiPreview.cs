@@ -8,9 +8,9 @@ internal static class EmojiPreview
     internal static void Write(string path)
     {
         const int width = 944, height = 464;
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
-        using var image = (MemoryImage)driver.CreateImage(width, height);
+        using var image = driver.CreateRenderTarget(width, height);
         using var title = app.Fonts.Create(37);
         using var caption = app.Fonts.Create(19);
         using var emoji = app.Fonts.Create(50);
@@ -52,9 +52,10 @@ internal static class EmojiPreview
         finally { g.PrepareForReuse(); }
 
         var rgba = new byte[width * height * 4];
-        for (int i = 0; i < image.Bits.Length; i++)
+        var pixels = driver.ReadArgb(image);
+        for (int i = 0; i < pixels.Length; i++)
         {
-            int pixel = image.Bits[i];
+            int pixel = pixels[i];
             rgba[4 * i] = (byte)(pixel >> 16);
             rgba[4 * i + 1] = (byte)(pixel >> 8);
             rgba[4 * i + 2] = (byte)pixel;

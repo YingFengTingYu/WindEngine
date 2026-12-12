@@ -9,15 +9,20 @@ namespace WindEngine
         public int Pitch;
     }
 
-    public class DeviceImage : MemoryImage
+    public abstract class DeviceImage : Image
     {
-        public object GraphicsDriver;
+        public IGraphicsDriver GraphicsDriver { get; protected set; }
+        public bool IsRenderTarget { get; protected internal set; }
+        protected internal int ActualWidth;
+        protected internal int ActualHeight;
+        private int[] staging;
+        public Graphics GetGraphics(RenderContext context) => context.CreateGraphics(this);
         public bool NativeDataExplicit;
         public bool NativeDataMissing;
-        public int LockCount;
-        public DeviceImageLockInfo LockInfo;
+        public int LockCount { get; private set; }
+        public DeviceImageLockInfo LockInfo { get; private set; }
         public object NativeImageData;
-        public DeviceImage()
+        protected DeviceImage()
         {
             this.GraphicsDriver = null;
             this.NativeDataExplicit = false;
@@ -53,44 +58,21 @@ namespace WindEngine
             return new Rect(x1, y1, x2 - x1, y2 - y1);
         }
 
-        public override ImageDataLocation DataLocation => (this.NativeImageData != null && !this.NativeDataMissing ? ImageDataLocation.Gpu : ImageDataLocation.None) | (this.Bits != null ? ImageDataLocation.Cpu : ImageDataLocation.None);
+        public override ImageDataLocation DataLocation => (this.NativeImageData != null && !this.NativeDataMissing ? ImageDataLocation.Gpu : ImageDataLocation.None) | (staging != null ? ImageDataLocation.Cpu : ImageDataLocation.None);
 
-        public void SetNativeData(object nativeImageData, bool explicitNativeData)
+        protected internal void SetNativeData(object nativeImageData, bool explicitNativeData)
         {
             this.NativeImageData = nativeImageData;
             this.NativeDataExplicit = explicitNativeData;
             this.NativeDataMissing = nativeImageData == null;
-            InvalidateRenderData();
-        }
 
-        protected virtual bool EnsureBitsForLock()
-        {
-            if (this.Bits != null)
-            {
-                return true;
-            }
-
-            int width = LockWidth;
-            int height = LockHeight;
-            if (width <= 0 || height <= 0)
-            {
-                return false;
-            }
-
-            this.Bits = new int[width * height];
-            this.ActualWidth = width;
-            this.ActualHeight = height;
-            return true;
         }
 
         public virtual DeviceImageLockInfo Lock(Rect lockRect)
         {
             if (ActualSampleCount > 1)
                 throw new NotSupportedException("Use GetImageData to read a multisampled scene target.");
-            if (!EnsureBitsForLock())
-            {
-                return null;
-            }
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
 
             Rect imageRect = new(0, 0, this.Width, this.Height);
             if (lockRect.Width <= 0 || lockRect.Height <= 0)
@@ -110,11 +92,18 @@ namespace WindEngine
                 return null;
             }
 
+            if (LockCount == 0)
+            {
+                var pixels = new int[checked(LockWidth * LockHeight)];
+                GraphicsDriver.GetImageData(GetRenderSource(), pixels);
+                Imaging.PixelBuffer.SwapRedBlue(pixels);
+                staging = pixels;
+            }
             this.LockCount++;
             this.LockInfo = new DeviceImageLockInfo
             {
                 LockRect = clippedRect,
-                Bits = this.Bits,
+                Bits = staging,
                 Pitch = LockWidth * 4
             };
             return this.LockInfo;
@@ -136,8 +125,19 @@ namespace WindEngine
             if (this.LockCount == 0)
             {
                 this.LockInfo = null;
-                MarkBitsChanged();
+                var pixels = staging;
+                staging = null;
+                Imaging.PixelBuffer.SwapRedBlue(pixels);
+                GraphicsDriver.SetImageData(GetRenderSource(), pixels);
             }
+        }
+
+        public override void Dispose()
+        {
+            staging = null;
+            LockInfo = null;
+            LockCount = 0;
+            NativeImageData = null;
         }
 
         public virtual void UnlockBits()

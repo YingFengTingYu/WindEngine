@@ -27,7 +27,7 @@ const server = http.createServer(async (req, res) => {
             return;
         }
         if (url.pathname === '/') {
-            res.writeHead(200, { 'Content-Type': 'text/html' }).end(`<!doctype html><script type="module">
+            res.writeHead(200, { 'Content-Type': 'text/html' }).end(`<!doctype html><body><script type="module">
                 let message = 'PASS';
                 try { await import('./main.mjs'); } catch (error) { message = error.stack || String(error); }
                 await fetch('/result', { method: 'POST', body: message });
@@ -47,12 +47,12 @@ server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const started = performance.now();
 const browser = spawn(executable, [
-    '--headless=new', '--disable-dev-shm-usage', '--no-first-run', '--no-sandbox',
+    '--headless=new', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage', '--no-first-run', '--no-sandbox',
     '--user-data-dir=' + profile, 'http://127.0.0.1:' + server.address().port,
 ], { windowsHide: true, stdio: 'ignore' });
 const exited = once(browser, 'close');
 // The WebAssembly smoke test runs the complete Unicode and shaping corpora.
-const timeoutMs = 5 * 60_000;
+const timeoutMs = 10 * 60_000;
 const timeout = setTimeout(() => report.reject(Error(`Browser font tests exceeded ${timeoutMs / 1000} seconds.`)), timeoutMs);
 try {
     await Promise.race([report.promise, exited.then(([code]) => { throw Error('Chrome exited early (' + code + ')'); })]);

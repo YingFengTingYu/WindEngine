@@ -46,8 +46,8 @@ internal static class HostFeatureTests
         public void Dispose() => Disposed = true;
     }
 
-    private static HostApp Create(Source input, SpeechPlatform speech, Func<string> systemLanguage = null) => new(new AppHostServices(
-        new SoftwareGraphicsDriver(new TestHost()), input, new TestRegistry(), _ => { }, null)
+    private static HostApp Create(Source input, SpeechPlatform speech, Func<string> systemLanguage = null, CommandRecorder recorder = null) => new(new AppHostServices(
+        new HeadlessGraphicsDriver(new TestHost(), recorder), input, new TestRegistry(), _ => { }, null)
     {
         Speech = speech,
         SystemLanguageProvider = systemLanguage
@@ -310,7 +310,8 @@ internal static class HostFeatureTests
 
     public static void AccessibilityTree()
     {
-        using var app = Create(new Source(), SpeechPlatform.Unavailable);
+        var recorder = new CommandRecorder();
+        using var app = Create(new Source(), SpeechPlatform.Unavailable, recorder: recorder);
         app.Resize(200, 100, 200, 100);
         app.Initialize();
         var panel = new UiPanelNode();
@@ -324,6 +325,7 @@ internal static class HostFeatureTests
         var root = new UiRoot(panel) { UpdateWithManager = true, DrawWithManager = true };
         app.UI.AddRoot(root);
         app.Tick(TimeSpan.FromMilliseconds(35));
+        Check(recorder.Commands.Any(c => !c.IsClear && c.Vertices.Length >= 3 && c.Tint.Alpha > 0));
         root.InputRouter.SetFocus(toggle);
         var tree = new UiAccessibilityTree();
         var client = new Rect(20, 30, 200, 100);

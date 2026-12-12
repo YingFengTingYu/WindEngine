@@ -23,7 +23,7 @@ internal static class PipelineTests
         var compressed = new TestCatalog("compressed", resources);
         var uncompressed = new TestCatalog("compressed", resources, false);
         Check(compressed.StoredBytes < uncompressed.StoredBytes * 0.8, "Zstandard must reduce repeated resident and GPU data.");
-        SoftwareGraphicsDriver driver = new(new TestHost());
+        IGraphicsDriver driver = TestGraphics.Create(new TestHost());
         using RenderContext render = new(driver);
         using ResourceManager manager = new();
         manager.Register(new ImageResourceLoader(render));
@@ -58,7 +58,7 @@ internal static class PipelineTests
                 {
                     int offset = index * 4;
                     int expected = unchecked((int)0xFF000000) | (pixels[offset] << 16) | (pixels[offset + 1] << 8) | pixels[offset + 2];
-                    Check(driver.Framebuffer[index] == expected, "GPU decompression must preserve data across the full image.");
+                    Check(driver.ReadFrame()[index] == expected, "GPU decompression must preserve data across the full image.");
                 }
 
                 graphics.PrepareForReuse();
@@ -106,7 +106,7 @@ internal static class PipelineTests
             BundleImageCompiler compiler = new("rgba8888");
             resources.Add(compiler.Compile(new("Direct", "direct", source, new Dictionary<string, string>())));
             resources.Add(new("Encoded", "encoded", "wind.image", 1, tga));
-            SoftwareGraphicsDriver driver = new(new TestHost());
+            IGraphicsDriver driver = TestGraphics.Create(new TestHost());
             using RenderContext render = new(driver);
             using ResourceManager manager = new();
             manager.Register(new ImageResourceLoader(render));
@@ -126,9 +126,9 @@ internal static class PipelineTests
                 graphics.Clear(new Color(0, 0, 0, 0));
                 graphics.DrawImage(lease.Value, 0, 0);
                 driver.EndFrame();
-                Check(driver.Framebuffer[0] == unchecked((int)0xFFFF0000), id + ": red channel");
-                Check(driver.Framebuffer[1] == unchecked((int)0xFF0000FF), id + ": blue channel");
-                Check(driver.Framebuffer[2] == unchecked((int)0x80800000), id + ": premultiplied alpha");
+                Check(driver.ReadFrame()[0] == unchecked((int)0xFFFF0000), id + ": red channel");
+                Check(driver.ReadFrame()[1] == unchecked((int)0xFF0000FF), id + ": blue channel");
+                Check(driver.ReadFrame()[2] == unchecked((int)0x80800000), id + ": premultiplied alpha");
             }
 
             manager.Unmount("images");
@@ -147,7 +147,7 @@ internal static class PipelineTests
         string definition = """{"skeleton":"Skeleton","atlas":"Atlas","images":{"page.png":"Page"}}""";
         CompiledResource Text(string id, string value, string type = "wind.binary") => new(id, "character", type, 1, Encoding.UTF8.GetBytes(value));
         var packed = new TestCatalog("game", [Text("Skeleton", skeleton), Text("Atlas", atlas), Text("Character", definition, "wind.spine"), TestCatalog.Image("Page", "texture", 1, 1, [255, 0, 0, 255])]);
-        SoftwareGraphicsDriver driver = new(new TestHost());
+        IGraphicsDriver driver = TestGraphics.Create(new TestHost());
         using RenderContext render = new(driver);
         using ResourceManager manager = new();
         manager.Register(new BinaryResourceLoader());
@@ -168,7 +168,7 @@ internal static class PipelineTests
             graphics.Clear(Color.Black);
             renderer.Draw(graphics, animation.Skeleton);
             driver.EndFrame();
-            Check(driver.Framebuffer[8 * 32 + 8] == unchecked((int)0xFFFF0000), "Spine atlas attachment must render through resource dependencies.");
+            Check(driver.ReadFrame()[8 * 32 + 8] == unchecked((int)0xFFFF0000), "Spine atlas attachment must render through resource dependencies.");
             graphics.PrepareForReuse();
         }
 

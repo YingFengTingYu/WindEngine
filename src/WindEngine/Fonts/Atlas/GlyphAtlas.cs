@@ -39,6 +39,9 @@ namespace WindEngine.Fonts.Atlas
 
         public Rect? TryPack(int width, int height)
         {
+            // The bundled shelf packer only checks the vertical limit after moving
+            // to a fresh row. Oversized strikes must go to a larger page.
+            if (width > Image.TextureWidth || height > Image.TextureHeight) return null;
             stbrp_rect rectangle = new()
             {
                 w = width,

@@ -15,6 +15,7 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
+        <WindEngineWebFile Include="../../WindEngine.Testing/test-surface.mjs;../../../src/platforms/WindEngine.Platforms.Web/web/wind-surface.mjs;../../../src/platforms/WindEngine.Platforms.Web/web/wind-webgl-mesh.mjs" TargetPath="%(Filename)%(Extension)" />
         <Compile Remove="reference/**/*.cs" />
         <Compile Remove="LinkedGameplay/**/*.cs" />
         <Compile Include="../../../samples/Hello/examples/Hello.Mod.Game/CoinGame.cs" Link="Game/CoinGame.cs" />

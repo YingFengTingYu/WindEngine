@@ -2,30 +2,31 @@ using System;
 
 namespace WindEngine
 {
-    internal sealed partial class SoftwareImage : DeviceImage
+    internal sealed class HeadlessTexture : DeviceImage
     {
-        private readonly SoftwareImage owner;
+        private readonly HeadlessTexture owner;
         private bool disposed;
-        internal static SoftwareImage RequireImage(Image image)
+        internal int[] Bits { get; private set; }
+        internal static HeadlessTexture RequireImage(Image image)
         {
-            if (image?.IsDisposed == true || image?.GetRenderSource() is not SoftwareImage result || result.IsDisposed)
+            if (image?.IsDisposed == true || image?.GetRenderSource() is not HeadlessTexture result || result.IsDisposed)
             {
-                throw new ArgumentException("A live software image is required.", nameof(image));
+                throw new ArgumentException("A live headless image is required.", nameof(image));
             }
 
             return result;
         }
 
-        public SoftwareImage(SoftwareGraphicsDriver driver, int width, int height)
+        public HeadlessTexture(HeadlessGraphicsDriver driver, int width, int height) : base(width, height)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
             _ = checked(width * height);
-            Create(width, height);
+            Bits = new Imaging.PixelBuffer(width, height).Pixels;
             this.GraphicsDriver = driver;
         }
 
-        public SoftwareImage(SoftwareGraphicsDriver driver, SoftwareImage owner, int s, int t, int width, int height) : base(width, height)
+        public HeadlessTexture(HeadlessGraphicsDriver driver, HeadlessTexture owner, int s, int t, int width, int height) : base(width, height)
         {
             this.owner = owner;
             this.GraphicsDriver = driver;
@@ -44,6 +45,7 @@ namespace WindEngine
         public override void Dispose()
         {
             this.disposed = true;
+            Bits = null;
             base.Dispose();
         }
     }

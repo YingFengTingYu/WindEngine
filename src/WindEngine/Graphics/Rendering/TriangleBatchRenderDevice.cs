@@ -33,24 +33,6 @@ internal abstract class TriangleBatchRenderDevice : RenderDevice
             new((float)x0-nx,(float)y0-ny), new((float)x1-nx,(float)y1-ny) };
         SubmitTexturedQuad(null, quad, color, mode, 0, 0, true);
     }
-    public override void FillScanLines(ReadOnlySpan<ImageSpan> spans, int count, Color color, int mode)
-    {
-        foreach (var s in spans[..Math.Min(count, spans.Length)]) Solid(new Rect(s.X, s.Y, s.Width, 1), color, mode);
-    }
-    public override void FillScanLinesWithCoverage(ReadOnlySpan<ImageSpan> spans, int count, Color color, int mode,
-        ReadOnlySpan<byte> coverage, int x, int y, int width, int height)
-    {
-        foreach (var s in spans[..Math.Min(count, spans.Length)])
-        {
-            if (s.Y < y || s.Y >= y + height) continue;
-            for (int p = Math.Max(s.X, x); p < Math.Min(s.X + s.Width, x + width); p++)
-            {
-                var c = color;
-                c.Alpha = c.Alpha * coverage[(s.Y - y) * width + p - x] / 255;
-                Solid(new Rect(p, s.Y, 1, 1), c, mode);
-            }
-        }
-    }
     public override void Blt(Image image, int x, int y, Rect src, Color color, int mode) => Blit(image, x, y, src, color, mode, false);
     public override void BltMirror(Image image, int x, int y, Rect src, Color color, int mode) => Blit(image, x, y, src, color, mode, true);
     private void Blit(Image image, int x, int y, Rect src, Color color, int mode, bool mirror)

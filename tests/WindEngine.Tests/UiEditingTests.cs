@@ -42,7 +42,7 @@ internal static class UiEditingTests
 
     internal static void NavigateTrackingEdges()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
@@ -80,14 +80,14 @@ internal static class UiEditingTests
 
     internal static void KeepTrackedCaretInsideViewport()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
         using var data = new FontCache(app.Render);
         var face = data.Sources.LoadResidentFace(asset.Value.Bytes, 2);
         using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Editor overhang", Spacing = -8 }, data, _ => face);
-        using var image = (MemoryImage)driver.CreateImage(96, 60);
+        using var image = driver.CreateRenderTarget(96, 60);
         var graphics = image.GetGraphics(app.Render);
         var keyboard = new TestKeyboard();
         app.UI.Services.TextInput = keyboard;
@@ -118,7 +118,7 @@ internal static class UiEditingTests
                     int y = rectangle.Y + 4;
                     graphics.Clear(Color.Black);
                     field.DrawTree(graphics);
-                    Check(image.Bits[y * image.Width + edge] == -1, "The caret is drawn at the same edge as the native rectangle.");
+                    Check(driver.ReadArgb(image)[y * image.Width + edge] == -1, "The caret is drawn at the same edge as the native rectangle.");
                     root.MouseDown(edge, y, 0, 1);
                     root.MouseUp(edge, y, 0, 1);
                     Check(field.Caret == caret, "A click on the scrolled caret must recover its precise source affinity.");
@@ -134,7 +134,7 @@ internal static class UiEditingTests
 
     internal static void CollapseSelectionAtCoincidentCarets()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(22);
@@ -173,7 +173,7 @@ internal static class UiEditingTests
 
     internal static void UnicodeWordSelection()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(16);
@@ -219,7 +219,7 @@ internal static class UiEditingTests
 
     internal static void DoubleClickOverlappingWords()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
@@ -264,7 +264,7 @@ internal static class UiEditingTests
 
     internal static void DragFromDoubleClickSelectsWholeWords()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -334,7 +334,7 @@ internal static class UiEditingTests
 
     internal static void WordEditingShortcuts()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(16);
@@ -421,7 +421,7 @@ internal static class UiEditingTests
 
     internal static void RejectedReplacementPreservesSelection()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(18);
@@ -512,7 +512,7 @@ internal static class UiEditingTests
 
     internal static void NativeEmojiReplacement()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(18);
@@ -592,7 +592,7 @@ internal static class UiEditingTests
 
     internal static void CharacterMessagesCommitWholeScalars()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(18);
@@ -653,7 +653,7 @@ internal static class UiEditingTests
 
     internal static void FocusedEditorRequestsSoftwareKeyboard()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -783,7 +783,7 @@ internal static class UiEditingTests
 
     internal static void SearchCombo()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         var native = new TestKeyboard();
@@ -844,7 +844,7 @@ internal static class UiEditingTests
 
     internal static void Multiline()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(16);
@@ -1188,11 +1188,11 @@ internal static class UiEditingTests
 
     internal static void CompositionGraphemes()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var image = (MemoryImage)driver.CreateImage(128, 64);
+        using var image = driver.CreateRenderTarget(128, 64);
         var keyboard = new TestKeyboard();
         app.UI.Services.TextInput = keyboard;
         var g = image.GetGraphics(app.Render);
@@ -1228,7 +1228,7 @@ internal static class UiEditingTests
                     field.ApplyTextComposition(new("\u0301", 0, selection));
                     g.Clear(Color.Black);
                     field.DrawTree(g);
-                    return image.Bits.ToArray();
+                    return driver.ReadArgb(image);
                 }
                 var plain = Draw(0);
                 var selected = Draw(1);
@@ -1248,12 +1248,12 @@ internal static class UiEditingTests
 
     internal static void ReflowWhenSharedFontChanges()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
         using var emphasis = app.Fonts.Create(20);
-        using var image = (MemoryImage)driver.CreateImage(256, 240);
+        using var image = driver.CreateRenderTarget(256, 240);
         var keyboard = new TestKeyboard();
         app.UI.Services.TextInput = keyboard;
         var panel = new UiStackPanelNode { RootServices = app.UI.Services, Orientation = UiOrientation.Vertical, Layout = UiLayoutSpec.Fill() };
@@ -1274,7 +1274,9 @@ internal static class UiEditingTests
         {
             font.ScaleX = 1.5f;
             font.ScaleY = 1.5f;
+            graphics.Clear(Color.Transparent);
             root.Draw(graphics);
+            Check(driver.ReadArgb(image).Any(pixel => pixel != 0), "Reflow must paint the editor.");
             var horizontal = font.LayoutText(label.Text);
             var column = font.LayoutVerticalText(vertical.Text);
             Check(label.Bounds.Width == horizontal.Width && label.Bounds.Height == horizontal.Height &&
@@ -1301,12 +1303,12 @@ internal static class UiEditingTests
 
     internal static void ReflowWhenDictionaryContextChanges()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
         using var resources = new ResourceManager();
-        using var image = (MemoryImage)driver.CreateImage(300, 174);
+        using var image = driver.CreateRenderTarget(300, 174);
         app.Render.ScreenScales.Init(image.Width, image.Height, image.Width, image.Height);
         var keyboard = new TestKeyboard();
         app.UI.Services.TextInput = keyboard;
@@ -1368,7 +1370,7 @@ internal static class UiEditingTests
         {
             g.Clear(Color.Transparent);
             root.Draw(g);
-            return image.Bits.ToArray();
+            return driver.ReadArgb(image);
         }
 
         UiPoint FindLink()
@@ -1386,11 +1388,11 @@ internal static class UiEditingTests
 
     internal static void NativeCaretFollowsRootOrigin()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var image = (MemoryImage)driver.CreateImage(240, 180);
+        using var image = driver.CreateRenderTarget(240, 180);
         app.Render.ScreenScales.Init(image.Width, image.Height, image.Width, image.Height);
         var keyboard = new TestKeyboard();
         app.UI.Services.TextInput = keyboard;
@@ -1442,16 +1444,16 @@ internal static class UiEditingTests
         }
 
         bool PaintsCaret(TextInputRectangle caret) =>
-            (image.Bits[(caret.Y + caret.Height / 2) * image.Width + caret.X] & 0xffffff) == 0xff00ff;
+            (driver.ReadArgb(image)[(caret.Y + caret.Height / 2) * image.Width + caret.X] & 0xffffff) == 0xff00ff;
     }
 
     internal static void NativeCaretFollowsKeyboardAvoidance()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var image = (MemoryImage)driver.CreateImage(240, 180);
+        using var image = driver.CreateRenderTarget(240, 180);
         app.Render.ScreenScales.Init(image.Width, image.Height, image.Width, image.Height);
         var keyboard = new TestKeyboard();
         app.UI.Services.TextInput = keyboard;
@@ -1504,7 +1506,7 @@ internal static class UiEditingTests
             app.UI.Draw(graphics);
             var caret = keyboard.State.CaretRectangle;
             Check(keyboard.State.ControlRectangle == new TextInputRectangle(28, expectedTop, 110, 32) &&
-                (image.Bits[(caret.Y + caret.Height / 2) * image.Width + caret.X] & 0xffffff) == 0xff00ff,
+                (driver.ReadArgb(image)[(caret.Y + caret.Height / 2) * image.Width + caret.X] & 0xffffff) == 0xff00ff,
                 $"The native control and caret follow the painted editor at screen Y={expectedTop}.");
             return caret;
         }
@@ -1512,12 +1514,12 @@ internal static class UiEditingTests
 
     internal static void NativeCaretFollowsScreenScale()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         app.Resize(240, 180, 240, 180, UiThickness.Zero);
         using var font = app.Fonts.Create(20);
-        using var image = (MemoryImage)driver.CreateImage(140, 90);
+        using var image = driver.CreateRenderTarget(140, 90);
         var keyboard = new TestKeyboard();
         app.UI.Services.TextInput = keyboard;
         var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Text = "A甲", Padding = new(5) };
@@ -1538,7 +1540,9 @@ internal static class UiEditingTests
                 "Changing the drawable scale republishes the native rectangles without changing the logical editor.");
 
             app.Render.ScreenScales.Init(480, 360, 240, 180, 11, 17);
+            graphics.Clear(Color.Transparent);
             root.Draw(graphics);
+            Check(driver.ReadArgb(image).Any(pixel => pixel != 0), "Reflow must paint the editor.");
             Check(field.Bounds == logicalBounds && keyboard.State.CaretRectangle == scaled with { X = scaled.X + 11, Y = scaled.Y + 17 } &&
                 keyboard.State.ControlRectangle == new TextInputRectangle(11, 17, 280, 180),
                 "Drawing at a new framebuffer origin translates both native rectangles while preserving logical layout.");
@@ -1552,11 +1556,11 @@ internal static class UiEditingTests
 
     internal static void NativeCaretFollowsAncestorScroll()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var image = (MemoryImage)driver.CreateImage(140, 120);
+        using var image = driver.CreateRenderTarget(140, 120);
         app.Render.ScreenScales.Init(image.Width, image.Height, image.Width, image.Height);
         var keyboard = new TestKeyboard();
         app.UI.Services.TextInput = keyboard;
@@ -1581,7 +1585,7 @@ internal static class UiEditingTests
             CheckState(12, 25);
             var moved = keyboard.State.CaretRectangle;
             var centerY = moved.Y + moved.Height / 2;
-            Check((image.Bits[centerY * image.Width + moved.X] & 0xffffff) == 0xff00ff,
+            Check((driver.ReadArgb(image)[centerY * image.Width + moved.X] & 0xffffff) == 0xff00ff,
                 "The reported native caret rectangle covers the painted caret.");
 
             field.SetCursorIndex(0);
@@ -1610,7 +1614,7 @@ internal static class UiEditingTests
 
     internal static void LocalizedEditMenuFitsViewport()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(22);
@@ -1644,7 +1648,7 @@ internal static class UiEditingTests
 
     internal static void EditMenuFollowsInputOnTheSameDevice()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -1695,7 +1699,7 @@ internal static class UiEditingTests
 
     internal static void MenuPasteWaitsForClipboard()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -1732,7 +1736,7 @@ internal static class UiEditingTests
 
     internal static void TextEditMenu()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -1805,7 +1809,7 @@ internal static class UiEditingTests
 
     internal static void TextEditMenuAfterTouchDrag()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -1862,7 +1866,7 @@ internal static class UiEditingTests
 
     internal static void CutWaitsForClipboard()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -1926,11 +1930,11 @@ internal static class UiEditingTests
 
     internal static void HitClampedBreakMarker()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var image = (MemoryImage)driver.CreateImage(120, 70);
+        using var image = driver.CreateRenderTarget(120, 70);
         var keyboard = new TestKeyboard();
         app.UI.Services.TextInput = keyboard;
         const string firstLine = "Aאב";
@@ -1953,7 +1957,7 @@ internal static class UiEditingTests
                 field.SetSelection(start, firstLine.Length + 1);
                 graphics.Clear(Color.Black);
                 field.DrawTree(graphics);
-                int pixel = image.Bits[y * image.Width + x];
+                int pixel = driver.ReadArgb(image)[y * image.Width + x];
                 if (start == firstLine.Length) markerColor = pixel;
                 Check((pixel >> 16 & 255) > 0 && pixel == markerColor,
                     "The clamped marker paints exactly once where it overlaps selected text.");
@@ -1978,11 +1982,11 @@ internal static class UiEditingTests
 
     internal static void PaintFractionalTextGeometry()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var image = (MemoryImage)driver.CreateImage(96, 58);
+        using var image = driver.CreateRenderTarget(96, 58);
         const string letters = "iiiiii";
         var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Text = letters, Padding = UiThickness.Zero,
             FillColor = Color.Black, FocusColor = new(255, 0, 0), TextColor = Color.Transparent, CursorColor = Color.Transparent };
@@ -2039,13 +2043,13 @@ internal static class UiEditingTests
         {
             g.Clear(Color.Black);
             field.DrawTree(g);
-            return image.Bits[y * image.Width + x];
+            return driver.ReadArgb(image)[y * image.Width + x];
         }
     }
 
     internal static void PointerSelectionPreservesAnchorAndSource()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(18);
@@ -2106,7 +2110,7 @@ internal static class UiEditingTests
 
     internal static void HoldDragOutsideEditorContinuesSelection()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(18);
@@ -2186,11 +2190,11 @@ internal static class UiEditingTests
 
     internal static void WrapMultilinePlaceholder()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var image = (MemoryImage)driver.CreateImage(160, 100);
+        using var image = driver.CreateRenderTarget(160, 100);
         var keyboard = new TestKeyboard();
         app.UI.Services.TextInput = keyboard;
         var field = new UiTextInputNode { RootServices = app.UI.Services, Font = font, Multiline = true, Padding = new(3),
@@ -2203,7 +2207,7 @@ internal static class UiEditingTests
             {
                 graphics.Clear(Color.Black);
                 field.DrawTree(graphics);
-                return image.Bits.ToArray();
+                return driver.ReadArgb(image);
             }
 
             foreach (var (row, hint) in new[] { ("甲乙", "甲乙丙丁戊己"), ("甲乙丙", "甲乙丙丁戊己"), ("甲乙丙", "甲乙丙\nAאב") })
@@ -2236,7 +2240,7 @@ internal static class UiEditingTests
 
     internal static void NavigateAfterReflow()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -2280,7 +2284,7 @@ internal static class UiEditingTests
 
     internal static void NavigateAtVerticalLimits()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -2320,7 +2324,7 @@ internal static class UiEditingTests
 
     internal static void ReconcileNativeSelectionGeometry()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -2371,7 +2375,7 @@ internal static class UiEditingTests
 
     internal static void NavigateLineEdges()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -2418,7 +2422,7 @@ internal static class UiEditingTests
 
     internal static void NavigateMaskedText()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -2475,7 +2479,7 @@ internal static class UiEditingTests
 
     internal static void NavigateDuringComposition()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -2516,7 +2520,7 @@ internal static class UiEditingTests
 
     internal static void HitTestCompositionPreview()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -2565,11 +2569,11 @@ internal static class UiEditingTests
 
     internal static void CancelCompositionAtCaret()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var image = (MemoryImage)driver.CreateImage(128, 64);
+        using var image = driver.CreateRenderTarget(128, 64);
         var keyboard = new TestKeyboard();
         app.UI.Services.TextInput = keyboard;
         var graphics = image.GetGraphics(app.Render);
@@ -2588,7 +2592,7 @@ internal static class UiEditingTests
                 {
                     graphics.Clear(Color.Black);
                     field.DrawTree(graphics);
-                    return image.Bits.ToArray();
+                    return driver.ReadArgb(image);
                 }
                 var committedPixels = Draw();
                 field.ApplyTextComposition(new("甲乙", markedCaret, 0));
@@ -2610,9 +2614,9 @@ internal static class UiEditingTests
         finally { graphics.PrepareForReuse(); }
     }
 
-    private static void CheckMarkedRangePainting(SoftwareGraphicsDriver driver, TestApp app, UiTextInputNode field, Font font)
+    private static void CheckMarkedRangePainting(IGraphicsDriver driver, TestApp app, UiTextInputNode field, Font font)
     {
-        using var image = (MemoryImage)driver.CreateImage(80, 150);
+        using var image = driver.CreateRenderTarget(80, 150);
         var g = image.GetGraphics(app.Render);
         var previous = field.CursorColor;
         try
@@ -2624,18 +2628,18 @@ internal static class UiEditingTests
             g.Clear(Color.Black);
             field.DrawTree(g);
             int blankPixel = ((int)font.LayoutHeight + 3) * image.Width + 3;
-            int blank = image.Bits[blankPixel];
+            int blank = driver.ReadArgb(image)[blankPixel];
             field.SetSelection(2, 3);
             g.Clear(Color.Black);
             field.DrawTree(g);
-            Check(image.Bits[blankPixel] != blank, "Selecting the newline of an empty editor row must highlight it.");
+            Check(driver.ReadArgb(image)[blankPixel] != blank, "Selecting the newline of an empty editor row must highlight it.");
             field.Text = "";
             int[] Paint(int selected)
             {
                 field.ApplyTextComposition(new("甲乙丙", 0, selected));
                 g.Clear(Color.Black);
                 field.DrawTree(g);
-                return image.Bits.ToArray();
+                return driver.ReadArgb(image);
             }
             var plain = Paint(0);
             var marked = Paint(2);

@@ -10,7 +10,7 @@ internal static class UiRoutingTests
 {
     internal static void Detach()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         var ui = app.UI;
@@ -38,7 +38,7 @@ internal static class UiRoutingTests
 
     internal static void ReentrantDispatch()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         var ui = app.UI;
@@ -126,7 +126,7 @@ internal static class UiRoutingTests
 
     internal static void ScreenNavigation()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         var ui = app.UI;
@@ -182,7 +182,7 @@ internal static class UiRoutingTests
 
     internal static void CancelRepeat()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         var ui = app.UI;

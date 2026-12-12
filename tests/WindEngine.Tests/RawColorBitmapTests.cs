@@ -7,7 +7,7 @@ internal static class RawColorBitmapTests
 {
     internal static void VerticalPng()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var fixture = FontFixture.Open("VerticalPngBitmapFixture.ttf");
@@ -17,7 +17,7 @@ internal static class RawColorBitmapTests
         var style = new FontStyleDefinition { Font = "VerticalPng", Smoothing = false };
         using var font = new TrueTypeFont(12, 0, style, data, _ => face);
         using var large = new TrueTypeFont(24, 0, style, data, _ => face);
-        using var surface = (MemoryImage)driver.CreateImage(80, 80);
+        using var surface = driver.CreateRenderTarget(80, 80);
         var canvas = surface.GetGraphics(app.Render);
         const int x = 20, y = 20;
         const string text = "一二";
@@ -36,8 +36,8 @@ internal static class RawColorBitmapTests
             var outline = font.LayoutText("一");
             canvas.Clear(Color.Transparent);
             canvas.DrawText(outline, x, y - outline.Lines[0].Baseline);
-            if (outline.Width != 12 || !surface.Bits.Any(pixel => pixel != 0) ||
-                surface.Bits.Any(pixel => (pixel & 0xff) != (pixel >> 8 & 0xff) || (pixel & 0xff) != (pixel >> 16 & 0xff)))
+            if (outline.Width != 12 || !driver.ReadArgb(surface).Any(pixel => pixel != 0) ||
+                driver.ReadArgb(surface).Any(pixel => (pixel & 0xff) != (pixel >> 8 & 0xff) || (pixel & 0xff) != (pixel >> 16 & 0xff)))
                 throw new Exception("Vertical-only CBDT format 17 must use the outline in horizontal layout.");
 
             var nominal = font.LayoutVerticalText(text, maxHeight: 22);
@@ -68,7 +68,7 @@ internal static class RawColorBitmapTests
             var horizontalOnly = font.LayoutVerticalText("三");
             canvas.Clear(Color.Transparent);
             canvas.DrawText(horizontalOnly, x, y);
-            if (horizontalOnly.Height != 12 || !surface.Bits.Contains(unchecked((int)0xffffff00)))
+            if (horizontalOnly.Height != 12 || !driver.ReadArgb(surface).Contains(unchecked((int)0xffffff00)))
                 throw new Exception("Horizontal-only CBDT format 17 must retain its pixels and design advance in an upright column.");
         }
         finally { canvas.PrepareForReuse(); }
@@ -85,18 +85,18 @@ internal static class RawColorBitmapTests
 
         void CheckPixels(params (Rect Area, uint Color)[] rectangles)
         {
-            var expected = new int[surface.Bits.Length];
+            var expected = new int[driver.ReadArgb(surface).Length];
             foreach (var (area, color) in rectangles)
                 for (int row = area.Y; row < area.Y + area.Height; row++)
                     expected.AsSpan(row * surface.Width + area.X, area.Width).Fill(unchecked((int)color));
-            if (!surface.Bits.SequenceEqual(expected))
+            if (!driver.ReadArgb(surface).SequenceEqual(expected))
                 throw new Exception("CBDT PNG pixels must use the selected strike and its direction-specific bearings.");
         }
     }
 
     internal static void Strikes()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var fixture = FontFixture.Open("RawColorBitmapFixture.ttf");
@@ -113,7 +113,7 @@ internal static class RawColorBitmapTests
         using var outline = new TrueTypeFont(12, 0, style, data, _ => outlineFace);
         var fallbackStyle = new FontStyleDefinition { Font = "Outline", Fallback = ["Fixture"], Smoothing = false };
         using var fallback = new TrueTypeFont(12, 0, fallbackStyle, data, id => id == "Fixture" ? face : outlineFace);
-        using var surface = (MemoryImage)driver.CreateImage(64, 64);
+        using var surface = driver.CreateRenderTarget(64, 64);
         var canvas = surface.GetGraphics(app.Render);
         const int penX = 16, penY = 24;
         try
@@ -145,10 +145,10 @@ internal static class RawColorBitmapTests
             foreach (string text in new[] { "H", "I", "L", "M", "二", "A\ufe0e" })
             {
                 Draw(outline, text);
-                var expected = surface.Bits.ToArray();
+                var expected = driver.ReadArgb(surface);
                 Draw(font, text);
                 if (font.MeasureTextWidth(text) != outline.MeasureTextWidth(text) ||
-                    font.GetRenderBounds(text) != outline.GetRenderBounds(text) || !expected.SequenceEqual(surface.Bits) || expected.All(p => p == 0))
+                    font.GetRenderBounds(text) != outline.GetRenderBounds(text) || !expected.SequenceEqual(driver.ReadArgb(surface)) || expected.All(p => p == 0))
                     throw new Exception($"The outline should replace the unavailable CBLC bitmap for {text}.");
             }
 
@@ -164,7 +164,7 @@ internal static class RawColorBitmapTests
             int center = penX + (int)(selected.Width / 2);
             CheckPixels(new(center - 2, penY + 2, 2, 2), [0xff00ff00, 0xff0000ff, 0, 0xffff0000]);
             CheckPixels(new(center + 2, penY + 8, 2, 1), [0xffff00ff, 0x80006010]);
-            if (surface.Bits.Count(pixel => pixel != 0) != 5)
+            if (driver.ReadArgb(surface).Count(pixel => pixel != 0) != 5)
                 throw new Exception("The vertical bitmaps painted outside their declared bounds.");
 
             var presentation = fallback.LayoutVerticalText("二\ufe0f");
@@ -177,7 +177,7 @@ internal static class RawColorBitmapTests
         }
         finally { canvas.PrepareForReuse(); }
 
-        uint Pixel(int x, int y) => (uint)surface.Bits[y * surface.Width + x];
+        uint Pixel(int x, int y) => (uint)driver.ReadArgb(surface)[y * surface.Width + x];
 
         void Draw(TrueTypeFont selected, string text, Color background = default)
         {
@@ -197,7 +197,7 @@ internal static class RawColorBitmapTests
             int count = 0;
             foreach (uint pixel in pixels)
                 if (pixel != 0) count++;
-            if (surface.Bits.Count(pixel => pixel != 0) != count)
+            if (driver.ReadArgb(surface).Count(pixel => pixel != 0) != count)
                 throw new Exception($"CBLC drew outside its glyph bounds for {text}.");
             canvas.Clear(Color.Transparent);
             canvas.SetFont(selected);

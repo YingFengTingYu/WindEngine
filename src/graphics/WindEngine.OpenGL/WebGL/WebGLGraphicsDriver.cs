@@ -39,8 +39,10 @@ namespace WindEngine
         private int nextTextureId = 1;
         private Transform2D? currentTransform;
         private bool disposed;
-        public WebGLGraphicsDriver(IWebGLGraphicsHost host, int width, int height)
+        private readonly bool offscreen;
+        public WebGLGraphicsDriver(IWebGLGraphicsHost host, int width, int height, bool offscreen = false)
         {
+            this.offscreen = offscreen;
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             meshStore = new(host.CreateMesh, host.CreateDynamicMesh, host.UpdateMeshVertices, host.DeleteMesh);
             ApiVersion = (uint)host.GetApiVersion();
@@ -50,7 +52,7 @@ namespace WindEngine
             BackBufferHeight = Math.Max(1, height);
             PreferredBackBufferWidth = BackBufferWidth;
             PreferredBackBufferHeight = BackBufferHeight;
-            BackBufferImage = CreateImage(BackBufferWidth, BackBufferHeight);
+            BackBufferImage = offscreen ? CreateRenderTarget(BackBufferWidth, BackBufferHeight) : CreateImage(BackBufferWidth, BackBufferHeight);
             this.renderDevice = new WebGLRenderDevice(this);
         }
 
@@ -100,7 +102,6 @@ namespace WindEngine
                             throw new InvalidOperationException($"WebGL texture upload failed for {encoding} mip {i}.");
                 }
                 texture.AllocatedOnGpu = true;
-                texture.HasExternalContent = true;
                 return image;
             }
             catch { image.Dispose(); throw; }
@@ -119,8 +120,7 @@ namespace WindEngine
             DeviceImage image = CreateImage(width, height);
             try
             {
-                MarkBitsChanged(image);
-                UploadTextureImmediately(GetTexture(image), (uint)RawTextureFormat.Rgba8888, rgba, new Rect(0, 0, width, height), uploadedRgba: true, uploadedData: false, image.BitsChangedCount);
+                UploadTextureImmediately(GetTexture(image), (uint)RawTextureFormat.Rgba8888, rgba, new Rect(0, 0, width, height));
                 return image;
             }
             catch { image.Dispose(); throw; }
@@ -130,6 +130,7 @@ namespace WindEngine
         {
             DeviceImage image = CreateImage(width, height);
             WebGLTexture texture = GetTexture(image);
+            image.IsRenderTarget = true;
             texture.IsRenderTarget = true;
             texture.HasRenderTargetContent = false;
             return image;
@@ -137,7 +138,7 @@ namespace WindEngine
 
         public Image CreateImage(Image parent, int s, int t, int width, int height)
         {
-            return new Image(parent, s, t, width, height);
+            return new ImageView(parent, s, t, width, height);
         }
 
         DeviceImage IMultisampleRenderTargetDriver.TryCreateMultisampleRenderTarget(int width, int height)
@@ -202,71 +203,33 @@ namespace WindEngine
                 return;
             }
 
-            if (!TryResolveMemorySource(image, out MemoryImage? memorySource, out int memorySourceX, out int memorySourceY))
-            {
-                Array.Clear(data);
-                return;
-            }
-
-            int[] sourceBits = memorySource!.Bits!;
-            int width = Math.Min(image.GetWidth(), data.Length);
-            int height = data.Length == 0 ? 0 : Math.Min(image.GetHeight(), data.Length / Math.Max(1, width));
-            int stride = memorySource.ActualWidth > 0 ? memorySource.ActualWidth : memorySource.Width;
-            for (int y = 0; y < height; y++)
-            {
-                int srcRow = (memorySourceY + y) * stride + memorySourceX;
-                int dstRow = y * width;
-                int copyCount = Math.Min(width, Math.Min(data.Length - dstRow, sourceBits.Length - srcRow));
-                if (copyCount > 0)
-                {
-                    for (int x = 0; x < copyCount; x++)
-                    {
-                        data[dstRow + x] = SwapPackedRedBlue(sourceBits[srcRow + x]);
-                    }
-                }
-            }
+            throw new ArgumentException("Expected a live device image.", nameof(image));
         }
 
         protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
         {
             if (image?.GetRenderSource() is DeviceImage { ActualSampleCount: > 1 })
                 throw new NotSupportedException("Draw into a multisampled scene target to change its pixels.");
-            if (image is not MemoryImage memoryImage)
+            if (image is not WebGLDeviceImage device || device.IsDisposed || !ReferenceEquals(device.GraphicsDriver, this))
+                throw new ArgumentException("Expected a live device image.", nameof(image));
+            Rect rect = destination ?? new Rect(0, 0, device.TextureWidth, device.TextureHeight);
+            if (rect.Width <= 0 || rect.Height <= 0) return;
+            var texture = GetTexture(device);
+            byte[] rgba = data is byte[] bytes && bytes.Length == checked(rect.Width * rect.Height * 4)
+                ? bytes : ConvertPackedArgbToRgba(ConvertToPackedArgb(data, rect.Width, rect.Height));
+            if (texture.IsRenderTarget)
             {
-                return;
-            }
-
-            Rect rect = destination ?? new Rect(0, 0, memoryImage.Width, memoryImage.Height);
-            if (rect.Width <= 0 || rect.Height <= 0)
-            {
-                return;
-            }
-
-            if (memoryImage is not DeviceImage)
-            {
-                int[] packed = ConvertToPackedArgb(data, rect.Width, rect.Height);
-                EnsureBits(memoryImage);
-                int stride = memoryImage.ActualWidth > 0 ? memoryImage.ActualWidth : memoryImage.Width;
+                // A render target's first logical row is at the top of the FBO.
+                // Preserve that convention across locks, partial uploads and later draws.
+                int stride = checked(rect.Width * 4);
+                byte[] bottomUp = new byte[checked(stride * rect.Height)];
                 for (int y = 0; y < rect.Height; y++)
-                {
-                    int dstRow = (rect.Y + y) * stride + rect.X;
-                    int srcRow = y * rect.Width;
-                    int copyCount = Math.Min(rect.Width, Math.Min(memoryImage.Bits.Length - dstRow, packed.Length - srcRow));
-                    if (copyCount > 0)
-                    {
-                        Array.Copy(packed, srcRow, memoryImage.Bits, dstRow, copyCount);
-                    }
-                }
+                    rgba.AsSpan(y * stride, stride).CopyTo(bottomUp.AsSpan((rect.Height - 1 - y) * stride));
+                rect = new Rect(rect.X, texture.Height - rect.Y - rect.Height, rect.Width, rect.Height);
+                rgba = bottomUp;
             }
-
-            MarkBitsChanged(memoryImage);
-            if (memoryImage is DeviceImage uploadImage)
-            {
-                WebGLTexture texture = GetTexture(uploadImage);
-                byte[] rgba = data is byte[] bytes && bytes.Length == checked(rect.Width * rect.Height * 4)
-                    ? bytes : ConvertPackedArgbToRgba(ConvertToPackedArgb(data, rect.Width, rect.Height));
-                UploadTextureImmediately(texture, (uint)RawTextureFormat.Rgba8888, rgba, rect, uploadedRgba: true, uploadedData: false, memoryImage.BitsChangedCount);
-            }
+            UploadTextureImmediately(texture, (uint)RawTextureFormat.Rgba8888, rgba, rect);
+            texture.HasRenderTargetContent = texture.IsRenderTarget;
         }
 
         internal void SetCompressedImageData(DeviceImage image, uint format, ReadOnlySpan<byte> data)
@@ -283,7 +246,7 @@ namespace WindEngine
                 return;
             }
 
-            UploadTextureImmediately(texture, format, data, rect, uploadedRgba: false, uploadedData: true);
+            UploadTextureImmediately(texture, format, data, rect);
         }
 
         internal void SetRawImageData(DeviceImage image, Rect? destination, uint format, byte[] data)
@@ -302,8 +265,6 @@ namespace WindEngine
             if (rect.Width > 0 && rect.Height > 0)
             {
                 texture.HasRenderTargetContent = false;
-                texture.HasExternalContent = true;
-                image.Bits = null;
             }
 
             return texture;
@@ -344,7 +305,7 @@ namespace WindEngine
             BackBufferWidth = PreferredBackBufferWidth;
             BackBufferHeight = PreferredBackBufferHeight;
             BackBufferImage.Dispose();
-            BackBufferImage = CreateImage(BackBufferWidth, BackBufferHeight);
+            BackBufferImage = offscreen ? CreateRenderTarget(BackBufferWidth, BackBufferHeight) : CreateImage(BackBufferWidth, BackBufferHeight);
         }
 
         public void ToggleFullScreen()
@@ -673,16 +634,6 @@ namespace WindEngine
             this.host.Flush();
         }
 
-        private static void EnsureBits(MemoryImage image)
-        {
-            if (image.Bits != null)
-            {
-                return;
-            }
-
-            image.Create(Math.Max(1, image.Width), Math.Max(1, image.Height));
-        }
-
         private WebGLTexture AssignTexture(DeviceImage image, bool isRenderTarget, bool allocate = true)
         {
             int width = image.ActualWidth > 0 ? image.ActualWidth : image.Width;
@@ -710,12 +661,13 @@ namespace WindEngine
             this.currentContext = context;
             if (context.IsScreen)
             {
-                return new WebGLTarget(0, BackBufferWidth, BackBufferHeight, 0, 0, null, 0, true, Context.GetTargetScales(context));
+                var attachment = offscreen ? GetTexture(BackBufferImage) : null;
+                return new WebGLTarget(attachment?.Id ?? 0, BackBufferWidth, BackBufferHeight, 0, 0, attachment, true, Context.GetTargetScales(context));
             }
 
             if (!TryResolveDeviceImage(context.Image, out DeviceImage? image, out int offsetX, out int offsetY))
             {
-                return new WebGLTarget(0, BackBufferWidth, BackBufferHeight, 0, 0, null, 0, false, null);
+                return new WebGLTarget(0, BackBufferWidth, BackBufferHeight, 0, 0, null, false, null);
             }
 
             DeviceImage targetImage = image!;
@@ -725,7 +677,7 @@ namespace WindEngine
                 texture.IsRenderTarget = true;
             }
 
-            return new WebGLTarget(texture.Id, texture.Width, texture.Height, offsetX, offsetY, texture, targetImage.BitsChangedCount, false, Context.GetTargetScales(context));
+            return new WebGLTarget(texture.Id, texture.Width, texture.Height, offsetX, offsetY, texture, false, Context.GetTargetScales(context));
         }
 
         private Rect GetDeviceClipRect(RenderContext Context, WebGLTarget target, Rect rect)
@@ -749,27 +701,8 @@ namespace WindEngine
             }
 
             WebGLTexture texture = GetTexture(deviceImage!);
-            bool hasFreshRenderTargetContent = texture.IsRenderTarget && texture.HasRenderTargetContent && texture.RenderTargetBitsVersion == deviceImage!.BitsChangedCount;
-            if (hasFreshRenderTargetContent)
-            {
-                EnsureTextureAllocated(texture);
-            }
-            else if (deviceImage!.Bits != null)
-            {
-                UploadMemoryTexture(deviceImage, texture);
-            }
-            else if (texture.HasExternalContent)
-            {
-                if (!texture.AllocatedOnGpu)
-                {
-                    EnsureTextureAllocated(texture);
-                }
-            }
-            else if (texture.IsRenderTarget)
-            {
-                EnsureTextureAllocated(texture);
-            }
-
+            bool hasFreshRenderTargetContent = texture.IsRenderTarget && texture.HasRenderTargetContent;
+            EnsureTextureAllocated(texture);
             source = new WebGLSource(texture.Id, texture.Width, texture.Height, sourceX, sourceY, image.GetWidth() * (image.InvScale > 0f ? image.InvScale : 1f), image.GetHeight() * (image.InvScale > 0f ? image.InvScale : 1f), image.InvScale > 0f ? image.InvScale : 1f, hasFreshRenderTargetContent);
             return true;
         }
@@ -798,22 +731,6 @@ namespace WindEngine
             return false;
         }
 
-        private void UploadMemoryTexture(DeviceImage image, WebGLTexture texture)
-        {
-            int version = image.BitsChangedCount;
-            if (texture.UploadedBitsVersion == version)
-            {
-                return;
-            }
-
-            texture.HasRenderTargetContent = false;
-            texture.HasExternalContent = false;
-            texture.Width = Math.Max(1, image.ActualWidth > 0 ? image.ActualWidth : image.Width);
-            texture.Height = Math.Max(1, image.ActualHeight > 0 ? image.ActualHeight : image.Height);
-            byte[] rgba = ConvertPackedArgbToRgba(image, texture.Width, texture.Height);
-            UploadTextureImmediately(texture, (uint)RawTextureFormat.Rgba8888, rgba, new Rect(0, 0, texture.Width, texture.Height), uploadedRgba: true, uploadedData: false, version);
-        }
-
         private void EnsureTextureAllocated(WebGLTexture texture)
         {
             if (texture.AllocatedOnGpu)
@@ -830,7 +747,7 @@ namespace WindEngine
             texture.AllocatedOnGpu = true;
         }
 
-        private unsafe void UploadTextureImmediately(WebGLTexture texture, uint format, ReadOnlySpan<byte> data, Rect uploadRegion, bool uploadedRgba, bool uploadedData, int uploadedBitsVersion = -1)
+        private unsafe void UploadTextureImmediately(WebGLTexture texture, uint format, ReadOnlySpan<byte> data, Rect uploadRegion)
         {
             if (texture.IsDisposed)
             {
@@ -855,15 +772,7 @@ namespace WindEngine
             }
 
             texture.AllocatedOnGpu = true;
-            if (uploadedRgba)
-            {
-                texture.HasExternalContent = false;
-                texture.UploadedBitsVersion = uploadedBitsVersion;
-            }
-            else if (uploadedData)
-            {
-                texture.HasExternalContent = true;
-            }
+            texture.HasRenderTargetContent = false;
         }
 
         internal void DeleteTexture(WebGLTexture texture)
@@ -896,6 +805,16 @@ namespace WindEngine
                 }
             }
 
+            // glReadPixels starts at the bottom. Uploaded textures already use the logical row order.
+            if (texture.HasRenderTargetContent)
+            {
+                int stride = texture.Width * 4;
+                for (int y = 0; y < texture.Height / 2; y++)
+                {
+                    int top = y * stride, bottom = (texture.Height - 1 - y) * stride;
+                    for (int x = 0; x < stride; x++) (rgba[top + x], rgba[bottom + x]) = (rgba[bottom + x], rgba[top + x]);
+                }
+            }
             return rgba;
         }
 
@@ -1107,7 +1026,6 @@ namespace WindEngine
                     {
                         var target = GetTexture(image);
                         target.HasRenderTargetContent = true;
-                        target.RenderTargetBitsVersion = image.BitsChangedCount;
                     }
             this.batchConfigured = false;
             this.batchStartVertex = this.vertexCount;
@@ -1267,7 +1185,6 @@ namespace WindEngine
 
             target.Texture.IsRenderTarget = true;
             target.Texture.HasRenderTargetContent = true;
-            target.Texture.RenderTargetBitsVersion = target.BitsVersion;
             target.Texture.AllocatedOnGpu = true;
         }
 
@@ -1287,28 +1204,6 @@ namespace WindEngine
             return source.FlipY ? 1.0 - adjusted : adjusted;
         }
 
-        private static byte[] ConvertPackedArgbToRgba(MemoryImage image, int width, int height)
-        {
-            EnsureBits(image);
-            int stride = image.ActualWidth > 0 ? image.ActualWidth : image.Width;
-            byte[] rgba = new byte[width * height * 4];
-            int dst = 0;
-            for (int y = 0; y < height; y++)
-            {
-                int srcRow = y * stride;
-                for (int x = 0; x < width; x++)
-                {
-                    uint pixel = unchecked((uint)image.Bits[srcRow + x]);
-                    rgba[dst++] = (byte)((pixel >> 16) & 0xFF);
-                    rgba[dst++] = (byte)((pixel >> 8) & 0xFF);
-                    rgba[dst++] = (byte)(pixel & 0xFF);
-                    rgba[dst++] = (byte)(pixel >> 24);
-                }
-            }
-
-            return rgba;
-        }
-
         private static byte[] ConvertPackedArgbToRgba(ReadOnlySpan<int> pixels)
         {
             byte[] rgba = new byte[checked(pixels.Length * 4)];
@@ -1322,18 +1217,6 @@ namespace WindEngine
             }
 
             return rgba;
-        }
-
-        private static int[] ConvertRgbaToPackedArgb(ReadOnlySpan<byte> rgba, int width, int height)
-        {
-            int[] pixels = new int[checked(width * height)];
-            int count = Math.Min(pixels.Length, rgba.Length / 4);
-            for (int i = 0, source = 0; i < count; i++, source += 4)
-            {
-                pixels[i] = rgba[source + 3] << 24 | rgba[source] << 16 | rgba[source + 1] << 8 | rgba[source + 2];
-            }
-
-            return pixels;
         }
 
 
@@ -1391,38 +1274,6 @@ namespace WindEngine
             return unchecked((int)(0xFF000000 | ((uint)red << 16) | ((uint)green << 8) | (uint)blue));
         }
 
-        private static void MarkBitsChanged(MemoryImage image)
-        {
-            image.BitsChanged = true;
-            image.BitsChangedCount++;
-            if (image is DeviceImage { NativeImageData: WebGLTexture texture })
-            {
-                texture.HasRenderTargetContent = false;
-            }
-        }
-
-        private static bool TryResolveMemorySource(Image image, out MemoryImage? source, out int sourceX, out int sourceY)
-        {
-            source = null;
-            sourceX = 0;
-            sourceY = 0;
-            Image? current = image;
-            for (int depth = 0; current != null && depth < 32; depth++)
-            {
-                sourceX += current.S;
-                sourceY += current.T;
-                if (current is MemoryImage memoryImage && memoryImage.Bits != null)
-                {
-                    source = memoryImage;
-                    return true;
-                }
-
-                current = current.ParentImage;
-            }
-
-            return false;
-        }
-
         private sealed class WebGLDeviceImage : DeviceImage
         {
             private readonly WebGLGraphicsDriver driver;
@@ -1470,35 +1321,6 @@ namespace WindEngine
             public override Image GetRenderSource()
             {
                 return IsDisposed ? this : this.textureOwner ?? this;
-            }
-
-            protected override bool EnsureBitsForLock()
-            {
-                if (this.Bits != null)
-                {
-                    return true;
-                }
-
-                WebGLTexture? texture = Texture;
-                if (texture == null || texture.IsDisposed)
-                {
-                    return base.EnsureBitsForLock();
-                }
-
-                byte[] rgba = this.driver.ReadTextureData(texture);
-                this.Bits = ConvertRgbaToPackedArgb(rgba, texture.Width, texture.Height);
-                return true;
-            }
-
-            public override void Unlock()
-            {
-                WebGLTexture? texture = Texture;
-                bool upload = this.LockCount == 1 && this.Bits != null && texture != null && !texture.IsDisposed;
-                base.Unlock();
-                if (upload)
-                {
-                    this.driver.UploadMemoryTexture(this, texture!);
-                }
             }
 
             public override void Dispose()

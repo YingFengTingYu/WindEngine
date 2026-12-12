@@ -14,7 +14,7 @@ internal sealed class LoopbackHookHost : IDisposable
         if (useGame)
         {
             var host = new HeadlessHost();
-            var driver = new SoftwareGraphicsDriver(host);
+            var driver = new HeadlessGraphicsDriver(host);
             game = new LoopbackGame(new AppHostServices(driver, host, host, _ => { }, null));
             game.Initialize();
         }

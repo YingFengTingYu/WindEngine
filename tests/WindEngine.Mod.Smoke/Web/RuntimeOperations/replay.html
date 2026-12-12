@@ -82,8 +82,9 @@
         const manifest = JSON.parse(decoder.decode(await load('./bundle/manifest.json')));
         const { default: bootsharp, WebModProbe: player } = await import('../runtime/index.mjs');
         const runtime = await bootsharp.boot(new URL('../runtime/wasm', location.href).href);
-        runtime.Module.FS.mkdirTree('/wind-assets');
-        runtime.Module.FS.writeFile('/wind-assets/engine.catalog', await load('../wind/wind-assets/engine.catalog'));
+        const graphics = await import('../test-surface.mjs');
+        graphics.initializeGraphics(runtime);
+        await graphics.mountEngineAssets(runtime);
         if (manifest.linkedGameplay) {
             report.playerInfo = player.getLinkedGamePlayerInfo();
             report.assemblyInformationalVersion = report.playerInfo.split(' ')[2];

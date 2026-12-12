@@ -43,7 +43,7 @@ internal static class TextLayoutTests
 
     public static void InvisibleGraphemeStops()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var font = app.Fonts.Create(20);
         Check("\u200b\u2060", "", rtl: false);
@@ -102,7 +102,7 @@ internal static class TextLayoutTests
 
     public static void InvisibleStopsInsideLigatures()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var fixture = FontFixture.Open("UprightCaretFixture.ttf");
@@ -110,7 +110,7 @@ internal static class TextLayoutTests
         fixture.CopyTo(bytes);
         var face = data.Sources.LoadFace(bytes.ToArray());
         using var font = new TrueTypeFont(40, 0, new FontStyleDefinition { Font = "Invisible ligature carets" }, data, _ => face);
-        using var image = (MemoryImage)driver.CreateImage(80, 135);
+        using var image = driver.CreateRenderTarget(80, 135);
         var graphics = image.GetGraphics(app.Render);
         var cases = new[] { ("a\u200bb", "ab"), ("一\u200b二三", "一二三"), ("一\u2060二三", "一二三") };
         try
@@ -128,10 +128,10 @@ internal static class TextLayoutTests
                 Check(vertical.Layers[0].Lines.Single().Map, plainVertical.Layers[0].Lines.Single().Map, vertical.Height, plainVertical.Height);
                 graphics.Clear(Color.Transparent);
                 graphics.DrawText(plainVertical, 4, 4);
-                var ink = image.Bits.ToArray();
+                var ink = driver.ReadArgb(image);
                 graphics.Clear(Color.Transparent);
                 graphics.DrawText(vertical, 4, 4);
-                if (!ink.Any(pixel => pixel != 0) || !ink.SequenceEqual(image.Bits))
+                if (!ink.Any(pixel => pixel != 0) || !ink.SequenceEqual(driver.ReadArgb(image)))
                     throw new Exception("A hidden character inside the vertical ligature must leave the same rendered ink.");
             }
         }
@@ -153,7 +153,7 @@ internal static class TextLayoutTests
 
     public static void SharedLayout()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var font = app.Fonts.Create(20);
         void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
@@ -278,7 +278,7 @@ internal static class TextLayoutTests
         var layout = font.LayoutText(paragraph, width);
         Check(layout.Lines.Count > 1 && layout.Lines.All(row => !row.Text.StartsWith('，') && !row.Text.StartsWith('。')), "CJK punctuation.");
         Check(font.GetWordWrappedSubStrings(paragraph, new Rect(0, 0, width, 10)).Strings.SequenceEqual(layout.Lines.Select(row => row.Text)), "Legacy wrapping must agree.");
-        using var surface = driver.CreateImage(200, 100);
+        using var surface = driver.CreateRenderTarget(200, 100);
         var g = surface.GetGraphics(app.Render);
         g.SetFont(font);
         int maxWidth = 0, tail = 0, breaks = 0;
@@ -327,13 +327,13 @@ internal static class TextLayoutTests
             scaled.ScaleY = scale;
             g.Clear(Color.Transparent);
             g.DrawString("甲", 10, 60);
-            var direct = ((MemoryImage)surface).Bits.ToArray();
+            var direct = driver.ReadArgb(surface);
             g.Clear(Color.Transparent);
             var saved = scaled.LayoutText("甲", 190);
             int measuredWidth = 0;
             int measuredHeight = g.GetWordWrappedHeight(190, "甲", -1, ref measuredWidth);
             g.DrawStringWordWrapped("甲", 10, 60, 190);
-            Check(direct.Any(p => p != 0) && direct.SequenceEqual(((MemoryImage)surface).Bits)
+            Check(direct.Any(p => p != 0) && direct.SequenceEqual(driver.ReadArgb(surface))
                 && measuredHeight == (int)Math.Ceiling(saved.Height) && measuredWidth == (int)Math.Ceiling(saved.Width)
                 && ReferenceEquals(saved, scaled.LayoutText("甲", 190)), "Wrapped graphics must use the retained baseline and row metrics.");
         }
@@ -376,14 +376,14 @@ internal static class TextLayoutTests
         font.ScaleX *= 2;
         Check(!ReferenceEquals(fixedWidth, label.BuildLayout(320)), "Rescaling a shared font must invalidate label layout.");
         font.ScaleX /= 2;
-        var pixels = (MemoryImage)surface;
+        var pixels = surface;
         scaled.LayoutCachingEnabled = false;
         scaled.ScaleY = 1;
         var retained = scaled.LayoutText("A\tאב👩‍💻\nxy", 155, alignment: TextAlignment.Center);
         g.SetColor(Color.White);
         g.Clear(Color.Transparent);
         g.DrawText(retained, 2, 2);
-        int[] referencePixels = pixels.Bits.ToArray();
+        int[] referencePixels = driver.ReadArgb(pixels);
         var mark = retained.Selection(9, 11).ToArray();
         var xy = retained.Lines[^1];
         var xyLeft = retained.GetCaretPosition(new(xy.Start));
@@ -397,7 +397,7 @@ internal static class TextLayoutTests
         scaled.EnableLayer(0, false);
         g.Clear(Color.Transparent);
         g.DrawText(retained, 2, 2);
-        Check(referencePixels.Any(c => c != 0) && pixels.Bits.SequenceEqual(referencePixels)
+        Check(referencePixels.Any(c => c != 0) && driver.ReadArgb(pixels).SequenceEqual(referencePixels)
             && retained.Selection(9, 11).SequenceEqual(mark), "Drawing or selecting a retained layout must not reshape it.");
         scaled.EnableLayer(0, true);
         scaled.Ascent -= 9;
@@ -436,7 +436,7 @@ internal static class TextLayoutTests
             int measured = 0, last = 0, count = 0;
             if (wrapped) g.WriteWordWrapped(new(0, 0, lineWidth, 80), marked, -1, -1, ref measured, -1, ref last, ref count, true);
             else g.DrawStringColor(marked, 0, font.GetAscent() - font.GetAscentPadding());
-            return pixels.Bits.Select(pixel => (int)((uint)pixel >> 24)).ToArray();
+            return driver.ReadArgb(pixels).Select(pixel => (int)((uint)pixel >> 24)).ToArray();
         }
         int[] joined = DrawAlpha("بب");
         int firstRowPixels = pixels.Width * font.GetHeight();
@@ -509,11 +509,11 @@ internal static class TextLayoutTests
                 g.Clear(Color.Transparent);
                 g.SetColor(Color.White);
                 g.DrawStringF("HH", 5, 44);
-                var adjusted = pixels.Bits.ToArray();
+                var adjusted = driver.ReadArgb(pixels);
                 g.Clear(Color.Transparent);
                 g.DrawStringF("H", 5, 44);
                 g.DrawStringF("H", 5 + secondOrigin - offset, 44);
-                Check(adjusted.SequenceEqual(pixels.Bits), "Glyph ink follows the same adjusted origins as hit testing.");
+                Check(adjusted.SequenceEqual(driver.ReadArgb(pixels)), "Glyph ink follows the same adjusted origins as hit testing.");
             }
         }
         font.ScaleX = 1;
@@ -526,7 +526,7 @@ internal static class TextLayoutTests
 
     public static void ReadOnlyRetainedGeometry()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -564,7 +564,7 @@ internal static class TextLayoutTests
 
     public static void BoundWrappedLayoutCache()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(18);
@@ -589,7 +589,7 @@ internal static class TextLayoutTests
 
     public static void VerticalDictionaryChanges()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -617,19 +617,19 @@ internal static class TextLayoutTests
             font.MeasureVerticalText(text, height) != new Vector2(current.Width, current.Height))
             throw new Exception("Vertical measurement, hit testing and selection must all use the new word break.");
 
-        using var image = (MemoryImage)driver.CreateImage(140, 160);
+        using var image = driver.CreateRenderTarget(140, 160);
         var g = image.GetGraphics(app.Render);
         try
         {
             g.Clear(Color.Transparent);
             font.DrawVertical(g, first, 5, 5, Color.White);
-            var previousInk = image.Bits.ToArray();
+            var previousInk = driver.ReadArgb(image);
             g.Clear(Color.Transparent);
             font.DrawVerticalString(g, text, 5, 5, Color.White, height);
-            var currentInk = image.Bits.ToArray();
+            var currentInk = driver.ReadArgb(image);
             g.Clear(Color.Transparent);
             font.DrawVertical(g, current, 5, 5, Color.White);
-            if (currentInk.SequenceEqual(previousInk) || !currentInk.SequenceEqual(image.Bits.ToArray()))
+            if (currentInk.SequenceEqual(previousInk) || !currentInk.SequenceEqual(driver.ReadArgb(image)))
                 throw new Exception("Direct drawing must paint the changed columns from the retained layout.");
         }
         finally { g.PrepareForReuse(); }
@@ -637,7 +637,7 @@ internal static class TextLayoutTests
 
     public static void EllipsisUsesVisibleSourceCaret()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(24);
@@ -693,7 +693,7 @@ internal static class TextLayoutTests
 
     public static void JustificationKeepsInvisibleCaretEdges()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(22);
@@ -732,7 +732,7 @@ internal static class TextLayoutTests
 
     public static void TrackingGapHitsNearestEdge()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
@@ -793,7 +793,7 @@ internal static class TextLayoutTests
 
     public static void OverlappingCaretsFollowVisualEdges()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
@@ -836,7 +836,7 @@ internal static class TextLayoutTests
 
     public static void OverlappingCellsHitNearestEdge()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
@@ -873,7 +873,7 @@ internal static class TextLayoutTests
 
     public static void HardBreakKeepsOverlappingCaretEdges()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
@@ -923,9 +923,9 @@ internal static class TextLayoutTests
 
     public static void RetainedDrawing()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
-        using var surface = (MemoryImage)driver.CreateImage(100, 100);
+        using var surface = driver.CreateRenderTarget(100, 100);
         var g = surface.GetGraphics(app.Render);
         try
         {
@@ -936,7 +936,7 @@ internal static class TextLayoutTests
                 g.Clear(Color.Transparent);
                 g.SetColor(Color.White);
                 g.DrawText(layout, 4, 4);
-                return surface.Bits.ToArray();
+                return driver.ReadArgb(surface);
             }
             var originalPixels = Draw(retained);
             var selection = retained.Selection(0, 2).Single();
@@ -976,7 +976,7 @@ internal static class TextLayoutTests
             g.Clear(Color.Transparent);
             g.Translate(5, 6);
             g.DrawPreparedRun(shared.PrepareRun("AB", null, 0), 7, 8, 2, 3);
-            if (surface.Bits.Count(pixel => pixel != 0) != 180 || surface.Bits[14 * surface.Width + 12] == 0)
+            if (driver.ReadArgb(surface).Count(pixel => pixel != 0) != 180 || driver.ReadArgb(surface)[14 * surface.Width + 12] == 0)
                 throw new Exception("Scaled custom runs must receive the scale and translated drawing origin.");
         }
         finally
@@ -987,7 +987,7 @@ internal static class TextLayoutTests
 
     public static void LigatureFitting()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("LigatureFitFixture.ttf");
@@ -1041,7 +1041,7 @@ internal static class TextLayoutTests
 
     public static void ContextualFitting()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("ContextualFitFixture.ttf");
@@ -1126,7 +1126,7 @@ internal static class TextLayoutTests
 
     public static void JustificationPreservesShapedRuns()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("ContextualFitFixture.ttf");
@@ -1134,7 +1134,7 @@ internal static class TextLayoutTests
         source.CopyTo(bytes);
         var face = data.Sources.LoadFace(bytes.ToArray());
         using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "Contextual Justification" }, data, _ => face);
-        using var image = (MemoryImage)driver.CreateImage(100, 120);
+        using var image = driver.CreateRenderTarget(100, 120);
         var graphics = image.GetGraphics(app.Render);
         try
         {
@@ -1157,14 +1157,14 @@ internal static class TextLayoutTests
                     graphics.Clear(Color.Transparent);
                     graphics.SetColor(Color.White);
                     graphics.DrawText(justified, x, 0);
-                    var actual = image.Bits.ToArray();
+                    var actual = driver.ReadArgb(image);
                     graphics.Clear(Color.Transparent);
                     graphics.ClippingRectangle = new(0, 0, x + split, image.Height);
                     graphics.DrawText(natural, x, 0);
                     graphics.ClippingRectangle = new(x + split + added, 0, image.Width - x - split - added, image.Height);
                     graphics.DrawText(natural, x + added, 0);
                     graphics.ClippingRectangle = new(0, 0, image.Width, image.Height);
-                    if (!actual.Any(pixel => pixel != 0) || !actual.SequenceEqual(image.Bits))
+                    if (!actual.Any(pixel => pixel != 0) || !actual.SequenceEqual(driver.ReadArgb(image)))
                         throw new Exception("Only the glyphs after the justification gap should move on the rendered row.");
                 }
             }
@@ -1186,7 +1186,7 @@ internal static class TextLayoutTests
 
     public static void ContextualEllipsis()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("ContextualFitFixture.ttf");
@@ -1194,7 +1194,7 @@ internal static class TextLayoutTests
         source.CopyTo(bytes);
         var face = data.Sources.LoadFace(bytes.ToArray());
         using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "Contextual Fit" }, data, _ => face);
-        using var surface = (MemoryImage)driver.CreateImage(160, 112);
+        using var surface = driver.CreateRenderTarget(160, 112);
         var graphics = surface.GetGraphics(app.Render);
         try
         {
@@ -1203,7 +1203,7 @@ internal static class TextLayoutTests
                 graphics.Clear(Color.Transparent);
                 graphics.SetColor(Color.White);
                 graphics.DrawText(layout, 3, 0);
-                return surface.Bits.ToArray();
+                return driver.ReadArgb(surface);
             }
 
             int[] DrawColumn(VerticalTextLayout layout)
@@ -1211,7 +1211,7 @@ internal static class TextLayoutTests
                 graphics.Clear(Color.Transparent);
                 graphics.SetColor(Color.White);
                 graphics.DrawText(layout, 3, 0);
-                return surface.Bits.ToArray();
+                return driver.ReadArgb(surface);
             }
 
             const float limit = 6;
@@ -1301,7 +1301,7 @@ internal static class TextLayoutTests
 
     public static void BoundedEllipsis()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var font = app.Fonts.Create(20);
         string longLine = new string('甲', 80) + "\U00018E00";
@@ -1319,7 +1319,7 @@ internal static class TextLayoutTests
             if (line.Text != "甲…" || app.Fonts.LoadedDefaultFontCount != 1)
                 throw new Exception($"Probing the hidden {hidden} after {prefixCount} characters loaded a fallback (wrap={wrap}).");
         }
-        using (var referenceDriver = new SoftwareGraphicsDriver(new TestHost()))
+        using (var referenceDriver = new HeadlessGraphicsDriver(new TestHost()))
         using (var reference = new TestApp(referenceDriver))
         using (var referenceFont = reference.Fonts.Create(20))
         {
@@ -1380,9 +1380,9 @@ internal static class TextLayoutTests
 
     public static void NaturalDrawing()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
-        using var surface = (MemoryImage)driver.CreateImage(260, 250);
+        using var surface = driver.CreateRenderTarget(260, 250);
         using var font = app.Fonts.Create(18);
         var g = surface.GetGraphics(app.Render);
         try
@@ -1391,7 +1391,7 @@ internal static class TextLayoutTests
             g.SetColor(Color.Transparent);
             g.DrawString("\U00018E00", 10, 36);
             _ = font.StringHeight("\U00018E00");
-            if (surface.Bits.Any(pixel => pixel != 0) || app.Fonts.LoadedDefaultFontCount != 1)
+            if (driver.ReadArgb(surface).Any(pixel => pixel != 0) || app.Fonts.LoadedDefaultFontCount != 1)
                 throw new Exception("Transparent text must skip painting and fallback glyph lookup.");
 
             const string mixed = "אב A\t甲\r\nA \u2067اب\u2069";
@@ -1407,10 +1407,10 @@ internal static class TextLayoutTests
 
             g.SetColor(Color.White);
             g.DrawString(mixed, 10, 36);
-            var rawPixels = surface.Bits.ToArray();
+            var rawPixels = driver.ReadArgb(surface);
             g.Clear(Color.Transparent);
             g.DrawText(natural, 10, 36 - natural.Lines[0].Baseline);
-            if (!rawPixels.Any(pixel => pixel != 0) || !surface.Bits.SequenceEqual(rawPixels))
+            if (!rawPixels.Any(pixel => pixel != 0) || !driver.ReadArgb(surface).SequenceEqual(rawPixels))
                 throw new Exception("Direct and retained rendering must place mixed-direction runs and tabs identically.");
 
             void PaintRepeatedly()
@@ -1421,11 +1421,18 @@ internal static class TextLayoutTests
                     g.DrawText(natural, 10, 36 - natural.Lines[0].Baseline);
                 }
             }
-            for (int i = 0; i < 10; i++) PaintRepeatedly();
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            PaintRepeatedly();
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            if (allocated != 0) throw new Exception($"Warm horizontal drawing allocated {allocated} bytes.");
+            long MeasureDraws()
+            {
+                // Warm the same allocation counters and batch boundary that we measure.
+                driver.EndFrame();
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                PaintRepeatedly();
+                return GC.GetAllocatedBytesForCurrentThread() - before;
+            }
+            Span<long> batches = stackalloc long[20];
+            for (int i = 0; i < batches.Length; i++) batches[i] = MeasureDraws();
+            foreach (long allocated in batches[^3..])
+                if (allocated != 0) throw new Exception($"Warm horizontal drawing allocated {allocated} bytes. Batches: {string.Join(", ", batches.ToArray())}");
 
             using var data = new FontCache(app.Render);
             using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
@@ -1460,9 +1467,10 @@ internal static class TextLayoutTests
             bounds.Offset(x, baseline);
             g.DrawString(lines, x, baseline);
             bool ink = false;
-            for (int i = 0; i < surface.Bits.Length; i++)
+            var readback = driver.ReadArgb(surface);
+            for (int i = 0; i < readback.Length; i++)
             {
-                if (surface.Bits[i] == 0) continue;
+                if (readback[i] == 0) continue;
                 ink = true;
                 if (!bounds.Contains(i % surface.Width, i / surface.Width))
                     throw new Exception("The reported bounds must contain the rasterized glyphs.");

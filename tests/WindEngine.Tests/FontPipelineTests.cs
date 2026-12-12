@@ -11,7 +11,7 @@ internal static class FontPipelineTests
 {
     internal static void ResidentGeneration()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var cache = new FontCache(app.Render);
         using var fixture = FontFixture.Open("UprightCaretFixture.ttf");
@@ -30,7 +30,7 @@ internal static class FontPipelineTests
         if (!first.IsDisposed || font.IsValid || next == first || next.IsDisposed || copy.IsDisposed ||
             cache.Sources.Count != 2 || cache.Sources.FontByteCount != 2 * buffer.Length)
             throw new Exception("Expected one owned copy and the new resident generation.");
-        using var surface = (MemoryImage)driver.CreateImage(80, 80);
+        using var surface = driver.CreateRenderTarget(80, 80);
         using var scope = app.Render.BorrowGraphics(surface);
         try { scope.Graphics.DrawText(retained, 0, 0); }
         catch (ObjectDisposedException) { return; }
@@ -39,7 +39,7 @@ internal static class FontPipelineTests
 
     internal static void RetainedEviction()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var cache = new FontCache(app.Render, metricCapacity: 2);
         using var fixture = FontFixture.Open("UprightCaretFixture.ttf");
@@ -49,7 +49,7 @@ internal static class FontPipelineTests
         using var font = new TrueTypeFont(32, 0, null, cache, _ => face);
         var rows = font.LayoutText("AB");
         var columns = font.LayoutVerticalText("AB");
-        using var surface = (MemoryImage)driver.CreateImage(200, 128);
+        using var surface = driver.CreateRenderTarget(200, 128);
         int[] Paint()
         {
             using var scope = app.Render.BorrowGraphics(surface);
@@ -58,7 +58,7 @@ internal static class FontPipelineTests
             graphics.SetColor(Color.White);
             graphics.DrawText(rows, 0, 0);
             graphics.DrawText(columns, 90, 0);
-            return surface.Bits.ToArray();
+            return driver.ReadArgb(surface);
         }
 
         var before = Paint();
@@ -75,7 +75,7 @@ internal static class FontPipelineTests
 
     internal static void RunIsolation()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var cache = new FontCache(app.Render);
         using var fixture = FontFixture.Open("UprightCaretFixture.ttf");
@@ -99,7 +99,7 @@ internal static class FontPipelineTests
 
     internal static void ConcurrentLayouts()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var font = app.Fonts.Create(20);
         const string text = "甲乙丙丁戊ABC אבג";
@@ -124,10 +124,10 @@ internal static class FontPipelineTests
 
     internal static void RetainedPaint()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var font = app.Fonts.Create(24, stroke: 1);
-        using var surface = (MemoryImage)driver.CreateImage(320, 210);
+        using var surface = driver.CreateRenderTarget(320, 210);
         const string text = "骨令 👋";
         var rows = font.LayoutText(text);
         var columns = font.LayoutVerticalText(text);
@@ -139,7 +139,7 @@ internal static class FontPipelineTests
             graphics.SetColor(new Color(75, 190, 230, 200));
             graphics.DrawText(rows, 8, 8);
             graphics.DrawText(columns, 200, 8);
-            return surface.Bits.ToArray();
+            return driver.ReadArgb(surface);
         }
         var before = Paint();
         app.Fonts.SetCulture("ja-JP");
@@ -154,10 +154,10 @@ internal static class FontPipelineTests
 
     internal static void Profile()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var font = app.Fonts.Create(22, stroke: 1);
-        using var surface = (MemoryImage)driver.CreateImage(512, 256);
+        using var surface = driver.CreateRenderTarget(512, 256);
         using var scope = app.Render.BorrowGraphics(surface);
         var g = scope.Graphics;
         g.SetColor(Color.White);
@@ -219,7 +219,7 @@ internal static class FontPipelineTests
                 g.Clear(Color.Transparent);
                 g.DrawText(rows, 4, 4);
                 g.DrawText(columns, 220, 4);
-                pixels.AppendData(MemoryMarshal.AsBytes(surface.Bits.AsSpan()));
+                pixels.AppendData(MemoryMarshal.AsBytes(driver.ReadArgb(surface).AsSpan()));
             }
         }
         Console.WriteLine($"geometry {Convert.ToHexString(SHA256.HashData(geometry.ToArray()))}");

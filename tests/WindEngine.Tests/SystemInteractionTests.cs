@@ -44,7 +44,7 @@ internal static class SystemInteractionTests
 
     private static void CheckFolderPicker(string directory)
     {
-        using var app = new TestApp(new SoftwareGraphicsDriver(new TestHost()));
+        using var app = new TestApp(TestGraphics.Create(new TestHost()));
         app.Resize(400, 300, 400, 300);
         app.Initialize();
         Task<PickedFile> pick;

@@ -192,7 +192,7 @@ internal static class AppLoopTests
     {
         public int Draws;
         public bool PostedFromDraw, DisposeObserved;
-        public LoopApp() : base(new SoftwareGraphicsDriver(new TestHost()), new EmptyInput(), new TestRegistry(), _ => { }) { }
+        public LoopApp() : base(new HeadlessGraphicsDriver(new TestHost()), new EmptyInput(), new TestRegistry(), _ => { }) { }
         protected override void OnInitialize() => Assert(Current == this, "Initialize context missing.");
         protected override void OnActiveChanged(bool active) => Assert(Current == this, "Activation context missing.");
         protected override void OnResize() => Assert(Current == this, "Resize context missing.");

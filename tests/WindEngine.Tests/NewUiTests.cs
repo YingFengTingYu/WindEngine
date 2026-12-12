@@ -161,10 +161,10 @@ internal static class NewUiTests
 
     internal static void RetainedText()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
-        using var surface = (MemoryImage)driver.CreateImage(240, 180);
+        using var surface = driver.CreateRenderTarget(240, 180);
         var graphics = surface.GetGraphics(app.Render);
         try
         {
@@ -213,7 +213,7 @@ internal static class NewUiTests
             graphics.Clear(Color.Transparent);
             label.DrawTree(graphics);
             other.DrawTree(graphics);
-            Check(surface.Bits.Any(pixel => pixel != 0), "A retained vertical label draws glyphs.");
+            Check(driver.ReadArgb(surface).Any(pixel => pixel != 0), "A retained vertical label draws glyphs.");
 
             using (var scope = graphics.Borrow())
             {
@@ -247,7 +247,7 @@ internal static class NewUiTests
 
     internal static void MarkdownReading()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(12);

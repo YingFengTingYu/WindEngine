@@ -65,6 +65,8 @@
     try {
         const { default: bootsharp, WebModProbe } = await import('./runtime/index.mjs');
         const runtime = await bootsharp.boot(new URL('./runtime/wasm', location.href).href);
+        const graphics = await import('./test-surface.mjs');
+        graphics.initializeGraphics(runtime);
         const load = file => fetchMod(file, file.endsWith('.dll'));
         async function fetchMod(file, binary = false) {
             const response = await fetch('./mods/' + file);
@@ -79,23 +81,15 @@
         if (!failed) throw Error('The broken Lua callback did not fail.');
         output.textContent = WebModProbe.run(...data);
         output.textContent += 'Recovered after Lua callback failure\n';
-        // App mounts the engine catalog during construction. The headless host reads it from the WASM file system.
-        const catalog = await fetch('./wind/wind-assets/engine.catalog');
-        if (!catalog.ok) throw Error('Engine catalog returned HTTP ' + catalog.status);
-        const catalogBytes = new Uint8Array(await catalog.arrayBuffer());
+        await graphics.mountEngineAssets(runtime);
         const fs = runtime.Module.FS;
-        const catalogPath = '/wind-assets/engine.catalog';
-        fs.mkdirTree('/wind-assets');
-        fs.writeFile(catalogPath, catalogBytes);
-        if (!catalogBytes.length || fs.stat(catalogPath).size !== catalogBytes.length) {
-            throw Error('Incomplete WindEngine asset catalog in the WASM file system.');
-        }
         const gameScripts = await Promise.all(['game/bonus.lua', 'game/bonus-v2.lua', 'game/round.js',
             'game/ungranted.js'].map(load));
         const [, , csharpAwards, mathNet] = data;
         const frames = [];
         WebModProbe.presentCoinGameFrame = captureFrame(frames);
         const coinGame = WebModProbe.runCoinGame(...gameScripts, csharpAwards, mathNet);
+        if (!coinGame.includes('PASS WindEngine player Mod game loop')) throw Error(coinGame);
         output.textContent += coinGame;
         const coinGameFrames = drawCoinGameFrames(canvas, frames, 11);
         output.textContent += 'Browser canvas RGBA readback = ' + frames.length + ' WindEngine frames\n';

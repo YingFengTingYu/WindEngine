@@ -6,11 +6,15 @@
         <InvariantGlobalization>true</InvariantGlobalization>
         <WasmMainJSPath Condition="'$(RuntimeIdentifier)' == 'browser-wasm'">main.mjs</WasmMainJSPath>
     </PropertyGroup>
+    <ItemGroup Condition="'$(RuntimeIdentifier)' == 'browser-wasm'">
+        <WasmExtraFilesToDeploy Include="../WindEngine.Testing/test-surface.mjs;../../src/platforms/WindEngine.Platforms.Web/web/wind-surface.mjs;../../src/platforms/WindEngine.Platforms.Web/web/wind-webgl-mesh.mjs" />
+    </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="../../src/WindEngine/WindEngine.csproj" />
         <ProjectReference Include="../WindEngine.Testing/WindEngine.Testing.csproj" />
         <Compile Include="../WindEngine.Tests/TestHost.cs;../WindEngine.Tests/FontFixture.cs;../WindEngine.Tests/FontShapingTests.cs;../WindEngine.Tests/TextLayoutTests.cs;../WindEngine.Tests/UnicodeTextTests.cs" />
         <Compile Include="../WindEngine.Tests/FontRenderingContractTests.cs" />
+        <Compile Include="../WindEngine.Tests/ImageTransferTests.cs" />
         <Compile Include="../../src/platforms/WindEngine.Platforms.Uwp/UwpTextComposition.cs" Link="UwpTextComposition.cs" />
         <Compile Include="../WindEngine.Tests/UiEditingTests.cs;../WindEngine.Tests/UiMarkdownTests.cs" />
         <Compile Include="../WindEngine.Tests/OpenTypeFixtureTests.cs" />

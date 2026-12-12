@@ -5,7 +5,7 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
-        <Compile Remove="FailedEntry/**;NkgHealth/**" />
+        <Compile Remove="FailedEntry/**;NkgHealth/**;NkgStream/**" />
         <Compile Include="../LoopbackCommands.cs" Link="LoopbackCommands.cs" />
         <ProjectReference Include="../../../../src/mod/WindEngine.Mod/WindEngine.Mod.csproj" Condition="'$(ModPackageVersion)' == ''" />
         <PackageReference Include="WindEngine.Mod" Version="$(ModPackageVersion)" Condition="'$(ModPackageVersion)' != ''" />

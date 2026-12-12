@@ -23,10 +23,10 @@ internal static class OpenTypeFixtureTests
         input.CopyTo(copy);
         byte[] bytes = copy.ToArray();
         var asset = new FontAsset(bytes);
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         var resource = FontFixture.Mount(app.Resources, "cff2-overlap", "Cff2OverlapFixture.otf");
-        using var surface = (MemoryImage)driver.CreateImage(20, 14);
+        using var surface = driver.CreateRenderTarget(20, 14);
         var canvas = surface.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
 
@@ -72,16 +72,16 @@ internal static class OpenTypeFixtureTests
         {
             canvas.Clear(Color.Transparent);
             canvas.DrawText(layout, 2, 2);
-            return (int)((uint)surface.Bits[2 * surface.Width + 6] >> 24);
+            return (int)((uint)driver.ReadArgb(surface)[2 * surface.Width + 6] >> 24);
         }
     }
 
     public static void CollectionFaces()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
-        using var surface = (MemoryImage)driver.CreateImage(200, 100);
+        using var surface = driver.CreateRenderTarget(200, 100);
         var canvas = surface.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
         foreach (var (collection, standalone, index, text) in new[] {
@@ -102,7 +102,7 @@ internal static class OpenTypeFixtureTests
                 {
                     var layout = font.LayoutText(text);
                     canvas.Clear(Color.Transparent); canvas.SetFont(font); canvas.DrawText(layout, 2, 2);
-                    return surface.Bits.ToArray();
+                    return driver.ReadArgb(surface);
                 }
                 var pixels = Render(actual);
                 if (actual.MeasureTextWidth(text) != expected.MeasureTextWidth(text) || !pixels.SequenceEqual(Render(expected)) ||
@@ -116,12 +116,12 @@ internal static class OpenTypeFixtureTests
 
     public static void PointAttachedOutlines()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var archive = new ZipArchive(FontFixture.Open("PointAttachments.zip"));
         const string package = "point-attachments";
         app.Resources.MountAssetCatalog(package, "point-attachments.catalog", new WindEngine.Assets.LooseAssetStorage(OpenAsset));
-        using var surface = (MemoryImage)driver.CreateImage(240, 135);
+        using var surface = driver.CreateRenderTarget(240, 135);
         var canvas = surface.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
         foreach (var (actualName, weight, expectedName) in new[]
@@ -179,17 +179,17 @@ internal static class OpenTypeFixtureTests
             canvas.Clear(Color.Transparent);
             canvas.SetFont(font);
             canvas.DrawText(layout, 8, 8);
-            return surface.Bits.ToArray();
+            return driver.ReadArgb(surface);
         }
     }
 
     public static void CompositeTransforms()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         var asset = FontFixture.Mount(app.Resources, "composite-transform", "CompositeTransformFixture.ttf");
         using var font = app.Fonts.Create(asset, 100);
-        using var screen = (MemoryImage)driver.CreateImage(160, 140);
+        using var screen = driver.CreateRenderTarget(160, 140);
         var canvas = screen.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
         try
@@ -213,14 +213,14 @@ internal static class OpenTypeFixtureTests
                 throw new Exception($"Composite outline metrics and editing stops differ for {value}.");
             canvas.Clear(Color.Transparent);
             canvas.DrawText(layout, 16, 10);
-            return screen.Bits.ToArray();
+            return driver.ReadArgb(screen);
         }
     }
 
     public static void PhantomPointAttachments()
     {
         using var archive = new ZipArchive(FontFixture.Open("PhantomAttachments.zip"));
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         foreach (var (name, weight, flat, characters) in new[]
@@ -278,12 +278,12 @@ internal static class OpenTypeFixtureTests
 
     public static void MixedPresentation()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
         var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Presentation"));
         using var font = app.Fonts.Create(reference, 50);
-        using var screen = (MemoryImage)driver.CreateImage(180, 120);
+        using var screen = driver.CreateRenderTarget(180, 120);
         var g = screen.GetGraphics(app.Render);
         g.SetFont(font);
         g.SetColor(Color.White);
@@ -294,7 +294,7 @@ internal static class OpenTypeFixtureTests
                 throw new Exception($"Presentation of {text} measured {layout.Width}, expected {width}.");
             g.Clear(Color.Transparent);
             g.DrawText(layout, 6, 6);
-            var pixels = screen.Bits.Where(p => ((uint)p >> 24) > 128).ToArray();
+            var pixels = driver.ReadArgb(screen).Where(p => ((uint)p >> 24) > 128).ToArray();
             bool colored = pixels.Any(p => (p & 255) != (p >> 8 & 255) || (p & 255) != (p >> 16 & 255));
             if (pixels.Length == 0 || colored != expectedColor) throw new Exception($"Wrong presentation for {text}.");
         }
@@ -310,7 +310,7 @@ internal static class OpenTypeFixtureTests
 
     public static void SubstitutedPresentation()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var archive = new ZipArchive(FontFixture.Open("ShapedPresentation.zip"));
@@ -323,7 +323,7 @@ internal static class OpenTypeFixtureTests
         }
         var primary = Read("Primary");
         var fallback = Read("Fallback");
-        using var surface = (MemoryImage)driver.CreateImage(150, 80);
+        using var surface = driver.CreateRenderTarget(150, 80);
         var canvas = surface.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
         foreach (bool enabled in new[] { true, false })
@@ -337,7 +337,7 @@ internal static class OpenTypeFixtureTests
                 canvas.SetFont(font);
                 canvas.Clear(Color.Transparent);
                 canvas.DrawText(paragraph, 5, 5);
-                int pixel = surface.Bits.First(p => ((uint)p >> 24) >= 128);
+                int pixel = driver.ReadArgb(surface).First(p => ((uint)p >> 24) >= 128);
                 int blue = pixel & 255, red = pixel >> 16 & 255;
                 if ((blue > red) != enabled || Math.Abs(paragraph.Width - width) > .01f ||
                     Math.Abs(font.MeasureTextWidth(input) - width) > .01f ||
@@ -348,7 +348,7 @@ internal static class OpenTypeFixtureTests
             var vertical = font.LayoutVerticalText("一\ufe0f");
             canvas.Clear(Color.Transparent);
             canvas.DrawText(vertical, 6, 6);
-            int upright = surface.Bits.First(p => ((uint)p >> 24) >= 128);
+            int upright = driver.ReadArgb(surface).First(p => ((uint)p >> 24) >= 128);
             if ((upright & 255) <= (upright >> 16 & 255) || font.MeasureTextWidth("一\ufe0f") != 20 ||
                 Math.Abs(vertical.Selection(0, 2).Single().Height - vertical.Height) > .01f)
                 throw new Exception("Vertical alternate and horizontal fallback chose inconsistent presentations.");
@@ -358,7 +358,7 @@ internal static class OpenTypeFixtureTests
 
     public static void ContextualPresentation()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var archive = new ZipArchive(FontFixture.Open("ContextualPresentation.zip"));
@@ -371,7 +371,7 @@ internal static class OpenTypeFixtureTests
         }
         var primary = Read("Primary");
         var fallback = Read("Fallback");
-        using var surface = (MemoryImage)driver.CreateImage(120, 80);
+        using var surface = driver.CreateRenderTarget(120, 80);
         var canvas = surface.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
         foreach (bool enabled in new[] { true, false })
@@ -407,10 +407,11 @@ internal static class OpenTypeFixtureTests
             float left = layout.GetCaretPosition(new(start)).X, right = layout.GetCaretPosition(new(end)).X;
             if (rtl) (left, right) = (right, left);
             bool correctInk = false;
+            var readback = driver.ReadArgb(surface);
             for (int y = 0; y < surface.Height; y++)
                 for (int x = (int)selection.X + 5; x < (int)(selection.X + selection.Width) + 5; x++)
                 {
-                    int pixel = surface.Bits[y * surface.Width + x];
+                    int pixel = readback[y * surface.Width + x];
                     correctInk |= (uint)pixel >> 24 > 128 && (pixel & 0xffffff) == expectedColor;
                 }
             if (!correctInk || Math.Abs(measured - expectedWidth) > .01f || Math.Abs(layout.Width - expectedWidth) > .01f ||
@@ -423,7 +424,7 @@ internal static class OpenTypeFixtureTests
 
     public static void RequiredFeatures()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var file = FontFixture.Open("RequiredFeaturesFixture.ttf");
@@ -442,11 +443,11 @@ internal static class OpenTypeFixtureTests
 
     public static void AlternateValues()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
         var resource = app.Resources.Get<FontAsset>(new ResourceId("variation", "Alternates"));
-        using var surface = (MemoryImage)driver.CreateImage(160, 120);
+        using var surface = driver.CreateRenderTarget(160, 120);
         var g = surface.GetGraphics(app.Render);
         var images = new Dictionary<int, int[]>();
         foreach (var (tag, value, width) in new[] { ("cv01", 0, 80), ("cv01", 1, 95), ("cv01", 2, 100), ("cv01", 3, 110), ("cv01", 4, 80), ("cv02", 2, 100) })
@@ -459,7 +460,7 @@ internal static class OpenTypeFixtureTests
                 layout.Selection(0, 2).Single().Width != width || tag == "cv02" && font.MeasureTextWidth("A") != 50)
                 throw new Exception($"Feature {tag}={value}: expected advance {width}, got {layout.Width}.");
             g.SetFont(font); g.SetColor(Color.White); g.Clear(Color.Transparent); g.DrawText(layout, 4, 4);
-            var pixels = surface.Bits.ToArray();
+            var pixels = driver.ReadArgb(surface);
             if (!pixels.Any(p => p != 0) || images.TryGetValue(width, out var same) && !pixels.SequenceEqual(same) ||
                 images.Any(pair => pair.Key != width && pair.Value.SequenceEqual(pixels)))
                 throw new Exception($"Feature {tag}={value} selected the wrong outline.");
@@ -470,7 +471,7 @@ internal static class OpenTypeFixtureTests
 
     public static void FeatureRanges()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
         var asset = app.Resources.Get<FontAsset>(new ResourceId("variation", "Alternates"));
@@ -484,9 +485,9 @@ internal static class OpenTypeFixtureTests
         if (layout.Width != 230 || layout.GetCaretPosition(new(3)).X != 120 || layout.HitTestCaret(119, 0).Offset != 3 ||
             layout.Selection(1, 4).Single().Width != 150 || font.LayoutText(text, choices).Width != 210 || font.LayoutText(text).Width != 180)
             throw new Exception("Feature-range precedence, UTF-16 offsets or retained geometry.");
-        using var target = (MemoryImage)driver.CreateImage(260, 120);
+        using var target = driver.CreateRenderTarget(260, 120);
         var g = target.GetGraphics(app.Render); g.SetColor(Color.White);
-        g.SetFont(font); g.DrawText(layout, 0, 0); var pixels = target.Bits.ToArray();
+        g.SetFont(font); g.DrawText(layout, 0, 0); var pixels = driver.ReadArgb(target);
         g.Clear(Color.Transparent);
         int x = 0;
         foreach (var (letter, value, width) in new[] { ("A", 0, 50), ("🄰", 2, 70), ("A", 3, 80), ("B", 0, 30) })
@@ -494,7 +495,7 @@ internal static class OpenTypeFixtureTests
             using var single = app.Fonts.Create(asset, new FontFaceRequest { FeatureValues = new Dictionary<string, int> { ["cv01"] = value } }, 100);
             g.SetFont(single); g.DrawText(single.LayoutText(letter), x, 0); x += width;
         }
-        if (!pixels.SequenceEqual(target.Bits)) throw new Exception("A scoped retained run painted the wrong alternate.");
+        if (!pixels.Any(p => p != 0) || !pixels.SequenceEqual(driver.ReadArgb(target))) throw new Exception("A scoped retained run painted the wrong alternate.");
         g.PrepareForReuse();
         var wrapped = font.LayoutText("AAAA", [new("cv01", 2, 2, 2)], 125);
         var hard = font.LayoutText("AA\nAA", [new("cv01", 2, 3, 2)]);
@@ -542,11 +543,11 @@ internal static class OpenTypeFixtureTests
 
     public static void ExpandedMarkAttachment()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         var resource = FontFixture.Mount(app.Resources, "expanded-marks", "ExpandedMarkAttachmentFixture.ttf");
         using var font = app.Fonts.Create(resource, 100);
-        using var surface = (MemoryImage)driver.CreateImage(140, 130);
+        using var surface = driver.CreateRenderTarget(140, 130);
         var canvas = surface.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
         try
@@ -573,18 +574,18 @@ internal static class OpenTypeFixtureTests
             const int originX = 12, originY = 16;
             canvas.Clear(Color.Transparent);
             canvas.DrawText(layout, originX, originY);
-            int[] pixels = surface.Bits.ToArray();
+            int[] pixels = driver.ReadArgb(surface);
             canvas.Clear(Color.Transparent);
             foreach (var (alias, x, y) in expected)
                 canvas.DrawText(font.LayoutText(((char)(0xE000 + alias)).ToString()), originX + x, originY + y);
-            if (!pixels.Any(pixel => pixel != 0) || !surface.Bits.SequenceEqual(pixels))
+            if (!pixels.Any(pixel => pixel != 0) || !driver.ReadArgb(surface).SequenceEqual(pixels))
                 throw new Exception($"Expanded mark attachment for {text} must paint at the independent HarfBuzz positions.");
         }
     }
 
     public static void SharedPositioning()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var file = FontFixture.Open("SharedPositioningFixture.ttf");
@@ -605,7 +606,7 @@ internal static class OpenTypeFixtureTests
 
     public static void LegacyKerning()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var file = FontFixture.Open("LegacyKerning.zip");
@@ -629,12 +630,12 @@ internal static class OpenTypeFixtureTests
 
     public static void VerticalLegacyKerning()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var file = FontFixture.Open("VerticalLegacyKerning.zip");
         using var archive = new ZipArchive(file);
-        using var surface = (MemoryImage)driver.CreateImage(248, 224);
+        using var surface = driver.CreateRenderTarget(248, 224);
         var canvas = surface.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
         const string pair = "一二", chain = "一二三";
@@ -660,12 +661,12 @@ internal static class OpenTypeFixtureTests
                 canvas.DrawText(font.LayoutVerticalText("一"), 12, 16);
                 canvas.DrawText(font.LayoutVerticalText("二"), 12, 36);
                 canvas.DrawText(font.LayoutVerticalText("三"), 12, 136);
-                if (!pixels.Any(pixel => pixel != 0) || !pixels.SequenceEqual(surface.Bits))
+                if (!pixels.Any(pixel => pixel != 0) || !pixels.SequenceEqual(driver.ReadArgb(surface)))
                     throw new Exception($"{name} legacy kern must match individually placed glyph pixels.");
 
                 canvas.Clear(Color.Transparent);
                 font.DrawVerticalString(canvas, chain, 12, 16, Color.White);
-                if (!pixels.SequenceEqual(surface.Bits))
+                if (!pixels.SequenceEqual(driver.ReadArgb(surface)))
                     throw new Exception($"{name} direct drawing must use the same vertical legacy kerning.");
 
                 var fitted = font.LayoutVerticalText(pair, 100);
@@ -686,7 +687,7 @@ internal static class OpenTypeFixtureTests
                 canvas.Clear(Color.Transparent);
                 canvas.DrawText(font.LayoutVerticalText("一々"), 12, 16);
                 canvas.DrawText(font.LayoutVerticalText("二"), 12, 36);
-                if (!pixels.SequenceEqual(surface.Bits))
+                if (!pixels.SequenceEqual(driver.ReadArgb(surface)))
                     throw new Exception($"{name} the legacy pair must leave an intervening mark attached to its base.");
                 Check(font.LayoutVerticalText("一々々二", 100), [0, 20, 20, 20, 100], [35, 10, 10, 61]);
 
@@ -724,7 +725,7 @@ internal static class OpenTypeFixtureTests
         {
             canvas.Clear(Color.Transparent);
             canvas.DrawText(layout, 12, 16);
-            return surface.Bits.ToArray();
+            return driver.ReadArgb(surface);
         }
 
         static void Check(VerticalTextLayout layout, int[] stops, int[] origins)
@@ -748,7 +749,7 @@ internal static class OpenTypeFixtureTests
 
     public static void HangulSyllables()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var file = FontFixture.Open("HarfBuzz-Hangul.zip");
@@ -861,7 +862,7 @@ internal static class OpenTypeFixtureTests
 
     public static void InvalidIndicVowels()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var archive = new ZipArchive(FontFixture.Open("IndicVowelConstraints.zip"));
@@ -932,7 +933,7 @@ internal static class OpenTypeFixtureTests
     private static void CheckShaping(string fixture, int expectedCount, bool checkLtrCells = false,
         (string Face, string Scalars)? pixelSample = null)
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var file = FontFixture.Open(fixture);
@@ -1004,11 +1005,11 @@ internal static class OpenTypeFixtureTests
             throw new Exception($"{fixture}: matched {pixelChecks} rows for the rendered pixel sample {pixelSample}.");
     }
 
-    private static void CheckShapingPixels(SoftwareGraphicsDriver driver, TestApp app, FontCache data,
+    private static void CheckShapingPixels(IGraphicsDriver driver, TestApp app, FontCache data,
         FontFace face, TrueTypeFont font, TextLayout paragraph, string text, float size, float units, string[] fields)
     {
         const int left = 16, baseline = 56;
-        using var surface = (MemoryImage)driver.CreateImage(160, 96);
+        using var surface = driver.CreateRenderTarget(160, 96);
         var canvas = surface.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
         canvas.LinearBlend = true;
@@ -1033,7 +1034,7 @@ internal static class OpenTypeFixtureTests
             canvas.DrawImageMatrix(glyph.Image, ref scale, glyph.Source, x, y);
         }
 
-        int[] expected = surface.Bits.ToArray();
+        int[] expected = driver.ReadArgb(surface);
         if (!expected.Any(pixel => pixel != 0))
             throw new Exception($"{sample}: the positioned outlines produced no ink.");
 
@@ -1048,16 +1049,17 @@ internal static class OpenTypeFixtureTests
 
         void CheckPixels(string drawing)
         {
+            var readback = driver.ReadArgb(surface);
             for (int i = 0; i < expected.Length; i++)
-                if (surface.Bits[i] != expected[i])
+                if (readback[i] != expected[i])
                     throw new Exception($"{sample}: {drawing} drawing differs from HarfBuzz-positioned outlines at " +
-                        $"({i % surface.Width}, {i / surface.Width}): expected {expected[i]:X8}, got {surface.Bits[i]:X8}.");
+                        $"({i % surface.Width}, {i / surface.Width}): expected {expected[i]:X8}, got {readback[i]:X8}.");
         }
     }
 
     public static void VariableLayout()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
         var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "VariableLayout"));
@@ -1071,7 +1073,7 @@ internal static class OpenTypeFixtureTests
 
     public static void VariableKerning()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
         var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Roboto"));
@@ -1104,7 +1106,7 @@ internal static class OpenTypeFixtureTests
 
     public static void BitmapStrikes()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var file = FontFixture.Open("SbixFixture.ttf");
@@ -1122,12 +1124,12 @@ internal static class OpenTypeFixtureTests
             At('b', 16).Bitmap.PpemY != 4 || At('d', 16) is not { Width: > 0, Bitmap.Exists: false })
             throw new Exception("sbix strike selection, bearings, duplicate bitmap or outline fallback.");
         using var font = new TrueTypeFont(16, 0, new FontStyleDefinition { Font = "Sbix" }, data, _ => face);
-        using var screen = (MemoryImage)driver.CreateImage(128, 64);
+        using var screen = driver.CreateRenderTarget(128, 64);
         var canvas = screen.GetGraphics(app.Render);
         var layout = font.LayoutText("abcde");
         canvas.SetFont(font); canvas.SetColor(Color.White); canvas.Clear(Color.Transparent);
         canvas.DrawText(layout, 4, 16);
-        bool Channel(int shift) => screen.Bits.Any(p => ((uint)p >> 24) > 220 && ((p >> shift) & 255) > 220 &&
+        bool Channel(int shift) => driver.ReadArgb(screen).Any(p => ((uint)p >> 24) > 220 && ((p >> shift) & 255) > 220 &&
             ((p >> ((shift + 8) % 24)) & 255) < 50 && ((p >> ((shift + 16) % 24)) & 255) < 50);
         if (layout.Width != 80 || !Channel(16) || !Channel(0) || !Channel(8))
             throw new Exception("sbix layout and pixel readback must include the red and blue PNGs and the green JPEG.");
@@ -1146,7 +1148,7 @@ internal static class OpenTypeFixtureTests
             var retained = selected.LayoutText("a");
             if (retained.Width != 16) throw new Exception("The sbix foreground outline must share the bitmap advance.");
             canvas.DrawText(retained, 4, 16);
-            return screen.Bits.ToArray();
+            return driver.ReadArgb(screen);
         }
         var basePixels = Draw(font);
         var overlaid = Draw(layered);
@@ -1240,7 +1242,7 @@ internal static class OpenTypeFixtureTests
     {
         using var file = FontFixture.Open(fixture);
         using var archive = new ZipArchive(file);
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         FontFace Face(string name)
@@ -1252,7 +1254,7 @@ internal static class OpenTypeFixtureTests
         }
         var tiff = Face("tiff.ttf");
         var png = Face("png.ttf");
-        using var screen = (MemoryImage)driver.CreateImage(128, 112);
+        using var screen = driver.CreateRenderTarget(1024, 112);
         var canvas = screen.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
         using var cases = new StreamReader(archive.GetEntry("cases.txt").Open());
@@ -1275,9 +1277,9 @@ internal static class OpenTypeFixtureTests
                 reference.Paint(rgba, bitmap.Width, bitmap.Height, 0, false);
                 if (!rgba.AsSpan().SequenceEqual(bitmap.Tiff.Decode())) throw new Exception($"TIFF decoded pixels for {description}.");
             }
-            // The full-width reference above covers repeated make-up codes. Draw
-            // that large strike at a smaller size to fit the regular font atlas.
-            float size = reference.Width > 1024 ? 5 : 32;
+            // At 5 ppem the 5301x5 fax strip is only 0.39 pixels high and may miss
+            // every sample. At 12 ppem it needs a wider 2x atlas page but fits the target.
+            float size = reference.Width > 1024 ? 12 : 32;
             using var actual = new TrueTypeFont(size, 0, new FontStyleDefinition { Font = "TIFF" }, data, _ => tiff);
             using var expected = new TrueTypeFont(size, 0, new FontStyleDefinition { Font = "PNG" }, data, _ => png);
             var actualLayout = actual.LayoutText(text);
@@ -1290,7 +1292,7 @@ internal static class OpenTypeFixtureTests
             {
                 canvas.SetFont(font); canvas.Clear(Color.Transparent);
                 canvas.DrawText(layout, 6, 24);
-                return screen.Bits.ToArray();
+                return driver.ReadArgb(screen);
             }
             var pixels = Draw(actual, actualLayout);
             if (!pixels.Any(p => p != 0) || !pixels.SequenceEqual(Draw(expected, expectedLayout)))
@@ -1320,7 +1322,7 @@ internal static class OpenTypeFixtureTests
 
     public static void SvgGlyphs()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
         var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Svg"));
@@ -1335,13 +1337,13 @@ internal static class OpenTypeFixtureTests
             face.GetMetrics(face.FindGlyph('D'), 100) is not { Paint: null, Width: > 0 })
             throw new Exception($"OpenType SVG ink bounds or outline fallback: A={a.X},{a.Y} {a.Width}x{a.Height}, B={b.X},{b.Y} {b.Width}x{b.Height}.");
         using var font = app.Fonts.Create(reference, 50);
-        using var screen = (MemoryImage)driver.CreateImage(100, 100);
+        using var screen = driver.CreateRenderTarget(100, 100);
         var canvas = screen.GetGraphics(app.Render);
         canvas.SetFont(font);
         int[] Draw(string text, Color color)
         {
             canvas.Clear(Color.Transparent); canvas.SetColor(color); canvas.DrawText(font.LayoutText(text), 4, 4);
-            return screen.Bits.ToArray();
+            return driver.ReadArgb(screen);
         }
         var green = new Color(0, 255, 0);
         var first = Draw("A", green);
@@ -1412,7 +1414,7 @@ internal static class OpenTypeFixtureTests
 
     public static void SvgPaths()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var file = FontFixture.Open("SvgSmileys.zip");
@@ -1427,7 +1429,7 @@ internal static class OpenTypeFixtureTests
         }
         using var svg = FontFrom("twemoji_smiley-picosvgz.ttf");
         using var colr = FontFrom("twemoji_smiley-glyf_colr_1.ttf");
-        using var screen = (MemoryImage)driver.CreateImage(90, 90);
+        using var screen = driver.CreateRenderTarget(90, 90);
         var g = screen.GetGraphics(app.Render);
         g.SetColor(Color.White);
         foreach (int scalar in new[] { 0x263a, 0x1f601, 0x1f603, 0x1f604, 0x1f605, 0x1f606, 0x1f607, 0x1f608, 0x1f60a, 0x1f60d, 0x1f60e, 0x1f60f, 0x1f619, 0x1f642, 0x1f970 })
@@ -1436,7 +1438,7 @@ internal static class OpenTypeFixtureTests
             int[] Draw(TrueTypeFont font)
             {
                 g.SetFont(font); g.Clear(Color.Transparent); g.DrawText(font.LayoutText(text), 4, 4);
-                return screen.Bits.ToArray();
+                return driver.ReadArgb(screen);
             }
             int[] expected = Draw(colr), actual = Draw(svg);
             long error = 0;
@@ -1709,7 +1711,7 @@ internal static class OpenTypeFixtureTests
 
     public static void SelectPalette()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
         var resource = app.Resources.Get<FontAsset>(new ResourceId("variation", "Palette"));
@@ -1721,7 +1723,7 @@ internal static class OpenTypeFixtureTests
         using var styled = app.Fonts.Create(style, 40);
         using var overridden = app.Fonts.Create(style, new FontFaceRequest { PaletteIndex = 0 }, 40);
         using var missing = app.Fonts.Create(resource, new FontFaceRequest { PaletteIndex = 2 }, 40);
-        using var screen = (MemoryImage)driver.CreateImage(128, 80);
+        using var screen = driver.CreateRenderTarget(128, 80);
         var g = screen.GetGraphics(app.Render);
         g.SetColor(Color.White);
         void Check(TrueTypeFont font, uint expected)
@@ -1733,12 +1735,13 @@ internal static class OpenTypeFixtureTests
                 throw new Exception("Changing the palette altered retained glyph advances or caret geometry.");
             g.Clear(Color.Transparent);
             g.DrawText(layout, 4, 4);
+            var readback = driver.ReadArgb(screen);
             for (int column = 0; column < 3; column++)
             {
                 int ink = 0;
                 for (int y = 0; y < screen.Height; y++)
                 for (int x = 4 + 26 * column; x < 4 + 26 * (column + 1); x++)
-                    if ((uint)screen.Bits[y * screen.Width + x] == expected) ink++;
+                    if ((uint)readback[y * screen.Width + x] == expected) ink++;
                 if (ink < 100) throw new Exception($"Palette color {expected:X8} in glyph {column + 1} covers only {ink} pixels.");
             }
         }
@@ -1786,7 +1789,7 @@ internal static class OpenTypeFixtureTests
 
     public static void ScriptSelection()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var file = FontFixture.Open("ScriptSelectionFixture.ttf");
@@ -1806,7 +1809,7 @@ internal static class OpenTypeFixtureTests
 
     public static void LocalizedForms()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
         var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Locale"));

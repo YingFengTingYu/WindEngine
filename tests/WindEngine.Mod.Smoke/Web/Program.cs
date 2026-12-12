@@ -94,9 +94,17 @@ public static partial class WebModProbe
     {
         RequireNativeBrowser();
         var results = new StringBuilder();
-        CoinGameScenario.Run(ModPackage.FromText("bonus.lua", lua), ModPackage.FromText("bonus-v2.lua", luaReplacement),
-            ModPackage.FromText("round.js", roundJs), ModPackage.FromText("ungranted.js", ungrantedJs),
-            CreateAwardsPackage(guest, mathNet), line => results.AppendLine(line), PresentCoinGameFrame);
+        try
+        {
+            CoinGameScenario.Run(ModPackage.FromText("bonus.lua", lua), ModPackage.FromText("bonus-v2.lua", luaReplacement),
+                ModPackage.FromText("round.js", roundJs), ModPackage.FromText("ungranted.js", ungrantedJs),
+                CreateAwardsPackage(guest, mathNet), line => results.AppendLine(line), PresentCoinGameFrame);
+        }
+        catch (Exception error)
+        {
+            // Preserve the managed error in the browser report even on NativeAOT.
+            return results.AppendLine(error.ToString()).ToString();
+        }
         return results.ToString();
     }
 

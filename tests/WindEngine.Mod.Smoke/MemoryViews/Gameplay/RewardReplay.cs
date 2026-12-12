@@ -19,7 +19,7 @@ internal static class RewardReplay
         const int caravanQuest = 0x039A;
         const string guest = "RewardGuest.dll";
         var host = new HeadlessHost();
-        var driver = new SoftwareGraphicsDriver(host);
+        var driver = TestGraphics.Create(host);
         using var game = new RewardGame(new AppHostServices(driver, host, host, _ => { }, null), test);
         game.Initialize();
         var backend = new DotNetModBackend().WithPackageFileSystem();
@@ -100,10 +100,11 @@ internal static class RewardReplay
             {
                 throw new InvalidOperationException($"Frame {frame} ({stage}) returned score {game.Score} and hook {game.Hooked}.");
             }
-            for (int x = 0; x < driver.FramebufferWidth; x++)
+            var framePixels = driver.ReadFrame();
+            for (int x = 0; x < driver.BackBufferWidth; x++)
             {
                 var pixel = x < expectedScore ? Color.White : Color.Black;
-                if ((uint)driver.Framebuffer[x] != pixel.ToInt())
+                if ((uint)framePixels[x] != pixel.ToInt())
                 {
                     throw new InvalidOperationException($"Frame {frame} ({stage}) rendered an incorrect score bar at {x}.");
                 }

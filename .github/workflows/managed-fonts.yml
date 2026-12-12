@@ -4,6 +4,9 @@ on:
   push:
     paths: &font-paths
       - 'src/WindEngine/**'
+      - 'src/graphics/**'
+      - 'src/platforms/WindEngine.Platforms.Web/web/**'
+      - 'tests/WindEngine.Testing/**'
       - 'tests/FontSmoke/**'
       - 'tests/RenderEffectBlend/**'
       - 'tests/WindEngine.Tests/**'
@@ -38,8 +41,11 @@ jobs:
           dotnet run --project tests/WindEngine.Tests -c Release
       - name: Check font sources and restored packages for native code
         run: dotnet run --file tools/VerifyFontDependencies.cs
-      - name: Build GPU font readback probe
-        run: dotnet build tests/RenderEffectBlend -c Release
+      - name: Run D3D11 readback probes on WARP
+        run: |
+          dotnet run --project tests/RenderEffectBlend -c Release -- Direct3D11 --warp --fonts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project tests/RenderEffectBlend -c Release --no-build -- Direct3D11 --warp
       - name: Publish and run invariant NativeAOT font tests
         run: |
           dotnet publish tests/FontSmoke -c Release -r win-x64 -p:PublishAot=true -o "$env:RUNNER_TEMP/font-aot"

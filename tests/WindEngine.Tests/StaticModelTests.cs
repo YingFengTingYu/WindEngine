@@ -35,7 +35,7 @@ internal static class StaticModelTests
             if (!model.Dependencies.SequenceEqual(new[] { "Surface" })) throw new Exception("Missing bundle image dependency.");
             var packed = new TestCatalog("garden", [model, TestCatalog.Image("Surface", "textures", 1, 1, [1,2,3,255])]);
 
-            using var render = new RenderContext(new SoftwareGraphicsDriver(new TestHost()));
+            using var render = new RenderContext(new HeadlessGraphicsDriver(new TestHost()));
             using var resources = new ResourceManager();
             var gpu = new RecordingDevice();
             resources.Register(new ImageResourceLoader(render));

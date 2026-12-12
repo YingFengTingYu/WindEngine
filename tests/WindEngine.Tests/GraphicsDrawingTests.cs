@@ -6,9 +6,101 @@ using WindEngine.UI.Layout;
 
 internal static class GraphicsDrawingTests
 {
+    public static void Commands()
+    {
+        var capture = new CommandRecorder();
+        var driver = new HeadlessGraphicsDriver(new TestHost(), capture);
+        using var render = new RenderContext(driver);
+        using var source = driver.CreateImage(4, 4);
+        using var target = driver.CreateRenderTarget(32, 32);
+        using var surface = render.BorrowGraphics(target);
+        var g = surface.Graphics;
+        g.Clear(Color.Black);
+        g.Translate(2, 3);
+        g.SetClipRect(2, 1, 12, 12);
+        g.SetColor(new Color(120, 60, 30, 128));
+        g.SetDrawMode(DrawMode.Additive);
+        g.FillRect(-4, -3, 10, 8);
+        var transform = Transform2D.CreateScale(2, 3);
+        g.PushTransform(transform);
+        g.DrawImage(source, 4, 5);
+        g.PopTransform();
+        var matrix = Transform2D.CreateScale(2, 2);
+        matrix.M02 = 12;
+        matrix.M12 = 11;
+        g.SetLinearBlend(true);
+        g.BltMatrix(source, ref matrix, new FRect(0, 0, 32, 32), Color.White, DrawMode.Normal, new Rect(0, 0, 4, 4));
+        Check(capture.Commands.Count == 4);
+        var clear = capture.Commands[0];
+        Check(clear.IsClear && clear.Target.Image == target && clear.Tint == Color.Black);
+        var fill = capture.Commands[1];
+        Check(fill.Texture == null && fill.Tint == new Color(120, 60, 30, 128) && fill.Mode == DrawMode.Additive);
+        Check(fill.Vertices.Min(v => v.X) == 4 && fill.Vertices.Max(v => v.X) == 8 &&
+              fill.Vertices.Min(v => v.Y) == 4 && fill.Vertices.Max(v => v.Y) == 8);
+        var sprite = capture.Commands[2];
+        Check(sprite.Texture == source && sprite.Transform?.M00 == 2 && sprite.Transform?.M11 == 3);
+        Check(sprite.Vertices.Min(v => v.U) == 0 && sprite.Vertices.Max(v => v.V) == 1);
+        var last = capture.Commands[3];
+        Check(last.Transform == null && last.Mode == DrawMode.Normal && last.Tint == Color.White && last.Blend);
+        Check(last.Vertices.Min(v => v.X) == 8 && last.Vertices.Max(v => v.X) == 16 &&
+              last.Vertices.Min(v => v.Y) == 7 && last.Vertices.Max(v => v.Y) == 15);
+        Check(driver.ReadArgb(target).All(p => p == 0));
+    }
+
+    public static void PolygonParity()
+    {
+        var driver = TestGraphics.Create(new TestHost());
+        using var render = new RenderContext(driver);
+        using var scope = render.BorrowGraphics();
+        Graphics g = scope.Graphics;
+        g.SetClipRect(4, 2, 22, 26);
+        g.SetColor(new Color(255, 255, 255, 128));
+        Point[] arrow = [new(16, 0), new(30, 14), new(21, 14), new(21, 30),
+            new(11, 30), new(11, 14), new(2, 14), new(16, 0)];
+        foreach (bool reverse in new[] { false, true })
+        {
+            if (reverse) Array.Reverse(arrow);
+            g.Clear(Color.Transparent);
+            g.PolyFill(arrow, arrow.Length, false);
+            var pixels = driver.ReadFrame();
+            Check(pixels[12 * 32 + 6] != 0 && pixels[16 * 32 + 6] == 0 && pixels[16 * 32 + 16] != 0);
+            Check(pixels[13 * 32 + 27] == 0 && pixels[28 * 32 + 16] == 0);
+            foreach (int p in pixels) Check((p >>> 24) is 0 or 128);
+        }
+        g.Clear(Color.Transparent);
+        Point[] crossed = [new(4, 4), new(24, 24), new(4, 24), new(24, 4)];
+        g.PolyFill(crossed, crossed.Length, false);
+        var result = driver.ReadFrame();
+        Check(result[6 * 32 + 14] != 0 && result[21 * 32 + 14] != 0 && result[14 * 32 + 8] == 0);
+        g.Clear(Color.Transparent);
+        Point[] circle = Enumerable.Range(0, 32).Select(i => new Point(
+            16 + (int)Math.Round(Math.Cos(Math.Tau * i / 32) * 10),
+            16 + (int)Math.Round(Math.Sin(Math.Tau * i / 32) * 10))).ToArray();
+        g.PolyFill(circle, circle.Length, true);
+        var disc = driver.ReadFrame();
+        Check(disc[16 * 32 + 16] != 0 && disc[7 * 32 + 7] == 0);
+    }
+
     public static void Pixels()
     {
-        var driver = new SoftwareGraphicsDriver(new TestHost());
+        var pixels = DrawScene(TestGraphics.Create(new TestHost()));
+        if (Environment.GetEnvironmentVariable("WIND_TEST_HARDWARE") == "1")
+        {
+            var reference = DrawScene(new D3D11GraphicsDriver(new TestHost(), 0, useWarp: true));
+            // Hardware texture interpolation may round the least significant bit differently.
+            for (int i = 0; i < pixels.Length; i++)
+                for (int shift = 0; shift < 32; shift += 8)
+                    Check(Math.Abs((pixels[i] >> shift & 255) - (reference[i] >> shift & 255)) <= 1);
+            pixels = reference;
+        }
+        uint hash = 2166136261;
+        foreach (int pixel in pixels)
+            hash = unchecked((hash ^ (uint)pixel) * 16777619);
+        Check(hash == 0x4BED44CF);
+    }
+
+    private static int[] DrawScene(IGraphicsDriver driver)
+    {
         using var render = new RenderContext(driver);
         using var sprite = driver.CreateImage(5, 5);
         driver.SetImageData(sprite, Enumerable.Range(1, 25).Select(i => unchecked((int)0xFF000000) | i * 0x080503).ToArray());
@@ -31,18 +123,14 @@ internal static class GraphicsDrawingTests
         g.Translate(.5f, .5f);
         Point[] polygon = [new(-5, 20), new(8, 22), new(21, 21), new(9, 25), new(13, 31), new(1, 26)];
         g.PolyFill(polygon, polygon.Length + 2, false);
-        uint hash = 2166136261;
-        foreach (int pixel in driver.Framebuffer)
-            hash = unchecked((hash ^ (uint)pixel) * 16777619);
-        // Full software framebuffer from the pre-refactor drawing path (a030295a).
-        Check(hash == 0xEA6F0D07);
+        return driver.ReadFrame().ToArray();
     }
 
     public static void PolygonWorkspace()
     {
         Check(!typeof(Graphics).GetFields().Any(field => field.Name.StartsWith("PF", StringComparison.Ordinal)));
         const int height = 8200;
-        var driver = new SoftwareGraphicsDriver(new TestHost(4, height));
+        var driver = TestGraphics.Create(new TestHost(4, height));
         using var render = new RenderContext(driver);
         using var scope = render.BorrowGraphics();
         Graphics g = scope.Graphics;
@@ -51,17 +139,17 @@ internal static class GraphicsDrawingTests
         Point[] original = [.. box];
         g.PolyFill(box, box.Length, false);
         Check(box.AsSpan().SequenceEqual(original));
-        // One span per row, including rows beyond the old 8192-span cut-off.
+        var pixels = driver.ReadFrame();
         for (int y = 0; y < height; y++)
         {
-            var row = driver.Framebuffer.Slice(y * 4, 4);
+            var row = pixels.Slice(y * 4, 4);
             Check(row[0] == 0 && row[1] == -1 && row[2] == -1 && row[3] == 0);
         }
     }
 
     public static void Snapshots()
     {
-        using var render = new RenderContext(new SoftwareGraphicsDriver(new TestHost()));
+        using var render = new RenderContext(TestGraphics.Create(new TestHost()));
         using var font = new ProbeFont();
         using var surface = render.BorrowGraphics();
         Graphics g = surface.Graphics;
@@ -107,7 +195,7 @@ internal static class GraphicsDrawingTests
 
     public static void Allocations()
     {
-        using var render = new RenderContext(new SoftwareGraphicsDriver(new TestHost()));
+        using var render = new RenderContext(TestGraphics.Create(new TestHost()));
         using var surface = render.BorrowGraphics();
         Graphics g = surface.Graphics;
         g.PushColorMult();
@@ -130,6 +218,7 @@ internal static class GraphicsDrawingTests
             .Select(i => new Point((int)(12 + Math.Cos(i * Math.PI / 80) * 10), (int)(12 + Math.Sin(i * Math.PI / 80) * 10))).ToArray();
         long polygons = Measure(() => g.PolyFill(large, large.Length, false));
         Console.WriteLine($"4096 iterations, nested states {states} B, triangle array draws {triangles} B, scopes {scopes} B, 160-point polygons {polygons} B");
+        Check(render.GraphicsDriver.ReadFrame()[12 * 32 + 12] == -1);
         Check(scopes == 0 && polygons == 0);
         Check(states == 0 && triangles == 0);
 
@@ -144,7 +233,7 @@ internal static class GraphicsDrawingTests
 
     public static void Reuse()
     {
-        using var render = new RenderContext(new SoftwareGraphicsDriver(new TestHost()));
+        using var render = new RenderContext(TestGraphics.Create(new TestHost()));
         using var font = new ProbeFont();
         using var target = render.CreateSceneRenderTarget(8, 8);
         Graphics g = render.CreateGraphics(target);
@@ -164,7 +253,7 @@ internal static class GraphicsDrawingTests
 
     public static void Exceptions()
     {
-        using var render = new RenderContext(new SoftwareGraphicsDriver(new TestHost()));
+        using var render = new RenderContext(TestGraphics.Create(new TestHost()));
         using var font = new ProbeFont();
         using var target = render.CreateSceneRenderTarget(5, 5);
         using var surface = render.BorrowGraphics(target);
@@ -191,7 +280,7 @@ internal static class GraphicsDrawingTests
 
     public static void Scopes()
     {
-        var driver = new SoftwareGraphicsDriver(new TestHost());
+        var driver = TestGraphics.Create(new TestHost());
         using var render = new RenderContext(driver);
         using var target = render.CreateSceneRenderTarget(8, 8);
         using var font = new ProbeFont();
@@ -226,7 +315,7 @@ internal static class GraphicsDrawingTests
             catch (DrawFailure) { }
             Check(driver.RenderDevice.GetCurrentContext().IsScreen && render.TransformStack.Count == 1);
             Check(parent.Font == font && parent.TransX == 1 && parent.EffectiveColorMult == Color.Black);
-            Check(driver.Framebuffer[65] == unchecked((int)0xff000000));
+            Check(driver.ReadFrame()[65] == unchecked((int)0xff000000));
             int[] pixels = new int[64];
             driver.GetImageData(target, pixels);
             Check(pixels[17] == -1 && pixels[20] == 0 && pixels[41] == 0);
@@ -258,7 +347,7 @@ internal static class GraphicsDrawingTests
 
     public static void UiException()
     {
-        using var app = new TestApp(new SoftwareGraphicsDriver(new TestHost()));
+        using var app = new TestApp(TestGraphics.Create(new TestHost()));
         app.Initialize();
         using var surface = app.Render.BorrowGraphics();
         var root = new UiRoot(new ThrowingNode { Layout = UiLayoutSpec.Fill() }) { DrawWithManager = true };
@@ -280,7 +369,7 @@ internal static class GraphicsDrawingTests
 
     public static void Text()
     {
-        using var render = new RenderContext(new SoftwareGraphicsDriver(new TestHost()));
+        using var render = new RenderContext(TestGraphics.Create(new TestHost()));
         using var scope = render.BorrowGraphics();
         using var font = new ProbeFont { Height = 6, Ascent = 5 };
         Graphics g = scope.Graphics;

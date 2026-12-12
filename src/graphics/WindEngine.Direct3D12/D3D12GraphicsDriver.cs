@@ -328,7 +328,7 @@ namespace WindEngine
 
         public Image CreateImage(Image parent, int s, int t, int width, int height)
         {
-            return new Image(parent, s, t, width, height);
+            return new ImageView(parent, s, t, width, height);
         }
 
         public DeviceImage CreateImageFromNativeTexture(object nativeTexture, int s, int t, int width, int height)
@@ -669,8 +669,8 @@ namespace WindEngine
             float sy = source.Y;
             if (sourceOffsetsUsed)
             {
-                sx = source.X + image.S / image.InvScale;
-                sy = source.Y + image.T / image.InvScale;
+                sx = source.X + image.TextureX / image.InvScale;
+                sy = source.Y + image.TextureY / image.InvScale;
             }
 
             bool mirrorX = (effects & D3D12BatchEffects.MirrorHorizontally) != 0;
@@ -769,29 +769,12 @@ namespace WindEngine
         internal D3D12Texture GetTexture(Image image)
         {
             Image renderSource = image?.GetRenderSource();
-            if (renderSource is D3D12DeviceImage deviceImage && deviceImage.Texture != null)
+            if (renderSource is D3D12DeviceImage deviceImage && deviceImage.Texture != null && !deviceImage.IsDisposed && ReferenceEquals(deviceImage.GraphicsDriver, this))
             {
                 return deviceImage.Texture;
             }
 
-            if (renderSource is MemoryImage memoryImage && memoryImage.Bits != null)
-            {
-                // Additive blending is encoded in each vertex's alpha, so both draw modes use
-                // identical texels and can share one native texture.
-                MemoryImageRenderData renderData = memoryImage.GetRenderData(false);
-                if (renderData.NativeData is D3D12Texture cachedTexture && !cachedTexture.IsDisposed && !renderData.IsStale)
-                {
-                    return cachedTexture;
-                }
-
-                D3D12Texture texture = CreateNativeTexture(memoryImage.TextureWidth, memoryImage.TextureHeight, false);
-                UploadTextureRgba(texture, 0, 0, texture.Width, texture.Height, ConvertPackedArgbToRgba(memoryImage.Bits, texture.Width, texture.Height));
-                renderData.NativeData = texture;
-                renderData.MarkCurrent();
-                return texture;
-            }
-
-            throw new ArgumentException("Expected a D3D12 device image or memory image with bits.", nameof(image));
+            throw new ArgumentException("Expected a D3D12 device image. Upload CPU pixels with MemoryImage.GetTexture first.", nameof(image));
         }
 
         internal void DeleteTexture(D3D12Texture texture)
@@ -2577,6 +2560,7 @@ namespace WindEngine
                 this.GraphicsDriver = driver;
                 if (HasHandle(texture.MultisampleColor))
                     this.ActualSampleCount = this.RequestedSampleCount = IMultisampleRenderTargetDriver.SampleCount;
+                IsRenderTarget = texture.IsRenderTarget;
                 SetNativeData(texture, !ownsTexture);
                 this.S = s;
                 this.T = t;
@@ -2596,107 +2580,6 @@ namespace WindEngine
             public override Image GetRenderSource()
             {
                 return this;
-            }
-
-            protected override bool EnsureBitsForLock()
-            {
-                if (this.Bits != null)
-                {
-                    return true;
-                }
-
-                if (Texture == null || Texture.IsDisposed)
-                {
-                    return base.EnsureBitsForLock();
-                }
-
-                byte[] rgba = this.driver.ReadTextureRgba(Texture);
-                this.Bits = new int[Texture.Width * Texture.Height];
-                int count = Math.Min(this.Bits.Length, rgba.Length / 4);
-                for (int i = 0, src = 0; i < count; i++, src += 4)
-                {
-                    this.Bits[i] = (rgba[src + 3] << 24) | (rgba[src] << 16) | (rgba[src + 1] << 8) | rgba[src + 2];
-                }
-
-                this.ActualWidth = Texture.Width;
-                this.ActualHeight = Texture.Height;
-                this.HasAlpha = false;
-                this.HasTrans = false;
-                foreach (int pixel in this.Bits)
-                {
-                    if (((uint)pixel >> 24) < 255)
-                    {
-                        this.HasAlpha = true;
-                        this.HasTrans = true;
-                        break;
-                    }
-                }
-
-                return true;
-            }
-
-            public override void Unlock()
-            {
-                bool uploadNativeData = this.LockCount == 1 && this.Bits != null && Texture != null && !Texture.IsDisposed;
-                base.Unlock();
-                if (!uploadNativeData)
-                {
-                    return;
-                }
-
-                byte[] rgba = ConvertPackedArgbToRgba(this.Bits, Texture.Width, Texture.Height);
-                this.driver.UploadTextureRgba(Texture, 0, 0, Texture.Width, Texture.Height, rgba);
-                SetNativeData(Texture, this.NativeDataExplicit);
-            }
-
-            public override void FillRect(Rect rect, Color color, int drawMode)
-            {
-                this.driver.RenderDevice.FillRect(rect, color, drawMode);
-            }
-
-            public override void ClearRect(Rect rect)
-            {
-                this.driver.RenderDevice.ClearRect(rect);
-            }
-
-            public override void Blt(Image image, int x, int y, Rect srcRect, Color color, int drawMode)
-            {
-                this.driver.RenderDevice.Blt(image, x, y, srcRect, color, drawMode);
-            }
-
-            public override void BltF(Image image, float x, float y, Rect srcRect, Rect clipRect, Color color, int drawMode)
-            {
-                this.driver.RenderDevice.BltF(image, x, y, srcRect, clipRect, color, drawMode);
-            }
-
-            public override void BltRotated(Image image, float x, float y, Rect srcRect, Rect clipRect, Color color, int drawMode, double rot, float rotCenterX, float rotCenterY)
-            {
-                this.driver.RenderDevice.BltRotated(image, x, y, srcRect, clipRect, color, drawMode, rot, rotCenterX, rotCenterY);
-            }
-
-            public override void StretchBlt(Image image, Rect destRect, Rect srcRect, Rect clipRect, Color color, int drawMode, bool fastStretch)
-            {
-                this.driver.RenderDevice.BltStretched(image, destRect, srcRect, clipRect, color, drawMode, fastStretch, false);
-            }
-
-            public override void BltMirror(Image image, int x, int y, Rect srcRect, Color color, int drawMode)
-            {
-                this.driver.RenderDevice.BltMirror(image, x, y, srcRect, color, drawMode);
-            }
-
-            public override void StretchBltMirror(Image image, Rect destRect, Rect srcRect, Rect clipRect, Color color, int drawMode, bool fastStretch)
-            {
-                this.driver.RenderDevice.BltStretched(image, destRect, srcRect, clipRect, color, drawMode, fastStretch, true);
-            }
-
-            public override void BltMatrix(Image image, float x, float y, ref Transform2D matrix, Rect clipRect, Color color, int drawMode, Rect srcRect, bool blend)
-            {
-                this.driver.RenderDevice.BltMatrix(image, x, y, ref matrix, clipRect, color, drawMode, srcRect, blend);
-            }
-
-            public override void BltTrianglesTex(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Rect clipRect, Color color, int drawMode, float tx, float ty, bool blend)
-            {
-                this.driver.RenderDevice.BltTriangles(texture, vertices, numTriangles, clipRect, color, drawMode, tx, ty, blend);
             }
 
             public override void Dispose()

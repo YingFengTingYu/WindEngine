@@ -166,8 +166,6 @@ public sealed partial class WebGPUGraphicsDriver
                 if (resource.Image is not { } image) continue;
                 var texture = GetStorageTexture(image);
                 texture.HasRenderTargetContent = true;
-                texture.HasExternalContent = true;
-                texture.RenderTargetBitsVersion = image.BitsChangedCount;
             }
         }
     }

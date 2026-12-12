@@ -10,7 +10,7 @@ internal static class SkinnedModelTests
 {
     internal static void SampleAndDraw()
     {
-        using var render = new RenderContext(new SoftwareGraphicsDriver(new TestHost()));
+        using var render = new RenderContext(new HeadlessGraphicsDriver(new TestHost()));
         using var resources = new ResourceManager();
         var device = new RecordingDevice();
         resources.Register(new ImageResourceLoader(render));
@@ -130,7 +130,7 @@ internal static class SkinnedModelTests
 
     internal static void LitTransparentPose()
     {
-        using var render = new RenderContext(new SoftwareGraphicsDriver(new TestHost()));
+        using var render = new RenderContext(new HeadlessGraphicsDriver(new TestHost()));
         using var resources = new ResourceManager();
         var device = new RecordingDevice { Recorded = [] };
         resources.Register(new ImageResourceLoader(render));
@@ -164,7 +164,7 @@ internal static class SkinnedModelTests
         RejectWeights(new(0, 0, 0, 0, new Vector4(.5f, .25f, 0, 0)));
         RejectWeights(new(0, 0, 0, 0, new Vector4(1, 1, -1, 0)));
         MeshSkinWeights.ValidatePalette([], 0); // Shared backend entry point for a static mesh.
-        using var render = new RenderContext(new SoftwareGraphicsDriver(new TestHost()));
+        using var render = new RenderContext(new HeadlessGraphicsDriver(new TestHost()));
         var pack = new TestCatalog("skin", [
             new CompiledResource("Mixed", "meshes", "wind.skinnedModel", 1, Fixture(2, 3), Dependencies: ["Cloth"]),
             new CompiledResource("Actor", "meshes", "wind.skinnedModel", 1, Fixture(2), Dependencies: ["Cloth"]),

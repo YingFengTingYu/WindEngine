@@ -1,6 +1,6 @@
 # WindEngine 玩家 Mod 游戏循环示例
 
-这个无窗口金币小游戏使用 WindEngine 的 `App.Tick` 驱动输入、固定步更新和绘制。宿主提交空格键状态，`InputDispatcher` 分发按键。游戏在 `CoinGame.OnUpdate` 调用 `Hello.Mod` 中已经织入 `score.award.v1` 的 `ScoreRules.Award`，把返回值计入总分。`CoinGame.OnDraw` 按每分一像素的宽度绘制最近一次得分，验收程序读取 `WindEngine.Testing.SoftwareGraphicsDriver` 的实际帧缓冲。
+这个无窗口金币小游戏使用 WindEngine 的 `App.Tick` 驱动输入、固定步更新和绘制。宿主提交空格键状态，`InputDispatcher` 分发按键。游戏在 `CoinGame.OnUpdate` 调用 `Hello.Mod` 中已经织入 `score.award.v1` 的 `ScoreRules.Award`，把返回值计入总分。`CoinGame.OnDraw` 按每分一像素的宽度绘制最近一次得分，验收程序读取 `TestGraphics.Create` 创建的 Direct3D 11 离屏目标。
 
 ## 运行
 
@@ -38,7 +38,7 @@ dotnet publish samples/Hello/examples/Hello.Mod.Game -c Release -r $rid -p:Publi
 & "artifacts/coin-game/$rid/Hello.Mod.Game.exe"
 ```
 
-浏览器验收将同一个 `CoinGame` 编入 NativeAOT-LLVM 玩家，从 HTTP 读取脚本和 DLL。浏览器逐帧把软件帧缓冲写入 Canvas，读回 RGBA 像素并保存到 `artifacts/browser-mod-game/frames.png`。仅更换外部模组时可在以下命令末尾添加 `-SkipPublish` 复用玩家。
+浏览器验收将同一个 `CoinGame` 编入 NativeAOT-LLVM 玩家，从 HTTP 读取脚本和 DLL。浏览器逐帧把 WebGL 离屏目标的回读结果写入 Canvas，读回 RGBA 像素并保存到 `artifacts/browser-mod-game/frames.png`。仅更换外部模组时可在以下命令末尾添加 `-SkipPublish` 复用玩家。
 
 ```powershell
 ./tests/WindEngine.Mod.Smoke/Web/verify.ps1 -Version $modVersion

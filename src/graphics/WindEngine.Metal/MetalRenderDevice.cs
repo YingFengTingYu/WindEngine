@@ -28,16 +28,6 @@ namespace WindEngine
 
         private bool HasHardwareTarget => CurrentImage == null || CurrentImage.GetRenderSource() is MetalGraphicsDriver.MetalDeviceImage;
 
-        public override bool Get3D()
-        {
-            return HasHardwareTarget;
-        }
-
-        public override bool CanFillPoly()
-        {
-            return HasHardwareTarget;
-        }
-
         public override void SetCurrentContext(HRenderContext context)
         {
             base.SetCurrentContext(context);
@@ -68,17 +58,6 @@ namespace WindEngine
             MetalGraphicsDriver.MetalDeviceImage whitePixel = this.driver.GetWhitePixelImage();
             ConfigureQuads(whitePixel, drawMode, null);
             this.driver.AddQuad(whitePixel, new FRect(rect.X, rect.Y, rect.Width, rect.Height), new Rect(0, 0, 1, 1), color, true, true, MetalBatchEffects.None, drawMode == (int)DrawMode.Additive);
-        }
-
-        public override void FillScanLines(ReadOnlySpan<ImageSpan> spans, int spanCount, Color color, int drawMode)
-        {
-            EnsureHardwareTarget();
-            int count = Math.Min(spanCount, spans.Length);
-            for (int i = 0; i < count; i++)
-            {
-                ImageSpan span = spans[i];
-                FillRect(new Rect(span.X, span.Y, span.Width, 1), color, drawMode);
-            }
         }
 
         public override void DrawRect(Rect rect, Color color, int drawMode)

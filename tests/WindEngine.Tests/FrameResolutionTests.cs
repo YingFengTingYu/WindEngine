@@ -19,7 +19,7 @@ internal static class FrameResolutionTests
         Check(FrameRenderResolution.AtScale(0.75).GetSize(1001, 667) == (751, 500));
         Check(FrameRenderResolution.AtScale(0.01).GetSize(1, 99) == (1, 1));
 
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         var input = new TouchSource();
         var ime = new TextInputProbe();
         using var app = new ResolutionApp(new(driver, input, new TestRegistry(), _ => { }, ime));
@@ -69,7 +69,7 @@ internal static class FrameResolutionTests
             Check(Pixel(8, 22) == 0xFF008844); // separate UI pass, in the same frame
         }
 
-        uint Pixel(int x, int y) => unchecked((uint)driver.Framebuffer[y * driver.FramebufferWidth + x]);
+        uint Pixel(int x, int y) => unchecked((uint)driver.ReadFrame()[y * driver.BackBufferWidth + x]);
     }
 
     private sealed class ResolutionApp(AppHostServices services) : App(services)

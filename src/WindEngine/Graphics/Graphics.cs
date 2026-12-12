@@ -174,7 +174,7 @@ namespace WindEngine
             Primitives.DrawLine(startXInput, startYInput, endXInput, endYInput);
 
         public void PolyFill(Point[] vertexList, int numVertices, bool convex) =>
-            PolygonRasterizer.Fill(this, vertexList, numVertices, convex);
+            PolygonTessellator.Fill(this, vertexList, numVertices, convex);
 
         /// <summary>Draw using an explicit matrix; coordinates do not inherit Graphics translation.</summary>
         public void BltMatrix(Image image, ref Transform2D transform, FRect clip, Color color, DrawMode drawMode, Rect source) =>

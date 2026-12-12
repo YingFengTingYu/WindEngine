@@ -13,7 +13,7 @@ internal static class UiMarkdownTests
 {
     internal static void Reader()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(12);
@@ -114,19 +114,19 @@ internal static class UiMarkdownTests
             g.Clear(Color.Black);
             view.DrawTree(g);
             driver.EndFrame();
-            Check(driver.Framebuffer.IndexOfAnyExcept(unchecked((int)0xff000000)) >= 0 &&
-                driver.Framebuffer[0] == unchecked((int)0xff000000), "Native drawing should produce clipped text and link decoration.");
+            Check(driver.ReadFrame().IndexOfAnyExcept(unchecked((int)0xff000000)) >= 0 &&
+                driver.ReadFrame()[0] == unchecked((int)0xff000000), "Native drawing should produce clipped text and link decoration.");
         }
         finally { g.PrepareForReuse(); }
     }
 
     internal static void StretchInScrollView()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var surface = (MemoryImage)driver.CreateImage(176, 128);
+        using var surface = driver.CreateRenderTarget(176, 128);
         var scroll = new UiScrollViewNode { RootServices = app.UI.Services, Layout = UiLayoutSpec.Fill() };
         var margin = new UiThickness(11, 5);
         var view = scroll.Add(new UiMarkdownNode
@@ -166,19 +166,19 @@ internal static class UiMarkdownTests
             Check(view.DesiredSize.Width == width && view.Bounds.Width == width && view.Bounds.X == left &&
                 view.DesiredSize.Height == expected.Size.Height && view.Bounds.Height == view.DesiredSize.Height &&
                 view.HitTest(link.GetAbsoluteBounds().Center) == link &&
-                surface.Bits.Any(pixel => pixel != 0),
+                driver.ReadArgb(surface).Any(pixel => pixel != 0),
                 "The resolved column width determines the measured height and the painted link remains hittable.");
-            return surface.Bits.ToArray();
+            return driver.ReadArgb(surface);
         }
     }
 
     internal static void FractionalClipsMatchLinkHits()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var image = (MemoryImage)driver.CreateImage(64, 64);
+        using var image = driver.CreateRenderTarget(64, 64);
         var style = new UiMarkdownStyle { Font = font, LinkColor = Color.Transparent, ActiveLinkColor = Color.Transparent,
             SelectionColor = new(255, 0, 0), RuleColor = Color.Transparent };
         const string source = "[甲甲甲](#link)";
@@ -216,18 +216,18 @@ internal static class UiMarkdownTests
             Check(parent.HitTest(new(x + .5f, y + .5f)) == link && parent.HitTest(new(x + 1.5f, y + .5f)) != link,
                 $"{name} limits the link hit to the visible pixel.");
             int at = y * image.Width + x;
-            Check((image.Bits[at] >> 16 & 255) == 255 && (image.Bits[at - 1] >> 16 & 255) == 0 &&
-                (image.Bits[at + 1] >> 16 & 255) == 0, $"{name} paints the same clipped selection as its hit area.");
+            Check((driver.ReadArgb(image)[at] >> 16 & 255) == 255 && (driver.ReadArgb(image)[at - 1] >> 16 & 255) == 0 &&
+                (driver.ReadArgb(image)[at + 1] >> 16 & 255) == 0, $"{name} paints the same clipped selection as its hit area.");
         }
     }
 
     internal static void ScrollToLastLinkInNarrowViewport()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var surface = (MemoryImage)driver.CreateImage(208, 160);
+        using var surface = driver.CreateRenderTarget(208, 160);
         var screen = new UiNode { RootServices = app.UI.Services, Layout = UiLayoutSpec.Fill() };
         var panel = screen.Add(new UiPanelNode { Layout = UiLayoutSpec.Fill() });
         var scroll = panel.Add(new UiScrollViewNode());
@@ -267,10 +267,11 @@ internal static class UiMarkdownTests
 
             graphics.Clear(Color.Transparent);
             root.Draw(graphics);
+            var readback = driver.ReadArgb(surface);
             bool painted = false;
             for (int y = (int)footer.Top; y < (int)footer.Bottom; y++)
             for (int x = (int)footer.Left; x < (int)footer.Right; x++)
-                painted |= surface.Bits[y * surface.Width + x] != 0;
+                painted |= readback[y * surface.Width + x] != 0;
             string destination = null;
             view.LinkActivated = value => destination = value;
             root.MouseDown((int)position.X, (int)position.Y, 0, 1);
@@ -282,7 +283,7 @@ internal static class UiMarkdownTests
 
     internal static void VisualSelection()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -341,20 +342,20 @@ internal static class UiMarkdownTests
 
     internal static void PaintSelectionCoverageOnce()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
         using var data = new FontCache(app.Render);
         var face = data.Sources.LoadResidentFace(asset.Value.Bytes, 2);
         using var font = new TrueTypeFont(22, 0, new FontStyleDefinition { Font = "Markdown selection", Spacing = -8 }, data, _ => face);
-        using var icon = (MemoryImage)driver.CreateImage(12, 12);
+        using var icon = driver.CreateRenderTarget(12, 12);
         var iconGraphics = icon.GetGraphics(app.Render);
         iconGraphics.Clear(Color.Transparent);
         iconGraphics.SetColor(new(0, 0, 255));
         iconGraphics.FillRect(6, 0, 6, 12);
         iconGraphics.PrepareForReuse();
-        using var image = (MemoryImage)driver.CreateImage(100, 65);
+        using var image = driver.CreateRenderTarget(100, 65);
         var graphics = image.GetGraphics(app.Render);
         var view = new UiMarkdownNode { RootServices = app.UI.Services, ResolveImage = _ => icon,
             Style = new() { Font = font, TextColor = Color.Transparent, SelectionColor = new(255, 0, 0, 128) } };
@@ -375,7 +376,7 @@ internal static class UiMarkdownTests
             Check(picture.Left + 2 < withImage.Runs[0].Bounds.Right, "Expected a transparent part of the image to overlap the selected text.");
             Paint();
             int y = (int)picture.Top + 3, transparentX = (int)picture.Left + 2, blueX = (int)picture.Left + 9;
-            Check(Red(transparentX, y) == 128 && Red(blueX, y) == 128 && (image.Bits[y * image.Width + blueX] & 255) == 127,
+            Check(Red(transparentX, y) == 128 && Red(blueX, y) == 128 && (driver.ReadArgb(image)[y * image.Width + blueX] & 255) == 127,
                 "Inline images tint after painting, with the same selection opacity across transparent overlap.");
         }
         finally { graphics.PrepareForReuse(); }
@@ -388,12 +389,12 @@ internal static class UiMarkdownTests
             view.DrawTree(graphics);
         }
 
-        int Red(int x, int y) => image.Bits[y * image.Width + x] >> 16 & 255;
+        int Red(int x, int y) => driver.ReadArgb(image)[y * image.Width + x] >> 16 & 255;
     }
 
     internal static void HitWrappedRows()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
@@ -428,7 +429,7 @@ internal static class UiMarkdownTests
 
     internal static void ReverseAcrossParagraphs()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);

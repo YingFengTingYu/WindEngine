@@ -40,7 +40,7 @@ internal static class ScreenScaleTests
     private static void SharedViewport()
     {
         var host = new TestHost(80, 48);
-        using var driver = new SoftwareGraphicsDriver(host);
+        using var driver = TestGraphics.Create(host);
         using var app = CreateApp(driver);
         app.Scale = new(ScreenScaleMode.Fit, 20, 24, BarColor: new Color(14, 25, 35));
         app.Resize(80, 48, 800, 600, new UiThickness(4, 0, 0, 0));
@@ -90,7 +90,7 @@ internal static class ScreenScaleTests
 
         host.BackBufferWidth = 48;
         host.BackBufferHeight = 32;
-        driver.OnDrawableSizeChanged();
+        ((D3D11GraphicsDriver)driver).OnClientSizeChanged();
         app.Resize(48, 32, 800, 600);
         app.Tick(step);
         Check(root.Bounds.Width == 24 && root.Bounds.Height == 16 && app.DrawSize == (48, 32));
@@ -98,7 +98,7 @@ internal static class ScreenScaleTests
         Click(13, 10);
         Check(clicks == 3);
 
-        uint Pixel(int x, int y) => unchecked((uint)driver.Framebuffer[y * driver.FramebufferWidth + x]);
+        uint Pixel(int x, int y) => unchecked((uint)driver.ReadFrame()[y * driver.BackBufferWidth + x]);
         void Click(int x, int y)
         {
             var mouse = new InputMouseState(new(x, y), default, default, 0);
@@ -109,7 +109,7 @@ internal static class ScreenScaleTests
 
     private static void LegacySafeArea()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost(80, 48));
+        using var driver = TestGraphics.Create(new TestHost(80, 48));
         using var app = CreateApp(driver);
         app.Resize(80, 48, 80, 48);
         ScreenScales scales = app.Render.ScreenScales;
@@ -119,7 +119,7 @@ internal static class ScreenScaleTests
         Check(app.SafeAreaBounds == new UiRect(2, 2, 34, 18));
     }
 
-    private static ScaleApp CreateApp(SoftwareGraphicsDriver driver) =>
+    private static ScaleApp CreateApp(IGraphicsDriver driver) =>
         new(new AppHostServices(driver, new EmptyInput(), new TestRegistry(), _ => { }, null));
 
     private sealed class ScaleApp(AppHostServices services) : App(services)

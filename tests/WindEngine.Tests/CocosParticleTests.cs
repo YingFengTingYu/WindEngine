@@ -154,7 +154,7 @@ internal static class CocosParticleTests
         finally { File.Delete(file); }
         Check(compiled.Dependencies.SequenceEqual(["Texture"]), "Texture is a resource dependency");
         // Half-alpha red uses WindEngine's standard premultiplied additive equation.
-        SoftwareGraphicsDriver driver = new(new TestHost());
+        IGraphicsDriver driver = TestGraphics.Create(new TestHost());
         using RenderContext render = new(driver);
         using ResourceManager resources = new();
         resources.Register(new ImageResourceLoader(render));
@@ -176,16 +176,16 @@ internal static class CocosParticleTests
                 driver.EndFrame();
             }
             Draw(particles);
-            int red = (driver.Framebuffer[8 * 32 + 8] >> 16) & 255;
+            int red = (driver.ReadFrame()[8 * 32 + 8] >> 16) & 255;
             Check(red is >= 127 and <= 129, $"WindEngine additive red was {red}");
             ParticleSystem transparent = new(d with { StartColor = Vector4.Zero }) { EmissionRate = 0 };
             transparent.AddParticle();
             Draw(transparent);
-            Check(driver.Framebuffer[8 * 32 + 8] == unchecked((int)0xff000000), "Transparent black must not fall back to white TriVertex tint");
+            Check(driver.ReadFrame()[8 * 32 + 8] == unchecked((int)0xff000000), "Transparent black must not fall back to white TriVertex tint");
             ParticleSystem normal = new(d with { BlendSource = 1, BlendDestination = 771, StartColor = new(1, 0, 0, 0.5f) }) { EmissionRate = 0 };
             normal.AddParticle();
             Draw(normal);
-            red = (driver.Framebuffer[8 * 32 + 8] >> 16) & 255;
+            red = (driver.ReadFrame()[8 * 32 + 8] >> 16) & 255;
             Check(red is >= 63 and <= 65, "Premultiplied normal fade");
             graphics.PrepareForReuse();
         }

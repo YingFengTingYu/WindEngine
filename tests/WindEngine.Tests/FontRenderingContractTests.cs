@@ -40,11 +40,11 @@ internal static class FontRenderingContractTests
 
     public static void AlignedUnwrappedDrawing()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var surface = (MemoryImage)driver.CreateImage(180, 100);
+        using var surface = driver.CreateRenderTarget(180, 100);
         var g = surface.GetGraphics(app.Render);
         try
         {
@@ -63,13 +63,13 @@ internal static class FontRenderingContractTests
                     throw new Exception("The two rows need different horizontal offsets.");
                 g.Clear(Color.Transparent);
                 g.DrawText(layout, left, baseline - layout.Lines[0].Baseline);
-                var expected = surface.Bits.ToArray();
+                var expected = driver.ReadArgb(surface);
                 g.Clear(Color.Transparent);
                 int measured = g.WriteString("^FFFFFF^" + text, left, baseline, width, justification, drawString: false);
-                if (surface.Bits.Any(pixel => pixel != 0)) throw new Exception("Measuring text painted pixels.");
+                if (driver.ReadArgb(surface).Any(pixel => pixel != 0)) throw new Exception("Measuring text painted pixels.");
                 int drawn = g.WriteString("^FFFFFF^" + text, left, baseline, width, justification);
                 if (measured != (int)MathF.Ceiling(layout.Width) || drawn != measured || !expected.Any(pixel => pixel != 0) ||
-                    !expected.SequenceEqual(surface.Bits))
+                    !expected.SequenceEqual(driver.ReadArgb(surface)))
                     throw new Exception($"Unwrapped {alignment} drawing and measurements must agree with the retained rows.");
             }
         }
@@ -78,7 +78,7 @@ internal static class FontRenderingContractTests
 
     public static void LayerOrderAcrossRuns()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("UprightCaretFixture.ttf");
@@ -89,7 +89,7 @@ internal static class FontRenderingContractTests
         using var font = new TrueTypeFont(40, 0, new FontStyleDefinition { Layers = [shadow, new()], LineSpacingOffset = -30 }, data, _ => face);
         using var shadowOnly = new TrueTypeFont(40, 0, new FontStyleDefinition { Layers = [shadow], LineSpacingOffset = -30 }, data, _ => face);
         using var bodyOnly = new TrueTypeFont(40, 0, new FontStyleDefinition { LineSpacingOffset = -30 }, data, _ => face);
-        using var surface = (MemoryImage)driver.CreateImage(196, 110);
+        using var surface = driver.CreateRenderTarget(196, 110);
         var g = surface.GetGraphics(app.Render);
         try
         {
@@ -148,7 +148,7 @@ internal static class FontRenderingContractTests
                 g.SetFont(font);
                 g.SetColor(Color.White);
                 paint();
-                return surface.Bits.ToArray();
+                return driver.ReadArgb(surface);
             }
 
             void Check(int[] expected, Action paint, string operation)
@@ -162,7 +162,7 @@ internal static class FontRenderingContractTests
 
     public static void MarkdownLayerOrder()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var data = new FontCache(app.Render);
@@ -175,7 +175,7 @@ internal static class FontRenderingContractTests
         using var shadowOnly = new TrueTypeFont(40, 0, new FontStyleDefinition { Layers = [shadow] }, data, _ => face);
         using var bodyOnly = new TrueTypeFont(40, 0, new FontStyleDefinition(), data, _ => face);
         using var transparent = new TrueTypeFont(40, 0, new FontStyleDefinition { Color = [255, 255, 255, 0] }, data, _ => face);
-        using var surface = (MemoryImage)driver.CreateImage(180, 90);
+        using var surface = driver.CreateRenderTarget(180, 90);
         var g = surface.GetGraphics(app.Render);
         try
         {
@@ -188,10 +188,10 @@ internal static class FontRenderingContractTests
                 g.Clear(Color.Transparent);
                 Paint(shadowOnly, singleLayerStrong ? transparent : null);
                 Paint(bodyOnly, singleLayerStrong ? bodyOnly : null);
-                var expected = surface.Bits.ToArray();
+                var expected = driver.ReadArgb(surface);
                 g.Clear(Color.Transparent);
                 Paint(font, singleLayerStrong ? bodyOnly : null);
-                if (!expected.Any(pixel => pixel != 0) || !expected.SequenceEqual(surface.Bits))
+                if (!expected.Any(pixel => pixel != 0) || !expected.SequenceEqual(driver.ReadArgb(surface)))
                     throw new Exception($"Markdown must paint lower layers across styled and directional runs before their foreground ({text}).");
 
                 void Paint(Font selected, Font strong)
@@ -207,11 +207,11 @@ internal static class FontRenderingContractTests
 
     public static void MatrixTextColor()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var surface = (MemoryImage)driver.CreateImage(160, 90);
+        using var surface = driver.CreateRenderTarget(160, 90);
         var g = surface.GetGraphics(app.Render);
         try
         {
@@ -228,7 +228,7 @@ internal static class FontRenderingContractTests
             {
                 g.Clear(Color.Transparent);
                 g.DrawStringMatrix(text, matrix, color: color);
-                return surface.Bits.ToArray();
+                return driver.ReadArgb(surface);
             }
 
             g.SetColor(child);
@@ -248,11 +248,11 @@ internal static class FontRenderingContractTests
 
     public static void ColoredTextLiterals()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(18);
-        using var surface = (MemoryImage)driver.CreateImage(192, 95);
+        using var surface = driver.CreateRenderTarget(192, 95);
         var g = surface.GetGraphics(app.Render);
         try
         {
@@ -281,7 +281,7 @@ internal static class FontRenderingContractTests
                 int width = 0, height = 0;
                 if (wrap) height = g.WriteWordWrapped(new(5, 6, 82, 80), text, -1, -1, ref width, maxChars);
                 else width = g.DrawStringColor(text, 5, 30);
-                return (width, height, surface.Bits.ToArray());
+                return (width, height, driver.ReadArgb(surface));
             }
         }
         finally { g.PrepareForReuse(); }
@@ -289,11 +289,11 @@ internal static class FontRenderingContractTests
 
     public static void LabelLayoutConstraints()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var surface = (MemoryImage)driver.CreateImage(240, 220);
+        using var surface = driver.CreateRenderTarget(240, 220);
         var graphics = surface.GetGraphics(app.Render);
         const string text = "甲乙丙丁戊己";
         var padding = new UiThickness(4, 3);
@@ -363,21 +363,21 @@ internal static class FontRenderingContractTests
             graphics.Clear(Color.Transparent);
             graphics.SetColor(Color.White);
             drawReference();
-            var expectedPixels = surface.Bits.ToArray();
+            var expectedPixels = driver.ReadArgb(surface);
             graphics.Clear(Color.Transparent);
             root.Draw(graphics);
-            if (!expectedPixels.Any(pixel => pixel != 0) || !expectedPixels.SequenceEqual(surface.Bits))
+            if (!expectedPixels.Any(pixel => pixel != 0) || !expectedPixels.SequenceEqual(driver.ReadArgb(surface)))
                 throw new Exception($"{name} must paint the same rows and columns as the retained layout.");
         }
     }
 
     public static void InfoBarWrappedContent()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var surface = (MemoryImage)driver.CreateImage(240, 180);
+        using var surface = driver.CreateRenderTarget(240, 180);
         var panel = new UiNode { RootServices = app.UI.Services, Layout = UiLayoutSpec.Fill() };
         var notice = panel.Add(new UiInfoBarNode
         {
@@ -401,10 +401,10 @@ internal static class FontRenderingContractTests
             graphics.Clear(Color.Transparent);
             graphics.SetColor(Color.White);
             graphics.DrawText(expected, arranged.Left, arranged.Top);
-            var messagePixels = surface.Bits.Take((int)arranged.Bottom * surface.Width).ToArray();
+            var messagePixels = driver.ReadArgb(surface).Take((int)arranged.Bottom * surface.Width).ToArray();
             graphics.Clear(Color.Transparent);
             root.Draw(graphics);
-            if (!messagePixels.Any(pixel => pixel != 0) || !messagePixels.SequenceEqual(surface.Bits.Take(messagePixels.Length)))
+            if (!messagePixels.Any(pixel => pixel != 0) || !messagePixels.SequenceEqual(driver.ReadArgb(surface).Take(messagePixels.Length)))
                 throw new Exception("The status message paints the measured rows above its dismiss button.");
         }
         finally { graphics.PrepareForReuse(); }
@@ -412,11 +412,11 @@ internal static class FontRenderingContractTests
 
     public static void StackPanelTextConstraints()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var surface = (MemoryImage)driver.CreateImage(208, 208);
+        using var surface = driver.CreateRenderTarget(208, 208);
         var graphics = surface.GetGraphics(app.Render);
         const string text = "甲乙丙丁戊己";
         const float contentExtent = 54;
@@ -480,21 +480,21 @@ internal static class FontRenderingContractTests
             graphics.Clear(Color.Transparent);
             graphics.SetColor(Color.White);
             drawReference();
-            var expected = surface.Bits.ToArray();
+            var expected = driver.ReadArgb(surface);
             graphics.Clear(Color.Transparent);
             root.Draw(graphics);
-            if (!expected.Any(pixel => pixel != 0) || !expected.SequenceEqual(surface.Bits))
+            if (!expected.Any(pixel => pixel != 0) || !expected.SequenceEqual(driver.ReadArgb(surface)))
                 throw new Exception("A stack paints the rows or columns reserved by measurement.");
         }
     }
 
     public static void AnchoredFlowTextConstraints()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var surface = (MemoryImage)driver.CreateImage(208, 220);
+        using var surface = driver.CreateRenderTarget(208, 220);
         var graphics = surface.GetGraphics(app.Render);
         try
         {
@@ -532,21 +532,21 @@ internal static class FontRenderingContractTests
                 var bounds = label.GetAbsoluteBounds();
                 graphics.DrawText(layout, bounds.X, bounds.Y);
             }
-            var expected = surface.Bits.ToArray();
+            var expected = driver.ReadArgb(surface);
             graphics.Clear(Color.Transparent);
             root.Draw(graphics);
-            if (!expected.Any(pixel => pixel != 0) || !expected.SequenceEqual(surface.Bits))
+            if (!expected.Any(pixel => pixel != 0) || !expected.SequenceEqual(driver.ReadArgb(surface)))
                 throw new Exception("Flow layout measurement agrees with the drawn text cells.");
         }
     }
 
     public static void SplitPaneTextConstraints()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Initialize();
         using var font = app.Fonts.Create(20);
-        using var surface = (MemoryImage)driver.CreateImage(208, 160);
+        using var surface = driver.CreateRenderTarget(208, 160);
         var panel = new UiNode { Layout = UiLayoutSpec.Fill(), RootServices = app.UI.Services };
         var split = panel.Add(new UiSplitViewNode
         {
@@ -593,19 +593,20 @@ internal static class FontRenderingContractTests
         int[] CopyPanePixels(UiRect bounds)
         {
             var pixels = new List<int>();
+            var readback = driver.ReadArgb(surface);
             for (int y = (int)bounds.Top; y < (int)bounds.Bottom; y++)
             for (int x = (int)bounds.Left; x < (int)bounds.Right; x++)
-                pixels.Add(surface.Bits[y * surface.Width + x]);
+                pixels.Add(readback[y * surface.Width + x]);
             return pixels.ToArray();
         }
     }
 
     public static void WidgetDrawing()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var font = app.Fonts.Create(18);
-        using var surface = (MemoryImage)driver.CreateImage(240, 100);
+        using var surface = driver.CreateRenderTarget(240, 100);
         var g = surface.GetGraphics(app.Render);
         var node = new TextNode();
         try
@@ -620,7 +621,7 @@ internal static class FontRenderingContractTests
                 node.ScaleX = node.ScaleY = scale;
                 g.Clear(Color.Transparent);
                 node.Paint(g, custom, "אב", 4, 8, false);
-                if (surface.Bits.Count(pixel => pixel != 0) != 18 * scale * scale)
+                if (driver.ReadArgb(surface).Count(pixel => pixel != 0) != 18 * scale * scale)
                     throw new Exception("Custom drawing must receive the resolved direction even when scaled.");
             }
             node.ScaleX = node.ScaleY = 1;
@@ -632,10 +633,10 @@ internal static class FontRenderingContractTests
                 g.SetColor(Color.White);
                 g.Clear(Color.Transparent);
                 g.DrawText(a, origin, 4);
-                var ink = surface.Bits.ToArray();
+                var ink = driver.ReadArgb(surface);
                 g.Clear(Color.Transparent);
                 g.DrawText(b, origin, 4);
-                if (a.Width != b.Width || !ink.SequenceEqual(surface.Bits) || b.HitTestCaret(b.Width, 0).Offset != decomposed.Length ||
+                if (a.Width != b.Width || !ink.SequenceEqual(driver.ReadArgb(surface)) || b.HitTestCaret(b.Width, 0).Offset != decomposed.Length ||
                     !a.Selection(0, composed.Length).SequenceEqual(b.Selection(0, decomposed.Length)))
                     throw new Exception($"Canonical forms of {composed} must share pixels and metrics while retaining source offsets.");
                 var verticalA = font.LayoutVerticalText(composed);
@@ -652,13 +653,13 @@ internal static class FontRenderingContractTests
                 g.SetColor(Color.White);
                 g.Clear(Color.Transparent);
                 g.DrawText(layout, origin, baseline - layout.Lines[0].Baseline);
-                var expected = surface.Bits.ToArray();
+                var expected = driver.ReadArgb(surface);
                 if (!expected.Any(pixel => pixel != 0)) throw new Exception("Missing reference ink for " + text);
                 foreach (bool centered in new[] { false, true })
                 {
                     g.Clear(Color.Transparent);
                     node.Paint(g, font, text, centered ? origin + layout.Width / 2 : origin, baseline, centered);
-                    if (!expected.SequenceEqual(surface.Bits))
+                    if (!expected.SequenceEqual(driver.ReadArgb(surface)))
                         throw new Exception($"Widget ink differs from retained layout for {text} (centered={centered}).");
                 }
             }

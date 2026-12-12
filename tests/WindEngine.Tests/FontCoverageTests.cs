@@ -8,7 +8,7 @@ internal static class FontCoverageTests
 {
     public static void DefaultFaces()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         var resources = new EngineResources(app.Resources);
         using var cjk = resources.NotoSansCjk.Load();

@@ -88,7 +88,7 @@ namespace WindEngine
         }
     }
 
-    public class RenderDevice
+    public abstract class RenderDevice
     {
         private HRenderContext currentContext = HRenderContext.Screen;
         private readonly Stack<RenderEffectDeviceState> renderEffectStateStack = new();
@@ -98,21 +98,10 @@ namespace WindEngine
         private HRenderContext activeRenderEffectContext;
         protected Image CurrentImage => this.currentContext.Image;
         public RenderContext Context { get; internal set; }
-        protected Image CurrentTarget => CurrentImage ?? Context.WhiteImage;
         public virtual bool SupportsRenderEffects => false;
         public virtual string RenderEffectBackend => string.Empty;
         public virtual uint RenderEffectApiVersion => 0;
         protected virtual int RenderEffectTextureSlotCount => RenderEffectPass.DefaultTextureSlotCount;
-
-        public virtual bool Get3D()
-        {
-            return false;
-        }
-
-        public virtual bool CanFillPoly()
-        {
-            return true;
-        }
 
         public virtual HRenderContext CreateContext(Image image, HRenderContext sharedContext)
         {
@@ -311,60 +300,13 @@ namespace WindEngine
             return (shader.MinimumApiVersion == 0 || RenderEffectApiVersion >= shader.MinimumApiVersion) && (shader.MaximumApiVersion == 0 || RenderEffectApiVersion <= shader.MaximumApiVersion);
         }
 
-        public virtual void Clear(Color color)
-        {
-            if (CurrentImage is MemoryImage memoryImage)
-            {
-                memoryImage.Clear(color);
-            }
-        }
-
-        public virtual void ClearRect(Rect rect)
-        {
-            CurrentTarget?.ClearRect(rect);
-        }
-
-        public virtual void FillRect(Rect rect, Color color, int drawMode)
-        {
-            CurrentTarget?.FillRect(rect, color, drawMode);
-        }
-
-        public virtual void DrawRect(Rect rect, Color color, int drawMode)
-        {
-            CurrentTarget?.DrawRect(rect, color, drawMode);
-        }
-
-        public virtual void FillScanLines(ReadOnlySpan<ImageSpan> spans, int spanCount, Color color, int drawMode)
-        {
-            CurrentTarget?.FillScanLines(spans, spanCount, color, drawMode);
-        }
-
-        public virtual void FillScanLinesWithCoverage(ReadOnlySpan<ImageSpan> spans, int spanCount, Color color, int drawMode, ReadOnlySpan<byte> coverage, int coverX, int coverY, int coverWidth, int coverHeight)
-        {
-            CurrentTarget?.FillScanLinesWithCoverage(spans, spanCount, color, drawMode, coverage, coverX, coverY, coverWidth, coverHeight);
-        }
-
-        public virtual void DrawLine(double startX, double startY, double endX, double endY, Color color, int drawMode, bool antiAlias)
-        {
-            if (antiAlias)
-            {
-                CurrentTarget?.DrawLineAA(startX, startY, endX, endY, color, drawMode);
-            }
-            else
-            {
-                CurrentTarget?.DrawLine(startX, startY, endX, endY, color, drawMode);
-            }
-        }
-
-        public virtual void Blt(Image image, int x, int y, Rect srcRect, Color color, int drawMode)
-        {
-            CurrentTarget?.Blt(image, x, y, srcRect, color, drawMode);
-        }
-
-        public virtual void BltMirror(Image image, int x, int y, Rect srcRect, Color color, int drawMode)
-        {
-            CurrentTarget?.BltMirror(image, x, y, srcRect, color, drawMode);
-        }
+        public abstract void Clear(Color color);
+        public abstract void ClearRect(Rect rect);
+        public abstract void FillRect(Rect rect, Color color, int drawMode);
+        public abstract void DrawRect(Rect rect, Color color, int drawMode);
+        public abstract void DrawLine(double startX, double startY, double endX, double endY, Color color, int drawMode, bool antiAlias);
+        public abstract void Blt(Image image, int x, int y, Rect srcRect, Color color, int drawMode);
+        public abstract void BltMirror(Image image, int x, int y, Rect srcRect, Color color, int drawMode);
 
         public void BltF(Image image, float x, float y, Rect srcRect, FRect clipRect, Color color, int drawMode)
         {
@@ -375,20 +317,6 @@ namespace WindEngine
         {
             if (image == null || srcRect.IsEmpty() || destRect.Width == 0 || destRect.Height == 0 || clipRect.IsEmpty())
             {
-                return;
-            }
-
-            if (!Get3D())
-            {
-                if (mirror)
-                {
-                    CurrentTarget?.StretchBltMirror(image, PixelBounds(destRect), srcRect, PixelBounds(clipRect), color, drawMode, fastStretch);
-                }
-                else
-                {
-                    CurrentTarget?.StretchBlt(image, PixelBounds(destRect), srcRect, PixelBounds(clipRect), color, drawMode, fastStretch);
-                }
-
                 return;
             }
 
@@ -569,10 +497,7 @@ namespace WindEngine
             SubmitTriangles(texture, vertices, vertices.Length, color, drawMode, 0, 0, blend);
         }
 
-        protected virtual void SubmitTriangles(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend)
-        {
-            CurrentTarget?.BltTrianglesTex(texture, vertices, numTriangles, new Rect(0, 0, CurrentTarget.Width, CurrentTarget.Height), color, drawMode, tx, ty, blend);
-        }
+        protected abstract void SubmitTriangles(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend);
 
         protected virtual void SubmitTexturedQuad(Image texture, Span<TriVertex> vertices, Color color, int drawMode, float tx, float ty, bool blend)
         {
@@ -593,12 +518,6 @@ namespace WindEngine
                 return;
             }
 
-            if (!Get3D())
-            {
-                FillRect(PixelBounds(rect), color, drawMode);
-                return;
-            }
-
             Span<TriVertex> quad = stackalloc TriVertex[4];
             quad[0] = new TriVertex((float)rect.X, (float)rect.Y);
             quad[1] = new TriVertex((float)(rect.X + rect.Width), (float)rect.Y);
@@ -607,31 +526,17 @@ namespace WindEngine
             SubmitTexturedQuad(null, quad, color, drawMode, 0, 0, true);
         }
 
-        public bool FillPoly(ReadOnlySpan<Point> vertices, int numVertices, FRect? clipRect, Color color, int drawMode, float tx, float ty, bool convex)
+        internal void FillConvexPolygon(ReadOnlySpan<Point> vertices, FRect clipRect, Color color, int drawMode, float tx, float ty)
         {
-            if (!convex || !Get3D())
-            {
-                return false;
-            }
-
             InlineArray3<TriVertex> triangle = new();
             Span<InlineArray3<TriVertex>> triangles = MemoryMarshal.CreateSpan(ref triangle, 1);
-            for (int i = 1; i + 1 < Math.Min(numVertices, vertices.Length); i++)
+            for (int i = 1; i + 1 < vertices.Length; i++)
             {
                 triangle[0] = new TriVertex(vertices[0].X + tx, vertices[0].Y + ty);
                 triangle[1] = new TriVertex(vertices[i].X + tx, vertices[i].Y + ty);
                 triangle[2] = new TriVertex(vertices[i + 1].X + tx, vertices[i + 1].Y + ty);
-                if (clipRect.HasValue)
-                {
-                    BltTriangles(null, triangles, 1, clipRect.Value, color, drawMode, 0, 0, true);
-                }
-                else
-                {
-                    SubmitTriangles(null, triangles, 1, color, drawMode, 0, 0, true);
-                }
+                BltTriangles(null, triangles, 1, clipRect, color, drawMode, 0, 0, true);
             }
-
-            return true;
         }
 
         // ClearRect is a framebuffer sample operation, unlike drawing geometry.
@@ -640,7 +545,6 @@ namespace WindEngine
             ClearRect(PixelBounds(rect));
         }
 
-        // Software pixel buffers must ultimately choose samples; never use this for GPU geometry.
         internal static Rect PixelBounds(FRect rect)
         {
             int left = (int)Math.Ceiling(rect.X - 0.5);
@@ -717,11 +621,6 @@ namespace WindEngine
 
     public sealed class NullRenderDevice : RenderDevice
     {
-        public override bool CanFillPoly()
-        {
-            return false;
-        }
-
         public override void Clear(Color color)
         {
         }

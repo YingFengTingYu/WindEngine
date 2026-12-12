@@ -4,23 +4,17 @@ using WindEngine.Textures;
 
 namespace WindEngine
 {
-    /// <summary>CPU framebuffer and textures. The host only presents the completed bitmap.</summary>
-    public sealed class SoftwareGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver
+    /// <summary>Resource uploads and readbacks without a framebuffer or rasterization.</summary>
+    public sealed class HeadlessGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver
     {
         public RenderContext Context => RenderDevice.Context;
 
         private readonly IGraphicsDriverHost host;
-        private SoftwareImage screen;
         private bool disposed;
-        internal Transform2D? FrameTransform;
-        internal ulong TransformVersion;
-        public SoftwareGraphicsDriver(IGraphicsDriverHost host, SoftwareEffectRegistry effects = null)
+        public HeadlessGraphicsDriver(IGraphicsDriverHost host, RenderDevice device = null)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
-            Effects = effects ?? new SoftwareEffectRegistry();
-            Effects.Register("SpineTwoColor", static (texel, color, constants) => new System.Numerics.Vector4((texel.W - texel.X) * constants[0] + texel.X * color.X, (texel.W - texel.Y) * constants[1] + texel.Y * color.Y, (texel.W - texel.Z) * constants[2] + texel.Z * color.Z, texel.W * color.W));
-            RenderDevice = new SoftwareRenderDevice(this);
-            OnDrawableSizeChanged();
+            RenderDevice = device ?? new NullRenderDevice();
         }
 
         public RenderDevice RenderDevice { get; }
@@ -34,59 +28,19 @@ namespace WindEngine
         public bool IsFullScreen => this.host.IsFullScreen;
         public int PreferredBackBufferWidth { get; private set; } = 800;
         public int PreferredBackBufferHeight { get; private set; } = 600;
-        public int ViewportWidth => Target.TextureWidth;
-        public int ViewportHeight => Target.TextureHeight;
-        public bool SupportsRenderEffects => true;
-        public SoftwareEffectRegistry Effects { get; }
+        public int ViewportWidth => RenderDevice.GetCurrentContext().Image?.Width ?? BackBufferWidth;
+        public int ViewportHeight => RenderDevice.GetCurrentContext().Image?.Height ?? BackBufferHeight;
+        public bool SupportsRenderEffects => RenderDevice.SupportsRenderEffects;
 
-        public static bool SupportsDrawMode(DrawMode mode) => SoftwareImage.SupportsDrawMode((int)mode);
-        public ReadOnlySpan<int> Framebuffer => this.screen.Bits;
-        public int FramebufferWidth => this.screen.TextureWidth;
-        public int FramebufferHeight => this.screen.TextureHeight;
-
-        /// <summary>Copies a completed frame to a platform bitmap, respecting its byte pitch.</summary>
-        public void CopyFramebuffer(Span<byte> destination, int pitch, bool rgba = false)
+        private static HeadlessTexture RequireImage(Image image)
         {
-            int width = FramebufferWidth;
-            int height = FramebufferHeight;
-            ArgumentOutOfRangeException.ThrowIfLessThan(pitch, checked(width * 4));
-            ArgumentOutOfRangeException.ThrowIfLessThan(destination.Length, checked((height - 1) * pitch + width * 4));
-            for (int y = 0; y < height; y++)
-            {
-                Span<byte> row = destination.Slice(y * pitch, width * 4);
-                for (int x = 0; x < width; x++)
-                {
-                    int pixel = this.screen.Bits[y * width + x];
-                    BinaryPrimitives.WriteInt32LittleEndian(row.Slice(x * 4, 4), rgba ? SwapRedBlue(pixel) : pixel);
-                }
-            }
-        }
-
-        internal SoftwareImage Target => RenderDevice.GetCurrentContext().IsScreen ? this.screen : RequireImage(RenderDevice.GetCurrentContext().Image);
-
-        public void OnDrawableSizeChanged()
-        {
-            ObjectDisposedException.ThrowIf(this.disposed, this);
-            int width = Math.Max(1, BackBufferWidth);
-            int height = Math.Max(1, BackBufferHeight);
-            if (this.screen?.TextureWidth == width && this.screen.TextureHeight == height)
-            {
-                return;
-            }
-
-            this.screen?.Dispose();
-            this.screen = new SoftwareImage(this, width, height);
-        }
-
-        internal static SoftwareImage RequireImage(Image image)
-        {
-            return SoftwareImage.RequireImage(image);
+            return HeadlessTexture.RequireImage(image);
         }
 
         public override DeviceImage CreateImage(int width, int height)
         {
             ObjectDisposedException.ThrowIf(this.disposed, this);
-            return new SoftwareImage(this, width, height);
+            return new HeadlessTexture(this, width, height);
         }
 
         public bool ConsumesUploadBeforeReturn => true;
@@ -99,14 +53,15 @@ namespace WindEngine
             if (!SupportsAssetTexture(encoding, mips)) throw new NotSupportedException(encoding);
             var mip = mips[0];
             if (mip.RowPitch != checked(mip.Width * 4) || mip.Length != checked(mip.RowPitch * mip.Height))
-                throw new InvalidDataException("Invalid software texture layout.");
+                throw new InvalidDataException("Invalid headless texture layout.");
             var pixels = data.Span.Slice(checked((int)mip.Offset), mip.Length);
-            var image = (SoftwareImage)CreateImage(mip.Width, mip.Height);
+            var image = (HeadlessTexture)CreateImage(mip.Width, mip.Height);
             pixels.CopyTo(System.Runtime.InteropServices.MemoryMarshal.AsBytes(image.Bits.AsSpan()));
             return image;
         }
 
-        public DeviceImage CreateRenderTarget(int width, int height) => CreateImage(width, height);
+        public DeviceImage CreateRenderTarget(int width, int height) =>
+            new HeadlessTexture(this, width, height) { IsRenderTarget = true };
         public DeviceImage CreateImage(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format)
         {
             uint ptxFormat = format switch
@@ -114,10 +69,10 @@ namespace WindEngine
                 PixelFormat.kPixelFormat_RGBA4444 => (uint)RawTextureFormat.Rgba4444,
                 PixelFormat.kPixelFormat_RGBA5551 => (uint)RawTextureFormat.Rgba5551,
                 PixelFormat.kPixelFormat_RGB565 => (uint)RawTextureFormat.Rgb565,
-                _ => throw new NotSupportedException($"Unsupported software pixel format: {format}.")
+                _ => throw new NotSupportedException($"Unsupported headless pixel format: {format}.")
             };
             ArgumentOutOfRangeException.ThrowIfLessThan(pixels.Length, checked(width * height));
-            SoftwareImage image = (SoftwareImage)CreateImage(width, height);
+            HeadlessTexture image = (HeadlessTexture)CreateImage(width, height);
             for (int i = 0; i < image.Bits.Length; i++)
             {
                 image.Bits[i] = Decode16(pixels[i], ptxFormat);
@@ -129,24 +84,24 @@ namespace WindEngine
         public Image CreateImage(Image parent, int s, int t, int width, int height)
         {
             RequireImage(parent);
-            return new Image(parent, s, t, width, height);
+            return new ImageView(parent, s, t, width, height);
         }
 
         public DeviceImage CreateImageFromNativeTexture(object nativeTexture, int s, int t, int width, int height)
         {
-            if (nativeTexture is not SoftwareImage image || image.IsDisposed)
+            if (nativeTexture is not HeadlessTexture image || image.IsDisposed)
             {
-                throw new NotSupportedException("GPU textures cannot be used by the software backend.");
+                throw new NotSupportedException("GPU textures cannot be used by the headless backend.");
             }
 
-            return new SoftwareImage(this, image, s, t, width, height);
+            return new HeadlessTexture(this, image, s, t, width, height);
         }
 
         public DeviceImage CreateImageFromNativeRenderTarget(object nativeRenderTarget)
         {
-            if (nativeRenderTarget is not SoftwareImage image)
+            if (nativeRenderTarget is not HeadlessTexture image)
             {
-                throw new NotSupportedException("GPU render targets cannot be used by the software backend.");
+                throw new NotSupportedException("GPU render targets cannot be used by the headless backend.");
             }
 
             return CreateImageFromNativeTexture(image, 0, 0, image.TextureWidth, image.TextureHeight);
@@ -154,14 +109,14 @@ namespace WindEngine
 
         protected override DeviceImage CopyDeviceImage(Image image)
         {
-            SoftwareImage source = RequireImage(image);
-            SoftwareImage copy = (SoftwareImage)CreateImage(source.TextureWidth, source.TextureHeight);
+            HeadlessTexture source = RequireImage(image);
+            HeadlessTexture copy = (HeadlessTexture)CreateImage(source.TextureWidth, source.TextureHeight);
             source.Bits.CopyTo(copy.Bits, 0);
             return copy;
         }
 
         // Public uploads/readbacks use packed ABGR, like the existing graphics drivers.
-        // CPU rasterization and GDI use premultiplied ARGB (BGRA bytes on little-endian hosts).
+        // Headless textures store premultiplied ARGB (BGRA bytes on little-endian hosts).
         protected override void ReadDeviceImage(Image image, int[] data)
         {
             int[] pixels = RequireImage(image).Bits;
@@ -173,7 +128,7 @@ namespace WindEngine
 
         protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
         {
-            SoftwareImage target = RequireImage(image);
+            HeadlessTexture target = RequireImage(image);
             Rect rect = destination ?? new Rect(0, 0, target.TextureWidth, target.TextureHeight);
             if (rect.X < 0 || rect.Y < 0 || rect.Width < 0 || rect.Height < 0 || (long)rect.X + rect.Width > target.TextureWidth || (long)rect.Y + rect.Height > target.TextureHeight)
             {
@@ -192,7 +147,7 @@ namespace WindEngine
                         int[] packed => SwapRedBlue(packed[i]),
                         byte[] rgba => SwapRedBlue(BinaryPrimitives.ReadInt32LittleEndian(rgba.AsSpan(i * 4, 4))),
                         ushort[] rgb565 => Decode16(rgb565[i], (uint)RawTextureFormat.Rgb565),
-                        _ => throw new NotSupportedException($"Unsupported software upload type: {data.GetType()}.")
+                        _ => throw new NotSupportedException($"Unsupported headless upload type: {data.GetType()}.")
                     };
                     target.Bits[(rect.Y + y) * target.TextureWidth + rect.X + x] = pixel;
                 }
@@ -239,13 +194,11 @@ namespace WindEngine
         public void ApplyScreenChanges()
         {
             this.host.SetPreferredWindowSize(PreferredBackBufferWidth, PreferredBackBufferHeight);
-            OnDrawableSizeChanged();
         }
 
         public void BeginFrame(int drawMode, RenderSortMode sortMode, RenderRasterizerMode rasterizerMode, Transform2D? transform)
         {
-            this.FrameTransform = transform;
-            this.TransformVersion = Context.TransformStackVersion;
+            if (RenderDevice is CommandRecorder recorder) recorder.FrameTransform = transform;
             Context.SpriteBatchBegan = true;
         }
 
@@ -271,7 +224,6 @@ namespace WindEngine
             }
 
             this.disposed = true;
-            this.screen.Dispose();
         }
     }
 }

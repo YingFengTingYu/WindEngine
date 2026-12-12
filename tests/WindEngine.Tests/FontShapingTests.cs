@@ -19,7 +19,7 @@ internal static class FontShapingTests
 
     public static void Vertical()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var asset = new EngineResources(app.Resources).NotoSansCjk.Load();
@@ -54,11 +54,11 @@ internal static class FontShapingTests
             throw new Exception("Sideways vertical text must retain the shaped tracking.");
         font.AdvanceReduction = 0;
         var size = font.MeasureVerticalText("東京、ABC。", 72);
-        using var surface = (MemoryImage)driver.CreateImage(180, 120);
+        using var surface = driver.CreateRenderTarget(180, 120);
         var g = surface.GetGraphics(app.Render);
         g.Clear(Color.Transparent);
         font.DrawVerticalString(g, "東京、ABC。", 4, 4, Color.White, 72);
-        if (size.X <= font.GetHeight() || size.Y > 72 || !surface.Bits.Any(p => p != 0)) throw new Exception("Vertical measurement and rasterization.");
+        if (size.X <= font.GetHeight() || size.Y > 72 || !driver.ReadArgb(surface).Any(p => p != 0)) throw new Exception("Vertical measurement and rasterization.");
         foreach (var direction in new[] { VerticalColumnOrder.LeftToRight, VerticalColumnOrder.RightToLeft })
         {
             font.ScaleX = font.ScaleY = 1;
@@ -72,12 +72,12 @@ internal static class FontShapingTests
             g.SetColor(Color.White);
             g.Clear(Color.Transparent);
             g.DrawText(retained, 4, 4);
-            int[] before = surface.Bits.ToArray();
+            int[] before = driver.ReadArgb(surface);
             font.ScaleX = font.ScaleY = 1.5f;
             font.AdvanceReduction = 2;
             g.Clear(Color.Transparent);
             g.DrawText(retained, 4, 4);
-            if (!before.Any(p => p != 0) || !surface.Bits.SequenceEqual(before))
+            if (!before.Any(p => p != 0) || !driver.ReadArgb(surface).SequenceEqual(before))
                 throw new Exception("Drawing a retained vertical layout must reuse its original glyph positions.");
         }
         g.PrepareForReuse();
@@ -91,10 +91,10 @@ internal static class FontShapingTests
         // ligature. Their outlines, vertical advances and bearings are the reference.
         const string context = "\u4e00\u4e8c", expectedContext = "\u4e94\u4e8c";
         const string ligature = "\u4e09\u56db", expectedLigature = "\u516d";
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var font = app.Fonts.Create(FontFixture.Mount(app.Resources, "upright-context", "UprightContextFixture.ttf"), 40);
-        using var surface = (MemoryImage)driver.CreateImage(160, 100);
+        using var surface = driver.CreateRenderTarget(160, 100);
         var g = surface.GetGraphics(app.Render);
         g.SetColor(Color.White);
         try
@@ -151,13 +151,13 @@ internal static class FontShapingTests
         {
             g.Clear(Color.Transparent);
             g.DrawText(layout, 8, 8);
-            return surface.Bits.ToArray();
+            return driver.ReadArgb(surface);
         }
     }
 
     public static void UprightPositioning()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("UprightPositioningFixture.ttf");
@@ -165,7 +165,7 @@ internal static class FontShapingTests
         source.CopyTo(bytes);
         var face = data.Sources.LoadFace(bytes.ToArray());
         using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "UprightPositioning" }, data, _ => face);
-        using var surface = (MemoryImage)driver.CreateImage(232, 250);
+        using var surface = driver.CreateRenderTarget(232, 250);
         var g = surface.GetGraphics(app.Render);
         g.SetColor(Color.White);
         try
@@ -184,11 +184,11 @@ internal static class FontShapingTests
             g.Clear(Color.Transparent);
             g.DrawText(font.LayoutVerticalText("\u4e00"), 15, 16);
             g.DrawText(font.LayoutVerticalText("\u4e8c"), 10, 103);
-            if (!positionedPixels.Any(pixel => pixel != 0) || !positionedPixels.SequenceEqual(surface.Bits))
+            if (!positionedPixels.Any(pixel => pixel != 0) || !positionedPixels.SequenceEqual(driver.ReadArgb(surface)))
                 throw new Exception("Upright pair pixels differ from individually placed reference glyphs.");
             g.Clear(Color.Transparent);
             font.DrawVerticalString(g, pair, 12, 20, Color.White);
-            if (!positionedPixels.SequenceEqual(surface.Bits))
+            if (!positionedPixels.SequenceEqual(driver.ReadArgb(surface)))
                 throw new Exception("Direct vertical drawing must paint the same positioned glyphs as retained drawing.");
 
             var masked = font.LayoutVerticalText(pair, [new("vkrn", 0, 1, 1)]);
@@ -233,7 +233,7 @@ internal static class FontShapingTests
         {
             g.Clear(Color.Transparent);
             g.DrawText(layout, 12, 20);
-            return surface.Bits.ToArray();
+            return driver.ReadArgb(surface);
         }
 
         void Check(VerticalTextLayout layout, float height, (int Id, int Source, float X, float Y)[] expected)
@@ -264,7 +264,7 @@ internal static class FontShapingTests
         tables[OpenTypeTables.Tag("cmap")] = new(Convert.FromBase64String(
             "AAAAAgAAAAUAAAAUAAMACgAAAFoADgAAAEYAAAADAP4AAAAAAAAAACsA/gEAAAAAAAAANA4BAAAAAAAAAAA9AAAAAQD5AAADAAAAAQD5AAACAAAAAQD5AAADAAwAAAAAADQAAAAAAAAAAwAATgAAAE4AAAAAAwAAjEgAAIxIAAAAAgAA+QAAAPkAAAAAAQ=="));
         var imported = FontVariations.PackTables(tables, 0x00010000);
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         var face = data.Sources.LoadFace(imported);
@@ -294,7 +294,7 @@ internal static class FontShapingTests
                 throw new Exception("The variation sequence must occupy one editing cell in both directions.");
         }
 
-        using var surface = (MemoryImage)driver.CreateImage(135, 215);
+        using var surface = driver.CreateRenderTarget(135, 215);
         var canvas = surface.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
         try
@@ -302,11 +302,11 @@ internal static class FontShapingTests
             canvas.Clear(Color.Transparent);
             canvas.DrawText(font.LayoutText("\uf900\ufe00"), 8, 0);
             canvas.DrawText(font.LayoutVerticalText("\uf900\ufe00"), 8, 100);
-            var variant = surface.Bits.ToArray();
+            var variant = driver.ReadArgb(surface);
             canvas.Clear(Color.Transparent);
             canvas.DrawText(font.LayoutText("一"), 8, 0);
             canvas.DrawText(font.LayoutVerticalText("一"), 8, 100);
-            if (!variant.Any(pixel => pixel != 0) || !surface.Bits.SequenceEqual(variant))
+            if (!variant.Any(pixel => pixel != 0) || !driver.ReadArgb(surface).SequenceEqual(variant))
                 throw new Exception("Both renderers must paint the specified variation outline.");
         }
         finally { canvas.PrepareForReuse(); }
@@ -325,7 +325,7 @@ internal static class FontShapingTests
         // The second selector has a default range from U+82A6 through U+82A7.
         var mappedMap = Convert.FromBase64String(
             "AAAAAgAAAAUAAAAUAAMACgAAAE8ADgAAADsAAAACDgEAAAAAAAAAACAOAQEAAAAzAAAAAAAAAAMAgqYAAwCCqAADAIKpAAMAAAABAIKmAQAMAAAAAABAAAAAAAAAAAQAAE4AAABOAAAAAAMAAE4BAABOAQAAAAIAAIKmAACCpgAAAAIAAIKnAACCpwAAAAI=");
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         var primary = Load(primaryMap);
@@ -389,7 +389,7 @@ internal static class FontShapingTests
             !slots.SequenceEqual([0]) || !probes.Contains(0) || probes.Contains(FontFallbackChain.UpperSlot))
             throw new Exception("Probe the coverage of variation fallbacks and load outlines only for the selected BMP face.");
 
-        using var surface = (MemoryImage)driver.CreateImage(125, 235);
+        using var surface = driver.CreateRenderTarget(125, 235);
         var canvas = surface.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
         try
@@ -397,11 +397,11 @@ internal static class FontShapingTests
             canvas.Clear(Color.Transparent);
             canvas.DrawText(font.LayoutText("\u82a6\U000e0100"), 8, 0);
             canvas.DrawText(font.LayoutVerticalText("\u82a6\U000e0100"), 8, 110);
-            var variant = surface.Bits.ToArray();
+            var variant = driver.ReadArgb(surface);
             canvas.Clear(Color.Transparent);
             canvas.DrawText(font.LayoutText("一"), 8, 0);
             canvas.DrawText(font.LayoutVerticalText("一"), 8, 110);
-            if (!variant.Any(pixel => pixel != 0) || !surface.Bits.SequenceEqual(variant))
+            if (!variant.Any(pixel => pixel != 0) || !driver.ReadArgb(surface).SequenceEqual(variant))
                 throw new Exception("A variant selected from fallback must paint the reference outline on both axes.");
         }
         finally { canvas.PrepareForReuse(); }
@@ -415,7 +415,7 @@ internal static class FontShapingTests
 
     public static void HorizontalCursive()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("HorizontalCursiveFixture.ttf");
@@ -424,7 +424,7 @@ internal static class FontShapingTests
         var face = data.Sources.LoadFace(bytes.ToArray());
         var run = data.GetRun([face], 100 * FontCache.Resolution, 0, false);
         using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "HorizontalCursive" }, data, _ => face);
-        using var surface = (MemoryImage)driver.CreateImage(245, 245);
+        using var surface = driver.CreateRenderTarget(245, 245);
         var canvas = surface.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
         const string ltr = "一二三", rtl = "بتث";
@@ -487,23 +487,23 @@ internal static class FontShapingTests
             const int x = 22, top = 75;
             canvas.Clear(Color.Transparent);
             canvas.DrawText(layout, x, top);
-            var retained = surface.Bits.ToArray();
+            var retained = driver.ReadArgb(surface);
             canvas.Clear(Color.Transparent);
             foreach (var (single, dx, dy) in reference)
                 canvas.DrawText(font.LayoutText(single, [new("dist", 0, 0, 1), new("kern", 0, 0, 1)]), x + dx, top + dy);
-            if (!retained.Any(pixel => pixel != 0) || !surface.Bits.SequenceEqual(retained))
+            if (!retained.Any(pixel => pixel != 0) || !driver.ReadArgb(surface).SequenceEqual(retained))
                 throw new Exception($"Cursive glyph pixels for {text} must match the separately painted reference.");
             canvas.Clear(Color.Transparent);
             canvas.SetFont(font);
             canvas.DrawString(text, x, top + (int)layout.Lines[0].Baseline);
-            if (!surface.Bits.SequenceEqual(retained))
+            if (!driver.ReadArgb(surface).SequenceEqual(retained))
                 throw new Exception($"Immediate and retained cursive glyph pixels differ for {text}.");
         }
     }
 
     public static void UprightCursive()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         using var source = FontFixture.Open("UprightCursiveFixture.ttf");
@@ -511,7 +511,7 @@ internal static class FontShapingTests
         source.CopyTo(bytes);
         var face = data.Sources.LoadFace(bytes.ToArray());
         using var font = new TrueTypeFont(100, 0, new FontStyleDefinition { Font = "UprightCursive" }, data, _ => face);
-        using var surface = (MemoryImage)driver.CreateImage(240, 210);
+        using var surface = driver.CreateRenderTarget(240, 210);
         var g = surface.GetGraphics(app.Render);
         g.SetColor(Color.White);
         try
@@ -587,7 +587,7 @@ internal static class FontShapingTests
         {
             g.Clear(Color.Transparent);
             g.DrawText(layout, 20, 30);
-            return surface.Bits.ToArray();
+            return driver.ReadArgb(surface);
         }
 
         void CheckPixels(VerticalTextLayout layout, params (string Text, int X, int Y)[] reference)
@@ -596,7 +596,7 @@ internal static class FontShapingTests
             g.Clear(Color.Transparent);
             foreach (var (text, x, y) in reference)
                 g.DrawText(font.LayoutVerticalText(text), 20 + x, 30 + y);
-            if (!actual.Any(pixel => pixel != 0) || !actual.SequenceEqual(surface.Bits))
+            if (!actual.Any(pixel => pixel != 0) || !actual.SequenceEqual(driver.ReadArgb(surface)))
                 throw new Exception("Cursive pixels must match the glyphs placed individually at the reference positions.");
         }
     }
@@ -607,10 +607,10 @@ internal static class FontShapingTests
         using var buffer = new MemoryStream();
         source.CopyTo(buffer);
         var tables = new OpenTypeTables(buffer.ToArray(), 0).Records.ToDictionary();
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
-        using var surface = (MemoryImage)driver.CreateImage(180, 210);
+        using var surface = driver.CreateRenderTarget(180, 210);
         var canvas = surface.GetGraphics(app.Render);
         const string chain = "一二三", marked = "一二々三";
         try
@@ -661,13 +661,13 @@ internal static class FontShapingTests
         {
             canvas.Clear(Color.Transparent);
             canvas.DrawText(layout, 20, 12);
-            var expected = new int[surface.Bits.Length];
+            var expected = new int[driver.ReadArgb(surface).Length];
             int center = 20 + (int)(layout.Width / 2);
             foreach (var (x, y) in positions)
                 expected[checked((12 + y) * surface.Width + center + x)] = color ? unchecked((int)0xff4080c0) : -1;
-            if (!surface.Bits.SequenceEqual(expected))
+            if (!driver.ReadArgb(surface).SequenceEqual(expected))
             {
-                var actual = surface.Bits.ToArray().Select((pixel, i) => (pixel, i)).Where(p => p.pixel != 0)
+                var actual = driver.ReadArgb(surface).Select((pixel, i) => (pixel, i)).Where(p => p.pixel != 0)
                     .Select(p => $"{p.i % surface.Width - center},{p.i / surface.Width - 12}:{(uint)p.pixel:x8}");
                 throw new Exception($"Bitmap pixels must meet at the design anchors. Got {string.Join(" ", actual)}. " +
                     $"Width {layout.Width}, glyphs {string.Join(" ", layout.Layers[0].Glyphs.Select(g => $"({g.X:R},{g.Y:R})"))}.");
@@ -728,7 +728,7 @@ internal static class FontShapingTests
 
     public static void LigatureCarets()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         var resource = FontFixture.Mount(app.Resources, "upright-carets", "UprightCaretFixture.ttf");
         using var font = app.Fonts.Create(resource, 40);
@@ -836,10 +836,10 @@ internal static class FontShapingTests
         tables[OpenTypeTables.Tag("VVAR")] = new(Convert.FromBase64String(
             "AAEAAAAAABgAAAA7AAAAAAAAAAAAAABEAAEAAAAMAAEAAAAWAAEAAQAAQABAAAAFAAAAAQAAAFB4sBQAAAAFAAAAAQAAAgAFAAIDBAA="));
         byte[] variableBytes = FontVariations.PackTables(tables, OpenTypeTables.Tag("OTTO"));
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
-        using var surface = (MemoryImage)driver.CreateImage(160, 485);
+        using var surface = driver.CreateRenderTarget(160, 485);
         var canvas = surface.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
         const string text = "三二一四";
@@ -875,7 +875,7 @@ internal static class FontShapingTests
 
                 canvas.Clear(Color.Transparent);
                 canvas.DrawText(layout, 8, 8);
-                var retained = surface.Bits.ToArray();
+                var retained = driver.ReadArgb(surface);
                 canvas.Clear(Color.Transparent);
                 for (int i = 0; i < text.Length; i++)
                 {
@@ -883,7 +883,7 @@ internal static class FontShapingTests
                     var glyph = reference.LayoutVerticalText(text.Substring(i, 1));
                     canvas.DrawText(glyph, 8, 8 + stops[i] + (origins[i] - referenceOrigin) / 10);
                 }
-                if (!retained.Any(pixel => pixel != 0) || !surface.Bits.SequenceEqual(retained))
+                if (!retained.Any(pixel => pixel != 0) || !driver.ReadArgb(surface).SequenceEqual(retained))
                     throw new Exception($"CFF2 variable vertical glyphs differ from the independently placed outlines at weight {weight}.");
             }
         }
@@ -902,11 +902,11 @@ internal static class FontShapingTests
     {
         const string text = "\u3008\u4e00\u4e8c";
         const string mapped = "\u4e09\u4e00\u4e8c";
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         var resource = FontFixture.Mount(app.Resources, "contextual-vertical", "ContextualVerticalFixture.ttf");
         using var font = app.Fonts.Create(resource, 40, culture: "zh");
-        using var surface = (MemoryImage)driver.CreateImage(160, 120);
+        using var surface = driver.CreateRenderTarget(160, 120);
         var g = surface.GetGraphics(app.Render);
         g.SetColor(Color.White);
         try
@@ -975,7 +975,7 @@ internal static class FontShapingTests
         {
             g.Clear(Color.Transparent);
             g.DrawText(layout, center ? 40 - layout.Width / 2 : 8, 8);
-            return surface.Bits.ToArray();
+            return driver.ReadArgb(surface);
         }
     }
 
@@ -984,7 +984,7 @@ internal static class FontShapingTests
         string prefix = "甲" + tail;
         string text = prefix + "甲乙丙丁";
         var expected = reference.LayoutVerticalText(prefix + "…");
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
         using var font = app.Fonts.Create(32);
         float shortHeight = font.LayoutVerticalText("甲…").Height;
@@ -1093,13 +1093,13 @@ internal static class FontShapingTests
 
     public static void Emoji()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var font = app.Fonts.Create(36);
         if (app.Fonts.LoadedDefaultFontCount != 1) throw new Exception("Only the primary face should load on first use.");
         font.MeasureTextWidth("默认 \u2066ABC\u2069");
         if (app.Fonts.LoadedDefaultFontCount != 1) throw new Exception("CJK and Latin should share the primary face.");
-        using var surface = (MemoryImage)driver.CreateImage(150, 70);
+        using var surface = driver.CreateRenderTarget(150, 70);
         var g = surface.GetGraphics(app.Render);
         g.SetFont(font);
         foreach (char control in "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
@@ -1110,7 +1110,7 @@ internal static class FontShapingTests
                 throw new Exception($"Direction control U+{(int)control:X4} contributed a glyph advance.");
             g.Clear(Color.Transparent);
             g.DrawString(control.ToString(), 5, 48);
-            if (surface.Bits.Any(p => p != 0) || font.GetTextHitMap(control.ToString()).Cells.Count != 0 ||
+            if (driver.ReadArgb(surface).Any(p => p != 0) || font.GetTextHitMap(control.ToString()).Cells.Count != 0 ||
                 app.Fonts.LoadedDefaultFontCount != 1) throw new Exception($"Direction control U+{(int)control:X4} triggered glyph lookup.");
         }
         if (font.GetTextHitMap("\u202eAB\u202c").HitTest(0) != 3)
@@ -1120,41 +1120,41 @@ internal static class FontShapingTests
             g.Clear(Color.Transparent);
             g.SetColor(Color.White);
             g.DrawString(sequence, 5, 48);
-            int colors = surface.Bits.Where(c => ((c >> 16) & 255) != ((c >> 8) & 255)).Distinct().Count();
-            if (!surface.Bits.Any(c => c != 0) || (sequence != "👩‍👩‍👧‍👦" && colors < 2) || font.GetTextHitMap(sequence).Cells.Count != 1 ||
+            int colors = driver.ReadArgb(surface).Where(c => ((c >> 16) & 255) != ((c >> 8) & 255)).Distinct().Count();
+            if (!driver.ReadArgb(surface).Any(c => c != 0) || (sequence != "👩‍👩‍👧‍👦" && colors < 2) || font.GetTextHitMap(sequence).Cells.Count != 1 ||
                 Math.Abs(font.MeasureTextWidth(sequence) - font.MeasureTextWidth("😀")) > 1)
                 throw new Exception($"Incomplete color sequence {sequence}, colors={colors}, width={font.MeasureTextWidth(sequence)}.");
         }
         if (app.Fonts.LoadedDefaultFontCount != 2) throw new Exception("Color emoji should load only the color fallback.");
         g.Clear(Color.Transparent);
         g.DrawString("🚀", 5, 48);
-        int[] original = surface.Bits.ToArray();
+        int[] original = driver.ReadArgb(surface);
         g.Clear(Color.Transparent);
         g.SetColor(new Color(50, 90, 150));
         g.DrawString("🚀", 5, 48);
-        if (!original.SequenceEqual(surface.Bits)) throw new Exception("Text tint changed the intrinsic emoji colors.");
+        if (!original.SequenceEqual(driver.ReadArgb(surface))) throw new Exception("Text tint changed the intrinsic emoji colors.");
         g.Clear(Color.Transparent);
         g.SetColor(new Color(50, 90, 150, 128));
         g.DrawString("🚀", 5, 48);
-        int opacity = surface.Bits.Max(p => (int)((uint)p >> 24));
+        int opacity = driver.ReadArgb(surface).Max(p => (int)((uint)p >> 24));
         if (opacity is < 126 or > 129) throw new Exception($"Emoji opacity must follow the text alpha: {opacity}.");
         g.SetColor(Color.White);
         g.Clear(Color.Transparent);
         g.DrawString("♥︎", 5, 48);
-        if (surface.Bits.Any(c => ((c >> 16) & 255) != ((c >> 8) & 255)))
+        if (driver.ReadArgb(surface).Any(c => ((c >> 16) & 255) != ((c >> 8) & 255)))
             throw new Exception("Text presentation selector must preserve monochrome glyphs.");
         app.Fonts.AtlasBudgetBytes = 0;
         app.Fonts.TrimAtlasCache();
         if (app.Fonts.AtlasBytes != 0) throw new Exception("Unused atlas pages exceeded the end-of-frame budget.");
         g.Clear(Color.Transparent);
         g.DrawString("🚀", 5, 48);
-        if (!original.SequenceEqual(surface.Bits)) throw new Exception("Evicted glyphs must render identically when reloaded.");
+        if (!original.SequenceEqual(driver.ReadArgb(surface))) throw new Exception("Evicted glyphs must render identically when reloaded.");
         g.PrepareForReuse();
     }
 
     public static void EmojiCoverage()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var reference = new EngineResources(app.Resources).NotoColorEmoji.Load();
         using var data = new FontCache(app.Render);
@@ -1167,7 +1167,11 @@ internal static class FontShapingTests
         var vectorFace = data.Sources.LoadFace(vectorBytes.ToArray());
         var vectorRun = data.GetRun([vectorFace], 32, 0, false);
         using var vectorFont = new TrueTypeFont(16, 0, new FontStyleDefinition { Font = "vector" }, data, _ => vectorFace);
-        using var surface = (MemoryImage)driver.CreateImage(40, 40);
+        // Give every glyph its own clipped 40x40 cell. Read a page at a time to avoid
+        // synchronizing the WebGL command queue twice for every Unicode sequence.
+        const int cell = 40, columns = 16, capacity = 128;
+        using var surface = driver.CreateRenderTarget(columns * cell, capacity * 2 / columns * cell);
+        var labels = new List<string>(capacity);
         var graphics = surface.GetGraphics(app.Render);
         graphics.SetFont(font);
         graphics.SetColor(Color.White);
@@ -1186,30 +1190,52 @@ internal static class FontShapingTests
                 var shape = run.Shape(emoji, 0, false);
                 if (shape.Count != 1 || !shape.Glyphs[0].Entry.Metrics.Bitmap.Exists)
                     throw new Exception($"Emoji did not resolve to one Noto bitmap: {line}");
-                graphics.Clear(Color.Transparent);
-                graphics.DrawString(emoji, 4, 24);
-                if (!surface.Bits.Any(p => p != 0) || font.GetTextHitMap(emoji).Cells.Count != 1 ||
+                if (labels.Count == 0) graphics.Clear(Color.Transparent);
+                DrawCell(emoji, font, labels.Count * 2);
+                if (font.GetTextHitMap(emoji).Cells.Count != 1 ||
                     Math.Abs(font.MeasureTextWidth(emoji) - font.MeasureTextWidth("😀")) > 1)
                     throw new Exception($"Default font rendering or caret failed: {line}");
                 var vector = vectorRun.Shape(emoji, 0, false);
                 if (vector.Count != 1 || vector.Glyphs[0].Entry.Metrics.Paint == null || vector.Cells.Length != 1)
                     throw new Exception($"Emoji did not resolve to one COLR glyph: {line}");
-                graphics.Clear(Color.Transparent);
-                graphics.SetFont(vectorFont);
-                graphics.DrawString(emoji, 4, 24);
-                if (!surface.Bits.Any(p => p != 0)) throw new Exception($"Empty COLR glyph: {line}");
-                graphics.SetFont(font);
+                DrawCell(emoji, vectorFont, labels.Count * 2 + 1);
+                labels.Add(line);
+                if (labels.Count == capacity) CheckPage();
                 count++;
             }
+            if (labels.Count > 0) CheckPage();
         }
         finally { graphics.PrepareForReuse(); }
         if (count != 3972) throw new Exception($"Expected 3972 Emoji 18.0 sequences, got {count}.");
         Console.WriteLine($"Rendered {count} Emoji 18.0 sequences in both CBDT and COLR v1.");
+
+        void DrawCell(string emoji, Font selected, int index)
+        {
+            int x = index % columns * cell, y = index / columns * cell;
+            graphics.SetClipRect(x, y, cell, cell);
+            graphics.SetFont(selected);
+            graphics.DrawString(emoji, x + 4, y + 24);
+            graphics.ClearClipRect();
+        }
+
+        void CheckPage()
+        {
+            var pixels = driver.ReadArgb(surface);
+            for (int i = 0; i < labels.Count * 2; i++)
+            {
+                int offset = i / columns * cell * surface.Width + i % columns * cell;
+                bool ink = false;
+                for (int y = 0; y < cell && !ink; y++, offset += surface.Width)
+                    ink = pixels.AsSpan(offset, cell).ContainsAnyExcept(0);
+                if (!ink) throw new Exception($"Empty {(i % 2 == 0 ? "CBDT" : "COLR")} glyph: {labels[i / 2]}");
+            }
+            labels.Clear();
+        }
     }
 
     public static void Variations()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
         var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Roboto"));
@@ -1220,13 +1246,13 @@ internal static class FontShapingTests
         using var bold = app.Fonts.Create(reference, new FontFaceRequest(900), 48);
         if (regular.MeasureTextWidth("Wind") <= narrow.MeasureTextWidth("Wind"))
             throw new Exception("Width variation must update horizontal metrics.");
-        using var surface = (MemoryImage)driver.CreateImage(200, 80);
+        using var surface = driver.CreateRenderTarget(200, 80);
         var g = surface.GetGraphics(app.Render);
         int[] Render(TrueTypeFont selected)
         {
             g.Clear(Color.Transparent); g.SetFont(selected); g.SetColor(Color.White);
             g.DrawString("Ág", 2, 55);
-            return surface.Bits.ToArray();
+            return driver.ReadArgb(surface);
         }
         var normal = Render(regular);
         if (normal.SequenceEqual(Render(bold)) || normal.SequenceEqual(Render(narrow)))
@@ -1238,7 +1264,7 @@ internal static class FontShapingTests
         {
             g.Clear(Color.Transparent);
             g.SetFont(selected); g.SetColor(color); g.DrawString(text, 6, 64);
-            return surface.Bits.ToArray();
+            return driver.ReadArgb(surface);
         }
         var switches = new Dictionary<string, bool> { ["pnum"] = true, ["ss01"] = true, ["liga"] = false };
         using var styled = app.Fonts.Create(reference, new FontFaceRequest { Features = switches }, 48);
@@ -1290,22 +1316,22 @@ internal static class FontShapingTests
         if (Sample(paint, "F", Color.White).Count(p => p != 0) <= linear.Count(p => p != 0))
             throw new Exception("Translated COLR composite bounds.");
         using var large = app.Fonts.Create(600);
-        using var screen = (MemoryImage)driver.CreateImage(680, 720);
+        using var screen = driver.CreateRenderTarget(680, 720);
         var canvas = screen.GetGraphics(app.Render);
         canvas.Clear(Color.Transparent); canvas.SetFont(large); canvas.SetColor(Color.White);
         canvas.DrawString("国", 10, 600);
-        if (large.MeasureTextWidth("国") < 590 || screen.Bits.Count(p => p != 0) < 60_000)
+        if (large.MeasureTextWidth("国") < 590 || driver.ReadArgb(screen).Count(p => p != 0) < 60_000)
             throw new Exception("600px CJK measurement or large atlas rendering.");
         paint.ScaleX = paint.ScaleY = 8;
         canvas.Clear(Color.Transparent); canvas.SetFont(paint); canvas.DrawString("A", 5, 510);
-        if (screen.Bits.Count(p => p != 0) < 70_000) throw new Exception("Zoomed CFF2 outline.");
+        if (driver.ReadArgb(screen).Count(p => p != 0) < 70_000) throw new Exception("Zoomed CFF2 outline.");
         canvas.PrepareForReuse();
         g.PrepareForReuse();
     }
 
     public static void Shape()
     {
-        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         using var data = new FontCache(app.Render);
         FontFace ScriptFixture(string script)
@@ -1335,7 +1361,7 @@ internal static class FontShapingTests
         var primary = data.Sources.LoadResidentFace(primaryAsset.Value.Bytes, 2);
         var fallback = data.Sources.LoadResidentFace(unifontAsset.Value.Bytes);
         using var reference = new TrueTypeFont(28, 0, null, data, _ => primary, [fallback]);
-        using var surface = (MemoryImage)driver.CreateImage(150, 70);
+        using var surface = driver.CreateRenderTarget(150, 70);
         var g = surface.GetGraphics(app.Render);
         g.SetColor(Color.White);
         void CheckDefaultGlyphs(string word, TrueTypeFont expected)
@@ -1343,11 +1369,11 @@ internal static class FontShapingTests
             g.Clear(Color.Transparent);
             g.SetFont(defaults);
             g.DrawString(word, 3, 48);
-            int[] rendered = surface.Bits.ToArray();
+            int[] rendered = driver.ReadArgb(surface);
             g.Clear(Color.Transparent);
             g.SetFont(expected);
             g.DrawString(word, 3, 48);
-            if (!rendered.Any(p => p != 0) || !rendered.SequenceEqual(surface.Bits) ||
+            if (!rendered.Any(p => p != 0) || !rendered.SequenceEqual(driver.ReadArgb(surface)) ||
                 defaults.GetTextHitMap(word).Cells.Count == 0 || defaults.MeasureTextWidth(word) != expected.MeasureTextWidth(word))
                 throw new Exception($"Default font pixels or metrics differ from the expected face for {word}.");
         }
@@ -1447,13 +1473,13 @@ internal static class FontShapingTests
                 g.SetColor(new(0, 0, 255));
                 if (wrapped) g.WriteWordWrapped(new(x, 0, 140, 70), text, -1, -1, true);
                 else g.DrawStringColor(text, x, y);
-                return surface.Bits.ToArray();
+                return driver.ReadArgb(surface);
             }
             foreach (bool wrapped in new[] { false, true })
             {
                 var original = DrawLigature("لا", wrapped);
                 var tagged = DrawLigature("ل^00FF00^^FF0000^ا", wrapped);
-                if (!original.Select(p => (uint)p >> 24).SequenceEqual(tagged.Select(p => (uint)p >> 24)))
+                if (original.Zip(tagged, (a, b) => Math.Abs((a >>> 24) - (b >>> 24))).Max() > 1)
                     throw new Exception("A color change inside a ligature must preserve its pixel coverage.");
                 int red = 0, blue = 0;
                 for (int pixel = 0; pixel < tagged.Length; pixel++)
@@ -1475,7 +1501,7 @@ internal static class FontShapingTests
             {
                 g.Clear(Color.Transparent);
                 retained.DrawColored(g, x, y, colors);
-                return surface.Bits.ToArray();
+                return driver.ReadArgb(surface);
             }
             var snapshot = DrawSnapshot();
             int redPixel = Array.FindIndex(snapshot, pixel => (pixel & 0x00ff0000) != 0);

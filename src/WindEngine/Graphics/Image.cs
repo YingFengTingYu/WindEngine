@@ -219,7 +219,7 @@ namespace WindEngine
         }
     }
 
-    public class Image
+    public class Image : IDisposable
     {
         public int Flags;
         public string FilePath;
@@ -255,7 +255,7 @@ namespace WindEngine
             Reset(width, height);
         }
 
-        public Image(Image parent, int s, int t, int width, int height)
+        protected internal Image(Image parent, int s, int t, int width, int height)
         {
             this.Flags = 0;
             this.NumRows = 1;
@@ -273,7 +273,9 @@ namespace WindEngine
         }
 
         public virtual ImageDataLocation DataLocation => this.parentImage?.DataLocation ?? ImageDataLocation.None;
-        public virtual bool IsDisposed => false;
+        public virtual bool IsDisposed => parentImage?.IsDisposed == true;
+        internal int TextureX => S + (parentImage?.TextureX ?? 0);
+        internal int TextureY => T + (parentImage?.TextureY ?? 0);
         public virtual int TextureWidth => this.parentImage?.TextureWidth ?? this.Width;
         public virtual int TextureHeight => this.parentImage?.TextureHeight ?? this.Height;
         public Image ParentImage => this.parentImage;
@@ -283,11 +285,6 @@ namespace WindEngine
         public virtual Image GetRenderSource()
         {
             return this.parentImage?.GetRenderSource() ?? this;
-        }
-
-        public Graphics GetGraphics(RenderContext context)
-        {
-            return context.CreateGraphics(this);
         }
 
         public int GetCelCount()
@@ -392,84 +389,6 @@ namespace WindEngine
         {
         }
 
-        public virtual bool PolyFill3D(ReadOnlySpan<Point> vertices, int numVertices, Rect? clipRect, Color color, int drawMode, int tx, int ty, bool convex)
-        {
-            return false;
-        }
-
-        public virtual void FillRect(Rect rect, Color color, int drawMode)
-        {
-        }
-
-        public virtual void ClearRect(Rect rect)
-        {
-        }
-
-        public virtual void DrawRect(Rect rect, Color color, int drawMode)
-        {
-            FillRect(new Rect(rect.X, rect.Y, rect.Width + 1, 1), color, drawMode);
-            FillRect(new Rect(rect.X, rect.Y + rect.Height, rect.Width + 1, 1), color, drawMode);
-            FillRect(new Rect(rect.X, rect.Y + 1, 1, rect.Height - 1), color, drawMode);
-            FillRect(new Rect(rect.X + rect.Width, rect.Y + 1, 1, rect.Height - 1), color, drawMode);
-        }
-
-        public virtual void DrawLine(double startX, double startY, double endX, double endY, Color color, int drawMode)
-        {
-        }
-
-        public virtual void DrawLineAA(double startX, double startY, double endX, double endY, Color color, int drawMode)
-        {
-        }
-
-        public virtual void FillScanLines(ReadOnlySpan<ImageSpan> spans, int spanCount, Color color, int drawMode)
-        {
-            int count = Math.Min(spanCount, spans.Length);
-            for (int i = 0; i < count; i++)
-            {
-                ImageSpan span = spans[i];
-                FillRect(new Rect(span.X, span.Y, span.Width, 1), color, drawMode);
-            }
-        }
-
-        public virtual void FillScanLinesWithCoverage(ReadOnlySpan<ImageSpan> spans, int spanCount, Color color, int drawMode, ReadOnlySpan<byte> coverage, int coverX, int coverY, int coverWidth, int coverHeight)
-        {
-            FillScanLines(spans, spanCount, color, drawMode);
-        }
-
-        public virtual void Blt(Image image, int x, int y, Rect srcRect, Color color, int drawMode)
-        {
-        }
-
-        public virtual void BltF(Image image, float x, float y, Rect srcRect, Rect clipRect, Color color, int drawMode)
-        {
-        }
-
-        public virtual void BltRotated(Image image, float x, float y, Rect srcRect, Rect clipRect, Color color, int drawMode, double rot, float rotCenterX, float rotCenterY)
-        {
-        }
-
-        public virtual void StretchBlt(Image image, Rect destRect, Rect srcRect, Rect clipRect, Color color, int drawMode, bool fastStretch)
-        {
-        }
-
-        public virtual void BltMirror(Image image, int x, int y, Rect srcRect, Color color, int drawMode)
-        {
-            Blt(image, x, y, srcRect, color, drawMode);
-        }
-
-        public virtual void StretchBltMirror(Image image, Rect destRect, Rect srcRect, Rect clipRect, Color color, int drawMode, bool fastStretch)
-        {
-            StretchBlt(image, destRect, srcRect, clipRect, color, drawMode, fastStretch);
-        }
-
-        public virtual void BltMatrix(Image image, float x, float y, ref Transform2D matrix, Rect clipRect, Color color, int drawMode, Rect srcRect, bool blend)
-        {
-        }
-
-        public virtual void BltTrianglesTex(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Rect clipRect, Color color, int drawMode, float tx, float ty, bool blend)
-        {
-        }
-
         public static void AdjustTriangleTextureCoordinates(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles)
         {
             Image renderSource = texture.GetRenderSource();
@@ -486,8 +405,8 @@ namespace WindEngine
             {
                 for (int j = 0; j < 3; j++)
                 {
-                    vertices[i][j].U = (vertices[i][j].U * sourceWidth + texture.S) / textureWidth;
-                    vertices[i][j].V = (vertices[i][j].V * sourceHeight + texture.T) / textureHeight;
+                    vertices[i][j].U = (vertices[i][j].U * sourceWidth + texture.TextureX) / textureWidth;
+                    vertices[i][j].V = (vertices[i][j].V * sourceHeight + texture.TextureY) / textureHeight;
                 }
             }
         }
@@ -506,48 +425,21 @@ namespace WindEngine
             float sourceHeight = texture.GetHeight() * texture.InvScale;
             for (int i = 0; i < vertices.Length; i++)
             {
-                vertices[i].U = (vertices[i].U * sourceWidth + texture.S) / textureWidth;
-                vertices[i].V = (vertices[i].V * sourceHeight + texture.T) / textureHeight;
+                vertices[i].U = (vertices[i].U * sourceWidth + texture.TextureX) / textureWidth;
+                vertices[i].V = (vertices[i].V * sourceHeight + texture.TextureY) / textureHeight;
             }
-        }
-
-        protected static bool ClipStretchBlt(ref Rect source, ref Rect destination, Rect clip, bool mirror)
-        {
-            if (source.Width <= 0 || source.Height <= 0 || destination.Width == 0 || destination.Height == 0)
-            {
-                return false;
-            }
-
-            Rect originalDestination = destination;
-            Rect clippedDestination = destination.Intersection(clip);
-            if (clippedDestination.Width <= 0 || clippedDestination.Height <= 0)
-            {
-                return false;
-            }
-
-            double scaleX = source.Width / (double)originalDestination.Width;
-            double scaleY = source.Height / (double)originalDestination.Height;
-            int leftClip = clippedDestination.X - originalDestination.X;
-            int topClip = clippedDestination.Y - originalDestination.Y;
-            int rightClip = (originalDestination.X + originalDestination.Width) - (clippedDestination.X + clippedDestination.Width);
-            int bottomClip = (originalDestination.Y + originalDestination.Height) - (clippedDestination.Y + clippedDestination.Height);
-            int srcLeftClip = (int)(leftClip * scaleX);
-            int srcTopClip = (int)(topClip * scaleY);
-            int srcRightClip = (int)(rightClip * scaleX);
-            int srcBottomClip = (int)(bottomClip * scaleY);
-            source.X += mirror ? srcRightClip : srcLeftClip;
-            source.Y += srcTopClip;
-            source.Width -= srcLeftClip + srcRightClip;
-            source.Height -= srcTopClip + srcBottomClip;
-            destination = clippedDestination;
-            return source.Width > 0 && source.Height > 0;
         }
     }
 
-    public struct ImageSpan
+    /// <summary>A non-owning region. Coordinates are relative to the parent in physical texels.</summary>
+    public sealed class ImageView : Image
     {
-        public int Y;
-        public int X;
-        public int Width;
+        public ImageView(Image parent, int x, int y, int width, int height) : base(parent, x, y, width, height)
+        {
+            ObjectDisposedException.ThrowIf(parent.IsDisposed, parent);
+            if (x < 0 || y < 0 || width <= 0 || height <= 0 ||
+                width > parent.MaxS - parent.S - x || height > parent.MaxT - parent.T - y)
+                throw new ArgumentOutOfRangeException(nameof(width), "The region must fit inside its parent.");
+        }
     }
 }

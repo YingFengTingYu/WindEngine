@@ -35,52 +35,24 @@ namespace WindEngine
             this.driver.SetRenderEffectState(pass, parameters, context);
         }
 
-        private bool HasHardwareTarget => CurrentImage == null || CurrentImage.GetRenderSource() is D3D11GraphicsDriver.D3D11DeviceImage;
-
-        public override bool Get3D()
-        {
-            return HasHardwareTarget;
-        }
-
         public override void SetCurrentContext(HRenderContext context)
         {
             base.SetCurrentContext(context);
-            if (HasHardwareTarget)
-            {
-                this.driver.SetCurrentContext(GetCurrentContext());
-            }
+            this.driver.SetCurrentContext(GetCurrentContext());
         }
 
         public override void Clear(Color color)
         {
-            if (!HasHardwareTarget)
-            {
-                base.Clear(color);
-                return;
-            }
-
             this.driver.Clear(color);
         }
 
         public override void ClearRect(Rect rect)
         {
-            if (!HasHardwareTarget)
-            {
-                base.ClearRect(rect);
-                return;
-            }
-
             this.driver.ClearRect(rect);
         }
 
         public override void FillRect(Rect rect, Color color, int drawMode)
         {
-            if (!HasHardwareTarget)
-            {
-                base.FillRect(rect, color, drawMode);
-                return;
-            }
-
             if (color.Alpha == 0 || rect.Width <= 0 || rect.Height <= 0)
             {
                 return;
@@ -88,22 +60,6 @@ namespace WindEngine
 
             ConfigureTriangles(this.driver.GetWhitePixelImage(), drawMode, null);
             this.driver.AddQuad(this.driver.GetWhitePixelImage(), new FRect(rect.X, rect.Y, rect.Width, rect.Height), new Rect(0, 0, 1, 1), color, true, true, D3D11BatchEffects.None, drawMode == (int)DrawMode.Additive);
-        }
-
-        public override void FillScanLines(ReadOnlySpan<ImageSpan> spans, int spanCount, Color color, int drawMode)
-        {
-            if (!HasHardwareTarget)
-            {
-                base.FillScanLines(spans, spanCount, color, drawMode);
-                return;
-            }
-
-            int count = Math.Min(spanCount, spans.Length);
-            for (int i = 0; i < count; i++)
-            {
-                ImageSpan span = spans[i];
-                FillRect(new Rect(span.X, span.Y, span.Width, 1), color, drawMode);
-            }
         }
 
         public override void DrawRect(Rect rect, Color color, int drawMode)
@@ -116,12 +72,6 @@ namespace WindEngine
 
         public override void DrawLine(double startX, double startY, double endX, double endY, Color color, int drawMode, bool antiAlias)
         {
-            if (!HasHardwareTarget)
-            {
-                base.DrawLine(startX, startY, endX, endY, color, drawMode, antiAlias);
-                return;
-            }
-
             ConfigureLines(drawMode, null);
             this.driver.AddColorVertex((float)startX, (float)startY, color);
             this.driver.AddColorVertex((float)endX, (float)endY, color);
@@ -129,23 +79,11 @@ namespace WindEngine
 
         public override void Blt(Image image, int x, int y, Rect srcRect, Color color, int drawMode)
         {
-            if (!HasHardwareTarget)
-            {
-                base.Blt(image, x, y, srcRect, color, drawMode);
-                return;
-            }
-
             DrawPrimitive(image, new Rect(x, y, srcRect.Width, srcRect.Height), srcRect, color, drawMode, D3D11BatchEffects.None);
         }
 
         protected override void SubmitTriangles(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend)
         {
-            if (!HasHardwareTarget)
-            {
-                base.SubmitTriangles(texture, vertices, numTriangles, color, drawMode, tx, ty, blend);
-                return;
-            }
-
             if (!ConfigureTriangles(texture, drawMode, null, tx, ty))
             {
                 return;
@@ -162,12 +100,6 @@ namespace WindEngine
 
         protected override void SubmitTexturedQuad(Image texture, Span<TriVertex> vertices, Color color, int drawMode, float tx, float ty, bool blend)
         {
-            if (!HasHardwareTarget)
-            {
-                base.SubmitTexturedQuad(texture, vertices, color, drawMode, tx, ty, blend);
-                return;
-            }
-
             if (vertices.Length < 4 || !ConfigureTriangles(texture, drawMode, null, tx, ty))
             {
                 return;
@@ -184,12 +116,6 @@ namespace WindEngine
 
         public override void BltMirror(Image image, int x, int y, Rect srcRect, Color color, int drawMode)
         {
-            if (!HasHardwareTarget)
-            {
-                base.BltMirror(image, x, y, srcRect, color, drawMode);
-                return;
-            }
-
             DrawPrimitive(image, new Rect(x, y, srcRect.Width, srcRect.Height), srcRect, color, drawMode, D3D11BatchEffects.MirrorHorizontally);
         }
 

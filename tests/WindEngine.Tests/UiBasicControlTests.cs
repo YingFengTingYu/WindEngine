@@ -500,7 +500,7 @@ internal static class UiBasicControlTests
 
     private sealed class ControlFrame : IDisposable
     {
-        private readonly SoftwareGraphicsDriver driver = new(new TestHost());
+        private readonly IGraphicsDriver driver = TestGraphics.Create(new TestHost());
         private readonly TestApp app;
         private readonly Graphics graphics;
 
@@ -517,9 +517,11 @@ internal static class UiBasicControlTests
             graphics.Clear(Color.Black);
             node.DrawTree(graphics);
             driver.EndFrame();
+            pixels = driver.ReadFrame().ToArray();
         }
 
-        public uint Pixel(int x, int y) => unchecked((uint)driver.Framebuffer[y * 32 + x]);
+        private int[] pixels;
+        public uint Pixel(int x, int y) => unchecked((uint)pixels[y * 32 + x]);
 
         public void Dispose()
         {

@@ -5,7 +5,6 @@ namespace WindEngine
 {
     internal sealed class WebGLRenderDevice(WebGLGraphicsDriver graphicsDriver) : RenderDevice
     {
-        public override bool Get3D() => true;
         public override bool SupportsRenderEffects => graphicsDriver.SupportsRenderEffects;
         public override string RenderEffectBackend => "webgl";
         public override uint RenderEffectApiVersion => graphicsDriver.ApiVersion;
@@ -41,26 +40,6 @@ namespace WindEngine
             graphicsDriver.FillRect(GetCurrentContext(), new Rect(rect.X, rect.Y + rect.Height, rect.Width + 1, 1), color, drawMode);
             graphicsDriver.FillRect(GetCurrentContext(), new Rect(rect.X, rect.Y + 1, 1, rect.Height - 1), color, drawMode);
             graphicsDriver.FillRect(GetCurrentContext(), new Rect(rect.X + rect.Width, rect.Y + 1, 1, rect.Height - 1), color, drawMode);
-        }
-
-        public override bool CanFillPoly()
-        {
-            return true;
-        }
-
-        public override void FillScanLines(ReadOnlySpan<ImageSpan> spans, int spanCount, Color color, int drawMode)
-        {
-            int count = Math.Min(spanCount, spans.Length);
-            for (int i = 0; i < count; i++)
-            {
-                ImageSpan span = spans[i];
-                graphicsDriver.FillRect(GetCurrentContext(), new Rect(span.X, span.Y, span.Width, 1), color, drawMode);
-            }
-        }
-
-        public override void FillScanLinesWithCoverage(ReadOnlySpan<ImageSpan> spans, int spanCount, Color color, int drawMode, ReadOnlySpan<byte> coverage, int coverX, int coverY, int coverWidth, int coverHeight)
-        {
-            FillScanLines(spans, spanCount, color, drawMode);
         }
 
         public override void DrawLine(double startX, double startY, double endX, double endY, Color color, int drawMode, bool antiAlias)

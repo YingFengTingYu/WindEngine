@@ -15,7 +15,7 @@ internal static class AssetReadbackEndianTests
                      0x04030201, 0x40302010, 0xE0D0C0B0,
                      0x7FFF0000, 0x50607080, 0xF4F3F2F1, 0x12345678);
 
-        var region = new Image(asset, 1, 1, 2, 2);
+        var region = new ImageView(asset, 1, 1, 2, 2);
         Check(region, 0x40302010, 0xE0D0C0B0, 0x50607080, 0xF4F3F2F1);
         Check(region, 0x40302010, 0xE0D0C0B0, 0x50607080);
     }

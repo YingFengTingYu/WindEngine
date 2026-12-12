@@ -189,6 +189,9 @@ Run("Colored drawing accepts literal carets and keeps their visible measurement"
 Run("Searchable virtual combo preserves original indices and IME selection", UiEditingTests.SearchCombo);
 Run("Numeric draft validation, localized steps and bounds", UiEditingTests.NumericInput);
 Run("Exclusive radio options and directional navigation", UiEditingTests.RadioGroup);
+Run("Headless text editing preserves graphemes, history and secure boundaries", TextEditorStateTests.Editing);
+Run("Headless native edits preserve offset mapping, affinity and composition", TextEditorStateTests.NativeInput);
+Run("Text input publishes one settled selection per committed edit", TextEditorStateTests.Notifications);
 Run("Multiline editing, soft wraps, native composition and undo", UiEditingTests.Multiline);
 Run("Double-click uses Unicode words and whole graphemes", UiEditingTests.UnicodeWordSelection);
 Run("Double-click uses the visible word at overlapping glyph cells", UiEditingTests.DoubleClickOverlappingWords);

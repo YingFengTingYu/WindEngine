@@ -1,9 +1,12 @@
+using WindEngine.UI.TextEditing;
+
 namespace WindEngine.UI;
 
 public partial class UiTextInputNode
 {
     internal enum EditCommand { SelectAll, Cut, Copy, Paste }
-    private (Task<string> Read, EditState Selection, IAsyncClipboardReader Clipboard)? pendingPaste;
+    private (Task<string> Read, TextSnapshot Selection, IAsyncClipboardReader Clipboard)? pendingPaste;
+    private (Task<bool> Write, TextSnapshot Selection, IAsyncClipboardHandler Clipboard)? pendingCut;
 
     internal bool CanEdit(EditCommand command)
     {
@@ -33,7 +36,7 @@ public partial class UiTextInputNode
                 CutSelection(clipboard);
                 break;
             case EditCommand.Paste when clipboard is IAsyncClipboardReader reader:
-                pendingPaste = (ReadClipboard(reader), new EditState(Text, anchor, caret), reader);
+                pendingPaste = (ReadClipboard(reader), editor.Snapshot, reader);
                 CompletePendingPaste();
                 break;
             case EditCommand.Paste:
@@ -55,10 +58,50 @@ public partial class UiTextInputNode
         if (pendingPaste is not { } paste || !paste.Read.IsCompletedSuccessfully) return;
         pendingPaste = null;
         if (!string.IsNullOrEmpty(paste.Read.Result) && IsFocused && !IsComposing &&
-            ReferenceEquals(activeTextInput, paste.Clipboard) && ReferenceEquals(Text, paste.Selection.Text) &&
-            anchor == paste.Selection.Anchor && caret == paste.Selection.Caret)
+            ReferenceEquals(activeTextInput, paste.Clipboard) && paste.Selection.Matches(editor))
             InsertText(paste.Read.Result);
     }
+
+    private void CutSelection(IClipboardHandler clipboard)
+    {
+        string selected = GetSelectedText();
+        if (clipboard is IAsyncClipboardHandler asyncClipboard)
+        {
+            var original = editor.Snapshot;
+            pendingCut = (WriteClipboardAsync(asyncClipboard, selected), original, asyncClipboard);
+            CompletePendingCut();
+        }
+        else
+        {
+            clipboard.SetClipboardText(selected);
+            ApplyChange(editor.DeleteSelection());
+        }
+    }
+
+    private static async Task<bool> WriteClipboardAsync(IAsyncClipboardHandler clipboard, string text)
+    {
+        try
+        {
+            return await clipboard.TrySetClipboardTextAsync(text).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    internal void CompletePendingCut()
+    {
+        if (pendingCut is not { } cut || !cut.Write.IsCompletedSuccessfully) return;
+        pendingCut = null;
+        if (cut.Write.Result && IsFocused && !IsComposing && ReferenceEquals(activeTextInput, cut.Clipboard) &&
+            cut.Selection.Matches(editor))
+        {
+            ApplyChange(editor.DeleteSelection());
+        }
+    }
+
+    private string GetSelectedText() => Text[editor.Selection.Start..editor.Selection.End];
 
     internal bool PrepareEditMenu(UiPoint? point, bool touch)
     {
@@ -79,32 +122,16 @@ public partial class UiTextInputNode
 
     internal UiRect GetEditCaretBounds(bool first)
     {
-        var endpoint = first ? anchor : caret;
         if (Font == null) return GetAbsoluteBounds();
-        UiRect inner = InnerRect;
-        if (!Multiline)
-        {
-            GetSingleLineCaretRect(inner);
-            var map = singleLine.Get(Font, GetDisplayText()).HitMap;
-            float x = inner.X + map.CaretX(new TextCaret(DisplayOffset(endpoint.Offset), endpoint.Affinity)) - textOffsetX;
-            return LocalToAbsolute(new UiRect(Math.Clamp(x, inner.Left, inner.Right), inner.Top, 1, inner.Height));
-        }
-        var layout = GetMultilineLayout();
-        GetMultilineCaret(layout);
-        var display = new TextCaret(DisplayOffset(endpoint.Offset), endpoint.Affinity);
-        var pos = layout.GetCaretPosition(display);
-        float left = Math.Clamp(inner.X + pos.X - RowOffset(layout, layout.GetLineIndex(display)), inner.Left, inner.Right);
-        float top = inner.Y + pos.Y - scrollY;
-        if (top + LineHeight < inner.Top || top >= inner.Bottom) return UiRect.Empty;
-        return LocalToAbsolute(new UiRect(left, Math.Max(inner.Top, top), 1,
-            Math.Min(inner.Bottom, top + LineHeight) - Math.Max(inner.Top, top)));
+        var bounds = PrepareLayout().EndpointBounds(first ? SelectionAnchor : Caret);
+        return bounds == UiRect.Empty ? UiRect.Empty : LocalToAbsolute(bounds);
     }
 
     internal void DragEditHandle(bool first, UiPoint point)
     {
         if (!IsFocused || IsComposing) return;
         var hit = GetPointerCaret(ClampDragHit(AbsoluteToLocal(point)));
-        if (first) SetSelection(hit, caret);
-        else SetSelection(anchor, hit);
+        if (first) SetSelection(hit, Caret);
+        else SetSelection(SelectionAnchor, hit);
     }
 }

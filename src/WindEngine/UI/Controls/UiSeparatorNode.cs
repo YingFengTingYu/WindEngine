@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using System;
 using WindEngine.UI.Core;
 using WindEngine.UI.Geometry;
@@ -50,7 +51,7 @@ public sealed class UiSeparatorNode : UiNode
             UiLayoutSpec.ClampSize(Layout.Height ?? (horizontal ? Thickness : availableSize.Height), Layout.MinHeight, Layout.MaxHeight));
     }
 
-    protected override void DrawSelf(Graphics g)
+    protected override void DrawSelf(DrawingContext g)
     {
         bool horizontal = Orientation == UiOrientation.Horizontal;
         float width = horizontal ? Bounds.Width : Math.Min(Thickness, Bounds.Width);

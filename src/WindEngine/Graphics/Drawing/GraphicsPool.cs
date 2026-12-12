@@ -1,27 +1,28 @@
-namespace WindEngine.Drawing
+using WindEngine.Graphics.Rendering;
+namespace WindEngine.Graphics.Drawing
 {
     internal sealed class GraphicsPool(RenderContext context)
     {
-        private readonly Stack<Graphics> available = new();
+        private readonly Stack<DrawingContext> available = new();
         public int Count => available.Count;
         public void Clear() => available.Clear();
 
-        public Graphics Create(HRenderContext target) => Rent(target, null, false, context.RenderDevice.GetCurrentContext());
+        public DrawingContext Create(RenderTargetBinding target) => Rent(target, null, false, context.RenderDevice.CurrentTargets);
 
-        public GraphicsScope Borrow(HRenderContext target, Graphics source = null)
+        public GraphicsScope Borrow(RenderTargetBinding target, DrawingContext source = null)
         {
-            HRenderContext previous = context.RenderDevice.GetCurrentContext();
-            Graphics graphics = Rent(target, source, true, previous);
+            RenderTargetBinding previous = context.RenderDevice.CurrentTargets;
+            DrawingContext graphics = Rent(target, source, true, previous);
             return new GraphicsScope(graphics, previous);
         }
 
-        private Graphics Rent(HRenderContext target, Graphics source, bool temporary, HRenderContext previous)
+        private DrawingContext Rent(RenderTargetBinding target, DrawingContext source, bool temporary, RenderTargetBinding previous)
         {
             ObjectDisposedException.ThrowIf(context.IsDisposed, context);
-            Graphics graphics = available.TryPop(out Graphics spare) ? spare : new Graphics(context);
+            DrawingContext graphics = available.TryPop(out DrawingContext spare) ? spare : new DrawingContext(context);
             try
             {
-                graphics.Target.Open(target, source?.RenderContext ?? HRenderContext.Screen, temporary);
+                graphics.Target.Open(target, temporary);
                 if (source == null) graphics.State.Reset(graphics.Target.Bounds);
                 else graphics.State.CopyFrom(source.State);
                 return graphics;
@@ -40,15 +41,15 @@ namespace WindEngine.Drawing
             }
         }
 
-        public void Return(Graphics graphics)
+        public void Return(DrawingContext graphics)
         {
             if (!graphics.Target.Active) return;
             if (graphics.Target.Borrowed)
-                throw new InvalidOperationException("Return a borrowed Graphics by disposing its scope.");
+                throw new InvalidOperationException("Return a borrowed DrawingContext by disposing its scope.");
             Release(graphics, null);
         }
 
-        public void Release(Graphics graphics, HRenderContext? previous)
+        public void Release(DrawingContext graphics, RenderTargetBinding? previous)
         {
             try
             {

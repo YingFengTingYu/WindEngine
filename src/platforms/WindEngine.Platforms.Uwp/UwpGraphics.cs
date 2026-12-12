@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Direct3D11;
+using WindEngine.Graphics.Direct3D12;
+using WindEngine.Graphics.Rendering;
 using WindEngine;
 using System.Runtime.InteropServices;
 using Windows.UI.Core;

@@ -1,7 +1,9 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Geometry;
 using System.Numerics;
 using Vec3 = System.Numerics.Vector3;
 
-namespace WindEngine;
+namespace WindEngine.Graphics.Rendering;
 
 /// <summary>Direction points from the surface towards the light. Fog distances are measured in world units.</summary>
 public readonly record struct MeshLighting3D(Vec3 Ambient, Vec3 LightColor, Vec3 DirectionToLight, LinearFog3D? Fog = null)

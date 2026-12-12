@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.UI.Core;
 using WindEngine.UI.Geometry;
 using WindEngine.UI.Input;
@@ -58,7 +59,7 @@ namespace WindEngine.UI.Controls
             new UiSize(UiLayoutSpec.ClampSize(Layout.Width ?? Math.Min(24f, availableSize.Width), Layout.MinWidth, Layout.MaxWidth),
                 UiLayoutSpec.ClampSize(Layout.Height ?? Math.Min(24f, availableSize.Height), Layout.MinHeight, Layout.MaxHeight));
 
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             float radius = Math.Min(Bounds.Width, Bounds.Height) * 0.5f;
             if (radius <= 0f)

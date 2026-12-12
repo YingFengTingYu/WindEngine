@@ -323,7 +323,7 @@ namespace WindEngine.Build
                         foreach (CompiledResource resource in AtlasCompiler.Compile(atlas, Path.GetDirectoryName(manifestPath), textureFormat, maxTextureSize))
                         {
                             bundle.Add(resource);
-                            generated.Add((resource.Id, "global::WindEngine.Image"));
+                            generated.Add((resource.Id, "global::WindEngine.Graphics.Imaging.Image"));
                         }
                     }
                 }

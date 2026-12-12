@@ -1,0 +1,85 @@
+using WindEngine.Graphics.Rendering;
+
+namespace WindEngine.Graphics.Imaging;
+
+/// <summary>Owns CPU pixels and one cached upload. Textures returned by GetTexture are borrowed.</summary>
+public sealed class MemoryImage : Image
+{
+    private DeviceImage uploaded;
+    private PixelBuffer buffer;
+    private bool editing;
+
+    public MemoryImage(int width, int height) : base(width, height) => buffer = new(width, height);
+    public override bool IsDisposed => buffer == null;
+    public override ImageDataLocation DataLocation => IsDisposed ? ImageDataLocation.None : ImageDataLocation.Cpu;
+    public ReadOnlySpan<int> Pixels => GetBuffer().Pixels;
+
+    private PixelBuffer GetBuffer() => buffer ?? throw new ObjectDisposedException(nameof(MemoryImage));
+
+    private void InvalidateUpload()
+    {
+        if (editing) throw new InvalidOperationException("Finish editing the image first.");
+        var previous = uploaded;
+        uploaded = null;
+        previous?.Dispose();
+    }
+
+    /// <summary>Replaces the pixels and invalidates all views of the old storage.</summary>
+    public void Recreate(int width, int height)
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        var next = new PixelBuffer(width, height);
+        InvalidateUpload();
+        Reset(width, height);
+        buffer = next;
+    }
+
+    /// <summary>Provides scoped access to top-down premultiplied ARGB. A partial edit also invalidates the cache.</summary>
+    public void EditPixels(Action<Span<int>> edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        var destination = GetBuffer();
+        InvalidateUpload();
+        editing = true;
+        try { edit(destination.Pixels); }
+        finally { editing = false; }
+    }
+
+    public void SetPixels(ReadOnlySpan<int> pixels)
+    {
+        var destination = GetBuffer();
+        if (pixels.Length != destination.Pixels.Length) throw new ArgumentException("Expected a full image.", nameof(pixels));
+        InvalidateUpload();
+        pixels.CopyTo(destination.Pixels);
+    }
+
+    public DeviceImage GetTexture(IGraphicsDriver driver)
+    {
+        ArgumentNullException.ThrowIfNull(driver);
+        var source = GetBuffer();
+        if (uploaded is { IsDisposed: false } && ReferenceEquals(driver.RenderDevice, uploaded.GraphicsDriver.RenderDevice))
+            return uploaded;
+        InvalidateUpload();
+        var texture = driver.CreateImage(PixelWidth, PixelHeight);
+        try
+        {
+            source.Upload(driver, texture);
+            texture.SetInvScale(InvScale);
+            return uploaded = texture;
+        }
+        catch { texture.Dispose(); throw; }
+    }
+
+    public override void SetInvScale(float invScale)
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        base.SetInvScale(invScale);
+        if (uploaded is { IsDisposed: false }) uploaded.SetInvScale(InvScale);
+    }
+
+    public override void Dispose()
+    {
+        InvalidateUpload();
+        buffer = null;
+    }
+}

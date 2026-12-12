@@ -10,6 +10,6 @@
 
 下面可以试中英文、双向文本和跨字体排版。改变对齐或宽度，观察视觉排列与实际文字顺序。
 
-[Graphics 文字绘制](graphics-text) · [本地化](localization)
+[DrawingContext 文字绘制](graphics-text) · [本地化](localization)
 
 <!-- preview -->

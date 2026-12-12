@@ -1,5 +1,7 @@
+using WindEngine.Graphics.OpenGL;
+using WindEngine.Graphics.Rendering;
 using System.Runtime.InteropServices;
-using WindEngine.OpenGLBindings;
+using WindEngine.Graphics.OpenGL.Bindings;
 
 namespace WindEngine.Platforms.iOS.Legacy
 {

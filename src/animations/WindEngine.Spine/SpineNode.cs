@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.UI.Core;
 using WindEngine.UI.Geometry;
 using WindEngine.UI.Input;
@@ -40,7 +41,7 @@ namespace WindEngine
             InvalidateVisual();
         }
 
-        protected override void DrawSelf(Graphics graphics)
+        protected override void DrawSelf(DrawingContext graphics)
         {
             UiTransform transform = GetAbsoluteTransform();
             Skeleton skeleton = Animation.Skeleton;

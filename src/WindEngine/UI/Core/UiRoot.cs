@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using System;
 using System.Collections.Generic;
 using WindEngine.Fonts;
@@ -49,7 +50,7 @@ namespace WindEngine.UI.Core
         public bool BlocksPointerInput { get; set; }
         public bool DrawWithManager { get; set; }
         public bool UpdateWithManager { get; set; }
-        internal Action<Graphics> DrawGamepadHints { get; set; }
+        internal Action<DrawingContext> DrawGamepadHints { get; set; }
         public bool IsVisible => this.isVisible();
         public bool IsDisabled => this.isDisabled();
         public bool IsMouseVisible => this.isMouseVisible();
@@ -125,11 +126,11 @@ namespace WindEngine.UI.Core
             return InputRouter.HitTestVisibleAt(ToRootPoint(x, y));
         }
 
-        public void Draw(Graphics g)
+        public void Draw(DrawingContext g)
         {
             UpdateLayoutIfNeeded();
             using var scope = g.Borrow();
-            Graphics uiGraphics = scope.Graphics;
+            DrawingContext uiGraphics = scope.Graphics;
             var translation = viewport.RootToWidget(UiPoint.Zero, RootNode.RootKeyboardOffsetY);
             uiGraphics.Translate(translation.X, translation.Y);
             RootNode.DrawTree(uiGraphics);

@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
 using WindEngine.UI.Containers;
 using WindEngine.UI.Geometry;
 using WindEngine.UI.Layout;
@@ -63,7 +65,7 @@ namespace WindEngine.Samples.UiGallery
             RunDemo(() => demos.Update(elapsed.TotalSeconds));
         }
 
-        protected override void OnDraw(Graphics graphics, double interpolation)
+        protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
             graphics.Clear(Background);
             RunDemo(demos.Draw);

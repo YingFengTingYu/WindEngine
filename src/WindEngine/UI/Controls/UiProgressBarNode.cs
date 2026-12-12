@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using System;
 using WindEngine.UI.Core;
 using WindEngine.UI.Geometry;
@@ -119,7 +120,7 @@ public sealed class UiProgressBarNode : UiNode
             UiLayoutSpec.ClampSize(Layout.Height ?? (horizontal ? 8f : availableSize.Height), Layout.MinHeight, Layout.MaxHeight));
     }
 
-    protected override void DrawSelf(Graphics g)
+    protected override void DrawSelf(DrawingContext g)
     {
         UiImageDrawing.FillRectMatrix(g, GetAbsoluteBounds(), TrackColor);
         float fraction = IsIndeterminate ? 0.28f : Fraction;

@@ -1,4 +1,7 @@
-namespace WindEngine;
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Geometry;
+using WindEngine.Graphics.Imaging;
+namespace WindEngine.Graphics.Rendering;
 
 // Shape and sprite geometry shared by hosts which submit GPU triangle batches.
 internal abstract class TriangleBatchRenderDevice : RenderDevice

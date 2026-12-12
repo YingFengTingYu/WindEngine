@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
 using System;
 using WindEngine.UI.Controls;
 using WindEngine.UI.Core;
@@ -135,7 +137,7 @@ namespace WindEngine.UI.Containers
             }
         }
 
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             UiRect bounds = GetAbsoluteBounds();
             if (FillColor.Alpha > 0)

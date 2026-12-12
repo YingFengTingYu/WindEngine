@@ -3,11 +3,11 @@ namespace @WindEngine
 {
     public sealed class @SpineResources
     {
-        public global::WindEngine.Resources.ResourceRef<global::WindEngine.RenderEffectDefinition> @TwoColor { get; }
+        public global::WindEngine.Resources.ResourceRef<global::WindEngine.Graphics.Rendering.RenderEffectDefinition> @TwoColor { get; }
 
         public @SpineResources(global::WindEngine.Resources.ResourceManager resources)
         {
-            this.@TwoColor = resources.Get<global::WindEngine.RenderEffectDefinition>(new global::WindEngine.Resources.ResourceId("wind.spine", "TwoColor"));
+            this.@TwoColor = resources.Get<global::WindEngine.Graphics.Rendering.RenderEffectDefinition>(new global::WindEngine.Resources.ResourceId("wind.spine", "TwoColor"));
         }
     }
 }

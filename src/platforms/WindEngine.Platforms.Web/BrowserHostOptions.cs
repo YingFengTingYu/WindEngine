@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.Web
 {
     public sealed record BrowserHostOptions

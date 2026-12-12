@@ -1,11 +1,39 @@
-# dev.72 图形接口和回归测试迁移
+# dev.73 图形 API 迁移
 
-## 图像的所有权
+更新平台包、构建工具、测试包和游戏依赖后，重新生成资源访问代码。核心绘制类型仍在 `WindEngine` 包。八个后端分别使用 `WindEngine.Graphics.Direct3D9`、`Direct3D11`、`Direct3D12`、`OpenGL`、`Vulkan`、`WebGPU`、`Metal`、`Deko3d` 对应的完整包名，见[各平台实现](wiki/图形后端.md)。例如，手工创建 WARP 设备时引用 `WindEngine.Graphics.Direct3D11` 包并导入同名命名空间。
 
-- `Image` 提供尺寸、缩放、动画帧和源图像信息。用 `driver.CreateImage(parent, x, y, width, height)` 或 `ImageView` 借用图集区域，坐标相对于直接父图像，以物理纹素为单位。视图不持有底层纹理的所有权。需要独立副本时调用 `driver.CreateImageCopy(view)`。
-- `MemoryImage` 持有 [PixelBuffer](../src/WindEngine/Graphics/PixelBuffer.cs)。应用可借用 `Bits` 或调用 `Buffer.Row(y)` 写入预乘 ARGB。写完调用 `MarkBitsChanged()`，下次用 `GetTexture(driver)` 上传。缓存纹理由 CPU 图像负责释放。独立持有的像素缓冲也可以通过 `Upload` 更新已有设备纹理。
-- `DeviceImage` 是独立的设备资源。用 `CreateImage` 创建采样纹理，用 `CreateRenderTarget` 创建可绘制的目标。向后者绘图时调用 `render.BorrowGraphics(target)`，结束作用域再进行采样或回读。驱动的 RGBA 字节接口在小端机器上对应打包的 ABGR 整数。设备锁在首层锁定时回读 ARGB，最外层解锁时上传并释放临时数组。多重采样目标通过驱动回读解析结果。
-- `Graphics` 和 `RenderDevice` 负责绘图。凸多边形使用三角扇，其他多边形按顶点和边交点切分，按奇偶规则配对后提交三角形。几何计算与目标像素高度无关，边界采样遵循图形 API 的三角形规则。引擎保留解码、转码、字体及 SVG 字形栅格化和应用生成像素的接口。
+| 导入命名空间 | 用途 |
+| --- | --- |
+| `WindEngine.Graphics.Drawing` | `OnDraw(DrawingContext g, double interpolation)`、`GraphicsScope`、`Color` 和 `DrawMode` |
+| `WindEngine.Graphics.Imaging` | `Image`、`MemoryImage`、`DeviceImage`、`ImageView`、`PixelBuffer` 和 `PixelFormat` |
+| `WindEngine.Graphics.Rendering` | `GraphicsBackend`、驱动、渲染上下文、设备、效果、网格及计算 |
+| `WindEngine.Graphics.Geometry` | `TriVertex`、顶点布局、图形裁剪、相机与三维包围体。通用的 `Point`、`Rect`、`Transform2D` 等仍在 `WindEngine` |
+
+## 所有权和坐标
+
+- `Image` 是抽象基类。`Width` 和 `Height` 是逻辑尺寸。`SetInvScale` 指定每个逻辑单位对应的纹素数，要求缩放有限、为正且逻辑尺寸有效。采样视图使用相对直接父图的物理矩形 `Region`。`TextureX`、`TextureY` 是在整张图集上的绝对偏移。`PixelWidth`、`PixelHeight` 给出本区域实际像素数。用 `SharesStorageWith` 检查是否共用底层存储，用 `IsSameRegion` 比较整张图集中的区域。
+- `ImageView` 只借用父图，释放视图不会释放父图。父图释放或 CPU 像素存储重建后，旧视图立即失效。`driver.CreateImageCopy(view)` 返回由调用方释放的独立纹理。资源管理器的逻辑页发生写时复制时，现有子视图跟随新存储。
+- `MemoryImage` 持有自顶向下的预乘 ARGB。`Pixels` 只读。`EditPixels` 给回调临时的可写跨度，写入前使原上传失效，中途抛出异常也不会返回旧缓存。`SetPixels` 替换整幅图。`GetTexture` 返回借用的上传缓存，修改像素、`Recreate`、更换设备或释放 CPU 图像时失效。若应用需要自行复用同一个设备纹理，可持有独立的 [PixelBuffer](../src/WindEngine/Graphics/Imaging/PixelBuffer.cs)，用 `Row(y)` 更新后调用 `Upload(driver, texture)`。
+- `DeviceImage` 代表驱动创建的设备资源。`IImageTransfers` 按物理纹素和从上到下的行序读写。整数为打包 ABGR，字节数组为 RGBA。`Lock` 按逻辑区域裁剪，返回整页 ARGB 临时数组、物理锁区和字节行距。首层锁回读，最外层 `Unlock` 上传并结束借用。锁定期间不能采样、绑定或另行传输。多重采样目标只接受绘制，可回读解析颜色。
+- `RenderContext` 拥有驱动。`CreateImage` 创建采样纹理，`CreateRenderTarget` 创建可绘制的目标。`DrawingContext.Context` 提供渲染服务，`Targets` 描述有序附件。`RenderDevice.BindTargets` 验证目标、提交原批次并更新 `CurrentTargets`。只允许同一设备的完整、等尺寸、存活的渲染目标。多目标不接受重复或多重采样附件。采样或效果参数不得与输出共用底层纹理。`IFrameSubmission.FlushDraws` 用于结束当前绘制批次。
+
+```csharp
+using var pixels = new MemoryImage(16, 16);
+pixels.EditPixels(data => data.Fill(unchecked((int)0xff102030)));
+var texture = pixels.GetTexture(render.GraphicsDriver);
+using var target = render.CreateSceneRenderTarget(64, 64);
+using (var layer = render.BorrowGraphics(target))
+{
+    layer.Graphics.Clear(Color.Transparent);
+    layer.Graphics.DrawImage(texture, 8, 8);
+}
+int[] result = new int[target.PixelWidth * target.PixelHeight];
+await render.GraphicsDriver.GetImageDataAsync(target, result);
+```
+
+## dev.73 回归
+
+[图像与绑定测试](../tests/WindEngine.Tests/ImageTransferTests.cs)覆盖跨设备上传、嵌套视图、锁、异常写入、重建、目标冲突和局部更新。[多目标效果测试](../tests/RenderEffectBlend/Program.cs)在第二个附件上构造反馈冲突，随后用同一个效果继续绘制并回读两个附件。完整 Release 共 319 项，保留 dev.72 的全部场景。下面记录软件光栅化移除时的场景基线。
 
 ## 原有场景
 

@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Geometry;
 using WindEngine;
 using Vec3 = System.Numerics.Vector3;
 

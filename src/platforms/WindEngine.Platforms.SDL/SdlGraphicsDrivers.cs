@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.SDL
 {
     public sealed class SdlGraphicsDrivers

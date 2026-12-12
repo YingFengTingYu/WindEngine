@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Rendering;
+using WindEngine.Graphics.Vulkan;
 namespace WindEngine.Platforms.SDL
 {
     using WindEngine;

@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.UI.Containers;
@@ -92,20 +95,20 @@ internal static class FrameResolutionTests
             ui.UpdateViewport(16, 12);
         }
 
-        protected override void OnDraw(Graphics graphics, double interpolation)
+        protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
             DrawSize = Render.FrameRenderSize;
             graphics.Clear(new Color(17, 17, 102));
-            FrameTarget = Render.RenderDevice.GetCurrentContext().Image as DeviceImage;
+            FrameTarget = Render.RenderDevice.CurrentTargets.Image as DeviceImage;
             Transform2D camera = Transform2D.Identity;
             camera.M02 = 1;
             graphics.PushTransform(camera);
             using (var offscreen = Render.BorrowGraphics(sceneTarget))
             {
                 offscreen.Graphics.Clear(new Color(255, 187, 0));
-                Check(ReferenceEquals(Render.RenderDevice.GetCurrentContext().Image, sceneTarget));
+                Check(ReferenceEquals(Render.RenderDevice.CurrentTargets.Image, sceneTarget));
             }
-            Check(ReferenceEquals(Render.RenderDevice.GetCurrentContext().Image, FrameTarget));
+            Check(ReferenceEquals(Render.RenderDevice.CurrentTargets.Image, FrameTarget));
 
             graphics.SetClipRect(0, 0, 3, 5);
             graphics.SetColor(new Color(238, 68, 17));

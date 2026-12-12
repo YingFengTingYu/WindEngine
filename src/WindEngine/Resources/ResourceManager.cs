@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Imaging;
 namespace WindEngine.Resources
 {
     // Resource creation/destruction is confined to the owning application thread (including GPU uploads).

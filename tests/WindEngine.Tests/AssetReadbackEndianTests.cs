@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Imaging;
 using WindEngine;
 using WindEngine.Textures;
 
@@ -33,7 +34,8 @@ internal static class AssetReadbackEndianTests
         }
     }
 
-    private sealed class DummyImage(int width, int height) : DeviceImage(width, height)
+    private sealed class DummyImage(int width, int height) : DeviceImage(new HeadlessGraphicsDriver(new TestHost()), width, height)
     {
+        protected override void ReleaseResource() => GraphicsDriver.Dispose();
     }
 }

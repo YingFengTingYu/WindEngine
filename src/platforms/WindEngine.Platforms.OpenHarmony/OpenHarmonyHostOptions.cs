@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.OpenHarmony
 {
     public sealed record OpenHarmonyHostOptions(string StorageDirectory)

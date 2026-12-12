@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 namespace WindEngine.Resources;
 
 public sealed class RenderEffectResourceLoader : IResourceLoader<RenderEffectDefinition>

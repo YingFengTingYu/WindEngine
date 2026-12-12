@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Imaging;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using BasisUniversal;
@@ -13,7 +14,7 @@ internal sealed class BundleImageCompiler(string defaultFormat, int maxTextureSi
 {
     public string Type => "wind.image";
     public int FormatVersion => 1;
-    public string CSharpType => "global::WindEngine.Image";
+    public string CSharpType => "global::WindEngine.Graphics.Imaging.Image";
 
     internal static CompiledResource Encode(string id,string group,int width,int height,byte[] data,string encoding,IReadOnlyDictionary<string,string> properties)
         => EncodePixels(id, group, width, height, data, encoding, properties);

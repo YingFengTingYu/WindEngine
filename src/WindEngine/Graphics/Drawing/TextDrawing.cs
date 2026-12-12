@@ -2,9 +2,9 @@ using WindEngine.Fonts;
 using WindEngine.Text;
 using WindEngine.Text.Layout;
 
-namespace WindEngine.Drawing
+namespace WindEngine.Graphics.Drawing
 {
-    internal readonly struct TextDrawing(Graphics g)
+    internal readonly struct TextDrawing(DrawingContext g)
     {
         /// <summary>The matrix origin is the left end of the text baseline.</summary>
         public void DrawStringMatrix(string text, Transform2D transform, Font font = null, Color? color = null)

@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Direct3D11;
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
 using WindEngine;
 using WindEngine.UI.Accessibility;
 using WindEngine.UI.Containers;
@@ -129,7 +132,7 @@ internal static class ScreenScaleTests
 
         protected override ScreenScaleOptions ChooseScreenScale(int drawableWidth, int drawableHeight) => Scale;
 
-        protected override void OnDraw(Graphics graphics, double interpolation)
+        protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
             graphics.Clear(new Color(200, 16, 32));
             DrawSize = (Render.GraphicsDriver.ViewportWidth, Render.GraphicsDriver.ViewportHeight);

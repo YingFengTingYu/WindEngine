@@ -1,16 +1,8 @@
+using WindEngine.Graphics.Imaging;
 using System;
 
-namespace WindEngine
+namespace WindEngine.Graphics.Rendering
 {
-    [Flags]
-    public enum ImageDataLocation
-    {
-        None = 0,
-        Cpu = 1,
-        Gpu = 2,
-        CpuAndGpu = Cpu | Gpu
-    }
-
     public enum RenderSortMode
     {
         Deferred,
@@ -33,7 +25,33 @@ namespace WindEngine
         PortraitDown = 8
     }
 
-    public interface IGraphicsDriver : IDisposable
+    /// <summary>Transfers use physical texels in top-down row order. Packed integers are ABGR.</summary>
+    public interface IImageTransfers
+    {
+        DeviceImage CreateImage(int width, int height);
+        DeviceImage CreateImage(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format);
+        int MaxColorTargets => 1;
+        DeviceImage CreateRenderTarget(int width, int height);
+        ImageView CreateImage(Image parent, int s, int t, int width, int height);
+        DeviceImage CreateImageCopy(Image image);
+        void GetImageData(Image image, int[] data);
+        ValueTask GetImageDataAsync(Image image, int[] data)
+        {
+            GetImageData(image, data);
+            return ValueTask.CompletedTask;
+        }
+        void SetImageData(Image image, int[] data);
+        void SetImageData(Image image, Rect? destination, Array data);
+    }
+
+    public interface IFrameSubmission
+    {
+        void BeginFrame(int drawMode, RenderSortMode sortMode, RenderRasterizerMode rasterizerMode, Transform2D? transform);
+        void FlushDraws();
+        void EndFrame();
+    }
+
+    public interface IGraphicsDriver : IDisposable, IImageTransfers, IFrameSubmission
     {
         RenderContext Context => RenderDevice.Context;
 
@@ -41,10 +59,6 @@ namespace WindEngine
 
         /// <summary>The optional compute device, or null when this driver has no compute support.</summary>
         ComputeDevice ComputeDevice => null;
-
-        object NativeSpriteBatch { get; }
-
-        object NativeGraphicsDevice { get; }
 
         int BackBufferWidth { get; }
 
@@ -68,32 +82,11 @@ namespace WindEngine
 
         bool SupportsRenderEffects { get; }
 
-        DeviceImage CreateImage(int width, int height);
-        DeviceImage CreateImage(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format);
-        int MaxColorTargets => 1;
-        DeviceImage CreateRenderTarget(int width, int height);
-        Image CreateImage(Image parent, int s, int t, int width, int height);
-        DeviceImage CreateImageFromNativeTexture(object nativeTexture, int s, int t, int width, int height);
-        DeviceImage CreateImageFromNativeRenderTarget(object nativeRenderTarget);
-        DeviceImage CreateImageCopy(Image image);
-        void GetImageData(Image image, int[] data);
-        ValueTask GetImageDataAsync(Image image, int[] data)
-        {
-            GetImageData(image, data);
-            return ValueTask.CompletedTask;
-        }
-        void SetImageData(Image image, int[] data);
-        void SetImageData(Image image, Rect? destination, Array data);
         void SetPreferredBackBufferSize(int width, int height);
         void SetFullScreen(bool isFullScreen);
         void SetHardwareModeSwitch(bool hardwareModeSwitch);
         void SetSupportedOrientations(RenderDisplayOrientation supportedOrientations);
         void ApplyScreenChanges();
         void ToggleFullScreen();
-        void BeginFrame(int drawMode, RenderSortMode sortMode, RenderRasterizerMode rasterizerMode, Transform2D? transform);
-        void EndFrame();
-        void SetupPrimitiveMatrices();
-        void SetupPrimitiveMatrices(int width, int height);
-        void EndDrawImageTransformed(Graphics graphics, bool startSpriteBatch);
     }
 }

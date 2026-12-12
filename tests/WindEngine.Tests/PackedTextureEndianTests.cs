@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Imaging;
 using WindEngine;
 using WindEngine.Resources;
 using WindEngine.Textures;

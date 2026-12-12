@@ -274,7 +274,7 @@ namespace WindEngine.Platforms.Android
                 catch (Exception restartException)
                 {
                     graphicsContextRestartRequested = false;
-                    _ = ShowFatalError("Android Graphics Context Recovery Error", restartException);
+                    _ = ShowFatalError("Android DrawingContext Context Recovery Error", restartException);
                 }
             });
             return true;

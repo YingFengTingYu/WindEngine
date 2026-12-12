@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
 using System;
 using WindEngine.UI.Geometry;
 
@@ -5,12 +7,12 @@ namespace WindEngine.UI.Controls
 {
     internal static class UiImageDrawing
     {
-        public static void DrawImage(Graphics g, Image image, Rect? sourceRect, UiRect destination, Color tintColor)
+        public static void DrawImage(DrawingContext g, Image image, Rect? sourceRect, UiRect destination, Color tintColor)
         {
             DrawImageMatrix(g, image, sourceRect, destination, tintColor);
         }
 
-        public static void DrawImageMatrix(Graphics g, Image image, Rect? sourceRect, UiRect destination, Color tintColor)
+        public static void DrawImageMatrix(DrawingContext g, Image image, Rect? sourceRect, UiRect destination, Color tintColor)
         {
             if (image == null || destination.Width <= 0f || destination.Height <= 0f || tintColor.Alpha <= 0)
             {
@@ -32,12 +34,12 @@ namespace WindEngine.UI.Controls
             g.BltMatrix(image, ref transform, g.ClippingRectangle, drawColor, g.DrawMode, source);
         }
 
-        public static void FillRectMatrix(Graphics g, UiRect destination, Color color)
+        public static void FillRectMatrix(DrawingContext g, UiRect destination, Color color)
         {
             DrawImageMatrix(g, g.Context.WhiteImage, null, destination, color);
         }
 
-        public static void DrawNineSlice(Graphics g, Image image, Rect? sourceRect, UiRect destination, UiThickness slice, bool drawCenter, Color tintColor)
+        public static void DrawNineSlice(DrawingContext g, Image image, Rect? sourceRect, UiRect destination, UiThickness slice, bool drawCenter, Color tintColor)
         {
             if (image == null || destination.Width <= 0f || destination.Height <= 0f || tintColor.Alpha <= 0)
             {
@@ -60,7 +62,7 @@ namespace WindEngine.UI.Controls
             DrawWithTint(g, tintColor, () => DrawNineSliceRects(g, image, rects, drawCenter));
         }
 
-        private static void DrawNineSliceRects(Graphics g, Image image, NineSliceRects rects, bool drawCenter)
+        private static void DrawNineSliceRects(DrawingContext g, Image image, NineSliceRects rects, bool drawCenter)
         {
             DrawPatch(g, image, rects.DestinationTopLeft, rects.SourceTopLeft);
             DrawPatch(g, image, rects.DestinationTop, rects.SourceTop);
@@ -136,7 +138,7 @@ namespace WindEngine.UI.Controls
             };
         }
 
-        private static void DrawPatch(Graphics g, Image image, UiRect destination, Rect source)
+        private static void DrawPatch(DrawingContext g, Image image, UiRect destination, Rect source)
         {
             if (destination.Width <= 0 || destination.Height <= 0 || source.Width <= 0 || source.Height <= 0)
             {
@@ -191,7 +193,7 @@ namespace WindEngine.UI.Controls
             trailing = Math.Max(0f, limit - leading);
         }
 
-        private static void DrawWithTint(Graphics g, Color tintColor, Action draw)
+        private static void DrawWithTint(DrawingContext g, Color tintColor, Action draw)
         {
             bool useTint = tintColor != Color.White;
             if (!useTint)

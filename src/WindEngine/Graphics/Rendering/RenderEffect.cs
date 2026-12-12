@@ -1,9 +1,11 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.CompilerServices;
 
-namespace WindEngine
+namespace WindEngine.Graphics.Rendering
 {
     public sealed class RenderEffectDefinition : IDisposable
     {
@@ -55,7 +57,7 @@ namespace WindEngine
 
     public readonly struct RenderEffectRunHandle
     {
-        internal RenderEffectRunHandle(RenderEffect owner, HRenderContext context, int generation)
+        internal RenderEffectRunHandle(RenderEffect owner, RenderTargetBinding context, int generation)
         {
             Owner = owner;
             Context = context;
@@ -64,7 +66,7 @@ namespace WindEngine
 
         internal RenderEffect Owner { get; }
         internal int Generation { get; }
-        public HRenderContext Context { get; }
+        public RenderTargetBinding Context { get; }
     }
 
     [InlineArray(Capacity)]
@@ -286,10 +288,10 @@ namespace WindEngine
         public abstract string GetCurrentTechniqueName();
         public int Begin(out RenderEffectRunHandle runHandle)
         {
-            return Begin(out runHandle, Device.GetCurrentContext());
+            return Begin(out runHandle, Device.CurrentTargets);
         }
 
-        public abstract int Begin(out RenderEffectRunHandle runHandle, HRenderContext renderContext);
+        public abstract int Begin(out RenderEffectRunHandle runHandle, RenderTargetBinding renderContext);
         public abstract void BeginPass(RenderEffectRunHandle runHandle, int pass);
         public abstract void EndPass(RenderEffectRunHandle runHandle, int pass);
         public abstract void End(RenderEffectRunHandle runHandle);
@@ -305,7 +307,7 @@ namespace WindEngine
         private int passCount;
         private int currentPass;
         private bool disposed;
-        public RenderEffectAutoState(Graphics graphics = null, RenderEffect effect = null, int defaultPassCount = 1)
+        public RenderEffectAutoState(DrawingContext graphics = null, RenderEffect effect = null, int defaultPassCount = 1)
         {
             Start(graphics, effect, defaultPassCount);
         }
@@ -314,7 +316,7 @@ namespace WindEngine
         public bool PassUsesVertexShader => this.effect?.PassUsesVertexShader(this.currentPass) == true;
         public bool PassUsesPixelShader => this.effect?.PassUsesPixelShader(this.currentPass) == true;
 
-        public void Reset(Graphics graphics = null, RenderEffect newEffect = null, int defaultPassCount = 1)
+        public void Reset(DrawingContext graphics = null, RenderEffect newEffect = null, int defaultPassCount = 1)
         {
             ThrowIfDisposed();
             Finish();
@@ -332,7 +334,7 @@ namespace WindEngine
             this.currentPass++;
             if (this.effect != null && this.currentPass < this.passCount)
             {
-                this.effect.BeginPass(this.runHandle, this.currentPass);
+                BeginCurrentPass();
             }
 
             return !IsDone;
@@ -349,7 +351,7 @@ namespace WindEngine
             this.disposed = true;
         }
 
-        private void Start(Graphics graphics, RenderEffect newEffect, int defaultPassCount)
+        private void Start(DrawingContext graphics, RenderEffect newEffect, int defaultPassCount)
         {
             if (defaultPassCount < 0)
             {
@@ -364,29 +366,44 @@ namespace WindEngine
                 return;
             }
 
-            this.passCount = graphics == null ? this.effect.Begin(out this.runHandle) : this.effect.Begin(out this.runHandle, graphics.RenderContext);
-            if (this.currentPass < this.passCount)
+            try
             {
-                this.effect.BeginPass(this.runHandle, this.currentPass);
+                passCount = graphics == null ? effect.Begin(out runHandle) : effect.Begin(out runHandle, graphics.Targets);
+            }
+            catch
+            {
+                effect = null;
+                throw;
+            }
+            if (passCount > 0) BeginCurrentPass();
+        }
+
+        private void BeginCurrentPass()
+        {
+            try { effect.BeginPass(runHandle, currentPass); }
+            catch (Exception error)
+            {
+                // BeginPass unwinds the device state. Release the run too, even if construction failed.
+                currentPass = passCount;
+                throw DisposalBatch.Preserve(error, Finish);
             }
         }
 
         private void Finish()
         {
-            if (this.effect != null && this.currentPass < this.passCount)
+            var running = effect;
+            effect = null;
+            if (running == null) return;
+            try
             {
-                this.effect.EndPass(this.runHandle, this.currentPass);
+                if (currentPass < passCount) running.EndPass(runHandle, currentPass);
             }
-
-            if (this.effect != null)
+            finally
             {
-                this.effect.End(this.runHandle);
+                running.End(runHandle);
+                runHandle = default;
+                passCount = currentPass = 0;
             }
-
-            this.effect = null;
-            this.runHandle = default;
-            this.passCount = 0;
-            this.currentPass = 0;
         }
 
         private void ThrowIfDisposed()
@@ -446,7 +463,7 @@ namespace WindEngine
             textureParameters = parameters.Textures;
         }
 
-        internal void Begin(RenderDevice device, HRenderContext context, RenderEffectParameterBlock parameters)
+        internal void Begin(RenderDevice device, RenderTargetBinding context, RenderEffectParameterBlock parameters)
         {
             UpdateTextures(parameters);
             ParameterConstantCount = parameters.ConstantCount;
@@ -461,17 +478,17 @@ namespace WindEngine
             OnUpdateParameters(parameters);
         }
 
-        internal void End(RenderDevice device, HRenderContext context)
+        internal void End(RenderDevice device, RenderTargetBinding context)
         {
             OnEnd(device, context);
         }
 
-        protected abstract void OnBegin(RenderDevice device, HRenderContext context, RenderEffectParameterBlock parameters);
+        protected abstract void OnBegin(RenderDevice device, RenderTargetBinding context, RenderEffectParameterBlock parameters);
         protected virtual void OnUpdateParameters(RenderEffectParameterBlock parameters)
         {
         }
 
-        protected virtual void OnEnd(RenderDevice device, HRenderContext context)
+        protected virtual void OnEnd(RenderDevice device, RenderTargetBinding context)
         {
         }
 
@@ -590,7 +607,7 @@ namespace WindEngine
             return this.currentTechnique?.Definition.Name ?? string.Empty;
         }
 
-        public override int Begin(out RenderEffectRunHandle runHandle, HRenderContext renderContext)
+        public override int Begin(out RenderEffectRunHandle runHandle, RenderTargetBinding renderContext)
         {
             ThrowIfDisposed();
             if (this.activeRunGeneration != 0)
@@ -598,8 +615,8 @@ namespace WindEngine
                 throw new InvalidOperationException("The render effect is already running.");
             }
 
-            this.device.SetCurrentContext(renderContext);
-            renderContext = this.device.GetCurrentContext();
+            this.device.BindTargets(renderContext);
+            renderContext = this.device.CurrentTargets;
             int generation = unchecked(++this.nextRunGeneration);
             if (generation == 0)
             {
@@ -619,7 +636,7 @@ namespace WindEngine
                 throw new InvalidOperationException("A render effect pass is already active.");
             }
 
-            this.device.SetCurrentContext(runHandle.Context);
+            this.device.BindTargets(runHandle.Context);
             this.device.PushState();
             this.passActive = true;
             if (this.currentTechnique == null)
@@ -656,9 +673,9 @@ namespace WindEngine
                 throw new InvalidOperationException("No render effect pass is active.");
             }
 
-            this.device.SetCurrentContext(runHandle.Context);
             try
             {
+                this.device.BindTargets(runHandle.Context);
                 this.activePass?.End(this.device, runHandle.Context);
             }
             finally
@@ -677,8 +694,8 @@ namespace WindEngine
                 throw new InvalidOperationException("EndPass must be called before End.");
             }
 
-            this.device.SetCurrentContext(runHandle.Context);
-            this.activeRunGeneration = 0;
+            try { this.device.BindTargets(runHandle.Context); }
+            finally { this.activeRunGeneration = 0; }
         }
 
         public override bool PassUsesVertexShader(int pass)

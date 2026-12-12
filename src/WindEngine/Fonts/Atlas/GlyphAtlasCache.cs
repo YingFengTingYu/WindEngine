@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
 using System.Buffers;
 using WindEngine.Fonts.Rasterization;
 using WindEngine.Textures;

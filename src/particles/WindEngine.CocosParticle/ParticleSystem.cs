@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 // Algorithm ported from Cocos2d-x 3.6 CCParticleSystem.cpp.
 // Copyright (c) 2008-2010 Ricardo Quesada; 2010-2012 cocos2d-x.org;
 // 2011 Zynga Inc.; 2013-2014 Chukong Technologies Inc. See licenses/Cocos2d-x.

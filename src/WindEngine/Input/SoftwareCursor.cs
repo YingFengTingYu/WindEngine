@@ -1,10 +1,13 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 namespace WindEngine
 {
     /// <summary>A cursor overlay for platforms without an operating-system pointer surface.</summary>
     public sealed class SoftwareCursor : IDisposable
     {
         private readonly RenderContext render;
-        private readonly Graphics graphics;
+        private readonly DrawingContext graphics;
         private CursorRequest request = new(MouseCursorType.Normal, default, 0, 0, 0, 0);
         private DeviceImage image;
         public SoftwareCursor(RenderContext render)

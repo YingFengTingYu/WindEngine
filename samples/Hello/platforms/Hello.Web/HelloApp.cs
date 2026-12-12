@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.Resources;
@@ -45,7 +48,7 @@ sealed class HelloApp : App
     }
 
     protected override void OnUpdate(TimeSpan elapsed) => this.seconds += elapsed.TotalSeconds;
-    protected override void OnDraw(Graphics graphics, double interpolation)
+    protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         graphics.Clear(new Color(19, 26, 42));
         graphics.SetFont(this.title);

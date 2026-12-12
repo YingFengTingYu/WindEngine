@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.Fonts;
 using WindEngine.UI.Containers;
 using WindEngine.UI.Geometry;
@@ -118,7 +119,7 @@ namespace WindEngine.UI.Controls
 
         private static float ContentWidth(float width) => Math.Max(0f, width - 2 * Gap - AccentWidth);
 
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             base.DrawSelf(g);
             Color accent = AccentColor ?? Kind switch

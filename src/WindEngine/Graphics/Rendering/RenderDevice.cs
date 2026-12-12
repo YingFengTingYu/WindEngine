@@ -1,101 +1,26 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Geometry;
+using WindEngine.Graphics.Imaging;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace WindEngine
+namespace WindEngine.Graphics.Rendering
 {
     [InlineArray(8)]
     internal struct ColorTargetIds { private int first; }
     [InlineArray(32)]
     internal struct ShaderTextureIds { private int first; }
 
-    public readonly struct HRenderContext : IEquatable<HRenderContext>
-    {
-        public static HRenderContext Screen { get; } = new((Image)null);
-        internal static HRenderContext Output { get; } = new(null, bypassScreenMapping: true);
-        private readonly bool bypassScreenMapping;
-
-        public HRenderContext(Image image) : this(image, bypassScreenMapping: false)
-        {
-        }
-
-        private HRenderContext(Image image, bool bypassScreenMapping)
-        {
-            Image = image;
-            this.bypassScreenMapping = bypassScreenMapping;
-        }
-
-        private readonly Image[] attachments;
-        internal HRenderContext(Image[] targets)
-        {
-            Image = targets[0];
-            attachments = targets;
-        }
-
-        public int TargetCount => attachments?.Length ?? 1;
-        public Image GetTarget(int slot) => attachments != null ? attachments[slot] :
-            slot == 0 ? Image : throw new ArgumentOutOfRangeException(nameof(slot));
-
-        public bool ContainsTarget(Image candidate)
-        {
-            if (candidate == null) return false;
-            Image source = candidate.GetRenderSource();
-            if (source is DeviceImage device && ContainsNativeTarget(device.NativeImageData)) return true;
-            for (int i = 0; i < TargetCount; i++)
-            {
-                if (ReferenceEquals(source, GetTarget(i)?.GetRenderSource())) return true;
-            }
-            return false;
-        }
-
-        internal bool ContainsNativeTarget(object resource)
-        {
-            if (resource == null) return false;
-            for (int i = 0; i < TargetCount; i++)
-                if (GetTarget(i)?.GetRenderSource() is DeviceImage attachment && ReferenceEquals(attachment.NativeImageData, resource)) return true;
-            return false;
-        }
-
-        public Image Image { get; }
-        public bool IsScreen => Image == null;
-        internal bool IsLogicalScreen => IsScreen && !bypassScreenMapping;
-
-        public bool Equals(HRenderContext other)
-        {
-            return ReferenceEquals(Image, other.Image) && ReferenceEquals(attachments, other.attachments) &&
-                bypassScreenMapping == other.bypassScreenMapping;
-        }
-
-        public override bool Equals(object obj)
-        {
-            return obj is HRenderContext other && Equals(other);
-        }
-
-        public override int GetHashCode()
-        {
-            return HashCode.Combine(Image, attachments, bypassScreenMapping);
-        }
-
-        public static bool operator ==(HRenderContext left, HRenderContext right)
-        {
-            return left.Equals(right);
-        }
-
-        public static bool operator !=(HRenderContext left, HRenderContext right)
-        {
-            return !left.Equals(right);
-        }
-    }
-
     public abstract class RenderDevice
     {
-        private HRenderContext currentContext = HRenderContext.Screen;
+        private RenderTargetBinding currentContext = RenderTargetBinding.Screen;
         private readonly Stack<RenderEffectDeviceState> renderEffectStateStack = new();
         private readonly ConditionalWeakTable<RenderEffectDefinition, RenderEffect> renderEffects = new();
         private RenderEffectPass activeRenderEffectPass;
         private RenderEffectParameterBlock activeRenderEffectParameters;
-        private HRenderContext activeRenderEffectContext;
+        private RenderTargetBinding activeRenderEffectContext;
         protected Image CurrentImage => this.currentContext.Image;
         public RenderContext Context { get; internal set; }
         public virtual bool SupportsRenderEffects => false;
@@ -103,23 +28,27 @@ namespace WindEngine
         public virtual uint RenderEffectApiVersion => 0;
         protected virtual int RenderEffectTextureSlotCount => RenderEffectPass.DefaultTextureSlotCount;
 
-        public virtual HRenderContext CreateContext(Image image, HRenderContext sharedContext)
+        public RenderTargetBinding CurrentTargets => currentContext;
+
+        public void BindTargets(RenderTargetBinding targets)
         {
-            return new HRenderContext(image);
+            var resolved = Context?.ResolveFrameTarget(targets) ?? targets;
+            resolved.Validate(this);
+            // Do not publish a new binding until the previous batch has been submitted.
+            OnBindTargets(resolved);
+            currentContext = resolved;
         }
 
-        public virtual void DeleteContext(HRenderContext context)
-        {
-        }
+        protected virtual void OnBindTargets(RenderTargetBinding targets) { }
 
-        public virtual void SetCurrentContext(HRenderContext context)
+        protected void ValidateSample(Image image)
         {
-            this.currentContext = Context?.ResolveFrameTarget(context) ?? context;
-        }
-
-        public virtual HRenderContext GetCurrentContext()
-        {
-            return this.currentContext;
+            if (image == null) return;
+            ObjectDisposedException.ThrowIf(image.IsDisposed, image);
+            if (image.GetRenderSource() is not DeviceImage source || !ReferenceEquals(source.GraphicsDriver.RenderDevice, this))
+                throw new ArgumentException("Expected a texture from this device.", nameof(image));
+            if (source.HasLock || CurrentTargets.ContainsTarget(source))
+                throw new InvalidOperationException("Cannot sample a locked texture or an active attachment.");
         }
 
         public virtual void PushState()
@@ -226,6 +155,7 @@ namespace WindEngine
 
         protected internal virtual void BeginRenderEffectPass(RenderEffectPass pass, RenderEffectParameterBlock parameters)
         {
+            foreach (var texture in pass.TextureSlots) ValidateSample(texture);
             this.activeRenderEffectPass = pass;
             this.activeRenderEffectParameters = parameters;
             this.activeRenderEffectContext = this.currentContext;
@@ -237,6 +167,7 @@ namespace WindEngine
         {
             if (ReferenceEquals(this.activeRenderEffectPass, pass))
             {
+                foreach (var texture in pass.TextureSlots) ValidateSample(texture);
                 this.activeRenderEffectParameters = parameters;
                 parameters.CreateSnapshot(out var snapshot);
                 OnRenderEffectStateChanged(pass, snapshot, this.activeRenderEffectContext);
@@ -247,7 +178,7 @@ namespace WindEngine
         {
             if (ReferenceEquals(this.activeRenderEffectPass, pass))
             {
-                HRenderContext context = this.activeRenderEffectContext;
+                RenderTargetBinding context = this.activeRenderEffectContext;
                 this.activeRenderEffectPass = null;
                 this.activeRenderEffectParameters = null;
                 this.activeRenderEffectContext = default;
@@ -255,7 +186,7 @@ namespace WindEngine
             }
         }
 
-        protected virtual void OnRenderEffectStateChanged(RenderEffectPass pass, RenderEffectParameterSnapshot parameters, HRenderContext context)
+        protected virtual void OnRenderEffectStateChanged(RenderEffectPass pass, RenderEffectParameterSnapshot parameters, RenderTargetBinding context)
         {
         }
 
@@ -303,7 +234,13 @@ namespace WindEngine
         public abstract void Clear(Color color);
         public abstract void ClearRect(Rect rect);
         public abstract void FillRect(Rect rect, Color color, int drawMode);
-        public abstract void DrawRect(Rect rect, Color color, int drawMode);
+        public virtual void DrawRect(Rect rect, Color color, int drawMode)
+        {
+            FillRect(new Rect(rect.X, rect.Y, rect.Width + 1, 1), color, drawMode);
+            FillRect(new Rect(rect.X, rect.Y + rect.Height, rect.Width + 1, 1), color, drawMode);
+            FillRect(new Rect(rect.X, rect.Y + 1, 1, rect.Height - 1), color, drawMode);
+            FillRect(new Rect(rect.X + rect.Width, rect.Y + 1, 1, rect.Height - 1), color, drawMode);
+        }
         public abstract void DrawLine(double startX, double startY, double endX, double endY, Color color, int drawMode, bool antiAlias);
         public abstract void Blt(Image image, int x, int y, Rect srcRect, Color color, int drawMode);
         public abstract void BltMirror(Image image, int x, int y, Rect srcRect, Color color, int drawMode);
@@ -373,6 +310,7 @@ namespace WindEngine
 
         public void BltTexturedQuad(Image texture, Span<TriVertex> vertices, FRect clipRect, Color color, int drawMode, float tx, float ty, bool blend)
         {
+            ValidateSample(texture);
             if (vertices.Length < 4 || clipRect.IsEmpty())
             {
                 return;
@@ -418,6 +356,7 @@ namespace WindEngine
 
         public void BltTriangles(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, FRect clipRect, Color color, int drawMode, float tx, float ty, bool blend)
         {
+            ValidateSample(texture);
             ClipTriangles(texture, vertices, numTriangles, clipRect, color, drawMode, tx, ty, blend);
         }
 
@@ -556,7 +495,7 @@ namespace WindEngine
             return new Rect(left, top, Math.Max(0, (int)Math.Ceiling(rect.X + rect.Width - 0.5) - left), Math.Max(0, (int)Math.Ceiling(rect.Y + rect.Height - 0.5) - top));
         }
 
-        private readonly record struct RenderEffectDeviceState(RenderEffectPass Pass, RenderEffectParameterBlock Parameters, HRenderContext Context);
+        private readonly record struct RenderEffectDeviceState(RenderEffectPass Pass, RenderEffectParameterBlock Parameters, RenderTargetBinding Context);
     }
 
     internal sealed class FixedFunctionRenderEffectPass : RenderEffectPass
@@ -567,7 +506,7 @@ namespace WindEngine
 
         public override bool IsValid => true;
 
-        protected override void OnBegin(RenderDevice device, HRenderContext context, RenderEffectParameterBlock parameters)
+        protected override void OnBegin(RenderDevice device, RenderTargetBinding context, RenderEffectParameterBlock parameters)
         {
         }
     }
@@ -585,7 +524,7 @@ namespace WindEngine
 
         public override bool IsValid => true;
 
-        protected override void OnBegin(RenderDevice device, HRenderContext context, RenderEffectParameterBlock parameters)
+        protected override void OnBegin(RenderDevice device, RenderTargetBinding context, RenderEffectParameterBlock parameters)
         {
             this.activeDevice = device;
             device.BeginRenderEffectPass(this, parameters);
@@ -596,7 +535,7 @@ namespace WindEngine
             this.activeDevice?.UpdateRenderEffectPassParameters(this, parameters);
         }
 
-        protected override void OnEnd(RenderDevice device, HRenderContext context)
+        protected override void OnEnd(RenderDevice device, RenderTargetBinding context)
         {
             try
             {
@@ -617,7 +556,7 @@ namespace WindEngine
 
         public override bool IsValid => false;
 
-        protected override void OnBegin(RenderDevice device, HRenderContext context, RenderEffectParameterBlock parameters)
+        protected override void OnBegin(RenderDevice device, RenderTargetBinding context, RenderEffectParameterBlock parameters)
         {
             throw new NotSupportedException($"Render effect pass '{Definition.Name}' has no shader variant for backend '{device.RenderEffectBackend}'.");
         }

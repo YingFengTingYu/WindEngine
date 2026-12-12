@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using System.Runtime.InteropServices;
 using WindEngine;
 using WindEngine.Fonts;
@@ -52,7 +55,7 @@ internal sealed partial class MouseSmoke
         ui.UpdateViewport(host.Options.Width, host.Options.Height);
     }
 
-    protected override void OnDraw(Graphics graphics, double interpolation)
+    protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         var target = Render.CreateGraphics(offscreen);
         try { target.Clear(OffscreenColor); }
@@ -82,7 +85,7 @@ internal sealed partial class MouseSmoke
         var size = policy.GetSize(output.ClientWidth, output.ClientHeight);
         Check(host.IsFullScreen == (step is Stage.FullscreenCapped or Stage.FullscreenInput or Stage.FullscreenNative));
         Check(Render.FrameRenderSize == size);
-        var current = Render.RenderDevice.GetCurrentContext();
+        var current = Render.RenderDevice.CurrentTargets;
         Check(current.IsScreen == (size == output));
         if (step is Stage.FullscreenCapped or Stage.FullscreenInput) Check(current.Image is DeviceImage { RequestedSampleCount: 4 });
         if (step is Stage.WindowResized or Stage.Restored) Check(output == resizedWindow);

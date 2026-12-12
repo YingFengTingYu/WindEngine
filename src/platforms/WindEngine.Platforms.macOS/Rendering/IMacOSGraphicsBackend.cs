@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.macOS
 {
     using CoreGraphics;

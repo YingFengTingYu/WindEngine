@@ -1,3 +1,5 @@
+using WindEngine.Graphics.OpenGL;
+using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.iOS
 {
     using CoreGraphics;
@@ -5,8 +7,8 @@ namespace WindEngine.Platforms.iOS
     using ObjCRuntime;
     using OpenGLES;
     using WindEngine;
-    using WindEngine.OpenGLBindings;
-    using GL = WindEngine.OpenGLBindings.OpenGLApi;
+    using WindEngine.Graphics.OpenGL.Bindings;
+    using GL = WindEngine.Graphics.OpenGL.Bindings.OpenGLApi;
     using UIKit;
 
 #pragma warning disable CA1422

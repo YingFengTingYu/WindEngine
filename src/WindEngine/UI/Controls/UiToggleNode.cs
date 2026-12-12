@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
 using System;
 using WindEngine.Fonts;
 using WindEngine.Text.Layout;
@@ -339,7 +341,7 @@ namespace WindEngine.UI.Controls
         protected override UiSize MeasureSelf(UiSize availableSize)
             => Layout.MeasureControl(availableSize, GetNaturalSize());
 
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             UiRect boxRect = GetBoxRect();
             DrawBox(g, boxRect);
@@ -359,7 +361,7 @@ namespace WindEngine.UI.Controls
             return new UiRect(x, y, size, size);
         }
 
-        private void DrawBox(Graphics g, UiRect localBoxRect)
+        private void DrawBox(DrawingContext g, UiRect localBoxRect)
         {
             Image image = IsChecked ? CheckedImage : UncheckedImage;
             Rect? sourceRect = IsChecked ? CheckedImageSourceRect : UncheckedImageSourceRect;
@@ -380,7 +382,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        protected virtual void DrawCheck(Graphics g, UiRect localBoxRect)
+        protected virtual void DrawCheck(DrawingContext g, UiRect localBoxRect)
         {
             UiPoint left = LocalToAbsolute(new UiPoint(localBoxRect.X + (localBoxRect.Width * 0.24f), localBoxRect.Y + (localBoxRect.Height * 0.52f)));
             UiPoint middle = LocalToAbsolute(new UiPoint(localBoxRect.X + (localBoxRect.Width * 0.42f), localBoxRect.Y + (localBoxRect.Height * 0.72f)));

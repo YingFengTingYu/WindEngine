@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
 using WindEngine;
 using WindEngine.Fonts;
 
@@ -40,7 +42,7 @@ sealed class TestApp : App
     }
 
     protected override void OnInitialize() => this.font = Fonts.Create(9);
-    protected override void OnDraw(Graphics graphics, double interpolation)
+    protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         this.Drawn = true;
         this.ObservedCurrent = ReferenceEquals(Current, this);

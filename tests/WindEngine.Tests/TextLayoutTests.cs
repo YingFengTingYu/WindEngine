@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.Resources;
@@ -283,7 +284,7 @@ internal static class TextLayoutTests
         g.SetFont(font);
         int maxWidth = 0, tail = 0, breaks = 0;
         g.WriteWordWrapped(new(0, 0, width, 100), "^FF0000^" + paragraph, -1, -1, ref maxWidth, -1, ref tail, ref breaks, false);
-        Check(breaks + 1 == layout.Lines.Count && maxWidth == (int)Math.Ceiling(layout.Width), "Color tags and Graphics metrics.");
+        Check(breaks + 1 == layout.Lines.Count && maxWidth == (int)Math.Ceiling(layout.Width), "Color tags and DrawingContext metrics.");
         // The continuation begins with digits. Its directional context comes from the Hebrew paragraph.
         int continuationWidth = font.StringWidth("123 + ABC") + 1;
         string prefix = "א";
@@ -1488,7 +1489,7 @@ internal static class TextLayoutTests
         public abstract int Advance { get; set; }
         public override int MetricsVersion => HashCode.Combine(base.MetricsVersion, Advance);
         public override int StringWidth(string text) => text.Length * Advance;
-        public override void DrawString(Graphics g, int x, int y, string text, Color color, FRect clip) =>
+        public override void DrawString(DrawingContext g, int x, int y, string text, Color color, FRect clip) =>
             g.FillRect(x, y, g.Font.StringWidth(text), 1);
     }
 
@@ -1509,7 +1510,7 @@ internal static class TextLayoutTests
             return snapshot;
         }
 
-        public override void DrawStringMatrix(Graphics g, Transform2D matrix, string text, Color color)
+        public override void DrawStringMatrix(DrawingContext g, Transform2D matrix, string text, Color color)
         {
             g.FillRect((int)(matrix.M02 - g.TransX), (int)(matrix.M12 - g.TransY),
                 (int)(StringWidth(text) * matrix.M00), (int)matrix.M11);

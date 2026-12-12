@@ -129,7 +129,7 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
         foreach (var lab in GraphicsLab.All)
             yield return Lesson(lab.Id, graphics2d, lab.Title, lab.Description,
                 "", lab.Examples.Select(example => example.Snippet).ToArray());
-        yield return Lesson("graphics-api", graphics2d, "Graphics API 索引", "查找所有公共方法、重载、绘制状态和上下文接口。");
+        yield return Lesson("graphics-api", graphics2d, "DrawingContext API 索引", "查找所有公共方法、重载、绘制状态和上下文接口。");
         yield return Lesson("drawing-3d", graphics3d, "3D 顶点、网格与深度", "在离屏目标绘制透视网格，理解矩阵和深度测试。",
             "拖动转速或点「暂停」，观察前后两个物体的遮挡。", Starter("src/Beacon.Client/FirstScene.cs"));
         yield return Lesson("models", graphics3d, "glTF 与骨骼模型", "导入 glTF / GLB，创建动画实例并采样动作。",

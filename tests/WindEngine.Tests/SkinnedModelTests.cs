@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;

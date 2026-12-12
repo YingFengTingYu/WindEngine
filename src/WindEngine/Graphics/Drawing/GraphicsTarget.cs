@@ -1,34 +1,26 @@
-namespace WindEngine.Drawing
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
+namespace WindEngine.Graphics.Drawing
 {
     internal sealed class GraphicsTarget(RenderContext context)
     {
         public RenderContext Context { get; } = context;
         public RenderDevice Device => Context.RenderDevice;
-        public HRenderContext Handle { get; private set; }
+        public RenderTargetBinding Handle { get; private set; }
         public Image Destination => Handle.Image ?? Context.WhiteImage;
         public bool Is3D => Handle.IsScreen || (Destination.DataLocation & ImageDataLocation.Gpu) != 0;
-        private bool ownsHandle;
         public long Generation { get; private set; }
         public bool Active { get; private set; }
         public bool Borrowed { get; private set; }
         public int TransformBase { get; private set; }
 
-        public void Open(HRenderContext target, HRenderContext shared, bool borrowed)
+        public void Open(RenderTargetBinding target, bool borrowed)
         {
             Generation++;
             Active = true;
             Borrowed = borrowed;
             TransformBase = borrowed ? Context.TransformStack.Count : 0;
-            // Multiple attachments form one immutable handle. Recreating it from Image would lose slots 1..N.
-            if (!target.IsScreen && target.TargetCount == 1)
-            {
-                Handle = Device.CreateContext(target.Image, shared);
-                ownsHandle = true;
-            }
-            else
-            {
-                Handle = target;
-            }
+            Handle = target;
             Bind();
         }
 
@@ -36,11 +28,11 @@ namespace WindEngine.Drawing
         {
             ObjectDisposedException.ThrowIf(!Active || Context.IsDisposed, this);
             RenderDevice device = Device;
-            device.SetCurrentContext(Handle);
+            device.BindTargets(Handle);
             return device;
         }
 
-        public void Close(HRenderContext? restore)
+        public void Close(RenderTargetBinding? restore)
         {
             Active = false;
             try
@@ -53,31 +45,25 @@ namespace WindEngine.Drawing
                 }
                 if (restore.HasValue)
                 {
-                    HRenderContext previous = restore.Value;
+                    RenderTargetBinding previous = restore.Value;
                     for (int i = 0; i < previous.TargetCount; i++)
                     {
                         if (previous.GetTarget(i)?.IsDisposed == true)
                         {
-                            previous = HRenderContext.Screen;
+                            previous = RenderTargetBinding.Screen;
                             break;
                         }
                     }
-                    Device.SetCurrentContext(previous);
+                    Device.BindTargets(previous);
                 }
-                else if (!Handle.IsScreen && Device.GetCurrentContext() == Handle)
+                else if (!Handle.IsScreen && Device.CurrentTargets == Handle)
                 {
-                    Device.SetCurrentContext(HRenderContext.Screen);
+                    Device.BindTargets(RenderTargetBinding.Screen);
                 }
             }
             finally
             {
-                HRenderContext released = Handle;
                 Handle = default;
-                if (ownsHandle)
-                {
-                    ownsHandle = false;
-                    if (!Context.IsDisposed) Device.DeleteContext(released);
-                }
             }
         }
 
@@ -95,7 +81,7 @@ namespace WindEngine.Drawing
         public void Clear(Color color, FRect? area = null)
         {
             RenderDevice device = Bind();
-            HRenderContext current = device.GetCurrentContext();
+            RenderTargetBinding current = device.CurrentTargets;
             if (current.TargetCount == 1)
             {
                 ClearAttachment(device, color, area);
@@ -106,13 +92,13 @@ namespace WindEngine.Drawing
             {
                 for (int i = 0; i < current.TargetCount; i++)
                 {
-                    device.SetCurrentContext(new HRenderContext(current.GetTarget(i)));
+                    device.BindTargets(new RenderTargetBinding(current.GetTarget(i)));
                     ClearAttachment(device, color, area);
                 }
             }
             finally
             {
-                device.SetCurrentContext(current);
+                device.BindTargets(current);
             }
         }
 

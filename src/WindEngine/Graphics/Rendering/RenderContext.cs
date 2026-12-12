@@ -1,7 +1,8 @@
-using WindEngine.Drawing;
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
 using WindEngine.Text.Unicode;
 
-namespace WindEngine
+namespace WindEngine.Graphics.Rendering
 {
     public sealed class RenderContext : IDisposable
     {
@@ -13,9 +14,9 @@ namespace WindEngine
         public ComputeDevice ComputeDevice => GraphicsDriver.ComputeDevice;
         public ScreenScales ScreenScales { get; } = new();
         public Image WhiteImage { get; }
-        public bool SpriteBatchBegan { get; set; }
-        public Stack<Transform2D> TransformStack { get; } = new();
-        public ulong TransformStackVersion { get; private set; }
+        internal bool SpriteBatchBegan { get; set; }
+        internal Stack<Transform2D> TransformStack { get; } = new();
+        internal ulong TransformStackVersion { get; private set; }
         public int ScreenWidth => GraphicsDriver.BackBufferWidth;
         public int ScreenHeight => GraphicsDriver.BackBufferHeight;
         public bool SupportsRenderEffects => GraphicsDriver.SupportsRenderEffects;
@@ -58,31 +59,30 @@ namespace WindEngine
             }
         }
 
-        /// <summary>Creates a retained surface. Call Graphics.PrepareForReuse before releasing its target.</summary>
-        public Graphics CreateGraphics(Image target = null) => GraphicsPool.Create(SingleTarget(target));
+        /// <summary>Creates a retained surface. Call DrawingContext.PrepareForReuse before releasing its target.</summary>
+        public DrawingContext CreateGraphics(Image target = null) => GraphicsPool.Create(SingleTarget(target));
 
         /// <summary>Temporarily draws to the screen or an image. Dispose the scope before sampling the image.</summary>
         public GraphicsScope BorrowGraphics(Image target = null) => GraphicsPool.Borrow(SingleTarget(target));
 
-        private HRenderContext SingleTarget(Image target)
+        private RenderTargetBinding SingleTarget(Image target)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            if (target == null || ReferenceEquals(target, WhiteImage)) return HRenderContext.Screen;
-            if (target.IsDisposed || target is not DeviceImage { IsDisposed: false, IsRenderTarget: true } device ||
-                !ReferenceEquals(device.GraphicsDriver?.RenderDevice, RenderDevice))
-                throw new ArgumentException("Expected a live device render target.", nameof(target));
-            return new(target);
+            if (target == null) return RenderTargetBinding.Screen;
+            var binding = new RenderTargetBinding(target);
+            binding.Validate(RenderDevice);
+            return binding;
         }
 
-        internal HRenderContext ResolveFrameTarget(HRenderContext target)
+        internal RenderTargetBinding ResolveFrameTarget(RenderTargetBinding target)
             => HasActiveFrameTarget && target.IsLogicalScreen ? new(frameTarget) : target;
 
-        internal ScreenScales GetTargetScales(HRenderContext target)
+        internal ScreenScales GetTargetScales(RenderTargetBinding target)
             => target.IsLogicalScreen ? ScreenScales :
                 HasActiveFrameTarget && ReferenceEquals(target.Image, frameTarget) ? frameScales : null;
 
         // Some native clear commands already take output pixels. Retain that convention on the reduced target.
-        internal Rect MapOutputClearRect(HRenderContext target, Rect rect)
+        internal Rect MapOutputClearRect(RenderTargetBinding target, Rect rect)
         {
             if (!HasActiveFrameTarget || !ReferenceEquals(target.Image, frameTarget)) return rect;
 
@@ -126,7 +126,7 @@ namespace WindEngine
 
             frameScales.MapToRenderTarget(ScreenScales, targetWidth, targetHeight, frameOutputBounds);
             drawingFrameSize = (width, height);
-            RenderDevice.SetCurrentContext(HRenderContext.Screen);
+            RenderDevice.BindTargets(RenderTargetBinding.Screen);
             if (needsTarget)
                 RenderDevice.Clear(Color.Transparent);
         }
@@ -134,7 +134,7 @@ namespace WindEngine
         internal void CompositeAppFrame()
         {
             if (!HasActiveFrameTarget) return;
-            RenderDevice.SetCurrentContext(HRenderContext.Output);
+            RenderDevice.BindTargets(RenderTargetBinding.Output);
             GraphicsDriver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
             try
             {
@@ -151,7 +151,7 @@ namespace WindEngine
         {
             bool resetTarget = HasActiveFrameTarget;
             drawingFrameSize = null;
-            if (resetTarget) RenderDevice.SetCurrentContext(HRenderContext.Screen);
+            if (resetTarget) RenderDevice.BindTargets(RenderTargetBinding.Screen);
         }
 
         /// <summary>Creates a single-color scene target. When enabled, requests 4× MSAA with depth and falls back to 1×.</summary>
@@ -172,40 +172,25 @@ namespace WindEngine
         }
 
         /// <summary>Creates a drawing surface with simultaneous color outputs in shader target order.</summary>
-        public Graphics CreateGraphics(Image first, Image second, params Image[] additional)
+        public DrawingContext CreateGraphics(Image first, Image second, params Image[] additional)
             => GraphicsPool.Create(ColorTargets(first, second, additional));
 
         /// <summary>Temporarily draws to simultaneous color outputs in shader target order.</summary>
         public GraphicsScope BorrowGraphics(Image first, Image second, params Image[] additional)
             => GraphicsPool.Borrow(ColorTargets(first, second, additional));
 
-        private HRenderContext ColorTargets(Image first, Image second, Image[] additional)
+        private RenderTargetBinding ColorTargets(Image first, Image second, Image[] additional)
         {
             ObjectDisposedException.ThrowIf(this.disposed, this);
             ArgumentNullException.ThrowIfNull(additional);
-            if (additional.Length + 2 > GraphicsDriver.MaxColorTargets)
-                throw new NotSupportedException($"The device supports {GraphicsDriver.MaxColorTargets} simultaneous color targets.");
-            Image[] targets = [first, second, .. additional];
-            for (int i = 0; i < targets.Length; i++)
-            {
-                Image target = targets[i] ?? throw new ArgumentNullException(nameof(additional));
-                ObjectDisposedException.ThrowIf(target.IsDisposed, target);
-                if (target is DeviceImage { ActualSampleCount: > 1 })
-                    throw new NotSupportedException("Multisampled scene targets require a single color attachment.");
-                if (target is not DeviceImage { IsRenderTarget: true } device || !ReferenceEquals(device.GraphicsDriver?.RenderDevice, RenderDevice) || target.S != 0 || target.T != 0 ||
-                    target.GetWidth() * target.InvScale != target.TextureWidth || target.GetHeight() * target.InvScale != target.TextureHeight ||
-                    !ReferenceEquals(target.GetRenderSource(), target) || target.GetWidth() != first.GetWidth() || target.GetHeight() != first.GetHeight())
-                    throw new ArgumentException("Render attachments must be full images of identical dimensions.");
-                for (int j = 0; j < i; j++)
-                    if (ReferenceEquals(target, targets[j]) || (target is DeviceImage a && targets[j] is DeviceImage b &&
-                        a.NativeImageData != null && ReferenceEquals(a.NativeImageData, b.NativeImageData)))
-                        throw new ArgumentException("Duplicate render attachment.");
-            }
-            return new HRenderContext(targets);
+            var binding = new RenderTargetBinding([first, second, .. additional]);
+            binding.Validate(RenderDevice);
+            return binding;
         }
 
-        public void MarkTransformStackChanged() => TransformStackVersion++;
-        public void EndDrawImageTransformed(Graphics graphics, bool startSpriteBatch) => GraphicsDriver.EndDrawImageTransformed(graphics, startSpriteBatch);
+        public Transform2D? CurrentTransform => TransformStack.TryPeek(out var current) ? current : null;
+        internal void MarkTransformStackChanged() => TransformStackVersion++;
+        public void FlushDraws() => GraphicsDriver.FlushDraws();
         public void Dispose()
         {
             if (this.disposed)

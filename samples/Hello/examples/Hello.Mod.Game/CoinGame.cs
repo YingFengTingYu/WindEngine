@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using Hello.Mod;
 using WindEngine;
 
@@ -45,7 +46,7 @@ namespace Hello.Mod.Game
             }
         }
 
-        protected override void OnDraw(Graphics graphics, double interpolation)
+        protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
             graphics.Clear(Background);
             graphics.SetColor(Ink);

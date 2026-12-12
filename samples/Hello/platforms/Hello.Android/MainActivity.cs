@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using Android.App;
 using Android.Content.PM;
 using WindEngine;
@@ -20,7 +21,7 @@ namespace Hello.Android
         }
 
         protected override void OnInitialize() => font = Fonts.Create(32);
-        protected override void OnDraw(Graphics graphics, double interpolation)
+        protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
             graphics.Clear(new Color(19, 26, 42));
             graphics.SetFont(font);

@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Geometry;
+using WindEngine.Graphics.Rendering;
 using WindEngine;
 using WindEngine.Assets;
 using WindEngine.Resources;
@@ -101,16 +104,16 @@ static void RunChecks(RenderContext context)
         if (!definition.LoadFromMemory(bytes.ToArray())) throw new InvalidDataException(definition.LastError);
         using var mrtScope = context.BorrowGraphics(first, second);
         var mrt = mrtScope.Graphics;
-        if (driver.RenderDevice.GetCurrentContext() != mrt.RenderContext || mrt.RenderContext.TargetCount != 2)
+        if (driver.RenderDevice.CurrentTargets != mrt.Targets || mrt.Targets.TargetCount != 2)
             throw new Exception("MRT acquisition did not bind both attachments.");
         var two = mrt.GetEffect(definition);
         driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
         using (var copy = mrt.Borrow())
         {
-            if (copy.Graphics.RenderContext != mrt.RenderContext) throw new Exception("Copied MRT lost an attachment.");
+            if (copy.Graphics.Targets != mrt.Targets) throw new Exception("Copied MRT lost an attachment.");
             copy.Graphics.Clear(new Color(0,0,255));
             copy.Graphics.ClearRect(0, 0, 1, 1);
-            if (driver.RenderDevice.GetCurrentContext() != mrt.RenderContext) throw new Exception("MRT clear left a single target bound.");
+            if (driver.RenderDevice.CurrentTargets != mrt.Targets) throw new Exception("MRT clear left a single target bound.");
         }
         driver.EndFrame();
         int[] cleared = new int[8];
@@ -120,6 +123,14 @@ static void RunChecks(RenderContext context)
             if (cleared[0] != 0 || cleared.Skip(1).Any(v => (uint)v != 0xffff0000)) throw new Exception("MRT clear failed.");
         }
         driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+        // A failed pass must unwind its run and leave both attachments usable.
+        using var feedback = driver.CreateImage(second, 1, 0, 1, 1);
+        two.SetTexture("DetailTexture", feedback);
+        bool rejected = false;
+        try { using var invalid = new RenderEffectAutoState(mrt, two); }
+        catch (InvalidOperationException) { rejected = true; }
+        if (!rejected || driver.RenderDevice.CurrentTargets != mrt.Targets)
+            throw new Exception("Effect sampling a subregion of the second output was not rejected cleanly.");
         two.SetTexture("DetailTexture", detail);
         using (var pass = new RenderEffectAutoState(mrt, two))
         {
@@ -155,7 +166,7 @@ static void RunChecks(RenderContext context)
         var g = gScope.Graphics;
         driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
         g.Clear(Color.Black);
-        driver.RenderDevice.SetCurrentContext(new HRenderContext(surface));
+        driver.RenderDevice.BindTargets(new RenderTargetBinding(surface));
         meshDevice.ClearDepth();
         meshDevice.DrawInstances(mesh, [System.Numerics.Matrix4x4.CreateTranslation(-.5f, 0, 0), System.Numerics.Matrix4x4.CreateTranslation(.5f, 0, 0)],
             System.Numerics.Matrix4x4.Identity, null, System.Numerics.Vector4.One);
@@ -166,7 +177,7 @@ static void RunChecks(RenderContext context)
             throw new Exception($"Instanced mesh pixel mismatch {image[264]:X8}/{image[280]:X8}/{image[272]:X8}.");
         driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
         g.Clear(Color.Black);
-        driver.RenderDevice.SetCurrentContext(new HRenderContext(surface));
+        driver.RenderDevice.BindTargets(new RenderTargetBinding(surface));
         meshDevice.ClearDepth();
         var blended = new MeshMaterial3D(null, new(1, 1, 1, .5f), MeshAlphaMode.Blend);
         meshDevice.DrawMesh(mesh, System.Numerics.Matrix4x4.CreateTranslation(0, 0, -.25f), blended);
@@ -223,7 +234,7 @@ internal sealed class CaptureProbe(AppHostServices services) : App(services)
         Microphone.Stop();
         RequestExit();
     }
-    protected override void OnDraw(Graphics graphics, double interpolation) { }
+    protected override void OnDraw(DrawingContext graphics, double interpolation) { }
 }
 
 internal sealed class ProbeApp(AppHostServices services, Action<RenderContext> check) : App(services)
@@ -234,5 +245,5 @@ internal sealed class ProbeApp(AppHostServices services, Action<RenderContext> c
         catch (Exception e) { Console.Error.WriteLine(e); throw; }
         RequestExit();
     }
-    protected override void OnDraw(Graphics graphics, double interpolation) { }
+    protected override void OnDraw(DrawingContext graphics, double interpolation) { }
 }

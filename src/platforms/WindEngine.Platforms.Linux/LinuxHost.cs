@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 using System.Diagnostics;
 using System.Globalization;
 
@@ -64,7 +65,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.Height);
         FramePacing.Validate();
         if (options.Backend is not (GraphicsBackend.Auto or GraphicsBackend.OpenGLES or GraphicsBackend.OpenGL or GraphicsBackend.Vulkan))
-            throw new PlatformNotSupportedException($"Graphics backend {options.Backend} is not available from the native Linux host.");
+            throw new PlatformNotSupportedException($"DrawingContext backend {options.Backend} is not available from the native Linux host.");
         if (options.WindowSystem is not (LinuxWindowSystem.X11 or LinuxWindowSystem.Wayland))
             throw new ArgumentOutOfRangeException(nameof(options.WindowSystem));
         if (Interlocked.Exchange(ref running, 1) != 0) throw new InvalidOperationException("Use one Run per LinuxHost.");

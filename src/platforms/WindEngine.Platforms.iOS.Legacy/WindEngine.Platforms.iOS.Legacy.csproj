@@ -5,7 +5,7 @@
     </PropertyGroup>
     <ItemGroup>
         <Compile Include="../WindEngine.Platforms.iOS/Input/AppleTextInputChanges.cs" Link="Platform/AppleTextInputChanges.cs" />
-        <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
         <DirectPInvoke Include="__Internal" />
         <None Update="Native/*.m;Native/*.c;Native/*.h;Native/*.py" Pack="true" PackagePath="native/%(Filename)%(Extension)" />
         <None Update="Native/Certificates/*" Pack="true" PackagePath="native/Certificates/%(Filename)%(Extension)" />

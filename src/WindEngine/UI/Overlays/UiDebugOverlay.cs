@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.Fonts;
 using WindEngine.UI.Core;
 using WindEngine.UI.Geometry;
@@ -14,7 +15,7 @@ namespace WindEngine.UI.Overlays
         private static readonly Color disabledColor = new(255, 92, 92, 150);
         private static readonly Color textColor = new(240, 248, 255, 230);
         private static readonly Color shadowColor = new(0, 0, 0, 210);
-        public static void Draw(Graphics g, UiNode rootNode, UiViewport viewport, UiInputRouter inputRouter, Font font)
+        public static void Draw(DrawingContext g, UiNode rootNode, UiViewport viewport, UiInputRouter inputRouter, Font font)
         {
             DrawBounds(g, viewport.ScreenBounds, viewportColor);
             foreach (UiNode node in rootNode.EnumerateDepthFirst())
@@ -47,7 +48,7 @@ namespace WindEngine.UI.Overlays
             return node.Enabled ? nodeColor : disabledColor;
         }
 
-        private static void DrawBounds(Graphics g, UiRect bounds, Color color)
+        private static void DrawBounds(DrawingContext g, UiRect bounds, Color color)
         {
             Rect rect = bounds.ToRect();
             if (rect.IsEmpty())
@@ -59,7 +60,7 @@ namespace WindEngine.UI.Overlays
             g.DrawRectInside(rect);
         }
 
-        private static void DrawLabel(Graphics g, Font font, UiNode node, UiRect bounds)
+        private static void DrawLabel(DrawingContext g, Font font, UiNode node, UiRect bounds)
         {
             if (font == null || string.IsNullOrEmpty(node.DebugName))
             {
@@ -69,7 +70,7 @@ namespace WindEngine.UI.Overlays
             DrawString(g, font, node.DebugName, (int)bounds.X + 3, (int)bounds.Y + font.GetAscent() + 3);
         }
 
-        private static void DrawViewportLabel(Graphics g, Font font, UiViewport viewport, UiInputRouter inputRouter)
+        private static void DrawViewportLabel(DrawingContext g, Font font, UiViewport viewport, UiInputRouter inputRouter)
         {
             if (font == null)
             {
@@ -80,7 +81,7 @@ namespace WindEngine.UI.Overlays
             DrawString(g, font, text, 8, font.GetAscent() + 8);
         }
 
-        private static void DrawString(Graphics g, Font font, string text, int x, int y)
+        private static void DrawString(DrawingContext g, Font font, string text, int x, int y)
         {
             g.SetFont(font);
             g.SetColor(shadowColor);

@@ -1,3 +1,7 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Geometry;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using WindEngine;
@@ -27,9 +31,9 @@ internal static class MultisampleReadback
         using var baselineScope = context.BorrowGraphics(single);
         using var sceneScope = context.BorrowGraphics(scene);
         using var outputScope = context.BorrowGraphics(output);
-        Graphics baseline = baselineScope.Graphics;
-        Graphics drawing = sceneScope.Graphics;
-        Graphics composite = outputScope.Graphics;
+        DrawingContext baseline = baselineScope.Graphics;
+        DrawingContext drawing = sceneScope.Graphics;
+        DrawingContext composite = outputScope.Graphics;
         Point[] triangle = [new(1, 1), new(width - 2, 3), new(3, height - 2)];
         int[] baselinePixels = new int[width * height];
         int[] resolved = new int[width * height];
@@ -67,7 +71,7 @@ internal static class MultisampleReadback
         Console.WriteLine($"{driver.RenderDevice.RenderEffectBackend}, {width}×{height}, requested {scene.RequestedSampleCount}×, actual {scene.ActualSampleCount}×: PASS (partial pixels {partialBaseline}/{partialResolved}, sample/readback identical)");
     }
 
-    private static void DrawTriangle(Graphics graphics, Point[] points)
+    private static void DrawTriangle(DrawingContext graphics, Point[] points)
     {
         graphics.Clear(Color.Black);
         graphics.SetColor(Color.White);
@@ -76,7 +80,7 @@ internal static class MultisampleReadback
 
     private static int CountPartial(int[] pixels) => pixels.Count(p => (uint)p != Black && (uint)p != White);
 
-    private static void CheckDepth(Graphics drawing, DeviceImage scene, IStaticMeshDevice meshes, IGraphicsDriver driver, int[] pixels)
+    private static void CheckDepth(DrawingContext drawing, DeviceImage scene, IStaticMeshDevice meshes, IGraphicsDriver driver, int[] pixels)
     {
         float[] positions = [-.85f, -.65f, .5f, .85f, -.65f, .5f, -.1f, .85f, .5f];
         using var mesh = VertexGeometry.Upload(meshes, 3, [new(MemoryMarshal.AsBytes(positions.AsSpan()).ToArray(), 12)],

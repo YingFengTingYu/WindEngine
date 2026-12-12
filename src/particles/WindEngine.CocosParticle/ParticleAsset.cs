@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Imaging;
 using WindEngine.Resources;
 
 namespace WindEngine.CocosParticle

@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Imaging;
 using System;
 
 namespace WindEngine

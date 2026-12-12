@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine;
 using WindEngine.Fonts;
 
@@ -11,7 +12,7 @@ namespace WindEngine.Samples
         }
 
         protected override void OnInitialize() => this.font = Fonts.Create(32);
-        protected override void OnDraw(Graphics graphics, double interpolation)
+        protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
             graphics.Clear(new Color(25, 38, 60));
             graphics.SetFont(this.font);

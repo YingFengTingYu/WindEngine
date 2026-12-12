@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using System.Diagnostics;
 using ManagedCodecs;
 using ManagedCodecs.Aac;

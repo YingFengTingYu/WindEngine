@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.Text;
@@ -12,7 +13,7 @@ internal static class FontRenderingContractTests
 {
     private sealed class TextNode : UiNode
     {
-        internal void Paint(Graphics g, Font font, string text, float x, float baseline, bool centered)
+        internal void Paint(DrawingContext g, Font font, string text, float x, float baseline, bool centered)
         {
             if (centered) DrawCenteredText(g, font, text, Color.White, new(x, baseline));
             else DrawText(g, font, text, Color.White, new(x, baseline));
@@ -32,9 +33,9 @@ internal static class FontRenderingContractTests
                 return new TextCell(i, i + 1, left, left + width, rtl);
             }));
         }
-        protected internal override void DrawRun(Graphics g, float x, float y, string text, Color color, FRect clip, bool? rightToLeft) =>
+        protected internal override void DrawRun(DrawingContext g, float x, float y, string text, Color color, FRect clip, bool? rightToLeft) =>
             g.FillRect((int)x, (int)y, (int)MeasureRun(text, rightToLeft), 1);
-        protected internal override void DrawRunMatrix(Graphics g, Transform2D matrix, string text, Color color, bool? rightToLeft) =>
+        protected internal override void DrawRunMatrix(DrawingContext g, Transform2D matrix, string text, Color color, bool? rightToLeft) =>
             g.FillRect((int)matrix.M02, (int)matrix.M12, (int)(MeasureRun(text, rightToLeft) * matrix.M00), (int)matrix.M11);
     }
 

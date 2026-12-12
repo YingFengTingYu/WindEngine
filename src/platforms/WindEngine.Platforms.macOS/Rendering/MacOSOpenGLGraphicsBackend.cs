@@ -1,3 +1,5 @@
+using WindEngine.Graphics.OpenGL;
+using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.macOS
 {
     using AppKit;
@@ -5,8 +7,8 @@ namespace WindEngine.Platforms.macOS
     using Foundation;
     using ObjCRuntime;
     using WindEngine;
-    using WindEngine.OpenGLBindings;
-    using GL = WindEngine.OpenGLBindings.OpenGLApi;
+    using WindEngine.Graphics.OpenGL.Bindings;
+    using GL = WindEngine.Graphics.OpenGL.Bindings.OpenGLApi;
 
 #pragma warning disable CA1422
     internal sealed class MacOSOpenGLGraphicsBackend : IMacOSGraphicsBackend

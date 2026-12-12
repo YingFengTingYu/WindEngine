@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using System;
 using System.Collections.Generic;
 using WindEngine.Fonts;
@@ -177,7 +178,7 @@ namespace WindEngine.UI.Core
             }
         }
 
-        public void Draw(Graphics g)
+        public void Draw(DrawingContext g)
         {
             List<UiRoot> snapshot = new(this.roots);
             foreach (UiRoot root in snapshot)
@@ -189,7 +190,7 @@ namespace WindEngine.UI.Core
 
                 FPoint rootPosition = root.GetAbsPos();
                 using var scope = g.Borrow();
-                Graphics rootGraphics = scope.Graphics;
+                DrawingContext rootGraphics = scope.Graphics;
                 rootGraphics.Translate((int)rootPosition.X, (int)rootPosition.Y);
                 root.Draw(rootGraphics);
             }

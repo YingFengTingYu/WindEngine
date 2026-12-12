@@ -7,7 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace WindEngine
+namespace WindEngine.Graphics.Rendering
 {
     public enum WindFxShaderStage
     {

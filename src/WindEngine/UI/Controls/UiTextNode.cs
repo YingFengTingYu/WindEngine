@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.Fonts;
 using WindEngine.Text.Layout;
 using WindEngine.UI.Core;
@@ -94,7 +95,7 @@ namespace WindEngine.UI.Controls
             TextColor = style.TextColor;
         }
 
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             if (Font == null || string.IsNullOrEmpty(Text))
             {

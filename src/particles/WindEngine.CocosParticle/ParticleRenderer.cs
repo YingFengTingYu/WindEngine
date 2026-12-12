@@ -1,3 +1,7 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Geometry;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 // Quad rotation follows Cocos2d-x 3.6 CCParticleSystemQuad.cpp.
 // Copyright (c) 2008-2010 Ricardo Quesada; 2009 Leonardo Kasperavicius;
 // 2010-2012 cocos2d-x.org; 2011 Zynga Inc.; 2013-2014 Chukong Technologies Inc.
@@ -18,7 +22,7 @@ namespace WindEngine.CocosParticle
         }
 
         /// <summary>Draw with a Cocos-world to WindEngine-screen transform (usually Y flip plus viewport translation).</summary>
-        public void Draw(Graphics graphics, ParticleSystem system, Image texture, Matrix3x2 worldToScreen)
+        public void Draw(DrawingContext graphics, ParticleSystem system, Image texture, Matrix3x2 worldToScreen)
         {
             ArgumentNullException.ThrowIfNull(graphics);
             ArgumentNullException.ThrowIfNull(system);

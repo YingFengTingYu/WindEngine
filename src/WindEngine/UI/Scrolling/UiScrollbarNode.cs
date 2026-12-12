@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
 using System;
 using WindEngine.UI.Controls;
 using WindEngine.UI.Geometry;
@@ -306,7 +308,7 @@ namespace WindEngine.UI.Scrolling
         protected override UiSize MeasureSelf(UiSize availableSize)
             => Layout.MeasureControl(availableSize, Orientation == UiOrientation.Vertical ? new(18, 160) : new(160, 18));
 
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             UiRect trackRect = LocalToAbsolute(GetTrackRect());
             if (TrackImage != null)

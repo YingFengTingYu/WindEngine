@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using System.Runtime.InteropServices;
 using WindEngine.Fonts;
 using WindEngine.UI.Containers;
@@ -73,7 +76,7 @@ public sealed class ComputeApp(AppHostServices host, int frameLimit = 0) : App(h
             time += (float)elapsed.TotalSeconds;
     }
 
-    protected override void OnDraw(Graphics graphics, double interpolation)
+    protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         graphics.Clear(background);
         if (bindings == null)

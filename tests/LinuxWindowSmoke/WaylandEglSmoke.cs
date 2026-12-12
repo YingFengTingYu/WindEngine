@@ -1,3 +1,7 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.OpenGL;
+using WindEngine.Graphics.Rendering;
+using WindEngine.Graphics.Vulkan;
 using WindEngine;
 using WindEngine.Platforms.Linux;
 
@@ -116,7 +120,7 @@ internal static unsafe class WaylandEglSmoke
             if (!copy.TrySetClipboardTextAsync(sentText).GetAwaiter().GetResult() || paste.GetClipboardText() != sentText)
                 throw new InvalidOperationException("Could not publish native clipboard text.");
         }
-        protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(21, 67, 131));
+        protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(21, 67, 131));
     }
 
     internal static void RunTyping()
@@ -143,7 +147,7 @@ internal static unsafe class WaylandEglSmoke
 
     private sealed class TypingApp(AppHostServices services) : App(services)
     {
-        protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(21, 67, 131));
+        protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(21, 67, 131));
     }
 
     internal static void RunFractional(bool vulkan)
@@ -173,7 +177,7 @@ internal static unsafe class WaylandEglSmoke
             else if (state == 1 && (w,h) == (483,303)) state = 2;
             else if (state == 2 && (w,h) == (322,202)) state = 3;
         }
-        protected override void OnDraw(Graphics graphics, double interpolation)
+        protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
             if (state == 1) sawPointer |= Input.Mouse.Position is { X: > 54 and < 55, Y: > 83 and < 85 };
             graphics.Clear(new Color(21, 67, 131));
@@ -214,7 +218,7 @@ internal static unsafe class WaylandEglSmoke
                 stage = 2;
             }
         }
-        protected override void OnDraw(Graphics graphics, double interpolation)
+        protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
             if (stage == 1 && Input.Mouse.Position is not { X: 87, Y: 134 })
                 throw new InvalidOperationException($"Wayland 2x pointer position was {Input.Mouse.Position}.");
@@ -281,7 +285,7 @@ internal static unsafe class WaylandEglSmoke
         }
 
         protected override void OnInitialize() => ime.StartTextInput(State("A🌱旧Z", 4, false));
-        protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(21, 67, 131));
+        protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(21, 67, 131));
     }
 
     private sealed class ObservedInput(IInputSource source) : IInputSource
@@ -366,7 +370,7 @@ internal static unsafe class WaylandEglSmoke
             }
         }
 
-        protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(21, 67, 131));
+        protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(21, 67, 131));
         protected override void OnDispose() => Disposed = true;
     }
 }

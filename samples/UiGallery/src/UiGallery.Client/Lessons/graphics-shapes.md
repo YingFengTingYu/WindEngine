@@ -12,6 +12,6 @@
 
 <!-- graphics: ClearRect, Clear -->
 
-这些图元使用 `Graphics` 当前颜色、平移和混合状态。示例在进入绘制前设置好画布、字体和默认颜色。`frame.Amount` 是滑块的 0–1 值，`frame.Centered` 返回居中矩形。
+这些图元使用 `DrawingContext` 当前颜色、平移和混合状态。示例在进入绘制前设置好画布、字体和默认颜色。`frame.Amount` 是滑块的 0–1 值，`frame.Centered` 返回居中矩形。
 
-[混合和颜色](graphics-state) · [裁剪区域](graphics-clipping) · [Graphics API 索引](graphics-api)
+[混合和颜色](graphics-state) · [裁剪区域](graphics-clipping) · [DrawingContext API 索引](graphics-api)

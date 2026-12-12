@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.SDL
 {
     public sealed record SdlWindowOptions(string Title, string StorageDirectory, int Width = 960, int Height = 540, GraphicsBackend Backend = GraphicsBackend.Auto, bool EnableAudio = true, FramePacingOptions FramePacing = null)

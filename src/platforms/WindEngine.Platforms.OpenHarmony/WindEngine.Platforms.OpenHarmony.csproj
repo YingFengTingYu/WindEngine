@@ -3,8 +3,8 @@
         <TargetFramework>net10.0</TargetFramework>
     </PropertyGroup>
     <ItemGroup>
-        <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
-        <ProjectReference Include="../../graphics/WindEngine.Vulkan/WindEngine.Vulkan.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.Vulkan/WindEngine.Graphics.Vulkan.csproj" />
         <None Update="native/**/*;arkts/**/*" Pack="true" PackagePath="%(Identity)" />
         <None Update="buildTransitive/*" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
     </ItemGroup>

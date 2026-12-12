@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
 using System;
 using WindEngine.UI.Geometry;
 using WindEngine.UI.Input;
@@ -381,7 +383,7 @@ namespace WindEngine.UI.Controls
         protected override UiSize MeasureSelf(UiSize availableSize)
             => Layout.MeasureControl(availableSize, GetNaturalSize());
 
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             UiRect trackRect = GetTrackRect();
             UiRect thumbRect = GetThumbRect(trackRect);
@@ -412,7 +414,7 @@ namespace WindEngine.UI.Controls
             SetValue(GetMinimum() + (Clamp01(normalizedValue) * GetRange()));
         }
 
-        private void DrawTrack(Graphics g, UiRect localTrackRect, UiRect localThumbRect)
+        private void DrawTrack(DrawingContext g, UiRect localTrackRect, UiRect localThumbRect)
         {
             if (TrackMinImage != null && TrackMaxImage != null)
             {
@@ -436,7 +438,7 @@ namespace WindEngine.UI.Controls
             g.FillRect(LocalToAbsolute(GetFillRect(localTrackRect, localThumbRect)).ToRect());
         }
 
-        protected virtual void DrawThumb(Graphics g, UiRect localThumbRect)
+        protected virtual void DrawThumb(DrawingContext g, UiRect localThumbRect)
         {
             UiRect thumbRect = LocalToAbsolute(localThumbRect);
             if (ThumbImage != null)

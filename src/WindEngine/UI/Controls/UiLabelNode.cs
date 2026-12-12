@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using System;
 using System.Collections.Generic;
 using WindEngine.Fonts;
@@ -263,7 +264,7 @@ namespace WindEngine.UI.Controls
             return new(width, ResolveHeight(horizontal.Height));
         }
 
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             if (Font == null || string.IsNullOrEmpty(Text))
             {
@@ -289,7 +290,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        private void DrawVertical(Graphics g, TrueTypeFont font, VerticalColumnOrder order)
+        private void DrawVertical(DrawingContext g, TrueTypeFont font, VerticalColumnOrder order)
         {
             float limit = Math.Max(0, Bounds.Height - Padding.Vertical);
             var layout = BuildVerticalLayout(font, limit, order);

@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using System.Buffers.Binary;
 using System.Text;
 using WindEngine;
@@ -359,7 +362,7 @@ Run("Locale fallback follows ordered preferences and project rules", LocaleLooku
 Run("Locale fallback loads registered tables in order and falls back per key", LocalizationLookupTables);
 Run("Editor menu translations support project overrides, per-locale fallback and varied scripts", EditorMenuLocalization);
 Run("Dependency leases and cycles", Dependencies);
-Run("Graphics ownership and matrix translation", Rendering);
+Run("DrawingContext ownership and matrix translation", Rendering);
 Run("Whole-frame resolution preserves draw, touch, safe-area and IME coordinates", FrameResolutionTests.Run);
 Run("Device multiply and screen use premultiplied alpha", DeviceBlendModes);
 Run("Generated API stores references", GeneratedApi);
@@ -397,14 +400,16 @@ void RunGraphics2D()
 {
     Run("Ordered clipped command geometry, state, UVs and matrices", GraphicsDrawingTests.Commands);
     Run("CPU buffers, device locks, nested atlas uploads and invalidation", ImageTransferTests.Run);
+    Run("Scoped CPU writes, texture renewal and device ownership", ImageTransferTests.Lifetime);
+    Run("Render attachment identity, conflicts and failed binding rollback", ImageTransferTests.Targets);
     Run("Concave arrows, self-intersections and circular fans", GraphicsDrawingTests.PolygonParity);
-    Run("Graphics image, primitive and polygon pixels", GraphicsDrawingTests.Pixels);
+    Run("DrawingContext image, primitive and polygon pixels", GraphicsDrawingTests.Pixels);
     Run("Polygon scratch space and tall clipped spans", GraphicsDrawingTests.PolygonWorkspace);
-    Run("Graphics nested snapshots and color multipliers", GraphicsDrawingTests.Snapshots);
+    Run("DrawingContext nested snapshots and color multipliers", GraphicsDrawingTests.Snapshots);
     Run("Concave polygon tessellation", PolygonAllocation);
-    Run("Graphics state and triangle allocations", GraphicsDrawingTests.Allocations);
-    Run("Graphics reset and pool isolation", GraphicsDrawingTests.Reuse);
-    Run("Graphics acquisition and font exception cleanup", GraphicsDrawingTests.Exceptions);
+    Run("DrawingContext state and triangle allocations", GraphicsDrawingTests.Allocations);
+    Run("DrawingContext reset and pool isolation", GraphicsDrawingTests.Reuse);
+    Run("DrawingContext acquisition and font exception cleanup", GraphicsDrawingTests.Exceptions);
     Run("Nested graphics scopes restore targets and reject stale returns", GraphicsDrawingTests.Scopes);
     Run("UI drawing failures return nested graphics", GraphicsDrawingTests.UiException);
     Run("Colored text metrics and failure state", GraphicsDrawingTests.Text);
@@ -732,7 +737,7 @@ static void Rendering()
     using RenderContext second = new(TestGraphics.Create(new TestHost()));
     using var firstSurface = first.BorrowGraphics();
     using var secondSurface = second.BorrowGraphics();
-    Graphics a = firstSurface.Graphics;
+    DrawingContext a = firstSurface.Graphics;
     a.PushTransform(Transform2D.Identity);
     Assert(first.TransformStack.Count == 1 && second.TransformStack.Count == 0);
     a.PopTransform();
@@ -746,14 +751,14 @@ static void Rendering()
     matrix.M12 = 4;
     a.BltMatrix(first.WhiteImage, ref matrix, new FRect(0, 0, 32, 32), Color.White, DrawMode.Normal, new Rect(0, 0, 1, 1));
     driver.EndFrame();
-    Assert(driver.ReadFrame()[4 * 32 + 4] == unchecked((int)0xFFFFFFFF), "Matrix origin must not inherit Graphics translation.");
+    Assert(driver.ReadFrame()[4 * 32 + 4] == unchecked((int)0xFFFFFFFF), "Matrix origin must not inherit DrawingContext translation.");
     Assert(driver.ReadFrame()[14 * 32 + 14] == unchecked((int)0xFF000000));
 }
 
 static void GeneratedApi()
 {
-    string code = ResourceCodeGenerator.Generate("game", "Example", "GameResources", [("IMAGE_ICON", "global::WindEngine.Image")]);
-    Assert(code.Contains("ResourceRef<global::WindEngine.Image>") && !code.Contains("static") && !code.Contains(".Load("));
+    string code = ResourceCodeGenerator.Generate("game", "Example", "GameResources", [("IMAGE_ICON", "global::WindEngine.Graphics.Imaging.Image")]);
+    Assert(code.Contains("ResourceRef<global::WindEngine.Graphics.Imaging.Image>") && !code.Contains("static") && !code.Contains(".Load("));
     Throws<ArgumentException>(() => ResourceCodeGenerator.Generate("game", "bad;code", "Resources", []));
 }
 
@@ -762,7 +767,7 @@ static void DeviceBlendModes()
     IGraphicsDriver driver = TestGraphics.Create(new TestHost());
     using RenderContext context = new(driver);
     using var surface = context.BorrowGraphics();
-    Graphics graphics = surface.Graphics;
+    DrawingContext graphics = surface.Graphics;
     foreach (DrawMode mode in new[]
     {
         DrawMode.Multiply,
@@ -969,7 +974,7 @@ static void PolygonAllocation()
     app.Initialize();
     app.Resize(32, 32, 32, 32);
     using var surface = app.Render.BorrowGraphics();
-    Graphics graphics = surface.Graphics;
+    DrawingContext graphics = surface.Graphics;
     graphics.SetClipRect(0, 0, 32, 32);
     graphics.SetColor(Color.White);
     Point[] points = [new(1, 1), new(8, 1), new(4, 4), new(8, 8), new(1, 8)];
@@ -992,7 +997,7 @@ static void FontCultures()
     TrueTypeFont font = app.Fonts.Create(20);
     TrueTypeFont fixedChinese = app.Fonts.Create(20, culture: "zh-CN");
     using DeviceImage surface = driver.CreateRenderTarget(160, 48);
-    Graphics graphics = surface.GetGraphics(app.Render);
+    DrawingContext graphics = surface.GetGraphics(app.Render);
     graphics.SetColor(Color.White);
     int[] Render(Font selected)
     {
@@ -1062,7 +1067,7 @@ static void SpineShader()
     }
 
     RenderEffect effect = driver.RenderDevice.GetEffect(definition);
-    Graphics graphics = app.Render.CreateGraphics();
+    DrawingContext graphics = app.Render.CreateGraphics();
     using DeviceImage texture = driver.CreateImage(1, 1);
     driver.SetImageData(texture, [unchecked((int)0xFF000000)]);
     driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);

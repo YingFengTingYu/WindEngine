@@ -6,10 +6,10 @@
     <ItemGroup>
         <InternalsVisibleTo Include="WindowsWindowSmoke" />
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
-        <ProjectReference Include="../../graphics/WindEngine.Direct3D9/WindEngine.Direct3D9.csproj" />
-        <ProjectReference Include="../../graphics/WindEngine.Direct3D11/WindEngine.Direct3D11.csproj" />
-        <ProjectReference Include="../../graphics/WindEngine.Direct3D12/WindEngine.Direct3D12.csproj" />
-        <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
-        <ProjectReference Include="../../graphics/WindEngine.Vulkan/WindEngine.Vulkan.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.Direct3D9/WindEngine.Graphics.Direct3D9.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.Direct3D11/WindEngine.Graphics.Direct3D11.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.Direct3D12/WindEngine.Graphics.Direct3D12.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.Vulkan/WindEngine.Graphics.Vulkan.csproj" />
     </ItemGroup>
 </Project>

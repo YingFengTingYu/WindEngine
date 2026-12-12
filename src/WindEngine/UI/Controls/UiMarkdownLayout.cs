@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Imaging;
 using Markdig.Extensions.Tables;
 using System.Text;
 using WindEngine.Fonts;

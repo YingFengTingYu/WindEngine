@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Vulkan;
 namespace WindEngine.Platforms.Windows
 {
     using WindEngine;

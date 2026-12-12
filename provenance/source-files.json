@@ -385,422 +385,422 @@
         },
         {
             "source": "src/core/graphics/Lawn.Deko3d/Deko3dGraphicsDriver.cs",
-            "destination": "src/graphics/WindEngine.Deko3d/Deko3dGraphicsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Deko3d/Deko3dGraphicsDriver.cs",
             "sha256": "c39ac28764fc1c43ebd2a4017f977f6ff07f1fe66808df54e4a26d0e97a0bca4"
         },
         {
             "source": "src/core/graphics/Lawn.Deko3d/Deko3dNative.cs",
-            "destination": "src/graphics/WindEngine.Deko3d/Deko3dNative.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Deko3d/Deko3dNative.cs",
             "sha256": "417a119856159b0eb58061da8aa5c93f3241130856cd18ec142439fa340dfa8f"
         },
         {
             "source": "src/core/graphics/Lawn.Deko3d/Deko3dParameterLayout.cs",
-            "destination": "src/graphics/WindEngine.Deko3d/Deko3dParameterLayout.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Deko3d/Deko3dParameterLayout.cs",
             "sha256": "0d8195e97d2c2c647b3e1cf38233aa30cbe7c34281fc51167f6475581b16bd34"
         },
         {
             "source": "src/core/graphics/Lawn.Deko3d/Deko3dRenderDevice.cs",
-            "destination": "src/graphics/WindEngine.Deko3d/Deko3dRenderDevice.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Deko3d/Deko3dRenderDevice.cs",
             "sha256": "60919bd602f0488148f7b757c2c027d8d703bd9b8a96da69bd7da6a198049204"
         },
         {
             "source": "src/core/graphics/Lawn.Deko3d/Deko3dResStreamsDriver.cs",
-            "destination": "src/graphics/WindEngine.Deko3d/Deko3dResStreamsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Deko3d/Deko3dResStreamsDriver.cs",
             "sha256": "1eac2f3642dac468a8f91c278cb7d82afa9550765bc5807996792bf6d8b43db1"
         },
         {
             "source": "src/core/graphics/Lawn.Deko3d/Native/deko3d.c",
-            "destination": "src/graphics/WindEngine.Deko3d/Native/deko3d.c",
+            "destination": "src/graphics/WindEngine.Graphics.Deko3d/Native/deko3d.c",
             "sha256": "c917ea5ca0a5251bac9798e0d1f2be42588f65872ebe566abd80aa13548f4da5"
         },
         {
             "source": "src/core/graphics/Lawn.Deko3d/Shaders/Batch.h",
-            "destination": "src/graphics/WindEngine.Deko3d/Shaders/Batch.h",
+            "destination": "src/graphics/WindEngine.Graphics.Deko3d/Shaders/Batch.h",
             "sha256": "50ac7c698ef3d49b9949176c0ee53e7bfc6bf2abaaa0d5e0316a9bef3fe607ff"
         },
         {
             "source": "src/core/graphics/Lawn.Deko3d/Shaders/Batch.popfx.json",
-            "destination": "src/graphics/WindEngine.Deko3d/Shaders/Batch.windfx.json",
+            "destination": "src/graphics/WindEngine.Graphics.Deko3d/Shaders/Batch.windfx.json",
             "sha256": "b1132b52ebe382f17de43b5166f40393067e5310f6bb3834ec5c3a1f0df73271"
         },
         {
             "source": "src/core/graphics/Lawn.Deko3d/Shaders/Batch.slang",
-            "destination": "src/graphics/WindEngine.Deko3d/Shaders/Batch.slang",
+            "destination": "src/graphics/WindEngine.Graphics.Deko3d/Shaders/Batch.slang",
             "sha256": "1b7ce7550aeb4452d4e80a1b05e7e31925e72c23a74d0b26412479668ffaedce"
         },
         {
             "source": "src/core/graphics/Lawn.Deko3d/Lawn.Deko3d.csproj",
-            "destination": "src/graphics/WindEngine.Deko3d/WindEngine.Deko3d.csproj",
+            "destination": "src/graphics/WindEngine.Graphics.Deko3d/WindEngine.Graphics.Deko3d.csproj",
             "sha256": "24a21aa7f9e91ff816bc4da2b999256564fc2e63be88673609f5364153db50a3"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D11/D3D11CoreWindow.cs",
-            "destination": "src/graphics/WindEngine.Direct3D11/D3D11CoreWindow.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D11/Bindings/D3D11CoreWindow.cs",
             "sha256": "64e2317ade587670d81c3c04c254a1bf85a16a8d4ab23314a2c8c222992914b4"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D11/D3D11GraphicsDriver.cs",
-            "destination": "src/graphics/WindEngine.Direct3D11/D3D11GraphicsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D11/D3D11GraphicsDriver.cs",
             "sha256": "f5746679bb043e51f42d1f2ae63631173181ae52fea940ff0aaca54c1dab11ce"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D11/D3D11Native.cs",
-            "destination": "src/graphics/WindEngine.Direct3D11/D3D11Native.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D11/Bindings/D3D11Native.cs",
             "sha256": "e1e215e64f7da33ebfb8ade3cf876333efd4aa75ce5712884105770b73adef6f"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D11/D3D11NativeTypes.cs",
-            "destination": "src/graphics/WindEngine.Direct3D11/D3D11NativeTypes.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D11/Bindings/D3D11NativeTypes.cs",
             "sha256": "b27bc25d814cf709bb92265fe2c4137556ad1ed9aecb9e4a69baa551186ab420"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D11/D3D11RenderDevice.cs",
-            "destination": "src/graphics/WindEngine.Direct3D11/D3D11RenderDevice.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D11/D3D11RenderDevice.cs",
             "sha256": "7fb43a5b645bed1398d62bf0797ece0cf2f143257b4147d5e6c361cd0b6df517"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D11/D3D11ResStreamsDriver.cs",
-            "destination": "src/graphics/WindEngine.Direct3D11/D3D11ResStreamsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D11/D3D11ResStreamsDriver.cs",
             "sha256": "21e59e76f718bc7f6ec6f8ed74a7ddaf2b2fa952ce7c76584d676b36511c64db"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D11/D3D11ShaderBytecode.cs",
-            "destination": "src/graphics/WindEngine.Direct3D11/D3D11ShaderBytecode.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D11/D3D11ShaderBytecode.cs",
             "sha256": "4f3fed517d116f4c151b2b28119a0c5f0a4af1cced698fde385f432519c2e8af"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D11/D3D11ShaderBytecodeSm4.cs",
-            "destination": "src/graphics/WindEngine.Direct3D11/D3D11ShaderBytecodeSm4.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D11/D3D11ShaderBytecodeSm4.cs",
             "sha256": "b2a2388833d7fcb6c619f30098b1114788a9e348e097a961bff074e9cb5a20ff"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D11/D3D11SpineShaderBytecode.cs",
-            "destination": "src/graphics/WindEngine.Direct3D11/D3D11SpineShaderBytecode.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D11/D3D11SpineShaderBytecode.cs",
             "sha256": "9bd7d7adc23f67a851a32d77a6dab4dce8af4d9cb98014a53463b701775977ff"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D11/D3D11Support.cs",
-            "destination": "src/graphics/WindEngine.Direct3D11/D3D11Support.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D11/D3D11Support.cs",
             "sha256": "155d442fab5119ebdcc36334ad952d15c6628a4d169ded59bb526ee4e293ae25"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D11/NativeInterop.cs",
-            "destination": "src/graphics/WindEngine.Direct3D11/NativeInterop.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D11/Interop/NativeInterop.cs",
             "sha256": "e99222ad726c7dd437388c4cc757b12f08f98a0a18653380c747451d423baf22"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D11/Shaders/Batch.hlsl",
-            "destination": "src/graphics/WindEngine.Direct3D11/Shaders/Batch.hlsl",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D11/Shaders/Batch.hlsl",
             "sha256": "0c4cea80755d6b5ba8804c28d11d07d0a3a97d37e4253f43996dd983486e99a9"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D11/Lawn.Direct3D11.csproj",
-            "destination": "src/graphics/WindEngine.Direct3D11/WindEngine.Direct3D11.csproj",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D11/WindEngine.Graphics.Direct3D11.csproj",
             "sha256": "a173388f209fbe3d900f3748113fb58b2dfa36918649ececf7e08b644c8ae10f"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D12/D3D12Compat.cs",
-            "destination": "src/graphics/WindEngine.Direct3D12/D3D12Compat.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D12/D3D12Compat.cs",
             "sha256": "d42db76a3b48ea478d99e953c1c44048401510a1864b837329ba41b08ab07f01"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D12/D3D12GraphicsDriver.cs",
-            "destination": "src/graphics/WindEngine.Direct3D12/D3D12GraphicsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D12/D3D12GraphicsDriver.cs",
             "sha256": "e454fd969cbb03d7cd10ec31515f18c08813d517d2fd2169b439fcf20fb40997"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D12/D3D12Native.cs",
-            "destination": "src/graphics/WindEngine.Direct3D12/D3D12Native.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D12/Bindings/D3D12Native.cs",
             "sha256": "a88f605d48000d0f31ef297f04a1deb36a0275607cee0f113abca1b0f31af50e"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D12/D3D12NativeTypes.cs",
-            "destination": "src/graphics/WindEngine.Direct3D12/D3D12NativeTypes.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D12/Bindings/D3D12NativeTypes.cs",
             "sha256": "364ccaee767ef5c4982dd85e38528164d289f004ef4a04de944f9c2e10d55c51"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D12/D3D12RenderDevice.cs",
-            "destination": "src/graphics/WindEngine.Direct3D12/D3D12RenderDevice.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D12/D3D12RenderDevice.cs",
             "sha256": "0d17864fcaeb5f4977cff72e342519aac80bc652b850dcb2cd803e6b83301671"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D12/D3D12ResStreamsDriver.cs",
-            "destination": "src/graphics/WindEngine.Direct3D12/D3D12ResStreamsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D12/D3D12ResStreamsDriver.cs",
             "sha256": "24baf776dfcfba13b87df8f84c5bf9c87caf48651ecaec976ebde80eb00c4bd4"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D12/D3D12ShaderBytecode.cs",
-            "destination": "src/graphics/WindEngine.Direct3D12/D3D12ShaderBytecode.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D12/D3D12ShaderBytecode.cs",
             "sha256": "eb95f914bbaa1d1224722cbee61f21d1ca7ebd2621cd48d15c24faeb4028d6a0"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D12/D3D12SpineShaderBytecode.cs",
-            "destination": "src/graphics/WindEngine.Direct3D12/D3D12SpineShaderBytecode.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D12/D3D12SpineShaderBytecode.cs",
             "sha256": "608a57c6379cbd0b66c85c22f1d2c02cc109f11464a48fe327854e00ddb4fc5c"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D12/D3D12Support.cs",
-            "destination": "src/graphics/WindEngine.Direct3D12/D3D12Support.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D12/D3D12Support.cs",
             "sha256": "d8a47fe942b8d1525c03bfc3472a483f1da155cced6ddb835b2c40385a2b9cfe"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D12/NativeInterop.cs",
-            "destination": "src/graphics/WindEngine.Direct3D12/NativeInterop.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D12/Interop/NativeInterop.cs",
             "sha256": "0f5bdd4fd5445f1fff7664e3122b3d9a79d3c9c0af1760823706948572fba639"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D12/Lawn.Direct3D12.csproj",
-            "destination": "src/graphics/WindEngine.Direct3D12/WindEngine.Direct3D12.csproj",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D12/WindEngine.Graphics.Direct3D12.csproj",
             "sha256": "2c0af96373f787b4113cc2d6f0a8886d9b612d846085b37ae9f3da624a74c3ff"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D9/D3D9Compat.cs",
-            "destination": "src/graphics/WindEngine.Direct3D9/D3D9Compat.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D9/Bindings/D3D9Compat.cs",
             "sha256": "7ce4ebf536622b79beebe6cd0dceb608ec0a8eca6904c3924bd9e460db35c0f0"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D9/D3D9GraphicsDriver.cs",
-            "destination": "src/graphics/WindEngine.Direct3D9/D3D9GraphicsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D9/D3D9GraphicsDriver.cs",
             "sha256": "ac2604bb388c02119b4396f789a752834bc57effc368e87e44056f5a114df7cf"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D9/D3D9Native.cs",
-            "destination": "src/graphics/WindEngine.Direct3D9/D3D9Native.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D9/Bindings/D3D9Native.cs",
             "sha256": "a943981180d861ad00b27a456cd4825d247c5078903203d741c52fe3e1f4b2d3"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D9/D3D9RenderDevice.cs",
-            "destination": "src/graphics/WindEngine.Direct3D9/D3D9RenderDevice.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D9/D3D9RenderDevice.cs",
             "sha256": "20c81b7096af0c2acb455a3b2d60f30af2cf5480454dbe59d24b84cde71bfe52"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D9/D3D9ResStreamsDriver.cs",
-            "destination": "src/graphics/WindEngine.Direct3D9/D3D9ResStreamsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D9/D3D9ResStreamsDriver.cs",
             "sha256": "2b89d12749ea1a5ed0cba8bc08ec510809b5569bc04b78b58669961a90841de6"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D9/D3D9ShaderBytecode.cs",
-            "destination": "src/graphics/WindEngine.Direct3D9/D3D9ShaderBytecode.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D9/D3D9ShaderBytecode.cs",
             "sha256": "f1a50829eac9dffd9823a81484b14f0f03cf1e5a0c2dcadeeec0175735090e5f"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D9/D3D9SpineShaderBytecode.cs",
-            "destination": "src/graphics/WindEngine.Direct3D9/D3D9SpineShaderBytecode.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D9/D3D9SpineShaderBytecode.cs",
             "sha256": "463dc58624559cea612ae13de37066df3668ec87f9bb0c075e8bbdc63a3c7424"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D9/D3D9Support.cs",
-            "destination": "src/graphics/WindEngine.Direct3D9/D3D9Support.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D9/D3D9Support.cs",
             "sha256": "58a3adc9cb716bad52903bd5c429cda8f946387f56dd49188625a4d7eebdbeb3"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D9/NativeInterop.cs",
-            "destination": "src/graphics/WindEngine.Direct3D9/NativeInterop.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D9/Interop/NativeInterop.cs",
             "sha256": "0f5bdd4fd5445f1fff7664e3122b3d9a79d3c9c0af1760823706948572fba639"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D9/Shaders/SpineTwoColor.hlsl",
-            "destination": "src/graphics/WindEngine.Direct3D9/Shaders/SpineTwoColor.hlsl",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D9/Shaders/SpineTwoColor.hlsl",
             "sha256": "0c14982429a8703d8b1202e1cf428b9449358b156062bdc99af134062ca3f9cf"
         },
         {
             "source": "src/core/graphics/Lawn.Direct3D9/Lawn.Direct3D9.csproj",
-            "destination": "src/graphics/WindEngine.Direct3D9/WindEngine.Direct3D9.csproj",
+            "destination": "src/graphics/WindEngine.Graphics.Direct3D9/WindEngine.Graphics.Direct3D9.csproj",
             "sha256": "a173388f209fbe3d900f3748113fb58b2dfa36918649ececf7e08b644c8ae10f"
         },
         {
             "source": "src/core/graphics/Lawn.Metal/IMetalGraphicsHost.cs",
-            "destination": "src/graphics/WindEngine.Metal/IMetalGraphicsHost.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Metal/IMetalGraphicsHost.cs",
             "sha256": "f8c199f7bd8822acf52dd5c5fe3afe62c18ec975ae52b1c78e2f8d3c36f6d9b8"
         },
         {
             "source": "src/core/graphics/Lawn.Metal/MetalFrameTimingCollector.cs",
-            "destination": "src/graphics/WindEngine.Metal/MetalFrameTimingCollector.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Metal/MetalFrameTimingCollector.cs",
             "sha256": "c78ceee6126ac1bdf4336eced31cebb0394a107e0a7c56aa2fe061eb5ec32917"
         },
         {
             "source": "src/core/graphics/Lawn.Metal/MetalGraphicsDriver.cs",
-            "destination": "src/graphics/WindEngine.Metal/MetalGraphicsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Metal/MetalGraphicsDriver.cs",
             "sha256": "9936c97f19d761edaf8ae2f11393164da9afbc32b31db4449ca6d37fa5f8fa50"
         },
         {
             "source": "src/core/graphics/Lawn.Metal/MetalRenderDevice.cs",
-            "destination": "src/graphics/WindEngine.Metal/MetalRenderDevice.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Metal/MetalRenderDevice.cs",
             "sha256": "eb411482a9cc49ac952f384228f48582a789a99daee1a84e6765d05bfc3f3404"
         },
         {
             "source": "src/core/graphics/Lawn.Metal/MetalResStreamsDriver.cs",
-            "destination": "src/graphics/WindEngine.Metal/MetalResStreamsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Metal/MetalResStreamsDriver.cs",
             "sha256": "12ae976c51af6f5344fbc2f534a4227060fa6acb0c48e4bdc00c36528dde27ff"
         },
         {
             "source": "src/core/graphics/Lawn.Metal/Lawn.Metal.csproj",
-            "destination": "src/graphics/WindEngine.Metal/WindEngine.Metal.csproj",
+            "destination": "src/graphics/WindEngine.Graphics.Metal/WindEngine.Graphics.Metal.csproj",
             "sha256": "d219244954ac4ae3f0716f3292b9cb11bacbd6f92033b4e9ef17f621d3e92c2e"
         },
         {
             "source": "src/core/graphics/Lawn.OpenGL/Bindings/OpenGLApi.cs",
-            "destination": "src/graphics/WindEngine.OpenGL/Bindings/OpenGLApi.cs",
+            "destination": "src/graphics/WindEngine.Graphics.OpenGL/Bindings/OpenGLApi.cs",
             "sha256": "f8690d4a09c52cc97dea9241c36f48a450424ebe59e19844c3db8fa30ff3524e"
         },
         {
             "source": "src/core/graphics/Lawn.OpenGL/Bindings/OpenGLConstants.cs",
-            "destination": "src/graphics/WindEngine.OpenGL/Bindings/OpenGLConstants.cs",
+            "destination": "src/graphics/WindEngine.Graphics.OpenGL/Bindings/OpenGLConstants.cs",
             "sha256": "6b56e4727cae34445b688cc4caf1fdac41aff0f4beb554c62a6e6b6019fc148e"
         },
         {
             "source": "src/core/graphics/Lawn.OpenGL/EglNative.cs",
-            "destination": "src/graphics/WindEngine.OpenGL/EglNative.cs",
+            "destination": "src/graphics/WindEngine.Graphics.OpenGL/EglNative.cs",
             "sha256": "d36ce24a46b2ac8056aef83bb7eef044683c2aebda4b75d2db845227cc09be91"
         },
         {
             "source": "src/core/graphics/Lawn.OpenGL/OpenGLESGraphicsDriver.cs",
-            "destination": "src/graphics/WindEngine.OpenGL/OpenGLESGraphicsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.OpenGL/OpenGLESGraphicsDriver.cs",
             "sha256": "0cab0f76512c06dc5b059b0f2724b22f3838ee4508c898c4b00df2ad747c5215"
         },
         {
             "source": "src/core/graphics/Lawn.OpenGL/OpenGLESResStreamsDriver.cs",
-            "destination": "src/graphics/WindEngine.OpenGL/OpenGLESResStreamsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.OpenGL/OpenGLESResStreamsDriver.cs",
             "sha256": "97acdc05d9f31d6738f51f83bef768996435feb23b38fba98d5c3b81139ea924"
         },
         {
             "source": "src/core/graphics/Lawn.OpenGL/OpenGLGraphicsDriver.cs",
-            "destination": "src/graphics/WindEngine.OpenGL/OpenGLGraphicsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.OpenGL/OpenGLGraphicsDriver.cs",
             "sha256": "a3ee5795f013364e4abbc81b1b43c6d1fcc51685a15310ad332f60f9a70eda36"
         },
         {
             "source": "src/core/graphics/Lawn.OpenGL/OpenGLGraphicsDriver.Shaders.cs",
-            "destination": "src/graphics/WindEngine.OpenGL/OpenGLGraphicsDriver.Shaders.cs",
+            "destination": "src/graphics/WindEngine.Graphics.OpenGL/OpenGLGraphicsDriver.Shaders.cs",
             "sha256": "5a01b574651c86390a9af3b0f1efa03144433944f612da9b451dac99204bf59b"
         },
         {
             "source": "src/core/graphics/Lawn.OpenGL/OpenGLRenderDevice.cs",
-            "destination": "src/graphics/WindEngine.OpenGL/OpenGLRenderDevice.cs",
+            "destination": "src/graphics/WindEngine.Graphics.OpenGL/OpenGLRenderDevice.cs",
             "sha256": "bfa78fa7f20fb77be8c897c2f22d9d28c3af1907cc46ddc52c9d4766100df9c8"
         },
         {
             "source": "src/core/graphics/Lawn.OpenGL/OpenGLResStreamsDriver.cs",
-            "destination": "src/graphics/WindEngine.OpenGL/OpenGLResStreamsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.OpenGL/OpenGLResStreamsDriver.cs",
             "sha256": "f0af589f0e718a1650c73a9fba6ddbc1f2a62663ef74332855b1a3c2d109d7fc"
         },
         {
             "source": "src/core/graphics/Lawn.OpenGL/README.md",
-            "destination": "src/graphics/WindEngine.OpenGL/README.md",
+            "destination": "src/graphics/WindEngine.Graphics.OpenGL/README.md",
             "sha256": "cd00123aa4b15ac2e7d15126dee7f867ff2c37617a3ba978ca064f92129dc205"
         },
         {
             "source": "src/core/graphics/Lawn.OpenGL/WebGL/IWebGLGraphicsHost.cs",
-            "destination": "src/graphics/WindEngine.OpenGL/WebGL/IWebGLGraphicsHost.cs",
+            "destination": "src/graphics/WindEngine.Graphics.OpenGL/WebGL/IWebGLGraphicsHost.cs",
             "sha256": "a9ae97225222a6ecc7c90244aee285575b091d8b717255c79150545036eca99e"
         },
         {
             "source": "src/core/graphics/Lawn.OpenGL/WebGL/WebGLFrame.cs",
-            "destination": "src/graphics/WindEngine.OpenGL/WebGL/WebGLFrame.cs",
+            "destination": "src/graphics/WindEngine.Graphics.OpenGL/WebGL/WebGLFrame.cs",
             "sha256": "26b7453d2dc7e9c5a87736126896f7bcfaf513c5b16253116c017b0bb5aa783d"
         },
         {
             "source": "src/core/graphics/Lawn.OpenGL/WebGL/WebGLGraphicsDriver.cs",
-            "destination": "src/graphics/WindEngine.OpenGL/WebGL/WebGLGraphicsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.OpenGL/WebGL/WebGLGraphicsDriver.cs",
             "sha256": "e21792f6f28efd4c62548c385cc0336655353f4286d6c565b172e45e63f9cd63"
         },
         {
             "source": "src/core/graphics/Lawn.OpenGL/WebGL/WebGLRenderDevice.cs",
-            "destination": "src/graphics/WindEngine.OpenGL/WebGL/WebGLRenderDevice.cs",
+            "destination": "src/graphics/WindEngine.Graphics.OpenGL/WebGL/WebGLRenderDevice.cs",
             "sha256": "0153f37d60092502286f16ca9f47d3abb86428a266b1cc5b3fad8c1dd9827738"
         },
         {
             "source": "src/core/graphics/Lawn.OpenGL/WebGL/WebGLResStreamsDriver.cs",
-            "destination": "src/graphics/WindEngine.OpenGL/WebGL/WebGLResStreamsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.OpenGL/WebGL/WebGLResStreamsDriver.cs",
             "sha256": "f37a92b6db8dbedf125711a9abf55861d2abb72965339eea8de6652bb5c7ae72"
         },
         {
             "source": "src/core/graphics/Lawn.OpenGL/Lawn.OpenGL.csproj",
-            "destination": "src/graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj",
+            "destination": "src/graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj",
             "sha256": "b9f3adaad247d5791bc57ac0f16e63c0262155f230057dda52986be4d40cbeb5"
         },
         {
             "source": "src/core/graphics/Lawn.Vulkan/IVulkanPlatformSurface.cs",
-            "destination": "src/graphics/WindEngine.Vulkan/IVulkanPlatformSurface.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Vulkan/IVulkanPlatformSurface.cs",
             "sha256": "9aa21a7e936aaf7aef654bca990ab507f97f3b44c8b3220efcb05a8b35228c28"
         },
         {
             "source": "src/core/graphics/Lawn.Vulkan/Shaders/Batch.frag.glsl",
-            "destination": "src/graphics/WindEngine.Vulkan/Shaders/Batch.frag.glsl",
+            "destination": "src/graphics/WindEngine.Graphics.Vulkan/Shaders/Batch.frag.glsl",
             "sha256": "8ce4cb1a027ca784e283cb5d4d7d64e103c7ec772888e9a675e31facf00eb68c"
         },
         {
             "source": "src/core/graphics/Lawn.Vulkan/Shaders/Batch.frag.spv",
-            "destination": "src/graphics/WindEngine.Vulkan/Shaders/Batch.frag.spv",
+            "destination": "src/graphics/WindEngine.Graphics.Vulkan/Shaders/Batch.frag.spv",
             "sha256": "f47a8a72a3c15a7746d31284013aaee23104bec1e43d292220ce0d55eb60b3bc"
         },
         {
             "source": "src/core/graphics/Lawn.Vulkan/Shaders/Batch.vert.glsl",
-            "destination": "src/graphics/WindEngine.Vulkan/Shaders/Batch.vert.glsl",
+            "destination": "src/graphics/WindEngine.Graphics.Vulkan/Shaders/Batch.vert.glsl",
             "sha256": "061bec7af82870ea73e0e7f55132faf0d2eb261acfd5d437ed79e64368ba1abe"
         },
         {
             "source": "src/core/graphics/Lawn.Vulkan/Shaders/Batch.vert.spv",
-            "destination": "src/graphics/WindEngine.Vulkan/Shaders/Batch.vert.spv",
+            "destination": "src/graphics/WindEngine.Graphics.Vulkan/Shaders/Batch.vert.spv",
             "sha256": "bfc154fef97eb3574efbc0e3ecd018be9af96af21597ac88e3c19d9100f9f3ea"
         },
         {
             "source": "src/core/graphics/Lawn.Vulkan/VulkanGraphicsDriver.cs",
-            "destination": "src/graphics/WindEngine.Vulkan/VulkanGraphicsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Vulkan/VulkanGraphicsDriver.cs",
             "sha256": "e7a9afb7209f1b2dd22a545da7590a2dc960a1c9cd8ff24ffe5443787d69073c"
         },
         {
             "source": "src/core/graphics/Lawn.Vulkan/VulkanNative.cs",
-            "destination": "src/graphics/WindEngine.Vulkan/VulkanNative.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Vulkan/VulkanNative.cs",
             "sha256": "1d6aa9b12805a9f82f671bb6cbd066cb5b9a5520a81fad8461183ef28431821d"
         },
         {
             "source": "src/core/graphics/Lawn.Vulkan/VulkanNativeTypes.cs",
-            "destination": "src/graphics/WindEngine.Vulkan/VulkanNativeTypes.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Vulkan/VulkanNativeTypes.cs",
             "sha256": "45001bca58653a9f80985185cc533f1ebb64056fe9e1ac285c56f5b08da6ec47"
         },
         {
             "source": "src/core/graphics/Lawn.Vulkan/VulkanRenderDevice.cs",
-            "destination": "src/graphics/WindEngine.Vulkan/VulkanRenderDevice.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Vulkan/VulkanRenderDevice.cs",
             "sha256": "1a8154af0d9024621c7eb36e66a55793b5fd8d6119ee77186fa39bb7ba694b0d"
         },
         {
             "source": "src/core/graphics/Lawn.Vulkan/VulkanResStreamsDriver.cs",
-            "destination": "src/graphics/WindEngine.Vulkan/VulkanResStreamsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.Vulkan/VulkanResStreamsDriver.cs",
             "sha256": "d3838149c0478c8b714292bfc2b2a61ddb9358f96c38140055199bff94e385e3"
         },
         {
             "source": "src/core/graphics/Lawn.Vulkan/Lawn.Vulkan.csproj",
-            "destination": "src/graphics/WindEngine.Vulkan/WindEngine.Vulkan.csproj",
+            "destination": "src/graphics/WindEngine.Graphics.Vulkan/WindEngine.Graphics.Vulkan.csproj",
             "sha256": "f6795dbf0a7eaf8ba4fa690fd00d338e56ec17815e56c9e3c6699685cfe8db16"
         },
         {
             "source": "src/core/graphics/Lawn.WebGPU/IWebGPUGraphicsHost.cs",
-            "destination": "src/graphics/WindEngine.WebGPU/IWebGPUGraphicsHost.cs",
+            "destination": "src/graphics/WindEngine.Graphics.WebGPU/IWebGPUGraphicsHost.cs",
             "sha256": "2500a1dad5ff1f54e32387629a9fe6b433e3721c8a26830efcdf3a08e212485c"
         },
         {
             "source": "src/core/graphics/Lawn.WebGPU/WebGPUFrame.cs",
-            "destination": "src/graphics/WindEngine.WebGPU/WebGPUFrame.cs",
+            "destination": "src/graphics/WindEngine.Graphics.WebGPU/WebGPUFrame.cs",
             "sha256": "07c84ce55d47e4da9f03c225bef39ed5571c4af365098b583425e300a39ced84"
         },
         {
             "source": "src/core/graphics/Lawn.WebGPU/WebGPUGraphicsDriver.cs",
-            "destination": "src/graphics/WindEngine.WebGPU/WebGPUGraphicsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.WebGPU/WebGPUGraphicsDriver.cs",
             "sha256": "5cfdd7944faac4ede2e3af3c22625d77eb40e789e9040bb43937363cce348732"
         },
         {
             "source": "src/core/graphics/Lawn.WebGPU/WebGPURenderDevice.cs",
-            "destination": "src/graphics/WindEngine.WebGPU/WebGPURenderDevice.cs",
+            "destination": "src/graphics/WindEngine.Graphics.WebGPU/WebGPURenderDevice.cs",
             "sha256": "c6801826a284d237d492f4d1f3a14decc278af2e2eb9f271cc90eec0292bf1d9"
         },
         {
             "source": "src/core/graphics/Lawn.WebGPU/WebGPUResStreamsDriver.cs",
-            "destination": "src/graphics/WindEngine.WebGPU/WebGPUResStreamsDriver.cs",
+            "destination": "src/graphics/WindEngine.Graphics.WebGPU/WebGPUResStreamsDriver.cs",
             "sha256": "9af015b96f8c09dd492750c3355c29282d79e80d44c76287969026e04395443b"
         },
         {
             "source": "src/core/graphics/Lawn.WebGPU/Lawn.WebGPU.csproj",
-            "destination": "src/graphics/WindEngine.WebGPU/WindEngine.WebGPU.csproj",
+            "destination": "src/graphics/WindEngine.Graphics.WebGPU/WindEngine.Graphics.WebGPU.csproj",
             "sha256": "3b54d158377a2d6f4f37c34719a190c92724635b622d434ec0376cbf92ebe0f0"
         },
         {
@@ -1669,13 +1669,13 @@
             "sha256": "b4f96d1f2fac18756e4c5a893ff0b091bad270f97d0371199ef6bf45e8c88d54"
         },
         {
-            "source": "src/core/Lawn.Core/Sexy/Graphics/Color.cs",
-            "destination": "src/WindEngine/Graphics/Color.cs",
+            "source": "src/core/Lawn.Core/Sexy/Graphics/Drawing/Color.cs",
+            "destination": "src/WindEngine/Graphics/Drawing/Color.cs",
             "sha256": "c2c61fc23ea066e3b27e22d5f9a915a81285d14e3444d58d9e4b300f9a259ab5"
         },
         {
-            "source": "src/core/Lawn.Core/Sexy/Graphics/DeviceImage.cs",
-            "destination": "src/WindEngine/Graphics/DeviceImage.cs",
+            "source": "src/core/Lawn.Core/Sexy/Graphics/Imaging/DeviceImage.cs",
+            "destination": "src/WindEngine/Graphics/Imaging/DeviceImage.cs",
             "sha256": "fc90d23445d10aed51e0053b756e3419c26b8c538e9450b524b20da2b95c3cc5"
         },
         {
@@ -1694,13 +1694,13 @@
             "sha256": "354916300355ce46a280263c8caa9b20e9645fab3c636b3e11092fcce1b80f48"
         },
         {
-            "source": "src/core/Lawn.Core/Sexy/Graphics/Graphics.cs",
-            "destination": "src/WindEngine/Graphics/Graphics.cs",
+            "source": "src/core/Lawn.Core/Sexy/Graphics/Drawing/DrawingContext.cs",
+            "destination": "src/WindEngine/Graphics/Drawing/DrawingContext.cs",
             "sha256": "e0ffa58ed10823952500dec09e680bda4df332c7367cf54367816b30049c031d"
         },
         {
-            "source": "src/core/Lawn.Core/Sexy/Graphics/GraphicsBackend.cs",
-            "destination": "src/WindEngine/Graphics/GraphicsBackend.cs",
+            "source": "src/core/Lawn.Core/Sexy/Graphics/Rendering/GraphicsBackend.cs",
+            "destination": "src/WindEngine/Graphics/Rendering/GraphicsBackend.cs",
             "sha256": "98cc2764724bfe3cbd0b68f7497cf0673ca12e66f36ade2ae4be276a805f98be"
         },
         {
@@ -1709,23 +1709,23 @@
             "sha256": "4170ce637158b9bcd2e5aa897a08740d887c950e264a32dd58f06299237fbec1"
         },
         {
-            "source": "src/core/Lawn.Core/Sexy/Graphics/Image.cs",
-            "destination": "src/WindEngine/Graphics/Image.cs",
+            "source": "src/core/Lawn.Core/Sexy/Graphics/Imaging/Image.cs",
+            "destination": "src/WindEngine/Graphics/Imaging/Image.cs",
             "sha256": "3cd9869c206f27abe206032eddcd5d10bdbc862315511067c533eb34c6295ba4"
         },
         {
-            "source": "src/core/Lawn.Core/Sexy/Graphics/MemoryImage.cs",
-            "destination": "src/WindEngine/Graphics/MemoryImage.cs",
+            "source": "src/core/Lawn.Core/Sexy/Graphics/Imaging/MemoryImage.cs",
+            "destination": "src/WindEngine/Graphics/Imaging/MemoryImage.cs",
             "sha256": "22d56cd67639d19bc2a45b9e74b803fba88324276d31f7e27c43d26024d225ce"
         },
         {
-            "source": "src/core/Lawn.Core/Sexy/Graphics/PixelFormat.cs",
-            "destination": "src/WindEngine/Graphics/PixelFormat.cs",
+            "source": "src/core/Lawn.Core/Sexy/Graphics/Imaging/PixelFormat.cs",
+            "destination": "src/WindEngine/Graphics/Imaging/PixelFormat.cs",
             "sha256": "ffab0a5ad27ef5a5e705523f56d094b0ce086b069173531101470ccc7d4bb7bf"
         },
         {
-            "source": "src/core/Lawn.Core/Sexy/Graphics/Rendering/GeometryClipper.cs",
-            "destination": "src/WindEngine/Graphics/Rendering/GeometryClipper.cs",
+            "source": "src/core/Lawn.Core/Sexy/Graphics/Geometry/GeometryClipper.cs",
+            "destination": "src/WindEngine/Graphics/Geometry/GeometryClipper.cs",
             "sha256": "ba7bfe49e06b601e651cf8a8f96a9ec16c8a13a248e307631698502f8adc6185"
         },
         {
@@ -2095,8 +2095,8 @@
             "sha256": "c9c38381eed56d1dc3d3b622456d31ea7dc10da5ed3c78ea7eacd0cce72b2040"
         },
         {
-            "source": "src/core/Lawn.Core/Sexy/System/TriVertex.cs",
-            "destination": "src/WindEngine/System/TriVertex.cs",
+            "source": "src/core/Lawn.Core/Sexy/Graphics/Geometry/TriVertex.cs",
+            "destination": "src/WindEngine/Graphics/Geometry/TriVertex.cs",
             "sha256": "8a76b8a7ec4128bc6a822bbe62f6f8a5265008ad34a6fed43394b8da22dc9f54"
         },
         {

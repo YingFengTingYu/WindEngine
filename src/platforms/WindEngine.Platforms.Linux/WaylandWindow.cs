@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace WindEngine.Platforms.Linux;
 
-// Owns the xdg-shell role and Wayland connection on the host thread. Graphics must release
+// Owns the xdg-shell role and Wayland connection on the host thread. DrawingContext must release
 // its native window/buffers before this object disconnects.
 internal sealed unsafe partial class WaylandWindow : IDisposable
 {

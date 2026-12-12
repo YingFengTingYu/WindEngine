@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.Fonts;
 using WindEngine.UI.Geometry;
 using WindEngine.UI.TextEditing;
@@ -6,7 +7,7 @@ namespace WindEngine.UI.Controls;
 
 public partial class UiTextInputNode
 {
-    protected override void DrawSelf(Graphics g)
+    protected override void DrawSelf(DrawingContext g)
     {
         var bounds = GetAbsoluteBounds().ToRect();
         g.SetColor(Enabled ? FillColor : DisabledColor);
@@ -18,7 +19,7 @@ public partial class UiTextInputNode
         var layout = PrepareLayout();
         using (var scope = g.Borrow())
         {
-            Graphics clipped = scope.Graphics;
+            DrawingContext clipped = scope.Graphics;
             clipped.ClipRect(LocalToAbsolute(layout.Inner).ToFRect());
             bool placeholder = layout.Display.Text.Length == 0 && Placeholder.Length > 0;
             if (Multiline) DrawMultiline(clipped, layout, placeholder);
@@ -28,7 +29,7 @@ public partial class UiTextInputNode
         }
     }
 
-    private void DrawSingleLine(Graphics g, TextEditorLayout layout, bool placeholder)
+    private void DrawSingleLine(DrawingContext g, TextEditorLayout layout, bool placeholder)
     {
         var inner = layout.Inner;
         var line = layout.GetLine(0);
@@ -42,7 +43,7 @@ public partial class UiTextInputNode
         DrawComposition(g, layout.Display, line, inner.Bottom - 1);
     }
 
-    private void DrawMultiline(Graphics g, TextEditorLayout layout, bool placeholder)
+    private void DrawMultiline(DrawingContext g, TextEditorLayout layout, bool placeholder)
     {
         var block = placeholder ? layout.PlaceholderBlock(Placeholder) : layout.Block;
         var inner = layout.Inner;
@@ -62,7 +63,7 @@ public partial class UiTextInputNode
         }
     }
 
-    private void DrawSelection(Graphics g, TextDisplay display, TextEditorLayout.Line line, float top, float height)
+    private void DrawSelection(DrawingContext g, TextDisplay display, TextEditorLayout.Line line, float top, float height)
     {
         if (!IsFocused || !HasSelection || IsComposing) return;
         var range = editor.Selection;
@@ -70,7 +71,7 @@ public partial class UiTextInputNode
             new Color(FocusColor.Red, FocusColor.Green, FocusColor.Blue, 96));
     }
 
-    private void DrawComposition(Graphics g, TextDisplay display, TextEditorLayout.Line line, float bottom)
+    private void DrawComposition(DrawingContext g, TextDisplay display, TextEditorLayout.Line line, float bottom)
     {
         var preview = editor.Composition;
         if (!preview.Active) return;
@@ -79,7 +80,7 @@ public partial class UiTextInputNode
             DrawInterval(g, display, line, preview.SelectionStart, preview.SelectionEnd, bottom - 4, 3, CursorColor);
     }
 
-    private void DrawInterval(Graphics g, TextDisplay display, TextEditorLayout.Line line, int from, int to,
+    private void DrawInterval(DrawingContext g, TextDisplay display, TextEditorLayout.Line line, int from, int to,
         float top, float height, Color color)
     {
         int start = display.Offset(from, forward: false) - line.Start;

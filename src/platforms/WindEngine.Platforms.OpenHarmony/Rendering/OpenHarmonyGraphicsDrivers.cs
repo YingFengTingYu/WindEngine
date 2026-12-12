@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.OpenHarmony
 {
     public sealed class OpenHarmonyGraphicsDrivers
@@ -18,7 +19,7 @@ namespace WindEngine.Platforms.OpenHarmony
         {
             if (requested != GraphicsBackend.Auto)
             {
-                return this.factories.TryGetValue(requested, out Func<IGraphicsDriverHost, nint, IOpenHarmonyGraphicsBackend> factory) ? factory(host, window) : throw new NotSupportedException($"Graphics backend {requested} is not registered.");
+                return this.factories.TryGetValue(requested, out Func<IGraphicsDriverHost, nint, IOpenHarmonyGraphicsBackend> factory) ? factory(host, window) : throw new NotSupportedException($"DrawingContext backend {requested} is not registered.");
             }
 
             List<Exception> errors = new();

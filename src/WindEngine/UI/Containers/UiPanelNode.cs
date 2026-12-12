@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.UI.Core;
 using WindEngine.UI.Input;
 using WindEngine.UI.Styling;
@@ -63,7 +64,7 @@ namespace WindEngine.UI.Containers
             DrawBorder = style.BorderColor.Alpha > 0;
         }
 
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             Rect bounds = GetAbsoluteBounds().ToRect();
             if (bounds.IsEmpty())

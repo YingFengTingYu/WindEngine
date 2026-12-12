@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 namespace WindEngine.Textures;
@@ -14,7 +16,7 @@ internal sealed class AssetImage(DeviceImage owner, int width, int height, Func<
         ObjectDisposedException.ThrowIf(disposed, this);
         if (compressed) throw new NotSupportedException("A block-compressed asset texture does not expose CPU pixels.");
     }
-    public override bool IsDisposed => disposed;
+    public override bool IsDisposed => disposed || base.IsDisposed;
     public override void Dispose()
     {
         if (disposed) return;
@@ -86,7 +88,7 @@ internal sealed class AssetImage(DeviceImage owner, int width, int height, Func<
         var asset = Find(image, out _, out _);
         if (asset == null) return false;
         asset.CheckPixelAccess();
-        int width = image.MaxS - image.S, height = image.MaxT - image.T;
+        int width = image.PixelWidth, height = image.PixelHeight;
         int[] pixels = new int[checked(width * height)];
         Read(driver, image, pixels);
         copy = driver.CreateImage(width, height);
@@ -110,7 +112,7 @@ internal sealed class AssetImage(DeviceImage owner, int width, int height, Func<
         asset.CheckPixelAccess();
         var parent = asset.ParentImage;
         int stride = parent.TextureWidth;
-        int width = image.MaxS - image.S, height = image.MaxT - image.T;
+        int width = image.PixelWidth, height = image.PixelHeight;
         int[] gpuPixels = null;
         var bytes = asset.readSource?.Invoke();
         if (bytes == null)
@@ -142,7 +144,7 @@ internal sealed class AssetImage(DeviceImage owner, int width, int height, Func<
         var asset = Find(image, out int x, out int y);
         if (asset == null) return false;
         asset.CheckPixelAccess();
-        int width = image.MaxS - image.S, height = image.MaxT - image.T;
+        int width = image.PixelWidth, height = image.PixelHeight;
         var rect = destination ?? new Rect(0, 0, width, height);
         if (rect.X < 0 || rect.Y < 0 || rect.Width < 0 || rect.Height < 0 ||
             rect.X > width-rect.Width || rect.Y > height-rect.Height) throw new ArgumentOutOfRangeException(nameof(destination));

@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.Web
 {
     public sealed class BrowserHost : IBrowserSession, IGraphicsDriverHost, IDisposable

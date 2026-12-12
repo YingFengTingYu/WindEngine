@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using System;
 using System.Buffers.Binary;
 using WindEngine.Textures;
@@ -11,6 +14,7 @@ namespace WindEngine
 
         private readonly IGraphicsDriverHost host;
         private bool disposed;
+        protected internal override bool IsDisposed => disposed;
         public HeadlessGraphicsDriver(IGraphicsDriverHost host, RenderDevice device = null)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
@@ -18,8 +22,6 @@ namespace WindEngine
         }
 
         public RenderDevice RenderDevice { get; }
-        public object NativeSpriteBatch => null;
-        public object NativeGraphicsDevice => null;
         public int BackBufferWidth => this.host.BackBufferWidth;
         public int BackBufferHeight => this.host.BackBufferHeight;
         public int DisplayWidth => this.host.DisplayWidth;
@@ -28,8 +30,8 @@ namespace WindEngine
         public bool IsFullScreen => this.host.IsFullScreen;
         public int PreferredBackBufferWidth { get; private set; } = 800;
         public int PreferredBackBufferHeight { get; private set; } = 600;
-        public int ViewportWidth => RenderDevice.GetCurrentContext().Image?.Width ?? BackBufferWidth;
-        public int ViewportHeight => RenderDevice.GetCurrentContext().Image?.Height ?? BackBufferHeight;
+        public int ViewportWidth => RenderDevice.CurrentTargets.Image?.Width ?? BackBufferWidth;
+        public int ViewportHeight => RenderDevice.CurrentTargets.Image?.Height ?? BackBufferHeight;
         public bool SupportsRenderEffects => RenderDevice.SupportsRenderEffects;
 
         private static HeadlessTexture RequireImage(Image image)
@@ -60,8 +62,11 @@ namespace WindEngine
             return image;
         }
 
-        public DeviceImage CreateRenderTarget(int width, int height) =>
-            new HeadlessTexture(this, width, height) { IsRenderTarget = true };
+        public DeviceImage CreateRenderTarget(int width, int height)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            return new HeadlessTexture(this, width, height, renderTarget: true);
+        }
         public DeviceImage CreateImage(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format)
         {
             uint ptxFormat = format switch
@@ -79,32 +84,6 @@ namespace WindEngine
             }
 
             return image;
-        }
-
-        public Image CreateImage(Image parent, int s, int t, int width, int height)
-        {
-            RequireImage(parent);
-            return new ImageView(parent, s, t, width, height);
-        }
-
-        public DeviceImage CreateImageFromNativeTexture(object nativeTexture, int s, int t, int width, int height)
-        {
-            if (nativeTexture is not HeadlessTexture image || image.IsDisposed)
-            {
-                throw new NotSupportedException("GPU textures cannot be used by the headless backend.");
-            }
-
-            return new HeadlessTexture(this, image, s, t, width, height);
-        }
-
-        public DeviceImage CreateImageFromNativeRenderTarget(object nativeRenderTarget)
-        {
-            if (nativeRenderTarget is not HeadlessTexture image)
-            {
-                throw new NotSupportedException("GPU render targets cannot be used by the headless backend.");
-            }
-
-            return CreateImageFromNativeTexture(image, 0, 0, image.TextureWidth, image.TextureHeight);
         }
 
         protected override DeviceImage CopyDeviceImage(Image image)
@@ -203,18 +182,7 @@ namespace WindEngine
         }
 
         public void EndFrame() => Context.SpriteBatchBegan = false;
-        public void SetupPrimitiveMatrices()
-        {
-        }
-
-        public void SetupPrimitiveMatrices(int width, int height)
-        {
-        }
-
-        public void EndDrawImageTransformed(Graphics graphics, bool startSpriteBatch)
-        {
-            Context.SpriteBatchBegan = startSpriteBatch && graphics != null;
-        }
+        public void FlushDraws() { }
 
         public void Dispose()
         {

@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
 using System.Numerics;
 using WindEngine;
 using WindEngine.Resources;
@@ -47,7 +49,7 @@ internal sealed class ParticleDemo : IDisposable
         if (cycle && Current.IsFinished) { Current.Reset(); }
     }
 
-    public void Draw(Graphics graphics)
+    public void Draw(DrawingContext graphics)
     {
         graphics.Clear(new Color(13, 22, 39));
         renderer.Draw(graphics, Current, leases[Selected].Value.Texture, camera);

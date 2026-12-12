@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.OpenGL;
+using WindEngine.Graphics.Rendering;
 using WindEngine;
 using WindEngine.Platforms.Linux;
 using WindEngine.UI.Controls;
@@ -250,7 +253,7 @@ sealed class Smoke(AppHostServices services) : App(services)
         }
     }
     protected override void OnResize() => Console.WriteLine($"size:{Render.ScreenWidth}x{Render.ScreenHeight}");
-    protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
+    protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
     protected override void OnDispose() => Console.WriteLine("closed");
 }
 
@@ -270,7 +273,7 @@ sealed class TextSmoke(AppHostServices services) : App(services)
     }
 
     protected override void OnActiveChanged(bool active) => Console.WriteLine(active ? "focus-in" : "focus-out");
-    protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
+    protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
 }
 
 sealed class AppearanceSmoke(AppHostServices services, Action<CursorRequest> apply) : App(services)
@@ -290,7 +293,7 @@ sealed class AppearanceSmoke(AppHostServices services, Action<CursorRequest> app
             if (!entry.KeyboardState.IsKeyUp(KeyCode.F4)) apply(new(MouseCursorType.Link, Png, 1, 2, 0, 0));
         };
     }
-    protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
+    protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
 }
 
 sealed class PacingSmoke(AppHostServices services) : App(services)
@@ -310,7 +313,7 @@ sealed class PacingSmoke(AppHostServices services) : App(services)
         });
     }
 
-    protected override void OnDraw(Graphics graphics, double interpolation)
+    protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         graphics.Clear(new Color(26, 72, 94));
         Console.WriteLine($"frame:{(IsActive ? 1 : 0)}:{clock.ElapsedMilliseconds}");
@@ -327,7 +330,7 @@ sealed class MonitorSmoke(AppHostServices services) : App(services)
         previous = current;
         Console.WriteLine($"monitor:{current.DisplayWidth}x{current.DisplayHeight}");
     }
-    protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
+    protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
 }
 
 sealed class FullScreenSmoke(AppHostServices services, LinuxHost host) : App(services)
@@ -345,7 +348,7 @@ sealed class FullScreenSmoke(AppHostServices services, LinuxHost host) : App(ser
         };
     }
     protected override void OnResize() => Console.WriteLine($"size:{Render.ScreenWidth}x{Render.ScreenHeight}");
-    protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
+    protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
 }
 
 
@@ -363,7 +366,7 @@ sealed class X11LayoutSmoke(AppHostServices services) : App(services)
         foreach (var code in keys)
             if (UI.Services.KeyDown[(int)code] && seen.Add(code)) Console.WriteLine("logical:" + (int)code);
     }
-    protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
+    protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
 }
 
 
@@ -373,5 +376,5 @@ sealed class X11LargeClipboardSmoke(AppHostServices services) : App(services)
     {
         ((IClipboardHandler)UI.Services.TextInput).SetClipboardText(string.Concat(Enumerable.Repeat("庄🌱z", 20000)));
     }
-    protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
+    protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
 }

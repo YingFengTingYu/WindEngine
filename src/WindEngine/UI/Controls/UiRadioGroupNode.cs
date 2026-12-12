@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.Fonts;
 using WindEngine.UI.Containers;
 using WindEngine.UI.Geometry;
@@ -28,7 +29,7 @@ public sealed class UiRadioGroupNode : UiStackPanelNode
         protected internal override bool OnPointerEvent(UiInputRouter router, UiPointerEvent e) =>
             !(e.Phase is UiPointerPhase.Down or UiPointerPhase.Up && e.Button != UiPointerButton.Primary) && base.OnPointerEvent(router, e);
 
-        protected override void DrawCheck(Graphics g, UiRect box)
+        protected override void DrawCheck(DrawingContext g, UiRect box)
         {
             var mark = new UiRect(box.X + box.Width * .3f, box.Y + box.Height * .3f, box.Width * .4f, box.Height * .4f);
             UiImageDrawing.FillRectMatrix(g, LocalToAbsolute(mark), CheckColor);

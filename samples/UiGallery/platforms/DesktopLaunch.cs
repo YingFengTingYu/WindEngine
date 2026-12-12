@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 using WindEngine;
 
 namespace WindEngine.Samples.UiGallery

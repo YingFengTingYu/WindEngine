@@ -692,7 +692,7 @@ namespace WindEngine.Samples.UiGallery
             markdown.AppendLine("从空目录创建游戏，添加平台入口，再把可运行的版本交给玩家。你可以在同一页阅读步骤、操作预览和复制示例。");
             markdown.AppendLine().AppendLine("**开始学习**").AppendLine();
             markdown.AppendLine("[WindEngine 简介](introduction) · [配置开发环境](development) · [你的第一个 2D 游戏](start-2d) · [你的第一个 3D 游戏](start-3d)");
-            markdown.AppendLine().AppendLine("[Graphics API](graphics-api) · [UI 控件索引](ui-api) · [平台与发布](platforms)");
+            markdown.AppendLine().AppendLine("[DrawingContext API](graphics-api) · [UI 控件索引](ui-api) · [平台与发布](platforms)");
             markdown.AppendLine().AppendLine("**课程目录**").AppendLine();
             markdown.AppendLine(string.Join(" · ", Groups.Select(group => $"[{group}](#{group.ToLowerInvariant()})")));
 

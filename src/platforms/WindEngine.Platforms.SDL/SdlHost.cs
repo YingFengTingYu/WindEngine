@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 #nullable enable annotations
 namespace WindEngine.Platforms.SDL
 {

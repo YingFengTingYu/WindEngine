@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Imaging;
 namespace WindEngine.Textures;
 
 public interface IAssetTextureDriver

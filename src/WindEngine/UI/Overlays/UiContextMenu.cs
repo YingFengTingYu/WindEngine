@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.Fonts;
 using WindEngine.UI.Containers;
 using WindEngine.UI.Controls;
@@ -19,7 +20,7 @@ public sealed class UiToolTipNode : UiLabelNode
         HitTestMode = UiHitTestMode.None;
     }
     public Color Background { get; set; } = new(32, 38, 48);
-    protected override void DrawSelf(Graphics g)
+    protected override void DrawSelf(DrawingContext g)
     {
         UiImageDrawing.FillRectMatrix(g, GetAbsoluteBounds(), Background);
         base.DrawSelf(g);

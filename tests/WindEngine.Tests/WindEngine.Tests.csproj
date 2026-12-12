@@ -17,8 +17,8 @@
         <None Update="Fixtures/tracker/*" CopyToOutputDirectory="PreserveNewest" />
         <ProjectReference Include="../../src/audio/WindEngine.Tracker/WindEngine.Tracker.csproj" />
         <ProjectReference Include="../../src/WindEngine/WindEngine.csproj" />
-        <ProjectReference Include="../../src/graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
-        <ProjectReference Include="../../src/graphics/WindEngine.WebGPU/WindEngine.WebGPU.csproj" />
+        <ProjectReference Include="../../src/graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
+        <ProjectReference Include="../../src/graphics/WindEngine.Graphics.WebGPU/WindEngine.Graphics.WebGPU.csproj" />
         <ProjectReference Include="../../src/animations/WindEngine.Spine/WindEngine.Spine.csproj" />
         <ProjectReference Include="../../tools/WindEngine.CocosParticle.Build/WindEngine.CocosParticle.Build.csproj" />
         <ProjectReference Include="../../tools/WindEngine.Pack/WindEngine.Pack.csproj" />

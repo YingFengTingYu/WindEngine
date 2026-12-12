@@ -1,4 +1,5 @@
-namespace WindEngine;
+using WindEngine.Graphics.Imaging;
+namespace WindEngine.Graphics.Rendering;
 
 public readonly record struct ComputeGroupSize(uint X, uint Y, uint Z);
 

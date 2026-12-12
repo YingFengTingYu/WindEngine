@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using System.Text;
 using System.Text.Json;
 using WindEngine;
@@ -50,7 +53,7 @@ internal static class PipelineTests
             using (ResourceLease<BinaryResource> bytes = manager.Get<BinaryResource>(new ResourceId("compressed", "Data")).Load())
             {
                 Check(bytes.Value.Bytes.Span.SequenceEqual(resident), "Resident decompression must span multiple input/output chunks.");
-                Graphics graphics = render.CreateGraphics();
+                DrawingContext graphics = render.CreateGraphics();
                 driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
                 graphics.DrawImage(image.Value, 0, 0);
                 driver.EndFrame();
@@ -111,7 +114,7 @@ internal static class PipelineTests
             using ResourceManager manager = new();
             manager.Register(new ImageResourceLoader(render));
             manager.Mount(new TestCatalog("images", resources).Open());
-            Graphics graphics = render.CreateGraphics();
+            DrawingContext graphics = render.CreateGraphics();
             foreach (string id in new[]
             {
                 "Direct",
@@ -163,7 +166,7 @@ internal static class PipelineTests
             animation.Skeleton.Y = 8;
             animation.Update(1f / 60);
             using SpineRenderer renderer = new(render, manager);
-            Graphics graphics = render.CreateGraphics();
+            DrawingContext graphics = render.CreateGraphics();
             driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
             graphics.Clear(Color.Black);
             renderer.Draw(graphics, animation.Skeleton);

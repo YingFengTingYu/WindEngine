@@ -7,8 +7,8 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
-        <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
-        <ProjectReference Include="../../graphics/WindEngine.Vulkan/WindEngine.Vulkan.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.Vulkan/WindEngine.Graphics.Vulkan.csproj" />
         <InternalsVisibleTo Include="WindEngine.Tests.SDL" />
     </ItemGroup>
     <ItemGroup>

@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 namespace WindEngine.Platforms.Windows
 {
     public enum WindowsTitleBarTheme { System, Light, Dark }

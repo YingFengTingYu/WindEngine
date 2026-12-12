@@ -1,10 +1,11 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.Resources;
 
 internal static class EmbeddedBitmapReadback
 {
-    internal static void Run(ResourceManager resources, FontCatalog fonts, Graphics canvas, int width,
+    internal static void Run(ResourceManager resources, FontCatalog fonts, DrawingContext canvas, int width,
         string backend, Func<Action, Color, int[]> render)
     {
         const int originX = 8, baseline = 32;

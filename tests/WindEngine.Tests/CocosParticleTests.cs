@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
+using WindEngine.Graphics.Geometry;
 using System.Numerics;
 using System.Text;
 using WindEngine;
@@ -164,7 +167,7 @@ internal static class CocosParticleTests
         {
             ParticleRenderer renderer = new(render);
             Throws<InvalidOperationException>(() => resources.Unmount("particles"));
-            Graphics graphics = render.CreateGraphics();
+            DrawingContext graphics = render.CreateGraphics();
             ParticleDefinition d = lease.Value.Definition with { Position = new(8, 8), StartSize = 8, StartColor = new(1, 0, 0, 1) };
             ParticleSystem particles = new(d) { EmissionRate = 0 };
             particles.AddParticle();

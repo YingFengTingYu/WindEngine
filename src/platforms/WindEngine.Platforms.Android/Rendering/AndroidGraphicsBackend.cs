@@ -1,3 +1,6 @@
+using WindEngine.Graphics.OpenGL;
+using WindEngine.Graphics.Rendering;
+using WindEngine.Graphics.Vulkan;
 using WindEngine.Platforms.Android;
 using System.Runtime.InteropServices;
 

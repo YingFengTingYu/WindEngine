@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
 using System;
 using System.Collections.Generic;
 using WindEngine.Fonts;
@@ -433,7 +435,7 @@ namespace WindEngine.UI.Core
             return null;
         }
 
-        public void DrawTree(Graphics g)
+        public void DrawTree(DrawingContext g)
         {
             if (!Visible)
             {
@@ -680,7 +682,7 @@ namespace WindEngine.UI.Core
             return measuredSize;
         }
 
-        protected virtual void DrawSelf(Graphics g)
+        protected virtual void DrawSelf(DrawingContext g)
         {
         }
 
@@ -691,7 +693,7 @@ namespace WindEngine.UI.Core
         protected virtual bool ClipChildren => false;
         internal bool ClipsDescendants => ClipChildren;
 
-        protected virtual void DrawChildren(Graphics g)
+        protected virtual void DrawChildren(DrawingContext g)
         {
             if (!ClipChildren)
             {
@@ -703,7 +705,7 @@ namespace WindEngine.UI.Core
             DrawOrderedChildren(scope.Graphics);
         }
 
-        private void DrawOrderedChildren(Graphics g)
+        private void DrawOrderedChildren(DrawingContext g)
         {
             foreach (UiNode child in Tree.PaintOrder)
             {
@@ -761,17 +763,17 @@ namespace WindEngine.UI.Core
         private TextRunCache paragraphRun;
         private PreparedTextRun PrepareParagraph(Font font, string text) => (paragraphRun ??= new()).Get(font, text);
 
-        protected void DrawText(Graphics g, Font font, string text, Color color, UiPoint localBaseline, float horizontalScale = 1f)
+        protected void DrawText(DrawingContext g, Font font, string text, Color color, UiPoint localBaseline, float horizontalScale = 1f)
             => DrawText(g, font, text, color, localBaseline, horizontalScale, 1f);
 
-        protected void DrawText(Graphics g, Font font, string text, Color color, UiPoint localBaseline, float horizontalScale, float verticalScale, bool? rightToLeft = null)
+        protected void DrawText(DrawingContext g, Font font, string text, Color color, UiPoint localBaseline, float horizontalScale, float verticalScale, bool? rightToLeft = null)
         {
             if (font != null && !string.IsNullOrEmpty(text))
                 DrawText(g, rightToLeft.HasValue ? font.PrepareRun(text, rightToLeft, 0) : PrepareParagraph(font, text),
                     color, localBaseline, horizontalScale, verticalScale);
         }
 
-        private protected void DrawText(Graphics g, PreparedTextRun run, Color color, UiPoint localBaseline,
+        private protected void DrawText(DrawingContext g, PreparedTextRun run, Color color, UiPoint localBaseline,
             float horizontalScale = 1, float verticalScale = 1, int layer = -1)
         {
             UiTransform transform = GetAbsoluteTransform();
@@ -782,7 +784,7 @@ namespace WindEngine.UI.Core
             g.DrawPreparedRun(run, screen.X, screen.Y, transform.ScaleX * horizontalScale, transform.ScaleY * verticalScale, layer);
         }
 
-        protected void DrawCenteredText(Graphics g, Font font, string text, Color color, UiPoint localCenterBaseline, float horizontalScale = 1f)
+        protected void DrawCenteredText(DrawingContext g, Font font, string text, Color color, UiPoint localCenterBaseline, float horizontalScale = 1f)
         {
             if (font == null || string.IsNullOrEmpty(text) || horizontalScale <= 0f)
             {

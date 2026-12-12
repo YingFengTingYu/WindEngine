@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
 using System.Globalization;
 using System.IO.Compression;
 using WindEngine;

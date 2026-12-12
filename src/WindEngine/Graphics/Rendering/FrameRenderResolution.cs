@@ -1,4 +1,4 @@
-namespace WindEngine
+namespace WindEngine.Graphics.Rendering
 {
     /// <summary>Controls the pixel resolution used to render an application's entire frame.</summary>
     public readonly record struct FrameRenderResolution

@@ -1,3 +1,4 @@
+using WindEngine.Graphics.WebGPU;
 using WindEngine;
 
 namespace WindEngine.Platforms.Web

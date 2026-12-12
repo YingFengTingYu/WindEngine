@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
 using System.Text;
 using WindEngine;
 using WindEngine.Build;
@@ -378,7 +380,7 @@ internal static class EngineCompletionTests
             }
         }
 
-        protected override void OnDraw(Graphics graphics, double interpolation)
+        protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
         }
 
@@ -393,7 +395,7 @@ internal static class EngineCompletionTests
         {
         }
 
-        protected override void OnDraw(Graphics graphics, double interpolation)
+        protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
         }
     }

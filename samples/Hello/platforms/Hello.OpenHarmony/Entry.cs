@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using WindEngine;
@@ -24,7 +25,7 @@ namespace Hello.OpenHarmony
             font = Fonts.Create(32);
         }
 
-        protected override void OnDraw(Graphics graphics, double interpolation)
+        protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
             graphics.SetColor(new Color(25, 38, 60));
             graphics.FillRect(0, 0, 1280, 720);

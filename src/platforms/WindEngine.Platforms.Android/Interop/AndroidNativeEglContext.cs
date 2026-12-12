@@ -1,6 +1,7 @@
+using WindEngine.Graphics.OpenGL;
 using WindEngine.Platforms.Android;
-using WindEngine.OpenGLBindings;
-using GL = WindEngine.OpenGLBindings.OpenGLApi;
+using WindEngine.Graphics.OpenGL.Bindings;
+using GL = WindEngine.Graphics.OpenGL.Bindings.OpenGLApi;
 using System;
 
 namespace WindEngine.Platforms.Android

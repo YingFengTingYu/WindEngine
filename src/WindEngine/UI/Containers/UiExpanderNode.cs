@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using System;
 using WindEngine.Fonts;
 using WindEngine.UI.Controls;
@@ -87,7 +88,7 @@ public sealed class UiExpanderNode : UiStackPanelNode
             return base.OnPointerEvent(inputRouter, e);
         }
 
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             base.DrawSelf(g);
             if (Bounds.Width < 16 || Bounds.Height < 10) return;

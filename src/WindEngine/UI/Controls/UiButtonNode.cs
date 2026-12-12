@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
 using WindEngine.Fonts;
 using WindEngine.Text;
 using WindEngine.Text.Layout;
@@ -339,7 +341,7 @@ namespace WindEngine.UI.Controls
         protected override UiSize MeasureSelf(UiSize availableSize)
             => Layout.MeasureControl(availableSize, GetNaturalSize());
 
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             UiRect bounds = GetAbsoluteBounds();
             Image backgroundImage = GetBackgroundImage();

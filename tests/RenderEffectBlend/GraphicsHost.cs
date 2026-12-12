@@ -1,3 +1,11 @@
+#if MACOS || IOS
+using WindEngine.Graphics.Metal;
+#else
+using WindEngine.Graphics.Direct3D11;
+using WindEngine.Graphics.Direct3D12;
+using WindEngine.Graphics.Direct3D9;
+#endif
+using WindEngine.Graphics.Rendering;
 using WindEngine;
 #if MACOS || IOS
 using Metal;

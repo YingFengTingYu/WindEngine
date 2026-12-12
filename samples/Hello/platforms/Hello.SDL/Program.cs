@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.Platforms.SDL;
@@ -26,7 +29,7 @@ sealed class HelloApp : App
     private DeviceImage blackTexture;
     private readonly bool showMsaa;
     private DeviceImage singleSampleScene, multisampleScene;
-    private Graphics singleSampleCanvas, multisampleCanvas;
+    private DrawingContext singleSampleCanvas, multisampleCanvas;
     private static readonly Point[] sceneTriangle = [new(8, 96), new(162, 84), new(47, 8)];
     public HelloApp(AppHostServices host, string backend, int frameLimit, bool showMsaa) : base(host)
     {
@@ -56,7 +59,7 @@ sealed class HelloApp : App
     }
 
     protected override void OnUpdate(TimeSpan elapsed) => this.seconds += elapsed.TotalSeconds;
-    protected override void OnDraw(Graphics graphics, double interpolation)
+    protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         graphics.Clear(new Color(19, 26, 42));
         if (showMsaa)
@@ -129,7 +132,7 @@ sealed class HelloApp : App
         spineShader?.Dispose();
     }
 
-    private static void DrawScene(Graphics canvas)
+    private static void DrawScene(DrawingContext canvas)
     {
         canvas.Clear(new Color(29, 39, 59));
         canvas.SetColor(new Color(77, 208, 176));

@@ -177,7 +177,7 @@ internal static class AssetBasisMatrixTests
     private sealed class OnlyFormat(params string[] formats) : IAssetTextureDriver
     {
         public bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips) => formats.Contains(encoding);
-        public WindEngine.DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<AssetMip> mips, ReadOnlyMemory<byte> data)
+        public WindEngine.Graphics.Imaging.DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<AssetMip> mips, ReadOnlyMemory<byte> data)
             => throw new NotSupportedException();
     }
 }

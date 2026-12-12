@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
 using WindEngine.Assets;
 using WindEngine.Resources;
 
@@ -16,7 +18,7 @@ public sealed class TiledImage
 
     internal TiledImage(TiledImageLayout layout,Image[] pages) { this.layout = layout; this.pages = pages; }
 
-    public void Draw(Graphics graphics,int x,int y)
+    public void Draw(DrawingContext graphics,int x,int y)
     {
         for (int i=0; i<pages.Length; i++)
         {

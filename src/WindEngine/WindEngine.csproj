@@ -37,13 +37,13 @@
         <InternalsVisibleTo Include="WindEngine.Testing" />
         <InternalsVisibleTo Include="WindEngine.FontSmoke" />
         <InternalsVisibleTo Include="WindEngine.Tests" />
-        <InternalsVisibleTo Include="WindEngine.Direct3D9" />
-        <InternalsVisibleTo Include="WindEngine.Direct3D11" />
-        <InternalsVisibleTo Include="WindEngine.Direct3D12" />
-        <InternalsVisibleTo Include="WindEngine.OpenGL" />
-        <InternalsVisibleTo Include="WindEngine.Vulkan" />
-        <InternalsVisibleTo Include="WindEngine.Metal" />
-        <InternalsVisibleTo Include="WindEngine.WebGPU" />
-        <InternalsVisibleTo Include="WindEngine.Deko3d" />
+        <InternalsVisibleTo Include="WindEngine.Graphics.Direct3D9" />
+        <InternalsVisibleTo Include="WindEngine.Graphics.Direct3D11" />
+        <InternalsVisibleTo Include="WindEngine.Graphics.Direct3D12" />
+        <InternalsVisibleTo Include="WindEngine.Graphics.OpenGL" />
+        <InternalsVisibleTo Include="WindEngine.Graphics.Vulkan" />
+        <InternalsVisibleTo Include="WindEngine.Graphics.Metal" />
+        <InternalsVisibleTo Include="WindEngine.Graphics.WebGPU" />
+        <InternalsVisibleTo Include="WindEngine.Graphics.Deko3d" />
     </ItemGroup>
 </Project>

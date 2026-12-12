@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using System.Net.Sockets;
 using WindEngine;
 using WindEngine.Platforms.Linux;
@@ -44,6 +45,6 @@ internal static class LinuxAccessibilitySmoke
             Console.WriteLine("accessible-app-ready");
         }
 
-        protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(new Color(21, 67, 131));
+        protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(21, 67, 131));
     }
 }

@@ -1,3 +1,7 @@
+using WindEngine.Graphics.Direct3D11;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.OpenGL.WebGL;
+using WindEngine.Graphics.Rendering;
 namespace WindEngine;
 
 public static class TestGraphics
@@ -11,10 +15,10 @@ public static class TestGraphics
 
     public static int[] ReadArgb(this IGraphicsDriver driver, Image image)
     {
-        int width = image.MaxS - image.S, height = image.MaxT - image.T;
+        int width = image.PixelWidth, height = image.PixelHeight;
         int[] pixels = new int[checked(width * height)];
         driver.GetImageData(image, pixels);
-        Imaging.PixelBuffer.SwapRedBlue(pixels);
+        PixelBuffer.SwapRedBlue(pixels);
         return pixels;
     }
 

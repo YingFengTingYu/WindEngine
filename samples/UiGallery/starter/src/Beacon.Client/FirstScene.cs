@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
 using System.Numerics;
 using WindEngine;
 using Vector2 = System.Numerics.Vector2;
@@ -19,7 +21,7 @@ public sealed class FirstScene(AppHostServices services) : App(services)
 
     protected override void OnUpdate(TimeSpan elapsed) => angle += (float)elapsed.TotalSeconds;
 
-    protected override void OnDraw(Graphics graphics, double interpolation)
+    protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         graphics.Clear(new Color(16, 29, 46));
         Draw(device, cube, (float)Render.ScreenWidth / Render.ScreenHeight, angle);

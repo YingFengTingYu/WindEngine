@@ -1,8 +1,9 @@
-namespace WindEngine.Drawing
+using WindEngine.Graphics.Imaging;
+namespace WindEngine.Graphics.Drawing
 {
-    internal readonly struct ImageDrawing(Graphics g)
+    internal readonly struct ImageDrawing(DrawingContext g)
     {
-        /// <summary>Draw using an explicit matrix; coordinates do not inherit Graphics translation.</summary>
+        /// <summary>Draw using an explicit matrix; coordinates do not inherit DrawingContext translation.</summary>
         public void BltMatrix(Image image, ref Transform2D transform, FRect clip, Color color, DrawMode drawMode, Rect source)
         {
             if (clip.IsEmpty())

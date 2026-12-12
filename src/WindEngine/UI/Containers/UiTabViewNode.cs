@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.Fonts;
 using WindEngine.UI.Controls;
 using WindEngine.UI.Core;
@@ -13,7 +14,7 @@ public sealed class UiTabViewNode : UiPanelNode
     {
         internal UiNode Page { get; } = page;
         internal UiNode LastFocus { get; set; }
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             base.DrawSelf(g);
             if (Page.Visible)

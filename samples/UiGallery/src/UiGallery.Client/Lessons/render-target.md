@@ -1,6 +1,6 @@
 ## 画完一张图，再把它贴出来
 
-用 `Render.CreateSceneRenderTarget(width, height)` 创建 GPU 目标，然后用 `Render.CreateGraphics(target)` 画到它上面。画完调用 `PrepareForReuse()` 归还临时的 Graphics。用常规 `DrawImage` 或 `UiImageNode` 显示目标。一个目标还在当前命令中作为输出时，别同时将它当作输入纹理。
+用 `Render.CreateSceneRenderTarget(width, height)` 创建 GPU 目标，然后用 `Render.CreateGraphics(target)` 画到它上面。画完调用 `PrepareForReuse()` 归还画布。用常规 `DrawImage` 或 `UiImageNode` 显示目标。一个目标还在当前命令中作为输出时，别同时将它当作输入纹理。
 
 预览把同一个三角形画进两张 160 × 120 的目标。右侧请求 4× MSAA，实际样本数会显示在下面。设备回退至 1× 时两边都会有明显的锯齿。
 

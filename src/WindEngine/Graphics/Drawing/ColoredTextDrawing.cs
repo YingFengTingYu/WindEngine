@@ -4,9 +4,9 @@ using WindEngine.Text;
 using WindEngine.Text.Layout;
 using WindEngine.Text.Unicode;
 
-namespace WindEngine.Drawing
+namespace WindEngine.Graphics.Drawing
 {
-    internal readonly struct ColoredTextDrawing(Graphics g)
+    internal readonly struct ColoredTextDrawing(DrawingContext g)
     {
         public int WriteString(string @string, int x, int y, int width = -1, int justification = 0, bool drawString = true, int offset = 0, int length = -1, int oldColor = -1)
         {

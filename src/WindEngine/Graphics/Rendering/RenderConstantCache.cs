@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace WindEngine
+namespace WindEngine.Graphics.Rendering
 {
     /// <summary>
     /// 保存一个实际 GPU 常量槽的最后一次提交。槽被覆盖、资源重建或命令状态重置时必须失效。

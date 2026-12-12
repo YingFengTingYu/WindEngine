@@ -1,6 +1,6 @@
-namespace WindEngine.Drawing
+namespace WindEngine.Graphics.Drawing
 {
-    internal readonly struct PrimitiveDrawing(Graphics g)
+    internal readonly struct PrimitiveDrawing(DrawingContext g)
     {
         public void FillRect(int x, int y, int width, int height)
         {

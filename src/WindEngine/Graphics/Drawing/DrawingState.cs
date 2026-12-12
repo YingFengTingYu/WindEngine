@@ -1,7 +1,8 @@
+using WindEngine.Graphics.Rendering;
 using System.Runtime.InteropServices;
 using WindEngine.Fonts;
 
-namespace WindEngine.Drawing
+namespace WindEngine.Graphics.Drawing
 {
     // Only drawing parameters can be saved. The render target belongs to the surface.
     internal struct DrawingParameters

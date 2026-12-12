@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
 using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.UI.Containers;
@@ -107,7 +109,7 @@ internal static class UiMarkdownTests
         view.Markdown = "[Hi](app:hi)";
         view.Measure(new(32, 32));
         view.Arrange(new(2, 2, 26, 20));
-        Graphics g = app.Render.CreateGraphics();
+        DrawingContext g = app.Render.CreateGraphics();
         try
         {
             driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);

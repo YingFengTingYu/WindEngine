@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
 using WindEngine.Fonts;
 using WindEngine.Resources;
 using WindEngine.Textures;
@@ -8,7 +10,7 @@ namespace WindEngine
 {
     public abstract class App : IDisposable
     {
-        private readonly Graphics graphics;
+        private readonly DrawingContext graphics;
         private readonly Action<TimeSpan> fixedStep;
         private readonly Func<string> systemLanguageProvider;
         private UiThickness safeAreaInsets;
@@ -292,7 +294,7 @@ namespace WindEngine
         {
         }
 
-        protected abstract void OnDraw(Graphics graphics, double interpolation);
+        protected abstract void OnDraw(DrawingContext graphics, double interpolation);
         protected virtual void OnActiveChanged(bool active)
         {
         }

@@ -1,3 +1,6 @@
+using WindEngine.Graphics.OpenGL.WebGL;
+using WindEngine.Graphics.Rendering;
+using WindEngine.Graphics.WebGPU;
 namespace WindEngine.Platforms.Web
 {
     public sealed record BrowserGraphicsBackend(IGraphicsDriver Driver, Action Begin, Action Present, Action<int, int> Resize, Action<bool> SetFullScreenState);

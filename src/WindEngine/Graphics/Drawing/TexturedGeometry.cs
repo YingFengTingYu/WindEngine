@@ -1,9 +1,11 @@
+using WindEngine.Graphics.Geometry;
+using WindEngine.Graphics.Imaging;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace WindEngine.Drawing
+namespace WindEngine.Graphics.Drawing
 {
-    internal readonly struct TexturedGeometry(Graphics g)
+    internal readonly struct TexturedGeometry(DrawingContext g)
     {
         public void DrawTriangleTex(Image texture, TriVertex v1, TriVertex v2, TriVertex v3)
         {

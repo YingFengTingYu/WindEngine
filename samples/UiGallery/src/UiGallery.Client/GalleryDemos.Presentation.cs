@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
 using WindEngine.Text;
 using WindEngine.UI.Containers;
 using WindEngine.UI.Controls;

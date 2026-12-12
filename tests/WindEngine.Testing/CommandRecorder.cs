@@ -1,10 +1,14 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Geometry;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace WindEngine;
 
-/// <summary>Geometry after Graphics clipping, before device scaling and atlas UV conversion.</summary>
-public sealed record DrawCommand(HRenderContext Target, Image Texture, TriVertex[] Vertices,
+/// <summary>Geometry after DrawingContext clipping, before device scaling and atlas UV conversion.</summary>
+public sealed record DrawCommand(RenderTargetBinding Target, Image Texture, TriVertex[] Vertices,
     Color Tint, DrawMode Mode, float OffsetX, float OffsetY, bool Blend, Transform2D? Transform, bool IsClear);
 
 public sealed class CommandRecorder : RenderDevice
@@ -42,6 +46,6 @@ public sealed class CommandRecorder : RenderDevice
 
     private void Record(Image texture, ReadOnlySpan<TriVertex> vertices, Color tint, int mode,
         float tx, float ty, bool blend, bool clear = false) =>
-        commands.Add(new(GetCurrentContext(), texture, vertices.ToArray(), tint, (DrawMode)mode, tx, ty,
+        commands.Add(new(CurrentTargets, texture, vertices.ToArray(), tint, (DrawMode)mode, tx, ty,
             blend, Context.TransformStack.TryPeek(out var transform) ? transform : FrameTransform, clear));
 }

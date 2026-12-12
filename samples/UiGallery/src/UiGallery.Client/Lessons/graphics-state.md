@@ -12,7 +12,7 @@
 
 <!-- graphics: SetFastStretch / GetFastStretch, SetLinearBlend / GetLinearBlend -->
 
-`PushState` 保存当前 `Graphics` 状态并提交设备状态，`PopState` 恢复。`PushColorMult` 把当前有效色推入颜色栈，后续颜色在栈内与它相乘，`PopColorMult` 移除最上层。试试把乘数拉低，栈外的方块仍用自己的颜色。
+`PushState` 保存当前 `DrawingContext` 状态并提交设备状态，`PopState` 恢复。`PushColorMult` 把当前有效色推入颜色栈，后续颜色在栈内与它相乘，`PopColorMult` 移除最上层。试试把乘数拉低，栈外的方块仍用自己的颜色。
 
 <!-- graphics: PushState / PopState, PushColorMult / PopColorMult -->
 

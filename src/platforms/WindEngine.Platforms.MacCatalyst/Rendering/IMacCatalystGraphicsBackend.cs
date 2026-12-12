@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.MacCatalyst
 {
     using CoreGraphics;

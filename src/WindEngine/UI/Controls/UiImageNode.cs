@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
 using System;
 using WindEngine.UI.Core;
 using WindEngine.UI.Geometry;
@@ -202,7 +204,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             if (Image == null)
             {

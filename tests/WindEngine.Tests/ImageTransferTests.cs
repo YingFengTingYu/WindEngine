@@ -1,3 +1,7 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Geometry;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using System.Runtime.CompilerServices;
 using WindEngine;
 
@@ -8,12 +12,11 @@ internal static class ImageTransferTests
         var driver = TestGraphics.Create(new TestHost());
         using var render = new RenderContext(driver);
         using var cpu = new MemoryImage(6, 4);
-        cpu.Buffer.Row(2)[3] = unchecked((int)0xff102030);
+        cpu.EditPixels(pixels => pixels[2 * cpu.PixelWidth + 3] = unchecked((int)0xff102030));
         var first = cpu.GetTexture(driver);
         Check(first == cpu.GetTexture(driver) && !first.IsRenderTarget);
-        Check(driver.ReadArgb(first)[15] == cpu.Bits[15]);
-        cpu.Bits[15] = -1;
-        cpu.MarkBitsChanged();
+        Check(driver.ReadArgb(first)[15] == cpu.Pixels[15]);
+        cpu.EditPixels(pixels => pixels[15] = -1);
         Check(first.IsDisposed);
         var uploaded = cpu.GetTexture(driver);
         using var outer = driver.CreateImage(uploaded, 1, 1, 4, 3);
@@ -32,12 +35,12 @@ internal static class ImageTransferTests
         }
         Check(driver.ReadArgb(target)[9] == unchecked((int)0xffff0000));
         var map = target.Lock(Rect.Empty);
-        Check(map.Pitch == 32 && ((int[])map.Bits)[9] == unchecked((int)0xffff0000));
-        ((int[])map.Bits)[9] = -1;
+        Check(map.Pitch == 32 && map.Bits[9] == unchecked((int)0xffff0000));
+        map.Bits[9] = -1;
         target.Unlock();
         Check(driver.ReadArgb(target)[9] == -1);
         using (var scope = render.BorrowGraphics(target)) scope.Graphics.Clear(Color.Black);
-        Check(((int[])target.Lock(Rect.Empty).Bits)[9] == unchecked((int)0xff000000));
+        Check(target.Lock(Rect.Empty).Bits[9] == unchecked((int)0xff000000));
         target.Unlock();
         // Mix drawing and region transfers on different rows. An upside-down
         // partial upload must not flip or replace the rest of the render target.
@@ -66,6 +69,120 @@ internal static class ImageTransferTests
         }
         cpu.Dispose();
         Check(inner.IsDisposed && !copy.IsDisposed);
+    }
+
+    public static void Lifetime()
+    {
+        using var first = new HeadlessGraphicsDriver(new TestHost());
+        using var second = new HeadlessGraphicsDriver(new TestHost());
+        using var cpu = new MemoryImage(6, 4);
+        cpu.SetInvScale(2);
+        using var old = new ImageView(cpu, 2, 0, 4, 4);
+        Check(old.Width == 2 && old.Height == 2 && old.PixelWidth == 4 && old.TextureWidth == 6);
+        Expect<ArgumentOutOfRangeException>(() => cpu.SetInvScale(float.NaN));
+        Expect<ArgumentOutOfRangeException>(() => new ImageView(old, int.MaxValue, 0, 2, 2));
+        var before = cpu.GetTexture(first);
+        Expect<ArithmeticException>(() => cpu.EditPixels(pixels =>
+        {
+            pixels[0] = -1;
+            Expect<InvalidOperationException>(() => cpu.GetTexture(first));
+            throw new ArithmeticException();
+        }));
+        var after = cpu.GetTexture(first);
+        Check(before.IsDisposed && !after.IsDisposed && first.ReadArgb(after)[0] == -1);
+        using var copy = first.CreateImageCopy(after);
+        Check(copy.PixelWidth == 6 && copy.PixelHeight == 4 && first.ReadArgb(copy)[0] == -1);
+        var other = cpu.GetTexture(second);
+        Check(after.IsDisposed && !other.IsDisposed && !copy.IsDisposed);
+        Expect<ArgumentException>(() => first.SetImageData(other, new int[24]));
+        Expect<ArgumentException>(() => first.CreateImageCopy(other));
+        Expect<ArgumentException>(() => first.GetImageData(other, new int[24]));
+        Expect<ArgumentException>(() => first.CreateImage(other, 0, 0, 1, 1));
+        var map = other.Lock(new Rect(1, 0, 1, 1));
+        var nested = other.Lock(Rect.Empty);
+        Check(map.LockRect.X == 2 && map.LockRect.Width == 2 && map.Pitch == 24 && map.Bits == nested.Bits);
+        nested.Bits[2] = unchecked((int)0xff102030);
+        other.Unlock();
+        Expect<InvalidOperationException>(() => second.GetImageData(other, new int[24]));
+        other.Unlock();
+        Check(second.ReadArgb(other)[2] == unchecked((int)0xff102030));
+        Expect<InvalidOperationException>(other.Unlock);
+        other.Dispose();
+        var renewed = cpu.GetTexture(second);
+        Check(!renewed.IsDisposed && second.ReadArgb(renewed)[2] == 0);
+        cpu.Recreate(3, 2);
+        Check(old.IsDisposed && renewed.IsDisposed && cpu.Pixels.Length == 6 && cpu.InvScale == 1);
+        Expect<ObjectDisposedException>(() => old.GetRenderSource());
+        cpu.SetPixels([1, 2, 3, 4, 5, 6]);
+        using var upload = cpu.GetTexture(first);
+        Check(first.ReadArgb(upload).AsSpan().SequenceEqual(cpu.Pixels));
+        var pixels = new PixelBuffer(3, 2);
+        pixels.Row(1).Fill(-1);
+        using var destination = first.CreateImage(3, 2);
+        pixels.Upload(first, destination);
+        Check(first.ReadArgb(destination) is [0, 0, 0, -1, -1, -1]);
+        cpu.Dispose();
+        Expect<ObjectDisposedException>(() => cpu.Recreate(4, 4));
+    }
+
+    public static void Targets()
+    {
+        var driver = TestGraphics.Create(new TestHost());
+        using var render = new RenderContext(driver);
+        using var other = new HeadlessGraphicsDriver(new TestHost());
+        using var foreign = other.CreateRenderTarget(8, 8);
+        using var a = driver.CreateRenderTarget(8, 8);
+        using var b = driver.CreateRenderTarget(8, 8);
+        using var small = driver.CreateRenderTarget(4, 4);
+        using var view = new ImageView(b, 1, 1, 5, 5);
+        using var nested = new ImageView(view, 1, 1, 2, 2);
+        using var same = new ImageView(b, 2, 2, 2, 2);
+        Check(same.IsSameRegion(nested) && !view.IsSameRegion(same) && view.SharesStorageWith(same));
+        Expect<ArgumentException>(() => render.CreateGraphics(foreign));
+        Expect<ArgumentException>(() => render.CreateGraphics(render.WhiteImage));
+        Expect<ArgumentException>(() => render.CreateGraphics(same));
+        Expect<InvalidOperationException>(() => a.SetInvScale(2));
+        Expect<ArgumentException>(() => driver.SetImageData(a, new int[1]));
+        Expect<ArgumentOutOfRangeException>(() => driver.SetImageData(a, new Rect(7, 7, 1, 2), new int[2]));
+        a.Lock(Rect.Empty);
+        Expect<InvalidOperationException>(() => render.CreateGraphics(a));
+        a.Unlock();
+        var device = driver.RenderDevice;
+        if (driver.MaxColorTargets > 1)
+        {
+            Expect<ArgumentException>(() => render.CreateGraphics(a, a));
+            Expect<ArgumentException>(() => render.CreateGraphics(a, small));
+            Expect<ArgumentException>(() => render.CreateGraphics(a, foreign));
+            using var outputs = render.BorrowGraphics(a, b);
+            var g = outputs.Graphics;
+            var targets = g.Targets;
+            Check(targets.ContainsTarget(nested) && !targets.ContainsTarget(small));
+            using (var again = render.BorrowGraphics(a, b))
+                Check(again.Graphics.Targets == targets && again.Graphics.Targets.GetHashCode() == targets.GetHashCode());
+            Expect<InvalidOperationException>(() => g.DrawImage(nested, 0, 0));
+            Expect<ArgumentException>(() => device.BindTargets(new RenderTargetBinding(foreign)));
+            Check(device.CurrentTargets == targets);
+            g.Clear(Color.White);
+        }
+        Check(device.CurrentTargets.IsScreen);
+        view.Dispose();
+        Check(nested.IsDisposed && !b.IsDisposed && !same.IsDisposed);
+        Expect<ObjectDisposedException>(() => driver.GetImageData(nested, new int[4]));
+        using var scene = render.CreateSceneRenderTarget(16, 16, true);
+        if (scene.ActualSampleCount > 1)
+        {
+            Expect<NotSupportedException>(() => scene.Lock(Rect.Empty));
+            Expect<NotSupportedException>(() => driver.SetImageData(scene, new int[256]));
+            using var full = driver.CreateRenderTarget(16, 16);
+            Expect<NotSupportedException>(() => render.CreateGraphics(scene, full));
+        }
+    }
+
+    private static void Expect<T>(Action action) where T : Exception
+    {
+        try { action(); }
+        catch (T) { return; }
+        throw new InvalidOperationException($"Expected {typeof(T).Name}.");
     }
 
     private static void Check(bool condition, [CallerArgumentExpression(nameof(condition))] string expression = "")

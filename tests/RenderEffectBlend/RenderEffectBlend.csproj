@@ -16,13 +16,13 @@
     </ItemGroup>
     <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
         <ProjectReference Include="../../src/platforms/WindEngine.Platforms.Windows/WindEngine.Platforms.Windows.csproj" />
-        <ProjectReference Include="../../src/graphics/WindEngine.Direct3D12/WindEngine.Direct3D12.csproj" />
-        <ProjectReference Include="../../src/graphics/WindEngine.Direct3D11/WindEngine.Direct3D11.csproj" />
-        <ProjectReference Include="../../src/graphics/WindEngine.Direct3D9/WindEngine.Direct3D9.csproj" />
+        <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Direct3D12/WindEngine.Graphics.Direct3D12.csproj" />
+        <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Direct3D11/WindEngine.Graphics.Direct3D11.csproj" />
+        <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Direct3D9/WindEngine.Graphics.Direct3D9.csproj" />
     </ItemGroup>
     <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-macos' or '$(TargetFramework)' == 'net10.0-ios'">
         <PartialAppManifest Include="SceneManifest.plist" Condition="'$(TargetFramework)' == 'net10.0-ios'" />
-        <ProjectReference Include="../../src/graphics/WindEngine.Metal/WindEngine.Metal.csproj" />
+        <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Metal/WindEngine.Graphics.Metal.csproj" />
     </ItemGroup>
     <ItemGroup>
         <EmbeddedResource Include="TwoTargets.windfx" LogicalName="TwoTargets.windfx" />

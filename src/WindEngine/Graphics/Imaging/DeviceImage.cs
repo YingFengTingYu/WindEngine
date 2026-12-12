@@ -1,0 +1,136 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
+using System;
+
+namespace WindEngine.Graphics.Imaging
+{
+    public sealed record DeviceImageLockInfo(Rect LockRect, int[] Bits, int Pitch);
+
+    public abstract class DeviceImage : Image
+    {
+        private int[] staging;
+        private bool disposed;
+        protected DeviceImage(IGraphicsDriver driver, int width, int height, bool renderTarget = false, bool multisampled = false)
+            : base(width, height)
+        {
+            GraphicsDriver = driver ?? throw new ArgumentNullException(nameof(driver));
+            IsRenderTarget = renderTarget;
+            if (multisampled) ActualSampleCount = RequestedSampleCount = IMultisampleRenderTargetDriver.SampleCount;
+        }
+
+        public IGraphicsDriver GraphicsDriver { get; }
+        public bool IsRenderTarget { get; internal set; }
+        public int LockCount { get; private set; }
+        public bool HasLock => LockCount > 0;
+        public override bool IsDisposed => disposed;
+        internal virtual object ResourceIdentity => this;
+        public DrawingContext GetGraphics(RenderContext context) => context.CreateGraphics(this);
+
+        public override void SetInvScale(float invScale)
+        {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            if (HasLock || (IsRenderTarget && invScale != 1))
+                throw new InvalidOperationException("Locked images and render targets cannot be rescaled.");
+            base.SetInvScale(invScale);
+        }
+
+        /// <summary>The sample count requested when this target was created.</summary>
+        public int RequestedSampleCount { get; internal set; } = 1;
+        /// <summary>The number of samples used for rendering. Sampling and readback use the resolved image.</summary>
+        public int ActualSampleCount { get; internal set; } = 1;
+
+        private Rect LogicalToNativeLockRect(Rect lockRect)
+        {
+            double invScale = this.InvScale > 0f ? this.InvScale : 1.0;
+            int x1 = this.S + (int)Math.Floor(lockRect.X * invScale);
+            int y1 = this.T + (int)Math.Floor(lockRect.Y * invScale);
+            int x2 = this.S + (int)Math.Ceiling((lockRect.X + lockRect.Width) * invScale);
+            int y2 = this.T + (int)Math.Ceiling((lockRect.Y + lockRect.Height) * invScale);
+            return new Rect(x1, y1, x2 - x1, y2 - y1);
+        }
+
+        public override ImageDataLocation DataLocation => IsDisposed ? ImageDataLocation.None :
+            HasLock ? ImageDataLocation.CpuAndGpu : ImageDataLocation.Gpu;
+
+        public DeviceImageLockInfo Lock(Rect lockRect)
+        {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            if (ActualSampleCount > 1)
+                throw new NotSupportedException("Use GetImageData to read a multisampled scene target.");
+
+            Rect imageRect = new(0, 0, this.Width, this.Height);
+            bool full = lockRect.Width <= 0 || lockRect.Height <= 0;
+            Rect clippedLogicalRect = full ? imageRect : lockRect.Intersection(imageRect);
+            if (clippedLogicalRect.Width <= 0 || clippedLogicalRect.Height <= 0)
+            {
+                return null;
+            }
+
+            Rect clippedRect = full ? Region : LogicalToNativeLockRect(clippedLogicalRect).Intersection(Region);
+            if (clippedRect.Width <= 0 || clippedRect.Height <= 0)
+            {
+                return null;
+            }
+
+            if (LockCount == 0)
+            {
+                var pixels = new int[checked(PixelWidth * PixelHeight)];
+                GraphicsDriver.GetImageData(GetRenderSource(), pixels);
+                PixelBuffer.SwapRedBlue(pixels);
+                staging = pixels;
+            }
+            var info = new DeviceImageLockInfo(clippedRect, staging, checked(PixelWidth * 4));
+            LockCount++;
+            return info;
+        }
+
+        public void Unlock()
+        {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            if (LockCount == 0) throw new InvalidOperationException("The image is not locked.");
+            if (--LockCount > 0) return;
+            var pixels = staging;
+            staging = null;
+            PixelBuffer.SwapRedBlue(pixels);
+            GraphicsDriver.SetImageData(this, pixels);
+        }
+
+        public sealed override void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            staging = null;
+            LockCount = 0;
+            ReleaseResource();
+        }
+
+        protected abstract void ReleaseResource();
+    }
+
+    internal interface ITextureResource : IDisposable
+    {
+        int Width { get; }
+        int Height { get; }
+        bool IsRenderTarget { get; }
+        bool IsDisposed { get; }
+    }
+
+    internal abstract class TextureImage<T>(IGraphicsDriver driver, T texture, bool ownsTexture, bool multisampled)
+        : DeviceImage(driver, texture.Width, texture.Height, texture.IsRenderTarget, multisampled)
+        where T : class, ITextureResource
+    {
+        public T Texture { get; private set; } = texture;
+        internal bool OwnsTexture { get; } = ownsTexture;
+        public override bool IsDisposed => base.IsDisposed || Texture.IsDisposed;
+        internal override object ResourceIdentity => Texture;
+
+        protected override void ReleaseResource()
+        {
+            var resource = Texture;
+            try { if (OwnsTexture) ReleaseTexture(resource); }
+            finally { Texture = null; }
+        }
+
+        protected virtual void ReleaseTexture(T resource) => resource.Dispose();
+    }
+}

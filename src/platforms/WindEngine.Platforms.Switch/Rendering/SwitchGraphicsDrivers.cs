@@ -1,4 +1,7 @@
-using WindEngine.OpenGLBindings;
+using WindEngine.Graphics.Deko3d;
+using WindEngine.Graphics.OpenGL;
+using WindEngine.Graphics.Rendering;
+using WindEngine.Graphics.OpenGL.Bindings;
 
 namespace WindEngine.Platforms.Switch
 {
@@ -41,7 +44,7 @@ namespace WindEngine.Platforms.Switch
         {
             if (requested != GraphicsBackend.Auto)
             {
-                return this.factories.TryGetValue(requested, out Func<IGraphicsDriverHost, SwitchGraphicsBackend> factory) ? factory(host) : throw new NotSupportedException($"Graphics backend {requested} is not registered.");
+                return this.factories.TryGetValue(requested, out Func<IGraphicsDriverHost, SwitchGraphicsBackend> factory) ? factory(host) : throw new NotSupportedException($"DrawingContext backend {requested} is not registered.");
             }
 
             List<Exception> errors = new();

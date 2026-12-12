@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Geometry;
 using System.Runtime.CompilerServices;
 using WindEngine.Fonts.Atlas;
 using WindEngine.Fonts.Rasterization;
@@ -9,7 +11,7 @@ namespace WindEngine.Fonts.Drawing
 {
     internal sealed class GlyphPainter(FontCache data)
     {
-        internal void DrawGlyphRun(Graphics g, ReadOnlySpan<GlyphPosition> positions, float originX, float originY, Color tint, FRect clip,
+        internal void DrawGlyphRun(DrawingContext g, ReadOnlySpan<GlyphPosition> positions, float originX, float originY, Color tint, FRect clip,
             Transform2D? matrix, int radius, bool smoothing, bool blackOutline, float inset, bool usePalette = false, Vector2? scale = null,
             ReadOnlySpan<TextColorChange> colors = default, TextHitMap colorMap = null, ResolvedFontLayer style = null, bool rtl = false)
         {
@@ -79,7 +81,7 @@ namespace WindEngine.Fonts.Drawing
                 (int)MathF.Round(radius * zoom), inset * zoom, FontCache.Resolution * zoom);
         }
 
-        private static void DrawGlyph(Graphics g, AtlasGlyph glyph, float x, float y, float width, float height, Color color, FRect clip, Transform2D? matrix, bool smoothing, bool clockwise)
+        private static void DrawGlyph(DrawingContext g, AtlasGlyph glyph, float x, float y, float width, float height, Color color, FRect clip, Transform2D? matrix, bool smoothing, bool clockwise)
         {
             float u = (float)glyph.Source.X / glyph.Image.TextureWidth;
             float v = (float)glyph.Source.Y / glyph.Image.TextureHeight;

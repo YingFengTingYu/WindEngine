@@ -1,3 +1,7 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Geometry;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.InteropServices;

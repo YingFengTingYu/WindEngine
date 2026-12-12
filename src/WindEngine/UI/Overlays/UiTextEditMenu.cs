@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.UI.Containers;
 using WindEngine.UI.Controls;
 using WindEngine.UI.Core;
@@ -98,10 +99,10 @@ internal sealed class UiTextEditMenu : UiPanelNode
 
     private sealed class EditButton : UiMenuButtonNode
     {
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             using var scope = g.Borrow();
-            Graphics clipped = scope.Graphics;
+            DrawingContext clipped = scope.Graphics;
             clipped.ClipRect(GetAbsoluteBounds().ToFRect());
             base.DrawSelf(clipped);
         }
@@ -259,7 +260,7 @@ internal sealed class UiTextEditMenu : UiPanelNode
             }
         }
 
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             var b = GetAbsoluteBounds();
             float x = Math.Clamp(CaretX, b.Left + 5, b.Right - 5);

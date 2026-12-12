@@ -1,3 +1,7 @@
+using WindEngine.Graphics.Direct3D11;
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Geometry;
+using WindEngine.Graphics.Rendering;
 using System.Runtime.CompilerServices;
 using WindEngine;
 using WindEngine.Fonts;
@@ -52,7 +56,7 @@ internal static class GraphicsDrawingTests
         var driver = TestGraphics.Create(new TestHost());
         using var render = new RenderContext(driver);
         using var scope = render.BorrowGraphics();
-        Graphics g = scope.Graphics;
+        DrawingContext g = scope.Graphics;
         g.SetClipRect(4, 2, 22, 26);
         g.SetColor(new Color(255, 255, 255, 128));
         Point[] arrow = [new(16, 0), new(30, 14), new(21, 14), new(21, 30),
@@ -105,7 +109,7 @@ internal static class GraphicsDrawingTests
         using var sprite = driver.CreateImage(5, 5);
         driver.SetImageData(sprite, Enumerable.Range(1, 25).Select(i => unchecked((int)0xFF000000) | i * 0x080503).ToArray());
         using var surface = render.BorrowGraphics();
-        Graphics g = surface.Graphics;
+        DrawingContext g = surface.Graphics;
         g.Clear(Color.Black);
         g.Translate(2, 1);
         g.SetClipRect(1, 1, 26, 27);
@@ -128,12 +132,12 @@ internal static class GraphicsDrawingTests
 
     public static void PolygonWorkspace()
     {
-        Check(!typeof(Graphics).GetFields().Any(field => field.Name.StartsWith("PF", StringComparison.Ordinal)));
+        Check(!typeof(DrawingContext).GetFields().Any(field => field.Name.StartsWith("PF", StringComparison.Ordinal)));
         const int height = 8200;
         var driver = TestGraphics.Create(new TestHost(4, height));
         using var render = new RenderContext(driver);
         using var scope = render.BorrowGraphics();
-        Graphics g = scope.Graphics;
+        DrawingContext g = scope.Graphics;
         g.SetClipRect(1, 0, 2, height);
         Point[] box = [new(0, -2), new(4, -2), new(4, height), new(0, height)];
         Point[] original = [.. box];
@@ -152,7 +156,7 @@ internal static class GraphicsDrawingTests
         using var render = new RenderContext(TestGraphics.Create(new TestHost()));
         using var font = new ProbeFont();
         using var surface = render.BorrowGraphics();
-        Graphics g = surface.Graphics;
+        DrawingContext g = surface.Graphics;
         g.Translate(4, 6);
         g.SetScale(2, 3, 5, 8);
         g.SetClipRect(1, 2, 13, 15);
@@ -197,7 +201,7 @@ internal static class GraphicsDrawingTests
     {
         using var render = new RenderContext(TestGraphics.Create(new TestHost()));
         using var surface = render.BorrowGraphics();
-        Graphics g = surface.Graphics;
+        DrawingContext g = surface.Graphics;
         g.PushColorMult();
         TriVertex[] triangle = [new(1, 1), new(1, 3), new(3, 1)];
         long states = Measure(() =>
@@ -236,15 +240,15 @@ internal static class GraphicsDrawingTests
         using var render = new RenderContext(TestGraphics.Create(new TestHost()));
         using var font = new ProbeFont();
         using var target = render.CreateSceneRenderTarget(8, 8);
-        Graphics g = render.CreateGraphics(target);
+        DrawingContext g = render.CreateGraphics(target);
         g.SetFont(font);
         g.SetColor(Color.Black);
         g.PushColorMult();
         g.PushState();
         g.PrepareForReuse();
-        Graphics next = render.CreateGraphics();
+        DrawingContext next = render.CreateGraphics();
         Check(ReferenceEquals(g, next) && next.Font == null);
-        Check(next.DestImage == render.WhiteImage && next.RenderContext.IsScreen && next.EffectiveColorMult == Color.White);
+        Check(next.DestImage == render.WhiteImage && next.Targets.IsScreen && next.EffectiveColorMult == Color.White);
         next.SetFont(font);
         next.Reset();
         Check(next.Font == null);
@@ -257,7 +261,7 @@ internal static class GraphicsDrawingTests
         using var font = new ProbeFont();
         using var target = render.CreateSceneRenderTarget(5, 5);
         using var surface = render.BorrowGraphics(target);
-        Graphics g = surface.Graphics;
+        DrawingContext g = surface.Graphics;
         using (render.BorrowGraphics()) { }
         int available = render.GraphicsPool.Count;
         try
@@ -275,7 +279,7 @@ internal static class GraphicsDrawingTests
             throw new InvalidOperationException("Expected a rejected target.");
         }
         catch (ArgumentException) { }
-        Check(render.GraphicsPool.Count == available && render.RenderDevice.GetCurrentContext() == g.RenderContext);
+        Check(render.GraphicsPool.Count == available && render.RenderDevice.CurrentTargets == g.Targets);
     }
 
     public static void Scopes()
@@ -284,7 +288,7 @@ internal static class GraphicsDrawingTests
         using var render = new RenderContext(driver);
         using var target = render.CreateSceneRenderTarget(8, 8);
         using var font = new ProbeFont();
-        Graphics parent = render.CreateGraphics(target);
+        DrawingContext parent = render.CreateGraphics(target);
         parent.Translate(1, 2);
         parent.SetClipRect(0, 0, 3, 3);
         parent.SetFont(font);
@@ -299,8 +303,8 @@ internal static class GraphicsDrawingTests
             try
             {
                 using var child = parent.Borrow();
-                Graphics g = child.Graphics;
-                Check(g.RenderContext == parent.RenderContext && g.Font == font && g.EffectiveColorMult == Color.Black);
+                DrawingContext g = child.Graphics;
+                Check(g.Targets == parent.Targets && g.Font == font && g.EffectiveColorMult == Color.Black);
                 Check(g.ClippingRectangle == parent.ClippingRectangle);
                 g.PopColorMult();
                 g.FillRect(0, 0, 8, 8);
@@ -313,14 +317,14 @@ internal static class GraphicsDrawingTests
                 throw new DrawFailure();
             }
             catch (DrawFailure) { }
-            Check(driver.RenderDevice.GetCurrentContext().IsScreen && render.TransformStack.Count == 1);
+            Check(driver.RenderDevice.CurrentTargets.IsScreen && render.TransformStack.Count == 1);
             Check(parent.Font == font && parent.TransX == 1 && parent.EffectiveColorMult == Color.Black);
             Check(driver.ReadFrame()[65] == unchecked((int)0xff000000));
             int[] pixels = new int[64];
             driver.GetImageData(target, pixels);
             Check(pixels[17] == -1 && pixels[20] == 0 && pixels[41] == 0);
         }
-        Check(driver.RenderDevice.GetCurrentContext() == parent.RenderContext && render.TransformStack.Count == 0);
+        Check(driver.RenderDevice.CurrentTargets == parent.Targets && render.TransformStack.Count == 0);
         parent.Reset();
         Check(parent.DestImage == target && parent.Font == null && parent.ClippingRectangle == new FRect(-4, -4, 16, 16));
         parent.PrepareForReuse();
@@ -372,7 +376,7 @@ internal static class GraphicsDrawingTests
         using var render = new RenderContext(TestGraphics.Create(new TestHost()));
         using var scope = render.BorrowGraphics();
         using var font = new ProbeFont { Height = 6, Ascent = 5 };
-        Graphics g = scope.Graphics;
+        DrawingContext g = scope.Graphics;
         g.SetFont(font);
         Color original = new(17, 34, 51, 100);
         g.SetColor(original);
@@ -392,7 +396,7 @@ internal static class GraphicsDrawingTests
 
     private sealed class ThrowingNode : UiNode
     {
-        protected override void DrawSelf(Graphics g) => throw new DrawFailure();
+        protected override void DrawSelf(DrawingContext g) => throw new DrawFailure();
     }
 
     private sealed class DrawFailure : Exception;
@@ -400,7 +404,7 @@ internal static class GraphicsDrawingTests
     private sealed class ProbeFont : Font
     {
         public override int StringWidth(string text) => text.Length * 3;
-        public override void DrawString(Graphics g, int x, int y, string text, Color color, FRect clipRect) => throw new DrawFailure();
+        public override void DrawString(DrawingContext g, int x, int y, string text, Color color, FRect clipRect) => throw new DrawFailure();
     }
 
     private static void Check(bool condition, [CallerArgumentExpression(nameof(condition))] string expression = "")

@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.Fonts;
 using WindEngine.Text;
 using static WindEngine.Samples.UiGallery.GraphicsLabFrame;
@@ -8,11 +9,11 @@ internal sealed partial record GraphicsLab
 {
     private static GraphicsLab Text() => new("graphics-text", "文字、排版与测量", "画基线文字、横排和竖排布局，比较测量、换行及颜色标记。",
     [
-        Example(nameof(Graphics.DrawString), "横向基线起点", (g, frame) =>
+        Example(nameof(DrawingContext.DrawString), "横向基线起点", (g, frame) =>
             g.DrawString("Signal · 信标", 18 + (int)(frame.Amount * 240), 106)),
-        Example(nameof(Graphics.DrawStringF), "基线高度（含小数）", (g, frame) =>
+        Example(nameof(DrawingContext.DrawStringF), "基线高度（含小数）", (g, frame) =>
             g.DrawStringF("Signal · 信标", 53.5f, 35.25f + frame.Amount * 148)),
-        Example(nameof(Graphics.DrawStringMatrix), "文字旋转", (g, frame) =>
+        Example(nameof(DrawingContext.DrawStringMatrix), "文字旋转", (g, frame) =>
         {
             var matrix = Transform2D.Identity;
             matrix.RotateRad(frame.Radians * .45f);
@@ -30,25 +31,25 @@ internal sealed partial record GraphicsLab
             var layout = frame.Font.LayoutVerticalText("信標已就位。風從北方來。", 52 + frame.Amount * 146);
             g.DrawText(layout, 40, 14);
         }),
-        Example(nameof(Graphics.DrawTextFragment), "单个文字片段的偏移", (g, frame) =>
+        Example(nameof(DrawingContext.DrawTextFragment), "单个文字片段的偏移", (g, frame) =>
         {
             g.DrawTextFragment(new TextFragment("起点", 0), 48, 105);
             g.SetColor(Gold);
             g.DrawTextFragment(new TextFragment("文字片段", 55 + frame.Amount * 230), 48, 105);
         }),
-        Example(nameof(Graphics.WriteString), "文本区域宽度", (g, frame) =>
+        Example(nameof(DrawingContext.WriteString), "文本区域宽度", (g, frame) =>
         {
             int width = 145 + (int)(frame.Amount * 275);
             g.DrawRectInside(new Rect(22, 62, width, 51));
             g.WriteString("居中 ^FFBF5B^ 信标 ^oldclr^", 22, 96, width, justification: 0);
         }),
-        Example(nameof(Graphics.DrawStringColor), "水平位置", (g, frame) =>
+        Example(nameof(DrawingContext.DrawStringColor), "水平位置", (g, frame) =>
             g.DrawStringColor("准备好 ^FFBF5B^发送^oldclr^ 信号", 18 + (int)(frame.Amount * 218), 106)),
-        Example(nameof(Graphics.WriteWordWrapped), "段落宽度", (g, frame) =>
+        Example(nameof(DrawingContext.WriteWordWrapped), "段落宽度", (g, frame) =>
             g.WriteWordWrapped(new Rect(26, 22, 105 + (int)(frame.Amount * 305), 182), Paragraph)),
-        Example(nameof(Graphics.DrawStringWordWrapped), "段落宽度", (g, frame) =>
+        Example(nameof(DrawingContext.DrawStringWordWrapped), "段落宽度", (g, frame) =>
             g.DrawStringWordWrapped(Paragraph, 26, 53, 105 + (int)(frame.Amount * 305))),
-        Example(nameof(Graphics.GetWordWrappedHeight), "测量区域宽度", (g, frame) =>
+        Example(nameof(DrawingContext.GetWordWrappedHeight), "测量区域宽度", (g, frame) =>
         {
             int width = 120 + (int)(frame.Amount * 300);
             int height = g.GetWordWrappedHeight(width, Paragraph);
@@ -138,14 +139,14 @@ internal sealed partial record GraphicsLab
 
     private static GraphicsLab Clipping() => new("graphics-clipping", "裁剪区域", "替换裁剪框、求交集或恢复覆盖整个目标。",
     [
-        Example(nameof(Graphics.SetClipRect), "裁剪框水平位置", (g, frame) =>
+        Example(nameof(DrawingContext.SetClipRect), "裁剪框水平位置", (g, frame) =>
         {
             var clip = new Rect(26 + (int)(frame.Amount * 245), 41, 170, 141);
             g.DrawRectInside(clip);
             g.SetClipRect(clip);
             g.DrawImage(frame.Texture, 55, 75, 370, 88);
         }),
-        Example(nameof(Graphics.ClipRect), "第二个裁剪框水平位置", (g, frame) =>
+        Example(nameof(DrawingContext.ClipRect), "第二个裁剪框水平位置", (g, frame) =>
         {
             var first = new Rect(123, 20, 222, 181);
             var second = new Rect(20 + (int)(frame.Amount * 267), 60, 170, 140);
@@ -157,7 +158,7 @@ internal sealed partial record GraphicsLab
             g.ClipRect(second);
             g.DrawImage(frame.Texture, 42, 51, 386, 135);
         }),
-        Example(nameof(Graphics.ClearClipRect), "右半段解除裁剪", (g, frame) =>
+        Example(nameof(DrawingContext.ClearClipRect), "右半段解除裁剪", (g, frame) =>
         {
             var clip = new Rect(145, 45, 190, 104);
             g.DrawRectInside(clip);

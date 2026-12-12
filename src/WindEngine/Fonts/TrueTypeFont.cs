@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -325,7 +326,7 @@ namespace WindEngine.Fonts
         private ShapedLine GetLayout(ShapingRun run, string text, bool? rightToLeft = null, TextFeatureSlice ranges = default) =>
             run.Shape(text, LineSpacingOffset, LayoutCachingEnabled, rightToLeft, ScaleX > 0 ? AdvanceReduction / ScaleX : 0, ranges);
 
-        public override void DrawString(Graphics g, int x, int y, string text, Color color, FRect clip)
+        public override void DrawString(DrawingContext g, int x, int y, string text, Color color, FRect clip)
         {
             Painter.DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, false);
         }
@@ -343,20 +344,20 @@ namespace WindEngine.Fonts
             }
         }
 
-        public override void DrawStringF(Graphics g, float x, float y, string text, Color color, FRect clip)
+        public override void DrawStringF(DrawingContext g, float x, float y, string text, Color color, FRect clip)
         {
             Painter.DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, false);
         }
 
-        protected internal override void DrawRun(Graphics g, float x, float y, string text, Color color, FRect clip, bool? rightToLeft) =>
+        protected internal override void DrawRun(DrawingContext g, float x, float y, string text, Color color, FRect clip, bool? rightToLeft) =>
             Painter.DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, false, rightToLeft: rightToLeft);
 
-        public void DrawString(Graphics g, int x, int y, StringBuilder text, Color color)
+        public void DrawString(DrawingContext g, int x, int y, StringBuilder text, Color color)
         {
             Painter.DrawText(g, x + g.TransX, y + g.TransY, text?.ToString(), color, g.ClippingRectangle, null, false);
         }
 
-        public void DrawStringWithoutEffects(Graphics g, int x, int y, string text, Color color, FRect clip)
+        public void DrawStringWithoutEffects(DrawingContext g, int x, int y, string text, Color color, FRect clip)
         {
             Painter.DrawText(g, x + g.TransX, y + g.TransY, text, color, clip, null, true);
         }
@@ -412,7 +413,7 @@ namespace WindEngine.Fonts
             return new(layout.Width, layout.Height);
         }
 
-        public void DrawVerticalString(Graphics g, string text, float x, float y, Color color, float maxHeight = float.PositiveInfinity,
+        public void DrawVerticalString(DrawingContext g, string text, float x, float y, Color color, float maxHeight = float.PositiveInfinity,
             int maxColumns = int.MaxValue, VerticalColumnOrder order = VerticalColumnOrder.RightToLeft, TextTrimming trimming = TextTrimming.None)
         {
             EnsureActive();
@@ -420,21 +421,21 @@ namespace WindEngine.Fonts
             DrawVertical(g, LayoutVerticalText(text, maxHeight, maxColumns, order, trimming), x, y, color);
         }
 
-        internal void DrawVertical(Graphics g, VerticalTextLayout prepared, float x, float y, Color color, float sx = 1, float sy = 1) =>
+        internal void DrawVertical(DrawingContext g, VerticalTextLayout prepared, float x, float y, Color color, float sx = 1, float sy = 1) =>
             Painter.DrawVertical(g, prepared, x, y, color, sx, sy);
 
-        public override void DrawStringMatrix(Graphics g, Transform2D matrix, string text, Color color)
+        public override void DrawStringMatrix(DrawingContext g, Transform2D matrix, string text, Color color)
         {
             // 与原版 TodDrawStringMatrix（0x511E50）一致：矩阵作用于左侧基线，平移由调用方提供。
             Painter.DrawText(g, 0f, 0f, text, color, g.ClippingRectangle, matrix, false);
         }
 
-        public void DrawStringLayer(Graphics g, int x, int y, string text, Color color, int layer)
+        public void DrawStringLayer(DrawingContext g, int x, int y, string text, Color color, int layer)
         {
             Painter.DrawText(g, x + g.TransX, y + g.TransY, text, color, g.ClippingRectangle, null, false, layer);
         }
 
-        public void DrawStringMatrixLayer(Graphics g, float x, float y, string text, Color color, int layer, Transform2D matrix)
+        public void DrawStringMatrixLayer(DrawingContext g, float x, float y, string text, Color color, int layer, Transform2D matrix)
         {
             Painter.DrawText(g, x, y, text, color, g.ClippingRectangle, matrix, false, layer);
         }

@@ -55,6 +55,8 @@ if ($LASTEXITCODE -ne 0) {
 }
 $program = @'
 using WindEngine;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using WindEngine.Resources;
 using RenderContext render = new(new HeadlessGraphicsDriver(new HeadlessHost()));
 using ResourceManager resources = new();

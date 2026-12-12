@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Imaging;
 using System.Text.Json;
 using WindEngine;
 using WindEngine.Assets;

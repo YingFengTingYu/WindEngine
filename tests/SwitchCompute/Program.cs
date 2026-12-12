@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using WindEngine;
@@ -43,5 +45,5 @@ internal sealed class ComputeProbe(AppHostServices services) : App(services)
         }
     }
 
-    protected override void OnDraw(Graphics graphics, double interpolation) => graphics.Clear(status);
+    protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(status);
 }

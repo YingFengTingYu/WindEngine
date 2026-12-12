@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.Fonts.Rasterization;
 using WindEngine.Text;
 using WindEngine.Text.Layout;
@@ -34,12 +35,12 @@ namespace WindEngine.Fonts.Drawing
             }
         }
 
-        internal void DrawVertical(Graphics g, VerticalTextLayout prepared, float x, float y, Color color, float sx = 1, float sy = 1)
+        internal void DrawVertical(DrawingContext g, VerticalTextLayout prepared, float x, float y, Color color, float sx = 1, float sy = 1)
         {
             font.EnsureActive();
             if (g.ClippingRectangle.IsEmpty()) return;
             Vector2 scale = new(prepared.Scale.X * sx, prepared.Scale.Y * sy);
-            g.Context.EndDrawImageTransformed(g, false);
+            g.Context.FlushDraws();
             for (int i = 0; i < prepared.FontLayers.Length; i++)
             {
                 var layer = prepared.FontLayers[i];
@@ -56,13 +57,13 @@ namespace WindEngine.Fonts.Drawing
             }
         }
 
-        internal void DrawText(Graphics g, float x, float y, string text, Color color, FRect clip, Transform2D? matrix, bool withoutEffects,
+        internal void DrawText(DrawingContext g, float x, float y, string text, Color color, FRect clip, Transform2D? matrix, bool withoutEffects,
             int onlyLayer = -1, bool? rightToLeft = null)
         {
             font.EnsureActive();
             if (string.IsNullOrEmpty(text) || clip.IsEmpty() || color.Alpha == 0) return;
 
-            g.Context.EndDrawImageTransformed(g, false);
+            g.Context.FlushDraws();
             if (rightToLeft.HasValue)
             {
                 if (font.PrepareRun(text, rightToLeft, 0) is GlyphRun run)
@@ -86,17 +87,17 @@ namespace WindEngine.Fonts.Drawing
             }
         }
 
-        internal void DrawPreparedText(Graphics g, float x, float y, GlyphRun run, Color color, Vector2 scale, int layer,
+        internal void DrawPreparedText(DrawingContext g, float x, float y, GlyphRun run, Color color, Vector2 scale, int layer,
             ReadOnlySpan<TextColorChange> colors = default)
         {
             font.EnsureActive();
             FRect clip = g.ClippingRectangle;
             if (clip.IsEmpty() || (colors.IsEmpty && color.Alpha == 0)) return;
-            g.Context.EndDrawImageTransformed(g, false);
+            g.Context.FlushDraws();
             DrawLayers(g, x, y, run, color, clip, scale, onlyLayer: layer, colors: colors);
         }
 
-        private void DrawLayers(Graphics g, float x, float y, GlyphRun run, Color color, FRect clip, Vector2 scale,
+        private void DrawLayers(DrawingContext g, float x, float y, GlyphRun run, Color color, FRect clip, Vector2 scale,
             Transform2D? matrix = null, bool withoutEffects = false, int onlyLayer = -1, ReadOnlySpan<TextColorChange> colors = default)
         {
             TextCell[] previousCells = null;

@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
 using System.Runtime.CompilerServices;
 using WindEngine.Fonts;
 
@@ -20,14 +22,14 @@ internal sealed record GraphicsLabFrame(float Amount, Image Sprite, Image Textur
     internal Rect Centered(int width, int height) => new(MidX - width / 2, MidY - height / 2, width, height);
 }
 
-internal sealed record GraphicsExample(GallerySnippet Snippet, string Parameter, Action<Graphics, GraphicsLabFrame> Draw);
+internal sealed record GraphicsExample(GallerySnippet Snippet, string Parameter, Action<DrawingContext, GraphicsLabFrame> Draw);
 
 internal sealed partial record GraphicsLab(string Id, string Title, string Description, GraphicsExample[] Examples)
 {
     internal static readonly GraphicsLab[] All = [Shapes(), Images(), Transforms(), Meshes(), Text(), State(), Clipping()];
 
     // The copyable fragment comes from the same lambda the preview uses.
-    private static GraphicsExample Example(string api, string parameter, Action<Graphics, GraphicsLabFrame> draw,
+    private static GraphicsExample Example(string api, string parameter, Action<DrawingContext, GraphicsLabFrame> draw,
         [CallerArgumentExpression(nameof(draw))] string source = "")
     {
         string code = source[(source.IndexOf("=>", StringComparison.Ordinal) + 2)..].Trim();

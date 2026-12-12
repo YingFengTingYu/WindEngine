@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using System;
 using System.Collections.Generic;
 using WindEngine.UI.Containers;
@@ -153,7 +154,7 @@ namespace WindEngine.UI.Overlays
             return base.OnCommand(inputRouter, command);
         }
 
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             if (!HasModal || !DrawScrim || ScrimColor.Alpha <= 0)
             {

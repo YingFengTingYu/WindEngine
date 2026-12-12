@@ -560,7 +560,7 @@
                 "Switch"
             ]
         },
-        "WindEngine.Deko3d": {
+        "WindEngine.Graphics.Deko3d": {
             "components": [
                 "Deko3d"
             ]

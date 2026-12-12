@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Geometry;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using System.Numerics;
 using WindEngine;
 using WindEngine.Resources;

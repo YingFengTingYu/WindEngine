@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using System;
 using System.Collections.Generic;
 using WindEngine.Fonts;
@@ -45,12 +46,12 @@ namespace WindEngine.UI.Input
         internal int GetGlyphWidth(GamepadGlyph glyph, Font keyFont, int size, bool keyboard) => keyboard && keyFont != null ? GetKeyboardGlyphWidth(glyph, keyFont, size) + 3 : size;
         private int GetKeyboardGlyphWidth(GamepadGlyph glyph, Font font, int size) => GetKeycapWidth(GetKeyboardLabel(glyph), font, size);
         internal int GetKeycapWidth(string label, Font font, int size) => Math.Max(size, (int)Math.Ceiling(keycap.Get(font, label).Width) + 12);
-        private void DrawKeyboardGlyph(Graphics g, GamepadGlyph glyph, int x, int y, int size)
+        private void DrawKeyboardGlyph(DrawingContext g, GamepadGlyph glyph, int x, int y, int size)
         {
             DrawKeycap(g, GetKeyboardLabel(glyph), x, y, size);
         }
 
-        internal void DrawKeycap(Graphics g, string label, int x, int y, int size)
+        internal void DrawKeycap(DrawingContext g, string label, int x, int y, int size)
         {
             Font font = this.services.HintFont;
             if (font == null)
@@ -60,7 +61,7 @@ namespace WindEngine.UI.Input
 
             int width = GetKeycapWidth(label, font, size);
             using var scope = g.Borrow();
-            Graphics key = scope.Graphics;
+            DrawingContext key = scope.Graphics;
             key.SetColor(new Color(25, 30, 34, 225));
             key.FillRect(x, y + 2, width, size - 2);
             key.SetColor(new Color(170, 170, 156));

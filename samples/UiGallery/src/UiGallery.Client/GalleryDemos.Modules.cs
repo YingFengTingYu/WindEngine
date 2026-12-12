@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
 using System.Text;
 using WindEngine.Fonts;
 using WindEngine.Resources;

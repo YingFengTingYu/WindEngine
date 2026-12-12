@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
 using System;
 using WindEngine.UI.Core;
 using WindEngine.UI.Geometry;
@@ -61,7 +63,7 @@ namespace WindEngine.UI.Controls
             Dispose();
         }
 
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             if (this.player != null)
             {

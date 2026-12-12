@@ -1,6 +1,7 @@
+using WindEngine.Graphics.Drawing;
 using System.Numerics;
 
-namespace WindEngine
+namespace WindEngine.Graphics.Rendering
 {
     // RenderEffect 的分类色参数；不持有或复制纹理。
     internal readonly record struct RenderColorization(Color Tint, bool PreserveBlack = false)

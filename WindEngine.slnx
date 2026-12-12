@@ -4,14 +4,14 @@
         <Project Path="src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj" />
     </Folder>
     <Folder Name="/Graphics/">
-        <Project Path="src/graphics/WindEngine.Deko3d/WindEngine.Deko3d.csproj" />
-        <Project Path="src/graphics/WindEngine.Direct3D11/WindEngine.Direct3D11.csproj" />
-        <Project Path="src/graphics/WindEngine.Direct3D12/WindEngine.Direct3D12.csproj" />
-        <Project Path="src/graphics/WindEngine.Direct3D9/WindEngine.Direct3D9.csproj" />
-        <Project Path="src/graphics/WindEngine.Metal/WindEngine.Metal.csproj" />
-        <Project Path="src/graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
-        <Project Path="src/graphics/WindEngine.Vulkan/WindEngine.Vulkan.csproj" />
-        <Project Path="src/graphics/WindEngine.WebGPU/WindEngine.WebGPU.csproj" />
+        <Project Path="src/graphics/WindEngine.Graphics.Deko3d/WindEngine.Graphics.Deko3d.csproj" />
+        <Project Path="src/graphics/WindEngine.Graphics.Direct3D11/WindEngine.Graphics.Direct3D11.csproj" />
+        <Project Path="src/graphics/WindEngine.Graphics.Direct3D12/WindEngine.Graphics.Direct3D12.csproj" />
+        <Project Path="src/graphics/WindEngine.Graphics.Direct3D9/WindEngine.Graphics.Direct3D9.csproj" />
+        <Project Path="src/graphics/WindEngine.Graphics.Metal/WindEngine.Graphics.Metal.csproj" />
+        <Project Path="src/graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
+        <Project Path="src/graphics/WindEngine.Graphics.Vulkan/WindEngine.Graphics.Vulkan.csproj" />
+        <Project Path="src/graphics/WindEngine.Graphics.WebGPU/WindEngine.Graphics.WebGPU.csproj" />
     </Folder>
     <Folder Name="/Platforms/">
         <Project Path="src/platforms/WindEngine.Platforms.Android/WindEngine.Platforms.Android.csproj" />

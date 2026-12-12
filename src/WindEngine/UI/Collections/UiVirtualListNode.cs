@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.UI.Controls;
 using WindEngine.UI.Core;
 using WindEngine.UI.Geometry;
@@ -21,7 +22,7 @@ public sealed class UiVirtualListNode : UiScrollViewNode
             if (version == list.version && index == list.selected) list.ItemActivated?.Invoke(list, index);
             return true;
         }
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             base.DrawSelf(g);
             if (Index == list.selected)

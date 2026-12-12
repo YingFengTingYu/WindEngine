@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 using Windows.UI.Core;
 using WinRT;
 

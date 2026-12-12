@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 using Beacon.Client;
 using WindEngine;
 using WindEngine.Platforms.Windows;

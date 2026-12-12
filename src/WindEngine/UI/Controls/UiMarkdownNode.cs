@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
 using WindEngine.Fonts;
 using WindEngine.Text.Unicode;
 using WindEngine.UI.Core;
@@ -144,13 +146,13 @@ public sealed partial class UiMarkdownNode : UiNode
         foreach (var link in links) link.Arrange(link.Extent);
     }
 
-    protected override void DrawSelf(Graphics g)
+    protected override void DrawSelf(DrawingContext g)
     {
         if (flow == null || Bounds.Width <= 0 || Bounds.Height <= 0) return;
         if (flowContext != CurrentContext) ArrangeChildren();
         using (var scope = g.Borrow())
         {
-            Graphics clipped = scope.Graphics;
+            DrawingContext clipped = scope.Graphics;
             clipped.ClipRect(GetAbsoluteBounds().ToFRect());
             foreach (var d in flow.Decorations)
                 UiImageDrawing.FillRectMatrix(clipped, LocalToAbsolute(d.Bounds), d.Background ? style.CodeBackground : style.RuleColor);

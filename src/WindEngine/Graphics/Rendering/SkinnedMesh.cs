@@ -1,7 +1,8 @@
+using WindEngine.Graphics.Imaging;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace WindEngine;
+namespace WindEngine.Graphics.Rendering;
 
 /// <summary>Palette indices (four unsigned 16-bit integers), followed by four normalized float weights.
 /// All four indices must be valid, including slots with zero weight.</summary>

@@ -1,3 +1,5 @@
+using WindEngine.Graphics.OpenGL;
+using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.Windows
 {
     using WindEngine;

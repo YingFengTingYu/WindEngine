@@ -1,3 +1,7 @@
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.OpenGL.WebGL;
+using WindEngine.Graphics.Rendering;
+using WindEngine.Graphics.WebGPU;
 using WindEngine;
 using WindEngine.Resources;
 using WindEngine.Build;
@@ -31,11 +35,21 @@ internal static class BrowserTextureTests
         var gpuHost = new TextureHost();
         using var gpu = new WebGPUGraphicsDriver(gpuHost, 16, 16);
         Verify(gpuHost, gpu, gpu.Present);
+        try
+        {
+            using var invalid = gpu.CreateImage(1, 1);
+            throw new InvalidOperationException("The context did not release the WebGPU driver.");
+        }
+        catch (ObjectDisposedException) { }
+
+        using var updates = new WebGPUGraphicsDriver(gpuHost, 16, 16);
         byte[] pair = [255,0,0,255,0,255,0,255];
-        using var image = gpu.CreateAssetTexture("rgba8888",[new(2,1,0,8,8)],pair);
+        using var image = updates.CreateAssetTexture("rgba8888",[new(2,1,0,8,8)],pair);
         int deletes = gpuHost.Deletes;
-        gpu.SetImageData(image,new Rect(1,0,1,1),new byte[]{0,0,255,255});
+        updates.SetImageData(image,new Rect(1,0,1,1),new byte[]{0,0,255,255});
         Check(gpuHost.Deletes == deletes,"A partial update destroyed the original WebGPU allocation");
+        updates.Dispose();
+        Check(image.IsDisposed && gpuHost.Deletes == deletes + 2, "Device shutdown releases outstanding textures and its back buffer");
     }
 
     private static void Verify(TextureHost host, IGraphicsDriver driver, Action present)

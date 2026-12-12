@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 using WindEngine;
 using WindEngine.Platforms.Windows;
 using WindEngine.Samples.ComputeShader;

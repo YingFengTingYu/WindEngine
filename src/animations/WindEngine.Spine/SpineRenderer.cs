@@ -1,3 +1,7 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Geometry;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 /******************************************************************************
  * Spine Runtimes License Agreement
  * Last updated April 5, 2025. Replaces all prior versions.
@@ -70,7 +74,7 @@ namespace WindEngine
         public UnsupportedSpineFeatureBehavior UnsupportedFeatureBehavior { get; set; } = UnsupportedSpineFeatureBehavior.WarnAndSkip;
         public Action<string> WarningSink { get; set; } = message => System.Diagnostics.Trace.TraceWarning(message);
 
-        public void Draw(Graphics graphics, Skeleton skeleton)
+        public void Draw(DrawingContext graphics, Skeleton skeleton)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             if (graphics != null && !ReferenceEquals(graphics.Context, render))
@@ -210,7 +214,7 @@ namespace WindEngine
             return true;
         }
 
-        private void DrawGeometry(Graphics graphics, Image texture, DrawMode drawMode, uint packedColor, Color? darkColor, float[] vertices, int verticesCount, int[] indices, int indicesCount, float[] uvs)
+        private void DrawGeometry(DrawingContext graphics, Image texture, DrawMode drawMode, uint packedColor, Color? darkColor, float[] vertices, int verticesCount, int[] indices, int indicesCount, float[] uvs)
         {
             int triangleCount = indicesCount / 3;
             if (triangles.Length < triangleCount)
@@ -251,7 +255,7 @@ namespace WindEngine
             }
             else
             {
-                graphics.DrawTrianglesTex(texture, triangles.AsSpan(0, triangleCount), triangleCount, WindEngine.Color.White, (int)drawMode, graphics.TransX, graphics.TransY, graphics.LinearBlend, null);
+                graphics.DrawTrianglesTex(texture, triangles.AsSpan(0, triangleCount), triangleCount, WindEngine.Graphics.Drawing.Color.White, (int)drawMode, graphics.TransX, graphics.TransY, graphics.LinearBlend, null);
             }
         }
 

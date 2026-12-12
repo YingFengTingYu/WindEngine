@@ -6,7 +6,7 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
-        <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
-        <ProjectReference Include="../../graphics/WindEngine.Metal/WindEngine.Metal.csproj" AdditionalProperties="WindEngineAppleTarget=net10.0-maccatalyst" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.Metal/WindEngine.Graphics.Metal.csproj" AdditionalProperties="WindEngineAppleTarget=net10.0-maccatalyst" />
     </ItemGroup>
 </Project>

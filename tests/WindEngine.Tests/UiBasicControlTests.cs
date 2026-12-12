@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
 using WindEngine;
 using WindEngine.UI.Collections;
 using WindEngine.UI.Containers;
@@ -502,7 +504,7 @@ internal static class UiBasicControlTests
     {
         private readonly IGraphicsDriver driver = TestGraphics.Create(new TestHost());
         private readonly TestApp app;
-        private readonly Graphics graphics;
+        private readonly DrawingContext graphics;
 
         public ControlFrame()
         {

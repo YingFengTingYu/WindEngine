@@ -1,6 +1,7 @@
+using WindEngine.Graphics.Imaging;
 using System.Numerics;
 
-namespace WindEngine;
+namespace WindEngine.Graphics.Rendering;
 
 /// <summary>Controls depth writes and how the base texture, vertex color and tint are composited.</summary>
 public enum MeshAlphaMode { Opaque, Mask, Blend }

@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.Text;
 using WindEngine.Text.Unicode;
 using WindEngine.UI.Geometry;
@@ -186,7 +187,7 @@ public sealed partial class UiMarkdownNode
         return to > from;
     }
 
-    private void DrawTextSelection(Graphics g)
+    private void DrawTextSelection(DrawingContext g)
     {
         if (SelectionLength == 0 || Style.SelectionColor.Alpha == 0) return;
         var clip = SelectionClip(g);
@@ -212,7 +213,7 @@ public sealed partial class UiMarkdownNode
         DrawSelectionCoverage(g, areas);
     }
 
-    private void DrawImageSelection(Graphics g, int index, UiMarkdownLayout.Run run)
+    private void DrawImageSelection(DrawingContext g, int index, UiMarkdownLayout.Run run)
     {
         if (SelectionLength == 0 || Style.SelectionColor.Alpha == 0 || !SelectedRange(run, out _, out _)) return;
         var bounds = SelectionBounds(run, run.Bounds, SelectionClip(g));
@@ -229,7 +230,7 @@ public sealed partial class UiMarkdownNode
         else DrawSelectionCoverage(g, areas);
     }
 
-    private static FRect SelectionClip(Graphics g)
+    private static FRect SelectionClip(DrawingContext g)
     {
         var clip = g.ClippingRectangle;
         clip.Offset(-g.TransX, -g.TransY);
@@ -242,7 +243,7 @@ public sealed partial class UiMarkdownNode
         return LocalToAbsolute(bounds).ToFRect().Intersection(clip);
     }
 
-    private void DrawSelectionCoverage(Graphics g, List<SelectionArea> areas)
+    private void DrawSelectionCoverage(DrawingContext g, List<SelectionArea> areas)
     {
         if (areas.Count == 0) return;
         if (areas.Count == 1)
@@ -302,6 +303,6 @@ public sealed partial class UiMarkdownNode
         }
     }
 
-    private void FillSelectionArea(Graphics g, double x, double y, double width, double height) =>
+    private void FillSelectionArea(DrawingContext g, double x, double y, double width, double height) =>
         UiImageDrawing.FillRectMatrix(g, new((float)x, (float)y, (float)width, (float)height), Style.SelectionColor);
 }

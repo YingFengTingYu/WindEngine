@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using System.Globalization;
 using WindEngine;
 using WindEngine.Resources;
@@ -31,7 +32,7 @@ internal static class HostFeatureTests
     {
         public int SafeAreaChanges { get; private set; }
         protected override void OnSafeAreaChanged() => SafeAreaChanges++;
-        protected override void OnDraw(Graphics graphics, double interpolation) { }
+        protected override void OnDraw(DrawingContext graphics, double interpolation) { }
     }
 
     private sealed class Speaker : IAccessibilityOutput

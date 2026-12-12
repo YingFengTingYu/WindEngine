@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using System.Runtime.InteropServices;
 
 namespace WindEngine.Platforms.Windows;

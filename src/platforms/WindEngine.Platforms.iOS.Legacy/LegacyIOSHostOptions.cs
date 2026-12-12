@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.iOS.Legacy
 {
     public sealed record LegacyIOSHostOptions

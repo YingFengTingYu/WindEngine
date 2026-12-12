@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using System;
 using WindEngine.Fonts;
 using WindEngine.Text.Layout;
@@ -222,7 +223,7 @@ namespace WindEngine.UI.Controls
         protected override UiSize MeasureSelf(UiSize availableSize)
             => Layout.MeasureControl(availableSize, GetNaturalSize());
 
-        protected override void DrawSelf(Graphics g)
+        protected override void DrawSelf(DrawingContext g)
         {
             if (Font == null || string.IsNullOrEmpty(Text))
             {
@@ -235,7 +236,7 @@ namespace WindEngine.UI.Controls
             float baselineY = ((Bounds.Height + Font.LayoutAscent) * 0.5f) - 1f;
             using (var scope = g.Borrow())
             {
-                Graphics clippedGraphics = scope.Graphics;
+                DrawingContext clippedGraphics = scope.Graphics;
                 clippedGraphics.ClipRect(GetAbsoluteBounds().ToRect());
                 DrawText(clippedGraphics, textRun.Get(Font, Text), color, new UiPoint(x, baselineY));
                 if (UnderlineSize > 0)

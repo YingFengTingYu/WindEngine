@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.UI.Geometry;
 
 namespace WindEngine.UI.Core
@@ -8,7 +9,7 @@ namespace WindEngine.UI.Core
         internal bool GamepadHintsUseKeyboard => this.gamepad.HintKeyboard && KeyboardGamepadHintsEnabled;
         internal bool GamepadHintsVisible => (Services.Registry.GetBool("ui.showGamepadHints") ?? true) && this.gamepad.HintsVisible && (!this.gamepad.HintKeyboard || KeyboardGamepadHintsEnabled);
 
-        private void DrawGamepadHints(Graphics g, UiRoot root)
+        private void DrawGamepadHints(DrawingContext g, UiRoot root)
         {
             if (!GamepadHintsVisible || root != this.focus.GetFocusedRoot())
             {

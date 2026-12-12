@@ -13,10 +13,10 @@ $feed = Join-Path $repoRoot 'artifacts/packages'
 New-Item -ItemType Directory -Path $feed -Force | Out-Null
 $projects = @('src/WindEngine/WindEngine.csproj')
 foreach ($backend in @('Direct3D9', 'Direct3D11', 'Direct3D12', 'OpenGL', 'Vulkan', 'WebGPU', 'Deko3d')) {
-    $projects += "src/graphics/WindEngine.$backend/WindEngine.$backend.csproj"
+    $projects += "src/graphics/WindEngine.Graphics.$backend/WindEngine.Graphics.$backend.csproj"
 }
 if (@($Platforms | Where-Object { $_ -in 'iOS', 'tvOS', 'MacCatalyst', 'macOS' }).Count -gt 0) {
-    $projects += 'src/graphics/WindEngine.Metal/WindEngine.Metal.csproj'
+    $projects += 'src/graphics/WindEngine.Graphics.Metal/WindEngine.Graphics.Metal.csproj'
 }
 foreach ($platform in $Platforms) {
     $projects += "src/platforms/WindEngine.Platforms.$platform/WindEngine.Platforms.$platform.csproj"

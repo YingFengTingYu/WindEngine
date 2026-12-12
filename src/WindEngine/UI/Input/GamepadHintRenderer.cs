@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
 using System;
 using System.Collections.Generic;
 using WindEngine.Fonts;
@@ -47,7 +49,7 @@ namespace WindEngine.UI.Input
         private readonly TextRunCache hintText = new(), keycap = new();
         internal GamepadHintRenderer(UiServices services) => this.services = services;
         internal Image GetButtons(InputGamePadType type) => this.services.GamepadButtons(type);
-        internal void DrawGlyph(Graphics g, InputGamePadType type, GamepadGlyph glyph, int x, int y, int size = IconSize, bool keyboard = false)
+        internal void DrawGlyph(DrawingContext g, InputGamePadType type, GamepadGlyph glyph, int x, int y, int size = IconSize, bool keyboard = false)
         {
             if (keyboard)
             {
@@ -78,7 +80,7 @@ namespace WindEngine.UI.Input
             int SourceWidth(bool isKeyboard) => GetGlyphWidth(hint.Glyph, keyFont, iconSize, isKeyboard) + (hint.SecondGlyph.HasValue ? GetGlyphWidth(hint.SecondGlyph.Value, keyFont, iconSize, isKeyboard) : 0);
         }
 
-        internal void DrawHint(Graphics g, InputGamePadType type, GamepadHint hint, int x, int y, Font font, int iconSize = IconSize, bool keyboard = false)
+        internal void DrawHint(DrawingContext g, InputGamePadType type, GamepadHint hint, int x, int y, Font font, int iconSize = IconSize, bool keyboard = false)
         {
             DrawSource(hint.FirstSource ?? new(type, keyboard));
             if (hint.SecondSource is GamepadHintSource second)
@@ -113,7 +115,7 @@ namespace WindEngine.UI.Input
         }
 
         // 从底部向上预留行数，按实际文字宽度换行，并避开金币栏、关卡说明和按钮。
-        internal void DrawStrip(Graphics g, InputGamePadType type, IReadOnlyList<GamepadHint> hints, Rect area, bool keyboard = false, IReadOnlyList<Rect> occupied = null)
+        internal void DrawStrip(DrawingContext g, InputGamePadType type, IReadOnlyList<GamepadHint> hints, Rect area, bool keyboard = false, IReadOnlyList<Rect> occupied = null)
         {
             Font font = this.services.HintFont;
             if (font == null || hints.Count == 0)
@@ -181,7 +183,7 @@ namespace WindEngine.UI.Input
             }
 
             using var overlayScope = g.Borrow();
-            Graphics overlay = overlayScope.Graphics;
+            DrawingContext overlay = overlayScope.Graphics;
             overlay.SetColorizeImages(false);
             foreach ((GamepadHint hint, int offset, int line) in layout)
             {
@@ -207,7 +209,7 @@ namespace WindEngine.UI.Input
             return false;
         }
 
-        internal void DrawUi(Graphics g, UiNode scope, UiInputRouter router, UiRect viewport, InputGamePadType type, bool keyboard = false)
+        internal void DrawUi(DrawingContext g, UiNode scope, UiInputRouter router, UiRect viewport, InputGamePadType type, bool keyboard = false)
         {
             if (!IsAvailable(scope, scope))
             {
@@ -215,7 +217,7 @@ namespace WindEngine.UI.Input
             }
 
             using var overlayScope = g.Borrow();
-            Graphics overlay = overlayScope.Graphics;
+            DrawingContext overlay = overlayScope.Graphics;
             overlay.SetColorizeImages(false);
             List<UiRect> occupied = new();
             CollectButtons(scope);

@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Direct3D11;
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using StbImageWriteSharp;
@@ -29,7 +32,7 @@ internal static class ParticleBlendVerification
         driver.SetImageData(white,[new Rgba(255,255,255,255).Packed]);
         driver.SetImageData(half,[new Rgba(48,88,16,128).Packed]);
         using var scope = render.BorrowGraphics(target);
-        Graphics graphics = scope.Graphics;
+        DrawingContext graphics = scope.Graphics;
         var renderer=new ParticleRenderer(render);
         Rgba[] backgrounds=[new(80,24,64,96),new(35,100,56,160),new(60,30,75,85)];
         var pixels=new int[width*height];

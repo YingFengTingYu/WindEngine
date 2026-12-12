@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Direct3D11;
+using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.Windows
 {
     using WindEngine;

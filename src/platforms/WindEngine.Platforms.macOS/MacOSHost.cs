@@ -1,3 +1,5 @@
+using WindEngine.Graphics.Metal;
+using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.macOS
 {
     using AppKit;

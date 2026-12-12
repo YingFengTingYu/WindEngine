@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.Text;
@@ -154,7 +155,7 @@ internal static class NewUiTests
         private sealed class PopupRun(PopupFont font, string text)
             : PreparedTextRun(font, text, null, text.Length * 10 + .5f, new([]))
         {
-            internal override void Draw(Graphics g, float x, float baseline, Color color, float scaleX, float scaleY)
+            internal override void Draw(DrawingContext g, float x, float baseline, Color color, float scaleX, float scaleY)
                 => font.Drawn.Add(this);
         }
     }
@@ -217,7 +218,7 @@ internal static class NewUiTests
 
             using (var scope = graphics.Borrow())
             {
-                Graphics clipped = scope.Graphics;
+                DrawingContext clipped = scope.Graphics;
                 clipped.ClipRect(new(0, 0, 0, 0));
                 void MeasureAndDrawLabels()
                 {

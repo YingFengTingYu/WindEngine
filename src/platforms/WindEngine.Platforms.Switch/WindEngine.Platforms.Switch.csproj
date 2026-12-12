@@ -4,8 +4,8 @@
     </PropertyGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="WindEngine.Tests" />
-        <ProjectReference Include="../../graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
-        <ProjectReference Include="../../graphics/WindEngine.Deko3d/WindEngine.Deko3d.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.Deko3d/WindEngine.Graphics.Deko3d.csproj" />
         <DirectPInvoke Include="__Internal" />
         <None Update="Native/*" Pack="true" PackagePath="native/%(Filename)%(Extension)" />
         <None Update="buildTransitive/*" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />

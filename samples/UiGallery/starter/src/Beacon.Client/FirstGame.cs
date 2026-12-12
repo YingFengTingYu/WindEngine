@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using Beacon.Simulation;
 using System.Text;
 using WindEngine;
@@ -40,7 +41,7 @@ public sealed class FirstGame(AppHostServices services) : App(services)
         position = PlayerMotion.Move(position, direction, elapsed.TotalSeconds);
     }
 
-    protected override void OnDraw(Graphics graphics, double interpolation)
+    protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         var scales = Render.ScreenScales;
         Draw(graphics, 0, 0, scales.VirtualWidth, scales.VirtualHeight, previous + (position - previous) * interpolation);
@@ -49,7 +50,7 @@ public sealed class FirstGame(AppHostServices services) : App(services)
         graphics.DrawString(caption, 24, 42);
     }
 
-    public static void Draw(Graphics graphics, int x, int y, int width, int height, double position)
+    public static void Draw(DrawingContext graphics, int x, int y, int width, int height, double position)
     {
         int floor = y + height * 3 / 4;
         int size = Math.Max(1, Math.Min(width, height) / 7);

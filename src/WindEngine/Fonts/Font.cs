@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using System;
 using System.Text;
 using WindEngine.Text;
@@ -94,10 +95,10 @@ namespace WindEngine.Fonts
         /// <summary>Measures a resolved run. A null direction allows the font to use the natural order.</summary>
         protected internal virtual float MeasureRun(string text, bool? rightToLeft) => MeasureRange(text, 0, text.Length);
         /// <summary>Paints the run at its baseline using the same direction as measurement.</summary>
-        protected internal virtual void DrawRun(Graphics g, float x, float y, string text, Color color, FRect clip, bool? rightToLeft) =>
+        protected internal virtual void DrawRun(DrawingContext g, float x, float y, string text, Color color, FRect clip, bool? rightToLeft) =>
             DrawStringF(g, x, y, text, color, clip);
         /// <summary>Paints a transformed run, retaining the resolved direction.</summary>
-        protected internal virtual void DrawRunMatrix(Graphics g, Transform2D matrix, string text, Color color, bool? rightToLeft) =>
+        protected internal virtual void DrawRunMatrix(DrawingContext g, Transform2D matrix, string text, Color color, bool? rightToLeft) =>
             DrawStringMatrix(g, matrix, text, color);
 
         public TextLayout LayoutText(string text, float width = float.PositiveInfinity, bool wrap = true, int maxLines = int.MaxValue,
@@ -180,20 +181,20 @@ namespace WindEngine.Fonts
             return RuneWidthKern(rune, previousRune is { IsBmp: true } previous ? (char)previous.Value : '\0');
         }
 
-        public virtual void DrawString(Graphics g, int x, int y, string @string, Color color, FRect clipRect)
+        public virtual void DrawString(DrawingContext g, int x, int y, string @string, Color color, FRect clipRect)
         {
         }
 
-        public virtual void DrawStringF(Graphics g, float x, float y, string @string, Color color, FRect clipRect)
+        public virtual void DrawStringF(DrawingContext g, float x, float y, string @string, Color color, FRect clipRect)
         {
             DrawString(g, (int)x, (int)y, @string, color, clipRect);
         }
 
-        public virtual void DrawStringMatrix(Graphics g, Transform2D matrix, string @string, Color color)
+        public virtual void DrawStringMatrix(DrawingContext g, Transform2D matrix, string @string, Color color)
         {
             // 基类只提供平移回退；完整矩阵由具体字体实现，均不重复应用 Graphics 平移。
             using var scope = g.Borrow();
-            Graphics matrixGraphics = scope.Graphics;
+            DrawingContext matrixGraphics = scope.Graphics;
             matrixGraphics.TransX = 0f;
             matrixGraphics.TransY = 0f;
             DrawStringF(matrixGraphics, matrix.M02, matrix.M12, @string, color, matrixGraphics.ClippingRectangle);

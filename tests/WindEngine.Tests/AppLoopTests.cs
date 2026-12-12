@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine;
 
 internal static class AppLoopTests
@@ -196,7 +197,7 @@ internal static class AppLoopTests
         protected override void OnInitialize() => Assert(Current == this, "Initialize context missing.");
         protected override void OnActiveChanged(bool active) => Assert(Current == this, "Activation context missing.");
         protected override void OnResize() => Assert(Current == this, "Resize context missing.");
-        protected override void OnDraw(Graphics graphics, double interpolation)
+        protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
             Assert(Current == this, "Draw context missing.");
             Draws++;

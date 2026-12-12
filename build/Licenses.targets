@@ -61,7 +61,7 @@
         <None Include="$(WindEngineRoot)licenses/components/Switch/NOTICES.libdrm_nouveau.txt" Pack="true" PackagePath="licenses/Switch/" Link="licenses/Switch/NOTICES.libdrm_nouveau.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Switch/README.md" Pack="true" PackagePath="licenses/Switch/" Link="licenses/Switch/README.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
-    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Deko3d'">
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Graphics.Deko3d'">
         <None Include="$(WindEngineRoot)licenses/components/Deko3d/LICENSE" Pack="true" PackagePath="licenses/Deko3d/" Link="licenses/Deko3d/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.ManagedVideo'">

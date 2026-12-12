@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.Fonts;
 
 namespace WindEngine.Text.Layout;
@@ -37,7 +38,7 @@ internal class PreparedTextRun(Font font, string text, bool? rightToLeft, float 
     internal TextHitMap HitMap { get; } = hitMap;
     internal virtual int PaintLayerCount => 1;
 
-    internal virtual void Draw(Graphics g, float x, float baseline, Color color, float scaleX = 1, float scaleY = 1)
+    internal virtual void Draw(DrawingContext g, float x, float baseline, Color color, float scaleX = 1, float scaleY = 1)
     {
         if (snapshot == null) return;
         Font previous = g.Font;
@@ -56,12 +57,12 @@ internal class PreparedTextRun(Font font, string text, bool? rightToLeft, float 
         }
     }
 
-    internal virtual void DrawLayer(Graphics g, float x, float baseline, Color color, int layer, float scaleX = 1, float scaleY = 1)
+    internal virtual void DrawLayer(DrawingContext g, float x, float baseline, Color color, int layer, float scaleX = 1, float scaleY = 1)
     {
         if (layer == 0) Draw(g, x, baseline, color, scaleX, scaleY);
     }
 
-    internal virtual void DrawColored(Graphics g, float x, float baseline, ReadOnlySpan<TextColorChange> colors)
+    internal virtual void DrawColored(DrawingContext g, float x, float baseline, ReadOnlySpan<TextColorChange> colors)
     {
         var clip = g.ClippingRectangle;
         bool rtl = HitMap.Cells.Count > 0 && HitMap.Cells[0].RightToLeft;
@@ -78,7 +79,7 @@ internal class PreparedTextRun(Font font, string text, bool? rightToLeft, float 
         finally { g.ClippingRectangle = clip; }
     }
 
-    internal virtual void DrawColoredLayer(Graphics g, float x, float baseline, ReadOnlySpan<TextColorChange> colors, int layer)
+    internal virtual void DrawColoredLayer(DrawingContext g, float x, float baseline, ReadOnlySpan<TextColorChange> colors, int layer)
     {
         if (layer == 0) DrawColored(g, x, baseline, colors);
     }
@@ -90,7 +91,7 @@ internal sealed class TextRunCache
     private sealed class BlockRun(Font font, string text, TextLayout layout, TextHitMap map)
         : PreparedTextRun(font, text, null, layout.Width, map)
     {
-        internal override void Draw(Graphics g, float x, float baseline, Color color, float scaleX = 1, float scaleY = 1) =>
+        internal override void Draw(DrawingContext g, float x, float baseline, Color color, float scaleX = 1, float scaleY = 1) =>
             g.DrawRetainedLayout(layout, x, baseline, color, baselineOrigin: true, scaleX, scaleY);
     }
 

@@ -10,10 +10,10 @@
         <ProjectReference Include="../../src/ComputeShader.Client/ComputeShader.Client.csproj" />
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch/WindEngine.Platforms.Switch.csproj" />
     </ItemGroup>
-    <Import Project="$(WindEngineRoot)src/graphics/WindEngine.Deko3d/buildTransitive/WindEngine.Deko3d.targets" />
+    <Import Project="$(WindEngineRoot)src/graphics/WindEngine.Graphics.Deko3d/buildTransitive/WindEngine.Graphics.Deko3d.targets" />
     <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch/buildTransitive/WindEngine.Platforms.Switch.targets" />
     <PropertyGroup>
         <WindSwitchNativeRoot>$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch/Native/</WindSwitchNativeRoot>
-        <WindDeko3dNativeRoot>$(WindEngineRoot)src/graphics/WindEngine.Deko3d/</WindDeko3dNativeRoot>
+        <WindDeko3dNativeRoot>$(WindEngineRoot)src/graphics/WindEngine.Graphics.Deko3d/</WindDeko3dNativeRoot>
     </PropertyGroup>
 </Project>

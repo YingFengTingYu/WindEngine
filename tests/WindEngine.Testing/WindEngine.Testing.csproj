@@ -5,7 +5,7 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../src/WindEngine/WindEngine.csproj" />
-        <ProjectReference Include="../../src/graphics/WindEngine.Direct3D11/WindEngine.Direct3D11.csproj" />
-        <ProjectReference Include="../../src/graphics/WindEngine.OpenGL/WindEngine.OpenGL.csproj" />
+        <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Direct3D11/WindEngine.Graphics.Direct3D11.csproj" />
+        <ProjectReference Include="../../src/graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
     </ItemGroup>
 </Project>

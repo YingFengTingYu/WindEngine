@@ -10,4 +10,4 @@
 
 <!-- graphics: ClearClipRect -->
 
-[清除区域](graphics-shapes) · [Graphics API 索引](graphics-api)
+[清除区域](graphics-shapes) · [DrawingContext API 索引](graphics-api)

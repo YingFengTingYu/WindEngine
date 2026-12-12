@@ -1,3 +1,4 @@
+using WindEngine.Graphics.OpenGL.WebGL;
 using WindEngine;
 
 namespace WindEngine.Platforms.Web

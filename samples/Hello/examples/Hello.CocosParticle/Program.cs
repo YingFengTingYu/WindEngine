@@ -1,3 +1,7 @@
+using WindEngine.Graphics.Direct3D11;
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using StbImageWriteSharp;
 using WindEngine;
 using WindEngine.CocosParticle;
@@ -35,7 +39,7 @@ if (args.Contains("--headless"))
     {
         using DeviceImage target = driver.CreateRenderTarget(960, 540);
         using var scope = render.BorrowGraphics(target);
-        Graphics graphics = scope.Graphics;
+        DrawingContext graphics = scope.Graphics;
         int[] pixels = new int[960 * 540];
         for (int effect = 0; effect < ParticleDemo.Names.Length; effect++)
         {
@@ -84,7 +88,7 @@ internal sealed class ParticleApp(AppHostServices services, string catalog, int 
         font = Fonts.Create(22);
     }
     protected override void OnUpdate(TimeSpan elapsed) => demo.Update((float)elapsed.TotalSeconds, true);
-    protected override void OnDraw(Graphics graphics, double interpolation)
+    protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         demo.Draw(graphics);
         graphics.SetFont(font);

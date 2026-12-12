@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.Fonts;
 using WindEngine.UI.Containers;
 using WindEngine.UI.Controls;
@@ -260,11 +261,11 @@ namespace WindEngine.UI.Collections
 
         private sealed class HeaderButton : UiMenuButtonNode
         {
-            protected override void DrawSelf(Graphics g)
+            protected override void DrawSelf(DrawingContext g)
             {
                 using (var scope = g.Borrow())
                 {
-                    Graphics clipped = scope.Graphics;
+                    DrawingContext clipped = scope.Graphics;
                     clipped.ClipRect(GetAbsoluteBounds().ToRect());
                     base.DrawSelf(clipped);
                 }
@@ -273,11 +274,11 @@ namespace WindEngine.UI.Collections
 
         private sealed class CellLabel : UiLabelNode
         {
-            protected override void DrawSelf(Graphics g)
+            protected override void DrawSelf(DrawingContext g)
             {
                 using (var scope = g.Borrow())
                 {
-                    Graphics clipped = scope.Graphics;
+                    DrawingContext clipped = scope.Graphics;
                     clipped.ClipRect(GetAbsoluteBounds().ToRect());
                     base.DrawSelf(clipped);
                 }

@@ -9,6 +9,8 @@ try
     // Initialize the engine catalog through the host's asset provider before standalone Unicode queries.
     TextLayoutTests.SharedLayout();
     ImageTransferTests.Run();
+    ImageTransferTests.Lifetime();
+    ImageTransferTests.Targets();
     TextLayoutTests.InvisibleGraphemeStops();
     UnicodeTextTests.Boundaries();
     UnicodeTextTests.Bidi();

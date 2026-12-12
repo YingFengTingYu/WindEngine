@@ -1,6 +1,6 @@
 using System;
 
-namespace WindEngine
+namespace WindEngine.Graphics.Rendering
 {
     /// <summary>
     /// Supplies the platform services required by a graphics driver.

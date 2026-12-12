@@ -1,7 +1,7 @@
 namespace WindEngine.Platforms.Windows
 {
-    using WindEngine.OpenGLBindings;
-    using GL = WindEngine.OpenGLBindings.OpenGLApi;
+    using WindEngine.Graphics.OpenGL.Bindings;
+    using GL = WindEngine.Graphics.OpenGL.Bindings.OpenGLApi;
     using System;
     using System.ComponentModel;
     using System.IO;

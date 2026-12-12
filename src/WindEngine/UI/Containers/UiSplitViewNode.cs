@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine.UI.Controls;
 using WindEngine.UI.Core;
 using WindEngine.UI.Geometry;
@@ -193,7 +194,7 @@ namespace WindEngine.UI.Containers
                 return true;
             }
 
-            protected override void DrawSelf(Graphics g)
+            protected override void DrawSelf(DrawingContext g)
             {
                 float width = Math.Min(2f, Bounds.Width);
                 float height = Math.Min(2f, Bounds.Height);
@@ -218,11 +219,11 @@ namespace WindEngine.UI.Containers
         {
             public Pane() => Layout = UiLayoutSpec.Fill();
 
-            protected override void DrawChildren(Graphics g)
+            protected override void DrawChildren(DrawingContext g)
             {
                 using (var scope = g.Borrow())
                 {
-                    Graphics clipped = scope.Graphics;
+                    DrawingContext clipped = scope.Graphics;
                     clipped.ClipRect(GetAbsoluteBounds().ToRect());
                     base.DrawChildren(clipped);
                 }

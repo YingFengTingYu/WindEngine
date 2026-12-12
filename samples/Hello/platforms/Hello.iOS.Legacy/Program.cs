@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using WindEngine;
 using WindEngine.Fonts;
 using WindEngine.Platforms.iOS.Legacy;
@@ -21,7 +22,7 @@ namespace Hello.iOS.Legacy
         }
 
         protected override void OnInitialize() => font = Fonts.Create(32);
-        protected override void OnDraw(Graphics graphics, double interpolation)
+        protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
             graphics.SetColor(new Color(25, 38, 60));
             graphics.FillRect(0, 0, 1280, 720);

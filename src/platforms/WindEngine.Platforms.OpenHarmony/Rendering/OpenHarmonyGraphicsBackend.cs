@@ -1,8 +1,11 @@
+using WindEngine.Graphics.OpenGL;
+using WindEngine.Graphics.Rendering;
+using WindEngine.Graphics.Vulkan;
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using OpenGLApi = WindEngine.OpenGLBindings.OpenGLApi;
-using OpenGLESApi = WindEngine.OpenGLBindings.OpenGLApi;
+using OpenGLApi = WindEngine.Graphics.OpenGL.Bindings.OpenGLApi;
+using OpenGLESApi = WindEngine.Graphics.OpenGL.Bindings.OpenGLApi;
 
 namespace WindEngine.Platforms.OpenHarmony
 {

@@ -6,7 +6,7 @@ namespace WindEngine.Build
     {
         public string Type => "wind.effect";
         public int FormatVersion => 1;
-        public string CSharpType => "global::WindEngine.RenderEffectDefinition";
+        public string CSharpType => "global::WindEngine.Graphics.Rendering.RenderEffectDefinition";
 
         public CompiledResource Compile(ResourceBuildInput input)
         {

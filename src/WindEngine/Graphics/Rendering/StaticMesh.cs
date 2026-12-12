@@ -1,9 +1,11 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Vec2 = System.Numerics.Vector2;
 using Vec3 = System.Numerics.Vector3;
 
-namespace WindEngine;
+namespace WindEngine.Graphics.Rendering;
 
 [StructLayout(LayoutKind.Sequential)]
 public readonly struct MeshVertex3D(Vec3 position, Vec3 normal, Vec2 texCoord, Vector4 color)

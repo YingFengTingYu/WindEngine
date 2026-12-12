@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using WindEngine.CocosParticle;
@@ -290,7 +293,7 @@ internal sealed partial class GalleryDemos
             DrawTarget(plain, DrawTriangle);
             DrawTarget(multisampled, DrawTriangle);
         };
-        void DrawTriangle(Graphics g)
+        void DrawTriangle(DrawingContext g)
         {
             g.SetColor(new Color(110, 228, 195));
             g.PolyFill(points, points.Length, false);
@@ -302,7 +305,7 @@ internal sealed partial class GalleryDemos
         AnchorMin = new(left, 0), AnchorMax = new(right, 1), Margin = new UiThickness(8, 12, 8, 54)
     };
 
-    private void DrawTarget(DeviceImage target, Action<Graphics> draw)
+    private void DrawTarget(DeviceImage target, Action<DrawingContext> draw)
     {
         using var scope = app.Render.BorrowGraphics(target);
         scope.Graphics.Clear(stageColor);
@@ -436,12 +439,12 @@ internal sealed partial class GalleryDemos
         Footer(area, "停止发射", () => particles.Stop(), "重新发射", () => particles.Reset(19));
     }
 
-    private static void SetCanvas(UiPanelNode area, Action<Graphics, Rect> paint) =>
+    private static void SetCanvas(UiPanelNode area, Action<DrawingContext, Rect> paint) =>
         area.Add(new LessonCanvas(paint) { Layout = UiLayoutSpec.Stretch(0, 0, 0, 56) });
 
-    private sealed class LessonCanvas(Action<Graphics, Rect> paint) : UiNode
+    private sealed class LessonCanvas(Action<DrawingContext, Rect> paint) : UiNode
     {
-        protected override void DrawSelf(Graphics graphics)
+        protected override void DrawSelf(DrawingContext graphics)
         {
             Rect bounds = GetAbsoluteBounds().ToRect();
             if (bounds.Width > 0 && bounds.Height > 0)

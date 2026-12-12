@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Drawing;
 using System.Diagnostics;
 using WindEngine;
 using WindEngine.UI.Collections;
@@ -132,7 +133,7 @@ internal static class UiLayoutTests
         public int Advance = 8;
         public override int MetricsVersion => Advance;
         public override int StringWidth(string text) => Advance * text.Length;
-        public override void DrawString(Graphics g, int x, int y, string text, Color color, FRect clip) { }
+        public override void DrawString(DrawingContext g, int x, int y, string text, Color color, FRect clip) { }
     }
 
     internal static void FontDependencies()

@@ -216,14 +216,7 @@ namespace WindEngine.UI
         protected internal override void CollectLayoutFonts(Action<Font> collect) => collect(Font);
 
         protected override UiSize MeasureSelf(UiSize availableSize)
-        {
-            UiSize naturalSize = GetNaturalSize();
-            bool stretchX = Layout.AnchorMin.X != Layout.AnchorMax.X || Layout.HorizontalAlignment == UiHorizontalAlignment.Stretch;
-            bool stretchY = Layout.AnchorMin.Y != Layout.AnchorMax.Y || Layout.VerticalAlignment == UiVerticalAlignment.Stretch;
-            float width = Layout.Width ?? (stretchX ? availableSize.Width : naturalSize.Width);
-            float height = Layout.Height ?? (stretchY ? availableSize.Height : naturalSize.Height);
-            return new UiSize(ClampSize(width, Layout.MinWidth, Layout.MaxWidth), ClampSize(height, Layout.MinHeight, Layout.MaxHeight));
-        }
+            => Layout.MeasureControl(availableSize, GetNaturalSize());
 
         protected override void DrawSelf(Graphics g)
         {
@@ -278,22 +271,6 @@ namespace WindEngine.UI
             }
 
             return new UiSize(textRun.Get(Font, Text).Width + 4f, Font.LayoutHeight + UnderlineOffset + UnderlineSize + 2f);
-        }
-
-        private static float ClampSize(float size, float? minimum, float? maximum)
-        {
-            float result = Math.Max(0f, size);
-            if (minimum.HasValue)
-            {
-                result = Math.Max(result, minimum.Value);
-            }
-
-            if (maximum.HasValue)
-            {
-                result = Math.Min(result, maximum.Value);
-            }
-
-            return Math.Max(0f, result);
         }
     }
 }

@@ -43,6 +43,7 @@ public sealed class UiVirtualListNode : UiScrollViewNode
         set
         {
             if (!float.IsFinite(value) || value <= 0) throw new ArgumentOutOfRangeException(nameof(value));
+            if (itemHeight == value) return;
             itemHeight = value;
             InvalidateMeasure();
             UpdateWindow();
@@ -87,20 +88,23 @@ public sealed class UiVirtualListNode : UiScrollViewNode
         SelectionChanged?.Invoke(this, selected);
     }
 
+    // The pool consumes fixed row constraints, never the whole list viewport.
+    protected override void MeasureChildren(UiSize availableSize) { }
     protected override void ArrangeChildren() => UpdateWindow();
+
     private void UpdateWindow()
     {
         if (updating) { pending = true; return; }
         updating = true;
         try
         {
+            int passes = 0;
             do
             {
+                if (++passes > 16) throw new InvalidOperationException("Virtual row binding did not converge.");
                 pending = false;
                 SetContentMetrics(new(Bounds.Width, Count * ItemHeight), new(Bounds.Width, Bounds.Height));
-                int first = Math.Clamp((int)Math.Floor(ScrollY / ItemHeight) - 1, 0, Count);
-                int slots = Bounds.Height <= 0 ? 0 : (int)Math.Min(Count, Math.Ceiling((double)Bounds.Height / ItemHeight) + 3);
-                first = Math.Min(first, Count - slots);
+                var (first, slots) = UiRowWindow.Calculate(Count, Bounds.Height, ScrollY, ItemHeight);
                 while (rows.Count > slots) { RemoveChild(rows[^1]); rows.RemoveAt(rows.Count - 1); }
                 while (rows.Count < slots) rows.Add(Add(new Row(this)));
                 for (int offset = 0; offset < slots; offset++)
@@ -118,8 +122,8 @@ public sealed class UiVirtualListNode : UiScrollViewNode
                         if (pending) break;
                     }
                     var rect = new UiRect(0, index * ItemHeight, Bounds.Width, ItemHeight);
-                    if (row.IsMeasureDirty) row.Measure(new(rect.Width, rect.Height));
-                    if (row.Bounds != rect || row.IsArrangeDirty) row.Arrange(rect);
+                    row.Measure(new(rect.Width, rect.Height));
+                    row.Arrange(rect);
                 }
             } while (pending);
         }
@@ -132,10 +136,10 @@ public sealed class UiVirtualListNode : UiScrollViewNode
     protected internal override bool OnCommand(UiInputRouter router, UiCommand command)
     {
         if (Count == 0) return base.OnCommand(router, command);
-        int page = Math.Max(1, (int)(Bounds.Height / ItemHeight));
-        int delta = command switch { UiCommand.MoveUp => -1, UiCommand.MoveDown => 1, UiCommand.PageUp => -page, UiCommand.PageDown => page, _ => 0 };
+        int page = UiListNavigation.Page(Bounds.Height, ItemHeight);
+        int delta = UiListNavigation.Delta(command, false, page);
         if (delta == 0) return base.OnCommand(router, command);
-        SelectIndex(selected < 0 ? 0 : Math.Clamp(selected + delta, 0, Count - 1));
+        SelectIndex(selected < 0 ? 0 : (int)Math.Clamp((long)selected + delta, 0, Count - 1));
         return true;
     }
     protected override bool OnActivate(UiInputRouter router)

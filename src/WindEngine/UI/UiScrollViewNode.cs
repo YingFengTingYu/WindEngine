@@ -4,27 +4,12 @@ namespace WindEngine.UI
 {
     public class UiScrollViewNode : UiPanelNode
     {
-        private const float MomentumFriction = 0.975f;
-        private const float MaximumWheelVelocity = 1600f;
-        private const float OverscrollFriction = 0.85f;
-        private const float PhysicsStepSeconds = 0.01f;
-        private const float StopDistance = 0.01f;
-        private const float StopVelocity = 0.1f;
-        private const float TargetSpringStrength = 0.1f;
-        private const float VelocitySampleWindowSeconds = 0.1f;
+        private readonly UiScrollMotion motion = new();
         private const float WheelVelocityMultiplier = 4f;
         private UiSize contentSize = UiSize.Zero;
-        private float dragPendingDeltaX;
-        private float dragPendingDeltaY;
         private (UiPointerKind Kind, int Id)? dragPointer;
         private UiPoint dragStartPosition;
         private UiPoint dragStartScrollOffset;
-        private double dragVelocityTimestamp = double.NaN;
-        private bool seekScrollTarget;
-        private float scrollVelocityX;
-        private float scrollVelocityY;
-        private float scrollTargetX;
-        private float scrollTargetY;
         private float scrollX;
         private float scrollY;
         private UiSize viewportSize = UiSize.Zero;
@@ -62,10 +47,9 @@ namespace WindEngine.UI
                 return;
             }
 
-            StopScrollMomentum();
-            this.scrollTargetX = Clamp(float.IsFinite(x) ? x : 0f, 0f, GetMaxScrollX());
-            this.scrollTargetY = Clamp(float.IsFinite(y) ? y : 0f, 0f, GetMaxScrollY());
-            this.seekScrollTarget = ScrollX != this.scrollTargetX || ScrollY != this.scrollTargetY;
+            motion.Seek(new(ScrollX, ScrollY), new(
+                Clamp(float.IsFinite(x) ? x : 0f, 0f, GetMaxScrollX()),
+                Clamp(float.IsFinite(y) ? y : 0f, 0f, GetMaxScrollY())));
         }
 
         public void ScrollBy(float x, float y)
@@ -80,7 +64,6 @@ namespace WindEngine.UI
                 return false;
             }
 
-            this.seekScrollTarget = false;
             float wheelSteps = wheelDelta / (float)InputMouseState.WheelDeltaPerStep;
             float scrollAmount = -wheelSteps * WheelScrollAmount;
             if (!InertiaEnabled)
@@ -97,16 +80,7 @@ namespace WindEngine.UI
                 return true;
             }
 
-            float velocityImpulse = -wheelSteps * Math.Max(0f, WheelScrollAmount) * WheelVelocityMultiplier;
-            if (orientation == UiOrientation.Horizontal)
-            {
-                this.scrollVelocityX = Clamp(this.scrollVelocityX + velocityImpulse, -MaximumWheelVelocity, MaximumWheelVelocity);
-            }
-            else
-            {
-                this.scrollVelocityY = Clamp(this.scrollVelocityY + velocityImpulse, -MaximumWheelVelocity, MaximumWheelVelocity);
-            }
-
+            motion.Impulse(orientation, -wheelSteps * Math.Max(0f, WheelScrollAmount) * WheelVelocityMultiplier);
             return true;
         }
 
@@ -270,18 +244,10 @@ namespace WindEngine.UI
             this.dragPointer = pointer;
             this.dragStartPosition = RootToLocal(position);
             this.dragStartScrollOffset = new UiPoint(ScrollX, ScrollY);
-            this.dragVelocityTimestamp = timestampSeconds;
-            this.dragPendingDeltaX = 0f;
-            this.dragPendingDeltaY = 0f;
-            StopScrollMomentum();
+            motion.StartDrag(timestampSeconds);
         }
 
-        internal void StopScrollMomentum()
-        {
-            this.seekScrollTarget = false;
-            this.scrollVelocityX = 0f;
-            this.scrollVelocityY = 0f;
-        }
+        internal void StopScrollMomentum() => motion.Stop();
 
         internal void UpdateScrollPhysics()
         {
@@ -290,27 +256,14 @@ namespace WindEngine.UI
                 return;
             }
 
-            if (this.seekScrollTarget)
-            {
-                float spring = ScrollTargetSpringOverride == 0f ? TargetSpringStrength : Clamp(ScrollTargetSpringOverride, 0f, 1f);
-                float nextTargetX = UpdateScrollTargetAxis(ScrollX, this.scrollTargetX, spring, out bool reachedX);
-                float nextTargetY = UpdateScrollTargetAxis(ScrollY, this.scrollTargetY, spring, out bool reachedY);
-                this.seekScrollTarget = !reachedX || !reachedY;
-                SetScrollOffsetInternal(nextTargetX, nextTargetY, true, true);
-                return;
-            }
-
-            float nextX = UpdateScrollAxis(ScrollX, ref this.scrollVelocityX, GetMaxScrollX());
-            float nextY = UpdateScrollAxis(ScrollY, ref this.scrollVelocityY, GetMaxScrollY());
-            SetScrollOffsetInternal(nextX, nextY, true, false);
+            var next = motion.Step(ScrollX, ScrollY, GetMaxScrollX(), GetMaxScrollY(),
+                InertiaEnabled, BounceEnabled, SpringStrength, ScrollTargetSpringOverride);
+            SetScrollOffsetInternal(next.X, next.Y, true, false);
         }
 
         private void EndPointerDragScroll(bool canceled)
         {
             this.dragPointer = null;
-            this.dragVelocityTimestamp = double.NaN;
-            this.dragPendingDeltaX = 0f;
-            this.dragPendingDeltaY = 0f;
             if (canceled || !InertiaEnabled)
             {
                 StopScrollMomentum();
@@ -327,53 +280,7 @@ namespace WindEngine.UI
             bool sampleX = nextX >= 0f && nextX <= GetMaxScrollX();
             bool sampleY = nextY >= 0f && nextY <= GetMaxScrollY();
             SetScrollOffsetInternal(nextX, nextY, true, false);
-            SampleDragVelocity(movedX, movedY, sampleX, sampleY, timestampSeconds);
-        }
-
-        private void SampleDragVelocity(float movedX, float movedY, bool sampleX, bool sampleY, double timestampSeconds)
-        {
-            if (!sampleX)
-            {
-                this.scrollVelocityX = 0f;
-                this.dragPendingDeltaX = 0f;
-            }
-            else
-            {
-                this.dragPendingDeltaX += movedX;
-            }
-
-            if (!sampleY)
-            {
-                this.scrollVelocityY = 0f;
-                this.dragPendingDeltaY = 0f;
-            }
-            else
-            {
-                this.dragPendingDeltaY += movedY;
-            }
-
-            double elapsedSeconds = timestampSeconds - this.dragVelocityTimestamp;
-            if (!double.IsFinite(elapsedSeconds) || elapsedSeconds <= 0.0)
-            {
-                return;
-            }
-
-            float blend = (float)Math.Min(1.0, elapsedSeconds / VelocitySampleWindowSeconds);
-            if (sampleX)
-            {
-                float sampledVelocityX = this.dragPendingDeltaX / (float)elapsedSeconds;
-                this.scrollVelocityX = (blend * sampledVelocityX) + ((1f - blend) * this.scrollVelocityX);
-            }
-
-            if (sampleY)
-            {
-                float sampledVelocityY = this.dragPendingDeltaY / (float)elapsedSeconds;
-                this.scrollVelocityY = (blend * sampledVelocityY) + ((1f - blend) * this.scrollVelocityY);
-            }
-
-            this.dragPendingDeltaX = 0f;
-            this.dragPendingDeltaY = 0f;
-            this.dragVelocityTimestamp = timestampSeconds;
+            motion.SampleDragVelocity(movedX, movedY, sampleX, sampleY, timestampSeconds);
         }
 
         private float GetDraggedOffset(float desiredOffset, float maximum)
@@ -396,75 +303,12 @@ namespace WindEngine.UI
             return desiredOffset;
         }
 
-        private float UpdateScrollAxis(float offset, ref float velocity, float maximum)
-        {
-            if (!InertiaEnabled)
-            {
-                velocity = 0f;
-                return Clamp(offset, 0f, maximum);
-            }
-
-            if (Math.Abs(velocity) < StopVelocity)
-            {
-                velocity = 0f;
-            }
-            else
-            {
-                bool movingPastStart = offset <= 0f && velocity < 0f;
-                bool movingPastEnd = offset >= maximum && velocity > 0f;
-                bool overscrolled = offset < 0f || offset > maximum;
-                offset += velocity * PhysicsStepSeconds;
-                velocity *= overscrolled || movingPastStart || movingPastEnd ? OverscrollFriction : MomentumFriction;
-            }
-
-            if (!BounceEnabled)
-            {
-                float clampedOffset = Clamp(offset, 0f, maximum);
-                if (clampedOffset != offset)
-                {
-                    velocity = 0f;
-                }
-
-                return clampedOffset;
-            }
-
-            float target = offset < 0f ? 0f : maximum;
-            if (offset < 0f || offset > maximum)
-            {
-                float spring = Clamp(SpringStrength, 0f, 1f);
-                offset += spring * (target - offset);
-                if (Math.Abs(target - offset) < StopDistance && Math.Abs(velocity) < 1f)
-                {
-                    offset = target;
-                    velocity = 0f;
-                }
-            }
-
-            return offset;
-        }
-
-        private static float UpdateScrollTargetAxis(float offset, float target, float spring, out bool reached)
-        {
-            if (Math.Abs(target - offset) < StopDistance)
-            {
-                reached = true;
-                return target;
-            }
-
-            reached = false;
-            return offset + (spring * (target - offset));
-        }
-
         protected void SetContentMetrics(UiSize nextContentSize, UiSize nextViewportSize)
         {
             bool changed = this.contentSize != nextContentSize || this.viewportSize != nextViewportSize;
             this.contentSize = nextContentSize;
             this.viewportSize = nextViewportSize;
-            if (this.seekScrollTarget)
-            {
-                this.scrollTargetX = Clamp(this.scrollTargetX, 0f, GetMaxScrollX());
-                this.scrollTargetY = Clamp(this.scrollTargetY, 0f, GetMaxScrollY());
-            }
+            motion.LimitTarget(GetMaxScrollX(), GetMaxScrollY());
 
             bool scrollChanged = SetScrollOffsetInternal(ScrollX, ScrollY, false, !BounceEnabled);
             if (changed || scrollChanged)

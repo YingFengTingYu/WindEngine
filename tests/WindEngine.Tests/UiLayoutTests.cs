@@ -159,6 +159,32 @@ internal static class UiLayoutTests
         Check(label.DesiredSize.Width == 45, "A detached node can be measured independently");
     }
 
+    internal static void VirtualRows()
+    {
+        var list = new UiVirtualListNode { ItemHeight = 20 };
+        var root = new UiRoot(list) { AutoUpdateViewportFromScreen = false };
+        int binds = 0;
+        list.SetItems(200, (row, index) =>
+        {
+            row.Layout = UiLayoutSpec.Fill();
+            row.Text = index.ToString();
+            binds++;
+        });
+        root.UpdateViewport(120, 60);
+        int original = binds;
+        root.UpdateViewport(90, 60);
+        Check(binds == original && list.Children.All(row => row.DesiredSize == new UiSize(90, 20)),
+            "Resize measures row slots without rebinding");
+        list.ItemHeight = 30;
+        root.Update();
+        Check(list.Children.Count == 5 && list.Children.All(row => row.DesiredSize == new UiSize(90, 30)),
+            "Row height changes update constraints in the recycled pool");
+        list.SetItems(10, (row, i) => list.SetItems(2, (r, n) => r.Text = $"new {n}"));
+        root.Update();
+        Check(list.Children.Count == 2 && ((UiButtonNode)list.Children[1]).Text == "new 1" &&
+            !list.IsMeasureDirty, "Reentrant rebinding discards the previous window");
+    }
+
     internal static void Geometry()
     {
         var outer = new UiScrollViewNode { Layout = UiLayoutSpec.Fill(), BounceEnabled = false };

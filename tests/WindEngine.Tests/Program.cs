@@ -96,6 +96,7 @@ void RunUiLayout()
     Run("Reentrant updates and changes during layout settle or fail deterministically", UiLayoutTests.DuringLayout);
     Run("Font versions, visibility and content invalidate only dependent paths", UiLayoutTests.FontDependencies);
     Run("Scaled pivots, nested clipping and host geometry agree", UiLayoutTests.Geometry);
+    Run("Virtual rows track slot constraints across resize and reentrant binding", UiLayoutTests.VirtualRows);
     Run("Incremental layout respects constraints and clean siblings", UiLayoutTests.Incremental);
     Run("Wrap and stack panels respond to child moves and live constraints", UiLayoutTests.PanelChanges);
 }

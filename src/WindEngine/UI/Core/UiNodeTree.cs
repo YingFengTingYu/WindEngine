@@ -18,6 +18,7 @@ internal sealed class UiNodeTree : IReadOnlyList<UiNode>
     internal UiNode Root { get; private set; }
     internal int CaptureRevision { get; private set; }
 
+    internal int Index => index;
     public int Count => children.Count;
     public UiNode this[int i] => children[i];
     public List<UiNode>.Enumerator GetEnumerator() => children.GetEnumerator();

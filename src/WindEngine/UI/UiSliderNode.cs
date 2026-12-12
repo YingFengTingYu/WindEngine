@@ -376,14 +376,7 @@ namespace WindEngine.UI
         }
 
         protected override UiSize MeasureSelf(UiSize availableSize)
-        {
-            UiSize naturalSize = GetNaturalSize();
-            bool stretchX = Layout.AnchorMin.X != Layout.AnchorMax.X || Layout.HorizontalAlignment == UiHorizontalAlignment.Stretch;
-            bool stretchY = Layout.AnchorMin.Y != Layout.AnchorMax.Y || Layout.VerticalAlignment == UiVerticalAlignment.Stretch;
-            float width = Layout.Width ?? (stretchX ? availableSize.Width : naturalSize.Width);
-            float height = Layout.Height ?? (stretchY ? availableSize.Height : naturalSize.Height);
-            return new UiSize(ClampSize(width, Layout.MinWidth, Layout.MaxWidth), ClampSize(height, Layout.MinHeight, Layout.MaxHeight));
-        }
+            => Layout.MeasureControl(availableSize, GetNaturalSize());
 
         protected override void DrawSelf(Graphics g)
         {
@@ -592,22 +585,6 @@ namespace WindEngine.UI
         private static double Clamp01(double value)
         {
             return Math.Min(1.0, Math.Max(0.0, value));
-        }
-
-        private static float ClampSize(float size, float? minimum, float? maximum)
-        {
-            float result = Math.Max(0f, size);
-            if (minimum.HasValue)
-            {
-                result = Math.Max(result, minimum.Value);
-            }
-
-            if (maximum.HasValue)
-            {
-                result = Math.Min(result, maximum.Value);
-            }
-
-            return Math.Max(0f, result);
         }
     }
 }

@@ -84,23 +84,8 @@ namespace WindEngine.UI
         protected internal override bool OnCommand(UiInputRouter inputRouter, UiCommand command)
         {
             bool isHorizontal = ItemsPanel.Orientation == UiOrientation.Horizontal;
-            switch (command)
-            {
-                case UiCommand.MoveUp:
-                    return !isHorizontal && MoveSelection(inputRouter, -1);
-                case UiCommand.MoveDown:
-                    return !isHorizontal && MoveSelection(inputRouter, 1);
-                case UiCommand.MoveLeft:
-                    return isHorizontal && MoveSelection(inputRouter, -1);
-                case UiCommand.MoveRight:
-                    return isHorizontal && MoveSelection(inputRouter, 1);
-                case UiCommand.PageUp:
-                    return MoveSelection(inputRouter, -GetPageItemCount());
-                case UiCommand.PageDown:
-                    return MoveSelection(inputRouter, GetPageItemCount());
-                default:
-                    return base.OnCommand(inputRouter, command);
-            }
+            int delta = UiListNavigation.Delta(command, isHorizontal, GetPageItemCount());
+            return delta == 0 ? base.OnCommand(inputRouter, command) : MoveSelection(inputRouter, delta);
         }
 
         protected override void OnDescendantFocused(UiInputRouter inputRouter, UiNode focusedNode)
@@ -118,18 +103,7 @@ namespace WindEngine.UI
             }
         }
 
-        private int IndexOf(UiNode item)
-        {
-            for (int i = 0; i < Items.Count; i++)
-            {
-                if (Items[i] == item)
-                {
-                    return i;
-                }
-            }
-
-            return -1;
-        }
+        private int IndexOf(UiNode item) => item?.Parent == ItemsPanel ? item.Tree.Index : -1;
 
         private bool MoveSelection(UiInputRouter inputRouter, int delta)
         {
@@ -181,25 +155,13 @@ namespace WindEngine.UI
             }
 
             float viewportExtent = isHorizontal ? ViewportSize.Width : ViewportSize.Height;
-            return Math.Max(1, (int)Math.Floor(viewportExtent / itemExtent));
+            return UiListNavigation.Page(viewportExtent, itemExtent);
         }
 
         private int IndexOfContainingItem(UiNode node)
         {
-            if (node == null)
-            {
-                return -1;
-            }
-
-            for (int i = 0; i < Items.Count; i++)
-            {
-                if (Items[i].ContainsNode(node))
-                {
-                    return i;
-                }
-            }
-
-            return -1;
+            while (node != null && node.Parent != ItemsPanel) node = node.Parent;
+            return IndexOf(node);
         }
     }
 }

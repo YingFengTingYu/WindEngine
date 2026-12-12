@@ -94,15 +94,7 @@ namespace WindEngine.UI
         }
 
         protected override UiSize MeasureSelf(UiSize availableSize)
-        {
-            bool stretchX = Layout.AnchorMin.X != Layout.AnchorMax.X || Layout.HorizontalAlignment == UiHorizontalAlignment.Stretch;
-            bool stretchY = Layout.AnchorMin.Y != Layout.AnchorMax.Y || Layout.VerticalAlignment == UiVerticalAlignment.Stretch;
-            float measuredWidth = Math.Max(0, this.player?.Width ?? 0);
-            float measuredHeight = Math.Max(0, this.player?.Height ?? 0);
-            float width = Layout.Width ?? (stretchX ? availableSize.Width : measuredWidth);
-            float height = Layout.Height ?? (stretchY ? availableSize.Height : measuredHeight);
-            return new UiSize(ClampSize(width, Layout.MinWidth, Layout.MaxWidth), ClampSize(height, Layout.MinHeight, Layout.MaxHeight));
-        }
+            => Layout.MeasureControl(availableSize, new(Math.Max(0, player?.Width ?? 0), Math.Max(0, player?.Height ?? 0)));
 
         protected override void OnHiddenFromTree()
         {
@@ -132,22 +124,6 @@ namespace WindEngine.UI
             right = Math.Clamp(right, left, 1.0);
             bottom = Math.Clamp(bottom, top, 1.0);
             return new VideoDisplayArea(left, top, right - left, bottom - top, right > left && bottom > top);
-        }
-
-        private static float ClampSize(float size, float? minimum, float? maximum)
-        {
-            float result = Math.Max(0f, size);
-            if (minimum.HasValue)
-            {
-                result = Math.Max(result, minimum.Value);
-            }
-
-            if (maximum.HasValue)
-            {
-                result = Math.Min(result, maximum.Value);
-            }
-
-            return Math.Max(0f, result);
         }
     }
 }

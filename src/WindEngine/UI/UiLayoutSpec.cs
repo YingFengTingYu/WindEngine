@@ -205,6 +205,12 @@ namespace WindEngine.UI
             return new UiRect(x, y, Math.Max(0f, width), Math.Max(0f, height));
         }
 
+        // Intrinsic controls use the supplied slot on stretched axes. Containers resolve
+        // anchor rectangles separately before measuring their children.
+        internal UiSize MeasureControl(UiSize available, UiSize natural) =>
+            new(ClampSize(Width ?? (StretchesWidth ? available.Width : natural.Width), MinWidth, MaxWidth),
+                ClampSize(Height ?? (StretchesHeight ? available.Height : natural.Height), MinHeight, MaxHeight));
+
         internal UiSize ResolveMeasureSize(UiSize availableSize)
         {
             UiRect anchors = GetAnchorRect(new(0f, 0f, availableSize.Width, availableSize.Height));

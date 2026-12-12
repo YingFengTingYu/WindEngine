@@ -8,7 +8,6 @@ namespace WindEngine.UI
         private float ratio = 0.5f;
         private float firstMinimumSize = 32f;
         private float secondMinimumSize = 32f;
-        private (UiSize? First, UiSize? Divider, UiSize? Second) measuredParts;
 
         public UiSplitViewNode()
         {
@@ -84,20 +83,15 @@ namespace WindEngine.UI
             float bar = Math.Min(length, DividerSize);
             float usable = length - bar;
             float first = ConstrainFirst(usable, usable * Ratio);
-            LayoutPart(FirstPane, 0f, first, cross, arrange, ref measuredParts.First);
-            LayoutPart(Divider, first, bar, cross, arrange, ref measuredParts.Divider);
-            LayoutPart(SecondPane, first + bar, usable - first, cross, arrange, ref measuredParts.Second);
+            LayoutPart(FirstPane, 0f, first, cross, arrange);
+            LayoutPart(Divider, first, bar, cross, arrange);
+            LayoutPart(SecondPane, first + bar, usable - first, cross, arrange);
         }
 
-        private void LayoutPart(UiNode part, float start, float length, float cross, bool arrange, ref UiSize? measured)
+        private void LayoutPart(UiNode part, float start, float length, float cross, bool arrange)
         {
             UiSize size = IsHorizontal ? new UiSize(length, cross) : new UiSize(cross, length);
-            if (!arrange || part.IsMeasureDirty || measured != size)
-            {
-                part.Measure(size);
-                measured = size;
-            }
-
+            part.Measure(size);
             if (arrange)
             {
                 part.Arrange(IsHorizontal ? new UiRect(start, 0f, size.Width, size.Height) : new UiRect(0f, start, size.Width, size.Height));

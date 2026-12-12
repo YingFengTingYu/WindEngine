@@ -306,14 +306,7 @@ public partial class UiTextInputNode : HoverableUiNode, ITextInputGeometry
     protected internal override void CollectLayoutFonts(Action<Font> collect) => collect(Font);
 
     protected override UiSize MeasureSelf(UiSize availableSize)
-    {
-        UiSize naturalSize = GetNaturalSize();
-        bool stretchX = Layout.AnchorMin.X != Layout.AnchorMax.X || Layout.HorizontalAlignment == UiHorizontalAlignment.Stretch;
-        bool stretchY = Layout.AnchorMin.Y != Layout.AnchorMax.Y || Layout.VerticalAlignment == UiVerticalAlignment.Stretch;
-        float width = Layout.Width ?? (stretchX ? availableSize.Width : naturalSize.Width);
-        float height = Layout.Height ?? (stretchY ? availableSize.Height : naturalSize.Height);
-        return new UiSize(ClampSize(width, Layout.MinWidth, Layout.MaxWidth), ClampSize(height, Layout.MinHeight, Layout.MaxHeight));
-    }
+        => Layout.MeasureControl(availableSize, GetNaturalSize());
 
     protected override void ArrangeChildren()
     {
@@ -325,21 +318,5 @@ public partial class UiTextInputNode : HoverableUiNode, ITextInputGeometry
     {
         float textHeight = Font?.LayoutHeight ?? 18f;
         return new UiSize(220f, textHeight * (Multiline ? 4 : 1) + Padding.Vertical);
-    }
-
-    private static float ClampSize(float size, float? minimum, float? maximum)
-    {
-        float result = Math.Max(0f, size);
-        if (minimum.HasValue)
-        {
-            result = Math.Max(result, minimum.Value);
-        }
-
-        if (maximum.HasValue)
-        {
-            result = Math.Min(result, maximum.Value);
-        }
-
-        return Math.Max(0f, result);
     }
 }

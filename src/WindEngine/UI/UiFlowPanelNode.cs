@@ -11,9 +11,9 @@ public abstract class UiFlowPanelNode : UiPanelNode
         Layout = new UiLayoutSpec { AnchorMax = new(1,0), HorizontalAlignment = UiHorizontalAlignment.Stretch };
     }
 
-    public UiThickness Padding { get => padding; set { padding = value; InvalidateMeasure(); } }
-    public float RowSpacing { get => rowSpacing; set { ArgumentOutOfRangeException.ThrowIfNegative(value); rowSpacing = value; InvalidateMeasure(); } }
-    public float ColumnSpacing { get => columnSpacing; set { ArgumentOutOfRangeException.ThrowIfNegative(value); columnSpacing = value; InvalidateMeasure(); } }
+    public UiThickness Padding { get => padding; set { if (padding == value) return; padding = value; InvalidateMeasure(); } }
+    public float RowSpacing { get => rowSpacing; set { ArgumentOutOfRangeException.ThrowIfNegative(value); if (rowSpacing == value) return; rowSpacing = value; InvalidateMeasure(); } }
+    public float ColumnSpacing { get => columnSpacing; set { ArgumentOutOfRangeException.ThrowIfNegative(value); if (columnSpacing == value) return; columnSpacing = value; InvalidateMeasure(); } }
 
     // Zero packs items at their desired widths. Positive counts divide the row into equal cells.
     protected abstract int GetColumns(float width);
@@ -29,7 +29,7 @@ public abstract class UiFlowPanelNode : UiPanelNode
         float cell = columns > 0 ? Math.Max(0, (width - gap * (columns - 1)) / columns) : width;
         float x = 0, y = Padding.Top, rowHeight = 0;
         int count = 0;
-        foreach (var child in Children)
+        foreach (var child in Tree)
         {
             if (!child.Visible) continue;
             var margin = child.Layout.Margin;
@@ -71,14 +71,14 @@ public sealed class UiGridPanelNode : UiFlowPanelNode
 {
     private int columns;
     private float minimumColumnWidth = 64;
-    public int Columns { get => columns; set { ArgumentOutOfRangeException.ThrowIfNegative(value); columns = value; InvalidateMeasure(); } }
+    public int Columns { get => columns; set { ArgumentOutOfRangeException.ThrowIfNegative(value); if (columns == value) return; columns = value; InvalidateMeasure(); } }
     public float MinimumColumnWidth
     {
         get => minimumColumnWidth;
         set
         {
             if (!float.IsFinite(value) || value <= 0) throw new ArgumentOutOfRangeException(nameof(value));
-            minimumColumnWidth = value;
+            if (minimumColumnWidth == value) return; minimumColumnWidth = value;
             InvalidateMeasure();
         }
     }

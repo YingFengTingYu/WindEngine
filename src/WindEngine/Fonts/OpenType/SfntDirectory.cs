@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace WindEngine
+namespace WindEngine.Fonts.OpenType
 {
     internal static class SfntDirectory
     {

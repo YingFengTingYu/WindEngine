@@ -1,4 +1,4 @@
-namespace WindEngine
+namespace WindEngine.Fonts.Sources
 {
     internal readonly record struct FontSource(FontFace Face, float Scale);
 

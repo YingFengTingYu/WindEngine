@@ -1,4 +1,6 @@
-namespace WindEngine;
+using WindEngine.Fonts;
+
+namespace WindEngine.Text.Layout;
 
 internal readonly record struct TextColorChange(int Start, Color Color)
 {

@@ -1,3 +1,5 @@
+using WindEngine.Text;
+
 namespace WindEngine.UI;
 
 public partial class UiTextInputNode

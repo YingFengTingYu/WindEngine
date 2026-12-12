@@ -1,7 +1,11 @@
+using WindEngine.Fonts.ColorGlyphs;
+using WindEngine.Fonts.ColorGlyphs.Svg;
+using WindEngine.Fonts.OpenType;
+using WindEngine.Fonts.Rasterization;
 using WindEngine.Resources;
 using static StbTrueTypeSharp.StbTrueType;
 
-namespace WindEngine
+namespace WindEngine.Fonts
 {
     internal sealed unsafe class FontFace : IDisposable
     {
@@ -25,9 +29,8 @@ namespace WindEngine
         internal bool HasBitmapStrikeMetrics => HasMonochromeStrikes || Bitmaps?.HasRawColor == true;
         internal bool HasVerticalBitmapStrikeMetrics => HasBitmapStrikeMetrics || Bitmaps?.HasVerticalPngMetrics == true;
 
-        private bool disposed;
+        private volatile bool disposed;
         private readonly Dictionary<(int First, int Second, bool Vertical), int> kernings = new();
-        internal NativeResidentBuffer ResidentOwner => this.ownsBuffer ? null : this.buffer;
         internal object LifetimeOwner { get; }
         internal int ByteLength { get; }
         internal bool IsDisposed => this.disposed || this.generation != this.buffer.Generation;
@@ -145,13 +148,13 @@ namespace WindEngine
 
         internal int VerticalOrigin(int glyph)
         {
-            if (Tables.VerticalOrigin(glyph) is int origin) return origin;
-            var vertical = Tables["vmtx"];
-            if (vertical.Empty || info == null) return ascent;
-            int bearing = Tables.Bearing(glyph, true);
             lock (buffer.SyncRoot)
             {
                 EnsureActive();
+                if (Tables.VerticalOrigin(glyph) is int origin) return origin;
+                var vertical = Tables["vmtx"];
+                if (vertical.Empty || info == null) return ascent;
+                int bearing = Tables.Bearing(glyph, true);
                 int x0, y0, x1, y1;
                 stbtt_GetGlyphBox(info, glyph, &x0, &y0, &x1, &y1);
                 return y1 + bearing;
@@ -159,8 +162,14 @@ namespace WindEngine
         }
 
         internal float[] CaretStops(int glyph, int count, float origin, float scale, float ppem, float start, float end,
-            bool vertical = false) =>
-            Tables.CaretStops(glyph, count, origin, scale, ppem, start, end, vertical, trueTypeOutlines);
+            bool vertical = false)
+        {
+            lock (buffer.SyncRoot)
+            {
+                EnsureActive();
+                return Tables.CaretStops(glyph, count, origin, scale, ppem, start, end, vertical, trueTypeOutlines);
+            }
+        }
 
         public int GetAscent(float pixels)
         {

@@ -1,6 +1,11 @@
 using System.Text;
+using WindEngine.Fonts;
+using WindEngine.Fonts.Rasterization;
+using WindEngine.Text.Bidi;
+using WindEngine.Text.Shaping.Scripts;
+using WindEngine.Text.Unicode;
 
-namespace WindEngine;
+namespace WindEngine.Text.Shaping;
 
 internal sealed class SegmentShaper(ShapingRun context)
 {
@@ -24,7 +29,7 @@ internal sealed class SegmentShaper(ShapingRun context)
             scalarIndex += original.EnumerateRunes().Count();
             int scalar = scalars[firstScalar];
             string rendering = vowelConstraints.Expand(original, scalars.AsSpan(firstScalar, scalarIndex - firstScalar));
-            if (scalar == 0x00ad || Font.IsBidiControl(scalar)) continue;
+            if (scalar == 0x00ad || UnicodeScalar.IsBidiControl(scalar)) continue;
             if (scalarIndex == firstScalar + 1 && UnicodeTextData.Direction(scalar) == BidiClass.BN && !VariationSelectors.ShapesBoundaryNeutral(scalar, inherited)) continue;
             int start = offset + element.Start, end = start + original.Length;
             bool constrainedVowel = !ReferenceEquals(rendering, original);
@@ -55,7 +60,7 @@ internal sealed class SegmentShaper(ShapingRun context)
                 // Normalized runes share the resolved level for their source grapheme.
                 int level = bidi == null ? baseLevel : normalized ? clusterLevel : bidi.Levels[firstScalar + ordinal];
                 ordinal++;
-                if (Font.IsBidiControl(rune.Value)) continue;
+                if (UnicodeScalar.IsBidiControl(rune.Value)) continue;
                 if (bidi == null && UnicodeTextData.Direction(rune.Value) is BidiClass.BN or BidiClass.LRE or BidiClass.RLE
                     or BidiClass.LRO or BidiClass.RLO or BidiClass.PDF) level = -1;
                 if (level < 0)

@@ -1,3 +1,6 @@
+using WindEngine.Text;
+using WindEngine.Text.Unicode;
+
 namespace WindEngine.UI.TextEditing;
 
 internal enum TextEditChange { None, Composition, Selection, Text }

@@ -1,3 +1,5 @@
+using WindEngine.Text;
+
 namespace WindEngine.UI.TextEditing;
 
 // Endpoints retain direction and visual affinity even when their UTF-16 offsets coincide.

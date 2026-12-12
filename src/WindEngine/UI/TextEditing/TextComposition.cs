@@ -1,3 +1,6 @@
+using WindEngine.Text;
+using WindEngine.Text.Unicode;
+
 namespace WindEngine.UI.TextEditing;
 
 // Preedit is a projection of the committed document, never an undoable edit.

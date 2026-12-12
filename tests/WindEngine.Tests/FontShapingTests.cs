@@ -1,6 +1,11 @@
 using System.Buffers.Binary;
 using WindEngine;
+using WindEngine.Fonts;
+using WindEngine.Fonts.OpenType;
 using WindEngine.Resources;
+using WindEngine.Text;
+using WindEngine.Text.Layout;
+using WindEngine.Text.Unicode;
 
 internal static class FontShapingTests
 {
@@ -44,10 +49,10 @@ internal static class FontShapingTests
         font.MeasureVerticalText(clipped, 64, 1, trimming: TextTrimming.Ellipsis);
         if (app.Fonts.LoadedDefaultFontCount != 1) throw new Exception("Truncated vertical text loaded a font for its hidden tail.");
         foreach (string tail in new[] { "\U00018e00", "👩‍💻" }) VerticalFallbacks(font, tail);
-        font.CharacterOffsetMagic = 3;
+        font.AdvanceReduction = 3;
         if (Math.Abs(font.MeasureVerticalText("AVATAR").Y - font.MeasureTextWidth("AVATAR")) > .01f)
             throw new Exception("Sideways vertical text must retain the shaped tracking.");
-        font.CharacterOffsetMagic = 0;
+        font.AdvanceReduction = 0;
         var size = font.MeasureVerticalText("東京、ABC。", 72);
         using var surface = (MemoryImage)driver.CreateImage(180, 120);
         var g = surface.GetGraphics(app.Render);
@@ -57,7 +62,7 @@ internal static class FontShapingTests
         foreach (var direction in new[] { VerticalColumnOrder.LeftToRight, VerticalColumnOrder.RightToLeft })
         {
             font.ScaleX = font.ScaleY = 1;
-            font.CharacterOffsetMagic = 0;
+            font.AdvanceReduction = 0;
             var retained = font.LayoutVerticalText("甲\nAV", 110, order: direction);
             var band = retained.Selection(2, 3).Single();
             var pos = retained.GetCaretPosition(new(2));
@@ -69,7 +74,7 @@ internal static class FontShapingTests
             g.DrawText(retained, 4, 4);
             int[] before = surface.Bits.ToArray();
             font.ScaleX = font.ScaleY = 1.5f;
-            font.CharacterOffsetMagic = 2;
+            font.AdvanceReduction = 2;
             g.Clear(Color.Transparent);
             g.DrawText(retained, 4, 4);
             if (!before.Any(p => p != 0) || !surface.Bits.SequenceEqual(before))
@@ -754,7 +759,7 @@ internal static class FontShapingTests
         font.ScaleY = 1.5f;
         Check(font.LayoutVerticalText("一二三"), 0, 0, 12, 45, 66);
         font.ScaleY = 1;
-        font.CharacterOffsetMagic = 6;
+        font.AdvanceReduction = 6;
         Check(font.LayoutVerticalText("一二三"), 0, 0, 26f / 3, 52f / 3, 26);
 
         var variable = FontFixture.Mount(app.Resources, "upright-variable-carets", "UprightCaretVariableFixture.ttf");
@@ -1348,7 +1353,7 @@ internal static class FontShapingTests
         }
         foreach (string word in new[] { "♞", "☺︎", "ا", "א", "क", "น้ำ", "ক্ষি", "မြန်မာ" })
         {
-            int scalar = Font.DecodeRune(word, out _).Value;
+            int scalar = UnicodeScalar.DecodeRune(word, out _).Value;
             if (primary.FindGlyph(scalar) != 0 || fallback.FindGlyph(scalar) == 0) throw new Exception($"Expected Unifont coverage for {word}.");
             CheckDefaultGlyphs(word, reference);
         }
@@ -1362,7 +1367,7 @@ internal static class FontShapingTests
         using var upperReference = new TrueTypeFont(28, 0, null, data, _ => primary, [upper]);
         foreach (string word in new[] { "\U00018E00", "\U00020000", "\U0001F321", "\U0001F321\uFE0E" })
         {
-            var rune = Font.DecodeRune(word, out _);
+            var rune = UnicodeScalar.DecodeRune(word, out _);
             if (primary.FindGlyph(rune.Value) != 0 || fallback.FindGlyph(rune.Value) != 0 || upper.FindGlyph(rune.Value) == 0)
                 throw new Exception($"Expected only Unifont Upper to supply the text glyph U+{rune.Value:X}.");
             if (defaults.RuneWidth(rune) != upperReference.RuneWidth(rune)) throw new Exception($"Incorrect Upper advance for {rune}.");
@@ -1481,7 +1486,7 @@ internal static class FontShapingTests
             if (clipped[redPixel] == 0 || clipped.Count(pixel => pixel != 0) != 1 || g.ClippingRectangle != clip)
                 throw new Exception("A color slice must stay inside the graphics clip.");
             arabicFont.ScaleX = arabicFont.ScaleY = 2;
-            arabicFont.CharacterOffsetMagic = 3;
+            arabicFont.AdvanceReduction = 3;
             arabicFont.Ascent += 8;
             arabicFont.EnableLayer(0, false);
             if (!DrawSnapshot().SequenceEqual(clipped))

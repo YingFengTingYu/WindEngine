@@ -1,4 +1,6 @@
-namespace WindEngine;
+using WindEngine.Text.Unicode;
+
+namespace WindEngine.Text.Layout;
 
 internal readonly record struct TextLineRange(int Start, int End, int Next, bool SoftWrap, int HyphenAt)
 {
@@ -181,7 +183,7 @@ internal static class TextLineBreaker
 
     private static bool JoinsAcross(string text, int offset)
     {
-        var next = UnicodeTextData.Joining(Font.DecodeRune(text.AsSpan(offset), out _).Value);
+        var next = UnicodeTextData.Joining(UnicodeScalar.DecodeRune(text.AsSpan(offset), out _).Value);
         if (next is not (JoiningType.R or JoiningType.D or JoiningType.C)) return false;
         while (offset > 0)
         {

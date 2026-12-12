@@ -1,6 +1,6 @@
-using static WindEngine.LineClass;
+using static WindEngine.Text.Unicode.LineClass;
 
-namespace WindEngine;
+namespace WindEngine.Text.Unicode;
 
 internal static partial class UnicodeBreaks
 {
@@ -13,7 +13,7 @@ internal static partial class UnicodeBreaks
         int regional = 0;
         for (int offset = 0; offset < text.Length;)
         {
-            int scalar = Font.DecodeRune(text.AsSpan(offset), out int length).Value;
+            int scalar = UnicodeScalar.DecodeRune(text.AsSpan(offset), out int length).Value;
             var kind = UnicodeTextData.LineBreak(scalar);
             kind = kind switch { AI or SG or XX => AL, CJ => NS, SA => UnicodeTextData.Category(scalar) is 1 or 2 ? CM : AL, _ => kind };
             bool joiner = kind == ZWJ;

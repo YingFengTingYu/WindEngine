@@ -1,8 +1,7 @@
 using System.Xml.Linq;
 using V2 = System.Numerics.Vector2;
-using static WindEngine.SvgPaths;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.ColorGlyphs.Svg;
 
 internal sealed partial class SvgSceneBuilder
 {

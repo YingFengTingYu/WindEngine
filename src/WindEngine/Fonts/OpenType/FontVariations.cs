@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Numerics;
 using WindEngine.Resources;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.OpenType;
 
 // Instantiate a glyf/gvar face before handing its ordinary outlines to the managed rasterizer.
 internal sealed partial class FontVariations

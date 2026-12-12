@@ -1,6 +1,6 @@
-using static WindEngine.GraphemeClass;
+using static WindEngine.Text.Unicode.GraphemeClass;
 
-namespace WindEngine;
+namespace WindEngine.Text.Unicode;
 
 internal enum GraphemeClass : byte { Other, CR, LF, Control, Extend, ZWJ, RI, Prepend, SpacingMark, L, V, T, LV, LVT }
 internal enum LineClass : byte { XX, AI, AK, AL, AP, AS, B2, BA, BB, BK, CB, CJ, CL, CM, CP, CR, EB, EM, EX, GL, H2, H3, HH, HL, HY, ID, IN, IS, JL, JT, JV, LF, NL, NS, NU, OP, PO, PR, QU, RI, SA, SG, SP, SY, VF, VI, WJ, ZW, ZWJ }
@@ -26,7 +26,7 @@ internal static partial class UnicodeBreaks
         int ri = 0, at = 0;
         while (at < text.Length)
         {
-            int scalar = Font.DecodeRune(text[at..], out int consumed).Value;
+            int scalar = UnicodeScalar.DecodeRune(text[at..], out int consumed).Value;
             var current = UnicodeTextData.Grapheme(scalar);
             int conjunct = UnicodeTextData.Indic(scalar);
             bool pict = UnicodeTextData.Pictographic(scalar);

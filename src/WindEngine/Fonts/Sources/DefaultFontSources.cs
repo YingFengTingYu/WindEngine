@@ -1,6 +1,6 @@
 using WindEngine.Resources;
 
-namespace WindEngine
+namespace WindEngine.Fonts.Sources
 {
     internal sealed class DefaultFontSources(EngineResources engineResources, FontCache data) : IDisposable
     {

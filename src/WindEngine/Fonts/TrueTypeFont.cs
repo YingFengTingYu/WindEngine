@@ -1,8 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using WindEngine.Fonts.Drawing;
+using WindEngine.Fonts.Sources;
+using WindEngine.Text;
+using WindEngine.Text.Layout;
+using WindEngine.Text.Shaping;
+using WindEngine.Text.Unicode;
 
-namespace WindEngine
+namespace WindEngine.Fonts
 {
     public sealed class TrueTypeFont : Font
     {
@@ -19,9 +25,11 @@ namespace WindEngine
         private bool disposed;
         public float ScaleX = 1f;
         public float ScaleY = 1f;
-        public int CharacterOffsetMagic;
-        public string SpaceChar = "k";
-        public bool StringWidthCachingEnabled = true;
+        /// <summary>Reduces the advance between adjacent characters in logical pixels.</summary>
+        public int AdvanceReduction { get; set; }
+        /// <summary>Enables reuse of short shaped runs and retained paragraph layouts.</summary>
+        public bool LayoutCachingEnabled { get; set; } = true;
+
         internal TrueTypeFont(float size, int stroke, FontStyleDefinition definition, FontCache data,
             Func<string, FontFace> readFace, FontFace[] defaultFaces = null,
             IReadOnlyDictionary<string, bool> features = null, IReadOnlyDictionary<string, int> featureValues = null)
@@ -79,7 +87,7 @@ namespace WindEngine
         }
 
         internal int LayoutVersion { get; private set; }
-        public override int MetricsVersion => HashCode.Combine(base.MetricsVersion, LayoutVersion, ScaleX, ScaleY, CharacterOffsetMagic);
+        public override int MetricsVersion => HashCode.Combine(base.MetricsVersion, LayoutVersion, ScaleX, ScaleY, AdvanceReduction);
         internal void ClearLayoutCache()
         {
             ClearBlockCache();
@@ -87,7 +95,7 @@ namespace WindEngine
             LayoutVersion++;
         }
 
-        internal bool CanCacheTextLayout(string text) => StringWidthCachingEnabled && text.Length <= 4096;
+        internal bool CanCacheTextLayout(string text) => LayoutCachingEnabled && text.Length <= 4096;
 
         internal void ReplaceFallbackFaces(FontFallbackChain fallbacks, string language = null)
         {
@@ -180,7 +188,7 @@ namespace WindEngine
         }
 
         internal override float RunSpacing => layers[layoutLayer].Run.Spacing * ScaleX;
-        internal override float TabInterval => ScaleX > 0 ? Math.Max(0, layers[layoutLayer].Run.TabInterval * ScaleX - 4f * CharacterOffsetMagic) : 0;
+        internal override float TabInterval => ScaleX > 0 ? Math.Max(0, layers[layoutLayer].Run.TabInterval * ScaleX - 4f * AdvanceReduction) : 0;
         protected internal override float MeasureRun(string text, bool? rightToLeft) => MeasureRun(text, rightToLeft, default);
 
         internal float MeasureRun(string text, bool? rightToLeft, TextFeatureSlice ranges)
@@ -315,7 +323,7 @@ namespace WindEngine
         }
 
         private ShapedLine GetLayout(ShapingRun run, string text, bool? rightToLeft = null, TextFeatureSlice ranges = default) =>
-            run.Shape(text, LineSpacingOffset, StringWidthCachingEnabled, rightToLeft, ScaleX > 0 ? CharacterOffsetMagic / ScaleX : 0, ranges);
+            run.Shape(text, LineSpacingOffset, LayoutCachingEnabled, rightToLeft, ScaleX > 0 ? AdvanceReduction / ScaleX : 0, ranges);
 
         public override void DrawString(Graphics g, int x, int y, string text, Color color, FRect clip)
         {
@@ -375,7 +383,7 @@ namespace WindEngine
             bool cache = CanCacheTextLayout(text);
             if (cache && columns.Find(key) is { } previous) return previous;
             float limit = Math.Max(0, maxHeight / Math.Max(ScaleY, float.Epsilon));
-            float reduction = ScaleY > 0 ? CharacterOffsetMagic / ScaleY : 0;
+            float reduction = ScaleY > 0 ? AdvanceReduction / ScaleY : 0;
             var bodyRun = layers[layoutLayer].Run;
             var body = bodyRun.Columns.Vertical(text, limit, LineSpacingOffset, maxColumns, order, trimming, cache, reduction, dictionaryBreaks, features);
             var shapes = new VerticalGlyphLayout[layers.Length];

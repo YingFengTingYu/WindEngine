@@ -1,8 +1,10 @@
+using WindEngine.Fonts.OpenType;
+using WindEngine.Fonts.Rasterization;
 using V2 = System.Numerics.Vector2;
 using V4 = System.Numerics.Vector4;
 using Matrix = System.Numerics.Matrix3x2;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.ColorGlyphs;
 
 internal sealed partial class ColorGlyphPaint : IFontGlyphPaint
 {

@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.OpenType;
 
 // Resolve CFF2 blends and subroutines before handing the resulting cubic paths to the Type 2 rasterizer.
 internal sealed partial class Cff2Instance

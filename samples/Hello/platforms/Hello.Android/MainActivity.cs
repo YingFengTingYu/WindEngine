@@ -1,6 +1,7 @@
 using Android.App;
 using Android.Content.PM;
 using WindEngine;
+using WindEngine.Fonts;
 using WindEngine.Platforms.Android;
 
 namespace Hello.Android

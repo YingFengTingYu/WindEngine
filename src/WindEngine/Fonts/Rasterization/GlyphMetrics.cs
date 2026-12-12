@@ -1,4 +1,6 @@
-namespace WindEngine
+using WindEngine.Fonts.ColorGlyphs;
+
+namespace WindEngine.Fonts.Rasterization
 {
     internal enum GlyphPresentation { Default, Text, Outline }
 

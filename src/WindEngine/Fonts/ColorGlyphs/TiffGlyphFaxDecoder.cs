@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.Fonts.ColorGlyphs;
 
 // TIFF 6.0 sections 10 and 11, and ITU-T T.4 table 4.
 internal ref struct TiffGlyphFaxDecoder

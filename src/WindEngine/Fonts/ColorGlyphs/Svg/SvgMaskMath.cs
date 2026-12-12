@@ -1,8 +1,8 @@
 using System.Globalization;
-using static WindEngine.SvgMasks;
-using static WindEngine.SvgSceneBuilder;
+using static WindEngine.Fonts.ColorGlyphs.Svg.SvgMasks;
+using static WindEngine.Fonts.ColorGlyphs.Svg.SvgSceneBuilder;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.ColorGlyphs.Svg;
 
 internal static class SvgMaskMath
 {

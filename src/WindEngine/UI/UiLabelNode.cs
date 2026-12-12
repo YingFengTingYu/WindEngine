@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using WindEngine.Fonts;
+using WindEngine.Text;
+using WindEngine.Text.Layout;
+using WindEngine.Text.Unicode;
 
 namespace WindEngine.UI
 {
@@ -343,7 +347,7 @@ namespace WindEngine.UI
             var breaks = GetDictionaryBreaks(Font);
             var key = new LayoutKey(Font, Text, width, MaxLines, Wrapping, HorizontalAlignment, Trimming,
                 LineSpacing, Font.GetHeight(), Font.GetAscent(), Font.MetricsVersion,
-                tt?.ScaleX ?? 1, tt?.ScaleY ?? 1, tt?.CharacterOffsetMagic ?? 0, breaks);
+                tt?.ScaleX ?? 1, tt?.ScaleY ?? 1, tt?.AdvanceReduction ?? 0, breaks);
             if (recent.Layout != null && recent.Key.Matches(key)) return recent.Layout;
             if (previous.Layout != null && previous.Key.Matches(key))
             {

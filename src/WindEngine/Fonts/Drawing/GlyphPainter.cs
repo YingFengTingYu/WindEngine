@@ -1,6 +1,11 @@
 using System.Runtime.CompilerServices;
+using WindEngine.Fonts.Atlas;
+using WindEngine.Fonts.Rasterization;
+using WindEngine.Text;
+using WindEngine.Text.Layout;
+using WindEngine.Text.Shaping;
 
-namespace WindEngine
+namespace WindEngine.Fonts.Drawing
 {
     internal sealed class GlyphPainter(FontCache data)
     {

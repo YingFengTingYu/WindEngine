@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using WindEngine.Fonts;
+using WindEngine.Text;
 using WindEngine.UI;
 
 namespace WindEngine.Samples.UiGallery

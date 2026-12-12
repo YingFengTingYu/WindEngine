@@ -1,6 +1,10 @@
 using System.Text;
+using WindEngine.Fonts;
+using WindEngine.Text.Shaping.OpenType;
+using WindEngine.Text.Shaping.Scripts;
+using WindEngine.Text.Unicode;
 
-namespace WindEngine;
+namespace WindEngine.Text.Shaping;
 
 internal sealed class ClusterSelector(ShapingRun context)
 {
@@ -27,7 +31,7 @@ internal sealed class ClusterSelector(ShapingRun context)
         partial = selected < 0;
         if (!partial) return selected;
         cluster = preserveVariation ? original : UnicodeTextData.Canonical(canonical, compose: false);
-        Font.DecodeRune(cluster, out int units);
+        UnicodeScalar.DecodeRune(cluster, out int units);
         return Math.Max(0, FindFace(cluster[..units], color, textOnly, script, horizontalRtl, out _, out _, ranges: ranges));
     }
 

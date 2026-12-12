@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.Text.Shaping.Scripts;
 
 internal enum TeluguPosition : byte { None, Reph, BeforeBase, Base, BeforeSubscript, Below, AfterSubscript, Post, Sign, End }
 

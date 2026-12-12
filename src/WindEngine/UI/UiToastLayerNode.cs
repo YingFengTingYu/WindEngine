@@ -1,3 +1,5 @@
+using WindEngine.Fonts;
+
 namespace WindEngine.UI
 {
     /// <summary>Place above a page, inside its safe area, to show temporary in-game notices.</summary>

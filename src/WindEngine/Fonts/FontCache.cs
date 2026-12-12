@@ -1,4 +1,9 @@
-namespace WindEngine
+using WindEngine.Fonts.Atlas;
+using WindEngine.Fonts.Rasterization;
+using WindEngine.Fonts.Sources;
+using WindEngine.Text.Shaping;
+
+namespace WindEngine.Fonts
 {
     internal sealed class FontCache : IDisposable
     {
@@ -69,7 +74,7 @@ namespace WindEngine
                 if (disposed) return;
                 disposed = true;
                 Sources.Dispose();
-                Metrics.Clear();
+                Metrics.Dispose();
                 runs.Clear();
             }
             DisposalBatch cleanup = new();

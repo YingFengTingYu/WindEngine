@@ -1,3 +1,6 @@
+using WindEngine.Fonts;
+using WindEngine.Text.Unicode;
+
 namespace WindEngine.UI;
 
 /// <summary>Fonts and colors used by the engine's Markdown reader. Fonts and images remain owned by the caller.</summary>

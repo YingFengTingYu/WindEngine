@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.Text.Shaping.Scripts;
 
 internal enum KannadaPosition : byte { Start, Reph, BeforeBase, Base, BeforeSubjoined, BelowBase, AfterSubjoined, PostBase, Sign, End }
 

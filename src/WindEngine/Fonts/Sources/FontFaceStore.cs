@@ -1,9 +1,10 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using WindEngine.Fonts.OpenType;
 using WindEngine.Resources;
 
-namespace WindEngine
+namespace WindEngine.Fonts.Sources
 {
     // Copied faces own their buffers. A resident face borrows one generation of the pool.
     internal sealed class FontFaceStore(object syncRoot, int paletteIndex, Action<HashSet<FontFace>> invalidate) : IDisposable

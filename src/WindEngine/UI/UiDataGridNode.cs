@@ -1,3 +1,5 @@
+using WindEngine.Fonts;
+
 namespace WindEngine.UI
 {
     /// <summary>The text and optional sort comparison use source row indices.</summary>

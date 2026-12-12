@@ -1,4 +1,8 @@
 using System.Text;
+using WindEngine.Fonts;
+using WindEngine.Text;
+using WindEngine.Text.Layout;
+using WindEngine.Text.Unicode;
 
 namespace WindEngine.Drawing
 {

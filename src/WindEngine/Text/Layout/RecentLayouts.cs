@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.Text.Layout;
 
 // A measure pass and a paint pass often alternate between two constraints.
 // Each publication pairs its key and value, even with concurrent readers.

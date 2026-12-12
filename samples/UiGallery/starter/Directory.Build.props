@@ -3,7 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <WindEngineVersion Condition="'$(WindEngineVersion)' == ''">0.1.0-dev.69</WindEngineVersion>
+    <WindEngineVersion Condition="'$(WindEngineVersion)' == ''">0.1.0-dev.70</WindEngineVersion>
     <WindEngineBuildVersion Condition="'$(WindEngineBuildVersion)' == ''">$(WindEngineVersion)</WindEngineBuildVersion>
   </PropertyGroup>
 </Project>

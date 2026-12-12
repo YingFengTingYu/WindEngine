@@ -1,5 +1,6 @@
 using WindEngine;
 using WindEngine.Resources;
+using WindEngine.Text.Unicode;
 
 internal static class FontFixture
 {

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.OpenType;
 
 // Offsets in OpenType are relative to the parent table. Slicing keeps nested reads bounded.
 internal readonly struct FontTable(ReadOnlyMemory<byte> bytes)

@@ -1,6 +1,14 @@
 using System.Text;
+using WindEngine.Fonts;
+using WindEngine.Fonts.OpenType;
+using WindEngine.Fonts.Rasterization;
+using WindEngine.Text.HitTesting;
+using WindEngine.Text.Shaping;
+using WindEngine.Text.Shaping.OpenType;
+using WindEngine.Text.Shaping.Scripts;
+using WindEngine.Text.Unicode;
 
-namespace WindEngine;
+namespace WindEngine.Text.Vertical;
 
 internal sealed class VerticalGlyphBuilder(ShapingRun context)
 {

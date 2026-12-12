@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.Fonts;
 
 // Settings are snapshotted at font creation. Equivalent requests may share a shaped run.
 internal sealed class FontFeatureSettings

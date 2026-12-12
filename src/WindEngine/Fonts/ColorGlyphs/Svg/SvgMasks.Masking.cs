@@ -2,9 +2,9 @@ using System.Xml.Linq;
 using Matrix = System.Numerics.Matrix3x2;
 using V2 = System.Numerics.Vector2;
 using V4 = System.Numerics.Vector4;
-using static WindEngine.SvgSceneBuilder;
+using static WindEngine.Fonts.ColorGlyphs.Svg.SvgSceneBuilder;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.ColorGlyphs.Svg;
 
 internal sealed partial class SvgMasks
 {

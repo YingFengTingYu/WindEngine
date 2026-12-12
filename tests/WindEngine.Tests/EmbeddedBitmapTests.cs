@@ -1,7 +1,10 @@
 using System.Buffers.Binary;
 using WindEngine;
-using WindEngine.Resources;
 using WindEngine.Build;
+using WindEngine.Fonts;
+using WindEngine.Fonts.OpenType;
+using WindEngine.Fonts.Rasterization;
+using WindEngine.Resources;
 
 internal static class EmbeddedBitmapTests
 {

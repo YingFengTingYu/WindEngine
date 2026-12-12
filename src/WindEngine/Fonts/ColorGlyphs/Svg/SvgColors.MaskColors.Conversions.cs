@@ -1,6 +1,6 @@
 using V3 = System.Numerics.Vector3;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.ColorGlyphs.Svg;
 
 internal static partial class SvgColors
 {

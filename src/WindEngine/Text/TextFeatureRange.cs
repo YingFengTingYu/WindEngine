@@ -1,4 +1,6 @@
-namespace WindEngine;
+using WindEngine.Fonts;
+
+namespace WindEngine.Text;
 
 /// <summary>OpenType feature value for a half-open range of original UTF-16 offsets.
 /// A grapheme takes the value at its first offset. Later entries override earlier ones for the same tag.</summary>

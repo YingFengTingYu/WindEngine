@@ -1,4 +1,7 @@
-namespace WindEngine;
+using WindEngine.Text.Shaping.OpenType;
+using WindEngine.Text.Unicode;
+
+namespace WindEngine.Text.Shaping.Scripts;
 
 internal static class JoiningShaper
 {

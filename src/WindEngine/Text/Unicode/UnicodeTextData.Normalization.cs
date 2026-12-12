@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace WindEngine;
+namespace WindEngine.Text.Unicode;
 
 internal sealed partial class UnicodeTextData
 {

@@ -1,4 +1,5 @@
 using WindEngine;
+using WindEngine.Fonts;
 
 namespace WindEngine.Samples
 {

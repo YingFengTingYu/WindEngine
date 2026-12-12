@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using WindEngine.Fonts;
+using WindEngine.Text.Layout;
 
 namespace WindEngine.UI
 {

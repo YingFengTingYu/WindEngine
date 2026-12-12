@@ -1,3 +1,7 @@
+using WindEngine.Text;
+using WindEngine.Text.Layout;
+using WindEngine.Text.Unicode;
+
 namespace WindEngine.UI.TextEditing;
 
 // Transform the preedit preview into the displayed string. A password mask is

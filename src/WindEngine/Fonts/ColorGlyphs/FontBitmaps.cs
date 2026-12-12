@@ -1,7 +1,8 @@
 using StbImageSharp;
+using WindEngine.Fonts.OpenType;
 using WindEngine.Resources;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.ColorGlyphs;
 
 // A strike stores its own bearings and pixels per em.
 internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int Width, int Height, int Left, int Top,

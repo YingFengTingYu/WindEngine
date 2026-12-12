@@ -1,9 +1,9 @@
 using System.Text;
 using System.Xml.Linq;
-using static WindEngine.SvgSceneBuilder;
-using static WindEngine.SvgStyleResolver;
+using static WindEngine.Fonts.ColorGlyphs.Svg.SvgSceneBuilder;
+using static WindEngine.Fonts.ColorGlyphs.Svg.SvgStyleResolver;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.ColorGlyphs.Svg;
 
 internal static partial class SvgSelectors
 {

@@ -1,3 +1,7 @@
+using WindEngine.Fonts;
+using WindEngine.Text;
+using WindEngine.Text.Layout;
+
 namespace WindEngine.Drawing
 {
     internal readonly struct TextDrawing(Graphics g)

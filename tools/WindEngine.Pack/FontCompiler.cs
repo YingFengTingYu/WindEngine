@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using WindEngine.Fonts;
+using WindEngine.Fonts.OpenType;
 using WindEngine.Resources;
 
 namespace WindEngine.Build

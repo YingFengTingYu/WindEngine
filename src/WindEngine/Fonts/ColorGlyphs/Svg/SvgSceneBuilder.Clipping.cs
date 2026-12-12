@@ -1,7 +1,7 @@
 using System.Xml.Linq;
 using Matrix = System.Numerics.Matrix3x2;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.ColorGlyphs.Svg;
 
 internal sealed partial class SvgSceneBuilder
 {

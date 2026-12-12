@@ -1,4 +1,4 @@
-namespace WindEngine
+namespace WindEngine.Fonts.Rasterization
 {
     internal readonly record struct GlyphKey(FontFace Face, int Glyph, float Pixels, GlyphPresentation Presentation,
         float BitmapPixels, bool VerticalBitmap);
@@ -10,8 +10,9 @@ namespace WindEngine
         internal GlyphMetrics Metrics { get; } = metrics;
     }
 
-    internal sealed class GlyphMetricCache(object syncRoot, int capacity)
+    internal sealed class GlyphMetricCache(object syncRoot, int capacity) : IDisposable
     {
+        private bool disposed;
         private readonly Dictionary<GlyphKey, GlyphEntry> entries = new(512);
         internal int Count { get { lock (syncRoot) return entries.Count; } }
 
@@ -20,6 +21,7 @@ namespace WindEngine
         {
             lock (syncRoot)
             {
+                ObjectDisposedException.ThrowIf(disposed, this);
                 ObjectDisposedException.ThrowIf(face.IsDisposed, face);
                 // Select strikes at logical size, independently of the raster zoom.
                 verticalBitmap &= face.HasVerticalBitmapStrikeMetrics;
@@ -42,9 +44,13 @@ namespace WindEngine
                     if (retired.Contains(key.Face)) entries.Remove(key);
         }
 
-        internal void Clear()
+        public void Dispose()
         {
-            lock (syncRoot) entries.Clear();
+            lock (syncRoot)
+            {
+                disposed = true;
+                entries.Clear();
+            }
         }
     }
 }

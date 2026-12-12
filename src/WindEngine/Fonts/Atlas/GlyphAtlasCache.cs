@@ -1,7 +1,8 @@
 using System.Buffers;
+using WindEngine.Fonts.Rasterization;
 using WindEngine.Textures;
 
-namespace WindEngine
+namespace WindEngine.Fonts.Atlas
 {
     // Driver uploads can dispatch to a different thread. Detach pages under the CPU lock,
     // but release them outside it and only after the last outstanding upload.

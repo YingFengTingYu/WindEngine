@@ -1,3 +1,5 @@
+using WindEngine.Fonts;
+
 namespace WindEngine.UI;
 
 public sealed class UiTabViewNode : UiPanelNode

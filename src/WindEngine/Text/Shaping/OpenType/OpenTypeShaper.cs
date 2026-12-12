@@ -1,6 +1,9 @@
 using System.Numerics;
+using WindEngine.Fonts;
+using WindEngine.Fonts.OpenType;
+using WindEngine.Text.Shaping.Scripts;
 
-namespace WindEngine;
+namespace WindEngine.Text.Shaping.OpenType;
 
 [Flags]
 internal enum KhmerForm : byte { None = 0, Base = 1, PostBase = 2, PreBase = 4, AfterRo = 8 }

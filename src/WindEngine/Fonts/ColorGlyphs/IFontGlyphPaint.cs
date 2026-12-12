@@ -1,4 +1,6 @@
-namespace WindEngine;
+using WindEngine.Fonts.Rasterization;
+
+namespace WindEngine.Fonts.ColorGlyphs;
 
 internal interface IFontGlyphPaint
 {

@@ -1,6 +1,10 @@
 using System.Text;
+using WindEngine.Text.Bidi;
+using WindEngine.Text.Layout;
+using WindEngine.Text.Shaping;
+using WindEngine.Text.Unicode;
 
-namespace WindEngine;
+namespace WindEngine.Text.Vertical;
 
 internal sealed class VerticalComposer(ShapingRun run)
 {

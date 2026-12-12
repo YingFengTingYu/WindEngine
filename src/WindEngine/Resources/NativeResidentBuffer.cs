@@ -13,7 +13,8 @@ namespace WindEngine.Resources
         internal System.Threading.Lock SyncRoot { get; } = new();
 
         internal event Action<NativeResidentBuffer> Invalidated;
-        internal int Generation { get; private set; }
+        private volatile int generation;
+        internal int Generation => generation;
         public int Length { get; }
         private GenerationMemory CurrentView
         {
@@ -76,12 +77,21 @@ namespace WindEngine.Resources
             lock (SyncRoot)
             {
                 ObjectDisposedException.ThrowIf(this.disposed, this);
-                Generation++;
+                generation++;
                 this.memoryView = null;
             }
 
             // 不持有缓冲区锁调用字体缓存，避免与缓存 -> 字体源的加锁顺序相反。
-            Invalidated?.Invoke(this);
+            NotifyInvalidated();
+        }
+
+        private void NotifyInvalidated()
+        {
+            if (Invalidated is not { } listeners) return;
+            DisposalBatch cleanup = new();
+            foreach (Action<NativeResidentBuffer> listener in listeners.GetInvocationList())
+                cleanup.Run(() => listener(this));
+            cleanup.ThrowIfFailed();
         }
 
         public override MemoryHandle Pin(int elementIndex = 0)
@@ -110,13 +120,13 @@ namespace WindEngine.Resources
                 }
 
                 this.disposed = true;
-                Generation++;
+                generation++;
                 this.memoryView = null;
             }
 
             try
             {
-                Invalidated?.Invoke(this);
+                NotifyInvalidated();
             }
             finally
             {

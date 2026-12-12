@@ -1,6 +1,7 @@
+using WindEngine.Fonts.OpenType;
 using WindEngine.Resources;
 
-namespace WindEngine
+namespace WindEngine.Fonts.Sources
 {
     // The lease must outlive every view of the asset, including variable instances.
     internal sealed class CustomFontSource(RenderContext render, IDisposable lease, FontStyleDefinition definition,

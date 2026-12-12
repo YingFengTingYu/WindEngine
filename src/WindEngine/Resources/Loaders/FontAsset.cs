@@ -1,3 +1,5 @@
+using WindEngine.Fonts.OpenType;
+
 namespace WindEngine.Resources
 {
     public readonly record struct FontVariationAxis(string Tag, float Minimum, float Default, float Maximum);

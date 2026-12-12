@@ -1,6 +1,9 @@
 using System.Runtime.InteropServices;
+using WindEngine.Fonts;
+using WindEngine.Text.Shaping.OpenType;
+using WindEngine.Text.Unicode;
 
-namespace WindEngine;
+namespace WindEngine.Text.Shaping.Scripts;
 
 internal static class SinhalaShaper
 {

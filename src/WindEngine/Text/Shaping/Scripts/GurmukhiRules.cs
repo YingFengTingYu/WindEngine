@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.Text.Shaping.Scripts;
 
 internal static class GurmukhiRules
 {

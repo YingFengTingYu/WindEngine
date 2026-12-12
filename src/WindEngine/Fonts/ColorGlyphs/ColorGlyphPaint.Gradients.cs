@@ -1,8 +1,9 @@
+using WindEngine.Fonts.OpenType;
 using V2 = System.Numerics.Vector2;
 using V4 = System.Numerics.Vector4;
 using V3 = System.Numerics.Vector3;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.ColorGlyphs;
 
 internal sealed partial class ColorGlyphPaint
 {

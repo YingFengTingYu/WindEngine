@@ -1,6 +1,7 @@
 using System.Numerics;
+using WindEngine.Fonts.OpenType;
 
-namespace WindEngine;
+namespace WindEngine.Text.Shaping.OpenType;
 
 internal sealed partial class OpenTypeShaper
 {

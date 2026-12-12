@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.Fonts.OpenType;
 
 internal readonly record struct TrueTypePhantomPoints(float Left, float Right, float Top, float Bottom)
 {

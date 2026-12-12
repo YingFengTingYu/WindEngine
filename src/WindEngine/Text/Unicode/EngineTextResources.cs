@@ -1,6 +1,6 @@
 using WindEngine.Resources;
 
-namespace WindEngine;
+namespace WindEngine.Text.Unicode;
 
 internal static class EngineTextResources
 {

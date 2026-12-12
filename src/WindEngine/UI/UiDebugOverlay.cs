@@ -1,3 +1,5 @@
+using WindEngine.Fonts;
+
 namespace WindEngine.UI
 {
     internal static class UiDebugOverlay

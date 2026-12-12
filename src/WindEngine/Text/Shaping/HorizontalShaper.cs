@@ -1,4 +1,13 @@
-namespace WindEngine;
+using WindEngine.Fonts;
+using WindEngine.Fonts.Rasterization;
+using WindEngine.Text.Bidi;
+using WindEngine.Text.HitTesting;
+using WindEngine.Text.Layout;
+using WindEngine.Text.Shaping.OpenType;
+using WindEngine.Text.Shaping.Scripts;
+using WindEngine.Text.Unicode;
+
+namespace WindEngine.Text.Shaping;
 
 internal sealed class HorizontalShaper(ShapingRun context)
 {

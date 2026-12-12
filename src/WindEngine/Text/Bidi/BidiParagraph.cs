@@ -1,6 +1,7 @@
-using static WindEngine.BidiClass;
+using WindEngine.Text.Unicode;
+using static WindEngine.Text.Unicode.BidiClass;
 
-namespace WindEngine;
+namespace WindEngine.Text.Bidi;
 
 // UAX #9. Levels are indexed by logical scalar. X9 controls have level -1.
 internal sealed record BidiParagraph(int BaseLevel, int[] Levels, int[] VisualOrder)

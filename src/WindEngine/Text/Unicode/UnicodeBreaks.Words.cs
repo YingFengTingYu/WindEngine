@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text;
-using static WindEngine.WordClass;
+using static WindEngine.Text.Unicode.WordClass;
 
-namespace WindEngine;
+namespace WindEngine.Text.Unicode;
 
 internal enum WordClass : byte
 {
@@ -56,7 +56,7 @@ internal static partial class UnicodeBreaks
         int count = 0;
         for (int at = 0; at < text.Length;)
         {
-            int scalar = Font.DecodeRune(text.AsSpan(at), out int consumed).Value;
+            int scalar = UnicodeScalar.DecodeRune(text.AsSpan(at), out int consumed).Value;
             elements[count++] = new(at, UnicodeTextData.WordBreak(scalar), UnicodeTextData.Pictographic(scalar));
             at += consumed;
         }

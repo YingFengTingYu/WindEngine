@@ -51,6 +51,7 @@ dotnet run --project samples/Hello/examples/Hello.Resources -p:NuGetAudit=false
 
 ## 文档
 
+- [字体与文字排版](docs/字体与文字排版.md) 介绍 dev.70 的 API 迁移、布局复用、资源与图集生命周期。
 - [引擎与资源边界](docs/引擎与资源边界.md)：App、注入、资源生命周期、字体、可选模块。
 - [AppLoop 与异步调用](docs/应用循环.md)：Core 队列、同步上下文、平台唤醒、取消和关闭规则。
 - [资源构建](docs/资源构建.md)：清单、图集、Spine 构建插件、着色器、增量构建。

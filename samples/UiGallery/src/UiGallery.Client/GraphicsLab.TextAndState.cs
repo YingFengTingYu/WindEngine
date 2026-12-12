@@ -1,3 +1,5 @@
+using WindEngine.Fonts;
+using WindEngine.Text;
 using static WindEngine.Samples.UiGallery.GraphicsLabFrame;
 
 namespace WindEngine.Samples.UiGallery;

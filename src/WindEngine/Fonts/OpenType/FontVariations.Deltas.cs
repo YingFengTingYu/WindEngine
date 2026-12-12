@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.OpenType;
 
 internal sealed partial class FontVariations
 {

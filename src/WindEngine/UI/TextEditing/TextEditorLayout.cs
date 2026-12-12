@@ -1,3 +1,8 @@
+using WindEngine.Fonts;
+using WindEngine.Text;
+using WindEngine.Text.Layout;
+using WindEngine.Text.Unicode;
+
 namespace WindEngine.UI.TextEditing;
 
 // Shared geometry for drawing, pointer hits, edit handles and native IME queries.

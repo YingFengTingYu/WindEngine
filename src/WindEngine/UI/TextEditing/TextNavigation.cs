@@ -1,3 +1,6 @@
+using WindEngine.Text;
+using WindEngine.Text.Unicode;
+
 namespace WindEngine.UI.TextEditing;
 
 // One boundary cache per committed text, shared by selection, arrows and deletion.

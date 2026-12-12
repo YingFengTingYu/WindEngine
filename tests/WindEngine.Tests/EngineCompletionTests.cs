@@ -1,7 +1,8 @@
 using System.Text;
 using WindEngine;
-using WindEngine.Resources;
 using WindEngine.Build;
+using WindEngine.Fonts;
+using WindEngine.Resources;
 using WindEngine.UI;
 
 internal static class EngineCompletionTests

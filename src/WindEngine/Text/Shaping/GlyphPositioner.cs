@@ -1,4 +1,11 @@
-namespace WindEngine;
+using WindEngine.Fonts;
+using WindEngine.Fonts.ColorGlyphs;
+using WindEngine.Fonts.OpenType;
+using WindEngine.Fonts.Rasterization;
+using WindEngine.Text.Shaping.OpenType;
+using WindEngine.Text.Shaping.Scripts;
+
+namespace WindEngine.Text.Shaping;
 
 internal sealed class GlyphPositioner(ShapingRun context)
 {

@@ -7,7 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using WindEngine.Resources;
 
-namespace WindEngine
+namespace WindEngine.Fonts
 {
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record FontSourceDefinition

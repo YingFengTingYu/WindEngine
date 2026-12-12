@@ -2,7 +2,10 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using WindEngine;
+using WindEngine.Fonts;
 using WindEngine.Resources;
+using WindEngine.Text;
+using WindEngine.Text.Shaping;
 
 internal static class FontPipelineTests
 {
@@ -222,11 +225,62 @@ internal static class FontPipelineTests
         Console.WriteLine($"geometry {Convert.ToHexString(SHA256.HashData(geometry.ToArray()))}");
         Console.WriteLine($"pixels {Convert.ToHexString(pixels.GetHashAndReset())}");
         Console.WriteLine($"atlas {app.Fonts.AtlasBytes} bytes");
+        ProfileGlyphs(app);
         Measure("cached", 100000, () => font.LayoutText(sample, 121));
         Measure("vertical", 100000, () => font.LayoutVerticalText(sample, 109));
         Measure("wrap", 500, () => { font.LayoutText(sample, 121); font.LayoutText(sample, 155); });
         var retained = font.LayoutText(sample, 121);
         Measure("paint", 200, () => g.DrawText(retained, 4, 4));
+        font.LayoutCachingEnabled = false;
+        Measure("uncached", 50, () => font.LayoutText(sample, 121));
+    }
+
+    private static void ProfileGlyphs(TestApp app)
+    {
+        using var data = new FontCache(app.Render);
+        using var cjk = new EngineResources(app.Resources).NotoSansCjk.Load();
+        using var emoji = new EngineResources(app.Resources).NotoColorEmoji.Load();
+        var sources = new List<FontFace> { data.Sources.LoadResidentFace(cjk.Value.Bytes, 2) };
+        foreach (string script in new[] { "Arabic", "Hebrew", "Devanagari", "Bengali", "Myanmar", "Thai" })
+        {
+            using var source = FontFixture.Open($"NotoSans{script}-Regular.ttf");
+            using var bytes = new MemoryStream();
+            source.CopyTo(bytes);
+            sources.Add(data.Sources.LoadFace(bytes.ToArray()));
+        }
+        sources.Add(data.Sources.LoadResidentFace(emoji.Value.Bytes));
+        var run = data.GetRun(sources.ToArray(), 44, 0, false);
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        int count = 0;
+        foreach (string value in new[] { "AV（骨）😀 한글", "سلام אבג", "कर्म বাংলা မြန်မာ ภาษาไทย" })
+        {
+            Write(run.Shape(value, 0, false).Glyphs);
+            Write(run.Columns.Vertical(value, 110, 0, 8, VerticalColumnOrder.RightToLeft, TextTrimming.None, false).Glyphs);
+        }
+        Console.WriteLine($"glyphs {count} {Convert.ToHexString(SHA256.HashData(stream.ToArray()))}");
+
+        void Write(GlyphPosition[] positions)
+        {
+            writer.Write(positions.Length);
+            count += positions.Length;
+            foreach (var glyph in positions)
+            {
+                var metrics = glyph.Entry.Metrics;
+                writer.Write(sources.IndexOf(metrics.Face));
+                writer.Write(metrics.GlyphId);
+                writer.Write(metrics.Advance);
+                writer.Write(metrics.X);
+                writer.Write(metrics.Y);
+                writer.Write(metrics.Width);
+                writer.Write(metrics.Height);
+                writer.Write(glyph.X);
+                writer.Write(glyph.Y);
+                writer.Write(glyph.Source);
+                writer.Write(glyph.SourceEnd);
+                writer.Write(glyph.Clockwise);
+            }
+        }
     }
 
     private static void Measure(string name, int count, Action run)

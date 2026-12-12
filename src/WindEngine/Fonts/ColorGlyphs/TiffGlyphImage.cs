@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using StbImageSharp;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.ColorGlyphs;
 
 // Reads the first image directory of a classic TIFF stored in an sbix strike.
 internal sealed class TiffGlyphImage

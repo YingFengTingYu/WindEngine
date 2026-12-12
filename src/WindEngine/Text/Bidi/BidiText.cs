@@ -1,6 +1,9 @@
 using System.Text;
+using WindEngine.Fonts;
+using WindEngine.Text.Layout;
+using WindEngine.Text.Unicode;
 
-namespace WindEngine;
+namespace WindEngine.Text.Bidi;
 
 // Resolve embedding levels before wrapping, then apply UAX #9 L1/L2 to each displayed line.
 internal sealed class BidiText

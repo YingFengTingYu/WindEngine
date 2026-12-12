@@ -1,4 +1,7 @@
-namespace WindEngine;
+using WindEngine.Text.HitTesting;
+using WindEngine.Text.Layout;
+
+namespace WindEngine.Text;
 
 public enum TextAlignment { Left, Center, Right, Justify }
 public enum TextTrimming { None, Ellipsis }

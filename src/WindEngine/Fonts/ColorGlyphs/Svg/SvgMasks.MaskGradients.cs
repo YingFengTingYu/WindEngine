@@ -1,10 +1,10 @@
 using V2 = System.Numerics.Vector2;
 using V4 = System.Numerics.Vector4;
-using static WindEngine.SvgColors;
-using static WindEngine.SvgMaskMath;
-using static WindEngine.SvgSceneBuilder;
+using static WindEngine.Fonts.ColorGlyphs.Svg.SvgColors;
+using static WindEngine.Fonts.ColorGlyphs.Svg.SvgMaskMath;
+using static WindEngine.Fonts.ColorGlyphs.Svg.SvgSceneBuilder;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.ColorGlyphs.Svg;
 
 internal sealed partial class SvgMasks
 {

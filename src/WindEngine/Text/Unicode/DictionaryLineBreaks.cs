@@ -1,6 +1,7 @@
 using WindEngine.Resources;
+using WindEngine.Text.Shaping;
 
-namespace WindEngine;
+namespace WindEngine.Text.Unicode;
 
 // The original ICU release-77-1 dictionaries, including notices, are in the engine bundle.
 // https://github.com/unicode-org/icu/tree/release-77-1/icu4c/source/data/brkitr/dictionaries

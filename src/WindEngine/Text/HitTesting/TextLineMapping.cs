@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.Text.HitTesting;
 
 internal interface ITextLine
 {

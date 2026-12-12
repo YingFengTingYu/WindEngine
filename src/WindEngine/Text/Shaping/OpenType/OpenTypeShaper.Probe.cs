@@ -1,4 +1,6 @@
-namespace WindEngine;
+using WindEngine.Fonts.OpenType;
+
+namespace WindEngine.Text.Shaping.OpenType;
 
 internal sealed partial class OpenTypeShaper
 {

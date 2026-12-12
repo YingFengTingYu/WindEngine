@@ -1,3 +1,4 @@
+using WindEngine.Fonts;
 using WindEngine.UI;
 
 namespace WindEngine.Samples.UiGallery

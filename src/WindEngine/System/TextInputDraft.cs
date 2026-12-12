@@ -1,4 +1,5 @@
 using System.Text;
+using WindEngine.Text.Unicode;
 
 namespace WindEngine;
 

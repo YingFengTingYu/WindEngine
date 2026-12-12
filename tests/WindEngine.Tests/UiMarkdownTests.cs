@@ -1,4 +1,5 @@
 using WindEngine;
+using WindEngine.Fonts;
 using WindEngine.UI;
 
 internal static class UiMarkdownTests

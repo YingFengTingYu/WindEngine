@@ -1,3 +1,5 @@
+using WindEngine.Text;
+
 namespace WindEngine.UI.TextEditing;
 
 // Visual movement uses shaped caret stops, including both sides of a soft wrap.

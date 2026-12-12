@@ -1,4 +1,7 @@
-namespace WindEngine
+using WindEngine.Fonts;
+using WindEngine.Text.Shaping;
+
+namespace WindEngine.Text.Layout
 {
     internal sealed class GlyphRun(TrueTypeFont font, string text, bool? rtl, ShapedLine[] shapes, FontLayer[] layers, float sx, float sy)
         : PreparedTextRun(font, text, rtl, Math.Max(0, shapes[font.LayoutLayer].Width * sx),

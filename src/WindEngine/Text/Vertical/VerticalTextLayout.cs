@@ -1,4 +1,8 @@
-namespace WindEngine;
+using WindEngine.Fonts;
+using WindEngine.Text.HitTesting;
+using WindEngine.Text.Shaping;
+
+namespace WindEngine.Text;
 
 public enum VerticalColumnOrder { RightToLeft, LeftToRight }
 internal sealed record VerticalColumn(int Start, int End, float Left, TextHitMap Map,

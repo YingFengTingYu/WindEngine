@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.Text.Shaping.Scripts;
 
 internal enum SinhalaPart : byte
 {

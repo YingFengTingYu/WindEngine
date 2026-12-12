@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
+using WindEngine.Fonts;
+using WindEngine.Text.Shaping.OpenType;
 
-namespace WindEngine;
+namespace WindEngine.Text.Shaping.Scripts;
 
 internal static class TeluguShaper
 {

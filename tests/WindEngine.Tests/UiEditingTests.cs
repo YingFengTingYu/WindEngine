@@ -1,5 +1,8 @@
 using WindEngine;
+using WindEngine.Fonts;
 using WindEngine.Resources;
+using WindEngine.Text;
+using WindEngine.Text.Layout;
 using WindEngine.UI;
 
 internal static class UiEditingTests

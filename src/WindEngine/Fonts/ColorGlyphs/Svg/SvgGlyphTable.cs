@@ -1,10 +1,11 @@
+using StbImageSharp;
 using System.Buffers.Binary;
 using System.Xml;
 using System.Xml.Linq;
-using StbImageSharp;
+using WindEngine.Fonts.OpenType;
 using WindEngine.Resources;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.ColorGlyphs.Svg;
 
 internal sealed class SvgGlyphTable(OpenTypeTables tables, int unitsPerEm)
 {

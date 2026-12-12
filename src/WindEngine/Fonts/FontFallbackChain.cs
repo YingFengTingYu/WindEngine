@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.Fonts;
 
 // Slots follow the engine resource order. Loading takes place only after primary fonts miss.
 internal sealed class FontFallbackChain

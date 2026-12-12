@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WindEngine;
+namespace WindEngine.Fonts;
 
 public sealed record FontFaceRequest(int Weight = 400, float Width = 100, bool Italic = false)
 {

@@ -1,6 +1,6 @@
 using System.Buffers;
 
-namespace WindEngine
+namespace WindEngine.Fonts.Rasterization
 {
     internal static class GlyphRasterizer
     {

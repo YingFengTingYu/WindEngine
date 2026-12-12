@@ -1,6 +1,7 @@
 using System.Text;
+using WindEngine.Text.Unicode;
 
-namespace WindEngine;
+namespace WindEngine.Text.Shaping.Scripts;
 
 // Matches the USE IndicShapingInvalidCluster sequences in the source text, before
 // canonical composition, so an inserted dotted circle never becomes an editing stop.

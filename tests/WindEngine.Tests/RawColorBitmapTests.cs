@@ -1,4 +1,7 @@
 using WindEngine;
+using WindEngine.Fonts;
+using WindEngine.Fonts.OpenType;
+using WindEngine.Text;
 
 internal static class RawColorBitmapTests
 {

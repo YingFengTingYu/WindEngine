@@ -1,4 +1,7 @@
 using WindEngine;
+using WindEngine.Fonts;
+using WindEngine.Text;
+using WindEngine.Text.Layout;
 using WindEngine.UI;
 
 internal static class FontRenderingContractTests

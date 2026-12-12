@@ -1,6 +1,12 @@
 using System.Text;
+using WindEngine.Fonts;
+using WindEngine.Fonts.Rasterization;
+using WindEngine.Text.HitTesting;
+using WindEngine.Text.Layout;
+using WindEngine.Text.Shaping;
+using WindEngine.Text.Unicode;
 
-namespace WindEngine;
+namespace WindEngine.Text.Vertical;
 
 internal sealed record VerticalUnit(float Advance, bool Sideways, GlyphPosition[] Glyphs, float OriginY,
     TextCell[] Cells = null, int PendingContextStart = int.MaxValue);
@@ -24,7 +30,7 @@ internal sealed class VerticalUnits(VerticalGlyphBuilder run, string text, int[]
         {
             int offset = elements[i];
             if (offset == hyphenAt || text[offset] == '\t') continue;
-            int scalar = Font.DecodeRune(text.AsSpan(offset), out _).Value;
+            int scalar = UnicodeScalar.DecodeRune(text.AsSpan(offset), out _).Value;
             orientations[i - first] = UnicodeTextData.DefaultIgnorable(scalar) && ClusterCaretRanges.IsIgnorableGrapheme(text.AsSpan(offset, elements[i + 1] - offset))
                 ? -1 : UnicodeTextData.VerticalOrientation(scalar);
         }
@@ -138,7 +144,7 @@ internal sealed class VerticalUnits(VerticalGlyphBuilder run, string text, int[]
                     for (; element >= 0 && elements[element] < start + glyph.End; element++)
                     {
                         if (!sideways[element - first]) continue;
-                        int scalar = Font.DecodeRune(text.AsSpan(elements[element]), out _).Value;
+                        int scalar = UnicodeScalar.DecodeRune(text.AsSpan(elements[element]), out _).Value;
                         if ((elements[element] != glyphStart || scalar == glyph.Scalar) &&
                             run.Run.Faces[segment.Face].FindGlyph(scalar) != 0)
                             sideways[element - first] = false;

@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.Fonts.OpenType;
 
 internal static class OpenTypeLanguages
 {

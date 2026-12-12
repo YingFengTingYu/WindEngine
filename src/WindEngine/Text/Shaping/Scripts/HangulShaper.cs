@@ -1,4 +1,9 @@
-namespace WindEngine;
+using WindEngine.Fonts;
+using WindEngine.Fonts.Rasterization;
+using WindEngine.Text.Shaping.OpenType;
+using WindEngine.Text.Unicode;
+
+namespace WindEngine.Text.Shaping.Scripts;
 
 internal static class HangulShaper
 {

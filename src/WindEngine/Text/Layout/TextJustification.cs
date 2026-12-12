@@ -1,4 +1,7 @@
-namespace WindEngine
+using WindEngine.Fonts;
+using WindEngine.Text.Shaping;
+
+namespace WindEngine.Text.Layout
 {
     internal static class TextJustification
     {

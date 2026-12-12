@@ -1,4 +1,6 @@
-namespace WindEngine;
+using WindEngine.Text.Shaping;
+
+namespace WindEngine.Fonts.OpenType;
 
 // The same Unicode cmap serves outline glyphs, bitmap strikes and measurement-only faces.
 internal sealed class OpenTypeCmap

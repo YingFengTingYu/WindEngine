@@ -1,17 +1,13 @@
 using System.Buffers.Binary;
 using System.Text;
 using WindEngine;
-using WindEngine.Resources;
 using WindEngine.Build;
+using WindEngine.Fonts;
+using WindEngine.Resources;
 
 int passed = 0;
 if (args is ["--font-profile"])
 {
-    FontPipelineTests.ResidentGeneration();
-    FontPipelineTests.RetainedEviction();
-    FontPipelineTests.RunIsolation();
-    FontPipelineTests.ConcurrentLayouts();
-    FontPipelineTests.RetainedPaint();
     FontPipelineTests.Profile();
     return;
 }

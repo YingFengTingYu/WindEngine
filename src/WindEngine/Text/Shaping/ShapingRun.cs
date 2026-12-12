@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using WindEngine.Fonts;
+using WindEngine.Fonts.Rasterization;
+using WindEngine.Text.Vertical;
 
-namespace WindEngine
+namespace WindEngine.Text.Shaping
 {
     internal readonly record struct GlyphPosition(GlyphEntry Entry, float X, float Y, Color? PaletteColor = null,
         bool Clockwise = false, int Source = 0, int SourceEnd = 0, int BaseGlyphId = -1, int AttachmentSource = -1);

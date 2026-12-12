@@ -1,7 +1,16 @@
 using System.Globalization;
 using System.IO.Compression;
 using WindEngine;
+using WindEngine.Fonts;
+using WindEngine.Fonts.ColorGlyphs.Svg;
+using WindEngine.Fonts.OpenType;
+using WindEngine.Fonts.Rasterization;
 using WindEngine.Resources;
+using WindEngine.Text;
+using WindEngine.Text.Shaping;
+using WindEngine.Text.Shaping.OpenType;
+using WindEngine.Text.Shaping.Scripts;
+using WindEngine.Text.Unicode;
 
 internal static class OpenTypeFixtureTests
 {

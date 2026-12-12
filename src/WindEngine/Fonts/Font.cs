@@ -1,8 +1,10 @@
 using System;
-using System.Buffers;
 using System.Text;
+using WindEngine.Text;
+using WindEngine.Text.Layout;
+using WindEngine.Text.Unicode;
 
-namespace WindEngine
+namespace WindEngine.Fonts
 {
     public abstract class Font : IDisposable
     {
@@ -123,7 +125,7 @@ namespace WindEngine
 
         internal TextLayout FindCachedNaturalLayout(string text)
         {
-            if (this is not TrueTypeFont { StringWidthCachingEnabled: true }) return null;
+            if (this is not TrueTypeFont { LayoutCachingEnabled: true }) return null;
             var key = MakeBlockKey(text, float.PositiveInfinity, false, int.MaxValue, TextAlignment.Left, TextTrimming.None,
                 LayoutLineSpacing, 0, int.MaxValue, DictionaryBreaks ?? DictionaryLineBreaks.Standalone, ParagraphDirection);
             return blocks.Find(key);
@@ -157,21 +159,6 @@ namespace WindEngine
         {
             return StringWidth(@char.ToString());
         }
-
-        public static Rune DecodeRune(ReadOnlySpan<char> text, out int charsConsumed)
-        {
-            OperationStatus status = Rune.DecodeFromUtf16(text, out Rune aRune, out charsConsumed);
-            if (status == OperationStatus.Done)
-            {
-                return aRune;
-            }
-
-            charsConsumed = 1;
-            return Rune.ReplacementChar;
-        }
-
-        internal static bool IsBidiControl(int scalar) => scalar is 0x061c or 0x200e or 0x200f
-            or >= 0x202a and <= 0x202e or >= 0x2066 and <= 0x2069;
 
         public virtual int RuneWidth(Rune rune)
         {
@@ -210,11 +197,6 @@ namespace WindEngine
             matrixGraphics.TransX = 0f;
             matrixGraphics.TransY = 0f;
             DrawStringF(matrixGraphics, matrix.M02, matrix.M12, @string, color, matrixGraphics.ClippingRectangle);
-        }
-
-        public virtual Font AsImageFont()
-        {
-            return null;
         }
     }
 }

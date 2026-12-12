@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.IO.Compression;
 using WindEngine;
+using WindEngine.Text.Bidi;
+using WindEngine.Text.Unicode;
 
 internal static class UnicodeTextTests
 {

@@ -1,6 +1,6 @@
 using static StbTrueTypeSharp.StbTrueType;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.OpenType;
 
 // Resolve positioned and transformed TrueType components before rasterizing their contours.
 internal sealed class TrueTypeCompositeOutlines(FontTable glyf, FontTable loca, bool wide, int glyphCount,

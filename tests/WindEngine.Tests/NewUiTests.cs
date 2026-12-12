@@ -1,4 +1,7 @@
 using WindEngine;
+using WindEngine.Fonts;
+using WindEngine.Text;
+using WindEngine.Text.Layout;
 using WindEngine.UI;
 
 internal static class NewUiTests
@@ -185,7 +188,7 @@ internal static class NewUiTests
             CheckPopup(() => context.Open(router, combo));
 
             using var font = app.Fonts.Create(20);
-            font.StringWidthCachingEnabled = false;
+            font.LayoutCachingEnabled = false;
             var order = VerticalColumnOrder.RightToLeft;
             var label = new UiLabelNode { Font = font, Text = "東京（AV）設定", VerticalColumns = order,
                 Padding = new(2), Layout = new UiLayoutSpec { MaxHeight = 64 } };

@@ -1,6 +1,6 @@
 using System;
 
-namespace WindEngine
+namespace WindEngine.Text
 {
     public class CachedStringInfo
     {

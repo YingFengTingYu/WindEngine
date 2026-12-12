@@ -1,5 +1,10 @@
 using WindEngine;
+using WindEngine.Fonts;
 using WindEngine.Resources;
+using WindEngine.Text;
+using WindEngine.Text.Bidi;
+using WindEngine.Text.Layout;
+using WindEngine.Text.Unicode;
 using WindEngine.UI;
 
 internal static class TextLayoutTests
@@ -113,7 +118,7 @@ internal static class TextLayoutTests
             foreach (var (text, visible) in cases)
             foreach (int tracking in new[] { 0, 2 })
             {
-                font.CharacterOffsetMagic = tracking;
+                font.AdvanceReduction = tracking;
                 var horizontal = font.LayoutText(text);
                 var plain = font.LayoutText(visible);
                 Check(horizontal.Lines.Single().HitMap, plain.Lines.Single().HitMap, horizontal.Width, plain.Width);
@@ -371,7 +376,7 @@ internal static class TextLayoutTests
         Check(!ReferenceEquals(fixedWidth, label.BuildLayout(320)), "Rescaling a shared font must invalidate label layout.");
         font.ScaleX /= 2;
         var pixels = (MemoryImage)surface;
-        scaled.StringWidthCachingEnabled = false;
+        scaled.LayoutCachingEnabled = false;
         scaled.ScaleY = 1;
         var retained = scaled.LayoutText("A\tאב👩‍💻\nxy", 155, alignment: TextAlignment.Center);
         g.SetColor(Color.White);
@@ -386,7 +391,7 @@ internal static class TextLayoutTests
             "Caret, hit testing and selection must use aligned original offsets.");
         scaled.ScaleX = 2;
         scaled.ScaleY = 2;
-        scaled.CharacterOffsetMagic = 4;
+        scaled.AdvanceReduction = 4;
         scaled.Ascent += 9;
         scaled.EnableLayer(0, false);
         g.Clear(Color.Transparent);
@@ -408,7 +413,7 @@ internal static class TextLayoutTests
         {
             string mixedText = string.Concat(Enumerable.Range(0, 6).Select(_ => pieces[random.Next(pieces.Length)]));
             scaled.ScaleX = scaled.ScaleY = sample % 2 == 0 ? 1 : 1.5f;
-            scaled.CharacterOffsetMagic = sample % 3;
+            scaled.AdvanceReduction = sample % 3;
             var block = scaled.LayoutText(mixedText, 90, true, 3, (TextAlignment)(sample % 4), TextTrimming.Ellipsis);
             foreach (var row in block.Lines)
             {
@@ -483,12 +488,12 @@ internal static class TextLayoutTests
         foreach (float scale in new[] { 1f, 1.5f })
         {
             font.ScaleX = scale;
-            font.CharacterOffsetMagic = 0;
+            font.AdvanceReduction = 0;
             float normal = font.MeasureTextWidth("Hello");
             float secondOrigin = font.GetTextHitMap("HH").Cells[1].Left;
             foreach (int offset in new[] { 2, -2 })
             {
-                font.CharacterOffsetMagic = offset;
+                font.AdvanceReduction = offset;
                 float expected = normal - 5 * offset;
                 Check(Math.Abs(font.MeasureTextWidth("Hello") - expected) < .01f &&
                     Math.Abs(font.GetTextHitMap("Hello").CaretX(5) - expected) < .01f &&
@@ -511,10 +516,10 @@ internal static class TextLayoutTests
             }
         }
         font.ScaleX = 1;
-        font.CharacterOffsetMagic = 1000;
+        font.AdvanceReduction = 1000;
         Check(font.MeasureTextWidth("Hello") == 0 && font.GetTextHitMap("Hello").Cells.All(c => c.Right >= c.Left),
             "Extreme tracking cannot reverse caret cells.");
-        font.CharacterOffsetMagic = 0;
+        font.AdvanceReduction = 0;
         g.PrepareForReuse();
     }
 
@@ -947,7 +952,7 @@ internal static class TextLayoutTests
             if (!Draw(retainedWrapped).SequenceEqual(originalPixels) || ReferenceEquals(updatedWrapped, retainedWrapped) ||
                 Draw(updatedWrapped).Any(pixel => pixel != 0))
                 throw new Exception("Layer changes must invalidate cached wrapped layouts while preserving existing snapshots.");
-            trueType.StringWidthCachingEnabled = false;
+            trueType.LayoutCachingEnabled = false;
             if (ReferenceEquals(trueType.GetWordWrappedSubStrings("AB", wrapBounds).Layout, updatedWrapped) ||
                 ReferenceEquals(trueType.GetWordWrappedSubStrings("AB", wrapBounds).Layout,
                     trueType.GetWordWrappedSubStrings("AB", wrapBounds).Layout))

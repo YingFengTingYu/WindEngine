@@ -1,6 +1,7 @@
 using System.Text;
+using WindEngine.Text.Unicode;
 
-namespace WindEngine;
+namespace WindEngine.Text.Shaping;
 
 internal static class VariationSelectors
 {

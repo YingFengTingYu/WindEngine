@@ -1,5 +1,8 @@
 using System.Runtime.CompilerServices;
 using WindEngine.Drawing;
+using WindEngine.Fonts;
+using WindEngine.Text;
+using WindEngine.Text.Layout;
 
 namespace WindEngine
 {

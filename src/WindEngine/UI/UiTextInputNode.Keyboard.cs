@@ -1,3 +1,5 @@
+using WindEngine.Text;
+using WindEngine.Text.Layout;
 using WindEngine.UI.TextEditing;
 
 namespace WindEngine.UI;

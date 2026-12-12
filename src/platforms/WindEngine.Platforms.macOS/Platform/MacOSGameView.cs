@@ -1,3 +1,5 @@
+using WindEngine.Text.Unicode;
+
 namespace WindEngine.Platforms.macOS
 {
     using AppKit;

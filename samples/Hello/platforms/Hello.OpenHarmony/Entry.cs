@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using WindEngine;
+using WindEngine.Fonts;
 using WindEngine.Platforms.OpenHarmony;
 
 namespace Hello.OpenHarmony

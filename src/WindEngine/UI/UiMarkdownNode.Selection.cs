@@ -1,3 +1,6 @@
+using WindEngine.Text;
+using WindEngine.Text.Unicode;
+
 namespace WindEngine.UI;
 
 public sealed partial class UiMarkdownNode

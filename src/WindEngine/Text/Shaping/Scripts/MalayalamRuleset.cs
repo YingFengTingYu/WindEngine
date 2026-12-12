@@ -1,4 +1,6 @@
-namespace WindEngine;
+using WindEngine.Text.Shaping.OpenType;
+
+namespace WindEngine.Text.Shaping.Scripts;
 
 internal static class MalayalamRuleset
 {

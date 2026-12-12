@@ -1,4 +1,7 @@
-namespace WindEngine;
+using WindEngine.Fonts;
+using WindEngine.Text.Shaping.OpenType;
+
+namespace WindEngine.Text.Shaping;
 
 internal readonly record struct ScriptOptions(FontFeatureSettings Features, string Language);
 

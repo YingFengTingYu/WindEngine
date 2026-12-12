@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.OpenType;
 
 internal readonly record struct TrueTypeComponent(int Flags, int Glyph, int X, int Y, ReadOnlyMemory<byte> Transform)
 {

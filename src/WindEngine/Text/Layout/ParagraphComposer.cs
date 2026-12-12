@@ -1,4 +1,8 @@
-namespace WindEngine;
+using WindEngine.Fonts;
+using WindEngine.Text.Bidi;
+using WindEngine.Text.Unicode;
+
+namespace WindEngine.Text.Layout;
 
 internal static class ParagraphComposer
 {

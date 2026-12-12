@@ -1,5 +1,10 @@
 using Markdig.Extensions.Tables;
 using System.Text;
+using WindEngine.Fonts;
+using WindEngine.Text;
+using WindEngine.Text.Bidi;
+using WindEngine.Text.Layout;
+using WindEngine.Text.Unicode;
 using static WindEngine.UI.UiMarkdownDocument;
 
 namespace WindEngine.UI;

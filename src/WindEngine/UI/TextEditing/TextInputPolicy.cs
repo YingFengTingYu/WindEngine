@@ -1,3 +1,5 @@
+using WindEngine.Text.Unicode;
+
 namespace WindEngine.UI.TextEditing;
 
 // Native input uses UTF-16 offsets in the original string, before line endings

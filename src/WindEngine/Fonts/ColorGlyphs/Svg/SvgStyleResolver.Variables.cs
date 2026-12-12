@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text;
 using System.Xml.Linq;
-using static WindEngine.SvgSceneBuilder;
-using static WindEngine.SvgSelectors;
+using static WindEngine.Fonts.ColorGlyphs.Svg.SvgSceneBuilder;
+using static WindEngine.Fonts.ColorGlyphs.Svg.SvgSelectors;
 
-namespace WindEngine;
+namespace WindEngine.Fonts.ColorGlyphs.Svg;
 
 internal sealed partial class SvgStyleResolver
 {

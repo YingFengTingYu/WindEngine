@@ -1,4 +1,6 @@
-namespace WindEngine;
+using WindEngine.Fonts.OpenType;
+
+namespace WindEngine.Fonts.ColorGlyphs;
 
 internal readonly record struct BitmapGlyphLocation(int Format, FontTable Data, FontTable SharedMetrics)
 {

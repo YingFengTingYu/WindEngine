@@ -1,6 +1,9 @@
+using WindEngine.Fonts.OpenType;
+using WindEngine.Fonts.Sources;
 using WindEngine.Resources;
+using WindEngine.Text.Unicode;
 
-namespace WindEngine
+namespace WindEngine.Fonts
 {
     public sealed class FontCatalog : IDisposable
     {

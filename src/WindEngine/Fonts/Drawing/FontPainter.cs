@@ -1,4 +1,9 @@
-namespace WindEngine
+using WindEngine.Fonts.Rasterization;
+using WindEngine.Text;
+using WindEngine.Text.Layout;
+using WindEngine.Text.Shaping;
+
+namespace WindEngine.Fonts.Drawing
 {
     internal sealed class FontPainter(TrueTypeFont font, FontCache cache, int layoutLayer, bool legacy, int legacyStroke)
     {

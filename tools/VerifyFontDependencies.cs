@@ -15,13 +15,12 @@ Visit("StbTrueTypeSharp");
 Visit("StbImageSharp");
 Visit("ZstdSharp.Port");
 
-var fontFile = new Regex(@"^(?:.*Font|StbGlyph|TrueType|Cff2|ColorGlyph|TiffGlyph|SvgGlyph|OpenType|EmbeddedBitmapStrikes|" +
-    @"Bidi|Unicode|IndicVowelConstraints|DictionaryLineBreaks|CachedStringInfo|EngineTextResources|" +
-    @"TextLayout|TextHitMap|TextFeatureRange|PreparedTextRun|VerticalText)", RegexOptions.CultureInvariant);
 var interop = new Regex(@"\b(?:DllImport|LibraryImport|NativeLibrary|UnmanagedCallersOnly)(?:Attribute)?\b|delegate\s*\*\s*unmanaged|\b(?:ZLibStream|GZipStream|DeflateStream)\b");
-var sources = new[] { "Graphics", "Resources" }
-    .SelectMany(directory => Directory.EnumerateFiles(Path.Combine(project, directory), "*.cs"))
-    .Where(file => fontFile.IsMatch(Path.GetFileName(file))).ToArray();
+var sources = new[] { "Fonts", "Text" }
+    .SelectMany(directory => Directory.EnumerateFiles(Path.Combine(project, directory), "*.cs", SearchOption.AllDirectories))
+    .Concat(Directory.EnumerateFiles(Path.Combine(project, "Resources", "Loaders"), "Font*.cs"))
+    .Concat(Directory.EnumerateFiles(Path.Combine(project, "Graphics", "Drawing"), "*TextDrawing.cs"))
+    .ToArray();
 foreach (string file in sources)
     if (interop.IsMatch(File.ReadAllText(file)))
         throw new InvalidOperationException($"Native interop in font source {file}.");

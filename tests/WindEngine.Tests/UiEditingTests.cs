@@ -641,9 +641,10 @@ internal static class UiEditingTests
         public TextInputState State { get; private set; }
         public bool Enabled { get; private set; }
         public int VirtualKeyboardHeight { get; set; }
-        public event EventHandler<TextInputReceivedEventArgs> TextInput { add { } remove { } }
+        public event EventHandler<TextInputReceivedEventArgs> TextInput;
+        public void Commit(string text) => TextInput?.Invoke(this, new(text));
         public event EventHandler<TextCompositionEventArgs> TextComposition;
-        protected void PublishComposition(TextCompositionEventArgs args) => TextComposition?.Invoke(this, args);
+        public void PublishComposition(TextCompositionEventArgs args) => TextComposition?.Invoke(this, args);
         private string clipboardText;
         public string GetClipboardText() => clipboardText;
         public void SetClipboardText(string value) => clipboardText = value;
@@ -655,6 +656,35 @@ internal static class UiEditingTests
         }
         public void UpdateTextInputState(TextInputState state) => State = state;
         public void StopTextInput() => Enabled = false;
+    }
+
+    internal static void DirectScreenInput()
+    {
+        using var driver = new HeadlessGraphicsDriver(new TestHost(300, 200));
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(18);
+        var ui = app.UI;
+        var keyboard = new TestKeyboard();
+        ui.Services.TextInput = keyboard;
+        using var input = new InputDispatcher(new EmptyInput(), ui);
+        var panel = ui.ScreenRoot.RootNode.Add(new UiPanelNode());
+        var field = panel.Add(new UiTextInputNode { Font = font });
+        ui.ScreenInputRouter.SetFocus(field);
+        keyboard.PublishComposition(new("wen", 3, 0));
+        Check(field.IsComposing && ui.GetAccessibilityFocus().Focus == field,
+            "A control attached directly to ScreenRoot must accept preedit without a screen registration.");
+        keyboard.PublishComposition(new("", 0, 0));
+        keyboard.Commit("文字");
+        Check(field.Text == "文字" && keyboard.State.SelectionCaret == 2, "The screen editor lost the IME commit.");
+        using var page = ui.AddScreenNode(new UiPanelNode(), null, null, null, null, null, null, null);
+        keyboard.Commit("A");
+        Check(field.Text == "文字A", "An unrelated registered sibling took the active editor's input.");
+        page.Dispose();
+        Check(keyboard.Enabled && ui.GetFocusedTextInput() == field, "Removing a sibling page canceled direct input.");
+        ui.ScreenRoot.RootNode.RemoveChild(panel);
+        keyboard.Commit("X");
+        Check(!keyboard.Enabled && field.Text == "文字A", "A removed direct screen editor continued accepting input.");
     }
 
     internal static void CrossRootTextInput()

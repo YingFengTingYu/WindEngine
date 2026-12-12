@@ -24,7 +24,15 @@ internal sealed class UiScreenStack
         Focus = focus;
         this.pointers = pointers;
         Root = new(layer) { DrawWithManager = true, UpdateWithManager = true };
-        Root.InputRouter.PageProvider = () => Focused?.RootNode;
+        Root.InputRouter.PageProvider = CurrentPage;
+    }
+
+    private UiNode CurrentPage()
+    {
+        if (Focused is { } page) return page.RootNode;
+        // Applications can attach controls directly to ScreenRoot alongside registered pages.
+        // An empty screen layer must not become the fallback root for keyboard navigation.
+        return layer.Children.Count > pages.Count ? layer : null;
     }
 
     internal UiScreenNodeHandle Focused
@@ -40,7 +48,7 @@ internal sealed class UiScreenStack
                 top ??= page;
                 if (node == null || page.RootNode.ContainsNode(node)) return page;
             }
-            return top;
+            return node != null && layer.ContainsNode(node) ? null : top;
         }
     }
 
@@ -93,13 +101,13 @@ internal sealed class UiScreenStack
         bool focused = node.ContainsNode(Root.InputRouter.FocusedNode);
         layer.RemoveChild(node);
         UpdateBlocking();
-        if (focused || pages.Count == 0)
+        if (focused || layer.Children.Count == 0)
         {
             pointers.Detach(Root);
             Root.CancelKeyRepeat();
             Root.InputRouter.CancelInput();
         }
-        if (pages.Count == 0 && Focus.Selected == Root) Focus.Select(null);
+        if (layer.Children.Count == 0 && Focus.Selected == Root) Focus.Select(null);
     }
 
     internal void Clear()

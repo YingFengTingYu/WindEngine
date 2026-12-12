@@ -504,6 +504,7 @@ void RunGraphics2D()
 void RunUiRouting()
 {
     Run("Screen and root registrations survive callbacks, closure and reuse", UiRoutingTests.RegistrationLifetime);
+    Run("Direct ScreenRoot controls receive native composition and committed text", UiEditingTests.DirectScreenInput);
     Run("Only the active root owns native composition and caret geometry", UiEditingTests.CrossRootTextInput);
     Run("Detaching a root clears both pointer capture levels", UiRoutingTests.Detach);
     Run("Pointer callbacks may close roots or cancel input without duplicate release", UiRoutingTests.ReentrantDispatch);

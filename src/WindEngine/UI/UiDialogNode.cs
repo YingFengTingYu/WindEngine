@@ -141,10 +141,8 @@ namespace WindEngine.UI
 
             UiPoint clampedDelta = ClampScreenDelta(screenDelta);
             UiTransform parentTransform = Parent?.GetAbsoluteTransform() ?? UiTransform.Identity;
-            float parentScaleX = Math.Abs(parentTransform.ScaleX) > 0.0001f ? parentTransform.ScaleX : 1f;
-            float parentScaleY = Math.Abs(parentTransform.ScaleY) > 0.0001f ? parentTransform.ScaleY : 1f;
-            Layout.Offset = new UiPoint(Layout.Offset.X + (clampedDelta.X / parentScaleX), Layout.Offset.Y + (clampedDelta.Y / parentScaleY));
-            InvalidateArrange();
+            UiPoint local = parentTransform.InverseVector(clampedDelta);
+            Layout.Offset = new UiPoint(Layout.Offset.X + local.X, Layout.Offset.Y + local.Y);
             return UiPoint.Zero;
         }
 

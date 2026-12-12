@@ -159,6 +159,41 @@ internal static class UiLayoutTests
         Check(label.DesiredSize.Width == 45, "A detached node can be measured independently");
     }
 
+    internal static void Geometry()
+    {
+        var outer = new UiScrollViewNode { Layout = UiLayoutSpec.Fill(), BounceEnabled = false };
+        outer.Add(new UiNode { Layout = UiLayoutSpec.Size(200, 200) });
+        var inner = outer.Add(new UiScrollViewNode
+        {
+            Layout = UiLayoutSpec.Absolute(20, 30, 60, 40), ScalePivot = new(.5f, .5f),
+            ScaleX = 1.5f, ScaleY = 2, BounceEnabled = false
+        });
+        var leaf = inner.Add(new UiButtonNode { Layout = UiLayoutSpec.Absolute(10, 20, 20, 40) });
+        var root = new UiRoot(outer) { AutoUpdateViewportFromScreen = false };
+        int hostX = 3;
+        root.BindHost(() => new(hostX, 4), null, null, null);
+        root.UpdateViewport(7, 8, 120, 100);
+        Check(leaf.GetAbsoluteBounds() == new UiRect(20, 50, 30, 80), "Scaled pivot");
+        outer.SetScrollOffset(2, 5);
+        inner.SetScrollOffset(0, 10);
+        var point = leaf.LocalToRoot(new(4, 5));
+        Check(point == new UiPoint(24, 35) && leaf.RootToLocal(point) == new UiPoint(4, 5), "Nested scroll and inverse");
+        Check(leaf.GetParentTransform().TransformPoint(new(4, 5)) == new UiPoint(14, 15), "Parent viewport");
+        Check(outer.HitTest(point) == leaf && outer.HitTest(new(point.X, 86)) != leaf, "Inner viewport clips hit");
+        Check(leaf.LocalToScreen(new(4, 5)) == new UiPoint(34, 47) &&
+            leaf.ScreenToLocal(34, 47) == new UiPoint(4, 5), "Host and viewport");
+        hostX = 12;
+        root.Update();
+        Check(leaf.LocalToScreen(new(4, 5)) == new UiPoint(43, 47), "Moving the host changes screen coordinates");
+        inner.ScaleY = 0;
+        Check(leaf.GetAbsoluteBounds().Height == 0 && outer.HitTest(point) != leaf, "Collapsed axis is not hittable");
+        inner.ScaleY = 1;
+        inner.ScalePivot = UiPoint.Zero;
+        inner.Layout.Offset = new(10, 20);
+        root.Update();
+        Check(leaf.GetAbsoluteBounds().Y == 25, "Geometry refresh after moving or rescaling an ancestor");
+    }
+
     internal static void Incremental()
     {
         var tree = new Probe { Layout = UiLayoutSpec.Fill() };

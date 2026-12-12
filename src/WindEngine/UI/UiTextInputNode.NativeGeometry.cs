@@ -7,11 +7,7 @@ public partial class UiTextInputNode
     int ITextInputGeometry.CharacterIndexAt(double x, double y)
     {
         if (!IsFocused || Font == null) return -1;
-        var scales = Services?.ScreenScales;
-        UiPoint origin = WidgetDrawingOrigin;
-        UiPoint point = AbsoluteToLocal(new(
-            (float)((x - (scales?.TranslationX ?? 0)) / (scales?.ScaleRatioX ?? 1)) - origin.X,
-            (float)((y - (scales?.TranslationY ?? 0)) / (scales?.ScaleRatioY ?? 1)) - origin.Y));
+        UiPoint point = ScreenToLocal(x, y);
         UiRect inner = InnerRect;
         if (!inner.Contains(point)) return -1;
 
@@ -58,8 +54,7 @@ public partial class UiTextInputNode
         }
 
         var localRect = new UiRect(line.Left + left, line.Top, right - left, line.Height);
-        var origin = WidgetDrawingOrigin;
-        var pixels = ScaleRectangle(LocalToAbsolute(localRect).Offset(origin.X, origin.Y));
+        var pixels = LocalToScreenPixels(localRect);
         return (ToTextInputRectangle(pixels), end);
     }
 }

@@ -73,15 +73,7 @@ namespace WindEngine.UI
             }
         }
 
-        protected override void DrawChildren(Graphics g)
-        {
-            using (var scope = g.Borrow())
-            {
-                Graphics clipped = scope.Graphics;
-                clipped.ClipRect(GetAbsoluteBounds().ToRect());
-                base.DrawChildren(clipped);
-            }
-        }
+        protected override bool ClipChildren => true;
 
         public override void OnUnreachable()
         {

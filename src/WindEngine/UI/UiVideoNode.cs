@@ -121,14 +121,12 @@ namespace WindEngine.UI
                 return VideoDisplayArea.Hidden;
             }
 
-            double scaleX = scales?.ScaleRatioX ?? 1.0;
-            double scaleY = scales?.ScaleRatioY ?? 1.0;
-            double translationX = scales?.TranslationX ?? 0.0;
-            double translationY = scales?.TranslationY ?? 0.0;
-            double left = (bounds.X * scaleX + translationX) / screenWidth;
-            double top = (bounds.Y * scaleY + translationY) / screenHeight;
-            double right = ((bounds.X + bounds.Width) * scaleX + translationX) / screenWidth;
-            double bottom = ((bounds.Y + bounds.Height) * scaleY + translationY) / screenHeight;
+            var start = LocalToScreen(UiPoint.Zero);
+            var end = LocalToScreen(new(Bounds.Width, Bounds.Height));
+            double left = start.X / screenWidth;
+            double top = start.Y / screenHeight;
+            double right = end.X / screenWidth;
+            double bottom = end.Y / screenHeight;
             left = Math.Clamp(left, 0.0, 1.0);
             top = Math.Clamp(top, 0.0, 1.0);
             right = Math.Clamp(right, left, 1.0);

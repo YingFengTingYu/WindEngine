@@ -14,6 +14,7 @@ namespace WindEngine.UI
             Tree = new(this);
         }
 
+        private UiNodeGeometry geometry;
         private bool enabled = true;
         private bool hitTestVisible = true;
         private UiLayoutSpec layout;
@@ -176,7 +177,7 @@ namespace WindEngine.UI
                 }
 
                 this.scaleX = normalizedValue;
-                InvalidateArrange();
+                TransformChanged();
             }
         }
 
@@ -192,7 +193,7 @@ namespace WindEngine.UI
                 }
 
                 this.scaleY = normalizedValue;
-                InvalidateArrange();
+                TransformChanged();
             }
         }
 
@@ -208,7 +209,7 @@ namespace WindEngine.UI
                 }
 
                 this.scalePivot = normalizedValue;
-                InvalidateArrange();
+                TransformChanged();
             }
         }
 
@@ -260,7 +261,24 @@ namespace WindEngine.UI
             for (var node = this; node != null; node = node.Parent) node.state.Mark(work);
         }
 
-        internal void MarkAttached() => state.Mark(UiInvalidation.Measure);
+        internal void MarkAttached()
+        {
+            geometry.Reset();
+            state.Mark(UiInvalidation.Measure);
+        }
+
+        private void ResetGeometry()
+        {
+            if (!geometry.Reset()) return;
+            foreach (var child in Tree) child.ResetGeometry();
+        }
+
+        private void TransformChanged()
+        {
+            ResetGeometry();
+            InvalidateArrange();
+            foreach (var child in Tree) child.InvalidateSubtree(UiInvalidation.Arrange);
+        }
 
         internal void InvalidateSubtree(UiInvalidation work)
         {
@@ -293,9 +311,16 @@ namespace WindEngine.UI
 
         public void Arrange(UiRect bounds)
         {
+            var previous = Bounds;
             if (!state.BeginArrange(bounds)) return;
             try
             {
+                if (previous != bounds)
+                {
+                    ResetGeometry();
+                    if (previous.X != bounds.X || previous.Y != bounds.Y || ScaleX != 1 || ScaleY != 1)
+                        foreach (var child in Tree) child.InvalidateSubtree(UiInvalidation.Arrange);
+                }
                 ArrangeChildren();
                 state.EndArrange();
             }
@@ -318,23 +343,62 @@ namespace WindEngine.UI
 
         public UiRect GetAbsoluteBounds()
         {
-            return GetAbsoluteTransform().TransformRect(new UiRect(0f, 0f, Bounds.Width, Bounds.Height));
+            geometry.Resolve(this);
+            return geometry.Bounds;
         }
 
-        protected virtual bool ContainsPoint(UiPoint point)
-        {
-            return GetAbsoluteBounds().Contains(point);
-        }
+        protected virtual bool ContainsPoint(UiPoint point) => GetAbsoluteBounds().Contains(point);
 
         public UiTransform GetAbsoluteTransform()
         {
-            UiTransform parentTransform = Parent?.GetAbsoluteChildrenTransform() ?? UiTransform.Identity;
-            return parentTransform.Append(Bounds, ScaleX, ScaleY, ScalePivot);
+            geometry.Resolve(this);
+            return geometry.Transform;
         }
 
-        protected virtual UiPoint GetChildrenRenderOffset()
+        internal UiPoint ParentOffset => Parent?.ChildrenRenderOffset ?? UiPoint.Zero;
+
+        protected UiPoint ChildrenRenderOffset
         {
-            return UiPoint.Zero;
+            get;
+            set
+            {
+                if (field == value) return;
+                field = value;
+                foreach (var child in Tree) child.ResetGeometry();
+                InvalidateVisual();
+            }
+        }
+
+        public UiTransform GetParentTransform() =>
+            UiTransform.Identity.Translate(ParentOffset).Append(Bounds, ScaleX, ScaleY, ScalePivot);
+
+        public UiPoint LocalToRoot(UiPoint point) => GetAbsoluteTransform().TransformPoint(point);
+        public UiPoint RootToLocal(UiPoint point) => GetAbsoluteTransform().InversePoint(point);
+
+        /// <summary>Maps local coordinates into drawable pixels, including host and keyboard displacement.</summary>
+        public UiPoint LocalToScreen(UiPoint point)
+        {
+            var root = LocalToRoot(point);
+            var origin = WidgetDrawingOrigin;
+            var scales = Services?.ScreenScales;
+            return new((root.X + origin.X) * (scales?.ScaleRatioX ?? 1) + (scales?.TranslationX ?? 0),
+                (root.Y + origin.Y) * (scales?.ScaleRatioY ?? 1) + (scales?.TranslationY ?? 0));
+        }
+
+        public UiPoint ScreenToLocal(double x, double y)
+        {
+            var scales = Services?.ScreenScales;
+            var origin = WidgetDrawingOrigin;
+            return RootToLocal(new(
+                (float)((x - (scales?.TranslationX ?? 0)) / (scales?.ScaleRatioX ?? 1)) - origin.X,
+                (float)((y - (scales?.TranslationY ?? 0)) / (scales?.ScaleRatioY ?? 1)) - origin.Y));
+        }
+
+        public Rect LocalToScreenPixels(UiRect local)
+        {
+            var origin = WidgetDrawingOrigin;
+            var rect = LocalToAbsolute(local).Offset(origin.X, origin.Y);
+            return ScreenScales.EnclosingPixels(rect.Left, rect.Top, rect.Right, rect.Bottom, Services?.ScreenScales);
         }
 
         public UiNode HitTest(UiPoint point)
@@ -621,7 +685,22 @@ namespace WindEngine.UI
         {
         }
 
+        protected virtual bool ClipChildren => false;
+        internal bool ClipsDescendants => ClipChildren;
+
         protected virtual void DrawChildren(Graphics g)
+        {
+            if (!ClipChildren)
+            {
+                DrawOrderedChildren(g);
+                return;
+            }
+            using var scope = g.Borrow();
+            scope.Graphics.ClipRect(GetAbsoluteBounds().ToFRect());
+            DrawOrderedChildren(scope.Graphics);
+        }
+
+        private void DrawOrderedChildren(Graphics g)
         {
             foreach (UiNode child in Tree.PaintOrder)
             {
@@ -712,28 +791,14 @@ namespace WindEngine.UI
             DrawText(g, run, color, new UiPoint(textX, localCenterBaseline.Y), horizontalScale);
         }
 
-        protected UiPoint LocalToAbsolute(UiPoint point)
-        {
-            return GetAbsoluteTransform().TransformPoint(point);
-        }
-
-        protected UiRect LocalToAbsolute(UiRect rect)
-        {
-            return GetAbsoluteTransform().TransformRect(rect);
-        }
-
-        protected UiPoint AbsoluteToLocal(UiPoint point)
-        {
-            UiTransform transform = GetAbsoluteTransform();
-            float localX = transform.ScaleX == 0f ? 0f : (point.X - transform.OffsetX) / transform.ScaleX;
-            float localY = transform.ScaleY == 0f ? 0f : (point.Y - transform.OffsetY) / transform.ScaleY;
-            return new UiPoint(localX, localY);
-        }
+        protected UiPoint LocalToAbsolute(UiPoint point) => LocalToRoot(point);
+        protected UiRect LocalToAbsolute(UiRect rect) => GetAbsoluteTransform().TransformRect(rect);
+        protected UiPoint AbsoluteToLocal(UiPoint point) => RootToLocal(point);
 
         protected virtual UiNode HitTestChildren(UiPoint point)
         {
-            IReadOnlyList<UiNode> orderedChildren = GetChildrenInZOrder();
-            for (int i = orderedChildren.Count - 1; i >= 0; i--)
+            var orderedChildren = Tree.PaintOrder;
+            for (int i = orderedChildren.Length - 1; i >= 0; i--)
             {
                 UiNode childHit = orderedChildren[i].HitTest(point);
                 if (childHit != null)
@@ -746,13 +811,6 @@ namespace WindEngine.UI
         }
 
         protected IReadOnlyList<UiNode> GetChildrenInZOrder() => Tree.PaintOrder;
-
-        private UiTransform GetAbsoluteChildrenTransform()
-        {
-            UiTransform transform = GetAbsoluteTransform();
-            UiPoint offset = GetChildrenRenderOffset();
-            return new UiTransform(transform.OffsetX + (offset.X * transform.ScaleX), transform.OffsetY + (offset.Y * transform.ScaleY), transform.ScaleX, transform.ScaleY);
-        }
 
         private static float NormalizeScale(float value)
         {

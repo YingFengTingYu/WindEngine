@@ -147,12 +147,8 @@ namespace WindEngine.UI
             UiTransform transform = GetAbsoluteTransform();
             float deltaX = GetScrollDelta(targetBounds.Left, targetBounds.Right, viewportBounds.Left + margin.Left, viewportBounds.Right - margin.Right);
             float deltaY = GetScrollDelta(targetBounds.Top, targetBounds.Bottom, viewportBounds.Top + margin.Top, viewportBounds.Bottom - margin.Bottom);
-            float localDeltaX = transform.ScaleX == 0f ? 0f : deltaX / transform.ScaleX;
-            float localDeltaY = transform.ScaleY == 0f ? 0f : deltaY / transform.ScaleY;
-            if (localDeltaX != 0f || localDeltaY != 0f)
-            {
-                ScrollBy(localDeltaX, localDeltaY);
-            }
+            var local = transform.InverseVector(new(deltaX, deltaY));
+            if (local != UiPoint.Zero) ScrollBy(local.X, local.Y);
         }
 
         protected internal override bool OnPointerEvent(UiInputRouter inputRouter, UiPointerEvent e)
@@ -217,18 +213,7 @@ namespace WindEngine.UI
             SetContentMetrics(new UiSize(Math.Max(0f, measuredContentWidth), Math.Max(0f, measuredContentHeight)), new UiSize(Math.Max(0f, Bounds.Width), Math.Max(0f, Bounds.Height)));
         }
 
-        protected override UiPoint GetChildrenRenderOffset()
-        {
-            return new UiPoint(-ScrollX, -ScrollY);
-        }
-
-        protected override void DrawChildren(Graphics g)
-        {
-            using var scope = g.Borrow();
-            Graphics clippedGraphics = scope.Graphics;
-            clippedGraphics.ClipRect(GetAbsoluteBounds().ToFRect());
-            base.DrawChildren(clippedGraphics);
-        }
+        protected override bool ClipChildren => true;
 
         protected internal override bool OnCommand(UiInputRouter inputRouter, UiCommand command)
         {
@@ -283,7 +268,7 @@ namespace WindEngine.UI
         internal void BeginPointerDragScroll((UiPointerKind Kind, int Id) pointer, UiPoint position, double timestampSeconds)
         {
             this.dragPointer = pointer;
-            this.dragStartPosition = position;
+            this.dragStartPosition = RootToLocal(position);
             this.dragStartScrollOffset = new UiPoint(ScrollX, ScrollY);
             this.dragVelocityTimestamp = timestampSeconds;
             this.dragPendingDeltaX = 0f;
@@ -334,6 +319,7 @@ namespace WindEngine.UI
 
         private void UpdatePointerDragScroll(UiPoint position, double timestampSeconds)
         {
+            position = RootToLocal(position);
             float nextX = CanDragScrollX() ? GetDraggedOffset(this.dragStartScrollOffset.X - (position.X - this.dragStartPosition.X), GetMaxScrollX()) : ScrollX;
             float nextY = CanDragScrollY() ? GetDraggedOffset(this.dragStartScrollOffset.Y - (position.Y - this.dragStartPosition.Y), GetMaxScrollY()) : ScrollY;
             float movedX = nextX - ScrollX;
@@ -504,7 +490,7 @@ namespace WindEngine.UI
 
             this.scrollX = nextX;
             this.scrollY = nextY;
-            InvalidateVisual();
+            ChildrenRenderOffset = new(-nextX, -nextY);
             if (notify)
             {
                 ScrollChanged?.Invoke(this);

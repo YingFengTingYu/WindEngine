@@ -10,12 +10,8 @@ public partial class UiTextInputNode
 
     internal TextInputState GetTextInputState()
     {
-        UiTransform transform = GetAbsoluteTransform();
-        UiRect bounds = transform.TransformRect(new UiRect(0f, 0f, Bounds.Width, Bounds.Height));
-        UiRect localCaret = PrepareLayout().CaretRect;
-        UiPoint origin = WidgetDrawingOrigin;
-        Rect scaledControl = ScaleRectangle(bounds.Offset(origin.X, origin.Y));
-        Rect scaledCaret = ScaleRectangle(transform.TransformRect(localCaret).Offset(origin.X, origin.Y));
+        Rect scaledControl = LocalToScreenPixels(new(0, 0, Bounds.Width, Bounds.Height));
+        Rect scaledCaret = LocalToScreenPixels(PrepareLayout().CaretRect);
         return new TextInputState(Text, SelectionStart, CursorIndex, MaxLength, ToTextInputRectangle(scaledControl), ToTextInputRectangle(scaledCaret), Multiline)
         {
             IsSecure = PasswordChar != '\0',
@@ -110,11 +106,6 @@ public partial class UiTextInputNode
             pendingPaste = null;
         lastInputState = state;
         handler.UpdateTextInputState(state);
-    }
-
-    private Rect ScaleRectangle(UiRect rectangle)
-    {
-        return ScreenScales.EnclosingPixels(rectangle.Left, rectangle.Top, rectangle.Right, rectangle.Bottom, Services?.ScreenScales);
     }
 
     private static TextInputRectangle ToTextInputRectangle(Rect rectangle)

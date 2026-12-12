@@ -50,10 +50,7 @@ namespace WindEngine.UI
                     ContentBounds = UiRect.Empty;
                 else
                 {
-                    UiRect localSafeArea = new(
-                        (safeArea.X - origin.X - transform.OffsetX) / transform.ScaleX,
-                        (safeArea.Y - origin.Y - transform.OffsetY) / transform.ScaleY,
-                        safeArea.Width / transform.ScaleX, safeArea.Height / transform.ScaleY);
+                    UiRect localSafeArea = transform.InverseRect(safeArea.Offset(-origin.X, -origin.Y));
                     ContentBounds = UiServices.ConstrainToSafeArea(available, localSafeArea, IgnoredEdges);
                 }
             }

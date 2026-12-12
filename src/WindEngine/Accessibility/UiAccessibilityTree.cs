@@ -101,7 +101,7 @@ internal sealed class UiAccessibilityTree
 
             int childParent = parent;
             List<int> childSiblings = siblings;
-            Rect bounds = GetBounds(node, ui.Services.ScreenScales, client);
+            Rect bounds = GetBounds(node, client);
             if (info.Role != AccessibilityRole.None || !string.IsNullOrWhiteSpace(info.Name)
                 || !string.IsNullOrWhiteSpace(info.Description) || node.Focusable || node.Activated != null)
             {
@@ -129,9 +129,9 @@ internal sealed class UiAccessibilityTree
                 if (scroll != null) actions |= AccessibilityAction.ScrollIntoView;
                 if (inputFocus == node) focus = identity.Id;
                 nextTargets.Add(identity.Id, new(root, node, row));
-                foreach (UiNode child in node.Children)
+                foreach (UiNode child in node.Tree.PaintOrder)
                     Visit(root, child, childParent, childSiblings, enabled,
-                        node is UiScrollViewNode ? visibleClip.Intersection(bounds) : visibleClip,
+                        node.ClipsDescendants ? visibleClip.Intersection(bounds) : visibleClip,
                         node as UiScrollViewNode ?? scroll);
                 nodes.Add(identity.Id, new(identity.Id, parent, childSiblings.ToArray(), info, bounds,
                     visibleClip.Intersection(bounds), enabled, node.Focusable, actions, range,
@@ -139,12 +139,9 @@ internal sealed class UiAccessibilityTree
                 return;
             }
 
-            if (node is UiScrollViewNode scrollView)
-            {
-                scroll = scrollView;
-                visibleClip = visibleClip.Intersection(bounds);
-            }
-            foreach (UiNode child in node.Children)
+            if (node is UiScrollViewNode scrollView) scroll = scrollView;
+            if (node.ClipsDescendants) visibleClip = visibleClip.Intersection(bounds);
+            foreach (UiNode child in node.Tree.PaintOrder)
                 Visit(root, child, childParent, childSiblings, enabled, visibleClip, scroll);
         }
     }
@@ -204,12 +201,9 @@ internal sealed class UiAccessibilityTree
     private static bool CanInvoke(UiNode node, AccessibilityRole role) =>
         node is UiButtonNode or UiHyperlinkNode || node.Activated != null || role is AccessibilityRole.Button or AccessibilityRole.Link;
 
-    private static Rect GetBounds(UiNode node, ScreenScales scale, Rect client)
+    private static Rect GetBounds(UiNode node, Rect client)
     {
-        UiRect bounds = node.GetAbsoluteBounds();
-        UiPoint origin = node.WidgetDrawingOrigin;
-        Rect result = ScreenScales.EnclosingPixels(bounds.Left + origin.X, bounds.Top + origin.Y,
-            bounds.Right + origin.X, bounds.Bottom + origin.Y, scale);
+        Rect result = node.LocalToScreenPixels(new(0, 0, node.Bounds.Width, node.Bounds.Height));
         return new(client.X + result.X, client.Y + result.Y, result.Width, result.Height);
     }
 }

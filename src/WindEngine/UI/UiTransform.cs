@@ -15,6 +15,23 @@ namespace WindEngine.UI
             return new UiTransform(OffsetX + (localOffsetX * ScaleX), OffsetY + (localOffsetY * ScaleY), ScaleX * scaleX, ScaleY * scaleY);
         }
 
+        public UiTransform Translate(UiPoint offset) =>
+            new(OffsetX + offset.X * ScaleX, OffsetY + offset.Y * ScaleY, ScaleX, ScaleY);
+
+        public UiPoint InversePoint(UiPoint point) =>
+            InverseVector(new(point.X - OffsetX, point.Y - OffsetY));
+
+        public UiPoint InverseVector(UiPoint delta) =>
+            new(ScaleX == 0 ? 0 : delta.X / ScaleX, ScaleY == 0 ? 0 : delta.Y / ScaleY);
+
+        public UiRect InverseRect(UiRect rect)
+        {
+            if (ScaleX == 0 || ScaleY == 0) return UiRect.Empty;
+            var origin = InversePoint(new(rect.X, rect.Y));
+            var size = InverseVector(new(rect.Width, rect.Height));
+            return new(origin.X, origin.Y, size.X, size.Y);
+        }
+
         public UiPoint TransformPoint(UiPoint point)
         {
             return new UiPoint(OffsetX + (point.X * ScaleX), OffsetY + (point.Y * ScaleY));

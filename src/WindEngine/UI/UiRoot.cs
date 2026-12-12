@@ -118,7 +118,7 @@ namespace WindEngine.UI
 
         internal bool IsPointVisible(float x, float y)
         {
-            return InputRouter.HitTestVisibleAt(ToScreenPoint(x, y));
+            return InputRouter.HitTestVisibleAt(ToRootPoint(x, y));
         }
 
         public void Draw(Graphics g)
@@ -126,7 +126,8 @@ namespace WindEngine.UI
             UpdateLayoutIfNeeded();
             using var scope = g.Borrow();
             Graphics uiGraphics = scope.Graphics;
-            uiGraphics.Translate(this.viewport.WidgetOrigin.X, this.viewport.WidgetOrigin.Y + RootNode.RootKeyboardOffsetY);
+            var translation = viewport.RootToWidget(UiPoint.Zero, RootNode.RootKeyboardOffsetY);
+            uiGraphics.Translate(translation.X, translation.Y);
             RootNode.DrawTree(uiGraphics);
             DrawGamepadHints?.Invoke(uiGraphics);
             if (DebugDrawEnabled)
@@ -139,7 +140,7 @@ namespace WindEngine.UI
 
         internal void MouseMove(float x, float y)
         {
-            UiPoint position = ToScreenPoint(x, y);
+            UiPoint position = ToRootPoint(x, y);
             InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Mouse, 0, position, this.previousMousePosition, UiPointerButton.None, UiPointerPhase.Move, 0, true) { TimestampSeconds = GetInputTimestampSeconds() });
             this.previousMousePosition = position;
         }
@@ -148,7 +149,7 @@ namespace WindEngine.UI
 
         internal void MouseDown(float x, float y, int buttonNumber, int clickCount)
         {
-            UiPoint position = ToScreenPoint(x, y);
+            UiPoint position = ToRootPoint(x, y);
             InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Mouse, 0, position, this.previousMousePosition, ToPointerButton(buttonNumber), UiPointerPhase.Down, 0, true) { ClickCount = clickCount, TimestampSeconds = GetInputTimestampSeconds() });
             this.previousMousePosition = position;
         }
@@ -157,7 +158,7 @@ namespace WindEngine.UI
 
         internal void MouseUp(float x, float y, int buttonNumber, int clickCount)
         {
-            UiPoint position = ToScreenPoint(x, y);
+            UiPoint position = ToRootPoint(x, y);
             InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Mouse, 0, position, this.previousMousePosition, ToPointerButton(buttonNumber), UiPointerPhase.Up, 0, true) { ClickCount = clickCount, TimestampSeconds = GetInputTimestampSeconds() });
             this.previousMousePosition = position;
         }
@@ -176,7 +177,7 @@ namespace WindEngine.UI
 
         public void MouseWheel(int delta, int horizontalDelta) => MouseWheel(delta, horizontalDelta, this.previousMousePosition);
 
-        internal void MouseWheelAt(int delta, int horizontalDelta, float x, float y) => MouseWheel(delta, horizontalDelta, ToScreenPoint(x, y));
+        internal void MouseWheelAt(int delta, int horizontalDelta, float x, float y) => MouseWheel(delta, horizontalDelta, ToRootPoint(x, y));
 
         private void MouseWheel(int delta, int horizontalDelta, UiPoint position)
         {
@@ -191,7 +192,7 @@ namespace WindEngine.UI
         private void DispatchTouch(Touch touch, UiPointerPhase phase)
         {
             InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Touch, (int)touch.IdEnt,
-                ToScreenPoint(touch.Location), ToScreenPoint(touch.PreviousLocation), UiPointerButton.Primary,
+                ToRootPoint(touch.Location), ToRootPoint(touch.PreviousLocation), UiPointerButton.Primary,
                 phase, 0, true) { TimestampSeconds = touch.Timestamp });
         }
 
@@ -232,22 +233,13 @@ namespace WindEngine.UI
             return System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
         }
 
-        private UiPoint ToScreenPoint(float x, float y)
+        private UiPoint ToRootPoint(float x, float y)
         {
             UpdateLayoutIfNeeded();
-            return ApplyKeyboardAvoidanceToInput(this.viewport.WidgetToScreen(new UiPoint(x, y)));
+            return viewport.WidgetToRoot(new(x, y), RootNode.RootKeyboardOffsetY);
         }
 
-        private UiPoint ToScreenPoint(FPoint point)
-        {
-            UpdateLayoutIfNeeded();
-            return ApplyKeyboardAvoidanceToInput(this.viewport.WidgetToScreen(new UiPoint((float)point.X, (float)point.Y)));
-        }
-
-        private UiPoint ApplyKeyboardAvoidanceToInput(UiPoint point)
-        {
-            return new UiPoint(point.X, point.Y - RootNode.RootKeyboardOffsetY);
-        }
+        private UiPoint ToRootPoint(FPoint point) => ToRootPoint((float)point.X, (float)point.Y);
 
         private void UpdateKeyboardAvoidance()
         {

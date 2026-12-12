@@ -6,14 +6,14 @@ namespace WindEngine.UI
         public UiRect ScreenBounds => new(0f, 0f, Size.Width, Size.Height);
         public UiRect WidgetBounds => new(WidgetOrigin.X, WidgetOrigin.Y, Size.Width, Size.Height);
 
-        public UiPoint WidgetToScreen(UiPoint point)
+        public UiPoint WidgetToRoot(UiPoint point, float keyboardOffset = 0)
         {
-            return new UiPoint(point.X - WidgetOrigin.X, point.Y - WidgetOrigin.Y);
+            return new UiPoint(point.X - WidgetOrigin.X, point.Y - WidgetOrigin.Y - keyboardOffset);
         }
 
-        public UiPoint ScreenToWidget(UiPoint point)
+        public UiPoint RootToWidget(UiPoint point, float keyboardOffset = 0)
         {
-            return new UiPoint(point.X + WidgetOrigin.X, point.Y + WidgetOrigin.Y);
+            return new UiPoint(point.X + WidgetOrigin.X, point.Y + WidgetOrigin.Y + keyboardOffset);
         }
 
         // A null constraint allows roots that manage their own viewport to keep their original bounds.

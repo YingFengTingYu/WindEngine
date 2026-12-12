@@ -1,4 +1,4 @@
-namespace WindEngine.Textures;
+namespace WindEngine.Textures.Upload;
 
 // Storage describes the bytes read from the bundle or .tex. Upload describes the bytes passed to the driver.
 internal readonly record struct TexturePlan(string CacheEncoding, string StorageEncoding, AssetMip[] StorageLevels,

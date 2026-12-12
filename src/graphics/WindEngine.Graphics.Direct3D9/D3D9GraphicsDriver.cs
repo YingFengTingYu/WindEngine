@@ -7,6 +7,10 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Runtime.CompilerServices;
 using WindEngine.Textures;
+using WindEngine.Textures.Decoding;
+using WindEngine.Textures.Formats;
+using WindEngine.Textures.Layout;
+using WindEngine.Textures.Pixels;
 using WindEngine.Graphics.Direct3D9.Bindings;
 using Format = WindEngine.Graphics.Direct3D9.Bindings.Format;
 
@@ -240,12 +244,8 @@ namespace WindEngine.Graphics.Direct3D9
         protected override void ReadDeviceImage(Image image, int[] data)
         {
             D3D9Texture texture = GetTexture(image);
-            byte[] bgra = ReadTextureBgra(texture);
-            int pixelCount = Math.Min(data.Length, texture.Width * texture.Height);
-            for (int i = 0, src = 0; i < pixelCount; i++, src += 4)
-            {
-                data[i] = bgra[src + 2] | (bgra[src + 1] << 8) | (bgra[src] << 16) | (bgra[src + 3] << 24);
-            }
+            if (host.IsRenderThread) ReadTexture(texture, data);
+            else InvokeOnD3D9Thread(() => ReadTexture(texture, data));
         }
 
         protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
@@ -477,7 +477,12 @@ namespace WindEngine.Graphics.Direct3D9
                 try
                 {
                     if (x != 0 || y != 0 || width != texture.Width || height != texture.Height)
-                        UploadTextureBgra(promoted, 0, 0, texture.Width, texture.Height, ReadLockableTextureBgra(texture));
+                    {
+                        var original = GC.AllocateUninitializedArray<byte>(checked(texture.Width * texture.Height * 4));
+                        ReadLockableTexture(texture, original);
+                        PixelConverter.SwapRedBlue(original);
+                        UploadTextureBgra(promoted, 0, 0, texture.Width, texture.Height, original);
+                    }
                     UploadTextureBgra(promoted, x, y, width, height, bgra);
                     texture.ReleaseDeviceTexture().Dispose();
                     texture.ReplaceDeviceTexture(promoted.ReleaseDeviceTexture());
@@ -1746,37 +1751,51 @@ namespace WindEngine.Graphics.Direct3D9
             this.device.SetTextureStageState(stage, TextureStage.AlphaOperation, TextureOperation.Disable);
         }
 
-        private byte[] ReadTextureBgra(D3D9Texture texture)
+        private void ReadTexture(D3D9Texture texture, int[] data)
         {
-            if (texture == null || texture.IsDisposed)
-            {
-                return Array.Empty<byte>();
-            }
-
-            if (!this.host.IsRenderThread)
-            {
-                return InvokeOnD3D9Thread(() => ReadTextureBgra(texture));
-            }
-
             Flush();
-            if (ReferenceEquals(this.multisampleTarget, texture)) ResolveMultisampleTarget();
+            int width = texture.Width, height = texture.Height;
+            int count = checked(width * height);
+            // D3D9 runs on little-endian Windows. Packed ABGR is RGBA in memory.
+            int[] pixels = data.Length >= count ? data : GC.AllocateUninitializedArray<int>(count);
+            var rgba = MemoryMarshal.AsBytes(pixels.AsSpan(0, count));
             if (!texture.IsRenderTarget)
             {
-                return ReadLockableTextureBgra(texture);
+                ReadLockableTexture(texture, rgba);
             }
-
-            using Surface source = texture.Texture.GetSurfaceLevel(0);
-            using Surface destination = Surface.CreateOffscreenPlain(this.device, texture.Width, texture.Height, Format.A8R8G8B8, Pool.SystemMemory);
-            this.device.GetRenderTargetData(source, destination);
-            return ReadSurfaceBgra(destination, texture.Width, texture.Height);
+            else
+            {
+                if (ReferenceEquals(multisampleTarget, texture)) ResolveMultisampleTarget();
+                using Surface source = texture.Texture.GetSurfaceLevel(0);
+                using Surface destination = Surface.CreateOffscreenPlain(device, width, height, Format.A8R8G8B8, Pool.SystemMemory);
+                device.GetRenderTargetData(source, destination);
+                var locked = destination.LockRectangle(LockFlags.ReadOnly);
+                try
+                {
+                    var bytes = new ReadOnlySpan<byte>((void*)locked.DataPointer, checked(locked.Pitch * height));
+                    TextureDecoder.DecodePitched("bgra8888", bytes, width, height, locked.Pitch, rgba);
+                }
+                finally { destination.UnlockRectangle(); }
+            }
+            if (pixels != data) pixels.AsSpan(0, data.Length).CopyTo(data);
         }
 
-        private static byte[] ReadLockableTextureBgra(D3D9Texture texture)
+        private static void ReadLockableTexture(D3D9Texture texture, Span<byte> rgba)
         {
+            string encoding = texture.Format switch
+            {
+                Format.Dxt1 => "bc1", Format.Dxt3 => "bc2", Format.Dxt5 => "bc3",
+                Format.R5G6B5 => "rgb565", Format.A1R5G5B5 => "argb1555", Format.A4R4G4B4 => "argb4444",
+                Format.A8B8G8R8 => "rgba8888", Format.A8R8G8B8 => "bgra8888",
+                _ => throw new NotSupportedException($"Unsupported D3D9 texture format: {texture.Format}.")
+            };
+            int width = texture.Width, height = texture.Height;
             DataRectangle locked = texture.Texture.LockRectangle(0, LockFlags.ReadOnly);
             try
             {
-                return CopyLockedBgra(locked, texture.Width, texture.Height, texture.Format);
+                int rows = TextureFormatInfo.Get(encoding).Rows(height);
+                var source = new ReadOnlySpan<byte>((void*)locked.DataPointer, checked(locked.Pitch * rows));
+                TextureDecoder.DecodePitched(encoding, source, width, height, locked.Pitch, rgba);
             }
             finally
             {
@@ -1789,7 +1808,10 @@ namespace WindEngine.Graphics.Direct3D9
             DataRectangle locked = surface.LockRectangle(LockFlags.ReadOnly);
             try
             {
-                return CopyLockedBgra(locked, width, height, Format.A8R8G8B8);
+                var bgra = GC.AllocateUninitializedArray<byte>(checked(width * height * 4));
+                fixed (byte* destination = bgra)
+                    CopyLockedBgra8888(locked, width, height, destination);
+                return bgra;
             }
             finally
             {
@@ -1876,58 +1898,6 @@ namespace WindEngine.Graphics.Direct3D9
             }
         }
 
-        private static byte[] CopyLockedBgra(DataRectangle locked, int width, int height, Format format)
-        {
-            byte[] bgra = new byte[checked(width * height * 4)];
-            fixed (byte* destination = bgra)
-            {
-                switch (format)
-                {
-                    case Format.Dxt1:
-                    case Format.Dxt3:
-                    case Format.Dxt5:
-                    case Format.R5G6B5:
-                        string encoding = format switch { Format.Dxt1 => "bc1", Format.Dxt3 => "bc2", Format.Dxt5 => "bc3", _ => "rgb565" };
-                        int pitch = TextureLayout.Pitch(encoding, width);
-                        int rows = format == Format.R5G6B5 ? height : (height + 3) / 4;
-                        byte[] packed = new byte[checked(rows * pitch)];
-                        for (int row = 0; row < rows; row++)
-                            new ReadOnlySpan<byte>((byte*)locked.DataPointer + row * locked.Pitch, pitch).CopyTo(packed.AsSpan(row * pitch));
-                        TextureDecoder.Decode(encoding, packed, new(width, height, 0, packed.Length, pitch), 0, bgra);
-                        PixelConverter.SwapRedBlue(bgra);
-                        break;
-                    case Format.A8B8G8R8:
-                        CopyLockedBgra8888(locked, width, height, destination);
-                        PixelConverter.SwapRedBlue(bgra);
-                        break;
-                    case Format.A8R8G8B8:
-                        CopyLockedBgra8888(locked, width, height, destination);
-                        break;
-                    case Format.A1R5G5B5:
-                        for (int y = 0; y < height; y++)
-                        {
-                            ushort* row = (ushort*)((byte*)locked.DataPointer + y * locked.Pitch);
-                            for (int x = 0; x < width; x++)
-                            {
-                                int w = row[x], at = (y * width + x) * 4;
-                                bgra[at] = PixelConverter.ExpandFive(w);
-                                bgra[at+1] = PixelConverter.ExpandFive(w >> 5);
-                                bgra[at+2] = PixelConverter.ExpandFive(w >> 10);
-                                bgra[at+3] = (byte)((w >> 15) * 255);
-                            }
-                        }
-                        break;
-                    case Format.A4R4G4B4:
-                        CopyLockedArgb4444ToBgra(locked, width, height, destination);
-                        break;
-                    default:
-                        throw new NotSupportedException($"Unsupported D3D9 texture format: {format}.");
-                }
-            }
-
-            return bgra;
-        }
-
         private static void CopyLockedBgra8888(DataRectangle locked, int width, int height, byte* destination)
         {
             byte* source = (byte*)locked.DataPointer;
@@ -1935,30 +1905,6 @@ namespace WindEngine.Graphics.Direct3D9
             {
                 System.Buffer.MemoryCopy(source + row * locked.Pitch, destination + row * width * 4, width * 4, width * 4);
             }
-        }
-
-        private static void CopyLockedArgb4444ToBgra(DataRectangle locked, int width, int height, byte* destination)
-        {
-            byte* source = (byte*)locked.DataPointer;
-            for (int row = 0; row < height; row++)
-            {
-                ushort* sourceRow = (ushort*)(source + row * locked.Pitch);
-                byte* destinationRow = destination + row * width * 4;
-                for (int x = 0; x < width; x++)
-                {
-                    ushort value = sourceRow[x];
-                    int destinationOffset = x * 4;
-                    destinationRow[destinationOffset] = Expand4To8(value & 0xF);
-                    destinationRow[destinationOffset + 1] = Expand4To8((value >> 4) & 0xF);
-                    destinationRow[destinationOffset + 2] = Expand4To8((value >> 8) & 0xF);
-                    destinationRow[destinationOffset + 3] = Expand4To8((value >> 12) & 0xF);
-                }
-            }
-        }
-
-        private static byte Expand4To8(int value)
-        {
-            return (byte)((value << 4) | value);
         }
 
         private static RawColorBGRA ToRawColor(Color color)

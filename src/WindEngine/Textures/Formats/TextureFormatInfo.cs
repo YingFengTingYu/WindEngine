@@ -1,44 +1,53 @@
-using WindEngine.Textures.Decoding.Formats;
+namespace WindEngine.Textures.Formats;
 
-namespace WindEngine.Textures;
-
-internal static class TextureFormatInfo
+// Layouts are for a single 2D mip. BasisLZ and Zstd sizes come from their KTX2 container.
+internal readonly record struct TextureFormatInfo(int BlockWidth, int BlockHeight, int BytesPerBlock,
+    BlockEncoding Encoding = BlockEncoding.Pixels)
 {
-    // Footprint indices follow the Khronos ASTC 2D format order.
-    private static readonly (string Name, string HdrName, TextureFormat Ldr, TextureFormat Hdr)[] Astc =
+    // Footprint indices follow the Khronos ASTC 2D format order used by graphics drivers.
+    private static readonly (string Name, int Width, int Height)[] Astc =
     [
-        ("astc4x4", "astc4x4-hdr", TextureFormats.RgbaAstc4x4UNorm, TextureFormats.RgbaAstc4x4Float),
-        ("astc5x4", "astc5x4-hdr", TextureFormats.RgbaAstc5x4UNorm, TextureFormats.RgbaAstc5x4Float),
-        ("astc5x5", "astc5x5-hdr", TextureFormats.RgbaAstc5x5UNorm, TextureFormats.RgbaAstc5x5Float),
-        ("astc6x5", "astc6x5-hdr", TextureFormats.RgbaAstc6x5UNorm, TextureFormats.RgbaAstc6x5Float),
-        ("astc6x6", "astc6x6-hdr", TextureFormats.RgbaAstc6x6UNorm, TextureFormats.RgbaAstc6x6Float),
-        ("astc8x5", "astc8x5-hdr", TextureFormats.RgbaAstc8x5UNorm, TextureFormats.RgbaAstc8x5Float),
-        ("astc8x6", "astc8x6-hdr", TextureFormats.RgbaAstc8x6UNorm, TextureFormats.RgbaAstc8x6Float),
-        ("astc8x8", "astc8x8-hdr", TextureFormats.RgbaAstc8x8UNorm, TextureFormats.RgbaAstc8x8Float),
-        ("astc10x5", "astc10x5-hdr", TextureFormats.RgbaAstc10x5UNorm, TextureFormats.RgbaAstc10x5Float),
-        ("astc10x6", "astc10x6-hdr", TextureFormats.RgbaAstc10x6UNorm, TextureFormats.RgbaAstc10x6Float),
-        ("astc10x8", "astc10x8-hdr", TextureFormats.RgbaAstc10x8UNorm, TextureFormats.RgbaAstc10x8Float),
-        ("astc10x10", "astc10x10-hdr", TextureFormats.RgbaAstc10x10UNorm, TextureFormats.RgbaAstc10x10Float),
-        ("astc12x10", "astc12x10-hdr", TextureFormats.RgbaAstc12x10UNorm, TextureFormats.RgbaAstc12x10Float),
-        ("astc12x12", "astc12x12-hdr", TextureFormats.RgbaAstc12x12UNorm, TextureFormats.RgbaAstc12x12Float),
+        ("astc4x4", 4, 4), ("astc5x4", 5, 4), ("astc5x5", 5, 5), ("astc6x5", 6, 5),
+        ("astc6x6", 6, 6), ("astc8x5", 8, 5), ("astc8x6", 8, 6), ("astc8x8", 8, 8),
+        ("astc10x5", 10, 5), ("astc10x6", 10, 6), ("astc10x8", 10, 8), ("astc10x10", 10, 10),
+        ("astc12x10", 12, 10), ("astc12x12", 12, 12)
     ];
 
     internal static bool TryAstc(string encoding, out int index, out bool hdr)
     {
         hdr = false;
         if (encoding.StartsWith("astc", StringComparison.Ordinal))
+        {
+            bool suffix = encoding.EndsWith("-hdr", StringComparison.Ordinal);
+            var name = suffix ? encoding.AsSpan(..^4) : encoding.AsSpan();
             for (int i = 0; i < Astc.Length; i++)
             {
-                hdr = encoding == Astc[i].HdrName;
-                if (hdr || encoding == Astc[i].Name) { index = i; return true; }
+                if (!name.SequenceEqual(Astc[i].Name)) continue;
+                hdr = suffix;
+                index = i;
+                return true;
             }
+        }
         index = -1;
         return false;
     }
 
-    internal static bool IsPvrtc2(string encoding) => encoding is "pvrtc2-2" or "pvrtc2-4";
-    internal static bool IsPvrtc1(string encoding) => encoding.StartsWith("pvrtc1-", StringComparison.Ordinal);
-    internal static bool IsHdr(string encoding) => encoding is "bc6h-ufloat" or "bc6h-sfloat" || TryAstc(encoding, out _, out bool hdr) && hdr;
+    internal bool Twiddled => Encoding is BlockEncoding.Pvrtc1Rgb or BlockEncoding.Pvrtc1Rgba;
+    internal int MinimumBlocks => Twiddled ? 2 : Encoding == BlockEncoding.Pvrtc2 ? 1 : 0;
+    internal int Columns(int width) => Math.Max(MinimumBlocks, 1 + (width - 1) / BlockWidth);
+    internal int Rows(int height) => Math.Max(MinimumBlocks, 1 + (height - 1) / BlockHeight);
+
+    internal (int Pitch, int Length) Measure(int width, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        if (Twiddled && (!System.Numerics.BitOperations.IsPow2(width) || !System.Numerics.BitOperations.IsPow2(height)))
+            throw new ArgumentException("PVRTC1 textures require power-of-two dimensions.");
+        int row = checked(Columns(width) * BytesPerBlock);
+        return (Twiddled ? 0 : row, checked(row * Rows(height)));
+    }
+
+    internal static bool IsPvrtc1(string encoding) => encoding is "pvrtc1-2-rgb" or "pvrtc1-2-rgba" or "pvrtc1-4-rgb" or "pvrtc1-4";
     internal static string CanonicalName(string encoding) => encoding switch
     {
         "pvrtc1-4-rgba" => "pvrtc1-4",
@@ -46,50 +55,45 @@ internal static class TextureFormatInfo
         _ => encoding
     };
 
-    private static readonly TextureFormat Bc4 = TextureFormat.BlockCompressed(
-        "BC4_UNORM", TextureComponents.R, TextureValueKind.UNorm, 8, 0, 0, 0, 4, 4, 64);
-    private static readonly TextureFormat Bc5 = TextureFormat.BlockCompressed(
-        "BC5_UNORM", TextureComponents.Rg, TextureValueKind.UNorm, 8, 8, 0, 0, 4, 4, 128);
-    private static readonly TextureFormat EacR = TextureFormat.BlockCompressed(
-        "R11_EAC_UNORM", TextureComponents.R, TextureValueKind.UNorm, 11, 0, 0, 0, 4, 4, 64);
-    private static readonly TextureFormat EacRg = TextureFormat.BlockCompressed(
-        "RG11_EAC_UNORM", TextureComponents.Rg, TextureValueKind.UNorm, 11, 11, 0, 0, 4, 4, 128);
-    private static readonly TextureFormat Fxt1 = TextureFormat.BlockCompressed(
-        "RGB_FXT1_UNORM", TextureComponents.Rgb, TextureValueKind.UNorm, 5, 5, 5, 0, 8, 4, 128);
-
-    internal static TextureFormat Format(string encoding) => encoding switch
+    internal static TextureFormatInfo Get(string encoding) => encoding switch
     {
-        "rgba8888" => TextureFormats.Rgba8UNorm,
-        "rgba4444" => TextureFormats.Rgba4UNorm,
-        "rgba5551" => TextureFormats.Rgb5A1UNorm,
-        "rgb565" => TextureFormats.Rgb565UNorm,
-        "bc1" => TextureFormats.Bc1Rgba,
-        "bc2" => TextureFormats.Bc2Rgba,
-        "bc3" => TextureFormats.Bc3Rgba,
-        "bc4" => Bc4,
-        "bc5" => Bc5,
-        "eac-r11" => EacR,
-        "eac-rg11" => EacRg,
-        "fxt1-rgb" => Fxt1,
-        "bc6h-ufloat" => TextureFormats.Bc6HUFloat,
-        "bc6h-sfloat" => TextureFormats.Bc6HSFloat,
-        "bc7" => TextureFormats.Bc7UNorm,
-        "etc1" => TextureFormats.RgbEtc1UNorm,
-        "etc2-rgb" => TextureFormats.RgbEtc2UNorm,
-        "etc2-rgba1" => TextureFormats.RgbA1Etc2UNorm,
-        "etc2-rgba" => TextureFormats.RgbaEtc2EacUNorm,
-        "atc-rgb" => TextureFormats.AtcRgb,
-        "atc-rgba-explicit" => TextureFormats.AtcRgbaExplicitAlpha,
-        "atc-rgba-interpolated" => TextureFormats.AtcRgbaInterpolatedAlpha,
-        "pvrtc1-2-rgb" => TextureFormats.RgbPvrtcI2BppUNorm,
-        "pvrtc1-2-rgba" => TextureFormats.RgbaPvrtcI2BppUNorm,
-        "pvrtc1-4-rgb" => TextureFormats.RgbPvrtcI4BppUNorm,
-        "pvrtc1-4" => TextureFormats.RgbaPvrtcI4BppUNorm,
-        "pvrtc2-2" => TextureFormats.RgbaPvrtcII2BppUNorm,
-        "pvrtc2-4" => TextureFormats.RgbaPvrtcII4BppUNorm,
-        "uastc" => TextureFormats.RgbaBasisUastcLdr4x4UNorm,
-        "etc1s" => TextureFormats.RgbaBasisEtc1sUNorm,
-        _ when TryAstc(encoding, out int index, out bool hdr) => hdr ? Astc[index].Hdr : Astc[index].Ldr,
-        _ => throw new NotSupportedException($"Unknown asset texture encoding '{encoding}'.")
+        "rgba8888" or "bgra8888" => new(1, 1, 4),
+        "rgba4444" or "rgba5551" or "rgb565" or "argb1555" or "argb4444" or "bgra4444" or "bgr565" => new(1, 1, 2),
+        "bc1" => new(4, 4, 8, BlockEncoding.Bc1),
+        "bc2" => new(4, 4, 16, BlockEncoding.Bc2),
+        "bc3" => new(4, 4, 16, BlockEncoding.Bc3),
+        "bc4" => new(4, 4, 8, BlockEncoding.Bc4),
+        "bc5" => new(4, 4, 16, BlockEncoding.Bc5),
+        "bc6h-ufloat" => new(4, 4, 16, BlockEncoding.Bc6HUFloat),
+        "bc6h-sfloat" => new(4, 4, 16, BlockEncoding.Bc6HSFloat),
+        "bc7" => new(4, 4, 16, BlockEncoding.Bc7),
+        "etc1" => new(4, 4, 8, BlockEncoding.Etc1),
+        "etc2-rgb" => new(4, 4, 8, BlockEncoding.Etc2),
+        "etc2-rgba1" => new(4, 4, 8, BlockEncoding.Etc2Punchthrough),
+        "etc2-rgba" => new(4, 4, 16, BlockEncoding.Etc2Rgba),
+        "eac-r11" => new(4, 4, 8, BlockEncoding.EacR),
+        "eac-rg11" => new(4, 4, 16, BlockEncoding.EacRg),
+        "atc-rgb" => new(4, 4, 8, BlockEncoding.Atc),
+        "atc-rgba-explicit" => new(4, 4, 16, BlockEncoding.AtcExplicit),
+        "atc-rgba-interpolated" => new(4, 4, 16, BlockEncoding.AtcInterpolated),
+        "fxt1-rgb" => new(8, 4, 16, BlockEncoding.Fxt1),
+        "pvrtc1-2-rgb" => new(8, 4, 8, BlockEncoding.Pvrtc1Rgb),
+        "pvrtc1-2-rgba" => new(8, 4, 8, BlockEncoding.Pvrtc1Rgba),
+        "pvrtc1-4-rgb" => new(4, 4, 8, BlockEncoding.Pvrtc1Rgb),
+        "pvrtc1-4" => new(4, 4, 8, BlockEncoding.Pvrtc1Rgba),
+        "pvrtc2-2" => new(8, 4, 8, BlockEncoding.Pvrtc2),
+        "pvrtc2-4" => new(4, 4, 8, BlockEncoding.Pvrtc2),
+        "uastc" => new(4, 4, 16, BlockEncoding.Uastc),
+        _ when TryAstc(encoding, out int index, out bool hdr) =>
+            new(Astc[index].Width, Astc[index].Height, 16, hdr ? BlockEncoding.AstcHdr : BlockEncoding.Astc),
+        _ => throw new NotSupportedException($"Unknown fixed texture encoding '{encoding}'.")
     };
+}
+
+internal enum BlockEncoding
+{
+    Pixels, Bc1, Bc2, Bc3, Bc4, Bc5, Bc6HUFloat, Bc6HSFloat, Bc7,
+    Etc1, Etc2, Etc2Punchthrough, Etc2Rgba, EacR, EacRg,
+    Atc, AtcExplicit, AtcInterpolated, Fxt1, Pvrtc1Rgb, Pvrtc1Rgba, Pvrtc2,
+    Astc, AstcHdr, Uastc
 }

@@ -5,6 +5,7 @@ using WindEngine.Graphics.Rendering;
 using System.Runtime.InteropServices;
 using System.Runtime.CompilerServices;
 using WindEngine.Textures;
+using WindEngine.Textures.Pixels;
 
 namespace WindEngine.Graphics.Deko3d
 {

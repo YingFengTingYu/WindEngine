@@ -5,6 +5,13 @@ using WindEngine;
 using WindEngine.Assets;
 using WindEngine.Resources;
 using WindEngine.Textures;
+using WindEngine.Textures.Cache;
+using WindEngine.Textures.Conversion;
+using WindEngine.Textures.Decoding;
+using WindEngine.Textures.Formats;
+using WindEngine.Textures.Layout;
+using WindEngine.Textures.Pixels;
+using WindEngine.Textures.Upload;
 using WindEngine.Textures.Basis;
 using WindEngine.Build;
 using System.Text.Json;
@@ -231,15 +238,25 @@ internal static class AssetTextureTests
             var direct = TextureUploadPlanner.PlanForDevice(new PixelUpload(headless, encoding), info, asset.Data.Length);
             if (direct.CacheEncoding != null || direct.UploadEncoding != encoding || mips[^1].Width != 1 || mips[^1].Height != 1)
                 throw new Exception("Invalid native mip chain for " + name);
-            var format = TextureFormatInfo.Format(encoding);
+            var format = TextureFormatInfo.Get(encoding);
             int w = TextureFormatInfo.IsPvrtc1(encoding) ? 32 : (width+format.BlockWidth-1)/format.BlockWidth*format.BlockWidth;
             int h = TextureFormatInfo.IsPvrtc1(encoding) ? 16 : (height+format.BlockHeight-1)/format.BlockHeight*format.BlockHeight;
             if (mips[0].Width != w || mips[0].Height != h) throw new Exception("Wrong storage dimensions for " + name);
             var fallback = TextureUploadPlanner.PlanForDevice(new PixelUpload(headless, "rgba8888"), info, asset.Data.Length);
             if (fallback.CacheEncoding != (name == "rgba5551" ? null : "rgba8888")) throw new Exception("Wrong cache format for " + name);
             var result = TextureConverter.Prepare(fallback, payload, cache);
-            foreach (var mip in result.Levels)
+            var reference = TextureCompressor.Registry.TextureCoderManager.Global.GetCoder(
+                WindEngine.Build.Codecs.TextureEncoders.GetFormat(encoding));
+            for (int i = 0; i < result.Levels.Length; i++)
             {
+                var mip = result.Levels[i];
+                var src = mips[i];
+                var expected = new TextureCompressor.Colors.Rgba8UNorm[mip.Width * mip.Height];
+                reference.Decode(asset.Data.Span.Slice((int)src.Offset, src.Length),
+                    new TextureCompressor.Bitmaps.BitmapView<TextureCompressor.Colors.Rgba8UNorm>(expected, mip.Width, mip.Height));
+                if (!System.Runtime.InteropServices.MemoryMarshal.AsBytes(expected.AsSpan())
+                    .SequenceEqual(result.Data.Span.Slice((int)mip.Offset, mip.Length)))
+                    throw new Exception($"Different {encoding} RGBA bytes from reference at mip {i}.");
                 var pixel = result.Data.Span.Slice((int)mip.Offset + mip.Length - 4, 4);
                 if (Math.Abs(pixel[0]-68)>24 || Math.Abs(pixel[1]-119)>24 || Math.Abs(pixel[2]-170)>24 || pixel[3]!=255)
                     throw new Exception($"Wrong {name} {mip.Width}x{mip.Height} fallback pixel {Convert.ToHexString(pixel)}.");
@@ -262,7 +279,7 @@ internal static class AssetTextureTests
         foreach (string footprint in footprints)
         {
             string encoding = "astc" + footprint;
-            var format = TextureFormatInfo.Format(encoding);
+            var format = TextureFormatInfo.Get(encoding);
             int w = format.BlockWidth*2, h = format.BlockHeight*2;
             byte[] blocks = new byte[w*h*4];
             for (int i = 0; i < w*h; i++)
@@ -322,7 +339,7 @@ internal static class AssetTextureTests
         {
             bool signed = name == "bc6h-sfloat";
             var asset = new BundleImageCompiler(name).Compile(new("hdr", "images", signed ? pfmPath : hdrPath, new Dictionary<string,string> { ["mipmaps"] = "true" }));
-            var coder = TextureCompressor.Registry.TextureCoderManager.Global.GetCoder(TextureCompressor.Formats.TextureFormatCatalog.Get(TextureFormatInfo.Format(name).Name));
+            var coder = TextureCompressor.Registry.TextureCoderManager.Global.GetCoder(WindEngine.Build.Codecs.TextureEncoders.GetFormat(name));
             foreach (var mip in asset.Image.Mips)
             {
                 var pixels = new TextureCompressor.Colors.Rgba32Float[mip.Width*mip.Height];

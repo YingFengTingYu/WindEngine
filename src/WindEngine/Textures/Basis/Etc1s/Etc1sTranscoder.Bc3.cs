@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
+using WindEngine.Textures.Formats;
 
-namespace WindEngine.Textures.Basis;
+namespace WindEngine.Textures.Basis.Etc1s;
 
 internal static partial class Etc1sTranscoder
 {
@@ -127,7 +128,7 @@ internal static partial class Etc1sTranscoder
         return (int)((bits >> columnMajor & 1) | ((bits >> (columnMajor + 16) & 1) << 1));
     }
 
-    private static int Modifier(int intensity, int code) => EtcModifiers[intensity * 4 + (code < 2 ? code + 2 : 3 - code)];
+    private static int Modifier(int intensity, int code) => EtcTables.Modifiers[intensity * 4 + (code < 2 ? code + 2 : 3 - code)];
     private static int Expand5(int value) => (value << 3) | (value >> 2);
 
     private readonly record struct BcColor(int R, int G, int B)

@@ -4,6 +4,7 @@ using WindEngine.Audio.Devices;
 using WindEngine.Audio.Decoding;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Textures;
+using WindEngine.Textures.Cache;
 
 namespace WindEngine.App
 {

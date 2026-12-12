@@ -2,8 +2,9 @@ using WindEngine.Graphics.Imaging;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using WindEngine.Resources;
+using WindEngine.Textures.Upload;
 
-namespace WindEngine.Textures;
+namespace WindEngine.Textures.Pixels;
 
 internal static class PixelConverter
 {
@@ -112,13 +113,18 @@ internal static class PixelConverter
 
     private static void Expand(ReadOnlySpan<ushort> source, Span<byte> dest, string encoding, bool bgra, bool fromLittleEndianBytes = false)
     {
-        int red = bgra ? 2 : 0, blue = 2 - red;
+        // Reversed storage swaps R/B once. ARGB puts the alpha field at the high end.
+        int red = bgra ^ (encoding is "bgr565" or "bgra4444") ? 2 : 0, blue = 2 - red;
+        bool rgb565 = encoding is "rgb565" or "bgr565";
+        bool fiveBits = encoding is "rgba5551" or "argb1555";
+        int shift = encoding switch { "argb1555" => 1, "argb4444" => 4, _ => 0 };
         for (int i = source.Length - 1; i >= 0; i--)
         {
             int word = !BitConverter.IsLittleEndian && fromLittleEndianBytes
                 ? BinaryPrimitives.ReverseEndianness(source[i]) : source[i];
+            if (shift != 0) word = ((word << shift) & 0xffff) | (word >> (16 - shift));
             int offset = i * 4;
-            if (encoding == "rgb565")
+            if (rgb565)
             {
                 int r = word >> 11, g = (word >> 5) & 63, b = word & 31;
                 dest[offset + red] = (byte)((r << 3) | (r >> 2));
@@ -126,7 +132,7 @@ internal static class PixelConverter
                 dest[offset + blue] = (byte)((b << 3) | (b >> 2));
                 dest[offset + 3] = 255;
             }
-            else if (encoding == "rgba5551")
+            else if (fiveBits)
             {
                 dest[offset + red] = ExpandFive(word >> 11);
                 dest[offset + 1] = ExpandFive(word >> 6);
@@ -135,15 +141,15 @@ internal static class PixelConverter
             }
             else
             {
-                dest[offset + red] = PixelConverter.ExpandNibble(word >> 12);
-                dest[offset + 1] = PixelConverter.ExpandNibble(word >> 8);
-                dest[offset + blue] = PixelConverter.ExpandNibble(word >> 4);
-                dest[offset + 3] = PixelConverter.ExpandNibble(word);
+                dest[offset + red] = ExpandNibble(word >> 12);
+                dest[offset + 1] = ExpandNibble(word >> 8);
+                dest[offset + blue] = ExpandNibble(word >> 4);
+                dest[offset + 3] = ExpandNibble(word);
             }
         }
     }
 
-    internal static byte ExpandFive(int value) => (byte)(((value & 31) << 3) | ((value & 31) >> 2));
+    private static byte ExpandFive(int value) => (byte)(((value & 31) << 3) | ((value & 31) >> 2));
 
     internal static void SwapRedBlue(Span<byte> pixels)
     {
@@ -152,7 +158,7 @@ internal static class PixelConverter
     }
 
 
-    internal static byte ExpandNibble(int value)
+    private static byte ExpandNibble(int value)
     {
         int nibble = value & 15;
         return (byte)((nibble << 4) | nibble);

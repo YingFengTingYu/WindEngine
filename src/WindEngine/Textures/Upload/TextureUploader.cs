@@ -1,9 +1,8 @@
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
-using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 
-namespace WindEngine.Textures;
+namespace WindEngine.Textures.Upload;
 
 internal static class TextureUploader
 {

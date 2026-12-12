@@ -1,3 +1,7 @@
+using WindEngine.Textures.Basis.Etc1s;
+using WindEngine.Textures.Basis.Shared;
+using WindEngine.Textures.Basis.Uastc;
+
 namespace WindEngine.Textures.Basis;
 
 internal readonly ref struct BasisSource(ReadOnlySpan<byte> bytes, AssetTextureInfo info)

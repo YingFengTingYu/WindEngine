@@ -6,8 +6,10 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using WindEngine.Textures.Formats;
+using WindEngine.Textures.Pixels;
 
-namespace WindEngine.Textures.Basis;
+namespace WindEngine.Textures.Basis.Uastc;
 
 internal static partial class UastcBlock
 {
@@ -31,8 +33,8 @@ internal static partial class UastcBlock
                 return;
             }
 
-            Rgba32Block colorStorage = new();
-            Span<Rgba32> colors = colorStorage;
+            Rgba8Block colorStorage = new();
+            Span<Rgba8> colors = colorStorage;
             DecodeBasisPixels(source, colors);
             Span<byte> selectors = stackalloc byte[16];
             if (block.Bc1Hint1) GetBasisBc1HintSelectors(block, selectors);
@@ -61,8 +63,8 @@ internal static partial class UastcBlock
         }
 
         // Basis Universal uses R and A, not R and G, for two-channel output.
-        Rgba32Block pixelStorage = new();
-        Span<Rgba32> pixels = pixelStorage;
+        Rgba8Block pixelStorage = new();
+        Span<Rgba8> pixels = pixelStorage;
         DecodeBasisPixels(source, pixels);
         if (bc)
         {
@@ -70,7 +72,7 @@ internal static partial class UastcBlock
             // Use the existing single-channel BC4 packer without introducing
             // an image-level encoder or a second set of endpoint math.
             for (int i = 0; i < BasisBlockPixelCount; i++)
-                pixels[i] = new Rgba32(0, 0, 0, pixels[i].Red);
+                pixels[i] = new Rgba8(0, 0, 0, pixels[i].Red);
             EncodeBasisBc4(pixels, destination[..8]);
         }
         else
@@ -89,7 +91,7 @@ internal static partial class UastcBlock
 
     private static int Eac11SelectorOffset(int pixel) => 45 - 3 * ((pixel & 3) * 4 + (pixel >> 2));
 
-    private static void PackBasisEac11Red(ReadOnlySpan<Rgba32> pixels, Span<byte> destination)
+    private static void PackBasisEac11Red(ReadOnlySpan<Rgba8> pixels, Span<byte> destination)
     {
         int min = 255, max = 0;
         for (int i = 0; i < BasisBlockPixelCount; i++)
@@ -121,10 +123,10 @@ internal static partial class UastcBlock
         Span<int> palette = stackalloc int[8];
         foreach (int table in tables)
         {
-            int low = BasisEacModifiers[table, 3], high = BasisEacModifiers[table, 7];
+            int low = EtcTables.EacModifiers[table * 8 + 3], high = EtcTables.EacModifiers[table * 8 + 7];
             int center = min + (int)MathF.Round(range * (-(float)low / (high - low)), MidpointRounding.AwayFromZero);
             int multiplier = Math.Clamp((int)MathF.Round((float)range / (high - low), MidpointRounding.AwayFromZero), 1, 15);
-            for (int s = 0; s < 8; s++) palette[s] = center + BasisEacModifiers[table, s] * multiplier;
+            for (int s = 0; s < 8; s++) palette[s] = center + EtcTables.EacModifiers[table * 8 + s] * multiplier;
             ulong selectors = 0;
             int totalError = 0;
             for (int i = 0; i < BasisBlockPixelCount; i++)

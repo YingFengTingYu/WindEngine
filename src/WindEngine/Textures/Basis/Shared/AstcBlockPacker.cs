@@ -32,7 +32,7 @@
 
 using System.Buffers.Binary;
 
-namespace WindEngine.Textures.Basis;
+namespace WindEngine.Textures.Basis.Shared;
 
 internal static class AstcBlockPacker
 {

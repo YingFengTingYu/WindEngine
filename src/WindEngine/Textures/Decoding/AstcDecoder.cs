@@ -1,408 +1,96 @@
 // Decode-only subset adapted from TextureCompressor e877929d16fed467222f91c121f895badf6c3d0e.
-#nullable enable
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
-using WindEngine.Textures.Decoding.Colors;
-using WindEngine.Textures.Decoding.Formats;
-using WindEngine.Textures.Decoding.Bitmaps;
+using WindEngine.Textures.Pixels;
 
-namespace WindEngine.Textures.Decoding.Codecs;
+namespace WindEngine.Textures.Decoding;
 
-internal sealed class AstcTextureCoder
+internal static class AstcDecoder
 {
-    private readonly AstcTextureCoding _coding;
-
-    public AstcTextureCoder(TextureFormat format)
-    {
-        if (!AstcTextureCoding.IsSupported2D(format))
-        {
-            throw new NotSupportedException($"Texture format '{format.Name}' is not a supported ASTC 2D format.");
-        }
-
-        _coding = new AstcTextureCoding(format);
-    }
-
-    public void Decode<TPixel>(ReadOnlySpan<byte> source, BitmapView<TPixel> destination, int rowPitch)
-        where TPixel : unmanaged, IPixel<TPixel> =>
-        _coding.Decode(source, destination, rowPitch);
-}
-
-internal sealed class AstcTextureCoding
-{
-    private const int BytesPerBlock = 16;
-    private const int Max3DBlockWidth = 6;
-    private const int Max3DBlockHeight = 6;
-    private const int Max3DBlockDepth = 6;
-    private const int MaxTexelsPerBlock = Max3DBlockWidth * Max3DBlockHeight * Max3DBlockDepth;
+    private const int MaxTexelsPerBlock = 12 * 12;
     private const int MaxWeightValues = 64;
     private const ushort LnsOne = 0x7800;
+    private static Rgba8 ErrorColor => new(255, 0, 255);
 
-    private static readonly AstcFormatInfo[] SSupportedFormatInfo =
-    [
-        new(TextureFormats.RgbaAstc4x4UNorm, 4, 4, 1, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc4x4Srgb, 4, 4, 1, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc4x4Float, 4, 4, 1, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc5x4UNorm, 5, 4, 1, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc5x4Srgb, 5, 4, 1, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc5x4Float, 5, 4, 1, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc5x5UNorm, 5, 5, 1, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc5x5Srgb, 5, 5, 1, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc5x5Float, 5, 5, 1, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc6x5UNorm, 6, 5, 1, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc6x5Srgb, 6, 5, 1, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc6x5Float, 6, 5, 1, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc6x6UNorm, 6, 6, 1, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc6x6Srgb, 6, 6, 1, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc6x6Float, 6, 6, 1, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc8x5UNorm, 8, 5, 1, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc8x5Srgb, 8, 5, 1, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc8x5Float, 8, 5, 1, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc8x6UNorm, 8, 6, 1, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc8x6Srgb, 8, 6, 1, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc8x6Float, 8, 6, 1, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc8x8UNorm, 8, 8, 1, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc8x8Srgb, 8, 8, 1, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc8x8Float, 8, 8, 1, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc10x5UNorm, 10, 5, 1, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc10x5Srgb, 10, 5, 1, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc10x5Float, 10, 5, 1, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc10x6UNorm, 10, 6, 1, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc10x6Srgb, 10, 6, 1, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc10x6Float, 10, 6, 1, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc10x8UNorm, 10, 8, 1, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc10x8Srgb, 10, 8, 1, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc10x8Float, 10, 8, 1, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc10x10UNorm, 10, 10, 1, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc10x10Srgb, 10, 10, 1, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc10x10Float, 10, 10, 1, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc12x10UNorm, 12, 10, 1, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc12x10Srgb, 12, 10, 1, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc12x10Float, 12, 10, 1, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc12x12UNorm, 12, 12, 1, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc12x12Srgb, 12, 12, 1, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc12x12Float, 12, 12, 1, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc3x3x3UNorm, 3, 3, 3, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc3x3x3Srgb, 3, 3, 3, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc3x3x3Float, 3, 3, 3, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc4x3x3UNorm, 4, 3, 3, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc4x3x3Srgb, 4, 3, 3, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc4x3x3Float, 4, 3, 3, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc4x4x3UNorm, 4, 4, 3, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc4x4x3Srgb, 4, 4, 3, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc4x4x3Float, 4, 4, 3, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc4x4x4UNorm, 4, 4, 4, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc4x4x4Srgb, 4, 4, 4, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc4x4x4Float, 4, 4, 4, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc5x4x4UNorm, 5, 4, 4, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc5x4x4Srgb, 5, 4, 4, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc5x4x4Float, 5, 4, 4, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc5x5x4UNorm, 5, 5, 4, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc5x5x4Srgb, 5, 5, 4, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc5x5x4Float, 5, 5, 4, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc5x5x5UNorm, 5, 5, 5, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc5x5x5Srgb, 5, 5, 5, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc5x5x5Float, 5, 5, 5, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc6x5x5UNorm, 6, 5, 5, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc6x5x5Srgb, 6, 5, 5, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc6x5x5Float, 6, 5, 5, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc6x6x5UNorm, 6, 6, 5, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc6x6x5Srgb, 6, 6, 5, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc6x6x5Float, 6, 6, 5, AstcTransfer.Hdr),
-        new(TextureFormats.RgbaAstc6x6x6UNorm, 6, 6, 6, AstcTransfer.Ldr),
-        new(TextureFormats.RgbaAstc6x6x6Srgb, 6, 6, 6, AstcTransfer.Srgb),
-        new(TextureFormats.RgbaAstc6x6x6Float, 6, 6, 6, AstcTransfer.Hdr)
-    ];
-
-    private readonly AstcTransfer _transfer;
-    private readonly int _blockWidth;
-    private readonly int _blockHeight;
-    private readonly int _blockDepth;
-
-    public AstcTextureCoding(TextureFormat format)
+    internal static void DecodeBlock(ReadOnlySpan<byte> source, int width, int height, bool hdr, Span<Rgba8> destination)
     {
-        if (!TryGetFormatInfo(format, out var info))
+        var bits = BinaryPrimitives.ReadUInt128LittleEndian(source);
+        if (!TryDecodeBlockInfo(bits, width, height, out var info))
         {
-            throw CreateUnsupportedFormatException(format);
-        }
-
-        Format = format;
-        _transfer = info.Transfer;
-        _blockWidth = info.BlockWidth;
-        _blockHeight = info.BlockHeight;
-        _blockDepth = info.BlockDepth;
-    }
-
-    public TextureFormat Format { get; }
-
-    public static bool IsSupported2D(TextureFormat format) =>
-        TryGetFormatInfo(format, out var info) && info.BlockDepth == 1;
-
-    public int GetDefaultPitch(int width) => Format.GetRowByteCount(width);
-
-    public int GetEncodedByteCount(int width, int height, int rowPitch)
-    {
-        Validate2DFormat();
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
-
-        var rowByteCount = GetDefaultPitch(width);
-        if (rowPitch < rowByteCount)
-        {
-            throw new ArgumentOutOfRangeException(nameof(rowPitch), "Row pitch must be at least the packed block-row byte count.");
-        }
-
-        return checked(rowPitch * GetBlockCount(height, _blockHeight));
-    }
-
-    public void Decode<TPixel>(ReadOnlySpan<byte> source, BitmapView<TPixel> destination, int rowPitch)
-        where TPixel : unmanaged, IPixel<TPixel>
-    {
-        Validate2DFormat();
-        ValidateSourceLength(destination.Width, destination.Height, source, rowPitch);
-        DecodeByTransfer(source, destination, rowPitch);
-    }
-
-    private void DecodeByTransfer<TPixel>(ReadOnlySpan<byte> source, BitmapView<TPixel> destination, int rowPitch)
-        where TPixel : unmanaged, IPixel<TPixel>
-    {
-        switch (_transfer)
-        {
-            case AstcTransfer.Ldr:
-                DecodeUNorm(source, destination, rowPitch, srgb: false);
-                return;
-            case AstcTransfer.Srgb:
-                DecodeUNorm(source, destination, rowPitch, srgb: true);
-                return;
-            case AstcTransfer.Hdr:
-                DecodeFloat<TPixel, AstcHdrTransfer>(source, destination, rowPitch);
-                return;
-            default:
-                throw CreateUnsupportedFormatException(Format);
-        }
-    }
-
-    private void DecodeUNorm<TPixel>(ReadOnlySpan<byte> source, BitmapView<TPixel> destination, int rowPitch, bool srgb)
-        where TPixel : unmanaged, IPixel<TPixel>
-    {
-        var blockCountX = GetBlockCount(destination.Width, _blockWidth);
-        var blockCountY = GetBlockCount(destination.Height, _blockHeight);
-        var block = new Rgba8UNormTexelBlock();
-
-        var rowOffset = 0;
-        for (var blockY = 0; blockY < blockCountY; blockY++)
-        {
-            var blockOffset = rowOffset;
-            for (var blockX = 0; blockX < blockCountX; blockX++)
-            {
-                DecodeLdrBlock(source.Slice(blockOffset, BytesPerBlock), _blockWidth, _blockHeight, srgb, block);
-                StoreUNormBlock(block, blockX, blockY, destination, srgb);
-                blockOffset = checked(blockOffset + BytesPerBlock);
-            }
-
-            rowOffset = checked(rowOffset + rowPitch);
-        }
-    }
-
-    private void DecodeFloat<TPixel, TTransfer>(ReadOnlySpan<byte> source, BitmapView<TPixel> destination, int rowPitch)
-        where TPixel : unmanaged, IPixel<TPixel>
-        where TTransfer : IAstcFloatTransfer
-    {
-        var blockCountX = GetBlockCount(destination.Width, _blockWidth);
-        var blockCountY = GetBlockCount(destination.Height, _blockHeight);
-        var block = new Rgba16FloatTexelBlock();
-
-        var rowOffset = 0;
-        for (var blockY = 0; blockY < blockCountY; blockY++)
-        {
-            var blockOffset = rowOffset;
-            for (var blockX = 0; blockX < blockCountX; blockX++)
-            {
-                TTransfer.DecodeBlock(source.Slice(blockOffset, BytesPerBlock), _blockWidth, _blockHeight, block);
-                StoreFloatBlock(block, blockX, blockY, destination);
-                blockOffset = checked(blockOffset + BytesPerBlock);
-            }
-
-            rowOffset = checked(rowOffset + rowPitch);
-        }
-    }
-
-    private interface IAstcFloatTransfer
-    {
-        static abstract void DecodeBlock(ReadOnlySpan<byte> source, int blockWidth, int blockHeight, Span<Rgba16Float> destination);
-    }
-
-    private readonly struct AstcHdrTransfer : IAstcFloatTransfer
-    {
-        public static void DecodeBlock(ReadOnlySpan<byte> source, int blockWidth, int blockHeight, Span<Rgba16Float> destination) =>
-            DecodeHdrBlock(source, blockWidth, blockHeight, destination);
-    }
-
-    private static void DecodeLdrBlock(ReadOnlySpan<byte> source, int blockWidth, int blockHeight, bool srgb, Span<Rgba8UNorm> destination)
-    {
-        DecodeLdrBlock(source, blockWidth, blockHeight, blockDepth: 1, srgb, destination);
-    }
-
-    private static void DecodeLdrBlock(ReadOnlySpan<byte> source, int blockWidth, int blockHeight, int blockDepth, bool srgb, Span<Rgba8UNorm> destination)
-    {
-        var bits = ReadBlockBits(source);
-        if (!TryDecodeBlockInfo(bits, blockWidth, blockHeight, blockDepth, out var info))
-        {
-            FillUNormBlock(destination, blockWidth, blockHeight, blockDepth, ErrorUNorm);
+            destination.Fill(ErrorColor);
             return;
         }
 
         if (info.IsVoidExtent)
         {
-            if (info.VoidExtentIsHdr)
-            {
-                FillUNormBlock(destination, blockWidth, blockHeight, blockDepth, ErrorUNorm);
-                return;
-            }
-
-            var color = ReadVoidExtentUNorm(source);
-            FillUNormBlock(destination, blockWidth, blockHeight, blockDepth, color);
+            destination.Fill(hdr ? ReadHdrVoidExtent(source, info.VoidExtentIsHdr)
+                : info.VoidExtentIsHdr ? ErrorColor : ReadVoidExtentUNorm(source));
             return;
         }
 
         var endpoints = new InlineArray4<AstcEndpointPair>();
-        if (!DecodeEndpointPairs(bits, info, endpoints))
-        {
-            FillUNormBlock(destination, blockWidth, blockHeight, blockDepth, ErrorUNorm);
-            return;
-        }
-
         var weights0 = new IntTexelBlock();
         var weights1 = new IntTexelBlock();
-        if (!DecodeWeights(bits, info, blockWidth, blockHeight, blockDepth, weights0, weights1))
+        if (!DecodeEndpointPairs(bits, info, endpoints) ||
+            !DecodeWeights(bits, info, width, height, weights0, weights1))
         {
-            FillUNormBlock(destination, blockWidth, blockHeight, blockDepth, ErrorUNorm);
+            destination.Fill(ErrorColor);
             return;
         }
 
-        var texelIndex = 0;
-        for (var z = 0; z < blockDepth; z++)
+        int i = 0;
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++, i++)
         {
-            for (var y = 0; y < blockHeight; y++)
+            var endpoint = endpoints[GetPartitionIndex(info.PartitionCount, info.PartitionIndex, x, y, width, height)];
+            if (!hdr && (endpoint.RgbHdr || endpoint.AlphaHdr))
             {
-                for (var x = 0; x < blockWidth; x++)
-                {
-                    var partition = GetPartitionIndex(info.PartitionCount, info.PartitionIndex, x, y, z, blockWidth, blockHeight, blockDepth);
-                    var endpoint = endpoints[partition];
-                    destination[texelIndex] = endpoint.RgbHdr || endpoint.AlphaHdr
-                        ? ErrorUNorm
-                        : DecodeLdrTexel(endpoint, weights0[texelIndex], GetDualPlaneWeight(info, weights0, weights1, texelIndex, 0), GetDualPlaneWeight(info, weights0, weights1, texelIndex, 1), GetDualPlaneWeight(info, weights0, weights1, texelIndex, 2), GetDualPlaneWeight(info, weights0, weights1, texelIndex, 3), srgb);
-                    texelIndex++;
-                }
+                destination[i] = ErrorColor;
+                continue;
             }
+            int w = weights0[i], second = weights1[i];
+            int red = info.DualPlaneChannel == 0 ? second : w;
+            int green = info.DualPlaneChannel == 1 ? second : w;
+            int blue = info.DualPlaneChannel == 2 ? second : w;
+            int alpha = info.DualPlaneChannel == 3 ? second : w;
+            destination[i] = hdr ? DecodeHdrTexel(endpoint, red, green, blue, alpha)
+                : new Rgba8(InterpolateLdr(endpoint.R0, endpoint.R1, red), InterpolateLdr(endpoint.G0, endpoint.G1, green),
+                    InterpolateLdr(endpoint.B0, endpoint.B1, blue), InterpolateLdr(endpoint.A0, endpoint.A1, alpha));
         }
     }
 
-    private static void DecodeHdrBlock(ReadOnlySpan<byte> source, int blockWidth, int blockHeight, Span<Rgba16Float> destination)
-    {
-        DecodeHdrBlock(source, blockWidth, blockHeight, blockDepth: 1, destination);
-    }
+    private static byte InterpolateLdr(int a, int b, int weight) =>
+        (byte)(Interpolate(a * 257, b * 257, weight) >> 8);
 
-    private static void DecodeHdrBlock(ReadOnlySpan<byte> source, int blockWidth, int blockHeight, int blockDepth, Span<Rgba16Float> destination)
-    {
-        var bits = ReadBlockBits(source);
-        if (!TryDecodeBlockInfo(bits, blockWidth, blockHeight, blockDepth, out var info))
-        {
-            FillFloatBlock(destination, blockWidth, blockHeight, blockDepth, ErrorFloat);
-            return;
-        }
-
-        if (info.IsVoidExtent)
-        {
-            var color = info.VoidExtentIsHdr
-                ? ReadVoidExtentFloat(source)
-                : ReadVoidExtentUNormAsFloat(source);
-            FillFloatBlock(destination, blockWidth, blockHeight, blockDepth, color);
-            return;
-        }
-
-        var endpoints = new InlineArray4<AstcEndpointPair>();
-        if (!DecodeEndpointPairs(bits, info, endpoints))
-        {
-            FillFloatBlock(destination, blockWidth, blockHeight, blockDepth, ErrorFloat);
-            return;
-        }
-
-        var weights0 = new IntTexelBlock();
-        var weights1 = new IntTexelBlock();
-        if (!DecodeWeights(bits, info, blockWidth, blockHeight, blockDepth, weights0, weights1))
-        {
-            FillFloatBlock(destination, blockWidth, blockHeight, blockDepth, ErrorFloat);
-            return;
-        }
-
-        var texelIndex = 0;
-        for (var z = 0; z < blockDepth; z++)
-        {
-            for (var y = 0; y < blockHeight; y++)
-            {
-                for (var x = 0; x < blockWidth; x++)
-                {
-                    var partition = GetPartitionIndex(info.PartitionCount, info.PartitionIndex, x, y, z, blockWidth, blockHeight, blockDepth);
-                    var endpoint = endpoints[partition];
-                    destination[texelIndex] = DecodeHdrTexel(
-                        endpoint,
-                        GetDualPlaneWeight(info, weights0, weights1, texelIndex, 0),
-                        GetDualPlaneWeight(info, weights0, weights1, texelIndex, 1),
-                        GetDualPlaneWeight(info, weights0, weights1, texelIndex, 2),
-                        GetDualPlaneWeight(info, weights0, weights1, texelIndex, 3));
-                    texelIndex++;
-                }
-            }
-        }
-    }
-
-    private static Rgba8UNorm DecodeLdrTexel(AstcEndpointPair endpoint, int sharedWeight, int redWeight, int greenWeight, int blueWeight, int alphaWeight, bool srgb)
-    {
-        redWeight = endpoint.DualPlaneChannel == 0 ? redWeight : sharedWeight;
-        greenWeight = endpoint.DualPlaneChannel == 1 ? greenWeight : sharedWeight;
-        blueWeight = endpoint.DualPlaneChannel == 2 ? blueWeight : sharedWeight;
-        alphaWeight = endpoint.DualPlaneChannel == 3 ? alphaWeight : sharedWeight;
-
-        var red = (byte)(Interpolate(ExpandLdrEndpoint(endpoint.R0, srgb, 0), ExpandLdrEndpoint(endpoint.R1, srgb, 0), redWeight) >> 8);
-        var green = (byte)(Interpolate(ExpandLdrEndpoint(endpoint.G0, srgb, 1), ExpandLdrEndpoint(endpoint.G1, srgb, 1), greenWeight) >> 8);
-        var blue = (byte)(Interpolate(ExpandLdrEndpoint(endpoint.B0, srgb, 2), ExpandLdrEndpoint(endpoint.B1, srgb, 2), blueWeight) >> 8);
-        var alpha = (byte)(Interpolate(endpoint.A0 * 257, endpoint.A1 * 257, alphaWeight) >> 8);
-
-        return new Rgba8UNorm(red, green, blue, alpha);
-    }
-
-    private static Rgba16Float DecodeHdrTexel(AstcEndpointPair endpoint, int redWeight, int greenWeight, int blueWeight, int alphaWeight)
+    private static Rgba8 DecodeHdrTexel(AstcEndpointPair endpoint, int redWeight, int greenWeight, int blueWeight, int alphaWeight)
     {
         var red = Interpolate(ExpandHdrEndpoint(endpoint.R0, endpoint.RgbHdr), ExpandHdrEndpoint(endpoint.R1, endpoint.RgbHdr), redWeight);
         var green = Interpolate(ExpandHdrEndpoint(endpoint.G0, endpoint.RgbHdr), ExpandHdrEndpoint(endpoint.G1, endpoint.RgbHdr), greenWeight);
         var blue = Interpolate(ExpandHdrEndpoint(endpoint.B0, endpoint.RgbHdr), ExpandHdrEndpoint(endpoint.B1, endpoint.RgbHdr), blueWeight);
         var alpha = Interpolate(ExpandHdrEndpoint(endpoint.A0, endpoint.AlphaHdr), ExpandHdrEndpoint(endpoint.A1, endpoint.AlphaHdr), alphaWeight);
 
-        return new Rgba16Float(
+        return new Rgba8(
             DecodeHdrLane(red, endpoint.RgbHdr),
             DecodeHdrLane(green, endpoint.RgbHdr),
             DecodeHdrLane(blue, endpoint.RgbHdr),
             DecodeHdrLane(alpha, endpoint.AlphaHdr));
     }
 
-    private static int GetDualPlaneWeight(AstcBlockInfo info, ReadOnlySpan<int> weights0, ReadOnlySpan<int> weights1, int texelIndex, int channel) =>
-        info.DualPlane && info.DualPlaneChannel == channel ? weights1[texelIndex] : weights0[texelIndex];
-
-    private static int ExpandLdrEndpoint(int value, bool srgb, int channel) =>
-        srgb && channel != 3 ? ((value << 8) | 0x80) : value * 257;
-
     private static int ExpandHdrEndpoint(int value, bool hdr) => hdr ? value : value * 257;
 
-    private static Half DecodeHdrLane(int value, bool hdr) =>
-        hdr
-            ? BitConverter.UInt16BitsToHalf(LnsToFloat16Bits(value))
-            : RgbaColorConversions.ToHalf((ushort)value);
+    private static byte DecodeHdrLane(int value, bool hdr) =>
+        QuantizeHalf(hdr ? LnsToFloat16Bits(value) : (ushort)value, hdr);
+
+    // ASTC HDR rounds to binary16 even for LDR endpoints before conversion to storage bytes.
+    private static byte QuantizeHalf(ushort value, bool floatingPoint) =>
+        Rgba8.Quantize((float)(floatingPoint ? BitConverter.UInt16BitsToHalf(value) : (Half)(value / 65535f)));
 
     private static int Interpolate(int endpoint0, int endpoint1, int weight) =>
         ((endpoint0 * (64 - weight)) + (endpoint1 * weight) + 32) >> 6;
 
     private static bool DecodeEndpointPairs(UInt128 bits, AstcBlockInfo info, Span<AstcEndpointPair> endpoints)
     {
-        var colorValues = new InlineArray18<int>();
+        Span<int> colorValues = stackalloc int[18];
         DecodeBiseValues(bits, info.ColorStartBit, info.ColorBitCount, info.ColorRange, info.ColorValueCount, colorValues);
 
         for (var i = 0; i < info.ColorValueCount; i++)
@@ -420,9 +108,7 @@ internal sealed class AstcTextureCoding
                 return false;
             }
 
-            Span<int> colorValueSpan = colorValues;
-            endpoints[partition] = DecodeEndpointPair(mode, colorValueSpan.Slice(colorOffset, valueCount));
-            endpoints[partition].DualPlaneChannel = info.DualPlaneChannel;
+            endpoints[partition] = DecodeEndpointPair(mode, colorValues.Slice(colorOffset, valueCount));
             colorOffset += valueCount;
         }
 
@@ -838,9 +524,9 @@ internal sealed class AstcTextureCoding
 
     private static int SafeLeftShift(int value, int shift) => (int)((uint)value << shift);
 
-    private static bool DecodeWeights(UInt128 bits, AstcBlockInfo info, int blockWidth, int blockHeight, int blockDepth, Span<int> texelWeights0, Span<int> texelWeights1)
+    private static bool DecodeWeights(UInt128 bits, AstcBlockInfo info, int blockWidth, int blockHeight, Span<int> texelWeights0, Span<int> texelWeights1)
     {
-        var gridSize = info.WeightWidth * info.WeightHeight * info.WeightDepth;
+        var gridSize = info.WeightWidth * info.WeightHeight;
         var rawWeightCount = info.DualPlane ? gridSize * 2 : gridSize;
         if (rawWeightCount > MaxWeightValues)
         {
@@ -868,33 +554,16 @@ internal sealed class AstcTextureCoding
             }
         }
 
-        InfillWeights(gridWeights0, info.WeightWidth, info.WeightHeight, info.WeightDepth, blockWidth, blockHeight, blockDepth, texelWeights0);
+        InfillWeights(gridWeights0, info.WeightWidth, info.WeightHeight, blockWidth, blockHeight, texelWeights0);
         if (info.DualPlane)
         {
-            InfillWeights(gridWeights1, info.WeightWidth, info.WeightHeight, info.WeightDepth, blockWidth, blockHeight, blockDepth, texelWeights1);
+            InfillWeights(gridWeights1, info.WeightWidth, info.WeightHeight, blockWidth, blockHeight, texelWeights1);
         }
 
         return true;
     }
 
-    private static void InfillWeights(ReadOnlySpan<int> gridWeights, int gridWidth, int gridHeight, int gridDepth, int blockWidth, int blockHeight, int blockDepth, Span<int> texelWeights)
-    {
-        if (gridDepth == 1)
-        {
-            InfillWeights2D(gridWeights, gridWidth, gridHeight, blockWidth, blockHeight, texelWeights);
-            return;
-        }
-
-        if (gridWidth == blockWidth && gridHeight == blockHeight && gridDepth == blockDepth)
-        {
-            gridWeights[..(blockWidth * blockHeight * blockDepth)].CopyTo(texelWeights);
-            return;
-        }
-
-        InfillWeights3D(gridWeights, gridWidth, gridHeight, gridDepth, blockWidth, blockHeight, blockDepth, texelWeights);
-    }
-
-    private static void InfillWeights2D(ReadOnlySpan<int> gridWeights, int gridWidth, int gridHeight, int blockWidth, int blockHeight, Span<int> texelWeights)
+    private static void InfillWeights(ReadOnlySpan<int> gridWeights, int gridWidth, int gridHeight, int blockWidth, int blockHeight, Span<int> texelWeights)
     {
         if (gridWidth == blockWidth && gridHeight == blockHeight)
         {
@@ -938,169 +607,30 @@ internal sealed class AstcTextureCoding
         }
     }
 
-    private static void InfillWeights3D(
-        ReadOnlySpan<int> gridWeights,
-        int gridWidth,
-        int gridHeight,
-        int gridDepth,
-        int blockWidth,
-        int blockHeight,
-        int blockDepth,
-        Span<int> texelWeights)
-    {
-        var ds = (1024 + (blockWidth / 2)) / (blockWidth - 1);
-        var dt = (1024 + (blockHeight / 2)) / (blockHeight - 1);
-        var dp = (1024 + (blockDepth / 2)) / (blockDepth - 1);
-        var gridSlice = gridWidth * gridHeight;
-        var texelIndex = 0;
-
-        for (var z = 0; z < blockDepth; z++)
-        {
-            var cp = dp * z;
-            var gp = ((cp * (gridDepth - 1)) + 32) >> 6;
-            var jp = gp >> 4;
-            var fp = gp & 0xF;
-
-            for (var y = 0; y < blockHeight; y++)
-            {
-                var ct = dt * y;
-                var gt = ((ct * (gridHeight - 1)) + 32) >> 6;
-                var jt = gt >> 4;
-                var ft = gt & 0xF;
-
-                for (var x = 0; x < blockWidth; x++)
-                {
-                    var cs = ds * x;
-                    var gs = ((cs * (gridWidth - 1)) + 32) >> 6;
-                    var js = gs >> 4;
-                    var fs = gs & 0xF;
-
-                    var qweight0 = (jp * gridSlice) + (jt * gridWidth) + js;
-                    var n = gridWidth;
-                    int s1;
-                    int s2;
-                    int w0;
-                    int w1;
-                    int w2;
-                    int w3;
-                    switch (((fs > ft ? 1 : 0) << 2) + ((ft > fp ? 1 : 0) << 1) + (fs > fp ? 1 : 0))
-                    {
-                        case 7:
-                            s1 = 1;
-                            s2 = n;
-                            w0 = 16 - fs;
-                            w1 = fs - ft;
-                            w2 = ft - fp;
-                            w3 = fp;
-                            break;
-                        case 3:
-                            s1 = n;
-                            s2 = 1;
-                            w0 = 16 - ft;
-                            w1 = ft - fs;
-                            w2 = fs - fp;
-                            w3 = fp;
-                            break;
-                        case 5:
-                            s1 = 1;
-                            s2 = gridSlice;
-                            w0 = 16 - fs;
-                            w1 = fs - fp;
-                            w2 = fp - ft;
-                            w3 = ft;
-                            break;
-                        case 4:
-                            s1 = gridSlice;
-                            s2 = 1;
-                            w0 = 16 - fp;
-                            w1 = fp - fs;
-                            w2 = fs - ft;
-                            w3 = ft;
-                            break;
-                        case 2:
-                            s1 = n;
-                            s2 = gridSlice;
-                            w0 = 16 - ft;
-                            w1 = ft - fp;
-                            w2 = fp - fs;
-                            w3 = fs;
-                            break;
-                        default:
-                            s1 = gridSlice;
-                            s2 = n;
-                            w0 = 16 - fp;
-                            w1 = fp - ft;
-                            w2 = ft - fs;
-                            w3 = fs;
-                            break;
-                    }
-
-                    var qweight1 = qweight0 + s1;
-                    var qweight2 = qweight1 + s2;
-                    var qweight3 = qweight0 + gridSlice + gridWidth + 1;
-                    var weight = (8
-                        + (GetGridWeight3D(gridWeights, gridWidth, gridHeight, gridDepth, qweight0) * w0)
-                        + (GetGridWeight3D(gridWeights, gridWidth, gridHeight, gridDepth, qweight1) * w1)
-                        + (GetGridWeight3D(gridWeights, gridWidth, gridHeight, gridDepth, qweight2) * w2)
-                        + (GetGridWeight3D(gridWeights, gridWidth, gridHeight, gridDepth, qweight3) * w3)) >> 4;
-
-                    texelWeights[texelIndex++] = weight;
-                }
-            }
-        }
-    }
-
     private static int GetGridWeight(ReadOnlySpan<int> gridWeights, int gridWidth, int gridHeight, int x, int y) =>
         x >= gridWidth || y >= gridHeight ? 0 : gridWeights[(y * gridWidth) + x];
 
-    private static int GetGridWeight3D(ReadOnlySpan<int> gridWeights, int gridWidth, int gridHeight, int gridDepth, int index)
-    {
-        var gridSize = gridWidth * gridHeight * gridDepth;
-        return (uint)index >= (uint)gridSize ? 0 : gridWeights[index];
-    }
-
-    private static bool TryDecodeBlockInfo(UInt128 bits, int blockWidth, int blockHeight, int blockDepth, out AstcBlockInfo info)
+    private static bool TryDecodeBlockInfo(UInt128 bits, int blockWidth, int blockHeight, out AstcBlockInfo info)
     {
         var lowBits = (ulong)bits;
         if ((lowBits & 0x1FFUL) == 0x1FC)
         {
-            if (blockDepth == 1)
+            if (GetBits(bits, 10, 2) != 0x3)
             {
-                if (GetBits(bits, 10, 2) != 0x3)
-                {
-                    info = default;
-                    return false;
-                }
-
-                var lowS = (int)GetBits(bits, 12, 13);
-                var highS = (int)GetBits(bits, 25, 13);
-                var lowT = (int)GetBits(bits, 38, 13);
-                var highT = (int)GetBits(bits, 51, 13);
-                var allOnes = lowS == 0x1FFF && highS == 0x1FFF && lowT == 0x1FFF && highT == 0x1FFF;
-                if (!allOnes && (lowS >= highS || lowT >= highT))
-                {
-                    info = default;
-                    return false;
-                }
-            }
-            else
-            {
-                var lowS = (int)GetBits(bits, 10, 9);
-                var highS = (int)GetBits(bits, 19, 9);
-                var lowT = (int)GetBits(bits, 28, 9);
-                var highT = (int)GetBits(bits, 37, 9);
-                var lowR = (int)GetBits(bits, 46, 9);
-                var highR = (int)GetBits(bits, 55, 9);
-                var allOnes = lowS == 0x1FF && highS == 0x1FF
-                    && lowT == 0x1FF && highT == 0x1FF
-                    && lowR == 0x1FF && highR == 0x1FF;
-                if (!allOnes && (lowS >= highS || lowT >= highT || lowR >= highR))
-                {
-                    info = default;
-                    return false;
-                }
+                info = default;
+                return false;
             }
 
+            var lowS = (int)GetBits(bits, 12, 13);
+            var highS = (int)GetBits(bits, 25, 13);
+            var lowT = (int)GetBits(bits, 38, 13);
+            var highT = (int)GetBits(bits, 51, 13);
+            var allOnes = lowS == 0x1FFF && highS == 0x1FFF && lowT == 0x1FFF && highT == 0x1FFF;
+            if (!allOnes && (lowS >= highS || lowT >= highT))
+            {
+                info = default;
+                return false;
+            }
             info = new AstcBlockInfo
             {
                 IsVoidExtent = true,
@@ -1109,13 +639,13 @@ internal sealed class AstcTextureCoding
             return true;
         }
 
-        if (!TryDecodeWeightGrid(lowBits, blockDepth, out var weightWidth, out var weightHeight, out var weightDepth, out var weightRange, out var widthA6HeightB6))
+        if (!TryDecodeWeightGrid(lowBits, out var weightWidth, out var weightHeight, out var weightRange, out var widthA6HeightB6))
         {
             info = default;
             return false;
         }
 
-        if (weightWidth > blockWidth || weightHeight > blockHeight || weightDepth > blockDepth)
+        if (weightWidth > blockWidth || weightHeight > blockHeight)
         {
             info = default;
             return false;
@@ -1123,7 +653,7 @@ internal sealed class AstcTextureCoding
 
         var dualPlane = !widthA6HeightB6 && ((lowBits >> 10) & 1) != 0;
         var partitionCount = 1 + (int)((lowBits >> 11) & 0x3);
-        var weightValueCount = weightWidth * weightHeight * weightDepth * (dualPlane ? 2 : 1);
+        var weightValueCount = weightWidth * weightHeight * (dualPlane ? 2 : 1);
         if (weightValueCount > MaxWeightValues || (dualPlane && partitionCount == 4))
         {
             info = default;
@@ -1163,7 +693,6 @@ internal sealed class AstcTextureCoding
         {
             WeightWidth = weightWidth,
             WeightHeight = weightHeight,
-            WeightDepth = weightDepth,
             WeightRange = weightRange,
             WeightBitCount = weightBitCount,
             PartitionCount = partitionCount,
@@ -1182,14 +711,8 @@ internal sealed class AstcTextureCoding
         return true;
     }
 
-    private static bool TryDecodeWeightGrid(ulong lowBits, int blockDepth, out int width, out int height, out int depth, out int range, out bool widthA6HeightB6)
+    private static bool TryDecodeWeightGrid(ulong lowBits, out int width, out int height, out int range, out bool widthA6HeightB6)
     {
-        if (blockDepth != 1)
-        {
-            return TryDecodeWeightGrid3D(lowBits, out width, out height, out depth, out range, out widthA6HeightB6);
-        }
-
-        depth = 1;
         widthA6HeightB6 = false;
         uint rangeSelector;
 
@@ -1279,92 +802,6 @@ internal sealed class AstcTextureCoding
             }
 
             rangeSelector = (uint)(((lowBits >> 4) & 1) | (((lowBits >> 2) & 0x3) << 1));
-        }
-
-        var highPrecision = widthA6HeightB6 ? 0u : (uint)((lowBits >> 9) & 1);
-        range = GetWeightRange((int)((highPrecision << 3) | rangeSelector));
-        return range > 0;
-    }
-
-    private static bool TryDecodeWeightGrid3D(ulong lowBits, out int width, out int height, out int depth, out int range, out bool widthA6HeightB6)
-    {
-        widthA6HeightB6 = false;
-        uint rangeSelector;
-
-        if ((lowBits & 0x3) != 0)
-        {
-            var a = (int)((lowBits >> 5) & 0x3);
-            var b = (int)((lowBits >> 7) & 0x3);
-            var c = (int)((lowBits >> 2) & 0x3);
-            width = a + 2;
-            height = b + 2;
-            depth = c + 2;
-            rangeSelector = (uint)(((lowBits >> 4) & 1) | ((lowBits & 0x3) << 1));
-        }
-        else
-        {
-            var modeBits = (int)((lowBits >> 2) & 0x3);
-            if (modeBits == 0)
-            {
-                width = 0;
-                height = 0;
-                depth = 0;
-                range = 0;
-                return false;
-            }
-
-            var a = (int)((lowBits >> 5) & 0x3);
-            var b = (int)((lowBits >> 9) & 0x3);
-            var d = (int)((lowBits >> 7) & 0x3);
-            if (d != 3)
-            {
-                widthA6HeightB6 = true;
-            }
-
-            switch (d)
-            {
-                case 0:
-                    width = 6;
-                    height = b + 2;
-                    depth = a + 2;
-                    break;
-                case 1:
-                    width = a + 2;
-                    height = 6;
-                    depth = b + 2;
-                    break;
-                case 2:
-                    width = a + 2;
-                    height = b + 2;
-                    depth = 6;
-                    break;
-                default:
-                    width = 2;
-                    height = 2;
-                    depth = 2;
-                    switch (a)
-                    {
-                        case 0:
-                            width = 6;
-                            break;
-                        case 1:
-                            height = 6;
-                            break;
-                        case 2:
-                            depth = 6;
-                            break;
-                        default:
-                            width = 0;
-                            height = 0;
-                            depth = 0;
-                            range = 0;
-                            return false;
-                    }
-
-                    break;
-            }
-
-            rangeSelector = (uint)(((lowBits >> 4) & 1) | ((lowBits >> 2) & 0x3) << 1);
         }
 
         var highPrecision = widthA6HeightB6 ? 0u : (uint)((lowBits >> 9) & 1);
@@ -1912,22 +1349,21 @@ internal sealed class AstcTextureCoding
         return (ushort)Math.Min(half, 0x7BFF);
     }
 
-    private static int GetPartitionIndex(int partitionCount, int partitionSeed, int x, int y, int z, int blockWidth, int blockHeight, int blockDepth)
+    private static int GetPartitionIndex(int partitionCount, int partitionSeed, int x, int y, int blockWidth, int blockHeight)
     {
         if (partitionCount <= 1)
         {
             return 0;
         }
 
-        if (blockWidth * blockHeight * blockDepth < 32)
+        if (blockWidth * blockHeight < 32)
         {
             x <<= 1;
             y <<= 1;
-            z <<= 1;
         }
 
         var random = ScramblePartitionSeed(partitionSeed, partitionCount);
-        var seed = new InlineArray12<uint>();
+        var seed = new InlineArray8<uint>();
         seed[0] = random & 0xF;
         seed[1] = (random >> 4) & 0xF;
         seed[2] = (random >> 8) & 0xF;
@@ -1936,12 +1372,8 @@ internal sealed class AstcTextureCoding
         seed[5] = (random >> 20) & 0xF;
         seed[6] = (random >> 24) & 0xF;
         seed[7] = (random >> 28) & 0xF;
-        seed[8] = (random >> 18) & 0xF;
-        seed[9] = (random >> 22) & 0xF;
-        seed[10] = (random >> 26) & 0xF;
-        seed[11] = ((random >> 30) | (random << 2)) & 0xF;
 
-        for (var i = 0; i < 12; i++)
+        for (var i = 0; i < 8; i++)
         {
             seed[i] *= seed[i];
         }
@@ -1959,7 +1391,6 @@ internal sealed class AstcTextureCoding
             shift2 = (partitionSeed & 2) != 0 ? 4 : 5;
         }
 
-        var shift3 = (partitionSeed & 0x10) != 0 ? shift1 : shift2;
         seed[0] >>= shift1;
         seed[1] >>= shift2;
         seed[2] >>= shift1;
@@ -1968,15 +1399,11 @@ internal sealed class AstcTextureCoding
         seed[5] >>= shift2;
         seed[6] >>= shift1;
         seed[7] >>= shift2;
-        seed[8] >>= shift3;
-        seed[9] >>= shift3;
-        seed[10] >>= shift3;
-        seed[11] >>= shift3;
 
-        var a = (int)((seed[0] * (uint)x) + (seed[1] * (uint)y) + (seed[10] * (uint)z) + (random >> 14)) & 0x3F;
-        var b = (int)((seed[2] * (uint)x) + (seed[3] * (uint)y) + (seed[11] * (uint)z) + (random >> 10)) & 0x3F;
-        var c = (int)((seed[4] * (uint)x) + (seed[5] * (uint)y) + (seed[8] * (uint)z) + (random >> 6)) & 0x3F;
-        var d = (int)((seed[6] * (uint)x) + (seed[7] * (uint)y) + (seed[9] * (uint)z) + (random >> 2)) & 0x3F;
+        var a = (int)((seed[0] * (uint)x) + (seed[1] * (uint)y) + (random >> 14)) & 0x3F;
+        var b = (int)((seed[2] * (uint)x) + (seed[3] * (uint)y) + (random >> 10)) & 0x3F;
+        var c = (int)((seed[4] * (uint)x) + (seed[5] * (uint)y) + (random >> 6)) & 0x3F;
+        var d = (int)((seed[6] * (uint)x) + (seed[7] * (uint)y) + (random >> 2)) & 0x3F;
 
         if (partitionCount <= 3)
         {
@@ -2012,34 +1439,21 @@ internal sealed class AstcTextureCoding
         return random;
     }
 
-    private static Rgba8UNorm ReadVoidExtentUNorm(ReadOnlySpan<byte> source)
+    private static Rgba8 ReadVoidExtentUNorm(ReadOnlySpan<byte> source)
     {
         var red = (byte)(BinaryPrimitives.ReadUInt16LittleEndian(source[8..]) >> 8);
         var green = (byte)(BinaryPrimitives.ReadUInt16LittleEndian(source[10..]) >> 8);
         var blue = (byte)(BinaryPrimitives.ReadUInt16LittleEndian(source[12..]) >> 8);
         var alpha = (byte)(BinaryPrimitives.ReadUInt16LittleEndian(source[14..]) >> 8);
 
-        return new Rgba8UNorm(red, green, blue, alpha);
+        return new Rgba8(red, green, blue, alpha);
     }
 
-    private static Rgba16Float ReadVoidExtentUNormAsFloat(ReadOnlySpan<byte> source) => new(
-        RgbaColorConversions.ToHalf(BinaryPrimitives.ReadUInt16LittleEndian(source[8..])),
-        RgbaColorConversions.ToHalf(BinaryPrimitives.ReadUInt16LittleEndian(source[10..])),
-        RgbaColorConversions.ToHalf(BinaryPrimitives.ReadUInt16LittleEndian(source[12..])),
-        RgbaColorConversions.ToHalf(BinaryPrimitives.ReadUInt16LittleEndian(source[14..])));
-
-    private static Rgba16Float ReadVoidExtentFloat(ReadOnlySpan<byte> source) => new(
-        BitConverter.UInt16BitsToHalf(BinaryPrimitives.ReadUInt16LittleEndian(source[8..])),
-        BitConverter.UInt16BitsToHalf(BinaryPrimitives.ReadUInt16LittleEndian(source[10..])),
-        BitConverter.UInt16BitsToHalf(BinaryPrimitives.ReadUInt16LittleEndian(source[12..])),
-        BitConverter.UInt16BitsToHalf(BinaryPrimitives.ReadUInt16LittleEndian(source[14..])));
-
-    private static UInt128 ReadBlockBits(ReadOnlySpan<byte> source)
-    {
-        var low = BinaryPrimitives.ReadUInt64LittleEndian(source);
-        var high = BinaryPrimitives.ReadUInt64LittleEndian(source[8..]);
-        return ((UInt128)high << 64) | low;
-    }
+    private static Rgba8 ReadHdrVoidExtent(ReadOnlySpan<byte> source, bool floatingPoint) => new(
+        QuantizeHalf(BinaryPrimitives.ReadUInt16LittleEndian(source[8..]), floatingPoint),
+        QuantizeHalf(BinaryPrimitives.ReadUInt16LittleEndian(source[10..]), floatingPoint),
+        QuantizeHalf(BinaryPrimitives.ReadUInt16LittleEndian(source[12..]), floatingPoint),
+        QuantizeHalf(BinaryPrimitives.ReadUInt16LittleEndian(source[14..]), floatingPoint));
 
     private static UInt128 GetBits(UInt128 value, int start, int count) =>
         count <= 0 ? UInt128.Zero : (value >> start) & GetMask(count);
@@ -2071,134 +1485,12 @@ internal sealed class AstcTextureCoding
         return (value << 32) | (value >> 32);
     }
 
-    private void StoreUNormBlock<TPixel>(ReadOnlySpan<Rgba8UNorm> block, int blockX, int blockY, BitmapView<TPixel> destination, bool srgb)
-        where TPixel : unmanaged, IPixel<TPixel>
-    {
-        var originX = blockX * _blockWidth;
-        var originY = blockY * _blockHeight;
-        for (var y = 0; y < _blockHeight; y++)
-        {
-            var destinationY = originY + y;
-            if (destinationY >= destination.Height)
-            {
-                break;
-            }
-
-            var destinationRow = destination.GetRowSpan(destinationY);
-            for (var x = 0; x < _blockWidth; x++)
-            {
-                var destinationX = originX + x;
-                if (destinationX >= destination.Width)
-                {
-                    break;
-                }
-
-                var color = block[(y * _blockWidth) + x];
-
-                destinationRow[destinationX] = srgb ? RgbaColorConversions.FromSrgbStorage<TPixel>(color) : TPixel.FromRgba8UNorm(color);
-            }
-        }
-    }
-
-    private void StoreFloatBlock<TPixel>(ReadOnlySpan<Rgba16Float> block, int blockX, int blockY, BitmapView<TPixel> destination)
-        where TPixel : unmanaged, IPixel<TPixel>
-    {
-        var originX = blockX * _blockWidth;
-        var originY = blockY * _blockHeight;
-        for (var y = 0; y < _blockHeight; y++)
-        {
-            var destinationY = originY + y;
-            if (destinationY >= destination.Height)
-            {
-                break;
-            }
-
-            var destinationRow = destination.GetRowSpan(destinationY);
-            for (var x = 0; x < _blockWidth; x++)
-            {
-                var destinationX = originX + x;
-                if (destinationX >= destination.Width)
-                {
-                    break;
-                }
-
-                destinationRow[destinationX] = TPixel.FromRgba16Float(block[(y * _blockWidth) + x]);
-            }
-        }
-    }
-
-    private static void FillUNormBlock(Span<Rgba8UNorm> destination, int blockWidth, int blockHeight, int blockDepth, Rgba8UNorm color)
-    {
-        for (var i = 0; i < blockWidth * blockHeight * blockDepth; i++)
-        {
-            destination[i] = color;
-        }
-    }
-
-    private static void FillFloatBlock(Span<Rgba16Float> destination, int blockWidth, int blockHeight, int blockDepth, Rgba16Float color)
-    {
-        for (var i = 0; i < blockWidth * blockHeight * blockDepth; i++)
-        {
-            destination[i] = color;
-        }
-    }
-
-    private void ValidateSourceLength(int width, int height, ReadOnlySpan<byte> source, int rowPitch)
-    {
-        var requiredBytes = GetEncodedByteCount(width, height, rowPitch);
-        if (source.Length < requiredBytes)
-        {
-            throw new ArgumentException("Source span is too small for the encoded ASTC texture.", nameof(source));
-        }
-    }
-
-    private void Validate2DFormat()
-    {
-        if (_blockDepth != 1)
-        {
-            throw new NotSupportedException("ASTC 3D formats require the 3D texture coder APIs.");
-        }
-    }
-
-    private static int GetBlockCount(int size, int blockSize) => (size + blockSize - 1) / blockSize;
-
-    private static bool TryGetFormatInfo(TextureFormat format, out AstcFormatInfo info)
-    {
-        foreach (var candidate in SSupportedFormatInfo)
-        {
-            if (candidate.Format == format)
-            {
-                info = candidate;
-                return true;
-            }
-        }
-
-        info = default;
-        return false;
-    }
-
-    private static NotSupportedException CreateUnsupportedFormatException(TextureFormat format) =>
-        new($"Texture format '{format.Name}' is not a supported ASTC format.");
-
-    private static Rgba8UNorm ErrorUNorm => new(255, 0, 255, 255);
-
-    private static Rgba16Float ErrorFloat => new(1f, 0f, 1f, 1f);
-
-    private enum AstcTransfer
-    {
-        Ldr,
-        Srgb,
-        Hdr
-    }
-
     private enum BiseMode
     {
         Bits,
         Trits,
         Quints
     }
-
-    private readonly record struct AstcFormatInfo(TextureFormat Format, int BlockWidth, int BlockHeight, int BlockDepth, AstcTransfer Transfer);
 
     private readonly record struct BisePacking(BiseMode Mode, int Bits);
 
@@ -2208,7 +1500,6 @@ internal sealed class AstcTextureCoding
         public bool VoidExtentIsHdr;
         public int WeightWidth;
         public int WeightHeight;
-        public int WeightDepth;
         public int WeightRange;
         public int WeightBitCount;
         public int PartitionCount;
@@ -2245,13 +1536,6 @@ internal sealed class AstcTextureCoding
         public int A1;
         public bool RgbHdr;
         public bool AlphaHdr;
-        public int DualPlaneChannel;
-    }
-
-    [InlineArray(18)]
-    private struct InlineArray18<T>
-    {
-        private T _element0;
     }
 
     [InlineArray(MaxWeightValues)]
@@ -2266,15 +1550,4 @@ internal sealed class AstcTextureCoding
         private int _element0;
     }
 
-    [InlineArray(MaxTexelsPerBlock)]
-    private struct Rgba8UNormTexelBlock
-    {
-        private Rgba8UNorm _element0;
-    }
-
-    [InlineArray(MaxTexelsPerBlock)]
-    private struct Rgba16FloatTexelBlock
-    {
-        private Rgba16Float _element0;
-    }
 }

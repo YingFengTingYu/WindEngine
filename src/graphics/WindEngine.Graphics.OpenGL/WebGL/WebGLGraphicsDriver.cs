@@ -5,6 +5,8 @@ using WindEngine.Graphics.Rendering;
 #nullable enable
 using System.Runtime.CompilerServices;
 using WindEngine.Textures;
+using WindEngine.Textures.Formats;
+using WindEngine.Textures.Pixels;
 
 namespace WindEngine.Graphics.OpenGL.WebGL
 {

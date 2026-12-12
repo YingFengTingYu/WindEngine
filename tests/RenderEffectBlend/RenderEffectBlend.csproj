@@ -25,6 +25,7 @@
         <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Metal/WindEngine.Graphics.Metal.csproj" />
     </ItemGroup>
     <ItemGroup>
+        <EmbeddedResource Include="Etc1S.ktx2;UastcLdr4x4.ktx2" LogicalName="%(Filename)%(Extension)" />
         <EmbeddedResource Include="TwoTargets.windfx" LogicalName="TwoTargets.windfx" />
         <EmbeddedResource Include="Compute.windfx" LogicalName="Compute.windfx" />
         <EmbeddedResource Include="../WindEngine.Tests/Fixtures/text/variation.catalog;../WindEngine.Tests/Fixtures/text/*.bundle" LogicalName="fixture.%(Filename)%(Extension)" />

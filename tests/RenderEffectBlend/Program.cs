@@ -8,6 +8,7 @@ using WindEngine.Resources;
 
 bool msaa = args.Contains("--msaa") || args.Contains("--msaa-fallback");
 Action<RenderContext> checks = msaa ? context => MultisampleReadback.Run(context, args.Contains("--msaa-fallback"))
+    : args.Contains("--textures") ? TextureReadback.Run
     : args.Contains("--fonts") ? FontReadback.Run : args.Contains("--compute") ? ComputeReadback.Run : RunChecks;
 #if !MACOS && !IOS
 string requestedApi = args.FirstOrDefault() ?? (OperatingSystem.IsLinux() ? "OpenGL" : "Direct3D9");

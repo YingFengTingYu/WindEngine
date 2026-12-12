@@ -6,10 +6,10 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using WindEngine.Textures.Pixels;
+using static WindEngine.Textures.Basis.Shared.AstcBlockPacker;
 
-using static WindEngine.Textures.Basis.AstcBlockPacker;
-
-namespace WindEngine.Textures.Basis
+namespace WindEngine.Textures.Basis.Uastc
 {
     internal static partial class UastcBlock
     {
@@ -32,8 +32,8 @@ namespace WindEngine.Textures.Basis
                 return;
             }
 
-            Rgba32Block pixelsStorage = new();
-            Span<Rgba32> pixels = pixelsStorage;
+            Rgba8Block pixelsStorage = new();
+            Span<Rgba8> pixels = pixelsStorage;
             DecodeBasisPixels(source, pixels);
             EncodeBasisBc4(pixels, destination[..8]);
 
@@ -60,7 +60,7 @@ namespace WindEngine.Textures.Basis
             destination[1] = alpha;
         }
 
-        private static void EncodeBasisBc4(ReadOnlySpan<Rgba32> pixels, Span<byte> destination)
+        private static void EncodeBasisBc4(ReadOnlySpan<Rgba8> pixels, Span<byte> destination)
         {
             int minimum = byte.MaxValue;
             int maximum = byte.MinValue;
@@ -186,7 +186,7 @@ namespace WindEngine.Textures.Basis
             }
         }
 
-        private static void EncodeBasisBc1Solid(Span<byte> destination, Rgba32 color)
+        private static void EncodeBasisBc1Solid(Span<byte> destination, Rgba8 color)
         {
             Bc1Match red = BasisBc1Match5Equals1[color.Red];
             Bc1Match green = BasisBc1Match6Equals1[color.Green];
@@ -218,7 +218,7 @@ namespace WindEngine.Textures.Basis
         }
 
         private static void EncodeBasisBc1(
-            ReadOnlySpan<Rgba32> pixels,
+            ReadOnlySpan<Rgba8> pixels,
             Span<byte> destination,
             ReadOnlySpan<byte> initialSelectors)
         {
@@ -239,7 +239,7 @@ namespace WindEngine.Textures.Basis
             }
             else
             {
-                Rgba32 first = pixels[0];
+                Rgba8 first = pixels[0];
                 int equalCount = 1;
                 while (equalCount < BasisBlockPixelCount &&
                     pixels[equalCount].Red == first.Red &&
@@ -266,7 +266,7 @@ namespace WindEngine.Textures.Basis
                 int maximumBlue = first.Blue;
                 for (int i = 1; i < BasisBlockPixelCount; i++)
                 {
-                    Rgba32 color = pixels[i];
+                    Rgba8 color = pixels[i];
                     totalRed += color.Red;
                     totalGreen += color.Green;
                     totalBlue += color.Blue;
@@ -333,7 +333,7 @@ namespace WindEngine.Textures.Basis
                 int highIndex = 0;
                 for (int i = 0; i < BasisBlockPixelCount; i++)
                 {
-                    Rgba32 color = pixels[i];
+                    Rgba8 color = pixels[i];
                     int dot = color.Red * scaledAxisRed + color.Green * scaledAxisGreen + color.Blue * scaledAxisBlue;
                     if (dot < lowDot)
                     {
@@ -436,7 +436,7 @@ namespace WindEngine.Textures.Basis
         }
 
         private static void FindBasisBc1Selectors(
-            ReadOnlySpan<Rgba32> pixels,
+            ReadOnlySpan<Rgba8> pixels,
             int lowRed,
             int lowGreen,
             int lowBlue,
@@ -479,7 +479,7 @@ namespace WindEngine.Textures.Basis
             ReadOnlySpan<byte> selectorOrder = [3, 2, 1, 0];
             for (int i = 0; i < BasisBlockPixelCount; i++)
             {
-                Rgba32 color = pixels[i];
+                Rgba8 color = pixels[i];
                 int dot = color.Red * axisRed + color.Green * axisGreen + color.Blue * axisBlue;
                 int index = (dot <= threshold0 ? 1 : 0) +
                     (dot < threshold1 ? 1 : 0) +
@@ -489,7 +489,7 @@ namespace WindEngine.Textures.Basis
         }
 
         private static bool ComputeBasisBc1LeastSquares(
-            ReadOnlySpan<Rgba32> colors,
+            ReadOnlySpan<Rgba8> colors,
             ReadOnlySpan<byte> selectors,
             out RgbFloat low,
             out RgbFloat high)
@@ -573,7 +573,7 @@ namespace WindEngine.Textures.Basis
             return true;
         }
 
-        private static int GetBasisColorComponent(Rgba32 color, int component) =>
+        private static int GetBasisColorComponent(Rgba8 color, int component) =>
             component switch
             {
                 0 => color.Red,

@@ -1,7 +1,7 @@
 // BasisLZ entropy decoder adapted from TextureCompressor (MIT, YingFengTingYu).
 using System.Buffers.Binary;
-using System.Runtime.InteropServices;
-namespace WindEngine.Textures.Basis;
+
+namespace WindEngine.Textures.Basis.Etc1s;
 
 internal static partial class Etc1sTranscoder
 {
@@ -192,6 +192,17 @@ internal static partial class Etc1sTranscoder
 
         public void Unpack(ReadOnlySpan<byte> imageData, int blockCountX, int blockCountY, Span<byte> destination, int stride, int field)
         {
+            var reader = OpenSlice(imageData, blockCountX, blockCountY);
+            int offset = field;
+            for (int y = 0; y < blockCountY; y++)
+            for (int x = 0; x < blockCountX; x++, offset += stride)
+            {
+                reader.WriteBlock(x, y, destination[offset..]);
+            }
+        }
+
+        public SliceReader OpenSlice(ReadOnlySpan<byte> imageData, int blockCountX, int blockCountY)
+        {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(blockCountX);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(blockCountY);
             if (_endpoints.Count == 0 || _selectors.Count == 0)
@@ -204,158 +215,170 @@ internal static partial class Etc1sTranscoder
                 throw new InvalidOperationException("Basis ETC1S Huffman tables must be decoded before slice data.");
             }
 
-            var decoder = new BasisBitwiseDecoder(imageData);
-            var selectorHistory = new BasisApproximateMoveToFront(_selectorHistoryBufferSize);
-            var selectorRleCount = 0;
-            var endpointPredRows = new BasisEtc1sEndpointPredictionRow[2, blockCountX];
-            var previousEndpointPredSymbol = 0;
-            var endpointPredRepeatCount = 0;
-            var previousEndpointIndex = 0;
-            var selectorHistoryFirstSymbolIndex = _selectors.Count;
-            var selectorHistoryRleSymbolIndex = _selectorHistoryBufferSize + selectorHistoryFirstSymbolIndex;
+            return new SliceReader(this, imageData, blockCountX, blockCountY);
+        }
 
+        // Each slice has its own prediction history. The codebooks are shared across levels and planes.
+        public ref struct SliceReader
+        {
+            private readonly BasisEtc1sBitstreamDecoder books;
+            private BasisBitwiseDecoder decoder;
+            private readonly BasisApproximateMoveToFront selectorHistory;
+            private readonly BasisEtc1sEndpointPredictionRow[,] endpointPredRows;
+            private readonly int blockCount, selectorHistoryFirstSymbolIndex, selectorHistoryRleSymbolIndex;
+            private int selectorRleCount, previousEndpointPredSymbol, endpointPredRepeatCount, previousEndpointIndex, currentPredBits;
 
-            for (var blockY = 0; blockY < blockCountY; blockY++)
+            internal SliceReader(BasisEtc1sBitstreamDecoder books, ReadOnlySpan<byte> imageData, int columns, int rows)
             {
-                var currentPredictionRow = blockY & 1;
-                var currentPredBits = 0;
+                this.books = books;
+                decoder = new BasisBitwiseDecoder(imageData);
+                selectorHistory = new BasisApproximateMoveToFront(books._selectorHistoryBufferSize);
+                endpointPredRows = new BasisEtc1sEndpointPredictionRow[2, columns];
+                blockCount = checked(columns * rows);
+                selectorHistoryFirstSymbolIndex = books._selectors.Count;
+                selectorHistoryRleSymbolIndex = books._selectorHistoryBufferSize + selectorHistoryFirstSymbolIndex;
+            }
 
-                for (var blockX = 0; blockX < blockCountX; blockX++)
+            public void WriteBlock(int x, int y, scoped Span<byte> block)
+            {
+                ReadBlock(x, y, out uint high, out uint low);
+                BinaryPrimitives.WriteUInt32BigEndian(block, high);
+                BinaryPrimitives.WriteUInt32BigEndian(block[4..], low);
+            }
+
+            public void ReadBlock(int blockX, int blockY, out uint high, out uint low)
+            {
+                int currentPredictionRow = blockY & 1;
+                if ((blockX & 1) == 0)
                 {
-                    if ((blockX & 1) == 0)
+                    if ((blockY & 1) == 0)
                     {
-                        if ((blockY & 1) == 0)
+                        if (endpointPredRepeatCount > 0)
                         {
-                            if (endpointPredRepeatCount > 0)
+                            endpointPredRepeatCount--;
+                            currentPredBits = previousEndpointPredSymbol;
+                        }
+                        else
+                        {
+                            currentPredBits = decoder.DecodeHuffman(books._endpointPredModel);
+                            if (currentPredBits == EndpointPredRepeatLastSymbol)
                             {
-                                endpointPredRepeatCount--;
+                                endpointPredRepeatCount = decoder.DecodeVlc(EndpointPredCountVlcBits) + EndpointPredMinRepeatCount - 1;
                                 currentPredBits = previousEndpointPredSymbol;
                             }
                             else
                             {
-                                currentPredBits = decoder.DecodeHuffman(_endpointPredModel);
-                                if (currentPredBits == EndpointPredRepeatLastSymbol)
-                                {
-                                    endpointPredRepeatCount = decoder.DecodeVlc(EndpointPredCountVlcBits) + EndpointPredMinRepeatCount - 1;
-                                    currentPredBits = previousEndpointPredSymbol;
-                                }
-                                else
-                                {
-                                    previousEndpointPredSymbol = currentPredBits;
-                                }
+                                previousEndpointPredSymbol = currentPredBits;
                             }
-
-                            endpointPredRows[currentPredictionRow ^ 1, blockX].PredictionBits = currentPredBits >> 4;
                         }
-                        else
-                        {
-                            currentPredBits = endpointPredRows[currentPredictionRow, blockX].PredictionBits;
-                        }
-                    }
 
-                    var prediction = currentPredBits & 3;
-                    currentPredBits >>= 2;
-
-                    int endpointIndex;
-                    var selectorIndex = 0;
-                    switch (prediction)
-                    {
-                        case 0:
-                            if (blockX == 0)
-                            {
-                                throw new InvalidDataException("Basis ETC1S endpoint stream used a left predictor on the left edge.");
-                            }
-
-                            endpointIndex = previousEndpointIndex;
-                            break;
-                        case 1:
-                            if (blockY == 0)
-                            {
-                                throw new InvalidDataException("Basis ETC1S endpoint stream used an upper predictor on the top edge.");
-                            }
-
-                            endpointIndex = endpointPredRows[currentPredictionRow ^ 1, blockX].EndpointIndex;
-                            break;
-                        case ConditionalReplenishmentEndpointPredIndex:
-                            if (blockX == 0 || blockY == 0)
-                            {
-                                throw new InvalidDataException("Basis ETC1S endpoint stream used an upper-left predictor on an image edge.");
-                            }
-
-                            endpointIndex = endpointPredRows[currentPredictionRow ^ 1, blockX - 1].EndpointIndex;
-                            break;
-                        default:
-                            var deltaSymbol = decoder.DecodeHuffman(_deltaEndpointModel);
-                            endpointIndex = deltaSymbol + previousEndpointIndex;
-                            if (endpointIndex >= _endpoints.Count)
-                            {
-                                endpointIndex -= _endpoints.Count;
-                            }
-
-                            break;
-                    }
-
-                    endpointPredRows[currentPredictionRow, blockX].EndpointIndex = endpointIndex;
-                    previousEndpointIndex = endpointIndex;
-
-                    int selectorSymbol;
-                    if (selectorRleCount > 0)
-                    {
-                        selectorRleCount--;
-                        selectorSymbol = _selectors.Count;
+                        endpointPredRows[currentPredictionRow ^ 1, blockX].PredictionBits = currentPredBits >> 4;
                     }
                     else
                     {
-                        selectorSymbol = decoder.DecodeHuffman(_selectorModel);
-                        if (selectorSymbol == selectorHistoryRleSymbolIndex)
-                        {
-                            var runSymbol = decoder.DecodeHuffman(_selectorHistoryBufferRleModel);
-                            selectorRleCount = runSymbol == SelectorHistoryBufferRleCountTotal - 1
-                                ? decoder.DecodeVlc(7) + SelectorHistoryBufferRleCountThreshold
-                                : runSymbol + SelectorHistoryBufferRleCountThreshold;
-                            if (selectorRleCount > blockCountX * blockCountY)
-                            {
-                                throw new InvalidDataException("Basis ETC1S selector history RLE count is invalid.");
-                            }
-
-                            selectorSymbol = _selectors.Count;
-                            selectorRleCount--;
-                        }
+                        currentPredBits = endpointPredRows[currentPredictionRow, blockX].PredictionBits;
                     }
-
-                    if (selectorSymbol >= _selectors.Count)
-                    {
-                        var historyBufferIndex = selectorSymbol - _selectors.Count;
-                        if (historyBufferIndex >= selectorHistory.Count)
-                        {
-                            throw new InvalidDataException("Basis ETC1S selector history index is invalid.");
-                        }
-
-                        selectorIndex = selectorHistory[historyBufferIndex];
-                        if (historyBufferIndex != 0)
-                        {
-                            selectorHistory.Use(historyBufferIndex);
-                        }
-                    }
-                    else
-                    {
-                        selectorIndex = selectorSymbol;
-                        selectorHistory.Add(selectorIndex);
-                    }
-
-                    if ((uint)endpointIndex >= (uint)_endpoints.Count || (uint)selectorIndex >= (uint)_selectors.Count)
-                    {
-                        throw new InvalidDataException("Basis ETC1S block references an endpoint or selector outside its codebook.");
-                    }
-
-                    var ep = _endpoints[endpointIndex];
-                    var block = destination.Slice((blockY * blockCountX + blockX) * stride + field, 8);
-                    block[0] = (byte)(ep.Red5 << 3);
-                    block[1] = (byte)(ep.Green5 << 3);
-                    block[2] = (byte)(ep.Blue5 << 3);
-                    block[3] = (byte)((ep.Intensity << 5) | (ep.Intensity << 2) | 2);
-                    BinaryPrimitives.WriteUInt32BigEndian(block[4..], _selectors[selectorIndex].Bits);
                 }
+
+                var prediction = currentPredBits & 3;
+                currentPredBits >>= 2;
+
+                int endpointIndex;
+                var selectorIndex = 0;
+                switch (prediction)
+                {
+                    case 0:
+                        if (blockX == 0)
+                        {
+                            throw new InvalidDataException("Basis ETC1S endpoint stream used a left predictor on the left edge.");
+                        }
+
+                        endpointIndex = previousEndpointIndex;
+                        break;
+                    case 1:
+                        if (blockY == 0)
+                        {
+                            throw new InvalidDataException("Basis ETC1S endpoint stream used an upper predictor on the top edge.");
+                        }
+
+                        endpointIndex = endpointPredRows[currentPredictionRow ^ 1, blockX].EndpointIndex;
+                        break;
+                    case ConditionalReplenishmentEndpointPredIndex:
+                        if (blockX == 0 || blockY == 0)
+                        {
+                            throw new InvalidDataException("Basis ETC1S endpoint stream used an upper-left predictor on an image edge.");
+                        }
+
+                        endpointIndex = endpointPredRows[currentPredictionRow ^ 1, blockX - 1].EndpointIndex;
+                        break;
+                    default:
+                        var deltaSymbol = decoder.DecodeHuffman(books._deltaEndpointModel);
+                        endpointIndex = deltaSymbol + previousEndpointIndex;
+                        if (endpointIndex >= books._endpoints.Count)
+                        {
+                            endpointIndex -= books._endpoints.Count;
+                        }
+
+                        break;
+                }
+
+                endpointPredRows[currentPredictionRow, blockX].EndpointIndex = endpointIndex;
+                previousEndpointIndex = endpointIndex;
+
+                int selectorSymbol;
+                if (selectorRleCount > 0)
+                {
+                    selectorRleCount--;
+                    selectorSymbol = books._selectors.Count;
+                }
+                else
+                {
+                    selectorSymbol = decoder.DecodeHuffman(books._selectorModel);
+                    if (selectorSymbol == selectorHistoryRleSymbolIndex)
+                    {
+                        var runSymbol = decoder.DecodeHuffman(books._selectorHistoryBufferRleModel);
+                        selectorRleCount = runSymbol == SelectorHistoryBufferRleCountTotal - 1
+                            ? decoder.DecodeVlc(7) + SelectorHistoryBufferRleCountThreshold
+                            : runSymbol + SelectorHistoryBufferRleCountThreshold;
+                        if (selectorRleCount > blockCount)
+                        {
+                            throw new InvalidDataException("Basis ETC1S selector history RLE count is invalid.");
+                        }
+
+                        selectorSymbol = books._selectors.Count;
+                        selectorRleCount--;
+                    }
+                }
+
+                if (selectorSymbol >= books._selectors.Count)
+                {
+                    var historyBufferIndex = selectorSymbol - books._selectors.Count;
+                    if (historyBufferIndex >= selectorHistory.Count)
+                    {
+                        throw new InvalidDataException("Basis ETC1S selector history index is invalid.");
+                    }
+
+                    selectorIndex = selectorHistory[historyBufferIndex];
+                    if (historyBufferIndex != 0)
+                    {
+                        selectorHistory.Use(historyBufferIndex);
+                    }
+                }
+                else
+                {
+                    selectorIndex = selectorSymbol;
+                    selectorHistory.Add(selectorIndex);
+                }
+
+                if ((uint)endpointIndex >= (uint)books._endpoints.Count || (uint)selectorIndex >= (uint)books._selectors.Count)
+                {
+                    throw new InvalidDataException("Basis ETC1S block references an endpoint or selector outside its codebook.");
+                }
+
+                var ep = books._endpoints[endpointIndex];
+                high = ((uint)ep.Red5 << 27) | ((uint)ep.Green5 << 19) | ((uint)ep.Blue5 << 11)
+                    | ((uint)ep.Intensity << 5) | ((uint)ep.Intensity << 2) | 2u;
+                low = books._selectors[selectorIndex].Bits;
             }
         }
 
@@ -411,7 +434,8 @@ internal static partial class Etc1sTranscoder
 
             while (_bitBufferSize < bitCount)
             {
-                var next = _byteOffset < _source.Length ? _source[_byteOffset++] : 0;
+                if (_byteOffset == _source.Length) throw new InvalidDataException("Truncated Basis bitstream.");
+                var next = _source[_byteOffset++];
                 _bitBuffer |= (uint)(next << _bitBufferSize);
                 _bitBufferSize += 8;
             }

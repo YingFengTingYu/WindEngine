@@ -2,6 +2,11 @@ using WindEngine.Graphics.Imaging;
 using WindEngine;
 using WindEngine.Resources;
 using WindEngine.Textures;
+using WindEngine.Textures.Cache;
+using WindEngine.Textures.Conversion;
+using WindEngine.Textures.Decoding;
+using WindEngine.Textures.Pixels;
+using WindEngine.Textures.Upload;
 
 internal static class PackedTextureEndianTests
 {

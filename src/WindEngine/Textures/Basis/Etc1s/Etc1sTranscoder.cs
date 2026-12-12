@@ -1,11 +1,10 @@
 // BasisLZ entropy decoder adapted from TextureCompressor (MIT, YingFengTingYu).
 using System.Buffers.Binary;
-using System.Runtime.InteropServices;
-using WindEngine.Textures.Decoding.Bitmaps;
-using WindEngine.Textures.Decoding.Codecs;
-using WindEngine.Textures.Decoding.Colors;
+using WindEngine.Textures.Decoding;
+using WindEngine.Textures.Formats;
+using WindEngine.Textures.Pixels;
 
-namespace WindEngine.Textures.Basis;
+namespace WindEngine.Textures.Basis.Etc1s;
 
 internal static partial class Etc1sTranscoder
 {
@@ -14,7 +13,6 @@ internal static partial class Etc1sTranscoder
         var decoder = new BasisEtc1sBitstreamDecoder();
         var alphaTable = target == BasisTarget.Etc2 ? new EacEntry[256] : null;
         var container = source.Bytes;
-        byte[] scratch = null;
         Span<byte> alpha = stackalloc byte[8];
         for (int i = 0; i < levels.Length; i++)
         {
@@ -31,7 +29,7 @@ internal static partial class Etc1sTranscoder
             }
             if (target == BasisTarget.Rgba32)
             {
-                DecodePixels(decoder, payload, level, dest, ref scratch);
+                DecodePixels(decoder, payload, level, dest);
                 continue;
             }
 
@@ -81,8 +79,7 @@ internal static partial class Etc1sTranscoder
         var payload = BasisContainer.Etc1s(container, bytes, level);
         var decoder = new BasisEtc1sBitstreamDecoder();
         Initialize(decoder, payload);
-        byte[] scratch = null;
-        DecodePixels(decoder, payload, mip, output, ref scratch);
+        DecodePixels(decoder, payload, mip, output);
     }
 
     private static void Initialize(BasisEtc1sBitstreamDecoder decoder, BasisContainer.Etc1sPayload payload)
@@ -92,58 +89,29 @@ internal static partial class Etc1sTranscoder
     }
 
     private static void DecodePixels(BasisEtc1sBitstreamDecoder decoder, BasisContainer.Etc1sPayload payload,
-        AssetMip level, Span<byte> dest, ref byte[] scratch)
+        AssetMip level, Span<byte> dest)
     {
         int columns = (level.Width + 3) / 4, rows = (level.Height + 3) / 4;
-        int stride = payload.AlphaSliceData.IsEmpty ? 8 : 16;
-        int size = checked(columns * rows * stride);
-        if (scratch == null || scratch.Length < size) scratch = GC.AllocateUninitializedArray<byte>(size);
-        var blocks = scratch.AsSpan(0, size);
-        decoder.Unpack(payload.RgbSliceData, columns, rows, blocks, stride, 0);
-        if (stride == 16) decoder.Unpack(payload.AlphaSliceData, columns, rows, blocks, stride, 8);
-        var etc = new EtcTextureCoder(TextureFormatInfo.Format("etc1"));
-        Span<Rgba8UNorm> rgb = stackalloc Rgba8UNorm[16], alpha = stackalloc Rgba8UNorm[16];
-        var rgbView = new BitmapView<Rgba8UNorm>(rgb, 4, 4);
-        var alphaView = new BitmapView<Rgba8UNorm>(alpha, 4, 4);
-        for (int y = 0; y < level.Height; y += 4)
-            for (int x = 0; x < level.Width; x += 4)
+        var rgb = decoder.OpenSlice(payload.RgbSliceData, columns, rows);
+        bool hasAlpha = !payload.AlphaSliceData.IsEmpty;
+        var alpha = hasAlpha ? decoder.OpenSlice(payload.AlphaSliceData, columns, rows) : default;
+        Span<Rgba8> block = stackalloc Rgba8[16], alphaBlock = stackalloc Rgba8[16];
+        for (int y = 0; y < rows; y++)
+        for (int x = 0; x < columns; x++)
+        {
+            rgb.ReadBlock(x, y, out uint high, out uint low);
+            EtcDecoder.DecodeEtc1(high, low, block);
+            if (hasAlpha)
             {
-                int index = (y / 4 * columns + x / 4) * stride;
-                etc.Decode(blocks.Slice(index, 8), rgbView, 8);
-                if (stride == 16)
-                {
-                    etc.Decode(blocks.Slice(index + 8, 8), alphaView, 8);
-                    for (int i = 0; i < 16; i++) rgb[i].Alpha = alpha[i].Green;
-                }
-                int rowBytes = Math.Min(4, level.Width - x) * 4;
-                for (int row = 0; row < Math.Min(4, level.Height - y); row++)
-                    MemoryMarshal.AsBytes(rgb.Slice(row * 4, 4))[..rowBytes]
-                        .CopyTo(dest[(((y + row) * level.Width + x) * 4)..]);
+                alpha.ReadBlock(x, y, out high, out low);
+                EtcDecoder.DecodeEtc1(high, low, alphaBlock);
+                for (int i = 0; i < 16; i++) block[i].Alpha = alphaBlock[i].Green;
             }
+            PixelBlock.Store(block, 4, x * 4, y * 4, level.Width, level.Height, dest);
+        }
     }
 
     private readonly record struct EacEntry(byte Base, byte ScaleTable, ushort Map);
-    private static ReadOnlySpan<int> EacModifiers =>
-    [
-        -3, -6, -9, -15, 2, 5, 8, 14,
-        -3, -7, -10, -13, 2, 6, 9, 12,
-        -2, -5, -8, -13, 1, 4, 7, 12,
-        -2, -4, -6, -13, 1, 3, 5, 12,
-        -3, -6, -8, -12, 2, 5, 7, 11,
-        -3, -7, -9, -11, 2, 6, 8, 10,
-        -4, -7, -8, -11, 3, 6, 7, 10,
-        -3, -5, -8, -11, 2, 4, 7, 10,
-        -2, -6, -8, -10, 1, 5, 7, 9,
-        -2, -5, -8, -10, 1, 4, 7, 9,
-        -2, -4, -8, -10, 1, 3, 7, 9,
-        -2, -5, -7, -10, 1, 4, 6, 9,
-        -3, -4, -7, -10, 2, 3, 6, 9,
-        -1, -2, -3, -10, 0, 1, 2, 9,
-        -4, -6, -8, -9, 3, 5, 7, 8,
-        -3, -5, -7, -9, 2, 4, 6, 8
-    ];
-    private static ReadOnlySpan<int> EtcModifiers =>
-        [-8,-2,2,8,-17,-5,5,17,-29,-9,9,29,-42,-13,13,42,-60,-18,18,60,-80,-24,24,80,-106,-33,33,106,-183,-47,47,183];
 
     private static void TranscodeAlpha(ReadOnlySpan<byte> input, Span<byte> output, EacEntry[] cache)
     {
@@ -160,11 +128,11 @@ internal static partial class Etc1sTranscoder
                     for (int code = 0; code < 4; code++)
                     {
                         int selector = code < 2 ? code+2 : 3-code;
-                        int value = Math.Clamp(center + EtcModifiers[intensity*4+selector],0,255);
+                        int value = Math.Clamp(center + EtcTables.Modifiers[intensity*4+selector],0,255);
                         int distance = int.MaxValue, closest = 0;
                         for (int k = 0; k < 8; k++)
                         {
-                            int d = Math.Abs(Math.Clamp(center+EacModifiers[table*8+k]*scale,0,255)-value);
+                            int d = Math.Abs(Math.Clamp(center+EtcTables.EacModifiers[table*8+k]*scale,0,255)-value);
                             if (d < distance) { distance = d; closest = k; }
                         }
                         error += distance*distance;

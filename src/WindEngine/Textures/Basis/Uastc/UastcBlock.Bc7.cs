@@ -6,10 +6,10 @@
 using System;
 using System.IO;
 using System.Runtime.CompilerServices;
+using WindEngine.Textures.Pixels;
+using static WindEngine.Textures.Basis.Shared.AstcBlockPacker;
 
-using static WindEngine.Textures.Basis.AstcBlockPacker;
-
-namespace WindEngine.Textures.Basis
+namespace WindEngine.Textures.Basis.Uastc
 {
     internal static partial class UastcBlock
     {
@@ -532,7 +532,7 @@ namespace WindEngine.Textures.Basis
             return checked((byte)expanded);
         }
 
-        private static void EncodeBasisBc7Solid(Rgba32 color, ref Bc7Result result)
+        private static void EncodeBasisBc7Solid(Rgba8 color, ref Bc7Result result)
         {
             Span<byte> components = stackalloc byte[4] { color.Red, color.Green, color.Blue, color.Alpha };
             Span<Bc7EndpointMatch> mode6P0 = stackalloc Bc7EndpointMatch[4];

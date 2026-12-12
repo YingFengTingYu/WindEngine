@@ -1,7 +1,8 @@
 using WindEngine.Graphics.Rendering;
 using WindEngine.Textures.Basis;
+using WindEngine.Textures.Layout;
 
-namespace WindEngine.Textures;
+namespace WindEngine.Textures.Upload;
 
 internal static class TextureUploadPlanner
 {

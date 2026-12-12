@@ -4,7 +4,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 
-namespace WindEngine.Textures.Basis;
+namespace WindEngine.Textures.Basis.Etc1s;
 
 internal static partial class Etc1sTranscoder
 {
@@ -17,13 +17,12 @@ internal static partial class Etc1sTranscoder
             int width = (columns + 1) / 2;
             if (destination.Length != checked(width * rows * 16))
                 throw new InvalidDataException("Invalid FXT1 target size.");
-            Span<byte> source = GC.AllocateUninitializedArray<byte>(checked(count * 8));
-            decoder.Unpack(payload.RgbSliceData, columns, rows, source, 8, 0);
+            var source = decoder.OpenSlice(payload.RgbSliceData, columns, rows);
             Span<byte> bc = stackalloc byte[8];
             for (int y = 0; y < rows; y++)
                 for (int x = 0; x < columns; x++)
                 {
-                    source.Slice((y * columns + x) * 8, 8).CopyTo(bc);
+                    source.WriteBlock(x, y, bc);
                     TranscodeBc3Color(bc);
                     WriteFxt1Half(bc, destination.Slice((y * width + x / 2) * 16, 16), (x & 1) != 0);
                 }
@@ -40,13 +39,9 @@ internal static partial class Etc1sTranscoder
         decoder.Unpack(payload.RgbSliceData, columns, rows, destination, stride, stride - 8);
         if (atcAlpha) TranscodeBc3Alpha(decoder, payload, columns, rows, destination);
 
-        Span<byte> alpha = default;
-        if (target == BasisTarget.Pvrtc2 && !opaque && !payload.AlphaSliceData.IsEmpty)
-        {
-            alpha = GC.AllocateUninitializedArray<byte>(destination.Length);
-            decoder.Unpack(payload.AlphaSliceData, columns, rows, alpha, 8, 0);
-        }
-
+        bool hasAlpha = target == BasisTarget.Pvrtc2 && !opaque && !payload.AlphaSliceData.IsEmpty;
+        var alpha = hasAlpha ? decoder.OpenSlice(payload.AlphaSliceData, columns, rows) : default;
+        Span<byte> alphaBlock = stackalloc byte[8];
         Span<PaletteColor> colors = stackalloc PaletteColor[4], pairs = stackalloc PaletteColor[16];
         Span<byte> counts = stackalloc byte[4], pairCounts = stackalloc byte[16], map = stackalloc byte[16];
         for (int offset = 0; offset < destination.Length; offset += stride)
@@ -58,7 +53,8 @@ internal static partial class Etc1sTranscoder
             for (int i = 0; i < 16; i++) counts[ReadSelector(selectors, i)]++;
             uint packedAlphaSelectors = 0;
             uint lo, hi;
-            bool transparent = !alpha.IsEmpty && BuildPaletteAlphaPairs(alpha.Slice(offset, 8), selectors,
+            if (hasAlpha) alpha.WriteBlock(offset / stride % columns, offset / stride / columns, alphaBlock);
+            bool transparent = hasAlpha && BuildPaletteAlphaPairs(alphaBlock, selectors,
                 colors, pairs, pairCounts, out packedAlphaSelectors);
             if (transparent)
             {

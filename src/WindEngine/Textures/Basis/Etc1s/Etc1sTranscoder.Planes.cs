@@ -4,8 +4,9 @@
 // This is a modified C# implementation using the engine's endpoint/selector fitting.
 
 using System.Buffers.Binary;
+using WindEngine.Textures.Formats;
 
-namespace WindEngine.Textures.Basis;
+namespace WindEngine.Textures.Basis.Etc1s;
 
 internal static partial class Etc1sTranscoder
 {
@@ -103,7 +104,7 @@ internal static partial class Etc1sTranscoder
                 for (int multiplier = 0; multiplier < 16; multiplier++)
                 {
                     int scale = multiplier == 0 ? 1 : multiplier * 8;
-                    var modifiers = EacModifiers.Slice(table * 8, 8);
+                    var modifiers = EtcTables.EacModifiers.Slice(table * 8, 8);
                     // ETC1S values are offsets from one base. Include the native
                     // source base and two fitted bases to account for clamped palettes.
                     int mid = sum / count;

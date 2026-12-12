@@ -5,8 +5,11 @@ using BasisUniversal;
 using TextureCompressor.Bitmaps;
 using TextureCompressor.Colors;
 using WindEngine.Textures;
+using WindEngine.Textures.Formats;
+using WindEngine.Textures.Layout;
 using WindEngine.Textures.Basis;
 using WindEngine.Build.Codecs;
+using WindEngine.Build.Textures;
 
 namespace WindEngine.Build;
 
@@ -24,7 +27,7 @@ internal sealed class BundleImageCompiler(string defaultFormat, int maxTextureSi
     {
         var layout = TextureBuildLayout.Create(id, width, height, encoding, limit, atlasPage);
         encoding = layout.Encoding;
-        var format = TextureCompressor.Formats.TextureFormatCatalog.Get(TextureFormatInfo.Format(encoding).Name);
+        var format = layout.Format;
         int paddedWidth = layout.Width, paddedHeight = layout.Height;
         if (paddedWidth != width || paddedHeight != height)
         {
@@ -121,7 +124,7 @@ internal sealed class BundleImageCompiler(string defaultFormat, int maxTextureSi
             return result;
         }
         string encoding = TextureFormatInfo.CanonicalName((input.Properties.GetValueOrDefault("format") ?? defaultFormat).ToLowerInvariant());
-        if (TextureFormatInfo.IsHdr(encoding))
+        if (TextureEncoders.IsHdr(encoding))
         {
             var hdr = SourceImage.Read<float>(input.SourceFile);
             return EncodePixels(input.Id, input.Group, hdr.Width, hdr.Height, hdr.Data, encoding, input.Properties, maxTextureSize, atlasPage);

@@ -10,6 +10,8 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Runtime.CompilerServices;
 using WindEngine.Textures;
+using WindEngine.Textures.Formats;
+using WindEngine.Textures.Pixels;
 
 namespace WindEngine.Graphics.Vulkan
 {
@@ -233,10 +235,7 @@ namespace WindEngine.Graphics.Vulkan
                 _ => default
             };
             if (format == default) return default;
-            var layout = TextureFormatInfo.Format(encoding switch
-            {
-                "argb1555" => "rgba5551", "bgra8888" => "rgba8888", "bgra4444" => "rgba4444", "bgr565" => "rgb565", _ => encoding
-            });
+            var layout = TextureFormatInfo.Get(encoding);
             bool compressed = layout.BlockWidth > 1;
             return new(uint.MaxValue,encoding,format,compressed ? 0 : layout.BytesPerBlock,compressed,
                 layout.BlockWidth,layout.BlockHeight,layout.BytesPerBlock);

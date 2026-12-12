@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Numerics;
 using WindEngine.Assets;
+using WindEngine.Build.Codecs;
 using WindEngine.Textures;
+using WindEngine.Textures.Formats;
 
 namespace WindEngine.Build;
 
@@ -10,7 +12,7 @@ internal static class TiledImageCompiler
     internal static IEnumerable<CompiledResource> Compile(ResourceBuildInput input,string defaultFormat, int limit = 4096)
     {
         string encoding = TextureFormatInfo.CanonicalName((input.Properties.GetValueOrDefault("format") ?? defaultFormat).ToLowerInvariant());
-        return TextureFormatInfo.IsHdr(encoding) ? Tiles<float>(input, encoding, limit) : Tiles<byte>(input, encoding, limit);
+        return TextureEncoders.IsHdr(encoding) ? Tiles<float>(input, encoding, limit) : Tiles<byte>(input, encoding, limit);
     }
 
     private static IEnumerable<CompiledResource> Tiles<T>(ResourceBuildInput input, string encoding, int limit) where T : unmanaged, INumber<T>

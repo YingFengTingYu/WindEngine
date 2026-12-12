@@ -10,9 +10,9 @@
 using System;
 using System.IO;
 
-using static WindEngine.Textures.Basis.AstcBlockPacker;
+using static WindEngine.Textures.Basis.Shared.AstcBlockPacker;
 
-namespace WindEngine.Textures.Basis
+namespace WindEngine.Textures.Basis.Uastc
 {
     internal static partial class UastcBlock
     {

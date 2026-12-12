@@ -1,4 +1,6 @@
-namespace WindEngine.Textures.Basis;
+using WindEngine.Textures.Formats;
+
+namespace WindEngine.Textures.Basis.Uastc;
 
 internal static class UastcTranscoder
 {
@@ -6,7 +8,7 @@ internal static class UastcTranscoder
     {
         const int inputSize = 16;
         using var reader = new UastcMipReader(source.Bytes);
-        int stride = TextureFormatInfo.Format(BasisCapabilities.Name(target)).BytesPerBlock;
+        int stride = TextureFormatInfo.Get(BasisCapabilities.Name(target)).BytesPerBlock;
         Span<byte> block = stackalloc byte[inputSize];
         for (int i = 0; i < levels.Length; i++)
         {

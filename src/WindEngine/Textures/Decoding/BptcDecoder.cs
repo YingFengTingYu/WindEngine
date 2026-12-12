@@ -1,167 +1,16 @@
 // Decode-only subset adapted from TextureCompressor e877929d16fed467222f91c121f895badf6c3d0e.
-#nullable enable
 using System.Buffers.Binary;
-using System.Numerics;
 using System.Runtime.CompilerServices;
-using WindEngine.Textures.Decoding.Colors;
-using WindEngine.Textures.Decoding.Formats;
-using WindEngine.Textures.Decoding.Bitmaps;
+using System.Numerics;
+using WindEngine.Textures.Pixels;
 
-namespace WindEngine.Textures.Decoding.Codecs;
+namespace WindEngine.Textures.Decoding;
 
-internal sealed class BptcTextureCoder
+internal static class BptcDecoder
 {
-    private const int BlockSize = 4;
-    private const int TexelsPerBlock = BlockSize * BlockSize;
-    private const int BytesPerBlock = 16;
+    private const int TexelsPerBlock = 16;
 
-    private readonly BptcTransfer _transfer;
-
-    public BptcTextureCoder(TextureFormat format)
-    {
-        if (!TryGetTransfer(format, out _transfer))
-        {
-            throw CreateUnsupportedFormatException(format);
-        }
-
-        Format = format;
-    }
-
-    public TextureFormat Format { get; }
-
-    public int GetDefaultPitch(int width) => Format.GetRowByteCount(width);
-
-    public int GetEncodedByteCount(int width, int height, int rowPitch)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
-
-        var rowByteCount = GetDefaultPitch(width);
-        if (rowPitch < rowByteCount)
-        {
-            throw new ArgumentOutOfRangeException(nameof(rowPitch), "Row pitch must be at least the packed block-row byte count.");
-        }
-
-        return checked(rowPitch * GetBlockCount(height));
-    }
-
-    public void Decode<TPixel>(ReadOnlySpan<byte> source, BitmapView<TPixel> destination, int rowPitch)
-        where TPixel : unmanaged, IPixel<TPixel>
-    {
-        ValidateSourceLength(destination.Width, destination.Height, source, rowPitch);
-        DecodeByTransfer(source, destination, rowPitch);
-    }
-
-    private void DecodeByTransfer<TPixel>(ReadOnlySpan<byte> source, BitmapView<TPixel> destination, int rowPitch)
-        where TPixel : unmanaged, IPixel<TPixel>
-    {
-        switch (_transfer)
-        {
-            case BptcTransfer.Bc6HUFloat:
-                DecodeBc6H<TPixel, Bc6HUFloatTransfer>(source, destination, rowPitch);
-                return;
-            case BptcTransfer.Bc6HSFloat:
-                DecodeBc6H<TPixel, Bc6HSFloatTransfer>(source, destination, rowPitch);
-                return;
-            case BptcTransfer.Bc7UNorm:
-                DecodeBc7<TPixel, Bc7UNormTransfer>(source, destination, rowPitch);
-                return;
-            case BptcTransfer.Bc7Srgb:
-                DecodeBc7<TPixel, Bc7SrgbTransfer>(source, destination, rowPitch);
-                return;
-            default:
-                throw CreateUnsupportedFormatException(Format);
-        }
-    }
-
-    private static void DecodeBc6H<TPixel, TTransfer>(ReadOnlySpan<byte> source, BitmapView<TPixel> destination, int rowPitch)
-        where TPixel : unmanaged, IPixel<TPixel>
-        where TTransfer : IBc6HTransfer
-    {
-        var blockCountX = GetBlockCount(destination.Width);
-        var blockCountY = GetBlockCount(destination.Height);
-        var block = new InlineArray16<Rgba32Float>();
-
-        var rowOffset = 0;
-        for (var blockY = 0; blockY < blockCountY; blockY++)
-        {
-            var blockOffset = rowOffset;
-            for (var blockX = 0; blockX < blockCountX; blockX++)
-            {
-                TTransfer.DecodeBlock(source.Slice(blockOffset, TTransfer.BytesPerBlock), block);
-                StoreFloatBlock(block, blockX, blockY, destination);
-                blockOffset = checked(blockOffset + TTransfer.BytesPerBlock);
-            }
-
-            rowOffset = checked(rowOffset + rowPitch);
-        }
-    }
-
-    private static void DecodeBc7<TPixel, TTransfer>(ReadOnlySpan<byte> source, BitmapView<TPixel> destination, int rowPitch)
-        where TPixel : unmanaged, IPixel<TPixel>
-        where TTransfer : IBc7Transfer
-    {
-        var blockCountX = GetBlockCount(destination.Width);
-        var blockCountY = GetBlockCount(destination.Height);
-        var block = new InlineArray16<Rgba8UNorm>();
-
-        var rowOffset = 0;
-        for (var blockY = 0; blockY < blockCountY; blockY++)
-        {
-            var blockOffset = rowOffset;
-            for (var blockX = 0; blockX < blockCountX; blockX++)
-            {
-                DecodeBc7Block(source.Slice(blockOffset, BytesPerBlock), block);
-                StoreUNormBlock<TPixel, TTransfer>(block, blockX, blockY, destination);
-                blockOffset = checked(blockOffset + BytesPerBlock);
-            }
-
-            rowOffset = checked(rowOffset + rowPitch);
-        }
-    }
-
-    private interface IBc6HTransfer
-    {
-        static abstract int BytesPerBlock { get; }
-
-        static abstract void DecodeBlock(ReadOnlySpan<byte> source, Span<Rgba32Float> destination);
-    }
-
-    private interface IBc7Transfer
-    {
-        static abstract TPixel FromStorage<TPixel>(Rgba8UNorm pixel) where TPixel : unmanaged, IPixel<TPixel>;
-    }
-
-    private readonly struct Bc6HUFloatTransfer : IBc6HTransfer
-    {
-        public static int BytesPerBlock => 16;
-
-        public static void DecodeBlock(ReadOnlySpan<byte> source, Span<Rgba32Float> destination) =>
-            DecodeBc6HBlock(source, signed: false, destination);
-    }
-
-    private readonly struct Bc6HSFloatTransfer : IBc6HTransfer
-    {
-        public static int BytesPerBlock => 16;
-
-        public static void DecodeBlock(ReadOnlySpan<byte> source, Span<Rgba32Float> destination) =>
-            DecodeBc6HBlock(source, signed: true, destination);
-    }
-
-    private readonly struct Bc7UNormTransfer : IBc7Transfer
-    {
-
-        public static TPixel FromStorage<TPixel>(Rgba8UNorm pixel) where TPixel : unmanaged, IPixel<TPixel> =>
-            TPixel.FromRgba8UNorm(pixel);
-    }
-
-    private readonly struct Bc7SrgbTransfer : IBc7Transfer
-    {
-
-        public static TPixel FromStorage<TPixel>(Rgba8UNorm pixel) where TPixel : unmanaged, IPixel<TPixel> =>
-            RgbaColorConversions.FromSrgbStorage<TPixel>(pixel);
-    }
-
-    private static void DecodeBc6HBlock(ReadOnlySpan<byte> source, bool signed, Span<Rgba32Float> destination)
+    internal static void DecodeBc6HBlock(ReadOnlySpan<byte> source, bool signed, Span<Rgba8> destination)
     {
         var bit = new BptcBitReader(source);
         var mode = bit.Read(2);
@@ -173,7 +22,7 @@ internal sealed class BptcTextureCoder
         var modeInfo = SBc6HModes[mode];
         if (modeInfo.EndpointBits == 0)
         {
-            FillFloatBlock(new Rgba32Float(0f, 0f, 0f, 1f), destination);
+            destination.Fill(new Rgba8(0, 0, 0));
             return;
         }
 
@@ -181,7 +30,7 @@ internal sealed class BptcTextureCoder
         var epG = new InlineArray4<int>();
         var epB = new InlineArray4<int>();
 
-        TransferBc6HEndpoints(mode, ref bit, epR, epG, epB);
+        ReadBc6HEndpoints(mode, ref bit, epR, epG, epB);
 
         if (signed)
         {
@@ -246,11 +95,12 @@ internal sealed class BptcTextureCoder
             var red = InterpolateBc6HHalf(epR[endpoint], epR[endpoint + 1], weight, signed);
             var green = InterpolateBc6HHalf(epG[endpoint], epG[endpoint + 1], weight, signed);
             var blue = InterpolateBc6HHalf(epB[endpoint], epB[endpoint + 1], weight, signed);
-            destination[texel] = new Rgba32Float(HalfBitsToSingle(red), HalfBitsToSingle(green), HalfBitsToSingle(blue), 1f);
+            destination[texel] = new Rgba8(Rgba8.Quantize(HalfBitsToSingle(red)),
+                Rgba8.Quantize(HalfBitsToSingle(green)), Rgba8.Quantize(HalfBitsToSingle(blue)));
         }
     }
 
-    private static void DecodeBc7Block(ReadOnlySpan<byte> source, Span<Rgba8UNorm> destination)
+    internal static void DecodeBc7Block(ReadOnlySpan<byte> source, Span<Rgba8> destination)
     {
         var bit = new BptcBitReader(source);
         var mode = 0;
@@ -261,7 +111,7 @@ internal sealed class BptcTextureCoder
 
         if (mode == 8)
         {
-            FillUNormBlock(new Rgba8UNorm(0, 0, 0, 0), destination);
+            destination.Clear();
             return;
         }
 
@@ -390,7 +240,7 @@ internal sealed class BptcTextureCoder
                     break;
             }
 
-            destination[texel] = new Rgba8UNorm(
+            destination[texel] = new Rgba8(
                 (byte)red,
                 (byte)green,
                 (byte)blue,
@@ -399,12 +249,12 @@ internal sealed class BptcTextureCoder
     }
 
     // The same bit-field layout packs and unpacks the scattered endpoint bits in each wire mode.
-    private static void TransferBc6HEndpoints<TBits>(
+    private static void ReadBc6HEndpoints(
         int mode,
-        scoped ref TBits bit,
+        scoped ref BptcBitReader bit,
         scoped Span<int> epR,
         scoped Span<int> epG,
-        scoped Span<int> epB) where TBits : IEndpointFields, allows ref struct
+        scoped Span<int> epB)
     {
         switch (mode)
         {
@@ -799,145 +649,7 @@ internal sealed class BptcTextureCoder
     private static int InterpolateByte(int endpoint0, int endpoint1, int weight) =>
         ((endpoint0 * (64 - weight)) + (endpoint1 * weight) + 32) >> 6;
 
-    private static void StoreFloatBlock<TPixel>(
-        ReadOnlySpan<Rgba32Float> block,
-        int blockX,
-        int blockY,
-        BitmapView<TPixel> destination)
-        where TPixel : unmanaged, IPixel<TPixel>
-    {
-        var originX = blockX * BlockSize;
-        var originY = blockY * BlockSize;
-        var blockOffset = 0;
-        for (var y = 0; y < BlockSize; y++)
-        {
-            var destinationY = originY + y;
-            if (destinationY >= destination.Height)
-            {
-                break;
-            }
-
-            var destinationRow = destination.GetRowSpan(destinationY);
-            var destinationX = originX;
-            var rowBlockOffset = blockOffset;
-            for (var x = 0; x < BlockSize; x++)
-            {
-                if (destinationX >= destination.Width)
-                {
-                    break;
-                }
-
-                destinationRow[destinationX] = TPixel.FromRgba32Float(block[rowBlockOffset++]);
-                destinationX++;
-            }
-
-            blockOffset += BlockSize;
-        }
-    }
-
-    private static void StoreUNormBlock<TPixel, TTransfer>(
-        ReadOnlySpan<Rgba8UNorm> block,
-        int blockX,
-        int blockY,
-        BitmapView<TPixel> destination)
-        where TPixel : unmanaged, IPixel<TPixel>
-        where TTransfer : IBc7Transfer
-    {
-        var originX = blockX * BlockSize;
-        var originY = blockY * BlockSize;
-        var blockOffset = 0;
-        for (var y = 0; y < BlockSize; y++)
-        {
-            var destinationY = originY + y;
-            if (destinationY >= destination.Height)
-            {
-                break;
-            }
-
-            var destinationRow = destination.GetRowSpan(destinationY);
-            var destinationX = originX;
-            var rowBlockOffset = blockOffset;
-            for (var x = 0; x < BlockSize; x++)
-            {
-                if (destinationX >= destination.Width)
-                {
-                    break;
-                }
-
-                destinationRow[destinationX] = TTransfer.FromStorage<TPixel>(block[rowBlockOffset++]);
-                destinationX++;
-            }
-
-            blockOffset += BlockSize;
-        }
-    }
-
-    private static void FillFloatBlock(Rgba32Float color, Span<Rgba32Float> destination)
-    {
-        for (var i = 0; i < TexelsPerBlock; i++)
-        {
-            destination[i] = color;
-        }
-    }
-
-    private static void FillUNormBlock(Rgba8UNorm color, Span<Rgba8UNorm> destination)
-    {
-        for (var i = 0; i < TexelsPerBlock; i++)
-        {
-            destination[i] = color;
-        }
-    }
-
-    private void ValidateSourceLength(int width, int height, ReadOnlySpan<byte> source, int rowPitch)
-    {
-        var requiredBytes = GetEncodedByteCount(width, height, rowPitch);
-        if (source.Length < requiredBytes)
-        {
-            throw new ArgumentException("Source span is too small for the encoded BPTC texture.", nameof(source));
-        }
-    }
-
-    private static int GetBlockCount(int size) => (size + BlockSize - 1) / BlockSize;
-
-    private static bool TryGetTransfer(TextureFormat format, out BptcTransfer transfer)
-    {
-        if (format == TextureFormats.Bc6HUFloat || format == TextureFormats.RgbBptcUFloat)
-        {
-            transfer = BptcTransfer.Bc6HUFloat;
-            return true;
-        }
-
-        if (format == TextureFormats.Bc6HSFloat || format == TextureFormats.RgbBptcSFloat)
-        {
-            transfer = BptcTransfer.Bc6HSFloat;
-            return true;
-        }
-
-        if (format == TextureFormats.Bc7UNorm || format == TextureFormats.RgbaBptcUNorm)
-        {
-            transfer = BptcTransfer.Bc7UNorm;
-            return true;
-        }
-
-        if (format == TextureFormats.Bc7Srgb || format == TextureFormats.RgbaBptcSrgb)
-        {
-            transfer = BptcTransfer.Bc7Srgb;
-            return true;
-        }
-
-        transfer = default;
-        return false;
-    }
-
-    private static NotSupportedException CreateUnsupportedFormatException(TextureFormat format) =>
-        new($"BPTC texture coder does not support texture format '{format.Name}'.");
-
-    private interface IEndpointFields
-    {
-        void Field(scoped ref int value, int count, int shift = 0);
-    }
-
-    private struct BptcBitReader(ReadOnlySpan<byte> data) : IEndpointFields
+    private struct BptcBitReader(ReadOnlySpan<byte> data)
     {
         private readonly UInt128 _bits = BinaryPrimitives.ReadUInt128LittleEndian(data);
         private int _position;
@@ -952,14 +664,6 @@ internal sealed class BptcTextureCoder
         }
 
         public readonly int Peek(int offset, int count) => (int)(_bits >> (_position + offset)) & ((1 << count) - 1);
-    }
-
-    private enum BptcTransfer
-    {
-        Bc6HUFloat,
-        Bc6HSFloat,
-        Bc7UNorm,
-        Bc7Srgb
     }
 
     private readonly record struct Bc6HModeInfo(bool Transformed, int PartitionBits, int EndpointBits, int DeltaBitsR, int DeltaBitsG, int DeltaBitsB);

@@ -1,6 +1,8 @@
 using WindEngine.Assets;
+using WindEngine.Textures.Formats;
+using WindEngine.Textures.Upload;
 
-namespace WindEngine.Textures;
+namespace WindEngine.Textures.Conversion;
 
 internal static class TextureMemory
 {
@@ -13,10 +15,11 @@ internal static class TextureMemory
         var top = info.Mips[0];
         long blocks = (long)((top.Width + 3) / 4) * ((top.Height + 3) / 4);
         bool pvrtc = TextureFormatInfo.IsPvrtc1(plan.CacheEncoding);
-        if (info.Encoding == "etc1s") bytes += blocks * 16 + (2 << 20);
+        // ETC1S streams blocks from shared codebooks. Only PVRTC1 needs its neighbors again.
+        if (info.Encoding == "etc1s") bytes += (2 << 20) + (pvrtc ? blocks * 16 : 0);
         // Supercompressed UASTC can expand directly into equal-sized target blocks.
         if (info.Encoding == "uastc" && top.RowPitch == 0 &&
-            (plan.CacheEncoding == "rgba8888" || pvrtc || TextureFormatInfo.Format(plan.CacheEncoding).BytesPerBlock != 16))
+            (plan.CacheEncoding == "rgba8888" || pvrtc || TextureFormatInfo.Get(plan.CacheEncoding).BytesPerBlock != 16))
             bytes += blocks * 16;
         if (pvrtc) bytes += blocks * sizeof(uint);
         return bytes;

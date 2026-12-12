@@ -4,8 +4,9 @@
 // This is a modified C# implementation using the engine's endpoint/selector fitting.
 
 using System.Buffers.Binary;
+using WindEngine.Textures.Basis.Shared;
 
-namespace WindEngine.Textures.Basis;
+namespace WindEngine.Textures.Basis.Etc1s;
 
 internal static partial class Etc1sTranscoder
 {

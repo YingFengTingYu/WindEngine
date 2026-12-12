@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace WindEngine.Textures;
+namespace WindEngine.Textures.Cache;
 
 internal class TextureConversionCache(string directory, bool verifyReads = true, bool trimFiles = true)
 {

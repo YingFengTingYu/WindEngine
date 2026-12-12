@@ -2,6 +2,12 @@ using BasisUniversal;
 using WindEngine;
 using WindEngine.Resources;
 using WindEngine.Textures;
+using WindEngine.Textures.Cache;
+using WindEngine.Textures.Conversion;
+using WindEngine.Textures.Decoding;
+using WindEngine.Textures.Formats;
+using WindEngine.Textures.Layout;
+using WindEngine.Textures.Upload;
 using WindEngine.Textures.Basis;
 
 internal static class AssetBasisMatrixTests
@@ -51,6 +57,15 @@ internal static class AssetBasisMatrixTests
             using var reference = BasisKtx2Texture.Open(ktx);
             var input = BasisContainer.Describe(ktx);
             var info = new AssetTextureInfo(input.Encoding, opaque ? "opaque" : "premultiplied", "linear", input.Mips);
+            for (int i = 0; i < input.Mips.Length; i++)
+            {
+                var mip = input.Mips[i];
+                var rgba = new byte[mip.Width * mip.Height * 4];
+                TextureDecoder.Decode(input.Encoding, ktx, mip, i, rgba);
+                if (!reference.TranscodeImageLevel(TranscoderTextureFormat.Rgba32, i).Span.SequenceEqual(rgba))
+                    throw new Exception($"Different single-level {input.Encoding} pixels at {i}, Zstd={zstd}, opaque={opaque}.");
+            }
+            CheckTruncation(ktx, input.Encoding, input.Mips[0]);
             using var payload = new ResourcePayload(ktx) { Texture = info };
             var both = Common.Concat(Etc1sOnly);
             foreach (var (name, native) in both)
@@ -132,6 +147,30 @@ internal static class AssetBasisMatrixTests
                 if (levels.Length != input.Mips.Length || offset != bytes.Length)
                     throw new Exception($"Wrong end of {name} mip chain.");
             }
+        }
+    }
+
+    private static void CheckTruncation(byte[] ktx, string encoding, AssetMip mip)
+    {
+        var rgba = new byte[mip.Width * mip.Height * 4];
+        var truncated = ktx.AsMemory(0, (int)mip.Offset + mip.Length - 1);
+        Reject(() => AssetBasisTexture.Transcode(truncated, "bc3"));
+        Reject(() => TextureDecoder.Decode(encoding, truncated.Span, mip, 0, rgba));
+        Reject(() => TextureDecoder.Decode(encoding, ktx, mip with { RowPitch = 1 }, 0, rgba));
+        if (encoding == "etc1s")
+        {
+            // Keep the KTX2 ranges valid but shorten the declared RGB slice within BasisLZ.
+            byte[] damaged = (byte[])ktx.Clone();
+            int global = checked((int)System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(damaged.AsSpan(64)));
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(damaged.AsSpan(global + 28), 1);
+            Reject(() => AssetBasisTexture.Transcode(damaged, "bc3"));
+        }
+
+        static void Reject(Action action)
+        {
+            try { action(); }
+            catch (InvalidDataException) { return; }
+            throw new Exception("Invalid Basis data was accepted.");
         }
     }
 

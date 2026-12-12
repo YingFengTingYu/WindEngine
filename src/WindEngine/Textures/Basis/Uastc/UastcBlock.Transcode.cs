@@ -8,8 +8,10 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.Runtime.CompilerServices;
+using WindEngine.Textures.Formats;
+using WindEngine.Textures.Pixels;
 
-namespace WindEngine.Textures.Basis
+namespace WindEngine.Textures.Basis.Uastc
 {
     internal static partial class UastcBlock
     {
@@ -51,7 +53,7 @@ namespace WindEngine.Textures.Basis
             block.Planes = 1;
             if (mode == SolidColorMode)
             {
-                block.SolidColor = new Rgba32(
+                block.SolidColor = new Rgba8(
                     checked((byte)ReadBits(source, ref bitOffset, 8)),
                     checked((byte)ReadBits(source, ref bitOffset, 8)),
                     checked((byte)ReadBits(source, ref bitOffset, 8)),
@@ -126,7 +128,7 @@ namespace WindEngine.Textures.Basis
             return true;
         }
 
-        private static void DecodeBasisPixels(ReadOnlySpan<byte> source, Span<Rgba32> pixels)
+        private static void DecodeBasisPixels(ReadOnlySpan<byte> source, Span<Rgba8> pixels)
         {
             DecodeBlock(source, pixels);
         }
@@ -138,8 +140,8 @@ namespace WindEngine.Textures.Basis
                 throw new InvalidDataException("Invalid UASTC block.");
             }
 
-            Rgba32Block pixelsStorage = new();
-            Span<Rgba32> pixels = pixelsStorage;
+            Rgba8Block pixelsStorage = new();
+            Span<Rgba8> pixels = pixelsStorage;
             if (block.Mode != SolidColorMode)
             {
                 DecodeBasisPixels(source, pixels);
@@ -151,7 +153,7 @@ namespace WindEngine.Textures.Basis
 
         private static void EncodeBasisEacAlpha(
             in BasisUastcBlock block,
-            ReadOnlySpan<Rgba32> pixels,
+            ReadOnlySpan<Rgba8> pixels,
             Span<byte> destination)
         {
             if (BasisModeHasAlpha[block.Mode] == 0 || block.Mode == SolidColorMode)
@@ -186,8 +188,8 @@ namespace WindEngine.Textures.Basis
                 throw new InvalidDataException("Invalid UASTC ETC2 alpha hint.");
             }
 
-            int range = BasisEacModifiers[table, 7] - BasisEacModifiers[table, 3];
-            float interpolation = (float)-BasisEacModifiers[table, 3] / range;
+            int range = EtcTables.EacModifiers[table * 8 + 7] - EtcTables.EacModifiers[table * 8 + 3];
+            float interpolation = (float)-EtcTables.EacModifiers[table * 8 + 3] / range;
             int center = checked((int)MathF.Round(minimum + (maximum - minimum) * interpolation));
             destination[0] = checked((byte)Math.Clamp(center, 0, 255));
             destination[1] = checked((byte)((multiplier << 4) | table));
@@ -195,7 +197,7 @@ namespace WindEngine.Textures.Basis
             Span<int> values = stackalloc int[8];
             for (int i = 0; i < 8; i++)
             {
-                values[i] = Math.Clamp(center + BasisEacModifiers[table, i] * multiplier, 0, 255);
+                values[i] = Math.Clamp(center + EtcTables.EacModifiers[table * 8 + i] * multiplier, 0, 255);
             }
 
             ulong selectors = 0;
@@ -225,7 +227,7 @@ namespace WindEngine.Textures.Basis
 
         private static void EncodeBasisEtc1Color(
             in BasisUastcBlock block,
-            ReadOnlySpan<Rgba32> pixels,
+            ReadOnlySpan<Rgba8> pixels,
             Span<byte> destination)
         {
             if (block.Mode == SolidColorMode)
@@ -260,7 +262,7 @@ namespace WindEngine.Textures.Basis
                 (block.Etc1Intensity1 << 2)));
 
             int limit = differential ? 31 : 15;
-            Span<Rgba32> blockColors = stackalloc Rgba32[2];
+            Span<Rgba8> blockColors = stackalloc Rgba8[2];
             for (int subset = 0; subset < 2; subset++)
             {
                 int red = 0;
@@ -269,13 +271,13 @@ namespace WindEngine.Textures.Basis
                 for (int i = 0; i < 8; i++)
                 {
                     GetBasisEtc1Coordinate(flip, subset, i, out int x, out int y);
-                    Rgba32 color = pixels[y * 4 + x];
+                    Rgba8 color = pixels[y * 4 + x];
                     red += color.Red;
                     green += color.Green;
                     blue += color.Blue;
                 }
 
-                Rgba32 average = new(
+                Rgba8 average = new(
                     checked((byte)((red * limit + 1020) / (8 * 255))),
                     checked((byte)((green * limit + 1020) / (8 * 255))),
                     checked((byte)((blue * limit + 1020) / (8 * 255))),
@@ -304,13 +306,13 @@ namespace WindEngine.Textures.Basis
             DetermineBasisEtc1Selectors(destination, pixels);
         }
 
-        private static void DetermineBasisEtc1Selectors(Span<byte> destination, ReadOnlySpan<Rgba32> pixels)
+        private static void DetermineBasisEtc1Selectors(Span<byte> destination, ReadOnlySpan<Rgba8> pixels)
         {
             bool flip = (destination[3] & 1) != 0;
             int intensity0 = destination[3] >> 5;
             int intensity1 = (destination[3] >> 2) & 7;
             bool differential = (destination[3] & 2) != 0;
-            Span<Rgba32> bases = stackalloc Rgba32[2];
+            Span<Rgba8> bases = stackalloc Rgba8[2];
             if (differential)
             {
                 int red0 = destination[0] >> 3;
@@ -319,16 +321,16 @@ namespace WindEngine.Textures.Basis
                 int red1 = Math.Clamp(red0 + SignExtend3(destination[0] & 7), 0, 31);
                 int green1 = Math.Clamp(green0 + SignExtend3(destination[1] & 7), 0, 31);
                 int blue1 = Math.Clamp(blue0 + SignExtend3(destination[2] & 7), 0, 31);
-                bases[0] = new Rgba32(Expand5(red0), Expand5(green0), Expand5(blue0));
-                bases[1] = new Rgba32(Expand5(red1), Expand5(green1), Expand5(blue1));
+                bases[0] = new Rgba8(Expand5(red0), Expand5(green0), Expand5(blue0));
+                bases[1] = new Rgba8(Expand5(red1), Expand5(green1), Expand5(blue1));
             }
             else
             {
-                bases[0] = new Rgba32(
+                bases[0] = new Rgba8(
                     Expand4(destination[0] >> 4),
                     Expand4(destination[1] >> 4),
                     Expand4(destination[2] >> 4));
-                bases[1] = new Rgba32(
+                bases[1] = new Rgba8(
                     Expand4(destination[0] & 15),
                     Expand4(destination[1] & 15),
                     Expand4(destination[2] & 15));
@@ -355,7 +357,7 @@ namespace WindEngine.Textures.Basis
                 for (int i = 0; i < 8; i++)
                 {
                     GetBasisEtc1Coordinate(flip, subset, i, out int x, out int y);
-                    Rgba32 color = pixels[y * 4 + x];
+                    Rgba8 color = pixels[y * 4 + x];
                     int sourceLuminance = color.Red * 108 + color.Green * 366 + color.Blue * 38;
                     int comparisonIndex = (sourceLuminance < threshold01 ? 1 : 0) +
                         (sourceLuminance < threshold12 ? 1 : 0) +
@@ -373,7 +375,7 @@ namespace WindEngine.Textures.Basis
             destination[4] = checked((byte)(highMask >> 8));
         }
 
-        private static Rgba32 ApplyBasisEtc1Bias(Rgba32 color, int bias, int limit, int subset)
+        private static Rgba8 ApplyBasisEtc1Bias(Rgba8 color, int bias, int limit, int subset)
         {
             Span<byte> components = stackalloc byte[3] { color.Red, color.Green, color.Blue };
             ReadOnlySpan<int> divisors = [1, 3, 9];
@@ -423,7 +425,7 @@ namespace WindEngine.Textures.Basis
                 components[component] = checked((byte)value);
             }
 
-            return new Rgba32(components[0], components[1], components[2], 0);
+            return new Rgba8(components[0], components[1], components[2], 0);
         }
 
         private static void GetBasisEtc1Coordinate(bool flip, int subset, int index, out int x, out int y)
@@ -445,9 +447,9 @@ namespace WindEngine.Textures.Basis
         private static byte Expand5(int value) => checked((byte)((value << 3) | (value >> 2)));
 
         [InlineArray(BasisBlockPixelCount)]
-        private struct Rgba32Block
+        private struct Rgba8Block
         {
-            private Rgba32 element0;
+            private Rgba8 element0;
         }
 
         private struct BasisUastcBlock
@@ -457,7 +459,7 @@ namespace WindEngine.Textures.Basis
             public int Subsets;
             public int Planes;
             public int ColorComponentSelector;
-            public Rgba32 SolidColor;
+            public Rgba8 SolidColor;
             public bool Bc1Hint0;
             public bool Bc1Hint1;
             public bool Etc1Flip;
@@ -502,26 +504,6 @@ namespace WindEngine.Textures.Basis
             { -80, -24, 24, 80 },
             { -106, -33, 33, 106 },
             { -183, -47, 47, 183 }
-        };
-
-        private static readonly int[,] BasisEacModifiers =
-        {
-            { -3, -6, -9, -15, 2, 5, 8, 14 },
-            { -3, -7, -10, -13, 2, 6, 9, 12 },
-            { -2, -5, -8, -13, 1, 4, 7, 12 },
-            { -2, -4, -6, -13, 1, 3, 5, 12 },
-            { -3, -6, -8, -12, 2, 5, 7, 11 },
-            { -3, -7, -9, -11, 2, 6, 8, 10 },
-            { -4, -7, -8, -11, 3, 6, 7, 10 },
-            { -3, -5, -8, -11, 2, 4, 7, 10 },
-            { -2, -6, -8, -10, 1, 5, 7, 9 },
-            { -2, -5, -8, -10, 1, 4, 7, 9 },
-            { -2, -4, -8, -10, 1, 3, 7, 9 },
-            { -2, -5, -7, -10, 1, 4, 6, 9 },
-            { -3, -4, -7, -10, 2, 3, 6, 9 },
-            { -1, -2, -3, -10, 0, 1, 2, 9 },
-            { -4, -6, -8, -9, 3, 5, 7, 8 },
-            { -3, -5, -7, -9, 2, 4, 6, 8 }
         };
 
         // Implemented in the Basis BC and BC7 portions of this partial class.

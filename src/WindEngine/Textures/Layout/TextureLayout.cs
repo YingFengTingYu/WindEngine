@@ -1,6 +1,7 @@
 using WindEngine.Textures.Basis;
+using WindEngine.Textures.Formats;
 
-namespace WindEngine.Textures;
+namespace WindEngine.Textures.Layout;
 
 internal static class TextureLayout
 {
@@ -18,14 +19,14 @@ internal static class TextureLayout
 
     internal static AssetMip[] PackedLevels(string encoding, AssetMip[] mips, out int size, int[] order = null)
     {
+        var format = TextureFormatInfo.Get(encoding);
         var levels = new AssetMip[mips.Length];
         size = 0;
         for (int index = 0; index < levels.Length; index++)
         {
             int i = order?[index] ?? index;
             var m = mips[i];
-            int pitch = TextureLayout.Pitch(encoding, m.Width);
-            int length = TextureLayout.ByteCount(encoding, m.Width, m.Height);
+            var (pitch, length) = format.Measure(m.Width, m.Height);
             levels[i] = new(m.Width, m.Height, size, length, pitch);
             size = checked(size + length);
         }
@@ -38,6 +39,7 @@ internal static class TextureLayout
         if (mips == null || mips.Length is < 1 or > 13) throw new InvalidDataException("Missing or excessive mip levels.");
         string source = texture.Encoding;
         bool basis = BasisCapabilities.IsBasis(source);
+        var format = basis ? default : TextureFormatInfo.Get(source);
         for (int i = 0; i < mips.Length; i++)
         {
             var m = mips[i];
@@ -46,8 +48,7 @@ internal static class TextureLayout
                 throw new InvalidDataException("Invalid texture mip descriptor.");
             if (i > 0 && mips[i-1].Width == 1 && mips[i-1].Height == 1)
                 throw new InvalidDataException("Mip chain continues past its terminal level.");
-            if (!basis && (m.RowPitch != TextureLayout.Pitch(source, m.Width) ||
-                m.Length != TextureLayout.ByteCount(source, m.Width, m.Height)))
+            if (!basis && (m.RowPitch, m.Length) != format.Measure(m.Width, m.Height))
                 throw new InvalidDataException("Invalid texture storage layout.");
             for (int j = 0; j < i; j++)
                 if (m.Offset < mips[j].Offset + mips[j].Length && mips[j].Offset < m.Offset + m.Length)
@@ -55,15 +56,9 @@ internal static class TextureLayout
         }
     }
 
-    internal static int Pitch(string encoding, int width)
-    {
-        if (encoding is "rgba8888" or "bgra8888") return checked(width*4);
-        if (encoding is "argb1555" or "argb4444" or "bgra4444" or "bgr565") return checked(width*2);
-        if (encoding == "etc1s" || TextureFormatInfo.IsPvrtc1(encoding)) return 0;
-        var format = TextureFormatInfo.Format(encoding);
-        return checked((width + format.BlockWidth - 1) / format.BlockWidth * format.BytesPerBlock);
-    }
+    internal static int Pitch(string encoding, int width) =>
+        encoding == "etc1s" ? 0 : TextureFormatInfo.Get(encoding).Measure(width, 1).Pitch;
 
     internal static int ByteCount(string encoding, int width, int height) =>
-        IsPixelLayout(encoding) ? checked(Pitch(encoding, width) * height) : TextureFormatInfo.Format(encoding).GetByteCount(width, height);
+        TextureFormatInfo.Get(encoding).Measure(width, height).Length;
 }

@@ -3,6 +3,7 @@ using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Textures;
+using WindEngine.Textures.Pixels;
 using TextureLayout = WindEngine.Graphics.Direct3D12.Bindings.TextureLayout;
 using WindEngine.Graphics.Direct3D12.Interop;
 using WindEngine.Graphics.Direct3D12.Bindings;

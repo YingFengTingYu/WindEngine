@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using WindEngine.Textures.Layout;
 
 namespace WindEngine.Textures.Basis;
 
@@ -16,7 +17,15 @@ internal static class BasisContainer
 
     private static int U32(ReadOnlySpan<byte> b,int at) => checked((int)BinaryPrimitives.ReadUInt32LittleEndian(b[at..]));
     private static int U64(ReadOnlySpan<byte> b,int at) => checked((int)BinaryPrimitives.ReadUInt64LittleEndian(b[at..]));
-    internal static int Supercompression(ReadOnlySpan<byte> b) => U32(b,44);
+    internal static int Supercompression(ReadOnlySpan<byte> b) =>
+        b.Length < 48 ? throw new InvalidDataException("Truncated KTX2 header.") : U32(b,44);
+
+    private static ReadOnlySpan<byte> Range(ReadOnlySpan<byte> data, int offset, int length)
+    {
+        if (offset < 0 || length < 0 || offset > data.Length - length)
+            throw new InvalidDataException("Truncated KTX2 data.");
+        return data.Slice(offset, length);
+    }
 
     internal static (string Encoding, AssetMip[] Mips) Describe(ReadOnlySpan<byte> b)
     {
@@ -26,13 +35,18 @@ internal static class BasisContainer
         int w = U32(b,20), h = U32(b,24), count = U32(b,40), scheme = Supercompression(b);
         if (w is < 1 or > 4096 || h is < 1 or > 4096 || count < 1 || count > 1 + System.Numerics.BitOperations.Log2((uint)Math.Max(w,h)))
             throw new InvalidDataException("Invalid KTX2 dimensions or mip count.");
-        var dfd = b.Slice(U32(b,48),U32(b,52));
+        var dfd = Range(b, U32(b,48), U32(b,52));
+        if (b.Length < 80 + count * 24 || dfd.Length < 13)
+            throw new InvalidDataException("Truncated KTX2 level index or format descriptor.");
         string encoding = (dfd[12],scheme) switch { (163,1) => "etc1s", (166,0 or 2) => "uastc", _ => throw new NotSupportedException("Unsupported KTX2 Basis format.") };
         var mips = new AssetMip[count];
         for (int i = 0; i < count; i++)
         {
             int at = checked(80 + 24 * i), offset = U64(b,at), length = U64(b,at+8);
             if (length <= 0 || offset < 80 + count * 24 || offset > b.Length - length) throw new InvalidDataException("Invalid KTX2 level range.");
+            for (int j = 0; j < i; j++)
+                if (offset < mips[j].Offset + mips[j].Length && mips[j].Offset < offset + length)
+                    throw new InvalidDataException("Overlapping KTX2 levels.");
             mips[i] = new(w,h,offset,length,scheme == 0 ? TextureLayout.Pitch(encoding,w) : 0);
             w = Math.Max(1,w >> 1); h = Math.Max(1,h >> 1);
         }
@@ -41,15 +55,19 @@ internal static class BasisContainer
 
     internal static Etc1sPayload Etc1s(ReadOnlySpan<byte> container, ReadOnlySpan<byte> pixels, int level)
     {
-        var global = container.Slice(U64(container,64),U64(container,72));
+        if (container.Length < 104) throw new InvalidDataException("Truncated BasisLZ header.");
+        var global = Range(container, U64(container,64), U64(container,72));
         int count = U32(container,40), header = checked(20 + count * 20);
         if (level < 0 || level >= count || global.Length < header || U32(global,16) != 0) throw new InvalidDataException("Invalid BasisLZ global data.");
         var desc = global.Slice(20 + 20 * level,20);
         if ((U32(desc,0) & 2) != 0) throw new NotSupportedException("Animated Basis P-frames are not sprite textures.");
         int epSize = U32(global,4), selSize = U32(global,8), tableSize = U32(global,12);
         var books = global[header..];
+        if (epSize > books.Length || selSize > books.Length - epSize ||
+            tableSize > books.Length - epSize - selSize || U32(desc,8) == 0)
+            throw new InvalidDataException("Invalid BasisLZ codebook or slice lengths.");
         return new Etc1sPayload(BinaryPrimitives.ReadUInt16LittleEndian(global),books[..epSize],
             BinaryPrimitives.ReadUInt16LittleEndian(global[2..]),books.Slice(epSize,selSize),books.Slice(checked(epSize+selSize),tableSize),
-            pixels.Slice(U32(desc,4),U32(desc,8)),pixels.Slice(U32(desc,12),U32(desc,16)));
+            Range(pixels,U32(desc,4),U32(desc,8)),Range(pixels,U32(desc,12),U32(desc,16)));
     }
 }

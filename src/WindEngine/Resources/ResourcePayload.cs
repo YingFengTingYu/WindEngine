@@ -1,5 +1,6 @@
 using WindEngine.Graphics.Imaging;
 using WindEngine.Textures;
+using WindEngine.Textures.Upload;
 
 namespace WindEngine.Resources;
 

@@ -1,4 +1,5 @@
 using WindEngine.Textures;
+using WindEngine.Textures.Cache;
 
 namespace WindEngine.Platforms.Web;
 

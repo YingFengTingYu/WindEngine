@@ -3,7 +3,8 @@ using System.Globalization;
 using System.Text.Json;
 using System.Numerics;
 using WindEngine.Assets;
-using WindEngine.Textures;
+using WindEngine.Build.Codecs;
+using WindEngine.Textures.Formats;
 
 namespace WindEngine.Build
 {
@@ -13,7 +14,7 @@ namespace WindEngine.Build
         public static IReadOnlyList<CompiledResource> Compile(JsonElement manifest, string directory, string defaultFormat = "rgba8888", int limit = 4096)
         {
             string encoding = TextureFormatInfo.CanonicalName((manifest.TryGetProperty("format", out var format) ? format.GetString() : defaultFormat).ToLowerInvariant());
-            return TextureFormatInfo.IsHdr(encoding) ? Compile<float>(manifest, directory, encoding, limit) : Compile<byte>(manifest, directory, encoding, limit);
+            return TextureEncoders.IsHdr(encoding) ? Compile<float>(manifest, directory, encoding, limit) : Compile<byte>(manifest, directory, encoding, limit);
         }
 
         private static IReadOnlyList<CompiledResource> Compile<T>(JsonElement manifest, string directory, string encoding, int limit) where T : unmanaged, INumber<T>
@@ -80,7 +81,7 @@ namespace WindEngine.Build
                 int width = (int)BitOperations.RoundUpToPowerOf2((uint)usedWidth);
                 int height = (int)BitOperations.RoundUpToPowerOf2((uint)(y + rowHeight));
                 T[] pixels = new T[checked(width * height * 4)];
-                if (TextureFormatInfo.Format(encoding).AlphaBits == 0)
+                if (TextureEncoders.GetFormat(encoding).AlphaBits == 0)
                 {
                     T opaque = typeof(T) == typeof(byte) ? T.CreateChecked(255) : T.One;
                     for (int i = 3; i < pixels.Length; i += 4) pixels[i] = opaque;

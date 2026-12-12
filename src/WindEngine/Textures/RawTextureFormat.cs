@@ -1,4 +1,5 @@
 using System;
+using WindEngine.Textures.Formats;
 
 namespace WindEngine.Textures
 {
@@ -244,11 +245,10 @@ namespace WindEngine.Textures
 
         private static RawTextureFormatInfo Compressed(RawTextureFormat format, string name, string encoding)
         {
-            var layout = TextureFormatInfo.Format(encoding);
-            bool pvrtc1 = TextureFormatInfo.IsPvrtc1(encoding);
-            uint minimum = pvrtc1 ? 2u : TextureFormatInfo.IsPvrtc2(encoding) ? 1u : 0u;
+            var layout = TextureFormatInfo.Get(encoding);
+            uint minimum = (uint)layout.MinimumBlocks;
             return new(format, name, true, false, 0, (uint)layout.BlockWidth, (uint)layout.BlockHeight,
-                (uint)layout.BytesPerBlock, pvrtc1, minimum, minimum);
+                (uint)layout.BytesPerBlock, layout.Twiddled, minimum, minimum);
         }
     }
 }

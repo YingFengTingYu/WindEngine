@@ -3,6 +3,8 @@ using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Textures;
+using WindEngine.Textures.Formats;
+using WindEngine.Textures.Pixels;
 
 namespace WindEngine.Graphics.Metal
 {
@@ -369,7 +371,7 @@ namespace WindEngine.Graphics.Metal
             int w = key.RectangularPvrtc ? 16 : 8, h = 8;
             if (TextureFormatInfo.TryAstc(encoding, out _, out _))
             {
-                var layout = TextureFormatInfo.Format(encoding);
+                var layout = TextureFormatInfo.Get(encoding);
                 w = layout.BlockWidth;
                 h = layout.BlockHeight;
             }

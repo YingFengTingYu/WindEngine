@@ -1,0 +1,69 @@
+using WindEngine.Graphics.Drawing;
+using WindEngine;
+using WindEngine.Graphics.Rendering;
+using WindEngine.Textures;
+
+internal static class TextureReadback
+{
+    internal static void Run(RenderContext context)
+    {
+        var driver = context.GraphicsDriver;
+        var uploader = (IAssetTextureDriver)driver;
+        // Basis Universal 1.0.0 fixtures: 8x4 opaque red/blue halves, clamp mip chain, quality 75.
+        foreach (string fixture in new[] { "Etc1S.ktx2", "UastcLdr4x4.ktx2" })
+        {
+            using var stream = typeof(TextureReadback).Assembly.GetManifestResourceStream(fixture)!;
+            byte[] bytes = new byte[stream.Length];
+            stream.ReadExactly(bytes);
+            foreach (string target in new[] { "bc1", "bc3" })
+            {
+                var (blocks, mips) = AssetBasisTexture.Transcode(bytes, target, opaque: true);
+                if (mips.Length != 4 || !uploader.SupportsAssetTexture(target, mips))
+                    throw new Exception($"Expected a native {target} mip chain.");
+                using var texture = uploader.CreateAssetTexture(target, mips, blocks);
+                using var output = driver.CreateRenderTarget(8, 4);
+                using var scope = context.BorrowGraphics(output);
+                var graphics = scope.Graphics;
+                driver.BeginFrame((int)DrawMode.Normal, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+                graphics.Clear(new Color(0, 255, 0));
+                graphics.DrawImage(texture, new Rect(0, 0, 8, 4), new Rect(0, 0, 8, 4));
+                driver.EndFrame();
+                var pixels = new int[32];
+                driver.GetImageData(output, pixels);
+                Check(pixels, fixture, target);
+#if WINDOWS
+                if (driver is WindEngine.Graphics.Direct3D9.D3D9GraphicsDriver)
+                {
+                    // D3D9 also exposes locked, pitched BC rows to the CPU decoder.
+                    driver.GetImageData(texture, pixels);
+                    Check(pixels, fixture, target);
+                    var prefix = new int[6];
+                    driver.GetImageData(texture, prefix);
+                    if (!prefix.AsSpan().SequenceEqual(pixels.AsSpan(0, 6)))
+                        throw new Exception("D3D9 partial readback changed the pixel order.");
+
+                    // A partial edit promotes the compressed texture. Untouched texels must survive.
+                    int[] edited = new int[32];
+                    pixels[1] = unchecked((int)0xff00ff00);
+                    driver.SetImageData(texture, new Rect(1, 0, 1, 1), new[] { pixels[1] });
+                    driver.GetImageData(texture, edited);
+                    if (!pixels.AsSpan().SequenceEqual(edited))
+                        throw new Exception("D3D9 promotion changed pixels outside the edit.");
+                }
+#endif
+                Console.WriteLine($"PASS {fixture} -> {target}, native upload and readback");
+            }
+        }
+    }
+
+    private static void Check(int[] pixels, string fixture, string target)
+    {
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            int r = pixels[i] & 255, g = (pixels[i] >> 8) & 255, b = (pixels[i] >> 16) & 255;
+            if (i % 8 >= 4) (r, b) = (b, r);
+            if (r < 220 || g > 35 || b > 35 || (pixels[i] >>> 24) != 255)
+                throw new Exception($"{fixture} -> {target} texel {i} returned {pixels[i]:X8}.");
+        }
+    }
+}

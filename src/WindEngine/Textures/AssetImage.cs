@@ -2,6 +2,10 @@ using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using WindEngine.Textures.Decoding;
+using WindEngine.Textures.Layout;
+using WindEngine.Textures.Upload;
+
 namespace WindEngine.Textures;
 
 // Atlas children retain this logical view even when a first write replaces its physical texture.
@@ -29,45 +33,8 @@ internal sealed class AssetImage(DeviceImage owner, int width, int height, Func<
     {
         if (!TextureLayout.IsPixelLayout(prepared.Encoding)) throw new NotSupportedException(prepared.Encoding);
         var mip = prepared.Levels[0];
-        var input = prepared.Data.Span.Slice((int)mip.Offset, mip.Length);
-        var result = new byte[checked(mip.Width * mip.Height * 4)];
-        if (prepared.Encoding is "rgba8888" or "bgra8888")
-        {
-            input.CopyTo(result);
-            if (prepared.Encoding == "bgra8888") PixelConverter.SwapRedBlue(result);
-        }
-        else if (prepared.Encoding is "argb4444" or "bgra4444" or "bgr565" or "argb1555")
-        {
-            var words = MemoryMarshal.Cast<byte, ushort>(input);
-            bool rgb = prepared.Encoding == "bgr565";
-            for (int i = 0; i < words.Length; i++)
-            {
-                int v = BitConverter.IsLittleEndian ? words[i] : BinaryPrimitives.ReverseEndianness(words[i]);
-                int at = i * 4;
-                if (prepared.Encoding == "argb1555")
-                {
-                    result[at] = PixelConverter.ExpandFive(v >> 10);
-                    result[at+1] = PixelConverter.ExpandFive(v >> 5);
-                    result[at+2] = PixelConverter.ExpandFive(v);
-                    result[at+3] = (byte)((v >> 15) * 255);
-                }
-                else if (rgb)
-                {
-                    int r = v & 31, g = (v >> 5) & 63, b = v >> 11;
-                    result[at] = (byte)((r<<3)|(r>>2)); result[at+1] = (byte)((g<<2)|(g>>4));
-                    result[at+2] = (byte)((b<<3)|(b>>2)); result[at+3] = 255;
-                }
-                else
-                {
-                    bool argb = prepared.Encoding == "argb4444";
-                    result[at] = PixelConverter.ExpandNibble(v >> (argb ? 8 : 4));
-                    result[at+1] = PixelConverter.ExpandNibble(v >> (argb ? 4 : 8));
-                    result[at+2] = PixelConverter.ExpandNibble(v >> (argb ? 0 : 12));
-                    result[at+3] = PixelConverter.ExpandNibble(v >> (argb ? 12 : 0));
-                }
-            }
-        }
-        else TextureDecoder.Decode(prepared.Encoding, prepared.Data.Span, mip, 0, result);
+        var result = GC.AllocateUninitializedArray<byte>(checked(mip.Width * mip.Height * 4));
+        TextureDecoder.Decode(prepared.Encoding, prepared.Data.Span, mip, 0, result);
         return result;
     }
 

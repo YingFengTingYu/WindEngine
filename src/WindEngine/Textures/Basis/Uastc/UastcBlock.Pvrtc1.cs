@@ -1,4 +1,7 @@
-namespace WindEngine.Textures.Basis;
+using WindEngine.Textures.Basis.Shared;
+using WindEngine.Textures.Pixels;
+
+namespace WindEngine.Textures.Basis.Uastc;
 
 internal static partial class UastcBlock
 {
@@ -8,7 +11,7 @@ internal static partial class UastcBlock
         if (!TryDecodeModeIndex(block, out int mode, out _) || mode == ReservedModeIndex)
             throw new InvalidDataException("Invalid UASTC block.");
 
-        Span<Rgba32> pixels = stackalloc Rgba32[16];
+        Span<Rgba8> pixels = stackalloc Rgba8[16];
         DecodeBlock(block, pixels);
         low = new(255, 255, 255, 255);
         high = default;

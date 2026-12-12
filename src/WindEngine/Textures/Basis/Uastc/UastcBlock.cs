@@ -24,10 +24,10 @@
 using System;
 using System.IO;
 using System.Runtime.CompilerServices;
+using WindEngine.Textures.Pixels;
+using static WindEngine.Textures.Basis.Shared.AstcBlockPacker;
 
-using static WindEngine.Textures.Basis.AstcBlockPacker;
-
-namespace WindEngine.Textures.Basis
+namespace WindEngine.Textures.Basis.Uastc
 {
     internal static partial class UastcBlock
     {
@@ -39,9 +39,9 @@ namespace WindEngine.Textures.Basis
         private const int RgbaComponentCount = 4;
         private const int BlockColorCount = 96;
 
-        private static Rgba32 Interpolate(Rgba32 low, Rgba32 high, uint weight)
+        private static Rgba8 Interpolate(Rgba8 low, Rgba8 high, uint weight)
         {
-            return new Rgba32(
+            return new Rgba8(
                 Interpolate(low.Red, high.Red, weight),
                 Interpolate(low.Green, high.Green, weight),
                 Interpolate(low.Blue, high.Blue, weight),
@@ -54,22 +54,6 @@ namespace WindEngine.Textures.Basis
             uint h = (uint)((high << 8) | high);
             uint value = ((l * (64 - weight)) + (h * weight) + 32) >> 6;
             return checked((byte)(value >> 8));
-        }
-
-        private struct Rgba32
-        {
-            public Rgba32(byte red, byte green, byte blue, byte alpha = byte.MaxValue)
-            {
-                Red = red;
-                Green = green;
-                Blue = blue;
-                Alpha = alpha;
-            }
-
-            public byte Red;
-            public byte Green;
-            public byte Blue;
-            public byte Alpha;
         }
 
         [InlineArray(UastcEndpointValueCount)]
@@ -93,7 +77,7 @@ namespace WindEngine.Textures.Basis
         [InlineArray(EndpointColorCount)]
         private struct UastcEndpointColorBlock
         {
-            private Rgba32 element0;
+            private Rgba8 element0;
         }
 
         [InlineArray(RgbaComponentCount)]
@@ -105,7 +89,7 @@ namespace WindEngine.Textures.Basis
         [InlineArray(BlockColorCount)]
         private struct UastcBlockColorBlock
         {
-            private Rgba32 element0;
+            private Rgba8 element0;
         }
 
         private const int ReservedModeIndex = 19;
@@ -118,21 +102,18 @@ namespace WindEngine.Textures.Basis
 
         internal static void DecodeRgba(ReadOnlySpan<byte> source, int width, int height, Span<byte> destination)
         {
-            Span<Rgba32> decoded = stackalloc Rgba32[16];
+            Span<Rgba8> decoded = stackalloc Rgba8[16];
             int offset = 0;
             for (int y = 0; y < height; y += 4)
                 for (int x = 0; x < width; x += 4)
                 {
                     DecodeBlock(source.Slice(offset, BytesPerBlock), decoded);
                     offset += BytesPerBlock;
-                    int copyWidth = Math.Min(4, width - x);
-                    for (int row = 0; row < Math.Min(4, height - y); row++)
-                        System.Runtime.InteropServices.MemoryMarshal.AsBytes(decoded.Slice(row * 4, copyWidth))
-                            .CopyTo(destination[(((y + row) * width + x) * 4)..]);
+                    PixelBlock.Store(decoded, 4, x, y, width, height, destination);
                 }
         }
 
-        private static void DecodeBlock(ReadOnlySpan<byte> source, Span<Rgba32> destination)
+        private static void DecodeBlock(ReadOnlySpan<byte> source, Span<Rgba8> destination)
         {
             if (source.Length < BytesPerBlock)
             {
@@ -152,7 +133,7 @@ namespace WindEngine.Textures.Basis
 
             if (mode == SolidColorMode)
             {
-                var color = new Rgba32(
+                var color = new Rgba8(
                     checked((byte)ReadBits(source, ref bitOffset, 8)),
                     checked((byte)ReadBits(source, ref bitOffset, 8)),
                     checked((byte)ReadBits(source, ref bitOffset, 8)),
@@ -339,7 +320,7 @@ namespace WindEngine.Textures.Basis
             int colorComponentSelector,
             ReadOnlySpan<byte> endpointIndices,
             ReadOnlySpan<byte> weights,
-            Span<Rgba32> destination)
+            Span<Rgba8> destination)
         {
             var totalSubsets = GetSubsetCount(mode);
             var totalComponents = Math.Min(4, GetEndpointComponentCount(mode));
@@ -349,7 +330,7 @@ namespace WindEngine.Textures.Basis
             var weightLevels = 1 << weightBits;
 
             var endpointColorsStorage = new UastcEndpointColorBlock();
-            Span<Rgba32> endpointColors = endpointColorsStorage;
+            Span<Rgba8> endpointColors = endpointColorsStorage;
             for (var subset = 0; subset < totalSubsets; subset++)
             {
                 if (totalComponents == 2)
@@ -358,8 +339,8 @@ namespace WindEngine.Textures.Basis
                     var highLuma = EndpointUnquantizationTable[endpointRange, endpointIndices[(subset * totalComponents * 2) + 1]];
                     var lowAlpha = EndpointUnquantizationTable[endpointRange, endpointIndices[(subset * totalComponents * 2) + 2]];
                     var highAlpha = EndpointUnquantizationTable[endpointRange, endpointIndices[(subset * totalComponents * 2) + 3]];
-                    endpointColors[(subset * 2) + 0] = new Rgba32(lowLuma, lowLuma, lowLuma, lowAlpha);
-                    endpointColors[(subset * 2) + 1] = new Rgba32(highLuma, highLuma, highLuma, highAlpha);
+                    endpointColors[(subset * 2) + 0] = new Rgba8(lowLuma, lowLuma, lowLuma, lowAlpha);
+                    endpointColors[(subset * 2) + 1] = new Rgba8(highLuma, highLuma, highLuma, highAlpha);
                 }
                 else
                 {
@@ -375,20 +356,20 @@ namespace WindEngine.Textures.Basis
                         high[component] = EndpointUnquantizationTable[endpointRange, endpointIndices[(subset * totalComponents * 2) + (component * 2) + 1]];
                     }
 
-                    endpointColors[(subset * 2) + 0] = new Rgba32(low[0], low[1], low[2], low[3]);
-                    endpointColors[(subset * 2) + 1] = new Rgba32(high[0], high[1], high[2], high[3]);
+                    endpointColors[(subset * 2) + 0] = new Rgba8(low[0], low[1], low[2], low[3]);
+                    endpointColors[(subset * 2) + 1] = new Rgba8(high[0], high[1], high[2], high[3]);
                 }
             }
 
             var blockColorsStorage = new UastcBlockColorBlock();
-            Span<Rgba32> blockColors = blockColorsStorage;
+            Span<Rgba8> blockColors = blockColorsStorage;
             for (var subset = 0; subset < totalSubsets; subset++)
             {
                 var low = endpointColors[(subset * 2) + 0];
                 var high = endpointColors[(subset * 2) + 1];
                 for (var weight = 0; weight < weightLevels; weight++)
                 {
-                    blockColors[(subset * 32) + weight] = new Rgba32(
+                    blockColors[(subset * 32) + weight] = new Rgba8(
                         Interpolate(low.Red, high.Red, GetWeight(weightBits, weight)),
                         Interpolate(low.Green, high.Green, GetWeight(weightBits, weight)),
                         Interpolate(low.Blue, high.Blue, GetWeight(weightBits, weight)),
@@ -419,10 +400,10 @@ namespace WindEngine.Textures.Basis
                 var color1 = blockColors[weight1];
                 destination[i] = colorComponentSelector switch
                 {
-                    0 => new Rgba32(color1.Red, color0.Green, color0.Blue, color0.Alpha),
-                    1 => new Rgba32(color0.Red, color1.Green, color0.Blue, color0.Alpha),
-                    2 => new Rgba32(color0.Red, color0.Green, color1.Blue, color0.Alpha),
-                    3 => new Rgba32(color0.Red, color0.Green, color0.Blue, color1.Alpha),
+                    0 => new Rgba8(color1.Red, color0.Green, color0.Blue, color0.Alpha),
+                    1 => new Rgba8(color0.Red, color1.Green, color0.Blue, color0.Alpha),
+                    2 => new Rgba8(color0.Red, color0.Green, color1.Blue, color0.Alpha),
+                    3 => new Rgba8(color0.Red, color0.Green, color0.Blue, color1.Alpha),
                     _ => throw new InvalidDataException("UASTC LDR 4x4 block has an invalid dual-plane component selector.")
                 };
             }
@@ -447,8 +428,8 @@ namespace WindEngine.Textures.Basis
             return false;
         }
 
-        private static void FillErrorColor(Span<Rgba32> destination) =>
-            destination[..PatternTexelCount].Fill(new Rgba32(255, 0, 255, 255));
+        private static void FillErrorColor(Span<Rgba8> destination) =>
+            destination[..PatternTexelCount].Fill(new Rgba8(255, 0, 255, 255));
 
         private static int GetHintBitCountBeforePartitionOrEndpoints(int mode) =>
             (HasBc1H0(mode) ? 1 : 0)

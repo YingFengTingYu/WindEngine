@@ -4,8 +4,10 @@
 // https://www.apache.org/licenses/LICENSE-2.0
 using System.Buffers.Binary;
 using System.Numerics;
+using WindEngine.Textures.Basis.Etc1s;
+using WindEngine.Textures.Basis.Uastc;
 
-namespace WindEngine.Textures.Basis;
+namespace WindEngine.Textures.Basis.Shared;
 
 internal static class BasisPvrtc1
 {

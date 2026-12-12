@@ -3,6 +3,8 @@ using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Textures;
+using WindEngine.Textures.Formats;
+using WindEngine.Textures.Pixels;
 using WindEngine.Graphics.OpenGL.Bindings;
 using GL = WindEngine.Graphics.OpenGL.Bindings.OpenGLApi;
 using System.Collections.Generic;

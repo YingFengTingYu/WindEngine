@@ -21,6 +21,11 @@ on:
       - 'tools/VerifyFontDependencies.cs'
       - 'tools/CompileTextProperties.cs'
       - 'tools/WindEngine.Pack/FontCompiler.cs'
+      - 'tools/WindEngine.Pack/Codecs/**'
+      - 'tools/WindEngine.Pack/Textures/**'
+      - 'tools/WindEngine.Pack/BundleImageCompiler.cs'
+      - 'tools/WindEngine.Pack/AtlasCompiler.cs'
+      - 'tools/WindEngine.Pack/TiledImageCompiler.cs'
       - 'Directory.Build.*'
       - '.github/workflows/managed-fonts.yml'
   pull_request:
@@ -54,6 +59,8 @@ jobs:
           dotnet run --project tests/RenderEffectBlend -c Release -- Direct3D11 --warp --fonts
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --project tests/RenderEffectBlend -c Release --no-build -- Direct3D11 --warp
+      - name: Check Basis block upload and texture readback
+        run: dotnet run --project tests/RenderEffectBlend -c Release --no-build -- Direct3D11 --warp --textures
       - name: Publish and run invariant NativeAOT font tests
         run: |
           dotnet publish tests/FontSmoke -c Release -r win-x64 -p:PublishAot=true -o "$env:RUNNER_TEMP/font-aot"

@@ -12,11 +12,58 @@ using TextureCompressor.Codecs.PVRTexLib;
 using TextureCompressor.Colors;
 using TextureCompressor.Formats;
 using TextureCompressor.Registry;
+using WindEngine.Textures.Formats;
 
 namespace WindEngine.Build.Codecs;
 
 internal static class TextureEncoders
 {
+    internal static bool IsHdr(string encoding) => encoding is "bc6h-ufloat" or "bc6h-sfloat" || TextureFormatInfo.TryAstc(encoding, out _, out bool hdr) && hdr;
+
+    internal static TextureFormat GetFormat(string encoding)
+    {
+        if (TextureFormatInfo.TryAstc(encoding, out _, out bool hdr))
+        {
+            var footprint = TextureFormatInfo.Get(encoding);
+            return TextureFormatCatalog.Get($"RGBA_ASTC_{footprint.BlockWidth}X{footprint.BlockHeight}_{(hdr ? "FLOAT" : "UNORM")}");
+        }
+        string name = encoding switch
+        {
+            "rgba8888" => "RGBA8_UNORM",
+            "rgba4444" => "RGBA4_UNORM",
+            "rgba5551" => "RGB5_A1_UNORM",
+            "rgb565" => "RGB565_UNORM",
+            "bc1" => "BC1_RGBA_UNORM",
+            "bc2" => "BC2_RGBA_UNORM",
+            "bc3" => "BC3_RGBA_UNORM",
+            "bc6h-ufloat" => "BC6H_UFLOAT",
+            "bc6h-sfloat" => "BC6H_SFLOAT",
+            "bc7" => "BC7_UNORM",
+            "etc1" => "RGB_ETC1_UNORM",
+            "etc2-rgb" => "RGB_ETC2_UNORM",
+            "etc2-rgba1" => "RGB_A1_ETC2_UNORM",
+            "etc2-rgba" => "RGBA_ETC2_EAC_UNORM",
+            "atc-rgb" => "ATC_RGB_UNORM",
+            "atc-rgba-explicit" => "ATC_RGBA_EXPLICIT_ALPHA_UNORM",
+            "atc-rgba-interpolated" => "ATC_RGBA_INTERPOLATED_ALPHA_UNORM",
+            "pvrtc1-2-rgb" => "RGB_PVRTC1_2BPP_UNORM",
+            "pvrtc1-2-rgba" => "RGBA_PVRTC1_2BPP_UNORM",
+            "pvrtc1-4-rgb" => "RGB_PVRTC1_4BPP_UNORM",
+            "pvrtc1-4" => "RGBA_PVRTC1_4BPP_UNORM",
+            "pvrtc2-2" => "RGBA_PVRTC2_2BPP_UNORM",
+            "pvrtc2-4" => "RGBA_PVRTC2_4BPP_UNORM",
+            "uastc" => "RGBA_BASIS_UASTC_LDR_4X4_UNORM",
+            "etc1s" => "RGBA_BASIS_ETC1S_UNORM",
+            "bc4" => "BC4_UNORM",
+            "bc5" => "BC5_UNORM",
+            "eac-r11" => "R11_EAC_UNORM",
+            "eac-rg11" => "RG11_EAC_UNORM",
+            "fxt1-rgb" => "RGB_FXT1_UNORM",
+            _ => throw new NotSupportedException($"Unknown build texture format '{encoding}'.")
+        };
+        return TextureFormatCatalog.Get(name);
+    }
+
     private enum Backend { AstcEnc, BCnEncoder, DirectXTex, PVRTexLib, BasisUniversal, Managed }
 
     private static readonly ConcurrentDictionary<Backend, byte> unavailable = new();

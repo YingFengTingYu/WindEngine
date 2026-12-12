@@ -3,6 +3,8 @@ using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Textures;
+using WindEngine.Textures.Layout;
+using WindEngine.Textures.Pixels;
 using WindEngine.Graphics.Direct3D11.Interop;
 using WindEngine.Graphics.Direct3D11.Bindings;
 using System;

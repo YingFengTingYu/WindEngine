@@ -4,6 +4,8 @@ using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using System.Runtime.CompilerServices;
 using WindEngine.Textures;
+using WindEngine.Textures.Formats;
+using WindEngine.Textures.Pixels;
 
 namespace WindEngine.Graphics.WebGPU
 {
@@ -76,7 +78,7 @@ namespace WindEngine.Graphics.WebGPU
         public bool SupportsAssetTexture(string encoding,IReadOnlyList<AssetMip> mips)
         {
             if (!host.SupportsAssetTexture(encoding)) return false;
-            var format = TextureFormatInfo.Format(encoding);
+            var format = TextureFormatInfo.Get(encoding);
             return mips[0].Width % format.BlockWidth == 0 && mips[0].Height % format.BlockHeight == 0;
         }
 

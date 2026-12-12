@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace WindEngine.Build;
+namespace WindEngine.Build.Textures;
 
 internal static class TexturePixels
 {

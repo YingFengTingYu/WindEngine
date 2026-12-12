@@ -84,6 +84,7 @@ if (args is ["--basis-transcode-matrix"])
 }
 if (args is ["--asset-texture-codecs"])
 {
+    Run("Texture blocks match fixed RGBA bytes and reject invalid layouts", TextureDecoderTests.Run);
     Run("Asset textures decode and directly transcode without a runtime codec package", AssetTextureTests.Codecs);
     return;
 }
@@ -320,6 +321,7 @@ Run("Device locale selection belongs to project localization, not the editor", H
 Run("Storage partitions, interrupted fixed saves and migration", GameStorageTests.Run);
 Run("System notifications replace pending deadlines and retain activation payloads", () => NotificationTests.Run().GetAwaiter().GetResult());
 Run("System dialogs serialize file requests and preserve exports on failure", () => SystemInteractionTests.RunAsync().GetAwaiter().GetResult());
+Run("Texture blocks match fixed RGBA bytes and reject invalid layouts", TextureDecoderTests.Run);
 Run("Asset mip metadata and variable Basis formats survive packing and software fallback", AssetTextureTests.Codecs);
 Run("RGBA asset readback preserves packed pixel values", AssetReadbackEndianTests.Run);
 Run("Packed texture bytes stay little-endian across architectures", PackedTextureEndianTests.Run);

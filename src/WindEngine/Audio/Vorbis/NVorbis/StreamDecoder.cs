@@ -365,7 +365,7 @@ namespace NVorbis
             while (idx < tgt)
             {
                 // if we don't have any more valid data in the current packet, read in the next packet
-                if (_prevPacketStart == _prevPacketEnd)
+                if (_prevPacketStart >= _prevPacketEnd)
                 {
                     if (_eosFound)
                     {
@@ -643,6 +643,8 @@ namespace NVorbis
             // clear out old data
             ResetDecoder();
             _hasPosition = true;
+            // The final packet is trimmed relative to its start before we skip rollForward samples.
+            _currentPosition = samplePosition - rollForward;
             // read the pre-roll packet
             if (!ReadNextPacket(0, out _))
             {

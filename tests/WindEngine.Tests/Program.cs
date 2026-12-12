@@ -37,6 +37,11 @@ if (args is ["--video"])
     RunVideoChecks();
     return;
 }
+if (args is ["--ogg-seek-worker"])
+{
+    OggSeekTests.Worker();
+    return;
+}
 if (args is ["--audio"])
 {
     RunAudioChecks();
@@ -425,6 +430,7 @@ void RunAudioChecks()
     Run("Shared sound slots, stale handles and normalized gain", AudioTests.Effects);
     Run("Layered seek, pause ownership, gain and fade boundaries", AudioTests.Transport);
     Run("Compressed streams preserve PCM across irregular block sizes", AudioTests.Streams);
+    Run("Ogg end seeks preserve the final PCM and release the music lock", OggSeekTests.Run);
     Run("Queued mixing, underruns and concurrent discard", AudioTests.Buffers);
     Run("AAudio to OpenSL producer handoff", AudioTests.AndroidOutput);
 }

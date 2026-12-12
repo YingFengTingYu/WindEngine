@@ -60,10 +60,15 @@ namespace NVorbis.Ogg
             }
 
             int pageIndex = _reader.FindPage(granulePos);
-            int packetIndex = FindPacket(pageIndex, preRoll, ref granulePos, getPacketGranuleCount);
-            if (!NormalizePacketIndex(ref pageIndex, ref packetIndex))
+            // At exact EOF FindPage returns the cursor just past the last page.
+            int packetIndex = 0;
+            if (pageIndex != _reader.PageCount || granulePos != _reader.MaxGranulePosition)
             {
-                throw new ArgumentOutOfRangeException(nameof(granulePos));
+                packetIndex = FindPacket(pageIndex, preRoll, ref granulePos, getPacketGranuleCount);
+                if (!NormalizePacketIndex(ref pageIndex, ref packetIndex))
+                {
+                    throw new ArgumentOutOfRangeException(nameof(granulePos));
+                }
             }
 
             _lastPacket = null;
@@ -216,10 +221,27 @@ namespace NVorbis.Ogg
             var (lastPageGranulePos, lastPagePacketLength, firstRealPacket) = GetPreviousPageInfo(pageIndex, getPacketGranuleCount);
             // now get the info on the target page
             var (gps, endGP) = GetTargetPageInfo(pageIndex, firstRealPacket, lastPagePacketLength, getPacketGranuleCount);
+            // An EOS granule may trim the final packet. Anchor earlier packet boundaries
+            // to the preceding page, or to the initial overlap packet for a one-page clip.
+            if (_reader.HasAllPages && pageIndex == _reader.PageCount - 1 && gps.Length > 0)
+            {
+                var trim = lastPageGranulePos - (pageIndex == _reader.FirstDataPageIndex ? gps[0] : endGP);
+                var lastLength = gps[gps.Length - 1] - (gps.Length > 1 ? gps[gps.Length - 2] : endGP);
+                if (trim >= 0 && trim <= lastLength)
+                {
+                    for (var i = 0; i < gps.Length - 1; i++)
+                    {
+                        gps[i] += trim;
+                    }
+
+                    endGP = lastPageGranulePos;
+                }
+            }
+
             // finally figure out which packet in our known info we need to use
             var packetIndex = FindPacket(pageIndex, gps, endGP, lastPageGranulePos, lastPagePacketLength, ref granulePos);
             // then apply the preRoll (but only if we're not seeking into the first packet, which is its own preRoll)
-            if (endGP > 0 || packetIndex > 1)
+            if (endGP > 0 || packetIndex > 1 || (packetIndex == 1 && gps[0] == 0))
             {
                 packetIndex -= preRoll;
             }

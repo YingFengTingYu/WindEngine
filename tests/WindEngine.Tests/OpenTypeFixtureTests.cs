@@ -188,6 +188,9 @@ internal static class OpenTypeFixtureTests
         using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
         var asset = FontFixture.Mount(app.Resources, "composite-transform", "CompositeTransformFixture.ttf");
+        // Pack corresponding glyphs at the same UVs. Linear filtering at different atlas
+        // offsets can round differently on WebGL even when the source coverage is identical.
+        using var reference = app.Fonts.Create(asset, 100);
         using var font = app.Fonts.Create(asset, 100);
         using var screen = driver.CreateRenderTarget(160, 140);
         var canvas = screen.GetGraphics(app.Render);
@@ -197,18 +200,18 @@ internal static class OpenTypeFixtureTests
             foreach (char letter in "ABCDEF")
             {
                 string composite = letter.ToString(), flat = char.ToLowerInvariant(letter).ToString();
-                int[] expected = Draw(flat), actual = Draw(composite);
+                int[] expected = Draw(reference, flat), actual = Draw(font, composite);
                 if (!expected.Any(pixel => pixel != 0) || !expected.SequenceEqual(actual) ||
-                    font.GetRenderBounds(composite) != font.GetRenderBounds(flat))
+                    font.GetRenderBounds(composite) != reference.GetRenderBounds(flat))
                     throw new Exception($"Transformed composite {letter} painted {actual.Count(p => p != 0)} pixels. " +
                         $"The independently expanded outline painted {expected.Count(p => p != 0)}.");
             }
         }
         finally { canvas.PrepareForReuse(); }
 
-        int[] Draw(string value)
+        int[] Draw(TrueTypeFont face, string value)
         {
-            var layout = font.LayoutText(value);
+            var layout = face.LayoutText(value);
             if (layout.Width != 75 || layout.Selection(0, 1).Single().Width != 75 || layout.HitTestCaret(60, 0).Offset != 1)
                 throw new Exception($"Composite outline metrics and editing stops differ for {value}.");
             canvas.Clear(Color.Transparent);

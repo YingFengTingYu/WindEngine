@@ -255,15 +255,11 @@ namespace WindEngine.UI
         {
             protected override void DrawSelf(Graphics g)
             {
-                Graphics clipped = Graphics.GetNew(g);
-                try
+                using (var scope = g.Borrow())
                 {
+                    Graphics clipped = scope.Graphics;
                     clipped.ClipRect(GetAbsoluteBounds().ToRect());
                     base.DrawSelf(clipped);
-                }
-                finally
-                {
-                    clipped.PrepareForReuse();
                 }
             }
         }
@@ -272,15 +268,11 @@ namespace WindEngine.UI
         {
             protected override void DrawSelf(Graphics g)
             {
-                Graphics clipped = Graphics.GetNew(g);
-                try
+                using (var scope = g.Borrow())
                 {
+                    Graphics clipped = scope.Graphics;
                     clipped.ClipRect(GetAbsoluteBounds().ToRect());
                     base.DrawSelf(clipped);
-                }
-                finally
-                {
-                    clipped.PrepareForReuse();
                 }
             }
         }

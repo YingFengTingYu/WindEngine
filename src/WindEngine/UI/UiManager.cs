@@ -182,10 +182,10 @@ namespace WindEngine.UI
                 }
 
                 FPoint rootPosition = root.GetAbsPos();
-                Graphics rootGraphics = Graphics.GetNew(g);
+                using var scope = g.Borrow();
+                Graphics rootGraphics = scope.Graphics;
                 rootGraphics.Translate((int)rootPosition.X, (int)rootPosition.Y);
                 root.Draw(rootGraphics);
-                rootGraphics.PrepareForReuse();
             }
         }
 

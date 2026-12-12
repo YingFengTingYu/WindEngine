@@ -93,10 +93,10 @@ internal sealed class UiTextEditMenu : UiPanelNode
     {
         protected override void DrawSelf(Graphics g)
         {
-            Graphics clipped = Graphics.GetNew(g);
+            using var scope = g.Borrow();
+            Graphics clipped = scope.Graphics;
             clipped.ClipRect(GetAbsoluteBounds().ToFRect());
             base.DrawSelf(clipped);
-            clipped.PrepareForReuse();
         }
     }
 

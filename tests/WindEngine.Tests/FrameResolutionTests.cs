@@ -95,16 +95,12 @@ internal static class FrameResolutionTests
             Transform2D camera = Transform2D.Identity;
             camera.M02 = 1;
             graphics.PushTransform(camera);
-            var offscreen = Render.CreateGraphics(sceneTarget);
-            try
+            using (var offscreen = Render.BorrowGraphics(sceneTarget))
             {
-                offscreen.Clear(new Color(255, 187, 0));
+                offscreen.Graphics.Clear(new Color(255, 187, 0));
                 Check(ReferenceEquals(Render.RenderDevice.GetCurrentContext().Image, sceneTarget));
             }
-            finally
-            {
-                offscreen.PrepareForReuse();
-            }
+            Check(ReferenceEquals(Render.RenderDevice.GetCurrentContext().Image, FrameTarget));
 
             graphics.SetClipRect(0, 0, 3, 5);
             graphics.SetColor(new Color(238, 68, 17));

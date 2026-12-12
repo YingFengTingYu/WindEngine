@@ -144,10 +144,12 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
         yield return Lesson("render-target", rendering, "离屏渲染与效果", "把一组命令绘制到纹理，再在界面里组合。",
             "比较普通目标与请求 4× MSAA 的目标。", new GallerySnippet("CreateSceneRenderTarget", """
             using var target = Render.CreateSceneRenderTarget(480, 270, enableMsaa: true);
-            var surface = Render.CreateGraphics(target);
-            try { surface.Clear(new Color(16, 24, 38)); }
-            finally { surface.PrepareForReuse(); }
-            // 将场景绘到 surface，再将 target 作为图像采样。
+            using (var scope = Render.BorrowGraphics(target))
+            {
+                scope.Graphics.Clear(new Color(16, 24, 38));
+                // 在这里绘制场景。
+            }
+            // 退出作用域后可将 target 作为图像采样。
             """));
         yield return Lesson("compute", rendering, "计算着色器", "用 Slang 在 GPU 上生成动态等高线，并在同一帧呈现。",
             "调整时间推进速度，或暂停观察等高线。预览会显示设备的计算能力。",

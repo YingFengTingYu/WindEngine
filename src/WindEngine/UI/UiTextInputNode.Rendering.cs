@@ -14,9 +14,9 @@ public partial class UiTextInputNode
         if (Font == null) return;
 
         var layout = PrepareLayout();
-        var clipped = Graphics.GetNew(g);
-        try
+        using (var scope = g.Borrow())
         {
+            Graphics clipped = scope.Graphics;
             clipped.ClipRect(LocalToAbsolute(layout.Inner).ToFRect());
             bool placeholder = layout.Display.Text.Length == 0 && Placeholder.Length > 0;
             if (Multiline) DrawMultiline(clipped, layout, placeholder);
@@ -24,7 +24,6 @@ public partial class UiTextInputNode
             if (IsFocused && !editor.Composition.HasSelection)
                 UiImageDrawing.FillRectMatrix(clipped, LocalToAbsolute(layout.CaretRect), CursorColor);
         }
-        finally { clipped.PrepareForReuse(); }
     }
 
     private void DrawSingleLine(Graphics g, TextEditorLayout layout, bool placeholder)

@@ -126,7 +126,8 @@ namespace WindEngine.UI
         public void Draw(Graphics g)
         {
             UpdateLayoutIfNeeded();
-            Graphics uiGraphics = Graphics.GetNew(g);
+            using var scope = g.Borrow();
+            Graphics uiGraphics = scope.Graphics;
             uiGraphics.Translate(this.viewport.WidgetOrigin.X, this.viewport.WidgetOrigin.Y + RootNode.RootKeyboardOffsetY);
             RootNode.DrawTree(uiGraphics);
             DrawGamepadHints?.Invoke(uiGraphics);
@@ -134,8 +135,6 @@ namespace WindEngine.UI
             {
                 UiDebugOverlay.Draw(uiGraphics, RootNode, this.viewport, InputRouter, DebugFont);
             }
-
-            uiGraphics.PrepareForReuse();
         }
 
         public void MouseMove(int x, int y) => MouseMove((float)x, y);

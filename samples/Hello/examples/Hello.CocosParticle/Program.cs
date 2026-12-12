@@ -33,7 +33,8 @@ if (args.Contains("--headless"))
     using (ParticleDemo demo = new(render, resources))
     {
         using DeviceImage target = driver.CreateRenderTarget(960, 540);
-        Graphics graphics = render.CreateGraphics(target);
+        using var scope = render.BorrowGraphics(target);
+        Graphics graphics = scope.Graphics;
         int[] pixels = new int[960 * 540];
         for (int effect = 0; effect < ParticleDemo.Names.Length; effect++)
         {
@@ -57,7 +58,6 @@ if (args.Contains("--headless"))
             for (int frame = 0; frame < 600; frame++) { demo.Update(1f / 60, false); }
             if (!demo.Current.IsFinished) { throw new InvalidOperationException("Stopped particles did not drain."); }
         }
-        graphics.PrepareForReuse();
     }
     resources.Unmount("cocos-original");
     return;

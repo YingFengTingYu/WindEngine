@@ -234,9 +234,9 @@ namespace WindEngine.UI
             float textWidth = textRun.Get(Font, Text).Width;
             float x = GetHorizontalOffset(textWidth);
             float baselineY = ((Bounds.Height + Font.LayoutAscent) * 0.5f) - 1f;
-            Graphics clippedGraphics = Graphics.GetNew(g);
-            try
+            using (var scope = g.Borrow())
             {
+                Graphics clippedGraphics = scope.Graphics;
                 clippedGraphics.ClipRect(GetAbsoluteBounds().ToRect());
                 DrawText(clippedGraphics, textRun.Get(Font, Text), color, new UiPoint(x, baselineY));
                 if (UnderlineSize > 0)
@@ -244,10 +244,6 @@ namespace WindEngine.UI
                     UiRect underline = LocalToAbsolute(new UiRect(x, baselineY + UnderlineOffset, textWidth, UnderlineSize));
                     UiImageDrawing.FillRectMatrix(clippedGraphics, underline, color);
                 }
-            }
-            finally
-            {
-                clippedGraphics.PrepareForReuse();
             }
         }
 

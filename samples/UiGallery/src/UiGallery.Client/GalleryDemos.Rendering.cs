@@ -300,13 +300,9 @@ internal sealed partial class GalleryDemos
 
     private void DrawTarget(DeviceImage target, Action<Graphics> draw)
     {
-        Graphics g = app.Render.CreateGraphics(target);
-        try
-        {
-            g.Clear(stageColor);
-            draw(g);
-        }
-        finally { g.PrepareForReuse(); }
+        using var scope = app.Render.BorrowGraphics(target);
+        scope.Graphics.Clear(stageColor);
+        draw(scope.Graphics);
     }
 
     [StructLayout(LayoutKind.Sequential)]

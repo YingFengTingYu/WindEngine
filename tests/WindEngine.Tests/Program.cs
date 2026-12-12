@@ -5,6 +5,11 @@ using WindEngine.Resources;
 using WindEngine.Build;
 
 int passed = 0;
+if (args is ["--graphics-2d"])
+{
+    RunGraphics2D();
+    return;
+}
 if (args is ["--ui-routing"])
 {
     RunUiRouting();
@@ -246,7 +251,7 @@ Run("Text edit menu works with right click, long press and drag handles", UiEdit
 Run("Caret navigation preserves the active native preedit and replacement range", UiEditingTests.NavigateDuringComposition);
 Run("Clicking the committed caret cancels preedit and restores native geometry", UiEditingTests.CancelCompositionAtCaret);
 Run("Pointer hits during preedit map visible text back to committed offsets", UiEditingTests.HitTestCompositionPreview);
-Run("Concave polygon scan conversion", PolygonAllocation);
+RunGraphics2D();
 Run("Four physical gamepad seats and frame allocations", HostFeatureTests.Gamepads);
 Run("Focused UI narration, privacy and suspend", HostFeatureTests.Narration);
 Run("Focused slider narration follows game number formatting", HostFeatureTests.LocalizedSliderNarration);
@@ -354,6 +359,20 @@ Run("AppLoop restores application context across async and native callbacks", Ap
 Run("AppLoop bounds work and coalesces wake signals", AppLoopTests.Pumping);
 Run("AppLoop dispatch, cancellation and shutdown", AppLoopTests.DispatchAndShutdown);
 Console.WriteLine($"PASS: {passed} scenarios on {System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}");
+void RunGraphics2D()
+{
+    Run("Graphics image, primitive and polygon pixels", GraphicsDrawingTests.Pixels);
+    Run("Polygon scratch space and tall clipped spans", GraphicsDrawingTests.PolygonWorkspace);
+    Run("Graphics nested snapshots and color multipliers", GraphicsDrawingTests.Snapshots);
+    Run("Concave polygon scan conversion", PolygonAllocation);
+    Run("Graphics state and triangle allocations", GraphicsDrawingTests.Allocations);
+    Run("Graphics reset and pool isolation", GraphicsDrawingTests.Reuse);
+    Run("Graphics acquisition and font exception cleanup", GraphicsDrawingTests.Exceptions);
+    Run("Nested graphics scopes restore targets and reject stale returns", GraphicsDrawingTests.Scopes);
+    Run("UI drawing failures return nested graphics", GraphicsDrawingTests.UiException);
+    Run("Colored text metrics and failure state", GraphicsDrawingTests.Text);
+}
+
 void RunUiRouting()
 {
     Run("Detaching a root clears both pointer capture levels", UiRoutingTests.Detach);
@@ -674,8 +693,9 @@ static void Rendering()
     SoftwareGraphicsDriver driver = new(new TestHost());
     using RenderContext first = new(driver);
     using RenderContext second = new(new SoftwareGraphicsDriver(new TestHost()));
-    Graphics a = first.CreateGraphics();
-    Graphics b = second.CreateGraphics();
+    using var firstSurface = first.BorrowGraphics();
+    using var secondSurface = second.BorrowGraphics();
+    Graphics a = firstSurface.Graphics;
     a.PushTransform(Transform2D.Identity);
     Assert(first.TransformStack.Count == 1 && second.TransformStack.Count == 0);
     a.PopTransform();
@@ -691,8 +711,6 @@ static void Rendering()
     driver.EndFrame();
     Assert(driver.Framebuffer[4 * 32 + 4] == unchecked((int)0xFFFFFFFF), "Matrix origin must not inherit Graphics translation.");
     Assert(driver.Framebuffer[14 * 32 + 14] == unchecked((int)0xFF000000));
-    a.PrepareForReuse();
-    b.PrepareForReuse();
 }
 
 static void GeneratedApi()
@@ -706,7 +724,8 @@ static void SoftwareBlendModes()
 {
     SoftwareGraphicsDriver driver = new(new TestHost());
     using RenderContext context = new(driver);
-    Graphics graphics = context.CreateGraphics();
+    using var surface = context.BorrowGraphics();
+    Graphics graphics = surface.Graphics;
     foreach (DrawMode mode in new[]
     {
         DrawMode.Multiply,
@@ -911,7 +930,8 @@ static void PolygonAllocation()
     using TestApp app = new(driver);
     app.Initialize();
     app.Resize(32, 32, 32, 32);
-    Graphics graphics = app.Render.CreateGraphics();
+    using var surface = app.Render.BorrowGraphics();
+    Graphics graphics = surface.Graphics;
     graphics.SetClipRect(0, 0, 32, 32);
     graphics.SetColor(Color.White);
     Point[] points = [new(1, 1), new(8, 1), new(4, 4), new(8, 8), new(1, 8)];

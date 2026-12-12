@@ -224,10 +224,10 @@ namespace WindEngine.UI
 
         protected override void DrawChildren(Graphics g)
         {
-            Graphics clippedGraphics = Graphics.GetNew(g);
+            using var scope = g.Borrow();
+            Graphics clippedGraphics = scope.Graphics;
             clippedGraphics.ClipRect(GetAbsoluteBounds().ToFRect());
             base.DrawChildren(clippedGraphics);
-            clippedGraphics.PrepareForReuse();
         }
 
         protected internal override bool OnCommand(UiInputRouter inputRouter, UiCommand command)

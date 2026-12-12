@@ -14,7 +14,8 @@ internal static class FontReadback
         var driver = context.GraphicsDriver;
         const int width = 240, height = 128;
         using var target = driver.CreateRenderTarget(width, height);
-        var canvas = context.CreateGraphics(target);
+        using var scope = context.BorrowGraphics(target);
+        var canvas = scope.Graphics;
         int[] Render(Action paint, Color? background = null)
         {
             driver.BeginFrame((int)DrawMode.Normal, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
@@ -75,7 +76,6 @@ internal static class FontReadback
         }
         EmbeddedBitmapReadback.Run(resources, fonts, canvas, width, driver.RenderDevice.RenderEffectBackend,
             (paint, background) => Render(paint, background));
-        canvas.PrepareForReuse();
         Console.WriteLine($"PASS font readback on {driver.RenderDevice.RenderEffectBackend}: retained, bidi, Hangul, vertical, emoji, SVG, variable-color TTC, EBDT/EBLC and EBSC.");
     }
 

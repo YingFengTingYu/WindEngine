@@ -58,7 +58,8 @@ namespace WindEngine.UI
             }
 
             int width = GetKeycapWidth(label, font, size);
-            Graphics key = Graphics.GetNew(g);
+            using var scope = g.Borrow();
+            Graphics key = scope.Graphics;
             key.SetColor(new Color(25, 30, 34, 225));
             key.FillRect(x, y + 2, width, size - 2);
             key.SetColor(new Color(170, 170, 156));
@@ -69,7 +70,6 @@ namespace WindEngine.UI
             key.SetColor(new Color(35, 40, 43));
             var run = keycap.Get(font, label);
             key.DrawPreparedRun(run, x + (width - run.Width) / 2, y + (size - font.LayoutHeight) / 2 + font.LayoutAscent - 2, 1, 1);
-            key.PrepareForReuse();
         }
     }
 }

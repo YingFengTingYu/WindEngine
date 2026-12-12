@@ -1,8 +1,11 @@
+using WindEngine.Drawing;
+
 namespace WindEngine
 {
     public sealed class RenderContext : IDisposable
     {
-        internal GraphicsPool GraphicsPool { get; } = new();
+        internal GraphicsPool GraphicsPool { get; }
+        internal bool IsDisposed => disposed;
         internal DictionaryLineBreaks DictionaryBreaks { get; set; }
         public IGraphicsDriver GraphicsDriver { get; }
         public RenderDevice RenderDevice => GraphicsDriver.RenderDevice;
@@ -39,6 +42,7 @@ namespace WindEngine
                 throw new InvalidOperationException("Renderer already has an owner.");
             }
 
+            GraphicsPool = new GraphicsPool(this);
             driver.RenderDevice.Context = this;
             try
             {
@@ -53,10 +57,16 @@ namespace WindEngine
             }
         }
 
-        public Graphics CreateGraphics(Image target = null)
+        /// <summary>Creates a retained surface. Call Graphics.PrepareForReuse before releasing its target.</summary>
+        public Graphics CreateGraphics(Image target = null) => GraphicsPool.Create(SingleTarget(target));
+
+        /// <summary>Temporarily draws to the screen or an image. Dispose the scope before sampling the image.</summary>
+        public GraphicsScope BorrowGraphics(Image target = null) => GraphicsPool.Borrow(SingleTarget(target));
+
+        private HRenderContext SingleTarget(Image target)
         {
-            ObjectDisposedException.ThrowIf(this.disposed, this);
-            return Graphics.GetNew(this, target);
+            ObjectDisposedException.ThrowIf(disposed, this);
+            return target == null || ReferenceEquals(target, WhiteImage) ? HRenderContext.Screen : new(target);
         }
 
         internal HRenderContext ResolveFrameTarget(HRenderContext target)
@@ -158,6 +168,13 @@ namespace WindEngine
 
         /// <summary>Creates a drawing surface with simultaneous color outputs in shader target order.</summary>
         public Graphics CreateGraphics(Image first, Image second, params Image[] additional)
+            => GraphicsPool.Create(ColorTargets(first, second, additional));
+
+        /// <summary>Temporarily draws to simultaneous color outputs in shader target order.</summary>
+        public GraphicsScope BorrowGraphics(Image first, Image second, params Image[] additional)
+            => GraphicsPool.Borrow(ColorTargets(first, second, additional));
+
+        private HRenderContext ColorTargets(Image first, Image second, Image[] additional)
         {
             ObjectDisposedException.ThrowIf(this.disposed, this);
             ArgumentNullException.ThrowIfNull(additional);
@@ -179,9 +196,7 @@ namespace WindEngine
                         a.NativeImageData != null && ReferenceEquals(a.NativeImageData, b.NativeImageData)))
                         throw new ArgumentException("Duplicate render attachment.");
             }
-            Graphics surface = CreateGraphics(first);
-            surface.RenderContext = new HRenderContext(targets);
-            return surface;
+            return new HRenderContext(targets);
         }
 
         public void MarkTransformStackChanged() => TransformStackVersion++;

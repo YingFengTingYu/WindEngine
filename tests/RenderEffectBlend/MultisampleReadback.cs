@@ -24,53 +24,47 @@ internal static class MultisampleReadback
             output.ActualSampleCount != 1)
             throw new InvalidOperationException($"Unexpected scene sample counts: {single.ActualSampleCount}/{scene.RequestedSampleCount}/{scene.ActualSampleCount}/{output.ActualSampleCount}.");
 
-        Graphics baseline = context.CreateGraphics(single);
-        Graphics drawing = context.CreateGraphics(scene);
-        Graphics composite = context.CreateGraphics(output);
-        try
+        using var baselineScope = context.BorrowGraphics(single);
+        using var sceneScope = context.BorrowGraphics(scene);
+        using var outputScope = context.BorrowGraphics(output);
+        Graphics baseline = baselineScope.Graphics;
+        Graphics drawing = sceneScope.Graphics;
+        Graphics composite = outputScope.Graphics;
+        Point[] triangle = [new(1, 1), new(width - 2, 3), new(3, height - 2)];
+        int[] baselinePixels = new int[width * height];
+        int[] resolved = new int[width * height];
+        int[] sampled = new int[width * height];
+        driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+        DrawTriangle(baseline, triangle);
+        DrawTriangle(drawing, triangle);
+        driver.GetImageData(scene, resolved);
+        driver.GetImageData(single, baselinePixels);
+
+        int partialBaseline = CountPartial(baselinePixels);
+        int partialResolved = CountPartial(resolved);
+        if ((uint)resolved[6 * width + 6] != White || (uint)resolved[^1] != Black ||
+            partialBaseline != 0 || (expectFallback ? partialResolved != 0 : partialResolved < height))
+            throw new InvalidOperationException($"Unexpected triangle coverage: 1× {partialBaseline}, resolved {partialResolved}, center 0x{resolved[6 * width + 6]:X8}, corner 0x{resolved[^1]:X8}.");
+
+        // Change coverage after the in-frame read. Sampling must pick up the new resolve.
+        Point[] mirrored = triangle.Select(point => new Point(width - 1 - point.X, point.Y)).ToArray();
+        DrawTriangle(drawing, mirrored);
+        composite.Clear(Color.Black);
+        composite.DrawImage(scene, 0, 0);
+        driver.EndFrame();
+        driver.GetImageData(output, sampled);
+        if (sampled.AsSpan().SequenceEqual(resolved))
+            throw new InvalidOperationException("Sampling after the target switch returned the earlier resolve.");
+        driver.GetImageData(scene, resolved);
+        for (int i = 0; i < sampled.Length; i++)
         {
-            Point[] triangle = [new(1, 1), new(width - 2, 3), new(3, height - 2)];
-            int[] baselinePixels = new int[width * height];
-            int[] resolved = new int[width * height];
-            int[] sampled = new int[width * height];
-            driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
-            DrawTriangle(baseline, triangle);
-            DrawTriangle(drawing, triangle);
-            driver.GetImageData(scene, resolved);
-            driver.GetImageData(single, baselinePixels);
-
-            int partialBaseline = CountPartial(baselinePixels);
-            int partialResolved = CountPartial(resolved);
-            if ((uint)resolved[6 * width + 6] != White || (uint)resolved[^1] != Black ||
-                partialBaseline != 0 || (expectFallback ? partialResolved != 0 : partialResolved < height))
-                throw new InvalidOperationException($"Unexpected triangle coverage: 1× {partialBaseline}, resolved {partialResolved}, center 0x{resolved[6 * width + 6]:X8}, corner 0x{resolved[^1]:X8}.");
-
-            // Change coverage after the in-frame read. Sampling must pick up the new resolve.
-            Point[] mirrored = triangle.Select(point => new Point(width - 1 - point.X, point.Y)).ToArray();
-            DrawTriangle(drawing, mirrored);
-            composite.Clear(Color.Black);
-            composite.DrawImage(scene, 0, 0);
-            driver.EndFrame();
-            driver.GetImageData(output, sampled);
-            if (sampled.AsSpan().SequenceEqual(resolved))
-                throw new InvalidOperationException("Sampling after the target switch returned the earlier resolve.");
-            driver.GetImageData(scene, resolved);
-            for (int i = 0; i < sampled.Length; i++)
-            {
-                if (sampled[i] != resolved[i])
-                    throw new InvalidOperationException($"Resolved texture sampling differed at pixel {i}: {resolved[i]:X8}/{sampled[i]:X8}.");
-            }
-
-            if (driver is IStaticMeshDevice meshDevice)
-                CheckDepth(drawing, scene, meshDevice, driver, resolved);
-            Console.WriteLine($"{driver.RenderDevice.RenderEffectBackend}, {width}×{height}, requested {scene.RequestedSampleCount}×, actual {scene.ActualSampleCount}×: PASS (partial pixels {partialBaseline}/{partialResolved}, sample/readback identical)");
+            if (sampled[i] != resolved[i])
+                throw new InvalidOperationException($"Resolved texture sampling differed at pixel {i}: {resolved[i]:X8}/{sampled[i]:X8}.");
         }
-        finally
-        {
-            composite.PrepareForReuse();
-            drawing.PrepareForReuse();
-            baseline.PrepareForReuse();
-        }
+
+        if (driver is IStaticMeshDevice meshDevice)
+            CheckDepth(drawing, scene, meshDevice, driver, resolved);
+        Console.WriteLine($"{driver.RenderDevice.RenderEffectBackend}, {width}×{height}, requested {scene.RequestedSampleCount}×, actual {scene.ActualSampleCount}×: PASS (partial pixels {partialBaseline}/{partialResolved}, sample/readback identical)");
     }
 
     private static void DrawTriangle(Graphics graphics, Point[] points)

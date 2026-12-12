@@ -28,7 +28,8 @@ internal static class ParticleBlendVerification
         using var half=driver.CreateImage(1,1);
         driver.SetImageData(white,[new Rgba(255,255,255,255).Packed]);
         driver.SetImageData(half,[new Rgba(48,88,16,128).Packed]);
-        var graphics=render.CreateGraphics(target);
+        using var scope = render.BorrowGraphics(target);
+        Graphics graphics = scope.Graphics;
         var renderer=new ParticleRenderer(render);
         Rgba[] backgrounds=[new(80,24,64,96),new(35,100,56,160),new(60,30,75,85)];
         var pixels=new int[width*height];
@@ -59,7 +60,6 @@ internal static class ParticleBlendVerification
         }
         driver.EndFrame();
         driver.GetImageData(target,pixels);
-        graphics.PrepareForReuse();
         using(var file=File.Create(Path.Combine(output,"d3d11-blends.png")))
             new ImageWriter().WritePng(MemoryMarshal.AsBytes(pixels.AsSpan()).ToArray(),
                 width,height,ColorComponents.RedGreenBlueAlpha,file);

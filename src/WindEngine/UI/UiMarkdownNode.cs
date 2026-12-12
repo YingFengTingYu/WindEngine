@@ -165,9 +165,9 @@ public sealed partial class UiMarkdownNode : UiNode
     {
         if (flow == null || Bounds.Width <= 0 || Bounds.Height <= 0) return;
         if (flowContext != CurrentContext) ArrangeChildren();
-        var clipped = Graphics.GetNew(g);
-        try
+        using (var scope = g.Borrow())
         {
+            Graphics clipped = scope.Graphics;
             clipped.ClipRect(GetAbsoluteBounds().ToFRect());
             foreach (var d in flow.Decorations)
                 UiImageDrawing.FillRectMatrix(clipped, LocalToAbsolute(d.Bounds), d.Background ? style.CodeBackground : style.RuleColor);
@@ -230,9 +230,7 @@ public sealed partial class UiMarkdownNode : UiNode
                 clipped.ClippingRectangle = viewportClip;
                 if (run.CellClip is { } cell) clipped.ClipRect(LocalToAbsolute(cell).ToFRect());
             }
-
         }
-        finally { clipped.PrepareForReuse(); }
     }
 
     private Color LinkColor(LinkNode link) => link.IsHovered || link.IsFocusVisible ? style.ActiveLinkColor : style.LinkColor;

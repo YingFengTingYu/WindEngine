@@ -59,7 +59,8 @@ static void RunChecks(RenderContext context)
     using var target = driver.CreateRenderTarget(width, cell);
     using var texture = driver.CreateImage(1, 1);
     driver.SetImageData(texture, [unchecked((int)0xff000000)]);
-    var graphics = context.CreateGraphics(target);
+    using var graphicsScope = context.BorrowGraphics(target);
+    var graphics = graphicsScope.Graphics;
     var effect = graphics.GetEffect(shader.Value);
     driver.BeginFrame((int)DrawMode.Normal, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
     graphics.Clear(new Color(128, 128, 128));
@@ -98,23 +99,33 @@ static void RunChecks(RenderContext context)
         using var embedded = typeof(ProbeApp).Assembly.GetManifestResourceStream("TwoTargets.windfx")!;
         embedded.CopyTo(bytes);
         if (!definition.LoadFromMemory(bytes.ToArray())) throw new InvalidDataException(definition.LastError);
-        var mrt = context.CreateGraphics(first, second);
+        using var mrtScope = context.BorrowGraphics(first, second);
+        var mrt = mrtScope.Graphics;
+        if (driver.RenderDevice.GetCurrentContext() != mrt.RenderContext || mrt.RenderContext.TargetCount != 2)
+            throw new Exception("MRT acquisition did not bind both attachments.");
         var two = mrt.GetEffect(definition);
         driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
-        mrt.Clear(new Color(0,0,255));
+        using (var copy = mrt.Borrow())
+        {
+            if (copy.Graphics.RenderContext != mrt.RenderContext) throw new Exception("Copied MRT lost an attachment.");
+            copy.Graphics.Clear(new Color(0,0,255));
+            copy.Graphics.ClearRect(0, 0, 1, 1);
+            if (driver.RenderDevice.GetCurrentContext() != mrt.RenderContext) throw new Exception("MRT clear left a single target bound.");
+        }
         driver.EndFrame();
         int[] cleared = new int[8];
         foreach (var attachment in new[] { first, second })
         {
             driver.GetImageData(attachment, cleared);
-            if (cleared.Any(v => (uint)v != 0xffff0000)) throw new Exception("MRT clear failed.");
+            if (cleared[0] != 0 || cleared.Skip(1).Any(v => (uint)v != 0xffff0000)) throw new Exception("MRT clear failed.");
         }
         driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
         two.SetTexture("DetailTexture", detail);
         using (var pass = new RenderEffectAutoState(mrt, two))
         {
             if (pass.IsDone) throw new InvalidOperationException("No MRT pass.");
-            mrt.DrawImage(texture, new Rect(0, 0, 2, 2), new Rect(0, 0, 1, 1));
+            using (var copy = mrt.Borrow())
+                copy.Graphics.DrawImage(texture, new Rect(0, 0, 2, 2), new Rect(0, 0, 1, 1));
             two.SetTexture("DetailTexture", texture);
             mrt.DrawImage(detail, new Rect(2, 0, 2, 2), new Rect(0, 0, 1, 1));
         }
@@ -140,7 +151,8 @@ static void RunChecks(RenderContext context)
         using var mesh = VertexGeometry.Upload(meshDevice, 3, [new(positions, 12), new(colors, 4)],
             [new(MeshAttribute.Position, VertexFormat3D.Float3, 0, 0), new(MeshAttribute.Color, VertexFormat3D.Rgba8Normalized, 1, 0)], [0, 1, 2]);
         using var surface = driver.CreateRenderTarget(32, 16);
-        var g = context.CreateGraphics(surface);
+        using var gScope = context.BorrowGraphics(surface);
+        var g = gScope.Graphics;
         driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
         g.Clear(Color.Black);
         driver.RenderDevice.SetCurrentContext(new HRenderContext(surface));
@@ -175,7 +187,8 @@ static void RunChecks(RenderContext context)
         };
         using var lit = new LitMesh3D(dynamicDevice, verts, [0,1,2]);
         using var target3D = driver.CreateRenderTarget(16,16);
-        var surface = context.CreateGraphics(target3D);
+        using var surfaceScope = context.BorrowGraphics(target3D);
+        var surface = surfaceScope.Graphics;
         var words = new int[256];
         void CheckLighting(MeshMaterial3D material, MeshLighting3D lighting, uint expected)
         {

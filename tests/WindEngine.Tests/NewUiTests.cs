@@ -204,9 +204,9 @@ internal static class NewUiTests
             other.DrawTree(graphics);
             Check(surface.Bits.Any(pixel => pixel != 0), "A retained vertical label draws glyphs.");
 
-            var clipped = Graphics.GetNew(graphics);
-            try
+            using (var scope = graphics.Borrow())
             {
+                Graphics clipped = scope.Graphics;
                 clipped.ClipRect(new(0, 0, 0, 0));
                 void MeasureAndDrawLabels()
                 {
@@ -223,7 +223,6 @@ internal static class NewUiTests
                     ReferenceEquals(arranged, label.BuildVerticalLayout(font, 44, order)),
                     $"Interleaving separately constrained vertical labels allocated {allocated} bytes.");
             }
-            finally { clipped.PrepareForReuse(); }
 
             font.ScaleX = 2;
             var scaled = label.BuildVerticalLayout(font, 44, order);

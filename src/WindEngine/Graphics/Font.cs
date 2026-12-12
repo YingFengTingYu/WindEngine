@@ -206,11 +206,11 @@ namespace WindEngine
         public virtual void DrawStringMatrix(Graphics g, Transform2D matrix, string @string, Color color)
         {
             // 基类只提供平移回退；完整矩阵由具体字体实现，均不重复应用 Graphics 平移。
-            Graphics matrixGraphics = Graphics.GetNew(g);
+            using var scope = g.Borrow();
+            Graphics matrixGraphics = scope.Graphics;
             matrixGraphics.TransX = 0f;
             matrixGraphics.TransY = 0f;
             DrawStringF(matrixGraphics, matrix.M02, matrix.M12, @string, color, matrixGraphics.ClippingRectangle);
-            matrixGraphics.PrepareForReuse();
         }
 
         public virtual Font AsImageFont()

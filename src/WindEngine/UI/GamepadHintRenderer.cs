@@ -174,14 +174,13 @@ namespace WindEngine.UI
                 rows++;
             }
 
-            Graphics overlay = Graphics.GetNew(g);
+            using var overlayScope = g.Borrow();
+            Graphics overlay = overlayScope.Graphics;
             overlay.SetColorizeImages(false);
             foreach ((GamepadHint hint, int offset, int line) in layout)
             {
                 DrawHint(overlay, type, hint, area.X + offset, top + line * 28, font, keyboard: keyboard);
             }
-
-            overlay.PrepareForReuse();
         }
 
         internal bool IsAvailable(UiNode node, UiNode scope)
@@ -209,7 +208,8 @@ namespace WindEngine.UI
                 return;
             }
 
-            Graphics overlay = Graphics.GetNew(g);
+            using var overlayScope = g.Borrow();
+            Graphics overlay = overlayScope.Graphics;
             overlay.SetColorizeImages(false);
             List<UiRect> occupied = new();
             CollectButtons(scope);
@@ -220,7 +220,6 @@ namespace WindEngine.UI
                 DrawAt(focused, new GamepadHint(focused is UiSliderNode ? GamepadGlyph.DPad : GamepadGlyph.Confirm));
             }
 
-            overlay.PrepareForReuse();
             void CollectButtons(UiNode node)
             {
                 // 禁用按钮和复合卡片网格仍然可见，也要为它们保留空间。

@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using WindEngine.Build;
 using WindEngine.App.Services;
 using WindEngine.Resources;
@@ -42,7 +43,7 @@ internal static class ApplicationTests
         game.Dispose();
         string actual = string.Join(", ", events);
         Check(actual == "resize, init, safe area, pump, input, update 0, update 1, draw 2/1, ui, present, " +
-            "pause, paused pump, input, update 2, draw 3/2, ui, resume, input, draw 3/3, ui, dispose", actual);
+            "pause, paused pump, update 2, draw 3/2, ui, resume, input, draw 3/3, ui, dispose", actual);
         Check(device.Sources.Count == 0 && driver.RenderDevice.Context == null);
     }
 

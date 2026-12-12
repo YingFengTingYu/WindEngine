@@ -1,3 +1,5 @@
+using WindEngine.Platforms.MacCatalyst.Input;
+using WindEngine.Input;
 using WindEngine.Platforms.MacCatalyst.Platform;
 using WindEngine.App;
 using WindEngine.App.Storage;
@@ -14,7 +16,6 @@ namespace WindEngine.Platforms.MacCatalyst
     using System.Diagnostics;
     using AVFoundation;
     using UIKit;
-    using WindEngine.Platforms.Apple;
 
     public sealed class MacCatalystHost : IMetalGraphicsHost, IGraphicsDriverHost, IDisposable
     {

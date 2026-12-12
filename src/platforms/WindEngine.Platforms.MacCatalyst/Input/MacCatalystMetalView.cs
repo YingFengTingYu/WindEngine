@@ -1,4 +1,4 @@
-namespace WindEngine.Platforms.MacCatalyst
+namespace WindEngine.Platforms.MacCatalyst.Input
 {
     using CoreGraphics;
     using Foundation;
@@ -54,7 +54,7 @@ namespace WindEngine.Platforms.MacCatalyst
             BecomeFirstResponder();
         }
 
-        internal void SetSystemCursor(WindEngine.MouseCursorType cursorType)
+        internal void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType)
         {
             cursor.SetSystemCursor(cursorType);
         }

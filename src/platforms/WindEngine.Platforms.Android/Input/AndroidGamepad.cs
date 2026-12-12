@@ -1,8 +1,9 @@
+using WindEngine.Input;
 using global::Android.Views;
 using System;
 using System.Collections.Generic;
 
-namespace WindEngine.Platforms.Android
+namespace WindEngine.Platforms.Android.Input
 {
     internal sealed partial class AndroidGamepad
     {
@@ -44,7 +45,6 @@ namespace WindEngine.Platforms.Android
             }
         }
 
-        public InputGamePadPair GetPair() => GetGamePads().Pair;
         public InputGamePadFrame GetGamePads()
         {
             lock (sync)

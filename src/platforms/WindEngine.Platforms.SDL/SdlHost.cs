@@ -1,3 +1,5 @@
+using WindEngine.Platforms.SDL.Input;
+using WindEngine.Input;
 using WindEngine.Platforms.SDL.Platform;
 using WindEngine.App;
 using WindEngine.App.Storage;
@@ -493,10 +495,12 @@ namespace WindEngine.Platforms.SDL
                         inputSource.OnKeyUp(sdlEvent.Key);
                         break;
                     case SdlEventType.MouseMotion:
+                        if (sdlEvent.Motion.Which == uint.MaxValue) break;
                         inputSource.OnMouseMotion(sdlEvent.Motion);
                         break;
                     case SdlEventType.MouseButtonDown:
                     case SdlEventType.MouseButtonUp:
+                        if (sdlEvent.Button.Which == uint.MaxValue) break;
                         bool wasPressed = inputSource.GetMouseState().AnyButtonPressed;
                         inputSource.OnMouseButton(sdlEvent.Button);
                         bool pressed = inputSource.GetMouseState().AnyButtonPressed;
@@ -504,13 +508,18 @@ namespace WindEngine.Platforms.SDL
                         else if (!pressed) ReleaseMouseCapture();
                         break;
                     case SdlEventType.MouseWheel:
+                        if (sdlEvent.Wheel.Which == uint.MaxValue) break;
                         inputSource.OnMouseWheel(sdlEvent.Wheel);
                         break;
                     case SdlEventType.FingerDown:
                     case SdlEventType.FingerMotion:
                     case SdlEventType.FingerUp:
+                        if (sdlEvent.TouchFinger.TouchId == -1) break;
                         inputSource.OnTouchFinger(sdlEvent.TouchFinger, type);
                         if (!inputSource.GetMouseState().AnyButtonPressed) ReleaseMouseCapture();
+                        break;
+                    case SdlEventType.ControllerButtonDown:
+                        inputSource.SelectController(sdlEvent.ControllerDevice.Which);
                         break;
                     case SdlEventType.ControllerDeviceAdded:
                     case SdlEventType.ControllerDeviceRemoved:
@@ -520,12 +529,15 @@ namespace WindEngine.Platforms.SDL
                         inputSource.GravityInput?.Handle(sdlEvent.Sensor, sdlEvent.SensorTimestampUs);
                         break;
                     case SdlEventType.TextInput:
+                        runtime?.Input.FlushPendingEvents();
                         DispatchTextInput(sdlEvent.Text);
                         break;
                     case SdlEventType.TextEditing:
+                        runtime?.Input.FlushPendingEvents();
                         DispatchTextEditing(sdlEvent.Edit);
                         break;
                     case SdlEventType.TextEditingExt:
+                        runtime?.Input.FlushPendingEvents();
                         TextInputHandler.OnExtendedTextComposition(sdlEvent.EditExt);
                         break;
                 }

@@ -1,3 +1,4 @@
+using WindEngine.Input;
 namespace WindEngine.Platforms.Uwp;
 
 internal sealed class UwpTextComposition

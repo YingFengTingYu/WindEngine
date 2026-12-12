@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using WindEngine.Display;
 using WindEngine.App.Services;
 using WindEngine.App.Storage;
@@ -241,6 +242,7 @@ public abstract class Application : IDisposable
         if (state >= State.Disposing) return;
         using var scope = Loop.Enter();
         state = State.Disposing;
+        services?.Input?.Stop();
         ExitRequested = true;
         DisposalBatch cleanup = new();
         cleanup.Run(Loop.Stop);

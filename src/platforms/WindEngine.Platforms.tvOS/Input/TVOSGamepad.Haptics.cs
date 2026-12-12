@@ -1,7 +1,8 @@
+using WindEngine.Input;
 using CoreHaptics;
 using GameController;
 
-namespace WindEngine.Platforms.tvOS
+namespace WindEngine.Platforms.tvOS.Input
 {
     internal sealed partial class TVOSGamepad
     {
@@ -14,7 +15,6 @@ namespace WindEngine.Platforms.tvOS
         }
         public GamepadCapabilities GetCapabilities(int id) => AppleGamepadHaptics.Describe(Find(id));
         public bool SetVibration(int id, float low, float high, TimeSpan duration) => haptics.Play(Find(id), low, high, duration);
-        public void SetVibration(int id, TimeSpan duration) => SetVibration(id, 0.5f, 0.5f, duration);
         public void StopVibration() => haptics.Clear();
 
     }

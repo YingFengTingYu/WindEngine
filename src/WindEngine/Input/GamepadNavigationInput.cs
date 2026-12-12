@@ -1,6 +1,6 @@
 using System;
 
-namespace WindEngine
+namespace WindEngine.Input
 {
     // UI 导航的按下沿、死区、连发及上下文隔离；游戏控制使用原始输入状态。
     internal sealed class GamepadNavigationInput
@@ -21,6 +21,7 @@ namespace WindEngine
 
         public void Reset()
         {
+            IsRepeat = false;
             this.context = null;
             this.deviceId = null;
             this.previousButtons = InputGamePadButtons.None;
@@ -46,11 +47,6 @@ namespace WindEngine
             }
 
             InputGamePadButtons buttons = state.Buttons;
-            if (state.BackButton == InputButtonState.Pressed)
-            {
-                buttons |= InputGamePadButtons.Back;
-            }
-
             bool analogMotion = continuousAnalog;
             this.stickDirection = analogMotion ? null : GetStickDirection(state.LeftStick, this.stickDirection);
             bool neutral = buttons == InputGamePadButtons.None && this.stickDirection == null && state.LeftTrigger < ReleaseThreshold && state.RightTrigger < ReleaseThreshold && IsAnalogStickNeutral(state.RightStick, preciseAnalogNeutral ? 0.2f : ReleaseThreshold) && (!preciseAnalogNeutral || (analogMotion ? ApplyRadialDeadZone(state.LeftStick) == default : IsAnalogStickNeutral(state.LeftStick, 0.2f)));
@@ -166,22 +162,19 @@ namespace WindEngine
         internal static InputPoint ApplyRadialDeadZone(InputPoint stick)
         {
             // TV 控制器逐轴截断，不把死区外的幅度重新映射到 0～1。
-            float x = float.IsFinite(stick.X) ? Math.Clamp(stick.X, -1f, 1f) : 0f;
-            float y = float.IsFinite(stick.Y) ? Math.Clamp(stick.Y, -1f, 1f) : 0f;
+            var (x, y) = stick.Clamped();
             return new InputPoint(Math.Abs(x) < 0.274f ? 0f : x, Math.Abs(y) < 0.274f ? 0f : y);
         }
 
         private static bool IsAnalogStickNeutral(InputPoint stick, float threshold)
         {
-            float x = float.IsFinite(stick.X) ? Math.Clamp(stick.X, -1f, 1f) : 0f;
-            float y = float.IsFinite(stick.Y) ? Math.Clamp(stick.Y, -1f, 1f) : 0f;
+            var (x, y) = stick.Clamped();
             return x * x + y * y <= threshold * threshold;
         }
 
         private static GamepadCommand? GetStickDirection(InputPoint stick, GamepadCommand? previous)
         {
-            float x = float.IsFinite(stick.X) ? Math.Clamp(stick.X, -1f, 1f) : 0f;
-            float y = float.IsFinite(stick.Y) ? Math.Clamp(stick.Y, -1f, 1f) : 0f;
+            var (x, y) = stick.Clamped();
             float heldAxis = previous switch
             {
                 GamepadCommand.MoveLeft => -x,

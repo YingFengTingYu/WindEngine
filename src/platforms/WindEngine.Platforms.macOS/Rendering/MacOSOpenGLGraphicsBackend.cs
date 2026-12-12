@@ -1,3 +1,4 @@
+using WindEngine.Platforms.macOS.Input;
 using WindEngine.Graphics.OpenGL;
 using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.macOS
@@ -116,7 +117,7 @@ namespace WindEngine.Platforms.macOS
         {
         }
 
-        public void SetSystemCursor(WindEngine.MouseCursorType cursorType)
+        public void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType)
         {
             view.SetSystemCursor(cursorType);
         }

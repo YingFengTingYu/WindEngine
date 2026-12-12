@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using WindEngine.App.Storage;
 using WindEngine.Graphics.Rendering;
 using WindEngine;
@@ -22,10 +23,8 @@ namespace Hello.Mod.Game
         public InputKeyboardState Keyboard { get; set; } = InputKeyboardState.Empty;
         public int? MaximumTouchCount => 0;
         public InputKeyboardState GetKeyboardState() => Keyboard;
-        public InputGamePadState GetGamePadState() => default;
         public InputMouseState GetMouseState() => default;
         public IReadOnlyList<InputTouch> GetTouchState() => [];
-        public void SetTouchDisplaySize(int width, int height) { }
 
         public bool? GetBool(string name) => null;
         public int? GetInt(string name) => null;

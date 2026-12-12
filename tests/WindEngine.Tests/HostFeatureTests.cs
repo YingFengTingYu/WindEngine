@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using System.Globalization;
@@ -21,12 +22,10 @@ internal static class HostFeatureTests
         public InputGamePadFrame Frame;
         public int? MaximumTouchCount => 0;
         public bool SupportsOrderedInput => true;
-        public InputGamePadState GetGamePadState() => Frame[0];
         public InputGamePadFrame GetGamePads() => Frame;
         public InputKeyboardState GetKeyboardState() => InputKeyboardState.Empty;
         public InputMouseState GetMouseState() => default;
         public IReadOnlyList<InputTouch> GetTouchState() => Array.Empty<InputTouch>();
-        public void SetTouchDisplaySize(int width, int height) { }
     }
 
     private sealed class HostApp(AppHostServices services) : Application(services)

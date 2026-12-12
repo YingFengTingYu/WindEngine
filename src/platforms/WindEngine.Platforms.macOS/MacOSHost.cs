@@ -1,3 +1,5 @@
+using WindEngine.Platforms.macOS.Input;
+using WindEngine.Input;
 using WindEngine.Platforms.macOS.Platform;
 using WindEngine.App;
 using WindEngine.App.Storage;

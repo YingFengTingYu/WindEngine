@@ -1,4 +1,5 @@
-namespace WindEngine.Platforms.tvOS
+using WindEngine.Input;
+namespace WindEngine.Platforms.tvOS.Input
 {
     using WindEngine;
 
@@ -48,6 +49,14 @@ namespace WindEngine.Platforms.tvOS
         }
 
         public void CancelRemoteInput() => remote.Suspend();
+
+        public void DiscardPendingInput()
+        {
+            MouseAvailable = false;
+            previousGamepads = default;
+            remote.Reset();
+        }
+
         public bool TryDequeueInputEvent(out InputEvent inputEvent)
         {
             remote.SetEnabled(CanReadInput);
@@ -65,8 +74,6 @@ namespace WindEngine.Platforms.tvOS
             return true;
         }
 
-        public InputGamePadState GetGamePadState() => GetGamePadPair().Primary;
-        public InputGamePadPair GetGamePadPair() => GetGamePads().Pair;
         public InputGamePadFrame GetGamePads()
         {
             remote.SetEnabled(CanReadInput);
@@ -98,19 +105,8 @@ namespace WindEngine.Platforms.tvOS
         private static bool StickMoved(InputPoint current, InputPoint previous) => (Math.Abs(current.X) > 0.2f || Math.Abs(current.Y) > 0.2f) && (Math.Abs(current.X - previous.X) > 0.05f || Math.Abs(current.Y - previous.Y) > 0.05f);
         public GamepadCapabilities GetGamepadCapabilities(InputGamePadState pad) => gamepad.GetCapabilities(pad.DeviceId);
         public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration) =>
-            CanReadInput && gamepad.SetVibration(id, low, high, duration);
+            (CanReadInput || duration <= TimeSpan.Zero) && gamepad.SetVibration(id, low, high, duration);
 
-        public void SetGamepadVibration(int deviceId, TimeSpan duration)
-        {
-            if (CanReadInput)
-            {
-                gamepad.SetVibration(deviceId, duration);
-            }
-            else
-            {
-                gamepad.StopVibration();
-            }
-        }
 
         public void StopVibration() => gamepad.StopVibration();
         public InputKeyboardState GetKeyboardState() => InputKeyboardState.Empty;

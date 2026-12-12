@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using WindEngine.App;
 using WindEngine.App.Storage;
 using WindEngine.App.Services;
@@ -62,7 +63,7 @@ namespace WindEngine.Platforms.Web
 
             BackBufferWidth = Options.Width;
             BackBufferHeight = Options.Height;
-            this.input = new(bridge.SetGamepadVibration) { SetMotors = bridge.SetGamepadMotors, ReadCapabilities = bridge.GetGamepadControls };
+            this.input = new(bridge.SetGamepadMotors, bridge.GetGamepadControls);
             this.textInput = new((enabled, state) => bridge.SetTextInputEnabled(enabled, state.Text, state.SelectionAnchor, state.SelectionCaret, state.MaxLength, state.CaretRectangle.X, state.CaretRectangle.Y, state.CaretRectangle.Width, state.CaretRectangle.Height, state.Multiline), bridge.SetClipboardText, interaction.WriteClipboardAsync, interaction.ReadClipboardAsync);
             try
             {
@@ -219,9 +220,7 @@ namespace WindEngine.Platforms.Web
 
         public void UpdateMouseButtons(double x, double y, int buttons, int wheelDelta, int horizontalDelta)
         {
-            this.input.SetMousePosition((int)Math.Round(x), (int)Math.Round(y));
-            this.input.SetMouseButton((buttons & 1) != 0, (buttons & 2) != 0, (buttons & 4) != 0, (buttons & 8) != 0, (buttons & 16) != 0);
-            this.input.AddMouseWheelDelta(wheelDelta, horizontalDelta);
+            input.UpdateMouse(new((float)x, (float)y), buttons, wheelDelta, horizontalDelta);
         }
 
         public void UpdateTouchInput(int pointerId, double x, double y, int phase)
@@ -255,8 +254,6 @@ namespace WindEngine.Platforms.Web
             }
         }
 
-        public void UpdateGamepadInput(int deviceId, int buttons, float leftX, float leftY, float leftTrigger, float rightTrigger, float rightX, float rightY, int type) => this.input.SetGamepadState(Gamepad(deviceId, buttons, leftX, leftY, leftTrigger, rightTrigger, rightX, rightY, type));
-        public void UpdateSecondGamepadInput(int deviceId, int buttons, float leftX, float leftY, float leftTrigger, float rightTrigger, float rightX, float rightY, int type) => this.input.SetSecondGamepadState(Gamepad(deviceId, buttons, leftX, leftY, leftTrigger, rightTrigger, rightX, rightY, type));
         public void UpdateGamepadSlot(int slot, int deviceId, int buttons, float leftX, float leftY, float leftTrigger, float rightTrigger, float rightX, float rightY, int type) => this.input.SetGamepadSlot(slot, Gamepad(deviceId, buttons, leftX, leftY, leftTrigger, rightTrigger, rightX, rightY, type));
         private static InputGamePadState Gamepad(int deviceId, int buttons, float leftX, float leftY, float leftTrigger, float rightTrigger, float rightX, float rightY, int type) => deviceId < 0 ? default : new(deviceId, (InputGamePadButtons)buttons, new(leftX, leftY), leftTrigger, rightTrigger, new(rightX, rightY))
         {
@@ -273,7 +270,11 @@ namespace WindEngine.Platforms.Web
             }
         }
 
-        public void DispatchTextInput(string text) => this.textInput.OnTextInput(text);
+        public void DispatchTextInput(string text)
+        {
+            if (FlushEditorInput()) this.textInput.OnTextInput(text);
+        }
+
         public void DispatchClipboardPaste(string text, string expectedText, int anchor, int caret, bool editing)
         {
             var target = editing ? Application.UI.GetFocusedTextInput() : null;
@@ -303,16 +304,28 @@ namespace WindEngine.Platforms.Web
             DispatchNativeTextInput(TextInputEdit.ReplaceRange(start, end, text, anchor, caret));
         public BrowserTextState DispatchTextSelection(int anchor, int caret) => DispatchNativeTextInput(TextInputEdit.SetSelection(anchor, caret));
 
-        private BrowserTextState DispatchNativeTextInput(TextInputEdit edit)
+        // A queued click can switch editors. Never apply the old editor's native edit to its successor.
+        private bool FlushEditorInput()
         {
-            if (!this.textInput.Enabled) return ToBrowserState(this.textInput.State);
+            if (!this.textInput.Enabled || !Application.IsActive) return false;
             int revision = this.textInput.EditingRevision;
-            while (this.input.TryDequeueInputEvent(out var pending)) Application.Input.Dispatch(pending);
-            return ToBrowserState(revision == this.textInput.EditingRevision ? this.textInput.DispatchTextEdit(edit) : this.textInput.State);
+            Application.Input.FlushPendingEvents();
+            return revision == this.textInput.EditingRevision && !Application.IsDisposed && Application.IsActive;
         }
-        public void DispatchTextComposition(string text, int start, int length) => this.textInput.DispatchTextComposition(text, start, length);
-        public void DispatchTextCompositionRange(string text, int start, int length, int replacementStart, int replacementEnd) =>
-            this.textInput.DispatchTextComposition(text, start, length, (replacementStart, replacementEnd));
+
+        private BrowserTextState DispatchNativeTextInput(TextInputEdit edit) =>
+            ToBrowserState(FlushEditorInput() ? this.textInput.DispatchTextEdit(edit) : this.textInput.State);
+
+        public void DispatchTextComposition(string text, int start, int length)
+        {
+            if (FlushEditorInput()) this.textInput.DispatchTextComposition(text, start, length);
+        }
+
+        public void DispatchTextCompositionRange(string text, int start, int length, int replacementStart, int replacementEnd)
+        {
+            if (FlushEditorInput()) this.textInput.DispatchTextComposition(text, start, length, (replacementStart, replacementEnd));
+        }
+
         public void UpdateClipboardText(string text) => this.textInput.UpdateClipboardText(text);
         private static BrowserTextState ToBrowserState(TextInputState state) => new(state.Text, state.SelectionAnchor, state.SelectionCaret, state.MaxLength, state.Multiline);
         private static int Clamp(double value, int length) => double.IsFinite(value) ? (int)Math.Clamp(Math.Round(value), 0, Math.Max(0, length - 1)) : 0;

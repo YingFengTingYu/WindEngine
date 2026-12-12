@@ -45,3 +45,22 @@ test('rumble follows each physical pad and preserves the other player on disconn
     poller.reset();
     assert.deepEqual(writes.at(-1), [1, 0, 0]);
 });
+
+test('blur stops motors and invalidates earlier handles even when the same index returns', () => {
+    let focused = true;
+    const effects = [];
+    const pad = { index: 0, id: 'Xbox', mapping: 'standard', connected: true, axes: [NaN, Infinity], buttons: [],
+        vibrationActuator: { playEffect: () => effects.push('on'), reset: () => effects.push('off') } };
+    const poller = createGamepadPoller({ getGamepads: () => [pad] }, () => focused);
+    const [first] = poller.readFour();
+    const id = first[0];
+    assert.ok(first[2] === 0 && first[3] === 0);
+    assert.ok(poller.vibrate(id, 100));
+    focused = false;
+    assert.ok(poller.readFour().every(sample => sample[0] === -1));
+    assert.deepEqual(effects, ['on', 'off']);
+    focused = true;
+    assert.notEqual(poller.readFour()[0][0], id);
+    assert.equal(poller.capabilities(id), -1);
+    assert.equal(poller.vibrate(id, 100), false);
+});

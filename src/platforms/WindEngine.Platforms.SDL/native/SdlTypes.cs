@@ -99,6 +99,7 @@ namespace WindEngine.Platforms.SDL
         MouseButtonDown,
         MouseButtonUp,
         MouseWheel,
+        ControllerButtonDown = 0x651,
         ControllerDeviceAdded = 0x653,
         ControllerDeviceRemoved,
         FingerDown = 0x700,

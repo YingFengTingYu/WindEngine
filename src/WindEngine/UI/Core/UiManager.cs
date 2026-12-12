@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using WindEngine.Graphics.Drawing;
 using System;
 using System.Collections.Generic;
@@ -39,7 +40,8 @@ namespace WindEngine.UI.Core
         public void CancelInput()
         {
             this.pointers.Clear();
-            ResetGamepadInput();
+            ForgetGamepadInput();
+            GetFocusedTextInput()?.CancelPendingInput();
             foreach (UiRoot root in this.roots.ToArray())
             {
                 root.CancelKeyRepeat();

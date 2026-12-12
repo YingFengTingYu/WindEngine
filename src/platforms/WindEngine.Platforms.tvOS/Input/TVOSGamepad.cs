@@ -1,7 +1,8 @@
+using WindEngine.Input;
 using GameController;
 using System;
 
-namespace WindEngine.Platforms.tvOS
+namespace WindEngine.Platforms.tvOS.Input
 {
     internal sealed partial class TVOSGamepad
     {
@@ -9,7 +10,6 @@ namespace WindEngine.Platforms.tvOS
         private int generation;
         private int nextDeviceId;
         private readonly System.Collections.Generic.Dictionary<IntPtr, int> deviceIds = new();
-        public InputGamePadState GetState() => GetState(GCController.Controllers);
 
         private InputGamePadState GetState(GCController[] controllers)
         {
@@ -58,7 +58,6 @@ namespace WindEngine.Platforms.tvOS
             return id;
         }
 
-        public InputGamePadPair GetPair() => GetGamePads().Pair;
         public InputGamePadFrame GetGamePads()
         {
             GCController[] controllers = GCController.Controllers;

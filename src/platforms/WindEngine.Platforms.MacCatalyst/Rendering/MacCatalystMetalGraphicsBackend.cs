@@ -1,3 +1,4 @@
+using WindEngine.Platforms.MacCatalyst.Input;
 using WindEngine.Graphics.Metal;
 using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.MacCatalyst
@@ -68,7 +69,7 @@ namespace WindEngine.Platforms.MacCatalyst
             graphicsDriver.RecordCpuPhaseTimings(tickCalls, tickMilliseconds, renderMilliseconds);
         }
 
-        public void SetSystemCursor(WindEngine.MouseCursorType cursorType)
+        public void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType)
         {
             view.SetSystemCursor(cursorType);
         }

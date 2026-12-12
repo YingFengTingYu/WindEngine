@@ -1,3 +1,4 @@
+using WindEngine.Platforms.MacCatalyst.Input;
 using WindEngine.Platforms.MacCatalyst.Platform;
 using WindEngine.App;
 using WindEngine.App.Storage;

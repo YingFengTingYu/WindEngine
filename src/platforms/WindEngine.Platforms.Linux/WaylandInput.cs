@@ -1,15 +1,13 @@
+using WindEngine.Input;
 namespace WindEngine.Platforms.Linux;
 
 internal sealed class WaylandInput : IInputSource, ITextInputEditHandler, IAsyncClipboardReader, IAsyncClipboardHandler, IDisposable
 {
     // evdev is independent of the chosen window-system protocol.
     private readonly EvdevGamepads gamepads = new();
-    public InputGamePadState GetGamePadState() => gamepads.Frame[0];
-    public InputGamePadPair GetGamePadPair() => gamepads.Frame.Pair;
     public InputGamePadFrame GetGamePads() => gamepads.Frame;
     public GamepadCapabilities GetGamepadCapabilities(InputGamePadState state) => gamepads.Capabilities(state);
     public bool SupportsGamepadVibration => EvdevGamepads.IsSupported;
-    public void SetGamepadVibration(int id, TimeSpan duration) => gamepads.SetRumble(id, 0.5f, 0.5f, duration);
     public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration) => gamepads.SetRumble(id, low, high, duration);
     internal void UpdateGamepads(bool publish) => gamepads.Update(publish);
     internal bool TouchAvailable { get; set; }
@@ -91,6 +89,7 @@ internal sealed class WaylandInput : IInputSource, ITextInputEditHandler, IAsync
     private InputMouseState mouse = new(new(-1, -1), 0, 0, 0);
     public InputMouseState GetMouseState() => mouse;
     public bool SupportsOrderedInput => true;
+    public void DiscardPendingInput() => events.Clear();
     public bool TryDequeueInputEvent(out InputEvent entry)
     {
         while (events.TryDequeue(out var pending))
@@ -112,30 +111,23 @@ internal sealed class WaylandInput : IInputSource, ITextInputEditHandler, IAsync
 
     internal void PointerButton(uint code, bool pressed)
     {
-        InputButtonState state = pressed ? InputButtonState.Pressed : InputButtonState.Released;
-        UpdateMouse(code switch
+        MouseButton? button = code switch
         {
-            0x110 => mouse with { LeftButton = state },
-            0x111 => mouse with { RightButton = state },
-            0x112 => mouse with { MiddleButton = state },
-            0x113 or 0x116 => mouse with { XButton1 = state },
-            0x114 or 0x115 => mouse with { XButton2 = state },
-            _ => mouse
-        });
+            0x110 => MouseButton.Primary,
+            0x111 => MouseButton.Secondary,
+            0x112 => MouseButton.Middle,
+            0x113 or 0x116 => MouseButton.XButton1,
+            0x114 or 0x115 => MouseButton.XButton2,
+            _ => null
+        };
+        if (button.HasValue) UpdateMouse(mouse.WithButton(button.Value, pressed));
     }
 
-    internal void PointerWheel(int horizontal, int vertical) => UpdateMouse(mouse with
-    {
-        ScrollWheelValue = unchecked(mouse.ScrollWheelValue + vertical),
-        HorizontalScrollWheelValue = unchecked(mouse.HorizontalScrollWheelValue + horizontal)
-    });
+    internal void PointerWheel(int horizontal, int vertical) => UpdateMouse(mouse.Scroll(vertical, horizontal));
 
     internal void CancelPointer()
     {
-        mouse = new InputMouseState(new(-1, -1), 0, 0, mouse.ScrollWheelValue)
-        {
-            HorizontalScrollWheelValue = mouse.HorizontalScrollWheelValue
-        };
+        mouse = mouse.Canceled();
         events.Enqueue(new InputEvent { Kind = InputEventKind.CancelMouse, MouseState = mouse });
     }
 
@@ -190,6 +182,5 @@ internal sealed class WaylandInput : IInputSource, ITextInputEditHandler, IAsync
         touches.Clear();
         events.Enqueue(InputEvent.Touch(new InputTouch(-1, default, default, false, InputTouchState.CanceledAll)));
     }
-    public void SetTouchDisplaySize(int width, int height) { }
     public void Dispose() => gamepads.Dispose();
 }

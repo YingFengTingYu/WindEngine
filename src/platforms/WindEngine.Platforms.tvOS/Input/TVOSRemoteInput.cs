@@ -1,4 +1,4 @@
-namespace WindEngine.Platforms.tvOS
+namespace WindEngine.Platforms.tvOS.Input
 {
     using CoreFoundation;
     using GameController;

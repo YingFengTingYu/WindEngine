@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 
-namespace WindEngine
+namespace WindEngine.Input
 {
     /// <summary>按按钮素材前四格统一逻辑 A/B/X/Y；平台先完成原始协议和握持方向转换。</summary>
     public static class GamepadButtonMapping

@@ -1,6 +1,7 @@
+using WindEngine.Input;
 using WindEngine.Text.Unicode;
 
-namespace WindEngine.Platforms.iOS;
+namespace WindEngine.Platforms.iOS.Input;
 
 internal sealed class AppleTextInputChanges
 {

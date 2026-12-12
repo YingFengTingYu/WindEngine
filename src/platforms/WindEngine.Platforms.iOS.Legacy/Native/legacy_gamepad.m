@@ -20,7 +20,7 @@ typedef struct
     uint32_t buttons;
     float leftX, leftY, leftTrigger, rightTrigger, rightX, rightY;
     int32_t nintendoLayout;
-    int32_t type; // WindEngine.InputGamePadType: Xbox, Steam, PlayStation, Switch, left, right.
+    int32_t type; // WindEngine.Input.InputGamePadType: Xbox, Steam, PlayStation, Switch, left, right.
 } LegacyGamepadState;
 
 _Static_assert(sizeof(LegacyGamepadState) == 40, "Gamepad ABI size");
@@ -37,7 +37,7 @@ static uint32_t ReadButtons(GCControllerDirectionPad *dpad, GCControllerButtonIn
                             GCControllerButtonInput *x, GCControllerButtonInput *y,
                             GCControllerButtonInput *leftShoulder, GCControllerButtonInput *rightShoulder)
 {
-    // Values match WindEngine.InputGamePadButtons.
+    // Values match WindEngine.Input.InputGamePadButtons.
     return (dpad.up.isPressed ? 0x0001 : 0) | (dpad.down.isPressed ? 0x0002 : 0) | (dpad.left.isPressed ? 0x0004 : 0) |
            (dpad.right.isPressed ? 0x0008 : 0) | (leftShoulder.isPressed ? 0x0100 : 0) |
            (rightShoulder.isPressed ? 0x0200 : 0) | (a.isPressed ? 0x1000 : 0) | (b.isPressed ? 0x2000 : 0) |

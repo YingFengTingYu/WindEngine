@@ -1,4 +1,4 @@
-namespace WindEngine
+namespace WindEngine.Input
 {
     public enum KeyCode
     {
@@ -99,175 +99,121 @@ namespace WindEngine
 
     public static class KeyCodes
     {
-        public const int MaxKeynameLen = 12;
-        public static KeyNameEntry[] AKeyCodeArray =
+        private static readonly (string Name, KeyCode Code)[] names =
         {
-            new("UNKNOWN", KeyCode.Unknown),
-            new("LBUTTON", KeyCode.Lbutton),
-            new("RBUTTON", KeyCode.Rbutton),
-            new("CANCEL", KeyCode.Cancel),
-            new("MBUTTON", KeyCode.Mbutton),
-            new("BACK", KeyCode.Back),
-            new("TAB", KeyCode.Tab),
-            new("CLEAR", KeyCode.Clear),
-            new("RETURN", KeyCode.Return),
-            new("SHIFT", KeyCode.Shift),
-            new("CONTROL", KeyCode.Control),
-            new("MENU", KeyCode.Menu),
-            new("PAUSE", KeyCode.Pause),
-            new("CAPITAL", KeyCode.Capital),
-            new("KANA", KeyCode.Kana),
-            new("HANGEUL", KeyCode.Hangeul),
-            new("HANGUL", KeyCode.Hangul),
-            new("JUNJA", KeyCode.Junja),
-            new("FINAL", KeyCode.Final),
-            new("HANJA", KeyCode.Hanja),
-            new("KANJI", KeyCode.Kanji),
-            new("ESCAPE", KeyCode.Escape),
-            new("CONVERT", KeyCode.Convert),
-            new("NONCONVERT", KeyCode.Nonconvert),
-            new("ACCEPT", KeyCode.Accept),
-            new("MODECHANGE", KeyCode.Modechange),
-            new("SPACE", KeyCode.Space),
-            new("PRIOR", KeyCode.Prior),
-            new("NEXT", KeyCode.Next),
-            new("END", KeyCode.End),
-            new("HOME", KeyCode.Home),
-            new("LEFT", KeyCode.Left),
-            new("UP", KeyCode.Up),
-            new("RIGHT", KeyCode.Right),
-            new("DOWN", KeyCode.Down),
-            new("SELECT", KeyCode.Select),
-            new("PRINT", KeyCode.Print),
-            new("EXECUTE", KeyCode.Execute),
-            new("SNAPSHOT", KeyCode.Snapshot),
-            new("INSERT", KeyCode.Insert),
-            new("DELETE", KeyCode.Delete),
-            new("HELP", KeyCode.Help),
-            new("LWIN", KeyCode.Lwin),
-            new("RWIN", KeyCode.Rwin),
-            new("APPS", KeyCode.Apps),
-            new("NUMPAD0", KeyCode.Numpad0),
-            new("NUMPAD1", KeyCode.Numpad1),
-            new("NUMPAD2", KeyCode.Numpad2),
-            new("NUMPAD3", KeyCode.Numpad3),
-            new("NUMPAD4", KeyCode.Numpad4),
-            new("NUMPAD5", KeyCode.Numpad5),
-            new("NUMPAD6", KeyCode.Numpad6),
-            new("NUMPAD7", KeyCode.Numpad7),
-            new("NUMPAD8", KeyCode.Numpad8),
-            new("NUMPAD9", KeyCode.Numpad9),
-            new("MULTIPLY", KeyCode.Multiply),
-            new("ADD", KeyCode.Add),
-            new("SEPARATOR", KeyCode.Separator),
-            new("SUBTRACT", KeyCode.Subtract),
-            new("DECIMAL", KeyCode.Decimal),
-            new("DIVIDE", KeyCode.Divide),
-            new("F1", KeyCode.F1),
-            new("F2", KeyCode.F2),
-            new("F3", KeyCode.F3),
-            new("F4", KeyCode.F4),
-            new("F5", KeyCode.F5),
-            new("F6", KeyCode.F6),
-            new("F7", KeyCode.F7),
-            new("F8", KeyCode.F8),
-            new("F9", KeyCode.F9),
-            new("F10", KeyCode.F10),
-            new("F11", KeyCode.F11),
-            new("F12", KeyCode.F12),
-            new("F13", KeyCode.F13),
-            new("F14", KeyCode.F14),
-            new("F15", KeyCode.F15),
-            new("F16", KeyCode.F16),
-            new("F17", KeyCode.F17),
-            new("F18", KeyCode.F18),
-            new("F19", KeyCode.F19),
-            new("F20", KeyCode.F20),
-            new("F21", KeyCode.F21),
-            new("F22", KeyCode.F22),
-            new("F23", KeyCode.F23),
-            new("F24", KeyCode.F24),
-            new("NUMLOCK", KeyCode.Numlock),
-            new("SCROLL", KeyCode.Scroll)
+            ("UNKNOWN", KeyCode.Unknown),
+            ("LBUTTON", KeyCode.Lbutton),
+            ("RBUTTON", KeyCode.Rbutton),
+            ("CANCEL", KeyCode.Cancel),
+            ("MBUTTON", KeyCode.Mbutton),
+            ("BACK", KeyCode.Back),
+            ("TAB", KeyCode.Tab),
+            ("CLEAR", KeyCode.Clear),
+            ("RETURN", KeyCode.Return),
+            ("SHIFT", KeyCode.Shift),
+            ("CONTROL", KeyCode.Control),
+            ("MENU", KeyCode.Menu),
+            ("PAUSE", KeyCode.Pause),
+            ("CAPITAL", KeyCode.Capital),
+            ("KANA", KeyCode.Kana),
+            ("HANGEUL", KeyCode.Hangeul),
+            ("HANGUL", KeyCode.Hangul),
+            ("JUNJA", KeyCode.Junja),
+            ("FINAL", KeyCode.Final),
+            ("HANJA", KeyCode.Hanja),
+            ("KANJI", KeyCode.Kanji),
+            ("ESCAPE", KeyCode.Escape),
+            ("CONVERT", KeyCode.Convert),
+            ("NONCONVERT", KeyCode.Nonconvert),
+            ("ACCEPT", KeyCode.Accept),
+            ("MODECHANGE", KeyCode.Modechange),
+            ("SPACE", KeyCode.Space),
+            ("PRIOR", KeyCode.Prior),
+            ("NEXT", KeyCode.Next),
+            ("END", KeyCode.End),
+            ("HOME", KeyCode.Home),
+            ("LEFT", KeyCode.Left),
+            ("UP", KeyCode.Up),
+            ("RIGHT", KeyCode.Right),
+            ("DOWN", KeyCode.Down),
+            ("SELECT", KeyCode.Select),
+            ("PRINT", KeyCode.Print),
+            ("EXECUTE", KeyCode.Execute),
+            ("SNAPSHOT", KeyCode.Snapshot),
+            ("INSERT", KeyCode.Insert),
+            ("DELETE", KeyCode.Delete),
+            ("HELP", KeyCode.Help),
+            ("LWIN", KeyCode.Lwin),
+            ("RWIN", KeyCode.Rwin),
+            ("APPS", KeyCode.Apps),
+            ("NUMPAD0", KeyCode.Numpad0),
+            ("NUMPAD1", KeyCode.Numpad1),
+            ("NUMPAD2", KeyCode.Numpad2),
+            ("NUMPAD3", KeyCode.Numpad3),
+            ("NUMPAD4", KeyCode.Numpad4),
+            ("NUMPAD5", KeyCode.Numpad5),
+            ("NUMPAD6", KeyCode.Numpad6),
+            ("NUMPAD7", KeyCode.Numpad7),
+            ("NUMPAD8", KeyCode.Numpad8),
+            ("NUMPAD9", KeyCode.Numpad9),
+            ("MULTIPLY", KeyCode.Multiply),
+            ("ADD", KeyCode.Add),
+            ("SEPARATOR", KeyCode.Separator),
+            ("SUBTRACT", KeyCode.Subtract),
+            ("DECIMAL", KeyCode.Decimal),
+            ("DIVIDE", KeyCode.Divide),
+            ("F1", KeyCode.F1),
+            ("F2", KeyCode.F2),
+            ("F3", KeyCode.F3),
+            ("F4", KeyCode.F4),
+            ("F5", KeyCode.F5),
+            ("F6", KeyCode.F6),
+            ("F7", KeyCode.F7),
+            ("F8", KeyCode.F8),
+            ("F9", KeyCode.F9),
+            ("F10", KeyCode.F10),
+            ("F11", KeyCode.F11),
+            ("F12", KeyCode.F12),
+            ("F13", KeyCode.F13),
+            ("F14", KeyCode.F14),
+            ("F15", KeyCode.F15),
+            ("F16", KeyCode.F16),
+            ("F17", KeyCode.F17),
+            ("F18", KeyCode.F18),
+            ("F19", KeyCode.F19),
+            ("F20", KeyCode.F20),
+            ("F21", KeyCode.F21),
+            ("F22", KeyCode.F22),
+            ("F23", KeyCode.F23),
+            ("F24", KeyCode.F24),
+            ("NUMLOCK", KeyCode.Numlock),
+            ("SCROLL", KeyCode.Scroll),
+            ("LSHIFT", KeyCode.LShift),
+            ("RSHIFT", KeyCode.RShift)
         };
         public static KeyCode GetKeyCodeFromName(string keyName)
         {
-            string aKeyName; // = new string(new char[MAX_KEYNAME_LEN]);
-            if (keyName.Length >= MaxKeynameLen - 1)
-            {
-                return KeyCode.Unknown;
-            }
-
-            aKeyName = keyName.ToUpper();
+            if (string.IsNullOrEmpty(keyName)) return KeyCode.Unknown;
             if (keyName.Length == 1)
             {
-                byte aKeyNameChar = (byte)aKeyName[0];
-                if (aKeyNameChar >= (byte)KeyCode.Asciibegin && aKeyNameChar <= (byte)KeyCode.Asciiend)
-                {
-                    return (KeyCode)aKeyNameChar;
-                }
-
-                if (aKeyNameChar >= (byte)KeyCode.Asciibegin2 - 0x80 && aKeyNameChar <= (byte)KeyCode.Asciiend2 - 0x80)
-                {
-                    return (KeyCode)(aKeyNameChar + 0x80);
-                }
+                char c = char.ToUpperInvariant(keyName[0]);
+                if (c >= (int)KeyCode.Asciibegin && c <= (int)KeyCode.Asciiend) return (KeyCode)c;
+                if (c >= (int)KeyCode.Asciibegin2 - 0x80 && c <= (int)KeyCode.Asciiend2 - 0x80)
+                    return (KeyCode)(c + 0x80);
             }
 
-            for (int i = 0; i < AKeyCodeArray.Length; i++)
-            {
-                if (string.Compare(aKeyName, AKeyCodeArray[i].KeyName) == 0)
-                {
-                    return AKeyCodeArray[i].KeyCode;
-                }
-            }
-
+            foreach (var entry in names)
+                if (string.Equals(keyName, entry.Name, StringComparison.OrdinalIgnoreCase)) return entry.Code;
             return KeyCode.Unknown;
         }
 
         public static string GetKeyNameFromCode(KeyCode keyCode)
         {
-            if (keyCode >= KeyCode.Asciibegin && keyCode <= KeyCode.Asciiend)
-            {
-                char[] aStr =
-                {
-                    (char)keyCode,
-                    '\0'
-                };
-                return aStr.ToString();
-            }
-
-            if (keyCode >= KeyCode.Asciibegin2 && keyCode <= KeyCode.Asciiend2)
-            {
-                char[] aStr =
-                {
-                    (char)((byte)keyCode - 0x80),
-                    '\0'
-                };
-                return aStr.ToString();
-            }
-
-            //C++ TO C# CONVERTER WARNING: This 'sizeof' ratio was replaced with a direct reference to the array length:
-            //ORIGINAL LINE: for (int i = 0; i < sizeof(aKeyCodeArray)/sizeof(aKeyCodeArray[0]); i++)
-            for (int i = 0; i < AKeyCodeArray.Length; i++)
-            {
-                if (keyCode == AKeyCodeArray[i].KeyCode)
-                {
-                    return AKeyCodeArray[i].KeyName;
-                }
-            }
-
+            if (keyCode is >= KeyCode.Asciibegin and <= KeyCode.Asciiend) return ((char)keyCode).ToString();
+            if (keyCode is >= KeyCode.Asciibegin2 and <= KeyCode.Asciiend2) return ((char)((int)keyCode - 0x80)).ToString();
+            foreach (var entry in names)
+                if (keyCode == entry.Code) return entry.Name;
             return "UNKNOWN";
-        }
-
-        public class KeyNameEntry
-        {
-            public KeyCode KeyCode;
-            public string KeyName = new(new char[MaxKeynameLen]);
-            public KeyNameEntry(string keyName, KeyCode keyCode)
-            {
-                this.KeyName = keyName;
-                this.KeyCode = keyCode;
-            }
         }
     }
 }

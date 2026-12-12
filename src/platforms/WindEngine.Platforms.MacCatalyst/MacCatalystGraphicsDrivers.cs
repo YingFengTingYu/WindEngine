@@ -1,3 +1,4 @@
+using WindEngine.Platforms.MacCatalyst.Input;
 using WindEngine.App.Storage;
 using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.MacCatalyst

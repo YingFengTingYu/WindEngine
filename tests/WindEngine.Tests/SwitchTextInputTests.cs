@@ -1,6 +1,7 @@
+using WindEngine.Platforms.Switch.Input;
+using WindEngine.Input;
 using WindEngine;
 using WindEngine.Platforms.Switch;
-using WindEngine.UI.Input;
 
 internal static class SwitchTextInputTests
 {
@@ -23,11 +24,11 @@ internal static class SwitchTextInputTests
         input.StartTextInput(State("旧名", 16, secure: true));
         var keyboard = (ISoftwareKeyboardHandler)input;
         Check(keyboard.RequestOnTouchRelease && !input.Pump(false), "Touch focus waits for a completed tap.");
-        keyboard.RequestSoftwareKeyboard(UiPointerKind.Touch);
+        keyboard.RequestSoftwareKeyboard(fromTouch: true);
         Check(input.Pump(false, activity.Add) && edits.Count == 0, "Cancel preserves text and selection.");
         Check(!input.Pump(false), "The completed tap is consumed once.");
         Check(input.Pump(true) && edits.Count == 0, "Confirming the original text preserves selection and undo.");
-        keyboard.RequestSoftwareKeyboard(UiPointerKind.Touch);
+        keyboard.RequestSoftwareKeyboard(fromTouch: true);
         Check(input.Pump(false) && edits.Count == 1 &&
             edits[0].ReplacementStart == 0 && edits[0].ReplacementEnd == 2 &&
             edits[0].Text == "新名😀" && edits[0].SelectionCaret == 4, "Confirm a short Unicode value as one edit.");
@@ -72,7 +73,7 @@ internal static class SwitchTextInputTests
         source.Update(snapshot, active: true);
         Check(PlusPressed(), "The next + press is available again.");
 
-        bool PlusPressed() => (source.GetGamePadState().Buttons & InputGamePadButtons.Start) != 0;
+        bool PlusPressed() => (source.GetGamePads()[0].Buttons & InputGamePadButtons.Start) != 0;
     }
 
     private static TextInputState State(string text, int limit = int.MaxValue, bool secure = false) =>

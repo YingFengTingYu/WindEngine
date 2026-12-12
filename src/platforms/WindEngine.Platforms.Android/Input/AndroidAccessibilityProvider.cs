@@ -7,7 +7,7 @@ using AndroidAction = global::Android.Views.Accessibility.Action;
 using NativeAction = global::Android.Views.Accessibility.AccessibilityNodeInfo.AccessibilityAction;
 using NativeRect = global::Android.Graphics.Rect;
 
-namespace WindEngine.Platforms.Android;
+namespace WindEngine.Platforms.Android.Input;
 
 internal sealed class AndroidAccessibilityProvider(View view, Func<UiAccessibilityHost?> current) : AccessibilityNodeProvider
 {

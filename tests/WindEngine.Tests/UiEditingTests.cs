@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
@@ -723,7 +724,7 @@ internal static class UiEditingTests
         internal (UiPointerKind Kind, int Caret)? RequestAt { get; set; }
         public bool RequestOnTouchRelease { get; set; }
 
-        public void RequestSoftwareKeyboard(UiPointerKind pointerKind) => RequestAt = (pointerKind, State.SelectionCaret);
+        public void RequestSoftwareKeyboard(bool fromTouch) => RequestAt = (fromTouch ? UiPointerKind.Touch : UiPointerKind.Mouse, State.SelectionCaret);
     }
 
     private sealed class NativeEditKeyboard : TestKeyboard, ITextInputEditHandler

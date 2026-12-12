@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 using Foundation;
 using UIKit;
 
-namespace WindEngine.Platforms;
+namespace WindEngine.Platforms.MacCatalyst.Input;
 
 // UIKit owns the pasteboard. Use the native clipboard from UI-thread callbacks
 // and read only on demand so iOS can apply its standard paste permission.

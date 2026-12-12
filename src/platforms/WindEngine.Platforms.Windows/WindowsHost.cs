@@ -1,3 +1,6 @@
+using WindEngine.Platforms.Windows.Input.Sdl;
+using WindEngine.Platforms.Windows.Input;
+using WindEngine.Input;
 using WindEngine.Platforms.Windows.Notifications;
 using WindEngine.Platforms.Windows.Platform;
 using WindEngine.App;
@@ -1094,12 +1097,12 @@ namespace WindEngine.Platforms.Windows
                 case Win32Native.WM_MBUTTONDOWN:
                 case Win32Native.WM_MBUTTONUP:
                     if (ShouldIgnoreMouseMessage(message)) return true;
-                    UI.Input.UiPointerButton button = message switch
+                    MouseButton button = message switch
                     {
-                        Win32Native.WM_LBUTTONDOWN or Win32Native.WM_LBUTTONUP => UI.Input.UiPointerButton.Primary,
-                        Win32Native.WM_RBUTTONDOWN or Win32Native.WM_RBUTTONUP => UI.Input.UiPointerButton.Secondary,
-                        Win32Native.WM_XBUTTONDOWN or Win32Native.WM_XBUTTONUP => ((long)wParam >> 16 & 0xffff) == 1 ? UI.Input.UiPointerButton.XButton1 : UI.Input.UiPointerButton.XButton2,
-                        _ => UI.Input.UiPointerButton.Middle
+                        Win32Native.WM_LBUTTONDOWN or Win32Native.WM_LBUTTONUP => MouseButton.Primary,
+                        Win32Native.WM_RBUTTONDOWN or Win32Native.WM_RBUTTONUP => MouseButton.Secondary,
+                        Win32Native.WM_XBUTTONDOWN or Win32Native.WM_XBUTTONUP => ((long)wParam >> 16 & 0xffff) == 1 ? MouseButton.XButton1 : MouseButton.XButton2,
+                        _ => MouseButton.Middle
                     };
                     bool pressed = message is Win32Native.WM_LBUTTONDOWN or Win32Native.WM_RBUTTONDOWN or Win32Native.WM_MBUTTONDOWN or Win32Native.WM_XBUTTONDOWN;
                     bool wasPressed = this.inputSource.GetMouseState().AnyButtonPressed;
@@ -1134,17 +1137,21 @@ namespace WindEngine.Platforms.Windows
                     this.inputSource.OnKeyUp((int)wParam, lParam);
                     return false;
                 case Win32Native.WM_IME_COMPOSITION:
+                    runtime?.Input.FlushPendingEvents();
                     return TextInputHandler.OnImeComposition(lParam);
                 case Win32Native.WM_IME_STARTCOMPOSITION:
+                    runtime?.Input.FlushPendingEvents();
                     TextInputHandler.OnImeCompositionStarted();
                     return false;
                 case Win32Native.WM_IME_ENDCOMPOSITION:
                     TextInputHandler.OnImeCompositionEnded();
                     return false;
                 case Win32Native.WM_IME_CHAR:
+                    runtime?.Input.FlushPendingEvents();
                     TextInputHandler.OnTextInput((char)((long)wParam & 0xFFFF));
                     return true;
                 case Win32Native.WM_CHAR:
+                    runtime?.Input.FlushPendingEvents();
                     TextInputHandler.OnTextInput((char)(int)wParam);
                     return false;
                 default:

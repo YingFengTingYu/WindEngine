@@ -1,4 +1,5 @@
-namespace WindEngine.Platforms.MacCatalyst
+using WindEngine.Input;
+namespace WindEngine.Platforms.MacCatalyst.Input
 {
     using AudioToolbox;
     using CoreAnimation;

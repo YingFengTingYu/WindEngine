@@ -1,10 +1,11 @@
+using WindEngine.Input;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace WindEngine.Platforms.OpenHarmony
+namespace WindEngine.Platforms.OpenHarmony.Input
 {
     // GameController C API 自 API 21 提供；动态加载以兼容旧系统。
     internal sealed unsafe class OpenHarmonyGamepad : IDisposable
@@ -66,7 +67,6 @@ namespace WindEngine.Platforms.OpenHarmony
             }
         }
 
-        public InputGamePadPair GetPair() => GetGamePads().Pair;
         public InputGamePadFrame GetGamePads()
         {
             lock (Gate)

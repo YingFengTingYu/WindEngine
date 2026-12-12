@@ -1,12 +1,12 @@
-namespace WindEngine.Platforms.iOS
+using WindEngine.Input;
+namespace WindEngine.Platforms.iOS.Input
 {
     using AudioToolbox;
     using CoreAnimation;
     using CoreGraphics;
     using Foundation;
     using WindEngine;
-    using WindEngine.UI.Input;
-    using System.Collections.Generic;
+        using System.Collections.Generic;
     using UIKit;
 
     public sealed class IOSNativeTextInputHandler : ITextInputEditHandler, ISoftwareKeyboardHandler, IAsyncClipboardHandler, IAsyncClipboardReader, IDisposable
@@ -105,7 +105,7 @@ namespace WindEngine.Platforms.iOS
             });
         }
 
-        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard(UiPointerKind pointerKind)
+        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard(bool fromTouch)
         {
             int session = inputSession;
             UIApplication.SharedApplication.BeginInvokeOnMainThread(() =>

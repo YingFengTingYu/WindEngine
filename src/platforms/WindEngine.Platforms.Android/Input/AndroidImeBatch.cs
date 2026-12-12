@@ -1,4 +1,4 @@
-namespace WindEngine.Platforms.Android;
+namespace WindEngine.Platforms.Android.Input;
 
 internal interface IAndroidImeSink
 {

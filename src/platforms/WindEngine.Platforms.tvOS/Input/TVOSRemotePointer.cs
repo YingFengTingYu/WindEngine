@@ -1,4 +1,5 @@
-namespace WindEngine.Platforms.tvOS
+using WindEngine.Input;
+namespace WindEngine.Platforms.tvOS.Input
 {
     using WindEngine;
 
@@ -49,9 +50,14 @@ namespace WindEngine.Platforms.tvOS
 
         public void Suspend()
         {
-            events.Clear();
+            Reset();
             events.Enqueue(new InputEvent { Kind = InputEventKind.CancelMouse });
             events.Enqueue(InputEvent.Keyboard(InputKeyboardState.Empty));
+        }
+
+        public void Reset()
+        {
+            events.Clear();
             Active = false;
             tracking = false;
             dragging = false;

@@ -1,24 +1,25 @@
 using System;
 using System.Threading;
 
-namespace WindEngine
+namespace WindEngine.Input
 {
     // 用于只有马达开关、没有时长参数的后端。停止不依赖游戏帧率或加载进度。
     public sealed class GamepadVibrationTimer : IDisposable
     {
         private readonly object gate = new();
         private readonly Func<int, float, float, bool> setMotors;
-        private Timer timer;
+        private readonly TimeProvider clock;
+        private ITimer timer;
+        private bool disposed;
         private int? deviceId;
-        private long endTime;
-        public GamepadVibrationTimer(Action<int, bool> setMotors)
-        {
-            ArgumentNullException.ThrowIfNull(setMotors);
-            this.setMotors = (id, low, high) => { setMotors(id, low > 0 || high > 0); return true; };
-        }
+        private long started;
+        private TimeSpan length;
 
-        public GamepadVibrationTimer(Func<int, float, float, bool> setMotors) =>
+        public GamepadVibrationTimer(Func<int, float, float, bool> setMotors, TimeProvider clock = null)
+        {
             this.setMotors = setMotors ?? throw new ArgumentNullException(nameof(setMotors));
+            this.clock = clock ?? TimeProvider.System;
+        }
 
         public void SetVibration(int targetDeviceId, TimeSpan duration) => SetVibration(targetDeviceId, 0.5f, 0.5f, duration);
 
@@ -26,6 +27,7 @@ namespace WindEngine
         {
             lock (this.gate)
             {
+                if (disposed) return false;
                 if (duration <= TimeSpan.Zero || (low == 0 && high == 0))
                 {
                     if (this.deviceId == targetDeviceId)
@@ -43,14 +45,15 @@ namespace WindEngine
 
                 int milliseconds = (int)Math.Clamp(Math.Ceiling(duration.TotalMilliseconds), 1, 5000);
                 this.deviceId = targetDeviceId;
-                this.endTime = Environment.TickCount64 + milliseconds;
+                started = clock.GetTimestamp();
+                length = TimeSpan.FromMilliseconds(milliseconds);
                 if (!this.setMotors(targetDeviceId, low, high))
                 {
                     Stop();
                     return false;
                 }
-                this.timer ??= new Timer(OnTimer, null, Timeout.Infinite, Timeout.Infinite);
-                this.timer.Change(milliseconds, Timeout.Infinite);
+                this.timer ??= clock.CreateTimer(OnTimer, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                this.timer.Change(length, Timeout.InfiniteTimeSpan);
                 return true;
             }
         }
@@ -59,6 +62,7 @@ namespace WindEngine
         {
             lock (this.gate)
             {
+                disposed = true;
                 Stop();
             }
         }
@@ -73,10 +77,10 @@ namespace WindEngine
                 }
 
                 // Change/Dispose 前已排队的回调不能提前停止后来的效果。
-                long remaining = this.endTime - Environment.TickCount64;
-                if (remaining > 0)
+                var remaining = length - clock.GetElapsedTime(started);
+                if (remaining > TimeSpan.Zero)
                 {
-                    this.timer.Change((int)remaining, Timeout.Infinite);
+                    this.timer.Change(TimeSpan.FromMilliseconds(Math.Ceiling(remaining.TotalMilliseconds)), Timeout.InfiniteTimeSpan);
                     return;
                 }
 

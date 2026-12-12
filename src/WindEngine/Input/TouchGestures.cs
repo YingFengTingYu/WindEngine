@@ -1,6 +1,6 @@
 using Vec = System.Numerics.Vector2;
 
-namespace WindEngine;
+namespace WindEngine.Input;
 
 [Flags]
 public enum TouchGestureKind
@@ -67,7 +67,7 @@ public sealed class TouchGestures
             Reset();
             return;
         }
-        Advance(time);
+        if (state != InputTouchState.Invalid) Advance(time);
         if (state == InputTouchState.Pressed)
         {
             if (contacts.ContainsKey(id)) return;
@@ -138,6 +138,7 @@ public sealed class TouchGestures
     {
         internal readonly int Id = id;
         internal readonly double StartTime = time;
+        private readonly Vec origin = start;
         internal Vec Position = start, Velocity;
         internal double LastMove = time;
         internal bool Single = true, Held, Traveled;
@@ -148,7 +149,7 @@ public sealed class TouchGestures
             if (elapsed > 0) Velocity = (next - Position) / (float)Math.Max(0.001, elapsed);
             Position = next;
             LastMove = now;
-            Traveled |= Vec.DistanceSquared(next, start) > TapRadius * TapRadius;
+            Traveled |= Vec.DistanceSquared(next, origin) > TapRadius * TapRadius;
         }
     }
 }

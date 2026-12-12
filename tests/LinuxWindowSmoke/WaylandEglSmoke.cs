@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.OpenGL;
@@ -296,11 +297,17 @@ internal static unsafe class WaylandEglSmoke
         private readonly List<KeyCode[]> keys = new();
         private readonly List<InputTouch> touches = new();
         public int? MaximumTouchCount => source.MaximumTouchCount;
-        public InputGamePadState GetGamePadState() => source.GetGamePadState();
+        public InputGamePadFrame GetGamePads() => source.GetGamePads();
+        public int? ActiveGamepadId => source.ActiveGamepadId;
+        public System.Numerics.Vector3? GetGravity() => source.GetGravity();
+        public void DiscardPendingInput() => source.DiscardPendingInput();
+        public GamepadCapabilities GetGamepadCapabilities(InputGamePadState pad) => source.GetGamepadCapabilities(pad);
+        public bool SupportsGamepadVibration => source.SupportsGamepadVibration;
+        public float DefaultVibrationStrength => source.DefaultVibrationStrength;
+        public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration) => source.SetGamepadVibration(id, low, high, duration);
         public InputKeyboardState GetKeyboardState() => source.GetKeyboardState();
         public InputMouseState GetMouseState() => source.GetMouseState();
         public IReadOnlyList<InputTouch> GetTouchState() => source.GetTouchState();
-        public void SetTouchDisplaySize(int w, int h) => source.SetTouchDisplaySize(w, h);
         public bool SupportsOrderedInput => source.SupportsOrderedInput;
         public bool TryDequeueInputEvent(out InputEvent e)
         {

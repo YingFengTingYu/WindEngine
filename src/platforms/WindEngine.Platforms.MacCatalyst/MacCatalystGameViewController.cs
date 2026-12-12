@@ -1,3 +1,4 @@
+using WindEngine.Platforms.MacCatalyst.Input;
 namespace WindEngine.Platforms.MacCatalyst
 {
     using UIKit;

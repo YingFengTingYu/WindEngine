@@ -35,7 +35,6 @@ namespace WindEngine.Platforms.Web
         void CloseMicrophone();
         bool SetGamepadMotors(int deviceId, int milliseconds, float low, float high);
         int GetGamepadControls(int deviceId);
-        void SetGamepadVibration(int deviceId, int milliseconds);
         bool AllocateTexture(int id, int width, int height);
         bool SupportsWebGPUAssetTexture(string encoding);
         bool UploadWebGPUAssetMip(int id,string encoding,int level,int levels,int width,int height,int pointer,int length);

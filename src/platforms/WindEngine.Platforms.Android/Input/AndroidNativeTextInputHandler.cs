@@ -1,9 +1,9 @@
+using WindEngine.Input;
 using global::Android.Content;
 using global::Android.Views;
 using global::Android.Views.InputMethods;
-using WindEngine.UI.Input;
 
-namespace WindEngine.Platforms.Android
+namespace WindEngine.Platforms.Android.Input
 {
     internal sealed class AndroidNativeTextInputHandler : ITextInputEditHandler, ISoftwareKeyboardHandler, IClipboardHandler
     {
@@ -212,7 +212,7 @@ namespace WindEngine.Platforms.Android
             });
         }
 
-        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard(UiPointerKind pointerKind) => ShowKeyboard(restartInput: false);
+        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard(bool fromTouch) => ShowKeyboard(restartInput: false);
 
         private void ShowKeyboard(bool restartInput = true)
         {

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 
-namespace WindEngine
+namespace WindEngine.Input
 {
     public /*internal*/ struct TextCharacter
     {

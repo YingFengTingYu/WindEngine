@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using WindEngine.Fonts;
 using WindEngine.Text;
 using WindEngine.UI.Geometry;
@@ -60,7 +61,7 @@ public partial class UiTextInputNode
                     if (clearedComposition) SyncNativeTextInputState();
                     if (IsFocused && inputHandler is ISoftwareKeyboardHandler { RequestOnTouchRelease: false } keyboard)
                     {
-                        keyboard.RequestSoftwareKeyboard(e.Kind);
+                        keyboard.RequestSoftwareKeyboard(e.Kind == UiPointerKind.Touch);
                     }
                 }
 
@@ -80,7 +81,7 @@ public partial class UiTextInputNode
                 else if (e.Kind == UiPointerKind.Touch && IsFocused && ContainsPoint(e.Position) &&
                     activeTextInput is ISoftwareKeyboardHandler { RequestOnTouchRelease: true } releaseKeyboard)
                 {
-                    releaseKeyboard.RequestSoftwareKeyboard(e.Kind);
+                    releaseKeyboard.RequestSoftwareKeyboard(e.Kind == UiPointerKind.Touch);
                 }
                 return true;
             case UiPointerPhase.Cancel when draggingPointer == pointer:

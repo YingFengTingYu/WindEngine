@@ -156,7 +156,6 @@ export async function createBrowserHost({
             flushWebGPU: () => gpu.flush(),
             queueAudioPcm: surface.audio.queuePcm,
             flushAudio: surface.audio.flush,
-            setGamepadVibration: gamepads.vibrate,
             setGamepadMotors: gamepads.vibrate,
             getGamepadControls: gamepads.capabilities,
             setClipboardText: surface.clipboard.setText,

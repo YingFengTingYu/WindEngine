@@ -1,3 +1,5 @@
+using WindEngine.Platforms.Switch.Input;
+using WindEngine.Input;
 using WindEngine.Platforms.Switch.Storage;
 using WindEngine.App;
 using WindEngine.App.Storage;
@@ -143,7 +145,7 @@ namespace WindEngine.Platforms.Switch
                 if (Application.IsDisposed) break;
                 previous = current;
                 this.input.PumpHardwareText();
-                bool plusPressed = (this.input.GetGamePadState().Buttons & InputGamePadButtons.Start) != 0;
+                bool plusPressed = (this.input.GetGamePads()[0].Buttons & InputGamePadButtons.Start) != 0;
                 bool reopenKeyboard = plusPressed && !plusWasPressed;
                 plusWasPressed = plusPressed;
                 if (drawn)

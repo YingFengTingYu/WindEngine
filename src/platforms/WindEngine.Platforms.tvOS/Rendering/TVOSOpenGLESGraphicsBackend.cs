@@ -111,7 +111,7 @@ namespace WindEngine.Platforms.tvOS
         {
         }
 
-        public void SetSystemCursor(WindEngine.MouseCursorType cursorType)
+        public void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType)
         {
         }
 

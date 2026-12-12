@@ -1,3 +1,4 @@
+using WindEngine.Input;
 namespace WindEngine.Graphics.Metal
 {
     public interface IMetalGraphicsHost

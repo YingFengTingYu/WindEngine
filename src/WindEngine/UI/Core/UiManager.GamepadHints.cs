@@ -5,7 +5,7 @@ namespace WindEngine.UI.Core
 {
     public sealed partial class UiManager
     {
-        internal bool KeyboardGamepadHintsEnabled { get; set; }
+        public bool KeyboardGamepadHintsEnabled { get; set; }
         internal bool GamepadHintsUseKeyboard => this.gamepad.HintKeyboard && KeyboardGamepadHintsEnabled;
         internal bool GamepadHintsVisible => (Services.Registry.GetBool("ui.showGamepadHints") ?? true) && this.gamepad.HintsVisible && (!this.gamepad.HintKeyboard || KeyboardGamepadHintsEnabled);
 

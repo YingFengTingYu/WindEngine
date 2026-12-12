@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.Input;
 
 // Character-message sources may deliver the two code units of a scalar separately.
 internal struct Utf16TextInput

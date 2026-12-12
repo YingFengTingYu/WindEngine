@@ -1,3 +1,5 @@
+using WindEngine.Platforms.OpenHarmony.Input;
+using WindEngine.Input;
 using WindEngine.App;
 using WindEngine.App.Storage;
 using WindEngine.Audio.Devices;

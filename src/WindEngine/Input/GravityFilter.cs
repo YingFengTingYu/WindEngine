@@ -1,6 +1,6 @@
 using Vec3 = System.Numerics.Vector3;
 
-namespace WindEngine
+namespace WindEngine.Input
 {
     internal struct GravityFilter
     {

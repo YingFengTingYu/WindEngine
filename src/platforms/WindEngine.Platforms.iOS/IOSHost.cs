@@ -1,3 +1,5 @@
+using WindEngine.Platforms.iOS.Input;
+using WindEngine.Input;
 using WindEngine.Platforms.iOS.Platform;
 using WindEngine.App;
 using WindEngine.App.Storage;
@@ -14,7 +16,6 @@ namespace WindEngine.Platforms.iOS
     using System.Diagnostics;
     using AVFoundation;
     using UIKit;
-    using WindEngine.Platforms.Apple;
 
     public sealed class IOSHost : IMetalGraphicsHost, IGraphicsDriverHost, IDisposable
     {

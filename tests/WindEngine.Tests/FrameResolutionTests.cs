@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using WindEngine.Display;
 using WindEngine.UI.Accessibility;
 using WindEngine.App;
@@ -184,11 +185,9 @@ internal static class FrameResolutionTests
         public bool SupportsOrderedInput => true;
         public int? MaximumTouchCount => 1;
         public bool TryDequeueInputEvent(out InputEvent input) => events.TryDequeue(out input);
-        public InputGamePadState GetGamePadState() => default;
         public InputKeyboardState GetKeyboardState() => InputKeyboardState.Empty;
         public InputMouseState GetMouseState() => default;
         public IReadOnlyList<InputTouch> GetTouchState() => [];
-        public void SetTouchDisplaySize(int width, int height) { }
 
         public void EnqueueMouse(int x, int y) => events.Enqueue(InputEvent.Mouse(new(new(x, y), default, default, 0)));
 

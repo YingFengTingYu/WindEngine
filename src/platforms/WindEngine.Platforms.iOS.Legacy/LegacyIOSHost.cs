@@ -1,3 +1,4 @@
+using WindEngine.Platforms.iOS.Legacy.Input;
 using WindEngine.Platforms.iOS.Legacy.Platform;
 using WindEngine.App;
 using WindEngine.App.Storage;

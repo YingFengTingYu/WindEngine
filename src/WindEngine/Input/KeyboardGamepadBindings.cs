@@ -1,8 +1,8 @@
 using System;
 
-namespace WindEngine
+namespace WindEngine.Input
 {
-    internal enum KeyboardGamepadControl
+    public enum KeyboardGamepadControl
     {
         LeftUp,
         LeftDown,
@@ -28,10 +28,9 @@ namespace WindEngine
         Back
     }
 
-    internal static class KeyboardGamepadBindings
+    public static class KeyboardGamepadBindings
     {
-        internal static readonly KeyboardGamepadControl[] Controls = Enum.GetValues<KeyboardGamepadControl>();
-        internal static KeyCode GetKey(KeyboardGamepadControl control)
+        public static KeyCode GetKey(KeyboardGamepadControl control)
         {
             return control switch
             {
@@ -61,22 +60,65 @@ namespace WindEngine
             };
         }
 
-        internal static bool IsBound(KeyCode key)
+        /// <summary>Opt-in virtual pad. Does not occupy a physical slot or consume keyboard events.</summary>
+        public static InputGamePadState CreateState(InputKeyboardState keyboard)
         {
-            if (key == KeyCode.Unknown)
+            InputGamePadButtons buttons = InputGamePadButtons.None;
+            Add(KeyboardGamepadControl.A, InputGamePadButtons.A);
+            Add(KeyboardGamepadControl.B, InputGamePadButtons.B);
+            Add(KeyboardGamepadControl.X, InputGamePadButtons.X);
+            Add(KeyboardGamepadControl.Y, InputGamePadButtons.Y);
+            Add(KeyboardGamepadControl.LeftShoulder, InputGamePadButtons.LeftShoulder);
+            Add(KeyboardGamepadControl.RightShoulder, InputGamePadButtons.RightShoulder);
+            Add(KeyboardGamepadControl.Start, InputGamePadButtons.Start);
+            Add(KeyboardGamepadControl.Back, InputGamePadButtons.Back);
+            int dx = Down(KeyboardGamepadControl.DPadRight) - Down(KeyboardGamepadControl.DPadLeft);
+            int dy = Down(KeyboardGamepadControl.DPadUp) - Down(KeyboardGamepadControl.DPadDown);
+            if (dx < 0)
             {
-                return false;
+                buttons |= InputGamePadButtons.DPadLeft;
             }
 
-            foreach (KeyboardGamepadControl control in Controls)
+            if (dx > 0)
             {
-                if (GetKey(control) == key)
+                buttons |= InputGamePadButtons.DPadRight;
+            }
+
+            if (dy < 0)
+            {
+                buttons |= InputGamePadButtons.DPadDown;
+            }
+
+            if (dy > 0)
+            {
+                buttons |= InputGamePadButtons.DPadUp;
+            }
+
+            return new InputGamePadState(int.MinValue, buttons, Stick(KeyboardGamepadControl.LeftUp, KeyboardGamepadControl.LeftDown, KeyboardGamepadControl.LeftLeft, KeyboardGamepadControl.LeftRight), Down(KeyboardGamepadControl.LeftTrigger), Down(KeyboardGamepadControl.RightTrigger), Stick(KeyboardGamepadControl.RightUp, KeyboardGamepadControl.RightDown, KeyboardGamepadControl.RightLeft, KeyboardGamepadControl.RightRight))
+            {
+                IsKeyboard = true
+            };
+            int Down(KeyboardGamepadControl control)
+            {
+                KeyCode key = GetKey(control);
+                return key != KeyCode.Unknown && !keyboard.IsKeyUp(key) ? 1 : 0;
+            }
+
+            void Add(KeyboardGamepadControl control, InputGamePadButtons button)
+            {
+                if (Down(control) != 0)
                 {
-                    return true;
+                    buttons |= button;
                 }
             }
 
-            return false;
+            InputPoint Stick(KeyboardGamepadControl up, KeyboardGamepadControl down, KeyboardGamepadControl left, KeyboardGamepadControl right)
+            {
+                float x = Down(right) - Down(left);
+                float y = Down(up) - Down(down);
+                float length = Math.Max(1f, MathF.Sqrt(x * x + y * y));
+                return new(x / length, y / length);
+            }
         }
     }
 }

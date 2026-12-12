@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using WindEngine.UI.TextEditing;
 
 namespace WindEngine.UI.Controls;
@@ -45,6 +46,15 @@ public partial class UiTextInputNode
         if (editor.CancelComposition() == TextEditChange.None) return false;
         if (invalidate) InvalidateVisual();
         return true;
+    }
+
+    internal void CancelPendingInput()
+    {
+        characterInput.Reset();
+        enterKeyHeld = false;
+        pendingCut = null;
+        pendingPaste = null;
+        if (ClearComposition(true)) SyncNativeTextInputState();
     }
 
     internal void CommitTextInput(string value)

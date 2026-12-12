@@ -1,10 +1,11 @@
+using WindEngine.Input;
 using System;
 using System.Collections.Generic;
 using CoreHaptics;
 using Foundation;
 using GameController;
 
-namespace WindEngine;
+namespace WindEngine.Platforms.tvOS.Input;
 
 internal sealed class AppleGamepadHaptics
 {

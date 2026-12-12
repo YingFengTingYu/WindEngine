@@ -1,3 +1,5 @@
+using WindEngine.Platforms.tvOS.Input;
+using WindEngine.Input;
 using WindEngine.Platforms.tvOS.Platform;
 using WindEngine.App;
 using WindEngine.App.Storage;

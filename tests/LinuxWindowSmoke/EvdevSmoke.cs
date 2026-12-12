@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using System.Runtime.InteropServices;
 using WindEngine;
 using WindEngine.Platforms.Linux;

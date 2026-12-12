@@ -1,3 +1,4 @@
+using WindEngine.Platforms.iOS.Input;
 using WindEngine.App.Storage;
 using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.iOS

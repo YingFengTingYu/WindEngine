@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using global::Android.Views;
 using System;
 using System.Collections.Generic;
@@ -5,14 +6,13 @@ using System.Threading.Tasks;
 using Vibrator = global::Android.OS.Vibrator;
 using VibrationEffect = global::Android.OS.VibrationEffect;
 
-namespace WindEngine.Platforms.Android
+namespace WindEngine.Platforms.Android.Input
 {
     internal sealed partial class AndroidGamepad
     {
         private readonly Dictionary<int, (long End, float Strength)> pendingVibrations = new();
         private readonly Queue<int> vibrationDevices = new();
         private bool vibrationWorkerRunning;
-        public void SetVibration(int deviceId, TimeSpan duration) => SetVibration(deviceId, 0.5f, 0.5f, duration);
         public bool SetVibration(int deviceId, float low, float high, TimeSpan duration)
         {
             lock (sync)

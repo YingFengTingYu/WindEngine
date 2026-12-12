@@ -1,3 +1,4 @@
+using WindEngine.Platforms.iOS.Input;
 using WindEngine.Graphics.Metal;
 using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.iOS
@@ -68,7 +69,7 @@ namespace WindEngine.Platforms.iOS
             graphicsDriver.RecordCpuPhaseTimings(tickCalls, tickMilliseconds, renderMilliseconds);
         }
 
-        public void SetSystemCursor(WindEngine.MouseCursorType cursorType)
+        public void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType)
         {
             view.SetSystemCursor(cursorType);
         }

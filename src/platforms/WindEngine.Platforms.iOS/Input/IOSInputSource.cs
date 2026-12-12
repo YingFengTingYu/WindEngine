@@ -1,16 +1,14 @@
-namespace WindEngine.Platforms.iOS
+using WindEngine.Input;
+namespace WindEngine.Platforms.iOS.Input
 {
     using WindEngine;
     using UIKit;
-    using WindEngine.Platforms.Apple;
 
     public sealed class IOSInputSource : IInputSource
     {
         private readonly IOSGamepad gamepad = new();
         private readonly Dictionary<IntPtr, TrackedTouch> activeTouches = [];
         private readonly HashSet<KeyCode> pressedKeys = [];
-        private List<InputTouch> pendingTouches = [];
-        private List<InputTouch> touchSnapshot = [];
         private readonly List<InputTouch> stationaryTouches = [];
         private InputKeyboardState keyboardState = InputKeyboardState.Empty;
         private bool keyboardStateDirty;
@@ -20,7 +18,6 @@ namespace WindEngine.Platforms.iOS
         private InputPoint lastPointerPosition;
         private bool leftShiftPressed;
         private bool rightShiftPressed;
-        private readonly Queue<InputMouseState> pendingMouseStates = [];
         private IntPtr pencilTouch;
         private IntPtr mouseTouch;
         private bool emulatedMouseTouch;
@@ -44,24 +41,16 @@ namespace WindEngine.Platforms.iOS
         }
 
         private readonly Queue<InputEvent> pendingEvents = [];
-        private bool orderedInputActive;
         public bool SupportsOrderedInput => true;
+        public void DiscardPendingInput() => pendingEvents.Clear();
 
         public bool TryDequeueInputEvent(out InputEvent inputEvent)
         {
-            pendingMouseStates.Clear();
-            orderedInputActive = true;
-            pendingTouches.Clear();
             return pendingEvents.TryDequeue(out inputEvent);
         }
 
         private void QueueTouch(InputTouch touch)
         {
-            if (!orderedInputActive)
-            {
-                pendingTouches.Add(touch);
-            }
-
             pendingEvents.Enqueue(InputEvent.Touch(touch));
         }
 
@@ -72,17 +61,6 @@ namespace WindEngine.Platforms.iOS
         public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration) =>
             gamepad.SetVibration(id, low, high, duration);
 
-        public void SetGamepadVibration(int deviceId, TimeSpan duration)
-        {
-            gamepad.SetVibration(deviceId, duration);
-        }
-
-        public InputGamePadState GetGamePadState()
-        {
-            return gamepad.GetState();
-        }
-
-        public InputGamePadPair GetGamePadPair() => gamepad.GetPair();
         public InputGamePadFrame GetGamePads() => gamepad.GetGamePads();
         public InputKeyboardState GetKeyboardState()
         {
@@ -108,15 +86,6 @@ namespace WindEngine.Platforms.iOS
 
         public IReadOnlyList<InputTouch> GetTouchState()
         {
-            if (!orderedInputActive && pendingTouches.Count > 0)
-            {
-                List<InputTouch> reusableTouches = touchSnapshot;
-                touchSnapshot = pendingTouches;
-                pendingTouches = reusableTouches;
-                pendingTouches.Clear();
-                return touchSnapshot;
-            }
-
             if (activeTouches.Count == 0)
             {
                 return Array.Empty<InputTouch>();
@@ -291,7 +260,6 @@ namespace WindEngine.Platforms.iOS
             pendingEvents.Enqueue(new InputEvent { Kind = InputEventKind.Reset, MouseState = GetMouseState() });
         }
 
-        public bool TryDequeueMouseState(out InputMouseState state) => pendingMouseStates.TryDequeue(out state);
         public bool OnPointerHover(CoreGraphics.CGPoint point, UIView view, UITouchType pointerType)
         {
             // 落笔会结束 hover；不能因此合成松开，也不让悬停打断进行中的手指操作。
@@ -352,7 +320,6 @@ namespace WindEngine.Platforms.iOS
                 wheelValue += delta;
                 horizontalWheelValue += horizontal;
                 horizontalRemainder -= horizontal;
-                pendingMouseStates.Enqueue(GetMouseState());
                 pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
             }
         }
@@ -394,7 +361,6 @@ namespace WindEngine.Platforms.iOS
                 extraButtons = extra;
                 leftButtonPressed = leftPressed;
                 rightButtonPressed = rightPressed;
-                pendingMouseStates.Enqueue(GetMouseState());
             }
 
             pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
@@ -407,26 +373,18 @@ namespace WindEngine.Platforms.iOS
             mouseTouch = IntPtr.Zero;
             emulatedMouseTouch = false;
             mouseHoverView = null;
-            pendingMouseStates.Clear();
             horizontalRemainder = wheelRemainder = 0;
             hoveringPointerType = null;
             // 即使释放已排队但未消费，也必须保留窗口外的最终释放状态。
             lastPointerPosition = new InputPoint(-1, -1);
-            if (GetMouseState().AnyButtonPressed)
-            {
-                pendingMouseStates.Enqueue(GetMouseState());
-            }
-
             leftButtonPressed = false;
             rightButtonPressed = false;
             extraButtons = 0;
-            pendingMouseStates.Enqueue(GetMouseState());
         }
 
         private void CancelTouches()
         {
-            bool hadTouches = activeTouches.Count > 0 || pendingTouches.Count > 0;
-            pendingTouches.Clear();
+            bool hadTouches = activeTouches.Count > 0;
             activeTouches.Clear();
             if (hadTouches)
             {

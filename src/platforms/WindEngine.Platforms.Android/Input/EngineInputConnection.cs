@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using global::Android.Content.PM;
 using global::Android.Content;
 using global::Android.Content.Res;
@@ -14,7 +15,7 @@ using AndroidFormat = global::Android.Graphics.Format;
 using Exception = System.Exception;
 using Math = System.Math;
 
-namespace WindEngine.Platforms.Android
+namespace WindEngine.Platforms.Android.Input
 {
     internal sealed class EngineInputConnection : BaseInputConnection, IAndroidImeSink
     {

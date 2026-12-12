@@ -1,4 +1,4 @@
-namespace WindEngine
+namespace WindEngine.Input
 {
     public enum TouchPhase
     {

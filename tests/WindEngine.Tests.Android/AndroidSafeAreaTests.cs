@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using WindEngine.Platforms.Android;
+using WindEngine.Platforms.Android.Input;
 using WindEngine.UI.Geometry;
 
 internal static class AndroidSafeAreaTests

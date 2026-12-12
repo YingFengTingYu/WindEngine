@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using WindEngine.App;
 using WindEngine.App.Storage;
 using WindEngine.Graphics.Drawing;
@@ -36,8 +37,17 @@ internal static class EngineCompletionTests
         }
 
         app.Input.Dispatch(InputEvent.Keyboard(new InputKeyboardState([KeyCode.Shift])));
+        int handledPresses = 0;
+        void Observe(InputEvent e)
+        {
+            if (e.Kind == InputEventKind.Touch && e.TouchState.State == InputTouchState.Pressed && e.HandledByUI)
+                handledPresses++;
+        }
+        app.Input.EventReceived += Observe;
         Finger(1, 30, InputTouchState.Pressed);
         Finger(2, 90, InputTouchState.Pressed);
+        app.Input.EventReceived -= Observe;
+        Check(handledPresses == 2, "Game observers must see each captured touch once, with UI consumption recorded.");
         Finger(1, 31, InputTouchState.Moved);
         Finger(1, 31, InputTouchState.Released);
         Finger(2, 90, InputTouchState.Released);
@@ -163,7 +173,6 @@ internal static class EngineCompletionTests
         internal readonly Dictionary<int, (float Low, float High, TimeSpan Duration)> Output = new();
         public int? MaximumTouchCount => 0;
         public InputGamePadFrame GetGamePads() => Pads;
-        public InputGamePadState GetGamePadState() => Pads[0];
         public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration)
         {
             Output[id] = (low, high, duration);
@@ -173,7 +182,6 @@ internal static class EngineCompletionTests
         public InputKeyboardState GetKeyboardState() => InputKeyboardState.Empty;
         public InputMouseState GetMouseState() => default;
         public IReadOnlyList<InputTouch> GetTouchState() => Array.Empty<InputTouch>();
-        public void SetTouchDisplaySize(int width, int height) { }
     }
 
     public static void Fonts()

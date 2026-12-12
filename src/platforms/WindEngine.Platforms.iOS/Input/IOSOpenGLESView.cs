@@ -1,4 +1,4 @@
-namespace WindEngine.Platforms.iOS
+namespace WindEngine.Platforms.iOS.Input
 {
     using CoreGraphics;
     using Foundation;
@@ -55,7 +55,7 @@ namespace WindEngine.Platforms.iOS
             BecomeFirstResponder();
         }
 
-        internal void SetSystemCursor(WindEngine.MouseCursorType cursorType)
+        internal void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType)
         {
             cursor.SetSystemCursor(cursorType);
         }

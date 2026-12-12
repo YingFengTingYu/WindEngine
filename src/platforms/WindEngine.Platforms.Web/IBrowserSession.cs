@@ -18,8 +18,6 @@ namespace WindEngine.Platforms.Web
         void UpdateMouseInput(double x, double y, bool leftDown, bool rightDown, bool middleDown, int wheelDelta, int horizontalDelta);
         void UpdateTouchInput(int pointerId, double x, double y, int phase);
         void UpdateKeyboardInput(int keyCode, bool pressed);
-        void UpdateGamepadInput(int deviceId, int buttons, float leftX, float leftY, float leftTrigger, float rightTrigger, float rightX, float rightY, int type);
-        void UpdateSecondGamepadInput(int deviceId, int buttons, float leftX, float leftY, float leftTrigger, float rightTrigger, float rightX, float rightY, int type);
         void UpdateGamepadSlot(int slot, int deviceId, int buttons, float leftX, float leftY, float leftTrigger, float rightTrigger, float rightX, float rightY, int type);
         void ResetInput();
         void ClearPointerInput();

@@ -1,9 +1,10 @@
+using WindEngine.Input;
 using Vec3 = System.Numerics.Vector3;
 using global::Android.Content;
 using global::Android.Hardware;
 using global::Android.Views;
 
-namespace WindEngine.Platforms.Android
+namespace WindEngine.Platforms.Android.Input
 {
     internal sealed class AndroidGravityInput(EngineActivity activity) : Java.Lang.Object, ISensorEventListener
     {

@@ -1,7 +1,7 @@
+using WindEngine.Input;
 using Windows.UI.Core;
 using Windows.UI.Text.Core;
 using Windows.UI.ViewManagement;
-using WindEngine.UI.Input;
 
 namespace WindEngine.Platforms.Uwp;
 
@@ -76,9 +76,9 @@ internal sealed partial class UwpInput
 
     bool ISoftwareKeyboardHandler.RequestOnTouchRelease => true;
 
-    void ISoftwareKeyboardHandler.RequestSoftwareKeyboard(UiPointerKind pointerKind)
+    void ISoftwareKeyboardHandler.RequestSoftwareKeyboard(bool fromTouch)
     {
-        if (pointerKind != UiPointerKind.Touch) return;
+        if (!fromTouch) return;
         OpenEditContext();
         if (editContext != null) inputPane.TryShow();
     }

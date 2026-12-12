@@ -59,6 +59,7 @@ if ($LASTEXITCODE -ne 0) {
     throw 'Dynamic packer plugin failed.'
 }
 $program = @'
+using WindEngine.Input;
 using WindEngine;
 using WindEngine.App;
 using WindEngine.App.Storage;
@@ -144,11 +145,9 @@ sealed class Game(AppHostServices services) : Application(services)
 sealed class HeadlessHost : IGraphicsDriverHost, IInputSource, IRegistry
 {
     public int? MaximumTouchCount => 0;
-    public InputGamePadState GetGamePadState() => default;
     public InputKeyboardState GetKeyboardState() => InputKeyboardState.Empty;
     public InputMouseState GetMouseState() => default;
     public IReadOnlyList<InputTouch> GetTouchState() => [];
-    public void SetTouchDisplaySize(int width, int height) { }
     public void SetBool(string key, bool value) { }
     public bool? GetBool(string key) => null;
     public void SetInt(string key, int value) { }

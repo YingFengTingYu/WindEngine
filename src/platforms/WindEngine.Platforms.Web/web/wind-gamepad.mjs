@@ -6,11 +6,7 @@ const buttonMapping = [
 
 // 只接受浏览器已标准化的布局，不猜测未知设备的按钮编号。
 export function createGamepadPoller(navigatorSource, isFocused = () => true) {
-    let selectedIndex = -1;
-    let selectedId = '';
-    let generation = 0;
-    let selectedPad = null;
-    const devicesForPair = [];
+    const devices = [];
     const frame = Array.from({ length: 4 }, () => new Array(9).fill(0));
     const deviceIds = new Map();
     let nextDeviceId = 0;
@@ -23,24 +19,16 @@ export function createGamepadPoller(navigatorSource, isFocused = () => true) {
         return entry.value;
     };
     const actuators = new Map();
-    const disconnected = (out = new Array(9)) => { out.fill(0); out[0] = -1; return out; };
+    const disconnected = (out) => { out.fill(0); out[0] = -1; return out; };
     function disconnect(pad) {
         if (!pad || deviceIds.get(pad.index)?.id !== pad.id) return;
         stopVibration(deviceIds.get(pad.index).value);
         deviceIds.delete(pad.index);
-        if (selectedIndex === pad.index && selectedId === pad.id) {
-            selectedPad = null;
-            selectedIndex = -1;
-            selectedId = '';
-        }
     }
     const reset = () => {
         for (const id of actuators.keys()) stopVibration(id);
-        selectedPad = null;
-        devicesForPair.length = 0;
+        devices.length = 0;
         deviceIds.clear();
-        selectedIndex = -1;
-        selectedId = '';
     };
 
     function stopVibration(id) {
@@ -58,7 +46,7 @@ export function createGamepadPoller(navigatorSource, isFocused = () => true) {
     }
 
     function findPad(id) {
-        return devicesForPair.find(pad => pad.connected && deviceIds.get(pad.index)?.value === id);
+        return devices.find(pad => pad.connected && deviceIds.get(pad.index)?.value === id);
     }
 
     function capabilities(id) {
@@ -105,70 +93,37 @@ export function createGamepadPoller(navigatorSource, isFocused = () => true) {
         }
     }
 
-    function read(out) {
-        if (!isFocused() || typeof navigatorSource.getGamepads !== 'function') {
-            reset();
-            return disconnected(out);
-        }
-
-        let devices;
-        try {
-            devices = navigatorSource.getGamepads();
-        } catch {
-            // Permissions Policy 等限制下继续保留鼠标、触摸和键盘操作。
-            reset();
-            return disconnected(out);
-        }
-
-        devicesForPair.length = 0;
-        let pad = null;
-        for (let i = 0; i < devices.length; i++) {
-            const device = devices[i];
-            if (!device?.connected || device.mapping !== 'standard') continue;
-            devicesForPair.push(device);
-            if (device.index === selectedIndex && device.id === selectedId) pad = device;
-        }
-        // Browser gamepad indices match their positions in getGamepads().
-        for (const index of deviceIds.keys()) {
-            const device = devices[index];
-            if (!device?.connected || device.mapping !== 'standard' || device.id !== deviceIds.get(index).id) {
-                stopVibration(deviceIds.get(index).value);
-                deviceIds.delete(index);
-            }
-        }
-        if (!pad) {
-            pad = devicesForPair[0];
-            if (!pad) {
-                reset();
-                return disconnected(out);
-            }
-
-            selectedIndex = pad.index;
-            selectedId = pad.id;
-        }
-        generation = getDeviceId(pad);
-        selectedPad = pad;
-        return readPad(pad, generation, out);
-    }
-
     function readFour() {
-        read(frame[0]);
-        let count = 1;
-        for (let i = 0; i < devicesForPair.length && count < frame.length; i++) {
-            const pad = devicesForPair[i];
-            if (pad.index !== selectedIndex) readPad(pad, getDeviceId(pad), frame[count++]);
+        devices.length = 0;
+        let connected;
+        try {
+            if (isFocused()) connected = navigatorSource.getGamepads?.();
+        } catch {
+            // Permissions Policy may disable the Gamepad API.
         }
-        while (count < frame.length) disconnected(frame[count++]);
+        if (!connected) {
+            reset();
+        } else {
+            // A browser index may have been reused by a new physical device.
+            for (const [index, entry] of deviceIds) {
+                const pad = connected[index];
+                if (!pad?.connected || pad.mapping !== 'standard' || pad.id !== entry.id) {
+                    stopVibration(entry.value);
+                    deviceIds.delete(index);
+                }
+            }
+            for (let i = 0; i < connected.length && devices.length < frame.length; i++) {
+                const pad = connected[i];
+                if (!pad?.connected || pad.mapping !== 'standard') continue;
+                readPad(pad, getDeviceId(pad), frame[devices.length]);
+                devices.push(pad);
+            }
+        }
+        for (let i = devices.length; i < frame.length; i++) disconnected(frame[i]);
         return frame;
     }
 
-    function readPair() {
-        const first = read();
-        const second = devicesForPair.find((pad) => pad.index !== selectedIndex);
-        return [first, second ? readPad(second, getDeviceId(second)) : disconnected()];
-    }
-
-    function readPad(pad, deviceId, out = new Array(9)) {
+    function readPad(pad, deviceId, out) {
         let buttons = 0;
         // standard 的 0/1 是下/右；Nintendo 素材前两格是右/下，X/Y 两格保持左/上。
         const entry = deviceIds.get(pad.index);
@@ -191,7 +146,7 @@ export function createGamepadPoller(navigatorSource, isFocused = () => true) {
         return out;
     }
 
-    return { read, readPair, readFour, reset, disconnect, vibrate, capabilities };
+    return { readFour, reset, disconnect, vibrate, capabilities };
 }
 
 function axis(value) { return Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0; }
@@ -211,7 +166,7 @@ function isNintendoLayout(id) {
     return /Nintendo Switch|Switch Pro|Joy-?Con/i.test(id) || /^Pro Controller(?:\s*\(|$)/i.test(id);
 }
 
-// 数值与 WindEngine.InputGamePadType 一致；未知或虚拟 Xbox 使用 Xbox 图标。
+// 数值与 WindEngine.Input.InputGamePadType 一致；未知或虚拟 Xbox 使用 Xbox 图标。
 function classifyGamepad(id) {
     if (typeof id !== 'string' || /xbox|xinput/i.test(id)) return 0;
     const ids =

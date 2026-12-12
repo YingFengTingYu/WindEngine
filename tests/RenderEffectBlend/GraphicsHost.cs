@@ -1,3 +1,4 @@
+using WindEngine.Input;
 #if MACOS || IOS
 using WindEngine.Graphics.Metal;
 #else

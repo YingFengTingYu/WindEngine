@@ -30,7 +30,7 @@ internal sealed class ApplicationFrameDriver
     internal void SetActive(bool active)
     {
         Scheduler.Reset();
-        services.Input.Reset();
+        services.Input.SetActive(active);
         services.Videos.SetActive(active);
         services.Audio?.SetActive(active);
         services.Microphone.SetActive(active);
@@ -41,6 +41,7 @@ internal sealed class ApplicationFrameDriver
     internal void RequestStop()
     {
         stopRequested = true;
+        services.Input.Stop();
         Scheduler.Reset();
     }
 

@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine;
@@ -36,7 +37,11 @@ internal static class AppLoopTests
             received = true;
         };
         app.Input.Dispatch(InputEvent.Keyboard(InputKeyboardState.Empty));
+        Assert(!received, "Inactive input reached the application.");
+        app.SetActive(true);
+        app.Input.Dispatch(InputEvent.Keyboard(InputKeyboardState.Empty));
         Assert(received, "Input was not dispatched.");
+        app.SetActive(false);
         bool inactiveRan = false;
         app.Loop.Post(() => inactiveRan = true);
         app.Tick(TimeSpan.FromSeconds(1));

@@ -1,3 +1,4 @@
+using WindEngine.Platforms.iOS.Input;
 using WindEngine.Platforms.iOS.Platform;
 using WindEngine.App;
 using WindEngine.App.Storage;

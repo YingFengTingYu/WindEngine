@@ -1,6 +1,6 @@
 using WindEngine.UI.Geometry;
 
-namespace WindEngine.Platforms.Android
+namespace WindEngine.Platforms.Android.Input
 {
     internal static class AndroidSafeArea
     {

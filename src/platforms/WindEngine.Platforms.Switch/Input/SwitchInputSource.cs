@@ -1,8 +1,9 @@
+using WindEngine.Input;
 using WindEngine.App;
 using WindEngine;
 using System.Text;
 
-namespace WindEngine.Platforms.Switch
+namespace WindEngine.Platforms.Switch.Input
 {
     internal sealed unsafe class SwitchInputSource : IInputSource
     {
@@ -88,6 +89,7 @@ namespace WindEngine.Platforms.Switch
         // 当前宿主仅提供跨设备采样快照，不能推断同次采样内键鼠/触摸事件的先后。
         public bool SupportsOrderedInput => false;
         public bool SupportsGamepadVibration => true;
+        public float DefaultVibrationStrength => 0.3f;
         internal bool MouseConnected { get; private set; }
         internal bool MouseAvailable { get; private set; }
 
@@ -98,8 +100,6 @@ namespace WindEngine.Platforms.Switch
 
         internal event Action<string> HardwareTextInput;
         internal event Action<KeyCode> HardwareKeyRepeat;
-        public InputGamePadState GetGamePadState() => gamepad;
-        public InputGamePadPair GetGamePadPair() => new(gamepad, additional[1]);
         public InputGamePadFrame GetGamePads() { additional[0] = gamepad; return additional; }
         public InputKeyboardState GetKeyboardState() => keyboard;
         public InputMouseState GetMouseState()
@@ -129,7 +129,6 @@ namespace WindEngine.Platforms.Switch
                 single ? null : (InputGamePadButtons)0xf3ff, single ? GamepadAxes.LeftStick | GamepadAxes.LeftTrigger | GamepadAxes.RightTrigger : GamepadAxes.All);
         }
 
-        public void SetGamepadVibration(int id, TimeSpan duration) => SetGamepadVibration(id, 0.3f, 0.3f, duration);
         public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration)
         {
             int ms = (int)Math.Clamp(Math.Ceiling(duration.TotalMilliseconds), 0, 5000);

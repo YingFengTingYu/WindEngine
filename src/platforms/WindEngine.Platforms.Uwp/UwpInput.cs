@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using WindEngine;
 using System.Runtime.CompilerServices;
 using Windows.Devices.Input;
@@ -76,10 +77,12 @@ namespace WindEngine.Platforms.Uwp
             window.PointerCaptureLost -= OnPointerCancelled;
             StopTextInput();
             Reset();
+            foreach (var device in gamepadIds) device.Value.Motors.Dispose();
         }
 
         public int? MaximumTouchCount { get; }
         public bool SupportsOrderedInput => true;
+        public void DiscardPendingInput() => events.Clear();
         public string GetClipboardText() => clipboardText;
         public void SetClipboardText(string text) => _ = TrySetClipboardTextAsync(text);
         public Task<string> TryGetClipboardTextAsync() => OnClipboardThread(async () =>
@@ -116,8 +119,6 @@ namespace WindEngine.Platforms.Uwp
         public InputKeyboardState GetKeyboardState() => new(keys);
         public InputMouseState GetMouseState() => mouse;
         public bool TryDequeueInputEvent(out InputEvent inputEvent) => events.TryDequeue(out inputEvent);
-        public InputGamePadState GetGamePadState() => GetGamePadPair().Primary;
-        public InputGamePadPair GetGamePadPair() => GetGamePads().Pair;
         public InputGamePadFrame GetGamePads()
         {
             IReadOnlyList<Gamepad> gamepads = Gamepad.Gamepads;
@@ -137,14 +138,10 @@ namespace WindEngine.Platforms.Uwp
             return stationaryTouches;
         }
 
-        public void SetTouchDisplaySize(int width, int height)
-        {
-        }
-
         public void Reset()
         {
             foreach (var pad in Gamepad.Gamepads)
-                if (gamepadIds.TryGetValue(pad, out var device)) device.Motors.Dispose();
+                if (gamepadIds.TryGetValue(pad, out var device)) device.Motors.SetVibration(device.Value, TimeSpan.Zero);
             ReleaseMouseCapture();
             touches.Clear();
             keys.Clear();
@@ -313,7 +310,6 @@ namespace WindEngine.Platforms.Uwp
         public GamepadCapabilities GetGamepadCapabilities(InputGamePadState pad) =>
             new(pad.IsConnected, null, GamepadRumble.DualMotor, (InputGamePadButtons)0xf3ff, GamepadAxes.All);
 
-        public void SetGamepadVibration(int id, TimeSpan duration) => SetGamepadVibration(id, 0.5f, 0.5f, duration);
         public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration)
         {
             foreach (var pad in Gamepad.Gamepads)

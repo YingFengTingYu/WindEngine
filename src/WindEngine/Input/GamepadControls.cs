@@ -1,4 +1,4 @@
-namespace WindEngine;
+namespace WindEngine.Input;
 
 public enum GamepadRumble { None, SingleChannel, DualMotor }
 [Flags]

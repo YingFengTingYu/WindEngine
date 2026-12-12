@@ -14,6 +14,11 @@ using WindEngine.Fonts;
 using WindEngine.Resources;
 
 int passed = 0;
+if (args is ["--input"])
+{
+    RunInputChecks();
+    return;
+}
 if (args is ["--app"])
 {
     RunApplicationChecks();
@@ -313,7 +318,7 @@ Run("Caret navigation preserves the active native preedit and replacement range"
 Run("Clicking the committed caret cancels preedit and restores native geometry", UiEditingTests.CancelCompositionAtCaret);
 Run("Pointer hits during preedit map visible text back to committed offsets", UiEditingTests.HitTestCompositionPreview);
 RunGraphics2D();
-Run("Four physical gamepad seats and frame allocations", HostFeatureTests.Gamepads);
+RunInputChecks();
 Run("Focused UI narration, privacy and suspend", HostFeatureTests.Narration);
 Run("Focused slider narration follows game number formatting", HostFeatureTests.LocalizedSliderNarration);
 Run("System accessibility snapshots protect passwords and reject stale controls", HostFeatureTests.AccessibilityTree);
@@ -330,10 +335,6 @@ Run("App icons generate platform assets and composite optional layers", AppIconT
 Run("Native offline, on-demand and independent catalog update delivery", () => AssetDeliveryTests.Run().GetAwaiter().GetResult());
 Run("Independent bundles are deterministic, shared, lazy and content addressed", AssetBundleTests.RoundTrip);
 Run("Portable content views survive interrupted updates and concurrent reads", AssetStorageTests.Portable);
-Run("Middle-button drag outside, chorded release and two-axis wheel after focus reset", HostFeatureTests.MouseDraggingAndWheel);
-Run("Player capabilities, independent dead zones and simultaneous motors", EngineCompletionTests.PlayerGamepads);
-Run("Shared tap, double tap, hold, flick and two-contact pinch", EngineCompletionTests.TouchGestures);
-Run("Touch gestures survive mouse cancellation between Android contact edges", EngineCompletionTests.TouchAfterMouseCancel);
 Run("Native Markdown layout, drawing and delegated link activation", UiMarkdownTests.Reader);
 Run("Stretch preserves Markdown rendering and hit testing without explicit anchors", UiMarkdownTests.StretchInScrollView);
 Run("Fractional Markdown and scroll view clips paint where links are hittable", UiMarkdownTests.FractionalClipsMatchLinkHits);
@@ -429,6 +430,21 @@ Run("Compressed bundles preserve large binary and texture assets", PipelineTests
 Run("Spine resource IDs load real skeletons", PipelineTests.Spine);
 Run("Unload failures release dependency payloads", UnloadFailures);
 RunApplicationChecks();
+
+void RunInputChecks()
+{
+    Run("Queued hold, scaled projection and original timestamps", InputReplayTests.Projection);
+    Run("Text composition, UTF-16 selection, focus and synchronous flush", InputReplayTests.TextSession);
+    Run("Input routing, keyboard edges and polled snapshots", InputReplayTests.Order);
+    Run("Stable seats, explicit controller selection, motor ownership and failures", InputReplayTests.Controllers);
+    Run("Reset, focus, callback disposal and thread ownership", InputReplayTests.Lifetime);
+    Run("Key names, virtual pad, button mapping and timed output", InputReplayTests.BindingsAndTimer);
+    Run("Four physical gamepad seats and frame allocations", HostFeatureTests.Gamepads);
+    Run("Middle-button drag outside, chorded release and two-axis wheel after focus reset", HostFeatureTests.MouseDraggingAndWheel);
+    Run("Player capabilities, independent dead zones and simultaneous motors", EngineCompletionTests.PlayerGamepads);
+    Run("Shared tap, double tap, hold, flick and two-contact pinch", EngineCompletionTests.TouchGestures);
+    Run("Touch gestures survive mouse cancellation between Android contact edges", EngineCompletionTests.TouchAfterMouseCancel);
+}
 
 void RunApplicationChecks()
 {

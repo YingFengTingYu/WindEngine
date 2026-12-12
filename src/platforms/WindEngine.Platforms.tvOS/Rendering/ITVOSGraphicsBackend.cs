@@ -25,7 +25,7 @@ namespace WindEngine.Platforms.tvOS
         void OnDrawableSizeChanged();
         void SetActive(bool active);
         void RecordCpuPhaseTimings(int tickCalls, double tickMilliseconds, double renderMilliseconds);
-        void SetSystemCursor(WindEngine.MouseCursorType cursorType);
+        void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType);
         void SetCursorRgba(byte[] rgba, int width, int height, int hotSpotX, int hotSpotY);
     }
 }

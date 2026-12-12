@@ -1,8 +1,9 @@
+using WindEngine.Input;
 using GameController;
 using CoreHaptics;
 using System;
 
-namespace WindEngine.Platforms.MacCatalyst
+namespace WindEngine.Platforms.MacCatalyst.Input
 {
     internal sealed class MacCatalystGamepad
     {
@@ -19,10 +20,8 @@ namespace WindEngine.Platforms.MacCatalyst
         }
         public GamepadCapabilities GetCapabilities(int id) => AppleGamepadHaptics.Describe(Find(id));
         public bool SetVibration(int id, float low, float high, TimeSpan duration) => haptics.Play(Find(id), low, high, duration);
-        public void SetVibration(int id, TimeSpan duration) => SetVibration(id, 0.5f, 0.5f, duration);
         public void StopVibration() => haptics.Clear();
 
-        public InputGamePadState GetState() => GetState(GCController.Controllers);
 
         private InputGamePadState GetState(GCController[] controllers)
         {
@@ -71,7 +70,6 @@ namespace WindEngine.Platforms.MacCatalyst
             return id;
         }
 
-        public InputGamePadPair GetPair() => GetGamePads().Pair;
         public InputGamePadFrame GetGamePads()
         {
             GCController[] controllers = GCController.Controllers;

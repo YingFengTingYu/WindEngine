@@ -1,7 +1,7 @@
+using WindEngine.Input;
 using WindEngine;
-using WindEngine.UI.Input;
 
-namespace WindEngine.Platforms.Switch
+namespace WindEngine.Platforms.Switch.Input
 {
     internal sealed class SwitchTextInputHandler(Func<string, int, bool, bool, string> showKeyboard = null)
         : ITextInputEditHandler, ISoftwareKeyboardHandler, IClipboardHandler
@@ -53,9 +53,9 @@ namespace WindEngine.Platforms.Switch
 
         bool ISoftwareKeyboardHandler.RequestOnTouchRelease => true;
 
-        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard(UiPointerKind pointerKind)
+        void ISoftwareKeyboardHandler.RequestSoftwareKeyboard(bool fromTouch)
         {
-            if (Enabled && pointerKind == UiPointerKind.Touch) pending = true;
+            if (Enabled && fromTouch) pending = true;
         }
 
         public string GetClipboardText() => clipboard;

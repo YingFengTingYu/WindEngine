@@ -1,3 +1,4 @@
+using WindEngine.Input;
 using WindEngine.App;
 using WindEngine.App.Storage;
 using WindEngine.Audio.Devices;
@@ -62,13 +63,9 @@ sealed class EmptyInput : IInputSource
 {
     public int? MaximumTouchCount => 0;
 
-    public InputGamePadState GetGamePadState() => default;
     public InputKeyboardState GetKeyboardState() => InputKeyboardState.Empty;
     public InputMouseState GetMouseState() => default;
     public IReadOnlyList<InputTouch> GetTouchState() => Array.Empty<InputTouch>();
-    public void SetTouchDisplaySize(int width, int height)
-    {
-    }
 }
 
 sealed class TestRegistry : IRegistry

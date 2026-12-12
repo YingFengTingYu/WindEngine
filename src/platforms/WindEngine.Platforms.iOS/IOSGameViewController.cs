@@ -1,3 +1,4 @@
+using WindEngine.Platforms.iOS.Input;
 namespace WindEngine.Platforms.iOS
 {
     using UIKit;

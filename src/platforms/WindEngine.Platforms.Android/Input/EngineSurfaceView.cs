@@ -1,3 +1,4 @@
+using WindEngine.Input;
 #nullable enable annotations
 using global::Android.Content.PM;
 using global::Android.Content;
@@ -17,7 +18,7 @@ using AndroidFormat = global::Android.Graphics.Format;
 using Exception = System.Exception;
 using Math = System.Math;
 
-namespace WindEngine.Platforms.Android
+namespace WindEngine.Platforms.Android.Input
 {
     internal sealed unsafe class EngineSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographer.IFrameCallback
     {

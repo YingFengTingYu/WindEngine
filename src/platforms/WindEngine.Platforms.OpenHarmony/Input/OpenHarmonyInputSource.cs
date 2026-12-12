@@ -1,8 +1,9 @@
+using WindEngine.Input;
 using System;
 using System.Collections.Generic;
 using System.Threading;
 
-namespace WindEngine.Platforms.OpenHarmony
+namespace WindEngine.Platforms.OpenHarmony.Input
 {
     internal sealed class OpenHarmonyInputSource : IInputSource
     {
@@ -10,10 +11,8 @@ namespace WindEngine.Platforms.OpenHarmony
         private readonly Lock stateLock = new();
         private readonly OpenHarmonyGamepad gamepad = new();
         private readonly Dictionary<int, TrackedTouch> activeTouches = [];
-        private readonly List<InputTouch> pendingTouches = [];
         private readonly List<InputTouch> stationaryTouches = [];
         private readonly HashSet<KeyCode> pressedKeys = [];
-        private readonly Queue<InputMouseState> pendingMouseStates = [];
         private int mouseX;
         private int mouseY;
         private bool leftButtonPressed;
@@ -29,27 +28,19 @@ namespace WindEngine.Platforms.OpenHarmony
         private bool penIsEraser;
         private readonly HashSet<int> ignoredTouches = [];
         private readonly Queue<InputEvent> pendingEvents = [];
-        private bool orderedInputActive;
         public bool SupportsOrderedInput => true;
+        public void DiscardPendingInput() { lock (stateLock) pendingEvents.Clear(); }
 
         public bool TryDequeueInputEvent(out InputEvent inputEvent)
         {
             lock (stateLock)
             {
-                pendingMouseStates.Clear();
-                orderedInputActive = true;
-                pendingTouches.Clear();
                 return pendingEvents.TryDequeue(out inputEvent);
             }
         }
 
         private void QueueTouch(InputTouch touch)
         {
-            if (!orderedInputActive)
-            {
-                pendingTouches.Add(touch);
-            }
-
             pendingEvents.Enqueue(InputEvent.Touch(touch));
         }
 
@@ -73,13 +64,7 @@ namespace WindEngine.Platforms.OpenHarmony
             }
         }
 
-        public InputGamePadState GetGamePadState()
-        {
-            return gamepad.GetState();
-        }
-
         public void DisposeGamepad() => gamepad.Dispose();
-        public InputGamePadPair GetGamePadPair() => gamepad.GetPair();
         public GamepadCapabilities GetGamepadCapabilities(InputGamePadState pad) => gamepad.GetCapabilities(pad.DeviceId);
         public InputGamePadFrame GetGamePads() => gamepad.GetGamePads();
         public InputKeyboardState GetKeyboardState()
@@ -104,31 +89,10 @@ namespace WindEngine.Platforms.OpenHarmony
             }
         }
 
-        public bool TryDequeueMouseState(out InputMouseState state)
-        {
-            lock (stateLock)
-            {
-                return pendingMouseStates.TryDequeue(out state);
-            }
-        }
-
         public IReadOnlyList<InputTouch> GetTouchState()
         {
             lock (stateLock)
             {
-                // 分发结束后新到达的事件留给下一轮，快照不能抢在它们前面移动触点。
-                if (orderedInputActive && pendingEvents.Count > 0)
-                {
-                    return Array.Empty<InputTouch>();
-                }
-
-                if (!orderedInputActive && pendingTouches.Count > 0)
-                {
-                    InputTouch[] snapshot = pendingTouches.ToArray();
-                    pendingTouches.Clear();
-                    return snapshot;
-                }
-
                 if (activeTouches.Count == 0)
                 {
                     return Array.Empty<InputTouch>();
@@ -211,7 +175,6 @@ namespace WindEngine.Platforms.OpenHarmony
 
                 penTouchId = null;
                 pendingEvents.Enqueue(new InputEvent { Kind = InputEventKind.CancelMouse });
-                pendingMouseStates.Clear();
                 leftButtonPressed = false;
                 rightButtonPressed = false;
             extraButtons = 0;
@@ -391,9 +354,7 @@ namespace WindEngine.Platforms.OpenHarmony
                 penTouchId = null;
                 pressedKeys.Clear();
                 EnqueueKeyboardState();
-                pendingMouseStates.Clear();
                 CancelMouseButtons();
-                pendingTouches.Clear();
                 CancelTouches();
                 horizontalRemainder = wheelRemainder = 0.0;
                 pendingEvents.Clear();
@@ -551,16 +512,13 @@ namespace WindEngine.Platforms.OpenHarmony
             }
 
             MoveMouseOutsideWindow();
-            pendingMouseStates.Enqueue(GetMouseState());
             leftButtonPressed = false;
             rightButtonPressed = false;
             extraButtons = 0;
-            pendingMouseStates.Enqueue(GetMouseState());
         }
 
         private void EnqueueMouseState()
         {
-            pendingMouseStates.Enqueue(GetMouseState());
             pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));
         }
 

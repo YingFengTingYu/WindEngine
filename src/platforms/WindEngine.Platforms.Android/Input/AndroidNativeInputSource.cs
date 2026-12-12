@@ -1,8 +1,10 @@
+using InputEvent = WindEngine.Input.InputEvent;
+using WindEngine.Input;
 using global::Android.Views;
 using System;
 using System.Collections.Generic;
 
-namespace WindEngine.Platforms.Android
+namespace WindEngine.Platforms.Android.Input
 {
     internal sealed class AndroidNativeInputSource : IInputSource
     {
@@ -10,8 +12,6 @@ namespace WindEngine.Platforms.Android
         private readonly AndroidGamepad gamepad = new();
         private readonly Dictionary<int, TrackedTouch> activeTouches = [];
         private readonly HashSet<KeyCode> pressedKeys = [];
-        private readonly List<InputTouch> pendingTouches = [];
-        private readonly Queue<InputMouseState> pendingMouseStates = [];
         private InputPoint lastPointerPosition;
         private InputButtonState leftMouseButton;
         private InputButtonState rightMouseButton;
@@ -27,27 +27,19 @@ namespace WindEngine.Platforms.Android
         private bool penContact;
         private readonly HashSet<int> ignoredTouches = [];
         private readonly Queue<InputEvent> pendingEvents = [];
-        private bool orderedInputActive;
         public bool SupportsOrderedInput => true;
+        public void DiscardPendingInput() { lock (sync) pendingEvents.Clear(); }
 
         public bool TryDequeueInputEvent(out InputEvent inputEvent)
         {
             lock (sync)
             {
-                pendingMouseStates.Clear();
-                orderedInputActive = true;
-                pendingTouches.Clear();
                 return pendingEvents.TryDequeue(out inputEvent);
             }
         }
 
         private void QueueTouch(InputTouch touch)
         {
-            if (!orderedInputActive)
-            {
-                pendingTouches.Add(touch);
-            }
-
             pendingEvents.Enqueue(InputEvent.Touch(touch));
         }
 
@@ -58,17 +50,7 @@ namespace WindEngine.Platforms.Android
 
         public GamepadCapabilities GetGamepadCapabilities(InputGamePadState pad) => AndroidGamepad.Describe(pad);
         public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration) => gamepad.SetVibration(id, low, high, duration);
-        public void SetGamepadVibration(int deviceId, TimeSpan duration)
-        {
-            gamepad.SetVibration(deviceId, duration);
-        }
 
-        public InputGamePadState GetGamePadState()
-        {
-            return gamepad.GetState();
-        }
-
-        public InputGamePadPair GetGamePadPair() => gamepad.GetPair();
         public InputGamePadFrame GetGamePads() => gamepad.GetGamePads();
         public InputKeyboardState GetKeyboardState()
         {
@@ -95,20 +77,11 @@ namespace WindEngine.Platforms.Android
             }
         }
 
-        public bool TryDequeueMouseState(out InputMouseState state)
-        {
-            lock (sync)
-            {
-                return pendingMouseStates.TryDequeue(out state);
-            }
-        }
-
         public void ClearMouseState()
         {
             lock (sync)
             {
                 pendingEvents.Enqueue(new InputEvent { Kind = InputEventKind.CancelMouse });
-                pendingMouseStates.Clear();
                 leftMouseButton = InputButtonState.Released;
                 rightMouseButton = InputButtonState.Released;
                 extraMouseButtons = 0;
@@ -120,19 +93,6 @@ namespace WindEngine.Platforms.Android
         {
             lock (sync)
             {
-                // 分发结束后新到达的事件留给下一轮，快照不能抢在它们前面移动触点。
-                if (orderedInputActive && pendingEvents.Count > 0)
-                {
-                    return Array.Empty<InputTouch>();
-                }
-
-                if (!orderedInputActive && pendingTouches.Count > 0)
-                {
-                    InputTouch[] snapshot = pendingTouches.ToArray();
-                    pendingTouches.Clear();
-                    return snapshot;
-                }
-
                 if (activeTouches.Count == 0)
                 {
                     return Array.Empty<InputTouch>();
@@ -388,18 +348,14 @@ namespace WindEngine.Platforms.Android
 
         private void UpdateMouseState(MotionEvent e, int pointerIndex)
         {
-            InputMouseState previous = GetMouseState();
             if (e.ActionMasked == MotionEventActions.Cancel)
             {
-                pendingMouseStates.Clear();
                 lastPointerPosition = new InputPoint(-1, -1);
                 if (GetMouseState().AnyButtonPressed)
                 {
-                    pendingMouseStates.Enqueue(GetMouseState());
                     leftMouseButton = InputButtonState.Released;
                     rightMouseButton = InputButtonState.Released;
-                extraMouseButtons = 0;
-                    pendingMouseStates.Enqueue(GetMouseState());
+                    extraMouseButtons = 0;
                 }
 
                 penContact = false;
@@ -449,11 +405,6 @@ namespace WindEngine.Platforms.Android
             {
                 horizontalWheelValue += (int)Math.Round(e.GetAxisValue(Axis.Hscroll) * InputMouseState.WheelDeltaPerStep);
                 mouseScrollWheelValue += Math.Sign(e.GetAxisValue(Axis.Vscroll)) * InputMouseState.WheelDeltaPerStep;
-            }
-
-            if (GetMouseState() != previous)
-            {
-                pendingMouseStates.Enqueue(GetMouseState());
             }
 
             pendingEvents.Enqueue(InputEvent.Mouse(GetMouseState()));

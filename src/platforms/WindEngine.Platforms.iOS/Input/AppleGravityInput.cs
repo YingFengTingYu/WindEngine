@@ -1,9 +1,10 @@
+using WindEngine.Input;
 using WindEngine.App;
 using CoreMotion;
 using Vec3 = System.Numerics.Vector3;
 using UIKit;
 
-namespace WindEngine.Platforms.Apple
+namespace WindEngine.Platforms.iOS.Input
 {
     internal sealed class AppleGravityInput(UIWindow window) : IDisposable
     {

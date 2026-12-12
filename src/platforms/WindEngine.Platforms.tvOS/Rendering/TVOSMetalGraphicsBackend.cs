@@ -68,7 +68,7 @@ namespace WindEngine.Platforms.tvOS
             graphicsDriver.RecordCpuPhaseTimings(tickCalls, tickMilliseconds, renderMilliseconds);
         }
 
-        public void SetSystemCursor(WindEngine.MouseCursorType cursorType)
+        public void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType)
         {
         }
 

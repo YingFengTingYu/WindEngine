@@ -1,4 +1,4 @@
-namespace WindEngine.Platforms.MacCatalyst
+namespace WindEngine.Platforms.MacCatalyst.Input
 {
     using CoreGraphics;
     using UIKit;
@@ -13,10 +13,10 @@ namespace WindEngine.Platforms.MacCatalyst
             this.view = view;
         }
 
-        public void SetSystemCursor(WindEngine.MouseCursorType cursorType)
+        public void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType)
         {
             UIPointerStyle? previousStyle = style;
-            if (cursorType == WindEngine.MouseCursorType.Text)
+            if (cursorType == WindEngine.Input.MouseCursorType.Text)
             {
                 // UIKit 没有桌面式链接手形；文本使用系统竖线，其余保留系统默认样式。
                 using UIFont? font = UIFont.PreferredBody;

@@ -1,3 +1,4 @@
+using WindEngine.Input;
 namespace WindEngine.Platforms.Linux;
 
 internal sealed unsafe class X11Input : IInputSource, IDisposable
@@ -16,14 +17,11 @@ internal sealed unsafe class X11Input : IInputSource, IDisposable
     private readonly Dictionary<(int Source, int Detail), InputTouch> contacts = new();
     private int nextTouchId;
     public bool SupportsOrderedInput => true;
+    public void DiscardPendingInput() { events.Clear(); pendingCommit = null; }
     private readonly EvdevGamepads gamepads = new();
-    public InputGamePadState GetGamePadState() => gamepads.Frame[0];
-    public InputGamePadPair GetGamePadPair() => gamepads.Frame.Pair;
     public InputGamePadFrame GetGamePads() => gamepads.Frame;
     public GamepadCapabilities GetGamepadCapabilities(InputGamePadState state) => gamepads.Capabilities(state);
     public bool SupportsGamepadVibration => EvdevGamepads.IsSupported;
-    public void SetGamepadVibration(int id, TimeSpan duration) =>
-        gamepads.SetRumble(id, 0.5f, 0.5f, duration);
     public bool SetGamepadVibration(int id, float low, float high, TimeSpan duration) =>
         gamepads.SetRumble(id, low, high, duration);
     internal void UpdateGamepads(bool publish) => gamepads.Update(publish);
@@ -31,7 +29,6 @@ internal sealed unsafe class X11Input : IInputSource, IDisposable
     public InputKeyboardState GetKeyboardState() => keyboard;
     public InputMouseState GetMouseState() => mouse;
     public IReadOnlyList<InputTouch> GetTouchState() => contacts.Count == 0 ? Array.Empty<InputTouch>() : contacts.Values.ToArray();
-    public void SetTouchDisplaySize(int width, int height) { }
     public bool TryDequeueInputEvent(out InputEvent entry)
     {
         if (pendingCommit is { } committed)

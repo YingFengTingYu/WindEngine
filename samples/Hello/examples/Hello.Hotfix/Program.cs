@@ -5,6 +5,7 @@ using System.Text.Json;
 using Hello.Hotfix;
 using WindEngine;
 using WindEngine.Assets;
+using WindEngine.Resources;
 using WindEngine.Hotfix.ILRuntime;
 
 const string package = "hotfix";

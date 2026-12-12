@@ -1,3 +1,5 @@
+using WindEngine.Resources;
+
 namespace WindEngine.CocosParticle
 {
     public static class CocosParticleModule

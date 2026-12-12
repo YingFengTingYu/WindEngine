@@ -73,12 +73,12 @@ async function textureKey(resource, supports) {
     const {encoding, alpha, space, mips, blob} = resource;
     if (!encoding || ['rgba8888','rgba4444','rgb565','rgba5551'].includes(encoding)) return null;
     const basis = encoding === 'etc1s' || encoding === 'uastc';
-    // Match AssetTextureUpload and BasisTranscoder: these are runtime outputs.
+    // Match TextureUploadPlanner and BasisCapabilities: these are runtime outputs.
     const candidates = encoding === 'etc1s'
         ? ['etc1','etc2-rgba','bc3','bc1','bc7','astc4x4','pvrtc1-4-rgb','pvrtc1-4',
-            'pvrtc2-4-rgb','pvrtc2-4','atc-rgb','atc-rgba-interpolated','fxt1-rgb']
+            'pvrtc2-4','atc-rgb','atc-rgba-interpolated','fxt1-rgb']
         : ['astc4x4','bc7','etc2-rgba','bc3','bc1','etc1','pvrtc1-4-rgb','pvrtc1-4'];
-    const opaqueOnly = ['etc1','bc1','pvrtc1-4-rgb','pvrtc2-4-rgb','atc-rgb','fxt1-rgb'];
+    const opaqueOnly = ['etc1','bc1','pvrtc1-4-rgb','atc-rgb','fxt1-rgb'];
     const pot = n => n > 0 && (n & (n - 1)) === 0;
     function select(levels) {
         if (!basis && supports(encoding, levels)) return encoding;
@@ -108,7 +108,7 @@ async function textureKey(resource, supports) {
         const w = Math.ceil(m.w / 4), h = Math.ceil(m.h / 4);
         if (target.startsWith('pvrtc1-')) return n + Math.max(2, w) * Math.max(2, h) * 8;
         if (target === 'fxt1-rgb') return n + Math.ceil(m.w / 8) * h * 16;
-        return n + w * h * (['etc1','bc1','pvrtc2-4','pvrtc2-4-rgb','atc-rgb'].includes(target) ? 8 : 16);
+        return n + w * h * (['etc1','bc1','pvrtc2-4','atc-rgb'].includes(target) ? 8 : 16);
     },0);
     return {key:hex(new Uint8Array(await crypto.subtle.digest('SHA-256',data))), length:pixelBytes};
 }

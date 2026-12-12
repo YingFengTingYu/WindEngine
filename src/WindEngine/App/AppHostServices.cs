@@ -1,3 +1,5 @@
+using WindEngine.Textures;
+
 namespace WindEngine
 {
     public sealed record AppHostServices(IGraphicsDriver Graphics, IInputSource Input, IRegistry Registry, Action<CursorRequest> SetCursor, ITextInputHandler TextInput, IAudioDevice Audio = null, MusicDecoderRegistry MusicDecoders = null, AppLoop Loop = null)
@@ -22,6 +24,6 @@ namespace WindEngine
         /// <summary>Whether the host can run texture preparation on worker threads.</summary>
         public bool SupportsBackgroundTexturePreparation { get; init; } = true;
 
-        internal Assets.TextureConversionCache TextureCache { get; init; }
+        internal TextureConversionCache TextureCache { get; init; }
     }
 }

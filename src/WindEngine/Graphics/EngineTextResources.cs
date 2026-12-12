@@ -1,3 +1,5 @@
+using WindEngine.Resources;
+
 namespace WindEngine;
 
 internal static class EngineTextResources

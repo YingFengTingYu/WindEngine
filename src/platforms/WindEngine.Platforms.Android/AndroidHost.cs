@@ -19,7 +19,7 @@ namespace WindEngine.Platforms.Android
                 return language;
             }
 
-            return Resources.System?.Configuration?.Locales?.Get(0)?.ToLanguageTag();
+            return global::Android.Content.Res.Resources.System?.Configuration?.Locales?.Get(0)?.ToLanguageTag();
         }
 
         private const double NanosecondsToSeconds = 1.0 / 1_000_000_000.0;

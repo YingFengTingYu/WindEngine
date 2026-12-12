@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using WindEngine.Resources;
 
 namespace WindEngine.Build
 {
@@ -7,7 +8,7 @@ namespace WindEngine.Build
     {
         public string Type => "wind.font";
         public int FormatVersion => 1;
-        public string CSharpType => "global::WindEngine.FontAsset";
+        public string CSharpType => "global::WindEngine.Resources.FontAsset";
 
         public CompiledResource Compile(ResourceBuildInput input)
         {
@@ -52,7 +53,7 @@ namespace WindEngine.Build
     {
         public string Type => "wind.fontstyle";
         public int FormatVersion => 1;
-        public string CSharpType => "global::WindEngine.FontStyle";
+        public string CSharpType => "global::WindEngine.Resources.FontStyle";
 
         public CompiledResource Compile(ResourceBuildInput input)
         {

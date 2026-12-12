@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using WindEngine;
+using WindEngine.Resources;
 using WindEngine.Build;
 
 internal static class PipelineTests

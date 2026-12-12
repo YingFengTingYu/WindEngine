@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using WindEngine.Resources;
 using Vec2 = System.Numerics.Vector2;
 using Vec3 = System.Numerics.Vector3;
 
@@ -22,7 +23,7 @@ public sealed class StaticModelResourceLoader(IStaticMeshDevice device, Image wh
 
     public string Type => StaticModelFormat.Type;
     public int FormatVersion => StaticModelFormat.Version;
-    public bool UsesTransientPayload => true;
+    public ResourcePayloadUsage PayloadUsage => ResourcePayloadUsage.Transient;
 
     public StaticModel Load(ResourceLoadContext context, ResourcePayload payload)
     {

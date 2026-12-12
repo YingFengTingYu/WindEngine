@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.CompilerServices;
+using WindEngine.Textures;
 
 namespace WindEngine
 {
@@ -18,7 +19,7 @@ namespace WindEngine
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class Deko3dGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class Deko3dGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public int MaxColorTargets => 8;
         public RenderContext Context => RenderDevice.Context;
@@ -116,7 +117,7 @@ namespace WindEngine
             }
         }
 
-        public DeviceImage CreateImage(int width, int height)
+        public override DeviceImage CreateImage(int width, int height)
         {
             Deko3dTexture texture = CreateNativeTexture(width, height, false);
             return new Deko3dDeviceImage(this, texture, true, 0, 0, width, height);
@@ -124,7 +125,7 @@ namespace WindEngine
 
         public DeviceImage CreateImage(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format)
         {
-            byte[] rgba = Assets.AssetTextureUpload.ExpandPackedPixels(pixels, width, height, format);
+            byte[] rgba = PixelConverter.ExpandPackedPixels(pixels, width, height, format);
             Deko3dDeviceImage image = (Deko3dDeviceImage)CreateImage(width, height);
             try
             {
@@ -180,20 +181,14 @@ namespace WindEngine
             return new Deko3dDeviceImage(this, texture, false, 0, 0, texture.Width, texture.Height);
         }
 
-        public DeviceImage CreateImageCopy(Image image)
+        protected override (int Width, int Height) CopySize(Image image)
         {
-            if (Assets.AssetImage.TryCopy(this, image, out var assetCopy)) return assetCopy;
-            Deko3dTexture source = GetTexture(image);
-            Deko3dDeviceImage copy = (Deko3dDeviceImage)CreateImage(source.Width, source.Height);
-            int[] data = new int[source.Width * source.Height];
-            GetImageData(image, data);
-            SetImageData(copy, data);
-            return copy;
+            var source = GetTexture(image);
+            return (source.Width, source.Height);
         }
 
-        public void GetImageData(Image image, int[] data)
+        protected override void ReadDeviceImage(Image image, int[] data)
         {
-            if (Assets.AssetImage.Read(this, image, data)) return;
             Deko3dTexture texture = GetTexture(image);
             byte[] rgba = ReadTextureData(texture);
             int pixelCount = Math.Min(data.Length, texture.Width * texture.Height);
@@ -203,17 +198,15 @@ namespace WindEngine
             }
         }
 
-        public void SetImageData(Image image, int[] data)
+        protected override void WriteDeviceImage(Image image, int[] data)
         {
-            if (Assets.AssetImage.Write(this, image, null, data)) return;
             Deko3dTexture texture = GetTexture(image);
             byte[] rgba = ConvertPackedAbgrToRgba(data, texture.Width, texture.Height);
             UploadTextureData(texture, 0, 0, texture.Width, texture.Height, rgba);
         }
 
-        public void SetImageData(Image image, Rect? destination, Array data)
+        protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
         {
-            if (Assets.AssetImage.Write(this, image, destination, data)) return;
             Deko3dTexture texture = GetTexture(image);
             Rect rect = destination ?? new Rect(0, 0, texture.Width, texture.Height);
             if (rect.Width <= 0 || rect.Height <= 0)
@@ -361,10 +354,10 @@ namespace WindEngine
             _ => (RawTextureFormat)uint.MaxValue
         };
 
-        public bool SupportsAssetTexture(string encoding, IReadOnlyList<Assets.AssetMip> mips)
+        public bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips)
             => mips.Count != 0 && Deko3dNative.SupportsTextureFormat((uint)AssetFormat(encoding)) != 0;
 
-        public DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<Assets.AssetMip> mips, ReadOnlyMemory<byte> data)
+        public DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<AssetMip> mips, ReadOnlyMemory<byte> data)
         {
             if (!host.IsRenderThread) return InvokeOnRenderThread(() => CreateAssetTexture(encoding, mips, data));
             var first = mips[0];

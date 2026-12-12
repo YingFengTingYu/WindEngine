@@ -1,0 +1,16 @@
+namespace WindEngine.Resources;
+
+internal sealed class ResourceEntry(ResourceDescriptor descriptor, IResourcePackage package)
+{
+    internal ResourceDescriptor Descriptor { get; } = descriptor;
+    internal IResourcePackage Package { get; } = package;
+
+    internal object Asset;
+    internal ResourcePayload Payload;
+    internal List<IDisposable> Dependencies;
+    internal ResourceLoader Loader;
+    internal int Leases;
+    internal long LoadOrder;
+    internal bool Loading;
+    internal bool Mounted = true;
+}

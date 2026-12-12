@@ -1,5 +1,6 @@
 using WindEngine;
-using WindEngine.Assets;
+using WindEngine.Resources;
+using WindEngine.Textures;
 
 internal static class PackedTextureEndianTests
 {
@@ -11,24 +12,24 @@ internal static class PackedTextureEndianTests
         RoundTrip("rgba5551", "01F8", "FF0000FF", "argb1555", "00FC");
         RoundTrip("rgba5551", "3E00", "0000FF00", "argb1555", "1F00");
 
-        Equal(AssetTextureUpload.ExpandPackedPixels([0x1CBB], 1, 1, PixelFormat.kPixelFormat_RGB565),
+        Equal(PixelConverter.ExpandPackedPixels([0x1CBB], 1, 1, PixelFormat.kPixelFormat_RGB565),
               "1896DEFF", "native ushort input");
 
         // Mip 1 is physically first. There is a two-byte gap before mip 0.
         // Expansion must process backwards without corrupting unread input.
         var info = new AssetTextureInfo("rgba4444", "straight", "linear", [new(2, 1, 4, 4, 4), new(1, 1, 0, 2, 2)]);
         byte[] source = Convert.FromHexString("5634FFFF34127856");
-        var plan = AssetTextureUpload.PlanForDevice(new Target("bgra8888"), info, source.Length);
+        var plan = TextureUploadPlanner.PlanForDevice(new Target("bgra8888"), info, source.Length);
         byte[] storage = new byte[plan.Capacity];
         source.CopyTo(storage, 0);
         using var owned = new ResourcePayload(storage, null, source.Length) { Texture = info };
-        var expanded = AssetTextureUpload.Prepare(plan, owned, new TextureConversionCache(null));
+        var expanded = TextureConverter.Prepare(plan, owned, new TextureConversionCache(null));
         if (!expanded.Data.Equals(storage.AsMemory(0, plan.UploadLength)))
             throw new InvalidOperationException("Packed mips did not expand into the original buffer.");
         Equal(expanded.Data.Span, "554433663322114477665588", "out-of-order mip expansion");
 
         byte[] rgba8888 = new byte[4];
-        AssetTextureCodec.Decode("rgba8888", Convert.FromHexString("12345678"),
+        TextureDecoder.Decode("rgba8888", Convert.FromHexString("12345678"),
             new AssetMip(1, 1, 0, 4, 4), 0, rgba8888);
         Equal(rgba8888, "12345678", "RGBA8888 texture cache bytes");
     }
@@ -43,8 +44,8 @@ internal static class PackedTextureEndianTests
         foreach (var (target, expected) in new[] { (packedTarget, packedHex), ("rgba8888", rgba) })
         {
             using var payload = new ResourcePayload(source) { Texture = info };
-            var plan = AssetTextureUpload.PlanForDevice(new Target(target), info, source.Length);
-            var prepared = AssetTextureUpload.Prepare(plan, payload, cache);
+            var plan = TextureUploadPlanner.PlanForDevice(new Target(target), info, source.Length);
+            var prepared = TextureConverter.Prepare(plan, payload, cache);
             if (prepared.Encoding != target)
                 throw new InvalidOperationException($"Expected {target}, got {prepared.Encoding}.");
             Equal(prepared.Data.Span, expected, sourceLayout + " to " + target);

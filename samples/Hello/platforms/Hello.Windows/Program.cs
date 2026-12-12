@@ -1,4 +1,5 @@
 using WindEngine;
+using WindEngine.Resources;
 using WindEngine.Platforms.Windows;
 
 GraphicsBackend backend = args.Length > 0 ? Enum.Parse<GraphicsBackend>(args[0], true) : GraphicsBackend.Auto;

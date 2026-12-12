@@ -435,6 +435,13 @@
                 "source": "https://developer.imaginationtech.com/terms/software-end-user-licence-agreement/"
             }
         ],
+        "OpenTypeLanguageData": [
+            {
+                "file": "licenses/components/OpenTypeLanguageData/COPYING.txt",
+                "sha256": "4bd8beed1fd1783d8ca8c3bdd2272d26b6edd28b2c5091bfbe41c77af513f540",
+                "source": "https://github.com/harfbuzz/harfbuzz/blob/7b50f127611896ad280b610626bef94e761c6467/COPYING"
+            }
+        ],
         "BasisUniversal": [
             {
                 "file": "licenses/components/BasisUniversal/LICENSE",
@@ -443,7 +450,7 @@
             },
             {
                 "file": "licenses/components/BasisUniversal/NOTICE.md",
-                "sha256": "238b572d5228737eb1e48c4d1414d8508ca242d088b878560f7988d437497d90",
+                "sha256": "9d3660ec3f822b4421bc9f5768085d20a71c4089292260c10449b28849ca16e5",
                 "source": "WindEngine notice for the modified C# port of https://github.com/BinomialLLC/basis_universal/tree/9bebe16726b3a61c8c213eeee3b7cffb462ef34e/transcoder"
             }
         ],
@@ -518,6 +525,7 @@
         "WindEngine": {
             "components": [
                 "BasisUniversal",
+                "OpenTypeLanguageData",
                 "Markdig",
                 "Noto",
                 "NLayer",

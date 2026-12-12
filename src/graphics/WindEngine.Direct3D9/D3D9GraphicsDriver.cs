@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Runtime.CompilerServices;
+using WindEngine.Textures;
 using WindEngine.DirectX9;
 using Format = WindEngine.DirectX9.Format;
 
@@ -21,7 +22,7 @@ namespace WindEngine
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D9GraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class D3D9GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public bool SupportsRenderEffects => this.device != null && this.device.Capabilities.PixelShaderVersion.Major >= 2 && this.device.Capabilities.VertexShaderVersion.Major >= 2;
         public RenderContext Context => RenderDevice.Context;
@@ -207,7 +208,7 @@ namespace WindEngine
             BindCurrentRenderTarget();
         }
 
-        public DeviceImage CreateImage(int width, int height)
+        public override DeviceImage CreateImage(int width, int height)
         {
             D3D9Texture texture = CreateNativeTexture(width, height, false);
             return new D3D9DeviceImage(this, texture, true, 0, 0, width, height);
@@ -215,7 +216,7 @@ namespace WindEngine
 
         public DeviceImage CreateImage(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format)
         {
-            byte[] rgba = Assets.AssetTextureUpload.ExpandPackedPixels(pixels, width, height, format);
+            byte[] rgba = PixelConverter.ExpandPackedPixels(pixels, width, height, format);
             D3D9DeviceImage image = (D3D9DeviceImage)CreateImage(width, height);
             try
             {
@@ -256,20 +257,14 @@ namespace WindEngine
             return new D3D9DeviceImage(this, texture, false, 0, 0, texture.Width, texture.Height);
         }
 
-        public DeviceImage CreateImageCopy(Image image)
+        protected override (int Width, int Height) CopySize(Image image)
         {
-            if (Assets.AssetImage.TryCopy(this, image, out var assetCopy)) return assetCopy;
-            D3D9Texture source = GetTexture(image);
-            D3D9DeviceImage copy = (D3D9DeviceImage)CreateImage(source.Width, source.Height);
-            int[] data = new int[source.Width * source.Height];
-            GetImageData(image, data);
-            SetImageData(copy, data);
-            return copy;
+            var source = GetTexture(image);
+            return (source.Width, source.Height);
         }
 
-        public void GetImageData(Image image, int[] data)
+        protected override void ReadDeviceImage(Image image, int[] data)
         {
-            if (Assets.AssetImage.Read(this, image, data)) return;
             D3D9Texture texture = GetTexture(image);
             byte[] bgra = ReadTextureBgra(texture);
             int pixelCount = Math.Min(data.Length, texture.Width * texture.Height);
@@ -279,17 +274,15 @@ namespace WindEngine
             }
         }
 
-        public void SetImageData(Image image, int[] data)
+        protected override void WriteDeviceImage(Image image, int[] data)
         {
-            if (Assets.AssetImage.Write(this, image, null, data)) return;
             D3D9Texture texture = GetTexture(image);
             byte[] bgra = ConvertPackedAbgrToBgra(data, texture.Width, texture.Height);
             UploadTextureBgra(texture, 0, 0, texture.Width, texture.Height, bgra);
         }
 
-        public void SetImageData(Image image, Rect? destination, Array data)
+        protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
         {
-            if (Assets.AssetImage.Write(this, image, destination, data)) return;
             D3D9Texture texture = GetTexture(image);
             Rect rect = destination ?? new Rect(0, 0, texture.Width, texture.Height);
             if (rect.Width <= 0 || rect.Height <= 0)
@@ -451,7 +444,7 @@ namespace WindEngine
         public int MaxAssetTextureWidth => (int)textureCaps.MaxTextureWidth;
         public int MaxAssetTextureHeight => (int)textureCaps.MaxTextureHeight;
 
-        public bool SupportsAssetTexture(string encoding, IReadOnlyList<Assets.AssetMip> mips)
+        public bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips)
         {
             if (mips.Count == 0 || !sampledFormats.Contains(AssetFormat(encoding))) return false;
             var top = mips[0];
@@ -463,7 +456,7 @@ namespace WindEngine
             return encoding is not ("bc1" or "bc2" or "bc3") || ((top.Width | top.Height) & 3) == 0;
         }
 
-        public DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<Assets.AssetMip> mips, ReadOnlyMemory<byte> data)
+        public DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<AssetMip> mips, ReadOnlyMemory<byte> data)
         {
             if (!host.IsRenderThread) return InvokeOnD3D9Thread(() => CreateAssetTexture(encoding, mips, data));
             if (!SupportsAssetTexture(encoding, mips)) throw new NotSupportedException(encoding);
@@ -478,7 +471,7 @@ namespace WindEngine
                     var mip = mips[i];
                     var source = data.Span.Slice(checked((int)mip.Offset), mip.Length);
                     int rows = format is Format.Dxt1 or Format.Dxt3 or Format.Dxt5 ? (mip.Height + 3) / 4 : mip.Height;
-                    int pitch = Assets.AssetTextureCodec.Pitch(encoding, mip.Width);
+                    int pitch = TextureLayout.Pitch(encoding, mip.Width);
                     if (mip.RowPitch != pitch || source.Length != checked(rows * pitch)) throw new InvalidDataException("Invalid D3D9 texture layout.");
                     var locked = resource.LockRectangle(i, LockFlags.None);
                     try
@@ -1963,17 +1956,17 @@ namespace WindEngine
                     case Format.Dxt5:
                     case Format.R5G6B5:
                         string encoding = format switch { Format.Dxt1 => "bc1", Format.Dxt3 => "bc2", Format.Dxt5 => "bc3", _ => "rgb565" };
-                        int pitch = Assets.AssetTextureCodec.Pitch(encoding, width);
+                        int pitch = TextureLayout.Pitch(encoding, width);
                         int rows = format == Format.R5G6B5 ? height : (height + 3) / 4;
                         byte[] packed = new byte[checked(rows * pitch)];
                         for (int row = 0; row < rows; row++)
                             new ReadOnlySpan<byte>((byte*)locked.DataPointer + row * locked.Pitch, pitch).CopyTo(packed.AsSpan(row * pitch));
-                        Assets.AssetTextureCodec.Decode(encoding, packed, new(width, height, 0, packed.Length, pitch), 0, bgra);
-                        Assets.AssetTextureUpload.SwapRedBlue(bgra);
+                        TextureDecoder.Decode(encoding, packed, new(width, height, 0, packed.Length, pitch), 0, bgra);
+                        PixelConverter.SwapRedBlue(bgra);
                         break;
                     case Format.A8B8G8R8:
                         CopyLockedBgra8888(locked, width, height, destination);
-                        Assets.AssetTextureUpload.SwapRedBlue(bgra);
+                        PixelConverter.SwapRedBlue(bgra);
                         break;
                     case Format.A8R8G8B8:
                         CopyLockedBgra8888(locked, width, height, destination);
@@ -1985,9 +1978,9 @@ namespace WindEngine
                             for (int x = 0; x < width; x++)
                             {
                                 int w = row[x], at = (y * width + x) * 4;
-                                bgra[at] = Assets.AssetTextureUpload.ExpandFive(w);
-                                bgra[at+1] = Assets.AssetTextureUpload.ExpandFive(w >> 5);
-                                bgra[at+2] = Assets.AssetTextureUpload.ExpandFive(w >> 10);
+                                bgra[at] = PixelConverter.ExpandFive(w);
+                                bgra[at+1] = PixelConverter.ExpandFive(w >> 5);
+                                bgra[at+2] = PixelConverter.ExpandFive(w >> 10);
                                 bgra[at+3] = (byte)((w >> 15) * 255);
                             }
                         }

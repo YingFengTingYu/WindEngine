@@ -1,5 +1,6 @@
 using System.Globalization;
 using WindEngine;
+using WindEngine.Resources;
 using WindEngine.UI;
 
 internal static class HostFeatureTests

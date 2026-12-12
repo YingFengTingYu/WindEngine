@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Runtime.CompilerServices;
+using WindEngine.Textures;
 
 namespace WindEngine
 {
@@ -23,7 +24,7 @@ namespace WindEngine
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class VulkanGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class VulkanGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public RenderContext Context => RenderDevice.Context;
 
@@ -223,13 +224,13 @@ namespace WindEngine
                 "eac-r11" => VkFormat.EacR11UnormBlock, "eac-rg11" => VkFormat.EacR11G11UnormBlock,
                 "pvrtc1-2-rgba" or "pvrtc1-2-rgb" => VkFormat.Pvrtc1_2BppUnormBlockImg,
                 "pvrtc1-4" or "pvrtc1-4-rgb" => VkFormat.Pvrtc1_4BppUnormBlockImg,
-                "pvrtc2-2" => VkFormat.Pvrtc2_2BppUnormBlockImg, "pvrtc2-4" or "pvrtc2-4-rgb" => VkFormat.Pvrtc2_4BppUnormBlockImg,
-                _ when Assets.AssetTextureCodec.TryAstc(encoding, out int index, out bool hdr) =>
+                "pvrtc2-2" => VkFormat.Pvrtc2_2BppUnormBlockImg, "pvrtc2-4" => VkFormat.Pvrtc2_4BppUnormBlockImg,
+                _ when TextureFormatInfo.TryAstc(encoding, out int index, out bool hdr) =>
                     (VkFormat)(hdr ? 1000066000 + index : 157 + 2 * index),
                 _ => default
             };
             if (format == default) return default;
-            var layout = Assets.AssetTextureCodec.Format(encoding switch
+            var layout = TextureFormatInfo.Format(encoding switch
             {
                 "argb1555" => "rgba5551", "bgra8888" => "rgba8888", "bgra4444" => "rgba4444", "bgr565" => "rgb565", _ => encoding
             });
@@ -240,7 +241,7 @@ namespace WindEngine
 
         public bool ConsumesUploadBeforeReturn => true;
 
-        public bool SupportsAssetTexture(string encoding, IReadOnlyList<Assets.AssetMip> mips)
+        public bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips)
         {
             var format = AssetFormat(encoding);
             if (format.Format == default || encoding.StartsWith("pvrtc", StringComparison.Ordinal) && !pvrtcFormatExtensionEnabled ||
@@ -251,7 +252,7 @@ namespace WindEngine
             return (properties.OptimalTilingFeatures & required) == required;
         }
 
-        public DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<Assets.AssetMip> mips, ReadOnlyMemory<byte> data)
+        public DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<AssetMip> mips, ReadOnlyMemory<byte> data)
         {
             if (!host.IsRenderThread) return InvokeOnRenderThread(() => CreateAssetTexture(encoding,mips,data));
             var format = AssetFormat(encoding);
@@ -265,7 +266,7 @@ namespace WindEngine
             catch { texture.Dispose(); throw; }
         }
 
-        public DeviceImage CreateImage(int width, int height)
+        public override DeviceImage CreateImage(int width, int height)
         {
             VulkanTexture texture = CreateNativeTexture(width, height, false);
             return new VulkanDeviceImage(this, texture, true, 0, 0, width, height);
@@ -273,7 +274,7 @@ namespace WindEngine
 
         public DeviceImage CreateImage(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format)
         {
-            byte[] rgba = Assets.AssetTextureUpload.ExpandPackedPixels(pixels, width, height, format);
+            byte[] rgba = PixelConverter.ExpandPackedPixels(pixels, width, height, format);
             VulkanDeviceImage image = (VulkanDeviceImage)CreateImage(width, height);
             try
             {
@@ -314,20 +315,14 @@ namespace WindEngine
             return new VulkanDeviceImage(this, texture, false, 0, 0, texture.Width, texture.Height);
         }
 
-        public DeviceImage CreateImageCopy(Image image)
+        protected override (int Width, int Height) CopySize(Image image)
         {
-            if (Assets.AssetImage.TryCopy(this, image, out var assetCopy)) return assetCopy;
-            VulkanTexture source = GetTexture(image);
-            VulkanDeviceImage copy = (VulkanDeviceImage)CreateImage(source.Width, source.Height);
-            int[] data = new int[source.Width * source.Height];
-            GetImageData(image, data);
-            SetImageData(copy, data);
-            return copy;
+            var source = GetTexture(image);
+            return (source.Width, source.Height);
         }
 
-        public void GetImageData(Image image, int[] data)
+        protected override void ReadDeviceImage(Image image, int[] data)
         {
-            if (Assets.AssetImage.Read(this, image, data)) return;
             VulkanTexture texture = GetTexture(image);
             byte[] rgba = ReadTextureData(texture);
             int pixelCount = Math.Min(data.Length, texture.Width * texture.Height);
@@ -337,17 +332,15 @@ namespace WindEngine
             }
         }
 
-        public void SetImageData(Image image, int[] data)
+        protected override void WriteDeviceImage(Image image, int[] data)
         {
-            if (Assets.AssetImage.Write(this, image, null, data)) return;
             VulkanTexture texture = GetTexture(image);
             byte[] rgba = ConvertPackedAbgrToRgba(data, texture.Width, texture.Height);
             UploadTextureData(texture, 0, 0, texture.Width, texture.Height, rgba);
         }
 
-        public void SetImageData(Image image, Rect? destination, Array data)
+        protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
         {
-            if (Assets.AssetImage.Write(this, image, destination, data)) return;
             VulkanTexture texture = GetTexture(image);
             Rect rect = destination ?? new Rect(0, 0, texture.Width, texture.Height);
             if (rect.Width <= 0 || rect.Height <= 0)
@@ -579,7 +572,7 @@ namespace WindEngine
             if (texture.UploadFormat.Format == VkFormat.B8G8R8A8Unorm)
             {
                 var bgra = rgba[..byteCount].ToArray();
-                Assets.AssetTextureUpload.SwapRedBlue(bgra);
+                PixelConverter.SwapRedBlue(bgra);
                 UploadTextureBytes(texture, x, y, width, height, bgra, width * 4, texture.UploadFormat);
             }
             else if (texture.UploadFormat.Format is VkFormat.R4G4B4A4UnormPack16 or VkFormat.B4G4R4A4UnormPack16
@@ -2601,7 +2594,7 @@ namespace WindEngine
             }
         }
 
-        private void UploadAssetMips(VulkanTexture texture, IReadOnlyList<Assets.AssetMip> mips, ReadOnlySpan<byte> data)
+        private void UploadAssetMips(VulkanTexture texture, IReadOnlyList<AssetMip> mips, ReadOnlySpan<byte> data)
         {
             int count = mips.Count;
             if (count is < 1 or > 13) throw new ArgumentOutOfRangeException(nameof(mips));
@@ -3942,13 +3935,13 @@ namespace WindEngine
 
             private int GetMinimumBlockColumns()
             {
-                if (SourceFormat == uint.MaxValue) return Assets.AssetTextureCodec.IsPvrtc1(Name) ? 2 : 1;
+                if (SourceFormat == uint.MaxValue) return TextureFormatInfo.IsPvrtc1(Name) ? 2 : 1;
                 return RawTextureFormats.TryGetInfo(SourceFormat, out RawTextureFormatInfo info) ? Math.Max(1, checked((int)info.MinimumBlockColumns)) : 1;
             }
 
             private int GetMinimumBlockRows()
             {
-                if (SourceFormat == uint.MaxValue) return Assets.AssetTextureCodec.IsPvrtc1(Name) ? 2 : 1;
+                if (SourceFormat == uint.MaxValue) return TextureFormatInfo.IsPvrtc1(Name) ? 2 : 1;
                 return RawTextureFormats.TryGetInfo(SourceFormat, out RawTextureFormatInfo info) ? Math.Max(1, checked((int)info.MinimumBlockRows)) : 1;
             }
         }

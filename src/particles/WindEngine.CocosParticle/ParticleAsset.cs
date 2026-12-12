@@ -1,3 +1,5 @@
+using WindEngine.Resources;
+
 namespace WindEngine.CocosParticle
 {
     /// <summary>Keep the resource lease alive while drawing; the resource manager owns the texture.</summary>
@@ -16,7 +18,7 @@ namespace WindEngine.CocosParticle
             using ReadOnlyMemoryStream stream = new(payload.Bytes);
             ParticleDefinition definition = ParticleDefinitionBinary.Read(stream);
             string texture = context.Descriptor.Properties["texture"];
-            ResourceId id = texture.Contains(':') ? ResourceId.Parse(texture) : new(context.Descriptor.Id.Package, texture);
+            ResourceId id = context.Resolve(texture);
             return new(definition, context.Require<Image>(id));
         }
     }

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using WindEngine;
+using WindEngine.Resources;
 
 internal static class FontShapingTests
 {

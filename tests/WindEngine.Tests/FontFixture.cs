@@ -1,4 +1,5 @@
 using WindEngine;
+using WindEngine.Resources;
 
 internal static class FontFixture
 {

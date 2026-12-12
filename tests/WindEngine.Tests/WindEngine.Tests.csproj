@@ -9,6 +9,7 @@
         <ProjectReference Include="../../src/platforms/WindEngine.Platforms.Switch/WindEngine.Platforms.Switch.csproj" />
         <ProjectReference Include="../WindEngine.Testing/WindEngine.Testing.csproj" />
         <ProjectReference Include="../../src/video/WindEngine.ManagedVideo/WindEngine.ManagedVideo.csproj" />
+        <None Update="Fixtures/basis-selection.json" CopyToOutputDirectory="PreserveNewest" />
         <None Update="Fixtures/text/*" CopyToOutputDirectory="PreserveNewest" />
         <None Include="../../docs/unicode-18-missing-glyphs.txt" Link="Fixtures/text/unicode-18-missing-glyphs.txt" CopyToOutputDirectory="PreserveNewest" />
         <None Update="Fixtures/video/*.mp4" CopyToOutputDirectory="PreserveNewest" />

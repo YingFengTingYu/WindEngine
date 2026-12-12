@@ -231,16 +231,9 @@ test('browser texture cache matches the new Basis targets and retains UASTC alph
     const blob = createHash('sha256').update(bytes).digest();
     const mip = Buffer.alloc(24);
     mip.writeInt32LE(5, 0); mip.writeInt32LE(7, 4); mip.writeInt32LE(bytes.length, 16);
-    for (const [texture, alpha, supported, target, length] of [
-        ['etc1s', 'premultiplied', 'bc3', 'bc3', 64],
-        ['uastc', 'opaque', 'etc1', 'etc1', 32],
-        ['uastc', 'premultiplied', 'etc1', 'rgba8888', 140],
-        ['etc1s', 'opaque', 'bc1', 'bc1', 32],
-        ['etc1s', 'opaque', 'fxt1-rgb', 'fxt1-rgb', 32],
-        ['etc1s', 'premultiplied', 'pvrtc2-4', 'pvrtc2-4', 32],
-        ['uastc', 'opaque', 'pvrtc1-4', 'rgba8888', 140],
-        ['etc1s', 'opaque', 'bc4', 'rgba8888', 140]
-    ]) {
+    const fixtures = new URL('../WindEngine.Tests/Fixtures/basis-selection.json', import.meta.url);
+    const cases = JSON.parse(await readFile(fixtures, 'utf8'));
+    for (const [texture, alpha, supported, target, length] of cases) {
         const catalog = catalogBytes({version:1, package:'art', startup:['hero'],
             bundles:[{name:'hero', hash:blob.toString('hex'), length:bytes.length, dependencies:[]}],
             resources:[{id:'hero', bundle:'hero', dependencies:[], texture, alpha, blob, mip}]});
@@ -255,7 +248,7 @@ test('browser texture cache matches the new Basis targets and retains UASTC alph
             assert.deepEqual(keys, [{key, length}]);
             checked = true;
             return {ready: Promise.resolve(), release() {}};
-        }, encoding => encoding === supported);
+        }, encoding => supported.split(' ').includes(encoding));
         assert.ok(checked);
         store.dispose();
     }

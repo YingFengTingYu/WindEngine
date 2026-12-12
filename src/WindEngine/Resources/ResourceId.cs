@@ -1,4 +1,4 @@
-namespace WindEngine
+namespace WindEngine.Resources
 {
     public readonly record struct ResourceId
     {
@@ -19,6 +19,12 @@ namespace WindEngine
             {
                 throw new ArgumentException("Resource identity segments must be nonempty and cannot contain ':' or surrounding whitespace.", parameter);
             }
+        }
+
+        public static ResourceId Resolve(string package, string address)
+        {
+            ArgumentNullException.ThrowIfNull(address);
+            return address.Contains(':') ? Parse(address) : new ResourceId(package, address);
         }
 
         public static ResourceId Parse(string value)

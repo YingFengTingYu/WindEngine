@@ -1,4 +1,4 @@
-using WindEngine.Assets;
+using WindEngine.Textures;
 
 namespace WindEngine.Platforms.Web;
 

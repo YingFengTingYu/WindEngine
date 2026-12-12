@@ -1,5 +1,6 @@
 using System.Text;
 using WindEngine;
+using WindEngine.Resources;
 using WindEngine.Build;
 using WindEngine.UI;
 
@@ -209,7 +210,7 @@ internal static class EngineCompletionTests
             Throws<InvalidDataException>(() => FontStyleDefinition.Parse("""{"sources":[{"resource":""}]}""").Resolve(16));
             Throws<System.Text.Json.JsonException>(() => FontStyleDefinition.Parse("""{"sources":[{"path":"fonts/a.ttf"}]}"""));
             Throws<InvalidDataException>(() => new FontAsset(new byte[16]));
-            Check(ResourceCodeGenerator.Generate("game", "Game", "Assets", new[] { ("Body", styles.CSharpType), ("Symbols", fonts.CSharpType) }).Contains("ResourceRef<global::WindEngine.FontStyle>"), "Generated font references must be typed.");
+            Check(ResourceCodeGenerator.Generate("game", "Game", "Assets", new[] { ("Body", styles.CSharpType), ("Symbols", fonts.CSharpType) }).Contains("ResourceRef<global::WindEngine.Resources.FontStyle>"), "Generated font references must be typed.");
         }
         finally
         {

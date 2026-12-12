@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using WindEngine;
+using WindEngine.Resources;
 
 internal static class OpenTypeFixtureTests
 {

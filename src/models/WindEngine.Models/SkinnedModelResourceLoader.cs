@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Numerics;
+using WindEngine.Resources;
 using Vec2 = System.Numerics.Vector2;
 using Vec3 = System.Numerics.Vector3;
 
@@ -25,7 +26,7 @@ public sealed class SkinnedModelResourceLoader(IStaticMeshDevice device, Image w
     public SkinnedModelResourceLoader(IDynamicMeshDevice device, Image whiteImage) : this((IStaticMeshDevice)device, whiteImage) { }
     public string Type => SkinnedModelFormat.Type;
     public int FormatVersion => SkinnedModelFormat.Version;
-    public bool UsesTransientPayload => true;
+    public ResourcePayloadUsage PayloadUsage => ResourcePayloadUsage.Transient;
 
     public SkinnedModel Load(ResourceLoadContext context, ResourcePayload payload)
     {

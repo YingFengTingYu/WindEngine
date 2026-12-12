@@ -1,3 +1,4 @@
+using WindEngine.Textures;
 using WindEngine.DirectX;
 using WindEngine.DirectX11;
 using System;
@@ -23,7 +24,7 @@ namespace WindEngine
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D11GraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class D3D11GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public RenderContext Context => RenderDevice.Context;
 
@@ -226,7 +227,7 @@ namespace WindEngine
 
         public bool ConsumesUploadBeforeReturn => true;
 
-        public bool SupportsAssetTexture(string encoding, IReadOnlyList<Assets.AssetMip> mips)
+        public bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips)
         {
             var format = AssetFormat(encoding);
             if (format == default || encoding.StartsWith("bc", StringComparison.Ordinal) &&
@@ -234,7 +235,7 @@ namespace WindEngine
             return host.IsRenderThread ? SupportsTextureFormat(format) : InvokeOnD3D11Thread(() => SupportsTextureFormat(format));
         }
 
-        public DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<Assets.AssetMip> mips, ReadOnlyMemory<byte> data)
+        public DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<AssetMip> mips, ReadOnlyMemory<byte> data)
         {
             if (!host.IsRenderThread) return InvokeOnD3D11Thread(() => CreateAssetTexture(encoding,mips,data));
             if (mips.Count is < 1 or > 13 || !SupportsAssetTexture(encoding, mips))
@@ -250,7 +251,7 @@ namespace WindEngine
                 {
                     var mip = mips[i];
                     int width = Math.Max(1, first.Width >> i), height = Math.Max(1, first.Height >> i);
-                    int pitch = Assets.AssetTextureCodec.Pitch(encoding, width);
+                    int pitch = TextureLayout.Pitch(encoding, width);
                     int rows = compressed ? (height + 3) / 4 : height;
                     if (mip.Width != width || mip.Height != height || mip.RowPitch != pitch || mip.Length != checked(rows * pitch) ||
                         mip.Offset < 0 || mip.Offset > data.Length - mip.Length)
@@ -263,7 +264,7 @@ namespace WindEngine
             }
         }
 
-        public DeviceImage CreateImage(int width, int height)
+        public override DeviceImage CreateImage(int width, int height)
         {
             D3D11Texture texture = CreateNativeTexture(width, height, false);
             return new D3D11DeviceImage(this, texture, true, 0, 0, width, height);
@@ -271,7 +272,7 @@ namespace WindEngine
 
         public DeviceImage CreateImage(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format)
         {
-            byte[] rgba = Assets.AssetTextureUpload.ExpandPackedPixels(pixels, width, height, format);
+            byte[] rgba = PixelConverter.ExpandPackedPixels(pixels, width, height, format);
             D3D11DeviceImage image = (D3D11DeviceImage)CreateImage(width, height);
             try
             {
@@ -312,20 +313,14 @@ namespace WindEngine
             return new D3D11DeviceImage(this, texture, false, 0, 0, texture.Width, texture.Height);
         }
 
-        public DeviceImage CreateImageCopy(Image image)
+        protected override (int Width, int Height) CopySize(Image image)
         {
-            if (Assets.AssetImage.TryCopy(this, image, out var assetCopy)) return assetCopy;
-            D3D11Texture source = GetTexture(image);
-            D3D11DeviceImage copy = (D3D11DeviceImage)CreateImage(source.Width, source.Height);
-            int[] data = new int[source.Width * source.Height];
-            GetImageData(image, data);
-            SetImageData(copy, data);
-            return copy;
+            var source = GetTexture(image);
+            return (source.Width, source.Height);
         }
 
-        public void GetImageData(Image image, int[] data)
+        protected override void ReadDeviceImage(Image image, int[] data)
         {
-            if (Assets.AssetImage.Read(this, image, data)) return;
             D3D11Texture texture = GetTexture(image);
             byte[] rgba = ReadTextureRgba(texture);
             int pixelCount = Math.Min(data.Length, texture.Width * texture.Height);
@@ -335,17 +330,15 @@ namespace WindEngine
             }
         }
 
-        public void SetImageData(Image image, int[] data)
+        protected override void WriteDeviceImage(Image image, int[] data)
         {
-            if (Assets.AssetImage.Write(this, image, null, data)) return;
             D3D11Texture texture = GetTexture(image);
             byte[] rgba = ConvertPackedAbgrToRgba(data, texture.Width, texture.Height);
             UploadTextureRgba(texture, 0, 0, texture.Width, texture.Height, rgba);
         }
 
-        public void SetImageData(Image image, Rect? destination, Array data)
+        protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
         {
-            if (Assets.AssetImage.Write(this, image, destination, data)) return;
             D3D11Texture texture = GetTexture(image);
             Rect rect = destination ?? new Rect(0, 0, texture.Width, texture.Height);
             if (rect.Width <= 0 || rect.Height <= 0)

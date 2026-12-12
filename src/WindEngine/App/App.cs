@@ -1,3 +1,5 @@
+using WindEngine.Resources;
+using WindEngine.Textures;
 using WindEngine.UI;
 
 namespace WindEngine
@@ -63,7 +65,7 @@ namespace WindEngine
         {
         }
 
-        private App(IGraphicsDriver graphicsDriver, IInputSource input, IRegistry registry, Action<CursorRequest> cursor, ITextInputHandler textInput, int updatesPerSecond, IAudioDevice audio, MusicDecoderRegistry musicDecoders, FrameScheduleOptions frameSchedule, AppLoop loop, Func<string, Stream> openResourceFile, GameStorage storage, bool workerSafe, SpeechPlatform speech, Assets.IAssetStorage installedAssets = null, bool supportsBackgroundTexturePreparation = true, Assets.TextureConversionCache textureCache = null)
+        private App(IGraphicsDriver graphicsDriver, IInputSource input, IRegistry registry, Action<CursorRequest> cursor, ITextInputHandler textInput, int updatesPerSecond, IAudioDevice audio, MusicDecoderRegistry musicDecoders, FrameScheduleOptions frameSchedule, AppLoop loop, Func<string, Stream> openResourceFile, GameStorage storage, bool workerSafe, SpeechPlatform speech, Assets.IAssetStorage installedAssets = null, bool supportsBackgroundTexturePreparation = true, TextureConversionCache textureCache = null)
         {
             fixedStep = UpdateStep;
             Storage = storage;
@@ -89,7 +91,7 @@ namespace WindEngine
                 Resources.Register(new FontAssetLoader());
                 Resources.Register(new FontStyleLoader());
                 Resources.Register(new ImageResourceLoader(Render, storage?.CacheDirectory, textureCache));
-                Resources.Register(new Assets.TiledImageLoader());
+                Resources.Register(new TiledImageLoader());
                 Resources.Register(new RenderEffectResourceLoader());
                 Resources.MountAssetCatalog("engine", "engine.catalog");
                 Localization = new Localization(Resources);

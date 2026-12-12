@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
+using WindEngine.Resources;
 
 namespace WindEngine
 {
@@ -55,6 +56,7 @@ namespace WindEngine
     {
         public string Type => "wind.localization";
         public int FormatVersion => 1;
+        public ResourcePayloadUsage PayloadUsage => ResourcePayloadUsage.Transient;
 
         public LocalizationTable Load(ResourceLoadContext context, ResourcePayload payload) => LocalizationTable.Parse(new UTF8Encoding(false, true).GetString(payload.Bytes.Span));
     }

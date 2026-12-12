@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 
-namespace WindEngine
+namespace WindEngine.Resources
 {
     public sealed record ResourceDescriptor
     {
@@ -43,71 +43,15 @@ namespace WindEngine
         ResourcePayload Acquire(ResourceDescriptor descriptor);
     }
 
-    public sealed class ResourcePayload : IDisposable
+    /// <summary>Describes how long the loader needs the input bytes.</summary>
+    public enum ResourcePayloadUsage
     {
-        private Action release;
-        public ReadOnlyMemory<byte> Bytes { get; private set; }
-        internal Assets.AssetTextureInfo Texture { get; init; }
-        internal string BlobHash { get; init; }
-        internal Func<Stream> OpenStream { get; init; }
-        /// <summary>Opens an independent read-only cursor for a resident or range-backed payload.</summary>
-        public Stream OpenRead() => OpenStream?.Invoke() ?? new ReadOnlyMemoryStream(Bytes);
-        private readonly Assets.AssetDecodeBuffers bufferOwner;
-        private byte[] leasedArray;
-        private Memory<byte> writable;
-
-        internal ResourcePayload(Memory<byte> storage, Assets.AssetDecodeBuffers owner, int length)
-            : this((ReadOnlyMemory<byte>)storage[..length])
-        {
-            writable = storage;
-            bufferOwner = owner;
-            if (owner != null && System.Runtime.InteropServices.MemoryMarshal.TryGetArray(Bytes, out var segment))
-                leasedArray = segment.Array;
-        }
-
-        internal Span<byte> WritableBytes => writable.Span[..Bytes.Length];
-
-        // Bundle and .tex readers grant exclusive access. External read-only payloads never do.
-        internal Memory<byte> TakeUploadBytes(int length, bool preserveContents = true)
-        {
-            if (writable.Length >= length)
-            {
-                var result = writable[..length];
-                writable = default;
-                Bytes = default;
-                return result;
-            }
-            var copy = GC.AllocateUninitializedArray<byte>(length);
-            if (preserveContents) Bytes.Span.CopyTo(copy);
-            return copy;
-        }
-        internal Assets.PreparedTexture? Prepared { get; set; }
-
-        internal void ReleaseBytes()
-        {
-            if (leasedArray != null)
-            {
-                bufferOwner.Return(leasedArray);
-                leasedArray = null;
-            }
-            Bytes = default;
-            writable = default;
-            Prepared = null;
-        }
-        public Image Image { get; }
-
-        public ResourcePayload(ReadOnlyMemory<byte> bytes, Action release = null, Image image = null)
-        {
-            Bytes = bytes;
-            Image = image;
-            this.release = release;
-        }
-
-        public void Dispose()
-        {
-            if (leasedArray != null) ReleaseBytes();
-            Interlocked.Exchange(ref this.release, null)?.Invoke();
-        }
+        /// <summary>The resource may reference its payload until the last lease is released.</summary>
+        Retained,
+        /// <summary>Load reads the data synchronously without retaining any byte views or streams.</summary>
+        Transient,
+        /// <summary>Open independent, seekable streams on demand. Packages may provide resident bytes instead.</summary>
+        Streamed
     }
 
     public interface IResourceLoader<T>
@@ -117,9 +61,7 @@ namespace WindEngine
 
         int FormatVersion { get; }
 
-        /// <summary>True when Load consumes the input synchronously and neither the asset nor the loader
-        /// keeps a view or stream over the payload bytes. Bundle storage may then recycle the decoded buffer.</summary>
-        bool UsesTransientPayload => false;
+        ResourcePayloadUsage PayloadUsage => ResourcePayloadUsage.Retained;
 
         T Load(ResourceLoadContext context, ResourcePayload payload);
         void Unload(T asset)

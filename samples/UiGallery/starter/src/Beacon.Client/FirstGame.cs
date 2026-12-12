@@ -1,6 +1,7 @@
 using System.Text;
 using Beacon.Simulation;
 using WindEngine;
+using WindEngine.Resources;
 
 namespace Beacon.Client;
 

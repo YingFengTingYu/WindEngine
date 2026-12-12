@@ -1,0 +1,17 @@
+[
+  ["etc1s", "premultiplied", "bc3", "bc3", 64],
+  ["uastc", "opaque", "etc1", "etc1", 32],
+  ["uastc", "premultiplied", "etc1", "rgba8888", 140],
+  ["etc1s", "opaque", "bc1", "bc1", 32],
+  ["etc1s", "opaque", "fxt1-rgb", "fxt1-rgb", 32],
+  ["etc1s", "premultiplied", "pvrtc2-4", "pvrtc2-4", 32],
+  ["uastc", "opaque", "pvrtc1-4", "rgba8888", 140],
+  ["etc1s", "opaque", "bc4", "rgba8888", 140],
+  ["uastc", "opaque", "astc4x4 bc7 etc2-rgba", "astc4x4", 64],
+  ["uastc", "premultiplied", "etc1 bc1 bc7", "bc7", 64],
+  ["etc1s", "opaque", "bc3 etc2-rgba etc1", "etc1", 32],
+  ["etc1s", "premultiplied", "etc1 bc3 etc2-rgba", "etc2-rgba", 64],
+  ["etc1s", "opaque", "pvrtc2-4 atc-rgb", "pvrtc2-4", 32],
+  ["uastc", "opaque", "pvrtc2-4", "rgba8888", 140],
+  ["etc1s", "premultiplied", "bc4 bc5 eac-r11 eac-rg11", "rgba8888", 140]
+]

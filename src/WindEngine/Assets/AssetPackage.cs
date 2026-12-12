@@ -1,3 +1,6 @@
+using WindEngine.Resources;
+using WindEngine.Textures;
+
 namespace WindEngine.Assets;
 
 /// <summary>The catalog contains all typed addresses. Mounting it performs no bundle I/O.</summary>
@@ -57,28 +60,22 @@ public sealed class AssetPackage : IResourcePackage
     public string GetBundle(string resource) => records[resource].Bundle;
     internal string GetBlobBundleFile(string resource) => bundles[records[resource].BlobBundle].Hash + ".bundle";
 
-    public ResourcePayload Acquire(ResourceDescriptor descriptor) => Acquire(descriptor, null);
+    public ResourcePayload Acquire(ResourceDescriptor descriptor) => Acquire(descriptor,
+        descriptor.Type == VideoClipLoader.ResourceType ? ResourcePayloadUsage.Streamed : ResourcePayloadUsage.Retained);
 
-    internal ResourcePayload Acquire(ResourceDescriptor descriptor, ImageResourceLoader loader, bool borrowDecodedBytes = false)
+    internal ResourcePayload Read(ResourcePreparation preparation) => preparation.Read(buffers);
+
+    internal ResourcePayload Acquire(ResourceDescriptor descriptor, ResourcePayloadUsage usage)
     {
-        // Region coordinates and the parent dependency are wholly described by the catalog.
-        if (loader != null && descriptor.Properties.ContainsKey("atlas"))
-            return new ResourcePayload(ReadOnlyMemory<byte>.Empty);
         var blob = Describe(descriptor, out var texture);
-        if (descriptor.Type == VideoClipLoader.ResourceType && !blob.Zstd)
+        if (usage == ResourcePayloadUsage.Streamed && !blob.Zstd)
             return new ResourcePayload(ReadOnlyMemory<byte>.Empty)
             {
                 OpenStream = () => new AssetReadStream(OpenBlob(blob), blob.Offset, blob.Length)
             };
-        if (texture != null && loader != null)
-            return ReadPrepared(loader.Plan(texture, blob.Length), loader, buffers, blob, texture);
         using var stream = OpenBlob(blob);
-        return buffers.Read(stream, blob, texture, borrowDecodedBytes);
+        return buffers.Read(stream, blob, texture, usage == ResourcePayloadUsage.Transient);
     }
-
-    internal ResourcePayload ReadPrepared(TexturePlan plan, ImageResourceLoader loader, AssetDecodeBuffers lane,
-        AssetBlob blob, AssetTextureInfo info) => AssetTextureUpload.Read(plan, loader.ConversionCache,
-            lane, null, blob, info, loader.CanBorrowUpload, this);
 
     internal AssetBlob Describe(ResourceDescriptor descriptor, out AssetTextureInfo texture)
     {

@@ -1,3 +1,5 @@
+using WindEngine.Textures;
+
 namespace WindEngine
 {
     using CoreAnimation;
@@ -25,7 +27,7 @@ namespace WindEngine
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class MetalGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver, IDynamicMeshDevice, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class MetalGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IDynamicMeshDevice, IMultisampleRenderTargetDriver
     {
         public RenderContext Context => RenderDevice.Context;
 
@@ -343,7 +345,7 @@ namespace WindEngine
             "bc6h-ufloat" => (MTLPixelFormat)151,
             "bc6h-sfloat" => (MTLPixelFormat)150,
             // Metal reserves one enum value between 6x6 and 8x5 in both profiles.
-            _ when Assets.AssetTextureCodec.TryAstc(encoding, out int index, out bool hdr) =>
+            _ when TextureFormatInfo.TryAstc(encoding, out int index, out bool hdr) =>
                 (MTLPixelFormat)((hdr ? 222 : 204) + index + (index >= 5 ? 1 : 0)),
             "bc1" => (MTLPixelFormat)130, "bc3" => (MTLPixelFormat)134, "bc7" => (MTLPixelFormat)152,
             _ => MTLPixelFormat.Invalid
@@ -351,20 +353,20 @@ namespace WindEngine
 
         public bool ConsumesUploadBeforeReturn => true;
 
-        public bool SupportsAssetTexture(string encoding, IReadOnlyList<Assets.AssetMip> mips)
+        public bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips)
         {
             if (!NSThread.IsMain) return InvokeOnMainThread(() => SupportsAssetTexture(encoding,mips));
             var format = AssetFormat(encoding);
             if (format == MTLPixelFormat.Invalid) return false;
             var first = mips[0];
-            bool pvrtc = Assets.AssetTextureCodec.IsPvrtc1(encoding);
+            bool pvrtc = TextureFormatInfo.IsPvrtc1(encoding);
             if (pvrtc && (!System.Numerics.BitOperations.IsPow2(first.Width) || !System.Numerics.BitOperations.IsPow2(first.Height))) return false;
             var key = (Format: format, RectangularPvrtc: pvrtc && first.Width != first.Height);
             if (assetFormats.TryGetValue(key, out bool supported)) return supported;
             int w = key.RectangularPvrtc ? 16 : 8, h = 8;
-            if (Assets.AssetTextureCodec.TryAstc(encoding, out _, out _))
+            if (TextureFormatInfo.TryAstc(encoding, out _, out _))
             {
-                var layout = Assets.AssetTextureCodec.Format(encoding);
+                var layout = TextureFormatInfo.Format(encoding);
                 w = layout.BlockWidth;
                 h = layout.BlockHeight;
             }
@@ -372,7 +374,7 @@ namespace WindEngine
             return assetFormats[key] = probe != null;
         }
 
-        public unsafe DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<Assets.AssetMip> mips, ReadOnlyMemory<byte> data)
+        public unsafe DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<AssetMip> mips, ReadOnlyMemory<byte> data)
         {
             if (!NSThread.IsMain) return InvokeOnMainThread(() => CreateAssetTexture(encoding,mips,data));
             var first = mips[0];
@@ -392,7 +394,7 @@ namespace WindEngine
             catch { texture.Dispose(); throw; }
         }
 
-        public DeviceImage CreateImage(int width, int height)
+        public override DeviceImage CreateImage(int width, int height)
         {
             MetalTexture texture = CreateNativeTexture(width, height, false);
             return new MetalDeviceImage(this, texture, true, 0, 0, width, height);
@@ -400,7 +402,7 @@ namespace WindEngine
 
         public DeviceImage CreateImage(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format)
         {
-            byte[] rgba = Assets.AssetTextureUpload.ExpandPackedPixels(pixels, width, height, format);
+            byte[] rgba = PixelConverter.ExpandPackedPixels(pixels, width, height, format);
             MetalDeviceImage image = (MetalDeviceImage)CreateImage(width, height);
             try
             {
@@ -441,20 +443,14 @@ namespace WindEngine
             return new MetalDeviceImage(this, texture, false, 0, 0, texture.Width, texture.Height);
         }
 
-        public DeviceImage CreateImageCopy(Image image)
+        protected override (int Width, int Height) CopySize(Image image)
         {
-            if (Assets.AssetImage.TryCopy(this, image, out var assetCopy)) return assetCopy;
-            MetalTexture source = GetTexture(image);
-            MetalDeviceImage copy = (MetalDeviceImage)CreateImage(source.Width, source.Height);
-            int[] data = new int[source.Width * source.Height];
-            GetImageData(image, data);
-            SetImageData(copy, data);
-            return copy;
+            var source = GetTexture(image);
+            return (source.Width, source.Height);
         }
 
-        public void GetImageData(Image image, int[] data)
+        protected override void ReadDeviceImage(Image image, int[] data)
         {
-            if (Assets.AssetImage.Read(this, image, data)) return;
             MetalTexture texture = GetTexture(image);
             byte[] textureData = ReadTextureData(texture);
             int pixelCount = Math.Min(data.Length, texture.Width * texture.Height);
@@ -464,17 +460,15 @@ namespace WindEngine
             }
         }
 
-        public void SetImageData(Image image, int[] data)
+        protected override void WriteDeviceImage(Image image, int[] data)
         {
-            if (Assets.AssetImage.Write(this, image, null, data)) return;
             MetalTexture texture = GetTexture(image);
             byte[] rgba = ConvertPackedAbgrToRgba(data, texture.Width, texture.Height);
             UploadRgbaTextureData(texture, 0, 0, texture.Width, texture.Height, rgba);
         }
 
-        public void SetImageData(Image image, Rect? destination, Array data)
+        protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
         {
-            if (Assets.AssetImage.Write(this, image, destination, data)) return;
             MetalTexture texture = GetTexture(image);
             Rect rect = destination ?? new Rect(0, 0, texture.Width, texture.Height);
             if (rect.Width <= 0 || rect.Height <= 0)

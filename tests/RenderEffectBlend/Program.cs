@@ -1,5 +1,6 @@
 using WindEngine;
 using WindEngine.Assets;
+using WindEngine.Resources;
 
 bool msaa = args.Contains("--msaa") || args.Contains("--msaa-fallback");
 Action<RenderContext> checks = msaa ? context => MultisampleReadback.Run(context, args.Contains("--msaa-fallback"))

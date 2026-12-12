@@ -1,4 +1,5 @@
 using System.Text;
+using WindEngine.Resources;
 using WindEngine.UI;
 
 namespace WindEngine.Samples.UiGallery;

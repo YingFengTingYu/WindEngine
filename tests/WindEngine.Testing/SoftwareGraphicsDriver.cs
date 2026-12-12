@@ -1,10 +1,11 @@
 using System;
 using System.Buffers.Binary;
+using WindEngine.Textures;
 
 namespace WindEngine
 {
     /// <summary>CPU framebuffer and textures. The host only presents the completed bitmap.</summary>
-    public sealed class SoftwareGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver
+    public sealed class SoftwareGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver
     {
         public RenderContext Context => RenderDevice.Context;
 
@@ -82,7 +83,7 @@ namespace WindEngine
             return SoftwareImage.RequireImage(image);
         }
 
-        public DeviceImage CreateImage(int width, int height)
+        public override DeviceImage CreateImage(int width, int height)
         {
             ObjectDisposedException.ThrowIf(this.disposed, this);
             return new SoftwareImage(this, width, height);
@@ -90,10 +91,10 @@ namespace WindEngine
 
         public bool ConsumesUploadBeforeReturn => true;
 
-        public bool SupportsAssetTexture(string encoding, IReadOnlyList<Assets.AssetMip> mips)
+        public bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips)
             => encoding == "bgra8888" && mips.Count == 1;
 
-        public DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<Assets.AssetMip> mips, ReadOnlyMemory<byte> data)
+        public DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<AssetMip> mips, ReadOnlyMemory<byte> data)
         {
             if (!SupportsAssetTexture(encoding, mips)) throw new NotSupportedException(encoding);
             var mip = mips[0];
@@ -151,9 +152,8 @@ namespace WindEngine
             return CreateImageFromNativeTexture(image, 0, 0, image.TextureWidth, image.TextureHeight);
         }
 
-        public DeviceImage CreateImageCopy(Image image)
+        protected override DeviceImage CopyDeviceImage(Image image)
         {
-            if (Assets.AssetImage.TryCopy(this, image, out var assetCopy)) return assetCopy;
             SoftwareImage source = RequireImage(image);
             SoftwareImage copy = (SoftwareImage)CreateImage(source.TextureWidth, source.TextureHeight);
             source.Bits.CopyTo(copy.Bits, 0);
@@ -162,9 +162,8 @@ namespace WindEngine
 
         // Public uploads/readbacks use packed ABGR, like the existing graphics drivers.
         // CPU rasterization and GDI use premultiplied ARGB (BGRA bytes on little-endian hosts).
-        public void GetImageData(Image image, int[] data)
+        protected override void ReadDeviceImage(Image image, int[] data)
         {
-            if (Assets.AssetImage.Read(this, image, data)) return;
             int[] pixels = RequireImage(image).Bits;
             for (int i = 0; i < Math.Min(data.Length, pixels.Length); i++)
             {
@@ -172,10 +171,8 @@ namespace WindEngine
             }
         }
 
-        public void SetImageData(Image image, int[] data) => SetImageData(image, null, data);
-        public void SetImageData(Image image, Rect? destination, Array data)
+        protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
         {
-            if (Assets.AssetImage.Write(this, image, destination, data)) return;
             SoftwareImage target = RequireImage(image);
             Rect rect = destination ?? new Rect(0, 0, target.TextureWidth, target.TextureHeight);
             if (rect.X < 0 || rect.Y < 0 || rect.Width < 0 || rect.Height < 0 || (long)rect.X + rect.Width > target.TextureWidth || (long)rect.Y + rect.Height > target.TextureHeight)

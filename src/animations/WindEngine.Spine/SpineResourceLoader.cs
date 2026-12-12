@@ -1,4 +1,5 @@
 using System.Text.Json;
+using WindEngine.Resources;
 
 namespace WindEngine
 {
@@ -33,9 +34,8 @@ namespace WindEngine
 
         private sealed class Provider(ResourceLoadContext context) : ISpineResourceProvider
         {
-            private ResourceId Resolve(string id) => id.Contains(':') ? ResourceId.Parse(id) : new ResourceId(context.Descriptor.Id.Package, id);
-            public Stream Open(string id) => new ReadOnlyMemoryStream(context.Require<BinaryResource>(Resolve(id)).Bytes);
-            public Image GetImage(string id) => context.Require<Image>(Resolve(id));
+            public Stream Open(string id) => new ReadOnlyMemoryStream(context.Require<BinaryResource>(context.Resolve(id)).Bytes);
+            public Image GetImage(string id) => context.Require<Image>(context.Resolve(id));
         }
     }
 }

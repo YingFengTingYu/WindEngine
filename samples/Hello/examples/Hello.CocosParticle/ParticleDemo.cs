@@ -1,5 +1,6 @@
 using System.Numerics;
 using WindEngine;
+using WindEngine.Resources;
 using WindEngine.CocosParticle;
 
 internal sealed class ParticleDemo : IDisposable

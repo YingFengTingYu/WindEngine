@@ -1,6 +1,8 @@
 using BasisUniversal;
-using WindEngine.Assets;
 using WindEngine;
+using WindEngine.Resources;
+using WindEngine.Textures;
+using WindEngine.Textures.Basis;
 
 internal static class AssetBasisMatrixTests
 {
@@ -15,13 +17,14 @@ internal static class AssetBasisMatrixTests
     ];
     private static readonly (string Name, TranscoderTextureFormat Native)[] Etc1sOnly =
     [
-        ("pvrtc2-4-rgb", TranscoderTextureFormat.Pvrtc2_4Rgb), ("pvrtc2-4", TranscoderTextureFormat.Pvrtc2_4Rgba),
+        ("pvrtc2-4", TranscoderTextureFormat.Pvrtc2_4Rgba),
         ("atc-rgb", TranscoderTextureFormat.AtcRgb), ("atc-rgba-interpolated", TranscoderTextureFormat.AtcRgba),
         ("fxt1-rgb", TranscoderTextureFormat.Fxt1Rgb)
     ];
 
     internal static void Run()
     {
+        VerifySelection();
         // POT/NPOT, rectangular Morton order, clipped blocks and mips below 8x8.
         foreach (var (width, height) in new[] { (32, 16), (19, 13) })
         foreach (bool opaque in new[] { false, true })
@@ -52,13 +55,13 @@ internal static class AssetBasisMatrixTests
             var both = Common.Concat(Etc1sOnly);
             foreach (var (name, native) in both)
             {
-                bool data = BasisTranscoder.DataTarget(name);
-                bool rgb = BasisTranscoder.OpaqueTarget(name);
-                bool pv1 = AssetTextureCodec.IsPvrtc1(name);
+                bool data = name is "bc4" or "bc5" or "eac-r11" or "eac-rg11";
+                bool rgb = name is "etc1" or "bc1" or "pvrtc1-4-rgb" or "atc-rgb" or "fxt1-rgb";
+                bool pv1 = TextureFormatInfo.IsPvrtc1(name);
                 bool supported = (etc1s || !Etc1sOnly.Any(x => x.Name == name)) && (!rgb || opaque) &&
                     (!pv1 || (width & (width - 1)) == 0 && (height & (height - 1)) == 0);
                 var backend = new OnlyFormat(name);
-                var plan = AssetTextureUpload.PlanForDevice(backend, info, ktx.Length);
+                var plan = TextureUploadPlanner.PlanForDevice(backend, info, ktx.Length);
                 if (plan.CacheEncoding != (supported && !data ? name : "rgba8888"))
                     throw new Exception($"Unexpected automatic transcode {input.Encoding} → {name}.");
                 if (!supported)
@@ -71,7 +74,7 @@ internal static class AssetBasisMatrixTests
                 var (bytes, levels) = AssetBasisTexture.Transcode(ktx, name, opaque);
                 if (!data)
                 {
-                    var prepared = AssetTextureUpload.Prepare(plan, payload, new TextureConversionCache(null));
+                    var prepared = TextureConverter.Prepare(plan, payload, new TextureConversionCache(null));
                     if (!prepared.Native || !prepared.Data.Span.SequenceEqual(bytes))
                         throw new Exception($"GPU preparation differs from explicit transcode to {name}.");
                 }
@@ -85,7 +88,7 @@ internal static class AssetBasisMatrixTests
                     {
                         "pvrtc1-4" or "pvrtc1-4-rgb" => Math.Max(2, columns) * Math.Max(2, rows) * 8,
                         "fxt1-rgb" => ((mip.Width + 7) / 8) * rows * 16,
-                        "etc1" or "bc1" or "bc4" or "eac-r11" or "atc-rgb" or "pvrtc2-4-rgb" or "pvrtc2-4"
+                        "etc1" or "bc1" or "bc4" or "eac-r11" or "atc-rgb" or "pvrtc2-4"
                             => columns * rows * 8,
                         _ => columns * rows * 16
                     };
@@ -104,7 +107,7 @@ internal static class AssetBasisMatrixTests
                     }
                     var expected = reference.TranscodeImageLevel(TranscoderTextureFormat.Rgba32, i).Span;
                     var actual = new byte[expected.Length];
-                    AssetTextureCodec.Decode(name, bytes, mip, i, actual);
+                    TextureDecoder.Decode(name, bytes, mip, i, actual);
                     int channels = name is "bc4" or "eac-r11" ? 1 : data ? 2 : 4;
                     for (int c = 0; c < channels; c++)
                     {
@@ -149,9 +152,31 @@ internal static class AssetBasisMatrixTests
         return true;
     }
 
-    private sealed class OnlyFormat(string format) : IAssetTextureDriver
+    private static void VerifySelection()
     {
-        public bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips) => encoding == format;
+        // The browser must predict the same cache target and byte count before opening a bundle.
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "basis-selection.json");
+        using var cases = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(path));
+        foreach (var item in cases.RootElement.EnumerateArray())
+        {
+            var info = new AssetTextureInfo(item[0].GetString(), item[1].GetString(), "linear", [new(5, 7, 0, 17, 0)]);
+            var device = new OnlyFormat(item[2].GetString().Split(' '));
+            var plan = TextureUploadPlanner.PlanForDevice(device, info, 17);
+            if (plan.CacheEncoding != item[3].GetString() || plan.StorageLength != item[4].GetInt32())
+                throw new Exception($"Incorrect Basis selection for {item}: {plan.CacheEncoding} / {plan.StorageLength}.");
+        }
+
+        if (RawTextureFormats.GetDataSize(32, 16, 0, (uint)RawTextureFormat.RgbaPvrtcI4bpp) != 512 ||
+            TextureLayout.ByteCount("pvrtc1-4", 32, 16) != 256)
+            throw new Exception("Raw and catalog PVRTC1 padding policies changed.");
+        foreach (var value in Enum.GetValues<RawTextureFormat>())
+            if (!RawTextureFormats.TryGetInfo((uint)value, out _))
+                throw new Exception($"Missing raw format {value}.");
+    }
+
+    private sealed class OnlyFormat(params string[] formats) : IAssetTextureDriver
+    {
+        public bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips) => formats.Contains(encoding);
         public WindEngine.DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<AssetMip> mips, ReadOnlyMemory<byte> data)
             => throw new NotSupportedException();
     }

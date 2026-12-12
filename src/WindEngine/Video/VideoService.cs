@@ -1,3 +1,5 @@
+using WindEngine.Resources;
+
 namespace WindEngine;
 
 /// <summary>The engine owns scheduling. Backends receive one Advance call per presentation tick.</summary>

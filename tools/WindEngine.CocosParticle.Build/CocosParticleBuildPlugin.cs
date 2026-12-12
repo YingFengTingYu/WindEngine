@@ -1,3 +1,4 @@
+using WindEngine.Resources;
 using WindEngine.CocosParticle;
 
 namespace WindEngine.Build

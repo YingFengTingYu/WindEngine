@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Numerics;
 using WindEngine.Assets;
+using WindEngine.Textures;
 
 namespace WindEngine.Build
 {
@@ -10,8 +11,8 @@ namespace WindEngine.Build
         private sealed record Entry<T>(string Id, SourceImage.Pixels<T> Image);
         public static IReadOnlyList<CompiledResource> Compile(JsonElement manifest, string directory, string defaultFormat = "rgba8888", int limit = 4096)
         {
-            string encoding = AssetTextureCodec.CanonicalName((manifest.TryGetProperty("format", out var format) ? format.GetString() : defaultFormat).ToLowerInvariant());
-            return AssetTextureCodec.IsHdr(encoding) ? Compile<float>(manifest, directory, encoding, limit) : Compile<byte>(manifest, directory, encoding, limit);
+            string encoding = TextureFormatInfo.CanonicalName((manifest.TryGetProperty("format", out var format) ? format.GetString() : defaultFormat).ToLowerInvariant());
+            return TextureFormatInfo.IsHdr(encoding) ? Compile<float>(manifest, directory, encoding, limit) : Compile<byte>(manifest, directory, encoding, limit);
         }
 
         private static IReadOnlyList<CompiledResource> Compile<T>(JsonElement manifest, string directory, string encoding, int limit) where T : unmanaged, INumber<T>
@@ -78,7 +79,7 @@ namespace WindEngine.Build
                 int width = (int)BitOperations.RoundUpToPowerOf2((uint)usedWidth);
                 int height = (int)BitOperations.RoundUpToPowerOf2((uint)(y + rowHeight));
                 T[] pixels = new T[checked(width * height * 4)];
-                if (AssetTextureCodec.Format(encoding).AlphaBits == 0)
+                if (TextureFormatInfo.Format(encoding).AlphaBits == 0)
                 {
                     T opaque = typeof(T) == typeof(byte) ? T.CreateChecked(255) : T.One;
                     for (int i = 3; i < pixels.Length; i += 4) pixels[i] = opaque;
@@ -96,15 +97,8 @@ namespace WindEngine.Build
                         }
                     }
 
-                    Dictionary<string, string> properties = new()
-                    {
-                        ["atlas"] = pageId,
-                        ["x"] = left.ToString(CultureInfo.InvariantCulture),
-                        ["y"] = top.ToString(CultureInfo.InvariantCulture),
-                        ["width"] = image.Width.ToString(CultureInfo.InvariantCulture),
-                        ["height"] = image.Height.ToString(CultureInfo.InvariantCulture)
-                    };
-                    result.Add(new(entry.Id, group, "wind.image", 1, new byte[] { 0 }, properties, Dependencies: [pageId]));
+                    var properties = new AtlasRegion(pageId, left, top, image.Width, image.Height).ToProperties();
+                    result.Add(new(entry.Id, group, "wind.image", 1, ReadOnlyMemory<byte>.Empty, properties, Dependencies: [pageId]));
                 }
 
                 result.Add(BundleImageCompiler.EncodePixels(pageId, group, width, height, pixels, encoding, null, limit, atlasPage: true));

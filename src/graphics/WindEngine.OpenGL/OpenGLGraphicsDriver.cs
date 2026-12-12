@@ -1,3 +1,4 @@
+using WindEngine.Textures;
 using WindEngine.OpenGLBindings;
 using GL = WindEngine.OpenGLBindings.OpenGLApi;
 using System.Collections.Generic;
@@ -23,7 +24,7 @@ namespace WindEngine
         MirrorHorizontally = 2
     }
 
-    public unsafe partial class OpenGLGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe partial class OpenGLGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public RenderContext Context => RenderDevice.Context;
 
@@ -204,11 +205,11 @@ namespace WindEngine
             "pvrtc1-4-rgb" when IsExtensionPresent("GL_IMG_texture_compression_pvrtc") => 0x8C00,
             "pvrtc1-2-rgb" when IsExtensionPresent("GL_IMG_texture_compression_pvrtc") => 0x8C01,
             "pvrtc2-2" when IsExtensionPresent("GL_IMG_texture_compression_pvrtc2") => 0x9137,
-            "pvrtc2-4" or "pvrtc2-4-rgb" when IsExtensionPresent("GL_IMG_texture_compression_pvrtc2") => 0x9138,
+            "pvrtc2-4" when IsExtensionPresent("GL_IMG_texture_compression_pvrtc2") => 0x9138,
             "atc-rgb" when IsExtensionPresent("GL_AMD_compressed_ATC_texture") => 0x8C92,
             "atc-rgba-explicit" when IsExtensionPresent("GL_AMD_compressed_ATC_texture") => 0x8C93,
             "atc-rgba-interpolated" when IsExtensionPresent("GL_AMD_compressed_ATC_texture") => 0x87EE,
-            _ when Assets.AssetTextureCodec.TryAstc(encoding, out int index, out bool hdr) &&
+            _ when TextureFormatInfo.TryAstc(encoding, out int index, out bool hdr) &&
                 (IsExtensionPresent("GL_KHR_texture_compression_astc_hdr") ||
                  !hdr && (isOpenGLES && RenderEffectApiVersion >= 320 || IsExtensionPresent("GL_KHR_texture_compression_astc_ldr"))) => (uint)(0x93B0 + index),
             _ => 0
@@ -219,17 +220,17 @@ namespace WindEngine
         public int MaxAssetTextureWidth { get; private set; }
         public int MaxAssetTextureHeight => MaxAssetTextureWidth;
 
-        public bool SupportsAssetTexture(string encoding,IReadOnlyList<Assets.AssetMip> mips)
+        public bool SupportsAssetTexture(string encoding,IReadOnlyList<AssetMip> mips)
         {
             if (!host.IsRenderThread) return InvokeOnRenderThread(() => SupportsAssetTexture(encoding,mips));
             if (AssetInternalFormat(encoding) == 0) return false;
-            if (!Assets.AssetTextureCodec.IsPvrtc1(encoding)) return true;
+            if (!TextureFormatInfo.IsPvrtc1(encoding)) return true;
             var first = mips[0];
             return System.Numerics.BitOperations.IsPow2(first.Width) && System.Numerics.BitOperations.IsPow2(first.Height)
                 && (!OperatingSystem.IsIOS() || first.Width == first.Height);
         }
 
-        public DeviceImage CreateAssetTexture(string encoding,IReadOnlyList<Assets.AssetMip> mips,ReadOnlyMemory<byte> data)
+        public DeviceImage CreateAssetTexture(string encoding,IReadOnlyList<AssetMip> mips,ReadOnlyMemory<byte> data)
         {
             if (!host.IsRenderThread) return InvokeOnRenderThread(() => CreateAssetTexture(encoding,mips,data));
             SubmitPendingDraws();
@@ -268,7 +269,7 @@ namespace WindEngine
             catch { texture.Dispose(); throw; }
         }
 
-        public DeviceImage CreateImage(int width, int height)
+        public override DeviceImage CreateImage(int width, int height)
         {
             OpenGLTexture texture = CreateNativeTexture(width, height, false);
             return new OpenGLDeviceImage(this, texture, true, 0, 0, width, height);
@@ -276,7 +277,7 @@ namespace WindEngine
 
         public DeviceImage CreateImage(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format)
         {
-            byte[] rgba = Assets.AssetTextureUpload.ExpandPackedPixels(pixels, width, height, format);
+            byte[] rgba = PixelConverter.ExpandPackedPixels(pixels, width, height, format);
             OpenGLDeviceImage image = (OpenGLDeviceImage)CreateImage(width, height);
             try
             {
@@ -317,20 +318,14 @@ namespace WindEngine
             return new OpenGLDeviceImage(this, texture, false, 0, 0, texture.Width, texture.Height);
         }
 
-        public DeviceImage CreateImageCopy(Image image)
+        protected override (int Width, int Height) CopySize(Image image)
         {
-            if (Assets.AssetImage.TryCopy(this, image, out var assetCopy)) return assetCopy;
-            OpenGLTexture source = GetTexture(image);
-            OpenGLDeviceImage copy = (OpenGLDeviceImage)CreateImage(source.Width, source.Height);
-            int[] data = new int[source.Width * source.Height];
-            GetImageData(image, data);
-            SetImageData(copy, data);
-            return copy;
+            var source = GetTexture(image);
+            return (source.Width, source.Height);
         }
 
-        public void GetImageData(Image image, int[] data)
+        protected override void ReadDeviceImage(Image image, int[] data)
         {
-            if (Assets.AssetImage.Read(this, image, data)) return;
             OpenGLTexture texture = GetTexture(image);
             byte[] rgba = ReadTextureData(texture);
             int pixelCount = Math.Min(data.Length, texture.Width * texture.Height);
@@ -340,17 +335,15 @@ namespace WindEngine
             }
         }
 
-        public void SetImageData(Image image, int[] data)
+        protected override void WriteDeviceImage(Image image, int[] data)
         {
-            if (Assets.AssetImage.Write(this, image, null, data)) return;
             OpenGLTexture texture = GetTexture(image);
             byte[] rgba = ConvertPackedAbgrToRgba(data, texture.Width, texture.Height);
             UploadTextureData(texture, 0, 0, texture.Width, texture.Height, rgba);
         }
 
-        public void SetImageData(Image image, Rect? destination, Array data)
+        protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
         {
-            if (Assets.AssetImage.Write(this, image, destination, data)) return;
             OpenGLTexture texture = GetTexture(image);
             Rect rect = destination ?? new Rect(0, 0, texture.Width, texture.Height);
             if (rect.Width <= 0 || rect.Height <= 0)

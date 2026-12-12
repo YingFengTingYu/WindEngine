@@ -1,5 +1,6 @@
 using StbImageWriteSharp;
 using WindEngine;
+using WindEngine.Resources;
 using WindEngine.CocosParticle;
 using WindEngine.Platforms.Windows;
 

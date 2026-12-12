@@ -1,5 +1,6 @@
 using Hello.Resources;
 using WindEngine;
+using WindEngine.Resources;
 
 using ResourceManager manager = new();
 manager.Register(new BinaryResourceLoader());

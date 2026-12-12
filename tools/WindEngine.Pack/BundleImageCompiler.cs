@@ -3,7 +3,8 @@ using System.Runtime.InteropServices;
 using BasisUniversal;
 using TextureCompressor.Bitmaps;
 using TextureCompressor.Colors;
-using WindEngine.Assets;
+using WindEngine.Textures;
+using WindEngine.Textures.Basis;
 using WindEngine.Build.Codecs;
 
 namespace WindEngine.Build;
@@ -20,33 +21,13 @@ internal sealed class BundleImageCompiler(string defaultFormat, int maxTextureSi
     internal static CompiledResource EncodePixels<T>(string id, string group, int width, int height, T[] data,
         string encoding, IReadOnlyDictionary<string, string> properties, int limit = 4096, bool atlasPage = false) where T : unmanaged, INumber<T>
     {
-        if (width < 1 || width > limit || height < 1 || height > limit) throw new InvalidDataException($"Texture {id} ({width}x{height}) exceeds the {limit} pixel profile. Resize the sprite or import scenery as wind.tiled-image.");
-        encoding = AssetTextureCodec.CanonicalName(encoding);
-        var format = TextureCompressor.Formats.TextureFormatCatalog.Get(AssetTextureCodec.Format(encoding).Name);
-        int PhysicalSize(int size, int blockSize)
-        {
-            if (AssetTextureCodec.IsPvrtc1(encoding)) return (int)BitOperations.RoundUpToPowerOf2((uint)size);
-            // ASTC permits partial edge blocks. Its footprint need not divide the atlas extent.
-            if (atlasPage && AssetTextureCodec.TryAstc(encoding, out _, out _)) return (int)BitOperations.RoundUpToPowerOf2((uint)size);
-            int aligned = (size + blockSize - 1) / blockSize * blockSize;
-            return atlasPage ? (int)BitOperations.RoundUpToPowerOf2((uint)aligned) : aligned;
-        }
-        int paddedWidth = PhysicalSize(width, format.BlockWidth);
-        int paddedHeight = PhysicalSize(height, format.BlockHeight);
-        if (AssetTextureCodec.TryAstc(encoding, out _, out bool hdr) && (paddedWidth > limit || paddedHeight > limit))
-            return EncodePixels(id, group, width, height, data, hdr ? "astc4x4-hdr" : "astc4x4", properties, limit);
-
+        var layout = TextureBuildLayout.Create(id, width, height, encoding, limit, atlasPage);
+        encoding = layout.Encoding;
+        var format = TextureCompressor.Formats.TextureFormatCatalog.Get(TextureFormatInfo.Format(encoding).Name);
+        int paddedWidth = layout.Width, paddedHeight = layout.Height;
         if (paddedWidth != width || paddedHeight != height)
         {
-            // Pad the base before building mips so the same content UVs apply at every level.
-            var padded = new T[checked(paddedWidth * paddedHeight * 4)];
-            for (int y = 0; y < paddedHeight; y++)
-            {
-                var row = data.AsSpan(Math.Min(y, height - 1) * width * 4, width * 4);
-                var dest = padded.AsSpan(y * paddedWidth * 4, paddedWidth * 4);
-                row.CopyTo(dest);
-                for (int x = width; x < paddedWidth; x++) row[^4..].CopyTo(dest[(x * 4)..]);
-            }
+            var padded = TexturePixels.Pad(data, width, height, paddedWidth, paddedHeight);
             var metadata = properties == null ? new Dictionary<string, string>() : new Dictionary<string, string>(properties);
             metadata["contentWidth"] = width.ToString(System.Globalization.CultureInfo.InvariantCulture);
             metadata["contentHeight"] = height.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -83,59 +64,27 @@ internal sealed class BundleImageCompiler(string defaultFormat, int maxTextureSi
         using var chain = mipmaps ? new MemoryStream() : null;
         while (true)
         {
-            byte[] encoded;
-            if (encoding == "rgba8888") encoded = (byte[])(object)data;
-            else
-            {
-                if (typeof(T) == typeof(float))
-                    encoded = TextureEncoders.Encode(encoding, format, new BitmapView<Rgba32Float>(MemoryMarshal.Cast<T, Rgba32Float>(data.AsSpan()), width, height));
-                else
-                {
-                    var bytes = (byte[])(object)data;
-                    if (encoding is "rgba5551" or "etc2-rgba1") bytes = PunchThroughAlpha(bytes);
-                    encoded = TextureEncoders.Encode(encoding, format, new BitmapView<Rgba8UNorm>(MemoryMarshal.Cast<byte, Rgba8UNorm>(bytes.AsSpan()), width, height));
-                }
-            }
-            levels.Add(new(width,height,chain?.Position ?? 0,encoded.Length,AssetTextureCodec.Pitch(encoding,width)));
+            byte[] encoded = EncodeLevel(data, width, height, encoding, format);
+            levels.Add(new(width,height,chain?.Position ?? 0,encoded.Length,TextureLayout.Pitch(encoding,width)));
             if (chain == null) return Result(id,group,encoded,encoding,properties,levels.ToArray());
             chain.Write(encoded);
             if (width == 1 && height == 1) break;
-            int nextWidth = Math.Max(1,width/2), nextHeight = Math.Max(1,height/2);
-            T[] smaller = new T[nextWidth*nextHeight*4];
-            for (int y = 0; y < nextHeight; y++)
-                for (int x = 0; x < nextWidth; x++)
-                    for (int channel = 0; channel < 4; channel++)
-                    {
-                        double sum = 0;
-                        int count = 0;
-                        for (int sy = y*height/nextHeight; sy < (y+1)*height/nextHeight; sy++)
-                            for (int sx = x*width/nextWidth; sx < (x+1)*width/nextWidth; sx++)
-                            {
-                                sum += double.CreateChecked(data[(sy*width+sx)*4+channel]);
-                                count++;
-                            }
-                        smaller[(y*nextWidth+x)*4+channel] = T.CreateTruncating((sum + (typeof(T) == typeof(byte) ? count/2 : 0)) / count);
-                    }
-            data = smaller;
-            width = nextWidth;
-            height = nextHeight;
+            data = TexturePixels.NextMip(data, ref width, ref height);
         }
         return Result(id,group,chain.ToArray(),encoding,properties,levels.ToArray());
     }
 
-    private static byte[] PunchThroughAlpha(byte[] pixels)
+    private static byte[] EncodeLevel<T>(T[] data, int width, int height, string encoding,
+        TextureCompressor.Formats.TextureFormat format) where T : unmanaged
     {
-        byte[] result = pixels;
-        for (int i = 0; i < pixels.Length; i += 4)
-        {
-            int alpha = pixels[i+3];
-            if (alpha is 0 or 255) continue;
-            if (ReferenceEquals(result, pixels)) result = (byte[])pixels.Clone();
-            for (int c = 0; c < 3; c++)
-                result[i+c] = alpha < 128 ? (byte)0 : (byte)Math.Min(255, (pixels[i+c]*255 + alpha/2)/alpha);
-            result[i+3] = alpha < 128 ? (byte)0 : (byte)255;
-        }
-        return result;
+        if (encoding == "rgba8888") return (byte[])(object)data;
+        if (typeof(T) == typeof(float))
+            return TextureEncoders.Encode(encoding, format,
+                new BitmapView<Rgba32Float>(MemoryMarshal.Cast<T, Rgba32Float>(data.AsSpan()), width, height));
+        var bytes = (byte[])(object)data;
+        if (encoding is "rgba5551" or "etc2-rgba1") bytes = TexturePixels.PunchThroughAlpha(bytes);
+        return TextureEncoders.Encode(encoding, format,
+            new BitmapView<Rgba8UNorm>(MemoryMarshal.Cast<byte, Rgba8UNorm>(bytes.AsSpan()), width, height));
     }
 
     internal static CompiledResource Basis(string id,string group,byte[] data,IReadOnlyDictionary<string,string> properties, string alpha = null, int limit = 4096)
@@ -148,7 +97,7 @@ internal sealed class BundleImageCompiler(string defaultFormat, int maxTextureSi
 
     private static CompiledResource Result(string id,string group,byte[] data,string encoding,IReadOnlyDictionary<string,string> properties,CompiledMip[] levels, string alpha = "premultiplied")
     {
-        if (properties?.ContainsKey("fallback") == true) throw new InvalidDataException("Texture fallback is always RGBA4444. Remove the image's fallback property.");
+        if (properties?.ContainsKey("fallback") == true) throw new InvalidDataException("Texture fallback is automatic. Remove the image's fallback property.");
         return new CompiledResource(id,group,"wind.image",1,data,properties)
         {
             Image = new(encoding,alpha,properties?.GetValueOrDefault("colorSpace") ?? "linear",levels)
@@ -170,8 +119,8 @@ internal sealed class BundleImageCompiler(string defaultFormat, int maxTextureSi
                 throw new InvalidDataException($"Re-encode KTX2 atlas page {input.Id} with power-of-two dimensions.");
             return result;
         }
-        string encoding = AssetTextureCodec.CanonicalName((input.Properties.GetValueOrDefault("format") ?? defaultFormat).ToLowerInvariant());
-        if (AssetTextureCodec.IsHdr(encoding))
+        string encoding = TextureFormatInfo.CanonicalName((input.Properties.GetValueOrDefault("format") ?? defaultFormat).ToLowerInvariant());
+        if (TextureFormatInfo.IsHdr(encoding))
         {
             var hdr = SourceImage.Read<float>(input.SourceFile);
             return EncodePixels(input.Id, input.Group, hdr.Width, hdr.Height, hdr.Data, encoding, input.Properties, maxTextureSize, atlasPage);

@@ -1,5 +1,6 @@
 using System.Numerics;
 using WindEngine;
+using WindEngine.Resources;
 using WindEngine.Build;
 using Vec3 = System.Numerics.Vector3;
 

@@ -6,6 +6,8 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using WindEngine.Resources;
+using WindEngine.Textures;
 using static StbTrueTypeSharp.StbTrueType;
 
 namespace WindEngine
@@ -476,8 +478,8 @@ namespace WindEngine
         }
         public const float Resolution = 2f;
         private const int AtlasSize = 1024;
-        internal int AtlasWidthLimit => Math.Min(4096, (renderContext.GraphicsDriver as Assets.IAssetTextureDriver)?.MaxAssetTextureWidth ?? 4096);
-        internal int AtlasHeightLimit => Math.Min(4096, (renderContext.GraphicsDriver as Assets.IAssetTextureDriver)?.MaxAssetTextureHeight ?? 4096);
+        internal int AtlasWidthLimit => Math.Min(4096, (renderContext.GraphicsDriver as IAssetTextureDriver)?.MaxAssetTextureWidth ?? 4096);
+        internal int AtlasHeightLimit => Math.Min(4096, (renderContext.GraphicsDriver as IAssetTextureDriver)?.MaxAssetTextureHeight ?? 4096);
         private static long atlasClock;
         private int writingAtlas;
         internal long AtlasBytes { get { lock (SyncRoot) return atlases.Sum(page => page.Bytes); } }

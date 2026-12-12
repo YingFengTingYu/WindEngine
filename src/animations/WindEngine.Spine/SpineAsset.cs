@@ -2,6 +2,7 @@ using Spine;
 using System;
 using System.IO;
 using System.Text;
+using WindEngine.Resources;
 
 namespace WindEngine
 {

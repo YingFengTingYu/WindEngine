@@ -84,13 +84,13 @@ namespace WindEngine.Build
                     throw new InvalidDataException($"Compiler returned an invalid qualified C# type: {type}");
                 }
 
-                result.Append($"        public global::WindEngine.ResourceRef<{type}> @{id} {{ get; }}\n");
+                result.Append($"        public global::WindEngine.Resources.ResourceRef<{type}> @{id} {{ get; }}\n");
             }
 
-            result.Append($"\n        public @{className}(global::WindEngine.ResourceManager resources)\n        {{\n");
+            result.Append($"\n        public @{className}(global::WindEngine.Resources.ResourceManager resources)\n        {{\n");
             foreach ((string id, string type) in resources)
             {
-                result.Append($"            this.@{id} = resources.Get<{type}>(new global::WindEngine.ResourceId({JsonSerializer.Serialize(package)}, {JsonSerializer.Serialize(id)}));\n");
+                result.Append($"            this.@{id} = resources.Get<{type}>(new global::WindEngine.Resources.ResourceId({JsonSerializer.Serialize(package)}, {JsonSerializer.Serialize(id)}));\n");
             }
 
             return result.Append("        }\n    }\n}\n").ToString();
@@ -194,7 +194,7 @@ namespace WindEngine.Build
             try
             {
                 CompilerRegistry registry = new();
-                registry.Register(new PassthroughCompiler("wind.binary", "global::WindEngine.BinaryResource"));
+                registry.Register(new PassthroughCompiler("wind.binary", "global::WindEngine.Resources.BinaryResource"));
                 registry.Register(new LocalizationCompiler());
                 registry.Register(new FontCompiler());
                 registry.Register(new FontStyleCompiler());
@@ -281,7 +281,7 @@ namespace WindEngine.Build
                     if (type == "wind.tiled-image" && version == 1)
                     {
                         foreach (var part in TiledImageCompiler.Compile(input, textureFormat, maxTextureSize)) bundle.Add(part);
-                        if (generateCode) generated.Add((id, "global::WindEngine.Assets.TiledImage"));
+                        if (generateCode) generated.Add((id, "global::WindEngine.Textures.TiledImage"));
                         continue;
                     }
                     IResourceCompiler compiler = registry.Get(type, version);

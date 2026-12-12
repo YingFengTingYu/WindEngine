@@ -1,3 +1,5 @@
+using WindEngine.Resources;
+
 namespace WindEngine
 {
     // The host owns the device; this service owns all voices and music players registered on it.

@@ -1,5 +1,6 @@
 using WindEngine;
 using WindEngine.Assets;
+using WindEngine.Resources;
 using WindEngine.UI;
 
 internal static class VideoTests

@@ -12,7 +12,6 @@
         <PackageReference Include="StbImageWriteSharp" Version="1.16.7" />
         <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
         <EmbeddedResource Include="Graphics/OpenTypeLanguages.txt" LogicalName="WindEngine.OpenTypeLanguages" />
-        <None Include="../../licenses/components/OpenTypeLanguageData/COPYING.txt" Pack="true" PackagePath="licenses/OpenTypeLanguageData/" />
         <None Include="../../assets/compiled/*.catalog;../../assets/compiled/*.bundle" Link="wind-assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Pack="true" PackagePath="assets/%(Filename)%(Extension)" />
         <None Update="buildTransitive/*.targets" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
         <None Include="../../build/AssetFiles.targets" Pack="true" PackagePath="buildTransitive/AssetFiles.targets" />

@@ -1,4 +1,5 @@
 using StbImageSharp;
+using WindEngine.Resources;
 
 namespace WindEngine;
 

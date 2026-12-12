@@ -1,5 +1,6 @@
 using WindEngine;
 using WindEngine.Assets;
+using WindEngine.Resources;
 
 internal static class Mp3MusicTests
 {

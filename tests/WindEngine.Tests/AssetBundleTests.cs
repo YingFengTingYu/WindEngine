@@ -1,6 +1,7 @@
 using System.Text.Json;
 using WindEngine;
 using WindEngine.Assets;
+using WindEngine.Resources;
 using WindEngine.Build;
 
 internal static class AssetBundleTests

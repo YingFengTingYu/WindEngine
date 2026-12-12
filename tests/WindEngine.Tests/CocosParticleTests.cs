@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text;
 using WindEngine;
+using WindEngine.Resources;
 using WindEngine.Build;
 using WindEngine.CocosParticle;
 using Vec2 = System.Numerics.Vector2;

@@ -1,23 +1,17 @@
-namespace WindEngine
+namespace WindEngine.Resources
 {
     // Resource creation/destruction is confined to the owning application thread (including GPU uploads).
     public sealed class ResourceManager : IDisposable
     {
-        private Assets.TexturePreparationLane[] lanes;
-        // Each reservation captures this setting when it is created.
+        private readonly ResourcePreloadScheduler scheduler = new();
         public bool BackgroundTexturePreparation { get; set; }
         internal bool SupportsBackgroundTexturePreparation { get; }
-        internal Assets.TexturePreparationLane[] PreparationLanes =>
-            lanes ??= [new(), new()];
-
-        internal ImageResourceLoader ImageLoader(ResourceEntry entry) =>
-            loaders.TryGetValue((entry.Descriptor.Type, entry.Descriptor.FormatVersion), out var loader) ? loader.ImageLoader : null;
 
         private readonly int ownerThread = Environment.CurrentManagedThreadId;
         private readonly Dictionary<string, IResourcePackage> packages = new(StringComparer.Ordinal);
         private readonly Dictionary<ResourceId, ResourceEntry> entries = new();
         private readonly HashSet<ResourceGroupPreload> preloads = new();
-        private readonly Dictionary<(string, int), Loader> loaders = new();
+        private readonly ResourceLoaderRegistry loaders = new();
         private bool disposed;
         private long nextLoadOrder;
         internal bool IsDisposed => disposed;
@@ -82,8 +76,7 @@ namespace WindEngine
         {
             CheckThread();
             ArgumentNullException.ThrowIfNull(loader);
-            this.loaders.Add((loader.Type, loader.FormatVersion), new Loader(typeof(T), loader as ImageResourceLoader,
-                loader.UsesTransientPayload, (context, payload) => loader.Load(context, payload), asset => loader.Unload((T)asset)));
+            loaders.Register(loader);
         }
 
         public void Mount(IResourcePackage package)
@@ -126,7 +119,7 @@ namespace WindEngine
             return new ResourceRef<T>(this, entry);
         }
 
-        internal bool TryGet<T>(ResourceId id, out ResourceRef<T> reference) where T : class
+        public bool TryGet<T>(ResourceId id, out ResourceRef<T> reference) where T : class
         {
             CheckThread();
             if (!this.entries.TryGetValue(id, out ResourceEntry entry))
@@ -161,6 +154,35 @@ namespace WindEngine
             }
 
             throw new KeyNotFoundException($"Resource not declared in scope: {id}");
+        }
+
+        public ResourceLease<T> Load<T>(string package, string name) where T : class =>
+            Get<T>(new ResourceId(package, name)).Load();
+
+        /// <summary>Returns the mounted catalog without reading bundle data.</summary>
+        public Assets.AssetCatalog GetAssetCatalog(string package)
+        {
+            CheckThread();
+            return packages[package] is Assets.AssetPackage mounted ? mounted.Catalog
+                : throw new InvalidOperationException($"Package {package} has no asset catalog.");
+        }
+
+        /// <summary>Snapshot of declared resources. Does not acquire leases or retain asset instances.</summary>
+        public ResourceResidency[] CaptureResidency(string package)
+        {
+            CheckThread();
+            if (!packages.TryGetValue(package, out var mounted)) return [];
+            var descriptors = mounted.Descriptors;
+            var snapshot = new ResourceResidency[descriptors.Count];
+            for (int i = 0; i < descriptors.Count; i++)
+            {
+                var descriptor = descriptors[i];
+                var entry = entries[descriptor.Id];
+                var image = entry.Asset as Image;
+                snapshot[i] = new(descriptor.Id, descriptor.Type, entry.Leases, entry.LoadOrder,
+                    entry.Asset != null, image?.TextureWidth ?? 0, image?.TextureHeight ?? 0);
+            }
+            return snapshot;
         }
 
         public ResourceLease<T> Load<T>(ResourceRef<T> reference)
@@ -205,7 +227,7 @@ namespace WindEngine
             }, cancellation);
         }
 
-        internal void AcquireEntry(ResourceEntry entry, ResourcePayload prepared = null)
+        internal void AcquireEntry(ResourceEntry entry)
         {
             if (entry.Loading)
             {
@@ -219,12 +241,13 @@ namespace WindEngine
                 ResourceLoadContext context = new(this, entry.Descriptor) { Package = entry.Package as Assets.AssetPackage };
                 try
                 {
-                    // Mount already indexed this exact descriptor from the package's read-only manifest.
-                    Loader loader = this.loaders[(entry.Descriptor.Type, entry.Descriptor.FormatVersion)];
-                    payload = prepared ?? (entry.Package is Assets.AssetPackage package
-                        ? package.Acquire(entry.Descriptor, loader.ImageLoader, loader.UsesTransientPayload) : entry.Package.Acquire(entry.Descriptor));
+                    var loader = loaders.Get(entry.Descriptor);
+                    payload = scheduler.Take(entry) ?? loader.Acquire(entry);
                     object asset = loader.Load(context, payload) ?? throw new InvalidDataException($"Loader returned null: {entry.Descriptor.Id}");
-                    if (loader.UsesTransientPayload && entry.Package is Assets.AssetPackage) payload.ReleaseBytes();
+                    if (loader.Usage == ResourcePayloadUsage.Transient)
+                    {
+                        payload.ReleaseBytes();
+                    }
                     entry.Asset = asset;
                     entry.Payload = payload;
                     entry.Dependencies = context.Dependencies;
@@ -248,8 +271,6 @@ namespace WindEngine
                 }
             }
 
-            else prepared?.Dispose();
-
             entry.Leases++;
         }
 
@@ -267,7 +288,7 @@ namespace WindEngine
                 throw new InvalidOperationException($"Package is still in use: {packageName}");
             }
 
-            if (lanes != null) foreach (var lane in lanes) lane.FinishPackage(package);
+            scheduler.Drain(package);
             foreach (ResourceEntry entry in owned)
             {
                 entry.Mounted = false;
@@ -286,7 +307,7 @@ namespace WindEngine
                 throw new InvalidOperationException($"Package unmounted: {entry.Descriptor.Id}");
             }
 
-            if (!this.loaders.TryGetValue((entry.Descriptor.Type, entry.Descriptor.FormatVersion), out Loader loader))
+            if (!loaders.TryGet(entry.Descriptor, out var loader))
             {
                 throw new NotSupportedException($"Register a loader for {entry.Descriptor.Type} v{entry.Descriptor.FormatVersion}.");
             }
@@ -381,31 +402,12 @@ namespace WindEngine
         {
             CheckThread();
             ValidateType<T>(reference.Entry);
-            var handle = new ResourceGroupPreload(this, reference.Entry, wholeGroup);
+            var root = reference.Entry;
+            var order = ResourceDependencyResolver.GetOrder(entries, root, wholeGroup);
+            var background = SupportsBackgroundTexturePreparation && BackgroundTexturePreparation;
+            var handle = new ResourceGroupPreload(this, root.Package, order, background ? scheduler : null, loaders);
             preloads.Add(handle);
             return handle;
-        }
-
-        internal ResourceEntry[] GetPreloadOrder(ResourceEntry root, bool wholeGroup)
-        {
-            List<ResourceEntry> order = [];
-            HashSet<ResourceId> visited = [], active = [];
-            void Visit(ResourceEntry entry)
-            {
-                var id = entry.Descriptor.Id;
-                if (visited.Contains(id)) return;
-                if (!active.Add(id)) throw new InvalidDataException($"Cyclic preload dependency at {id}.");
-                if (entry.Package is Assets.AssetPackage package)
-                    foreach (string address in package.Dependencies(id.Name))
-                        Visit(entries[address.Contains(':') ? ResourceId.Parse(address) : new ResourceId(id.Package, address)]);
-                active.Remove(id);
-                visited.Add(id);
-                order.Add(entry);
-            }
-            if (wholeGroup)
-                foreach (var descriptor in ((Assets.AssetPackage)root.Package).Group(root.Descriptor.Group)) Visit(entries[descriptor.Id]);
-            else Visit(root);
-            return order.ToArray();
         }
 
         internal void Forget(ResourceGroupPreload handle) => preloads.Remove(handle);
@@ -429,7 +431,7 @@ namespace WindEngine
                 cleanup.Run(() => Unmount(package));
             }
 
-            if (lanes != null) foreach (var lane in lanes) cleanup.Dispose(lane);
+            cleanup.Dispose(scheduler);
             cleanup.Dispose(portable);
             this.disposed = true;
             cleanup.ThrowIfFailed("Resource package cleanup failed.");
@@ -457,218 +459,6 @@ namespace WindEngine
 
             cleanup.Run(Dispose);
             cleanup.ThrowIfFailed("Resource shutdown failed.");
-        }
-
-        internal sealed record Loader(Type AssetType, ImageResourceLoader ImageLoader, bool UsesTransientPayload,
-            Func<ResourceLoadContext, ResourcePayload, object> Load, Action<object> Unload);
-        internal sealed class ResourceEntry(ResourceDescriptor descriptor, IResourcePackage package)
-        {
-            internal ResourceDescriptor Descriptor { get; } = descriptor;
-            internal IResourcePackage Package { get; } = package;
-
-            internal object Asset;
-            internal ResourcePayload Payload;
-            internal List<IDisposable> Dependencies;
-            internal Loader Loader;
-            internal int Leases;
-            internal long LoadOrder;
-            internal bool Loading;
-            internal bool Mounted = true;
-        }
-    }
-
-    public sealed class ResourceRef<T>
-        where T : class
-    {
-        internal ResourceManager Manager { get; }
-        internal ResourceManager.ResourceEntry Entry { get; }
-
-        internal ResourceRef(ResourceManager manager, ResourceManager.ResourceEntry entry)
-        {
-            Manager = manager;
-            Entry = entry;
-        }
-
-        public ResourceId Id => Entry.Descriptor.Id;
-        public string Group => Entry.Descriptor.Group;
-        public string Bundle => Entry.Package is Assets.AssetPackage package ? package.GetBundle(Id.Name) : Group;
-        public T Value => Manager.Value<T>(Entry);
-
-        public ResourceLease<T> Load() => Manager.Load(this);
-        public Task<ResourceLease<T>> LoadAsync(CancellationToken cancellation = default) => Manager.LoadAsync(this, cancellation);
-        public ResourceGroupPreload BeginGroupPreload() => Manager.BeginPreload(this, wholeGroup: true);
-        public ResourceGroupPreload BeginPreload() => Manager.BeginPreload(this, wholeGroup: false);
-    }
-
-    // A reservation pins the physical group across frames. Load the typed resource before releasing it.
-    public sealed class ResourceGroupPreload : IDisposable
-    {
-        private ResourceManager manager;
-        private IResourcePackage Package { get; }
-        internal bool UsesPackage(IResourcePackage package) =>
-            ReferenceEquals(Package, package) || (order != null && Array.Exists(order, e => ReferenceEquals(e.Package, package)));
-
-        private readonly ResourceManager.ResourceEntry[] order;
-        private int acquired, inspected;
-
-        private void Schedule()
-        {
-            long reserved = 0;
-            foreach (var lane in lanes) if (lane.Busy) reserved += lane.ReservedBytes;
-            foreach (var lane in lanes)
-            {
-                if (lane.Busy) continue;
-                while (inspected < Math.Min(order.Length, acquired + 8))
-                {
-                    int index = inspected++;
-                    var entry = order[index];
-                    if (entry.Asset == null && entry.Package is Assets.AssetPackage package &&
-                        entry.Descriptor.Type == "wind.image" && !entry.Descriptor.Properties.ContainsKey("atlas") &&
-                        manager.ImageLoader(entry) is {} loader)
-                    {
-                        if (lane.Start(this, index, package, entry.Descriptor, loader, reserved, out bool deferred))
-                        {
-                            reserved += lane.ReservedBytes;
-                            break;
-                        }
-                        if (deferred) { inspected--; return; }
-                    }
-                }
-            }
-        }
-
-        private Assets.TexturePreparationLane[] lanes;
-
-        internal ResourceGroupPreload(ResourceManager manager, ResourceManager.ResourceEntry root, bool wholeGroup)
-        {
-            this.manager = manager;
-            Package = root.Package;
-            if (Package is Assets.AssetPackage)
-            {
-                order = manager.GetPreloadOrder(root, wholeGroup);
-                if (manager.SupportsBackgroundTexturePreparation && manager.BackgroundTexturePreparation) lanes = manager.PreparationLanes;
-            }
-        }
-
-        internal Task PendingPreparation
-        {
-            get
-            {
-                if (lanes != null)
-                    foreach (var lane in lanes)
-                        if (lane.Owner == this && lane.Index == acquired) return lane.Completion;
-                return null;
-            }
-        }
-
-        // One driver operation can exceed the budget. Zero attempts at most one entry;
-        // it never waits for CPU work already running on another thread.
-        public bool Advance(TimeSpan budget)
-        {
-            ObjectDisposedException.ThrowIf(manager == null, this);
-            manager.CheckThread();
-            ArgumentOutOfRangeException.ThrowIfLessThan(budget, TimeSpan.Zero);
-            if (order == null) return true;
-            long start = System.Diagnostics.Stopwatch.GetTimestamp();
-            while (acquired < order.Length)
-            {
-                ResourcePayload prepared = null;
-                if (lanes != null)
-                {
-                    Schedule();
-                    foreach (var lane in lanes)
-                        if (lane.Owner == this && lane.Index == acquired)
-                        {
-                            if (!lane.Ready(budget - System.Diagnostics.Stopwatch.GetElapsedTime(start))) return false;
-                            prepared = lane.Take();
-                            break;
-                        }
-                }
-                var entry = order[acquired];
-                if (lanes != null && prepared == null && inspected <= acquired && entry.Asset == null &&
-                    entry.Descriptor.Type == "wind.image" && entry.Package is Assets.AssetPackage package &&
-                    manager.ImageLoader(entry) != null && Assets.TexturePreparationLane.Eligible(package, entry.Descriptor, out _, out _))
-                {
-                    bool retired = false;
-                    foreach (var lane in lanes)
-                        if (lane.FinishDiscard(budget - System.Diagnostics.Stopwatch.GetElapsedTime(start)))
-                        { retired = true; break; }
-                    if (retired) continue;
-                    // A different reservation may keep its prepared result indefinitely.
-                    bool heldByOther = false;
-                    foreach (var lane in lanes) heldByOther |= lane.Owner != null && lane.Owner != this;
-                    if (!heldByOther) return false;
-                }
-                manager.AcquireEntry(entry, prepared);
-                acquired++;
-                inspected = Math.Max(inspected, acquired);
-                if (System.Diagnostics.Stopwatch.GetElapsedTime(start) >= budget) break;
-            }
-            if (lanes != null) Schedule();
-            return acquired == order.Length;
-        }
-
-        public void Dispose()
-        {
-            if (manager == null) return;
-            manager.CheckThread();
-            var cleanup = new DisposalBatch();
-            if (lanes != null)
-                foreach (var lane in lanes) if (lane.Owner == this) lane.Discard();
-            while (acquired > 0)
-            {
-                var entry = order[--acquired];
-                cleanup.Run(() => manager.Release(entry));
-            }
-            manager.Forget(this);
-            manager = null;
-            cleanup.ThrowIfFailed("Failed to release asset preload.");
-        }
-    }
-
-    public sealed class ResourceLease<T> : IDisposable where T : class
-    {
-        private ResourceRef<T> reference;
-        internal ResourceLease(ResourceRef<T> reference) => this.reference = reference;
-        public T Value => (this.reference ?? throw new ObjectDisposedException(nameof(ResourceLease<T>))).Value;
-
-        public void Dispose()
-        {
-            if (this.reference == null)
-            {
-                return;
-            }
-
-            if (!this.reference.Manager.IsDisposed)
-            {
-                this.reference.Manager.CheckThread();
-            }
-
-            ResourceRef<T> old = this.reference;
-            this.reference = null;
-            old.Manager.Release(old.Entry);
-        }
-    }
-
-    public sealed class ResourceLoadContext
-    {
-        internal Assets.AssetPackage Package { get; init; }
-        public ResourceManager Resources { get; }
-        public ResourceDescriptor Descriptor { get; }
-        internal List<IDisposable> Dependencies { get; private set; }
-
-        internal ResourceLoadContext(ResourceManager resources, ResourceDescriptor descriptor)
-        {
-            Resources = resources;
-            Descriptor = descriptor;
-        }
-
-        public T Require<T>(ResourceId id)
-            where T : class
-        {
-            ResourceLease<T> lease = Resources.Get<T>(id).Load();
-            (Dependencies ??= new()).Add(lease);
-            return lease.Value;
         }
     }
 }

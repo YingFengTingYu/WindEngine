@@ -1,5 +1,5 @@
 using WindEngine;
-using WindEngine.Assets;
+using WindEngine.Textures;
 
 internal static class AssetReadbackEndianTests
 {

@@ -1,4 +1,5 @@
 using WindEngine;
+using WindEngine.Resources;
 using WindEngine.Build;
 
 internal static class BrowserTextureTests

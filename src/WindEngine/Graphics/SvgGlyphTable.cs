@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Xml;
 using System.Xml.Linq;
 using StbImageSharp;
+using WindEngine.Resources;
 
 namespace WindEngine;
 

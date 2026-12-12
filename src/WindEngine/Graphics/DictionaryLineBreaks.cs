@@ -1,3 +1,5 @@
+using WindEngine.Resources;
+
 namespace WindEngine;
 
 // The original ICU release-77-1 dictionaries, including notices, are in the engine bundle.

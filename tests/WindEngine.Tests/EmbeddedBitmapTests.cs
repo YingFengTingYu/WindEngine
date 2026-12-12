@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using WindEngine;
+using WindEngine.Resources;
 using WindEngine.Build;
 
 internal static class EmbeddedBitmapTests

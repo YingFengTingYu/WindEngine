@@ -2,6 +2,7 @@ using NVorbis;
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using WindEngine.Resources;
 
 namespace WindEngine
 {

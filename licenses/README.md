@@ -8,7 +8,7 @@
 
 | 包 | 本包新增声明 |
 | --- | --- |
-| WindEngine | Noto 三字体、Vorbis、NLayer、Stb 图像/字体库、ZstdSharp/Zstandard |
+| WindEngine | Noto 三字体、OpenType 语言映射、Vorbis、NLayer、Stb 图像/字体库、ZstdSharp/Zstandard、TextureCompressor 和 Basis Universal |
 | WindEngine.Platforms.Windows | 移植的 SDL 手柄代码和数据库 |
 | WindEngine.Platforms.SDL | SDL 原生载荷 |
 | WindEngine.Platforms.Web | 浏览器宿主使用的 Bootsharp |

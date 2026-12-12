@@ -1,8 +1,9 @@
 using System.Runtime.CompilerServices;
+using WindEngine.Textures;
 
 namespace WindEngine
 {
-    public sealed partial class WebGPUGraphicsDriver : IGraphicsDriver, Assets.IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public sealed partial class WebGPUGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public int MaxColorTargets => Math.Clamp(host.GetMaxColorTargets(), 1, 8);
         public RenderContext Context => RenderDevice.Context;
@@ -69,14 +70,14 @@ namespace WindEngine
         public bool ConsumesUploadBeforeReturn => true;
         public bool NeedsAssetPixelSource(string encoding) => true;
 
-        public bool SupportsAssetTexture(string encoding,IReadOnlyList<Assets.AssetMip> mips)
+        public bool SupportsAssetTexture(string encoding,IReadOnlyList<AssetMip> mips)
         {
             if (!host.SupportsAssetTexture(encoding)) return false;
-            var format = Assets.AssetTextureCodec.Format(encoding);
+            var format = TextureFormatInfo.Format(encoding);
             return mips[0].Width % format.BlockWidth == 0 && mips[0].Height % format.BlockHeight == 0;
         }
 
-        public unsafe DeviceImage CreateAssetTexture(string encoding,IReadOnlyList<Assets.AssetMip> mips,ReadOnlyMemory<byte> data)
+        public unsafe DeviceImage CreateAssetTexture(string encoding,IReadOnlyList<AssetMip> mips,ReadOnlyMemory<byte> data)
         {
             var first = mips[0];
             var image = new WebGPUDeviceImage(this,first.Width,first.Height);
@@ -100,7 +101,7 @@ namespace WindEngine
             catch { image.Dispose(); throw; }
         }
 
-        public DeviceImage CreateImage(int width, int height)
+        public override DeviceImage CreateImage(int width, int height)
         {
             DeviceImage image = new WebGPUDeviceImage(this, Math.Max(1, width), Math.Max(1, height));
             AssignTexture(image, false);
@@ -109,7 +110,7 @@ namespace WindEngine
 
         public DeviceImage CreateImage(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format)
         {
-            byte[] rgba = Assets.AssetTextureUpload.ExpandPackedPixels(pixels, width, height, format);
+            byte[] rgba = PixelConverter.ExpandPackedPixels(pixels, width, height, format);
             DeviceImage image = CreateImage(width, height);
             try
             {
@@ -174,19 +175,8 @@ namespace WindEngine
             return nativeRenderTarget as DeviceImage ?? CreateImage(BackBufferWidth, BackBufferHeight);
         }
 
-        public DeviceImage CreateImageCopy(Image image)
+        protected override void ReadDeviceImage(Image image, int[] data)
         {
-            if (Assets.AssetImage.TryCopy(this, image, out var assetCopy)) return assetCopy;
-            DeviceImage copy = CreateImage(image.GetWidth(), image.GetHeight());
-            int[] data = new int[copy.Width * copy.Height];
-            GetImageData(image, data);
-            SetImageData(copy, data);
-            return copy;
-        }
-
-        public void GetImageData(Image image, int[] data)
-        {
-            if (Assets.AssetImage.Read(this, image, data)) return;
             if (TryResolveDeviceImage(image, out DeviceImage? deviceImage, out int sourceX, out int sourceY))
             {
                 WebGPUTexture texture = GetTexture(deviceImage!);
@@ -223,7 +213,7 @@ namespace WindEngine
 
         public async ValueTask GetImageDataAsync(Image image, int[] data)
         {
-            if (Assets.AssetImage.ReadImmutable(image, data)) return;
+            if (AssetImage.ReadImmutable(image, data)) return;
             if (!TryResolveDeviceImage(image, out var deviceImage, out int x, out int y))
             {
                 GetImageData(image, data);
@@ -259,17 +249,10 @@ namespace WindEngine
 
         }
 
-        public void SetImageData(Image image, int[] data)
-        {
-            if (Assets.AssetImage.Write(this, image, null, data)) return;
-            SetImageData(image, null, data);
-        }
-
-        public void SetImageData(Image image, Rect? destination, Array data)
+        protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
         {
             if (image?.GetRenderSource() is DeviceImage { ActualSampleCount: > 1 })
                 throw new NotSupportedException("Draw into a multisampled scene target to change its pixels.");
-            if (Assets.AssetImage.Write(this, image, destination, data)) return;
             if (image is not MemoryImage memoryImage)
             {
                 return;

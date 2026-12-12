@@ -4,7 +4,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace WindEngine
+namespace WindEngine.Resources
 {
     // 可读取数组或原生 resident 切片；不复制数据，也不拥有底层缓冲区。
     public sealed class ReadOnlyMemoryStream : Stream

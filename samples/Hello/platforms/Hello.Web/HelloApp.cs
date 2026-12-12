@@ -1,4 +1,5 @@
 using WindEngine;
+using WindEngine.Resources;
 
 sealed class HelloApp : App
 {

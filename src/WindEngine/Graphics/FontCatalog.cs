@@ -1,3 +1,5 @@
+using WindEngine.Resources;
+
 namespace WindEngine
 {
     public sealed class FontCatalog : IDisposable

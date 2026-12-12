@@ -241,22 +241,16 @@ namespace WindEngine.Graphics.Direct3D9
             return new D3D9DeviceImage(this, texture);
         }
 
-        protected override void ReadDeviceImage(Image image, int[] data)
+        protected override void ReadDeviceImage(DeviceImage image, Rect region, int[] data)
         {
             D3D9Texture texture = GetTexture(image);
-            if (host.IsRenderThread) ReadTexture(texture, data);
-            else InvokeOnD3D9Thread(() => ReadTexture(texture, data));
+            if (host.IsRenderThread) ReadTexture(texture, region, data);
+            else InvokeOnD3D9Thread(() => ReadTexture(texture, region, data));
         }
 
-        protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
+        protected override void WriteDeviceImage(DeviceImage image, Rect rect, Array data)
         {
             D3D9Texture texture = GetTexture(image);
-            Rect rect = destination ?? new Rect(0, 0, texture.Width, texture.Height);
-            if (rect.Width <= 0 || rect.Height <= 0)
-            {
-                return;
-            }
-
             byte[] bgra = data switch
             {
                 int[] ints => ConvertPackedAbgrToBgra(ints, rect.Width, rect.Height),
@@ -1741,13 +1735,14 @@ namespace WindEngine.Graphics.Direct3D9
             this.device.SetTextureStageState(stage, TextureStage.AlphaOperation, TextureOperation.Disable);
         }
 
-        private void ReadTexture(D3D9Texture texture, int[] data)
+        private void ReadTexture(D3D9Texture texture, Rect region, int[] data)
         {
             Flush();
             int width = texture.Width, height = texture.Height;
             int count = checked(width * height);
             // D3D9 runs on little-endian Windows. Packed ABGR is RGBA in memory.
-            int[] pixels = data.Length >= count ? data : GC.AllocateUninitializedArray<int>(count);
+            bool full = region.Width == width && region.Height == height;
+            int[] pixels = full && data.Length >= count ? data : GC.AllocateUninitializedArray<int>(count);
             var rgba = MemoryMarshal.AsBytes(pixels.AsSpan(0, count));
             if (!texture.IsRenderTarget)
             {
@@ -1767,7 +1762,7 @@ namespace WindEngine.Graphics.Direct3D9
                 }
                 finally { destination.UnlockRectangle(); }
             }
-            if (pixels != data) pixels.AsSpan(0, data.Length).CopyTo(data);
+            if (pixels != data) CopyReadback(region, data, width, rgba);
         }
 
         private static void ReadLockableTexture(D3D9Texture texture, Span<byte> rgba)

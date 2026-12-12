@@ -1,3 +1,6 @@
+using WindEngine.Assets.Catalog;
+using WindEngine.Assets.Storage;
+using WindEngine.Assets.Bundles;
 using WindEngine.Resources;
 using WindEngine.Textures;
 
@@ -13,7 +16,7 @@ public sealed class AssetPackage : IResourcePackage
     private readonly Dictionary<string,long> lengths = new(StringComparer.Ordinal);
     private readonly AssetDecodeBuffers buffers = new();
     private readonly ILookup<string, ResourceDescriptor> groups;
-    internal IEnumerable<ResourceDescriptor> Group(string name) => groups[name];
+    IEnumerable<ResourceDescriptor> IResourcePackage.Group(string name) => groups[name];
     internal bool WorkerSafe => storage.WorkerSafe;
     private bool disposed;
     public string Name { get; }
@@ -31,7 +34,7 @@ public sealed class AssetPackage : IResourcePackage
         bundles = Catalog.Bundles.ToDictionary(b => b.Name, StringComparer.Ordinal);
         foreach (var b in bundles.Values)
         {
-            ContentArchive.ValidateHash(b.Hash);
+            AssetMetadata.ValidateHash(b.Hash);
             if (!lengths.TryAdd(b.Hash, b.Length) && lengths[b.Hash] != b.Length) throw new InvalidDataException("Inconsistent physical bundle length.");
             if (b.Length < 12 || b.Dependencies == null || b.Dependencies.Any(key => !bundles.ContainsKey(key))) throw new InvalidDataException("Invalid bundle dependencies.");
         }
@@ -40,7 +43,7 @@ public sealed class AssetPackage : IResourcePackage
         var descriptors = new List<ResourceDescriptor>(records.Count);
         foreach (var r in Catalog.Resources)
         {
-            ContentArchive.ValidateHash(r.Blob);
+            AssetMetadata.ValidateHash(r.Blob);
             if (!bundles.ContainsKey(r.Bundle) || !bundles.ContainsKey(r.BlobBundle)) throw new InvalidDataException($"Unknown bundle for {r.Id}.");
             if (r.Location is {} location)
             {
@@ -49,32 +52,38 @@ public sealed class AssetPackage : IResourcePackage
                 AssetReadStream.ValidateRange(location.Offset, location.StoredLength, bundles[r.BlobBundle].Length);
                 records[r.Id] = r with { Location = location with { BundleHash = bundles[r.BlobBundle].Hash } };
             }
-            descriptors.Add(new ResourceDescriptor(new ResourceId(name, r.Id), r.Type, r.Version, r.Group, r.Id, r.Properties));
+            descriptors.Add(new ResourceDescriptor(new ResourceId(name, r.Id), r.Type, r.Version, r.Group, r.Id, r.Properties, r.Bundle, r.Dependencies));
         }
         Descriptors = descriptors.AsReadOnly();
         groups = descriptors.ToLookup(item => item.Group, StringComparer.Ordinal);
     }
 
-    internal IReadOnlyList<string> Dependencies(string resource) => records[resource].Dependencies;
-
     public string GetBundle(string resource) => records[resource].Bundle;
     internal string GetBlobBundleFile(string resource) => bundles[records[resource].BlobBundle].Hash + ".bundle";
 
-    public ResourcePayload Acquire(ResourceDescriptor descriptor) => Acquire(descriptor,
-        descriptor.Type == VideoClipLoader.ResourceType ? ResourcePayloadUsage.Streamed : ResourcePayloadUsage.Retained);
-
-    internal ResourcePayload Read(ResourcePreparation preparation) => preparation.Read(buffers);
-
-    internal ResourcePayload Acquire(ResourceDescriptor descriptor, ResourcePayloadUsage usage)
+    public ResourcePayload Acquire(ResourceDescriptor descriptor, ResourcePayloadUsage usage = ResourcePayloadUsage.Retained)
     {
-        var blob = Describe(descriptor, out var texture);
+        var blob = Describe(descriptor, out _);
         if (usage == ResourcePayloadUsage.Streamed && !blob.Zstd)
-            return new ResourcePayload(ReadOnlyMemory<byte>.Empty)
-            {
-                OpenStream = () => new AssetReadStream(OpenBlob(blob), blob.Offset, blob.Length)
-            };
-        using var stream = OpenBlob(blob);
-        return buffers.Read(stream, blob, texture, usage == ResourcePayloadUsage.Transient);
+            return ResourcePayload.FromStreamFactory(() => new AssetReadStream(OpenBlob(blob), blob.Offset, blob.Length));
+        return Read(blob, usage == ResourcePayloadUsage.Transient);
+    }
+
+    internal ResourcePayload Read(AssetBlob blob, bool borrow, int capacity = 0)
+    {
+        ResourcePayload payload = null;
+        try
+        {
+            using var stream = OpenBlob(blob);
+            payload = buffers.Read(stream, blob, borrow, capacity);
+            return payload;
+        }
+        catch
+        {
+            // A host cursor can fail on close after the buffer has already been rented.
+            payload?.Dispose();
+            throw;
+        }
     }
 
     internal AssetBlob Describe(ResourceDescriptor descriptor, out AssetTextureInfo texture)
@@ -97,8 +106,9 @@ public sealed class AssetPackage : IResourcePackage
         return blob;
     }
 
-    internal Stream OpenBlob(AssetBlob blob)
+    private Stream OpenBlob(AssetBlob blob)
     {
+        ObjectDisposedException.ThrowIf(disposed, this);
         var stream = storage.OpenRead(blob.BundleHash + ".bundle");
         try
         {

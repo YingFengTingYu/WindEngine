@@ -1,6 +1,6 @@
+using WindEngine.Assets.Catalog;
 using System.Globalization;
 using System.Numerics;
-using WindEngine.Assets;
 using WindEngine.Build.Codecs;
 using WindEngine.Textures;
 using WindEngine.Textures.Formats;

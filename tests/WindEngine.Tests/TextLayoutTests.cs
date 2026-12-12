@@ -1,3 +1,4 @@
+using WindEngine.Resources.Loaders;
 using WindEngine.Graphics.Drawing;
 using WindEngine;
 using WindEngine.Fonts;

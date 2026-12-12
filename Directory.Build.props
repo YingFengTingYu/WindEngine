@@ -1,7 +1,7 @@
 <Project>
     <PropertyGroup>
         <WindEngineRoot>$(MSBuildThisFileDirectory)</WindEngineRoot>
-        <Version>0.1.0-dev.79</Version>
+        <Version>0.1.0-dev.80</Version>
         <LangVersion>14.0</LangVersion>
         <Nullable>disable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>

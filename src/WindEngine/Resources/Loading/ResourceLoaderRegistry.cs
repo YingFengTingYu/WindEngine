@@ -1,23 +1,17 @@
-namespace WindEngine.Resources;
+namespace WindEngine.Resources.Loading;
 
-// Planning runs on the application thread. A positive reservation permits worker execution.
-internal readonly record struct ResourcePreparation(long WorkerBytes, Func<Assets.AssetDecodeBuffers, ResourcePayload> Read);
+// Plan and Load run on the owner thread. Only Read may run on a worker.
+// Metadata-only resources omit Read and receive no payload.
+internal sealed record ResourcePreparation(long WorkerBytes, Func<ResourcePayload> Read,
+    Func<ResourceLoadContext, ResourcePayload, object> Load);
 
 internal interface IResourcePreparer
 {
-    ResourcePreparation? Plan(Assets.AssetPackage package, ResourceDescriptor descriptor);
+    ResourcePreparation Plan(IResourcePackage package, ResourceDescriptor descriptor);
 }
 
 internal sealed record ResourceLoader(Type AssetType, IResourcePreparer Preparer, ResourcePayloadUsage Usage,
-    Func<ResourceLoadContext, ResourcePayload, object> Load, Action<object> Unload)
-{
-    internal ResourcePayload Acquire(ResourceEntry entry)
-    {
-        if (entry.Package is not Assets.AssetPackage package) return entry.Package.Acquire(entry.Descriptor);
-        var plan = Preparer?.Plan(package, entry.Descriptor);
-        return plan is { } request ? package.Read(request) : package.Acquire(entry.Descriptor, Usage);
-    }
-}
+    Func<ResourceLoadContext, ResourcePayload, object> Load, Action<object> Unload);
 
 internal sealed class ResourceLoaderRegistry
 {

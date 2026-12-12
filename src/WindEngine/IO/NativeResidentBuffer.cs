@@ -2,7 +2,7 @@ using System;
 using System.Buffers;
 using System.Runtime.InteropServices;
 
-namespace WindEngine.Resources
+namespace WindEngine.IO
 {
     // Pool 拥有数据；Memory 和字体切片仅借用，不延长资源的有效期。
     public sealed unsafe class NativeResidentBuffer : MemoryManager<byte>

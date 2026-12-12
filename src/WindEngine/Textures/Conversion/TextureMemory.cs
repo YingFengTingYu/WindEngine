@@ -1,4 +1,4 @@
-using WindEngine.Assets;
+using WindEngine.Assets.Catalog;
 using WindEngine.Textures.Formats;
 using WindEngine.Textures.Upload;
 
@@ -6,8 +6,9 @@ namespace WindEngine.Textures.Conversion;
 
 internal static class TextureMemory
 {
-    internal static long Estimate(TexturePlan plan, AssetBlob blob, AssetTextureInfo info)
+    internal static long Estimate(TexturePlan plan, AssetBlob blob)
     {
+        var info = plan.Source;
         if (blob.Length < 128 * 1024 && info.Encoding == "rgba8888") return 0;
         long bytes = plan.Capacity + (blob.Zstd ? (long)blob.StoredLength : 0);
         if (plan.CacheEncoding == null) return bytes;

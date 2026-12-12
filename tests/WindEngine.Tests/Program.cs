@@ -1,3 +1,5 @@
+using WindEngine.Resources.Loaders;
+using WindEngine.IO;
 using WindEngine.App;
 using WindEngine.Audio;
 using WindEngine.Audio.Devices;
@@ -14,6 +16,11 @@ using WindEngine.Fonts;
 using WindEngine.Resources;
 
 int passed = 0;
+if (args is ["--asset-lifetime"])
+{
+    RunAssetLifetime();
+    return;
+}
 if (args is ["--input"])
 {
     RunInputChecks();
@@ -330,6 +337,7 @@ Run("System dialogs serialize file requests and preserve exports on failure", ()
 Run("Texture blocks match fixed RGBA bytes and reject invalid layouts", TextureDecoderTests.Run);
 Run("Asset mip metadata and variable Basis formats survive packing and software fallback", AssetTextureTests.Codecs);
 Run("RGBA asset readback preserves packed pixel values", AssetReadbackEndianTests.Run);
+RunAssetLifetime();
 Run("Packed texture bytes stay little-endian across architectures", PackedTextureEndianTests.Run);
 Run("App icons generate platform assets and composite optional layers", AppIconTests.Run);
 Run("Native offline, on-demand and independent catalog update delivery", () => AssetDeliveryTests.Run().GetAwaiter().GetResult());
@@ -430,6 +438,15 @@ Run("Compressed bundles preserve large binary and texture assets", PipelineTests
 Run("Spine resource IDs load real skeletons", PipelineTests.Spine);
 Run("Unload failures release dependency payloads", UnloadFailures);
 RunApplicationChecks();
+
+void RunAssetLifetime()
+{
+    Run("Nested immutable pages preserve siblings, padding and detached storage", AssetReadbackEndianTests.Ownership);
+    Run("Reading a tiny device region allocates no page-sized scratch storage", AssetReadbackEndianTests.SmallRegion);
+    Run("WebGPU immutable reads and transactional single-upload replacement", BrowserTextureTests.ImmutablePage);
+    Run("Shared preparation faults, retry, shutdown and cancellation", ResourcePreparationTests.Run);
+    Run("Transient payloads and streams retire once even when release fails", ResourcePreparationTests.Lifetime);
+}
 
 void RunInputChecks()
 {

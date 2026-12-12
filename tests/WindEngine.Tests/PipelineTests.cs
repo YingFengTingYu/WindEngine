@@ -1,3 +1,4 @@
+using WindEngine.Resources.Loaders;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
@@ -35,7 +36,7 @@ internal static class PipelineTests
         var imageRef = manager.Get<Image>(new ResourceId("compressed", "Texture"));
         // In synchronous mode a zero budget advances one entry, so every acquired
         // dependency boundary is exercised deterministically.
-        manager.BackgroundTexturePreparation = false;
+        manager.BackgroundPreparation = false;
         bool completed = false;
         for (int cancelAt = 0; !completed && cancelAt < 128; cancelAt++)
         {
@@ -44,7 +45,7 @@ internal static class PipelineTests
                 completed = reservation.Advance(TimeSpan.Zero);
         }
         Check(completed, "A canceled physical group must be immediately reusable at every pass boundary.");
-        manager.BackgroundTexturePreparation = true;
+        manager.BackgroundPreparation = true;
         using (var interrupted = imageRef.BeginGroupPreload()) interrupted.Advance(TimeSpan.Zero);
         using (var restarted = imageRef.BeginGroupPreload())
             Check(restarted.Advance(TimeSpan.FromSeconds(10)), "A canceled worker group must be reusable and finish within the supplied budget.");

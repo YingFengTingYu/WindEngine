@@ -33,6 +33,7 @@ internal sealed partial class MouseSmoke
     protected override void OnInitialize()
     {
         RunWhenInactive = true;
+        VerifyTransfers(Render.GraphicsDriver);
         font = Fonts.Create(16);
         SpineModule.Register(this);
         effectResource = new SpineResources(Resources).TwoColor.Load();
@@ -53,6 +54,29 @@ internal sealed partial class MouseSmoke
         var ui = new UiRoot(root) { DrawWithManager = true, UpdateWithManager = true, AutoUpdateViewportFromScreen = false };
         UI.AddRoot(ui);
         ui.UpdateViewport(host.Options.Width, host.Options.Height);
+    }
+
+    private static void VerifyTransfers(IGraphicsDriver driver)
+    {
+        using var page = driver.CreateImage(7, 5);
+        var pixels = Enumerable.Range(0, 35).Select(i => unchecked((int)0xff113300) + i).ToArray();
+        driver.SetImageData(page, pixels);
+        using var outer = driver.CreateImage(page, 1, 1, 5, 4);
+        using var inner = driver.CreateImage(outer, 2, 1, 2, 2);
+        int[] region = new int[3];
+        driver.GetImageData(inner, region);
+        Check(region.AsSpan().SequenceEqual(new[] { pixels[17], pixels[18], pixels[24] }));
+        using var copy = driver.CreateImageCopy(inner);
+        driver.SetImageData(inner, new Rect(1, 0, 1, 2), new byte[] { 11, 22, 33, 255, 44, 55, 66, 255 });
+        int[] original = new int[4];
+        driver.GetImageData(copy, original);
+        Check(original.AsSpan().SequenceEqual(new[] { pixels[17], pixels[18], pixels[24], pixels[25] }));
+        pixels[18] = unchecked((int)0xff21160b);
+        pixels[25] = unchecked((int)0xff42372c);
+        int[] actual = new int[35];
+        driver.GetImageData(page, actual);
+        Check(actual.AsSpan().SequenceEqual(pixels));
+        Console.WriteLine("PASS nested device transfers, cropped copy and partial update");
     }
 
     protected override void OnDraw(DrawingContext graphics, double interpolation)

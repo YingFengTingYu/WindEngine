@@ -304,22 +304,16 @@ namespace WindEngine.Graphics.Direct3D11
             return new D3D11DeviceImage(this, texture);
         }
 
-        protected override void ReadDeviceImage(Image image, int[] data)
+        protected override void ReadDeviceImage(DeviceImage image, Rect region, int[] data)
         {
             D3D11Texture texture = GetTexture(image);
             byte[] rgba = ReadTextureRgba(texture);
-            CopyReadback(image, data, texture.Width, rgba);
+            CopyReadback(region, data, texture.Width, rgba);
         }
 
-        protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
+        protected override void WriteDeviceImage(DeviceImage image, Rect rect, Array data)
         {
             D3D11Texture texture = GetTexture(image);
-            Rect rect = destination ?? new Rect(0, 0, texture.Width, texture.Height);
-            if (rect.Width <= 0 || rect.Height <= 0)
-            {
-                return;
-            }
-
             byte[] rgba = ToRgba(data, rect);
             UploadTextureRgba(texture, rect.X, rect.Y, rect.Width, rect.Height, rgba);
         }

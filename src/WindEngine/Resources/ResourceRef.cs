@@ -1,3 +1,5 @@
+using WindEngine.Resources.Loading;
+
 namespace WindEngine.Resources;
 
 public sealed class ResourceRef<T>
@@ -14,7 +16,7 @@ public sealed class ResourceRef<T>
 
     public ResourceId Id => Entry.Descriptor.Id;
     public string Group => Entry.Descriptor.Group;
-    public string Bundle => Entry.Package is Assets.AssetPackage package ? package.GetBundle(Id.Name) : Group;
+    public string Bundle => Entry.Descriptor.Bundle;
     public T Value => Manager.Value<T>(Entry);
 
     public ResourceLease<T> Load() => Manager.Load(this);

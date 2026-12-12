@@ -1,3 +1,4 @@
+using WindEngine.Assets.Storage;
 using WindEngine.Input;
 using WindEngine.App.Storage;
 using WindEngine.App.Services;
@@ -53,7 +54,7 @@ namespace WindEngine.App
         public Func<Task<IMicrophoneCapture>> OpenMicrophoneAsync { get; init; }
         public GameStorage Storage { get; init; }
         /// <summary>Optional installation selected by the host. The host keeps it alive until the app is disposed.</summary>
-        public Assets.IAssetStorage InstalledAssets { get; init; }
+        public IAssetStorage InstalledAssets { get; init; }
         public SystemInteraction Interaction { get; init; }
         public SystemNotifications Notifications { get; init; }
         public IVideoBackend VideoBackend { get; init; }
@@ -66,8 +67,8 @@ namespace WindEngine.App
         /// <summary>Each call may run concurrently and returns an independently positioned read-only stream.</summary>
         public bool ResourceFilesWorkerSafe { get; init; }
 
-        /// <summary>Whether the host can run texture preparation on worker threads.</summary>
-        public bool SupportsBackgroundTexturePreparation { get; init; } = true;
+        /// <summary>Whether the host can run resource preparation on worker threads.</summary>
+        public bool SupportsBackgroundPreparation { get; init; } = true;
 
         internal TextureConversionCache TextureCache { get; init; }
     }

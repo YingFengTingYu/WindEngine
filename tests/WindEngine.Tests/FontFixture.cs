@@ -1,3 +1,4 @@
+using WindEngine.Resources.Loaders;
 using WindEngine;
 using WindEngine.Resources;
 using WindEngine.Text.Unicode;
@@ -35,7 +36,7 @@ internal static class FontFixture
         ];
 
         private static ResourceDescriptor Describe(string name, string type) => new(new("engine", name), type, 1, "text", name);
-        public ResourcePayload Acquire(ResourceDescriptor descriptor) => descriptor.Id.Name == nameof(EngineResources.ThaiDictionary)
+        public ResourcePayload Acquire(ResourceDescriptor descriptor, ResourcePayloadUsage usage = ResourcePayloadUsage.Retained) => descriptor.Id.Name == nameof(EngineResources.ThaiDictionary)
             ? new(System.Text.Encoding.UTF8.GetBytes(words)) : throw new InvalidOperationException($"Unexpected fixture resource {descriptor.Id}.");
         public void Dispose() { }
     }
@@ -45,7 +46,7 @@ internal static class FontFixture
         public string Name => id.Package;
         public IReadOnlyList<ResourceDescriptor> Descriptors { get; } = [new(id, "wind.font", 1, "fonts", file)];
 
-        public ResourcePayload Acquire(ResourceDescriptor descriptor)
+        public ResourcePayload Acquire(ResourceDescriptor descriptor, ResourcePayloadUsage usage = ResourcePayloadUsage.Retained)
         {
             using var source = Open(descriptor.Path);
             using var bytes = new MemoryStream();

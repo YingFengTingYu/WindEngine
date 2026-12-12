@@ -1,6 +1,5 @@
-namespace WindEngine.Resources
+namespace WindEngine.Resources.Loaders
 {
-    public sealed record BinaryResource(ReadOnlyMemory<byte> Bytes);
     public sealed class BinaryResourceLoader : IResourceLoader<BinaryResource>
     {
         public string Type => "wind.binary";

@@ -1,4 +1,6 @@
-namespace WindEngine.Resources;
+using System.Runtime.ExceptionServices;
+
+namespace WindEngine.Resources.Loading;
 
 /// <summary>Pins loaded dependencies across frames. Acquire a lease before releasing the preload.</summary>
 public sealed class ResourceGroupPreload : IDisposable
@@ -8,31 +10,38 @@ public sealed class ResourceGroupPreload : IDisposable
     private readonly IResourcePackage package;
     private readonly ResourceEntry[] order;
     private readonly ResourcePreloadScheduler scheduler;
-    private readonly ResourceLoaderRegistry loaders;
+    private readonly bool background;
+    private ExceptionDispatchInfo failure;
+    private HashSet<ResourceEntry> reserved;
     private int acquired, inspected;
 
     internal ResourceGroupPreload(ResourceManager manager, IResourcePackage package, ResourceEntry[] order,
-        ResourcePreloadScheduler scheduler, ResourceLoaderRegistry loaders)
+        ResourcePreloadScheduler scheduler, bool background)
     {
         this.manager = manager;
         this.package = package;
         this.order = order;
         this.scheduler = scheduler;
-        this.loaders = loaders;
+        this.background = background;
     }
 
     internal bool UsesPackage(IResourcePackage candidate) =>
         ReferenceEquals(package, candidate) || Array.Exists(order, e => ReferenceEquals(e.Package, candidate));
 
-    internal Task PendingPreparation => acquired < order.Length
-        ? scheduler?.Pending(order[acquired]) ?? scheduler?.Draining() : null;
+    internal Task PendingPreparation => acquired < order.Length ? scheduler.Pending(order[acquired]) : null;
+
+    internal void Pin(ResourceEntry entry)
+    {
+        (reserved ??= []).Add(entry);
+        entry.Leases++;
+    }
 
     private void Schedule()
     {
-        if (scheduler == null) return;
+        if (!background) return;
         while (inspected < Math.Min(order.Length, acquired + Lookahead))
         {
-            if (!scheduler.Schedule(this, order[inspected], loaders)) break;
+            if (!manager.Schedule(this, order[inspected])) break;
             inspected++;
         }
     }
@@ -43,25 +52,36 @@ public sealed class ResourceGroupPreload : IDisposable
         ObjectDisposedException.ThrowIf(manager == null, this);
         manager.CheckThread();
         ArgumentOutOfRangeException.ThrowIfLessThan(budget, TimeSpan.Zero);
+        try { return AdvanceCore(budget); }
+        catch (Exception error)
+        {
+            try { Dispose(); }
+            catch (Exception cleanup) { throw new AggregateException(error, cleanup); }
+            throw;
+        }
+    }
+
+    internal void Fail(Exception error) => failure ??= ExceptionDispatchInfo.Capture(error);
+
+    private bool AdvanceCore(TimeSpan budget)
+    {
+        failure?.Throw();
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         Schedule();
         while (acquired < order.Length)
         {
             var entry = order[acquired];
-            if (scheduler != null)
+            var remaining = budget - System.Diagnostics.Stopwatch.GetElapsedTime(start);
+            if (background && inspected <= acquired && scheduler.Busy() is { } busy)
             {
-                var remaining = budget - System.Diagnostics.Stopwatch.GetElapsedTime(start);
-                if (inspected <= acquired && scheduler.Draining() != null)
-                {
-                    if (!scheduler.WaitForDiscard(remaining)) return false;
-                    Schedule();
-                    continue;
-                }
-                // Another reservation can hold both slots indefinitely. Only fall back to a
-                // synchronous load if there is no outstanding preparation for this entry.
-                if (!scheduler.Ready(entry, remaining)) return false;
+                if (!ResourcePreloadScheduler.Ready(busy, remaining)) return false;
+                Schedule();
+                continue;
             }
-            manager.AcquireEntry(entry);
+            // Only await this group's read. An unrelated worker's fault belongs to its subscribers.
+            if (scheduler.Pending(entry) is { } pending && !ResourcePreloadScheduler.Ready(pending, remaining))
+                return false;
+            if (reserved?.Remove(entry) != true) manager.AcquireEntry(entry, this);
             acquired++;
             inspected = Math.Max(inspected, acquired);
             Schedule();
@@ -75,7 +95,12 @@ public sealed class ResourceGroupPreload : IDisposable
         if (manager == null) return;
         manager.CheckThread();
         var cleanup = new DisposalBatch();
-        scheduler?.Unsubscribe(this);
+        scheduler.Unsubscribe(this);
+        if (reserved != null)
+        {
+            foreach (var entry in reserved) cleanup.Run(() => manager.Release(entry));
+            reserved.Clear();
+        }
         while (acquired > 0)
         {
             var entry = order[--acquired];

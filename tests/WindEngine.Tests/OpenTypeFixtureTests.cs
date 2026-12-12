@@ -1,3 +1,4 @@
+using WindEngine.Assets.Storage;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
 using System.Globalization;
@@ -82,7 +83,7 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
-        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new LooseAssetStorage(FontFixture.Open));
         using var surface = driver.CreateRenderTarget(200, 100);
         var canvas = surface.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
@@ -122,7 +123,7 @@ internal static class OpenTypeFixtureTests
         using var app = new TestApp(driver);
         using var archive = new ZipArchive(FontFixture.Open("PointAttachments.zip"));
         const string package = "point-attachments";
-        app.Resources.MountAssetCatalog(package, "point-attachments.catalog", new WindEngine.Assets.LooseAssetStorage(OpenAsset));
+        app.Resources.MountAssetCatalog(package, "point-attachments.catalog", new LooseAssetStorage(OpenAsset));
         using var surface = driver.CreateRenderTarget(240, 135);
         var canvas = surface.GetGraphics(app.Render);
         canvas.SetColor(Color.White);
@@ -285,7 +286,7 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
-        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new LooseAssetStorage(FontFixture.Open));
         var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Presentation"));
         using var font = app.Fonts.Create(reference, 50);
         using var screen = driver.CreateRenderTarget(180, 120);
@@ -450,7 +451,7 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
-        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new LooseAssetStorage(FontFixture.Open));
         var resource = app.Resources.Get<FontAsset>(new ResourceId("variation", "Alternates"));
         using var surface = driver.CreateRenderTarget(160, 120);
         var g = surface.GetGraphics(app.Render);
@@ -478,7 +479,7 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
-        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new LooseAssetStorage(FontFixture.Open));
         var asset = app.Resources.Get<FontAsset>(new ResourceId("variation", "Alternates"));
         using var font = app.Fonts.Create(asset, 100);
         TextFeatureRange[] choices = [new("cv01", 1, 1, 3), new("cv01", 2, 1, 2), new("cv01", 3, 3, 1)];
@@ -1066,7 +1067,7 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new LooseAssetStorage(FontFixture.Open));
         var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "VariableLayout"));
         foreach (var (weight, single, pair) in new[] { (400, 40, 79), (649, 40, 79), (650, 70, 130), (900, 70, 130) })
         {
@@ -1080,7 +1081,7 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new LooseAssetStorage(FontFixture.Open));
         var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Roboto"));
         foreach (var (weight, expected) in new[] { (400, -99), (900, -208) })
         {
@@ -1329,7 +1330,7 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
-        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new LooseAssetStorage(FontFixture.Open));
         var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Svg"));
         using var lease = reference.Load();
         using var face = new FontFace(lease.Value.Bytes.Span);
@@ -1718,7 +1719,7 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
-        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new LooseAssetStorage(FontFixture.Open));
         var resource = app.Resources.Get<FontAsset>(new ResourceId("variation", "Palette"));
         var style = app.Resources.Get<FontStyle>(new ResourceId("variation", "GreenPalette"));
         using var lease = resource.Load();
@@ -1816,7 +1817,7 @@ internal static class OpenTypeFixtureTests
     {
         using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var app = new TestApp(driver);
-        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new LooseAssetStorage(FontFixture.Open));
         var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Locale"));
         using var following = app.Fonts.Create(reference, 100);
         using var fixedLocale = app.Fonts.Create(reference, 100, culture: "sr-Cyrl-RS");

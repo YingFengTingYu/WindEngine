@@ -1,6 +1,7 @@
+using WindEngine.Assets.Catalog;
 using WindEngine.Resources;
 
-namespace WindEngine.Assets;
+namespace WindEngine.Assets.Bundles;
 
 internal sealed class AssetBundleGraph
 {

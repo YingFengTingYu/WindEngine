@@ -1,3 +1,4 @@
+using WindEngine.Assets.Storage;
 using WindEngine.Platforms.Windows.Input.Sdl;
 using WindEngine.Platforms.Windows.Input;
 using WindEngine.Input;
@@ -30,7 +31,7 @@ namespace WindEngine.Platforms.Windows
         private int InitialHeight => Options.Height;
         public static string GetGameDataRoot(string gameName)
         {
-            Assets.LooseAssetStorage.ValidateName(gameName);
+            LooseAssetStorage.ValidateName(gameName);
             string local = Win32Native.GetLocalApplicationDataPath();
             if (string.IsNullOrEmpty(local)) throw new DirectoryNotFoundException("Windows local application data is unavailable.");
             return Path.Combine(local, gameName);

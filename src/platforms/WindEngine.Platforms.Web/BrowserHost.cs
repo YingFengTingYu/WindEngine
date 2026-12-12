@@ -88,7 +88,7 @@ namespace WindEngine.Platforms.Web
                     Storage = storage,
                     Interaction = interaction.Create(),
                     OpenResourceFile = path => new BrowserAssetStream(bridge, path),
-                    SupportsBackgroundTexturePreparation = false,
+                    SupportsBackgroundPreparation = false,
                     TextureCache = new BrowserTextureConversionCache(storage.CacheDirectory)
                 });
                 Application.Resize(BackBufferWidth, BackBufferHeight, Options.LogicalWidth, Options.LogicalHeight);

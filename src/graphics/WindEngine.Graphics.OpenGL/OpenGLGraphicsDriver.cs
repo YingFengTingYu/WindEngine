@@ -298,22 +298,16 @@ namespace WindEngine.Graphics.OpenGL
             return new OpenGLDeviceImage(this, texture);
         }
 
-        protected override void ReadDeviceImage(Image image, int[] data)
+        protected override void ReadDeviceImage(DeviceImage image, Rect region, int[] data)
         {
             OpenGLTexture texture = GetTexture(image);
             byte[] rgba = ReadTextureData(texture);
-            CopyReadback(image, data, texture.Width, rgba);
+            CopyReadback(region, data, texture.Width, rgba);
         }
 
-        protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
+        protected override void WriteDeviceImage(DeviceImage image, Rect rect, Array data)
         {
             OpenGLTexture texture = GetTexture(image);
-            Rect rect = destination ?? new Rect(0, 0, texture.Width, texture.Height);
-            if (rect.Width <= 0 || rect.Height <= 0)
-            {
-                return;
-            }
-
             byte[] rgba = ToRgba(data, rect);
             UploadTextureData(texture, rect.X, rect.Y, rect.Width, rect.Height, rgba);
         }

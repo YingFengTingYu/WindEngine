@@ -1,9 +1,9 @@
+using WindEngine.IO;
 using WindEngine.Audio.Devices;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using NVorbis;
-using WindEngine.Resources;
 
 namespace WindEngine.Audio.Decoding
 {

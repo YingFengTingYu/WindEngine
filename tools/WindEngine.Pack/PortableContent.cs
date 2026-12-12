@@ -1,6 +1,8 @@
+using WindEngine.Assets.Catalog;
+using WindEngine.Assets.Storage;
+using WindEngine.Assets.Bundles;
 using System.Security.Cryptography;
 using System.Text.Json;
-using WindEngine.Assets;
 
 namespace WindEngine.Build;
 
@@ -82,7 +84,7 @@ internal static class PortableContent
             foreach (var (_, bundle) in AssetBundleGraph.Closure(root.Package, root.Requested, package => package,
                 (_, name) => packages.GetValueOrDefault(name)))
             {
-                ContentArchive.ValidateHash(bundle.Hash);
+                AssetMetadata.ValidateHash(bundle.Hash);
                 files.TryAdd(bundle.Hash + ".bundle", bundle.Hash);
             }
         if (files.Count == 0) throw new InvalidDataException("No catalogs found.");

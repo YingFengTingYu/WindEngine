@@ -1,3 +1,4 @@
+using WindEngine.Resources.Loaders;
 using WindEngine.Input;
 using WindEngine.App.Services;
 using WindEngine.App.Storage;
@@ -45,7 +46,7 @@ internal sealed class ApplicationServices
             Narration = new(Speech.Open);
             Microphone = new() { Open = host.OpenMicrophoneAsync };
             Resources = new ResourceManager(host.OpenResourceFile, host.ResourceFilesWorkerSafe,
-                host.InstalledAssets, host.SupportsBackgroundTexturePreparation) { OwnerLoop = loop };
+                host.InstalledAssets, host.SupportsBackgroundPreparation) { OwnerLoop = loop };
             Render = new RenderContext(host.Graphics);
             Videos = new VideoService(loop, host.Graphics, host.Audio, host.VideoBackend);
             Resources.Register(new BinaryResourceLoader());

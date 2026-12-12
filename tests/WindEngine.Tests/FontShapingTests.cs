@@ -1,3 +1,4 @@
+using WindEngine.Assets.Storage;
 using WindEngine.Graphics.Drawing;
 using System.Buffers.Binary;
 using WindEngine;
@@ -1238,7 +1239,7 @@ internal static class FontShapingTests
     {
         using var driver = TestGraphics.Create(new TestHost());
         using var app = new TestApp(driver);
-        app.Resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(FontFixture.Open));
+        app.Resources.MountAssetCatalog("variation", "variation.catalog", new LooseAssetStorage(FontFixture.Open));
         var reference = app.Resources.Get<FontAsset>(new ResourceId("variation", "Roboto"));
         using var lease = reference.Load();
         if (!lease.Value.GetVariationAxes().Any(a => a.Tag == "wdth")) throw new Exception("Missing width axis.");

@@ -159,17 +159,19 @@ namespace WindEngine.Graphics.WebGPU
             }
         }
 
-        protected override void ReadDeviceImage(Image image, int[] data)
+        protected override void ReadDeviceImage(DeviceImage image, Rect region, int[] data)
         {
-            var texture = GetTexture(RequireDevice(image));
-            CopyReadback(image, data, texture.Width, ReadTextureData(texture));
+            var texture = GetTexture(image);
+            CopyReadback(region, data, texture.Width, ReadTextureData(texture));
         }
 
         public async ValueTask GetImageDataAsync(Image image, int[] data)
         {
             ArgumentNullException.ThrowIfNull(data);
             var deviceImage = RequireDevice(image);
-            if (AssetImage.ReadImmutable(image, data)) return;
+            var region = image.TextureRegion;
+            if (image.PixelSource is { } source) { source.Read(region, data); return; }
+            if (data.Length == 0) return;
             SubmitPendingDraws();
             var texture = GetTexture(deviceImage);
             var rgba = new byte[checked(texture.Width * texture.Height * 4)];
@@ -180,18 +182,12 @@ namespace WindEngine.Graphics.WebGPU
                     throw new InvalidOperationException("WebGPU texture readback failed.");
             }
             finally { pin.Free(); }
-            CopyReadback(image, data, texture.Width, rgba);
+            CopyReadback(region, data, texture.Width, rgba);
         }
 
-        protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
+        protected override void WriteDeviceImage(DeviceImage image, Rect rect, Array data)
         {
-            if (image?.GetRenderSource() is DeviceImage { ActualSampleCount: > 1 })
-                throw new NotSupportedException("Draw into a multisampled scene target to change its pixels.");
-            if (image is not WebGPUDeviceImage device || device.IsDisposed || !ReferenceEquals(device.GraphicsDriver, this))
-                throw new ArgumentException("Expected a live device image.", nameof(image));
-            Rect rect = destination ?? new Rect(0, 0, device.TextureWidth, device.TextureHeight);
-            if (rect.Width <= 0 || rect.Height <= 0) return;
-            var texture = GetTexture(device);
+            var texture = GetTexture(image);
             byte[] rgba = ToRgba(data, rect);
             UploadTextureImmediately(texture, (uint)RawTextureFormat.Rgba8888, rgba, rect);
         }

@@ -94,7 +94,7 @@ internal static class EmbeddedBitmapReadback
             new(new("bitmap", "EmbeddedBitmapScalingFixture"), "wind.font", 1, "fonts", "fixture.EmbeddedBitmapScalingFixture.ttf")
         ];
 
-        public ResourcePayload Acquire(ResourceDescriptor descriptor)
+        public ResourcePayload Acquire(ResourceDescriptor descriptor, ResourcePayloadUsage usage = ResourcePayloadUsage.Retained)
         {
             using var source = typeof(BitmapFixtures).Assembly.GetManifestResourceStream(descriptor.Path)
                 ?? throw new FileNotFoundException(descriptor.Path);

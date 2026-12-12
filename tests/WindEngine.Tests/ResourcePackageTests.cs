@@ -1,3 +1,4 @@
+using WindEngine.Resources.Loaders;
 using WindEngine.Resources;
 
 internal static class ResourcePackageTests
@@ -44,7 +45,7 @@ internal static class ResourcePackageTests
             new(new("demo", "C"), "wind.binary", 1, "other", "C")
         ];
 
-        public ResourcePayload Acquire(ResourceDescriptor descriptor)
+        public ResourcePayload Acquire(ResourceDescriptor descriptor, ResourcePayloadUsage usage = ResourcePayloadUsage.Retained)
         {
             Reads++;
             return new(new byte[] { (byte)descriptor.Path[0] }, () => Releases++);

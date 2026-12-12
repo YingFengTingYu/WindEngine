@@ -1,3 +1,6 @@
+using WindEngine.Assets.Catalog;
+using WindEngine.Assets.Storage;
+using WindEngine.Resources.Loaders;
 using System.Text.Json;
 using WindEngine;
 using WindEngine.Assets;

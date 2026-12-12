@@ -72,6 +72,7 @@ using WindEngine.Audio.Tracker;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Resources;
+using WindEngine.Resources.Loaders;
 var host = new HeadlessHost();
 using (var game = AppHostServices.Create(services => new Game(services),
     new(new HeadlessGraphicsDriver(host), host, host, _ => { })))
@@ -92,7 +93,7 @@ resources.Register(new MusicResourceLoader(audio));
 resources.Register(new BinaryResourceLoader());
 resources.Register(new ImageResourceLoader(render));
 resources.Register(new SpineResourceLoader());
-resources.MountAssetCatalog("demo", Path.GetFileName(args[0]), new WindEngine.Assets.LooseAssetStorage(Path.GetDirectoryName(args[0])!));
+resources.MountAssetCatalog("demo", Path.GetFileName(args[0]), new WindEngine.Assets.Storage.LooseAssetStorage(Path.GetDirectoryName(args[0])!));
 Demo.@namespace.@event generated = new(resources);
 using (ResourceLease<SpineAsset> lease = generated.resources.Load())
 {

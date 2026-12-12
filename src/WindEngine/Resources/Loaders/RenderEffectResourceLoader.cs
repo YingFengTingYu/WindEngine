@@ -1,5 +1,5 @@
 using WindEngine.Graphics.Rendering;
-namespace WindEngine.Resources;
+namespace WindEngine.Resources.Loaders;
 
 public sealed class RenderEffectResourceLoader : IResourceLoader<RenderEffectDefinition>
 {

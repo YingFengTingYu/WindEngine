@@ -86,37 +86,22 @@ namespace WindEngine
             return image;
         }
 
-        protected override DeviceImage CopyDeviceImage(Image image)
-        {
-            HeadlessTexture source = RequireImage(image);
-            HeadlessTexture copy = (HeadlessTexture)CreateImage(source.TextureWidth, source.TextureHeight);
-            source.Bits.CopyTo(copy.Bits, 0);
-            return copy;
-        }
-
         // Public uploads/readbacks use packed ABGR, like the existing graphics drivers.
         // Headless textures store premultiplied ARGB (BGRA bytes on little-endian hosts).
-        protected override void ReadDeviceImage(Image image, int[] data)
+        protected override void ReadDeviceImage(DeviceImage image, Rect region, int[] data)
         {
             int[] pixels = RequireImage(image).Bits;
-            for (int i = 0; i < Math.Min(data.Length, pixels.Length); i++)
+            for (int y = 0, i = 0; y < region.Height && i < data.Length; y++)
             {
-                data[i] = SwapRedBlue(pixels[i]);
+                int offset = (region.Y + y) * image.TextureWidth + region.X;
+                for (int x = 0; x < region.Width && i < data.Length; x++)
+                    data[i++] = SwapRedBlue(pixels[offset + x]);
             }
         }
 
-        protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
+        protected override void WriteDeviceImage(DeviceImage image, Rect rect, Array data)
         {
             HeadlessTexture target = RequireImage(image);
-            Rect rect = destination ?? new Rect(0, 0, target.TextureWidth, target.TextureHeight);
-            if (rect.X < 0 || rect.Y < 0 || rect.Width < 0 || rect.Height < 0 || (long)rect.X + rect.Width > target.TextureWidth || (long)rect.Y + rect.Height > target.TextureHeight)
-            {
-                throw new ArgumentOutOfRangeException(nameof(destination));
-            }
-
-            int count = checked(rect.Width * rect.Height);
-            int required = data is byte[]? checked(count * 4) : count;
-            ArgumentOutOfRangeException.ThrowIfLessThan(data.Length, required);
             for (int y = 0, i = 0; y < rect.Height; y++)
             {
                 for (int x = 0; x < rect.Width; x++, i++)

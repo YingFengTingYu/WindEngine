@@ -27,9 +27,7 @@ public abstract class Application : IDisposable
     private bool runWhenInactive;
 
     /// <summary>Only available within a synchronous callback on the owning loop.</summary>
-    public static Application Current =>
-        SynchronizationContext.Current is AppSynchronizationContext context && context.Loop.CheckAccess()
-            ? context.Loop.Application : null;
+    public static Application Current => AppLoop.Current?.Application;
     public AppLoop Loop { get; }
     public FrameScheduler Frames => driver.Scheduler;
     public RenderContext Render => services.Render;

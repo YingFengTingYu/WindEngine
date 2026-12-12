@@ -1,3 +1,7 @@
+using WindEngine.Assets.Catalog;
+using WindEngine.Assets.Storage;
+using WindEngine.Assets.Bundles;
+using WindEngine.Resources.Loaders;
 using WindEngine.App;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
@@ -112,11 +116,11 @@ internal static class AssetTextureTests
                 }
                 using (var active = page.BeginPreload())
                 {
-                    manager.BackgroundTexturePreparation = false;
+                    manager.BackgroundPreparation = false;
                     if (!active.Advance(TimeSpan.FromSeconds(5)))
                         throw new Exception("Changing the policy stalled a preload already created with workers.");
                 }
-                manager.BackgroundTexturePreparation = true;
+                manager.BackgroundPreparation = true;
                 using (var cancelled = page.BeginGroupPreload()) cancelled.Advance(TimeSpan.Zero);
                 using var group = page.BeginGroupPreload();
                 if (!group.Advance(TimeSpan.FromSeconds(10))) throw new Exception("Texture workers did not finish.");
@@ -129,7 +133,7 @@ internal static class AssetTextureTests
                 }
             }
             using (var compressed = new AssetImage(headless.CreateImage(4, 4), 4, 4,
-                () => throw new Exception("Compressed asset reopened for pixel access."), compressed: true))
+                (_, _) => throw new Exception("Compressed asset reopened for pixel access."), compressed: true))
             {
                 try { headless.GetImageData(compressed, new int[16]); throw new Exception("Compressed readback accepted."); }
                 catch (NotSupportedException) { }
@@ -140,7 +144,7 @@ internal static class AssetTextureTests
             {
                 if (descriptor.Group == "preload") continue;
                 using var payload = package.Acquire(descriptor);
-                var info = payload.Texture;
+                var sourceInfo = package.Describe(descriptor, out var info);
                 var mip = info.Mips.Single();
                 int size = info.Encoding == "astc6x6" ? 36 : sourceSize;
                 if (mip.Width != size || mip.Height != size || mip.Length <= 0) throw new Exception("Missing bundle mip layout.");
@@ -154,7 +158,7 @@ internal static class AssetTextureTests
                     {
                         var backend = new PixelUpload(headless, encoding);
                         var plan = TextureUploadPlanner.PlanForDevice(backend, info, payload.Bytes.Length);
-                        var prepared = TextureConverter.Prepare(plan, payload, new TextureConversionCache(cachePath));
+                        var prepared = TextureFixture.Prepare(plan, payload, new TextureConversionCache(cachePath));
                         if (prepared.Encoding != encoding) throw new Exception("Missing opaque Basis target " + encoding);
                         var decoded = new byte[size*size*4];
                         TextureDecoder.Decode(encoding, prepared.Data.Span, prepared.Levels[0], 0, decoded);
@@ -164,11 +168,11 @@ internal static class AssetTextureTests
                     var blockCache = new TextureConversionCache(cachePath);
                     capture.Expected = info.Encoding == "uastc" ? "etc1" : "bc3";
                     var blockPlan = TextureUploadPlanner.PlanForDevice(capture, info, payload.Bytes.Length);
-                    var result = TextureConverter.Prepare(blockPlan, payload, blockCache);
+                    var result = TextureFixture.Prepare(blockPlan, payload, blockCache);
                     using var blockBuffers = new AssetDecodeBuffers();
-                    var sourceBlob = new AssetBlob(payload.BlobHash, 0, payload.Bytes.Length, payload.Bytes.Length, false);
-                    using var fromDisk = TextureConverter.Read(blockPlan, blockCache, blockBuffers, Stream.Null, sourceBlob, info, false);
-                    if (!result.Data.Span.SequenceEqual(fromDisk.Prepared.Value.Data.Span)) throw new Exception("Basis cache changed the GPU blocks.");
+                    var sourceBlob = new AssetBlob(sourceInfo.Hash, 0, payload.Bytes.Length, payload.Bytes.Length, false);
+                    using var fromDisk = TextureConverter.Read(blockPlan, blockCache, sourceBlob, (borrow, size) => blockBuffers.Read(Stream.Null, sourceBlob, borrow, size), false);
+                    if (!result.Data.Span.SequenceEqual(fromDisk.Bytes.Span)) throw new Exception("Basis cache changed the GPU blocks.");
                     using var gpu = capture.CreateAssetTexture(result.Encoding,result.Levels,result.Data);
                     if (capture.Encoding != capture.Expected || Math.Abs(capture.Red-68) > 16) throw new Exception("Incorrect GPU transcode.");
                 }
@@ -176,19 +180,19 @@ internal static class AssetTextureTests
                 {
                     var plan = TextureUploadPlanner.PlanForDevice(new PixelUpload(headless, "rgba4444"), info, payload.Bytes.Length);
                     var cache = new TextureConversionCache(cachePath);
-                    var first = TextureConverter.Prepare(plan, payload, cache);
+                    var first = TextureFixture.Prepare(plan, payload, cache);
                     if (first.Encoding != "rgba8888" || first.Native || first.Data.Length != size*size*4 || !first.Data.Span.SequenceEqual(pixels))
                         throw new Exception("Software fallback must cache exact RGBA8 bytes even when the backend only advertises packed 4444.");
-                    var repeat = TextureConverter.Prepare(plan, payload, cache);
+                    var repeat = TextureFixture.Prepare(plan, payload, cache);
                     if (first.Data.Equals(repeat.Data) || !first.Data.Span.SequenceEqual(repeat.Data.Span)) throw new Exception("Disk reads must have independent upload storage.");
-                    var disk = TextureConverter.Prepare(plan, payload, new TextureConversionCache(cachePath));
+                    var disk = TextureFixture.Prepare(plan, payload, new TextureConversionCache(cachePath));
                     if (!disk.Data.Span.SequenceEqual(first.Data.Span)) throw new Exception("Incorrect disk conversion.");
-                    var key = TextureConversionCache.Key(payload.BlobHash, info, first.Encoding, first.Levels.Length);
+                    var key = TextureConversionCache.Key(sourceInfo.Hash, info, first.Encoding, first.Levels.Length);
                     var path = Path.Combine(cachePath, key + ".tex");
                     var damaged = File.ReadAllBytes(path);
                     damaged[0] ^= 0xff;
                     File.WriteAllBytes(path, damaged);
-                    var repaired = TextureConverter.Prepare(plan, payload, new TextureConversionCache(cachePath));
+                    var repaired = TextureFixture.Prepare(plan, payload, new TextureConversionCache(cachePath));
                     if (!repaired.Data.Span.SequenceEqual(first.Data.Span))
                         throw new Exception($"Corrupt {info.Encoding} cache changed decoded pixels.");
                     if (!File.ReadAllBytes(path).AsSpan(0, first.Data.Length).SequenceEqual(first.Data.Span))
@@ -198,12 +202,12 @@ internal static class AssetTextureTests
                         File.Delete(path);
                         var driver = new PixelUpload(headless, "rgba8888");
                         var rgbaPlan = TextureUploadPlanner.PlanForDevice(driver, info, payload.Bytes.Length);
-                        var blob = new AssetBlob(payload.BlobHash, 0, payload.Bytes.Length, payload.Bytes.Length, false);
+                        var blob = new AssetBlob(sourceInfo.Hash, 0, payload.Bytes.Length, payload.Bytes.Length, false);
                         using var reader = new AssetDecodeBuffers();
-                        using var cold = TextureConverter.Read(rgbaPlan, cache, reader, new MemoryStream(payload.Bytes.ToArray()), blob, info, false);
-                        using var warm = TextureConverter.Read(rgbaPlan, cache, reader, Stream.Null, blob, info, false);
-                        using var image = TextureUploader.UploadNative(driver, warm.Prepared.Value);
-                        if (driver.Last.Length != size * size * 4 || !cold.Prepared.Value.Data.Span.SequenceEqual(driver.Last.Span)
+                        using var cold = TextureConverter.Read(rgbaPlan, cache, blob, (borrow, capacity) => reader.Read(new MemoryStream(payload.Bytes.ToArray()), blob, borrow, capacity), false);
+                        using var warm = TextureConverter.Read(rgbaPlan, cache, blob, (borrow, capacity) => reader.Read(Stream.Null, blob, borrow, capacity), false);
+                        using var image = TextureUploader.UploadNative(driver, rgbaPlan.Prepared(warm.Bytes));
+                        if (driver.Last.Length != size * size * 4 || !cold.Bytes.Span.SequenceEqual(driver.Last.Span)
                             || !first.Data.Span.SequenceEqual(File.ReadAllBytes(path).AsSpan(0, size * size * 4)))
                             throw new Exception("BC3 fallback on an RGBA8-only GPU must reuse canonical RGBA8 on disk.");
                     }
@@ -234,7 +238,7 @@ internal static class AssetTextureTests
             var encoding = asset.Image.Encoding;
             var mips = asset.Image.Mips.Select(m => new AssetMip(m.Width,m.Height,m.Offset,m.Length,m.RowPitch)).ToArray();
             var info = new AssetTextureInfo(encoding, "premultiplied", "linear", mips);
-            using var payload = new ResourcePayload(asset.Data.ToArray()) { Texture = info, BlobHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(asset.Data.Span)) };
+            using var payload = new ResourcePayload(asset.Data.ToArray());
             var direct = TextureUploadPlanner.PlanForDevice(new PixelUpload(headless, encoding), info, asset.Data.Length);
             if (direct.CacheEncoding != null || direct.UploadEncoding != encoding || mips[^1].Width != 1 || mips[^1].Height != 1)
                 throw new Exception("Invalid native mip chain for " + name);
@@ -244,7 +248,7 @@ internal static class AssetTextureTests
             if (mips[0].Width != w || mips[0].Height != h) throw new Exception("Wrong storage dimensions for " + name);
             var fallback = TextureUploadPlanner.PlanForDevice(new PixelUpload(headless, "rgba8888"), info, asset.Data.Length);
             if (fallback.CacheEncoding != (name == "rgba5551" ? null : "rgba8888")) throw new Exception("Wrong cache format for " + name);
-            var result = TextureConverter.Prepare(fallback, payload, cache);
+            var result = TextureFixture.Prepare(fallback, payload, cache);
             var reference = TextureCompressor.Registry.TextureCoderManager.Global.GetCoder(
                 WindEngine.Build.Codecs.TextureEncoders.GetFormat(encoding));
             for (int i = 0; i < result.Levels.Length; i++)
@@ -308,12 +312,12 @@ internal static class AssetTextureTests
         }
 
         var packedInfo = new AssetTextureInfo("rgba5551", "premultiplied", "linear", [new(2,1,0,4,4)]);
-        using var packed = new ResourcePayload(new byte[] { 0x83, 0x09, 0, 0 }) { Texture = packedInfo };
+        using var packed = new ResourcePayload(new byte[] { 0x83, 0x09, 0, 0 });
         foreach (string target in new[] { "argb1555", "rgba8888", "bgra8888" })
         {
             var plan = TextureUploadPlanner.PlanForDevice(new PixelUpload(headless, target), packedInfo, 4);
-            var result = TextureConverter.Prepare(plan, packed, cache);
-            if (plan.CacheEncoding != null || !AssetImage.Decode(result).AsSpan().SequenceEqual(new byte[] { 8,49,8,255,0,0,0,0 }))
+            var result = TextureFixture.Prepare(plan, packed, cache);
+            if (plan.CacheEncoding != null || !TextureFixture.Decode(result).AsSpan().SequenceEqual(new byte[] { 8,49,8,255,0,0,0,0 }))
                 throw new Exception("RGBA5551 lost channel precision for " + target);
         }
     }
@@ -366,26 +370,26 @@ internal static class AssetTextureTests
         var plan = TextureUploadPlanner.PlanForDevice(bgra, info, original.Length);
         using var pool = new AssetDecodeBuffers();
         var blob = new AssetBlob(new string('1',64), 0, original.Length, original.Length, false);
-        using (var owned = pool.Read(new MemoryStream(original), blob, info, true))
+        using (var owned = pool.Read(new MemoryStream(original), blob, true))
         {
             var input = owned.Bytes;
-            var prepared = TextureConverter.Prepare(plan, owned, cache);
+            var prepared = TextureFixture.Prepare(plan, owned, cache);
             if (!prepared.Data.Equals(input) || !prepared.Data.Span.SequenceEqual(expected) || prepared.Encoding != "bgra8888")
                 throw new Exception("Owned mip data must be swizzled once in place, including alpha and gaps.");
             using var image = TextureUploader.UploadNative(bgra, prepared);
         }
-        using (var reused = pool.Read(new MemoryStream(original), blob, info, true))
+        using (var reused = pool.Read(new MemoryStream(original), blob, true))
             if (!reused.Bytes.Span.SequenceEqual(original)) throw new Exception("A returned upload buffer retained BGRA pixels.");
-        using var shared = new ResourcePayload(original) { Texture = info };
-        var copy = TextureConverter.Prepare(plan, shared, cache);
+        using var shared = new ResourcePayload(original);
+        var copy = TextureFixture.Prepare(plan, shared, cache);
         if (copy.Data.Equals(shared.Bytes) || !copy.Data.Span.SequenceEqual(expected) || original[0] != 17)
             throw new Exception("Read-only source was modified during upload.");
 
         AssetMip[] compactLevels = [new(2, 1, 0, 4, 4), new(1, 1, 4, 2, 2)];
         byte[] compact = [0x34, 0x12, 0x78, 0x56, 0x56, 0x34];
         var compactInfo = new AssetTextureInfo("rgba4444", "premultiplied", "linear", compactLevels);
-        using var packed = new ResourcePayload(compact) { Texture = compactInfo };
-        var prepared4444 = TextureConverter.Prepare(TextureUploadPlanner.PlanForDevice(bgra, compactInfo, 6), packed, cache);
+        using var packed = new ResourcePayload(compact);
+        var prepared4444 = TextureFixture.Prepare(TextureUploadPlanner.PlanForDevice(bgra, compactInfo, 6), packed, cache);
         using var uploaded = TextureUploader.UploadNative(bgra, prepared4444);
         byte[] expanded = [0x33,0x22,0x11,0x44, 0x77,0x66,0x55,0x88, 0x55,0x44,0x33,0x66];
         if (!bgra.Last.Span.SequenceEqual(expanded) || !prepared4444.Data.Equals(bgra.Last) || compact[0] != 0x34 || bgra.Levels[1].Offset != 8)
@@ -395,19 +399,19 @@ internal static class AssetTextureTests
         foreach (var (format, word) in new[] { ("argb4444", 0x4123), ("bgra4444", 0x3214) })
         {
             var driver = new PixelUpload(headless, format);
-            using var owned = pool.Read(new MemoryStream(compact), compactBlob, compactInfo, true);
+            using var owned = pool.Read(new MemoryStream(compact), compactBlob, true);
             var input = owned.Bytes;
-            var result = TextureConverter.Prepare(TextureUploadPlanner.PlanForDevice(driver, compactInfo, 6), owned, cache);
+            var result = TextureFixture.Prepare(TextureUploadPlanner.PlanForDevice(driver, compactInfo, 6), owned, cache);
             using var texture = TextureUploader.UploadNative(driver, result);
             if (!input.Equals(driver.Last) || BitConverter.ToUInt16(driver.Last.Span) != word)
                 throw new Exception("Packed mip was not reordered in place to " + format);
         }
 
         var expand = TextureUploadPlanner.PlanForDevice(bgra, compactInfo, 6);
-        using (var owned = pool.Read(new MemoryStream(compact), compactBlob, compactInfo, true, expand.Capacity))
+        using (var owned = pool.Read(new MemoryStream(compact), compactBlob, true, expand.Capacity))
         {
             var input = owned.Bytes;
-            var result = TextureConverter.Prepare(expand, owned, cache);
+            var result = TextureFixture.Prepare(expand, owned, cache);
             if (!result.Data[..6].Equals(input) || !result.Data.Span.SequenceEqual(expanded))
                 throw new Exception("Contiguous owned mip chains must expand backward into their original allocation.");
         }
@@ -415,9 +419,9 @@ internal static class AssetTextureTests
         var scattered = compactInfo with { Mips = [new(2,1,4,4,4), new(1,1,0,2,2)] };
         byte[] sparse = [0x56,0x34,0xFF,0xFF,0x34,0x12,0x78,0x56];
         var sparsePlan = TextureUploadPlanner.PlanForDevice(bgra, scattered, sparse.Length);
-        using var gaps = pool.Read(new MemoryStream(sparse), blob with { StoredLength = 8, Length = 8 }, scattered, true, sparsePlan.Capacity);
+        using var gaps = pool.Read(new MemoryStream(sparse), blob with { StoredLength = 8, Length = 8 }, true, sparsePlan.Capacity);
         var gapInput = gaps.Bytes;
-        var pixels = TextureConverter.Prepare(sparsePlan, gaps, cache);
+        var pixels = TextureFixture.Prepare(sparsePlan, gaps, cache);
         if (!pixels.Data[..8].Equals(gapInput) || !pixels.Data.Slice((int)pixels.Levels[0].Offset,8).Span.SequenceEqual(expanded.AsSpan(0,8)) ||
             !pixels.Data.Slice((int)pixels.Levels[1].Offset,4).Span.SequenceEqual(expanded.AsSpan(8)))
             throw new Exception("Out-of-order mips with gaps must expand in place without overwriting later input.");
@@ -430,11 +434,11 @@ internal static class AssetTextureTests
 
         var rgb = compactInfo with { Encoding = "rgb565", Mips = [new(1,1,0,2,2)] };
         // R=3, G=37, B=27. The lower green bits distinguish this from a 4444 round trip.
-        using var rgbSource = new ResourcePayload(BitConverter.GetBytes((ushort)((3 << 11) | (37 << 5) | 27))) { Texture = rgb };
+        using var rgbSource = new ResourcePayload(BitConverter.GetBytes((ushort)((3 << 11) | (37 << 5) | 27)));
         foreach (string format in new[] { "rgba8888", "bgra8888", "bgr565" })
         {
             var rgbPlan = TextureUploadPlanner.PlanForDevice(new PixelUpload(headless, format), rgb, 2);
-            var rgbData = TextureConverter.Prepare(rgbPlan, rgbSource, cache).Data;
+            var rgbData = TextureFixture.Prepare(rgbPlan, rgbSource, cache).Data;
             byte[] wanted = format switch
             {
                 "rgba8888" => [24, 150, 222, 255], "bgra8888" => [222, 150, 24, 255],
@@ -559,18 +563,15 @@ internal static class AssetTextureTests
             var layout = BasisContainer.Describe(ktx);
             if (layout.Mips.Length < 2 || (BasisContainer.Supercompression(ktx) == 2) != zstd)
                 throw new Exception("Basis fixture has an unexpected mip chain or supercompression.");
-            using var payload = new ResourcePayload(ktx)
-            {
-                Texture = new(layout.Encoding, opaque ? "opaque" : "premultiplied", "linear", layout.Mips),
-                BlobHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(ktx))
-            };
+            using var payload = new ResourcePayload(ktx);
+            var info = new AssetTextureInfo(layout.Encoding, opaque ? "opaque" : "premultiplied", "linear", layout.Mips);
             var cache = new TextureConversionCache(null);
             using var graphics = new HeadlessGraphicsDriver(new TestHost());
             foreach (string upload in new[] { "rgba4444", "rgba8888", "bgra8888", "astc6x6", "pvrtc1-4", "bc2" })
             {
                 var backend = new PixelUpload(graphics, upload);
-                var plan = TextureUploadPlanner.PlanForDevice(backend, payload.Texture, ktx.Length);
-                var prepared = TextureConverter.Prepare(plan, payload, cache);
+                var plan = TextureUploadPlanner.PlanForDevice(backend, info, ktx.Length);
+                var prepared = TextureFixture.Prepare(plan, payload, cache);
                 bool nativeRgba = upload is "rgba8888" or "bgra8888";
                 if (prepared.Encoding != (nativeRgba ? upload : "rgba8888") ||
                     prepared.Native != nativeRgba || plan.CacheEncoding != "rgba8888")
@@ -594,7 +595,7 @@ internal static class AssetTextureTests
             }
             if (!opaque)
             {
-                var etcOnly = TextureUploadPlanner.PlanForDevice(new PixelUpload(graphics, "etc1"), payload.Texture, ktx.Length);
+                var etcOnly = TextureUploadPlanner.PlanForDevice(new PixelUpload(graphics, "etc1"), info, ktx.Length);
                 if (etcOnly.CacheEncoding != "rgba8888") throw new Exception("ETC1 output would discard Basis alpha.");
             }
             foreach (var target in new[] { BasisTarget.Astc, BasisTarget.Bc7, BasisTarget.Bc3, BasisTarget.Etc1, BasisTarget.Etc2 })
@@ -602,8 +603,8 @@ internal static class AssetTextureTests
                 if (layout.Encoding == "etc1s" && target is not (BasisTarget.Etc2 or BasisTarget.Bc3)) continue;
                 if (target == BasisTarget.Etc1 && !opaque) continue;
                 var encoding = target switch { BasisTarget.Astc => "astc4x4", BasisTarget.Bc7 => "bc7", BasisTarget.Bc3 => "bc3", BasisTarget.Etc1 => "etc1", _ => "etc2-rgba" };
-                var plan = TextureUploadPlanner.PlanForDevice(new PixelUpload(graphics, encoding), payload.Texture, ktx.Length);
-                var result = TextureConverter.Prepare(plan, payload, cache);
+                var plan = TextureUploadPlanner.PlanForDevice(new PixelUpload(graphics, encoding), info, ktx.Length);
+                var result = TextureFixture.Prepare(plan, payload, cache);
                 for (int i = 0; i < layout.Mips.Length; i++)
                 {
                     var source = layout.Mips[i];
@@ -671,10 +672,11 @@ internal static class AssetTextureTests
         using var first = page.BeginPreload();
         using var second = page.BeginPreload();
         using var third = page.BeginPreload();
+        using var delayed = page.BeginPreload();
         try
         {
             if (first.Advance(TimeSpan.Zero) || !entered.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException();
-            if (second.Advance(TimeSpan.Zero) || third.Advance(TimeSpan.Zero))
+            if (second.Advance(TimeSpan.Zero) || third.Advance(TimeSpan.Zero) || delayed.Advance(TimeSpan.Zero))
                 throw new Exception("Shared preparation completed before its read.");
             first.Dispose();
         }
@@ -684,11 +686,14 @@ internal static class AssetTextureTests
         using var lease = page.Load();
         if (opens != 1 || lease.Value.Width != 256) throw new Exception("Prepared image was not reused.");
         var live = manager.CaptureResidency("demo").Single(x => x.Id == page.Id);
-        if (!live.IsLoaded || live.LeaseCount != 3 || live.TextureWidth != 256 || live.LastLoadOrder == 0)
+        if (!live.IsLoaded || live.LeaseCount != 4 || live.TextureWidth != 256 || live.LastLoadOrder == 0)
             throw new Exception("Incorrect residency snapshot.");
         lease.Dispose();
         second.Dispose();
         third.Dispose();
+        if (!delayed.Advance(TimeSpan.Zero) || opens != 1 || page.Value.Width != 256)
+            throw new Exception("A slower subscriber lost its shared image when the others released.");
+        delayed.Dispose();
         var released = manager.CaptureResidency("demo").Single(x => x.Id == page.Id);
         if (released.IsLoaded || released.LeaseCount != 0 || released.LastLoadOrder != live.LastLoadOrder)
             throw new Exception("Residency lost load history.");

@@ -1,9 +1,9 @@
+using WindEngine.IO;
 using StbImageSharp;
 using System.Buffers.Binary;
 using System.Xml;
 using System.Xml.Linq;
 using WindEngine.Fonts.OpenType;
-using WindEngine.Resources;
 
 namespace WindEngine.Fonts.ColorGlyphs.Svg;
 

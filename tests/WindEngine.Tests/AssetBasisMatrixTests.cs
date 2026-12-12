@@ -66,7 +66,7 @@ internal static class AssetBasisMatrixTests
                     throw new Exception($"Different single-level {input.Encoding} pixels at {i}, Zstd={zstd}, opaque={opaque}.");
             }
             CheckTruncation(ktx, input.Encoding, input.Mips[0]);
-            using var payload = new ResourcePayload(ktx) { Texture = info };
+            using var payload = new ResourcePayload(ktx);
             var both = Common.Concat(Etc1sOnly);
             foreach (var (name, native) in both)
             {
@@ -89,7 +89,7 @@ internal static class AssetBasisMatrixTests
                 var (bytes, levels) = AssetBasisTexture.Transcode(ktx, name, opaque);
                 if (!data)
                 {
-                    var prepared = TextureConverter.Prepare(plan, payload, new TextureConversionCache(null));
+                    var prepared = TextureFixture.Prepare(plan, payload, new TextureConversionCache(null));
                     if (!prepared.Native || !prepared.Data.Span.SequenceEqual(bytes))
                         throw new Exception($"GPU preparation differs from explicit transcode to {name}.");
                 }

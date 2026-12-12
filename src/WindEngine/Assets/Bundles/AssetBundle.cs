@@ -1,6 +1,8 @@
+using WindEngine.Assets.Catalog;
+using WindEngine.Assets.Storage;
 using System.Buffers.Binary;
 
-namespace WindEngine.Assets;
+namespace WindEngine.Assets.Bundles;
 
 public static class AssetBundle
 {
@@ -33,7 +35,7 @@ public static class AssetBundle
         long dataStart = stream.Position, next = 0;
         foreach (var blob in blobs)
         {
-            ContentArchive.ValidateHash(blob.Hash);
+            AssetMetadata.ValidateHash(blob.Hash);
             if (blob.Offset != next || blob.Length < 0 || (!blob.Zstd && blob.StoredLength != blob.Length))
                 throw new InvalidDataException("Invalid bundle entry.");
             AssetReadStream.ValidateRange(blob.Offset, blob.StoredLength, stream.Length - dataStart);

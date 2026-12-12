@@ -1,6 +1,6 @@
 {
     "package": "engine",
-    "namespace": "WindEngine",
+    "namespace": "WindEngine.Resources",
     "class": "EngineResources",
     "bundles": {
         "startup": ["main", "editor_ui"],

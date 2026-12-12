@@ -1,3 +1,6 @@
+using WindEngine.Assets.Delivery;
+using WindEngine.Assets.Storage;
+
 namespace WindEngine.App.Storage;
 
 /// <summary>Host-selected storage for one game. Virtual hosts may supply user data without a filesystem path.</summary>
@@ -16,10 +19,10 @@ public sealed class GameStorage(GameUserData userData, string cacheDirectory, st
     public static GameStorage FromRoots(string userRoot, string cacheRoot, string contentRoot) => new(
         new DirectoryUserData(Path.Combine(userRoot, "userdata")), Path.Combine(cacheRoot, "cache"), Path.Combine(contentRoot, "content"));
 
-    public Task<Assets.AssetDelivery> OpenContentAsync(string package, string catalogName, Assets.IAssetStorage install,
-        Assets.AssetNetworkPolicy policy, HttpClient client = null, Uri remoteDirectory = null,
-        CancellationToken cancellation = default, IEnumerable<Assets.AssetDelivery> importedPackages = null) =>
-        Assets.AssetDelivery.OpenAsync(package, catalogName, install, ContentDirectory, policy, client ?? ContentHttpClient, remoteDirectory, cancellation, importedPackages);
+    public Task<AssetDelivery> OpenContentAsync(string package, string catalogName, IAssetStorage install,
+        AssetNetworkPolicy policy, HttpClient client = null, Uri remoteDirectory = null,
+        CancellationToken cancellation = default, IEnumerable<AssetDelivery> importedPackages = null) =>
+        AssetDelivery.OpenAsync(package, catalogName, install, ContentDirectory, policy, client ?? ContentHttpClient, remoteDirectory, cancellation, importedPackages);
 }
 
 /// <summary>Durable small-file storage. A successful Write publishes the whole value.</summary>
@@ -31,7 +34,7 @@ public abstract class GameUserData
     protected static void ValidateName(string name)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
-        foreach (var part in name.Split('/')) Assets.LooseAssetStorage.ValidateName(part);
+        foreach (var part in name.Split('/')) LooseAssetStorage.ValidateName(part);
     }
 }
 

@@ -1,3 +1,4 @@
+using WindEngine.Resources;
 using System.Globalization;
 using System.IO.Compression;
 using WindEngine;

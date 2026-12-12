@@ -1,6 +1,9 @@
+using WindEngine.Assets.Catalog;
+using WindEngine.Assets.Storage;
+using WindEngine.Assets.Bundles;
 using System.Security.Cryptography;
 
-namespace WindEngine.Assets;
+namespace WindEngine.Assets.Delivery;
 
 /// <summary>Network policy is independent of which bundles the publisher installs.</summary>
 public enum AssetNetworkPolicy { Offline, OnDemand, CheckForUpdates }
@@ -250,7 +253,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
                     using var input = File.OpenRead(retired);
                     foreach (var bundle in AssetMetadata.ReadCatalog(input).Bundles)
                     {
-                        ContentArchive.ValidateHash(bundle.Hash);
+                        AssetMetadata.ValidateHash(bundle.Hash);
                         if (!keep.Contains(bundle.Hash)) File.Delete(Path.Combine(directory, bundle.Hash + ".bundle"));
                     }
                     input.Close();

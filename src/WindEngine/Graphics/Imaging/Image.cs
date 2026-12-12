@@ -1,5 +1,13 @@
 namespace WindEngine.Graphics.Imaging
 {
+    // A logical owner may supply pixels and replace its backing storage on the first write.
+    // All regions are physical, relative to the backing image, including for nested views.
+    internal interface IImagePixelSource
+    {
+        void Read(Rect region, Span<int> destination);
+        void Write(Rect region, Array data);
+    }
+
     /// <summary>Logical drawing size and a physical texel region. Only views borrow a parent.</summary>
     public abstract class Image : IDisposable
     {
@@ -59,8 +67,13 @@ namespace WindEngine.Graphics.Imaging
         {
             if (parentImage == null) return this;
             ObjectDisposedException.ThrowIf(IsDisposed, this);
-            return parentImage.GetRenderSource();
+            var root = parentImage;
+            while (root.parentImage != null) root = root.parentImage;
+            return root;
         }
+
+        internal Rect TextureRegion => new(TextureX, TextureY, PixelWidth, PixelHeight);
+        internal virtual IImagePixelSource PixelSource => parentImage?.PixelSource;
 
         internal virtual object ResourceIdentity => this;
 

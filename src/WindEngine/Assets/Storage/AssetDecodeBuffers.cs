@@ -1,11 +1,11 @@
+using WindEngine.Assets.Catalog;
 using ZstdSharp;
 using WindEngine.Resources;
-using WindEngine.Textures;
 
-namespace WindEngine.Assets;
+namespace WindEngine.Assets.Storage;
 
-// One lane has a single decoder and compressed-input buffer. Its decoded buffer is
-// exclusively owned by the payload until upload, cancellation or a failed load.
+// Each package reuses its Zstd decoder. Reads own independent buffers, so a slow
+// stream never holds the decoder lock or blocks another read on the same package.
 internal sealed class AssetDecodeBuffers : IDisposable
 {
     // A maximum-sized output can coexist with compressed input across successive reads.
@@ -72,44 +72,41 @@ internal sealed class AssetDecodeBuffers : IDisposable
     private readonly Lock gate = new();
     private bool closed;
 
-    internal ResourcePayload Allocate(AssetTextureInfo texture, string hash, int length, int capacity, bool borrow)
+    internal static ResourcePayload Allocate(int length, int capacity, bool borrow)
     {
-        lock (gate)
-        {
-            ObjectDisposedException.ThrowIf(closed, this);
-            byte[] output = borrow ? outputs.Rent(capacity) : GC.AllocateUninitializedArray<byte>(capacity);
-            return new ResourcePayload(output.AsMemory(0, capacity), borrow ? this : null, length) { Texture = texture, BlobHash = hash };
-        }
+        var output = borrow ? outputs.Rent(capacity) : GC.AllocateUninitializedArray<byte>(capacity);
+        return new ResourcePayload(output, borrow ? outputs.Return : null, length);
     }
 
-    internal ResourcePayload Read(Stream stream, AssetBlob blob, AssetTextureInfo texture, bool borrow, int capacity = 0)
+    internal ResourcePayload Read(Stream stream, AssetBlob blob, bool borrow, int capacity = 0)
     {
-        lock (gate)
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref closed), this);
+        var payload = Allocate(blob.Length, Math.Max(blob.Length, capacity), borrow);
+        try
         {
-            var payload = Allocate(texture, blob.Hash, blob.Length, Math.Max(blob.Length, capacity), borrow);
-            try
+            var data = payload.WritableBytes;
+            if (!blob.Zstd) stream.ReadExactly(data);
+            else
             {
-                var data = payload.WritableBytes;
-                if (!blob.Zstd) stream.ReadExactly(data);
-                else
+                var input = inputs.Rent(blob.StoredLength);
+                try
                 {
-                    var input = inputs.Rent(blob.StoredLength);
-                    try
+                    var stored = input.AsSpan(0, blob.StoredLength);
+                    stream.ReadExactly(stored);
+                    lock (gate)
                     {
-                        var stored = input.AsSpan(0, blob.StoredLength);
-                        stream.ReadExactly(stored);
+                        ObjectDisposedException.ThrowIf(closed, this);
                         decoder ??= new Decompressor();
-                        if (decoder.Unwrap(stored, data) != blob.Length) throw new InvalidDataException("Unexpected decoded asset length.");
+                        if (decoder.Unwrap(stored, data) != blob.Length)
+                            throw new InvalidDataException("Unexpected decoded asset length.");
                     }
-                    finally { inputs.Return(input); }
                 }
-                return payload;
+                finally { inputs.Return(input); }
             }
-            catch { payload.Dispose(); throw; }
+            return payload;
         }
+        catch { payload.Dispose(); throw; }
     }
-
-    internal void Return(byte[] buffer) => outputs.Return(buffer);
 
     public void Dispose()
     {

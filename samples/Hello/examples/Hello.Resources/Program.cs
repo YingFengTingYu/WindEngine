@@ -1,3 +1,4 @@
+using WindEngine.Resources.Loaders;
 using Hello.Resources;
 using WindEngine;
 using WindEngine.Resources;

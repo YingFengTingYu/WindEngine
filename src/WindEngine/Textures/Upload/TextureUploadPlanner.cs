@@ -1,4 +1,3 @@
-using WindEngine.Graphics.Rendering;
 using WindEngine.Textures.Basis;
 using WindEngine.Textures.Layout;
 
@@ -6,9 +5,6 @@ namespace WindEngine.Textures.Upload;
 
 internal static class TextureUploadPlanner
 {
-    internal static TexturePlan Plan(IGraphicsDriver driver, AssetTextureInfo texture, int length)
-        => PlanForDevice(driver as IAssetTextureDriver, texture, length);
-
     // Capability queries stay on the graphics owner. The resulting plan can run on a worker.
     internal static TexturePlan PlanForDevice(IAssetTextureDriver driver, AssetTextureInfo texture, int length)
     {
@@ -47,7 +43,7 @@ internal static class TextureUploadPlanner
                 }
             uploadedLevels = TextureLayout.PackedLevels(upload, storedLevels, out uploadLength, order);
         }
-        return new(cached, storage, storedLevels, length, upload, uploadedLevels, uploadLength, order, native);
+        return new(texture, cached, storage, storedLevels, length, upload, uploadedLevels, uploadLength, order, native);
     }
 
     private static string SelectLayout(IAssetTextureDriver driver, AssetTextureInfo info)

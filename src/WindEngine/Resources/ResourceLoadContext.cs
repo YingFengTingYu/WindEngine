@@ -2,7 +2,6 @@ namespace WindEngine.Resources;
 
 public sealed class ResourceLoadContext
 {
-    internal Assets.AssetPackage Package { get; init; }
     public ResourceManager Resources { get; }
     public ResourceDescriptor Descriptor { get; }
     internal List<IDisposable> Dependencies { get; private set; }

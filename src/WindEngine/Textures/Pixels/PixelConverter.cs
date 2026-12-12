@@ -1,21 +1,24 @@
 using WindEngine.Graphics.Imaging;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
-using WindEngine.Resources;
 using WindEngine.Textures.Upload;
 
 namespace WindEngine.Textures.Pixels;
 
 internal static class PixelConverter
 {
-    internal static PreparedTexture PrepareLayout(TexturePlan plan, ResourcePayload payload)
+    internal static ReadOnlyMemory<byte> PrepareLayout(TexturePlan plan, ReadOnlyMemory<byte> source,
+        Memory<byte> storage = default)
     {
         string from = plan.StorageEncoding, to = plan.UploadEncoding;
-        if (from == to) return new(to, plan.UploadLevels, payload.Bytes, plan.Native);
+        if (from == to) return source;
 
+        // An exclusive input may be swizzled or expanded in place. Shared bytes stay read-only.
+        bool inPlace = storage.Length >= plan.Capacity && source.Equals((ReadOnlyMemory<byte>)storage[..source.Length]);
+        var data = inPlace ? storage[..plan.UploadLength] : GC.AllocateUninitializedArray<byte>(plan.UploadLength).AsMemory();
         if (ReferenceEquals(plan.StorageLevels, plan.UploadLevels))
         {
-            var data = payload.TakeWritableBytes(plan.UploadLength);
+            if (!inPlace) source.CopyTo(data);
             foreach (var mip in plan.StorageLevels)
             {
                 var pixels = data.Span.Slice((int)mip.Offset, mip.Length);
@@ -29,12 +32,9 @@ internal static class PixelConverter
                     if (!BitConverter.IsLittleEndian) BinaryPrimitives.ReverseEndianness(words, words);
                 }
             }
-            return new(to, plan.UploadLevels, data, plan.Native);
+            return data;
         }
 
-        var source = payload.Bytes;
-        var expanded = payload.TakeWritableBytes(plan.UploadLength, preserveContents: false);
-        bool inPlace = source.Span.Overlaps(expanded.Span);
         if (inPlace)
         {
             // Compact gaps toward byte zero in physical order before expanding in the opposite direction.
@@ -44,7 +44,7 @@ internal static class PixelConverter
                 var mip = plan.StorageLevels[i];
                 int packedOffset = (int)plan.UploadLevels[i].Offset / 2;
                 if (mip.Offset != packedOffset)
-                    source.Span.Slice((int)mip.Offset, mip.Length).CopyTo(expanded.Span[packedOffset..]);
+                    source.Span.Slice((int)mip.Offset, mip.Length).CopyTo(data.Span[packedOffset..]);
             }
         }
         for (int index = plan.StorageLevels.Length - 1; index >= 0; index--)
@@ -52,13 +52,13 @@ internal static class PixelConverter
             int i = plan.PhysicalOrder?[index] ?? index;
             var mip = plan.StorageLevels[i];
             var target = plan.UploadLevels[i];
-            var pixels = inPlace ? expanded.Span.Slice((int)target.Offset / 2, mip.Length) : source.Span.Slice((int)mip.Offset, mip.Length);
+            var pixels = inPlace ? data.Span.Slice((int)target.Offset / 2, mip.Length) : source.Span.Slice((int)mip.Offset, mip.Length);
             var words = MemoryMarshal.Cast<byte, ushort>(pixels);
-            var dest = expanded.Span.Slice((int)target.Offset, target.Length);
+            var dest = data.Span.Slice((int)target.Offset, target.Length);
             // Read each word before writing its expanded pixel, including when the spans overlap.
             Expand(words, dest, from, to == "bgra8888", fromLittleEndianBytes: true);
         }
-        return new(to, plan.UploadLevels, expanded, plan.Native);
+        return data;
     }
 
     private static void ReorderWords(Span<ushort> words, string layout)

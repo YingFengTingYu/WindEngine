@@ -9,9 +9,12 @@ namespace WindEngine.Resources
         public int FormatVersion { get; }
         public string Group { get; }
         public string Path { get; }
+        public string Bundle { get; }
+        public IReadOnlyList<string> Dependencies { get; }
         public IReadOnlyDictionary<string, string> Properties { get; }
 
-        public ResourceDescriptor(ResourceId id, string type, int formatVersion, string group, string path, IReadOnlyDictionary<string, string> properties = null)
+        public ResourceDescriptor(ResourceId id, string type, int formatVersion, string group, string path, IReadOnlyDictionary<string, string> properties = null,
+            string bundle = null, IReadOnlyList<string> dependencies = null)
         {
             if (string.IsNullOrWhiteSpace(id.Package) || string.IsNullOrWhiteSpace(id.Name))
             {
@@ -28,6 +31,9 @@ namespace WindEngine.Resources
             Type = type;
             FormatVersion = formatVersion;
             Group = group ?? throw new ArgumentNullException(nameof(group));
+            Bundle = bundle ?? Group;
+            Dependencies = dependencies is { Count: > 0 }
+                ? Array.AsReadOnly(dependencies.ToArray()) : Array.Empty<string>();
             Path = path ?? throw new ArgumentNullException(nameof(path));
             Properties = properties == null || properties.Count == 0 ? ReadOnlyDictionary<string, string>.Empty :
                 new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(properties, StringComparer.Ordinal));
@@ -40,7 +46,8 @@ namespace WindEngine.Resources
 
         IReadOnlyList<ResourceDescriptor> Descriptors { get; }
 
-        ResourcePayload Acquire(ResourceDescriptor descriptor);
+        ResourcePayload Acquire(ResourceDescriptor descriptor, ResourcePayloadUsage usage = ResourcePayloadUsage.Retained);
+        IEnumerable<ResourceDescriptor> Group(string name) => Descriptors.Where(item => item.Group == name);
     }
 
     /// <summary>Describes how long the loader needs the input bytes.</summary>

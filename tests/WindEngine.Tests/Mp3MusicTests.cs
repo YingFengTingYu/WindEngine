@@ -1,8 +1,8 @@
+using WindEngine.Assets.Storage;
 using WindEngine.Audio;
 using WindEngine.Audio.Devices;
 using WindEngine.Audio.Playback;
 using WindEngine;
-using WindEngine.Assets;
 using WindEngine.Resources;
 
 internal static class Mp3MusicTests

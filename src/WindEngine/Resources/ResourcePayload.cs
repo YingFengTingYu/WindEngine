@@ -1,61 +1,53 @@
-using WindEngine.Graphics.Imaging;
-using WindEngine.Textures;
-using WindEngine.Textures.Upload;
+using WindEngine.IO;
 
 namespace WindEngine.Resources;
 
+/// <summary>Bytes or a stream factory valid for the lifetime declared by the loader.</summary>
 public sealed class ResourcePayload : IDisposable
 {
     private Action release;
-    public ReadOnlyMemory<byte> Bytes { get; private set; }
-    internal AssetTextureInfo Texture { get; init; }
-    internal string BlobHash { get; init; }
-    internal Func<Stream> OpenStream { get; init; }
-    /// <summary>Opens an independent read-only cursor for a resident or range-backed payload.</summary>
-    public Stream OpenRead() => OpenStream?.Invoke() ?? new ReadOnlyMemoryStream(Bytes);
-    private readonly Assets.AssetDecodeBuffers bufferOwner;
-    private byte[] leasedArray;
-    private Memory<byte> writable;
+    private Action<byte[]> returnBuffer;
+    private byte[] storage;
+    private int disposed;
+    private Func<Stream> openStream;
 
-    internal ResourcePayload(Memory<byte> storage, Assets.AssetDecodeBuffers owner, int length)
-        : this((ReadOnlyMemory<byte>)storage[..length])
+    public ReadOnlyMemory<byte> Bytes { get; internal set; }
+
+    public ResourcePayload(ReadOnlyMemory<byte> bytes, Action release = null)
     {
-        writable = storage;
-        bufferOwner = owner;
-        if (owner != null && System.Runtime.InteropServices.MemoryMarshal.TryGetArray(Bytes, out var segment))
-            leasedArray = segment.Array;
+        Bytes = bytes;
+        this.release = release;
     }
 
-    internal Span<byte> WritableBytes => writable.Span[..Bytes.Length];
-
-    // Bundle and .tex readers grant exclusive access. External read-only payloads never do.
-    internal Memory<byte> TakeWritableBytes(int length, bool preserveContents = true)
+    /// <summary>The factory must return a new, readable and seekable stream for each caller.</summary>
+    public static ResourcePayload FromStreamFactory(Func<Stream> openRead, Action release = null)
     {
-        if (writable.Length >= length)
-        {
-            var result = writable[..length];
-            writable = default;
-            Bytes = default;
-            return result;
-        }
-        var copy = GC.AllocateUninitializedArray<byte>(length);
-        if (preserveContents) Bytes.Span.CopyTo(copy);
-        return copy;
+        ArgumentNullException.ThrowIfNull(openRead);
+        return new ResourcePayload(ReadOnlyMemory<byte>.Empty, release) { openStream = openRead };
     }
-    internal PreparedTexture? Prepared { get; set; }
 
-    internal void ReleaseBytes()
+    // Only storage handed over exclusively can be reused for an in-place conversion.
+    internal ResourcePayload(byte[] storage, Action<byte[]> returnBuffer, int length)
     {
-        if (leasedArray != null)
-        {
-            bufferOwner.Return(leasedArray);
-            leasedArray = null;
-        }
-        Bytes = default;
-        writable = default;
-        Prepared = null;
+        Bytes = storage.AsMemory(0, length);
+        this.storage = storage;
+        this.returnBuffer = returnBuffer;
     }
-    public Image Image { get; }
+
+    internal Span<byte> WritableBytes => storage.AsSpan(0, Bytes.Length);
+
+    internal Memory<byte> WritableStorage => storage;
+
+    /// <summary>Opens an independent cursor. Transient loaders must finish reading before returning.</summary>
+    public Stream OpenRead()
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
+        if (openStream == null) return new ReadOnlyMemoryStream(Bytes);
+        var cursor = openStream() ?? throw new IOException("The resource stream factory returned null.");
+        if (cursor.CanRead && cursor.CanSeek) return cursor;
+        cursor.Dispose();
+        throw new IOException("Resource streams must be readable and seekable.");
+    }
 
     /// <summary>Read the remaining bytes from a caller-owned stream.</summary>
     public static ResourcePayload ReadFrom(Stream input)
@@ -65,23 +57,22 @@ public sealed class ResourcePayload : IDisposable
         {
             using var copy = new MemoryStream();
             input.CopyTo(copy);
-            return new(copy.ToArray());
+            return new(copy.GetBuffer().AsMemory(0, checked((int)copy.Length)));
         }
         var bytes = GC.AllocateUninitializedArray<byte>(checked((int)(input.Length - input.Position)));
         input.ReadExactly(bytes);
         return new(bytes);
     }
 
-    public ResourcePayload(ReadOnlyMemory<byte> bytes, Action release = null, Image image = null)
-    {
-        Bytes = bytes;
-        Image = image;
-        this.release = release;
-    }
-
     public void Dispose()
     {
-        if (leasedArray != null) ReleaseBytes();
-        Interlocked.Exchange(ref this.release, null)?.Invoke();
+        if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+        Bytes = default;
+        openStream = null;
+        var buffer = storage;
+        storage = null;
+        returnBuffer?.Invoke(buffer);
+        returnBuffer = null;
+        Interlocked.Exchange(ref release, null)?.Invoke();
     }
 }

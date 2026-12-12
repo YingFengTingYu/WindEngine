@@ -1,3 +1,5 @@
+using WindEngine.Assets.Storage;
+using WindEngine.Resources.Loaders;
 using WindEngine.App;
 using WindEngine.Graphics.Direct3D11;
 using WindEngine.Graphics.Drawing;
@@ -35,7 +37,7 @@ if (args.Contains("--headless"))
     using ResourceManager resources = new();
     resources.Register(new ImageResourceLoader(render));
     CocosParticleModule.Register(resources);
-    resources.MountAssetCatalog("cocos-original", Path.GetFileName(catalog), new WindEngine.Assets.LooseAssetStorage(Path.GetDirectoryName(catalog)!));
+    resources.MountAssetCatalog("cocos-original", Path.GetFileName(catalog), new LooseAssetStorage(Path.GetDirectoryName(catalog)!));
     using (ParticleDemo demo = new(render, resources))
     {
         using DeviceImage target = driver.CreateRenderTarget(960, 540);
@@ -84,7 +86,7 @@ internal sealed class ParticleApp(AppHostServices services, string catalog, int 
     {
         RunWhenInactive = frameLimit > 0;
         CocosParticleModule.Register(this);
-        Resources.MountAssetCatalog("cocos-original", Path.GetFileName(catalog), new WindEngine.Assets.LooseAssetStorage(Path.GetDirectoryName(catalog)!));
+        Resources.MountAssetCatalog("cocos-original", Path.GetFileName(catalog), new LooseAssetStorage(Path.GetDirectoryName(catalog)!));
         demo = new(Render, Resources);
         font = Fonts.Create(22);
     }

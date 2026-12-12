@@ -1,8 +1,8 @@
+using WindEngine.IO;
 using WindEngine.Fonts.ColorGlyphs;
 using WindEngine.Fonts.ColorGlyphs.Svg;
 using WindEngine.Fonts.OpenType;
 using WindEngine.Fonts.Rasterization;
-using WindEngine.Resources;
 using static StbTrueTypeSharp.StbTrueType;
 
 namespace WindEngine.Fonts

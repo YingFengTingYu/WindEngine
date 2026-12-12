@@ -1,9 +1,7 @@
-using WindEngine.Graphics.Imaging;
-using WindEngine.Graphics.Rendering;
 using System.Globalization;
 using WindEngine.Resources;
 
-namespace WindEngine.Assets;
+namespace WindEngine.Assets.Catalog;
 
 internal readonly record struct AtlasRegion(string Parent, int X, int Y, int Width, int Height)
 {
@@ -26,13 +24,5 @@ internal readonly record struct AtlasRegion(string Parent, int X, int Y, int Wid
                 ? value : throw new InvalidDataException($"Invalid atlas {key} for {descriptor.Id}.");
         region = new(parent, Number("x"), Number("y"), Number("width"), Number("height"));
         return true;
-    }
-
-    internal Image CreateImage(ResourceLoadContext context, IGraphicsDriver driver)
-    {
-        var image = context.Require<Image>(context.Resolve(Parent));
-        if (X < 0 || Y < 0 || Width < 1 || Height < 1 || X > image.Width - Width || Y > image.Height - Height)
-            throw new InvalidDataException($"Atlas region is outside its parent: {context.Descriptor.Id}");
-        return driver.CreateImage(image, X, Y, Width, Height);
     }
 }

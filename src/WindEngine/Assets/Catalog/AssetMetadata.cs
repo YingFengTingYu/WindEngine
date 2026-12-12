@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using WindEngine.Textures;
 
-namespace WindEngine.Assets;
+namespace WindEngine.Assets.Catalog;
 
 // All integers are little endian. A negative string token introduces ~token UTF-8 bytes,
 // a nonnegative token refers to an earlier string in the same document.
@@ -10,6 +10,12 @@ public static class AssetMetadata
 {
     private const int MaxBytes = 64 * 1024 * 1024;
     private static readonly UTF8Encoding Utf8 = new(false, true);
+
+    internal static void ValidateHash(string hash)
+    {
+        if (hash == null || hash.Length != 64 || hash.Any(c => !char.IsAsciiDigit(c) && c is not (>= 'a' and <= 'f')))
+            throw new InvalidDataException("Expected a lowercase SHA-256 digest.");
+    }
 
     private sealed class Writer : BinaryWriter
     {
@@ -215,3 +221,5 @@ public static class AssetMetadata
         r.End(); return new(width, height, tiles);
     }
 }
+
+internal sealed record ContentEntry(long Offset, long Length, string Hash);

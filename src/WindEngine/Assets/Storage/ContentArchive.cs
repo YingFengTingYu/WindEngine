@@ -1,9 +1,8 @@
-using WindEngine.Graphics.Rendering;
+using WindEngine.Assets.Catalog;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using WindEngine.Resources;
 
-namespace WindEngine.Assets;
+namespace WindEngine.Assets.Storage;
 
 /// <summary>A snapshot of one committed directory in a portable content file.</summary>
 public sealed class ContentArchive : IAssetStorage, IDisposable
@@ -19,25 +18,6 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
     private int references = 1;
     private bool closed;
     public IEnumerable<string> Names => entries.Keys;
-
-    /// <summary>Reads only effects, including those in optional bundles present in this archive.</summary>
-    public IEnumerable<(string Catalog, string Bundle, ResourceId Resource, WindFxDocument Effect)> ReadEffects()
-    {
-        foreach (var name in Names.Where(n => n.EndsWith(".catalog", StringComparison.OrdinalIgnoreCase)))
-        {
-            using var stream = OpenRead(name);
-            var catalog = AssetMetadata.ReadCatalog(stream);
-            if (!catalog.Resources.Any(r => r.Type == "wind.effect")) continue;
-            using var package = new AssetPackage(catalog.Package, name, this);
-            foreach (var descriptor in package.Descriptors.Where(r => r.Type == "wind.effect"))
-            {
-                var bundle = package.GetBundle(descriptor.Id.Name);
-                if (!entries.ContainsKey(package.GetBlobBundleFile(descriptor.Id.Name))) continue;
-                using var payload = package.Acquire(descriptor);
-                yield return (name, bundle, descriptor.Id, WindFxDocument.Read(payload.Bytes));
-            }
-        }
-    }
 
     public ContentArchive(string path)
     {
@@ -94,7 +74,7 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
         foreach (var (name, expected) in hashes.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             LooseAssetStorage.ValidateName(name);
-            ValidateHash(expected);
+            AssetMetadata.ValidateHash(expected);
             if (previous.TryGetValue(name, out var old) && old.Hash == expected) { updated.Add(name, old); continue; }
             using var input = incoming.OpenRead(name);
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -121,12 +101,6 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
         output.Flush(flushToDisk: true);
         output.Write(footer);
         output.Flush(flushToDisk: true);
-    }
-
-    internal static void ValidateHash(string hash)
-    {
-        if (hash == null || hash.Length != 64 || hash.Any(c => !char.IsAsciiDigit(c) && c is not (>= 'a' and <= 'f')))
-            throw new InvalidDataException("Expected a lowercase SHA-256 digest.");
     }
 
     private static Dictionary<string, ContentEntry> ReadDirectory(FileStream stream, bool allowUncommitted = false)
@@ -178,12 +152,10 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
         foreach ((string name, ContentEntry entry) in entries)
         {
             LooseAssetStorage.ValidateName(name);
-            ValidateHash(entry.Hash);
+            AssetMetadata.ValidateHash(entry.Hash);
             if (entry.Offset < Header.Length) throw new InvalidDataException();
             AssetReadStream.ValidateRange(entry.Offset, entry.Length, offset);
         }
         return entries;
     }
 }
-
-internal sealed record ContentEntry(long Offset, long Length, string Hash);

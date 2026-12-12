@@ -1,9 +1,9 @@
 using Microsoft.Win32.SafeHandles;
 
-namespace WindEngine.Assets;
+namespace WindEngine.Assets.Storage;
 
 /// <summary>A seekable, read-only view that cannot expose adjacent bundle data.</summary>
-public sealed class AssetReadStream : Stream
+internal sealed class AssetReadStream : Stream
 {
     private Stream source;
     private readonly SafeFileHandle file;
@@ -14,11 +14,15 @@ public sealed class AssetReadStream : Stream
 
     internal AssetReadStream(Stream ownedStream, long start, long size)
     {
-        source = ownedStream;
-        ValidateRange(start, size, source.Length);
-        this.start = start;
-        this.size = size;
-        source.Position = start;
+        try
+        {
+            ValidateRange(start, size, ownedStream.Length);
+            this.start = start;
+            this.size = size;
+            if (ownedStream.Position != start) ownedStream.Position = start;
+            source = ownedStream;
+        }
+        catch { ownedStream.Dispose(); throw; }
     }
 
     internal AssetReadStream(SafeFileHandle file, long start, long size, Action release)
@@ -34,10 +38,6 @@ public sealed class AssetReadStream : Stream
         if (offset < 0 || length < 0 || offset > available || length > available - offset)
             throw new InvalidDataException("Asset range is outside its container.");
     }
-
-    // A custom cursor can be thread-affine (for example a platform asset bridge).
-    internal static bool AllowsWorkerRead(Stream stream) => stream is FileStream or MemoryStream ||
-        stream is AssetReadStream view && (view.file != null || AllowsWorkerRead(view.source));
 
     public override bool CanRead => source != null || release != null;
     public override bool CanSeek => CanRead;
@@ -84,8 +84,7 @@ public sealed class AssetReadStream : Stream
     {
         if (disposing)
         {
-            source?.Dispose();
-            source = null;
+            Interlocked.Exchange(ref source, null)?.Dispose();
             Interlocked.Exchange(ref release, null)?.Invoke();
         }
         base.Dispose(disposing);

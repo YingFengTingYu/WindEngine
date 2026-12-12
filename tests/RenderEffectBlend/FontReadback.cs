@@ -1,3 +1,5 @@
+using WindEngine.Assets.Storage;
+using WindEngine.Resources.Loaders;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
 using WindEngine;
@@ -51,7 +53,7 @@ internal static class FontReadback
         if (yellow < 15 || !column.Take(width * 45).Any(Ink) || !column.Skip(width * 45).Any(Ink))
             throw new Exception("Vertical font readback is missing glyphs or color.");
 
-        resources.MountAssetCatalog("variation", "variation.catalog", new WindEngine.Assets.LooseAssetStorage(
+        resources.MountAssetCatalog("variation", "variation.catalog", new LooseAssetStorage(
             name => typeof(FontReadback).Assembly.GetManifestResourceStream("fixture." + Path.GetFileName(name)) ?? throw new FileNotFoundException(name)));
         TrueTypeFont Imported(string id, int weight = 400) => fonts.Create(resources.Get<FontAsset>(new ResourceId("variation", id)), new FontFaceRequest(weight), 64);
         int[] DrawImported(TrueTypeFont imported, TextLayout layout, Color color) => Render(() =>

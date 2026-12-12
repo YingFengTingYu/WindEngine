@@ -1,3 +1,4 @@
+using WindEngine.Resources.Loaders;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.OpenGL.WebGL;
 using WindEngine.Graphics.Rendering;
@@ -25,6 +26,37 @@ internal static class BrowserTextureTests
         gl.SetFullScreenState(false);
         gpu.SetFullScreenState(false);
         Check(!gl.IsFullScreen && !gpu.IsFullScreen, "user exited fullscreen");
+    }
+
+    public static void ImmutablePage()
+    {
+        var host = new TextureHost();
+        using var gpu = new WebGPUGraphicsDriver(host, 16, 16);
+        using var render = new RenderContext(gpu);
+        using var resources = new ResourceManager();
+        resources.Register(new ImageResourceLoader(render));
+        var catalog = new TestCatalog("test", [TestCatalog.Image("Page", "group", 2, 2,
+            [1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255])]);
+        resources.Mount(catalog.Open());
+        using var lease = resources.Load<Image>("test", "Page");
+        var original = lease.Value.GetRenderSource();
+        using var child = gpu.CreateImage(lease.Value, 1, 0, 1, 2);
+        var read = new int[2];
+        gpu.GetImageDataAsync(child, read).GetAwaiter().GetResult();
+        Check((uint)read[0] == 0xff060504 && (uint)read[1] == 0xff0c0b0a, "immutable WebGPU region read");
+        host.FailUpload = true;
+        int deletes = host.Deletes;
+        try { gpu.SetImageData(child, [1, 2]); throw new Exception("Upload failure ignored."); }
+        catch (InvalidOperationException) { }
+        Check(host.Deletes == deletes + 1 && !original.IsDisposed && child.GetRenderSource() == original,
+            "failed replacement must retire only the new allocation");
+        host.FailUpload = false;
+        int uploads = host.Uploads;
+        gpu.SetImageData(child, [1, 2]);
+        Check(original.IsDisposed && host.Uploads == uploads + 1 && child.GetRenderSource() == lease.Value.GetRenderSource(),
+            "first partial write must upload the patched page once");
+        Check(host.LastUpload.AsSpan().SequenceEqual(new byte[] { 1, 2, 3, 255, 1, 0, 0, 0, 7, 8, 9, 255, 2, 0, 0, 0 }),
+            "patched page and untouched neighbors");
     }
 
     public static void GroupLifetime()
@@ -104,11 +136,16 @@ internal static class BrowserTextureTests
         public int Deletes { get; private set; }
         public int Uploads { get; private set; }
         public int Draws { get; private set; }
+        public bool FailUpload;
+        public byte[] LastUpload;
         public bool IsTextureFormatSupported(uint format) => true;
         public bool AllocateTexture(int id, int width, int height) => true;
         public bool UploadTexture(int id, int width, int height, uint format, nint data, int byteLength, int x, int y, int uploadWidth, int uploadHeight)
         {
             Uploads++;
+            if (FailUpload) return false;
+            LastUpload = new byte[byteLength];
+            System.Runtime.InteropServices.Marshal.Copy(data, LastUpload, 0, byteLength);
             return data != 0 && byteLength > 0;
         }
         public bool UploadAssetMip(int id, string encoding, int level, int levels, int width, int height, nint data, int length)

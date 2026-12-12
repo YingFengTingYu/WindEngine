@@ -1,20 +1,8 @@
 using System.Text;
 using WindEngine.Fonts;
 
-namespace WindEngine.Resources
+namespace WindEngine.Resources.Loaders
 {
-    public sealed class FontStyle
-    {
-        internal FontStyleDefinition Definition { get; }
-        internal IReadOnlyDictionary<string, FontAsset> Fonts { get; }
-
-        internal FontStyle(FontStyleDefinition definition, IReadOnlyDictionary<string, FontAsset> fonts)
-        {
-            Definition = definition;
-            Fonts = fonts;
-        }
-    }
-
     public sealed class FontStyleLoader : IResourceLoader<FontStyle>
     {
         public string Type => "wind.fontstyle";
@@ -32,10 +20,6 @@ namespace WindEngine.Resources
             }
 
             return new FontStyle(definition, fonts);
-        }
-
-        public void Unload(FontStyle asset)
-        {
         }
     }
 }

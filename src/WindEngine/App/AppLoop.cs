@@ -19,6 +19,9 @@ namespace WindEngine.App
         private readonly Lock wakeGate = new();
         private bool stopping;
         private bool disposed;
+        internal static AppLoop Current =>
+            System.Threading.SynchronizationContext.Current is AppSynchronizationContext context && context.Loop.CheckAccess()
+                ? context.Loop : null;
         internal Application Application { get; private set; }
         public AppSynchronizationContext SynchronizationContext { get; }
         internal bool InCallback => inCallback;

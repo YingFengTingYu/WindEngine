@@ -28,8 +28,8 @@ internal static class PackedTextureEndianTests
         var plan = TextureUploadPlanner.PlanForDevice(new Target("bgra8888"), info, source.Length);
         byte[] storage = new byte[plan.Capacity];
         source.CopyTo(storage, 0);
-        using var owned = new ResourcePayload(storage, null, source.Length) { Texture = info };
-        var expanded = TextureConverter.Prepare(plan, owned, new TextureConversionCache(null));
+        using var owned = new ResourcePayload(storage, null, source.Length);
+        var expanded = TextureFixture.Prepare(plan, owned, new TextureConversionCache(null));
         if (!expanded.Data.Equals(storage.AsMemory(0, plan.UploadLength)))
             throw new InvalidOperationException("Packed mips did not expand into the original buffer.");
         Equal(expanded.Data.Span, "554433663322114477665588", "out-of-order mip expansion");
@@ -45,17 +45,17 @@ internal static class PackedTextureEndianTests
         byte[] source = Convert.FromHexString(sourceHex);
         AssetMip[] mips = [new(1, 1, 0, 2, 2)];
         var info = new AssetTextureInfo(sourceLayout, "straight", "linear", mips);
-        Equal(AssetImage.Decode(new(sourceLayout, mips, source, true)), rgba, sourceLayout + " decode");
+        Equal(TextureFixture.Decode(new(sourceLayout, mips, source, true)), rgba, sourceLayout + " decode");
         var cache = new TextureConversionCache(null);
         foreach (var (target, expected) in new[] { (packedTarget, packedHex), ("rgba8888", rgba) })
         {
-            using var payload = new ResourcePayload(source) { Texture = info };
+            using var payload = new ResourcePayload(source);
             var plan = TextureUploadPlanner.PlanForDevice(new Target(target), info, source.Length);
-            var prepared = TextureConverter.Prepare(plan, payload, cache);
+            var prepared = TextureFixture.Prepare(plan, payload, cache);
             if (prepared.Encoding != target)
                 throw new InvalidOperationException($"Expected {target}, got {prepared.Encoding}.");
             Equal(prepared.Data.Span, expected, sourceLayout + " to " + target);
-            Equal(AssetImage.Decode(prepared), rgba, target + " readback");
+            Equal(TextureFixture.Decode(prepared), rgba, target + " readback");
             Equal(source, sourceHex, "shared source must remain unchanged");
         }
     }

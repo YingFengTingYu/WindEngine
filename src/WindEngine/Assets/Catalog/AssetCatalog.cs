@@ -1,6 +1,6 @@
 using WindEngine.Textures;
 
-namespace WindEngine.Assets;
+namespace WindEngine.Assets.Catalog;
 
 public sealed record AssetCatalog(int Version, string Package, string[] Startup, AssetBundleInfo[] Bundles, AssetRecord[] Resources);
 public sealed record AssetBundleInfo(string Name, string Hash, long Length, string[] Dependencies);

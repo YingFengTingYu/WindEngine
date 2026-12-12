@@ -1,8 +1,8 @@
+using WindEngine.Assets.Catalog;
 using WindEngine.Graphics.Imaging;
 using System.Globalization;
 using System.Text.Json;
 using System.Numerics;
-using WindEngine.Assets;
 using WindEngine.Build.Codecs;
 using WindEngine.Textures.Formats;
 

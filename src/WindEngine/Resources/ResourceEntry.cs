@@ -1,3 +1,5 @@
+using WindEngine.Resources.Loading;
+
 namespace WindEngine.Resources;
 
 internal sealed class ResourceEntry(ResourceDescriptor descriptor, IResourcePackage package)
@@ -7,6 +9,7 @@ internal sealed class ResourceEntry(ResourceDescriptor descriptor, IResourcePack
 
     internal object Asset;
     internal ResourcePayload Payload;
+    internal ResourcePreparation Preparation;
     internal List<IDisposable> Dependencies;
     internal ResourceLoader Loader;
     internal int Leases;

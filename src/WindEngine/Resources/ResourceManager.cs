@@ -1,13 +1,16 @@
+using WindEngine.Assets.Catalog;
+using WindEngine.Assets.Storage;
 using WindEngine.App;
-using WindEngine.Graphics.Imaging;
+using WindEngine.Resources.Loading;
+
 namespace WindEngine.Resources
 {
     // Resource creation/destruction is confined to the owning application thread (including GPU uploads).
     public sealed class ResourceManager : IDisposable
     {
         private readonly ResourcePreloadScheduler scheduler = new();
-        public bool BackgroundTexturePreparation { get; set; }
-        internal bool SupportsBackgroundTexturePreparation { get; }
+        public bool BackgroundPreparation { get; set; }
+        internal bool SupportsBackgroundPreparation { get; }
 
         private readonly int ownerThread = Environment.CurrentManagedThreadId;
         private readonly Dictionary<string, IResourcePackage> packages = new(StringComparer.Ordinal);
@@ -19,11 +22,8 @@ namespace WindEngine.Resources
         internal bool IsDisposed => disposed;
         internal AppLoop OwnerLoop { get; init; }
 
-        private readonly Func<string, Stream> openResourceFile;
-
-        private readonly Assets.IAssetStorage assetStorage;
-        public Assets.IAssetStorage InstalledAssets => assetStorage;
-        private readonly Assets.ContentArchive portable;
+        public IAssetStorage InstalledAssets { get; }
+        private readonly IDisposable ownedStorage;
 
         public ResourceManager() : this(null)
         {
@@ -33,43 +33,18 @@ namespace WindEngine.Resources
 
         public ResourceManager(Func<string, Stream> openResourceFile, bool workerSafe) : this(openResourceFile, workerSafe, null) { }
 
-        internal ResourceManager(Func<string, Stream> openResourceFile, bool workerSafe, Assets.IAssetStorage installedAssets,
-            bool supportsBackgroundTexturePreparation = true)
+        internal ResourceManager(Func<string, Stream> openResourceFile, bool workerSafe, IAssetStorage installedAssets,
+            bool supportsBackgroundPreparation = true)
         {
-            SupportsBackgroundTexturePreparation = BackgroundTexturePreparation = supportsBackgroundTexturePreparation;
-            this.openResourceFile = openResourceFile ?? OpenApplicationFile;
-            if (installedAssets != null)
-            {
-                assetStorage = installedAssets;
-                return;
-            }
-            if (openResourceFile == null)
-            {
-                var path = FindApplicationFile("Game.content");
-                if (File.Exists(path)) portable = new Assets.ContentArchive(path);
-            }
-            assetStorage = (Assets.IAssetStorage)portable ?? new Assets.LooseAssetStorage(name => this.openResourceFile("wind-assets/" + name)) { WorkerSafe = openResourceFile == null || workerSafe };
+            SupportsBackgroundPreparation = BackgroundPreparation = supportsBackgroundPreparation;
+            InstalledAssets = installedAssets ?? AssetStorage.OpenInstalled(openResourceFile, workerSafe);
+            if (installedAssets == null) ownedStorage = InstalledAssets as IDisposable;
         }
 
-        private static Stream OpenApplicationFile(string path) => Assets.LooseAssetStorage.OpenFile(FindApplicationFile(path));
-
-        private static string FindApplicationFile(string path)
-        {
-            string file = Path.Combine(AppContext.BaseDirectory, path);
-            // A self-extracting single-file app has its base directory in the extraction cache.
-            // Its external resources are deployed next to the executable.
-            if (!File.Exists(file) && Environment.ProcessPath is string executable)
-            {
-                string alongsideExecutable = Path.Combine(Path.GetDirectoryName(executable)!, path);
-                if (File.Exists(alongsideExecutable)) file = alongsideExecutable;
-            }
-            return file;
-        }
-
-        public Assets.AssetPackage MountAssetCatalog(string package, string logicalName, Assets.IAssetStorage storage = null)
+        public Assets.AssetPackage MountAssetCatalog(string package, string logicalName, IAssetStorage storage = null)
         {
             CheckThread();
-            var mounted = new Assets.AssetPackage(package, logicalName, storage ?? assetStorage);
+            var mounted = new Assets.AssetPackage(package, logicalName, storage ?? InstalledAssets);
             try { Mount(mounted); return mounted; }
             catch { mounted.Dispose(); throw; }
         }
@@ -163,7 +138,7 @@ namespace WindEngine.Resources
             Get<T>(new ResourceId(package, name)).Load();
 
         /// <summary>Returns the mounted catalog without reading bundle data.</summary>
-        public Assets.AssetCatalog GetAssetCatalog(string package)
+        public AssetCatalog GetAssetCatalog(string package)
         {
             CheckThread();
             return packages[package] is Assets.AssetPackage mounted ? mounted.Catalog
@@ -179,11 +154,7 @@ namespace WindEngine.Resources
             var snapshot = new ResourceResidency[descriptors.Count];
             for (int i = 0; i < descriptors.Count; i++)
             {
-                var descriptor = descriptors[i];
-                var entry = entries[descriptor.Id];
-                var image = entry.Asset as Image;
-                snapshot[i] = new(descriptor.Id, descriptor.Type, entry.Leases, entry.LoadOrder,
-                    entry.Asset != null, image?.TextureWidth ?? 0, image?.TextureHeight ?? 0);
+                snapshot[i] = ResourceResidency.Capture(entries[descriptors[i].Id]);
             }
             return snapshot;
         }
@@ -213,9 +184,10 @@ namespace WindEngine.Resources
             if (reference.Entry.Asset != null) return Task.FromResult(Load(reference));
             // Standalone managers can be used by tools in an explicit loop scope.
             // Game-owned resources always dispatch to their own instance, even on a shared thread.
-            var loop = OwnerLoop ?? (SynchronizationContext.Current as AppSynchronizationContext)?.Loop
+            var loop = OwnerLoop ?? AppLoop.Current
                 ?? throw new InvalidOperationException("Start asynchronous loading on the application loop.");
-            return loop.InvokeAsync<ResourceLease<T>>(async () =>
+            // Once the callback starts, cancellation must not orphan an acquired lease.
+            return loop.InvokeAsync<Task<ResourceLease<T>>>(async () =>
             {
                 using var preload = reference.BeginPreload();
                 // Stop runs on the owner even when a pending continuation can no longer be pumped.
@@ -223,14 +195,20 @@ namespace WindEngine.Resources
                 while (true)
                 {
                     cancellation.ThrowIfCancellationRequested();
-                    if (preload.Advance(TimeSpan.Zero)) return Load(reference);
+                    if (preload.Advance(TimeSpan.Zero))
+                    {
+                        cancellation.ThrowIfCancellationRequested();
+                        var lease = Load(reference);
+                        try { preload.Dispose(); return lease; }
+                        catch { lease.Dispose(); throw; }
+                    }
                     if (preload.PendingPreparation is Task work) await work.WaitAsync(cancellation);
                     await Task.Yield();
                 }
-            }, cancellation);
+            }, cancellation).Unwrap().WaitAsync(loop.Lifetime);
         }
 
-        internal void AcquireEntry(ResourceEntry entry)
+        internal void AcquireEntry(ResourceEntry entry, ResourceGroupPreload caller = null)
         {
             if (entry.Loading)
             {
@@ -241,27 +219,40 @@ namespace WindEngine.Resources
             {
                 entry.Loading = true;
                 ResourcePayload payload = null;
-                ResourceLoadContext context = new(this, entry.Descriptor) { Package = entry.Package as Assets.AssetPackage };
+                ResourceLoadContext context = new(this, entry.Descriptor);
+                object asset = null;
+                ResourceLoader loader = null;
                 try
                 {
-                    var loader = loaders.Get(entry.Descriptor);
-                    payload = scheduler.Take(entry) ?? loader.Acquire(entry);
-                    object asset = loader.Load(context, payload) ?? throw new InvalidDataException($"Loader returned null: {entry.Descriptor.Id}");
+                    loader = loaders.Get(entry.Descriptor);
+                    var plan = entry.Preparation ?? loader.Preparer?.Plan(entry.Package, entry.Descriptor);
+                    payload = plan == null ? entry.Package.Acquire(entry.Descriptor, loader.Usage)
+                        : scheduler.Take(entry) ?? plan.Read?.Invoke();
+                    asset = (plan?.Load ?? loader.Load)(context, payload)
+                        ?? throw new InvalidDataException($"Loader returned null: {entry.Descriptor.Id}");
                     if (loader.Usage == ResourcePayloadUsage.Transient)
                     {
-                        payload.ReleaseBytes();
+                        payload?.Dispose();
+                        payload = null;
                     }
                     entry.Asset = asset;
                     entry.Payload = payload;
                     entry.Dependencies = context.Dependencies;
                     entry.Loader = loader;
                     entry.LoadOrder = ++nextLoadOrder;
+                    scheduler.Complete(entry, caller, null);
                 }
                 catch (Exception error)
                 {
-                    List<Exception> failures = new();
-                    CleanupDependencies(context.Dependencies, payload, failures);
-                    if (failures.Count > 0)
+                    scheduler.Complete(entry, caller, error);
+                    List<Exception> failures = null;
+                    if (asset != null)
+                    {
+                        try { loader.Unload(asset); }
+                        catch (Exception unload) { (failures ??= []).Add(unload); }
+                    }
+                    CleanupDependencies(context.Dependencies, payload, ref failures);
+                    if (failures != null)
                     {
                         throw new AggregateException(new[] { error }.Concat(failures));
                     }
@@ -270,6 +261,7 @@ namespace WindEngine.Resources
                 }
                 finally
                 {
+                    entry.Preparation = null;
                     entry.Loading = false;
                 }
             }
@@ -294,6 +286,7 @@ namespace WindEngine.Resources
             scheduler.Drain(package);
             foreach (ResourceEntry entry in owned)
             {
+                entry.Preparation = null;
                 entry.Mounted = false;
                 this.entries.Remove(entry.Descriptor.Id);
             }
@@ -345,29 +338,31 @@ namespace WindEngine.Resources
             object asset = entry.Asset;
             entry.Asset = null;
             entry.Loading = true;
-            List<Exception> failures = new();
+            List<Exception> failures = null;
             try
             {
                 entry.Loader.Unload(asset);
             }
             catch (Exception error)
             {
-                failures.Add(error);
+                (failures ??= []).Add(error);
             }
             finally
             {
-                CleanupDependencies(entry.Dependencies, entry.Payload, failures);
+                CleanupDependencies(entry.Dependencies, entry.Payload, ref failures);
                 entry.Payload = null;
+                entry.Dependencies = null;
+                entry.Loader = null;
                 entry.Loading = false;
             }
 
-            if (failures.Count > 0)
+            if (failures != null)
             {
                 throw new AggregateException($"Failed to unload {entry.Descriptor.Id}.", failures);
             }
         }
 
-        private static void CleanupDependencies(List<IDisposable> dependencies, ResourcePayload payload, List<Exception> failures)
+        private static void CleanupDependencies(List<IDisposable> dependencies, ResourcePayload payload, ref List<Exception> failures)
         {
             for (int i = (dependencies?.Count ?? 0) - 1; i >= 0; i--)
             {
@@ -377,7 +372,7 @@ namespace WindEngine.Resources
                 }
                 catch (Exception error)
                 {
-                    failures.Add(error);
+                    (failures ??= []).Add(error);
                 }
             }
 
@@ -388,7 +383,7 @@ namespace WindEngine.Resources
             }
             catch (Exception error)
             {
-                failures.Add(error);
+                (failures ??= []).Add(error);
             }
         }
 
@@ -407,11 +402,14 @@ namespace WindEngine.Resources
             ValidateType<T>(reference.Entry);
             var root = reference.Entry;
             var order = ResourceDependencyResolver.GetOrder(entries, root, wholeGroup);
-            var background = SupportsBackgroundTexturePreparation && BackgroundTexturePreparation;
-            var handle = new ResourceGroupPreload(this, root.Package, order, background ? scheduler : null, loaders);
+            var background = SupportsBackgroundPreparation && BackgroundPreparation;
+            var handle = new ResourceGroupPreload(this, root.Package, order, scheduler, background);
             preloads.Add(handle);
             return handle;
         }
+
+        internal bool Schedule(ResourceGroupPreload owner, ResourceEntry entry) =>
+            !loaders.TryGet(entry.Descriptor, out var loader) || scheduler.Schedule(owner, entry, loader.Preparer);
 
         internal void Forget(ResourceGroupPreload handle) => preloads.Remove(handle);
 
@@ -423,7 +421,7 @@ namespace WindEngine.Resources
             }
 
             CheckThread();
-            if (preloads.Count != 0 || this.entries.Values.Any(e => e.Leases > 0))
+            if (preloads.Count != 0 || this.entries.Values.Any(e => e.Leases > 0 || e.Loading))
             {
                 throw new InvalidOperationException("Release resource leases before disposing the manager.");
             }
@@ -434,8 +432,7 @@ namespace WindEngine.Resources
                 cleanup.Run(() => Unmount(package));
             }
 
-            cleanup.Dispose(scheduler);
-            cleanup.Dispose(portable);
+            cleanup.Dispose(ownedStorage);
             this.disposed = true;
             cleanup.ThrowIfFailed("Resource package cleanup failed.");
         }

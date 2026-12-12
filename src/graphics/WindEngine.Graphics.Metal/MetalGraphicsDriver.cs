@@ -422,26 +422,18 @@ namespace WindEngine.Graphics.Metal
             return new MetalDeviceImage(this, texture);
         }
 
-        protected override void ReadDeviceImage(Image image, int[] data)
+        protected override void ReadDeviceImage(DeviceImage image, Rect region, int[] data)
         {
             MetalTexture texture = GetTexture(image);
             byte[] textureData = ReadTextureData(texture);
-            int pixelCount = Math.Min(data.Length, texture.Width * texture.Height);
-            for (int i = 0, src = 0; i < pixelCount; i++, src += 4)
-            {
-                data[i] = texture.PixelFormat == MTLPixelFormat.BGRA8Unorm ? (textureData[src + 2] | (textureData[src + 1] << 8) | (textureData[src] << 16) | (textureData[src + 3] << 24)) : (textureData[src] | (textureData[src + 1] << 8) | (textureData[src + 2] << 16) | (textureData[src + 3] << 24));
-            }
+            CopyReadback(region, data, texture.Width, textureData);
+            if (texture.PixelFormat == MTLPixelFormat.BGRA8Unorm)
+                PixelBuffer.SwapRedBlue(data.AsSpan(0, Math.Min(data.Length, region.Width * region.Height)));
         }
 
-        protected override void WriteDeviceImage(Image image, Rect? destination, Array data)
+        protected override void WriteDeviceImage(DeviceImage image, Rect rect, Array data)
         {
             MetalTexture texture = GetTexture(image);
-            Rect rect = destination ?? new Rect(0, 0, texture.Width, texture.Height);
-            if (rect.Width <= 0 || rect.Height <= 0)
-            {
-                return;
-            }
-
             byte[] rgba = ToRgba(data, rect);
             UploadRgbaTextureData(texture, rect.X, rect.Y, rect.Width, rect.Height, rgba);
         }

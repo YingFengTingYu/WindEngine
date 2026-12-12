@@ -1,3 +1,4 @@
+using WindEngine.Resources.Loaders;
 using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
@@ -47,7 +48,7 @@ internal static class StaticModelTests
             var scene = resources.Get<StaticModel>(new("garden", "Scene"));
             using (var loaded = scene.Load())
             {
-                if (!scene.Entry.Payload.Bytes.IsEmpty)
+                if (scene.Entry.Payload != null)
                     throw new Exception("Uploaded model retained its decoded bundle payload.");
                 if (loaded.Value.PrimitiveCount != 2 || gpu.Uploads != 1 ||
                     loaded.Value.BoundsMin != new Vec3(2,0,0) || loaded.Value.BoundsMax != new Vec3(3,4,0))

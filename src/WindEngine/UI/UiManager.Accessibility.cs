@@ -1,3 +1,5 @@
+using WindEngine.UI.Input;
+
 namespace WindEngine.UI;
 
 public sealed partial class UiManager
@@ -9,13 +11,13 @@ public sealed partial class UiManager
         for (int index = this.roots.Count - 1; index >= 0; index--)
         {
             UiRoot root = this.roots[index];
-            if (!IsActiveRoot(root)) continue;
-            UiNode modal = FindGamepadModalScope(root.RootNode);
+            if (!this.focus.IsActiveRoot(root)) continue;
+            UiNode modal = UiInputScope.FindModal(root.RootNode);
             if (modal != null) return (root, modal);
             if (root.RootNode is UiDialogNode) return (root, root.RootNode);
         }
         return default;
     }
 
-    internal UiNode GetAccessibilityInputFocus() => GetFocusedRoot()?.InputRouter.GetValidFocus();
+    internal UiNode GetAccessibilityInputFocus() => this.focus.GetFocusedRoot()?.InputRouter.GetValidFocus();
 }

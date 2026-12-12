@@ -5,6 +5,17 @@ using WindEngine.Resources;
 using WindEngine.Build;
 
 int passed = 0;
+if (args is ["--ui-routing"])
+{
+    RunUiRouting();
+    UiFocusTests.InvalidFocus();
+    UiBasicControlTests.NestedScrollDragging();
+    UiBasicControlTests.DragDrop();
+    NewUiTests.PopupActions();
+    UiEditingTests.EditMenuFollowsInputOnTheSameDevice();
+    Console.WriteLine("PASS UI routing");
+    return;
+}
 if (args is ["--spine-binary-endian"])
 {
     Run("Spine binary floats preserve big-endian values", SpineBinaryEndianTests.Run);
@@ -284,6 +295,7 @@ Run("Virtual rows recycle without losing logical input state", NewUiTests.Virtua
 Run("Passive tooltips, secondary clicks and cancelable long presses", NewUiTests.PopupActions);
 Run("Popups and vertical labels reuse measured text geometry", NewUiTests.RetainedText);
 Run("Native Markdown tables, grapheme selection and heading navigation", NewUiTests.MarkdownReading);
+RunUiRouting();
 Run("Input skips detached, hidden and disabled focus targets", UiFocusTests.InvalidFocus);
 Run("Safe-area updates move layout and hit targets and restore the whole window", HostFeatureTests.SafeArea);
 Run("Screen scaling shares scene, UI and input geometry", ScreenScaleTests.Run);
@@ -342,6 +354,17 @@ Run("AppLoop restores application context across async and native callbacks", Ap
 Run("AppLoop bounds work and coalesces wake signals", AppLoopTests.Pumping);
 Run("AppLoop dispatch, cancellation and shutdown", AppLoopTests.DispatchAndShutdown);
 Console.WriteLine($"PASS: {passed} scenarios on {System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}");
+void RunUiRouting()
+{
+    Run("Detaching a root clears both pointer capture levels", UiRoutingTests.Detach);
+    Run("Pointer callbacks may close roots or cancel input without duplicate release", UiRoutingTests.ReentrantDispatch);
+    Run("Keyboard traversal stays in the top modal until it closes", UiRoutingTests.ModalNavigation);
+    Run("Tab traversal preserves order and wraps across equal and extreme indices", UiRoutingTests.TabOrder);
+    Run("Text key repeat ends on cancellation and root changes", UiRoutingTests.CancelRepeat);
+    Run("Keyboard, gamepad and accessibility agree on page and modal focus", UiRoutingTests.ScreenNavigation);
+    Run("Focus callbacks can redirect a pending focus change", UiRoutingTests.FocusRedirect);
+}
+
 void Run(string name, Action test)
 {
     test();

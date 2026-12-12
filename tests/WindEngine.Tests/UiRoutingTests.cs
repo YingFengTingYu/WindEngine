@@ -1,0 +1,214 @@
+using WindEngine;
+using WindEngine.UI;
+
+internal static class UiRoutingTests
+{
+    internal static void Detach()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        var ui = app.UI;
+        var lower = AddButton(ui);
+        var upper = AddButton(ui);
+        var touch = new Touch { IdEnt = 73, Location = new FPoint(5, 5) };
+        var cancelled = new List<UiPointerKind>();
+        upper.RootNode.PointerEventReceived += (_, e) =>
+        {
+            if (e.Phase == UiPointerPhase.Cancel) cancelled.Add(e.Kind);
+        };
+        lower.FocusDefault();
+        Check(ui.HandleMouseMove(4, 4) && ui.HandleMouseDown(4, 4, 1) && ui.HandleTouchBegan(touch), "Root did not capture pointers.");
+        Check(upper.InputRouter.CapturedPointerCount == 2 && ui.HasTouchCapture(73), "Expected independent touch and mouse captures.");
+        upper.Dispose();
+        Check(upper.InputRouter.CapturedPointerCount == 0 && upper.InputRouter.ActiveTouchPositions.Count == 0 &&
+            !ui.HasTouchCapture(73) && !upper.RootNode.IsHovered && upper.InputRouter.HoveredNode == null,
+            "Detaching a root left stale capture or hover state.");
+        Check(cancelled.Count == 2 && cancelled.Contains(UiPointerKind.Mouse) && cancelled.Contains(UiPointerKind.Touch),
+            "Detaching a root must cancel each pointer exactly once.");
+        Check(ui.FocusedRoot == lower.Root && !ui.HandleTouchEnded(touch), "Focus or touch leaked to the wrong root.");
+        Check(ui.HandleMouseDown(5, 5, 1) && ui.HandleMouseUp(5, 5, 1), "The next root could not capture the mouse.");
+        lower.Dispose();
+    }
+
+    internal static void ReentrantDispatch()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        var ui = app.UI;
+        using var lower = AddButton(ui);
+        var upper = AddButton(ui);
+        upper.RootNode.PointerEventReceived += (_, e) =>
+        {
+            if (e.Phase == UiPointerPhase.Down) upper.Dispose();
+        };
+        Check(ui.HandleMouseDown(3, 3, 1) && upper.IsDisposed, "Expected the mouse handler to close its root.");
+        Check(ui.HandleMouseDown(3, 3, 1) && lower.InputRouter.CapturedPointerCount == 1,
+            "Mouse down restored capture on an already detached root.");
+        int releases = 0, cancels = 0;
+        lower.RootNode.PointerEventReceived += (_, e) =>
+        {
+            if (e.Phase == UiPointerPhase.Cancel) cancels++;
+            if (e.Phase == UiPointerPhase.Up) { releases++; ui.CancelInput(); }
+        };
+        ui.HandleMouseUp(3, 3, 1);
+        Check(releases == 1 && cancels == 0 && lower.InputRouter.CapturedPointerCount == 0,
+            "Reentrant cancellation delivered two terminal events to the same pointer.");
+
+        var overlay = AddButton(ui);
+        overlay.RootNode.PointerEventReceived += (_, e) =>
+        {
+            if (e.Phase == UiPointerPhase.Down) overlay.Dispose();
+        };
+        var touch = new Touch { IdEnt = 19, Location = new FPoint(4, 4) };
+        Check(ui.HandleTouchBegan(touch) && overlay.IsDisposed && !ui.HasTouchCapture(19) && !ui.HandleTouchEnded(touch),
+            "Touch down restored capture on an already detached root.");
+    }
+
+    internal static void ModalNavigation()
+    {
+        var container = new UiPanelNode();
+        var outside = container.Add(new UiButtonNode());
+        var layer = container.Add(new UiModalLayerNode());
+        var root = new UiRoot(container);
+        var router = root.InputRouter;
+        router.SetFocus(outside);
+        var dialog = new UiPanelNode();
+        var only = dialog.Add(new UiButtonNode());
+        layer.PushModal(router, dialog);
+        Check(router.FocusedNode == only, "The modal did not receive focus.");
+        root.KeyDown(KeyCode.Tab);
+        root.KeyUp(KeyCode.Tab);
+        Check(router.FocusedNode == only, "Tab escaped a modal without a separate focus scope.");
+        layer.PopTopModal(router);
+        Check(router.FocusedNode == outside, "Closing the modal did not restore focus.");
+
+        layer.PushModal(router, new UiPanelNode());
+        Check(router.FocusedNode == null && root.BackButtonPress() && !layer.HasModal && router.FocusedNode == outside,
+            "A modal without focusable children must still receive Back and restore focus.");
+    }
+
+    internal static void TabOrder()
+    {
+        var panel = new UiPanelNode();
+        var first = panel.Add(new UiButtonNode());
+        var skipped = panel.Add(new UiButtonNode());
+        var last = panel.Add(new UiButtonNode());
+        var earlier = panel.Add(new UiButtonNode());
+        skipped.Navigation.IsTabStop = false;
+        first.Navigation.TabIndex = skipped.Navigation.TabIndex = last.Navigation.TabIndex = int.MaxValue;
+        earlier.Navigation.TabIndex = -1;
+        var router = new UiInputRouter(panel);
+
+        void Move(UiCommand command, UiNode expected)
+        {
+            Check(router.HandleCommand(command) && router.FocusedNode == expected, "Wrong tab order or wrap target.");
+        }
+
+        Move(UiCommand.MovePrevious, last);
+        Move(UiCommand.MoveNext, earlier);
+        Move(UiCommand.MoveNext, first);
+        Move(UiCommand.MoveNext, last);
+        Move(UiCommand.MovePrevious, first);
+        router.SetFocus(skipped);
+        Move(UiCommand.MoveNext, last);
+        router.SetFocus(skipped);
+        Move(UiCommand.MovePrevious, first);
+        earlier.Enabled = false;
+        Check(router.FocusDefault() && router.FocusedNode == first, "The maximum tab index is still a valid default.");
+    }
+
+    internal static void ScreenNavigation()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        var ui = app.UI;
+        using var background = ui.AddScreenNode(new UiButtonNode(), null, null, null, null, null, null, null);
+        var page = new UiPanelNode();
+        var first = page.Add(new UiButtonNode());
+        var second = page.Add(new UiButtonNode());
+        var layer = page.Add(new UiModalLayerNode());
+        using var front = ui.AddScreenNode(page, null, null, null, null, null, null, null);
+        front.FocusDefault();
+        ui.HandleKeyDown(KeyCode.Tab);
+        ui.HandleKeyUp(KeyCode.Tab);
+        Check(front.InputRouter.FocusedNode == second, "Tab skipped the next control on this page.");
+        ui.HandleKeyDown(KeyCode.Tab);
+        ui.HandleKeyUp(KeyCode.Tab);
+        Check(front.InputRouter.FocusedNode == first, "Tab reached a background page.");
+
+        var neutral = new InputGamePadState(0, InputGamePadButtons.None, default);
+        var next = neutral with { Buttons = InputGamePadButtons.RightShoulder };
+        ui.HandleGamepadState(neutral, 0);
+        ui.HandleGamepadState(next, 0.1);
+        Check(front.InputRouter.FocusedNode == second && ui.IsGamepadScopeActive(page), "Gamepad traversal missed the active page.");
+        var dialog = new UiPanelNode();
+        var confirm = dialog.Add(new UiButtonNode());
+        var cancel = dialog.Add(new UiButtonNode());
+        layer.PushModal(front.InputRouter, dialog);
+        ui.HandleGamepadState(next, 1);
+        Check(front.InputRouter.FocusedNode == confirm && ui.IsGamepadScopeActive(dialog) && ui.GetAccessibilityFocus() == (dialog, confirm),
+            "Held gamepad input crossed a modal boundary or the active scopes disagree.");
+        ui.HandleGamepadState(neutral, 1.1);
+        ui.HandleGamepadState(next, 1.2);
+        Check(front.InputRouter.FocusedNode == cancel, "A fresh gamepad command did not move inside the dialog.");
+        layer.PopTopModal(front.InputRouter);
+        Check(front.InputRouter.FocusedNode == second, "Closing the dialog lost the previous page focus.");
+    }
+
+    internal static void FocusRedirect()
+    {
+        var panel = new UiPanelNode();
+        var first = panel.Add(new UiButtonNode());
+        var second = panel.Add(new UiButtonNode());
+        var redirected = panel.Add(new UiButtonNode());
+        var router = new UiInputRouter(panel);
+        router.SetFocus(first);
+        first.FocusChanged += (_, focused) =>
+        {
+            if (!focused) router.SetFocus(redirected);
+        };
+        router.SetFocus(second);
+        Check(router.FocusedNode == redirected && redirected.IsFocused && !second.IsFocused && !first.IsFocused,
+            "An outer focus change overwrote the callback's selection or left two controls focused.");
+    }
+
+    internal static void CancelRepeat()
+    {
+        using var driver = new SoftwareGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        var ui = app.UI;
+        var field = new UiTextInputNode { Text = "abcd" };
+        using var editor = ui.AddRoot(field);
+        editor.Root.AutoUpdateViewportFromScreen = false;
+        editor.FocusDefault();
+        field.SetCursorIndex(4);
+        ui.HandleKeyDown(KeyCode.Back);
+        Check(field.Text == "abc", "The initial keypress must edit the focused input.");
+        ui.CancelInput();
+        for (int i = 0; i < 32; i++) editor.Root.Update();
+        Check(field.Text == "abc", "Text deletion repeated after input cancellation.");
+
+        ui.HandleKeyDown(KeyCode.Back);
+        using var overlay = AddButton(ui);
+        overlay.FocusDefault();
+        for (int i = 0; i < 32; i++) editor.Root.Update();
+        Check(field.Text == "ab", "The inactive root kept repeating the held key.");
+    }
+
+    private static UiRootHandle AddButton(UiManager ui)
+    {
+        var handle = ui.AddRoot(new UiButtonNode { Layout = UiLayoutSpec.Fill() });
+        handle.Root.AutoUpdateViewportFromScreen = false;
+        handle.Root.UpdateViewport(32, 32);
+        return handle;
+    }
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

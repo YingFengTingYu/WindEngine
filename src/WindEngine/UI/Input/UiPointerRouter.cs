@@ -1,0 +1,269 @@
+namespace WindEngine.UI.Input;
+
+internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices services, UiRootFocus focus, Action notifyPointer)
+{
+    private readonly Dictionary<long, UiRoot> touchCaptures = new();
+    private UiRoot hoverRoot;
+    private int capturedMouseButton;
+    private UiRoot mouseCapture;
+
+    internal bool HasTouchCapture(long touchId) => touchCaptures.ContainsKey(touchId);
+
+    internal void LeaveUnless(UiRoot root)
+    {
+        if (hoverRoot == root) return;
+        UiRoot previous = hoverRoot;
+        hoverRoot = null;
+        previous?.MouseLeave();
+    }
+
+    internal void CancelMouseInput()
+    {
+        UiRoot captured = mouseCapture;
+        mouseCapture = null;
+        LeaveUnless(null);
+        captured?.InputRouter.CancelAllPointers(UiPointerKind.Mouse);
+    }
+
+    internal void Clear()
+    {
+        mouseCapture = null;
+        touchCaptures.Clear();
+        LeaveUnless(null);
+    }
+
+    internal void Detach(UiRoot root)
+    {
+        if (mouseCapture == root) mouseCapture = null;
+        if (hoverRoot == root) hoverRoot = null;
+        foreach (var (id, owner) in touchCaptures)
+        {
+            if (owner == root) touchCaptures.Remove(id);
+        }
+    }
+
+    internal bool HandleMouseDown(float x, float y, int clickCount)
+    {
+        notifyPointer();
+        if (mouseCapture != null)
+        {
+            return false;
+        }
+
+        if (!TryGetRootAt(x, y, out UiRoot root, out float localX, out float localY))
+        {
+            return false;
+        }
+
+        if (root == null)
+        {
+            return true;
+        }
+
+        mouseCapture = root;
+        capturedMouseButton = ButtonNumber(clickCount);
+        focus.Select(root);
+        LeaveUnless(root);
+        if (mouseCapture != root) return true;
+        hoverRoot = root;
+        root.MouseDown(localX, localY, capturedMouseButton, ButtonClicks(clickCount));
+        return true;
+    }
+
+    internal bool HandleMouseMove(float x, float y)
+    {
+        notifyPointer();
+        if (mouseCapture != null)
+        {
+            UiPoint position = GetRootPointerOrigin(mouseCapture);
+            mouseCapture.MouseMove(x - position.X, y - position.Y);
+            return true;
+        }
+
+        bool hit = TryGetRootAt(x, y, out UiRoot root, out float localX, out float localY);
+        LeaveUnless(root);
+        hoverRoot = root;
+        root?.MouseMove(localX, localY);
+        return hit;
+    }
+
+    internal bool HandleMouseUp(float x, float y, int clickCount)
+    {
+        notifyPointer();
+        if (mouseCapture == null)
+        {
+            return TryGetRootAt(x, y, out UiRoot targetRoot, out _, out _) && (targetRoot == null || targetRoot.BlocksPointerInput);
+        }
+
+        if (ButtonNumber(clickCount) != capturedMouseButton)
+        {
+            return false;
+        }
+
+        UiRoot root = mouseCapture;
+        mouseCapture = null;
+        UiPoint position = GetRootPointerOrigin(root);
+        root.MouseUp(x - position.X, y - position.Y, capturedMouseButton, ButtonClicks(clickCount));
+        return true;
+    }
+
+    internal bool HandleMouseWheel(int delta, int horizontalDelta, float x, float y)
+    {
+        notifyPointer();
+        if (!TryGetRootAt(x, y, out UiRoot root, out float localX, out float localY))
+        {
+            return false;
+        }
+
+        if (root == null)
+        {
+            return true;
+        }
+
+        root.MouseWheelAt(delta, horizontalDelta, localX, localY);
+        return true;
+    }
+
+    internal bool HandleTouchBegan(Touch touch)
+    {
+        notifyPointer();
+        float x = (float)touch.Location.X, y = (float)touch.Location.Y;
+        if (!services.ScreenScales.UsesExplicitMode)
+        {
+            x = (int)touch.Location.X;
+            y = (int)touch.Location.Y;
+        }
+        if (!TryGetRootAt(x, y, out UiRoot root, out _, out _))
+        {
+            return false;
+        }
+
+        // A blocked hit still consumes the matching move/up without forwarding it.
+        touchCaptures[touch.IdEnt] = root;
+        if (root == null) return true;
+
+        focus.Select(root);
+        if (touchCaptures.TryGetValue(touch.IdEnt, out var owner) && owner == root)
+            root.TouchBegan(ToRootTouch(touch, root));
+        return true;
+    }
+
+    internal bool HandleTouchMoved(Touch touch)
+    {
+        notifyPointer();
+        if (!touchCaptures.TryGetValue(touch.IdEnt, out UiRoot root))
+        {
+            return false;
+        }
+
+        if (root == null)
+        {
+            return true;
+        }
+
+        root.TouchMoved(ToRootTouch(touch, root));
+        return true;
+    }
+
+    internal bool HandleTouchEnded(Touch touch)
+    {
+        notifyPointer();
+        if (!touchCaptures.Remove(touch.IdEnt, out UiRoot root)) return false;
+        if (root == null)
+        {
+            return true;
+        }
+
+        root.TouchEnded(ToRootTouch(touch, root));
+        return true;
+    }
+
+    internal void HandleTouchCanceled(Touch touch)
+    {
+        if (touchCaptures.Remove(touch.IdEnt, out UiRoot root) && root != null)
+            root.TouchCanceled(ToRootTouch(touch, root));
+    }
+
+    internal void HandleTouchesCanceled()
+    {
+        HashSet<UiRoot> rootsToCancel = new();
+        foreach (UiRoot root in touchCaptures.Values)
+        {
+            if (root != null)
+            {
+                rootsToCancel.Add(root);
+            }
+        }
+
+        touchCaptures.Clear();
+        foreach (UiRoot root in rootsToCancel)
+        {
+            root.TouchesCanceled();
+        }
+    }
+
+    private bool TryGetRootAt(float x, float y, out UiRoot root, out float localX, out float localY)
+    {
+        if (services.ScreenScales.ClipsToContent && !UiViewport.GetContentBounds(services.ScreenScales).Contains(new UiPoint(x, y)))
+        {
+            root = null;
+            localX = localY = 0;
+            return false;
+        }
+
+        for (int i = roots.Count - 1; i >= 0; i--)
+        {
+            UiRoot candidate = roots[i];
+            if (!candidate.IsVisible || candidate.IsDisabled || !candidate.IsMouseVisible)
+            {
+                continue;
+            }
+
+            UiPoint position = GetRootPointerOrigin(candidate);
+            float candidateX = x - position.X;
+            float candidateY = y - position.Y;
+            if (!candidate.IsPointVisible(candidateX, candidateY))
+            {
+                if (candidate.BlocksPointerInput)
+                {
+                    root = null;
+                    localX = 0;
+                    localY = 0;
+                    return true;
+                }
+
+                continue;
+            }
+
+            root = candidate;
+            localX = candidateX;
+            localY = candidateY;
+            return true;
+        }
+
+        root = null;
+        localX = 0;
+        localY = 0;
+        return false;
+    }
+
+    private static int ButtonNumber(int clickCount) => clickCount == 3 ? 2 : clickCount < 0 ? 1 : 0;
+    private static int ButtonClicks(int clickCount) => clickCount == 3 ? 1 : Math.Abs(clickCount);
+
+    private UiPoint GetRootPointerOrigin(UiRoot root)
+    {
+        FPoint position = root.GetAbsPos();
+        return services.ScreenScales.UsesExplicitMode
+            ? new UiPoint((float)position.X, (float)position.Y)
+            : new UiPoint((int)position.X, (int)position.Y);
+    }
+
+    private static Touch ToRootTouch(Touch touch, UiRoot root)
+    {
+        Touch localTouch = touch;
+        FPoint rootPosition = root.GetAbsPos();
+        localTouch.Location -= rootPosition;
+        localTouch.PreviousLocation -= rootPosition;
+        return localTouch;
+    }
+}

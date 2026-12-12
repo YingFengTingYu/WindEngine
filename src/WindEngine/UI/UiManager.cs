@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using WindEngine.UI.Input;
 
 namespace WindEngine.UI
 {
@@ -8,69 +9,35 @@ namespace WindEngine.UI
         private readonly List<UiRoot> roots = new();
         private readonly UiPanelNode screenLayer;
         private readonly List<ScreenNodeRegistration> screenNodeRegistrations = new();
-        private readonly Dictionary<long, UiRoot> touchCaptures = new();
         private readonly UiRoot screenRoot;
-        private readonly UiGamepadInput gamepadInput = new();
-        private UiRoot focusedRoot;
-        private UiRoot hoverRoot;
-        private int capturedMouseButton;
-        private UiRoot mouseCapture;
-        private bool focusVisible = false;
-        // 输入偏好属于管理器，不能随页面或按下沿状态一起重置。
-        internal bool IsGamepadInputActive { get; private set; }
-
-        internal void RememberGamepadInput(InputGamePadState state)
-        {
-            this.focusedRoot?.StopNavigationRepeat();
-            IsGamepadInputActive = true;
-            this.gamepadHintType = state.DisplayType;
-            this.gamepadHintKeyboard = state.IsKeyboard;
-        }
-
-        internal void ForgetGamepadInput()
-        {
-            IsGamepadInputActive = false;
-            ResetGamepadInput();
-        }
+        private readonly UiRootFocus focus;
+        private readonly UiPointerRouter pointers;
+        private readonly UiGamepadNavigator gamepad;
 
         internal void NotifyPointerInput()
         {
-            this.focusedRoot?.StopNavigationRepeat();
-            SetFocusVisible(false);
+            this.focus.Selected?.CancelKeyRepeat();
+            ForgetGamepadInput();
+            this.focus.SetFocusVisible(false);
         }
 
         internal void NotifyKeyboardInput()
         {
             ForgetGamepadInput();
-            SetFocusVisible(true);
+            this.focus.SetFocusVisible(true);
         }
 
-        internal void CancelMouseInput()
-        {
-            UiRoot captured = this.mouseCapture;
-            this.mouseCapture = null;
-            captured?.InputRouter.CancelAllPointers(UiPointerKind.Mouse);
-            this.hoverRoot?.MouseLeave();
-            this.hoverRoot = null;
-        }
+        internal void CancelMouseInput() => this.pointers.CancelMouseInput();
 
         public void CancelInput()
         {
-            foreach (UiRoot root in this.roots)
-            {
-                foreach (UiPointerKind kind in Enum.GetValues<UiPointerKind>())
-                {
-                    root.InputRouter.CancelAllPointers(kind);
-                }
-
-                root.StopNavigationRepeat();
-            }
-
-            this.mouseCapture = null;
-            this.hoverRoot?.MouseLeave();
-            this.hoverRoot = null;
-            HandleTouchesCanceled();
+            this.pointers.Clear();
             ResetGamepadInput();
+            foreach (UiRoot root in this.roots.ToArray())
+            {
+                root.CancelKeyRepeat();
+                root.InputRouter.CancelInput();
+            }
         }
 
         public void Dispose()
@@ -104,17 +71,19 @@ namespace WindEngine.UI
                 DrawWithManager = true,
                 UpdateWithManager = true
             };
+            this.screenRoot.InputRouter.PageProvider = () => GetFocusedScreenRegistration()?.RootNode;
+            this.focus = new UiRootFocus(this.roots);
+            this.pointers = new UiPointerRouter(this.roots, Services, this.focus, NotifyPointerInput);
+            this.focus.Changed += this.pointers.LeaveUnless;
+            this.gamepad = new UiGamepadNavigator(this.focus);
             RegisterRoot(this.screenRoot);
         }
 
         public UiRoot ScreenRoot => this.screenRoot;
         public UiInputRouter ScreenInputRouter => this.screenRoot.InputRouter;
-        internal UiRoot FocusedRoot => this.focusedRoot;
+        internal UiRoot FocusedRoot => this.focus.Selected;
 
-        internal bool HasTouchCapture(long touchId)
-        {
-            return this.touchCaptures.ContainsKey(touchId);
-        }
+        internal bool HasTouchCapture(long touchId) => this.pointers.HasTouchCapture(touchId);
 
         public UiRootHandle AddRoot(UiNode rootNode)
         {
@@ -177,35 +146,23 @@ namespace WindEngine.UI
 
         internal void Update(bool refreshGamepadFocus)
         {
-            UiRoot inputRoot = GetFocusedRoot();
-            UiNode inputScope = GetGamepadScope(inputRoot);
+            UiRoot inputRoot = this.focus.GetFocusedRoot();
+            UiNode inputScope = inputRoot?.InputRouter.ActiveScope;
             List<UiRoot> snapshot = new(this.roots);
             foreach (UiRoot root in snapshot)
             {
                 if (root != inputRoot || inputScope == null || !inputScope.ContainsNode(root.InputRouter.FocusedNode))
                 {
-                    root.StopNavigationRepeat();
+                    root.CancelKeyRepeat();
                 }
 
+                if (!root.UpdateWithManager || !this.focus.IsActiveRoot(root)) continue;
+                root.Update();
                 if (root == this.screenRoot)
                 {
-                    if (!root.UpdateWithManager || !IsActiveRoot(root))
-                    {
-                        continue;
-                    }
-
-                    root.Update();
                     UpdateScreenRegistrations();
                     UpdateScreenControllers();
-                    continue;
                 }
-
-                if (!root.UpdateWithManager || !IsActiveRoot(root))
-                {
-                    continue;
-                }
-
-                root.Update();
             }
 
             if (refreshGamepadFocus)
@@ -245,59 +202,16 @@ namespace WindEngine.UI
 
         public void UnregisterRoot(UiRoot root)
         {
-            if (root == null)
-            {
-                return;
-            }
+            if (root == null || !this.roots.Remove(root)) return;
 
+            // Remove ownership before delivering cancellation, which may itself close a root.
+            this.pointers.Detach(root);
+            this.focus.Detach(root);
+            root.DrawGamepadHints = null;
+            root.CancelKeyRepeat();
+            root.InputRouter.CancelInput();
             root.InputRouter.SetFocus(null);
-            bool wasFocusedRoot = this.focusedRoot == root;
-            bool wasRegistered = this.roots.Remove(root);
-            if (this.hoverRoot == root)
-            {
-                root.MouseLeave();
-                this.hoverRoot = null;
-            }
-
-            if (this.mouseCapture == root)
-            {
-                this.mouseCapture = null;
-            }
-
-            List<long> capturedTouchesToRemove = null;
-            foreach (KeyValuePair<long, UiRoot> capture in this.touchCaptures)
-            {
-                if (capture.Value != root)
-                {
-                    continue;
-                }
-
-                capturedTouchesToRemove ??= new List<long>();
-                capturedTouchesToRemove.Add(capture.Key);
-            }
-
-            if (capturedTouchesToRemove != null)
-            {
-                foreach (long touchId in capturedTouchesToRemove)
-                {
-                    this.touchCaptures.Remove(touchId);
-                }
-            }
-
-            if (wasRegistered)
-            {
-                root.DrawGamepadHints = null;
-                root.RootNode.OnUnreachable();
-            }
-
-            if (wasFocusedRoot)
-            {
-                ChangeFocusedRoot(GetFallbackFocusedRoot());
-            }
-            else
-            {
-                UpdateFocusVisibility();
-            }
+            root.RootNode.OnUnreachable();
         }
 
         public void BringRootToFront(UiRoot root)
@@ -318,19 +232,20 @@ namespace WindEngine.UI
                 return;
             }
 
-            if (this.screenRoot.InputRouter.FocusedNode != null && rootNode.ContainsNode(this.screenRoot.InputRouter.FocusedNode))
+            this.screenNodeRegistrations.RemoveAt(index);
+            if (rootNode.ContainsNode(this.screenRoot.InputRouter.FocusedNode))
             {
                 this.screenRoot.InputRouter.SetFocus(null);
             }
 
-            this.screenRoot.InputRouter.CancelAllPointers(UiPointerKind.Mouse);
-            this.screenRoot.InputRouter.CancelAllPointers(UiPointerKind.Touch);
-            this.screenNodeRegistrations.RemoveAt(index);
+            this.pointers.Detach(this.screenRoot);
+            this.screenRoot.CancelKeyRepeat();
+            this.screenRoot.InputRouter.CancelInput();
             this.screenLayer.RemoveChild(rootNode);
             UpdateScreenRootPointerBlocking();
-            if (this.screenNodeRegistrations.Count == 0 && this.focusedRoot == this.screenRoot)
+            if (this.screenNodeRegistrations.Count == 0 && this.focus.Selected == this.screenRoot)
             {
-                ChangeFocusedRoot(null);
+                this.focus.Select(null);
             }
         }
 
@@ -355,7 +270,7 @@ namespace WindEngine.UI
                 return;
             }
 
-            ChangeFocusedRoot(this.screenRoot);
+            this.focus.Select(this.screenRoot);
             if (!this.screenRoot.InputRouter.FocusDefault(rootNode))
             {
                 this.screenRoot.InputRouter.SetFocus(null);
@@ -374,469 +289,98 @@ namespace WindEngine.UI
 
         public void SetFocusedRoot(UiRoot root)
         {
-            ChangeFocusedRoot(IsRegistered(root) ? root : null);
+            this.focus.Select(this.focus.IsRegistered(root) ? root : null);
         }
 
-        internal void RestoreFocus()
-        {
-            UiRoot root = GetFocusedRoot();
-            UiNode scope = root == this.screenRoot ? GetFocusedScreenRegistration()?.RootNode : root?.RootNode;
-            if (scope == null)
-            {
-                return;
-            }
-
-            UiInputRouter router = root.InputRouter;
-            // 对话框只暂时接管输入；返回时保留原控件，失效后才选择默认项。
-            if (!router.CanFocus(router.FocusedNode) || !scope.ContainsNode(router.FocusedNode))
-            {
-                router.SetFocus(null);
-                router.FocusDefault(scope);
-            }
-        }
+        internal void RestoreFocus() => this.focus.Restore();
 
         public void ClearFocusedRoot()
         {
-            ChangeFocusedRoot(null);
+            this.focus.Select(null);
         }
 
         public void ClearFocusedRoot(UiRoot root)
         {
-            if (this.focusedRoot == root)
+            if (this.focus.Selected == root)
             {
-                ChangeFocusedRoot(null);
+                this.focus.Select(null);
             }
         }
 
-        internal bool HasFocusedTextInput => GetFocusedRoot()?.InputRouter.FocusedNode is UiTextInputNode;
+        internal bool HasFocusedTextInput => this.focus.GetFocusedRoot()?.InputRouter.FocusedNode is UiTextInputNode;
 
         internal (UiNode Scope, UiNode Focus) GetAccessibilityFocus()
         {
-            UiRoot root = GetFocusedRoot();
-            UiNode scope = GetGamepadScope(root);
+            UiRoot root = this.focus.GetFocusedRoot();
+            UiNode scope = root?.InputRouter.ActiveScope;
             UiNode focus = root?.InputRouter.FocusedNode;
             return (scope, scope != null && focus != null && scope.ContainsNode(focus) ? focus : null);
         }
 
         internal UiTextInputNode GetFocusedTextInput()
         {
-            return GetFocusedRoot()?.InputRouter.FocusedNode as UiTextInputNode;
+            return this.focus.GetFocusedRoot()?.InputRouter.FocusedNode as UiTextInputNode;
         }
 
         public bool HandleMouseDown(int x, int y, int clickCount) => HandleMouseDown((float)x, y, clickCount);
-
-        internal bool HandleMouseDown(float x, float y, int clickCount)
-        {
-            SetFocusVisible(false);
-            if (this.mouseCapture != null)
-            {
-                return false;
-            }
-
-            if (!TryGetRootAt(x, y, out UiRoot root, out float localX, out float localY))
-            {
-                return false;
-            }
-
-            if (root == null)
-            {
-                return true;
-            }
-
-            ChangeFocusedRoot(root);
-            this.hoverRoot = root;
-            this.capturedMouseButton = ButtonNumber(clickCount);
-            root.MouseDown(localX, localY, this.capturedMouseButton, ButtonClicks(clickCount));
-            this.mouseCapture = root;
-            return true;
-        }
-
+        internal bool HandleMouseDown(float x, float y, int clickCount) => this.pointers.HandleMouseDown(x, y, clickCount);
         public bool HandleMouseMove(int x, int y) => HandleMouseMove((float)x, y);
-
-        internal bool HandleMouseMove(float x, float y)
-        {
-            SetFocusVisible(false);
-            if (this.mouseCapture != null)
-            {
-                UiPoint position = GetRootPointerOrigin(this.mouseCapture);
-                this.mouseCapture.MouseMove(x - position.X, y - position.Y);
-                return true;
-            }
-
-            if (TryGetRootAt(x, y, out UiRoot root, out float localX, out float localY))
-            {
-                if (root == null)
-                {
-                    if (this.hoverRoot != null)
-                    {
-                        this.hoverRoot.MouseLeave();
-                        this.hoverRoot = null;
-                    }
-
-                    return true;
-                }
-
-                if (this.hoverRoot != root)
-                {
-                    this.hoverRoot?.MouseLeave();
-                    this.hoverRoot = root;
-                }
-
-                root.MouseMove(localX, localY);
-                return true;
-            }
-
-            if (this.hoverRoot != null)
-            {
-                this.hoverRoot.MouseLeave();
-                this.hoverRoot = null;
-            }
-
-            return false;
-        }
-
+        internal bool HandleMouseMove(float x, float y) => this.pointers.HandleMouseMove(x, y);
         public bool HandleMouseUp(int x, int y, int clickCount) => HandleMouseUp((float)x, y, clickCount);
-
-        internal bool HandleMouseUp(float x, float y, int clickCount)
-        {
-            SetFocusVisible(false);
-            if (this.mouseCapture == null)
-            {
-                return TryGetRootAt(x, y, out UiRoot targetRoot, out _, out _) && (targetRoot == null || targetRoot.BlocksPointerInput);
-            }
-
-            if (ButtonNumber(clickCount) != this.capturedMouseButton)
-            {
-                return false;
-            }
-
-            UiRoot root = this.mouseCapture;
-            this.mouseCapture = null;
-            UiPoint position = GetRootPointerOrigin(root);
-            root.MouseUp(x - position.X, y - position.Y, this.capturedMouseButton, ButtonClicks(clickCount));
-            return true;
-        }
-
+        internal bool HandleMouseUp(float x, float y, int clickCount) => this.pointers.HandleMouseUp(x, y, clickCount);
         public bool HandleMouseWheel(int delta, int x, int y) => HandleMouseWheel(delta, 0, x, y);
-
         public bool HandleMouseWheel(int delta, int horizontalDelta, int x, int y) => HandleMouseWheel(delta, horizontalDelta, (float)x, y);
+        internal bool HandleMouseWheel(int delta, int horizontalDelta, float x, float y) => this.pointers.HandleMouseWheel(delta, horizontalDelta, x, y);
+        public bool HandleTouchBegan(Touch touch) => this.pointers.HandleTouchBegan(touch);
+        public bool HandleTouchMoved(Touch touch) => this.pointers.HandleTouchMoved(touch);
+        public bool HandleTouchEnded(Touch touch) => this.pointers.HandleTouchEnded(touch);
+        public void HandleTouchCanceled(Touch touch) => this.pointers.HandleTouchCanceled(touch);
+        public void HandleTouchesCanceled() => this.pointers.HandleTouchesCanceled();
 
-        internal bool HandleMouseWheel(int delta, int horizontalDelta, float x, float y)
-        {
-            SetFocusVisible(false);
-            if (!TryGetRootAt(x, y, out UiRoot root, out float localX, out float localY))
-            {
-                return false;
-            }
-
-            if (root == null)
-            {
-                return true;
-            }
-
-            root.MouseWheelAt(delta, horizontalDelta, localX, localY);
-            return true;
-        }
-
-        public bool HandleTouchBegan(Touch touch)
-        {
-            SetFocusVisible(false);
-            float x = (float)touch.Location.X, y = (float)touch.Location.Y;
-            if (!Services.ScreenScales.UsesExplicitMode)
-            {
-                x = (int)touch.Location.X;
-                y = (int)touch.Location.Y;
-            }
-            if (!TryGetRootAt(x, y, out UiRoot root, out _, out _))
-            {
-                return false;
-            }
-
-            if (root == null)
-            {
-                this.touchCaptures[touch.IdEnt] = null;
-                return true;
-            }
-
-            ChangeFocusedRoot(root);
-            root.TouchBegan(ToRootTouch(touch, root));
-            this.touchCaptures[touch.IdEnt] = root;
-            return true;
-        }
-
-        public bool HandleTouchMoved(Touch touch)
-        {
-            SetFocusVisible(false);
-            if (!this.touchCaptures.TryGetValue(touch.IdEnt, out UiRoot root))
-            {
-                return false;
-            }
-
-            if (root == null)
-            {
-                return true;
-            }
-
-            root.TouchMoved(ToRootTouch(touch, root));
-            return true;
-        }
-
-        public bool HandleTouchEnded(Touch touch)
-        {
-            SetFocusVisible(false);
-            if (!this.touchCaptures.TryGetValue(touch.IdEnt, out UiRoot root))
-            {
-                return false;
-            }
-
-            this.touchCaptures.Remove(touch.IdEnt);
-            if (root == null)
-            {
-                return true;
-            }
-
-            root.TouchEnded(ToRootTouch(touch, root));
-            return true;
-        }
-
-        public void HandleTouchCanceled(Touch touch)
-        {
-            if (this.touchCaptures.Remove(touch.IdEnt, out UiRoot root) && root != null)
-                root.TouchCanceled(ToRootTouch(touch, root));
-        }
-
-        public void HandleTouchesCanceled()
-        {
-            HashSet<UiRoot> rootsToCancel = new();
-            foreach (UiRoot root in this.touchCaptures.Values)
-            {
-                if (root != null)
-                {
-                    rootsToCancel.Add(root);
-                }
-            }
-
-            this.touchCaptures.Clear();
-            foreach (UiRoot root in rootsToCancel)
-            {
-                root.TouchesCanceled();
-            }
-        }
-
-        internal bool HasGamepadContext
-        {
-            get
-            {
-                UiRoot root = GetFocusedRoot();
-                return root != null && (root != this.screenRoot || GetFocusedScreenRegistration() != null);
-            }
-        }
-
+        internal bool HasGamepadContext => this.focus.GetFocusedRoot()?.InputRouter.Page != null;
         internal bool HasModalInputScope
         {
             get
             {
-                UiRoot root = GetFocusedRoot();
-                UiNode scope = root == this.screenRoot ? GetFocusedScreenRegistration()?.RootNode : root?.RootNode;
-                return scope is UiDialogNode || FindGamepadModalScope(scope) != null;
+                var page = this.focus.GetFocusedRoot()?.InputRouter.Page;
+                return page is UiDialogNode || UiInputScope.FindModal(page) != null;
             }
         }
 
-        public void ResetGamepadInput()
-        {
-            this.gamepadHintsVisible = false;
-            this.gamepadInput.Reset();
-        }
-
-        internal bool IsNavigationRepeat { get; private set; }
-
-        internal bool IsGamepadScopeActive(UiNode node) => GetGamepadScope(GetFocusedRoot()) == node;
-        private UiNode GetGamepadScope(UiRoot root)
-        {
-            UiNode scope = root == this.screenRoot ? GetFocusedScreenRegistration()?.RootNode : root?.RootNode;
-            scope = FindGamepadModalScope(scope) ?? scope;
-            if (scope == null || !scope.Visible || !scope.Enabled)
-            {
-                return null;
-            }
-
-            UiNode focused = root.InputRouter.CanFocus(root.InputRouter.FocusedNode) && scope.ContainsNode(root.InputRouter.FocusedNode) ? root.InputRouter.FocusedNode : null;
-            for (UiNode node = focused; node != null && node != scope; node = node.Parent)
-            {
-                if (node.Navigation.IsFocusScope && node.Navigation.TrapFocus)
-                {
-                    return node;
-                }
-            }
-
-            return scope;
-        }
-
-        internal void RefreshGamepadFocus()
-        {
-            if (!IsGamepadInputActive)
-            {
-                return;
-            }
-
-            UiRoot root = GetFocusedRoot();
-            UiNode scope = GetGamepadScope(root);
-            if (scope == null)
-            {
-                return;
-            }
-
-            UiInputRouter router = root.InputRouter;
-            if (!router.CanFocus(router.FocusedNode) || !scope.ContainsNode(router.FocusedNode))
-            {
-                router.SetFocus(null);
-                router.FocusDefault(scope);
-            }
-
-            this.gamepadHintsVisible = true;
-            SetFocusVisible(true);
-        }
-
-        public void HandleGamepadState(InputGamePadState state, double timeSeconds)
-        {
-            if (!state.IsConnected)
-            {
-                ForgetGamepadInput();
-                return;
-            }
-
-            this.gamepadHintType = state.DisplayType;
-            UiRoot root = GetFocusedRoot();
-            // 同一根中的模态层也属于新的输入上下文，长按不能跨过弹窗。
-            UiNode scope = GetGamepadScope(root);
-            bool handlesAnalog = scope?.GamepadAnalogRequested != null;
-            GamepadCommand? gamepadCommand = this.gamepadInput.UpdateCommand(state, timeSeconds, scope, handlesAnalog);
-            bool analogHandled = handlesAnalog && this.gamepadInput.IsReady && scope.GamepadAnalogRequested(state, timeSeconds);
-            IsNavigationRepeat = this.gamepadInput.IsRepeat;
-            UiScrollViewNode scrollTarget = GetGamepadTarget(scope, scope?.GamepadScrollTarget);
-            UiCommand? scrollCommand = this.gamepadInput.UpdateScrollCommand(state, timeSeconds, scrollTarget);
-            if (gamepadCommand.HasValue || scrollCommand.HasValue || analogHandled)
-            {
-                RememberGamepadInput(state);
-            }
-
-            // 建立焦点不需要新命令，也不改变等待回中的状态。
-            RefreshGamepadFocus();
-            if (!gamepadCommand.HasValue && scrollCommand.HasValue)
-            {
-                UiNode actionTarget = GetGamepadTarget(scope, scope?.GamepadRightStickActionTarget);
-                if (actionTarget != null)
-                {
-                    if (!this.gamepadInput.IsScrollRepeat)
-                    {
-                        actionTarget.PressAndActivate(root.InputRouter);
-                    }
-                }
-                else
-                {
-                    scrollTarget.OnCommand(root.InputRouter, scrollCommand.Value);
-                }
-            }
-
-            UiCommand? command = UiGamepadInput.ToUiCommand(gamepadCommand);
-            if (root == null || scope == null || !gamepadCommand.HasValue || (!command.HasValue && scope.GamepadCommandRequested == null))
-            {
-                return;
-            }
-
-            UiInputRouter router = root.InputRouter;
-            bool hadFocus = router.CanFocus(router.FocusedNode) && scope.ContainsNode(router.FocusedNode);
-            if (!hadFocus)
-            {
-                router.SetFocus(null);
-                router.FocusDefault(scope);
-            }
-
-            SetFocusVisible(true);
-            if (scope.GamepadCommandRequested?.Invoke(router, gamepadCommand.Value) == true || !command.HasValue)
-            {
-                return;
-            }
-
-            // 无可聚焦节点时仍把返回/翻页交给当前页面，不能掉进屏幕容器的其他页面。
-            if (router.FocusedNode == null)
-            {
-                scope.RouteCommand(router, command.Value);
-                return;
-            }
-
-            if (gamepadCommand is GamepadCommand.MovePrevious or GamepadCommand.MoveNext &&
-                router.FocusedNode.RouteCommand(router, gamepadCommand == GamepadCommand.MovePrevious ? UiCommand.PreviousTab : UiCommand.NextTab))
-                return;
-            router.HandleCommand(command.Value, scope);
-        }
-
-        private static T GetGamepadTarget<T>(UiNode scope, T target)
-            where T : UiNode
-        {
-            for (UiNode node = target; node != null; node = node.Parent)
-            {
-                if (!node.Visible || !node.Enabled)
-                {
-                    return null;
-                }
-
-                if (node == scope)
-                {
-                    return target;
-                }
-            }
-
-            return null;
-        }
-
-        private static UiNode FindGamepadModalScope(UiNode node)
-        {
-            if (node == null || !node.Visible || !node.Enabled)
-            {
-                return null;
-            }
-
-            if (node is UiModalLayerNode { TopModal: { } modal })
-            {
-                return FindGamepadModalScope(modal) ?? modal;
-            }
-
-            for (int i = node.Children.Count - 1; i >= 0; i--)
-            {
-                UiNode modalScope = FindGamepadModalScope(node.Children[i]);
-                if (modalScope != null)
-                {
-                    return modalScope;
-                }
-            }
-
-            return null;
-        }
+        internal bool IsGamepadInputActive => this.gamepad.IsGamepadInputActive;
+        internal bool IsNavigationRepeat => this.gamepad.IsNavigationRepeat;
+        internal bool IsGamepadScopeActive(UiNode node) => this.focus.GetFocusedRoot()?.InputRouter.ActiveScope == node;
+        internal void RememberGamepadInput(InputGamePadState state) => this.gamepad.RememberGamepadInput(state);
+        internal void ForgetGamepadInput() => this.gamepad.ForgetGamepadInput();
+        internal void RefreshGamepadFocus() => this.gamepad.RefreshGamepadFocus();
+        public void ResetGamepadInput() => this.gamepad.ResetGamepadInput();
+        public void HandleGamepadState(InputGamePadState state, double timeSeconds) => this.gamepad.HandleGamepadState(state, timeSeconds);
 
         public bool HandleKeyDown(KeyCode key)
         {
             NotifyKeyboardInput();
-            UiRoot root = GetFocusedRoot();
+            UiRoot root = this.focus.GetFocusedRoot();
             if (root == null)
             {
                 return false;
             }
 
-            SetFocusVisible(true);
             if (root == this.screenRoot && root.InputRouter.GetValidFocus() is not UiTextInputNode)
             {
-                GetFocusedScreenRegistration()?.KeyDownReceived?.Invoke(key);
+                var registration = GetFocusedScreenRegistration();
+                registration?.KeyDownReceived?.Invoke(key);
+                if (registration != GetFocusedScreenRegistration()) return true;
             }
 
+            if (root != this.focus.Selected) return true;
             bool handled = root.KeyDown(key);
-            return handled || !IsRegistered(root) || root.BlocksPointerInput;
+            return handled || !this.focus.IsRegistered(root) || root.BlocksPointerInput;
         }
 
         public bool HandleKeyUp(KeyCode key)
         {
             NotifyKeyboardInput();
-            UiRoot root = GetFocusedRoot();
+            UiRoot root = this.focus.GetFocusedRoot();
             if (root == null)
             {
                 return false;
@@ -849,7 +393,7 @@ namespace WindEngine.UI
         public bool HandleKeyChar(TextCharacter character)
         {
             NotifyKeyboardInput();
-            UiRoot root = GetFocusedRoot();
+            UiRoot root = this.focus.GetFocusedRoot();
             if (root == null)
             {
                 return false;
@@ -857,148 +401,25 @@ namespace WindEngine.UI
 
             if (root == this.screenRoot && root.InputRouter.GetValidFocus() is not UiTextInputNode)
             {
-                GetFocusedScreenRegistration()?.KeyCharReceived?.Invoke(character);
+                var registration = GetFocusedScreenRegistration();
+                registration?.KeyCharReceived?.Invoke(character);
+                if (registration != GetFocusedScreenRegistration()) return true;
             }
 
-            root.KeyChar(character);
+            if (root == this.focus.Selected) root.KeyChar(character);
             return true;
         }
 
         public bool HandleBackButtonPress()
         {
-            UiRoot root = GetFocusedRoot();
+            UiRoot root = this.focus.GetFocusedRoot();
             if (root == null)
             {
                 return false;
             }
 
-            SetFocusVisible(true);
+            this.focus.SetFocusVisible(true);
             return root.BackButtonPress();
-        }
-
-        private UiRoot GetFocusedRoot()
-        {
-            if (!IsActiveRoot(this.focusedRoot))
-            {
-                ChangeFocusedRoot(GetFallbackFocusedRoot());
-            }
-
-            return this.focusedRoot;
-        }
-
-        private UiRoot GetFallbackFocusedRoot()
-        {
-            for (int i = this.roots.Count - 1; i >= 0; i--)
-            {
-                UiRoot root = this.roots[i];
-                if (!IsActiveRoot(root))
-                {
-                    continue;
-                }
-
-                if (root != this.screenRoot || GetFocusedScreenRegistration() != null)
-                {
-                    return root;
-                }
-            }
-
-            return null;
-        }
-
-        private void SetFocusVisible(bool visible)
-        {
-            if (!visible)
-            {
-                ForgetGamepadInput();
-            }
-
-            this.focusVisible = visible;
-            UpdateFocusVisibility();
-        }
-
-        private void ChangeFocusedRoot(UiRoot root)
-        {
-            if (this.focusedRoot != root)
-            {
-                this.focusedRoot?.StopNavigationRepeat();
-            }
-
-            if (this.focusedRoot != root && this.hoverRoot != null && this.hoverRoot != root)
-            {
-                this.hoverRoot.MouseLeave();
-                this.hoverRoot = null;
-            }
-
-            this.focusedRoot = root;
-            UpdateFocusVisibility();
-        }
-
-        private void UpdateFocusVisibility()
-        {
-            foreach (UiRoot root in this.roots)
-            {
-                root.InputRouter.SetFocusVisible(this.focusVisible && root == this.focusedRoot);
-            }
-        }
-
-        private bool TryGetRootAt(float x, float y, out UiRoot root, out float localX, out float localY)
-        {
-            if (Services.ScreenScales.ClipsToContent && !UiViewport.GetContentBounds(Services.ScreenScales).Contains(new UiPoint(x, y)))
-            {
-                root = null;
-                localX = localY = 0;
-                return false;
-            }
-
-            for (int i = this.roots.Count - 1; i >= 0; i--)
-            {
-                UiRoot candidate = this.roots[i];
-                if (!IsPointerActiveRoot(candidate))
-                {
-                    continue;
-                }
-
-                UiPoint position = GetRootPointerOrigin(candidate);
-                float candidateX = x - position.X;
-                float candidateY = y - position.Y;
-                if (!candidate.IsPointVisible(candidateX, candidateY))
-                {
-                    if (candidate.BlocksPointerInput)
-                    {
-                        root = null;
-                        localX = 0;
-                        localY = 0;
-                        return true;
-                    }
-
-                    continue;
-                }
-
-                root = candidate;
-                localX = candidateX;
-                localY = candidateY;
-                return true;
-            }
-
-            root = null;
-            localX = 0;
-            localY = 0;
-            return false;
-        }
-
-        private bool IsRegistered(UiRoot root)
-        {
-            return root != null && this.roots.Contains(root);
-        }
-
-        private bool IsActiveRoot(UiRoot root)
-        {
-            return IsRegistered(root) && root.IsVisible && !root.IsDisabled;
-        }
-
-        private bool IsPointerActiveRoot(UiRoot root)
-        {
-            return IsActiveRoot(root) && root.IsMouseVisible;
         }
 
         private void UpdateScreenRegistrations()
@@ -1077,26 +498,6 @@ namespace WindEngine.UI
             }
 
             return null;
-        }
-
-        private static int ButtonNumber(int clickCount) => clickCount == 3 ? 2 : clickCount < 0 ? 1 : 0;
-        private static int ButtonClicks(int clickCount) => clickCount == 3 ? 1 : Math.Abs(clickCount);
-
-        private UiPoint GetRootPointerOrigin(UiRoot root)
-        {
-            FPoint position = root.GetAbsPos();
-            return Services.ScreenScales.UsesExplicitMode
-                ? new UiPoint((float)position.X, (float)position.Y)
-                : new UiPoint((int)position.X, (int)position.Y);
-        }
-
-        private static Touch ToRootTouch(Touch touch, UiRoot root)
-        {
-            Touch localTouch = touch;
-            FPoint rootPosition = root.GetAbsPos();
-            localTouch.Location -= rootPosition;
-            localTouch.PreviousLocation -= rootPosition;
-            return localTouch;
         }
 
         private sealed class ScreenNodeRegistration

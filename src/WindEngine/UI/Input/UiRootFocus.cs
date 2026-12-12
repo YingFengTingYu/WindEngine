@@ -1,0 +1,75 @@
+namespace WindEngine.UI.Input;
+
+internal sealed class UiRootFocus(IReadOnlyList<UiRoot> roots)
+{
+    private bool focusVisible;
+    internal UiRoot Selected { get; private set; }
+    internal event Action<UiRoot> Changed;
+
+    internal bool IsRegistered(UiRoot root) => root != null && roots.Contains(root);
+    internal bool IsActiveRoot(UiRoot root) => IsRegistered(root) && root.IsVisible && !root.IsDisabled;
+
+    internal void Restore()
+    {
+        var root = GetFocusedRoot();
+        EnsureFocus(root, root?.InputRouter.ActiveScope);
+    }
+
+    internal static void EnsureFocus(UiRoot root, UiNode scope)
+    {
+        if (scope == null) return;
+        var router = root.InputRouter;
+        // Keep the previous control when a temporary dialog gives up focus.
+        if (router.GetValidFocus() is { } node && scope.ContainsNode(node)) return;
+        router.SetFocus(null);
+        router.FocusDefault(scope);
+    }
+
+    internal UiRoot GetFocusedRoot()
+    {
+        if (!IsActiveRoot(Selected)) Select(GetFallbackFocusedRoot());
+        return Selected;
+    }
+
+    private UiRoot GetFallbackFocusedRoot()
+    {
+        for (int i = roots.Count - 1; i >= 0; i--)
+        {
+            var root = roots[i];
+            if (root.IsVisible && !root.IsDisabled && root.InputRouter.Page != null) return root;
+        }
+        return null;
+    }
+
+    internal void Detach(UiRoot root)
+    {
+        root.InputRouter.SetFocusVisible(false);
+        if (root == Selected) Select(GetFallbackFocusedRoot());
+    }
+
+    internal void Select(UiRoot root)
+    {
+        if (Selected != root)
+        {
+            Selected?.CancelKeyRepeat();
+            Selected = root;
+            Changed?.Invoke(root);
+        }
+        UpdateFocusVisibility();
+    }
+
+    internal void SetFocusVisible(bool visible)
+    {
+        focusVisible = visible;
+        UpdateFocusVisibility();
+    }
+
+    private void UpdateFocusVisibility()
+    {
+        for (int i = 0; i < roots.Count; i++)
+        {
+            var root = roots[i];
+            root.InputRouter.SetFocusVisible(focusVisible && root == Selected);
+        }
+    }
+}

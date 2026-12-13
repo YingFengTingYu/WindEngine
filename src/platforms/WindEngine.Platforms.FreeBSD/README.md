@@ -55,3 +55,20 @@ FreeBSD ABI was taken from the system headers, including
 [soundcard.h](https://cgit.freebsd.org/src/tree/sys/sys/soundcard.h).
 SDL2/SDL3 X11/Wayland, OSS and FreeBSD evdev backends were used as behavior
 references, not added as a runtime dependency.
+
+## Development checks
+
+Build `tests/FreeBSDWindowSmoke/FreeBSDWindowSmoke.csproj` as a framework-dependent
+.NET 10 application. The test output can be compiled on Linux.
+
+- `dotnet FreeBSDWindowSmoke.dll --managed` tests device mapping, graphics
+  preference/fallback and missing desktop services. On FreeBSD it also verifies
+  a pixel round trip through the anonymous Wayland shared-memory buffer.
+- On FreeBSD compile `tests/FreeBSDWindowSmoke/freebsd-abi.c` with
+  `cc -std=gnu11 -Wall -Wextra -Werror freebsd-abi.c -o freebsd-abi`; then run
+  `./freebsd-abi > abi.txt` and `dotnet FreeBSDWindowSmoke.dll --abi abi.txt` to
+  compare the system ABI with the managed declarations.
+- In an X11 or Wayland session run `dotnet FreeBSDWindowSmoke.dll X11 OpenGL`,
+  replacing the protocol and backend as appropriate. The program renders four
+  frames and exits. This works unfocused, so it can run in Xvfb with a Mesa
+  software driver. For Vulkan software testing use the installed lavapipe ICD.

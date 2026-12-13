@@ -271,7 +271,7 @@ namespace Lua.Runtime
                         toCatchFlag = true;
                         await Task;
                         Task = default;
-                        ref readonly var frame = ref State.GetCurrentFrame();
+                        var frame = State.GetCurrentFrame();
                         CurrentReturnFrameBase = frame.ReturnBase;
                         var variableArgumentCount = frame.VariableArgumentCount;
                         if (
@@ -1110,12 +1110,8 @@ namespace Lua.Runtime
             return false;
         }
 
-        [AsyncMethodBuilder(typeof(LightAsyncValueTaskMethodBuilder<>))]
-        static async ValueTask<int> Concat(
-            VirtualMachineExecutionContext context,
-            int target,
-            int total
-        )
+        // Keep references into the stack local to the synchronous part of both concat paths.
+        static bool TryConcat(LuaStack stack, int top, int total, out int count)
         {
             static bool ToString(ref LuaValue v)
             {
@@ -1133,65 +1129,87 @@ namespace Lua.Runtime
                 return false;
             }
 
+            count = 2;
+            ref var lhs = ref stack.Get(top - 2);
+            ref var rhs = ref stack.Get(top - 1);
+            if (!(lhs.Type is LuaValueType.String or LuaValueType.Number) || !ToString(ref rhs))
+            {
+                return false;
+            }
+
+            if (rhs.UnsafeReadString().Length == 0)
+            {
+                ToString(ref lhs);
+            }
+            else if (lhs.TryReadString(out var str) && str.Length == 0)
+            {
+                lhs = rhs;
+            }
+            else
+            {
+                var tl = rhs.UnsafeReadString().Length;
+
+                var i = 1;
+                for (; i < total; i++)
+                {
+                    ref var v = ref stack.Get(top - i - 1);
+                    if (!ToString(ref v))
+                    {
+                        break;
+                    }
+
+                    tl += v.UnsafeReadString().Length;
+                }
+
+                count = i;
+                stack.Get(top - count) = string.Create(
+                    tl,
+                    (stack, top - count),
+                    static (span, pair) =>
+                    {
+                        var (stack, index) = pair;
+                        foreach (var v in stack.AsSpan().Slice(index))
+                        {
+                            var s = v.UnsafeReadString();
+                            if (s.Length == 0)
+                            {
+                                continue;
+                            }
+
+                            s.AsSpan().CopyTo(span);
+                            span = span[s.Length..];
+                        }
+                    }
+                );
+            }
+
+            return true;
+        }
+
+        [AsyncMethodBuilder(typeof(LightAsyncValueTaskMethodBuilder<>))]
+        static async ValueTask<int> Concat(
+            VirtualMachineExecutionContext context,
+            int target,
+            int total
+        )
+        {
             var stack = context.Stack;
             do
             {
                 var top = context.State.Stack.Count;
-                var n = 2;
-                ref var lhs = ref stack.Get(top - 2);
-                ref var rhs = ref stack.Get(top - 1);
-                if (!(lhs.Type is LuaValueType.String or LuaValueType.Number) || !ToString(ref rhs))
+                if (!TryConcat(stack, top, total, out var count))
                 {
-                    await ExecuteBinaryOperationMetaMethod(top - 2, lhs, rhs, context, OpCode.Concat);
-                }
-                else if (rhs.UnsafeReadString().Length == 0)
-                {
-                    ToString(ref lhs);
-                }
-                else if (lhs.TryReadString(out var str) && str.Length == 0)
-                {
-                    lhs = rhs;
-                }
-                else
-                {
-                    var tl = rhs.UnsafeReadString().Length;
-
-                    var i = 1;
-                    for (; i < total; i++)
-                    {
-                        ref var v = ref stack.Get(top - i - 1);
-                        if (!ToString(ref v))
-                        {
-                            break;
-                        }
-
-                        tl += v.UnsafeReadString().Length;
-                    }
-
-                    n = i;
-                    stack.Get(top - n) = string.Create(
-                        tl,
-                        (stack, top - n),
-                        static (span, pair) =>
-                        {
-                            var (stack, index) = pair;
-                            foreach (var v in stack.AsSpan().Slice(index))
-                            {
-                                var s = v.UnsafeReadString();
-                                if (s.Length == 0)
-                                {
-                                    continue;
-                                }
-
-                                s.AsSpan().CopyTo(span);
-                                span = span[s.Length..];
-                            }
-                        }
+                    await ExecuteBinaryOperationMetaMethod(
+                        top - 2,
+                        stack.Get(top - 2),
+                        stack.Get(top - 1),
+                        context,
+                        OpCode.Concat
                     );
                 }
 
-                total -= n - 1;
-                stack.PopUntil(top - (n - 1));
+                total -= count - 1;
+                stack.PopUntil(top - (count - 1));
             } while (total > 1);
 
             stack.Get(target) = stack.AsSpan()[^1];
@@ -1206,88 +1224,24 @@ namespace Lua.Runtime
             CancellationToken ct
         )
         {
-            static bool ToString(ref LuaValue v)
-            {
-                if (v.Type == LuaValueType.String)
-                {
-                    return true;
-                }
-
-                if (v.Type == LuaValueType.Number)
-                {
-                    v = v.ToString();
-                    return true;
-                }
-
-                return false;
-            }
-
             var stack = state.Stack;
             do
             {
                 var top = stack.Count;
-                var n = 2;
-                ref var lhs = ref stack.Get(top - 2);
-                ref var rhs = ref stack.Get(top - 1);
-                if (!(lhs.Type is LuaValueType.String or LuaValueType.Number) || !ToString(ref rhs))
+                if (!TryConcat(stack, top, total, out var count))
                 {
                     var value = await ExecuteBinaryOperationMetaMethod(
                         state,
-                        lhs,
-                        rhs,
+                        stack.Get(top - 2),
+                        stack.Get(top - 1),
                         OpCode.Concat,
                         ct
                     );
                     stack.Get(top - 2) = value;
                 }
-                else if (rhs.UnsafeReadString().Length == 0)
-                {
-                    ToString(ref lhs);
-                }
-                else if (lhs.TryReadString(out var str) && str.Length == 0)
-                {
-                    lhs = rhs;
-                }
-                else
-                {
-                    var tl = rhs.UnsafeReadString().Length;
 
-                    var i = 1;
-                    for (; i < total; i++)
-                    {
-                        ref var v = ref stack.Get(top - i - 1);
-                        if (!ToString(ref v))
-                        {
-                            break;
-                        }
-
-                        tl += v.UnsafeReadString().Length;
-                    }
-
-                    n = i;
-                    stack.Get(top - n) = string.Create(
-                        tl,
-                        (stack, top - n),
-                        static (span, pair) =>
-                        {
-                            var (stack, index) = pair;
-                            foreach (var v in stack.AsSpan().Slice(index))
-                            {
-                                var s = v.UnsafeReadString();
-                                if (s.Length == 0)
-                                {
-                                    continue;
-                                }
-
-                                s.AsSpan().CopyTo(span);
-                                span = span[s.Length..];
-                            }
-                        }
-                    );
-                }
-
-                total -= n - 1;
-                stack.PopUntil(top - (n - 1));
+                total -= count - 1;
+                stack.PopUntil(top - (count - 1));
             } while (total > 1);
 
             return stack.AsSpan()[^1];
@@ -2115,9 +2069,19 @@ namespace Lua.Runtime
             }
 
             await indexTable.Func(functionContext, ct);
-            var results = stack.GetBuffer()[newFrame.ReturnBase..];
-            var result = results.Length == 0 ? default : results[0];
+            var result = FirstResult(stack.GetBuffer()[newFrame.ReturnBase..]);
             state.PopCallStackFrameWithStackPop();
+            return result;
+        }
+
+        static LuaValue FirstResult(Span<LuaValue> results, bool clear = false)
+        {
+            var result = results.Length == 0 ? default : results[0];
+            if (clear)
+            {
+                results.Clear();
+            }
+
             return result;
         }
 
@@ -2556,9 +2520,7 @@ namespace Lua.Runtime
                     }
 
                     await func.Func(functionContext, ct);
-                    var results = stack.AsSpan()[newFrame.ReturnBase..];
-                    var result = results.Length == 0 ? default : results[0];
-                    return result;
+                    return FirstResult(stack.AsSpan()[newFrame.ReturnBase..]);
                 }
                 finally
                 {
@@ -2746,10 +2708,7 @@ namespace Lua.Runtime
                     }
 
                     state.ThrowIfCancellationRequested(cancellationToken);
-                    var results = stack.AsSpan()[newFrame.ReturnBase..];
-                    var result = results.Length == 0 ? default : results[0];
-                    results.Clear();
-                    return result;
+                    return FirstResult(stack.AsSpan()[newFrame.ReturnBase..], clear: true);
                 }
                 finally
                 {
@@ -2963,10 +2922,7 @@ namespace Lua.Runtime
                     }
 
                     state.ThrowIfCancellationRequested(cancellationToken);
-                    var results = stack.AsSpan()[newFrame.ReturnBase..];
-                    var result = results.Length == 0 ? default : results[0];
-                    results.Clear();
-                    return result.ToBoolean();
+                    return FirstResult(stack.AsSpan()[newFrame.ReturnBase..], clear: true).ToBoolean();
                 }
                 finally
                 {

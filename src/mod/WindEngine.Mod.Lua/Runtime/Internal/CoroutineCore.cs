@@ -172,16 +172,18 @@ namespace Lua.Internal
                     {
                         _ = functionTask.Result;
                         Volatile.Write(ref status, (byte)LuaThreadStatus.Dead);
-                        stack.PopUntil(returnBase);
-                        stack.Push(true);
-                        stack.PushRange(Thread.Stack.AsSpan());
+                        var count = PushResults(stack, returnBase, Thread.Stack.AsSpan());
                         Thread.Dispose();
-                        return stack.Count - returnBase;
+                        return count;
                     }
                     else
                     {
                         Volatile.Write(ref status, (byte)LuaThreadStatus.Suspended);
-                        var results = result0.Results;
+                        return PushResults(stack, returnBase, result0.Results);
+                    }
+
+                    static int PushResults(LuaStack stack, int returnBase, ReadOnlySpan<LuaValue> results)
+                    {
                         stack.PopUntil(returnBase);
                         stack.Push(true);
                         stack.PushRange(results);

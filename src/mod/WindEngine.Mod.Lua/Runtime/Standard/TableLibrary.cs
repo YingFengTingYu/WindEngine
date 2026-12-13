@@ -438,17 +438,18 @@ namespace Lua.Standard
                 ? (long)context.GetArgument<double>(2)
                 : await GetLengthAsync(context.State, arg0, cancellationToken);
 
-            var index = 0;
             arg1 = Math.Min(arg1, arg2 + 1);
             var count = (int)(arg2 - arg1 + 1);
-            var buffer = context.GetReturnBuffer(count);
-            for (var i = arg1; i <= arg2; i++)
-            {
-                buffer[index] = arg0[i];
-                index++;
-            }
+            CopyValues(arg0, arg1, context.GetReturnBuffer(count));
+            return count;
 
-            return index;
+            static void CopyValues(LuaTable table, long start, Span<LuaValue> buffer)
+            {
+                for (var i = 0; i < buffer.Length; i++)
+                {
+                    buffer[i] = table[start + i];
+                }
+            }
         }
     }
 }

@@ -4,3 +4,6 @@ WindEngine.Animation.Spine
 WindEngine.Audio.Tracker
 WindEngine.Particles.Cocos
 WindEngine.Models
+WindEngine.Mod
+WindEngine.Mod.Lua
+WindEngine.Mod.JavaScript

@@ -1,6 +1,6 @@
 # WindEngine
 
-WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静态和骨骼 3D 模型。核心包、OpenGL、Spine、Tracker 音乐、Cocos 粒子和模型库均支持 .NET 8 和 .NET 10。平台包和资源构建工具仍面向 .NET 10。游戏逻辑可以在各平台共用，平台宿主负责窗口、输入和系统生命周期。包版本见 [Directory.Build.props](Directory.Build.props)。
+WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静态和骨骼 3D 模型。核心包、OpenGL、Spine、Tracker 音乐、Cocos 粒子、模型库以及模组 SDK 和 Lua、JavaScript 后端均支持 .NET 8 和 .NET 10。平台包和资源构建工具仍面向 .NET 10。游戏逻辑可以在各平台共用，平台宿主负责窗口、输入和系统生命周期。包版本见 [Directory.Build.props](Directory.Build.props)。
 
 `WindEngine.App.Application` 提供渲染、资源、字体、本地化、UI、输入、音频、光标和设置服务，宿主通过构造参数传入平台实现。游戏逻辑引用 `WindEngine` 和所需的功能包，平台入口引用对应的 `WindEngine.Platforms.*`。
 

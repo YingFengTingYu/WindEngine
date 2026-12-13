@@ -28,9 +28,9 @@ if ($ModApi) {
     $ModApi = (Resolve-Path -LiteralPath $ModApi).Path
 } else {
     $sdk = Join-Path $output 'sdk'
-    dotnet build (Join-Path $repo 'src/mod/WindEngine.Mod/WindEngine.Mod.csproj') -c Release --artifacts-path $sdk --nologo -v:q
+    dotnet build (Join-Path $repo 'src/mod/WindEngine.Mod/WindEngine.Mod.csproj') -c Release -f net10.0 --artifacts-path $sdk --nologo -v:q
     if ($LASTEXITCODE) { throw 'Could not build the mod SDK reference.' }
-    $ModApi = Join-Path $sdk 'bin/WindEngine.Mod/release/WindEngine.Mod.dll'
+    $ModApi = Join-Path $sdk 'bin/WindEngine.Mod/release_net10.0/WindEngine.Mod.dll'
 }
 $apiHash = (Get-FileHash -LiteralPath $ModApi).Hash
 

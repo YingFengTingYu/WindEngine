@@ -62,7 +62,7 @@ namespace Lua.Runtime
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void PushRange(params ReadOnlySpan<LuaValue> values)
+        public void PushRange(ReadOnlySpan<LuaValue> values)
         {
             EnsureCapacity(top + values.Length);
             values.CopyTo(array.AsSpan()[top..]);

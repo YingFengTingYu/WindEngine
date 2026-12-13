@@ -72,3 +72,10 @@ Build `tests/FreeBSDWindowSmoke/FreeBSDWindowSmoke.csproj` as a framework-depend
   replacing the protocol and backend as appropriate. The program renders four
   frames and exits. This works unfocused, so it can run in Xvfb with a Mesa
   software driver. For Vulkan software testing use the installed lavapipe ICD.
+
+Verified in QEMU on FreeBSD 15.1-RELEASE amd64 with a native community
+.NET 10.0.14 runtime: all 22 native ABI checks, the anonymous shared-pixel
+buffer round trip, and four rendered frames followed by a normal exit on
+each of X11/OpenGL, X11/OpenGL ES and X11/Vulkan. These were software-rendered
+Xvfb tests. They did not exercise a Wayland compositor, physical graphics or
+audio hardware, gamepads, IME, or desktop accessibility services.

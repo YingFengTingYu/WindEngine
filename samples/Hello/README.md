@@ -27,3 +27,11 @@ dotnet run --project samples/Hello/platforms/Hello.Linux
 
 该入口不引用 SDL2。系统需要已有 X11 或 XWayland，以及 EGL / GLES 驱动。
 功能范围和测试方法见 [Linux 宿主说明](../../src/platforms/WindEngine.Platforms.Linux/README.md)。
+
+### 原生 Samsung Tizen TV 10（.NET 8 / OpenGL ES）
+
+```sh
+dotnet build samples/Hello/platforms/Hello.Tizen -c Release
+```
+
+使用 TizenFX/NUI 和系统 EGL/GLES，不附带原生库。TPK 签名、部署与能力清单见 [Tizen TV 宿主说明](../../src/platforms/WindEngine.Platforms.Tizen/README.md)。

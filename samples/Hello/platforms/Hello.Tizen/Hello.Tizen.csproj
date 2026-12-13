@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <Import Project="AutoImport.props" Sdk="Samsung.Tizen.Sdk" Version="10.0.131" />
+    <PropertyGroup>
+        <TargetFramework>net8.0-tizen10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Tizen/WindEngine.Platforms.Tizen.csproj" />
+        <ProjectReference Include="../../src/Hello.Client/Hello.Client.csproj" />
+    </ItemGroup>
+    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Tizen/buildTransitive/WindEngine.Platforms.Tizen.targets" />
+    <Import Project="Sdk.targets" Sdk="Samsung.Tizen.Sdk" Version="10.0.131" />
+</Project>

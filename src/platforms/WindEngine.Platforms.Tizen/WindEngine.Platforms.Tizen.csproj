@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <Import Project="AutoImport.props" Sdk="Samsung.Tizen.Sdk" Version="10.0.131" />
+    <PropertyGroup>
+        <TargetFramework>net8.0-tizen10.0</TargetFramework>
+        <Description>Native Samsung TV host for WindEngine, using TizenFX and OpenGL ES.</Description>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+    </PropertyGroup>
+    <ItemGroup>
+        <!-- TV firmware supplies the implementation, not this package. Do not import legacy Tizen.NET. -->
+        <PackageDownload Include="Tizen.NET.TV" Version="[6.6.0.5599517]" />
+        <None Update="buildTransitive/*.targets" Pack="true" PackagePath="buildTransitive/WindEngine.Platforms.Tizen.targets" />
+        <None Update="README.md" Pack="true" PackagePath="/" />
+        <Reference Include="Tizen.TV.Accessory">
+            <HintPath>$(NuGetPackageRoot)/tizen.net.tv/6.6.0.5599517/ref/netstandard2.0/Tizen.TV.Accessory.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
+    </ItemGroup>
+    <Import Project="Sdk.targets" Sdk="Samsung.Tizen.Sdk" Version="10.0.131" />
+</Project>

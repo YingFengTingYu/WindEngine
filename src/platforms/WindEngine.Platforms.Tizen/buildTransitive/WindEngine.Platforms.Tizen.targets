@@ -1,0 +1,11 @@
+<Project>
+    <!-- Use the same asset paths as every other host, but place them under Tizen's res/ once. -->
+    <Target Name="MoveWindAssetsIntoTizenResources" AfterTargets="TizenComputeTpkAssemblyFiles">
+        <ItemGroup>
+            <TizenTpkAssemblyFiles Update="@(TizenTpkAssemblyFiles)"
+                Condition="$([System.String]::Copy('%(TizenTpkAssemblyFiles.TizenTpkFileName)').Replace('\', '/').StartsWith('wind-assets/'))">
+                <TizenTpkSubDir>res/</TizenTpkSubDir>
+            </TizenTpkAssemblyFiles>
+        </ItemGroup>
+    </Target>
+</Project>

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net8.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="../../src/platforms/WindEngine.Platforms.Tizen/TizenEgl.cs" Link="TizenEgl.cs" />
+        <ProjectReference Include="../../samples/Hello/src/Hello.Client/Hello.Client.csproj" />
+        <ProjectReference Include="../../src/graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
+    </ItemGroup>
+</Project>

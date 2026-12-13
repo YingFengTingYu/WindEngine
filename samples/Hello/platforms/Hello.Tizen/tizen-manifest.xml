@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns="http://tizen.org/ns/packages" package="org.windengine.hello" version="1.0.0" api-version="10.0">
+  <profile name="tv" />
+  <ui-application appid="org.windengine.hello" exec="Hello.Tizen.dll" type="dotnet" multiple="false" taskmanage="true" nodisplay="false">
+    <label>WindEngine Hello</label>
+  </ui-application>
+</manifest>

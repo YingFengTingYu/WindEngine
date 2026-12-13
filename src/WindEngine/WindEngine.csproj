@@ -23,6 +23,7 @@
         <InternalsVisibleTo Include="WindEngine.Platforms.iOS" />
         <InternalsVisibleTo Include="WindEngine.Platforms.iOS.Legacy" />
         <InternalsVisibleTo Include="WindEngine.Platforms.MacCatalyst" />
+        <InternalsVisibleTo Include="WindEngine.Platforms.Tizen" />
         <InternalsVisibleTo Include="WindEngine.Platforms.tvOS" />
         <InternalsVisibleTo Include="WindEngine.Platforms.macOS" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Web" />

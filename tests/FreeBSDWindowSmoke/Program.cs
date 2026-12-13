@@ -123,6 +123,7 @@ static void Check(bool value, string message)
 sealed class FrameSmoke(AppHostServices services) : Application(services)
 {
     public int Draws { get; private set; }
+    protected override void OnInitialize() => RunWhenInactive = true; // Xvfb has no window manager to grant focus.
     protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         graphics.Clear(new Color(23, 85, 174));

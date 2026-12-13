@@ -10,6 +10,7 @@ public sealed class VideoService
     private readonly AppLoop loop;
     private readonly IGraphicsDriver graphics;
     private readonly IAudioDevice audio;
+    private IVideoBackend backend;
     // Custom backends may open or retire players during a callback. Publish changes
     // for the next pass without allocating a new snapshot on every frame.
     private VideoPlayer[] players = [];
@@ -26,8 +27,8 @@ public sealed class VideoService
     /// <summary>The default for subsequently opened players.</summary>
     public IVideoBackend Backend
     {
-        get;
-        set { VerifyAccess(); field = value; }
+        get => backend;
+        set { VerifyAccess(); backend = value; }
     }
 
     public VideoPlayer Open(ResourceRef<VideoClip> resource, IVideoBackend backend = null)

@@ -14,7 +14,7 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
     private const int MaxDirectorySize = 64 * 1024 * 1024;
     private readonly FileStream source;
     private readonly Dictionary<string, ContentEntry> entries;
-    private readonly Lock gate = new();
+    private readonly SystemLock gate = new();
     private int references = 1;
     private bool closed;
     public IEnumerable<string> Names => entries.Keys;
@@ -85,7 +85,7 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
                 hash.AppendData(buffer, 0, n);
                 output.Write(buffer, 0, n);
             }
-            if (Convert.ToHexStringLower(hash.GetHashAndReset()) != expected)
+            if (AssetMetadata.FormatHash(hash.GetHashAndReset()) != expected)
                 throw new InvalidDataException($"Content checksum mismatch for {name}.");
             updated.Add(name, new ContentEntry(offset, output.Position - offset, expected));
         }

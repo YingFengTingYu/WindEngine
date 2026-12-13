@@ -16,7 +16,18 @@ internal sealed class DictionaryLineBreaks(EngineResources resources = null)
 
     private sealed class Lexicon
     {
+#if NET9_0_OR_GREATER
         internal readonly HashSet<string> Words = new(StringComparer.Ordinal);
+#else
+        // Store slices so candidate words can be probed without allocating a substring.
+        private sealed class WordComparer : IEqualityComparer<ReadOnlyMemory<char>>
+        {
+            public bool Equals(ReadOnlyMemory<char> x, ReadOnlyMemory<char> y) => x.Span.SequenceEqual(y.Span);
+            public int GetHashCode(ReadOnlyMemory<char> word) => string.GetHashCode(word.Span);
+        }
+
+        internal readonly HashSet<ReadOnlyMemory<char>> Words = new(new WordComparer());
+#endif
         internal int Longest { get; }
 
         internal Lexicon(ReadOnlyMemory<byte> bytes)
@@ -26,7 +37,11 @@ internal sealed class DictionaryLineBreaks(EngineResources resources = null)
             {
                 string word = line.Trim();
                 if (word.Length == 0 || word[0] == '#') continue;
+#if NET9_0_OR_GREATER
                 Words.Add(word);
+#else
+                Words.Add(word.AsMemory());
+#endif
                 Longest = Math.Max(Longest, word.Length);
             }
         }
@@ -89,7 +104,9 @@ internal sealed class DictionaryLineBreaks(EngineResources resources = null)
     // Minimize unknown graphemes first, then word count. Keep consecutive unknown graphemes together.
     private static void Segment(string text, List<int> offsets, Lexicon dictionary, bool[] allowed)
     {
+#if NET9_0_OR_GREATER
         var lookup = dictionary.Words.GetAlternateLookup<ReadOnlySpan<char>>();
+#endif
         int end = offsets.Count - 1;
         var best = new (int Unknown, int Words, int Next, bool Known)[end + 1];
         for (int i = end - 1; i >= 0; i--)
@@ -100,7 +117,11 @@ internal sealed class DictionaryLineBreaks(EngineResources resources = null)
             {
                 int length = offsets[j] - offsets[i];
                 if (length > dictionary.Longest) break;
+#if NET9_0_OR_GREATER
                 if (!lookup.Contains(text.AsSpan(offsets[i], length))) continue;
+#else
+                if (!dictionary.Words.Contains(text.AsMemory(offsets[i], length))) continue;
+#endif
                 tail = best[j];
                 if (tail.Unknown < best[i].Unknown || tail.Unknown == best[i].Unknown && tail.Words + 1 <= best[i].Words)
                     best[i] = (tail.Unknown, tail.Words + 1, j, true);

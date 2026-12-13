@@ -11,7 +11,7 @@ internal static class AtcDecoder
     {
         var color0 = BinaryPrimitives.ReadUInt16LittleEndian(source);
         var color1 = BinaryPrimitives.ReadUInt16LittleEndian(source[2..]);
-        var palette = new InlineArray4<Rgba8>();
+        var palette = new BlockPalette();
         BuildColorPalette(color0, color1, palette);
 
         var indices = BinaryPrimitives.ReadUInt32LittleEndian(source[4..]);
@@ -75,4 +75,7 @@ internal static class AtcDecoder
     private static byte Expand5(int value) => (byte)((value << 3) | (value >> 2));
 
     private static byte Expand6(int value) => (byte)((value << 2) | (value >> 4));
+
+    [InlineArray(4)]
+    private struct BlockPalette { private Rgba8 first; }
 }

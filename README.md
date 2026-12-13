@@ -1,6 +1,6 @@
 # WindEngine
 
-WindEngine 是面向 .NET 10 的跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静态和骨骼 3D 模型。游戏逻辑可以在各平台共用，平台宿主负责窗口、输入和系统生命周期。包版本见 [Directory.Build.props](Directory.Build.props)。
+WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静态和骨骼 3D 模型。核心包同时支持 .NET 8 和 .NET 10，平台包、运行时扩展和构建工具仍面向 .NET 10。游戏逻辑可以在各平台共用，平台宿主负责窗口、输入和系统生命周期。包版本见 [Directory.Build.props](Directory.Build.props)。
 
 `WindEngine.App.Application` 提供渲染、资源、字体、本地化、UI、输入、音频、光标和设置服务，宿主通过构造参数传入平台实现。游戏逻辑引用 `WindEngine` 和所需的功能包，平台入口引用对应的 `WindEngine.Platforms.*`。
 
@@ -23,7 +23,7 @@ WindEngine 是面向 .NET 10 的跨平台游戏引擎，支持 2D 绘制、UI、
 
 用 Slang 计算着色器生成动态等高线，在同一帧显示 GPU 输出。[计算着色器示例](samples/ComputeShader)
 
-使用 .NET 10 或兼容的更新版本 SDK；仓库不通过 `global.json` 固定 SDK，Windows 可使用已安装的 .NET 11 SDK，项目默认目标仍为 .NET 10。平台工作负载及原生工具链按目标安装，Web 构建也需要配齐 .NET 10 的 WASM 工具链。
+使用 .NET 10 或兼容的更新版本 SDK。仓库不通过 `global.json` 固定 SDK，Windows 可使用已安装的 .NET 11 SDK。构建核心库时会同时生成两个目标的程序集。平台工作负载及原生工具链按目标安装，Web 构建也需要配齐 .NET 10 的 WASM 工具链。
 
 ```powershell
 dotnet run --project tests/WindEngine.Tests -p:NuGetAudit=false

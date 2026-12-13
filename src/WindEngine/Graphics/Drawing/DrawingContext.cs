@@ -1,7 +1,6 @@
 using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
-using System.Runtime.CompilerServices;
 using WindEngine.Fonts;
 using WindEngine.Text;
 using WindEngine.Text.Vertical;
@@ -266,10 +265,10 @@ namespace WindEngine.Graphics.Drawing
         public void DrawTrianglesTex(Image texture, TriVertex[] vertices, int numTriangles, Color color, DrawMode drawMode, float tx, float ty, bool blend, FRect clipRect) =>
             Geometry.DrawTrianglesTex(texture, vertices, numTriangles, color, drawMode, tx, ty, blend, clipRect);
 
-        public void DrawTrianglesTex(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles) =>
+        public void DrawTrianglesTex(Image texture, Span<TriangleVertices> vertices, int numTriangles) =>
             Geometry.DrawTrianglesTex(texture, vertices, numTriangles);
 
-        public void DrawTrianglesTex(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend, FRect? clipRectInput) =>
+        public void DrawTrianglesTex(Image texture, Span<TriangleVertices> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend, FRect? clipRectInput) =>
             Geometry.DrawTrianglesTex(texture, vertices, numTriangles, color, drawMode, tx, ty, blend, clipRectInput);
 
         public void DrawTexturedQuad(Image texture, Span<TriVertex> vertices, Color color, int drawMode, float tx, float ty, bool blend, FRect? clipRect) =>

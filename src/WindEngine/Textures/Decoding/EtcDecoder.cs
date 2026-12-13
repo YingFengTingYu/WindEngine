@@ -86,8 +86,8 @@ internal static class EtcDecoder
     {
         var differential = forceDifferential || IsDifferentialMode(high);
         var flip = GetBitsHigh(high, 1, 32) != 0;
-        var baseColors = new InlineArray2<Rgba8>();
-        var tables = new InlineArray2<int>();
+        var baseColors = new SubblockColors();
+        var tables = new SubblockTables();
         tables[0] = (int)GetBitsHigh(high, 3, 39);
         tables[1] = (int)GetBitsHigh(high, 3, 36);
 
@@ -180,7 +180,7 @@ internal static class EtcDecoder
             distance |= 1;
         }
 
-        var paint = new InlineArray4<Rgba8>();
+        var paint = new PaintColors();
         BuildHModePaintColors(color0, color1, distance, paint);
         DecodeTOrHModeTexels(low, transparentPunchthrough, paint, destination);
     }
@@ -196,7 +196,7 @@ internal static class EtcDecoder
             Expand4To8((int)GetBitsHigh(high, 4, 42)),
             Expand4To8((int)GetBitsHigh(high, 4, 38)));
         var distance = (int)GetBitsHigh(high, 3, 34);
-        var paint = new InlineArray4<Rgba8>();
+        var paint = new PaintColors();
         BuildTModePaintColors(color0, color1, distance, paint);
         DecodeTOrHModeTexels(low, transparentPunchthrough, paint, destination);
     }
@@ -406,4 +406,13 @@ internal static class EtcDecoder
 
         return value >= byte.MaxValue ? byte.MaxValue : (byte)value;
     }
+
+    [InlineArray(2)]
+    private struct SubblockColors { private Rgba8 first; }
+
+    [InlineArray(2)]
+    private struct SubblockTables { private int first; }
+
+    [InlineArray(4)]
+    private struct PaintColors { private Rgba8 first; }
 }

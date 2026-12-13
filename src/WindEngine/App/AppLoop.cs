@@ -7,7 +7,7 @@ namespace WindEngine.App
     public sealed class AppLoop : IDisposable
     {
         private readonly int ownerThreadId = Environment.CurrentManagedThreadId;
-        private readonly Lock gate = new();
+        private readonly SystemLock gate = new();
         private readonly Queue<WorkItem> pending = new();
         private readonly CancellationTokenSource lifetime = new();
         private readonly CancellationToken lifetimeToken;
@@ -16,7 +16,7 @@ namespace WindEngine.App
         private bool pumping;
         private bool inCallback;
         private bool notifyingOwner;
-        private readonly Lock wakeGate = new();
+        private readonly SystemLock wakeGate = new();
         private bool stopping;
         internal bool IsStopping => Volatile.Read(ref stopping);
         private bool disposed;

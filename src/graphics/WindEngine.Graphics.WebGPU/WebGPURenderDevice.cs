@@ -2,7 +2,6 @@ using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
-using System.Runtime.CompilerServices;
 
 namespace WindEngine.Graphics.WebGPU
 {
@@ -49,7 +48,7 @@ namespace WindEngine.Graphics.WebGPU
             graphicsDriver.Blt(CurrentTargets, image, x, y, srcRect, null, color, drawMode);
         }
 
-        protected override void SubmitTriangles(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend)
+        protected override void SubmitTriangles(Image texture, Span<TriangleVertices> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend)
         {
             graphicsDriver.BltTriangles(CurrentTargets, texture, vertices, numTriangles, null, color, drawMode, tx, ty);
         }

@@ -8,6 +8,7 @@ public sealed class VideoPlayer : IDisposable
     private readonly VideoService owner;
     private readonly ResourceLease<VideoClip> lease;
     private IVideoPlayback playback;
+    private bool isLooping;
     internal VideoPlayer(VideoService owner, ResourceLease<VideoClip> lease, IVideoPlayback playback)
     {
         this.owner = owner;
@@ -25,8 +26,8 @@ public sealed class VideoPlayer : IDisposable
     public Exception Error { get; private set; }
     public bool IsLooping
     {
-        get;
-        set { CheckUsable(); field = value; }
+        get => isLooping;
+        set { CheckUsable(); isLooping = value; }
     }
 
     public void SetDisplayArea(VideoDisplayArea area)

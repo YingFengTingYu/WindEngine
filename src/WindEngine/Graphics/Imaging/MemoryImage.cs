@@ -2,6 +2,9 @@ using WindEngine.Graphics.Rendering;
 
 namespace WindEngine.Graphics.Imaging;
 
+/// <summary>Edits the image's premultiplied ARGB pixels for the duration of the call.</summary>
+public delegate void PixelEditor(Span<int> pixels);
+
 /// <summary>Owns CPU pixels and one cached upload. Textures returned by GetTexture are borrowed.</summary>
 public sealed class MemoryImage : Image
 {
@@ -35,7 +38,7 @@ public sealed class MemoryImage : Image
     }
 
     /// <summary>Provides scoped access to top-down premultiplied ARGB. A partial edit also invalidates the cache.</summary>
-    public void EditPixels(Action<Span<int>> edit)
+    public void EditPixels(PixelEditor edit)
     {
         ArgumentNullException.ThrowIfNull(edit);
         var destination = GetBuffer();

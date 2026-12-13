@@ -9,7 +9,7 @@ public sealed class FixedSizeUserData : GameUserData
     private const int HeaderSize = 32;
     private readonly string path;
     private readonly int size;
-    private readonly Lock gate = new();
+    private readonly SystemLock gate = new();
 
     public FixedSizeUserData(string path, int fileSize)
     {

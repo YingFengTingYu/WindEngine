@@ -1,6 +1,5 @@
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Geometry;
-using System.Runtime.CompilerServices;
 using WindEngine.Fonts.Atlas;
 using WindEngine.Fonts.Rasterization;
 using WindEngine.Text;
@@ -88,7 +87,7 @@ namespace WindEngine.Fonts.Drawing
             float v = (float)glyph.Source.Y / glyph.Image.TextureHeight;
             float u2 = (float)(glyph.Source.X + glyph.Source.Width) / glyph.Image.TextureWidth;
             float v2 = (float)(glyph.Source.Y + glyph.Source.Height) / glyph.Image.TextureHeight;
-            InlineArray4<TriVertex> vertices = new();
+            Span<TriVertex> vertices = stackalloc TriVertex[4];
             vertices[0] = MakeVertex(x, y, u, clockwise ? v2 : v, color, matrix);
             vertices[1] = MakeVertex(x + width, y, clockwise ? u : u2, v, color, matrix);
             vertices[2] = MakeVertex(x, y + height, clockwise ? u2 : u, v2, color, matrix);

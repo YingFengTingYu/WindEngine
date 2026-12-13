@@ -14,7 +14,7 @@ internal sealed class AssetDecodeBuffers : IDisposable
 
     private sealed class BufferPool(int budget, int slots)
     {
-        private readonly Lock gate = new();
+        private readonly SystemLock gate = new();
         private readonly byte[][] idle = new byte[slots][];
         private int bytes;
 
@@ -69,7 +69,7 @@ internal sealed class AssetDecodeBuffers : IDisposable
     }
 
     private Decompressor decoder;
-    private readonly Lock gate = new();
+    private readonly SystemLock gate = new();
     private bool closed;
 
     internal static ResourcePayload Allocate(int length, int capacity, bool borrow)

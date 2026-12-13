@@ -58,12 +58,19 @@ internal static class BasisCapabilities
         _ => []
     };
 
+    private static bool HasColorTarget(AssetTextureInfo info, BasisTarget target)
+    {
+        foreach (var candidate in ColorCandidates(info))
+            if (candidate == target) return true;
+        return false;
+    }
+
     internal static bool Supports(AssetTextureInfo info, BasisTarget target)
     {
         if (!IsBasis(info.Encoding)) return false;
         if (target is BasisTarget.Rgba32 or BasisTarget.Bc4 or BasisTarget.Bc5 or BasisTarget.EacR11 or BasisTarget.EacRg11)
             return true;
-        if (!ColorCandidates(info).Contains(target)) return false;
+        if (!HasColorTarget(info, target)) return false;
         if (info.Alpha != "opaque" && target is BasisTarget.Etc1 or BasisTarget.Bc1 or BasisTarget.Pvrtc1Rgb
             or BasisTarget.AtcRgb or BasisTarget.Fxt1) return false;
         if (target is not (BasisTarget.Pvrtc1Rgb or BasisTarget.Pvrtc1Rgba)) return true;

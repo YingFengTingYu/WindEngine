@@ -113,6 +113,13 @@ internal static partial class SvgColors
         _ => [CssChannel.Red, CssChannel.Green, CssChannel.Blue]
     };
 
+    private static int ChannelIndex(ReadOnlySpan<CssChannel> channels, CssChannel channel)
+    {
+        for (int i = 0; i < channels.Length; i++)
+            if (channels[i] == channel) return i;
+        return -1;
+    }
+
     private static void RestoreMissingChannels(ref V3 target, MaskColorSpace targetSpace, V3 source, MaskColorSpace sourceSpace)
     {
         var sourceChannels = CssChannels(sourceSpace);
@@ -121,10 +128,10 @@ internal static partial class SvgColors
         // source coordinate without an individual counterpart was missing.
         bool missingSet = true;
         for (int i = 0; i < 3; i++)
-            if (!targetChannels.Contains(sourceChannels[i]) && !float.IsNaN(source[i])) missingSet = false;
+            if (ChannelIndex(targetChannels, sourceChannels[i]) < 0 && !float.IsNaN(source[i])) missingSet = false;
         for (int i = 0; i < 3; i++)
         {
-            int analogous = sourceChannels.IndexOf(targetChannels[i]);
+            int analogous = ChannelIndex(sourceChannels, targetChannels[i]);
             if (analogous < 0 ? missingSet : float.IsNaN(source[analogous])) target[i] = float.NaN;
         }
     }

@@ -3,7 +3,6 @@ using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 #nullable enable
-using System.Runtime.CompilerServices;
 
 namespace WindEngine.Graphics.OpenGL.WebGL
 {
@@ -49,12 +48,12 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             graphicsDriver.Blt(CurrentTargets, image, x, y, srcRect, null, color, drawMode);
         }
 
-        protected override void SubmitTriangles(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend)
+        protected override void SubmitTriangles(Image texture, Span<TriangleVertices> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend)
         {
             graphicsDriver.BltTriangles(CurrentTargets, texture, vertices, numTriangles, null, color, drawMode, tx, ty);
         }
 
-        protected override bool TrySubmitScissoredQuad(Image texture, Span<InlineArray3<TriVertex>> triangles, FRect clip, Color color, int drawMode, bool blend)
+        protected override bool TrySubmitScissoredQuad(Image texture, Span<TriangleVertices> triangles, FRect clip, Color color, int drawMode, bool blend)
         {
             // Preserve the original UV interpolation across color slices of a single glyph.
             // A pixel-center scissor is exact only for unscaled, single-sample targets.

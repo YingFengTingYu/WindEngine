@@ -258,9 +258,19 @@ public sealed class InputDispatcher : IDisposable
         if (generation == version) Notify(EventReceived, input with { HandledByUI = handled }, version);
     }
 
+#if !NET9_0_OR_GREATER
+    // Cache each subscription snapshot without keeping unsubscribed handlers alive.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Delegate, Delegate[]> invocationLists = new();
+#endif
+
     private void Notify<T>(Action<T> observers, T value, int version)
     {
+#if NET9_0_OR_GREATER
         foreach (var observer in Delegate.EnumerateInvocationList(observers))
+#else
+        if (observers == null) return;
+        foreach (Action<T> observer in invocationLists.GetValue(observers, static handlers => handlers.GetInvocationList()))
+#endif
         {
             observer(value);
             if (generation != version) break;

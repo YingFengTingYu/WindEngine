@@ -363,13 +363,14 @@ namespace WindEngine.UI.Core
 
         internal UiPoint ParentOffset => Parent?.ChildrenRenderOffset ?? UiPoint.Zero;
 
+        private UiPoint childrenRenderOffset;
         protected UiPoint ChildrenRenderOffset
         {
-            get;
+            get => childrenRenderOffset;
             set
             {
-                if (field == value) return;
-                field = value;
+                if (childrenRenderOffset == value) return;
+                childrenRenderOffset = value;
                 foreach (var child in Tree) child.ResetGeometry();
                 InvalidateVisual();
             }

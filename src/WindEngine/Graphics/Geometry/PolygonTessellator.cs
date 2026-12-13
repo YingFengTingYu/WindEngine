@@ -1,23 +1,24 @@
 using System.Buffers;
-using System.Runtime.CompilerServices;
 
 namespace WindEngine.Graphics.Geometry;
 
 internal static class PolygonTessellator
 {
+    internal delegate void EmitTriangles<T>(T state, Span<TriangleVertices> triangles);
+
     private readonly record struct Edge(double X, double Slope)
     {
         public double At(double dy) => X + Slope * dy;
     }
 
     internal static void Tessellate<T>(ReadOnlySpan<Point> polygon, bool convex, T state,
-        Action<T, Span<InlineArray3<TriVertex>>> emit)
+        EmitTriangles<T> emit)
     {
         int count = polygon.Length;
         if (count < 3) return;
         if (convex)
         {
-            Span<InlineArray3<TriVertex>> triangle = stackalloc InlineArray3<TriVertex>[1];
+            Span<TriangleVertices> triangle = stackalloc TriangleVertices[1];
             for (int i = 1; i < count - 1; i++)
             {
                 triangle[0][0] = new(polygon[0].X, polygon[0].Y);
@@ -43,11 +44,11 @@ internal static class PolygonTessellator
     // Between consecutive vertices or intersections the edge order is fixed. Pair boundaries
     // by parity and split each trapezoid into two triangles, independent of framebuffer size.
     private static void TessellateBands<T>(ReadOnlySpan<Point> points, Span<Edge> edges, T state,
-        Action<T, Span<InlineArray3<TriVertex>>> emit)
+        EmitTriangles<T> emit)
     {
         double top = points[0].Y;
         foreach (var p in points) top = Math.Min(top, p.Y);
-        Span<InlineArray3<TriVertex>> pair = stackalloc InlineArray3<TriVertex>[2];
+        Span<TriangleVertices> pair = stackalloc TriangleVertices[2];
         while (true)
         {
             double bottom = double.PositiveInfinity;

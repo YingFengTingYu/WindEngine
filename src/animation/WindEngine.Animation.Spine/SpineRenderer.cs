@@ -29,7 +29,6 @@ using global::Spine;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.CompilerServices;
 using WindEngine.Resources;
 
 namespace WindEngine.Animation.Spine
@@ -39,7 +38,7 @@ namespace WindEngine.Animation.Spine
         private static readonly int[] QuadTriangles = [0, 1, 2, 2, 3, 0];
         private readonly SkeletonClipping clipper = new();
         private readonly HashSet<string> issuedWarnings = new(StringComparer.Ordinal);
-        private InlineArray3<TriVertex>[] triangles = new InlineArray3<TriVertex>[16];
+        private TriangleVertices[] triangles = new TriangleVertices[16];
         private float[] worldVertices = new float[8];
         private readonly RenderContext render;
         private readonly ResourceLease<RenderEffectDefinition> shaderLease;

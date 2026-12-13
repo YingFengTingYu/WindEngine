@@ -11,6 +11,15 @@ public static class AssetMetadata
     private const int MaxBytes = 64 * 1024 * 1024;
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
+    internal static string FormatHash(ReadOnlySpan<byte> digest)
+    {
+#if NET9_0_OR_GREATER
+        return Convert.ToHexStringLower(digest);
+#else
+        return Convert.ToHexString(digest).ToLowerInvariant();
+#endif
+    }
+
     internal static void ValidateHash(string hash)
     {
         if (hash == null || hash.Length != 64 || hash.Any(c => !char.IsAsciiDigit(c) && c is not (>= 'a' and <= 'f')))
@@ -87,7 +96,7 @@ public static class AssetMetadata
             for (int i = 0; i < names.Length; i++) names[i] = Text();
             return names;
         }
-        internal string Hash() => Convert.ToHexStringLower(Take(32));
+        internal string Hash() => FormatHash(Take(32));
         internal AssetTextureInfo Texture()
         {
             if (!Flag()) return null;

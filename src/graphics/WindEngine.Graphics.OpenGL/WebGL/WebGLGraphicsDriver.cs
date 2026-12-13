@@ -4,7 +4,6 @@ using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 #nullable enable
-using System.Runtime.CompilerServices;
 using WindEngine.Textures;
 using WindEngine.Textures.Formats;
 using WindEngine.Textures.Pixels;
@@ -473,7 +472,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             DrawTexturedQuad(context, source, quad, srcRect, clipRect, color, drawMode, false);
         }
 
-        internal void BltTriangles(RenderTargetBinding context, Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Rect? clipRect, Color color, int drawMode, float tx, float ty)
+        internal void BltTriangles(RenderTargetBinding context, Image texture, Span<TriangleVertices> vertices, int numTriangles, Rect? clipRect, Color color, int drawMode, float tx, float ty)
         {
             // 无纹理的程序化效果（如视野遮罩）仍使用顶点 UV，不能清零。
             WebGLSource source = default;
@@ -493,7 +492,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             bool additive = drawMode == (int)DrawMode.Additive;
             for (int i = 0; i < count; i++)
             {
-                ref InlineArray3<TriVertex> triangle = ref vertices[i];
+                ref TriangleVertices triangle = ref vertices[i];
                 double x0 = triangle[0].X + tx;
                 double y0 = triangle[0].Y + ty;
                 double x1 = triangle[1].X + tx;

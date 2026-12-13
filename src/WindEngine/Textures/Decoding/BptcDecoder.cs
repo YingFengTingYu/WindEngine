@@ -26,9 +26,9 @@ internal static class BptcDecoder
             return;
         }
 
-        var epR = new InlineArray4<int>();
-        var epG = new InlineArray4<int>();
-        var epB = new InlineArray4<int>();
+        var epR = new Bc6ChannelEndpoints();
+        var epG = new Bc6ChannelEndpoints();
+        var epB = new Bc6ChannelEndpoints();
 
         ReadBc6HEndpoints(mode, ref bit, epR, epG, epB);
 
@@ -121,10 +121,10 @@ internal static class BptcDecoder
         var rotationMode = bit.Read(modeInfo.RotationBits);
         var indexSelectionMode = bit.Read(modeInfo.IndexSelectionBits);
 
-        var epR = new InlineArray6<int>();
-        var epG = new InlineArray6<int>();
-        var epB = new InlineArray6<int>();
-        var epA = new InlineArray6<int>();
+        var epR = new Bc7ChannelEndpoints();
+        var epG = new Bc7ChannelEndpoints();
+        var epB = new Bc7ChannelEndpoints();
+        var epA = new Bc7ChannelEndpoints();
 
         for (var subset = 0; subset < modeInfo.SubsetCount; subset++)
         {
@@ -802,4 +802,10 @@ internal static class BptcDecoder
         new(1, 0, 0, 0, 7, 7, 1, 0, 4, 0),
         new(2, 6, 0, 0, 5, 5, 1, 0, 2, 0),
     ];
+
+    [InlineArray(4)]
+    private struct Bc6ChannelEndpoints { private int first; }
+
+    [InlineArray(6)]
+    private struct Bc7ChannelEndpoints { private int first; }
 }

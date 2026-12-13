@@ -2,7 +2,6 @@ using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace WindEngine;
@@ -40,9 +39,9 @@ public sealed class CommandRecorder : RenderDevice
         FRect dest = new(x, y, src.Width, src.Height);
         BltStretched(image, dest, src, dest, color, mode, false, mirror);
     }
-    protected override void SubmitTriangles(Image texture, Span<InlineArray3<TriVertex>> triangles,
+    protected override void SubmitTriangles(Image texture, Span<TriangleVertices> triangles,
         int count, Color tint, int mode, float tx, float ty, bool blend) =>
-        Record(texture, MemoryMarshal.Cast<InlineArray3<TriVertex>, TriVertex>(triangles[..count]), tint, mode, tx, ty, blend);
+        Record(texture, MemoryMarshal.Cast<TriangleVertices, TriVertex>(triangles[..count]), tint, mode, tx, ty, blend);
 
     private void Record(Image texture, ReadOnlySpan<TriVertex> vertices, Color tint, int mode,
         float tx, float ty, bool blend, bool clear = false) =>

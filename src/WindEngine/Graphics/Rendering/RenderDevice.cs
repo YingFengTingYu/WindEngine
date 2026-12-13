@@ -340,7 +340,7 @@ namespace WindEngine.Graphics.Rendering
                 return;
             }
 
-            InlineArray2<InlineArray3<TriVertex>> triangles = new();
+            Span<TriangleVertices> triangles = stackalloc TriangleVertices[2];
             triangles[0][0] = quad[0];
             triangles[0][1] = quad[1];
             triangles[0][2] = quad[2];
@@ -352,15 +352,15 @@ namespace WindEngine.Graphics.Rendering
             BltTriangles(texture, triangles, 2, clipRect, color, drawMode, 0, 0, blend);
         }
 
-        protected virtual bool TrySubmitScissoredQuad(Image texture, Span<InlineArray3<TriVertex>> triangles, FRect clip, Color color, int drawMode, bool blend) => false;
+        protected virtual bool TrySubmitScissoredQuad(Image texture, Span<TriangleVertices> triangles, FRect clip, Color color, int drawMode, bool blend) => false;
 
-        public void BltTriangles(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, FRect clipRect, Color color, int drawMode, float tx, float ty, bool blend)
+        public void BltTriangles(Image texture, Span<TriangleVertices> vertices, int numTriangles, FRect clipRect, Color color, int drawMode, float tx, float ty, bool blend)
         {
             ValidateSample(texture);
             ClipTriangles(texture, vertices, numTriangles, clipRect, color, drawMode, tx, ty, blend);
         }
 
-        private void ClipTriangles(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, FRect clip, Color color, int drawMode, float tx, float ty, bool blend)
+        private void ClipTriangles(Image texture, Span<TriangleVertices> vertices, int numTriangles, FRect clip, Color color, int drawMode, float tx, float ty, bool blend)
         {
             int triangleCount = Math.Min(numTriangles, vertices.Length);
             if (triangleCount <= 0 || clip.IsEmpty())
@@ -373,7 +373,7 @@ namespace WindEngine.Graphics.Rendering
             int batchSize = triangleCount <= maxBatchSize / maxOutputPerTriangle
                 ? triangleCount * maxOutputPerTriangle
                 : maxBatchSize;
-            Span<InlineArray3<TriVertex>> batch = stackalloc InlineArray3<TriVertex>[batchSize];
+            Span<TriangleVertices> batch = stackalloc TriangleVertices[batchSize];
             Span<TriVertex> triangle = stackalloc TriVertex[3];
             Span<TriVertex> polygon = stackalloc TriVertex[GeometryClipper.MaxTriangleVertices];
             int count = 0;
@@ -435,7 +435,7 @@ namespace WindEngine.Graphics.Rendering
             }
         }
 
-        private void SubmitBatch(Image texture, Span<InlineArray3<TriVertex>> vertices, Color color, int drawMode, bool blend)
+        private void SubmitBatch(Image texture, Span<TriangleVertices> vertices, Color color, int drawMode, bool blend)
         {
             SubmitTriangles(texture, vertices, vertices.Length, color, drawMode, 0, 0, blend);
         }
@@ -455,11 +455,11 @@ namespace WindEngine.Graphics.Rendering
             }
         }
 
-        protected abstract void SubmitTriangles(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend);
+        protected abstract void SubmitTriangles(Image texture, Span<TriangleVertices> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend);
 
         protected virtual void SubmitTexturedQuad(Image texture, Span<TriVertex> vertices, Color color, int drawMode, float tx, float ty, bool blend)
         {
-            InlineArray2<InlineArray3<TriVertex>> triangles = new();
+            Span<TriangleVertices> triangles = stackalloc TriangleVertices[2];
             triangles[0][0] = vertices[0];
             triangles[0][1] = vertices[1];
             triangles[0][2] = vertices[2];
@@ -598,7 +598,7 @@ namespace WindEngine.Graphics.Rendering
         {
         }
 
-        protected override void SubmitTriangles(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend)
+        protected override void SubmitTriangles(Image texture, Span<TriangleVertices> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend)
         {
         }
     }

@@ -24,7 +24,11 @@ namespace WindEngine
             }
         }
 
+#if NET9_0_OR_GREATER
         internal static void DisposeAll(params ReadOnlySpan<IDisposable> resources)
+#else
+        internal static void DisposeAll(params IDisposable[] resources)
+#endif
         {
             DisposalBatch cleanup = new();
             foreach (var resource in resources) cleanup.Dispose(resource);

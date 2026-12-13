@@ -47,18 +47,31 @@ namespace WindEngine.UI.Layout
             }
         }
 
-        public UiPoint AnchorMin { get; set => Change(ref field, value); }
-        public UiPoint AnchorMax { get; set => Change(ref field, value); }
-        public UiThickness Margin { get; set => Change(ref field, value); }
-        public UiPoint Offset { get; set => Change(ref field, value, measure: false); }
-        public float? Width { get; set => Change(ref field, value); }
-        public float? Height { get; set => Change(ref field, value); }
-        public float? MinWidth { get; set => Change(ref field, value); }
-        public float? MinHeight { get; set => Change(ref field, value); }
-        public float? MaxWidth { get; set => Change(ref field, value); }
-        public float? MaxHeight { get; set => Change(ref field, value); }
-        public UiHorizontalAlignment HorizontalAlignment { get; set => Change(ref field, value); }
-        public UiVerticalAlignment VerticalAlignment { get; set => Change(ref field, value); }
+        private UiPoint anchorMin;
+        private UiPoint anchorMax;
+        private UiThickness margin;
+        private UiPoint offset;
+        private float? width;
+        private float? height;
+        private float? minWidth;
+        private float? minHeight;
+        private float? maxWidth;
+        private float? maxHeight;
+        private UiHorizontalAlignment horizontalAlignment;
+        private UiVerticalAlignment verticalAlignment;
+
+        public UiPoint AnchorMin { get => anchorMin; set => Change(ref anchorMin, value); }
+        public UiPoint AnchorMax { get => anchorMax; set => Change(ref anchorMax, value); }
+        public UiThickness Margin { get => margin; set => Change(ref margin, value); }
+        public UiPoint Offset { get => offset; set => Change(ref offset, value, measure: false); }
+        public float? Width { get => width; set => Change(ref width, value); }
+        public float? Height { get => height; set => Change(ref height, value); }
+        public float? MinWidth { get => minWidth; set => Change(ref minWidth, value); }
+        public float? MinHeight { get => minHeight; set => Change(ref minHeight, value); }
+        public float? MaxWidth { get => maxWidth; set => Change(ref maxWidth, value); }
+        public float? MaxHeight { get => maxHeight; set => Change(ref maxHeight, value); }
+        public UiHorizontalAlignment HorizontalAlignment { get => horizontalAlignment; set => Change(ref horizontalAlignment, value); }
+        public UiVerticalAlignment VerticalAlignment { get => verticalAlignment; set => Change(ref verticalAlignment, value); }
 
         internal bool StretchesWidth => HorizontalAlignment == UiHorizontalAlignment.Stretch || AnchorMin.X != AnchorMax.X;
         internal bool StretchesHeight => VerticalAlignment == UiVerticalAlignment.Stretch || AnchorMin.Y != AnchorMax.Y;

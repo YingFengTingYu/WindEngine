@@ -3,7 +3,6 @@ using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using System;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace WindEngine.Graphics.Vulkan
@@ -71,7 +70,7 @@ namespace WindEngine.Graphics.Vulkan
             DrawPrimitive(image, new Rect(x, y, srcRect.Width, srcRect.Height), srcRect, color, drawMode, VulkanBatchEffects.None);
         }
 
-        protected override void SubmitTriangles(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend)
+        protected override void SubmitTriangles(Image texture, Span<TriangleVertices> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend)
         {
             EnsureHardwareTarget();
             if (numTriangles <= 0)
@@ -84,7 +83,7 @@ namespace WindEngine.Graphics.Vulkan
                 return;
             }
 
-            var flatVertices = MemoryMarshal.Cast<InlineArray3<TriVertex>, TriVertex>(vertices[..numTriangles]);
+            var flatVertices = MemoryMarshal.Cast<TriangleVertices, TriVertex>(vertices[..numTriangles]);
             MapTextureCoordinates(texture, flatVertices);
             this.driver.AddTriVertices(flatVertices, numTriangles, color);
         }

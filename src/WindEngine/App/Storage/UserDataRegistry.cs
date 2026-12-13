@@ -10,7 +10,7 @@ public sealed class UserDataRegistry : IRegistry
     private readonly GameUserData storage;
     private readonly IRegistry previous;
     private readonly JsonObject values;
-    private readonly Lock gate = new();
+    private readonly SystemLock gate = new();
 
     public UserDataRegistry(GameUserData storage, IRegistry previous = null)
     {

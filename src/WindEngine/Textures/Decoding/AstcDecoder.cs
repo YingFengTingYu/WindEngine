@@ -28,7 +28,7 @@ internal static class AstcDecoder
             return;
         }
 
-        var endpoints = new InlineArray4<AstcEndpointPair>();
+        var endpoints = new PartitionEndpoints();
         var weights0 = new IntTexelBlock();
         var weights1 = new IntTexelBlock();
         if (!DecodeEndpointPairs(bits, info, endpoints) ||
@@ -667,7 +667,7 @@ internal static class AstcDecoder
             return false;
         }
 
-        var endpointModes = new InlineArray4<int>();
+        var endpointModes = new PartitionModes();
         var colorValueCount = DecodeEndpointModes(bits, lowBits, partitionCount, weightBitCount, endpointModes, out var extraCemBits);
         if (colorValueCount is < 1 or > 18)
         {
@@ -847,7 +847,7 @@ internal static class AstcDecoder
         cemValue >>= 2;
         var cemBits = cemValue | ((ulong)GetBits(bits, extraCemStart, extraCemBits) << 4);
 
-        var c = new InlineArray4<int>();
+        Span<int> c = stackalloc int[4];
         for (var i = 0; i < partitionCount; i++)
         {
             c[i] = (int)(cemBits & 1);
@@ -931,7 +931,7 @@ internal static class AstcDecoder
             return;
         }
 
-        var blockValues = new InlineArray5<int>();
+        var blockValues = new IntegerSequenceBlock();
         var valuesPerBlock = packing.Mode == BiseMode.Trits ? 5 : 3;
         var blockBitCount = (valuesPerBlock * packing.Bits) + (packing.Mode == BiseMode.Trits ? 8 : 7);
         var totalBits = GetBiseBitCount(valueCount, range);
@@ -1363,7 +1363,7 @@ internal static class AstcDecoder
         }
 
         var random = ScramblePartitionSeed(partitionSeed, partitionCount);
-        var seed = new InlineArray8<uint>();
+        var seed = new PartitionSeeds();
         seed[0] = random & 0xF;
         seed[1] = (random >> 4) & 0xF;
         seed[2] = (random >> 8) & 0xF;
@@ -1550,4 +1550,15 @@ internal static class AstcDecoder
         private int _element0;
     }
 
+    [InlineArray(4)]
+    private struct PartitionEndpoints { private AstcEndpointPair first; }
+
+    [InlineArray(4)]
+    private struct PartitionModes { private int first; }
+
+    [InlineArray(5)]
+    private struct IntegerSequenceBlock { private int first; }
+
+    [InlineArray(8)]
+    private struct PartitionSeeds { private uint first; }
 }

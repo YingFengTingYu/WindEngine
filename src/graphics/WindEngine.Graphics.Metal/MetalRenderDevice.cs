@@ -6,7 +6,6 @@ namespace WindEngine.Graphics.Metal
 {
     using WindEngine;
     using System.Runtime.InteropServices;
-    using System.Runtime.CompilerServices;
 
     internal sealed class MetalRenderDevice : RenderDevice
     {
@@ -74,7 +73,7 @@ namespace WindEngine.Graphics.Metal
             DrawPrimitive(image, new Rect(x, y, srcRect.Width, srcRect.Height), srcRect, color, drawMode, MetalBatchEffects.None);
         }
 
-        protected override void SubmitTriangles(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend)
+        protected override void SubmitTriangles(Image texture, Span<TriangleVertices> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend)
         {
             EnsureHardwareTarget();
             if (numTriangles <= 0 || vertices.Length == 0)
@@ -87,7 +86,7 @@ namespace WindEngine.Graphics.Metal
                 return;
             }
 
-            var flatVertices = MemoryMarshal.Cast<InlineArray3<TriVertex>, TriVertex>(vertices[..numTriangles]);
+            var flatVertices = MemoryMarshal.Cast<TriangleVertices, TriVertex>(vertices[..numTriangles]);
             MapTextureCoordinates(texture, flatVertices);
             this.driver.AddTriVertices(flatVertices, numTriangles, color);
         }

@@ -12,7 +12,7 @@ namespace WindEngine.IO
         private ReadOnlyMemory<byte> data;
         private readonly NativeResidentBuffer owner;
         private readonly int generation;
-        private readonly System.Threading.Lock syncRoot;
+        private readonly SystemLock syncRoot;
         private int position;
         private bool disposed;
         private Task<int> lastReadTask;
@@ -20,7 +20,7 @@ namespace WindEngine.IO
         {
             this.data = data;
             NativeResidentBuffer.TryGetOwner(data, out this.owner, out _, out _, out this.generation);
-            this.syncRoot = this.owner?.SyncRoot ?? new System.Threading.Lock();
+            this.syncRoot = this.owner?.SyncRoot ?? new SystemLock();
         }
 
         public override bool CanRead => !this.disposed;

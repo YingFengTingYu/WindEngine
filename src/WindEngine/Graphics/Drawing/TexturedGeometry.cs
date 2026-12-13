@@ -1,6 +1,5 @@
 using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace WindEngine.Graphics.Drawing
@@ -9,7 +8,7 @@ namespace WindEngine.Graphics.Drawing
     {
         public void DrawTriangleTex(Image texture, TriVertex v1, TriVertex v2, TriVertex v3)
         {
-            InlineArray1<InlineArray3<TriVertex>> tempTriangles = new();
+            Span<TriangleVertices> tempTriangles = stackalloc TriangleVertices[1];
             tempTriangles[0][0] = v1;
             tempTriangles[0][1] = v2;
             tempTriangles[0][2] = v3;
@@ -18,7 +17,7 @@ namespace WindEngine.Graphics.Drawing
 
         public void DrawTrianglesTex(Image texture, TriVertex[] vertices, int numTriangles)
         {
-            Span<InlineArray3<TriVertex>> triangles = PrepareTriangles(vertices, numTriangles);
+            Span<TriangleVertices> triangles = PrepareTriangles(vertices, numTriangles);
             if (triangles.Length == 0)
             {
                 return;
@@ -29,7 +28,7 @@ namespace WindEngine.Graphics.Drawing
 
         public void DrawTrianglesTex(Image texture, TriVertex[] vertices, int numTriangles, Color color, DrawMode drawMode, float tx, float ty, bool blend, FRect clipRect)
         {
-            Span<InlineArray3<TriVertex>> triangles = PrepareTriangles(vertices, numTriangles);
+            Span<TriangleVertices> triangles = PrepareTriangles(vertices, numTriangles);
             if (triangles.Length == 0)
             {
                 return;
@@ -38,12 +37,12 @@ namespace WindEngine.Graphics.Drawing
             DrawTrianglesTex(texture, triangles, triangles.Length, color, (int)drawMode, tx, ty, blend, clipRect);
         }
 
-        public void DrawTrianglesTex(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles)
+        public void DrawTrianglesTex(Image texture, Span<TriangleVertices> vertices, int numTriangles)
         {
             DrawTrianglesTex(texture, vertices, numTriangles, g.State.ImageColor, (int)g.DrawMode, g.TransX, g.TransY, g.LinearBlend, null);
         }
 
-        public void DrawTrianglesTex(Image texture, Span<InlineArray3<TriVertex>> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend, FRect? clipRectInput)
+        public void DrawTrianglesTex(Image texture, Span<TriangleVertices> vertices, int numTriangles, Color color, int drawMode, float tx, float ty, bool blend, FRect? clipRectInput)
         {
             FRect clipRect = clipRectInput ?? g.ClippingRectangle;
             if (clipRect.IsEmpty())
@@ -85,12 +84,12 @@ namespace WindEngine.Graphics.Drawing
             DrawTexturedQuad(texture, vertices.AsSpan(0, 4), color, (int)drawMode, tx, ty, blend, clipRect);
         }
 
-        private static Span<InlineArray3<TriVertex>> PrepareTriangles(TriVertex[] vertices, int triangleCount)
+        private static Span<TriangleVertices> PrepareTriangles(TriVertex[] vertices, int triangleCount)
         {
             if (vertices == null || triangleCount <= 0) return [];
             int count = Math.Min(triangleCount, vertices.Length / 3);
-            // InlineArray3 is three contiguous vertices. RenderDevice clips a copy of each triangle.
-            return MemoryMarshal.Cast<TriVertex, InlineArray3<TriVertex>>(vertices.AsSpan(0, count * 3));
+            // RenderDevice clips a copy of each triangle, so the original vertices stay untouched.
+            return MemoryMarshal.Cast<TriVertex, TriangleVertices>(vertices.AsSpan(0, count * 3));
         }
     }
 }

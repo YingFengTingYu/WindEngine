@@ -29,7 +29,7 @@ internal sealed partial class UnicodeTextData
         }
     }
 
-    private static readonly Lock loadLock = new();
+    private static readonly SystemLock loadLock = new();
     private static UnicodeTextData data;
     private static UnicodeTextData Data => Volatile.Read(ref data) ?? Load(null);
     private readonly RangeTable bidi, joining, vertical, emoji, grapheme, indic, pictographic, breaks, eastAsian, categories, ignorable;

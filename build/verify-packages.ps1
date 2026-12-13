@@ -11,6 +11,44 @@ New-Item -ItemType Directory -Path $inputs -Force | Out-Null
 # Stop MSBuild directory searches at this directory: the consumer must supply all its own settings.
 Set-Content (Join-Path $consumer 'Directory.Build.props') '<Project />' -Encoding utf8NoBOM
 Set-Content (Join-Path $consumer 'Directory.Build.targets') '<Project />' -Encoding utf8NoBOM
+# Check the shared drawing API and asset deployment without requiring a .NET 8 runtime.
+$core = Join-Path $repoRoot 'artifacts/nuget-core-consumer'
+New-Item -ItemType Directory -Path $core -Force | Out-Null
+Set-Content (Join-Path $core 'Directory.Build.props') '<Project />' -Encoding utf8NoBOM
+Set-Content (Join-Path $core 'Directory.Build.targets') '<Project />' -Encoding utf8NoBOM
+Set-Content (Join-Path $core 'Core.csproj') @"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFrameworks>net8.0;net10.0</TargetFrameworks></PropertyGroup>
+  <ItemGroup><PackageReference Include="WindEngine" Version="$Version" /></ItemGroup>
+</Project>
+"@ -Encoding utf8NoBOM
+Set-Content (Join-Path $core 'Drawing.cs') @'
+using System;
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Geometry;
+using WindEngine.Graphics.Imaging;
+
+public static class Drawing
+{
+    public static void Draw(DrawingContext context, MemoryImage image, PixelEditor edit)
+    {
+        image.EditPixels(edit);
+        Span<TriangleVertices> batch = stackalloc TriangleVertices[1];
+        batch[0][0] = new TriVertex(0, 0);
+        batch[0][1] = new TriVertex(1, 0);
+        batch[0][2] = new TriVertex(0, 1);
+        context.DrawTrianglesTex(image, batch, batch.Length);
+    }
+}
+'@ -Encoding utf8NoBOM
+dotnet build (Join-Path $core 'Core.csproj') -p:NuGetAudit=false -v:q
+if ($LASTEXITCODE -ne 0) { throw 'Core package build failed.' }
+foreach ($framework in 'net8.0', 'net10.0') {
+    if (!(Test-Path -LiteralPath (Join-Path $core "bin/Debug/$framework/wind-assets/engine.catalog"))) {
+        throw "Core package did not deploy engine.catalog for $framework."
+    }
+}
+
 $project = @"
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>

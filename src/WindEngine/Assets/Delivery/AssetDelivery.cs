@@ -189,7 +189,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
                         hash.AppendData(buffer, 0, count);
                         await output.WriteAsync(buffer.AsMemory(0, count), cancellation).ConfigureAwait(false);
                     }
-                    if (output.Position != bundle.Length || Convert.ToHexStringLower(hash.GetHashAndReset()) != bundle.Hash)
+                    if (output.Position != bundle.Length || AssetMetadata.FormatHash(hash.GetHashAndReset()) != bundle.Hash)
                         throw new InvalidDataException("Downloaded bundle checksum failed.");
                     output.Flush(true);
                 }

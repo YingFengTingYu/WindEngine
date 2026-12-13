@@ -1,4 +1,13 @@
-# dev.73 图形 API 迁移
+# 图形 API 迁移
+
+## dev.88 核心库双目标
+
+`WindEngine` 在 `net8.0` 和 `net10.0` 上使用相同的绘图签名。请同时更新核心包、图形后端和扩展包，并重新编译调用这些接口的程序集。
+
+- `DrawTrianglesTex`、`BltTriangles` 以及自定义 `RenderDevice` 的三角形批次改用 `Span<TriangleVertices>`。将 `InlineArray3<TriVertex>` 替换为 `WindEngine.Graphics.Geometry.TriangleVertices`。每个元素依次包含三个 `TriVertex`，原有的 `triangles[i][j]` 访问方式和三角形计数保持不变。使用 `TriVertex[]` 重载的代码无须修改。
+- `MemoryImage.EditPixels` 接受 `WindEngine.Graphics.Imaging.PixelEditor`。直接传入 lambda 或方法组的写法不变。显式保存回调时，将 `Action<Span<int>>` 改为 `PixelEditor`。
+
+## dev.73 绘制接口
 
 更新平台包、构建工具、测试包和游戏依赖后，重新生成资源访问代码。核心绘制类型仍在 `WindEngine` 包。八个后端分别使用 `WindEngine.Graphics.Direct3D9`、`Direct3D11`、`Direct3D12`、`OpenGL`、`Vulkan`、`WebGPU`、`Metal`、`Deko3d` 对应的完整包名，见[各平台实现](wiki/图形后端.md)。例如，手工创建 WARP 设备时引用 `WindEngine.Graphics.Direct3D11` 包并导入同名命名空间。
 

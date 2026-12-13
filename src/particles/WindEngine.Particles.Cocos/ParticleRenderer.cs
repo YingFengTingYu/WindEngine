@@ -7,14 +7,13 @@ using WindEngine.Graphics.Rendering;
 // 2010-2012 cocos2d-x.org; 2011 Zynga Inc.; 2013-2014 Chukong Technologies Inc.
 // See licenses/Cocos2d-x for the original notices and MIT license.
 using System.Numerics;
-using System.Runtime.CompilerServices;
 
 namespace WindEngine.Particles.Cocos
 {
     public sealed class ParticleRenderer
     {
         private readonly RenderContext render;
-        private InlineArray3<TriVertex>[] triangles = [];
+        private TriangleVertices[] triangles = [];
 
         public ParticleRenderer(RenderContext render)
         {

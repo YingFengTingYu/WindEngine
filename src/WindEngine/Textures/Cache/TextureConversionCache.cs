@@ -1,13 +1,14 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
+using WindEngine.Assets.Catalog;
 
 namespace WindEngine.Textures.Cache;
 
 internal class TextureConversionCache(string directory, bool verifyReads = true, bool trimFiles = true)
 {
     private const long DiskLimit = 256L << 20;
-    private readonly Lock maintenance = new();
+    private readonly SystemLock maintenance = new();
     private long bytesSinceTrim = DiskLimit;
     private const int TrimBatch = 8 << 20;
     internal static string DirectoryFor(string cacheRoot) =>
@@ -38,7 +39,7 @@ internal class TextureConversionCache(string directory, bool verifyReads = true,
             BinaryPrimitives.WriteInt32LittleEndian(fields[20..], m.RowPitch);
             hash.AppendData(fields);
         }
-        return Convert.ToHexStringLower(hash.GetHashAndReset());
+        return AssetMetadata.FormatHash(hash.GetHashAndReset());
     }
 
     internal bool TryRead(string key, Span<byte> bytes)

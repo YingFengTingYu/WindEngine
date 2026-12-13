@@ -4,12 +4,14 @@ using WindEngine.Graphics.Imaging;
 
 namespace WindEngine.Textures;
 
+internal delegate void ReadTextureRegion(Rect region, Span<byte> destination);
+
 // Children keep this logical parent when an immutable backing texture is replaced.
 internal sealed class AssetImage(DeviceImage owner, int width, int height,
-    Action<Rect, Span<byte>> reload, bool compressed = false)
+    ReadTextureRegion reload, bool compressed = false)
     : Image(owner, 0, 0, width, height), IImagePixelSource
 {
-    private Action<Rect, Span<byte>> readSource = reload;
+    private ReadTextureRegion readSource = reload;
     private bool disposed;
 
     public override bool IsDisposed => disposed || base.IsDisposed;

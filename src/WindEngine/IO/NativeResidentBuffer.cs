@@ -10,7 +10,7 @@ namespace WindEngine.IO
         private readonly BufferHandle handle;
         private bool disposed;
         private GenerationMemory memoryView;
-        internal System.Threading.Lock SyncRoot { get; } = new();
+        internal SystemLock SyncRoot { get; } = new();
 
         internal event Action<NativeResidentBuffer> Invalidated;
         private volatile int generation;

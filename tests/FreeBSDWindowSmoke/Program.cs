@@ -1,0 +1,104 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
+using WindEngine;
+using WindEngine.App;
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
+using WindEngine.Input;
+using WindEngine.Platforms.FreeBSD;
+using WindEngine.Platforms.FreeBSD.Audio;
+
+if (args is ["--managed"] or ["--abi", _])
+{
+    Check(EvdevGamepads.OpenFlags == 0x00100104, "FreeBSD O_* flags");
+    Check(EvdevGamepads.ReadRequest(2, 8) == 0x40084502, "EVIOCGID");
+    Check(OssAudio.PcmRequest(2) == 0xc0045002, "SNDCTL_DSP_SPEED");
+    Check(OssAudio.PcmRequest(5) == 0xc0045005, "SNDCTL_DSP_SETFMT");
+    Check(Marshal.SizeOf<EvdevAxis>() == 24, "struct input_absinfo");
+
+    byte[] keys = new byte[EvdevMapping.KeyBytes], axes = new byte[8];
+    static void Set(byte[] bits, int bit) => bits[bit / 8] |= (byte)(1 << (bit % 8));
+    Set(keys, 0x130); Set(axes, 0); Set(axes, 16);
+    var mapping = EvdevMapping.Create("Test Controller", 3, 0, 0, 0, keys, axes);
+    Check(mapping != null, "Gamepad classification");
+    EvdevAxis[] values = new EvdevAxis[EvdevMapping.AxisCount];
+    values[0] = new() { Minimum = -32768, Maximum = 32767, Value = 32767 };
+    values[16] = new() { Minimum = -1, Maximum = 1, Value = -1 };
+    var state = mapping.Read(55, keys, values);
+    Check(state.IsConnected && state.DeviceId == 55 &&
+        state.LeftStick.X == 1 && state.Buttons.HasFlag(InputGamePadButtons.A | InputGamePadButtons.DPadLeft), "Mapped button and digital hat");
+
+    var fakeGl = FreeBSDGraphicsSelection.Create(GraphicsBackend.Auto, null,
+        name => name == GraphicsBackend.OpenGL ? "GL" : throw new InvalidOperationException(), out var selected);
+    Check(fakeGl == "GL" && selected == GraphicsBackend.OpenGL, "Desktop GL preferred");
+    var fallback = FreeBSDGraphicsSelection.Create(GraphicsBackend.Auto, "Vulkan",
+        name => name == GraphicsBackend.OpenGLES ? "GLES" : throw new InvalidOperationException(), out selected);
+    Check(fallback == "GLES" && selected == GraphicsBackend.OpenGLES, "Driver failure falls through");
+
+    if (args is ["--abi", var manifest])
+    {
+        Type inputEvent = typeof(EvdevGamepads).GetNestedType("InputEvent", BindingFlags.NonPublic);
+        Type inputId = typeof(EvdevGamepads).GetNestedType("InputId", BindingFlags.NonPublic);
+        Type pollfd = typeof(WaylandWindow).GetNestedType("PollFd", BindingFlags.NonPublic);
+        var managed = new Dictionary<string, ulong>
+        {
+            ["evdev-open"] = (ulong)EvdevGamepads.OpenFlags,
+            ["evdev-id-request"] = (ulong)EvdevGamepads.ReadRequest(2, Marshal.SizeOf(inputId)),
+            ["evdev-abs-request"] = (ulong)EvdevGamepads.ReadRequest(0x40, Marshal.SizeOf<EvdevAxis>()),
+            ["evdev-keys-request"] = (ulong)EvdevGamepads.ReadRequest(0x18, EvdevMapping.KeyBytes),
+            ["input-id"] = (ulong)Marshal.SizeOf(inputId),
+            ["input-event"] = (ulong)Marshal.SizeOf(inputEvent),
+            ["input-event-type"] = (ulong)Marshal.OffsetOf(inputEvent, "Type"),
+            ["input-event-value"] = (ulong)Marshal.OffsetOf(inputEvent, "Value"),
+            ["input-axis"] = (ulong)Marshal.SizeOf<EvdevAxis>(),
+            ["oss-format"] = (ulong)OssAudio.PcmRequest(5), ["oss-channels"] = (ulong)OssAudio.PcmRequest(6),
+            ["oss-rate"] = (ulong)OssAudio.PcmRequest(2), ["oss-fragment"] = (ulong)OssAudio.PcmRequest(10),
+            ["oss-s16le"] = 0x10, ["oss-s16be"] = 0x20,
+            ["shm-anon"] = 1, ["errno-again"] = OssAudio.Again, ["errno-interrupted"] = OssAudio.Interrupted,
+            ["lc-ctype"] = 2, ["pollfd"] = (ulong)Marshal.SizeOf(pollfd), ["nfds-t"] = sizeof(uint), ["off-t"] = sizeof(long)
+        };
+        foreach (string line in File.ReadLines(manifest))
+        {
+            string[] pair = line.Split('=');
+            ulong native = ulong.Parse(pair[1], System.Globalization.CultureInfo.InvariantCulture);
+            Check(managed.Remove(pair[0], out ulong actual) && actual == native,
+                $"{pair[0]}: native {native}, managed {actual}");
+        }
+        Check(managed.Count == 0, "Incomplete native ABI fixture");
+        Console.WriteLine("PASS: 22 native/managed FreeBSD ABI checks");
+    }
+
+    Console.WriteLine("PASS: FreeBSD managed regression");
+    return;
+}
+
+if (args is not [var window, var backend] ||
+    !Enum.TryParse(window, true, out FreeBSDWindowSystem protocol) ||
+    !Enum.TryParse(backend, true, out GraphicsBackend graphics))
+    throw new ArgumentException("Expected --managed, --abi <manifest> or <X11|Wayland> <OpenGL|OpenGLES|Vulkan|Auto>.");
+
+var host = new FreeBSDHost(new()
+{
+    Title = "WindEngine FreeBSD smoke", ApplicationId = "windengine-freebsd-smoke",
+    Width = 360, Height = 240, WindowSystem = protocol, Backend = graphics,
+    EnableAudio = false, EnableMicrophone = false
+});
+FrameSmoke app = null;
+host.Run(services => app = new FrameSmoke(services));
+Check(app?.Draws >= 4 && host.ActiveGraphicsBackend != GraphicsBackend.Auto, "Window rendered four frames");
+Console.WriteLine($"PASS: {protocol}/{host.ActiveGraphicsBackend}, {app.Draws} frames, normally exited");
+
+static void Check(bool value, string message)
+{
+    if (!value) throw new InvalidOperationException(message);
+}
+
+sealed class FrameSmoke(AppHostServices services) : Application(services)
+{
+    public int Draws { get; private set; }
+    protected override void OnDraw(DrawingContext graphics, double interpolation)
+    {
+        graphics.Clear(new Color(23, 85, 174));
+        if (++Draws >= 4) RequestExit();
+    }
+}

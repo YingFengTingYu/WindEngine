@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <PackageId>WindEngine.Platforms.FreeBSD</PackageId>
+        <Description>Independent FreeBSD desktop host using system X11 or Wayland with EGL or Vulkan.</Description>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+    </PropertyGroup>
+    <ItemGroup>
+        <None Update="README.md" Pack="true" PackagePath="/" />
+        <InternalsVisibleTo Include="FreeBSDWindowSmoke" />
+        <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.Vulkan/WindEngine.Graphics.Vulkan.csproj" />
+    </ItemGroup>
+</Project>

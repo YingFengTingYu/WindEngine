@@ -545,6 +545,11 @@
                 "SDL-Input"
             ]
         },
+        "WindEngine.Platforms.FreeBSD": {
+            "components": [
+                "SDL-Input"
+            ]
+        },
         "WindEngine.Platforms.Linux": {
             "components": [
                 "SDL-Input"

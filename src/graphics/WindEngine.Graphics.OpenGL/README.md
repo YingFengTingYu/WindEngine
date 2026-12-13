@@ -1,6 +1,6 @@
 # OpenGL、OpenGL ES 与 WebGL
 
-`WindEngine.Graphics.OpenGL` 是三个后端共用的 .NET 10 程序集，使用仓库内的原生绑定，不依赖 Silk.NET。宿主通过 `OpenGLGraphicsDriver`、`OpenGLESGraphicsDriver` 或 `WebGLGraphicsDriver` 选择后端。
+`WindEngine.Graphics.OpenGL` 为三个后端提供 `net8.0` 和 `net10.0` 程序集，使用仓库内的原生绑定，不依赖 Silk.NET。仓库中的平台宿主仍面向 .NET 10。宿主通过 `OpenGLGraphicsDriver`、`OpenGLESGraphicsDriver` 或 `WebGLGraphicsDriver` 选择后端。
 
 ## 原生宿主
 

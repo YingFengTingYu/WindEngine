@@ -557,11 +557,12 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                 }
 
                 int value = XmResampler.Interpolate(ref channel, voiceInterpolation);
-                int rightValue = channel.Sample!.Channels == 2 ? XmResampler.Interpolate(ref channel, voiceInterpolation, 1) : value;
+                bool stereo = channel.Sample!.Channels == 2;
+                int rightValue = stereo ? XmResampler.Interpolate(ref channel, voiceInterpolation, 1) : value;
                 if (channel.FilterEnabled)
                 {
                     value = FilterSample(ref channel, value, ref channel.FilterLeft1, ref channel.FilterLeft2);
-                    rightValue = channel.Sample.Channels == 2 ? FilterSample(ref channel, rightValue, ref channel.FilterRight1, ref channel.FilterRight2) : value;
+                    rightValue = stereo ? FilterSample(ref channel, rightValue, ref channel.FilterRight1, ref channel.FilterRight2) : value;
                 }
 
                 bool rampCompleted = false;

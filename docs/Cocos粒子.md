@@ -1,6 +1,6 @@
 # Cocos 粒子
 
-`WindEngine.Particles.Cocos` 是独立的 .NET 10 可选模块，运行时只依赖 `WindEngine`。命名空间为 `WindEngine.Particles.Cocos`。构建插件 `WindEngine.Particles.Cocos.Build` 读取 Cocos/Particle Designer XML plist，输出 `wind.cocos-particle` v1 二进制资源，通过显式资源 ID 引用 `wind.image`。
+`WindEngine.Particles.Cocos` 同时支持 .NET 8 和 .NET 10，运行时只依赖 `WindEngine`。命名空间为 `WindEngine.Particles.Cocos`。构建插件 `WindEngine.Particles.Cocos.Build` 在 .NET 10 上读取 Cocos/Particle Designer XML plist，输出 `wind.cocos-particle` v1 二进制资源，通过显式资源 ID 引用 `wind.image`。
 
 模拟参考 [Cocos2d-x 3.6 ParticleSystem](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.6/cocos/2d/CCParticleSystem.cpp) 和 [ParticleSystemQuad](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.6/cocos/2d/CCParticleSystemQuad.cpp)。版权与 MIT 原文见 `licenses/components/Cocos2d-x`，源码版本记录见 `provenance/cocos-particle.json`。
 

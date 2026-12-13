@@ -354,7 +354,8 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
 
         private void Retrigger(ref XmChannel channel, int index, int volumeCommand, bool resetEnvelopes)
         {
-            if (channel.Sample == null || channel.Note <= 0)
+            var sample = channel.Sample;
+            if (sample == null || channel.Note <= 0)
             {
                 return;
             }
@@ -373,7 +374,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                 volume = factors[volumeCommand] == 0 ? volume + offsets[volumeCommand] * 4 : volume * factors[volumeCommand] / 16;
             }
 
-            if (this.module.ModuleType == Mo3ModuleType.S3m && channel.Sample.IsOpl)
+            if (this.module.ModuleType == Mo3ModuleType.S3m && sample.IsOpl)
             {
                 channel.Volume = Math.Clamp(volume, 0, 256);
                 return;
@@ -381,9 +382,9 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
 
             StartTail(ref channel, index);
             channel.Position = 0;
-            channel.OplNewNote = channel.Sample.IsOpl;
+            channel.OplNewNote = sample.IsOpl;
             PrimeOplNote(ref channel, index);
-            channel.Active = channel.Sample.Length > 0;
+            channel.Active = sample.Length > 0;
             channel.HasLooped = channel.Reverse = false;
             channel.LeftVolume = channel.RightVolume = 0;
             channel.Volume = Math.Clamp(volume, 0, 256);

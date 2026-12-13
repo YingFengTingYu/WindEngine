@@ -11,7 +11,8 @@ New-Item -ItemType Directory -Path $inputs -Force | Out-Null
 # Stop MSBuild directory searches at this directory: the consumer must supply all its own settings.
 Set-Content (Join-Path $consumer 'Directory.Build.props') '<Project />' -Encoding utf8NoBOM
 Set-Content (Join-Path $consumer 'Directory.Build.targets') '<Project />' -Encoding utf8NoBOM
-# Check the shared drawing API and asset deployment without requiring a .NET 8 runtime.
+# Verify that NuGet selects the matching assemblies and deploys both asset catalogs.
+$dualPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'dual-target-packages.txt')
 $core = Join-Path $repoRoot 'artifacts/nuget-core-consumer'
 New-Item -ItemType Directory -Path $core -Force | Out-Null
 Set-Content (Join-Path $core 'Directory.Build.props') '<Project />' -Encoding utf8NoBOM
@@ -19,7 +20,7 @@ Set-Content (Join-Path $core 'Directory.Build.targets') '<Project />' -Encoding 
 Set-Content (Join-Path $core 'Core.csproj') @"
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFrameworks>net8.0;net10.0</TargetFrameworks></PropertyGroup>
-  <ItemGroup><PackageReference Include="WindEngine" Version="$Version" /></ItemGroup>
+  <ItemGroup><PackageReference Include="$($dualPackages -join ';')" Version="$Version" /></ItemGroup>
 </Project>
 "@ -Encoding utf8NoBOM
 Set-Content (Join-Path $core 'Drawing.cs') @'
@@ -43,9 +44,19 @@ public static class Drawing
 '@ -Encoding utf8NoBOM
 dotnet build (Join-Path $core 'Core.csproj') -p:NuGetAudit=false -v:q
 if ($LASTEXITCODE -ne 0) { throw 'Core package build failed.' }
+$targets = (Get-Content (Join-Path $core 'obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable).targets
 foreach ($framework in 'net8.0', 'net10.0') {
-    if (!(Test-Path -LiteralPath (Join-Path $core "bin/Debug/$framework/wind-assets/engine.catalog"))) {
-        throw "Core package did not deploy engine.catalog for $framework."
+    foreach ($package in $dualPackages) {
+        $library = $targets[$framework]["$package/$Version"]
+        $assembly = "lib/$framework/$package.dll"
+        if (!$library -or !$library.compile.Contains($assembly) -or !$library.runtime.Contains($assembly)) {
+            throw "$package did not resolve $assembly for compilation and execution."
+        }
+    }
+    foreach ($catalog in 'engine.catalog', 'spine.catalog') {
+        if (!(Test-Path -LiteralPath (Join-Path $core "bin/Debug/$framework/wind-assets/$catalog"))) {
+            throw "Missing $catalog for $framework."
+        }
     }
 }
 

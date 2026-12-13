@@ -64,11 +64,19 @@ namespace WindEngine.Audio.Tracker.Decoder
             Vector128<float> scaled = clamped * Vector128.Create(32768f);
             // The predecessor of 0.5f preserves values immediately below a midpoint.
             // This is the scalar .NET away-from-zero bias, followed directly by integer truncation.
-            Vector128<float> biased = scaled + Vector128.CopySign(Vector128.Create(0.49999997f), scaled);
+            Vector128<float> bias = Vector128.Create(0.49999997f);
+#if NET9_0_OR_GREATER
+            Vector128<float> biased = scaled + Vector128.CopySign(bias, scaled);
             // Finite checks and clamping prove |biased| <= 32769: NaN/overflow differences
             // of the native conversion are unreachable on every supported architecture.
             // Avoid the saturating converter's per-lane fallback in baseline NativeAOT code.
             Vector128<int> converted = Vector128.ConvertToInt32Native(biased);
+#else
+            // Copy just the sign bit of each sample to the positive bias. Clamping keeps
+            // the conversion in range, so .NET 8 truncates to the same integer.
+            Vector128<float> sign = scaled & Vector128.Create(int.MinValue).AsSingle();
+            Vector128<int> converted = Vector128.ConvertToInt32(scaled + (bias | sign));
+#endif
             return Vector128.Min(Vector128.Max(converted, Vector128.Create((int)short.MinValue)), Vector128.Create((int)short.MaxValue));
         }
 

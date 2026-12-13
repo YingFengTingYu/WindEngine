@@ -56,6 +56,7 @@ internal sealed unsafe class FreeBSDAccessibility : IDisposable
             string? address = Environment.GetEnvironmentVariable("AT_SPI_BUS_ADDRESS");
             if (string.IsNullOrEmpty(address))
             {
+                if (!HasLocalSessionBus) return null;
                 nint session = g_bus_get_sync(2, 0, 0); // G_BUS_TYPE_SESSION
                 if (session == 0) return null;
                 try
@@ -68,7 +69,7 @@ internal sealed unsafe class FreeBSDAccessibility : IDisposable
                 }
                 finally { g_object_unref(session); }
             }
-            if (string.IsNullOrEmpty(address)) return null;
+            if (!IsLocalBusAddress(address)) return null;
             context = g_main_context_new();
             g_main_context_push_thread_default(context);
             try { connection = g_dbus_connection_new_for_address_sync(address, 1 | 8, 0, 0, 0); }

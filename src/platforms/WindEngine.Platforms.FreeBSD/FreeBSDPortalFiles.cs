@@ -45,6 +45,7 @@ internal static partial class FreeBSDPortalFiles
         try
         {
             cancellation.ThrowIfCancellationRequested();
+            if (!HasLocalSessionBus) throw Unavailable();
             bus = g_bus_get_sync(2, 0, 0);
             if (bus == 0) throw Unavailable();
             string token = "wind" + Guid.NewGuid().ToString("N");

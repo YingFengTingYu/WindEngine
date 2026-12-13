@@ -8,6 +8,15 @@ internal static unsafe partial class AtSpiNative
     private const string GObject = "libgobject-2.0.so.0";
     private const string Gio = "libgio-2.0.so.0";
 
+    // Do not autolaunch a D-Bus daemon from a bare X11/Wayland session or
+    // connect to a network address. Desktop feature availability is optional.
+    internal static bool IsLocalBusAddress(string address) =>
+        !string.IsNullOrWhiteSpace(address) &&
+        address.Split(';').All(static candidate => candidate.StartsWith("unix:", StringComparison.Ordinal));
+
+    internal static bool HasLocalSessionBus =>
+        IsLocalBusAddress(Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS"));
+
     [StructLayout(LayoutKind.Sequential)]
     internal struct VTable
     {

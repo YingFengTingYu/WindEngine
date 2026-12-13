@@ -91,12 +91,9 @@ internal sealed unsafe partial class WaylandWindow
         if (!EnsureShm()) return 0;
         try
         {
-            int fd = shm_open(1, 2 | 0x00100000, 0x180); // SHM_ANON, O_RDWR | O_CLOEXEC, 0600.
-            if (fd < 0) return 0;
-            using var handle = new SafeFileHandle((nint)fd, ownsHandle: true);
-            using var file = new FileStream(handle, FileAccess.Write);
-            file.Write(MemoryMarshal.AsBytes(image));
-            file.Flush();
+            using var handle = CreatePixelStorage(image);
+            if (handle.IsInvalid) return 0;
+            int fd = (int)handle.DangerousGetHandle();
             nint* poolArgs = stackalloc nint[3] { 0, fd, image.Length * sizeof(uint) };
             nint pool = Required(wl_proxy_marshal_array_flags(cursorShm, 0, Protocol.ShmPool, 1, 0, poolArgs));
             try
@@ -169,6 +166,26 @@ internal sealed unsafe partial class WaylandWindow
             // Icon protocol requires its wl_buffers to outlive the icon object.
             Destroy(ref icon);
             foreach (nint handle in buffers) _ = MarshalRequest(handle, 0, flags: DestroyFlag);
+        }
+    }
+
+    internal static SafeFileHandle CreatePixelStorage(ReadOnlySpan<uint> image)
+    {
+        int fd = shm_open(1, 2 | 0x00100000, 0x180); // SHM_ANON, O_RDWR | O_CLOEXEC, 0600.
+        var handle = new SafeFileHandle((nint)fd, ownsHandle: true);
+        if (handle.IsInvalid) return handle;
+        try
+        {
+            var bytes = MemoryMarshal.AsBytes(image);
+            // Unlike Linux memfd, FreeBSD shm_open does not grow on write.
+            RandomAccess.SetLength(handle, bytes.Length);
+            RandomAccess.Write(handle, bytes, 0);
+            return handle;
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
         }
     }
 

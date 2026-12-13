@@ -68,6 +68,33 @@ if (args is ["--managed"] or ["--abi", _])
         Console.WriteLine("PASS: 22 native/managed FreeBSD ABI checks");
     }
 
+    Check(AtSpiNative.IsLocalBusAddress("unix:path=/tmp/bus;unix:path=/tmp/other"), "Local D-Bus addresses");
+    Check(!AtSpiNative.IsLocalBusAddress("autolaunch:") &&
+        !AtSpiNative.IsLocalBusAddress("unix:path=/tmp/bus;tcp:host=localhost,port=5555"),
+        "Do not auto-launch or connect to network D-Bus addresses");
+    string previousBus = Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS");
+    try
+    {
+        Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", null);
+        bool unavailable = false;
+        try { _ = FreeBSDPortalFiles.PickAsync("", default).GetAwaiter().GetResult(); }
+        catch (PlatformNotSupportedException) { unavailable = true; }
+        Check(unavailable, "A missing optional desktop portal does not auto-launch D-Bus");
+    }
+    finally { Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", previousBus); }
+
+    if (OperatingSystem.IsFreeBSD())
+    {
+        uint[] pixels = [0xff000000, 0xff010203, 0xff123456, 0xffffffff];
+        using var shared = WaylandWindow.CreatePixelStorage(pixels);
+        Check(!shared.IsInvalid && RandomAccess.GetLength(shared) == pixels.Length * sizeof(uint),
+            "FreeBSD anonymous Wayland buffer grew before writing");
+        uint[] actual = new uint[pixels.Length];
+        Check(RandomAccess.Read(shared, MemoryMarshal.AsBytes(actual.AsSpan()), 0) == pixels.Length * sizeof(uint)
+            && pixels.SequenceEqual(actual), "FreeBSD anonymous Wayland buffer round trip");
+        Console.WriteLine("PASS: FreeBSD Wayland shared pixel buffer");
+    }
+
     Console.WriteLine("PASS: FreeBSD managed regression");
     return;
 }

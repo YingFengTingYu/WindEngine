@@ -81,6 +81,10 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
 
     private void RunCore(Func<AppHostServices, Application> createApp, FramePacingOptions pacing, AutoResetEvent wake)
     {
+        int status = ReadStatus(out int width, out int height);
+        if ((status & Close) != 0) return;
+        // The GL driver's initial screen viewport reads these dimensions in its constructor.
+        (BackBufferWidth, BackBufferHeight) = (width, height);
         using var gl = OpenGLApi.GetApi(native.GetProcAddress);
         using var driver = new OpenGLGraphicsDriver(this, gl);
         using var audio = options.EnableAudio ? HaikuAudio.TryOpen(native) : null;
@@ -88,9 +92,6 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
         string data = options.StorageDirectory ?? Path.Combine(native.GetDirectory(0), options.ApplicationId);
         string cache = options.CacheRoot ?? Path.Combine(native.GetDirectory(1), options.ApplicationId);
         var storage = GameStorage.FromRoots(data, cache, data);
-        int status = ReadStatus(out int width, out int height);
-        if ((status & Close) != 0) return;
-        (BackBufferWidth, BackBufferHeight) = (width, height);
         using var app = AppHostServices.Create(createApp, new AppHostServices(driver, input,
             new UserDataRegistry(storage.UserData), cursor => native.SetCursor((int)cursor.Type),
             input, audio, options.MusicDecoders, loop)

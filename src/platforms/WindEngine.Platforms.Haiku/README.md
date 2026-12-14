@@ -5,11 +5,11 @@ This package is a native Haiku Application Kit host. It uses a `BApplication` an
 ## Requirements and launch
 
 - A Haiku desktop with a system OpenGL Kit that exposes desktop OpenGL **3.3 or newer**; the launcher returns an error when the advertised context is older. VSync cannot be controlled through `BGLView`.
-- A compatible Haiku-port **.NET 10 CoreCLR** runtime on the target machine, with working `hostfxr` embedding. A Linux/FreeBSD .NET runtime is not a substitute. This is a community runtime prerequisite, not a claim of official Microsoft Haiku support or Native AOT support.
+- A compatible Haiku-port **.NET 8 or .NET 10 CoreCLR** runtime on the target machine, with working `hostfxr` embedding. A Linux/FreeBSD .NET runtime is not a substitute. This is a community runtime prerequisite, not a claim of official Microsoft Haiku support or Native AOT support.
 - To build the launcher, use the Haiku SDK and C++17 compiler on Haiku or a Haiku cross-toolchain. For a cross-toolchain, set `CXX`, `CPPFLAGS`, and `LDFLAGS` for its sysroot. The only deployment artifact from this build is an **executable**. Its native dependencies are Haiku's existing C/C++ runtime, Application/Media/OpenGL kits, and the separately installed .NET runtime.
 
 ```sh
-dotnet publish samples/Hello/platforms/Hello.Haiku -c Release -o /path/to/hello-publish
+dotnet publish samples/Hello/platforms/Hello.Haiku -c Release -f net10.0 -o /path/to/hello-publish
 make -C src/platforms/WindEngine.Platforms.Haiku/native TARGET=/path/to/hello-publish/windengine-haiku
 # On Haiku:
 cd /path/to/hello-publish
@@ -17,8 +17,16 @@ cd /path/to/hello-publish
 sh run-haiku.sh /absolute/path/to/dotnet/host/fxr/10.x.y/libhostfxr.so
 ```
 
+To build the other runtime flavor, publish with `-f net8.0` and point the launcher at the matching Haiku .NET 8 hostfxr. To draw the sample's test rectangle and multilingual text and exit after 240 frames, launch with `WINDENGINE_HAIKU_SMOKE=1`.
+
 The launcher accepts a runtime configuration, assembly path, assembly-qualified entry type and entry method. Implement the entry method as `[UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])] public static int Run(nint services)` and call `new HaikuHost(services, options).Run(createApp)`. The native application looper stays responsive; the managed worker owns the engine and GL context. The size/version-checked C ABI passes only scalars, fixed-width buffers and function pointers.
 
 ## Capabilities
 
 Windowed mode, resize/minimize/focus, borderless fullscreen, mouse buttons and wheel, keyboard and committed UTF-8 text, standard cursors, plain-text system clipboard, profile/cache directories and stereo PCM playback. No GLES/Vulkan, native preedit/IME candidate placement, microphone, file dialogs, gamepad, touch, custom cursor or accessibility bridge in this revision. Ordinary Haiku dead-key or IME output reaches the game only when the OS supplies a committed text event.
+
+## Validation on Linux
+
+Cross-built the launcher against the official Haiku hrev60623 headers and Mesa 22.0.5. In a QEMU x86-64 TCG VM booted from Haiku hrev60623, the native smoke test read back the expected RGBA pixel `32,64,128,255` using Mesa llvmpipe OpenGL 4.5. The runtime-port builds used were [.NET 10.0.7-servicing.26258.2](https://github.com/trungnt2910/dotnet-builds/releases/tag/net10-haiku-x64-20260508.2-Release) and [.NET 8.0.27](https://github.com/trungnt2910/dotnet-builds/releases/tag/net8-haiku-x64-20260508.2-Release). Follow the runtime port's installation instructions. A prerelease .NET 10 build can be tested against the stable sample runtime configuration with `DOTNET_ROLL_FORWARD_TO_PRERELEASE=1`.
+
+Use an installed Haiku disk or mount a real BFS image for the runtime and sample. The writable shadow directories on the live CD failed to execute copied ELF files (`Could not map image: Invalid Argument`), even for byte-identical binaries that ran from a mounted BFS disk. No native library or executable is included in the NuGet package; it contains the managed platform assemblies and the launcher source.

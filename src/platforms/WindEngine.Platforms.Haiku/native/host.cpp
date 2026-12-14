@@ -112,7 +112,7 @@ int logical_key(const BMessage& message)
 class GameView final : public BGLView {
 public:
     explicit GameView(BRect rect)
-        : BGLView(rect, "WindEngine GL", B_FOLLOW_ALL, 0,
+        : BGLView(rect, "WindEngine GL", B_FOLLOW_ALL, B_WILL_DRAW | B_FRAME_EVENTS,
             BGL_RGB | BGL_ALPHA | BGL_DEPTH | BGL_STENCIL | BGL_DOUBLE) {}
 
     void MouseDown(BPoint point) override
@@ -284,6 +284,7 @@ int32_t open_window(const char* title, int32_t width, int32_t height)
     if (!game) return -1;
     state.fetch_and(~kHidden);
     game->Show();
+    game->Activate(true);
     return 0;
 }
 void* native_window() { return game; }

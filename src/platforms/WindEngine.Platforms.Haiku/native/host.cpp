@@ -1,13 +1,18 @@
 #include "host.h"
 
+#include <Alert.h>
 #include <Application.h>
 #include <Clipboard.h>
 #include <Cursor.h>
+#include <Entry.h>
+#include <FilePanel.h>
 #include <FindDirectory.h>
 #include <GLView.h>
 #include <InterfaceDefs.h>
 #include <Message.h>
+#include <Notification.h>
 #include <Path.h>
+#include <Roster.h>
 #include <Screen.h>
 #include <SoundPlayer.h>
 #include <Window.h>
@@ -21,13 +26,14 @@
 #include <dlfcn.h>
 #include <mutex>
 #include <new>
+#include <string>
 #include <thread>
 
 namespace {
 constexpr uint32 kResize = 'weRS', kFullscreen = 'weFS';
 constexpr int kClose = 1, kActive = 2, kFull = 4, kHidden = 8;
 static_assert(sizeof(wind_event) == 96);
-static_assert(sizeof(wind_haiku_v1) == 8 + 15 * sizeof(void*));
+static_assert(sizeof(wind_haiku_v1) == 8 + 19 * sizeof(void*));
 
 std::mutex eventLock;
 std::array<wind_event, 1024> input;
@@ -437,9 +443,88 @@ int32_t directory(int32_t kind, char* destination, int32_t capacity)
     return static_cast<int32_t>(length);
 }
 
+constexpr uint32 kPanelStart = 'wePS', kPanelResult = 'wePR', kError = 'weER';
+std::mutex panelLock;
+int32 activePanelId = 0, nextPanelId = 0;
+int32 panelResult = 0; // 0 pending, -1 cancel, -2 failure; positive = path size
+std::string panelPath;
+
+void finish_panel(int32 id, int32 result, const char* path = nullptr)
+{
+    std::lock_guard<std::mutex> lock(panelLock);
+    if (activePanelId != id || panelResult != 0) return;
+    if (path && *path) {
+        panelPath.assign(path);
+        panelResult = static_cast<int32>(panelPath.size());
+    } else panelResult = result;
+}
+
+int32 begin_file_panel(int32 save, const char* name)
+{
+    if (!be_app || (state.load() & kClose)) return 0;
+    int32 id;
+    {
+        std::lock_guard<std::mutex> lock(panelLock);
+        if (activePanelId != 0) return 0;
+        if (nextPanelId == INT32_MAX) nextPanelId = 0;
+        activePanelId = id = ++nextPanelId;
+        panelResult = 0;
+        panelPath.clear();
+    }
+    BMessage message(kPanelStart);
+    if (message.AddInt32("id", id) == B_OK && message.AddBool("save", save != 0) == B_OK
+        && (!name || message.AddString("name", name) == B_OK) && be_app->PostMessage(&message) == B_OK)
+        return id;
+    std::lock_guard<std::mutex> lock(panelLock);
+    activePanelId = 0;
+    return 0;
+}
+
+int32 read_file_panel(int32 id, char* bytes, int32 capacity)
+{
+    std::lock_guard<std::mutex> lock(panelLock);
+    if (id != activePanelId) return -2;
+    if (panelResult == 0) return 0;
+    if (panelResult > 0) {
+        if (!bytes || capacity < panelResult) return panelResult;
+        std::memcpy(bytes, panelPath.data(), panelPath.size());
+    }
+    activePanelId = 0;
+    return panelResult;
+}
+
+int32 desktop_action(int32 action, const char* title, const char* body)
+{
+    if (!be_app || !title) return 0;
+    if (action == 0) {
+        const char* type = std::strncmp(title, "https:", 6) == 0
+            ? "application/x-vnd.Be.URL.https" : "application/x-vnd.Be.URL.http";
+        const char* args[] = {title};
+        status_t result = be_roster->Launch(type, 1, args);
+        return result == B_OK || result == B_ALREADY_RUNNING;
+    }
+    BMessage message(kError);
+    return body && message.AddString("title", title) == B_OK && message.AddString("body", body) == B_OK
+        && be_app->PostMessage(&message) == B_OK;
+}
+
+int32 notify(const char* group, const char* id, const char* title, const char* body)
+{
+    if (state.load() & kClose) return 0;
+    if (!group) return BMessenger("application/x-vnd.Haiku-notification_server").IsValid();
+    if (!id || !title || !body) return 0;
+    BNotification message(B_INFORMATION_NOTIFICATION);
+    message.SetGroup(group);
+    message.SetMessageID(id);
+    message.SetTitle(title);
+    message.SetContent(body);
+    return message.Send() == B_OK;
+}
+
 const wind_haiku_v1 services = {1, sizeof(wind_haiku_v1), open_window, poll, status,
     lock_gl, unlock_gl, swap, gl_proc, resize_window, fullscreen_window,
-    read_clipboard, write_clipboard, set_cursor, native_window, audio, directory};
+    read_clipboard, write_clipboard, set_cursor, native_window, audio, directory,
+    begin_file_panel, read_file_panel, desktop_action, notify};
 
 using fxr_context = void*;
 using initialize = int32_t (*)(const char*, const void*, fxr_context*);
@@ -514,17 +599,75 @@ public:
         });
     }
 
+    void MessageReceived(BMessage* message) override
+    {
+        switch (message->what) {
+            case kPanelStart: {
+                int32 id = message->GetInt32("id", 0);
+                if (state.load() & kClose) { finish_panel(id, -1); break; }
+                delete panel;
+                panel = nullptr;
+                bool save = message->GetBool("save", false);
+                BMessenger receiver(this);
+                BMessage result(kPanelResult);
+                // Haiku clones this message for both selection and B_CANCEL.
+                if (result.AddInt32("wind:request", id) != B_OK) { finish_panel(id, -2); break; }
+                panel = new (std::nothrow) BFilePanel(save ? B_SAVE_PANEL : B_OPEN_PANEL, &receiver,
+                    nullptr, B_FILE_NODE | B_SYMLINK_NODE, false, &result);
+                if (!panel || !panel->Window()) { finish_panel(id, -2); break; }
+                if (save) panel->SetSaveText(message->GetString("name", "Untitled"));
+                panel->Show();
+                break;
+            }
+            case kPanelResult: {
+                int32 id = message->GetInt32("wind:request", 0);
+                entry_ref ref;
+                BPath path;
+                const char* name = nullptr;
+                if (message->FindRef("refs", &ref) == B_OK) {
+                    BEntry entry(&ref, true);
+                    if (entry.IsFile() && entry.GetPath(&path) == B_OK) {
+                        finish_panel(id, -2, path.Path());
+                        break;
+                    }
+                } else if (message->FindRef("directory", &ref) == B_OK
+                    && message->FindString("name", &name) == B_OK) {
+                    BEntry entry(&ref, true);
+                    if (entry.IsDirectory() && entry.GetPath(&path) == B_OK && path.Append(name) == B_OK) {
+                        finish_panel(id, -2, path.Path());
+                        break;
+                    }
+                }
+                finish_panel(id, -2);
+                break;
+            }
+            case B_CANCEL:
+                finish_panel(message->GetInt32("wind:request", 0), -1);
+                break;
+            case kError: {
+                auto alert = new (std::nothrow) BAlert(message->GetString("title", "Error"),
+                    message->GetString("body", ""), "OK", nullptr, nullptr, B_WIDTH_AS_USUAL, B_STOP_ALERT);
+                if (alert) alert->Go(static_cast<BInvoker*>(nullptr));
+                break;
+            }
+            default: BApplication::MessageReceived(message); break;
+        }
+    }
+
     bool QuitRequested() override
     {
         state.fetch_or(kClose);
         if (!done.load()) return false;
         worker.join();
+        delete panel;
+        panel = nullptr;
         if (game && game->Lock()) game->Quit();
         game = nullptr;
         return true;
     }
     int result = 1;
 private:
+    BFilePanel* panel = nullptr;
     char** args;
     bool nativeSmoke;
     std::thread worker;

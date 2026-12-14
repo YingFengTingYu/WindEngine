@@ -6,7 +6,7 @@ This package is a native Haiku Application Kit host. It uses a `BApplication` an
 
 - A Haiku desktop with a system OpenGL Kit that exposes desktop OpenGL **3.3 or newer**; the launcher returns an error when the advertised context is older. VSync cannot be controlled through `BGLView`.
 - A compatible Haiku-port **.NET 8 or .NET 10 CoreCLR** runtime on the target machine, with working `hostfxr` embedding. A Linux/FreeBSD .NET runtime is not a substitute. This is a community runtime prerequisite, not a claim of official Microsoft Haiku support or Native AOT support.
-- To build the launcher, use the Haiku SDK and C++17 compiler on Haiku or a Haiku cross-toolchain. For a cross-toolchain, set `CXX`, `CPPFLAGS`, and `LDFLAGS` for its sysroot. The only deployment artifact from this build is an **executable**. Its native dependencies are Haiku's existing C/C++ runtime, Application/Media/OpenGL kits, and the separately installed .NET runtime.
+- To build the launcher, use the Haiku SDK and C++17 compiler on Haiku or a Haiku cross-toolchain. For a cross-toolchain, set `CXX`, `CPPFLAGS`, and `LDFLAGS` for its sysroot. The only deployment artifact from this build is an **executable**. Its native dependencies are Haiku's existing C/C++ runtime, Application/Media/OpenGL kits and system Tracker library, and the separately installed .NET runtime.
 
 ```sh
 dotnet publish samples/Hello/platforms/Hello.Haiku -c Release -f net10.0 -o /path/to/hello-publish
@@ -23,10 +23,13 @@ The launcher accepts a runtime configuration, assembly path, assembly-qualified 
 
 ## Capabilities
 
-Windowed mode, resize/minimize/focus, borderless fullscreen, mouse buttons and wheel, keyboard and committed UTF-8 text, standard cursors, plain-text system clipboard, profile/cache directories and stereo PCM playback. No GLES/Vulkan, native preedit/IME candidate placement, microphone, file dialogs, gamepad, touch, custom cursor or accessibility bridge in this revision. Ordinary Haiku dead-key or IME output reaches the game only when the OS supplies a committed text event.
+Windowed mode, resize/minimize/focus, borderless fullscreen, mouse buttons and wheel, keyboard and committed UTF-8 text, standard cursors, plain-text system clipboard, profile/cache directories and stereo PCM playback. Haiku Tracker provides asynchronous single-file Open and Save As dialogs, the system browser handles HTTP(S) links, and a native alert displays errors. The Haiku notification server can display one-shot notifications scheduled while the game is running; there is no post-exit scheduling or activation payload routing. No GLES/Vulkan, native preedit/IME candidate placement, microphone, gamepad, touch, custom cursor or accessibility bridge in this revision. Ordinary Haiku dead-key or IME output reaches the game only when the OS supplies a committed text event.
 
 ## Validation on Linux
 
 Cross-built the launcher against the official Haiku hrev60623 headers and Mesa 22.0.5. In a QEMU x86-64 TCG VM booted from Haiku hrev60623, the native smoke test read back the expected RGBA pixel `32,64,128,255` using Mesa llvmpipe OpenGL 4.5. The runtime-port builds used were [.NET 10.0.7-servicing.26258.2](https://github.com/trungnt2910/dotnet-builds/releases/tag/net10-haiku-x64-20260508.2-Release) and [.NET 8.0.27](https://github.com/trungnt2910/dotnet-builds/releases/tag/net8-haiku-x64-20260508.2-Release). The managed smoke test completed 240 frames and exited normally on both runtime versions; the VM screenshot shows the solid rectangle, CJK text, and a color emoji. The Media Kit playback device was opened, but this sample plays silence and does not prove audible playback. Follow the runtime port's installation instructions. A prerelease .NET 10 build can be tested against the stable sample runtime configuration with `DOTNET_ROLL_FORWARD_TO_PRERELEASE=1`.
 
 Use an installed Haiku disk or mount a real BFS image for the runtime and sample. The writable shadow directories on the live CD failed to execute copied ELF files (`Could not map image: Invalid Argument`), even for byte-identical binaries that ran from a mounted BFS disk. No native library or executable is included in the NuGet package; it contains the managed platform assemblies and the launcher source.
+
+
+For a desktop interaction smoke test set `WINDENGINE_HAIKU_DESKTOP_SMOKE=1` instead of the frame-only smoke. The sample asks you to open a file with a name containing `测试` and body `WindEngine File Panel`, cancel a second panel, then save `保存-test.txt`. The saved file should contain just `WindEngine Save Panel` (the source starts at a nonzero offset). The fixture also requests a notification while running.

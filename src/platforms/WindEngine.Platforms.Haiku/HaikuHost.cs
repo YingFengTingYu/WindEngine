@@ -85,6 +85,7 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
         using var driver = new OpenGLGraphicsDriver(this, gl);
         using var audio = options.EnableAudio ? HaikuAudio.TryOpen(native) : null;
         var input = new HaikuInput(native);
+        using var desktop = new HaikuDesktop(native, loop.Lifetime, options.ApplicationId);
         string data = options.StorageDirectory ?? Path.Combine(native.GetDirectory(0), options.ApplicationId);
         string cache = options.CacheRoot ?? Path.Combine(native.GetDirectory(1), options.ApplicationId);
         var storage = GameStorage.FromRoots(data, cache, data);
@@ -93,6 +94,8 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
             input, audio, options.MusicDecoders, loop)
         {
             Storage = storage,
+            Interaction = desktop.Interaction,
+            Notifications = desktop.Notifications,
             ResourceFilesWorkerSafe = true,
             SystemLanguageProvider = static () => CultureInfo.CurrentUICulture.Name
         });

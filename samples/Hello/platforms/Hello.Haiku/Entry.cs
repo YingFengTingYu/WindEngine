@@ -21,6 +21,12 @@ public static class Entry
             {
                 Title = "WindEngine · Haiku", ApplicationId = "windengine-hello", Width = 960, Height = 540
             });
+            if (Environment.GetEnvironmentVariable("WINDENGINE_HAIKU_DESKTOP_SMOKE") == "1")
+            {
+                DesktopSmokeApp desktop = null;
+                host.Run(app => desktop = new DesktopSmokeApp(app));
+                return desktop?.Passed == true ? 0 : 1;
+            }
             host.Run(app => smoke ? new SmokeApp(app) : new HelloApp(app));
             return 0;
         }

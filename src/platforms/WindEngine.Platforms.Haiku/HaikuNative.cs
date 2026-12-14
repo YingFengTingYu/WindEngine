@@ -31,11 +31,22 @@ internal unsafe struct HaikuNative
     internal delegate* unmanaged[Cdecl]<int, short*, int, int> Audio;
     internal delegate* unmanaged[Cdecl]<int, byte*, int, int> Directory;
 
+    internal delegate* unmanaged[Cdecl]<int, byte*, int> BeginFilePanel;
+    internal delegate* unmanaged[Cdecl]<int, byte*, int, int> ReadFilePanel;
+    internal delegate* unmanaged[Cdecl]<int, byte*, byte*, int> DesktopAction;
+    internal delegate* unmanaged[Cdecl]<byte*, byte*, byte*, byte*, int> Notify;
+
     internal static HaikuNative FromPointer(nint pointer)
     {
-        if (pointer == 0 || ((uint*)pointer)[0] != 1 || ((uint*)pointer)[1] < sizeof(HaikuNative))
-            throw new InvalidOperationException("This game requires the matching WindEngine Haiku launcher (ABI 1).");
-        return *(HaikuNative*)pointer;
+        uint minimumSize = (uint)(2 * sizeof(uint) + 15 * sizeof(nint));
+        if (pointer == 0 || ((uint*)pointer)[0] != 1 || ((uint*)pointer)[1] < minimumSize)
+            throw new InvalidOperationException("This game requires a WindEngine Haiku launcher (ABI 1).");
+        HaikuNative result = default;
+        // Older launchers' table ends after Directory. Round down incomplete pointer tails.
+        uint size = Math.Min(((uint*)pointer)[1], (uint)sizeof(HaikuNative));
+        uint copied = minimumSize + (size - minimumSize) / (uint)sizeof(nint) * (uint)sizeof(nint);
+        System.Buffer.MemoryCopy((void*)pointer, &result, sizeof(HaikuNative), copied);
+        return result;
     }
 
     internal nint GetProcAddress(string name)

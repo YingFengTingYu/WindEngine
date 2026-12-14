@@ -28,6 +28,11 @@ typedef struct wind_haiku_v1 {
     void* (*window)(void);
     int32_t (*audio)(int32_t, int16_t*, int32_t);
     int32_t (*directory)(int32_t, char*, int32_t);
+    /* Optional, append-only ABI 1 capabilities. Check size before using. */
+    int32_t (*begin_file_panel)(int32_t, const char*);
+    int32_t (*read_file_panel)(int32_t, char*, int32_t);
+    int32_t (*desktop_action)(int32_t, const char*, const char*);
+    int32_t (*notify)(const char*, const char*, const char*, const char*);
 } wind_haiku_v1;
 #ifdef __cplusplus
 }

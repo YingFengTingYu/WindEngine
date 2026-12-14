@@ -14,6 +14,7 @@
         <Project Path="src/graphics/WindEngine.Graphics.WebGPU/WindEngine.Graphics.WebGPU.csproj" />
     </Folder>
     <Folder Name="/Platforms/">
+        <Project Path="src/platforms/WindEngine.Platforms.Haiku/WindEngine.Platforms.Haiku.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.Android/WindEngine.Platforms.Android.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.iOS/WindEngine.Platforms.iOS.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.iOS.Legacy/WindEngine.Platforms.iOS.Legacy.csproj" />

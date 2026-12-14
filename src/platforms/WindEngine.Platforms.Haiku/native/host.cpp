@@ -1,0 +1,536 @@
+#include "host.h"
+
+#include <Application.h>
+#include <Clipboard.h>
+#include <Cursor.h>
+#include <FindDirectory.h>
+#include <GLView.h>
+#include <InterfaceDefs.h>
+#include <Message.h>
+#include <Path.h>
+#include <Screen.h>
+#include <SoundPlayer.h>
+#include <Window.h>
+#include <GL/gl.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <dlfcn.h>
+#include <mutex>
+#include <new>
+#include <thread>
+
+namespace {
+constexpr uint32 kResize = 'weRS', kFullscreen = 'weFS';
+constexpr int kClose = 1, kActive = 2, kFull = 4, kHidden = 8;
+static_assert(sizeof(wind_event) == 96);
+static_assert(sizeof(wind_haiku_v1) == 8 + 15 * sizeof(void*));
+
+std::mutex eventLock;
+std::array<wind_event, 1024> input;
+size_t readIndex = 0, eventCount = 0;
+std::atomic<int32_t> clientWidth{1}, clientHeight{1}, displayWidth{1}, displayHeight{1};
+std::atomic<int32_t> state{kHidden};
+void* glLibrary = nullptr;
+
+void queue(wind_event event)
+{
+    std::lock_guard<std::mutex> lock(eventLock);
+    if (eventCount == input.size()) {
+        // Never lose a release and leave a button stuck after an overrun.
+        readIndex = 0;
+        eventCount = 1;
+        input[0] = {5};
+    }
+    input[(readIndex + eventCount) % input.size()] = event;
+    ++eventCount;
+}
+
+int32_t poll(wind_event* event)
+{
+    std::lock_guard<std::mutex> lock(eventLock);
+    if (eventCount == 0) return 0;
+    *event = input[readIndex];
+    readIndex = (readIndex + 1) % input.size();
+    --eventCount;
+    return 1;
+}
+
+int32_t status(int32_t* width, int32_t* height, int32_t* screenWidth, int32_t* screenHeight)
+{
+    *width = clientWidth.load();
+    *height = clientHeight.load();
+    *screenWidth = displayWidth.load();
+    *screenHeight = displayHeight.load();
+    return state.load();
+}
+
+int logical_key(const BMessage& message)
+{
+    int32 character = 0, scan = 0;
+    message.FindInt32("raw_char", &character);
+    message.FindInt32("key", &scan);
+    // Haiku's raw (unshifted) key value follows the system layout, unlike committed bytes.
+    if (character >= 'a' && character <= 'z') return character - 'a' + 'A';
+    if (character >= 'A' && character <= 'Z') return character;
+    if (character >= '0' && character <= '9') return character;
+    if (scan >= 2 && scan <= 13) return 112 + scan - 2; // physical F1..F12
+    switch (character) {
+        case B_BACKSPACE: return 8;
+        case B_TAB: return 9;
+        case B_ENTER: return 13;
+        case B_ESCAPE: return 27;
+        case ' ': return 32;
+        case B_PAGE_UP: return 33;
+        case B_PAGE_DOWN: return 34;
+        case B_END: return 35;
+        case B_HOME: return 36;
+        case B_LEFT_ARROW: return 37;
+        case B_UP_ARROW: return 38;
+        case B_RIGHT_ARROW: return 39;
+        case B_DOWN_ARROW: return 40;
+        case B_INSERT: return 45;
+        case B_DELETE: return 46;
+        case ';': return 186;
+        case '=': return 187;
+        case ',': return 188;
+        case '-': return 189;
+        case '.': return 190;
+        case '/': return 191;
+        case '`': return 192;
+        case '[': return 219;
+        case '\\': return 220;
+        case ']': return 221;
+        case '\'': return 222;
+        default: return 0;
+    }
+}
+
+class GameView final : public BGLView {
+public:
+    explicit GameView(BRect rect)
+        : BGLView(rect, "WindEngine GL", B_FOLLOW_ALL, 0,
+            BGL_RGB | BGL_ALPHA | BGL_DEPTH | BGL_STENCIL | BGL_DOUBLE) {}
+
+    void MouseDown(BPoint point) override
+    {
+        SetMouseEventMask(B_POINTER_EVENTS, B_LOCK_WINDOW_FOCUS);
+        SavePointer(point);
+    }
+    void MouseUp(BPoint point) override { SavePointer(point); }
+    void MouseMoved(BPoint point, uint32, const BMessage*) override { SavePointer(point); }
+
+    void KeyDown(const char* bytes, int32 count) override { Key(true, bytes, count); }
+    void KeyUp(const char* bytes, int32 count) override { Key(false, bytes, count); }
+
+private:
+    void SavePointer(BPoint point)
+    {
+        int32 buttons;
+        if (Window()->CurrentMessage()->FindInt32("buttons", &buttons) == B_OK) lastButtons = buttons;
+        // Haiku uses button bits 1=primary, 2=secondary, 4=tertiary.
+        queue({3, 0, lastButtons, 0, point.x, point.y});
+    }
+    void Key(bool down, const char* bytes, int32 count)
+    {
+        const BMessage& message = *Window()->CurrentMessage();
+        int32 mods = 0;
+        message.FindInt32("modifiers", &mods);
+        wind_event event = {down ? 1 : 2, logical_key(message)};
+        if (down && count > 0 && count <= static_cast<int32>(sizeof(event.utf8))
+            && !(mods & (B_COMMAND_KEY | B_CONTROL_KEY))) {
+            std::memcpy(event.utf8, bytes, count);
+            event.count = count;
+        }
+        queue(event);
+    }
+    int32 lastButtons = 0;
+};
+
+class GameWindow final : public BWindow {
+public:
+    GameWindow(const char* title, int32_t width, int32_t height)
+        : BWindow(BRect(80, 80, 80 + width - 1, 80 + height - 1), title, B_TITLED_WINDOW, 0)
+    {
+        view = new GameView(Bounds());
+        AddChild(view);
+        view->MakeFocus(true);
+        SetSizeLimits(63, 16383, 63, 16383);
+        UpdateGeometry();
+    }
+
+    bool QuitRequested() override
+    {
+        state.fetch_or(kClose);
+        return false; // Keep GL alive until the managed worker has disposed the game.
+    }
+    void WindowActivated(bool active) override
+    {
+        if (active) state.fetch_or(kActive);
+        else {
+            state.fetch_and(~kActive);
+            queue({5});
+            lastModifiers = 0;
+        }
+        BWindow::WindowActivated(active);
+    }
+    void Minimize(bool minimize) override
+    {
+        if (minimize) state.fetch_or(kHidden);
+        else state.fetch_and(~kHidden);
+        BWindow::Minimize(minimize);
+    }
+    void FrameResized(float width, float height) override
+    {
+        UpdateGeometry();
+        BWindow::FrameResized(width, height);
+    }
+    void ScreenChanged(BRect frame, color_space mode) override
+    {
+        UpdateGeometry();
+        BWindow::ScreenChanged(frame, mode);
+    }
+    void DispatchMessage(BMessage* message, BHandler* target) override
+    {
+        switch (message->what) {
+            case B_MOUSE_WHEEL_CHANGED: {
+                wind_event event = {4};
+                message->FindFloat("be:wheel_delta_y", &event.vertical);
+                message->FindFloat("be:wheel_delta_x", &event.horizontal);
+                event.vertical = -event.vertical;
+                event.horizontal = -event.horizontal;
+                queue(event);
+                return;
+            }
+            case B_MODIFIERS_CHANGED: {
+                int32 modifiers = 0;
+                if (message->FindInt32("modifiers", &modifiers) == B_OK) {
+                    TrackModifiers(modifiers);
+                }
+                break;
+            }
+            case B_UNMAPPED_KEY_DOWN:
+            case B_UNMAPPED_KEY_UP:
+                queue({message->what == B_UNMAPPED_KEY_DOWN ? 1 : 2, logical_key(*message)});
+                break;
+        }
+        BWindow::DispatchMessage(message, target);
+    }
+
+    void MessageReceived(BMessage* message) override
+    {
+        if (message->what == kResize) {
+            ResizeTo(message->GetInt32("width", 1) - 1, message->GetInt32("height", 1) - 1);
+        } else if (message->what == kFullscreen) {
+            SetFullscreen(message->GetBool("enabled", false));
+        } else BWindow::MessageReceived(message);
+    }
+    GameView* view;
+
+private:
+    void TrackModifiers(int32 modifiers)
+    {
+        auto edge = [=](int32 mask, int key) {
+            if (!!(lastModifiers & mask) != !!(modifiers & mask))
+                queue({(modifiers & mask) ? 1 : 2, key});
+        };
+        edge(B_SHIFT_KEY, 16);
+        edge(B_CONTROL_KEY | B_COMMAND_KEY, 17); // Engine shortcuts accept Haiku's Command key.
+        edge(B_OPTION_KEY, 18);
+        lastModifiers = modifiers;
+    }
+    void UpdateGeometry()
+    {
+        BRect bounds = Bounds();
+        BScreen screen(this);
+        BRect display = screen.IsValid() ? screen.Frame() : bounds;
+        clientWidth.store(bounds.IntegerWidth() + 1);
+        clientHeight.store(bounds.IntegerHeight() + 1);
+        displayWidth.store(display.IntegerWidth() + 1);
+        displayHeight.store(display.IntegerHeight() + 1);
+    }
+    void SetFullscreen(bool enabled)
+    {
+        if (enabled == !!(state.load() & kFull)) return;
+        if (enabled) {
+            BScreen screen(this);
+            if (!screen.IsValid()) return;
+            restore = Frame();
+            BRect frame = screen.Frame();
+            SetLook(B_NO_BORDER_WINDOW_LOOK);
+            MoveTo(frame.LeftTop());
+            ResizeTo(frame.Width(), frame.Height());
+            state.fetch_or(kFull);
+        } else {
+            SetLook(B_TITLED_WINDOW_LOOK);
+            MoveTo(restore.LeftTop());
+            ResizeTo(restore.Width(), restore.Height());
+            state.fetch_and(~kFull);
+        }
+    }
+    BRect restore;
+    int32 lastModifiers = 0;
+};
+
+GameWindow* game = nullptr;
+
+int32_t open_window(const char* title, int32_t width, int32_t height)
+{
+    if (game || width < 1 || height < 1 || width > 16384 || height > 16384) return -1;
+    game = new (std::nothrow) GameWindow(title, width, height);
+    if (!game) return -1;
+    state.fetch_and(~kHidden);
+    game->Show();
+    return 0;
+}
+void* native_window() { return game; }
+int32_t lock_gl()
+{
+    game->view->LockGL();
+    const auto* version = reinterpret_cast<const char*>(glGetString(GL_VERSION));
+    int major = 0, minor = 0;
+    if (version && std::sscanf(version, "%d.%d", &major, &minor) == 2
+        && (major > 3 || (major == 3 && minor >= 3))) return 0;
+    std::fprintf(stderr, "WindEngine requires desktop OpenGL 3.3+; Haiku provided %s.\n",
+        version ? version : "(no context)");
+    game->view->UnlockGL();
+    return -1;
+}
+void unlock_gl() { game->view->UnlockGL(); }
+void swap() { game->view->SwapBuffers(); }
+
+void* gl_proc(const char* name)
+{
+    // Haiku's libGL exports the GL dispatch stubs; it does not provide GLX/EGL.
+    return dlsym(glLibrary, name);
+}
+
+void resize_window(int32_t width, int32_t height)
+{
+    if (width < 1 || height < 1 || width > 16384 || height > 16384 || (state.load() & kFull)) return;
+    BMessage request(kResize);
+    request.AddInt32("width", width);
+    request.AddInt32("height", height);
+    game->PostMessage(&request);
+}
+void fullscreen_window(int32_t enabled)
+{
+    BMessage request(kFullscreen);
+    request.AddBool("enabled", enabled != 0);
+    game->PostMessage(&request);
+}
+void set_cursor(int32_t kind)
+{
+    BCursor cursor(kind == 1 ? B_CURSOR_ID_FOLLOW_LINK : kind == 2 ? B_CURSOR_ID_I_BEAM : B_CURSOR_ID_SYSTEM_DEFAULT);
+    be_app->SetCursor(&cursor, false);
+}
+
+int32_t read_clipboard(char* destination, int32_t capacity)
+{
+    if (!be_clipboard->Lock()) return -1;
+    const void* data = nullptr;
+    ssize_t bytes = 0;
+    BMessage* message = be_clipboard->Data();
+    if (message && message->FindData("text/plain", B_MIME_TYPE, &data, &bytes) == B_OK && bytes <= INT32_MAX) {
+        if (bytes > 0 && static_cast<const char*>(data)[bytes - 1] == '\0') --bytes;
+        if (destination && bytes <= capacity && bytes > 0) std::memcpy(destination, data, bytes);
+    } else bytes = 0;
+    be_clipboard->Unlock();
+    return static_cast<int32_t>(bytes);
+}
+int32_t write_clipboard(const char* source, int32_t bytes)
+{
+    if (!be_clipboard->Lock()) return -1;
+    status_t result = be_clipboard->Clear();
+    BMessage* data = be_clipboard->Data();
+    if (result == B_OK && data && bytes > 0) result = data->AddData("text/plain", B_MIME_TYPE, source, bytes);
+    if (result == B_OK) result = be_clipboard->Commit();
+    be_clipboard->Unlock();
+    return result;
+}
+
+constexpr size_t ringSize = 480 * 2 * 4; // 40 ms at 48 kHz stereo, measured in samples.
+std::array<int16_t, ringSize> samples;
+std::mutex sampleLock;
+size_t sampleHead = 0, sampleCount = 0;
+BSoundPlayer* sound = nullptr;
+
+void consume_audio(void*, void* destination, size_t bytes, const media_raw_audio_format&)
+{
+    std::memset(destination, 0, bytes);
+    std::unique_lock<std::mutex> lock(sampleLock, std::try_to_lock);
+    if (!lock) return; // Never make the Media Kit callback wait on managed code.
+    size_t count = std::min(bytes / sizeof(int16_t), sampleCount);
+    auto* output = static_cast<int16_t*>(destination);
+    for (size_t i = 0; i < count; ++i) output[i] = samples[(sampleHead + i) % ringSize];
+    sampleHead = (sampleHead + count) % ringSize;
+    sampleCount -= count;
+}
+
+int32_t audio(int32_t operation, int16_t* source, int32_t count)
+{
+    switch (operation) {
+        case 0: {
+            if (sound) return 0;
+            sampleHead = sampleCount = 0;
+            media_raw_audio_format format = media_raw_audio_format::wildcard;
+            format.frame_rate = 48000;
+            format.channel_count = 2;
+            format.format = media_raw_audio_format::B_AUDIO_SHORT;
+            format.byte_order = B_MEDIA_HOST_ENDIAN;
+            format.buffer_size = 480 * 2 * sizeof(int16_t);
+            sound = new (std::nothrow) BSoundPlayer(&format, "WindEngine", consume_audio);
+            if (!sound) return -1;
+            if (sound->InitCheck() != B_OK || sound->Start() != B_OK) {
+                delete sound;
+                sound = nullptr;
+                return -1;
+            }
+            sound->SetHasData(true);
+            return 0;
+        }
+        case 1: {
+            if (!sound || count < 0 || count % 2 != 0) return -1;
+            std::lock_guard<std::mutex> lock(sampleLock);
+            size_t written = std::min(static_cast<size_t>(count), ringSize - sampleCount);
+            for (size_t i = 0; i < written; ++i) samples[(sampleHead + sampleCount + i) % ringSize] = source[i];
+            sampleCount += written;
+            return static_cast<int32_t>(written);
+        }
+        case 2:
+            if (sound) {
+                sound->SetHasData(false);
+                sound->Stop(true, false);
+                delete sound;
+                sound = nullptr;
+            }
+            return 0;
+        default: return -1;
+    }
+}
+
+int32_t directory(int32_t kind, char* destination, int32_t capacity)
+{
+    BPath path;
+    if (find_directory(kind == 0 ? B_USER_SETTINGS_DIRECTORY : B_USER_CACHE_DIRECTORY, &path, true) != B_OK)
+        return -1;
+    size_t length = std::strlen(path.Path());
+    if (length > static_cast<size_t>(capacity)) return -1;
+    std::memcpy(destination, path.Path(), length);
+    return static_cast<int32_t>(length);
+}
+
+const wind_haiku_v1 services = {1, sizeof(wind_haiku_v1), open_window, poll, status,
+    lock_gl, unlock_gl, swap, gl_proc, resize_window, fullscreen_window,
+    read_clipboard, write_clipboard, set_cursor, native_window, audio, directory};
+
+using fxr_context = void*;
+using initialize = int32_t (*)(const char*, const void*, fxr_context*);
+using get_delegate = int32_t (*)(fxr_context, int32_t, void**);
+using close_fxr = int32_t (*)(fxr_context);
+using load_assembly = int32_t (*)(const char*, const char*, const char*, const char*, void*, void**);
+using run_game = int32_t (*)(const wind_haiku_v1*);
+
+run_game load_game(char** argv)
+{
+    // hostfxr 5+ supports UnmanagedCallersOnly via sentinel -1.
+    void* fxr = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
+    if (!fxr) { std::fprintf(stderr, "Cannot open .NET hostfxr: %s\n", dlerror()); return nullptr; }
+    auto init = reinterpret_cast<initialize>(dlsym(fxr, "hostfxr_initialize_for_runtime_config"));
+    auto get = reinterpret_cast<get_delegate>(dlsym(fxr, "hostfxr_get_runtime_delegate"));
+    auto close = reinterpret_cast<close_fxr>(dlsym(fxr, "hostfxr_close"));
+    if (!init || !get || !close) return nullptr;
+    fxr_context context = nullptr;
+    int32_t rc = init(argv[2], nullptr, &context);
+    if (rc < 0 || !context) {
+        std::fprintf(stderr, "Cannot initialize .NET runtime: 0x%08x\n", static_cast<unsigned>(rc));
+        return nullptr;
+    }
+    void* loader = nullptr;
+    rc = get(context, 5 /* hdt_load_assembly_and_get_function_pointer */, &loader);
+    close(context);
+    if (rc < 0 || !loader) {
+        std::fprintf(stderr, "Cannot obtain .NET hosting delegate: 0x%08x\n", static_cast<unsigned>(rc));
+        return nullptr;
+    }
+    void* run = nullptr;
+    rc = reinterpret_cast<load_assembly>(loader)(argv[3], argv[4], argv[5],
+        reinterpret_cast<const char*>(intptr_t{-1}), nullptr, &run);
+    if (rc < 0 || !run) std::fprintf(stderr, "Cannot load managed entrypoint: 0x%08x\n", static_cast<unsigned>(rc));
+    return reinterpret_cast<run_game>(run);
+}
+
+int smoke()
+{
+    if (open_window("WindEngine Haiku native smoke", 640, 360) != 0 || lock_gl() != 0) return 1;
+    std::printf("Haiku OpenGL %s (%s)\n", glGetString(GL_VERSION), glGetString(GL_RENDERER));
+    glClearColor(0.125f, 0.25f, 0.5f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    uint8_t pixel[4] = {};
+    glReadPixels(20, 20, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    swap();
+    unlock_gl();
+    bool pass = pixel[0] >= 30 && pixel[0] <= 34 && pixel[1] >= 62 && pixel[1] <= 66
+        && pixel[2] >= 126 && pixel[2] <= 130 && pixel[3] == 255;
+    std::printf("Haiku GL readback: %d %d %d %d (%s)\n", pixel[0], pixel[1], pixel[2], pixel[3],
+        pass ? "PASS" : "FAIL");
+    char data[4096], cache[4096];
+    pass = directory(0, data, sizeof(data)) > 0 && directory(1, cache, sizeof(cache)) > 0 && pass;
+    return pass ? 0 : 1;
+}
+
+class Launcher final : public BApplication {
+public:
+    explicit Launcher(char** arguments, bool nativeSmoke)
+        : BApplication("application/x-vnd.WindEngine-Game"), args(arguments), nativeSmoke(nativeSmoke) {}
+
+    void ReadyToRun() override
+    {
+        worker = std::thread([this] {
+            if (nativeSmoke) result = smoke();
+            else {
+                auto entry = load_game(args);
+                result = entry ? entry(&services) : 1;
+            }
+            done.store(true);
+            PostMessage(B_QUIT_REQUESTED);
+        });
+    }
+
+    bool QuitRequested() override
+    {
+        state.fetch_or(kClose);
+        if (!done.load()) return false;
+        worker.join();
+        if (game && game->Lock()) game->Quit();
+        game = nullptr;
+        return true;
+    }
+    int result = 1;
+private:
+    char** args;
+    bool nativeSmoke;
+    std::thread worker;
+    std::atomic<bool> done{false};
+};
+}
+
+int main(int argc, char** argv)
+{
+    bool nativeSmoke = argc == 2 && std::strcmp(argv[1], "--native-smoke") == 0;
+    if (argc != 6 && !nativeSmoke) {
+        std::fprintf(stderr, "Usage: %s /absolute/libhostfxr.so /absolute/Game.runtimeconfig.json /absolute/Game.dll 'Type, Game' Method\n", argv[0]);
+        return 2;
+    }
+    glLibrary = dlopen("libGL.so", RTLD_NOW | RTLD_LOCAL);
+    if (!glLibrary) {
+        std::fprintf(stderr, "Cannot open Haiku OpenGL Kit: %s\n", dlerror());
+        return 1;
+    }
+    Launcher app(argv, nativeSmoke);
+    app.Run();
+    return app.result;
+}

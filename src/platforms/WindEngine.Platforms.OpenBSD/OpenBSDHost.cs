@@ -21,6 +21,7 @@ public sealed record OpenBSDWindowOptions
     public FramePacingOptions FramePacing { get; init; }
     public GraphicsBackend Backend { get; init; } = GraphicsBackend.Auto;
     public bool StartFullScreen { get; init; }
+    public string StartupDisplayName { get; init; }
     public bool EnableAudio { get; init; } = true;
     public bool EnableMicrophone { get; init; } = true;
     public MusicDecoderRegistry MusicDecoders { get; init; }
@@ -50,6 +51,23 @@ public sealed unsafe partial class OpenBSDHost(OpenBSDWindowOptions options = nu
     public bool IsRenderThread => loop?.CheckAccess() == true;
     public bool CanToggleFullScreen => (display != 0 && HasAtom(root, netSupported, netFullscreen));
     public bool IsFullScreen => (display != 0 && window != 0 && HasAtom(window, netState, netFullscreen));
+
+    /// <summary>Enumerates active RandR outputs, with fallback to the aggregate X11 screen.</summary>
+    public static IReadOnlyList<OpenBSDDisplay> GetDisplays()
+    {
+        if (!OpenBSDInterop.IsOpenBSD) return [];
+        nint connection = 0;
+        try
+        {
+            X11.XInitThreads();
+            connection = X11.XOpenDisplay(0);
+            if (connection == 0) return [];
+            int screen = X11.XDefaultScreen(connection);
+            return OpenBSDDisplays.Enumerate(connection, X11.XRootWindow(connection, screen), screen);
+        }
+        catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException) { return []; }
+        finally { if (connection != 0) X11.XCloseDisplay(connection); }
+    }
 
     public void Run(Func<AppHostServices, Application> createApp)
     {
@@ -92,8 +110,14 @@ public sealed unsafe partial class OpenBSDHost(OpenBSDWindowOptions options = nu
         root = X11.XRootWindow(display, screen);
         width = nativeWidth = options.Width;
         height = nativeHeight = options.Height;
-        window = X11GraphicsSession.CreateWindow(display, screen, root, 0, 0, width, height, out colormap);
+        OpenBSDDisplay preferred = options.StartupDisplayName == null ? null :
+            OpenBSDDisplays.Enumerate(display, root, screen).FirstOrDefault(monitor =>
+                string.Equals(monitor.DeviceName, options.StartupDisplayName, StringComparison.Ordinal));
+        int x = preferred == null ? 0 : preferred.X + Math.Max(0, (preferred.Width - width) / 2);
+        int y = preferred == null ? 0 : preferred.Y + Math.Max(0, (preferred.Height - height) / 2);
+        window = X11GraphicsSession.CreateWindow(display, screen, root, x, y, width, height, out colormap);
         if (window == 0) throw new InvalidOperationException("Cannot create an X11 window.");
+        if (preferred != null) X11.SetStartupPosition(display, window, x, y);
         monitors = new X11Monitors(display, root, window, screen);
         wmProtocols = X11.XInternAtom(display, "WM_PROTOCOLS", 0);
         wmDelete = X11.XInternAtom(display, "WM_DELETE_WINDOW", 0);

@@ -26,3 +26,8 @@ mono "$dir/OpenBSDPortableSmoke.dll"
 Use `--managed` for assembly/default checks and `--abi` to print managed layouts.
 Compare `--abi` against a guest build of `probe-abi.c` using its Xenocara headers
 (`cc -Wall -Wextra -Werror -I/usr/X11R6/include probe-abi.c -o probe-abi`).
+
+`OpenBSDHost.GetDisplays()` reports connected RandR outputs, positions and
+supported modes/refresh rates. `StartupDisplayName` requests a preferred
+display for initial placement before window-manager fullscreen; the window
+manager may override placement. The smoke's `--displays` enumerates outputs.

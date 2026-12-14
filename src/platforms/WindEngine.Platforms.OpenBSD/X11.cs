@@ -41,6 +41,21 @@ internal static unsafe partial class X11
         public nint Data0, Data1, Data2, Data3, Data4;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SizeHints
+    {
+        internal nint Flags;
+        internal int X, Y;
+        private fixed int Remaining[15];
+    }
+
+    internal static void SetStartupPosition(nint display, nuint window, int x, int y)
+    {
+        SizeHints hints = new() { Flags = 1 << 2, X = x, Y = y };
+        XSetWMNormalHints(display, window, &hints);
+    }
+    [DllImport(Lib)] private static extern void XSetWMNormalHints(nint display, nuint window, SizeHints* hints);
+
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XInitThreads();
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern nint XOpenDisplay(nint name);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XCloseDisplay(nint display);

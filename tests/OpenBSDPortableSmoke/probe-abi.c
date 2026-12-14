@@ -3,6 +3,7 @@
 #include <poll.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#include <X11/extensions/Xrandr.h>
 #include <sndio.h>
 #define SIZE(native, managed) printf("%s=%zu\n", #managed, sizeof(native))
 #define FIELD(native, field, managed, name) printf("%s.%s=%zu\n", #managed, #name, offsetof(native, field))
@@ -21,5 +22,15 @@ int main(void) {
     FIELD(struct sio_par, appbufsz, Parameters, AppBuffer);
     SIZE(struct pollfd, PollDescriptor);
     FIELD(struct pollfd, revents, PollDescriptor, Returned);
+    SIZE(XRRModeInfo, ModeInfo);
+    FIELD(XRRModeInfo, modeFlags, ModeInfo, Flags);
+    SIZE(XRRScreenResources, ScreenResources);
+    SIZE(XRROutputInfo, OutputInfo);
+    FIELD(XRROutputInfo, modes, OutputInfo, Modes);
+    SIZE(XRRCrtcInfo, CrtcInfo);
+    FIELD(XRRCrtcInfo, mode, CrtcInfo, Mode);
+    SIZE(XSizeHints, SizeHints);
+    FIELD(XSizeHints, x, SizeHints, X);
+    FIELD(XSizeHints, y, SizeHints, Y);
     return 0;
 }

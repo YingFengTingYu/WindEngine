@@ -23,13 +23,32 @@ if (args is ["--abi"])
     Layout("X11GraphicsSession", "WindowInfo", "Visual", "Screen");
     Layout("Audio.Sndio", "Parameters", "RecordChannels", "AppBuffer");
     Layout("Audio.Sndio", "PollDescriptor", "Returned");
+    Layout("OpenBSDDisplays", "ModeInfo", "Flags");
+    Layout("OpenBSDDisplays", "ScreenResources");
+    Layout("OpenBSDDisplays", "OutputInfo", "Modes");
+    Layout("OpenBSDDisplays", "CrtcInfo", "Mode");
+    Layout("X11", "SizeHints", "X", "Y");
+    return;
+}
+if (args is ["--displays"])
+{
+    var displays = OpenBSDHost.GetDisplays();
+    if (displays.Count == 0 || displays.Any(d => d.Width <= 0 || d.Height <= 0))
+        throw new InvalidOperationException("No valid X11 display");
+    foreach (var d in displays) Console.WriteLine($"{d.DeviceName}: {d.Width}x{d.Height}+{d.X}+{d.Y} @ {d.RefreshRate?.ToString("0.###") ?? "unknown"} Hz");
     return;
 }
 if (args is ["--managed"])
 {
     if (new OpenBSDHost().WindowHandle != 0 || new OpenBSDWindowOptions().Backend != GraphicsBackend.Auto)
         throw new InvalidOperationException("Wrong host defaults");
-    Console.WriteLine("PASS OpenBSD managed asset");
+    var refresh = assembly.GetType("WindEngine.Platforms.OpenBSD.OpenBSDDisplays", true).GetMethod("Refresh", BindingFlags.Static | BindingFlags.NonPublic);
+    object Rate(nuint clock, uint horizontal, uint vertical, nuint flags) =>
+        refresh.Invoke(null, new object[] { clock, horizontal, vertical, flags });
+    if ((double?)Rate(148500000, 2200, 1125, 0) != 60 || (double?)Rate(148500000, 2200, 1125, 0x10) != 120 ||
+        (double?)Rate(148500000, 2200, 1125, 0x20) != 30 || Rate(0, 0, 0, 0) != null)
+        throw new InvalidOperationException("Unexpected RandR refresh");
+    Console.WriteLine("PASS OpenBSD managed asset and RandR refresh calculations");
     return;
 }
 var host = new OpenBSDHost(new() { Width = 128, Height = 128, EnableAudio = false, EnableMicrophone = false, VerticalSync = false });

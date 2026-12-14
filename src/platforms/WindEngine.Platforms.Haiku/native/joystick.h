@@ -45,12 +45,13 @@ public:
                     continue;
                 }
                 device.state.buttons = device.stick->ButtonValues();
+                device.sampled = true;
             } else if (result != B_WOULD_BLOCK && result != B_INTERRUPTED) {
                 device = {};
                 continue;
             }
 
-            output[count++] = device.state;
+            if (device.sampled) output[count++] = device.state;
         }
         return count;
     }
@@ -59,6 +60,7 @@ private:
     struct Device {
         std::unique_ptr<BJoystick> stick;
         wind_joystick state{};
+        bool sampled = false;
     };
 
     bool HasPort(const char* port) const
@@ -70,8 +72,9 @@ private:
 
     void Scan()
     {
-        inventory.RescanDevices();
+        if (inventory.RescanDevices() != B_OK) return;
         const int32_t ports = inventory.CountDevices();
+        if (ports < 0) return;
         // A port can disappear before its current read fails. Don't allow a stale
         // descriptor to keep a slot occupied after the OS no longer lists it.
         for (auto& d : devices) {

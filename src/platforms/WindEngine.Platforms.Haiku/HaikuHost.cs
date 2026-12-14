@@ -137,6 +137,7 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
     {
         long lastFrame = Stopwatch.GetTimestamp(), nextFrame = lastFrame;
         bool wasActive = false, wasPresenting = false;
+        Action flushPending = app.Input.FlushPendingEvents;
         while (!app.ExitRequested && !app.IsDisposed)
         {
             bool presenting;
@@ -150,7 +151,7 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
                 presenting = (status & Hidden) == 0 && (active || app.RunWhenInactive);
                 app.SetActive(active);
                 HaikuEvent next = default;
-                for (int i = 0; i < 1024 && native.Poll(&next) != 0; i++) input.Receive(next);
+                for (int i = 0; i < 1024 && native.Poll(&next) != 0; i++) input.Receive(next, flushPending);
 
                 loop.Pump();
                 if (app.ExitRequested || app.IsDisposed) break;

@@ -90,7 +90,7 @@ internal sealed unsafe class HaikuInput(HaikuNative native, Func<HaikuGamepadDev
         return Encoding.UTF8.GetCharCount(utf8[..offset]);
     }
 
-    internal void Receive(HaikuEvent value)
+    internal void Receive(HaikuEvent value, Action flushPending)
     {
         switch (value.Kind)
         {
@@ -98,8 +98,10 @@ internal sealed unsafe class HaikuInput(HaikuNative native, Func<HaikuGamepadDev
             case 2:
                 if (value.Key != 0 && (value.Kind == 1 ? keys.Add((KeyCode)value.Key) : keys.Remove((KeyCode)value.Key)))
                     events.Enqueue(InputEvent.Keyboard(new(keys)));
-                if (value.Kind == 1 && Enabled && value.Count is > 0 and <= 64)
+                if (value.Kind == 1 && value.Count is > 0 and <= 64)
                 {
+                    flushPending();
+                    if (!Enabled) break;
                     string text = Encoding.UTF8.GetString(new ReadOnlySpan<byte>(value.Utf8, value.Count));
                     if (!text.Any(char.IsControl)) TextInput?.Invoke(this, new(text));
                 }
@@ -122,6 +124,7 @@ internal sealed unsafe class HaikuInput(HaikuNative native, Func<HaikuGamepadDev
             case 6:
             case 7:
             case 8:
+                flushPending();
                 ReceiveIme(value);
                 break;
             case 5:

@@ -11,8 +11,9 @@ the managed dependencies in the application directory:
 
 Use the ordinary NuGet assets on modern .NET. For classic Mono the staging
 tool selects Markdig's official netstandard2.0 asset at the same version.
-It needs the managed System.Memory dependencies selected by that asset. The
-ordinary Markdig 2.1 binary can fail on classic Mono builds whose mscorlib
+It also stages the JSON package's netstandard2.0 dependency graph, including
+the managed async interfaces and Tasks.Extensions used by that JSON assembly.
+The ordinary Markdig 2.1 binary can fail on classic Mono builds whose mscorlib
 lacks the readonly return custom modifier on ReadOnlySpan<T>. WindEngine
 itself avoids that metadata mismatch for span indexing and pinning; it still
 uses spans and retains their bounds and lifetime constraints.

@@ -22,7 +22,9 @@ subprocess.run([args.dotnet, "build", str(gl), "-f", tfm, "-c", args.configurati
 destination = args.destination.resolve()
 
 core_project = ElementTree.parse(core / "WindEngine.csproj")
-markdig = next(ref.attrib["Version"] for ref in core_project.iter("PackageReference") if ref.attrib["Include"] == "Markdig")
+versions = {ref.attrib["Include"]: ref.attrib["Version"] for ref in core_project.iter("PackageReference")}
+fallback_roots = ("Markdig", "System.Text.Json")
+fallback_assets = {"Markdig.dll", "Microsoft.Bcl.AsyncInterfaces.dll"}
 
 
 def assets(path, framework):
@@ -46,13 +48,15 @@ def assets(path, framework):
 
 # Classic Mono can have a ReadOnlySpan<T> metadata mismatch.
 # The official Markdig 2.0 asset instead uses System.Memory's compatible API.
-# Restore that asset and its dependencies without downgrading the parser.
+# Also restore the JSON 2.0 dependency graph: the JSON assembly references the
+# concrete async interfaces and Tasks.Extensions that the 2.1 graph omits.
 with tempfile.TemporaryDirectory(prefix="windengine-classic-mono-") as work:
     work = Path(work)
     project = work / "MonoHostAssets.csproj"
     project.write_text(
         f'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>netstandard2.0</TargetFramework></PropertyGroup>'
-        f'<ItemGroup><PackageReference Include="Markdig" Version="{markdig}" /></ItemGroup></Project>',
+        '<ItemGroup>' + ''.join(f'<PackageReference Include="{name}" Version="{versions[name]}" />'
+                               for name in fallback_roots) + '</ItemGroup></Project>',
         encoding="utf-8",
     )
     subprocess.run([args.dotnet, "restore", str(project), "--configfile", str(root / "NuGet.Config")], cwd=work, check=True)
@@ -60,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix="windengine-classic-mono-") as work:
     fallback = assets(work / "obj/project.assets.json", "netstandard2.0")
     preferred = {p.name: p for p in portable}
     for p in fallback:
-        if p.name == "Markdig.dll" or p.name not in preferred:
+        if p.name in fallback_assets or p.name not in preferred:
             preferred[p.name] = p
     output = gl / "bin" / args.configuration / tfm
     for name in ("WindEngine.dll", "WindEngine.Graphics.OpenGL.dll"):

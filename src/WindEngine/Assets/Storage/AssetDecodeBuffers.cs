@@ -1,5 +1,6 @@
 using WindEngine.Assets.Catalog;
 using WindEngine.Resources;
+using WindEngine.IO;
 
 namespace WindEngine.Assets.Storage;
 
@@ -83,28 +84,47 @@ internal sealed class AssetDecodeBuffers : IDisposable
         var payload = Allocate(blob.Length, Math.Max(blob.Length, capacity), borrow);
         try
         {
-            var data = payload.WritableBytes;
-            if (!blob.Zstd) stream.ReadExactly(data);
-            else
-            {
-                var input = inputs.Rent(blob.StoredLength);
-                try
-                {
-                    var stored = input.AsSpan(0, blob.StoredLength);
-                    stream.ReadExactly(stored);
-                    lock (gate)
-                    {
-                        BclCompat.ThrowIfDisposed(closed, this);
-                        decoder ??= new AssetZstdDecoder();
-                        if (decoder.Unwrap(stored, data) != blob.Length)
-                            throw new InvalidDataException("Unexpected decoded asset length.");
-                    }
-                }
-                finally { inputs.Return(input); }
-            }
+            ReadInto(stream, blob, payload.WritableBytes);
             return payload;
         }
         catch { payload.Dispose(); throw; }
+    }
+
+    internal ResourcePayload ReadResident(Stream stream, AssetBlob blob)
+    {
+        BclCompat.ThrowIfDisposed(Volatile.Read(ref closed), this);
+        var owner = new NativeResidentBuffer(blob.Length);
+        try
+        {
+            // Decode into the storage borrowed by the font face, not a second full-sized array.
+            ReadInto(stream, blob, owner.GetSpan());
+            return new ResourcePayload(owner.Memory, ((IDisposable)owner).Dispose);
+        }
+        catch { ((IDisposable)owner).Dispose(); throw; }
+    }
+
+    private void ReadInto(Stream stream, AssetBlob blob, Span<byte> data)
+    {
+        if (!blob.Zstd)
+        {
+            stream.ReadExactly(data);
+            return;
+        }
+
+        var input = inputs.Rent(blob.StoredLength);
+        try
+        {
+            var stored = input.AsSpan(0, blob.StoredLength);
+            stream.ReadExactly(stored);
+            lock (gate)
+            {
+                BclCompat.ThrowIfDisposed(closed, this);
+                decoder ??= new AssetZstdDecoder();
+                if (decoder.Unwrap(stored, data) != blob.Length)
+                    throw new InvalidDataException("Unexpected decoded asset length.");
+            }
+        }
+        finally { inputs.Return(input); }
     }
 
     public void Dispose()

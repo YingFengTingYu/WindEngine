@@ -470,6 +470,7 @@ void RunAssetLifetime()
     Run("WebGPU immutable reads and transactional single-upload replacement", BrowserTextureTests.ImmutablePage);
     Run("Shared preparation faults, retry, shutdown and cancellation", ResourcePreparationTests.Run);
     Run("Transient payloads and streams retire once even when release fails", ResourcePreparationTests.Lifetime);
+    Run("Bundled fonts share one decoded buffer and retire it with the last lease", FontPipelineTests.PackedFontsShareResidentStorage);
 }
 
 void RunInputChecks()

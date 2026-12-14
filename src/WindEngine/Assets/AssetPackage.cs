@@ -69,13 +69,13 @@ public sealed class AssetPackage : IResourcePackage
         return Read(blob, usage == ResourcePayloadUsage.Transient);
     }
 
-    internal ResourcePayload Read(AssetBlob blob, bool borrow, int capacity = 0)
+    internal ResourcePayload Read(AssetBlob blob, bool borrow, int capacity = 0, bool resident = false)
     {
         ResourcePayload payload = null;
         try
         {
             using var stream = OpenBlob(blob);
-            payload = buffers.Read(stream, blob, borrow, capacity);
+            payload = resident ? buffers.ReadResident(stream, blob) : buffers.Read(stream, blob, borrow, capacity);
             return payload;
         }
         catch

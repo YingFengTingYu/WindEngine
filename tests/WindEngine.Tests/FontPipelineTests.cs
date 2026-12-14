@@ -5,6 +5,8 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using WindEngine;
 using WindEngine.Fonts;
+using WindEngine.Fonts.Sources;
+using WindEngine.Resources.Loaders;
 using WindEngine.Resources;
 using WindEngine.Text;
 using WindEngine.Text.Vertical;
@@ -71,6 +73,55 @@ internal static class FontPipelineTests
         try { scope.Graphics.DrawText(retained, 0, 0); }
         catch (ObjectDisposedException) { return; }
         throw new Exception("A retained run drew with retired font memory.");
+    }
+
+    internal static void PackedFontsShareResidentStorage()
+    {
+        using var resources = new ResourceManager(name => File.OpenRead(Path.Combine(AppContext.BaseDirectory, name)));
+        resources.Register(new FontAssetLoader());
+        var package = resources.MountAssetCatalog("engine", "engine.catalog");
+        using var faces = new FontFaceStore(new object(), 0, _ => { });
+        var descriptor = package.Descriptors.Single(item => item.Id.Name == "NotoSansCjk");
+        using var decoded = package.Acquire(descriptor);
+        var resource = resources.Get<FontAsset>(descriptor.Id);
+        ReadOnlyMemory<byte> original;
+        byte[] digest;
+        FontFace face;
+        using (var first = resource.Load())
+        {
+            original = first.Value.Bytes;
+            if (!NativeResidentBuffer.TryGetOwner(original, out var owner, out int start, out int length, out _) ||
+                start != 0 || length != original.Length || owner.Length != original.Length)
+                throw new Exception("The bundled font was not decoded directly into resident storage.");
+
+            digest = SHA256.HashData(decoded.Bytes.Span);
+            if (!SHA256.HashData(original.Span).AsSpan().SequenceEqual(digest))
+                throw new Exception("The resident decoder changed the font contents.");
+            face = faces.LoadResidentFace(original, 2);
+            using (var second = resource.Load())
+            {
+                if (!second.Value.Bytes.Equals(original) || faces.LoadResidentFace(second.Value.Bytes, 2) != face ||
+                    faces.FontByteCount != original.Length)
+                    throw new Exception("Font leases did not share their decoded storage.");
+                first.Dispose();
+                if (face.IsDisposed || !SHA256.HashData(second.Value.Bytes.Span).AsSpan().SequenceEqual(digest))
+                    throw new Exception("The active font lease lost its backing storage.");
+            }
+        }
+
+        if (!face.IsDisposed || faces.FontByteCount != 0)
+            throw new Exception("Releasing the last resource lease kept the resident font alive.");
+        try
+        {
+            _ = original.Span[0];
+            throw new Exception("A stale font view remained readable.");
+        }
+        catch (ObjectDisposedException) { }
+
+        using var reloaded = resource.Load();
+        if (reloaded.Value.Bytes.Equals(original) || !SHA256.HashData(reloaded.Value.Bytes.Span).AsSpan().SequenceEqual(digest) ||
+            faces.LoadResidentFace(reloaded.Value.Bytes, 2).IsDisposed)
+            throw new Exception("The resource did not reload into fresh backing storage.");
     }
 
     internal static void RetainedEviction()

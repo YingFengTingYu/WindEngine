@@ -144,10 +144,13 @@ public sealed unsafe partial class OpenBSDHost(OpenBSDWindowOptions options = nu
         using var graphics = new X11GraphicsSession(this, display, screen, window);
         ActiveGraphicsBackend = GraphicsBackend.OpenGL;
         using var audio = options.EnableAudio ? SndioPlayback.TryCreate() : null;
+        using var notifications = new OpenBSDNotifications(options.Title);
         using var app = AppHostServices.Create(createApp, new AppHostServices(graphics.Driver, input,
             registry, windowAppearance.SetCursor, textInput, Audio: audio, MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
         {
             Storage = storage,
+            Interaction = OpenBSDDesktop.Create(ownerLoop),
+            Notifications = notifications.Api,
             OpenMicrophoneAsync = options.EnableMicrophone && SndioMicrophone.IsAvailable() ? SndioMicrophone.OpenAsync : null,
             SystemLanguageProvider = static () => CultureInfo.CurrentUICulture.Name,
             ResourceFilesWorkerSafe = true
@@ -172,6 +175,7 @@ public sealed unsafe partial class OpenBSDHost(OpenBSDWindowOptions options = nu
             bool active = mapped && focused;
             bool presenting = mapped && (active || app.RunWhenInactive);
             input.UpdateGamepads(presenting);
+            notifications.Pump();
             app.SetActive(active);
 
             // Pump tasks even when not presenting; a wake-up must not bypass the frame cap.

@@ -36,3 +36,8 @@ Generic USB controller input uses the base `ujoy(4)` device and `libusbhid`.
 Readable controller nodes are required. Hotplug, conventional buttons/hats and
 analog sticks/triggers are supported by generic HID usage; no vendor-specific
 mapping or force feedback is advertised. Physical controllers remain untested.
+
+Existing GTK3/GIO desktop installations can provide native Open/Save As/error
+dialogs and URL launching, plus D-Bus notifications with click payloads while
+the app runs. None is a package prerequisite. No post-exit scheduling,
+accessibility, GLES, Vulkan or native Wayland path is advertised.

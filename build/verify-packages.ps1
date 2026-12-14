@@ -15,6 +15,8 @@ Set-Content (Join-Path $consumer 'Directory.Build.targets') '<Project />' -Encod
 $multiTargetPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'multi-target-packages.txt')
 $portablePlatformPackages = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'portable-platform-packages.txt') |
     Where-Object { Test-Path -LiteralPath (Join-Path $feed "$_.$Version.nupkg") })
+$classicMonoPlatformPackages = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'classic-mono-platform-packages.txt') |
+    Where-Object { Test-Path -LiteralPath (Join-Path $feed "$_.$Version.nupkg") })
 $core = Join-Path $repoRoot 'artifacts/nuget-core-consumer'
 New-Item -ItemType Directory -Path $core -Force | Out-Null
 Set-Content (Join-Path $core 'Directory.Build.props') '<Project />' -Encoding utf8NoBOM
@@ -25,6 +27,9 @@ Set-Content (Join-Path $core 'Core.csproj') @"
   <ItemGroup><PackageReference Include="$($multiTargetPackages -join ';')" Version="$Version" /></ItemGroup>
   <ItemGroup Condition="'$($portablePlatformPackages.Count)' != '0'">
     <PackageReference Include="$($portablePlatformPackages -join ';')" Version="$Version" />
+  </ItemGroup>
+  <ItemGroup Condition="'$($classicMonoPlatformPackages.Count)' != '0'">
+    <PackageReference Include="$($classicMonoPlatformPackages -join ';')" Version="$Version" />
   </ItemGroup>
 </Project>
 "@ -Encoding utf8NoBOM
@@ -51,10 +56,10 @@ dotnet build (Join-Path $core 'Core.csproj') -p:NuGetAudit=false -v:q
 if ($LASTEXITCODE -ne 0) { throw 'Core package build failed.' }
 $targets = (Get-Content (Join-Path $core 'obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable).targets
 foreach ($framework in 'netstandard2.1', 'net8.0', 'net10.0') {
-    foreach ($package in (@($multiTargetPackages) + $portablePlatformPackages)) {
+    foreach ($package in (@($multiTargetPackages) + $portablePlatformPackages + $classicMonoPlatformPackages)) {
         $library = $targets[$framework]["$package/$Version"]
         $assetFramework = $framework
-        if ($framework -eq 'net8.0' -and $package -in $portablePlatformPackages) {
+        if ($package -in $classicMonoPlatformPackages -or ($framework -eq 'net8.0' -and $package -in $portablePlatformPackages)) {
             $assetFramework = 'netstandard2.1'
         }
         $assembly = "lib/$assetFramework/$package.dll"

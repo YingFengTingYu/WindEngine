@@ -7,6 +7,7 @@ if (!$Version) {
 }
 $multiTargetPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'multi-target-packages.txt')
 $portablePlatformPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'portable-platform-packages.txt')
+$classicMonoPlatformPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'classic-mono-platform-packages.txt')
 $manifest = Get-Content (Join-Path $repoRoot 'licenses/packages.json') -Raw | ConvertFrom-Json -AsHashtable
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $packages = @(Get-ChildItem (Join-Path $repoRoot "artifacts/packages/*.$Version.nupkg") -Exclude "ManagedILInterpreter.$Version.nupkg")
@@ -61,10 +62,22 @@ foreach ($package in $packages) {
                 }
             }
         }
+        if ($name -in $classicMonoPlatformPackages) {
+            $assemblies = @($archive.Entries | Where-Object { $_.FullName -match '^lib/.+\.dll$' })
+            if ($assemblies.Count -ne 1 -or $assemblies[0].FullName -cne "lib/netstandard2.1/$name.dll") {
+                throw "$name must contain exactly its netstandard2.1 assembly."
+            }
+            foreach ($entry in $archive.Entries) {
+                if ($entry.FullName -match '(^runtimes/|\.(?:so(?:\.\d+)*|dylib|exe|a|lib)$)' -or
+                    ($entry.FullName -match '\.dll$' -and $entry.FullName -cne "lib/netstandard2.1/$name.dll")) {
+                    throw "$name includes an unexpected runtime binary: $($entry.FullName)."
+                }
+            }
+        }
         foreach ($entry in $archive.Entries) {
             if ($entry.FullName -match '^lib/net(?!10\.)' -and
                 !($name -in $multiTargetPackages -and $entry.FullName -cmatch '^lib/(?:net8\.0|netstandard2\.1)/') -and
-                !($name -in $portablePlatformPackages -and $entry.FullName -cmatch '^lib/netstandard2\.1/')) {
+                !(($name -in $portablePlatformPackages -or $name -in $classicMonoPlatformPackages) -and $entry.FullName -cmatch '^lib/netstandard2\.1/')) {
                 throw "Unexpected library target in $name : $($entry.FullName)"
             }
             if ($entry.FullName -match '^tools/.+/licenses/') {

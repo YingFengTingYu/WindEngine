@@ -10,11 +10,18 @@ from xml.etree import ElementTree
 
 root = Path(__file__).resolve().parents[1]
 tfm = "netstandard2.1"
+host_prefix = "WindEngine.Platforms."
+host_base = root / "src/platforms"
+host_projects = {
+    name: project
+    for name in ("Linux", "FreeBSD", "Haiku", "OpenBSD", "NetBSD")
+    if (project := host_base / f"{host_prefix}{name}" / f"{host_prefix}{name}.csproj").is_file()
+}
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("destination", type=Path, help="Mono application directory (managed dependencies will be refreshed)")
 parser.add_argument("--include-portable-libraries", action="store_true",
                     help="also stage the optional multi-target runtime libraries (no platform hosts)")
-parser.add_argument("--platform", choices=("Linux", "FreeBSD", "Haiku"),
+parser.add_argument("--platform", choices=tuple(host_projects),
                     help="stage the chosen native desktop backend plus its managed graphics libraries")
 parser.add_argument("--configuration", default="Release")
 parser.add_argument("--dotnet", default="dotnet")
@@ -28,13 +35,16 @@ if args.include_portable_libraries:
     for name in names:
         if name and name not in {project.stem for project in projects}:
             projects.append(next((root / "src").rglob(f"{name}.csproj")))
-if args.platform in {"Linux", "FreeBSD"}:
-    vulkan = root / "src/graphics/WindEngine.Graphics.Vulkan/WindEngine.Graphics.Vulkan.csproj"
-    if vulkan not in projects:
-        projects.append(vulkan)
 if args.platform:
-    name = f"WindEngine.Platforms.{args.platform}"
-    projects.append(root / "src/platforms" / name / f"{name}.csproj")
+    host = host_projects[args.platform]
+    for reference in ElementTree.parse(host).iter("ProjectReference"):
+        include = reference.get("Include")
+        if not include:
+            continue
+        project = (host.parent / include.replace(chr(92), "/")).resolve()
+        if project.stem.startswith("WindEngine.Graphics.") and project not in projects:
+            projects.append(project)
+    projects.append(host)
 
 for project in projects[1:]:  # OpenGL also builds Core.
     subprocess.run([args.dotnet, "build", str(project), "-f", tfm, "-c", args.configuration, "-m:1"],

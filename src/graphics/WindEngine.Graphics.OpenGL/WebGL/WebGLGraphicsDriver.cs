@@ -263,7 +263,6 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             BackBufferWidth = PreferredBackBufferWidth;
             BackBufferHeight = PreferredBackBufferHeight;
             BackBufferImage.Dispose();
-            foreach (var texture in textures.ToArray()) DeleteTexture(texture);
             BackBufferImage = offscreen ? CreateRenderTarget(BackBufferWidth, BackBufferHeight) : CreateImage(BackBufferWidth, BackBufferHeight);
         }
 

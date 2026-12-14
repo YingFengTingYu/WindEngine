@@ -28,6 +28,53 @@ internal static class BrowserTextureTests
         Check(!gl.IsFullScreen && !gpu.IsFullScreen, "user exited fullscreen");
     }
 
+    public static void ResizePreservesTextures()
+    {
+        var glHost = new TextureHost();
+        using var gl = new WebGLGraphicsDriver(glHost, 64, 48);
+        VerifyResize(glHost, gl, gl.ResizeBackBuffer, gl.Present);
+        var gpuHost = new TextureHost();
+        using var gpu = new WebGPUGraphicsDriver(gpuHost, 64, 48);
+        VerifyResize(gpuHost, gpu, gpu.ResizeBackBuffer, gpu.Present);
+    }
+
+    private static void VerifyResize(TextureHost host, IGraphicsDriver driver, Action<int, int> resize, Action present)
+    {
+        using var app = new TestApp(driver);
+        using var font = app.Fonts.Create(12);
+        using var target = driver.CreateRenderTarget(32, 20);
+
+        void Draw()
+        {
+            driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+            using (var offscreen = app.Render.BorrowGraphics(target))
+            {
+                offscreen.Graphics.SetFont(font);
+                offscreen.Graphics.DrawString("A", 0, 14);
+            }
+            using (var screen = app.Render.BorrowGraphics())
+            {
+                screen.Graphics.DrawImage(app.Render.WhiteImage, 0, 0);
+                screen.Graphics.DrawImage(target, 0, 0);
+            }
+            driver.EndFrame();
+            present();
+        }
+
+        Draw();
+        Check(app.Fonts.AtlasBytes > 0, "The first frame must populate the glyph atlas");
+        int uploads = host.Uploads;
+        foreach (int height in new[] { 24, 48 })
+        {
+            int deletes = host.Deletes;
+            int draws = host.Draws;
+            resize(64, height);
+            Check(driver.BackBufferHeight == height && host.Deletes == deletes + 1, "Resize must release only the old back buffer");
+            Draw();
+            Check(host.Draws > draws && host.Uploads == uploads, "Resize must reuse live textures and cached glyphs");
+        }
+    }
+
     public static void ImmutablePage()
     {
         var host = new TextureHost();

@@ -270,7 +270,6 @@ namespace WindEngine.Graphics.WebGPU
             BackBufferWidth = PreferredBackBufferWidth;
             BackBufferHeight = PreferredBackBufferHeight;
             BackBufferImage.Dispose();
-            foreach (var texture in textures.ToArray()) DeleteTexture(texture);
             BackBufferImage = CreateImage(BackBufferWidth, BackBufferHeight);
         }
 

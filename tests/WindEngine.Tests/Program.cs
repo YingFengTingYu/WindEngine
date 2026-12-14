@@ -468,6 +468,7 @@ void RunAssetLifetime()
     Run("Nested immutable pages preserve siblings, padding and detached storage", AssetReadbackEndianTests.Ownership);
     Run("Reading a tiny device region allocates no page-sized scratch storage", AssetReadbackEndianTests.SmallRegion);
     Run("WebGPU immutable reads and transactional single-upload replacement", BrowserTextureTests.ImmutablePage);
+    Run("WebGL and WebGPU preserve textures and cached glyphs across resize", BrowserTextureTests.ResizePreservesTextures);
     Run("Shared preparation faults, retry, shutdown and cancellation", ResourcePreparationTests.Run);
     Run("Transient payloads and streams retire once even when release fails", ResourcePreparationTests.Lifetime);
     Run("Bundled fonts share one decoded buffer and retire it with the last lease", FontPipelineTests.PackedFontsShareResidentStorage);

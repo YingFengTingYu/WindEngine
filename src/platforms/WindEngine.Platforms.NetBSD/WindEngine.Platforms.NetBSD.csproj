@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>netstandard2.1</TargetFramework>
+        <PackageId>WindEngine.Platforms.NetBSD</PackageId>
+        <Description>Independent NetBSD desktop host using system X11 with GLX, EGL or optional Vulkan.</Description>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+    </PropertyGroup>
+    <ItemGroup>
+        <Using Include="WindEngine.Compatibility" />
+        <None Remove="README.md" />
+        <None Include="README.md" Pack="true" PackagePath="README.md" />
+        <InternalsVisibleTo Include="NetBSDWindowSmoke" />
+        <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.Vulkan/WindEngine.Graphics.Vulkan.csproj" />
+    </ItemGroup>
+</Project>

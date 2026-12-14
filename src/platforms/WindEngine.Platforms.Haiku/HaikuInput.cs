@@ -23,11 +23,72 @@ internal sealed unsafe class HaikuInput(HaikuNative native, Func<HaikuGamepadDev
     public bool Enabled { get; private set; }
     public int VirtualKeyboardHeight => 0;
     public event EventHandler<TextInputReceivedEventArgs> TextInput;
-    // Ordinary UTF-8 commits arrive with key messages. Native preedit is not advertised.
-    public event EventHandler<TextCompositionEventArgs> TextComposition { add { } remove { } }
-    public void StartTextInput(TextInputState state) => Enabled = true;
-    public void UpdateTextInputState(TextInputState state) { }
-    public void StopTextInput() => Enabled = false;
+    private int textGeneration;
+    private bool composing;
+    public event EventHandler<TextCompositionEventArgs> TextComposition;
+
+    public void StartTextInput(TextInputState state)
+    {
+        Enabled = true;
+        textGeneration = textGeneration == int.MaxValue ? 1 : textGeneration + 1;
+        composing = false;
+        SetIme(state, reset: true);
+    }
+
+    public void UpdateTextInputState(TextInputState state)
+    {
+        if (Enabled) SetIme(state, reset: false);
+    }
+
+    public void StopTextInput()
+    {
+        Enabled = false;
+        composing = false;
+        SetIme(null, reset: true);
+    }
+
+    private void SetIme(TextInputState state, bool reset)
+    {
+        if (native.SetIme == null || native.ReadIme == null) return;
+        TextInputRectangle caret = state?.CaretRectangle ?? default;
+        native.SetIme(Enabled ? textGeneration : 0, caret.X, caret.Y, caret.Height, reset ? 1 : 0);
+    }
+
+    private void ClearComposition()
+    {
+        if (!composing) return;
+        composing = false;
+        TextComposition?.Invoke(this, new(string.Empty, 0, 0));
+    }
+
+    private void ReceiveIme(HaikuEvent value)
+    {
+        if (!Enabled || value.Key != textGeneration || native.ReadIme == null) return;
+        if (value.Kind == 8) { ClearComposition(); return; }
+        int count = native.ReadIme(null, 0);
+        if (count is <= 0 or > 16384) { ClearComposition(); return; }
+        Span<byte> utf8 = count <= 256 ? stackalloc byte[count] : new byte[count];
+        fixed (byte* data = utf8)
+            if (native.ReadIme(data, count) != count) return;
+        string text = Encoding.UTF8.GetString(utf8);
+        if (value.Kind == 7)
+        {
+            composing = false;
+            TextInput?.Invoke(this, new(text)); // The focused editor commits and clears its marked text.
+            return;
+        }
+        int start = Utf8OffsetToUtf16(utf8, value.Buttons);
+        int end = Utf8OffsetToUtf16(utf8, value.Count);
+        composing = true;
+        TextComposition?.Invoke(this, new(text, Math.Min(start, end), Math.Abs(end - start)));
+    }
+
+    internal static int Utf8OffsetToUtf16(ReadOnlySpan<byte> utf8, int offset)
+    {
+        offset = Math.Clamp(offset, 0, utf8.Length);
+        while (offset > 0 && offset < utf8.Length && (utf8[offset] & 0xc0) == 0x80) offset--;
+        return Encoding.UTF8.GetCharCount(utf8[..offset]);
+    }
 
     internal void Receive(HaikuEvent value)
     {
@@ -58,7 +119,13 @@ internal sealed unsafe class HaikuInput(HaikuNative native, Func<HaikuGamepadDev
                     events.Enqueue(InputEvent.Mouse(mouse));
                 }
                 break;
+            case 6:
+            case 7:
+            case 8:
+                ReceiveIme(value);
+                break;
             case 5:
+                ClearComposition();
                 keys.Clear();
                 mouse = mouse with { LeftButton = 0, RightButton = 0, MiddleButton = 0 };
                 verticalRemainder = horizontalRemainder = 0;

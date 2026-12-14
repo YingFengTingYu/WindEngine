@@ -11,6 +11,7 @@
 #include <FilePanel.h>
 #include <FindDirectory.h>
 #include <GLView.h>
+#include <Input.h>
 #include <InterfaceDefs.h>
 #include <Message.h>
 #include <Notification.h>
@@ -34,19 +35,33 @@
 #include <thread>
 
 namespace {
-constexpr uint32 kResize = 'weRS', kFullscreen = 'weFS';
+constexpr uint32 kResize = 'weRS', kFullscreen = 'weFS', kImeSync = 'weIM';
 constexpr int kClose = 1, kActive = 2, kFull = 4, kHidden = 8;
 static_assert(sizeof(wind_event) == 96);
-static_assert(sizeof(wind_haiku_v1) == 8 + 22 * sizeof(void*));
+static_assert(sizeof(wind_haiku_v1) == 8 + 24 * sizeof(void*));
 
 std::mutex eventLock;
 std::array<wind_event, 1024> input;
+std::array<std::string, input.size()> inputText;
+std::string eventText;
+struct ImeState {
+    int32 generation{0};
+    int32 x{0}, y{0}, height{1};
+};
+std::mutex imeLock;
+ImeState imeState;
+
+ImeState get_ime_state()
+{
+    std::lock_guard<std::mutex> lock(imeLock);
+    return imeState;
+}
 size_t readIndex = 0, eventCount = 0;
 std::atomic<int32_t> clientWidth{1}, clientHeight{1}, displayWidth{1}, displayHeight{1};
 std::atomic<int32_t> state{kHidden};
 void* glLibrary = nullptr;
 
-void queue(wind_event event)
+void queue(wind_event event, std::string text = {})
 {
     std::lock_guard<std::mutex> lock(eventLock);
     if (eventCount == input.size()) {
@@ -54,8 +69,11 @@ void queue(wind_event event)
         readIndex = 0;
         eventCount = 1;
         input[0] = {5};
+        for (auto& discarded : inputText) discarded = {};
     }
-    input[(readIndex + eventCount) % input.size()] = event;
+    size_t slot = (readIndex + eventCount) % input.size();
+    input[slot] = event;
+    inputText[slot] = std::move(text);
     ++eventCount;
 }
 
@@ -64,9 +82,19 @@ int32_t poll(wind_event* event)
     std::lock_guard<std::mutex> lock(eventLock);
     if (eventCount == 0) return 0;
     *event = input[readIndex];
+    eventText = std::move(inputText[readIndex]);
     readIndex = (readIndex + 1) % input.size();
     --eventCount;
     return 1;
+}
+
+int32_t read_ime(char* bytes, int32_t capacity)
+{
+    // The managed poller reads this immediately after poll(), on the same thread.
+    std::lock_guard<std::mutex> lock(eventLock);
+    int32 size = static_cast<int32>(eventText.size());
+    if (bytes && capacity >= size && size > 0) std::memcpy(bytes, eventText.data(), size);
+    return size;
 }
 
 int32_t status(int32_t* width, int32_t* height, int32_t* screenWidth, int32_t* screenHeight)
@@ -136,6 +164,87 @@ public:
     void KeyDown(const char* bytes, int32 count) override { Key(true, bytes, count); }
     void KeyUp(const char* bytes, int32 count) override { Key(false, bytes, count); }
 
+    void MessageReceived(BMessage* message) override
+    {
+        if (message->what != B_INPUT_METHOD_EVENT) {
+            BGLView::MessageReceived(message);
+            return;
+        }
+        ImeState target = get_ime_state();
+        int32 opcode = message->GetInt32("be:opcode", -1);
+        if (opcode == B_INPUT_METHOD_STARTED) {
+            CancelIme();
+            BMessenger received;
+            if (message->FindMessenger("be:reply_to", &received) != B_OK) return;
+            method = received;
+            imeGeneration = target.generation;
+            if (!imeGeneration) CancelIme();
+            return;
+        }
+        if (imeGeneration == 0) return;
+        if (imeGeneration != target.generation) { CancelIme(); return; }
+        switch (opcode) {
+            case B_INPUT_METHOD_CHANGED: {
+                const char* text = message->GetString("be:string", "");
+                size_t size = std::strlen(text);
+                // Report a clear rather than produce invalid partial text if the add-on floods us.
+                if (size > 16384) { CancelIme(); break; }
+                bool confirmed = message->GetBool("be:confirmed", false);
+                wind_event event = {confirmed ? 7 : 6, imeGeneration};
+                event.buttons = message->GetInt32("be:selection", 0);
+                event.count = event.buttons;
+                message->FindInt32("be:selection", 1, &event.count);
+                queue(event, std::string(text, size));
+                preeditCharacters = 0;
+                if (!confirmed)
+                    for (size_t i = 0; i < size; ++i)
+                        if ((static_cast<uint8_t>(text[i]) & 0xc0) != 0x80) ++preeditCharacters;
+                break;
+            }
+            case B_INPUT_METHOD_LOCATION_REQUEST: {
+                BMessage reply(B_INPUT_METHOD_EVENT);
+                reply.AddInt32("be:opcode", B_INPUT_METHOD_LOCATION_REQUEST);
+                BPoint cursor = ConvertToScreen(BPoint(target.x, target.y));
+                // The renderer owns exact glyph positions. Give the candidate UI the game caret anchor.
+                for (int32 i = 0; i < std::max(1, preeditCharacters); ++i) {
+                    if (reply.AddPoint("be:location_reply", cursor) != B_OK
+                        || reply.AddFloat("be:height_reply", std::max(1, target.height)) != B_OK) break;
+                }
+                method.SendMessage(&reply, static_cast<BHandler*>(nullptr), 0);
+                break;
+            }
+            case B_INPUT_METHOD_STOPPED:
+                ClearIme();
+                break;
+        }
+    }
+
+    void SyncIme()
+    {
+        if (imeGeneration && imeGeneration != get_ime_state().generation) CancelIme();
+    }
+
+    void CancelIme()
+    {
+        if (method.IsValid()) {
+            BMessage stop(B_INPUT_METHOD_EVENT);
+            stop.AddInt32("be:opcode", B_INPUT_METHOD_STOPPED);
+            method.SendMessage(&stop, static_cast<BHandler*>(nullptr), 0);
+        }
+        ClearIme();
+    }
+
+private:
+    void ClearIme()
+    {
+        if (imeGeneration) queue({8, imeGeneration});
+        imeGeneration = preeditCharacters = 0;
+        method = BMessenger();
+    }
+    BMessenger method;
+    int32 imeGeneration = 0, preeditCharacters = 0;
+
+
 private:
     void SavePointer(BPoint point)
     {
@@ -150,7 +259,7 @@ private:
         int32 mods = 0;
         message.FindInt32("modifiers", &mods);
         wind_event event = {down ? 1 : 2, logical_key(message)};
-        if (down && count > 0 && count <= static_cast<int32>(sizeof(event.utf8))
+        if (down && !imeGeneration && count > 0 && count <= static_cast<int32>(sizeof(event.utf8))
             && !(mods & (B_COMMAND_KEY | B_CONTROL_KEY))) {
             std::memcpy(event.utf8, bytes, count);
             event.count = count;
@@ -182,6 +291,7 @@ public:
         if (active) state.fetch_or(kActive);
         else {
             state.fetch_and(~kActive);
+            view->CancelIme();
             queue({5});
             lastModifiers = 0;
         }
@@ -236,6 +346,8 @@ public:
             ResizeTo(message->GetInt32("width", 1) - 1, message->GetInt32("height", 1) - 1);
         } else if (message->what == kFullscreen) {
             SetFullscreen(message->GetBool("enabled", false));
+        } else if (message->what == kImeSync) {
+            view->SyncIme();
         } else BWindow::MessageReceived(message);
     }
     GameView* view;
@@ -346,6 +458,15 @@ void fullscreen_window(int32_t enabled)
     request.AddBool("enabled", enabled != 0);
     game->PostMessage(&request);
 }
+void set_ime(int32_t generation, int32_t x, int32_t y, int32_t height, int32_t reset)
+{
+    {
+        std::lock_guard<std::mutex> lock(imeLock);
+        imeState = {generation, x, y, std::clamp<int32>(height, 1, 16383)};
+    }
+    if (reset && game) game->PostMessage(kImeSync);
+}
+
 std::unique_ptr<BCursor> customCursor;
 
 void set_cursor(int32_t kind)
@@ -552,7 +673,7 @@ int32 notify(const char* group, const char* id, const char* title, const char* b
 const wind_haiku_v1 services = {1, sizeof(wind_haiku_v1), open_window, poll, status,
     lock_gl, unlock_gl, swap, gl_proc, resize_window, fullscreen_window,
     read_clipboard, write_clipboard, set_cursor, native_window, audio, directory,
-    begin_file_panel, read_file_panel, desktop_action, notify, haiku_read_joysticks, microphone, set_custom_cursor};
+    begin_file_panel, read_file_panel, desktop_action, notify, haiku_read_joysticks, microphone, set_custom_cursor, set_ime, read_ime};
 
 using fxr_context = void*;
 using initialize = int32_t (*)(const char*, const void*, fxr_context*);

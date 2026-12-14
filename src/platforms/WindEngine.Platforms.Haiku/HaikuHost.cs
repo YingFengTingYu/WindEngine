@@ -126,7 +126,7 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
             }
             catch (Exception error) when (error is not OutOfMemoryException)
             {
-                Debug.WriteLine(error);
+                System.Diagnostics.Debug.WriteLine(error);
             }
         }
         native.SetCursor((int)cursor.Type);
